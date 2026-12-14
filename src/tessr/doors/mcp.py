@@ -194,12 +194,11 @@ TOOLS: list[dict[str, Any]] = [
            "tree": _TREE, "offset": _OFFSET}, ["registry"]),
     _tool("kinds", "Every declared registry: its prefix, title, lifetime, storage, counter, row counts by state and "
                    "the address forms it serves.", {}, []),
-    {**_tool("import", "Add one knowledge base file (a .kb.zip another repository exported) to what this door "
-                       "answers from, until its engine stops; the knowledge folder's trust file decides whether it is "
-                       "admitted. Only outside a clone: a clone answers from its own tree.",
-             {"path": {"type": "string", "minLength": 1, "description": "the path of the knowledge base file"}},
-             ["path"]),
-     "annotations": {**_ANNOTATIONS, "readOnlyHint": False}},
+    _tool("import", "Add one knowledge base file (a .kb.zip another repository exported) to what this door answers "
+                    "from, until its engine stops; the knowledge folder's trust file decides whether it is admitted. "
+                    "It writes no file. Only outside a clone: a clone answers from its own tree.",
+          {"path": {"type": "string", "minLength": 1, "description": "the path of the knowledge base file"}},
+          ["path"]),
 ]
 _BY_NAME = {tool["name"]: tool for tool in TOOLS}
 _TYPES = {"string": lambda value: isinstance(value, str),

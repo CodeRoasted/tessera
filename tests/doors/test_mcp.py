@@ -112,7 +112,7 @@ def assert_the_tools(tools: list) -> None:
                          "check": [], "list": ["registry"], "kinds": [], "import": ["path"]}
     for tool in tools:
         name, schema = tool["name"], tool["inputSchema"]
-        assert tool["annotations"] == {"readOnlyHint": name != "import", "destructiveHint": False,
+        assert tool["annotations"] == {"readOnlyHint": True, "destructiveHint": False,
                                        "idempotentHint": True, "openWorldHint": False}, (name, tool["annotations"])
         assert tool["description"], name
         assert schema["type"] == "object" and schema["additionalProperties"] is False, (name, schema)

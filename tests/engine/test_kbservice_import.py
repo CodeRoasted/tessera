@@ -193,7 +193,7 @@ def test_ac582_check_and_every_writing_command_are_refused_read_only(world):
     assert sorted((entry.name, entry.read_bytes()) for entry in folder.iterdir()) == before, "the folder was written"
 
 
-def test_the_tree_of_an_import_is_its_parts_commit_and_any_other_is_refused(world):
+def test_ac337_the_tree_of_an_import_is_its_parts_commit_and_any_other_is_refused(world):
     folder = world.folder("tree", [world.whole], world.trusting())
     first, = world.ask(folder, RESOLVE)
     identity = first.value["knowledge_base"]["parts"][0]["identity"]
@@ -219,7 +219,7 @@ def test_ac332_what_a_view_withholds_and_what_was_never_allocated_are_refused_wi
     folder = world.folder("view", [world.view], world.trusting())
     shown, = world.ask(folder, RESOLVE)
     assert not shown.refused and shown.value["knowledge_base"]["parts"][0]["withholds"] is True, shown.value
-    for tool in ("resolve", "brief", "cites"):
+    for tool in ("resolve", "brief", "cites", "citers"):
         answers = world.ask(folder, *[(tool, {"address": argument}) for argument in ABSENT])
         texts = []
         for argument, answer in zip(ABSENT, answers):
@@ -317,7 +317,7 @@ def test_ac581_the_folder_is_found_by_option_then_variable_then_default_and_neve
             kbimport.cli(world.box, home, "system", "engine", "stop", env={**env, "TESSR_KB_DIR": str(folder)})
 
 
-def test_the_doors_instructions_name_the_parts_and_say_a_view_is_one(world):
+def test_ac337_the_doors_instructions_name_the_parts_and_say_a_view_is_one(world):
     whole = world.folder("says-whole", [world.whole], world.trusting())
     view = world.folder("says-view", [world.view], world.trusting())
     over_whole, _ = kbimport.session(world.box, whole.parent, [], "--kb", str(whole))
