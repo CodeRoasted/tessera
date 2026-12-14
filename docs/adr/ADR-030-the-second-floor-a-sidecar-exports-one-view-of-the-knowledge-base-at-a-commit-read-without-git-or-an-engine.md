@@ -686,6 +686,20 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     AC-576 that runs the plugin.
 - **`find` over an import is the engine's** (ADR-36.2.10), over the roots and fields the file shows, under the one work
   budget ADR-36 states for both sources.
+  *Amended* on 2026-12-14 (decided): **what `find` answers of what the file does not show.**
+  - **A Registry the file shows nothing of is answered as what the file does not hold**, in `find` and in `list`,
+    whatever the view: `E-KB-ABSENT`, with the sentence "<argument> is no registry of this knowledge base: its
+    repository never declared it, or this file's view shows nothing of it", its `next:` naming the registries the
+    file shows, by key and prefix. The clone's `E-FIND-REGISTRY`, "no registry <key> is declared", would be false of
+    a withheld Registry, and a code that differed between the two would tell a reader that the file withholds.
+    A query that names no Registry, several, or a path the file shows keeps the clone's `E-FIND-REGISTRY`.
+  - **A path the file does not show is no path.** The file holds the paths of the nodes it shows and no list of the
+    repository's files, which would describe what a view withholds; a word that is no shown path and no shown
+    Registry is the absent Registry above, where a clone says that it is a path and names grep, which has nothing
+    to search over an import.
+  - **A hit in a root that holds a cut** has `lines` `null`, as that root's `resolve` has (section 2.5): beside the
+    served text, the source's line numbers give each cut's length. The command prints its path alone.
+  - Each of the first two is a stated difference, set aside by the equality of AC-506.
 - **A card has an answer.** An Address `allow` keeps as a card answers `resolve` and `brief` with the card's fields and
   the sentence "its text is not in this knowledge base", `list` lists it with its state, and the hint names it by its
   Address and title. A card's Registry is in `registries` only when the view shows a node of it.

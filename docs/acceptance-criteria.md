@@ -12033,7 +12033,15 @@ Decided, not built: `find` over an imported Knowledge base, which the engine ser
 
 - Over a file of a view that shows everything, exported from the find fixture of AC-496 and imported from a knowledge
   folder, `tessr find` answers every query of AC-497 to AC-504 and of AC-511 as it does in the clone at the same
-  commit and Ledger view, refusals included, outside the fields AC-333 lists.
+  commit and Ledger view, refusals included, outside the fields AC-333 lists. *Amended* on 2026-12-14 (decided, not
+  built): the commit exported is the fixture's with its three entries whose fields fail their shape retired, since
+  an export is refused `E-KB-CHECK` where `check` finds anything, and the query is compared at that commit in both;
+  a query whose Registry argument names no Registry of the file, a key never declared or a path, answers as the next
+  bullets say, and is outside the equality.
+- *Amended* on 2026-12-14 (decided, not built): `tessr find decisions`, `tessr find src cache` and `tessr list
+  decisions` over the import are refused `E-KB-ABSENT`, saying that the argument is no registry of this knowledge
+  base, never declared in its repository or shown by nothing of the file's view, the `next:` naming the file's
+  registries by key and prefix; `tessr find docs/adr` answers as in the clone.
 - Over a view that withholds `ADR-2` and one section of `ADR-3`:
   - no hit, no followed part and no `reached` names `ADR-2` or the withheld section;
   - every row of `stages` counts the shown entries, parts and passages alone, and equals the count the test makes
@@ -12042,7 +12050,11 @@ Decided, not built: `find` over an imported Knowledge base, which the engine ser
   - the score is computed from the passages the file serves: an export of the same view from a tree where the
     withheld text is twice as long gives the same order;
   - a predicate on a field whose line the view withholds treats the field as not written;
-  - `--follow both` walks no Citation of which the view withholds an end, and the `follow` record counts none.
+  - `--follow both` walks no Citation of which the view withholds an end, and the `follow` record counts none;
+  - over a view that withholds the whole of `glossary`, `tessr find glossary` and `tessr find nothing` give texts
+    equal once the two keys are swapped, both `E-KB-ABSENT` (amended on 2026-12-14; decided, not built);
+  - a hit in `ADR-3`, whose section is cut, holds `lines` `null`, and the command prints its path without a line
+    (amended on 2026-12-14; decided, not built).
 - Over the import, the engine opens no file but the knowledge folder's and its cache, and starts no process.
 
 ## AC-507 — The MCP door serves find, in a clone and over an import, with the inputs, the description and the answer shape of the command
