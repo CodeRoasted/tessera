@@ -31,7 +31,9 @@ prototype of the read below. What they support is in section 2.1, and it is less
 
 ## 2. Decision
 
-Decided (RUL-198); not built.
+Decided (RUL-198). Built in a clone: the read of sections 2.2 to 2.8, at the command line and through the MCP door.
+Not built: `find` over an imported Knowledge base (section 2.10), `--follow`, and the shape keys `inherit` and
+`default`.
 
 ### 2.1. What `find` is, and what it claims
 
@@ -194,6 +196,21 @@ One definition serves `--title`, `--heading`, `--regex` and the operators `~` an
 
   A pattern whose expanded size passes 4 096 is refused `E-FIND-PATTERN`. Both implementations count on the syntax,
   so both refuse the same patterns, whatever automaton each builds.
+- *Amended* on 2026-12-14 (decided): **three limits of the syntax, and the work budget.**
+  - Groups nest at most 64 deep, since the expanded size counts a group as its body and so bounds no depth. An empty
+    pattern, which keeps every line, is refused, and so is `]` first in a class, written `\]` instead, one spelling
+    for one meaning. Each is refused `E-FIND-PATTERN` by both implementations.
+  - Before any pattern is matched, a query is refused `E-FIND-BUDGET` when, summed over its patterns, the bytes each
+    would read, counted as if no pattern kept anything out, times that pattern's expanded size pass 67 108 864
+    (2^26). The budget is a count over the query and the tree, never a time, so the refusal is the same bytes in a
+    clone and over an import of the same tree (AC-580).
+  - On the desk on 2026-12-13, the slowest pattern found matched at 0.21 µs a unit, so a query at the budget
+    matches for about 14 s. Over this repository's decision records, about 2.0 MB, the budget admits a pattern of
+    expanded size 33.
+  - **What breaks if the budget is wrong.** Lower, an ordinary alternation of a few spellings over the largest
+    Registry is refused: at 2^24 the decision records admit an expanded size of 8, less than `read-?only|readonly`.
+    Higher, one query holds a thread of the engine for longer. Reads run on their own threads, so it slows the
+    editor's and the other doors' reads, through the interpreter's lock, and stops none of them.
 - **What breaks if this is wrong.** The engine serves every door of a clone or of an imported Knowledge base from
   one process (ADR-30.2.6). One backtracking pattern would hold it for minutes on a text of a few kilobytes, and `(a{255}){255}` would do the same
   to an automaton with no cap on its size. A dialect that read a matched part would return two answers from two
@@ -277,6 +294,14 @@ One definition serves `--title`, `--heading`, `--regex` and the operators `~` an
 - **A filter removes hits and never reorders them.** The score counts passages over every declared document of the
   tree, never over the parts a query kept. A filter added to a query therefore removes hits and leaves the others in
   their order: narrowing cannot promote a passage.
+  - *Amended* on 2026-12-14 (decided): **the order is kept, and a cap is a window over it.**
+    - Any two hits both answered stand in the same order in the wider answer and in the narrower one.
+    - The caps, the results and the 3 passages of one Entry in rank order, apply after the filters. A narrower query
+      may therefore show a passage of an Entry that the cap held back in the wider one, as a page shows a hit the page
+      before held back.
+    - It never shows a hit the wider query did not match, and the cap's Truncation record counts what it held back.
+    - Not chosen: applying the cap of an Entry before the filters. It would leave out a passage that matches the
+      narrower query only because a passage the narrower query does not match ranked above it.
 - **Each limit, and what sets it.**
 
   | Limit | Default | Set by |

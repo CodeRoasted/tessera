@@ -20,8 +20,11 @@ import pytest
 from support.builds import built_wheel, installed_from
 from support.world import REPO, SRC, package_copy, run_bounded, venv_executable, write_lf
 
-DOMAIN_ORDER = ["engine", "recovery", "migrations", "citations", "registries", "config", "documents", "foundation"]
+DOMAIN_ORDER = ["engine", "recovery", "migrations", "citations", "registries", "config", "documents", "kb",
+                "foundation"]
 DOORS = "doors"
+DOORS_IMPORT = frozenset({"foundation", "kb"})
+"""What `doors` imports (AC-137): `foundation` and `kb` only."""
 DOMAINS = frozenset(DOMAIN_ORDER) | {DOORS}
 ROOT = "the package root"
 ROOT_FILES = frozenset({"__init__.py", "__main__.py"})
@@ -78,7 +81,7 @@ def allowed(source: str, target: str) -> bool:
     if target in (source, ROOT):
         return True
     if source == DOORS:
-        return target == "foundation"
+        return target in DOORS_IMPORT
     if target not in DOMAIN_ORDER:
         return False
     return DOMAIN_ORDER.index(target) > DOMAIN_ORDER.index(source)
@@ -379,7 +382,7 @@ def test_ac138_tests_mirror_the_domains():
 @pytest.mark.reads_repository
 @pytest.mark.parametrize("path, text, expected", [
     pytest.param("tests/doors/test_ledger.py", "", "tests/doors/test_ledger.py: names no module of doors "
-                 "(cli, client, completion, doorlog, hint, lsp, manual, mcp)", id="wrong-domain"),
+                 "(cli, client, completion, doorlog, found, hint, lsp, manual, mcp)", id="wrong-domain"),
     pytest.param("tests/registries/test_entries_planted.py", "from test_mcp import Mcp\n",
                  "tests/registries/test_entries_planted.py:1: imports test_mcp, a test file", id="imports-a-test"),
     pytest.param("tests/system/test_planted.py", "", "tests/system/test_planted.py: not in the declared list of "
@@ -390,7 +393,7 @@ def test_ac138_tests_mirror_the_domains():
                  id="test-in-support"),
     pytest.param("tests/documents/test_engine.py", "",
                  "tests/documents/test_engine.py: names no module of documents (address, anchors, destinations, forms, "
-                 "markdown, rows, shapes)", id="module-of-another-domain"),
+                 "markdown, passages, rows, shapes)", id="module-of-another-domain"),
 ])
 def test_ac138_a_planted_test_file_fails(path, text, expected):
     paths, texts, modules, scripts = repository_layout(REPO)

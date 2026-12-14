@@ -2487,6 +2487,87 @@ point is decided and not built.
 **Informs:** RUL-202; RUL-203; RUL-206; ADR-4.2; ADR-7.2; ADR-33.2.2; AC-544; AC-545;
 AC-546.
 
+## RUL-211 — Every field of an API body is declared with its JSON type in the endpoint table, and a field of another type, or one the endpoint does not declare, is refused at the field before anything runs
+
+**Date:** 2026-12-13.
+
+**Decision:**
+
+1. **Each row of the endpoint table declares its body fields** (UGD-21.12): each field's name, its JSON type, whether
+   it is required, and, for an object or an array, the shape inside it, nested to any depth. The types are `string`,
+   `integer`, `number`, `boolean`, `array of <type>`, an object of named fields, and an object whose keys are free,
+   such as `overlay`, `map of <type>`. A row declares one set of fields, even where its handler reads two shapes of
+   body: `/v1/init` declares `tessr init`'s fields and `tessr setup agents`' together, and `/v1/brief` its `term` and
+   its `path` forms together. A field holds one type: a field that takes a string or a list today is declared
+   as one of the two, and its clients send that one. The declaration is the type the endpoint reads; where a handler
+   converts a value today, such as a Registry key passed through `str()`, the declaration is the type it meant, and the
+   conversion goes, so `"registry": 7` is refused and never read as `"7"`.
+2. **The engine checks the declaration before it routes**, in `request_body` and in `_route` alike, once the body reads
+   as a JSON object (UGD-21.4.2), so a caller in the engine's own process meets the same check. Nothing runs before
+   it: no fetch, no read, no queue.
+3. **The refusal is located at the field**, as `include`, `floor`, `units` and `bounds.max_results` are today:
+   `E-CLI-USAGE`, exit 1, `location` the field's path in the body, `message` `<endpoint> takes <field> as <type>`,
+   `expected` the declared type in the words of point 1, `found` the JSON type sent, `next` `send <field> as <type>`.
+   The endpoint is in the message, so the refusal names both. A body that is not a JSON object stays located at the
+   endpoint's path, since it has no field.
+4. **`found` is the type sent, never the value**: `string`, `integer`, `number` (a JSON number with a fraction or an
+   exponent), `boolean`, `null`, `array` or `object`, and `missing` for a required field left out. The type is what
+   the caller must change. A value can be a whole document, and the type keeps the refusal one line long.
+5. **A nested field is named by its path**: `bounds.max_results` for a named field of an object, `aliases[2]` for an
+   item of an array, counted from 0, and `overlay["docs/a.md"]` for a free key, written as a JSON string so that a
+   dot or a bracket in a path reads as itself. The first field in the body's order that fails is the one refused, its
+   items in order, and the check stops there.
+6. **`null` is an optional field left out.** Today's handlers read an absent `index_file`, `units`, `floor` or `include`
+   and a `null` one alike, and the clients send `null` for an option not given. A required field sent `null` is refused,
+   `found` `null`.
+7. **`integer` is its own type.** A JSON `true` or `false` is a boolean, never an integer or a number, though Python reads
+   it as one. `1.0` and `1e3` are numbers, refused where an integer is declared.
+8. **A field the endpoint does not declare is refused**, located at it, `expected` `a field of <endpoint>: <its fields
+   in the table's order>`, `found` `a field it does not declare`. The client and the engine are one build (UGD-21.5),
+   so a field one sends and the other does not read is a defect of that build, which the refusal shows at once; a
+   misspelt option read as absent would run the operation the caller did not ask for. Nested objects follow the same
+   rule, so `bounds` holding a third key is refused at it.
+9. **Today's refusals of values run after the type check, and keep their bytes for every value of the declared type**:
+   `units`' two values, reset's `include`, `floor` and `unknown`, the range of each bound, `offset`'s position and the
+   rows that take it alone, `brief`'s `list`, admit's `door`. Their checks of a type go, since the declaration holds
+   it. The refusals of a type fold into the check, their bytes then point 3's: `plan` and `staged_if_policy` (a required
+   and an optional `boolean`), init's `plan`, `defaults` and `answers` and setup agents' `plan`, `edit` and `leave`
+   (ADR-26.2.23, ADR-26.2.24.4), `bounds` naming other keys than its two (point 8), and `<endpoint> takes no bounds`
+   or `no offset` (point 8). `plan`'s refusal moves from the endpoint's path to the field `plan`, with `found` the type
+   sent or `missing`: AC-237 is amended to say so, and UGD-21.6's paragraph is rewritten with the build. One location
+   for every field is worth the move: a client reads `location` to name the field it must change, and `plan` was the
+   one field located elsewhere. The tests that pin the old bytes are amended with the build.
+10. **A conditional field is checked whenever it is sent.** `index_file`, read by `adopt` only with `staged_if_policy`,
+    is declared on `adopt` and checked whatever the other fields say: a body is judged by its declaration, never by
+    which branch of the handler would read it.
+11. **The protocol chapter is tested against the declarations, not generated from them.** Each endpoint's request line
+    in UGD-21 sections 13 to 15 is written in point 1's notation, `{"registry": string, "offset"?: integer, …}`, and
+    a test reads every line and compares it with the declaration both ways: a field, a type, an optional mark or a
+    nested shape in one and not the other fails, naming the endpoint. The prose around each line stays written by
+    hand, which a generator would freeze. UGD-21.4.2's sentence that fields are read without a type check, and its
+    `E-ENGINE-INTERNAL`, are replaced by point 3's refusal when the build lands, as the User guide states what the
+    build does.
+
+**What breaks if this is wrong.** A caller's mistake answered `E-ENGINE-INTERNAL` reads as an engine defect, so an agent
+retries or reports a bug, and a real defect hides among them. A value converted in silence runs the operation on
+another argument than the one sent: `"registry": 7` reads the Registry `7`, and a term sent as `["x"]` is read as the
+string `['x']`. Caught in the handlers instead, the conversion errors would turn a real engine defect into a caller's
+mistake, the reverse failure. Ignored unknown fields would let a misspelt option run the default.
+
+**Measured** at public main `51fa912`, by the build lane, before this ruling: of 8 bodies with one field of another
+type, 3 were answered `E-ENGINE-INTERNAL` (`/v1/locate` `line`, `/v1/mint` `aliases`, `/v1/adopt` `paths`), and 2 were
+read as strings (`registry` 7, `term` `["x"]`). Every point is decided and not built.
+
+**The build touches:** `src/tessr/foundation/wire.py` (the declarations on `Endpoint`), `src/tessr/engine/engine.py`
+(the check in place of `_fields`; the handlers' `str()`, `bool()` and `tuple()` conversions go),
+`src/tessr/engine/bounds.py` (the key and row refusals that fold in), `src/tessr/engine/service.py` (the type halves of
+`_reset_includes`, `_reset_floor` and `_units`), the doors that build bodies where one sends a field its endpoint does
+not declare (`src/tessr/doors/cli.py`, `mcp.py`, the hint and the language server), `docs/user-guide-depth/021-engine-protocol.md`
+(sections 4.2, 12 and 13 to 15), and tests under `tests/engine/` and `tests/support/endpoints.py`.
+
+**Informs:** ADR-3.2; ADR-26.2.23; ADR-26.2.24.4; AC-237; AC-563; AC-564; AC-565;
+AC-566.
+
 ## RUL-212 — The engine serves an imported Knowledge base through the code that serves a clone, read-only, imported from a folder at start; export and merge are tessr commands, and no separate reader is built
 
 **Date:** 2026-12-13.
@@ -2531,4 +2612,153 @@ team's knowledge.
 **Informs:** RUL-155; RUL-157; RUL-197; RUL-198; ADR-30.2.2; ADR-30.2.6; ADR-30.2.7; ADR-30.2.8; ADR-36.2.10;
 AC-333; AC-337; AC-576; AC-581; AC-582; AC-583;
 AC-584.
+
+## RUL-213 — Tessera's repository lands a bump of its own schema as one commit of the configuration, its build and its tests, no document beside them, with the validation's pin moved by the same pull request
+
+**Date:** 2026-12-13.
+
+**Decision:** settles RUL-208's point 9, the four points it left open on how Tessera's source repository lands a bump
+of its own schema under its own gates.
+
+1. **The bump is one commit that changes no judged path but `.tessera/registries.toml`.** Its configuration changes
+   the `schema` line alone. Beside it, the commit carries the build that reads the new number (its schema constant
+   and schema file), the tests, and every other file outside the judged paths: `src/` but for the three paths
+   Registries declare there (`src/tessr/manual/cases`, `src/tessr/manual/examples`, `src/tessr/manual/words.md`),
+   `tests/`, `ci/`, `.github/`, `tools/`. It changes no document of a Registry, no Global registry file, nothing
+   else under `.tessera/` and no `.gitattributes`. This is the commit a user makes: the configuration and the tool
+   that reads it, together, so that no commit of the Default branch holds a configuration its own build cannot read.
+   Point (a) of RUL-208.9 is settled: the bump carries its build, and it carries no document.
+2. **A bump's crossing reads the judged paths it changes, not every file** (ADR-6.2, amended; decided, not built).
+   The advance and the read point cross a step that changes `.tessera/registries.toml` with the node keys equal and,
+   beside it, only files outside every judged path. Each half is crossed alone, a file outside the judged paths
+   holding a Citation's line and never its meaning, so the union is crossed too. The same crossing applies outside a
+   bump, to a policy change committed with a file outside the judged paths. **What breaks without it:** the build
+   refuses every commit of point 1 `E-CHECK-BUMP`, "a commit since it changes a judged path", with a `next:` that
+   declares the identity baseline the Desired state already advances to, so following it never ends. A user who
+   bumps the configuration with the pinned version of the Action in the same commit is refused the same way.
+3. **The bump carries no document, so a change of shape reaches the guide before its bump.** A bump that changes
+   a judged path beside its configuration stops the advance: once it lands, the effective identity baseline stays
+   on a commit of the schema before it, which this build reads at no configuration. ADR-6.2's refusal of such a bump
+   is load-bearing (point 8 says why). Tessera's repository therefore never needs a document in its bump:
+   - **The guide states no schema number** (AC-586). It writes the schema the build reads as
+     `<schema>`, which the replay reads as the build's number. A bump then changes no chapter, and its replayed
+     examples pass with the new build unchanged.
+   - **A key moved or removed, or a file added or removed, lands as an addition, then a removal.** Before the first
+     release, the schema absorbs the new key or file (ADR-1.2), the configuration and the guide move to it, and the
+     bump removes the old one: one bump, which the guide no longer names. From the first release, the addition is a
+     bump of its own, since a released schema absorbs nothing: two bumps for one move, and a user who skips the
+     first migrates once.
+   - **A value's meaning never changes under the same spelling** in Tessera's own schema: a new meaning is a new
+     value, added, then the old value removed, the same two steps.
+   - The decision records and criteria lead the build as always, marked decided, not built; the marks that say
+     built land after the bump, as ordinary changes judged by its configuration.
+4. **The dogfood test needs nothing new** (point (b) of RUL-208.9). `clone_under_test` makes the commit under
+   test the clone's Default branch, so its `check --tree default` reads the bump's own configuration, with no bump
+   in flight in that clone, and with point 2 the advance crosses the bump and reads the identity baseline at it.
+   RUL-208.9(b)'s premise, a refusal while the Default branch is of the old schema, does not hold for that fixture.
+5. **The pins move in the bump's own pull request** (point (c)). Its second commit sets `TESSR_COMMIT` of
+   `.github/workflows/validator.yml` and of the job `drafts` of `.github/workflows/verdict.yml` to the bump's own
+   commit, the first one. Both workflows run as the Default branch holds them, so the old pin serves every run
+   until the merge, against a Default branch of the old schema, and the new pin every run after it, against the new
+   one: there is no window in which a pin and the Default branch disagree. The pull request is merged with a merge
+   commit, never squashed or rebased, so the pinned commit is in the Default branch's history, which `fetch_build`
+   requires.
+   - **The bump drafts nothing.** Every writer waits for the landing (RUL-208.4), so a Provisional id in the bump
+     could not be validated by either pin.
+   - **Its `drafts` check reads refused, and that is expected.** The old pin plans the bump's head with a tree of
+     the new schema and refuses the plan, `E-DRAFT-FINDINGS` over `E-CONFIG-SCHEMA` with `next: set schema = <old>`,
+     a `next:` this bump ignores. `drafts` is no required check and a refused plan counts no drafted act, so the
+     tests run in full and `verdict` waits only for the required checks and the owner's approval of `.tessera/` and
+     `.github/`.
+6. **The order** (point (d)):
+   0. **Before:** once, point 2, AC-586 and AC-422's amendment built on the Default branch, the last so
+      that step 1's `[identity]` table, the public repository's own, passes the cut's test, which refuses every
+      `[identity]` table today since the private repository's names a private commit; and, once per change of shape,
+      the addition of point 3 landed and the guide moved to it.
+   1. **The identity baseline at the tip.** A change that declares `[identity] baseline = <the Default branch's
+      tip>`, alone, judged by the old build (`E-CHECK-BASELINE` verifies it), lands. Tessera's repository declares
+      none today.
+   2. **No judged path lands between 1 and 3.** A change of a document stops the advance before the bump's base, and
+      the bump is refused `E-CHECK-BUMP` until step 1 is made again at the new tip. A change outside the judged
+      paths may land: the advance crosses it. A change of the configuration that changes the node keys, a Registry
+      declared or dropped, a storage moved, `[global]` or `citations.exclude` edited, stops the advance as a
+      document's change does: it lands before step 1 or after step 4, never between them.
+   3. **The bump's pull request,** two commits on the tip after step 1: the bump of point 1, then the pins of point
+      5. It is rebased onto the tip if the tip moves, never updated by a merge of the Default branch into it, so each
+      of its commits is a commit of the new schema made on a commit the advance reaches. Its gates: `tessera`, whose
+      Action at the merge commit fetches by RUL-208 and judges the bump by its own configuration, read at the bump;
+      `linux`, the suite with the new build, the guide replay and the dogfood included; `identity`; `verdict`.
+   4. **After the merge,** nothing is declared again: the advance crosses the merge, and the effective identity
+      baseline is the merge commit, a commit of the new schema.
+7. **What breaks if this ruling is wrong.**
+   - **The bump with a document in it,** landed past its refusal: every later identity verdict of a Citation that
+     the old-schema baseline holds passes unread. Measured below, it hid an `E-CITE-IDENTITY`.
+   - **The bump before step 1, or after a document landed since:** `E-CHECK-BUMP` on its pull request, loud.
+   - **The pins in a pull request of their own,** before the bump: the new build plans every drafting pull request
+     against a Default branch of the old schema, a writer that waits (RUL-208.4). After it: the old build cannot
+     read the Default branch, and its `tessr system fetch` refuses every validation until the pins land. Either way
+     no drafted pull request is validated for the time between the two merges.
+   - **The bump squashed or rebased on merge:** the pinned commit is in no history of the Default branch, and every
+     validation stops at `fetch_build` until a new pin lands.
+   - **A Registry declared between step 1 and the bump:** the advance stops at its merge, and the bump is refused
+     `E-CHECK-BUMP` until step 1 is made again at the new tip, loud. Declared at any other time, it is an ordinary
+     change of the configuration: the schema is unchanged, every build of that schema reads it, no pin moves and no
+     writer waits.
+   - **The build first, or the configuration first, in two pull requests:** the Default branch holds a commit whose
+     own build cannot read its configuration, and its own Action refuses it, `E-CONFIG-SCHEMA`.
+8. **A read point whose configuration this build cannot read covers nothing** (ADR-6.2, amended; decided, not
+   built). When the effective identity baseline C is a commit whose configuration is of another schema and is not
+   carried to a read point this build reads, every Citation with segments that C holds is `E-CITE-HISTORY`, as a
+   line older than its readable boundary is, and is never resolved unread. AC-585 states it. Today such
+   a C gives those citations no lineage verdict at all.
+9. **Not chosen:**
+   - **Reading C with the bump's configuration**, so that a bump could carry its documents and be judged from C
+     overlaid with its configuration. It would be the one engine path that only Tessera's repository takes, and a
+     key outside the node keys that changes what a line cites would make it wrong in silence.
+   - **Relaxing the refusal alone**, to accept a bump on the tip whatever it changes, reading it at C. Measured
+     below, it passed the bump that rewrote a cited section with no finding.
+   - **Judging Tessera's repository with a pinned build**, the build landing as an ordinary change and the
+     configuration later, as a user upgrades. Between the two merges the build under test could not judge its own
+     repository, and the Action at the commit (`uses: ./`) would refuse the Default branch.
+   - **The pins in a later pull request:** a window with no validation (point 7).
+
+On 2026-12-13, on a copy of the repository (a bare remote holding `main` at `51fa912` and its eight ledger refs,
+never the real remote), with the build of `51fa912` and the same build reading schema 15 (its constant, its schema
+file renamed, 159 test files rewritten to the new number):
+
+- **The build as it is.** On a Default branch declaring the identity baseline at its tip, a bump carrying its build
+  and tests and no document was refused `E-CHECK-BUMP` "a commit since it changes a judged path", its `next:`
+  naming the tip the Desired state already advanced to; the same with the guide rewritten to 15 was refused the same
+  way. The guide's replay of `004-brief.md` with the new build and the old guide failed at its first step,
+  `E-CONFIG-SCHEMA`.
+- **Point 2 alone (10 lines in `baseline.py`).** The bump carrying its build and tests passed with 0 findings; the
+  bump carrying the guide too was still refused.
+- **The silent miss.** With `README.md` citing `ADR-14.1` in a commit the identity baseline advanced to, and a bump
+  that also retitled and rewrote `## 1. Context`: the refusal relaxed alone passed it with the two shape findings
+  and no `E-CITE-IDENTITY`; the same edit as an ordinary change under the old build gave `E-CITE-IDENTITY`. Landed
+  past its refusal, and again with the rewrite in a later ordinary commit, `check --tree default` gave no
+  `E-CITE-IDENTITY`, its effective identity baseline the commit of schema 14. After a bump of the configuration
+  alone, the same later commit gave `E-CITE-IDENTITY`, the effective identity baseline the bump's merge.
+- **The order, rehearsed** with point 2 and the guide's placeholder prototyped: the identity baseline declared at the
+  tip passed the commit hook and the Action, 0 findings; the bump of point 1 with the pins of point 5 passed the
+  commit hook and the Action at its merge commit, 0 findings, read at the merge commit itself. The old pin's plan of
+  the bump's head refused, `E-DRAFT-FINDINGS` over `E-CONFIG-SCHEMA`. The guide's and the manual's replays then
+  failed on the commit ids and tree digests their outputs show, which every bump changes, as the configuration's
+  bytes change: AC-586 holds those to their shape too.
+- **The suite on the bump's merge commit,** every test not marked slow, 8 workers. Without the shape of
+  AC-586: 55 failed, 6929 passed, 57 skipped, 1 error, 49 of the failures the guide's and the manual's
+  replays. With it prototyped (each commit id the run holds, and the digest in both `<n> paths differ (<digest>)` and
+  `(digest <digest>)`), and with three files the rehearsal's bump had missed carrying the new number,
+  `tools/measure/perf_corpus.py`, `tools/readme_demo.py` and a test's expected value, each a file point 1 carries:
+  1 failed, 6984 passed, 57 skipped, in 27 min 25 s. The one failure is the cut's test refusing the `[identity]`
+  table of step 1, which AC-422's amendment settles (point 6, step 0).
+- **Declaring a Registry,** on a clone of `51fa912`: `tessr setup declare` wrote the Registry's tables and left the
+  `schema` line as it was, and `tessr setup agents` rewrote the three agent files; `check --tree staged` and `check
+  --tree HEAD` of the commit gave 0 findings with the commit's own build. On a small repository that drafts every act,
+  `tessr mint` into the Registry was refused `E-MINT-REGISTRY` until the declaration landed, `tessr setup converge`
+  was refused `E-DRAFT-SHARED`, and the validation's plan of the first draft read `would create ledger` for it.
+
+Every point is decided and not built.
+
+**Informs:** RUL-208; RUL-205; ADR-1.2; ADR-6.2; ADR-8.2; AC-119; AC-422; AC-440; AC-585; AC-586.
 

@@ -197,3 +197,22 @@ clients = ["claude-code"]
 
 [policy]
 draft = "all"
+
+[registries.kb-guide]
+prefix = "KBG"
+title = "Knowledge base guide"
+counter_start = 1
+
+[registries.kb-guide.storage]
+kind = "directory"
+path = "docs/kb-guide"
+file_name = "{n:03}-{title}.md"
+
+[registries.kb-guide.document]
+kind = "markdown"
+
+[[registries.kb-guide.document.labels]]
+on = "heading"
+shape = "number"
+syntax = "{label}. "
+required = true

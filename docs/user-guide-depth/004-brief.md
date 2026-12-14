@@ -457,3 +457,131 @@ $ tessr brief Cahce --json  # exits 1
 
 The MCP door passes the `did you mean:` lines through in its error result, each written as the tool call,
 `brief <address>`.
+
+## 8. `tessr find`
+
+`tessr find <registry> [<word>…]` searches one Registry of the Judged tree and answers each passage it keeps inside its
+Entry (UG-4.5). It reads and never writes, and it never fetches. The MCP door's `find` takes the same query and
+answers the bytes `tessr find --json` prints (UGD-6.3.1).
+
+### 8.1. What is searched
+
+- A query reads one Registry, named by its key or its prefix. Any other first operand is refused `E-FIND-REGISTRY`,
+  and for a path the `next:` line names `grep`. `tessr find --plan` alone lists what every Registry declares.
+- A part is an addressed node of an Entry with text of its own: the Entry itself, at depth 0 with kind `entry`, then
+  each heading (`heading`) and each addressed list item (`item`) under it, one deeper a level. A table row is one part,
+  its Entry's.
+- A passage is a run of non-blank lines of one part, the lines of its child nodes left to them. A run over 4,000
+  characters is split at line ends.
+- An Entry the tree holds no text of has no part: row 0 counts it by its state, and no later row does.
+- The operands are read wherever they are typed, the first as the Registry and the others as words; a word that begins
+  with `-` goes after `--`.
+
+### 8.2. The four stages
+
+Each stage reads one layer the Registry declares, and each filter written prints one row of counts, in this order:
+
+| Stage | Reads | Filters |
+|---|---|---|
+| 0 | the Registry | none: every allocated number, counted by state |
+| 1 | the Registry form | `--n <ranges>`, `--title <pattern>` |
+| 2 | the Document form | `--section <selector>` (repeatable), `--heading <pattern>`, `--depth <ranges>`, `--kind <kind>` (repeatable) |
+| 3 | the Entry shape and the Ledger | `--where <predicate>` (repeatable, every one must hold) |
+| 4 | the content | the words, or `--regex <pattern>` |
+
+- A range list is `10..20,35,40..`: closed ranges, an end left out open. Anything else is refused `E-FIND-RANGE`.
+- `--section` takes what follows the id in the Address of a section (`2`, `decision`, `2.1`), or a declared section's
+  title, and keeps that section and every part under it. Repeated, it keeps the parts of any. In a Registry whose
+  headings are closed, a selector that names no declared section is refused `E-FIND-SECTION`, and the `next:` line
+  lists the declared sections.
+- `--heading` keeps the parts whose own title matches, `--depth` those at these depths, `--kind` those of these kinds.
+- In a Registry of table rows, a filter of stage 2 is refused `E-FIND-SECTION`: a row is one node.
+- The words keep the passages that hold every word; `--any` keeps those that hold one. A word is compared whatever its
+  case, and a word of several terms, typed in quotes, is held where its terms stand next to one another.
+  `--regex` keeps the passages a line of which matches, and is written without words.
+
+A filter removes hits and never adds one, and a row that keeps nothing is printed with its zeros.
+
+### 8.3. Predicates
+
+A predicate is `<name> <operator> <value>`, `<name>` alone (the field is written) or `!<name>` (it is not). The name
+is a field the Registry's Entry shape declares, written as declared, or one of the two names the Ledger gives every
+Registry, `state` and `superseded-by`.
+
+| The name's kind | Operators | Value |
+|---|---|---|
+| `enum` | `=`, `!=`, `in` | a declared value; for `in`, several separated by commas |
+| `date`, `granted` | `=`, `!=`, `<`, `<=`, `>`, `>=` | a calendar date, `2026-01-31` |
+| `addresses` | `cites` | an Address of a Registry the field may cite |
+| `text` | `~`, `!~`; `cites` when the field declares what it cites | a pattern; an Address |
+| `state` | `=`, `!=`, `in` | `active`, or a state `tessr resolve` prints |
+| `superseded-by` | `=`, `!=` | the Address of an Entry of the same Registry |
+
+- A name the Registry does not declare is refused `E-FIND-FIELD`, an operator its kind does not take `E-FIND-OP`, a
+  value it cannot hold `E-FIND-VALUE`, and any other writing `E-FIND-WHERE`. Each `next:` line lists what is declared.
+- A field an Entry does not write fails every comparison, and the row counts those Entries as `not written`. A value
+  that does not fit its kind fails too, counted as `off shape`.
+
+### 8.4. Patterns
+
+`--title`, `--heading`, `--regex` and the operators `~` and `!~` read one dialect, matched in time linear in the line:
+
+- literals; `.`; classes with ranges and negation, over ASCII; `^` and `$` at the ends of a line; `|`; groups `( )` and
+  `(?: )`; `?`, `*`, `+`, `{m}`, `{m,}` and `{m,n}`, each number at most 255;
+- `\d`, `\w`, `\s`, `\b` and their negations, over ASCII; `\n` and `\t`; a backslash before a punctuation sign.
+
+A pattern with no upper-case letter ignores ASCII case; one with an upper-case letter is exact. A back-reference, a
+look-around, a named group, an inline flag and a lazy or possessive quantifier are refused `E-FIND-PATTERN`, and so is
+a pattern whose expanded size passes 4,096.
+
+A query's patterns have one work budget: the bytes each would read, times its expanded size, sum to at most
+67,108,864. A query over it is refused `E-FIND-BUDGET` before any pattern is matched, and its `next:` line names the
+filters that narrow what the pattern reads.
+
+### 8.5. Order and bounds
+
+- With words, hits are ranked: first by how many of the query's words the passage holds, then by the passage's score,
+  then in Address order. `--order address` sorts them in Address order instead. Without words, the order is Address
+  order, and `--order rank` is refused `E-FIND-ORDER`.
+- In rank order an Entry enters at most 3 passages. The answer says how many were left out, and names the query that
+  reads them.
+- An answer holds 12 hits, 100 under `--list`; `--max-results` asks for 1 to 100.
+- A hit's text holds at most 1,500 bytes, cut to whole lines around its first matching line and marked `[…]`.
+- The hits' text holds at most 12,000 bytes in all; `--max-bytes` asks for 1,500 to 150,000.
+- `--offset <n>` reads on from a cut answer, at the same coordinate.
+
+Through the MCP door the door's own bounds hold as well (UGD-6.4): no more hits than its count, and the last hits are
+left out until the answer fits its bytes.
+
+### 8.6. The text output, line by line
+
+1. Under `--plan`, each Registry's line, then `declared:` and one line per layer with the filters it gives.
+2. The rows of the stages: `stage`, `filter`, then the counts of `entries`, `parts` and `passages`, and what the row
+   adds. Row 0 adds the Entries by state; row 3 `not written` and `off shape`; row 4 the count for any word and for
+   each word.
+3. One line per hit: its place, its Address, its kind, its depth, the Entry's state, `superseded by <address>` for a
+   retired Entry with a successor, each declared field as `<name>: <value>`, then its path and lines. Under it, the
+   text, indented four spaces. `--list` prints the line alone.
+4. For a cut answer, `hits <a> to <b> of <total>; --offset <n> reads on`.
+5. The Coordinate stamp.
+
+### 8.7. The `--json` output
+
+`{"registry": {"key", "prefix", "title"}, "stages", "total": {"entries", "parts", "passages"}, "hits", "bounds",
+"coordinate", "configuration", "ledger_digest"}`.
+
+- A stage is `{"stage", "filter", "entries", "parts", "passages"}` with what its row adds: `"by_state"` at stage 0,
+  `"not_written"` and `"off_shape"` at stage 3, `"any_word"` and `"per_word"` at stage 4.
+- A hit is `{"n", "address", "entry", "kind", "depth", "section", "state", "superseded_by", "fields", "path", "lines",
+  "matched", "text", "cut"}`. `n` is its place, counted from 1 across pages. `section` holds the titles from the Entry
+  down to the part. `fields` maps each declared field of kind `enum`, `date`, `granted` or `addresses`, and each
+  field a predicate names, to `{"value", "from", "default", "off_shape"}`: `value` is `null` where the Entry does not
+  write the field, and a value is read at the Entry itself, so `from` is `null` and `default` is `false`. `lines` is the
+  first and last line shown. `matched` holds the query's words the passage holds, and is there for a query with words or
+  a pattern. Under `--list`, `text` is `null`.
+- `"next"` is added when several words are asked for and no passage holds them all: the query to run with `--any`.
+- `bounds` is `{"max_results", "max_bytes", "truncated"}`. A page that is not the last adds the Truncation record
+  `{"field": "hits", "total", "offset", "returned", "next_offset"}`, and passages left out by the cap of 3 an Entry add
+  `{"field": "hits", "cap": "entry", "left_out", "next"}`.
+- Under `--plan`, the answer holds no `hits`, and adds `"kind"`, the Registry's row as `tessr find --plan` prints it,
+  and `"declared"`. Without a Registry, it is `{"registries": [...]}`, one such row per Registry.

@@ -869,6 +869,7 @@ HANDLERS: dict[tuple[str, str], Handler] = {
     ("POST", "/v1/list"): lambda engine, body, door, build: lambda: engine.service.list_entries(
         str(body.get("registry", "")), str(body.get("tree", "worktree")),
         0 if "bounds" in body else int(body.get("offset", 0))),
+    ("POST", "/v1/find"): lambda engine, body, door, build: lambda: engine.service.find(body),
     ("POST", "/v1/registry"): lambda engine, body, door, build: lambda: engine.service.registry_entries(
         str(body.get("registry", "")), str(body.get("tree", "worktree")),
         0 if "bounds" in body else int(body.get("offset", 0)), _refresh(engine, body, door)),
@@ -926,6 +927,7 @@ HANDLERS: dict[tuple[str, str], Handler] = {
     ("POST", "/v1/init"): lambda engine, body, door, build: (
         _agents(engine, body) if body.get("agents") else _init(engine, body)),
     CONVERGE: lambda engine, body, door, build: _converge(engine, body),
+    ("POST", "/v1/identity"): lambda engine, body, door, build: lambda: engine.service.identity(),
     ("POST", "/v1/fetch"): lambda engine, body, door, build: (
         (lambda: engine.service.fetch(True)) if body["plan"]
         else Then(lambda: engine.service.fetch(False, body.get("rebuild") is True), engine.service.fetch_scopes)),
