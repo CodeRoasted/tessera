@@ -76,17 +76,25 @@ from collections.abc import Callable, Iterable
 from ..config.declare import PREFIX as _PREFIX
 from ..foundation.errors import TesseraError, fail, literal, operand
 from ..foundation.gitio import END_OF_OPTIONS, Git, failed
-from ..foundation.wire import FETCHED_CLEARED_PREFIX, FETCHED_FLOOR_PREFIX, FETCHED_PREFIX, FETCHED_RESET_PREFIX
+from ..foundation.wire import (FETCHED_CLEARED_PREFIX, FETCHED_FLOOR_PREFIX, FETCHED_IDENTITY_PREFIX, FETCHED_PREFIX,
+                               FETCHED_RESET_PREFIX)
 
 REF_PREFIX = "refs/tessera/alloc/"
 RESET_PREFIX = "refs/tessera/reset/"
 FLOOR_PREFIX = "refs/tessera/floor/"
 CLEARED_REF = "refs/tessera/cleared"
 """The witness `tessr setup clear` leaves (ADR-13): the refs it deleted, and the horizon in force when it ran."""
+IDENTITY_REF = "refs/tessera/identity"
+"""The repository's fingerprint (ADR-30.2.1): a commit with no parent whose tree holds one file of random bytes, made
+once by `tessr system identity`; the commit's id is the fingerprint. No other command writes, moves or deletes it."""
+IDENTITY_FILE = "identity"
+"""The one file of the fingerprint commit's tree: 32 random bytes written as 64 hexadecimal digits, then a newline."""
+IDENTITY_MESSAGE = "Tessera identity\n"
 IDENTITY = b"Tessera <tessera@invalid> 0 +0000"
 _EPOCH = re.compile(r"[1-9][0-9]*")
 _GENERATION = re.compile(r"0|[1-9][0-9]*")
 _COMMIT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+_IDENTITY_TOKEN = re.compile(rb"[0-9a-f]{64}\n")
 ACTIVE = "active"
 RETIRED = "retired"
 RELEASED = "released"
@@ -133,10 +141,51 @@ def cleared_ref(remote: str) -> str:
     return f"{FETCHED_CLEARED_PREFIX}{remote}" if remote else CLEARED_REF
 
 
+def identity_ref(remote: str) -> str:
+    """Where this clone holds the repository's fingerprint: its view of `remote`'s, or `refs/tessera/identity` itself
+    in Local mode (`remote` empty)."""
+    return f"{FETCHED_IDENTITY_PREFIX}{remote}" if remote else IDENTITY_REF
+
+
+def identity_refspec(remote: str) -> str:
+    """The refspec that brings `remote`'s fingerprint into this clone's view of it (ADR-30.2.1): a pattern whose `*`
+    matches the empty tail, as the clear's witness's is (`fetch_refspecs`), so a remote that holds none fails no fetch
+    and a pruning fetch drops the view of one the remote no longer holds, as after its URL is set to a copy that
+    carries no ref of Tessera's."""
+    return f"+{IDENTITY_REF}*:{identity_ref(remote)}*"
+
+
 def fetch_argv(remote: str, branch: str) -> tuple[str, ...]:
     """The arguments of `tessr system fetch`'s one `git fetch` (ADR-2.2): `--prune`, `remote`, the default branch
-    `branch` into its remote-tracking ref, then the refspecs `tessr mint` fetches (`fetch_refspecs`), in that order."""
-    return ("fetch", "--prune", remote, f"+refs/heads/{branch}:refs/remotes/{remote}/{branch}", *fetch_refspecs(remote))
+    `branch` into its remote-tracking ref, the refspecs `tessr mint` fetches (`fetch_refspecs`), then the
+    fingerprint's (`identity_refspec`, ADR-30.2.1), in that order."""
+    return ("fetch", "--prune", remote, f"+refs/heads/{branch}:refs/remotes/{remote}/{branch}", *fetch_refspecs(remote),
+            identity_refspec(remote))
+
+
+def build_identity(git: Git, random: bytes) -> BuiltCommit:
+    """The fingerprint commit of `random`, 32 bytes of the system's randomness (ADR-30.2.1): no parent, a tree of the
+    one file `IDENTITY_FILE` holding them in hexadecimal, the Ledger's own author line. Its id is a function of
+    `random` alone, so no clock and no name of its maker enters it."""
+    return _build(git, {IDENTITY_FILE: random.hex().encode("ascii") + b"\n"}, (), IDENTITY_MESSAGE)
+
+
+def read_identity(git: Git, ref: str) -> str | None:
+    """The fingerprint the ref `ref` names, the id of its commit; None when the clone holds no such ref, or the ref
+    names no fingerprint commit: an object that is no commit, a commit with a parent, or a tree that is not the one
+    file `IDENTITY_FILE` of 64 hexadecimal digits. A ref written by hand to a commit of the history names no
+    repository, and is read as none."""
+    commit = git.refs(ref).get(ref)
+    if commit is None:
+        return None
+    held, tree, token = git.objects([commit, f"{commit}^{{tree}}", f"{commit}:{IDENTITY_FILE}"])
+    if held is None or held[1] != "commit" or tree is None or token is None or token[1] != "blob":
+        return None
+    if any(line.startswith(b"parent ") for line in held[2].partition(b"\n\n")[0].split(b"\n")):
+        return None
+    if _IDENTITY_TOKEN.fullmatch(token[2]) is None or tree[2] != _tree_bytes({IDENTITY_FILE: token[0]}):
+        return None
+    return commit
 
 
 def fetch_command(remote: str, branch: str) -> str:

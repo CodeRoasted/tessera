@@ -41,7 +41,8 @@ from .. import product_version
 from ..foundation.errors import TesseraError, fail, rendered, sent
 from ..foundation.lock import exclusive
 from ..foundation.runtime import BINARY, is_terminal
-from ..foundation.wire import BRIEF_LISTS, CLIENT_HEADER, DOOR_HEADER, MCP_DOOR, build_digest, canonical_json
+from ..foundation.wire import (BRIEF_LISTS, CLIENT_HEADER, DOOR_HEADER, FIND_KINDS, FIND_ORDERS, MCP_DOOR, build_digest,
+                               canonical_json)
 from .client import Below, Client, Located, chosen, clone_header, survey
 from . import doorlog
 from .doorlog import DoorLog, bare, quoted
@@ -83,7 +84,7 @@ NOTICE = ("tessr system mcp: the MCP door an agent starts. It is waiting for an 
 POINTER_FIRST = (
     "Call hint with the user's message first: it returns the declared addresses and names the message mentions, with "
     "titles, never content. Then call brief on the addresses you need, and read them before relying on them. Never "
-    "guess an id: cite only an address that hint, list or brief returned, or that resolve accepted. ")
+    "guess an id: cite only an address that hint, find, list or brief returned, or that resolve accepted. ")
 """The instructions' first sentences, the pointer-first habit (ADR-12.2), fixed text."""
 INSTRUCTIONS = (
     POINTER_FIRST
@@ -99,6 +100,8 @@ INSTRUCTIONS = (
     "check: the verdict on a tree, every refused citation and entry. "
     "list: every allocated number of one registry with its title, state, path and line. "
     "kinds: every declared registry and the address forms it serves. "
+    "find: search one registry by what it declares and by words, each hit in its entry with its address, state and "
+    "successor; call it first with plan true and no registry, and read the rest of its hits with offset. "
     "A refusal's did you mean line names addresses to ask for, by address and title: a suggestion is never an "
     "answer; call the tool again with the address you chose. "
     "Every answer is the engine's JSON, stamped with the coordinate it describes (the tree or commit it read). "
@@ -129,6 +132,27 @@ _TREE = {"type": "string", "minLength": 1,
 _ADDRESS = {"type": "string", "minLength": 1, "description": "a registry address, <PREFIX>-<n> or <PREFIX>-<n>.<section>"}
 _OFFSET = {"type": "integer", "minimum": 0,
            "description": "the position of the first list item to return; a truncation record's next_offset"}
+FIND_DESCRIPTION = (
+    "Search one registry a call, by what it declares; each hit is answered inside the entry that holds it. "
+    "A query is narrowed in four stages: the entries by number and title (n, title); their parts by section, heading, "
+    "depth and kind (section, heading, depth, kind); the parts by the value of a declared field, the state or the "
+    "successor (where); the passages by words, or one pattern (words, regex). "
+    "Call it first with plan true and no registry: the answer lists every registry with what it declares, which is "
+    "what the filters read. "
+    "A field, a value, an operator or a section the registry does not declare is refused, and the refusal names the "
+    "declared ones. "
+    "A hit carries its place, the address of the deepest node that holds its passage, that node's kind and depth, "
+    "its entry's state, successor and declared field values, the titles down to it, its file and lines, and its "
+    "text. "
+    "Code and files no registry declares are not searched: use grep for them.")
+"""The `find` tool's description (ADR-36.2.10): fixed text."""
+
+
+def _strings(description: str) -> dict[str, Any]:
+    """The schema of a property that takes an array of strings."""
+    return {"type": "array", "items": {"type": "string"}, "description": description}
+
+
 _ANNOTATIONS = {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}
 
 
@@ -141,7 +165,7 @@ def _tool(name: str, description: str, properties: dict[str, Any], required: lis
 HINT_DESCRIPTION = ("Call this first, with the user's message as text. It returns the declared addresses and names the "
                     "message mentions, each with its title and why it matched: pointers, never a document's text. Then "
                     "call brief on the addresses you need, and read them before relying on them. Never guess an id: cite "
-                    "only an address that hint, list or brief returned, or that resolve accepted.")
+                    "only an address that hint, find, list or brief returned, or that resolve accepted.")
 """`hint`'s description, which every MCP client shows its agent (ADR-12.2), fixed text."""
 
 TOOLS: list[dict[str, Any]] = [
@@ -183,11 +207,59 @@ TOOLS: list[dict[str, Any]] = [
            "tree": _TREE, "offset": _OFFSET}, ["registry"]),
     _tool("kinds", "Every declared registry: its prefix, title, lifetime, storage, counter, row counts by state and "
                    "the address forms it serves.", {}, []),
+    _tool("find", FIND_DESCRIPTION,
+          {"registry": {"type": "string", "minLength": 1,
+                        "description": "a declared registry, by its key or its prefix; none with plan lists every "
+                                       "registry"},
+           "n": {"type": "string", "minLength": 1,
+                 "description": "stage 1: the entries of these numbers, as ranges: 10..20,35,40.."},
+           "title": {"type": "string", "minLength": 1,
+                     "description": "stage 1: the entries whose title matches this pattern"},
+           "section": _strings("stage 2: a declared section's title, or what follows the id in the address of a "
+                               "node; that part and everything under it"),
+           "heading": {"type": "string", "minLength": 1,
+                       "description": "stage 2: the headings whose title matches this pattern, and everything under "
+                                      "them"},
+           "depth": {"type": "string", "minLength": 1,
+                     "description": "stage 2: the parts at these depths, the entry at 0, as ranges: 1..2"},
+           "kind": {**_strings("stage 2: the parts of these kinds"), "items": {"type": "string", "enum": list(FIND_KINDS)}},
+           "where": _strings("stage 3: predicates, each '<name> <operator> <value>', '<name>' (written) or '!<name>' "
+                             "(not written), on a declared field, state or superseded-by"),
+           "words": {"type": ["array", "string"], "items": {"type": "string"},
+                     "description": "stage 4: the words a passage holds, as an array of strings, or as one string "
+                                    "split on white space as a shell splits words"},
+           "regex": {"type": "string", "minLength": 1,
+                     "description": "stage 4, in place of words: a pattern one line of the passage matches"},
+           "any": {"type": "boolean", "description": "keep a passage that holds one of the words; default false"},
+           "plan": {"type": "boolean",
+                    "description": "answer what the registry declares and what each filter leaves, and no text; "
+                                   "default false"},
+           "list": {"type": "boolean", "description": "answer each hit without its text; default false"},
+           "order": {"type": "string", "enum": list(FIND_ORDERS),
+                     "description": "rank, the default with words, or address, the default otherwise"},
+           "tree": _TREE, "offset": _OFFSET,
+           "max_results": {"type": "integer", "minimum": 1,
+                           "description": "the hits of one answer: 12 by default, 100 with list, at most 100"}}, []),
 ]
 _BY_NAME = {tool["name"]: tool for tool in TOOLS}
 _TYPES = {"string": lambda value: isinstance(value, str),
           "integer": lambda value: isinstance(value, int) and not isinstance(value, bool),
-          "boolean": lambda value: isinstance(value, bool)}
+          "boolean": lambda value: isinstance(value, bool),
+          "array": lambda value: isinstance(value, list)}
+
+
+def _fits(rule: dict[str, Any], value: Any) -> bool:
+    """Whether `value` passes the schema `rule` of one property: one of its types, and for a string its least length
+    and its enum, for an integer its minimum, for an array the schema of its items."""
+    types = rule["type"] if isinstance(rule["type"], list) else [rule["type"]]
+    kind = next((name for name in types if _TYPES[name](value)), None)
+    if kind is None:
+        return False
+    if kind == "array":
+        return all(_fits(rule["items"], item) for item in value)
+    if kind == "string" and len(value) < rule.get("minLength", 0) or kind == "integer" and value < rule["minimum"]:
+        return False
+    return "enum" not in rule or value in rule["enum"]
 
 
 class ProtocolError(Exception):
@@ -209,10 +281,14 @@ class Refused(Exception):
 
 
 def _expected(rule: dict[str, Any]) -> str:
+    if isinstance(rule["type"], list):
+        return " or ".join(_expected({**rule, "type": name}) for name in rule["type"])
     if "enum" in rule:
         return f"one of {', '.join(rule['enum'])}"
+    if rule["type"] == "array":
+        return f"an array, each item {_expected(rule['items'])}" if "enum" in rule["items"] else "an array of strings"
     if rule["type"] == "string":
-        return "a non-empty string"
+        return "a non-empty string" if rule.get("minLength") else "a string"
     if rule["type"] == "integer":
         return f"an integer >= {rule['minimum']}"
     return "a boolean"
@@ -241,9 +317,7 @@ def _schema_failure(name: str, arguments: Any) -> TesseraError | None:
         return usage(missing[0], f"{_expected(properties[missing[0]])} (required)", "nothing")
     for prop, value in sorted(arguments.items()):
         rule = properties[prop]
-        if not _TYPES[rule["type"]](value) or (rule["type"] == "string" and len(value) < rule.get("minLength", 0)) \
-                or (rule["type"] == "integer" and value < rule["minimum"]) \
-                or ("enum" in rule and value not in rule["enum"]):
+        if not _fits(rule, value):
             return usage(prop, _expected(rule), canonical_json(value).decode("utf-8"))
     return _brief_failure(arguments) if name == "brief" else None
 
@@ -276,6 +350,8 @@ def _request(name: str, arguments: dict[str, Any], bounds: dict[str, int]) -> tu
         short = {"short": True} if arguments.get("short") else {}
         listed = {"list": arguments["list"], "offset": arguments.get("offset", 0)} if "list" in arguments else {}
         return "POST", "/v1/brief", {"term": arguments["address"], "tree": tree, "bounds": bounds, **short, **listed}
+    if name == "find":
+        return "POST", "/v1/find", {**arguments, "tree": tree, "bounds": bounds}
     offset = arguments.get("offset", 0)
     if name == "cites":
         return "POST", "/v1/cites", {"address": arguments["address"], "bounds": bounds, "offset": offset}

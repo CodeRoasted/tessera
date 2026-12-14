@@ -1,6 +1,6 @@
 # UGD-6 — The MCP door and the Prompt hint
 
-In depth for UG-6: what the MCP door prints and logs, the input and answer of each of its eight tools, how an answer is
+In depth for UG-6: what the MCP door prints and logs, the input and answer of each of its tools, how an answer is
 bounded and paged, the two protocol eras, the launch name, the rate limit, what the author of an agent host must know,
 and which words of a prompt the Prompt hint matches.
 
@@ -19,7 +19,7 @@ handshake revisions `2025-11-25` and `2025-06-18` beside it (section 6).
 - `initialize` advertises `tools` only: no resources, prompts, sampling, logging or completion. `serverInfo` is
   `{"name": "tessera", "version": <tessr version>}`.
 - `instructions` is a fixed text for a build. It begins by telling the agent to call `hint` with the user's message
-  first, then `brief` on the addresses it needs, and never to guess an id. It says what the eight tools answer, that every answer is stamped with
+  first, then `brief` on the addresses it needs, and never to guess an id. It says what the tools answer, that every answer is stamped with
   a coordinate, that a non-empty `bounds.truncated` means the answer is incomplete, and that a refusal's
   `did you mean:` suggestion is never an answer (UGD-4). Started in a folder above its clone, it gains a second
   paragraph naming the clone: `This session's folder is no Tessera clone: this door reads the one below it, widget,
@@ -143,13 +143,14 @@ each `tools/list` and `tools/call` it serves. It is off by default.
 The call log never holds an argument or an answer, and changes no byte of the door's output. A path the door cannot
 open is refused `E-MCP-LAUNCH`, located at `TESSR_MCP_CALL_LOG`, exit 1, nothing written.
 
-## 3. The eight tools
+## 3. The tools
 
 A typical path for an agent:
 
 1. `hint` the user's message: the declared addresses and names it mentions, with their titles.
 2. `brief` the name or Address the prompt gives: its text, what it cites and what cites it, in one call.
-3. With nothing to start from, `kinds` lists the registries, then `list` the entries of one.
+3. With nothing to start from, `kinds` lists the registries, then `list` the entries of one, or `find` the passages
+   of one that hold a word.
 4. `resolve` an Address before citing it: an Address that does not resolve is refused.
 5. `check` with `changed: true` verifies the agent's own edits.
 6. To create an Entry, the agent runs `tessr mint` in its shell, since the door is read-only (UG-6.1).
@@ -160,7 +161,7 @@ never to invent an id (UG-6.2).
 
 ### 3.1. What each tool takes
 
-`tools/list` lists eight tools in the order below. Each has a fixed description and a JSON Schema for its input,
+`tools/list` lists the tools in the order below. Each has a fixed description and a JSON Schema for its input,
 which refuses unknown properties. Each carries the annotations `readOnlyHint: true`, `destructiveHint: false`,
 `idempotentHint: true` and `openWorldHint: false`.
 
@@ -174,6 +175,7 @@ which refuses unknown properties. Each carries the annotations `readOnlyHint: tr
 | `check` | `tree` (default `"worktree"`); `changed` (boolean, default false); `offset` | `POST /v1/check` |
 | `list` | `registry` (required, a declared key); `tree`; `offset` | `POST /v1/list` |
 | `kinds` | none | `GET /v1/kinds` |
+| `find` | `registry` (a declared key or prefix); `n`, `title`, `heading`, `depth`, `regex` (strings); `section`, `kind`, `where` (arrays of strings); `words` (an array of strings, or one string split as a shell splits words); `any`, `plan`, `list` (booleans); `order` (`"rank"` or `"address"`); `tree`; `offset`; `max_results` (1 to 100) | `POST /v1/find`, the input as its body |
 
 - `cites` and `citers` judge the working tree, as the language server does.
 - `citers` lists the citations by Address and by name (UGD-12), as `brief` lists its citers. Each item carries
@@ -186,6 +188,8 @@ which refuses unknown properties. Each carries the annotations `readOnlyHint: tr
 - `hint` answers exactly as `tessr system hint --json` (section 8): at most 5 items, which bound it, with no
   `bounds` object. It has no deadline and prints no notice. A partial answer carries `"partial": true`, its
   `partial_reason` and the classes `missing` (section 8.4).
+- `find` takes what `tessr find` takes and answers the bytes `tessr find --json` prints (UGD-4.8). With `plan: true`
+  and no `registry`, it answers what every Registry declares.
 - Every request but `hint`'s carries the bounds the admission returned (UG-6.4).
 
 ### 3.2. What a call answers
@@ -268,6 +272,7 @@ The bounded fields of each endpoint, in their fill order:
 | `check` | `errors` |
 | `list` | `entries` |
 | `kinds` | none (one item per declared Registry) |
+| `find` | `hits`, cut first by the query's own bounds (UGD-4.8.5) |
 | `brief` | `cites`; the citers of `cited_by`, as one list in the brief's order (group by group); `coverage.equal_titles`; `node.text`, by line, except a table row's; `coverage.case_variants` |
 
 ### 4.2. The count

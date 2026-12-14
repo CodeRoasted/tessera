@@ -662,6 +662,7 @@ Built on 2026-11-18.
 - AC-419 — tessr brief of an error code, or of a word tessr explain defines and the repository does not declare, names tessr explain as its next line
 - AC-420 — check's skipped arms and reset's witnesses are printed by label and word, and ledger purge never calls a registry withdrawn
 - AC-440 — The User guide's examples and the output blocks it shows replay against the build
+- AC-586 — The guide names the schema this build reads by a placeholder the replay fills, and states no schema number of its own
 - AC-457 — Every Entry of the cases Registry has the shape tessr explain reads: numbered questions, each an answer of at most 80 words that ends with one to four links that resolve
 - AC-458 — Every command a case writes is a command of the build, with only options that command takes
 - AC-459 — tessr explain cases lists every question, tessr explain of a case's address prints that Entry or that question with its links as see: lines, and the short help names it

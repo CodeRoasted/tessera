@@ -106,14 +106,17 @@ def test_ac93_the_door_is_a_thin_client():
 
 
 def assert_the_tools(tools: list) -> None:
-    """The eight tools in ADR-12's order, `hint` first (AC-321), each read-only and its schema closed."""
+    """The nine tools built, in ADR-12's order: `hint` first (AC-321), `find` after `kinds`; each read-only and its
+    schema closed."""
     assert [tool["name"] for tool in tools] == ["hint", "resolve", "cites", "citers", "brief", "check", "list",
-                                                "kinds"], [tool["name"] for tool in tools]
+                                                "kinds", "find"], [tool["name"] for tool in tools]
     expected_properties = {"hint": ["text"], "resolve": ["address", "tree"], "cites": ["address", "offset"],
                            "citers": ["address", "offset"], "brief": ["address", "list", "offset", "short", "tree"],
-                           "check": ["changed", "offset", "tree"], "list": ["offset", "registry", "tree"], "kinds": []}
-    expected_required = {"hint": ["text"], "resolve": ["address"], "cites": ["address"], "citers": ["address"], "brief": ["address"],
-                         "check": [], "list": ["registry"], "kinds": []}
+                           "check": ["changed", "offset", "tree"], "list": ["offset", "registry", "tree"], "kinds": [],
+                           "find": ["any", "depth", "heading", "kind", "list", "max_results", "n", "offset", "order", "plan",
+                                    "regex", "registry", "section", "title", "tree", "where", "words"]}
+    expected_required = {"hint": ["text"], "resolve": ["address"], "cites": ["address"], "citers": ["address"],
+                         "brief": ["address"], "check": [], "list": ["registry"], "kinds": [], "find": []}
     for tool in tools:
         name, schema = tool["name"], tool["inputSchema"]
         assert tool["annotations"] == {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True,
@@ -1703,11 +1706,11 @@ quoted misspelling, a prefix no Registry declares, French, a code fence, more th
 HINT_DESCRIPTION = ("Call this first, with the user's message as text. It returns the declared addresses and names the "
                     "message mentions, each with its title and why it matched: pointers, never a document's text. Then "
                     "call brief on the addresses you need, and read them before relying on them. Never guess an id: cite "
-                    "only an address that hint, list or brief returned, or that resolve accepted.")
+                    "only an address that hint, find, list or brief returned, or that resolve accepted.")
 """`hint`'s description, byte for byte as ADR-12.2 fixes it (AC-322)."""
 HINT_LEAD = ("Call hint with the user's message first: it returns the declared addresses and names the message mentions, "
              "with titles, never content. Then call brief on the addresses you need, and read them before relying on "
-             "them. Never guess an id: cite only an address that hint, list or brief returned, or that resolve "
+             "them. Never guess an id: cite only an address that hint, find, list or brief returned, or that resolve "
              "accepted.")
 """The instructions' first sentences, byte for byte as ADR-12.2 fixes them (AC-322)."""
 HELD_BUILD = """import os as _os, sys as _sys, time as _time

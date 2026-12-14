@@ -3,10 +3,11 @@
 
 from __future__ import annotations
 
-MCP_ROWS = (("GET", "/v1/status"), ("GET", "/v1/kinds"), ("POST", "/v1/list"), ("POST", "/v1/validate"),
+MCP_ROWS = (("GET", "/v1/status"), ("GET", "/v1/kinds"), ("POST", "/v1/list"), ("POST", "/v1/find"),
+            ("POST", "/v1/validate"),
             ("POST", "/v1/resolve"), ("POST", "/v1/cites"), ("POST", "/v1/citers"), ("POST", "/v1/brief"),
             ("POST", "/v1/check"), ("POST", "/v1/hint"), ("GET", "/v1/door"), ("POST", "/v1/door/admit"))
-"""The MCP door's twelve rows, in AC-100's order, which is the table's: `POST /v1/hint` by AC-321."""
+"""The MCP door's thirteen rows, in AC-100's order, which is the table's: `POST /v1/hint` by AC-321."""
 HINT_ROWS = (("POST", "/v1/hint"), ("POST", "/v1/session"))
 """The hint door's two rows (AC-204 as amended, AC-560)."""
 UNSERVED = ("POST", "/v1/undeclared")

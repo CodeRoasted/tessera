@@ -23,24 +23,41 @@ every node at once, under the one Ledger view and the one stamp the caller read.
   refused; a foreign Citation of a scope the configuration does not declare holds `verdict` `null` and the code
   `check` locates at it, `E-CITE-SCOPE`. A local Citation's `verdict` is `null`.
 - **Names**: every global entry, its names as its declaring row writes them and the Ledger binds them to it.
+- **Scopes**: `scopes` gives each scope a listed Citation cites its coordinate, the fingerprint its last fetch
+  brought and its tip's own committer date; `declared_scopes` every scope the configuration declares, cited or not.
+  A verified foreign Citation carries `cited`, the digest of the node it was verified against (`cited_digest`), read
+  from the scope's store as a brief of it reads it at the fetched tip.
+- **Outside citers**: every node lists the citations of its exact Address that no Entry's document holds
+  (`outside_citers`), which `citations` cannot list, since their text is in no root.
+- **Fields**: every root lists the lines of its Registry's declared fields (`fields`), each read by the reader
+  `check` judges by (`shapes.read_fields`).
 
 Reads only: it writes no file, ref or Ledger, and never fetches."""
 
 from __future__ import annotations
 
+import bisect
 import codecs
+import hashlib
 from typing import Any
 
 from ..config.config import Registry
-from ..documents import destinations
+from ..config.config import DesiredState
+from ..documents import address as grammar, destinations, shapes
+from ..documents.forms import outline
 from ..documents.markdown import SourceLine, split_lines
+from ..documents.rows import TABLE
 from ..foundation.errors import Diagnostic, TesseraError
 from ..foundation.slug import slug
+from ..foundation.wire import canonical_json
 from ..registries import drafts
 from ..registries.entries import RETIRED, REMOVED, EntryState, places
+from ..registries.granted import committer_instant
 from ..registries.ledger import RELEASED
+from ..registries.names import NamesJudgement
 from . import brief as briefing, links as linking, resolution, scopes as foreign_scopes, suggestions
-from .citations import Citation, ForeignCitation, ForeignName, Link, NameCitation
+from .check import owner_keys
+from .citations import Citation, ForeignCitation, ForeignName, Link, NameCitation, scan_bytes, token_pattern
 
 FORMAT = 3
 """The second floor's format number (ADR-30.2.1): the graph answer's and the Knowledge base file's."""
@@ -71,6 +88,55 @@ def _column_bytes(raw: bytes, column: int) -> int:
                 return offset
             decoded += len(decoder.decode(raw[offset:offset + 1]))
         return len(raw)
+
+
+ACTIVE = "active"
+"""In a `cited` digest, the state of an Entry the Ledger records no end of (ADR-30.2.1)."""
+
+
+def _ledger_state(state: str) -> str:
+    """A node's state as its Ledger alone gives it: an end it records, or `ACTIVE`."""
+    return state if state in (RETIRED, RELEASED, REMOVED) else ACTIVE
+
+
+def cited_digest(names: list[str], node: dict[str, Any]) -> str:
+    """A foreign Citation's `cited` (ADR-30.2.1): the SHA-256 of the canonical JSON of `{"names", "state",
+    "superseded_by", "text"}` for the node it cites, `node` as its brief gives it (`brief.node_of`) and `names` the
+    names bound to it when it is a Global entry, else none. It reads the tree at the commit, never its history:
+    - `text` is the node's bytes in that tree, a section's when it is a section, and `null` when its document is not
+      in it: a text the brief read from history (`text_from`), or could not read past a shallow boundary;
+    - `superseded_by` is each hop of the brief's chain as its `address` and its `state`, `null` without a chain;
+    - every `state`, the node's and each hop's, is the Ledger's alone (`_ledger_state`): `retired`, `released` or
+      `removed`, and `active` for every other, which says where the Entry's file is found, `followed` and `pending`
+      by reading history.
+    The citing repository holds the scope's tip at depth 1 and the cited repository's export reads its whole history,
+    so a member read from history would differ between the two at one commit. A document still in the tree keeps its
+    text in the digest, retired or not. One function, so no second writer of the rule exists."""
+    chain = node.get("superseded_by")
+    return hashlib.sha256(canonical_json({
+        "names": names, "state": _ledger_state(node["state"]),
+        "superseded_by": ([{"address": hop["address"], "state": _ledger_state(hop["state"])} for hop in chain]
+                          if chain else None),
+        "text": None if node.get("text_from") is not None else node["text"]})).hexdigest()
+
+
+def bound_names(judgement: NamesJudgement, number: int) -> list[str]:
+    """The names of the Global entry `number`: those its declaring row writes, primary first, that the Ledger binds
+    to it and has not released; none when no row of the tree declares it."""
+    row = judgement.row_of(number)
+    if row is None:
+        return []
+    bindings = judgement.bindings()
+    return [declared.name for declared in row.names
+            if declared.name in bindings and bindings[declared.name].number == number
+            and bindings[declared.name].state != RELEASED]
+
+
+def declared_scopes(state: DesiredState) -> list[dict[str, Any]]:
+    """Every scope the configuration declares, cited or not, in the order of their bytes (ADR-30.2.1). Each is
+    judged: the configuration this build reads declares a scope by its `url` alone, and a scope so declared is fetched
+    and its Citations judged (ADR-33.2.3)."""
+    return [{"scope": scope, "judged": True} for scope in sorted(state.scopes, key=_by_bytes)]
 
 
 class _Offsets:
@@ -104,6 +170,11 @@ class _Offsets:
         """The served text's bytes `within`, decoded: a citation's span as written."""
         return self.served[within[0]:within[1]].decode("utf-8")
 
+    def line_end(self, line: int) -> int:
+        """The offset in the served text just after the last character of the file's `line` that is no blank."""
+        source = self.lines[line - 1]
+        return self.of(source.start + len(self.data[source.start:source.end].rstrip(b" \t\r")))
+
 
 Written = Citation | NameCitation | Link | ForeignCitation | ForeignName
 """A token `_written` lists: a local Citation, a link, or a foreign Citation of an Address or a name."""
@@ -126,6 +197,11 @@ class Knowledge:
                          for items in foreign.verdicts.values() for item in items}
         self.views = foreign.views
         self.cited: set[str] = set()
+        self._foreign_graphs: dict[str, briefing.Graph] = {}
+        self._digests: dict[tuple[str, str], str] = {}
+        self._outside: dict[str, list[dict[str, Any]]] | None = None
+        self._pattern = token_pattern(self.state.prefixes(), self.state.relaxed())
+        self._owners = owner_keys(self.state)
         self.place_of = places(graph.judgements)
         self.owner = briefing.registry_of(self.state)
         self._sources: dict[str, list[SourceLine]] = {}
@@ -158,8 +234,12 @@ class Knowledge:
                 emitted, cited = self._entry(registry, judgement.entries[number])
                 nodes.extend(emitted)
                 citations.extend(cited)
+        outside = self._outside_citers()
+        for node in nodes:
+            node["outside_citers"] = outside.get(node["address"], [])
         return {"project": self.state.project, "slugs": self.state.slugs, "scope": self.state.scope,
-                "scopes": self._scopes(), "nodes": nodes, "citations": citations, "names": self._names()}
+                "scopes": self._scopes(), "declared_scopes": declared_scopes(self.state), "nodes": nodes,
+                "citations": citations, "names": self._names()}
 
     def _entry(self, registry: Registry, entry: EntryState) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         """An Entry of a Directory or File registry: its root, then its sections when the tree shows its text; and
@@ -173,9 +253,11 @@ class Knowledge:
                 "resolve": self._resolve(address)}
         own = self._root_brief(node)
         if own is None or root is None:
+            node["fields"] = []
             return [node], []
         data = self.graph.document(registry, root.path)
         offsets = _Offsets(data, self._source(root.path, data), root.start, root.end)
+        node["fields"] = self._fields(registry, entry, root, spans, data, offsets)
         ended = entry.state in (RETIRED, REMOVED)
         nodes = [node]
         holding = [root]
@@ -200,8 +282,39 @@ class Knowledge:
         row = resolution.global_row(self.graph.tree, self.graph.names, number) if entry_state != RETIRED else None
         node = {"address": address, "registry": names.key, "kind": ROW, "parent": None,
                 "title": row["name"] if row else None, "state": entry_state, "path": row["path"] if row else None,
-                "line": row["line"] if row else None, "resolve": self._resolve(address)}
+                "line": row["line"] if row else None, "resolve": self._resolve(address), "fields": []}
         return node, self._root_brief(node)
+
+    def _fields(self, registry: Registry, entry: EntryState, root: briefing.Span, spans: list[briefing.Span],
+                data: bytes, offsets: _Offsets) -> list[dict[str, Any]]:
+        """A root's `fields` (ADR-30.2.1): one item for each line of a field its Registry's shape declares, in line
+        order, read by the reader `check` judges an Entry's fields by (`shapes.read_fields`, on the bytes and with the
+        facts C6 reads, `check.shape_findings`): `node` the deepest node holding the line, `value` the value read,
+        `within` its bytes inside the root's text, from its first character to its last, and `fits` whether C6 finds
+        nothing to refuse in it. None for a Registry that declares no field, or whose entries are table rows, which
+        C6 does not read."""
+        shape = registry.shape
+        if shape is None or not shape.fields or (registry.is_file and registry.rows.on == TABLE):
+            return []
+        piece = data[root.start:root.end] if registry.is_file else data
+        shift = root.line - 1 if registry.is_file else 0
+        head = self.graph.heads.get(registry.key)
+        granted = dict(head.granted).get(entry.row.number) if head is not None else None
+        cited = tuple((citation.line, citation.start, citation.end, citation.address)
+                      for citation in scan_bytes(root.path, piece, self._pattern))
+        facts = shapes.EntryFacts(entry.entry_id, registry.key, granted, cited, self._owners)
+        out = []
+        for line, fits in shapes.read_fields(shape, outline(piece, registry.form, row=registry.is_file), facts):
+            first, last = line.first + shift, line.last + shift
+            if line.block:
+                within = ([offsets.at(first, 0), offsets.line_end(last)] if first <= last
+                          else [offsets.line_end(line.line + shift)] * 2)
+            else:
+                within = [offsets.at(first, line.start),
+                          offsets.at(first, line.end) if first == last else offsets.line_end(last)]
+            out.append({"node": self._holder(root.address, spans, line.line + shift), "name": line.name,
+                        "value": line.value, "within": within, "fits": fits})
+        return out
 
     # -- the answers each field is taken from ------------------------------------------------------------------------
 
@@ -283,17 +396,8 @@ class Knowledge:
         if self.state.names is None:
             return []
         judgement = self.graph.names
-        bindings = judgement.bindings()
-        out = []
-        for number in sorted(judgement.entries):
-            row = judgement.row_of(number)
-            names = [] if row is None else [
-                declared.name for declared in row.names
-                if declared.name in bindings and bindings[declared.name].number == number
-                and bindings[declared.name].state != RELEASED]
-            out.append({"address": self.state.names.entry_id(number), "state": judgement.entries[number],
-                        "names": names})
-        return out
+        return [{"address": self.state.names.entry_id(number), "state": judgement.entries[number],
+                 "names": bound_names(judgement, number)} for number in sorted(judgement.entries)]
 
     # -- citations -----------------------------------------------------------------------------------------------
 
@@ -325,9 +429,12 @@ class Knowledge:
                     "kind": kind, "within": within,
                     "span": offsets.text(within),
                     "range": _range(written.line, written.start, end_line, end)}
+            item["cited"] = None
             if isinstance(written, (ForeignCitation, ForeignName)):
                 to, item["scope"], item["verdict"], item["code"] = self._foreign(written)
                 item["outside_policy"] = False
+                if item["verdict"] == foreign_scopes.VERIFIED:
+                    item["cited"] = self._cited(item["scope"], to)
             else:
                 if kind == LINK:
                     target = self.graph.link_target(written)
@@ -393,15 +500,68 @@ class Knowledge:
         number = view.names().bindings()[written.name].number
         return view.state.names.entry_id(number), scope, judged.verdict, None
 
+    def _cited(self, scope: str, address: str) -> str:
+        """`cited` of a verified Citation of `address` in `scope` (`cited_digest`): the node read from the scope's
+        store at its fetched tip as its brief reads it (`brief.node_of` over `scopes.foreign_graph`), the names bound
+        to it there when it is a Global entry. Computed once per node cited."""
+        slot = (scope, address)
+        if slot not in self._digests:
+            view = self.views[scope]
+            if scope not in self._foreign_graphs:
+                self._foreign_graphs[scope] = foreign_scopes.foreign_graph(view)
+            graph = self._foreign_graphs[scope]
+            node = briefing.node_of(graph, address)[0]
+            names = (bound_names(graph.names, grammar.parse(address).number)
+                     if graph.is_global(address) else [])
+            self._digests[slot] = cited_digest(names, node)
+        return self._digests[slot]
+
     def _scopes(self) -> dict[str, dict[str, str | None]]:
         """Each declared foreign scope a listed Citation cites, with the coordinate `check` read it at (ADR-33.2.4):
-        its tip and Ledger digest, both `null` for a scope never fetched; a scope only Citations in history cite,
-        which `check` does not read, at its store's coordinate (`scopes.opened`)."""
+        its tip and Ledger digest, the fingerprint its last fetch brought (`Foreign.identity`) and its tip's own
+        committer date, read in its store; every one `null` for a scope never fetched, the fingerprint alone for a
+        fetch that brought none (ADR-30.2.1). A scope only Citations in history cite, which `check` does not read,
+        at its store's coordinate (`scopes.opened`)."""
         out = {}
         for scope in self.cited:
             view = (self.views[scope] if scope in self.views
                     else foreign_scopes.opened(self.graph.git, self.graph.index, scope))
-            out[scope] = view.to_json() if view is not None else {"tip": None, "ledgers": None}
+            out[scope] = ({**view.to_json(), "identity": view.identity,
+                           "committed": committer_instant(view.git, view.tip)} if view is not None
+                          else {"tip": None, "ledgers": None, "identity": None, "committed": None})
+        return out
+
+    def _outside_citers(self) -> dict[str, list[dict[str, Any]]]:
+        """Each node's `outside_citers` by its Address (ADR-30.2.1): the citations and link edges of that exact
+        Address that no node holds (`Graph.citer`), so that no root's text holds them and `citations` lists none of
+        them, each as a brief lists such a citer, less the citing node it has none of (`brief.citers_of`): its
+        `path`, `line`, `kind`, `outside_policy`, `history`, and a name's `span`, one item for a line that cites it
+        several times, in the brief's order. A line no root's span holds is held by no node: every node lies inside
+        its root, so each file's root spans, read once, answer it for every citation of the file."""
+        graph = self.graph
+        roots: dict[str, list[tuple[int, int]]] = {}
+        out: dict[str, list[dict[str, Any]]] = {}
+        for address, citations in graph.citers.items():
+            registry = None if graph.is_global(address) else self._registry(address)
+            items: dict[tuple, dict[str, Any]] = {}
+            for citation in citations:
+                if citation.path not in roots:
+                    roots[citation.path] = sorted(
+                        (spans[0].line, spans[0].last_line) for held in graph.by_path.get(citation.path, [])
+                        if (spans := graph.spans(*held)) and spans[0].path == citation.path)
+                held = roots[citation.path]
+                at = bisect.bisect_right(held, (citation.line, float("inf"))) - 1
+                if at >= 0 and held[at][0] <= citation.line <= held[at][1]:
+                    continue
+                historic = self.state.in_history(citation.path)
+                item = {"path": citation.path, "line": citation.line, "kind": citation.kind,
+                        "outside_policy": briefing.outside_policy(graph, registry, citation, self.place_of, historic),
+                        "history": historic}
+                if isinstance(citation, NameCitation):
+                    item["span"] = citation.span
+                items[(_by_bytes(citation.path), citation.line, citation.kind, item.get("span", ""))] = item
+            if items:
+                out[address] = [items[slot] for slot in sorted(items)]
         return out
 
     def _holder(self, root: str, spans: list[briefing.Span], line: int) -> str:

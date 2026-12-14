@@ -212,7 +212,7 @@ names. `tessr system fetch` and `tessr sync` wait for the lock.
 
 ### 6.3. What a door may call
 
-A door calls only read rows, those its column names: the MCP door's twelve endpoints (UG-6.4), and the Prompt hint's
+A door calls only read rows, those its column names: the MCP door's thirteen endpoints (UG-6.4), and the Prompt hint's
 `POST /v1/hint` and `POST /v1/session`.
 
 A request carrying a door's header to any other method and path is refused before it is queued, `E-MCP-READONLY` or
@@ -314,8 +314,8 @@ Desired state is the configuration as the Default branch commits it (UG-15.1).
 - An operation that read none, such as an `init` before any configuration, is stamped with the coordinate located when
   it is answered, `null` when none is. So is a refusal.
 - `GET /v1/engine`, answered from the engine's memory, carries `null`.
-- `check`, `brief`, `cites`, `hint`, `fix`, `list`, `registry` and, through the MCP door, `citers` carry the Coordinate
-  stamp of the tree they read instead, an object that names the tree (UGD-7.2).
+- `check`, `brief`, `cites`, `hint`, `fix`, `list`, `find`, `registry` and, through the MCP door, `citers` carry the
+  Coordinate stamp of the tree they read instead, an object that names the tree (UGD-7.2).
 
 An error is `{"error": {"code", "location", "message", "expected", "found", "next"}}` (UG-20.1).
 
@@ -326,6 +326,7 @@ Sections 13 to 15 give each endpoint's request and answer.
 | `GET /v1/status` | read | MCP | `tessr status` |
 | `GET /v1/kinds` | read | MCP | the MCP door's `kinds` |
 | `POST /v1/list` | read | MCP | the MCP door's `list` |
+| `POST /v1/find` | read | MCP | `tessr find`, the MCP door's `find` |
 | `POST /v1/registry` | read | | `tessr status <registry> [--tree …] [--offset n] [--verbose]` |
 | `POST /v1/validate` | read | MCP | `tessr setup validate [--worktree]` |
 | `POST /v1/resolve` | read | MCP | `tessr resolve` |
@@ -365,6 +366,7 @@ Sections 13 to 15 give each endpoint's request and answer.
 | `POST /v1/init` | effect | | `tessr init`, `tessr setup agents` |
 | `POST /v1/converge` | effect | | `tessr setup converge [--plan]` |
 | `POST /v1/relink` | effect | | `tessr relink` |
+| `POST /v1/identity` | effect | | `tessr system identity` |
 | `POST /v1/index` | effect | | `tessr system index rebuild` |
 | `POST /v1/hooks` | effect | | `tessr setup hooks` |
 | `POST /v1/draft` | effect | | `tessr draft start` |
@@ -405,8 +407,13 @@ The request has no body. The answer holds:
 The request is `{"bounds"?}` or has no body. The answer is `{"registries": [...], "configuration"}`.
 
 `registries` holds every declared Registry in key order: `{"registry", "prefix", "title", "lifetime", "storage", "path",
-"counter", "counts": {"active", "retired", "released", "removed"}, "forms"}`. The counter and the counts are read from
-its Ledger as last fetched, and `counter` is `null` without one.
+"counter", "counts": {"active", "retired", "released", "removed"}, "forms", "declared"}`. The counter and the counts
+are read from its Ledger as last fetched, and `counter` is `null` without one.
+
+`declared` holds what the Registry declares: `{"file_name", "rows", "headings", "sections", "fields", "cite_policy"}`.
+`file_name` is its file-name template, `null` for a Registry whose entries are rows; `rows` is then its Row form, as
+the configuration declares it. `headings`, `sections` (`{"label", "title", "required"}`) and `fields` (`{"name",
+"value", "values", "cites", "required"}`) are its shape's, with the defaults where it declares none.
 
 `forms` names the Address forms (UG-8) the Registry serves: `{"form": "id"}`, then `{"form": "default"}` or one
 `{"form": "label", "on", "shape", "syntax", "at", "scope", "required"}` per declared label rule. A table row serves the
@@ -414,7 +421,8 @@ id alone.
 
 The Global registry comes last, when one is declared (UG-12.1). Its item holds its key, prefix and title, `"lifetime":
 "durable"`, `"storage": "global"`, `path` its declaring files joined by `, `, its counter and counts from its Ledger as
-last fetched, `"forms": [{"form": "id"}]` (a declaring row holds no Address inside it), and `"global": true`.
+last fetched, `"forms": [{"form": "id"}]` (a declaring row holds no Address inside it), and `"global": true`. Its
+`declared.rows` is `{"on": "table", "column", "aliases"}`.
 
 ### 13.3. `POST /v1/list`
 
@@ -524,9 +532,9 @@ Section 16 gives the answer.
 
 The request is `{"tree"}`. No door may call it.
 
-The answer is `{"format", "coordinate", "configuration", "ledger_digest", "fetched", "engine_version", "scope",
-"scopes", "project", "slugs", "kinds", "nodes", "citations", "names"}`: one Judged tree's Knowledge graph under one
-Ledger view and one stamp. Its `format` is 3. Every node has the fields `list`, `resolve` and `brief` give it, a Global
+The answer is `{"format", "coordinate", "committed", "configuration", "ledger_digest", "fetched", "engine_version",
+"verdict", "identity", "scope", "scopes", "declared_scopes", "project", "slugs", "kinds", "nodes", "citations",
+"names"}`: one Judged tree's Knowledge graph under one Ledger view and one stamp. Its `format` is 3. Every node has the fields `list`, `resolve` and `brief` give it, a Global
 entry's case variants aside, and every Citation and link has its place. `fetched` is always `null`, since it
 never fetches.
 
@@ -534,15 +542,39 @@ never fetches.
   Registry that declares `check_links = false`, whose `code` is then `null`. A link `links.untracked` leaves unjudged is
   not listed.
 
+- `committed` is the committer date of the commit read, in UTC, as `YYYY-MM-DDTHH:MM:SSZ`. It is `null` for
+  `worktree` and `staged`. No clock of the machine that answers enters the answer.
+- `verdict` is `{"exit", "findings"}`: the exit status `tessr check --tree <tree>` gives that tree under the same
+  Ledger view, and the number of its findings.
+- `identity` is the repository's fingerprint as this clone last fetched it (section 15.10), `null` without one.
+- Each item of `kinds` is the item `kinds` answers (section 13.2), with `ledger`, the commit id of its Ledger's head
+  in the answer's Ledger view.
+- Each root node carries `fields`: `[{"node", "name", "value", "within", "fits"}]`, one item for each line of a field
+  its Registry's shape declares. `node` is the Address of the node that holds the line, `value` the value `check`
+  reads, `within` its bytes inside the root's text, and `fits` whether `check` refuses nothing in it.
+- Each node carries `outside_citers`: the citations and links of its Address that no node's text holds, such as one
+  in a file outside every Registry. Each is listed as `brief` lists it among the citers: `{"path", "line", "kind",
+  "outside_policy", "history"}`, and `span` for a name.
 - `scope` is the repository's own, `project.scope`, `null` where it declares none.
 - Every Citation carries the `scope` its target belongs to, and `verdict`. A Citation of a scope the configuration
   declares under `[scopes]` carries the verdict `check` gives it, `verified`, `refused` or `unverified`. A Citation
   `check` gives no verdict, of this repository, of an undeclared scope (`code` `E-CITE-SCOPE`) or in history, has
   `verdict` `null`.
+- A verified Citation carries `cited`: the SHA-256 of the canonical JSON of `{"names", "state", "superseded_by",
+  "text"}` for the node it cites, read in the tree of the scope's fetched tip and never in its history. `text` is
+  the node's bytes in that tree, `null` where its document is not in it. `superseded_by` holds the `address` and
+  `state` of each successor, and is `null` without one. Every `state` in it is the Ledger's alone: `retired`,
+  `released` or `removed`, and `active` for every other. `names` holds the names bound to a Global entry, and is empty
+  for any other node. Every other Citation's `cited` is `null`.
 - `scopes` holds each declared scope such a Citation cites, with its `tip` and `ledgers` as `check --json` gives them,
-  both `null` for a scope never fetched.
+  `identity`, the fingerprint its last fetch brought, and `committed`, the committer date of its `tip`. All four are
+  `null` for a scope never fetched, and `identity` alone for a scope that has no fingerprint.
+- `declared_scopes` lists every scope the configuration declares, cited or not, as `{"scope", "judged"}`, in the order
+  of the scopes' bytes.
 
-A tree whose judgement `check` stops before arm C4 is refused with the findings `check` gives.
+A tree whose judgement `check` stops before arm C4 is refused with the findings `check` gives. A shallow clone is
+refused `E-CHECK-SHALLOW`, wherever it was cut: past a shallow boundary, two clones of one commit would answer two
+graphs.
 
 The text output is one line of counts, `format 3: <n> nodes, <n> citations, <n> names`, then the stamp.
 
@@ -623,6 +655,19 @@ The request has no body, and no door may call it. The answer comes from the engi
 - `started` is in the time format of the log's lines (UG-21.3).
 - `up_seconds` is in whole seconds.
 - `idle_seconds` is the idle period the engine read at start.
+
+### 13.20. `POST /v1/find`
+
+The request is `{"registry"?, "n"?, "title"?, "section"?, "heading"?, "depth"?, "kind"?, "where"?, "words"?, "regex"?,
+"any"?, "plan"?, "list"?, "order"?, "tree"?, "offset"?, "max_results"?, "max_bytes"?, "bounds"?}`: what `tessr find`
+takes, each option under its name (UGD-4.8). `section`, `kind` and `where` are arrays of strings, and `words` an array
+of strings or one string, split as a shell splits words.
+
+The answer is UGD-4.8.7's. `bounds`, a door's, hold over the query's own: no more hits than its `max_results`, and the
+last hits left out until the answer fits its `max_bytes`. An answer that still passes them is `E-MCP-BOUND`.
+
+The query is read against the configuration before any Ledger or document is, so a refusal reads nothing else. It
+never fetches.
 
 ## 14. The plan endpoints
 
@@ -824,6 +869,22 @@ The request is `{"door": "mcp", "state": "open" | "closed"}`. The answer is the 
 
 The request is `{}`. The answer is `{}` after the queue drains. The engine accepts it with the `Host` and the key's
 proof, whatever the client's API or build.
+
+### 15.10. `POST /v1/identity`
+
+The request is `{}`. The answer is `{"identity", "created"}`: the repository's fingerprint, and whether this request
+created it.
+
+The fingerprint is the id of a commit with no parent, whose tree holds one file of 32 random bytes written in
+hexadecimal. It lives at `refs/tessera/identity` on the remote, or in the clone in Local mode. The first request
+creates it, and a request that loses the race to create it answers the one the remote holds. `tessr system fetch`
+and `tessr sync` fetch it with the ledgers, to `refs/tessera/fetched-identity/<remote>`, and a Scope's fetch brings
+the Scope's own. No other command writes, moves or deletes the ref: a Ledger reset, a purge and `tessr setup clear`
+keep it.
+
+While you draft, the request creates none: it is refused `E-DRAFT-SHARED` where the repository has none, and answers
+the fingerprint where it has one. A ref that names anything but such a commit is refused `E-ALLOC-REMOTE` and left as
+it is.
 
 ## 16. `/v1/check`: further fields, and the answer
 

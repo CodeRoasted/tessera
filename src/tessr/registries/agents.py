@@ -108,7 +108,7 @@ PLUGIN_SKILL = (
     "With the `tessera` tools present, call `hint` first, with the user's message as `text`: it returns the declared "
     "addresses and names the message mentions, each with its title, never a document's text. Then call `brief` on the "
     "addresses it returns. In a shell, `tessr brief` and `tessr resolve` below do the same. Never invent an id: cite "
-    "only an address that `hint`, `list` or `brief` returned, or that `resolve` accepted.\n"
+    "only an address that `hint`, `find`, `list` or `brief` returned, or that `resolve` accepted.\n"
     "\n"
     "- Ask for the short brief first: the MCP door's `brief` tool with `short` true, or `tessr brief <name or address> "
     "--short` in a shell. It gives a map: a document's outline, each addressed heading with its lines and size, or "

@@ -822,7 +822,7 @@ def test_ac548_the_lookup_skill_says_a_brief_is_where_to_read(world):
 LOOKUP_HINT = ("With the `tessera` tools present, call `hint` first, with the user's message as `text`: it returns the "
                "declared addresses and names the message mentions, each with its title, never a document's text. Then "
                "call `brief` on the addresses it returns. In a shell, `tessr brief` and `tessr resolve` below do the "
-               "same. Never invent an id: cite only an address that `hint`, `list` or `brief` returned, or that "
+               "same. Never invent an id: cite only an address that `hint`, `find`, `list` or `brief` returned, or that "
                "`resolve` accepted.")
 """The skill's paragraph before its list, as `tessr setup agents` writes it (AC-322)."""
 

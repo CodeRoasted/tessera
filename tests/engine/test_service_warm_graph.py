@@ -1442,7 +1442,7 @@ SCOPE_FENCED_GIT: dict[str, set[tuple[str, ...]]] = {
         ("config", "--list", "-z"),
         ("for-each-ref",),
         ("for-each-ref", "--format=%(refname) %(objectname)", "refs/tessera/alloc/", "refs/tessera/reset/",
-         "refs/tessera/floor/", "refs/tessera/tip"),
+         "refs/tessera/floor/", "refs/tessera/tip", "refs/tessera/identity"),
         *(("ls-tree", "-r", "-z", "--full-tree", "<oid>", "--", path) for path in ("docs/adr", "docs/design-notes")),
     },
 }
