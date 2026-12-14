@@ -487,13 +487,19 @@ of the mint retry budget the engine was started with and 15 s, 90 s at the defau
 - **A judgement that derives records is progress too** (decided on 2026-12-14; not built; AC-587). A
   request that writes Derived-index records it did not hold receives `102 Processing` each time it has written at
   least one since the last, at most every 10 s, and each resets the client's wait. A record is an outcome: its key is
-  the content it was derived from, and it is written once. A cold judgement grows with the tracked text it reads and
+  the content it was derived from, and only the first write of a key counts. A record written again under a key the
+  index holds, as a history walk's is, counts no more (amended on 2026-12-14). A cold judgement grows with the tracked
+  text it reads and
   parses, and section 2 gives it no budget, so a silence bound alone would have made 90 s a ceiling on a
   repository's size. Every job of a host is a fresh clone, and a repository's first command after a clone is cold.
   - **Why it ends.** A repository at one coordinate yields a finite number of distinct records, so no engine keeps a
     client waiting without end on this signal. A deadlock, an I/O that blocks, or a loop that derives again what it
     already holds writes no new record and sends nothing, so the bound fires as before. A view that writes no record
     sends none.
+  - **A request waiting behind it receives it too** (amended on 2026-12-14; decided, not built). A request waiting
+    behind such an operation, on the serial queue or for its turn as a read, receives that operation's interim
+    answers, at most every 10 s, as a request behind a Ledger write that retries does. Otherwise a mint queued behind
+    a cold validation fails `E-ENGINE-LOST` while the operation ahead of it progresses.
   - **What the bound then covers.** Its value and its formula stand. It bounds the longest silence of a judgement
     that is not hung: the derivation of one record, or a stretch of the judgement that derives none. It also bounds
     the wait behind it, as above.
