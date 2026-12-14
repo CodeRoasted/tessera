@@ -874,3 +874,4 @@ client's build, its own and the package's. `shutdown` is served as before.
 - AC-564 — No body a peer sends is answered E-ENGINE-INTERNAL: every declared field of every endpoint, sent with every other JSON type, is refused as a caller's mistake
 - AC-565 — A field the endpoint does not declare is refused, null is an optional field left out, and an integer is neither a boolean nor a fraction
 - AC-566 — Each endpoint's request line in the engine protocol's chapter agrees with its declared body fields, both ways
+- AC-587 — A judgement that derives records tells its client, and one that derives none is lost at the bound
