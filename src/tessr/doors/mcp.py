@@ -263,10 +263,11 @@ def _brief_failure(arguments: dict[str, Any]) -> TesseraError | None:
 
 def _request(name: str, arguments: dict[str, Any], bounds: dict[str, int]) -> tuple[str, str, dict[str, Any]]:
     """The one engine request a tool call maps to: its method, path and body, with the admission's bounds; `hint`'s,
-    the Prompt hint's own request, bounded by the hint's own items (ADR-12.2)."""
+    the text alone, bounded by the hint's own items (ADR-12.2): the engine reads its source's own tree, a clone's
+    working tree, and an imported knowledge base's only one, which refuses a `tree` (ADR-30.2.6)."""
     tree = arguments.get("tree", "worktree")
     if name == "hint":
-        return "POST", "/v1/hint", {"text": arguments["text"], "tree": "worktree"}
+        return "POST", "/v1/hint", {"text": arguments["text"]}
     if name == "kinds":
         return "GET", "/v1/kinds", {"bounds": bounds}
     if name == "resolve":

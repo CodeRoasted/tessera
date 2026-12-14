@@ -49,7 +49,7 @@ def engine_body(name: str, arguments: dict, bounds: dict) -> dict:
     """The request the door maps a tool call to, written here independently of the door."""
     tree = arguments.get("tree", "worktree")
     offset = arguments.get("offset", 0)
-    return {"hint": {"text": arguments.get("text"), "tree": "worktree"},
+    return {"hint": {"text": arguments.get("text")},
             "resolve": {"address": arguments.get("address"), "tree": tree, "bounds": bounds},
             "cites": {"address": arguments.get("address"), "bounds": bounds, "offset": offset},
             "citers": {"address": arguments.get("address"), "units": "utf-32", "bounds": bounds, "offset": offset},
