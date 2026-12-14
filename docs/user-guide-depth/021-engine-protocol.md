@@ -410,10 +410,11 @@ The request is `{"bounds"?}` or has no body. The answer is `{"registries": [...]
 "counter", "counts": {"active", "retired", "released", "removed"}, "forms", "declared"}`. The counter and the counts
 are read from its Ledger as last fetched, and `counter` is `null` without one.
 
-`declared` holds what the Registry declares: `{"file_name", "rows", "headings", "sections", "fields", "cite_policy"}`.
-`file_name` is its file-name template, `null` for a Registry whose entries are rows; `rows` is then its Row form, as
-the configuration declares it. `headings`, `sections` (`{"label", "title", "required"}`) and `fields` (`{"name",
-"value", "values", "cites", "required"}`) are its shape's, with the defaults where it declares none.
+`declared` holds what the Registry declares: `{"file_name", "rows", "headings", "sections", "fields", "cite_policy",
+"former"}`. `file_name` is its file-name template, `null` for a Registry whose entries are rows; `rows` is then its Row
+form, as the configuration declares it. `headings`, `sections` (`{"label", "title", "required"}`) and `fields`
+(`{"name", "value", "values", "cites", "required"}`) are its shape's, with the defaults where it declares none.
+`former` lists the prefixes the Registry had before its current one, in byte order, `[]` when it never changed.
 
 `forms` names the Address forms (UG-8) the Registry serves: `{"form": "id"}`, then `{"form": "default"}` or one
 `{"form": "label", "on", "shape", "syntax", "at", "scope", "required"}` per declared label rule. A table row serves the

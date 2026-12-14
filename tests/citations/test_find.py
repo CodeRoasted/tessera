@@ -334,7 +334,7 @@ def test_ac499_a_plan_holds_the_declarations_and_no_text(world):
                      {"label": "2", "title": "Decision", "required": True}],
         "fields": [{"name": "Status", "value": "enum", "values": ["proposed", "accepted", "superseded"], "cites": [],
                     "required": False}],
-        "cite_policy": "relaxed"}
+        "cite_policy": "relaxed", "former": []}
     lines = [line.strip() for text in documents().values() for line in text.splitlines() if len(line.strip()) > 12]
     assert not [line for line in lines if line in result.out], "the bytes of a plan hold no line of a document's text"
     text = world.tessr(repo, "find", "adr", "--plan")

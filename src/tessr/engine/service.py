@@ -1387,10 +1387,13 @@ def _declared(registry: Registry | GlobalRegistry) -> dict[str, Any]:
     `sections`, each with its `label`, `title` and `required`, and its `fields`, each with its `name`, `value`,
     `values`, `cites` and `required`, an undeclared shape reading as the open one with none of either; and
     `cite_policy`, the one key of its declaration the Citation grammar reads that this build declares (ADR-4.2), as
-    declared or its default."""
+    declared or its default; and `former`, its former prefixes (ADR-1.2) in byte order, which a reader of an exported
+    file rewrites a span by as the clone does (ADR-30.2.6)."""
+    former = sorted(registry.former, key=lambda prefix: prefix.encode("utf-8"))
     if isinstance(registry, GlobalRegistry):
         return {"file_name": None, "rows": {"on": rowform.TABLE, "column": registry.column, "aliases": registry.aliases},
-                "headings": HEADINGS_OPEN, "sections": [], "fields": [], "cite_policy": registry.cite_policy}
+                "headings": HEADINGS_OPEN, "sections": [], "fields": [], "cite_policy": registry.cite_policy,
+                "former": former}
     rows, shape = registry.rows, registry.shape
     return {"file_name": None if registry.is_file else registry.template.source,
             "rows": None if rows is None else {"on": rows.on, "level": rows.level, "syntax": rows.syntax,
@@ -1402,7 +1405,7 @@ def _declared(registry: Registry | GlobalRegistry) -> dict[str, Any]:
             "fields": [{"name": rule.name, "value": rule.value, "values": list(rule.values),
                         "cites": list(rule.cites), "required": rule.required}
                        for rule in (shape.fields if shape is not None else ())],
-            "cite_policy": registry.cite_policy}
+            "cite_policy": registry.cite_policy, "former": former}
 
 
 def _declarations(state: DesiredState) -> list[dict[str, Any]]:

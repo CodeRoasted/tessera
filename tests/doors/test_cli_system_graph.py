@@ -592,14 +592,14 @@ def test_the_graph_carries_what_each_registry_declares_and_each_roots_field_valu
         "fields": [{"name": "Status", "value": "enum", "values": ["accepted", "draft"], "cites": [], "required": True},
                    {"name": "Informs", "value": "addresses", "values": [], "cites": ["adr"], "required": False},
                    {"name": "Why", "value": "text", "values": [], "cites": [], "required": False}],
-        "cite_policy": "relaxed"}, declared["adr"]
+        "cite_policy": "relaxed", "former": []}, declared["adr"]
     assert declared["tasks"] == {
         "file_name": None, "rows": {"on": "heading", "level": 2, "syntax": "{id} — {title}", "column": "", "key": "",
                                     "title_column": None},
-        "headings": "open", "sections": [], "fields": [], "cite_policy": "strict"}, declared["tasks"]
+        "headings": "open", "sections": [], "fields": [], "cite_policy": "strict", "former": []}, declared["tasks"]
     assert declared["lexicon"] == {
         "file_name": None, "rows": {"on": "table", "column": "Name", "aliases": "Aliases"}, "headings": "open",
-        "sections": [], "fields": [], "cite_policy": "relaxed"}, declared["lexicon"]
+        "sections": [], "fields": [], "cite_policy": "relaxed", "former": []}, declared["lexicon"]
     assert answer["format"] == 3
     _, kinds = Client(clone).request("GET", "/v1/kinds", None)
     assert {kind["registry"]: kind["declared"] for kind in kinds["registries"]} == declared, kinds
@@ -965,3 +965,33 @@ def test_a_global_entrys_item_of_names_holds_its_ended_names_as_list_answers_the
     assert [item["name"] for item in names[LEDGER_NAME]["ended"]] == ["Ledgers book"], names[LEDGER_NAME]
     others = [address for address, entry in names.items() if address != LEDGER_NAME and entry["ended"] != []]
     assert not others, f"an Entry with no ended name lists one: {others}"
+
+
+def renamed(world, clone: Path, old: str, new: str) -> None:
+    """`tasks`' prefix changed from `old` to `new`, its old tokens rewritten by `tessr fix`, committed, pushed and its
+    Ledger converged, as AC-282 lands a prefix change."""
+    config = (clone / CONFIG).read_text("utf-8")
+    declared = f'[registries.tasks]\nprefix = "{old}"'
+    assert config.count(declared) == 1, config
+    write_lf(clone / CONFIG, config.replace(declared, f'[registries.tasks]\nprefix = "{new}"'))
+    world.git(clone, "add", "-A")
+    ok(world.tessr(clone, "fix"), f"fix after {old} to {new}")
+    world.commit_all(clone, f"tasks' prefix is {new}")
+    world.git(clone, "push", "-q", "origin", "main")
+    ok(world.tessr(clone, "setup", "converge"), f"converge after {old} to {new}")
+
+
+def test_the_graph_and_kinds_name_each_registrys_former_prefixes_in_byte_order(world, fixture):
+    """ADR-30.2.6 as amended on 2026-12-14: each `kinds` row's `declared` holds `former`, the Registry's former prefixes
+    (ADR-1.2) in byte order, so a reader of the file rewrites a span in a former prefix as the clone does. `tasks` is
+    renamed `TASK` to `AXE` to `JOB`: its Ledger records `TASK` then `AXE`, and the byte order is `AXE`, `TASK`."""
+    clone, _, _ = fixture
+    renamed(world, clone, "TASK", "AXE")
+    renamed(world, clone, "AXE", "JOB")
+    ok(world.tessr(clone, "system", "fetch"), "fetch")
+    commit = world.git(clone, "rev-parse", "HEAD")
+    answer, _ = graph(world, clone, commit)
+    former = {kind["registry"]: kind["declared"]["former"] for kind in answer["kinds"]}
+    assert former == {"adr": [], "design-notes": [], "tasks": ["AXE", "TASK"], "lexicon": []}, former
+    _, kinds = Client(clone).request("GET", "/v1/kinds", None)
+    assert {kind["registry"]: kind["declared"]["former"] for kind in kinds["registries"]} == former, kinds
