@@ -15,7 +15,7 @@ import pytest
 from support.scripted import CUT, KEY, STOPPING, WHOLE, Before, Scripted
 from tessr.doors import client as client_module
 from tessr.doors.client import LATE, STARTING, UNREACHABLE, Client, Uncreated
-from support.world import WAIT_SECONDS, write_endpoint
+from support.world import WAIT_SECONDS, starts_in_flight, write_endpoint
 from tessr.foundation.errors import TesseraError, fail
 from tessr.foundation.lock import open_lock, try_lock, unlock
 from tessr.foundation.wire import build_digest, canonical_json
@@ -244,7 +244,7 @@ def test_an_engine_starting_that_names_no_endpoint_yet_is_waited_for(world, cloc
         os.close(fd)
     assert outcome == STARTING, outcome
     assert took >= CLOCKED_SECONDS, f"gave up {took:.3f} s in, before its deadline"
-    assert world.engine_starts() == [], "an engine was started while the lock was held"
+    assert starts_in_flight(world.starts) == [], "an engine was started while the lock was held"
 
 
 def test_no_socket_is_unreachable_and_starts_nothing(world, monkeypatch):
@@ -259,7 +259,7 @@ def test_no_socket_is_unreachable_and_starts_nothing(world, monkeypatch):
     outcome, took = within(repo)
     assert outcome == UNREACHABLE, outcome
     assert took < DEADLINE_SECONDS, f"took {took:.3f} s to find no socket"
-    assert world.engine_starts() == [], "an engine was started by a process that cannot reach one"
+    assert starts_in_flight(world.starts) == [], "an engine was started by a process that cannot reach one"
 
 
 def test_the_start_it_requests_is_watched_through_its_ready_pipe(world, monkeypatch):
@@ -338,7 +338,7 @@ def test_an_engine_record_that_names_no_key_is_unreachable_at_the_deadline(world
         os.close(fd)
     assert outcome == UNREACHABLE, outcome
     assert took >= CLOCKED_SECONDS, f"gave up {took:.3f} s in, before its deadline"
-    assert world.engine_starts() == [], "an engine was started while the lock was held"
+    assert starts_in_flight(world.starts) == [], "an engine was started while the lock was held"
 
 
 def test_only_the_last_look_says_unreachable(world, clock):
