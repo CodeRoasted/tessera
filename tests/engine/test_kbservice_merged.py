@@ -3,7 +3,7 @@
 alone, its Addresses scoped, beside what the other parts add (`across`).
 
 - AC-581: the import is the merge: the served content identity is the one `tessr kb merge` prints, and what the merge
-  refuses is left out and named while the rest is merged again;
+  refuses is left out and named while the rest is merged again; inside a clone, an explicit `--kb` serves its folder;
 - AC-578: a bare argument several parts declare is refused `E-KB-AMBIGUOUS` with its scoped candidates, the same bytes
   whatever a part withholds; a scope no part has, `E-KB-NO-PART`; the home scope; the hint's `ambiguous` item;
 - AC-574: part-locality, `across`, the coordinates and the trees;
@@ -235,6 +235,44 @@ def test_ac581_the_cache_serves_the_same_bytes_and_a_second_start_reads_it(fx, t
     again.load()
     assert again.cache_hit and not first.service.cache_hit
     assert again.brief(f"{LIB}::DEC-1", None) == first.brief(f"{LIB}::DEC-1")
+
+
+def test_ac581_inside_a_clone_an_explicit_kb_serves_its_folder_and_no_engine_of_the_clone_starts(fx, tmp_path):
+    folder = fx.folder(tmp_path / "kb", ("app", "lib"))
+    other = fx.folder(tmp_path / "other" / "kb", ("lib",))
+    clone, env = fx.view, {"TESSR_KB_DIR": str(other)}
+    shown = kbfolder.resolved(folder)
+    fx.box.stop()
+    try:
+        before = kbimport.cli(fx.box, clone, "system", "engine", "status", "--json", env=env)
+        assert json.loads(before.stdout)["engine"] == "not running", (before.stdout, before.stderr)
+        typed = kbimport.cli(fx.box, clone, "kb", "import", str(fx.files["team"]), "--kb", str(folder), env=env)
+        assert typed.returncode == 0, f"tessr kb import --kb in the clone: exit {typed.returncode}\n{typed.stderr}"
+        _, (kinds, imported) = kbimport.session(fx.box, clone, [("kinds", {}), ("import", {"path": str(
+            fx.files["team"])})], "--kb", str(folder), env=env)
+        assert not kinds.refused, kinds.value
+        base = kinds.value["knowledge_base"]
+        assert sorted(part["scope"] for part in base["parts"]) == sorted([LIB, SCOPE, TEAM]), (
+            f"the door started in the clone with --kb {folder} serves {base}: not the folder's engine holding the "
+            "file tessr kb import --kb sent it")
+        assert not imported.refused and [part["scope"] for part in imported.value["imported"]] == [TEAM], (
+            imported.value)
+        after = kbimport.cli(fx.box, clone, "system", "engine", "status", "--json", env=env)
+        assert json.loads(after.stdout)["engine"] == "not running", f"the clone's engine started: {after.stdout}"
+        done = kbimport.cli(fx.box, tmp_path, "status", "--json", env={"TESSR_KB_DIR": str(folder)})
+        status = json.loads(done.stdout)
+        assert status["mode"] == "knowledge-base" and status["folder"] == shown, status
+        assert {LIB, SCOPE} <= {part["scope"] for part in status["parts"]}, status["parts"]
+        _, (refused, resolved) = kbimport.session(fx.box, clone, [("import", {"path": str(fx.files["team"])}),
+                                                                  ("resolve", {"address": "ADR-1"})], env=env)
+        assert refused.refused and "error[E-KB-IN-CLONE]" in refused.value, refused.value
+        assert "tessr kb import <file> --kb <folder>" in refused.value, refused.value
+        assert "tessr system mcp --kb <folder>" in refused.value, refused.value
+        assert not resolved.refused and "knowledge_base" not in resolved.value, resolved.value
+    finally:
+        kbimport.stop(fx.box, folder)
+        kbimport.stop(fx.box, other)
+        fx.box.stop()
 
 
 # -- AC-578: collisions, told apart by scope ------------------------------------------------------------------------

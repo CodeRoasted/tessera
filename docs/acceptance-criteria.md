@@ -14116,7 +14116,7 @@ On the merge fixture's `app.kb.zip` and `lib.kb.zip`, signed, and a `trust.toml`
   clone of the view fixture, `TESSR_KB_DIR` set there is not read, and `tessr status` names it in a notice. In a
   directory that is no clone and holds no knowledge folder, a command is refused as it is today, its `next:` naming
   `.tessera/kb/`.
-- (amended on 2026-12-15; decided, not built) **An explicit folder inside a clone.** In a clone of the view fixture,
+- (amended on 2026-12-15) **An explicit folder inside a clone.** In a clone of the view fixture,
   `TESSR_KB_DIR` naming another folder: `tessr system mcp --kb <folder>` serves the folder it names, its `status`
   answering `"mode": "knowledge-base"` and both parts, its `import` answering, and no engine of the clone started;
   `tessr kb import <file> --kb <folder>` imports into that folder's engine; a door started there with no `--kb`

@@ -1788,12 +1788,13 @@ class Service:
     """The tree a read names when its request names none."""
 
     def kb_import(self, path: Any) -> dict[str, Any]:
-        """`POST /v1/kb/import` in a clone: refused, a clone serves its own tree and imports nothing (ADR-30.2.7)."""
+        """`POST /v1/kb/import` in a clone: refused, a clone's engine serves its own tree and imports nothing; a file
+        is imported into a knowledge folder's engine, which `--kb` names inside a clone too (ADR-30.2.7)."""
         raise fail("E-KB-IN-CLONE", path if isinstance(path, str) and path else "/v1/kb/import",
                    "this folder is a clone of a Tessera repository, whose engine serves "
-                   "its own tree and imports no knowledge base", "a folder that is no clone",
-                   self.worktree.as_posix(), "outside a clone, naming the knowledge folder: tessr kb import "
-                   "<file> --kb <folder>")
+                   "its own tree and imports no knowledge base", "a knowledge folder", self.worktree.as_posix(),
+                   "name the knowledge folder: tessr kb import <file> --kb <folder>; to serve it through the door: "
+                   "tessr system mcp --kb <folder>")
 
     # -- shared steps ----------------------------------------------------------------
 

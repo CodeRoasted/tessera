@@ -316,14 +316,15 @@ def test_a_file_imported_by_hand_is_verified_by_a_pinned_key_whatever_the_trust_
     assert code_of(answer) == "E-KB-SIGNATURE", answer.value
 
 
-def test_inside_a_clone_import_and_a_knowledge_folder_are_refused(world):
+def test_inside_a_clone_import_naming_no_folder_is_refused_and_a_door_given_kb_serves_the_folder(world):
     folder = world.folder("beside-a-clone", [world.whole], world.trusting())
     _, answers = kbimport.session(world.box, world.clone, [("import", {"path": str(world.whole)}),
                                                            ("resolve", {"address": "ADR-1"})])
     assert code_of(answers[0]) == "E-KB-IN-CLONE", answers[0].value
     assert not answers[1].refused and "knowledge_base" not in answers[1].value, answers[1].value
-    launched = kbimport.cli(world.box, world.clone, "system", "mcp", "--client", kbimport.CLIENT, "--kb", str(folder))
-    assert launched.returncode == 1 and "E-KB-IN-CLONE" in launched.stderr, (launched.returncode, launched.stderr)
+    _, (launched,) = kbimport.session(world.box, world.clone, [RESOLVE], "--kb", str(folder))
+    assert not launched.refused and [part["commit"] for part in launched.value["knowledge_base"]["parts"]] == [
+        world.commit], f"the door started in the clone with --kb {folder} answered {launched.value}"
     typed = kbimport.cli(world.box, world.clone, "kb", "import", str(world.whole))
     assert typed.returncode == 1 and "error[E-KB-IN-CLONE]" in typed.stderr, (typed.returncode, typed.stderr)
     named = kbimport.cli(world.box, world.clone, "status", "--json", env={"TESSR_KB_DIR": str(folder)})

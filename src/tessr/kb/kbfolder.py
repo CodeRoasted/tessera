@@ -1,9 +1,9 @@
 """The knowledge folder (ADR-30.2.7): where it is, which files of it are imported, and where its engine keeps what it
 writes. The folder itself is never written; it may be a read-only mount.
 
-Outside a clone the engine serves, in this order: the folder `--kb <dir>` names on the command, else the folder
-`TESSR_KB_DIR` names, else the clone found below the working directory (ADR-37.2.3, the caller's), else `.tessera/kb/`
-in the working directory or its nearest ancestor that holds one."""
+The engine serves the folder `--kb <dir>` names on the command first, wherever it starts, inside a clone too. Outside a
+clone it serves, in this order: the folder `TESSR_KB_DIR` names, else the clone found below the working directory
+(ADR-37.2.3, the caller's), else `.tessera/kb/` in the working directory or its nearest ancestor that holds one."""
 
 from __future__ import annotations
 
@@ -19,9 +19,9 @@ SUFFIX = ".kb.zip"
 ID_DIGITS = 16
 
 
-def named(option: str | None, environ: dict[str, str]) -> Path | None:
-    """The folder the command's `--kb` names, else the one `TESSR_KB_DIR` names; None when neither does."""
-    chosen = option if option else environ.get(ENV) or None
+def named(environ: dict[str, str]) -> Path | None:
+    """The folder `TESSR_KB_DIR` names; None when it names none."""
+    chosen = environ.get(ENV)
     return Path(chosen) if chosen else None
 
 

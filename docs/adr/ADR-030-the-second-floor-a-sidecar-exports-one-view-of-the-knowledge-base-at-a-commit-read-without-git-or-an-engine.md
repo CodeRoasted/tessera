@@ -831,7 +831,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   client's configuration names its folder on the line it starts, and `tessr kb import`, which names the engine it
   sends a file to. Every other command reads `TESSR_KB_DIR` or the folder found: an option on each read would add a
   line to the help and a row to ADR-31.2.5 for each command, for what one variable already says.
-  *Amended* on 2026-12-15 (decided, not built; AC-581): **an explicit `--kb` wins over the clone.** `tessr system
+  *Amended* on 2026-12-15 (built on 2026-12-15, AC-581): **an explicit `--kb` wins over the clone.** `tessr system
   mcp --kb <dir>` serves the folder it names, and `tessr kb import --kb <dir>` sends its file to that folder's engine,
   wherever they start, inside a clone too: the clone's own engine is neither started nor read. An engine still serves
   one source, chosen when it starts: the `--kb` of the line that starts it first, then the place it starts in.

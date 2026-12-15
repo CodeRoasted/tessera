@@ -1226,7 +1226,7 @@ CATALOG: dict[str, Code] = {
         "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
     "E-KB-IN-CLONE": Code(
         EXIT_REFUSED,
-        "A knowledge folder was named, or a file imported, inside a clone, which the engine serves itself. Run outside the clone, or cite the other repository through a scope.",
+        "A file was imported into a clone's engine, which serves the clone's own tree, or tessr kb merge named no folder inside a clone. Name the knowledge folder: tessr kb import <file> --kb <folder>, a door started with --kb <folder>, or tessr kb merge <folder>.",
         "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
     "E-KB-MERGE": Code(
         EXIT_REFUSED,
