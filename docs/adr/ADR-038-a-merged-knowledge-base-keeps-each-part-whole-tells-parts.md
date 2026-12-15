@@ -25,10 +25,9 @@ another commit than the one it was verified at. A merge could answer silently di
 
 ## 2. Decision
 
-Built in part on 2026-12-14: `tessr kb merge`, its file and its refusals (sections 2.1 to 2.3), and `tessr kb verify`
-and `tessr kb text` of a merged file (section 2.7). The engine's import of a merged file and the answers over it
-(section 2.1's import, sections 2.4 to 2.6, 2.8 and 2.9) are not: this build's import refuses a merged file
-`E-KB-MERGE`. Amended on 2026-12-13 (RUL-212): the merge is a command of `tessr`, its configuration the knowledge
+Built on 2026-12-14: `tessr kb merge`, its file and its refusals (sections 2.1 to 2.3), `tessr kb verify` and
+`tessr kb text` of a merged file (section 2.7), and the engine's import of a knowledge folder, merged, and the answers
+over it (section 2.1's import, sections 2.4 to 2.6, 2.8 and 2.9). Amended on 2026-12-13 (RUL-212): the merge is a command of `tessr`, its configuration the knowledge
 folder's trust file, and the engine's import runs it.
 
 ### 2.1. The command and the file
@@ -119,6 +118,11 @@ folder's trust file, and the engine's import runs it.
   fingerprint and its commit come from the publisher the merge trusts. No transparency log is read or written.
 - **Every part has a scope in the merged file**: the scope it was exported as, or the trust file's rename of it. Two
   parts of one scope are refused `E-KB-MERGE`, naming both files, unless one is renamed. A scope follows ADR-33.2.1's grammar.
+  *Amended* on 2026-12-15 (decided): a part whose repository declares no scope, `stamp.scope` `null`, has none to start
+  from. Beside another part it is refused `E-KB-MERGE`, naming its file, its `next:` the trust file's
+  `[files."<file>"] scope`; `tessr kb merge` refuses it alone too, since a merged file places each part under its
+  scope. An import of a folder holding that one file serves it as its file alone (section 2.4: one part served, no
+  scope). Over a folder of one file, scoped or not, `knowledge_base.identity` is that file's own content identity.
 - **Two parts of one identity are kept only on purpose.** Two parts are of one identity when their fingerprints are
   equal, or when both declare a `repository` URL and the two URLs are equal: two views of one repository, or two
   exports of it at two commits. A merge refuses them, `E-KB-MERGE`, naming both files, unless the trust file
@@ -199,7 +203,9 @@ it keeps its export's verdict.
   - **The candidates follow what a part declares, never what it shows.** A part whose view withholds `ADR-12` still
     declares the prefix `ADR`. Candidates chosen by the numbers each part shows would say which part withholds
     `ADR-12`; chosen by the prefix, the refusal is the same bytes whether a part shows `ADR-12`, withholds it or never
-    allocated it.
+    allocated it. A part declares what its file declares: a view that shows no node of a Registry lists none of it
+    (ADR-30.2.3), so a part that withholds a whole Registry declares none of its prefix, and a bare argument of that
+    prefix resolves as if the part never held it (amended on 2026-12-14).
 - **A home scope**, `home` in the trust file, gives a bare argument to the home part when the home part declares
   it, and resolves it there alone: an Address the home part declares and does not hold is `E-KB-ABSENT`, never
   another part's. An argument the home part does not declare resolves as it would without a home. An answer resolved

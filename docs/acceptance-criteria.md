@@ -9006,7 +9006,7 @@ in `ADR-2` a line citing `ADR-1.2`, and `main` then removing that section:
   <key>`, and no output holds `worktree tree`;
 - `POST /v1/brief` with `offset` and no `list` is refused `E-CLI-USAGE`, its `next:` naming `coverage.case_variants,
   coverage.equal_titles, cites, cited_by, outside_policy, across.citers, across.bindings` (amended on 2026-12-14:
-  the two lists of `across`, ADR-38.2.5);
+  the two lists of `across`);
 - `tessr mint lexicon "Name" --alias "Other"` on a Global registry that declares no aliases column is refused
   `E-CLI-USAGE` at `--alias` with `[global.rows] declares no aliases column, so a name has no place for an alias` and
   `next: mint the name without --alias, or declare aliases under [global.rows]`; with an aliases column `Aliases`
@@ -13838,19 +13838,18 @@ engine's answer over a knowledge folder holding that file and the same trust fil
 
 ## AC-572 — A foreign citation resolves at the cited commit, or at another commit whose cited text and state are byte-equal, and is otherwise marked changed with both commits
 
-Built in part on 2026-12-14: `tessr kb merge`; each clause marked (decided, not built), an answer over
-the merged file, is not.
+Built on 2026-12-14: `tessr kb merge`, and the engine's answers over the merged parts.
 
 On the merge fixture:
 
 - `tessr kb merge` over a folder holding `app.kb.zip` and `lib.kb.zip`: `bindings.jsonl` holds one line per open
   foreign Citation of `app.kb.zip` its export verified,
   the two of `lib::DEC-1` and the one of `lib::DEC-2`, each `verdict` `verified`, `target` `lib`, `cited_commit` and
-  `target_commit` both `lib.kb.zip`'s commit; (decided, not built) over the merged file, `brief <scope>::ADR-1` lists those
+  `target_commit` both `lib.kb.zip`'s commit; over the merged file, `brief <scope>::ADR-1` lists those
   citations with their target in `lib`;
 - `tessr kb merge` over a folder holding `app.kb.zip` and `lib-later.kb.zip`: the two `lib::DEC-1` lines are `verified-identical`, naming
   `cited_commit` the tip the view fixture fetched and `target_commit` `lib-later.kb.zip`'s commit; the `lib::DEC-2`
-  line is `foreign-changed`, naming both commits, with `to` and `target` `null`, and (decided, not built) the brief of
+  line is `foreign-changed`, naming both commits, with `to` and `target` `null`, and the brief of
   `lib::DEC-2` lists no citer from the view fixture's part, while the brief of `<scope>::ADR-1` holds the Citation
   in `across.bindings` with its verdict and both commits, and its own `cites` item keeps the verdict its export
   gave (amended on 2026-12-14);
@@ -13885,7 +13884,7 @@ On the merge fixture, the answers over each merged file:
 
 ## AC-574 — Every answer about a part's node equals that part's file served alone, outside the stamp and what other parts add, and states each part's date, never an age
 
-Decided, not built: the merge of the second floor.
+Built on 2026-12-14: the engine's import of a merged folder.
 
 On `app.kb.zip` merged with `lib.kb.zip` (the merge fixture), and with `lib-later.kb.zip`:
 
@@ -13902,10 +13901,16 @@ On `app.kb.zip` merged with `lib.kb.zip` (the merge fixture), and with `lib-late
 - an answer about a node of `lib` carries `coordinate` `lib`'s commit; `hint` and `kinds` carry the merged
   file's content identity, and `brief lib::DEC-1` with `tree` set to it, to `lib`'s commit or to `default` answers
   the same bytes; any other `tree` is refused `E-KB-TREE`, the view fixture's commit included;
-- (amended on 2026-12-14; decided, not built) over a folder of `app.kb.zip` alone, no Address of any answer is
+- (amended on 2026-12-14) over a folder of `app.kb.zip` alone, no Address of any answer is
   scoped, every answer equals that file's served alone outside `knowledge_base`, `brief <scope>::ADR-1` answers as
   `brief ADR-1` does but for the argument, and `knowledge_base.sha256` is the file's own; over the folder of the
   merge fixture, `knowledge_base.sha256` is `null` and `identity` is the content identity `tessr kb merge` prints;
+- (added on 2026-12-15) over a folder of one file, scoped or not, `knowledge_base.identity` is that file's own content
+  identity, as `tessr kb verify` prints it; `lib.kb.zip` written again with its manifest's `stamp.scope` `null` and
+  marked `trusted`: beside `app.kb.zip` it is left out, `knowledge_base.refused` naming it `E-KB-MERGE`, and `app` is
+  served; `tessr kb merge` over a folder holding it alone exits 1, `E-KB-MERGE`, its `next:` `name its scope in the
+  trust file: [files."<file>"] scope`, and writes no file; an import of that folder serves it as its file alone, no
+  Address scoped, `identity` the SHA-256 of its `manifest.json`;
 - `knowledge_base` holds the parts the answer read, each with its `commit` and `committed`, `committed` equal to `git
   show -s --format=%cI <commit>` converted to UTC, and no other part; `kinds` lists both parts first;
 - the engine started over a folder holding the merged file, under two clocks a year apart answers `brief lib::DEC-1`, `kinds` and `hint`
@@ -13924,7 +13929,8 @@ On `app.kb.zip` and `lib.kb.zip` (the merge fixture), with a clone of the view f
   under the user's cache directory; `git status --porcelain` prints nothing, and `git for-each-ref` prints the same
   lines; the one file added is `../merged.kb.zip`;
 - over the folder, `tessr mint adr "x"`, `tessr check`, `tessr sync`, `tessr draft start`, `tessr fix`, `tessr
-  adopt` and `tessr setup converge` each exit 1, `E-KB-READONLY`, with the message "this engine serves an imported
+  adopt docs` (a path given, as `adopt` takes one before anything runs; amended on 2026-12-14) and `tessr setup
+  converge` each exit 1, `E-KB-READONLY`, with the message "this engine serves an imported
   knowledge base, which is read-only, and no repository is here", and change no byte;
 - `tessr kb --help` lists `export`, `merge`, `verify`, `text` and `import`, and no other word;
 - with one byte of `parts/lib/text.md` changed and the merged zip rebuilt, `merge.json` unchanged, `tessr kb verify`
@@ -13998,7 +14004,7 @@ commit `Q`:
 
 ## AC-578 — Asked bare of a merged file, an id, a name or a registry key several parts declare is refused with its scoped candidates, in the same bytes whatever the parts withhold, unless a home scope is declared
 
-Decided, not built: the merge of the second floor.
+Built on 2026-12-14: the engine's import of a merged folder.
 
 On a merge of `app.kb.zip` (the merge fixture) with `team.kb.zip`, the file of a repository of scope `team` whose
 directory Registry `adr` holds `ADR-1` "Team decision", and whose Global registry declares `Ledger`, exported under
@@ -14006,7 +14012,10 @@ directory Registry `adr` holds `ADR-1` "Team decision", and whose Global registr
 
 - `brief ADR-1` and `brief ADR-2` are refused `E-KB-AMBIGUOUS`, each naming the candidates `<scope>::ADR-n` and
   `team::ADR-n`, in the order of scope bytes, with no title and no state, the two answers equal but for the argument;
-  `team` exported again under `exclude = ["ADR-1"]` gives `brief ADR-1` the same bytes;
+  `team` exported again, at a later commit that mints `ADR-2` "Team record", under `exclude = ["ADR-1"]`, gives
+  `brief ADR-1` the same bytes (amended on 2026-12-14: a view shows a Registry only through a node it shows);
+- `team` exported under `exclude = ["adr"]` declares no `ADR` prefix in its file, and `brief ADR-1` answers the view
+  fixture's, as it does with no `team` Registry `adr` (added on 2026-12-14);
 - `brief JOB-1` answers the view fixture's `JOB-1`, which `team` does not declare; `brief team::ADR-1` answers `team`'s;
 - `brief Ledger` is refused `E-KB-AMBIGUOUS`, naming both parts' `Ledger`; `brief Vault`, which `team` does not hold,
   answers the view fixture's; `list adr` is refused `E-KB-AMBIGUOUS`, and `list team::adr` lists `ADR-1` alone;
@@ -14019,7 +14028,7 @@ directory Registry `adr` holds `ADR-1` "Team decision", and whose Global registr
   answer about the view fixture's part names `team`;
 - merged with `home = "team"`: `brief ADR-1` answers `team`'s, with `across.also` naming `<scope>::ADR-1`; `brief ADR-2`
   is refused `E-KB-ABSENT`, never the view fixture's; `brief JOB-1` answers the view fixture's;
-- (amended on 2026-12-14; decided, not built) merged with `home = "team"` and `team`'s signature changed by one
+- (amended on 2026-12-14) merged with `home = "team"` and `team`'s signature changed by one
   byte: no part is served; `kinds` is refused `E-KB-EMPTY`, its `found` naming both files, each with its code, and
   `status`'s `refused` names both;
 - every Address in `cites`, `citers`, `across`, `hint` and `list` answers over the merged file is written

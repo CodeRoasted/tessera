@@ -210,7 +210,12 @@ def rename_key(part: Placed) -> str:
 
 def checked(trust: Trust, parts: list[Placed]) -> list[Placed]:
     """`parts` in the order of their scopes' bytes, refused `E-KB-MERGE` for two parts of one scope, two parts of one
-    identity not both marked `same_repository = true`, and a `home` naming no part's scope (ADR-38.2.2)."""
+    identity not both marked `same_repository = true`, a part of no scope beside another, which no scope could tell
+    apart, and a `home` naming no part's scope (ADR-38.2.2). One part of no scope passes: the import serves it as its
+    file alone, and `merge` refuses it."""
+    unnamed = [part for part in parts if part.scope is None]
+    if unnamed and len(parts) > 1:
+        raise _unscoped(unnamed[0])
     for at, one in enumerate(parts):
         for two in parts[at + 1:]:
             same_url = one.repository is not None and one.repository == two.repository
@@ -228,10 +233,11 @@ def checked(trust: Trust, parts: list[Placed]) -> list[Placed]:
                                      "exports of it", "parts of distinct identities, or both marked same_repository",
                                      f"{one.where} and {two.where}", "keep both on purpose with same_repository = true "
                                      "on each in the trust file, or merge one of them")
-    ordered = sorted(parts, key=lambda part: _by_bytes(part.scope))
+    ordered = sorted(parts, key=lambda part: _by_bytes(part.scope or ""))
     if trust.home is not None and trust.home not in {part.scope for part in parts}:
+        named = [part.scope for part in ordered if part.scope is not None]
         raise _merge_refused(sorted({part.file for part in parts}, key=_by_bytes), "the trust file's home names no "
-                             "part's scope", "a scope among " + ", ".join(part.scope for part in ordered),
+                             "part's scope", "a scope among " + ", ".join(named) if named else "a part's scope",
                              f"home {trust.home}", "set home to a part's scope, or remove it")
     return ordered
 
@@ -444,22 +450,35 @@ def merge(trust: Trust, inputs: list[tuple[str, bytes, bytes | None]]) -> Built:
     `tessr kb merge` and the engine's import run (ADR-38.2.1). Refused at the first input, part or Citation that
     cannot be merged, its location naming the files it refuses."""
     bound = trust.max_load_bytes if trust.max_load_bytes is not None else DEFAULT_MAX_LOAD_BYTES
-    return built(trust, checked(trust, placed(trust, inputs, bound)))
+    parts = checked(trust, placed(trust, inputs, bound))
+    if parts[0].scope is None:
+        raise _unscoped(parts[0])
+    return built(trust, parts)
+
+
+def _unscoped(part: Placed) -> MergeRefused:
+    """`E-KB-MERGE` for a part of no scope, which a merged file has no `parts/<scope>/` to place under, and which no
+    answer could tell from another part's (ADR-38.2.2)."""
+    return _merge_refused([part.file], "a part holds no scope, its repository declaring none, so a merged file has no "
+                          "place for it and no answer could tell its addresses from another part's",
+                          "a scope on every part of a merged file", part.where,
+                          f"name its scope in the trust file: {rename_key(part)} scope")
 
 
 def served(trust: Trust, inputs: list[tuple[str, bytes, bytes | None]]) -> tuple[Built | None, list[Left]]:
     """The engine's import of `inputs` (ADR-38.2.1): the same merge as `merge`, which leaves out what it refuses rather
     than refusing as a whole. A file or a part that cannot be read, verified or dated is left out; then the merge of
     what is left, and on each `E-KB-MERGE` the files it names are left out and the rest merged again, until a merge
-    holds or no part is left (None). What was left out, in the order of the files' names' bytes, each with its
-    refusal."""
+    holds or no part is left (None); one part of no scope, served as its file alone, gets no merged members. What was
+    left out, in the order of the files' names' bytes, each with its refusal."""
     bound = trust.max_load_bytes if trust.max_load_bytes is not None else DEFAULT_MAX_LOAD_BYTES
     left: list[Left] = []
     parts = placed(trust, inputs, bound, left)
     done = None
     while parts and done is None:
         try:
-            done = built(trust, checked(trust, parts))
+            ordered = checked(trust, parts)
+            done = built(trust, ordered) if ordered[0].scope is not None else Built({}, ordered, [])
         except MergeRefused as refusal:
             named = set(refusal.files)
             left += [Left(name, None, refusal) for name in sorted({part.file for part in parts if part.file in named},

@@ -15,8 +15,11 @@ which the engine applies to the service's answer, and the door's instructions ar
 
 from __future__ import annotations
 
+import datetime
+import hashlib
 import json
 import shutil
+import time
 import zipfile
 from pathlib import Path
 from typing import Any, Callable
@@ -25,7 +28,9 @@ import pytest
 
 from support import kbimport
 from support.kbmerge import MergeFixture, merge_fixture
+from support.kb import manifest_with, raw_zip, unzipped
 from support.kbrepos import LIB
+from support.world import write_lf
 from tessr.engine.kbservice import KnowledgeService
 from tessr.foundation.errors import TesseraError
 from tessr.kb import kbfolder
@@ -150,7 +155,6 @@ def test_ac581_over_one_file_sha256_is_the_files_own_and_no_address_is_scoped(fx
     served = Served(fx, tmp_path / "one", ("app",))
     answer = served.brief("ADR-1")
     data = (served.folder / "app.kb.zip").read_bytes()
-    import hashlib
     assert answer["knowledge_base"]["sha256"] == hashlib.sha256(data).hexdigest(), answer["knowledge_base"]
     assert all("::" not in address or address.startswith(f"{LIB}::") for address in addresses_in(answer)), answer
     scoped = served.brief(f"{SCOPE}::ADR-1")
@@ -190,6 +194,14 @@ def test_ac578_a_bare_address_both_parts_declare_is_refused_with_its_scoped_cand
     withheld = Served(fx, tmp_path / "team-withheld", ("app", "team-withheld"))
     assert withheld.kinds()["knowledge_base"]["refused"] == [], withheld.kinds()["knowledge_base"]
     assert refusal(lambda: withheld.brief("ADR-1")) == one
+
+
+def test_ac578_a_part_that_withholds_a_whole_registry_declares_none_of_its_prefix(fx, tmp_path):
+    served = Served(fx, tmp_path, ("app", "team-no-adr"))
+    kinds = served.kinds()
+    assert not [kind for kind in kinds["registries"] if kind["scope"] == TEAM and kind["registry"] == "adr"], kinds
+    answer = served.brief("ADR-1")
+    assert answer["node"]["address"] == f"{SCOPE}::ADR-1" and answer["across"]["also"] == [], answer["node"]
 
 
 def test_ac578_a_bare_argument_one_part_declares_resolves_there_and_a_scoped_one_in_its_part(fx, tmp_path):
@@ -343,6 +355,34 @@ def test_ac574_coordinates_and_trees(fx, tmp_path):
     assert {row["scope"] for row in kinds["registries"]} == {LIB, SCOPE}, kinds["registries"]
 
 
+def test_ac574_each_part_states_its_commit_and_committed_date_and_no_other_part(fx, tmp_path):
+    merged = Served(fx, tmp_path, ("app", "lib"))
+    parts = merged.brief(f"{LIB}::DEC-1")["knowledge_base"]["parts"]
+    shown = fx.box.git(fx.box.root / "lib-clone", "show", "-s", "--format=%cI", fx.commits["lib"])
+    utc = datetime.datetime.fromisoformat(shown).astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    assert [(part["scope"], part["commit"], part["committed"]) for part in parts] == [
+        (LIB, fx.commits["lib"], utc)], parts
+
+
+def test_ac574_an_engine_started_under_two_clocks_a_year_apart_answers_the_same_bytes(fx, tmp_path, monkeypatch):
+    folder = tmp_path / "kb"
+    folder.mkdir()
+    shutil.copy(_merged_file(fx, tmp_path / "made", ("app", "lib")), folder / "merged.kb.zip")
+    write_lf(folder / "trust.toml", fx.trust())
+
+    def answers(cache: str) -> list[dict[str, Any]]:
+        service = KnowledgeService(folder, {"XDG_CACHE_HOME": str(tmp_path / cache), "HOME": str(tmp_path)})
+        service.load()
+        return [service.brief(f"{LIB}::DEC-1", None), service.kinds(), service.hint("see DEC-1 and ADR-1", None)]
+
+    now = answers("now")
+    year = 365 * 24 * 3600
+    real, real_ns = time.time, time.time_ns
+    monkeypatch.setattr(time, "time", lambda: real() + year)
+    monkeypatch.setattr(time, "time_ns", lambda: real_ns() + year * 10**9)
+    assert answers("later") == now
+
+
 # -- AC-572, AC-573: a foreign Citation's verdict at the merge, in a brief ------------------------------------------
 
 
@@ -413,7 +453,7 @@ def test_ac580_a_part_of_a_merged_file_older_than_not_before_is_left_out_alone(f
     folder = tmp_path / "kb"
     folder.mkdir()
     shutil.copy(merged, folder / "merged.kb.zip")
-    (folder / "trust.toml").write_text(fx.trust('not_before = "2026-03-02"'), "utf-8")
+    write_lf(folder / "trust.toml", fx.trust('not_before = "2026-03-02"'))
     service = KnowledgeService(folder, {"XDG_CACHE_HOME": str(tmp_path / "c"), "HOME": str(tmp_path)})
     service.load()
     base = service.kinds()["knowledge_base"]
@@ -484,7 +524,7 @@ def test_ac575_over_a_folder_of_two_parts_every_writing_command_is_refused_read_
     before = sorted((entry.name, entry.read_bytes()) for entry in folder.iterdir())
     wrong = {}
     try:
-        for argv in (["mint", "adr", "x"], ["check"], ["sync"], ["draft", "start"], ["fix"], ["adopt"],
+        for argv in (["mint", "adr", "x"], ["check"], ["sync"], ["draft", "start"], ["fix"], ["adopt", "docs"],
                      ["setup", "converge"]):
             done = kbimport.cli(fx.box, tmp_path, *argv, env={"TESSR_KB_DIR": str(folder)})
             if done.returncode != 1 or "error[E-KB-READONLY]" not in done.stderr or (
@@ -502,7 +542,7 @@ def test_ac575_an_engine_restarted_after_the_merged_file_is_replaced_answers_wit
     second = _merged_file(fx, tmp_path / "second", ("app", "lib-later"))
     folder = tmp_path / "kb"
     folder.mkdir()
-    (folder / "trust.toml").write_text(fx.trust(), "utf-8")
+    write_lf(folder / "trust.toml", fx.trust())
     identities = []
     for made in (first, second):
         shutil.copy(made, folder / "merged.kb.zip")
@@ -532,3 +572,38 @@ def test_ac583_a_file_imported_by_hand_keeps_its_rename_and_same_repository_and_
     assert bindings and all(item["target"] is not None and item["target"].startswith(f"{LIB}::")
                             for item in bindings), bindings
     assert (tmp_path / "kb" / fx.files["lib-later"].name).exists() is False, "the folder was written"
+
+
+def _unscoped(fx: MergeFixture, folder: Path) -> str:
+    """`lib.kb.zip` written again into `folder` as `nos.kb.zip`, its manifest's `stamp.scope` null, as a repository
+    that declares no scope exports it, unsigned: the trust file marks it trusted."""
+    members = unzipped(fx.files["lib"].read_bytes())
+    manifest = json.loads(members["manifest.json"])
+    manifest["stamp"]["scope"] = None
+    members["manifest.json"] = canonical(manifest)
+    (folder / "nos.kb.zip").write_bytes(raw_zip(list(manifest_with(members).items())))
+    return '[files."nos.kb.zip"]\ntrusted = true\n'
+
+
+def test_ac581_a_part_of_no_scope_is_refused_beside_another_and_by_the_merge_and_served_alone(fx, tmp_path):
+    beside = fx.folder(tmp_path / "beside" / "kb", ("app",))
+    write_lf(beside / "trust.toml", fx.trust(_unscoped(fx, beside)))
+    service = KnowledgeService(beside, {"XDG_CACHE_HOME": str(tmp_path / "c1"), "HOME": str(tmp_path)})
+    service.load()
+    base = service.kinds()["knowledge_base"]
+    assert [part["scope"] for part in base["parts"]] == [SCOPE] and base["refused"] == [
+        {"file": "nos.kb.zip", "code": "E-KB-MERGE"}], base
+    alone = tmp_path / "alone" / "kb"
+    alone.mkdir(parents=True)
+    write_lf(alone / "trust.toml", fx.trust(_unscoped(fx, alone)))
+    merged = fx.box.tessr(tmp_path, "kb", "merge", str(alone), "--out", str(tmp_path / "out.kb.zip"), check=False)
+    assert merged.returncode == 1 and "error[E-KB-MERGE]" in merged.stderr and (
+        'next: name its scope in the trust file: [files."nos.kb.zip"] scope') in merged.stderr, merged.stderr
+    assert not (tmp_path / "out.kb.zip").exists()
+    service = KnowledgeService(alone, {"XDG_CACHE_HOME": str(tmp_path / "c2"), "HOME": str(tmp_path)})
+    service.load()
+    answer = service.brief("DEC-1", None)
+    data = (alone / "nos.kb.zip").read_bytes()
+    assert answer["node"]["address"] == "DEC-1" and "across" not in answer, answer
+    assert answer["knowledge_base"]["identity"] == hashlib.sha256(unzipped(data)["manifest.json"]).hexdigest()
+    assert answer["knowledge_base"]["sha256"] == hashlib.sha256(data).hexdigest(), answer["knowledge_base"]

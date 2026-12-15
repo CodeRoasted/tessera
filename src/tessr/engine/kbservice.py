@@ -26,7 +26,6 @@ A trust file that cannot be read as one refuses every row that reads the base, `
 from __future__ import annotations
 
 import hashlib
-import json
 import marshal
 import os
 import re
@@ -46,7 +45,7 @@ from ..foundation.scope import SCOPE_NAME
 from .. import product_version
 from ..foundation.wire import build_digest, canonical_json
 from ..kb import kbfolder as folders, merge as merging, trust as trusting
-from ..kb.container import MERGE as MERGE_MEMBER
+from ..kb.container import read_any
 from ..kb.verify import signature_path
 from .connections import capacity
 from .imported import ABSENT, Imported, Part, absent, absent_registry, part as read_part
@@ -296,15 +295,16 @@ class KnowledgeService:
                   ) -> tuple[tuple[list[tuple[str, str, str, str, Part]], list[dict[str, str]], dict[str, Any] | None,
                                    list[dict[str, Any]]], list[merging.Left]]:
         """What `Served` is built of for `files` under `trust`, the merge `tessr kb merge` writes of them less what it
-        leaves out (`merge.served`), and what it left out."""
+        leaves out (`merge.served`), and what it left out. Over one file, `identity` is that file's own content
+        identity, as `tessr kb verify` prints it; over several, the merge's."""
         done, left = merging.served(trust, files)
         refused = [item.item() for item in left]
         if done is None:
             return ([], refused, None, []), left
-        stated = json.loads(done.members[MERGE_MEMBER])["merge"]
-        record = {"sha256": hashlib.sha256(files[0][1]).hexdigest() if len(files) == 1 else None,
-                  "identity": done.identity,
-                  "merger_version": stated["merger_version"], "home": stated["home"]}
+        alone = files[0] if len(files) == 1 else None
+        record = {"sha256": hashlib.sha256(alone[1]).hexdigest() if alone else None,
+                  "identity": read_any(alone[1], alone[0]).identity if alone else done.identity,
+                  "merger_version": product_version(), "home": trust.home}
         return ([(placed.file, placed.publisher, placed.scope, placed.exported_as, read_part(placed.piece))
                  for placed in done.parts], refused, record, done.bindings), left
 

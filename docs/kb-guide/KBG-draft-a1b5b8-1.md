@@ -12,7 +12,9 @@ tessr system mcp --kb kb
 
 The engine serves the folder `--kb` names, else the one `TESSR_KB_DIR` names, else `.tessera/kb/` in the working
 directory or above. It holds the files, each with its signature beside it, and the `trust.toml` you write (KBG-2,
-section 1). Inside a clone the engine serves the clone, never a folder: `--kb` there is refused `E-KB-IN-CLONE`.
+section 1). Inside a clone the engine serves the clone, never a folder: `--kb` there is refused `E-KB-IN-CLONE`. A
+repository that declares no Scope exports a file of no Scope: the engine serves it when it is the folder's one file, and
+`tessr kb merge` refuses it, as every part of a merged file needs a Scope.
 
 When it starts, the engine merges every `*.kb.zip` of the folder by the code `tessr kb merge` runs, and serves the
 result from memory: a merged file in the folder is read as its parts. What the merge refuses is left out and the rest
@@ -80,11 +82,12 @@ An answer about one part carries that part's commit as its `coordinate`. An answ
 commit, its content identity or the merge's; for an answer about no single part, `default` or the merge's identity
 alone. Another part's commit is refused `E-KB-TREE`.
 
-`knowledge_base` holds the merge's `identity`, the one `tessr kb merge` prints of the same folder, `merger_version`,
-`home`, the parts the answer read, each with its Scope, content identity, commit, date, fingerprint, publisher and
-`withholds`, and `refused`. Its `sha256` is the Digest of the one file the folder holds, and `null` when it holds
-several: no merged file exists then, only the merge's content identity. No answer states an age: each part's date
-says how old its knowledge is.
+`knowledge_base` holds the `identity` of what is served: over one file, that file's own content identity, as `tessr kb
+verify` prints it; over several, the merge's, the one `tessr kb merge` prints of the same folder. It holds
+`merger_version`, `home`, the parts the answer read, each with its Scope, content identity, commit, date, fingerprint,
+publisher and `withholds`, and `refused`. Its `sha256` is the Digest of the one file the folder holds, and `null` when
+it holds several: no merged file exists then, only the merge's content identity. No answer states an age: each part's
+date says how old its knowledge is.
 
 Over several parts, `kinds` lists the parts first, each with its `exported_as` and `configuration`, then every part's
 registries, each with its Scope.

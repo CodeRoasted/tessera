@@ -98,8 +98,9 @@ def merge_fixture(root: Path) -> MergeFixture:
     - `twin`, a namesake made from `lib`'s files in a new history, of scope `lib`, signed by `lib-key`; `twin-url`,
       the same declaring the repository URL `lib`'s view declares;
     - `team`, a third repository of scope `team` whose `adr` holds `ADR-1` "Team decision" and whose Global registry
-      declares `Ledger`, as the view fixture's does, and declares no `JOB`, signed by `app-key`; `team-withheld`, the
-      same commit under a view excluding `ADR-1`."""
+      declares `Ledger`, as the view fixture's does, and declares no `JOB`, signed by `app-key`; `team-withheld`, a later
+      commit that mints `ADR-2` "Team record", under a view excluding `ADR-1`: a view shows a Registry only through a
+      node it shows, so `adr` stays declared; `team-no-adr`, `team`'s commit under a view excluding the Registry `adr`."""
     box = Sandbox(root / "sandbox")
     clone = view_fixture(box, "scoped")
     made = MergeFixture(box, root / "files", clone)
@@ -172,5 +173,9 @@ def merge_fixture(root: Path) -> MergeFixture:
     made.commits["team"] = box.commit_all(team, "team: a decision and a name")
     box.push(team)
     made.export(team, "team", ALL_VIEW, "all", "app")
+    made.export(team, "team-no-adr", ALL_VIEW + 'exclude = ["adr"]\n', "all", "app")
+    box.tessr(team, "mint", "adr", "Team record")
+    made.commits["team-withheld"] = box.commit_all(team, "team: a second decision")
+    box.push(team)
     made.export(team, "team-withheld", ALL_VIEW + 'exclude = ["ADR-1"]\n', "all", "app")
     return made
