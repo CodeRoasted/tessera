@@ -173,6 +173,61 @@ def test_ac581_a_second_file_of_libs_identity_leaves_both_out_and_app_is_served_
     assert without(served.brief("ADR-1"), ("knowledge_base",)) == without(alone.brief("ADR-1"), ("knowledge_base",))
 
 
+def _unfingerprinted(fx: MergeFixture) -> str:
+    """`app-unfingerprinted`, `app`'s file as exported while `lib`'s repository had no fingerprint: its stamp names
+    none for the scope `lib`, so its Citations of `lib` have no target. Signed again by `app-key`."""
+    members = unzipped(fx.files["app"].read_bytes())
+    manifest = json.loads(members["manifest.json"])
+    manifest["stamp"]["scopes"][LIB]["identity"] = None
+    members["manifest.json"] = canonical(manifest)
+    file = fx.out / "app-unfingerprinted.kb.zip"
+    file.write_bytes(zipped(members))
+    kbimport.manifest_of(file).write_bytes(members["manifest.json"])
+    fx.keys["app"].sign(kbimport.manifest_of(file))
+    fx.files["app-unfingerprinted"] = file
+    return "app-unfingerprinted"
+
+
+def test_ac581_a_part_exported_before_its_cited_scope_had_a_fingerprint_leaves_out_both_files_and_team_is_served(
+        fx, tmp_path):
+    """The merge refuses a Citation whose scope names a part while its stamp names no fingerprint for that scope,
+    `E-KB-MERGE` naming the citing file and the cited one. The import leaves out the two files that refusal names,
+    merges the rest again and serves it, and every answer and `tessr status` name both files and the code."""
+    citing = _unfingerprinted(fx)
+    served = Served(fx, tmp_path / "three", (citing, "lib", "team"))
+    alone = Served(fx, tmp_path / "alone", ("team",))
+    refused = [{"file": f"{citing}.kb.zip", "code": "E-KB-MERGE"}, {"file": "lib.kb.zip", "code": "E-KB-MERGE"}]
+    base = served.kinds()["knowledge_base"]
+    assert base["refused"] == refused and [part["scope"] for part in base["parts"]] == [TEAM], base
+    status = served.service.status()
+    assert status["refused"] == refused and [part["scope"] for part in status["parts"]] == [TEAM], status
+    assert without(served.brief("ADR-1"), ("knowledge_base",)) == without(alone.brief("ADR-1"), ("knowledge_base",))
+    assert served.brief("ADR-1")["knowledge_base"]["refused"] == refused
+
+
+def test_ac583_a_files_key_that_is_no_file_name_refuses_the_start_and_one_naming_no_file_changes_no_answer(
+        fx, tmp_path):
+    """AC-583, amended on 2026-12-14: `[files."lib"] trusted = true`, `lib.kb.zip`'s signature removed, refuses every
+    read `E-KB-TRUST` at the key's line, its `next:` naming `lib.kb.zip`; `[files."gone.kb.zip"] trusted = true`, no
+    file of the folder, changes no byte of an answer."""
+    folder = fx.folder(tmp_path / "stem" / "kb", ("app", "lib"), fx.trust('[files."lib"]\ntrusted = true\n'))
+    signature = kbimport.manifest_of(folder / "lib.kb.zip")
+    signature.with_name(signature.name + ".sig").unlink()
+    service = KnowledgeService(folder, {"XDG_CACHE_HOME": str(tmp_path / "c"), "HOME": str(tmp_path)})
+    service.load()
+    for ask in (service.status, service.kinds, lambda: service.brief("ADR-1", None)):
+        with pytest.raises(TesseraError) as caught:
+            ask()
+        refusal = caught.value.diagnostics[0]
+        assert (refusal.code, refusal.location) == ("E-KB-TRUST", f"{(folder / 'trust.toml').as_posix()}:2"), refusal
+        assert refusal.next == 'write [files."lib.kb.zip"] in its place', refusal
+    plain = Served(fx, tmp_path / "plain", ("app", "lib"))
+    gone = Served(fx, tmp_path / "gone", ("app", "lib"), fx.trust('[files."gone.kb.zip"]\ntrusted = true\n'))
+    for ask in (lambda served: served.kinds(), lambda served: served.brief(f"{LIB}::DEC-1"),
+                lambda served: served.brief(f"{SCOPE}::ADR-1")):
+        assert ask(gone) == ask(plain)
+
+
 def test_ac581_the_cache_serves_the_same_bytes_and_a_second_start_reads_it(fx, tmp_path):
     first = Served(fx, tmp_path / "cached", ("app", "lib"))
     again = KnowledgeService(first.folder, {"XDG_CACHE_HOME": str(tmp_path / "cached" / "cache"),

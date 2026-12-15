@@ -532,7 +532,8 @@ def test_a_trust_file_key_written_as_a_stem_refuses_the_merge_and_one_naming_no_
     stem = fx.trust('[files."lib"]\ntrusted = true\n')
     run = merge(fx, tmp_path / "stem", ("app", "lib"), stem)
     line = run.refused("E-KB-TRUST")
-    assert line.startswith(f"tessr: error[E-KB-TRUST]: {tmp_path / 'stem' / 'kb' / 'trust.toml'}:2: files.lib: a file "
+    trust = (tmp_path / "stem" / "kb" / "trust.toml").as_posix()
+    assert line.startswith(f"tessr: error[E-KB-TRUST]: {trust}:2: files.lib: a file "
                            "is named by its full name, which ends .kb.zip"), line
     assert 'next: write [files."lib.kb.zip"] in its place' in run.done.stderr, run.done.stderr
     plain = merge(fx, tmp_path / "plain", ("app", "lib")).ok()
