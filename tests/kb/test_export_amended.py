@@ -418,3 +418,27 @@ def test_every_key_a_file_holds_is_declared_and_each_feature_it_uses_is_required
                             for key, feature in KEYS[place].items() if feature
                             and any(line.get(key) is not None for line in lines)}
     assert manifest["requires"] == sorted(used) and set(used) <= set(FEATURES), (manifest["requires"], used)
+
+
+def test_a_cut_title_its_heading_s_anchor_repeats_is_refused_as_a_residue_never_served_from_the_anchor(exporter):
+    """`served_title` locates a cut title in its heading line by the title's last occurrence there. The only text after
+    a title on its heading line is its Anchor, `{#…}`, so the title stands twice only when the Anchor repeats it, and
+    a cut title holds the cut token: then the Anchor holds the token too, which no Citation cuts, and the residue gate
+    refuses the export, naming the Anchor's place. The title is never served from the Anchor's bytes."""
+    held = graph("view")
+    root = node(held, "ADR-1")
+    text = root["text"].encode("utf-8")
+    at = text.index(b"## 2. Inner") + len(b"## 2. ")
+    root["text"] = (text[:at] + b"ADR-2" + text[at + len(b"Inner"):]).decode("utf-8")
+    inserted(held, "ADR-1", at + len(b"ADR-2"), " {#ADR-2}")
+    node(held, "ADR-1.2")["title"] = "ADR-2"
+    held["citations"].append({**next(line for line in held["citations"] if line["kind"] == "address"),
+                              "node": "ADR-1.2", "within": [at, at + 5],
+                              "range": {"end": 11, "line": 10, "start": 6}})
+    held["citations"].sort(key=lambda line: (line["root"], line["within"][0]))
+    run = exporter.run(public("redact"), "public", answer=held)
+    assert run.code == 1 and "error[E-KB-RESIDUE]" in run.err, run.err
+    assert "ADR-1  docs/adr/ADR-001-the-public-decision.md:10  ADR-2\n" in run.err, run.err
+    assert not run.file.exists()
+    kept = exporter.run(public("remove"), "public", answer=held)
+    assert kept.code == 0 and node({"nodes": kept.nodes()}, "ADR-1.2")["title"] == "ADR-2", kept.err
