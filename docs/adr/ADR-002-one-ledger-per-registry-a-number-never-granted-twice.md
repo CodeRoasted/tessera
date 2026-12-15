@@ -177,7 +177,7 @@ discover it at merge.
         refusal that always holds and whose words name no known code costs one more push, about a second against a
         hosted remote, before the same refusal. A transient refusal that strikes both pushes still refuses.
 
-      *Amended* again on 2026-12-15 (decided, not built; AC-520, AC-246): **the second push belongs to its attempt,
+      *Amended* again on 2026-12-15 (built on 2026-12-15; AC-520, AC-246): **the second push belongs to its attempt,
       and a publication has it too.**
       - **"Within the retry budget" reads as within the attempt the bound counts** (*The bound*, below). The second
         push is made whatever time the write has taken: its two pushes are one attempt, and a race the second loses

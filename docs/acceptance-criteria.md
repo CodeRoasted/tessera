@@ -4610,11 +4610,10 @@ remote is added and declared, and `tessr setup converge --json` publishes, the r
   exits 0, and the remote's `refs/tessera/alloc/dec` is at the local Ledger head;
 - **nothing lands, nothing moves** (the hook declines with a stated reason): exit 2, `E-ALLOC-REMOTE`, its `found`
   holding that reason after `git said: `;
-- (amended on 2026-12-15; decided, not built) **nothing lands, nothing moves, then the next push lands** (a
-  `pre-receive` hook that declines the first push only, with words that name no known refusal): two pushes and exit 0,
-  the remote holding both refs at the local commits. A hook that declines every push so: two pushes and no third,
-  exit 2, `E-ALLOC-REMOTE`, its `found` holding the second refusal's words after `git said: `. Words holding `GH013`:
-  one push, `E-ALLOC-REMOTE-RULESET`;
+- (amended on 2026-12-15) **nothing lands, nothing moves, then the next push lands** (a `pre-receive` hook that declines
+  the first push only, with words that name no known refusal): two pushes and exit 0, the remote holding both refs at
+  the local commits. A hook that declines every push so: two pushes and no third, exit 2, `E-ALLOC-REMOTE`, its `found`
+  holding the second refusal's words after `git said: `. Words holding `GH013`: one push, `E-ALLOC-REMOTE-RULESET`;
 - **nothing lands, the Ledger moves** (the hook points `refs/tessera/alloc/dec` at a Ledger commit of another history
   and declines): exit 1, `E-ALLOC-PUBLISH`, its message saying nothing of this publish landed, `found` the read-back
   of both refs, and no quote of git's words;
@@ -12441,9 +12440,8 @@ other moment, and `b` mints before a stated number of `a`'s pushes, each of whic
   Entry file those of an unrefused mint; a hook that refuses every push so: `a` pushes twice, makes no third push,
   and is refused `E-ALLOC-REMOTE` quoting the second refusal's words, no Entry file written; a hook that refuses every
   push with words holding `GH013`: `a` pushes once and is refused `E-ALLOC-REMOTE-RULESET`;
-- (amended on 2026-12-15; decided, not built) each of these three hooks with `a`'s engine started with
-  `TESSR_MINT_RETRY_SECONDS` set to `0`: the same pushes and the same outcome, so a hook refusing the first push only
-  gives two pushes and exit 0.
+- (amended on 2026-12-15) each of these three hooks with `a`'s engine started with `TESSR_MINT_RETRY_SECONDS` set to
+  `0`: the same pushes and the same outcome, so a hook refusing the first push only gives two pushes and exit 0.
 
 A write that goes on after a lost attempt tells its clients. `a`'s engine is started with `TESSR_MINT_RETRY_SECONDS`
 set to `0`, so the answer bound it names is 30 s (AC-238), and serves requests over its socket; the test holds each

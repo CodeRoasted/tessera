@@ -762,16 +762,39 @@ def test_ac520_a_ledger_write_refused_by_a_ruleset_is_not_pushed_again(world):
     assert world.remote_refs(remote) == before and entry_files(clone) == files, "a refused mint wrote something"
 
 
-def test_ac520_a_ledger_write_refused_once_the_retry_budget_has_passed_is_not_pushed_again(world):
+HOOKS = [pytest.param(1, TRANSIENT, 2, None, id="refused once"),
+         pytest.param(EVERY, TRANSIENT, 2, "E-ALLOC-REMOTE", id="refused every time"),
+         pytest.param(EVERY, RULESET, 1, "E-ALLOC-REMOTE-RULESET", id="refused by a ruleset")]
+"""Each counted hook of AC-520's amended clauses: how many pushes it refuses, with which words, then the pushes the
+remote judges and the refusal's code, None for a write that lands at its second push."""
+
+
+def judged(result, count: Path, words: str, expected_pushes: int, code: str | None, what: str) -> dict | None:
+    """The pushes the remote judged and the outcome of `result`, against a hook of `HOOKS`: exit 0 where `code` is
+    None, else refused `code`, a refusal pushed twice quoting its second push's words and never its first's."""
+    assert pushes(count) == expected_pushes, \
+        f"{what}: the remote judged {pushes(count)} pushes, {expected_pushes} expected"
+    if code is None:
+        ok(result, what)
+        return None
+    error = error_of(result, what)
+    assert (result.code, error["code"]) == (2, code), f"{what}: exit {result.code}: {error}"
+    if expected_pushes == 2:
+        assert f"{words} 2" in error["found"] and f"{words} 1" not in error["found"], error["found"]
+    return error
+
+
+@pytest.mark.parametrize("refused, words, expected_pushes, code", HOOKS)
+def test_ac520_a_retry_budget_of_0_gives_a_refused_write_the_same_pushes_and_outcome(world, refused, words,
+                                                                                    expected_pushes, code):
     spent = {RETRY_ENV: "0"}
-    remote, clone, count = counted_remote(world, "budget-passed", EVERY, TRANSIENT, env=spent)
+    remote, clone, count = counted_remote(world, "budget-0", refused, words, env=spent)
     before, files = world.remote_refs(remote), entry_files(clone)
-    error = error_of(world.tessr(clone, "mint", "dec", "Spent", "--json", env=spent),
-                     "a mint refused with a retry budget of 0 seconds, passed as soon as its first push is made")
-    assert pushes(count) == 1, f"the remote judged {pushes(count)} pushes: a budget already passed allows no second"
-    assert error["code"] == "E-ALLOC-REMOTE", error
-    assert f"{TRANSIENT} 1" in error["found"], error["found"]
-    assert world.remote_refs(remote) == before and entry_files(clone) == files, "a refused mint wrote something"
+    result = world.tessr(clone, "mint", "dec", "Spent", "--json", env=spent)
+    if judged(result, count, words, expected_pushes, code, "a mint with a retry budget of 0 seconds") is None:
+        assert len(entry_files(clone)) == len(files) + 1, "the mint that landed wrote no entry file"
+    else:
+        assert world.remote_refs(remote) == before and entry_files(clone) == files, "a refused mint wrote something"
 
 
 COUNTED_TRANSACTION = """#!/bin/sh
@@ -799,3 +822,20 @@ def test_ac520_a_ledger_write_refused_in_local_mode_is_not_written_again(world):
     assert pushes(count) == 1, f"git judged {pushes(count)} ledger writes: a local write is made once, never again"
     assert error["code"] == "E-GIT", error
     assert local_ref(world, repo, LEDGER) == head and entry_files(repo) == files, "a refused mint wrote something"
+
+
+@pytest.mark.parametrize("refused, words, expected_pushes, code", HOOKS)
+def test_ac246_a_publish_that_lands_nothing_and_moves_nothing_is_pushed_once_more(world, refused, words,
+                                                                                  expected_pushes, code):
+    repo, remote = publishing(world, True)
+    count = remote / "pushes"
+    set_hook(remote, "pre-receive", COUNTED_HOOK.format(count=count.as_posix(), refused=refused, words=words))
+    result = world.tessr(repo, "setup", "converge", "--json")
+    error = judged(result, count, words, expected_pushes, code, "a publish the remote refuses")
+    refs = world.remote_refs(remote)
+    if error is None:
+        assert (refs.get(LEDGER), refs.get(RESET)) == (local_ref(world, repo, LEDGER), local_ref(world, repo, RESET)), \
+            f"the second push landed both refs at the local commits: {refs}"
+    else:
+        assert error["found"].startswith("git said: "), error
+        assert LEDGER not in refs and RESET not in refs, f"a refused publish landed a ref: {refs}"
