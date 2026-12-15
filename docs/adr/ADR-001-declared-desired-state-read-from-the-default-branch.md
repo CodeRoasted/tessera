@@ -150,7 +150,7 @@ about which registries exist, and so about which numbers they own.
     then landed by its own commit on a branch nobody integrates on, and every clone's hook read a draft branch as the
     default, refusing unrelated work on `main`. In remote mode the remote's `HEAD` already decides, whatever the
     branch checked out; Local mode now takes the same stance from what the repository holds.
-  - *Amended* (decided on 2026-12-15, not built; AC-272): **a clone that records no HEAD for the remote and holds
+  - *Amended* (decided and built on 2026-12-15; AC-272): **a clone that records no HEAD for the remote and holds
     a ref of it asks the remote, and records nothing.** A clone made by `git clone --branch <b> --single-branch`, by
     `--branch <b> --depth <n>`, or by `git init`, `git remote add` and a fetch with an explicit refspec, as CI
     checkouts and hosted agent sessions make it, holds branches of the remote and no record, and a fetch with such a

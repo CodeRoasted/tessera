@@ -945,12 +945,21 @@ def test_ac421_a_clone_of_a_remote_created_empty_reaches_the_set_up_by_the_print
     assert unregistered == [] or all("notes.md" in where for where in unregistered), check.out
 
 
-def test_ac421_a_clone_holding_a_branch_of_its_remote_and_no_head_record_stays_a_stale_view(world, tmp_path):
+def test_ac421_a_clone_holding_a_branch_of_its_remote_and_no_head_record_is_no_empty_remote(world, tmp_path):
+    """`refs/remotes/origin/HEAD` deleted from a clone holding `origin/main`: `init` asks the remote and reads
+    `origin/main` as it does with the record (AC-272); with the remote unreachable, it is refused at the record, never
+    read as a remote created empty."""
     repo = landed_clone(world, tmp_path, "acme")
+    recorded = world.tessr(repo, "init")
     world.git(repo, "symbolic-ref", "--delete", "refs/remotes/origin/HEAD")
     assert world.git(repo, "rev-parse", "--verify", "-q", "refs/remotes/origin/main")
     init = world.tessr(repo, "init")
+    assert (init.code, init.out, init.err) == (recorded.code, recorded.out, recorded.err), \
+        f"with the record: {recorded.out}{recorded.err}\nwith none: {init.out}{init.err}"
+    world.git(repo, "remote", "set-url", "origin", str(tmp_path / "missing.git"))
+    init = world.tessr(repo, "init")
     assert init.code == 1 and "E-CONFIG-SOURCE" in init.err and "refs/remotes/origin/HEAD" in init.err, init.err
+    assert "git remote set-head origin --auto && tessr init" not in init.err, "read as a remote created empty"
 
 
 def test_ac421_a_head_record_left_naming_a_pruned_branch_is_no_empty_remote(world, tmp_path):
