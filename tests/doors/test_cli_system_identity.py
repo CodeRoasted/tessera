@@ -1,7 +1,7 @@
 """`tessr system identity` (ADR-30.2.1): the repository's fingerprint, a commit with no parent holding one file of
 random bytes at `refs/tessera/identity`, created once, create-only, and answered ever after in every clone; fetched
 with the ledgers, into a shallow checkout as into a full clone; shared by no copy that does not carry the ref; kept by
-a clear; never written by a drafting tree."""
+a clear; created by a drafting tree too, since it is no drafted act (ADR-34.2.11.4)."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from support.drafted import moves_lines
 from support.scopes import initialised
 from support.view import ok
 from support.world import WAIT_SECONDS, command_shim, path_first, run_bounded, write_lf
@@ -191,16 +192,48 @@ def test_a_copy_that_carries_the_ref_claims_the_same_fingerprint(world):
     assert (answer["identity"], answer["created"]) == (made, False), answer
 
 
-def test_a_drafting_tree_creates_none_and_reads_one_that_exists(world):
+def test_a_drafting_tree_creates_the_fingerprint_and_writes_no_ledger_and_no_line(world):
+    """ADR-34.2.11.4: the fingerprint is no drafted act. A tree that drafts creates it, as any tree does, and its run
+    writes no line of the Moves file and moves no Ledger ref; run again, or from another clone, it is answered."""
     clone, remote = cloned(world)
     world.git(clone, "switch", "-q", "-c", "work")
     ok(world.tessr(clone, "draft", "start"), "draft start")
-    refused = world.tessr(clone, "system", "identity")
-    assert refused.code == 1 and "error[E-DRAFT-SHARED]" in refused.err and refused.out == "", refused
-    assert world.remote_refs(remote, REF) == {}, "a drafting tree wrote the fingerprint"
-    other = world.clone(remote, "two")
-    made = ok(world.tessr(other, "system", "identity"), "created outside the draft").out
+    lines, ledgers = moves_lines(clone), ledger_refs(world, remote)
+    made = ok(world.tessr(clone, "system", "identity"), "created while drafting").out
+    held = remote_identity(world, clone)
+    assert HEX_40.fullmatch(made) and held == made.strip(), (made, held)
+    assert moves_lines(clone) == lines and ledger_refs(world, remote) == ledgers, (lines, moves_lines(clone))
+    before = world.remote_refs(remote, "refs/")
     assert ok(world.tessr(clone, "system", "identity"), "read while drafting").out == made
+    assert ok(world.tessr(world.clone(remote, "two"), "system", "identity"), "in a second clone").out == made
+    assert world.remote_refs(remote, "refs/") == before, "a later run pushed something"
+
+
+@pytest.mark.parametrize("checkout", ["main", "a branch"])
+def test_under_the_policy_the_fingerprint_is_created_and_no_ledger_or_line_moves(world, checkout):
+    """AC-568, amended on 2026-12-14: with `policy.draft = "all"` on the Default branch, `tessr system identity` prints
+    a fingerprint, exits 0, and `origin` holds it; the Moves file is unchanged and no Ledger ref of `origin` moves; run
+    again, it prints the same and pushes nothing."""
+    clone, remote = cloned(world)
+    config = clone / ".tessera/registries.toml"
+    write_lf(config, config.read_text("utf-8").rstrip("\n") + '\n\n[policy]\ndraft = "all"\n')
+    world.commit_all(clone, "draft every act")
+    world.git(clone, "push", "-q", "origin", "main")
+    if checkout == "a branch":
+        world.git(clone, "switch", "-q", "-c", "work")
+    lines, ledgers = moves_lines(clone), ledger_refs(world, remote)
+    made = ok(world.tessr(clone, "system", "identity"), "created under the policy").out
+    held = remote_identity(world, clone)
+    assert HEX_40.fullmatch(made) and held == made.strip(), (made, held)
+    assert moves_lines(clone) == lines and ledger_refs(world, remote) == ledgers, (lines, moves_lines(clone))
+    before = world.remote_refs(remote, "refs/")
+    assert ok(world.tessr(clone, "system", "identity"), "again").out == made
+    assert world.remote_refs(remote, "refs/") == before, "a later run pushed something"
+
+
+def ledger_refs(world, remote: Path) -> dict[str, str]:
+    """Every ref of `remote` under `refs/tessera/` but the fingerprint's."""
+    return {ref: value for ref, value in world.remote_refs(remote).items() if ref != REF}
 
 
 def test_local_mode_keeps_the_fingerprint_in_the_clone(world):

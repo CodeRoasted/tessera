@@ -13700,7 +13700,7 @@ On the view fixture, its `origin` a bare repository:
   their own `tessr system identity`, a fingerprint other than `F`;
 - `F` is unchanged after `tessr ledger reset`, `tessr ledger purge` and the clear of every Ledger, each run on a copy of
   the fixture; no other command of the suite writes `refs/tessera/identity`;
-- (amended on 2026-12-14; decided, not built) on a copy of the fixture whose Default branch sets `policy.draft =
+- (amended on 2026-12-14) on a copy of the fixture whose Default branch sets `policy.draft =
   "all"`, `tessr system identity` run on a branch prints a fingerprint, exits 0, and `origin` holds it; the clone's
   Moves file is unchanged and no Ledger ref of `origin` moves; run again, it prints the same and pushes nothing;
 - on a copy of the fixture that never ran `tessr system identity`, the graph holds `identity` `null`, and `tessr kb
@@ -14269,11 +14269,11 @@ stated time of the wall clock, each write of a record the index did not hold:
   after the final answer;
 - the same hold, in a clone of that fixture holding one draft: `tessr draft stop` grants, writes and answers as it
   does with no hold, and its client receives at least one interim answer;
-- (amended on 2026-12-14; decided, not built) a `tessr mint` sent while that `tessr draft stop` runs, after its first
+- (amended on 2026-12-14) a `tessr mint` sent while that `tessr draft stop` runs, after its first
   interim answer: the mint's client receives at least one interim answer while it waits, and the mint exits 0 once
   the validation has ended. Its id is a Provisional id: that clone's line `drafting` is committed, so its tree drafts
   until the validation's commit (AC-478), and `tessr draft stop` run again grants it;
-- (amended on 2026-12-14; decided, not built) a write under a key the index already holds is no progress. The
+- (amended on 2026-12-14) a write under a key the index already holds is no progress. The
   fixture's remote holds one more commit, made before the clone, that moves `docs/dec/DEC-1.md` to
   `docs/dec/DEC-1-moved.md`, so that a check follows that entry through history and writes a `walks` record. That
   clone, checked cold, has its engine stopped and a new one started over the warm index. Its next check rewrites its

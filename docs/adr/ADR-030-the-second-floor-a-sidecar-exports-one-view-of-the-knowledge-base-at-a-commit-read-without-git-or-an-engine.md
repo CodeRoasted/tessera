@@ -259,8 +259,8 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
       made and only the export reads it, which is refused `E-KB-IDENTITY` without it, its `next:` `tessr system
       identity`, which prints the one the remote holds. A fifth fetch line would change every clone's configuration
       for one ref one command reads.
-      *Amended* on 2026-12-14 (decided): it is created in a tree that drafts every act too, the policy
-      `policy.draft = "all"` included: the fingerprint is no drafted act (ADR-34.2.11.4).
+      *Amended* (decided on 2026-12-14; built on 2026-12-15): it is created in a tree that drafts every act too, the
+      policy `policy.draft = "all"` included: the fingerprint is no drafted act (ADR-34.2.11.4).
     - **Why this fingerprint.** A namesake must not share it, and both ends of a merge must read it: the repository
       exported, and a repository that cites it, which holds the foreign tip at depth 1 and the foreign ledgers whole.
       - The root commit fails both. A shallow checkout reports its boundary commit as a root, a citing repository

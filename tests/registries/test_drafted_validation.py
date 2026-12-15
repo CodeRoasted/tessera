@@ -12,7 +12,8 @@ import re
 
 import pytest
 
-from support.drafted import EVERY_COMMAND, LEXICON_REF, cache, drafted_fixture, findings, moves_lines, second, untouched
+from support.drafted import (EVERY_COMMAND, IDENTITY, LEXICON_REF, cache, drafted_fixture, findings, fingerprint_alone,
+                             moves_lines, second, untouched)
 from support.restore import land, refs_of
 from support.view import ok
 from support.world import write_lf
@@ -360,11 +361,17 @@ def test_ac469_no_command_run_on_a_drafting_branch_moves_a_ref_of_the_remote_or_
     before = shared()
     moved = []
     for command, argv in EVERY_COMMAND.items():
+        lines = moves_lines(a)
         world.tessr(a, *argv, stdin=b"" if argv[:2] in (("system", "lsp"), ("system", "mcp")) else None)
-        if shared() != before:
+        after = shared()
+        if command == "tessr system identity" and after != before:
+            fingerprint_alone(before, after)
+            assert moves_lines(a) == lines, (lines, moves_lines(a))
+        elif after != before:
             moved.append(command)
-            before = shared()
+        before = after
     assert moved == [], f"commands that moved a shared ref in a drafting tree: {moved}"
+    assert IDENTITY in refs_of(world, remote), "tessr system identity created no fingerprint in a drafting tree"
 
 
 def test_ac469_in_local_mode_the_same_commands_are_refused_alike_and_move_no_ref(world):

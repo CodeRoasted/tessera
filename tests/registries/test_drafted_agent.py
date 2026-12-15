@@ -16,7 +16,7 @@ import sys
 
 import pytest
 
-from support.drafted import EVERY_COMMAND, cache, moves_lines, second, untouched
+from support.drafted import EVERY_COMMAND, IDENTITY, cache, fingerprint_alone, moves_lines, second, untouched
 from support.mcp import Mcp, declare_mcp, engine_post
 from support.restore import SCHEMA_VERSION, land
 from support.view import ok
@@ -628,14 +628,20 @@ def test_ac479_the_engine_s_writers_and_every_command_move_no_shared_ref(world):
             assert refused.value.diagnostics[0].code == "E-DRAFT-SHARED", refused.value.diagnostics[0]
         moved = []
         for command, argv in EVERY_COMMAND.items():
+            lines = moves_lines(a)
             world.tessr(a, *argv, stdin=b"" if argv[:2] in (("system", "lsp"), ("system", "mcp")) else None)
-            if shared() != before:
+            after = shared()
+            if command == "tessr system identity" and after != before:
+                fingerprint_alone(before, after)
+                assert moves_lines(a) == lines, (checkout, lines, moves_lines(a))
+            elif after != before:
                 moved.append(command)
-                before = shared()
+            before = after
         assert moved == [], f"commands that moved a shared ref on {checkout}: {moved}"
         world.git(a, "reset", "-q", "--hard")
         world.git(a, "clean", "-q", "-fd")
         write_lf(a / "docs/decisions/later.md", "# Later\n\nBody.\n")
+    assert IDENTITY in refs_of(world, remote), "tessr system identity created no fingerprint"
 
 
 @pytest.mark.parametrize("policy", [True, False])
