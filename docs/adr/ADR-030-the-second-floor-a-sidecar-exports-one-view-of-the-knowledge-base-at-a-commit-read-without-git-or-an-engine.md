@@ -502,8 +502,8 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   Address of the Global registry's prefix, its `next:` naming the name in its place, and any string that is no
   declared key, no declared name, no Address of a declared prefix and not `"*"`, are refused before anything is read
   further, `E-KB-POLICY`, naming the view and the string.
-  *Amended* on 2026-12-14 (decided): an Address written with leading zeros, `AUD-003`, is refused there too, its
-  `next:` the Address unpadded, `AUD-3`. A view's strings follow the Citation grammar, where a padded id is a finding
+  *Amended* on 2026-12-14 (decided): an Address written with leading zeros, `ADR-003`, is refused there too, its
+  `next:` the Address unpadded, `ADR-3`. A view's strings follow the Citation grammar, where a padded id is a finding
   (ADR-2.2, `E-CITE-PADDED`), and a folder's name is no Address.
 - **The default is deny.** A node is shown when an `include` covers it and no `exclude` covers it: a Registry covers
   its entries and their sections, an Entry its sections, a section its subsections. A view with no `include` shows
