@@ -262,9 +262,9 @@ def bindings(parts: list[Placed]) -> tuple[list[dict[str, Any]], list[str]]:
                                      f"scope {written}, whose repository had no fingerprint when {part.where} was "
                                      f"exported, so the citation has no target, and {written} names the part of "
                                      f"{named.where}", f"the fingerprint of scope {written} in {part.where}'s stamp",
-                                     "none", f"create the fingerprint in the repository of {named.where} (tessr "
-                                     f"system identity), fetch it in the repository of {part.where} (tessr system "
-                                     f"fetch), then export {part.where} again")
+                                     "none", f"create the fingerprint in the repository of {named.where}: tessr "
+                                     f"system identity; then, in the repository of {part.where}, fetch it: tessr "
+                                     f"system fetch; then export {part.where} again")
             if named is not None and named not in targets:
                 raise _merge_refused(sorted({part.file, named.file}, key=_by_bytes),
                                      f"{part.where}: the citation {citation['span']} in {citation['root']} writes the "

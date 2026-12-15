@@ -519,9 +519,9 @@ def test_a_scope_whose_repository_had_no_fingerprint_at_the_export_is_refused_na
     assert f"the citation {foreign(LIB, 'DEC-1')} in ADR-1 writes the scope lib, whose repository had no fingerprint " \
            "when app-unfingerprinted.kb.zip was exported" in line, stderr
     assert "expected the part of fingerprint None" not in stderr and "rename" not in stderr, stderr
-    assert "next: create the fingerprint in the repository of lib.kb.zip (tessr system identity), fetch it in the " \
-           "repository of app-unfingerprinted.kb.zip (tessr system fetch), then export app-unfingerprinted.kb.zip " \
-           "again" in stderr, stderr
+    assert "next: create the fingerprint in the repository of lib.kb.zip: tessr system identity; then, in the " \
+           "repository of app-unfingerprinted.kb.zip, fetch it: tessr system fetch; then export " \
+           "app-unfingerprinted.kb.zip again" in stderr, stderr
 
 
 def test_a_trust_file_key_written_as_a_stem_refuses_the_merge_and_one_naming_no_file_changes_nothing(fx, tmp_path):
