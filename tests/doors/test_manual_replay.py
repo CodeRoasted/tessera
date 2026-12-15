@@ -19,8 +19,9 @@ from pathlib import Path
 
 import pytest
 
+import support.replay as replay_module
 from support.replay import Replayed, Shown, differences, marked, replay, shape, written
-from support.world import REPO, SRC, run_bounded, write_lf
+from support.world import REPO, SRC, engines_left, run_bounded, write_lf
 from tessr.doors.manual import Entry, entries, read_entry
 
 ENTRIES = entries()
@@ -82,6 +83,48 @@ def test_ac400_the_verdicts_hold_in_another_root(tmp_path: Path) -> None:
         root.mkdir()
         found = differences(replay(entry, root))
         assert found == [], "\n\n".join(found)
+
+
+SECOND_CLONE = """# EX-12 — tessr status
+
+## 1. Setup
+
+```sh
+git init -q -b main
+mkdir ../other
+(cd ../other && git init -q -b main && mkdir -p docs/decisions)
+(cd ../other && printf '# DEC-1 — Use git\\n' > docs/decisions/DEC-1.md && git add . && git commit -q -m "First decision")
+(cd ../other && tessr init --defaults > /dev/null && git add . && git commit -q -m "Declare Tessera registries")
+(cd ../other && tessr init > /dev/null && tessr status > /dev/null)
+```
+
+## 2. The project's status
+
+```console
+$ tessr status
+```
+"""
+"""An entry whose Setup leaves an engine serving a clone of its own beside the project, `../other`, as EX-47's
+`source` is: an engine its page started there may still serve once the page's own steps are done."""
+
+
+def test_ac400_a_replay_stops_the_engine_of_every_clone_its_page_made(tmp_path: Path) -> None:
+    """Hosted run 49344081604: EX-47's replay ended with the engine of its `source` clone serving, the replay's one stop
+    run in the project folder alone. Every clone under the replay's root whose engine serves is stopped."""
+    replay(read_entry("EX-012-tessr-status.md", SECOND_CLONE), tmp_path)
+    assert engines_left(tmp_path) == [], engines_left(tmp_path)
+
+
+def test_ac400_a_replay_that_fails_a_step_and_leaves_an_engine_names_both(tmp_path: Path, monkeypatch) -> None:
+    """Hosted run 49344081604: EX-47's Setup failed a step before the one that stops its `source` clone's engine, and
+    the replay named the engine alone, the step's failure hidden behind it. Neither hides the other."""
+    monkeypatch.setattr(replay_module, "engines_left", lambda root: [root / "other"])
+    page = SECOND_CLONE.replace("tessr status > /dev/null)\n", "tessr status > /dev/null)\nfalse\n", 1)
+    assert page != SECOND_CLONE
+    with pytest.raises(AssertionError) as raised:
+        replay(read_entry("EX-012-tessr-status.md", page), tmp_path)
+    said = str(raised.value)
+    assert str(tmp_path / "other") in said and "the step 'false' exited 1" in said, said
 
 
 def test_ac400_one_character_changed_fails_naming_the_example(tmp_path: Path) -> None:
