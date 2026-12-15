@@ -14121,8 +14121,9 @@ On the merge fixture's `app.kb.zip` and `lib.kb.zip`, signed, and a `trust.toml`
   `tessr kb import <file> --kb <folder>` imports into that folder's engine; a door started there with no `--kb`
   serves the clone, its `import` refused `E-KB-IN-CLONE` with a `next:` naming `--kb <folder>`.
 - (amended on 2026-12-15; decided, not built) **The refused import's one action.** That refusal's `next:` is exactly
-  `tessr system mcp --kb <folder>` through the door, and exactly `tessr kb import <file> --kb <folder>` for `tessr kb
-  import <file>` run in the clone, `<file>` the path the command sent.
+  `start a door on the knowledge folder: tessr system mcp --kb <folder>` through the door, and exactly `send the file
+  to the knowledge folder: tessr kb import <path> --kb <folder>` for `tessr kb import <file>` run in the clone,
+  `<path>` the path the command sent, quoted as a shell operand; each passes AC-39's reading of a `next:`.
 - **Never written.** The folder, made read-only, is served; no file is created, changed or deleted in it. The engine's
   `engine.json` and its cache stand under the user's cache directory, in `tessera/kb/<id>/`, `<id>` the first 16 hex
   digits of the SHA-256 of the folder's resolved path.
