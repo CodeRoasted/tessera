@@ -964,14 +964,14 @@ table of refusals first, holds for both. What a reader is told, an agent and a p
   the branch protection of the host, or the agent host's own permissions (section 2.9, "Agents"). Under the policy,
   what an agent with a shell and no such right can still do is run the validation: it spends numbers and binds names,
   which costs gaps and never a meaning.
-- **The fingerprint is no drafted act** *(decided on 2026-12-14)*. `tessr system identity` creates the repository's
-  fingerprint (ADR-30.2.1) in every tree, the policy set or not, and writes no Ledger and no line of the Moves file.
-  A draft is a fork of the Ledgers (section 2.9), and the fingerprint is no Ledger: the ref is created once and
-  never moved, its value is 32 random bytes that no input chooses, and a run that finds one, or loses the race to
-  create one, answers the one the remote holds. Created by anyone, at any time, it is the value the repository
-  would have had; there is nothing in it for a review to judge, and no mistaken one to undo. That is the whole class
-  this bullet admits: a write whose only possible effect is that a value nobody chose exists. Any other write to the
-  remote stays the validation's.
+- **The fingerprint is no drafted act** *(decided on 2026-12-14; built on 2026-12-15)*. `tessr system identity` creates
+  the repository's fingerprint (ADR-30.2.1) in every tree, the policy set or not, and writes no Ledger and no line of
+  the Moves file. A draft is a fork of the Ledgers (section 2.9), and the fingerprint is no Ledger: the ref is created
+  once and never moved, its value is 32 random bytes that no input chooses, and a run that finds one, or loses the race
+  to create one, answers the one the remote holds. Created by anyone, at any time, it is the value the repository would
+  have had; there is nothing in it for a review to judge, and no mistaken one to undo. That is the whole class this
+  bullet admits: a write whose only possible effect is that a value nobody chose exists. Any other write to the remote
+  stays the validation's.
   - **Not chosen: the validation creates it.** It would keep the validation the one writer in words, and guard
     nothing more: an agent that can run `tessr system identity` can run the validation too (the bullet above). It
     would add a line to the plan of every validation of a repository with no fingerprint, and make a repository's
