@@ -157,8 +157,8 @@ discover it at merge.
       when the ref reads back as its commit or as a descendant of it, lost otherwise. git's exit status says nothing
       about one ref, since a push of several refs exits non-zero when any one of them is refused. A ref that reads
       back at the head it was built on, after a push that exited non-zero, was refused by the remote (a ruleset, a
-      hook), not lost to another clone: that refusal, quoted from git's porcelain line for that ref, refuses the
-      command, as it refuses a single write.
+      hook), not lost to another clone. Such a ref is pushed once more (the amendment below), and the refusal of its
+      last push, quoted from git's porcelain line for that ref, refuses the command, as it refuses a single write.
       *Amended* on 2026-12-15 (built on 2026-12-15, AC-520): **a refused write is pushed once more before it refuses.**
       A remote also refuses for a moment, with nothing landed: a bare repository served by Git for Windows 2.55.0
       answered `unable to migrate objects to permanent storage` to 6 of 600 concurrent pushes, its own `receive.autogc`
@@ -176,6 +176,29 @@ discover it at merge.
         refused although nothing blocked it; safe, since nothing is granted, but the user runs it again. With it, a
         refusal that always holds and whose words name no known code costs one more push, about a second against a
         hosted remote, before the same refusal. A transient refusal that strikes both pushes still refuses.
+
+      *Amended* again on 2026-12-15 (decided, not built; AC-520, AC-246): **the second push belongs to its attempt,
+      and a publication has it too.**
+      - **"Within the retry budget" reads as within the attempt the bound counts** (*The bound*, below). The second
+        push is made whatever time the write has taken: its two pushes are one attempt, and a race the second loses
+        is one lost attempt. Only git's words and the mode spare it: words that name `E-ALLOC-REMOTE-RULESET` or
+        `E-ALLOC-REMOTE-ARCHIVED`, and Local mode, which pushes nothing. Whether a refused write is pushed twice
+        never depends on the clock.
+      - **Not chosen: the seconds since the write's first push.** With `TESSR_MINT_RETRY_SECONDS` set to `0`, which
+        bounds a write by its count of lost attempts alone (AC-520), no write would ever get its second push. And a
+        write that has lost races for the whole budget, the write that meets concurrent pushes, would refuse at a
+        transient refusal while a race it lost at the same moment is retried.
+      - **A publication has it too.** `tessr setup converge` publishes a Local mode Ledger and its reset refs in one
+        `--atomic` push judged by its own read-back (ADR-13.2). Where that read-back finds nothing landed and nothing
+        moved, the same push, every ref on the same lease, is made once more at once and judged as the first was;
+        refused again, its words refuse, and a ref moved is `E-ALLOC-PUBLISH` as before. The remote's refusal does
+        not depend on which write it refuses, and nothing in a publication spares it: its pack carries a whole Local
+        mode history.
+      - **What breaks if this is wrong.** Gated by the seconds, a transient refusal ends a write that the bound would
+        have kept retrying, and every write run with a budget of `0` loses the retry outright. Without it, a
+        publication to such a remote is refused, safely since nothing landed, and run again by hand. With it, a
+        refusal that always holds and whose words name no known code costs one more push per attempt, in a write
+        whose attempts the bound already limits.
     - **After the read-back.** Each Ledger that landed is granted, and its files are written in key order: its
       drafts renamed, their Citations rewritten, the Moves file's lines it consumed deleted. The ledgers that lost are
       built again on the heads the read-back brought, every refusal found again on those heads, and pushed together
@@ -184,7 +207,8 @@ discover it at merge.
       winner's wait is taken once, before the step's first fetch, at most the longest last cycle among its ledgers
       for which the evidence holds. Each Ledger a push carried records that attempt as its last write, as condition 4
       reads it.
-    - **A refusal stops the command,** with no further push. The refusals are: the remote refusing a ref, a refusal
+    - **A refusal stops the command,** with no further push. The refusals are: the remote refusing a ref at its last
+      push (*Each Ledger is judged alone*, above), a refusal
       found while building again on a new head (a final path that a file holds, a stated number granted meanwhile),
       `E-ALLOC-CONTENTION`, a regression the read-back found, a read-back that fails. The ledgers that landed stay
       granted and written. A regression and a failed read-back write no file for the push they follow: the first
@@ -211,7 +235,7 @@ discover it at merge.
       | mints in both, in the same window | lost, then landed | lost, then landed | 2, both in each; exit 0 |
       | mints on `a`'s commit of `adr` before `a`'s read-back | landed: a descendant | landed | 1; exit 0 |
       | mints in `tasks` before each of `a`'s pushes | landed at the first | lost eight times | 8; `E-ALLOC-CONTENTION` |
-      | the remote refuses `tasks` alone | landed | refused, git's words quoted | 1; `tasks` not granted |
+      | the remote refuses `tasks` alone | landed | refused twice, the second refusal's words quoted | 2, the second carrying `tasks` alone; `tasks` not granted |
       | mints in `tasks` so that its next number's final path is a file of `a`'s tree | landed | refused when built again | 1; `E-SYNC-CONFLICT` |
       | rewinds a third Ledger between `a`'s fetch and its read-back | landed, no file written | landed, no file written | 1; `E-ALLOC-REGRESSION` |
       | none; the read-back fails | landed, no file written | landed, no file written | 1; `E-ALLOC-REMOTE` |
