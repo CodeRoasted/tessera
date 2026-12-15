@@ -1,4 +1,4 @@
-# KBG-draft-a1b5b8-1 — Serve a knowledge folder
+# KBG-3 — Serve a knowledge folder
 
 Outside a clone, Tessera's engine serves a knowledge folder: the Knowledge base files in it, merged when it starts, to
 any agent through the MCP door and to `tessr` on the command line. Nothing is fetched and nothing is written but the
