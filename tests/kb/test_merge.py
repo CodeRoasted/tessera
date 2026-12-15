@@ -504,6 +504,41 @@ def test_ac573_two_parts_of_one_identity_bind_neither_unless_one_alone_is_at_the
     assert [(line["verdict"], line["target"]) for line in run.bindings] == [("verified", "lib")] * 3
 
 
+def test_a_scope_whose_repository_had_no_fingerprint_at_the_export_is_refused_naming_the_fingerprint_to_create(fx,
+                                                                                                            tmp_path):
+    """The citing part was exported before the cited repository had a fingerprint: its stamp names none for the scope,
+    so its citations have no target. The refusal says so, and its `next:` names the fix, the fingerprint created and
+    fetched and the citing part exported again, never a rename, which would leave the citations bound to nothing."""
+    def unfingerprinted(data: bytes) -> bytes:
+        manifest = json.loads(data)
+        manifest["stamp"]["scopes"][LIB]["identity"] = None
+        return canonical(manifest)
+    rewritten(fx, "app", "app-unfingerprinted", "manifest.json", unfingerprinted, "app")
+    line = merge(fx, tmp_path, ("app-unfingerprinted", "lib")).refused("E-KB-MERGE")
+    stderr = fx_stderr(fx, tmp_path)
+    assert f"the citation {foreign(LIB, 'DEC-1')} in ADR-1 writes the scope lib, whose repository had no fingerprint " \
+           "when app-unfingerprinted.kb.zip was exported" in line, stderr
+    assert "expected the part of fingerprint None" not in stderr and "rename" not in stderr, stderr
+    view = json.loads(parts_of(fx.files["app"])["manifest.json"])["stamp"]["view"]["name"]
+    assert "next: create the fingerprint in the repository of lib.kb.zip: tessr system identity; then, in the " \
+           "repository of app-unfingerprinted.kb.zip, fetch it: tessr system fetch; then export that part again: " \
+           f"tessr kb export {view} --policy <its policy file>\n" in stderr, stderr
+
+
+def test_a_trust_file_key_written_as_a_stem_refuses_the_merge_and_one_naming_no_file_changes_nothing(fx, tmp_path):
+    """KBG-2.1: `[files."<file>.kb.zip"]` is the file's full name. Its stem is refused `E-KB-TRUST` at its line, naming
+    the file; a full name the folder does not hold changes no byte of the merged file."""
+    stem = fx.trust('[files."lib"]\ntrusted = true\n')
+    run = merge(fx, tmp_path / "stem", ("app", "lib"), stem)
+    line = run.refused("E-KB-TRUST")
+    assert line.startswith(f"tessr: error[E-KB-TRUST]: {tmp_path / 'stem' / 'kb' / 'trust.toml'}:2: files.lib: a file "
+                           "is named by its full name, which ends .kb.zip"), line
+    assert 'next: write [files."lib.kb.zip"] in its place' in run.done.stderr, run.done.stderr
+    plain = merge(fx, tmp_path / "plain", ("app", "lib")).ok()
+    gone = merge(fx, tmp_path / "gone", ("app", "lib"), fx.trust('[files."gone.kb.zip"]\ntrusted = true\n')).ok()
+    assert gone.out.read_bytes() == plain.out.read_bytes()
+
+
 def test_contract_215_point_8_a_refused_line_binds_nothing_and_its_scope_still_names_its_target(fx, tmp_path):
     run = merge(fx, tmp_path / "lib", ("app-broken", "lib")).ok()
     refused = [json.loads(line) for line in parts_of(fx.files["app-broken"])["citations.jsonl"].splitlines()

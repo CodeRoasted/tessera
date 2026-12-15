@@ -2,22 +2,25 @@
 it pins each team's Ed25519 key and the scopes that key may sign, marks the files of the folder read unsigned, renames
 parts, bounds what a member may inflate to, refuses a part older than a date, and sets the door's bounds.
 
-`load` refuses, `E-KB-TRUST` naming the line, a key the schema does not declare at any level, a team with no key, a key
-line that is not Ed25519, a value of the wrong type, a `not_before` that is no date, and an `[mcp]` key that is none of
-the door's bounds: then nothing is served. The bounds' values are held to the configuration's `[mcp]` ranges where the
-engine reads them (`engine/kbtrust.py`), since this domain reads no configuration. `publisher` names who a part
-comes from or refuses it `E-KB-SIGNATURE`; `stale` refuses a part older than `not_before`, `E-KB-STALE`, comparing the
-part's date with the trust file's, never with a clock."""
+`load` refuses, `E-KB-TRUST` naming the line, a key the schema does not declare at any level, a `[files."<name>"]` whose
+name does not end `.kb.zip`, its `next:` naming the files of the trust file's folder that name begins, a team with no
+key, a key line that is not Ed25519, a value of the wrong type, a `not_before` that is no date, and an `[mcp]` key that
+is none of the door's bounds: then nothing is served. The bounds' values are held to the configuration's `[mcp]` ranges
+where the engine reads them (`engine/kbtrust.py`), since this domain reads no configuration. `publisher` names who a
+part comes from or refuses it `E-KB-SIGNATURE`; `stale` refuses a part older than `not_before`, `E-KB-STALE`, comparing
+the part's date with the trust file's, never with a clock."""
 
 from __future__ import annotations
 
 import re
 import tomllib
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from .refusal import quoted, refused
 from .container import Piece
+from .kbfolder import SUFFIX, files
 from .signature import fingerprint, public_key, verifies
 from ..foundation.errors import TesseraError
 from ..foundation.scope import SCOPE_NAME
@@ -140,6 +143,9 @@ def _team(reading: _Reading, name: str, value: Any) -> Team:
 
 def _file(reading: _Reading, name: str, value: Any) -> File:
     path = ("files", name)
+    if not name.endswith(SUFFIX):
+        raise reading.refuse(path, "a file is named by its full name, which ends .kb.zip", f'[files."<name>{SUFFIX}"]',
+                             quoted(name), f"write {_full_name(reading.location, name)} in its place")
     table = reading.table(path, value, FILE)
     parts = {}
     for scope, part in reading.table(path + ("parts",), table.get("parts", {}), tuple(table.get("parts", {}))).items():
@@ -151,6 +157,18 @@ def _file(reading: _Reading, name: str, value: Any) -> File:
                 _scope(reading, path + ("scope",), table.get("scope")),
                 bool(reading.typed(path + ("same_repository",), table.get("same_repository"), bool, "true or false")),
                 parts)
+
+
+def _full_name(location: str, key: str) -> str:
+    """The `[files."…"]` key to write for `key`, which names no file by its full name: each file of the trust file's
+    folder whose name begins with `key`, `<key>.kb.zip` itself first; `<key>.kb.zip` when none does."""
+    try:
+        found = [entry.name for entry in files(Path(location).parent) if entry.name.startswith(key)]
+    except OSError:
+        found = []
+    exact = key + SUFFIX
+    names = sorted(found, key=lambda name: (name != exact, name.encode("utf-8", "surrogateescape"))) or [exact]
+    return " or ".join(f'[files."{name}"]' for name in names)
 
 
 def _scope(reading: _Reading, path: tuple[str, ...], value: Any) -> str | None:
