@@ -77,7 +77,7 @@ def part(registries: list[dict[str, Any]] | None = None) -> Part:
                 "stamp": {"scope": "app", "slugs": "ascii", "project": "app", "commit": "c" * 40,
                           "view": {"name": "v", "dangling": "allow", "history": True, "open": [],
                                    "withholds": True}}}
-    return Part(manifest, nodes, CITATIONS, TEXT, "identity", "sha256")
+    return Part(manifest, nodes, CITATIONS, TEXT, "identity")
 
 
 def answer(text: str, held: Part | None = None) -> dict[str, Any]:
