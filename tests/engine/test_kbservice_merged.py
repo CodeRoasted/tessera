@@ -338,6 +338,15 @@ def test_ac574_libs_brief_lists_the_view_fixtures_citations_in_across_and_its_ow
                for item in later["across"]["citers"]), later["across"]
 
 
+def test_ac574_a_citation_of_a_section_of_libs_node_is_among_that_nodes_citers_in_across(fx, tmp_path):
+    """A foreign Citation of `DEC-1.1-scope` cites inside `DEC-1`: the brief of `DEC-1` lists it beside the Citations of
+    `DEC-1` itself, each item naming what it cites."""
+    brief = Served(fx, tmp_path / "merged", ("app-section", "lib")).brief(f"{LIB}::DEC-1")
+    assert sorted((item["address"], item["cites"], item["verdict"]) for item in brief["across"]["citers"]) == [
+        (f"{SCOPE}::ADR-1", f"{LIB}::DEC-1", "verified"), (f"{SCOPE}::ADR-2", f"{LIB}::DEC-1", "verified"),
+        (f"{SCOPE}::ADR-2", f"{LIB}::DEC-1.1-scope", "verified")], brief["across"]
+
+
 def test_ac574_coordinates_and_trees(fx, tmp_path):
     merged = Served(fx, tmp_path / "merged", ("app", "lib"))
     identity = merged.kinds()["knowledge_base"]["identity"]

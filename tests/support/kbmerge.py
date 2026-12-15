@@ -25,7 +25,8 @@ ALL_VIEW = 'schema = 1\n[views.all]\ninclude = ["*"]\n'
 DEC_1 = "docs/dec/DEC-1.md"
 DEC_2 = "docs/dec/DEC-2.md"
 DEC_4 = "docs/dec/DEC-4.md"
-DEC_1_TEXT = "# DEC-1 — Shared rule\n\nIt stands beside DEC-2.\n"
+DEC_1_TEXT = "# DEC-1 — Shared rule\n\nIt stands beside DEC-2.\n\n## 1. Scope\n\nIt holds for every part.\n"
+"""`lib`'s `DEC-1`, with the section `DEC-1.1-scope` that `app-section` cites."""
 DEC_2_TEXT = "# DEC-2 — Other rule\n\nThe other rule holds for every part.\n"
 DEC_2_LATER = "# DEC-2 — Other rule\n\nThe other rule holds for most parts.\n"
 TEAM_GLOBAL = """
@@ -90,7 +91,8 @@ def merge_fixture(root: Path) -> MergeFixture:
 
     - `app`, the view fixture under `app`, citing `lib`'s `DEC-1` twice and `DEC-2` once; `app-chain`, a commit of it
       also citing `lib`'s retired `DEC-3`, whose successor is `DEC-4`; `app-broken`, a commit of it also citing
-      `lib`'s `DEC-99`, which `lib` never allocated, exported under `foreign_broken = "mark"`;
+      `lib`'s `DEC-99`, which `lib` never allocated, exported under `foreign_broken = "mark"`; `app-section`, a commit
+      of it also citing `lib`'s section `DEC-1.1-scope`;
     - `lib`, at the tip the view fixture fetched; `lib-withheld`, the same commit under a view excluding `DEC-1`;
     - `lib-later`, after a commit that rewrites one sentence of `DEC-2` and renames `DEC-4`, leaving `DEC-1` and
       `DEC-3` unchanged; `lib-other`, that commit under another view; `lib-cut`, under a view that redacts the
@@ -129,7 +131,8 @@ def merge_fixture(root: Path) -> MergeFixture:
     box.push(clone)
     made.export(clone, "app", APP_VIEW, "app", "app")
     for name, cited, policy in (("app-chain", "DEC-3", APP_VIEW),
-                                ("app-broken", "DEC-99", APP_VIEW + 'foreign_broken = "mark"\n')):
+                                ("app-broken", "DEC-99", APP_VIEW + 'foreign_broken = "mark"\n'),
+                                ("app-section", "DEC-1.1-scope", APP_VIEW)):
         commit = variant(box, clone, name, {ADR_2: (KEPT[1], KEPT[1] + f"It also names {foreign(LIB, cited)}.\n")},
                          f"the view cites lib's {cited}")
         made.commits[name] = commit
