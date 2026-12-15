@@ -2293,8 +2293,9 @@ not hold, in a clone whose last fetch brought the ledgers and the floors:
   address`, and `tessr resolve ERC-800` with `expected an allocated id of ercs (counter 721)`. With `ERCS/notes.md`
   added to `main`, `tessr resolve ERC-20` and `tessr brief ERC-20` each exit 2 with one `E-CHECK-LEDGER` naming
   `refs/tessera/alloc/ercs`, whose `found` names `ERCS/notes.md` and whose `next:` is `tessr setup converge && tessr
-  adopt ERCS/notes.md --plan`, as `check` gives. Through the MCP door, which never fetches, in a clone holding no
-  Ledger, `resolve` and `brief` of `ERC-20` give `isError: true` with `E-CHECK-LEDGER` and `next: tessr system fetch
+  adopt ERCS/notes.md --plan`, as `check` gives. Through the MCP door, in a clone holding no Ledger, which (decided,
+  not built: the MCP door's read waits for the session's fetch) fetches once for the two reads and finds none on the
+  remote, `resolve` and `brief` of `ERC-20` give `isError: true` with `E-CHECK-LEDGER` and `next: tessr system fetch
   && tessr resolve ERC-20` and `next: tessr system fetch && tessr brief ERC-20`; a command-line read whose fetch fails
   gives the same `next:`, which, run as printed once the remote is reachable, answers as the first command above. No
   answer of `resolve` or `brief` before the first convergence reads `(counter 0)`, and none is `E-RESOLVE-UNKNOWN` for
@@ -13549,6 +13550,19 @@ hook with "see DOC-1".
   holds the remote's ledger refs. With the clone's folder named by 64 bytes of `w`, the notice holds 96 bytes or fewer,
   the remote's name is `…` alone in it, and the clone's name ends with `…`. With the engine's answer held past the
   door's deadline, the session prints the folder's note and notice alone, unchanged from the build before.
+- **The MCP door's first read.** (decided, not built: the MCP door's read waits for the session's fetch) In the fresh
+  clone, `tessr system mcp --client claude-code` started with no session hook run, its `brief` of an Address the
+  remote's Ledger holds answers the entry, its `"fetched"` `null`, and the clone then holds the remote's ledger refs
+  and no other new ref, its working tree, index and branches unchanged. Sent while the remote holds its fetch, two
+  `brief` calls of that door are both answered once the fetch ends, and the remote is asked for one fetch alone.
+  With the MCP door's header, `POST /v1/session` and every side-effecting row are still refused `E-MCP-READONLY`.
+- **The MCP door, offline.** (decided, not built: the MCP door's read waits for the session's fetch) With the fresh
+  clone's remote set to a path that holds no repository, the door's `brief` answers within 6 s `E-CHECK-LEDGER` at
+  `refs/tessera/alloc/<key>`, its `next:` exactly `tessr system fetch && tessr brief <the Address as sent>`; a second
+  `brief` within 60 s runs no git fetch.
+- **A running door follows a fetch made elsewhere.** (decided, not built: the MCP door's read waits for the session's
+  fetch) With the fetch failed as above and the remote restored, `tessr system fetch` run in a shell makes the same
+  door's next `brief` answer the entry, with no restart of the door or the engine.
 - **It fails on the code before it.** On the build this criterion amends, the fresh clone's session hook prints nothing
   and the clone holds no ledger ref after it.
 

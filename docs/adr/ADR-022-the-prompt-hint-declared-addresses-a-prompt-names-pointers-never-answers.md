@@ -898,6 +898,40 @@ with addresses and names instead of the `unfetched` line.
 - **Fetching the declared scopes too.** Their URLs are written in committed files, which would let a commit point a
   session's start at any host.
 
+*Amended* (decided on 2026-12-15, not built; AC-560): **the MCP door's read asks for the session's fetch, and waits
+for it.** A clone made by `git clone` holds no Ledger, and the MCP door runs no lazy fetch (ADR-26.2.8), so its first
+`brief` or `resolve` is refused `E-CHECK-LEDGER`, `next: tessr system fetch && tessr brief <id>`. A
+hosted agent session clones afresh every time, and a door its plugin starts by `uvx` has no `tessr` on the shell's
+`PATH` to run that line, so every such session met the refusal on its first question.
+- **When.** A request of the MCP door (`X-Tessera-Door: mcp`) to a read row, in a clone that shows no fetch of the
+  ledgers (section 2.4's `unfetched`), first asks for the session's fetch on the engine, as `POST /v1/session` does:
+  it queues the fetch where that row would queue it, under the same gates, at most one queued or running per engine,
+  none once one has succeeded on this engine, none while the lazy fetch's pause holds. Then the request waits for the
+  queued or running fetch to end, at most to that fetch's own 5 s deadline, and is served. In a clone that shows a
+  fetch, or in Local mode, it asks and waits for nothing.
+- **What it fetches and writes** is the session's fetch, unchanged: the ledgers, the reset witnesses and the floors of
+  the clone's own remote by name, non-interactive, into the clone's view of that remote under `refs/tessera/`. No
+  tree, index, Ledger, branch or remote is written, so the door stays read-only in ADR-12's sense: every
+  side-effecting row, and `POST /v1/session` itself, is still refused `E-MCP-READONLY`.
+- **The answer.** The read is judged at the view the fetch left, as a read sent after a `tessr system fetch` is. It is
+  no lazy fetch: its `"fetched"` stays `null` and its texts are those of a read that fetched nothing (ADR-26.2.8), and
+  ADR-8.2's precondition reads the view alone.
+- **Where it still refuses.** A fetch that fails, passes its deadline or falls in the pause (offline, no access) leaves
+  the view empty: the read answers as it does today, `E-CHECK-LEDGER` at `refs/tessera/alloc/<key>`, `next: tessr
+  system fetch && tessr brief <id>` (`resolve`, `check` alike), and the next read of the door asks again once the
+  60 s pause has passed. A remote that holds no Ledger yet, before its first convergence, is fetched once per engine
+  and refused as today.
+- **A door already running** follows a fetch made by anything else, a command line or another door, at its next
+  request, with no restart: the engine reads the view at every request.
+
+**What breaks if this is wrong.** Left a refusal, the first question of every hosted session is refused, and its
+`next:` names a command the session cannot run. Done by the plugin's launch line (`tessr system fetch`, then the door),
+the fetch would delay the server's start by the default branch's fetch as well, hide its failure, need a shell on
+every platform the plugin is enabled on, and serve that plugin alone, while any client that starts the door in a fresh
+clone meets the same refusal. Done by the door's own process, a Ledger fetch would run off the engine's serial queue
+and its high-water check. **Accepted:** the first read of the MCP door in a fresh clone waits for one fetch, 5 s at
+most; a credential that needs the user fails it silently, as the session's fetch does.
+
 ## 3. Why
 
 - The prompt names what the session is about before the agent's first call, and matching it costs no model

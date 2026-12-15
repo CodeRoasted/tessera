@@ -67,6 +67,12 @@ must never change shared state, and must be closable at once without stopping th
   side-effecting endpoint is refused `E-MCP-READONLY` before it is queued. Agents mint and adopt
   through the CLI, under the human's review of the commit. The door has no write tool: the clone-local
   cache writes once decided here were retired with the knowledge cache.
+  - *Amended* (decided on 2026-12-15, not built; AC-560): **in a clone that never fetched its ledgers, the door's
+    read waits for the session's fetch** (ADR-22.2.5). Its one write is the clone's view of its own remote's ledgers
+    under `refs/tessera/`, as a read row's may be; every side-effecting row stays refused. The instructions' sentence
+    `The door is read-only: it never writes and never fetches.` becomes `The door is read-only: it never writes; in a
+    clone that never fetched its ledgers, its first read waits while the engine fetches them from the clone's own
+    remote.`
 - **stdio only** (RUL-61); a network transport, its authentication and the public door's limits are
   designed with the public door.
 - **Both protocol eras** (RUL-74): the current revision, `2026-07-28` (no handshake, a version on
