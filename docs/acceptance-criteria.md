@@ -12429,7 +12429,12 @@ other moment, and `b` mints before a stated number of `a`'s pushes, each of whic
 - a mint that pushes first and loses that push (AC-473): the push is its first lost attempt, and the budget and the
   count both start at it;
 - a retirement in `a` whose pushes all lose is refused by the same rule, at the same attempt, and retires nothing;
-- in none of these does `a`'s engine sleep between two attempts (AC-474).
+- in none of these does `a`'s engine sleep between two attempts (AC-474);
+- (amended on 2026-12-15; decided, not built) a pre-receive hook on the remote refuses `a`'s first push of the Ledger
+  with words that name no known refusal, and accepts the next: `a`'s mint pushes twice and exits 0, its output and its
+  Entry file those of an unrefused mint; a hook that refuses every push so: `a` pushes twice, makes no third push,
+  and is refused `E-ALLOC-REMOTE` quoting the second refusal's words, no Entry file written; a hook that refuses every
+  push with words holding `GH013`: `a` pushes once and is refused `E-ALLOC-REMOTE-RULESET`.
 
 A write that goes on after a lost attempt tells its clients. `a`'s engine is started with `TESSR_MINT_RETRY_SECONDS`
 set to `0`, so the answer bound it names is 30 s (AC-238), and serves requests over its socket; the test holds each
