@@ -14120,7 +14120,7 @@ On the merge fixture's `app.kb.zip` and `lib.kb.zip`, signed, and a `trust.toml`
   answering `"mode": "knowledge-base"` and both parts, its `import` answering, and no engine of the clone started;
   `tessr kb import <file> --kb <folder>` imports into that folder's engine; a door started there with no `--kb`
   serves the clone, its `import` refused `E-KB-IN-CLONE` with a `next:` naming `--kb <folder>`.
-- (amended on 2026-12-15; decided, not built) **The refused import's one action.** That refusal's `next:` is exactly
+- (amended on 2026-12-15) **The refused import's one action.** That refusal's `next:` is exactly
   `start a door on the knowledge folder: tessr system mcp --kb <folder>` through the door, and exactly `send the file
   to the knowledge folder: tessr kb import <path> --kb <folder>` for `tessr kb import <file>` run in the clone,
   `<path>` the path the command sent, quoted as a shell operand; each passes AC-39's reading of a `next:`.

@@ -839,7 +839,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   clone's mode, which says what is served. `E-KB-IN-CLONE` stays for what names no folder: `import` sent to a clone's
   engine, by the door or by `tessr kb import` with no `--kb`; and `tessr kb merge` run with no folder inside a clone.
   The import's `next:` is one action, chosen by the door that sent it (ADR-26.2.24.7; amended again on 2026-12-15,
-  decided, not built), its command after a clause of prose since the engine cannot name the folder (AC-39): `start a
+  built on 2026-12-15), its command after a clause of prose since the engine cannot name the folder (AC-39): `start a
   door on the knowledge folder: tessr system mcp --kb <folder>` for the MCP door, and `send the file to the knowledge
   folder: tessr kb import <path> --kb <folder>` for the command, `<path>` the path it sent, quoted as a shell operand. Where ADR-12.2 says that `import` is refused in a clone, it means a door
   that serves a clone.
