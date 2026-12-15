@@ -2359,12 +2359,12 @@ output on one fixture.
 
 Every `import` and `from ... import` statement of every module below `src/tessr/`, function-local ones included, read by
 `ast`, names a module of its own domain, the package root, or a domain of the declared order below its own: `engine`,
-`recovery`, `migrations`, `citations`, `registries`, `config`, then `documents`, which imports `foundation` only, then
-`kb`, which imports `foundation` only, then `foundation`, which imports no other domain; `doors` imports `foundation`
-and `kb` only (`kb` amended on 2026-12-14); `slug` and `unicode15` are modules of `foundation`, and no module outside it
-defines a slug or a case folding of its own; the package root's `__init__.py` imports nothing from `tessr` and its
-`__main__.py` imports from `doors` only. A module planted with an import against the order fails the check naming the
-importing file, its line and both domains.
+`recovery`, `migrations`, `citations`, `registries`, `config`, then `kb`, which imports `documents` and `foundation`
+(amended again on 2026-12-14), then `documents`, which imports `foundation` only, then `foundation`, which imports no
+other domain; `doors` imports `foundation` and `kb` only (`kb` amended on 2026-12-14); `slug` and `unicode15` are
+modules of `foundation`, and no module outside it defines a slug or a case folding of its own; the package root's
+`__init__.py` imports nothing from `tessr` and its `__main__.py` imports from `doors` only. A module planted with an
+import against the order fails the check naming the importing file, its line and both domains.
 
 ## AC-138 — Tests mirror the domains
 

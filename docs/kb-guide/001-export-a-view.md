@@ -147,9 +147,11 @@ targets, or choose `remove`.
 
 ### 6.7. `E-KB-RESIDUE`
 
-What the view withholds still stands in shown text where no cut reaches it: a withheld Entry's file name outside every
-Citation and every withheld section, such as a raw HTML `href`, or a title a cut stands in whose words its heading line
-does not hold. Each place is listed with its Entry, file and line. Rewrite those lines, or widen the view.
+What the view withholds still stands in shown text where no cut reaches it: outside every Citation and every withheld
+section, a link or a raw HTML `href` or `src` whose destination resolves to a withheld Entry's file, or to its folder
+when that file is the folder's `README.md`, an `https` URL included when its path ends with either; or a title a cut
+stands in whose words its heading line does not hold. A file name written in prose is never read. Each place is listed
+with its Entry, file, line and destination. Rewrite those lines, or widen the view.
 
 ### 6.8. `E-KB-MEMBER` and `E-KB-FORMAT`
 
