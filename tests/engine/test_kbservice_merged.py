@@ -485,9 +485,11 @@ def test_ac574_a_bound_of_one_cuts_each_across_list_on_its_own_with_its_own_reco
 
 
 def _bytes_under(root: Path, outside: Path) -> dict[str, bytes | None]:
-    """Every path under `root`, `.git` included, with its bytes (`None` for a directory), but those under `outside`."""
+    """Every path under `root`, `.git` included, with its bytes (`None` for a directory), but `outside`, what it holds
+    and the directories that lead to it."""
     return {entry.relative_to(root).as_posix(): None if entry.is_dir() else entry.read_bytes()
-            for entry in sorted(root.rglob("*")) if outside not in (entry, *entry.parents)}
+            for entry in sorted(root.rglob("*")) if outside not in (entry, *entry.parents)
+            and entry not in outside.parents}
 
 
 def test_ac575_a_merge_and_a_session_calling_every_tool_write_nothing_but_the_merged_file_and_the_engines_cache(
