@@ -13850,8 +13850,9 @@ On the merge fixture:
 - `tessr kb merge` over a folder holding `app.kb.zip` and `lib-later.kb.zip`: the two `lib::DEC-1` lines are `verified-identical`, naming
   `cited_commit` the tip the view fixture fetched and `target_commit` `lib-later.kb.zip`'s commit; the `lib::DEC-2`
   line is `foreign-changed`, naming both commits, with `to` and `target` `null`, and (decided, not built) the brief of
-  `lib::DEC-2` lists no citer from the view fixture's part, while `<scope>::ADR-1`'s cites show the Citation with its
-  verdict and both commits;
+  `lib::DEC-2` lists no citer from the view fixture's part, while the brief of `<scope>::ADR-1` holds the Citation
+  in `across.bindings` with its verdict and both commits, and its own `cites` item keeps the verdict its export
+  gave (amended on 2026-12-14);
 - `lib` exported after a later commit that retires `DEC-1` and leaves its text unchanged: the `lib::DEC-1` lines are
   `foreign-changed`;
 - a copy of `app.kb.zip` whose `cited` on the `lib::DEC-1` line of `ADR-2` is changed, its manifest rewritten to
@@ -13893,12 +13894,18 @@ On `app.kb.zip` merged with `lib.kb.zip` (the merge fixture), and with `lib-late
   `team.kb.zip` added, and a `find` over `lib::dec` ranks the same hits in the same order with or without it;
 - `brief lib::DEC-1` lists in `across.citers` the citations of `ADR-1` and `ADR-2`, each with the view fixture's scope
   and its verdict, and its own `citers` holds `lib`'s alone; with a bound of 1 on `across`, `across` holds one item and
-  a Truncation record, and the part's own lists are unchanged; over the merge with `lib-later.kb.zip`, each such citer
+  a Truncation record, and the part's own lists are unchanged (amended on 2026-12-14: the bound is the answer's
+  `max_results`, set to 1, which cuts each list of `across` on its own, and the part's own lists equal those of
+  `lib`'s file served alone under the same bound); over the merge with `lib-later.kb.zip`, each such citer
   is `verified-identical` and names both commits;
 - `brief <scope>::ADR-1` holds in `across.bindings` the verdict of each of its foreign citations;
 - an answer about a node of `lib` carries `coordinate` `lib`'s commit; `hint` and `kinds` carry the merged
   file's content identity, and `brief lib::DEC-1` with `tree` set to it, to `lib`'s commit or to `default` answers
-  the same bytes; any other `tree` is refused `E-KB-TREE`;
+  the same bytes; any other `tree` is refused `E-KB-TREE`, the view fixture's commit included;
+- (amended on 2026-12-14; decided, not built) over a folder of `app.kb.zip` alone, no Address of any answer is
+  scoped, every answer equals that file's served alone outside `knowledge_base`, `brief <scope>::ADR-1` answers as
+  `brief ADR-1` does but for the argument, and `knowledge_base.sha256` is the file's own; over the folder of the
+  merge fixture, `knowledge_base.sha256` is `null` and `identity` is the content identity `tessr kb merge` prints;
 - `knowledge_base` holds the parts the answer read, each with its `commit` and `committed`, `committed` equal to `git
   show -s --format=%cI <commit>` converted to UTC, and no other part; `kinds` lists both parts first;
 - the engine started over a folder holding the merged file, under two clocks a year apart answers `brief lib::DEC-1`, `kinds` and `hint`
@@ -14004,11 +14011,17 @@ directory Registry `adr` holds `ADR-1` "Team decision", and whose Global registr
 - `brief Ledger` is refused `E-KB-AMBIGUOUS`, naming both parts' `Ledger`; `brief Vault`, which `team` does not hold,
   answers the view fixture's; `list adr` is refused `E-KB-AMBIGUOUS`, and `list team::adr` lists `ADR-1` alone;
 - `hint` with the text `see ADR-1 and JOB-1` answers one item of class `ambiguous` for `ADR-1`, its span and both
-  candidates and no title, and one item for `JOB-1` with the view fixture's scope; its answer is partial;
+  candidates and no title, and one item for `JOB-1` with the view fixture's scope; its answer is partial (amended on
+  2026-12-14: its answer is whole, `partial` false, and the `ambiguous` item's `candidates` are `<scope>::ADR-1` and
+  `team::ADR-1`, in the order of scope bytes; `hint` with the text `see Ledger` gives one `ambiguous` item naming
+  both parts' `Ledger`);
 - inside a part, a bare Citation is its own: `brief <scope>::ADR-2` lists `<scope>::ADR-1` among its cites, and no
   answer about the view fixture's part names `team`;
 - merged with `home = "team"`: `brief ADR-1` answers `team`'s, with `across.also` naming `<scope>::ADR-1`; `brief ADR-2`
   is refused `E-KB-ABSENT`, never the view fixture's; `brief JOB-1` answers the view fixture's;
+- (amended on 2026-12-14; decided, not built) merged with `home = "team"` and `team`'s signature changed by one
+  byte: no part is served; `kinds` is refused `E-KB-EMPTY`, its `found` naming both files, each with its code, and
+  `status`'s `refused` names both;
 - every Address in `cites`, `citers`, `across`, `hint` and `list` answers over the merged file is written
   `<scope>::<Address>`; `brief nowhere::ADR-1` is refused `E-KB-NO-PART`.
 
@@ -14223,8 +14236,11 @@ stated time of the wall clock, each write of a record the index did not hold:
   does with no hold, and its client receives at least one interim answer;
 - (amended on 2026-12-14; decided, not built) a `tessr mint` sent while that `tessr draft stop` runs, after its first
   interim answer: the mint's client receives at least one interim answer while it waits, and the mint exits 0 once
-  the validation has ended;
-- (amended on 2026-12-14; decided, not built) a write under a key the index already holds is no progress. The same
+  the validation has ended. Its id is a Provisional id: that clone's line `drafting` is committed, so its tree drafts
+  until the validation's commit (AC-478), and `tessr draft stop` run again grants it;
+- (amended on 2026-12-14; decided, not built) a write under a key the index already holds is no progress. The
+  fixture's remote holds one more commit, made before the clone, that moves `docs/dec/DEC-1.md` to
+  `docs/dec/DEC-1-moved.md`, so that a check follows that entry through history and writes a `walks` record. That
   clone, checked cold, has its engine stopped and a new one started over the warm index. Its next check rewrites its
   `walks` record under the key that record already has. With a single stall of 40 s held at that first `walks`
   rewrite, and at no other write, the check fails `E-ENGINE-LOST` at the bound with no interim answer received;

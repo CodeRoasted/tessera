@@ -84,7 +84,9 @@ working tree), and each read must answer the same question the same way whicheve
   - **What breaks if this is wrong.** Two numbers for one build: a bug report naming `0.4.0` matches no release,
     and an agent's `serverInfo` names a version no one can install.
 - **Every side effect runs on one serial queue**, one at a time; reads do not wait behind side
-  effects longer than one operation.
+  effects longer than one operation. A side effect is judged against the clone as it stands when its turn comes,
+  never as it stood when it was sent: the tree, whether it drafts (ADR-34.2.11.3) and the Ledgers are read then
+  (amended on 2026-12-14).
 - **The engine defends its availability against connections that have not proved the key** *(decided on 2026-11-05, on the
   connection-flood audit of that day; UG-21.1, AC-245)*, another account of the machine included. A
   connection's whole head has one deadline, 5 s from its acceptance, and one size, 8 192 bytes, before its credential is
