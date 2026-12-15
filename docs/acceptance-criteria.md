@@ -11057,8 +11057,10 @@ drafted adoption, a drafted name of the Global registry, a drafted retirement, a
   is granted until the draft is validated`;
 - a table of the test holds one command line for each command `tessr help --all` lists, its `--now` where it takes
   one and its apply where it has a plan; run on `cache`, each line moves no ref of the remote and no ref of the clone
-  under `refs/tessera/` but the copies and marks `tessr system fetch` writes, and a command `tessr help --all` lists
-  that the table does not is a failure of the test;
+  under `refs/tessera/` but the copies and marks `tessr system fetch` writes (amended on 2026-12-15: `tessr system
+  identity` excepted, which creates `refs/tessera/identity` on the remote where it holds none, and the clone's fetched
+  copy of it, and leaves the Moves file as it was), and a command `tessr help --all` lists that the table does not
+  is a failure of the test;
 - the engine's writers of a Ledger and of a remote ref, called on `cache` around every command, refuse
   `E-DRAFT-SHARED` and move no ref;
 - `tessr draft stop` on `cache` grants the drafted number and the drafted adoption, binds the drafted name, binds
@@ -11352,7 +11354,9 @@ tree, two branches `cache` and `other`, and a checkout of `main`:
   a tree that does not draft;
 - AC-469's table of one command line per command `tessr help --all` lists, run in each checkout, moves no ref of the
   remote and no ref of the clone under `refs/tessera/` but the copies and marks `tessr system fetch` writes, and the
-  engine's writers of a Ledger and of a remote ref, called around every command, refuse `E-DRAFT-SHARED`;
+  engine's writers of a Ledger and of a remote ref, called around every command, refuse `E-DRAFT-SHARED` (amended on
+  2026-12-14: but `tessr system identity`, which creates `refs/tessera/identity` on the remote where it holds none,
+  writes no Ledger and no line, and moves no other ref);
 - `tessr mint` and `tessr adopt` take no `--now`: with it, each is refused `E-CLI-USAGE` as any option the command does
   not take is, located at the command, its message naming `--now`, in this
   repository and in one where no tree drafts every act, and neither command's `--help` names the option; `tessr
@@ -13691,6 +13695,9 @@ On the view fixture, its `origin` a bare repository:
   their own `tessr system identity`, a fingerprint other than `F`;
 - `F` is unchanged after `tessr ledger reset`, `tessr ledger purge` and the clear of every Ledger, each run on a copy of
   the fixture; no other command of the suite writes `refs/tessera/identity`;
+- (amended on 2026-12-14; decided, not built) on a copy of the fixture whose Default branch sets `policy.draft =
+  "all"`, `tessr system identity` run on a branch prints a fingerprint, exits 0, and `origin` holds it; the clone's
+  Moves file is unchanged and no Ledger ref of `origin` moves; run again, it prints the same and pushes nothing;
 - on a copy of the fixture that never ran `tessr system identity`, the graph holds `identity` `null`, and `tessr kb
   export all` exits 1, `E-KB-IDENTITY`, its `next:` `tessr system identity`, and writes no file;
 - on the scoped fixture, after `lib` ran `tessr system identity` and printed `L`, and the fixture ran `tessr system
