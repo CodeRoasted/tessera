@@ -383,7 +383,7 @@ def test_ac272_a_key_in_remote_mode_answers_with_the_default_branch_until_no_hea
     """AC-272 and AC-304, the language server: in a clone of a remote, the working tree's configuration naming
     `default_branch = "feature"`, a schema defect in remote mode: hover, definition and references answer with the
     default branch's configuration, and `E-CONFIG-SCHEMA` is published on `.tessera/registries.toml`. Once the clone
-    records no HEAD for the remote, the reads answer `null`; with the key removed again, the error, located in no file
+    records no HEAD for the remote and the remote does not answer, the reads answer `null`; with the key removed again, the error, located in no file
     of the tree, is shown; and no read answers an error response (`Session.request`)."""
     remote = world.seeded_remote(text(".tessera/registries.toml"), {rel: text(rel) for rel in REPO_FILES})
     a = world.clone(remote, "a")
@@ -404,6 +404,7 @@ def test_ac272_a_key_in_remote_mode_answers_with_the_default_branch_until_no_hea
     published = session.diagnostics((a / ".tessera/registries.toml").as_uri())
     assert [item["code"] for item in published] == ["E-CONFIG-SCHEMA"], published
     world.git(a, "remote", "set-head", "origin", "--delete")
+    world.git(a, "remote", "set-url", "origin", str(world.root / "missing.git"))
     assert _lenient_reads(session, path, line, column)[:3] == (None, None, None)
     write_lf(a / ".tessera/registries.toml", configuration)
     session.change(uri, text(path), 2)

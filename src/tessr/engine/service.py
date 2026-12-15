@@ -37,7 +37,7 @@ from ..config import detect
 from ..config.config import (CANDIDATES_ALL, CANDIDATES_NAMED, DURABLE, NEVER_ENTRIES, REGISTRIES_FILE, RESERVED_FOLDERS, ROOT, STRICT, REWRITTEN_LISTS, DesiredAbsent, DesiredElsewhere, DesiredRefused,
                              DesiredState,
                              GlobalRegistry, Registry, SCHEMA_VERSION, bump_in_flight, coordinate_state,
-                             checked_out, checked_remote, head_pointers, head_ref, landing_next, recorded_head, source_ref, tessera_to_commit,
+                             checked_out, checked_remote, fetch_and_record_next, head_pointers, head_ref, landing_next, recorded_head, source_ref, tessera_to_commit,
                              hook_reading, merge_first, remote_empty, unfetched_refusal, untracked_folders,
                              worktree_pointers,
                              load_desired, locate_coordinate, format_context, make_registry, registries_at, state_from,
@@ -6794,14 +6794,11 @@ class Service:
         """`E-CONFIG-SOURCE` at the remote's `HEAD` record when the hook cannot locate its default branch (ADR-8.2): no
         record, or one naming a branch the clone does not hold, as a single-branch, a shallow or a tag-only clone leaves
         it; its `next:` the fetch and the record, with the refspec that brings every branch first when the remote's
-        fetch refspecs do not cover `refs/heads/*`."""
-        specs = self.git.run("config", "--get-all", f"remote.{remote}.fetch").text.split()
-        covered = any(spec.lstrip("+").split(":", 1)[0] == "refs/heads/*" for spec in specs)
-        then = f"git fetch {operand(remote)} && git remote set-head {operand(remote)} --auto"
+        fetch refspecs do not cover `refs/heads/*` (`config.fetch_and_record_next`)."""
         return fail("E-CONFIG-SOURCE", head_ref(remote), f"the clone records no default branch for remote {remote}, so "
                     "the hook cannot tell whether Tessera has landed", f"a HEAD record of {remote} naming a branch "
                     "this clone holds", "none, or one naming a branch this clone does not hold",
-                    then if covered else f"git remote set-branches --add {operand(remote)} '*' && {then}")
+                    fetch_and_record_next(self.git, remote))
 
     def _storage_in_flight(self, state: DesiredState, git: Git, tree: IndexTree,
                            heads: dict[str, ledger.LedgerHead | None]) -> dict[str, list[str]]:

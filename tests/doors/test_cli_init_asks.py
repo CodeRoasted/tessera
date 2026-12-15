@@ -713,14 +713,18 @@ def test_ac374_an_end_of_input_at_a_terminal_is_told_from_no_terminal(world):
     assert "no terminal" not in err + done.out.decode("utf-8"), done.shown()
 
 
-def test_ac374_a_remote_head_not_recorded_is_refused_before_the_first_question(world):
+def test_ac374_a_remote_head_not_recorded_of_a_remote_that_does_not_answer_is_refused_before_the_first_question(
+        world):
     repo = acme(world, files=DN)
     world.git(repo, "remote", "set-head", "origin", "--delete")
+    world.git(repo, "remote", "set-url", "origin", str(world.root / "missing.git"))
     before = worktree_files(repo)
     done = Asked(world, repo, "init").finish()
     err = done.err.decode("utf-8")
     assert done.code == 1 and err.startswith("tessr: error[E-CONFIG-SOURCE]: "), done.shown()
-    assert err.splitlines()[-1] == "  next: git remote set-head origin --auto", done.shown()
+    assert err.splitlines()[-1] == ("  next: once origin answers: git remote set-head origin --auto; offline: git "
+                                    "remote set-head origin <branch>, <branch> the branch origin's HEAD names"), \
+        done.shown()
     assert "?" not in done.out.decode("utf-8") and worktree_files(repo) == before, done.shown()
 
 

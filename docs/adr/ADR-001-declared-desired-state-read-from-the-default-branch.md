@@ -150,6 +150,39 @@ about which registries exist, and so about which numbers they own.
     then landed by its own commit on a branch nobody integrates on, and every clone's hook read a draft branch as the
     default, refusing unrelated work on `main`. In remote mode the remote's `HEAD` already decides, whatever the
     branch checked out; Local mode now takes the same stance from what the repository holds.
+  - *Amended* (decided and built on 2026-12-15; AC-272): **a clone that records no HEAD for the remote and holds
+    a ref of it asks the remote, and records nothing.** A clone made by `git clone --branch <b> --single-branch`, by
+    `--branch <b> --depth <n>`, or by `git init`, `git remote add` and a fetch with an explicit refspec, as CI
+    checkouts and hosted agent sessions make it, holds branches of the remote and no record, and a fetch with such a
+    refspec never adds one. Every command that reads the record (`config.recorded_head`), the doors and the commit
+    hook included, then asks the remote once, with the question, bound and parsing of ADR-26.2.3 (`git ls-remote
+    --symref <remote> HEAD 'refs/heads/*'`, 5 s), and reads the branch its `HEAD` names as the record:
+    - **It names a branch the clone holds** (`refs/remotes/<remote>/<branch>`): that branch is the default branch,
+      read as last fetched, as a record naming it would be. Nothing is written: no ref, no configuration.
+    - **It names a branch the clone does not hold**, as a single-branch clone of another branch leaves it:
+      `E-CONFIG-SOURCE` at `refs/remotes/<remote>/HEAD`, `the clone records no HEAD for the remote <remote>, whose
+      HEAD names <branch>, a branch this clone does not hold`, its `next:` the fetch and the record of ADR-8.2's
+      hook: `git remote set-branches --add <remote> '*' && git fetch <remote> && git remote set-head <remote>
+      --auto` when the remote's fetch refspecs do not cover `refs/heads/*`, else `git fetch <remote> && git remote
+      set-head <remote> --auto`.
+    - **It names no branch the remote holds**, or **does not answer** (no network, no access): the refusal of the
+      bullet above stands, at the same ref, with the same message. Where the remote does not answer, the found is
+      git's words, and the `next:` is `once <remote> answers: git remote set-head <remote> --auto; offline: git
+      remote set-head <remote> <branch>, <branch> the branch <remote>'s HEAD names`.
+
+    The answer that names a branch the clone holds is kept by the process that asked, the engine for every door,
+    while the clone's refs under `refs/remotes/<remote>/` stay as they were when it asked: one ask per fetch, and two
+    requests over the same refs read one default branch. A refused answer is not kept. A record, once present, is
+    read first, and the remote is not asked. Convergence's own question before a Ledger ref's write (above) compares
+    the remote's HEAD with the kept answer as it compares it with a record. The commit hook's reading of a clone
+    with no configuration, every remote's record, is unchanged (ADR-8.2). **What breaks if this is wrong:**
+    refused, every such clone stopped every verb and every door at start, and a door a plugin starts cannot run
+    `set-head` first, so a hosted agent session never reached its tools. Written by Tessera, the record would break
+    the rule that no verb writes a ref outside `refs/tessera/`, a door would no longer be read-only, and `set-head
+    --auto` itself fails where the clone does not hold the branch. Declared in `.tessera/registries.toml`, the
+    default branch would be read from the file whose authority it locates, a branch could name itself, and the key
+    schema 10 removed would return. **Accepted:** in such a clone a command reads the network once per fetch, and
+    offline it refuses until the record exists.
 - **Strict, and fatal.** The configuration is validated against a published JSON Schema; any
   defect is a hard failure naming the file, the key, what was expected and what was found. There
   are no warnings in any verdict: `setup validate`, `check`, the hook, CI and every refusal are binary, and a
