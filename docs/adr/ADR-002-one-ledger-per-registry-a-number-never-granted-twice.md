@@ -159,15 +159,15 @@ discover it at merge.
       back at the head it was built on, after a push that exited non-zero, was refused by the remote (a ruleset, a
       hook), not lost to another clone: that refusal, quoted from git's porcelain line for that ref, refuses the
       command, as it refuses a single write.
-      *Amended* on 2026-12-15 (decided): **a refused write is pushed once more before it refuses.** A remote also
-      refuses for a moment, with nothing landed: a bare repository served by Git for Windows 2.55.0 answered `unable
-      to migrate objects to permanent storage` to 6 of 600 concurrent pushes, its own `receive.autogc` removing a
-      directory the push was moving objects into, and none on Linux git 2.56.1. So a write judged refused is pushed
-      again at once, the same commit on the same lease, and judged as the first was; refused again, its own words
+      *Amended* on 2026-12-15 (built on 2026-12-15, AC-520): **a refused write is pushed once more before it refuses.**
+      A remote also refuses for a moment, with nothing landed: a bare repository served by Git for Windows 2.55.0
+      answered `unable to migrate objects to permanent storage` to 6 of 600 concurrent pushes, its own `receive.autogc`
+      removing a directory the push was moving objects into, and none on Linux git 2.56.1. So a write judged refused is
+      pushed again at once, the same commit on the same lease, and judged as the first was; refused again, its own words
       refuse the command. The read-back decides, never git's words: the words only spare the second push where they
-      already name a refusal that cannot pass, `E-ALLOC-REMOTE-RULESET` and `E-ALLOC-REMOTE-ARCHIVED`, and words a
-      git release or a translated server writes otherwise cost one more push, never a wrong verdict. The second push
-      is made only within the retry budget, and a lost race in it is retried as any other.
+      already name a refusal that cannot pass, `E-ALLOC-REMOTE-RULESET` and `E-ALLOC-REMOTE-ARCHIVED`, and words a git
+      release or a translated server writes otherwise cost one more push, never a wrong verdict. The second push is made
+      only within the retry budget, and a lost race in it is retried as any other.
       - **Not chosen: a list of git's transient words.** The retry would stop, silently, the day a git release or a
         server's locale words the failure otherwise, and the list would grow with every transient refusal git has.
       - **Not chosen: retrying a refusal until the budget passes.** A ruleset that refuses every push would make each

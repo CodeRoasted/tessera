@@ -711,13 +711,31 @@ class Allocator:
         return verdicts
 
     def _attempt(self, writes: dict[str, tuple[str, str | None]], landing: Landing,
-                 ids: dict[str, Sequence[str]]) -> Settled:
+                 ids: dict[str, Sequence[str]], started: float) -> Settled:
         """One attempt: the refs of `writes` written (`_write_refs`), then read back once, and each judged
-        (`_verdicts`). A read-back that finds a regression refuses with each ref of `writes` that landed named
-        landed, by its `ids`, and the others not landed; a read-back that fails refuses naming none of them, since
-        the clone does not know which landed (`Landing.refuse`)."""
+        (`_verdicts`). A ref judged `REFUSED` is pushed once more at once, the same commit on the same lease, and
+        every ref of `writes` judged again on that second read-back, its words for a ref pushed twice the second
+        push's (ADR-2.2, *Each Ledger is judged alone*). That second push is made only by a clone that pushes (not in
+        local mode), for each refused ref whose words name no refusal that can never pass (`PushRefusal.permanent`),
+        and only while the retry budget counted from `started` has not passed. Both pushes are one attempt: the first
+        lost no race, so a write that the second loses has lost one attempt, and retries as after any other."""
         landing.pushed(len(writes))
         written = self._write_refs(writes)
+        settled = self._settle(writes, written, landing, ids)
+        again = {} if self.state.local_mode else {
+            key: writes[key] for key in in_key_order(writes)
+            if settled.verdicts[key] == REFUSED and not push_refusal(
+                settled.written[key], self.remote, ledger.ledger_ref(key)).permanent}
+        if not again or self._clock() - started >= self.retry_seconds:
+            return settled
+        return self._settle(writes, {**written, **self._write_refs(again)}, landing, ids)
+
+    def _settle(self, writes: dict[str, tuple[str, str | None]], written: dict[str, Completed], landing: Landing,
+                ids: dict[str, Sequence[str]]) -> Settled:
+        """The refs of `writes`, written as `written` says, read back once and each judged (`_verdicts`). A read-back
+        that finds a regression refuses with each ref of `writes` that landed named landed, by its `ids`, and the
+        others not landed; a read-back that fails refuses naming none of them, since the clone does not know which
+        landed (`Landing.refuse`)."""
         try:
             heads = self.read_back()
         except ConvergenceRefusal as regressed:
@@ -745,7 +763,7 @@ class Allocator:
     def initialise(self, registry: str, built: ledger.BuiltCommit) -> str:
         """Create the ledger; if another clone created it first, the ledger found is accepted as is."""
         built.write(self.git)
-        settled = self._attempt({registry: (built.commit, None)}, Landing(), {registry: ()})
+        settled = self._attempt({registry: (built.commit, None)}, Landing(), {registry: ()}, self._clock())
         head = settled.heads.get(registry)
         if settled.verdicts[registry] == REFUSED:
             raise self._refusal(registry, settled.written[registry])
@@ -906,7 +924,7 @@ class Allocator:
         (`push`), then read back once. None where a grant refuses a title, or its rendering, on that head: a refusal a
         fetch could lift is never given by a mint that has not fetched, so the caller fetches first. Else what the
         cycle did (`First`): `landed` told each Registry whose commit landed, in key order; a Registry the remote
-        refused refuses the mint (`Landing.refuse`); a lost one wrote nothing, and the read-back is the fetch the mint
+        refused, once more where `_attempt` pushed it twice, refuses the mint (`Landing.refuse`); a lost one wrote nothing, and the read-back is the fetch the mint
         goes on from."""
         order = in_key_order(wanted)
         computes = {key: self._granting(wanted[key]) for key in order}
@@ -925,7 +943,7 @@ class Allocator:
         landing = Landing()
         settled = self._attempt({key: (commit.commit, heads[key]) for key, (commit, _) in built.items()}, landing,
                                 {key: [minted.entry_id for minted in granted.minted]
-                                 for key, (_, granted) in built.items()})
+                                 for key, (_, granted) in built.items()}, started)
         now = self._clock()
         for key in order:
             pace = self.pace.setdefault(key, Pace())
@@ -1033,7 +1051,7 @@ class Allocator:
         told to `lost`.
 
         A refusal stops the write with no further push: a compute's (raised against the head it is given, never
-        retried), a ref the remote refused (`_refusal`), `E-ALLOC-CONTENTION`, a regression or a failed read-back
+        retried), a ref the remote refused (`_refusal`), once more where `_attempt` pushed it twice, `E-ALLOC-CONTENTION`, a regression or a failed read-back
         (`_attempt`). Once a push carried several ledgers, its message ends with what landed, by `ids`, and what did
         not (`Landing.refuse`). `started`, a first push that lost (`mint_first`), whose read-back `prefetched` is, and
         `landing` what it landed: the retries then go on from it at once, since the clone that lost never waits, and
@@ -1080,7 +1098,8 @@ class Allocator:
             for commit, _, _ in built.values():
                 commit.write(self.git)
             settled = self._attempt({key: (commit.commit, parent) for key, (commit, parent, _) in built.items()},
-                                    landing, {key: ids(key, result) for key, (_, _, result) in built.items()})
+                                    landing, {key: ids(key, result) for key, (_, _, result) in built.items()},
+                                    started)
             now = self._clock()
             for key in built:
                 pace = self.pace.setdefault(key, Pace())

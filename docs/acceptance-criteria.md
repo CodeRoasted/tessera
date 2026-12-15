@@ -12431,7 +12431,7 @@ other moment, and `b` mints before a stated number of `a`'s pushes, each of whic
   count both start at it;
 - a retirement in `a` whose pushes all lose is refused by the same rule, at the same attempt, and retires nothing;
 - in none of these does `a`'s engine sleep between two attempts (AC-474);
-- (amended on 2026-12-15; decided, not built) a pre-receive hook on the remote refuses `a`'s first push of the Ledger
+- (amended on 2026-12-15) a pre-receive hook on the remote refuses `a`'s first push of the Ledger
   with words that name no known refusal, and accepts the next: `a`'s mint pushes twice and exits 0, its output and its
   Entry file those of an unrefused mint; a hook that refuses every push so: `a` pushes twice, makes no third push,
   and is refused `E-ALLOC-REMOTE` quoting the second refusal's words, no Entry file written; a hook that refuses every
