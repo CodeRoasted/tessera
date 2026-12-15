@@ -14113,9 +14113,14 @@ On the merge fixture's `app.kb.zip` and `lib.kb.zip`, signed, and a `trust.toml`
 - **Where.** In a directory that is no clone and holds `.tessera/kb/` with the three files, `tessr status`, run there
   and in a subdirectory of it, answers `"mode": "knowledge-base"`, the folder, and both parts; with `TESSR_KB_DIR`
   naming another folder, that folder is served; `tessr system mcp --kb <third folder>` serves the third. Inside a
-  clone of the view fixture, `tessr system mcp --kb <folder>` exits 1, `E-KB-IN-CLONE`, `TESSR_KB_DIR` set there is not
-  read, and `tessr status` names it in a notice. In a directory that is no clone and holds no knowledge folder, a
-  command is refused as it is today, its `next:` naming `.tessera/kb/`.
+  clone of the view fixture, `TESSR_KB_DIR` set there is not read, and `tessr status` names it in a notice. In a
+  directory that is no clone and holds no knowledge folder, a command is refused as it is today, its `next:` naming
+  `.tessera/kb/`.
+- (amended on 2026-12-15; decided, not built) **An explicit folder inside a clone.** In a clone of the view fixture,
+  `TESSR_KB_DIR` naming another folder: `tessr system mcp --kb <folder>` serves the folder it names, its `status`
+  answering `"mode": "knowledge-base"` and both parts, its `import` answering, and no engine of the clone started;
+  `tessr kb import <file> --kb <folder>` imports into that folder's engine; a door started there with no `--kb`
+  serves the clone, its `import` refused `E-KB-IN-CLONE` with a `next:` naming `--kb <folder>`.
 - **Never written.** The folder, made read-only, is served; no file is created, changed or deleted in it. The engine's
   `engine.json` and its cache stand under the user's cache directory, in `tessera/kb/<id>/`, `<id>` the first 16 hex
   digits of the SHA-256 of the folder's resolved path.
