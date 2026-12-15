@@ -124,6 +124,16 @@ def fetched(world, clone: Path) -> float:
     return time.monotonic() - start
 
 
+def ended(clone: Path) -> None:
+    """Until the engine has ended the session's fetch, for `WAIT_SECONDS` at most: the ledger refs land when git
+    exits, before the fetch's job ends and marks it done, so a clone holding them may still have it running."""
+    door = Client(clone, {DOOR_HEADER: HINT_DOOR})
+    start = time.monotonic()
+    while door.request("POST", "/v1/session", {})[1].get("fetch") is not None:
+        assert time.monotonic() - start < WAIT_SECONDS, "the session's fetch never ended"
+        time.sleep(0.05)
+
+
 def session(world, folder: Path, env: dict[str, str] | None = None) -> tuple[subprocess.CompletedProcess, float]:
     """The session's hook as Claude Code runs it in `folder`, timed from spawn to exit. With no `env`, its deadline is
     lifted (`support.hint`): a fresh clone's engine starting slower than the door's second, as on a loaded Windows
@@ -239,6 +249,7 @@ def test_ac560_never_twice_never_in_local_mode(world):
     clone, log = fresh(world, session_remote(world))
     assert printed(session(world, clone)[0], "the first session") == notes.fetching_output("origin")
     fetched(world, clone)
+    ended(clone)
     assert printed(session(world, clone)[0], "the second session") is None
     assert world.tessr(clone, "system", "engine", "stop").code == 0
     assert printed(session(world, clone)[0], "a session on a new engine") is None
