@@ -12,9 +12,10 @@ tessr system mcp --kb kb
 
 The engine serves the folder `--kb` names, else the one `TESSR_KB_DIR` names, else `.tessera/kb/` in the working
 directory or above. It holds the files, each with its signature beside it, and the `trust.toml` you write (KBG-2,
-section 1). Inside a clone the engine serves the clone, never a folder: `--kb` there is refused `E-KB-IN-CLONE`. A
-repository that declares no Scope exports a file of no Scope: the engine serves it when it is the folder's one file, and
-`tessr kb merge` refuses it, as every part of a merged file needs a Scope.
+section 1). Inside a clone, `tessr system mcp --kb <folder>` serves the folder it names, and a door started there with
+no `--kb` serves the clone. `TESSR_KB_DIR` is not read inside a clone. A repository that declares no Scope exports a
+file of no Scope: the engine serves it when it is the folder's one file, and `tessr kb merge` refuses it, as every part
+of a merged file needs a Scope.
 
 When it starts, the engine merges every `*.kb.zip` of the folder by the code `tessr kb merge` runs, and serves the
 result from memory: a merged file in the folder is read as its parts. What the merge refuses is left out and the rest

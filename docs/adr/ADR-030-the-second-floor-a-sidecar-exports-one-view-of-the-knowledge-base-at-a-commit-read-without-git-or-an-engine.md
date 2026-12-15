@@ -825,12 +825,38 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   a scope (ADR-33). Outside a clone it serves, in this order: the folder `--kb <dir>` names on the command; else the
   folder `TESSR_KB_DIR` names; else the clone ADR-37.2.3 finds below the working directory; else `.tessera/kb/` in the
   working directory or its nearest ancestor that holds one. With none of them, a command is refused as it is today, its
-  `next:` naming the knowledge folder too. Inside a clone `TESSR_KB_DIR` is not read, and `tessr status` there names it
-  in a notice when it is set.
+  `next:` naming the knowledge folder too. Inside a clone `TESSR_KB_DIR` is not read.
   *Amended* on 2026-12-14 (decided): **`--kb` is an option of two commands**, `tessr system mcp` serving, so an MCP
   client's configuration names its folder on the line it starts, and `tessr kb import`, which names the engine it
   sends a file to. Every other command reads `TESSR_KB_DIR` or the folder found: an option on each read would add a
   line to the help and a row to ADR-31.2.5 for each command, for what one variable already says.
+  *Amended* on 2026-12-15 (built on 2026-12-15, AC-581): **an explicit `--kb` wins over the clone.** `tessr system
+  mcp --kb <dir>` serves the folder it names, and `tessr kb import --kb <dir>` sends its file to that folder's engine,
+  wherever they start, inside a clone too: the clone's own engine is neither started nor read. An engine still serves
+  one source, chosen when it starts: the `--kb` of the line that starts it first, then the place it starts in.
+  `TESSR_KB_DIR` stays unread inside a clone: a variable set for every command would change a clone's source with no
+  word on the line that starts it. No notice names the variable there, as none was built: `tessr status` prints the
+  clone's mode, which says what is served. `E-KB-IN-CLONE` stays for what names no folder: `import` sent to a clone's
+  engine, by the door or by `tessr kb import` with no `--kb`; and `tessr kb merge` run with no folder inside a clone.
+  The import's `next:` is one action, chosen by the door that sent it (ADR-26.2.24.7; amended again on 2026-12-15,
+  built on 2026-12-15), its command after a clause of prose since the engine cannot name the folder (AC-39): `start a
+  door on the knowledge folder: tessr system mcp --kb <folder>` for the MCP door, and `send the file to the knowledge
+  folder: tessr kb import <path> --kb <folder>` for the command, `<path>` the path it sent, quoted as a shell operand. Where ADR-12.2 says that `import` is refused in a clone, it means a door
+  that serves a clone.
+  - **Why.** An MCP client starts a door in the session's working directory, which is a clone whenever an agent works
+    in a repository of its own. With the refusal, such a session reads no knowledge base at all: the door exits
+    before its handshake, and the client reports only a closed connection. Two doors, one per source, each named in
+    the client's configuration, give the session both.
+  - **Not chosen: one door serving the clone, and the folder's parts as foreign scopes.** One engine would answer
+    from a clone's judgement and from a view judged at its export, which section 2.6 keeps apart, and resolving a
+    Scope against an exported file is a design of its own (ADR-33). **Nor the refusal, with a launch line that
+    changes directory first**: that line has no form every platform runs, and its failure reaches the session with
+    no code.
+  - **What breaks if this is wrong.** A door given a wrong `--kb` inside a clone answers from that folder while the
+    agent works in the clone, and an Address the clone holds may read as one the folder does not. Every answer over
+    an import carries `knowledge_base`, the door's `instructions` name the parts, and `check` is refused
+    `E-KB-READONLY`, so no answer passes for the clone's. Kept, the refusal shuts every agent that works in a
+    repository of its own out of every knowledge base.
 - **The folder is never written.** It may be a read-only mount. The engine of a knowledge folder keeps its
   `engine.json` and its import cache under the user's cache directory (`$XDG_CACHE_HOME`, else `~/.cache`;
   `%LOCALAPPDATA%` on Windows), in `tessera/kb/<id>/`, `<id>` the first 16 hex digits of the SHA-256 of the folder's

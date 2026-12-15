@@ -1787,13 +1787,19 @@ class Service:
     default_tree = "worktree"
     """The tree a read names when its request names none."""
 
-    def kb_import(self, path: Any) -> dict[str, Any]:
-        """`POST /v1/kb/import` in a clone: refused, a clone serves its own tree and imports nothing (ADR-30.2.7)."""
-        raise fail("E-KB-IN-CLONE", path if isinstance(path, str) and path else "/v1/kb/import",
+    def kb_import(self, path: Any, door: str | None) -> dict[str, Any]:
+        """`POST /v1/kb/import` in a clone: refused, a clone's engine serves its own tree and imports nothing; a file
+        is imported into a knowledge folder's engine, which `--kb` names inside a clone too (ADR-30.2.7). Its `next:`
+        is the one action of the door that sent it: for the MCP door, `door`, a door started on the folder; for
+        `tessr kb import`, the same command naming the folder, `path` the file it sent."""
+        sent_path = path if isinstance(path, str) and path else None
+        action = ("start a door on the knowledge folder: tessr system mcp --kb <folder>" if door == wire.MCP_DOOR
+                  else "send the file to the knowledge folder: tessr kb import "
+                  f"{operand(sent_path) if sent_path is not None else '<path>'} --kb <folder>")
+        raise fail("E-KB-IN-CLONE", sent_path if sent_path is not None else "/v1/kb/import",
                    "this folder is a clone of a Tessera repository, whose engine serves "
-                   "its own tree and imports no knowledge base", "a folder that is no clone",
-                   self.worktree.as_posix(), "outside a clone, naming the knowledge folder: tessr kb import "
-                   "<file> --kb <folder>")
+                   "its own tree and imports no knowledge base", "a knowledge folder", self.worktree.as_posix(),
+                   action)
 
     # -- shared steps ----------------------------------------------------------------
 

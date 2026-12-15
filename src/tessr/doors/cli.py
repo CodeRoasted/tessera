@@ -373,8 +373,8 @@ COMMANDS = _sections((
                     ("Adds one knowledge base file to what the engine of a knowledge folder serves,",
                      "until that engine stops, under the folder's trust file, as if the file stood in",
                      "the folder; the folder is not written. The folder is the one --kb names, else",
-                     "the one TESSR_KB_DIR names, else .tessera/kb/ here or above. Inside a clone it",
-                     "is refused: a clone serves its own tree.")),
+                     "the one TESSR_KB_DIR names, else .tessera/kb/ here or above. Inside a clone,",
+                     "only --kb names it; with no --kb, the clone's engine refuses the file.")),
         ), prints=False),
         Command("system", "what editors, agents, shells, the commit hook and CI run", subcommands=(
             MCP, LSP,
@@ -1085,7 +1085,7 @@ def _parser() -> _Parser:
         help="with no action, required: the client name the door is admitted on, from the plugin's declaration", kind=NONE)
     commands["system mcp"].add_argument(
         "--kb", metavar="dir",
-        help="with no action, outside a clone: the knowledge folder the door serves in place of a clone",
+        help="with no action: the knowledge folder the door serves, inside a clone too",
         kind=FOLDERS).served_optional = True
     init = commands["init"]
     init.add_argument("--preset", choices=["decisions", "planning", "full"], kind=CHOICE)
@@ -1284,9 +1284,10 @@ itself: every other command that needs a clone is refused there `E-ROOT-WRITE`."
 def _located(command: str, typed: list[str], kb: str | None = None) -> Located:
     """The working tree `command`, typed as `typed` in this process's folder, acts on: the folder's own repository for
     `init` and `setup`, `setup converge` outside any refused `E-KB-READONLY` by the engine of the knowledge folder
-    found there, else the Tessera clone the folder reads (`client.locate`), or outside a clone the knowledge
-    folder read in its place, `kb` the command's `--kb` (ADR-30.2.7); refused `E-ROOT-WRITE` when that
-    clone lies below the folder and `command` is not one of `FOLDER_READS`."""
+    found there, else the knowledge folder `kb`, the command's `--kb`, names, inside a clone too, else the Tessera
+    clone the folder reads (`client.locate`), or outside a clone the knowledge folder read in its place
+    (ADR-30.2.7); refused `E-ROOT-WRITE` when that clone lies below the folder and `command` is not one of
+    `FOLDER_READS`."""
     from .client import Located, find_worktree, locate  # here: only a command that reaches the repository locates it
 
     if command.split(" ", 1)[0] in OWN_REPOSITORY:

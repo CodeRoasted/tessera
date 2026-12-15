@@ -384,13 +384,14 @@ class KnowledgeService:
         return absent_registry(argument, [{**row, "registry": serving.scoped(row["registry"])} for serving in served.parts
                                           for row in serving.graph.part.manifest["registries"]])
 
-    def kb_import(self, path: Any) -> dict[str, Any]:
+    def kb_import(self, path: Any, door: str | None) -> dict[str, Any]:
         """`POST /v1/kb/import` (`tessr kb import <file>`, the door's `import`): one file added to what the engine
         serves, under the folder's trust file, as if it stood in the folder, until the engine stops: merged again with
         the files served. `trusted` marks files of the folder alone, so a file imported by hand is verified by a
         pinned key. The folder is not written. A file the merge would leave out is refused with the code that leaves
         it out, and what was served stays served; the file already imported is answered again, so a request sent again
-        after a lost answer imports nothing twice."""
+        after a lost answer imports nothing twice. `door`, the door that sent it, is not read: this engine answers each
+        door alike."""
         if not isinstance(path, str) or not path:
             raise fail("E-CLI-USAGE", "path", "path names the knowledge base file to import", "a file's path",
                        canonical_json(path).decode("utf-8"), "send path as the file's path")

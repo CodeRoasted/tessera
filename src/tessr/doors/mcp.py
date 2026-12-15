@@ -840,10 +840,10 @@ def _hashable(value: Any) -> bool:
 
 
 def main(client: str | None, kb: str | None = None) -> int:
-    """Serve the door (UGD-6), over the clone its folder reads or, outside a clone, over a knowledge folder, the one
-    `kb` names first (ADR-30.2.7; inside a clone `kb` refuses the launch, `E-KB-IN-CLONE`): its log opened first, so
-    that a refused launch is logged too; on a terminal, its three
-    lines on standard error before it reads anything. An interrupt ends it with status 130 and no traceback; an
+    """Serve the door (UGD-6), over the knowledge folder `kb` names, wherever it starts, inside a clone too; else over
+    the clone its folder reads or, outside a clone, over the knowledge folder found there (ADR-30.2.7): its log opened
+    first, so that a refused launch is logged too; on a terminal, its three lines on standard error before it reads
+    anything. An interrupt ends it with status 130 and no traceback; an
     exception it did not expect is logged with its traceback, also on standard error, and ends it with status 1."""
     interrupt = doorlog.Interrupt()
     log: DoorLog | None = None
