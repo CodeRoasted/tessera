@@ -122,7 +122,8 @@ The engine sends a request an interim answer, `102 Processing`, while it makes p
 - while the foreign Scope fetch of a `tessr system fetch` or a `tessr sync` receives bytes, to that request;
 - while a Ledger write retries, after each attempt that lost, to every request the write serves and every request
   waiting behind it on the engine's queue;
-- while a judgement writes records the Derived index did not hold, to the request it serves.
+- while a judgement writes records the Derived index did not hold, to the request it serves and, when it serves a
+  side effect, every request waiting behind it on the engine's queue.
 
 Each way the engine sends one at most every 10 s, only when progress was made since the last one, and the first no
 sooner than 10 s after the go-ahead. A fetch that receives nothing sends none, and neither does a push that hangs, a
