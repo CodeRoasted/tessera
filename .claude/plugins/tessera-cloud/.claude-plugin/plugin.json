@@ -1,0 +1,23 @@
+{
+  "name": "tessera",
+  "version": "0.1.0.dev0",
+  "description": "Tessera's MCP door, read-only, for a session with no tessr installed: uvx builds tessr from the default branch of CodeRoasted/tessera at the first start and serves the Tessera clone the session runs in, or outside a clone the knowledge folder TESSR_KB_DIR names.",
+  "author": {
+    "name": "Tessera"
+  },
+  "license": "MIT-0",
+  "mcpServers": {
+    "tessera": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/CodeRoasted/tessera@main",
+        "tessr",
+        "system",
+        "mcp",
+        "--client",
+        "claude-code"
+      ]
+    }
+  }
+}

@@ -1703,6 +1703,37 @@ def test_ac229_the_mod_s_kit_tests_all_run_and_pass():
     assert [tuple(map(int, found)) for found in KIT_SUMMARY.findall(run.stdout + run.stderr)] == [(declared, 0)], shown
 
 
+# -- The repository's marketplace: the plugin a session with no tessr installed adds ------------------------------------
+
+CLOUD_PLUGIN = ".claude/plugins/tessera-cloud"
+CLOUD_DOOR = {"tessera": {"command": "uvx", "args": ["--from", "git+https://github.com/CodeRoasted/tessera@main", "tessr",
+                                                     "system", "mcp", "--client", "claude-code"]}}
+
+
+@pytest.mark.reads_repository
+def test_the_root_marketplace_lists_the_plugin_that_starts_the_door_by_uvx():
+    """The marketplace at the repository's root (what `claude plugin marketplace add CodeRoasted/tessera` and
+    claude.ai's Add marketplace read) lists one plugin, `tessera`, named as the plugin `tessr setup agents` writes, so
+    that a machine holding both loads its own and leaves the synced one unloaded; its one MCP server starts tessr by
+    uvx, the product's version and MIT-0 like that plugin, and `claude plugin validate --strict` passes on both."""
+    marketplace = json.loads((REPO / ".claude-plugin/marketplace.json").read_text("utf-8"))
+    assert marketplace["plugins"] == [{"name": "tessera", "source": f"./{CLOUD_PLUGIN}"}], marketplace
+    manifest = json.loads((REPO / CLOUD_PLUGIN / ".claude-plugin/plugin.json").read_text("utf-8"))
+    version = tomllib.loads((REPO / "pyproject.toml").read_text("utf-8"))["project"]["version"]
+    assert (manifest["name"], manifest["version"], manifest["license"], manifest["mcpServers"]) == \
+        ("tessera", version, "MIT-0", CLOUD_DOOR), \
+        f"pyproject's version {version}, the manifest:\n{json.dumps(manifest, indent=1)}"
+    assert sorted(path.relative_to(REPO / CLOUD_PLUGIN).as_posix() for path in (REPO / CLOUD_PLUGIN).rglob("*")
+                  if path.is_file()) == [".claude-plugin/plugin.json", "LICENSE"], "a component the test does not read"
+    assert (REPO / CLOUD_PLUGIN / "LICENSE").read_bytes() == (REPO / "LICENSES/MIT-0.txt").read_bytes(), \
+        f"{CLOUD_PLUGIN}/LICENSE is not byte-identical to LICENSES/MIT-0.txt"
+    for target in (".", CLOUD_PLUGIN):
+        run = subprocess.run([claude_cli(), "plugin", "validate", "--strict", target], cwd=REPO,
+                             stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", timeout=300)
+        assert run.returncode == 0 and "Validation passed" in run.stdout, \
+            f"claude plugin validate --strict {target}: exit {run.returncode}\n{run.stdout}{run.stderr}"
+
+
 # -- CONTRIBUTING.md: the tests workflow fails, never skips, a test whose tool it installs --------------------------------
 
 WORKFLOW = REPO / ".github/workflows/tests.yml"
