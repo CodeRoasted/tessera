@@ -898,7 +898,7 @@ with addresses and names instead of the `unfetched` line.
 - **Fetching the declared scopes too.** Their URLs are written in committed files, which would let a commit point a
   session's start at any host.
 
-*Amended* (decided on 2026-12-15, not built; AC-560): **the MCP door's read asks for the session's fetch, and waits
+*Amended* (decided and built on 2026-12-15; AC-560): **the MCP door's read asks for the session's fetch, and waits
 for it.** A clone made by `git clone` holds no Ledger, and the MCP door runs no lazy fetch (ADR-26.2.8), so its first
 `brief` or `resolve` is refused `E-CHECK-LEDGER`, `next: tessr system fetch && tessr brief <id>`. A
 hosted agent session clones afresh every time, and a door its plugin starts by `uvx` has no `tessr` on the shell's

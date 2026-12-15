@@ -166,7 +166,8 @@ Try it by hand with `tessr system hint "<a sentence naming something you declare
 
 Through the MCP door, `tessr system mcp`, an agent reads what `tessr system hint`, `tessr resolve`, `tessr brief` and
 `tessr check` answer.
-The door never writes, never fetches and never takes a number. Started in a folder above your clone, it reads the one
+The door never writes and never takes a number. In a clone that never fetched its ledgers, its first read waits while
+Tessera fetches them from your clone's own remote. Started in a folder above your clone, it reads the one
 clone below and says so in its instructions; that clone's Default branch admits the host (UGD-6.1).
 
 Its tools, in the order `tools/list` lists them:
