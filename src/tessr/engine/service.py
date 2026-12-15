@@ -38,7 +38,7 @@ from ..config import detect
 from ..config.config import (CANDIDATES_ALL, CANDIDATES_NAMED, DURABLE, NEVER_ENTRIES, REGISTRIES_FILE, RESERVED_FOLDERS, ROOT, STRICT, REWRITTEN_LISTS, DesiredAbsent, DesiredElsewhere, DesiredRefused,
                              DesiredState,
                              GlobalRegistry, Registry, SCHEMA_VERSION, bump_in_flight, coordinate_state,
-                             checked_out, checked_remote, head_pointers, head_ref, landing_next, recorded_head, source_ref, tessera_to_commit,
+                             checked_out, checked_remote, fetch_and_record_next, head_pointers, head_ref, landing_next, recorded_head, source_ref, tessera_to_commit,
                              hook_reading, merge_first, remote_empty, unfetched_refusal, untracked_folders,
                              worktree_pointers,
                              load_desired, locate_coordinate, format_context, make_registry, registries_at, state_from,
@@ -1791,13 +1791,19 @@ class Service:
     default_tree = "worktree"
     """The tree a read names when its request names none."""
 
-    def kb_import(self, path: Any) -> dict[str, Any]:
-        """`POST /v1/kb/import` in a clone: refused, a clone serves its own tree and imports nothing (ADR-30.2.7)."""
-        raise fail("E-KB-IN-CLONE", path if isinstance(path, str) and path else "/v1/kb/import",
+    def kb_import(self, path: Any, door: str | None) -> dict[str, Any]:
+        """`POST /v1/kb/import` in a clone: refused, a clone's engine serves its own tree and imports nothing; a file
+        is imported into a knowledge folder's engine, which `--kb` names inside a clone too (ADR-30.2.7). Its `next:`
+        is the one action of the door that sent it: for the MCP door, `door`, a door started on the folder; for
+        `tessr kb import`, the same command naming the folder, `path` the file it sent."""
+        sent_path = path if isinstance(path, str) and path else None
+        action = ("start a door on the knowledge folder: tessr system mcp --kb <folder>" if door == wire.MCP_DOOR
+                  else "send the file to the knowledge folder: tessr kb import "
+                  f"{operand(sent_path) if sent_path is not None else '<path>'} --kb <folder>")
+        raise fail("E-KB-IN-CLONE", sent_path if sent_path is not None else "/v1/kb/import",
                    "this folder is a clone of a Tessera repository, whose engine serves "
-                   "its own tree and imports no knowledge base", "a folder that is no clone",
-                   self.worktree.as_posix(), "outside a clone, naming the knowledge folder: tessr kb import "
-                   "<file> --kb <folder>")
+                   "its own tree and imports no knowledge base", "a knowledge folder", self.worktree.as_posix(),
+                   action)
 
     # -- shared steps ----------------------------------------------------------------
 
@@ -6819,14 +6825,11 @@ class Service:
         """`E-CONFIG-SOURCE` at the remote's `HEAD` record when the hook cannot locate its default branch (ADR-8.2): no
         record, or one naming a branch the clone does not hold, as a single-branch, a shallow or a tag-only clone leaves
         it; its `next:` the fetch and the record, with the refspec that brings every branch first when the remote's
-        fetch refspecs do not cover `refs/heads/*`."""
-        specs = self.git.run("config", "--get-all", f"remote.{remote}.fetch").text.split()
-        covered = any(spec.lstrip("+").split(":", 1)[0] == "refs/heads/*" for spec in specs)
-        then = f"git fetch {operand(remote)} && git remote set-head {operand(remote)} --auto"
+        fetch refspecs do not cover `refs/heads/*` (`config.fetch_and_record_next`)."""
         return fail("E-CONFIG-SOURCE", head_ref(remote), f"the clone records no default branch for remote {remote}, so "
                     "the hook cannot tell whether Tessera has landed", f"a HEAD record of {remote} naming a branch "
                     "this clone holds", "none, or one naming a branch this clone does not hold",
-                    then if covered else f"git remote set-branches --add {operand(remote)} '*' && {then}")
+                    fetch_and_record_next(self.git, remote))
 
     def _storage_in_flight(self, state: DesiredState, git: Git, tree: IndexTree,
                            heads: dict[str, ledger.LedgerHead | None]) -> dict[str, list[str]]:

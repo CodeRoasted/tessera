@@ -5485,10 +5485,13 @@ repositories of it: clone A, made by `git clone`, which records `refs/remotes/or
 `git init`, `git remote add origin`, `git fetch origin` and `git remote set-head origin --delete`, which records none.
 Each clause starts from that fixture.
 
-- **init.** In B, `tessr init --defaults --preset decisions` run on `main`, on `feature` and on a detached `HEAD` exits 1 with
-  `E-CONFIG-SOURCE` located at `refs/remotes/origin/HEAD`, its `next:` holding `git remote set-head origin --auto`,
-  and writes no file. After `git remote set-head origin --auto`, each of the three runs writes no `default_branch`
-  key, and the second line of its text output is `default branch: main`.
+- **init.** In B, `tessr init --defaults --preset decisions` run on `main`, on `feature` and on a detached `HEAD` writes
+  no `default_branch` key, the second line of its text output is `default branch: main`, and `git for-each-ref` prints
+  the same bytes before and after it, so no record is written. With B's `origin` set to a path that holds no repository
+  (`git remote set-url origin <missing>`), each of the three runs exits 1 with `E-CONFIG-SOURCE` located at
+  `refs/remotes/origin/HEAD`, its `next:` exactly `once origin answers: git remote set-head origin --auto; offline: git
+  remote set-head origin <branch>, <branch> the branch origin's HEAD names`, and writes no file; after `git remote
+  set-head origin main`, each run writes no `default_branch` key and names `main`.
 - In A, `tessr init --defaults --preset decisions` run on `feature` writes no `default_branch` key; the second line of
   its text output is `default branch: main`; its `next` is `git add .tessera && git commit -m "Declare Tessera
   registries"; then land that commit on main (merge or pull request), and set up this clone: git fetch origin && tessr
@@ -5509,9 +5512,25 @@ Each clause starts from that fixture.
   set-head origin feature`, `origin/feature` holding no `.tessera/`, each exits 1 with `E-CONFIG-SOURCE` naming the
   configuration file absent at `refs/remotes/origin/feature`, and `git ls-remote origin 'refs/tessera/*'` and `git
   for-each-ref refs/tessera` print the same bytes before and after the nine runs.
-- **No HEAD recorded.** In A after `git remote set-head origin --delete`, the nine runs each exit 1 with
-  `E-CONFIG-SOURCE` located at `refs/remotes/origin/HEAD`, its `next:` holding `git remote set-head origin --auto`;
-  after that command, they run as they did before.
+- **No HEAD recorded.** In A after `git remote set-head origin --delete`, the nine runs read the Desired state at
+  `origin/main`, as they did before, and A still records no HEAD after them. With A's `origin` then set to a path that
+  holds no repository, each exits 1 with `E-CONFIG-SOURCE` located at `refs/remotes/origin/HEAD`, its found git's words
+  and its `next:` the offline one of the init clause; after `git remote set-head origin main` and `origin` set back to
+  the bare remote, which `mint` pushes to, they run as they did before.
+- **A single-branch clone of another branch.** In C, made by `git clone --branch feature --single-branch` of the remote
+  once A has converged, which records no HEAD and holds `refs/remotes/origin/feature` alone, `tessr status` exits 1 with
+  `E-CONFIG-SOURCE` located at `refs/remotes/origin/HEAD`, its message `the clone records no HEAD for the remote origin,
+  whose HEAD names main, a branch this clone does not hold`, and its `next:` exactly `git remote set-branches --add
+  origin '*' && git fetch origin && git remote set-head origin --auto`; run as printed, `tessr status` exits 0 at
+  `origin/main`.
+- **The answer is kept while the remote's refs are.** With an engine running in A after `git remote set-head origin
+  --delete`, the bare remote's HEAD set to `feature` (`git symbolic-ref HEAD refs/heads/feature` in it) leaves the next
+  `tessr status` reading `origin/main`; after a commit pushed to the remote's `feature` and `git fetch origin` in A, the
+  one after it reads `origin/feature`, exiting 1 with `E-CONFIG-SOURCE` naming the configuration file absent at
+  `refs/remotes/origin/feature`.
+- **A door starts in a clone with no record.** In A after `git remote set-head origin --delete`, `tessr system mcp
+  --client claude-code` starts, lists its tools, and answers `brief` of a converged entry as it does with the record; A
+  records no HEAD after it stops.
 - **A stale record.** In A, after the bare remote's branch `main` is renamed `trunk` (`git branch -m main trunk` in
   it, which moves its HEAD too) and A runs `git fetch --prune origin`, so that `refs/remotes/origin/HEAD` names
   `refs/remotes/origin/main`, which A no longer holds: the nine runs each exit 1 with `E-CONFIG-SOURCE` located at
@@ -5539,9 +5558,10 @@ Each clause starts from that fixture.
   `feature` of `trunk` checked out.
 - **The language server.** In A with `default_branch = "feature"` added under `[project]` in the working tree's
   configuration, hover, definition and references answer with the default branch's configuration, and the server
-  publishes the `E-CONFIG-SCHEMA` diagnostic on `.tessera/registries.toml`. After `git remote set-head origin
-  --delete`, the reads answer `null`, the `E-CONFIG-SOURCE` error, located in no file the tree holds, is shown with
-  `window/showMessage`, and no read answers an error response.
+  publishes the `E-CONFIG-SCHEMA` diagnostic on `.tessera/registries.toml`. After `git remote set-head origin --delete`
+  and `git remote set-url origin <missing>`, a path that holds no repository, the reads answer `null`, the
+  `E-CONFIG-SOURCE` error, located in no file the tree holds, is shown with `window/showMessage`, and no read answers an
+  error response.
 - **A bare remote whose HEAD names no branch it holds**, as `git init --bare` leaves `master` while `main` was
   pushed: a clone recording no HEAD gets `E-CONFIG-SOURCE` whose message holds, for when set-head cannot
   determine the remote HEAD, `in the bare repository with git symbolic-ref HEAD refs/heads/main`, and whose `next:` is
@@ -9829,8 +9849,9 @@ which holds no commit, cloned, then `docs/adr/0001-a.md` and `docs/adr/notes.md`
   --auto && tessr init`; run as printed, it exits 0, the hook refusing nothing, `adr` holds `ADR-1` bound on the
   remote's Ledger, and `docs/adr/notes.md` is unregistered;
 - no command run in that clone before the push prints `git fetch origin && git remote set-head origin --auto`;
-- with `refs/remotes/origin/HEAD` deleted from a clone that holds `refs/remotes/origin/main`, `tessr init` is
-  refused as a stale view, as before.
+- with `refs/remotes/origin/HEAD` deleted from a clone that holds `refs/remotes/origin/main`, `tessr init` is no empty
+  remote: it asks the remote and reads `origin/main` (AC-272), and with the remote unreachable it is refused at
+  `refs/remotes/origin/HEAD`, never read as empty.
 
 A remote the clone holds no ref of is asked, and the draft's line merges the default branch first. Each case below
 reaches `adr` holding `ADR-1` bound on the remote's Ledger by running the printed `next:` lines as printed, git's own
@@ -14131,9 +14152,17 @@ On the merge fixture's `app.kb.zip` and `lib.kb.zip`, signed, and a `trust.toml`
 - **Where.** In a directory that is no clone and holds `.tessera/kb/` with the three files, `tessr status`, run there
   and in a subdirectory of it, answers `"mode": "knowledge-base"`, the folder, and both parts; with `TESSR_KB_DIR`
   naming another folder, that folder is served; `tessr system mcp --kb <third folder>` serves the third. Inside a
-  clone of the view fixture, `tessr system mcp --kb <folder>` exits 1, `E-KB-IN-CLONE`, `TESSR_KB_DIR` set there is not
-  read, and `tessr status` names it in a notice. In a directory that is no clone and holds no knowledge folder, a
-  command is refused as it is today, its `next:` naming `.tessera/kb/`.
+  clone of the view fixture, `TESSR_KB_DIR` set there is not read. In a directory that is no clone and holds no
+  knowledge folder, a command is refused as it is today, its `next:` naming `.tessera/kb/`.
+- (amended on 2026-12-15) **An explicit folder inside a clone.** In a clone of the view fixture,
+  `TESSR_KB_DIR` naming another folder: `tessr system mcp --kb <folder>` serves the folder it names, its `status`
+  answering `"mode": "knowledge-base"` and both parts, its `import` answering, and no engine of the clone started;
+  `tessr kb import <file> --kb <folder>` imports into that folder's engine; a door started there with no `--kb`
+  serves the clone, its `import` refused `E-KB-IN-CLONE` with a `next:` naming `--kb <folder>`.
+- (amended on 2026-12-15) **The refused import's one action.** That refusal's `next:` is exactly
+  `start a door on the knowledge folder: tessr system mcp --kb <folder>` through the door, and exactly `send the file
+  to the knowledge folder: tessr kb import <path> --kb <folder>` for `tessr kb import <file>` run in the clone,
+  `<path>` the path the command sent, quoted as a shell operand; each passes AC-39's reading of a `next:`.
 - **Never written.** The folder, made read-only, is served; no file is created, changed or deleted in it. The engine's
   `engine.json` and its cache stand under the user's cache directory, in `tessera/kb/<id>/`, `<id>` the first 16 hex
   digits of the SHA-256 of the folder's resolved path.

@@ -376,18 +376,16 @@ def survey(cwd: Path, kb: str | None = None) -> Located | Below:
     configuration file, or its `HEAD` commit does, so that a deleted file is refused `E-CONFIG-SOURCE` and never
     looked past; otherwise the one Tessera clone below `cwd` (`clones_below`), or, when there is not one, `Below`.
 
-    Outside a clone a knowledge folder is read in its place (ADR-30.2.7), in this order: the folder `kb`, the
-    command's `--kb`, names, else the one `TESSR_KB_DIR` names, else the clone found below `cwd`, else `.tessera/kb/`
-    in `cwd` or its nearest ancestor that holds one. Inside a clone `TESSR_KB_DIR` is not read, and `kb` is refused
-    `E-KB-IN-CLONE`."""
+    The folder `kb`, the command's `--kb`, names is read first, wherever `cwd` lies, inside a clone too, whose engine
+    is then neither started nor read (ADR-30.2.7). Outside a clone a knowledge folder is read in the clone's place,
+    in this order: the one `TESSR_KB_DIR` names, else the clone found below `cwd`, else `.tessera/kb/` in `cwd` or its
+    nearest ancestor that holds one. Inside a clone `TESSR_KB_DIR` is not read."""
+    if kb:
+        return _knowledge(cwd / kb)
     top = _toplevel(cwd)
     if top is not None and (_declares(top) or _committed(top)):
-        if kb is not None:
-            raise fail("E-KB-IN-CLONE", "--kb", "this folder is a clone of a Tessera repository, whose engine serves "
-                       "its own tree and imports no knowledge base", "a folder that is no clone", str(top),
-                       "run the command outside the clone, or cite the other repository through a scope")
         return Located(top)
-    named = folders.named(kb, dict(os.environ))
+    named = folders.named(dict(os.environ))
     if named is not None:
         return _knowledge(cwd / named)
     below = clones_below(cwd)

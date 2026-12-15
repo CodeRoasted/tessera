@@ -285,8 +285,8 @@ In a Tessera clone:
   2. it reads the configuration on that Default branch, and the card carries the line
      `configuration: default branch (the working tree's .tessera/ is unreadable)`.
 
-  When neither file names them, or your clone records no HEAD for the remote, it answers nothing, and its diagnostics
-  show the error.
+  When neither file names them, or your clone records no HEAD for the remote and the remote, asked, does not answer,
+  it answers nothing, and its diagnostics show the error.
 - Hover, definition, references, completion and colours never answer an error: on a Citation that does not resolve
   they answer `null`, and its refusal is the diagnostic.
 - When the engine cannot be started or reached, those reads answer `null`. The server shows the failure once, and

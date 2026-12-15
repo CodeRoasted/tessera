@@ -1,7 +1,8 @@
 """AC-272 and AC-304: in remote mode the default branch is the remote's HEAD, and the configuration names none
 (ADR-1.2). `init` takes it from `refs/remotes/<remote>/HEAD` and writes no key; `project.default_branch`
-beside a remote is a schema defect, and in Local mode a required key; every verb that reads the Desired state refuses a
-clone that records no HEAD for the remote; convergence asks the remote's own HEAD before it writes a Ledger ref. The language server's clause is in tests/doors/test_lsp.py, the Action's (AC-115, AC-123) in
+beside a remote is a schema defect, and in Local mode a required key; every verb that reads the Desired state, the
+doors included, asks the remote of a clone that records no HEAD for it and holds a ref of it, records nothing, and keeps
+the answer while the clone's refs of the remote stay as they were; convergence asks the remote's own HEAD before it writes a Ledger ref. The language server's clause is in tests/doors/test_lsp.py, the Action's (AC-115, AC-123) in
 tests/system/test_action.py.
 
 Every clause starts from AC-272's fixture (`heads`): a bare remote `origin` whose HEAD names `main`, holding `main` and
@@ -21,6 +22,7 @@ from pathlib import Path
 
 import pytest
 
+from support.mcp import Mcp, declare_mcp
 from support.world import run_bounded, write_lf
 
 DECLARED = """\
@@ -65,6 +67,14 @@ STALE = ("the clone's record of the remote's HEAD names main, which this clone d
 """The message of a record naming a branch the clone no longer holds (AC-272's stale record)."""
 FETCH_SET_HEAD = "git fetch origin && git remote set-head origin --auto"
 """Its `next:`, exactly."""
+OFFLINE = ("once origin answers: git remote set-head origin --auto; offline: git remote set-head origin <branch>, "
+           "<branch> the branch origin's HEAD names")
+"""The `next:` of a clone that records no HEAD for a remote that does not answer (ADR-1.2), exactly."""
+NOT_HELD = ("the clone records no HEAD for the remote origin, whose HEAD names main, a branch this clone does not "
+            "hold")
+"""The message of a clone that records no HEAD and does not hold the branch the remote's HEAD names (ADR-1.2)."""
+SET_BRANCHES = "git remote set-branches --add origin '*' && git fetch origin && git remote set-head origin --auto"
+"""Its `next:` when the clone's fetch refspecs do not cover `refs/heads/*`, exactly."""
 
 NINE = (("check", "--tree", "staged"), ("check", "--tree", "worktree"), ("status",), ("resolve", "DEC-1"),
         ("brief", "DEC-1"), ("mint", "dec", "Probe"), ("adopt", "docs/dec"), ("setup", "converge", "--plan"), ("setup", "converge",))
@@ -113,9 +123,9 @@ def heads(world) -> Heads:
     return Heads(remote, a, b)
 
 
-def converged(world) -> Heads:
-    """AC-272's every-verb premise: A declares `dec` on `main`, with `DEC-1` committed, pushed and converged;
-    `origin/feature` holds a configuration declaring a second Registry, `design-notes`. A is on `main`, clean."""
+def declared_on_main(world) -> Heads:
+    """A declares `dec` on `main`, with `DEC-1` committed, pushed and converged; `origin/feature` holds no
+    configuration. A is on `main`, clean."""
     fixture = heads(world)
     a = fixture.a
     world.write_config(a, config())
@@ -125,6 +135,14 @@ def converged(world) -> Heads:
     world.git(a, "push", "-q", "origin", "main")
     done = world.tessr(a, "setup", "converge", "--json")
     assert done.code == 0, done.out + done.err
+    return fixture
+
+
+def converged(world) -> Heads:
+    """AC-272's every-verb premise: `declared_on_main`, then `origin/feature` holding a configuration declaring a second
+    Registry, `design-notes`. A is on `main`, clean."""
+    fixture = declared_on_main(world)
+    a = fixture.a
     world.git(a, "switch", "-q", "feature")
     world.write_config(a, config(second=True))
     world.commit_all(a, "the feature branch declares a second Registry")
@@ -163,15 +181,32 @@ def ledger_bytes(world, repo: Path, remote: Path) -> tuple[str, str]:
     return (world.git(repo, "ls-remote", str(remote), "refs/tessera/*"), world.git(repo, "for-each-ref", "refs/tessera"))
 
 
-def nine_refuse_at_the_record(world, fixture: Heads) -> None:
+def unreachable(world, repo: Path) -> None:
+    """`repo`'s `origin` pointed at a path that holds no repository, so that asked, it does not answer."""
+    missing = world.root / "missing.git"
+    assert not missing.exists()
+    world.git(repo, "remote", "set-url", "origin", str(missing))
+
+
+def records(world, repo: Path) -> str:
+    """`git for-each-ref` of `repo`: every ref, so that a record written by a run shows."""
+    return world.git(repo, "for-each-ref")
+
+
+def refuses_offline(where, result) -> None:
+    """One `E-CONFIG-SOURCE` at the record, its found git's own words and its `next:` exactly `OFFLINE` (ADR-1.2)."""
+    assert result.code == 1, (where, result.out, result.err)
+    errors = refused(result)
+    assert [(error["code"], error["location"]) for error in errors] == [("E-CONFIG-SOURCE", AT_RECORD)], \
+        (where, errors)
+    assert errors[0]["next"] == OFFLINE, (where, errors[0])
+    assert "missing.git" in errors[0]["found"], (where, errors[0])
+
+
+def nine_refuse_offline(world, fixture: Heads) -> None:
     before = ledger_bytes(world, fixture.a, fixture.remote)
     for argv in NINE:
-        result = world.tessr(fixture.a, *argv, "--json")
-        assert result.code == 1, (argv, result.out, result.err)
-        errors = refused(result)
-        assert [(error["code"], error["location"]) for error in errors] == [("E-CONFIG-SOURCE", AT_RECORD)], \
-            (argv, errors)
-        assert SET_HEAD in errors[0]["next"], (argv, errors[0]["next"])
+        refuses_offline(argv, world.tessr(fixture.a, *argv, "--json"))
     assert ledger_bytes(world, fixture.a, fixture.remote) == before, "a refused run wrote a Ledger ref"
 
 
@@ -242,23 +277,28 @@ def checkouts(world, repo: Path):
     yield "detached"
 
 
-def test_ac272_init_in_a_clone_recording_no_remote_head_refuses_and_writes_nothing(world):
-    """In B, `init` on `main`, on `feature` and on a detached `HEAD` exits 1 with `E-CONFIG-SOURCE` at
-    `refs/remotes/origin/HEAD`, its `next:` holding `git remote set-head origin --auto`, and writes no file; after that
-    command, each of the three runs names `main` as the default branch and writes no `default_branch` key."""
+def test_ac272_init_in_a_clone_recording_no_remote_head_asks_the_remote_and_records_nothing(world):
+    """In B, `init` on `main`, on `feature` and on a detached `HEAD` asks the remote: it writes no `default_branch` key,
+    prints `default branch: main` on its second line, and `git for-each-ref` prints the same bytes before and after it.
+    With `origin` pointed at a path that holds no repository, each exits 1 with `E-CONFIG-SOURCE` at
+    `refs/remotes/origin/HEAD`, its `next:` exactly the offline one, and writes no file; after `git remote set-head
+    origin main`, each names `main` and writes no `default_branch` key."""
     b = heads(world).b
     world.git(b, "switch", "-q", "-c", "main", "origin/main")
     for where in checkouts(world, b):
-        before = (worktree_files(b), world.git(b, "for-each-ref"))
-        result = world.tessr(b, "init", "--defaults", "--preset", "decisions", "--json")
-        assert result.code == 1, (where, result.out, result.err)
-        errors = refused(result)
-        assert [(error["code"], error["location"]) for error in errors] == [("E-CONFIG-SOURCE", AT_RECORD)], \
-            (where, errors)
-        assert SET_HEAD in errors[0]["next"], (where, errors[0]["next"])
+        before = records(world, b)
+        text, answer, branch = init_text(world, b)
+        assert branch is None, (where, answer)
+        assert text.out.splitlines()[1] == "default branch: main", (where, text.out)
+        assert answer["default_branch"] == "main", (where, answer)
+        assert records(world, b) == before, f"{where}: init wrote a ref"
+    unreachable(world, b)
+    for where in checkouts(world, b):
+        before = (worktree_files(b), records(world, b))
+        refuses_offline(where, world.tessr(b, "init", "--defaults", "--preset", "decisions", "--json"))
         assert not (b / ".tessera").exists(), f"{where}: init wrote .tessera/"
-        assert (worktree_files(b), world.git(b, "for-each-ref")) == before, f"{where}: init wrote something"
-    world.git(b, "remote", "set-head", "origin", "--auto")
+        assert (worktree_files(b), records(world, b)) == before, f"{where}: init wrote something"
+    world.git(b, "remote", "set-head", "origin", "main")
     for where in checkouts(world, b):
         result = world.tessr(b, "init", "--defaults", "--preset", "decisions", "--json")
         assert result.code == 0, (where, result.out, result.err)
@@ -428,17 +468,106 @@ def test_ac304_a_renamed_default_branch_needs_no_configuration_change(world):
     assert world.remote_refs(remote) == ledgers, "the rename changed a Ledger ref already on the remote"
 
 
-def test_ac272_a_clone_recording_no_remote_head_refuses_every_verb_until_set_head(world):
-    """In A after `git remote set-head origin --delete`, the nine runs refuse at `refs/remotes/origin/HEAD`, their
-    `next:` holding `git remote set-head origin --auto`; after that command they run as they did before it."""
+def test_ac272_a_clone_recording_no_remote_head_asks_the_remote_for_every_verb(world):
+    """In A after `git remote set-head origin --delete`, the nine runs read the Desired state at `origin/main`, as they
+    did before, and A records no HEAD after them. With `origin` then pointed at a path that holds no repository, each
+    refuses at `refs/remotes/origin/HEAD`, its found git's words and its `next:` the offline one; after `git remote
+    set-head origin main` and `origin` set back to the bare remote, which `mint` pushes to, they run as they did
+    before."""
     fixture = converged(world)
     a = fixture.a
     world.git(a, "remote", "set-head", "origin", "--delete")
-    nine_refuse_at_the_record(world, fixture)
-    world.git(a, "remote", "set-head", "origin", "--auto")
     for argv in NINE:
         result = world.tessr(a, *argv, "--json")
         assert result.code == 0, (argv, result.out, result.err)
+        if argv == ("status",):
+            assert result.json()["configuration"]["commit"] == world.git(a, "rev-parse", "origin/main"), result.out
+    assert world.git(a, "for-each-ref", AT_RECORD) == "", "a run recorded the remote's HEAD"
+    url = world.git(a, "remote", "get-url", "origin")
+    unreachable(world, a)
+    nine_refuse_offline(world, fixture)
+    world.git(a, "remote", "set-head", "origin", "main")
+    world.git(a, "remote", "set-url", "origin", url)
+    for argv in NINE:
+        result = world.tessr(a, *argv, "--json")
+        assert result.code == 0, (argv, result.out, result.err)
+
+
+def test_ac272_a_single_branch_clone_of_another_branch_is_given_the_fetch_and_the_record(world):
+    """C, made by `git clone --branch feature --single-branch` once A has converged, records no HEAD and holds
+    `origin/feature` alone: `status` refuses at `refs/remotes/origin/HEAD` naming `main`, a branch C does not hold, its
+    `next:` the refspec, the fetch and the record; run as printed, `status` reads `origin/main`."""
+    fixture = converged(world)
+    c = world.root / "c"
+    world.git(world.root, "clone", "-q", "--branch", "feature", "--single-branch", str(fixture.remote), str(c))
+    world.clones.append(c)
+    assert world.git(c, "for-each-ref", "--format=%(refname)", "refs/remotes/origin/") == "refs/remotes/origin/feature"
+    before = records(world, c)
+    result = world.tessr(c, "status", "--json")
+    assert result.code == 1, (result.out, result.err)
+    errors = refused(result)
+    assert [(error["code"], error["location"], error["message"], error["next"]) for error in errors] == [
+        ("E-CONFIG-SOURCE", AT_RECORD, NOT_HELD, SET_BRANCHES)], errors
+    assert records(world, c) == before, "the refused run wrote a ref"
+    ran = run_bounded(["sh", "-c", SET_BRANCHES], cwd=c, env=world.env, capture_output=True, encoding="utf-8")
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    status = world.tessr(c, "status", "--json")
+    assert status.code == 0, (status.out, status.err)
+    assert status.json()["configuration"]["commit"] == world.git(c, "rev-parse", "origin/main"), status.out
+
+
+def test_ac272_the_answer_is_kept_while_the_remotes_refs_are_and_a_fetch_asks_again(world):
+    """With an engine running in A after `git remote set-head origin --delete`, the bare remote's HEAD set to
+    `feature` leaves the next `status` reading `origin/main`, the answer kept; after a commit pushed to the remote's
+    `feature` by another clone and `git fetch origin` in A, the next reads `origin/feature`, which holds no
+    configuration, the same engine serving; A records no HEAD throughout."""
+    fixture = declared_on_main(world)
+    a = fixture.a
+    world.git(a, "remote", "set-head", "origin", "--delete")
+    first = world.tessr(a, "status", "--json")
+    assert first.code == 0, first.out + first.err
+    assert first.json()["configuration"]["commit"] == world.git(a, "rev-parse", "origin/main"), first.out
+    pid = json.loads((a / ".git/tessera/engine.json").read_text("utf-8"))["pid"]
+    world.git(fixture.remote, "symbolic-ref", "HEAD", "refs/heads/feature")
+    kept = world.tessr(a, "status", "--json")
+    assert kept.code == 0, kept.out + kept.err
+    assert kept.json()["configuration"]["commit"] == world.git(a, "rev-parse", "origin/main"), \
+        f"the remote was asked again while A's refs of it stayed as they were: {kept.out}"
+    other = world.clone(fixture.remote, "other")
+    world.git(other, "switch", "-q", "feature")
+    write_lf(other / "later.md", "# Later\n")
+    world.commit_all(other, "a later commit on feature")
+    world.git(other, "push", "-q", "origin", "feature")
+    world.git(a, "fetch", "-q", "origin")
+    assert world.git(a, "for-each-ref", AT_RECORD) == "", "the fetch recorded the remote's HEAD"
+    moved = world.tessr(a, "status", "--json")
+    assert moved.code == 1, (moved.out, moved.err)
+    errors = refused(moved)
+    assert [(error["code"], error["location"], error["message"]) for error in errors] == [
+        ("E-CONFIG-SOURCE", CONFIG, "the configuration file is absent at refs/remotes/origin/feature")], \
+        f"the fetch did not make A ask again: {errors}"
+    assert json.loads((a / ".git/tessera/engine.json").read_text("utf-8"))["pid"] == pid, "another engine answered"
+    assert world.git(a, "for-each-ref", AT_RECORD) == "", "a run recorded the remote's HEAD"
+
+
+def test_ac272_a_door_starts_in_a_clone_that_records_no_remote_head(world):
+    """In A after `git remote set-head origin --delete`, `tessr system mcp --client claude-code` starts, lists its
+    tools and answers `brief` of `DEC-1` as it does with the record; A records no HEAD after it stops."""
+    fixture = declared_on_main(world)
+    a = fixture.a
+    declare_mcp(world, a)
+    world.git(a, "push", "-q", "origin", "main")
+    with_record = Mcp(world, a)
+    expected = with_record.data("brief", {"address": "DEC-1"})
+    assert with_record.close() == 0
+    world.git(a, "remote", "set-head", "origin", "--delete")
+    session = Mcp(world, a)
+    assert "result" in session.initialized, session.initialized
+    tools = [tool["name"] for tool in session.call("tools/list", {})["result"]["tools"]]
+    assert "brief" in tools, tools
+    assert session.data("brief", {"address": "DEC-1"}) == expected
+    assert session.close() == 0
+    assert world.git(a, "for-each-ref", AT_RECORD) == "", "the door recorded the remote's HEAD"
 
 
 def test_ac272_a_bare_remote_whose_head_names_no_branch_it_holds_is_given_one_by_the_next(world):

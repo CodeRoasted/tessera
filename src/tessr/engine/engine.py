@@ -955,7 +955,8 @@ HANDLERS: dict[tuple[str, str], Handler] = {
     ("GET", "/v1/door"): lambda engine, body, door, build: lambda: {MCP_DOOR: CLOSED if engine.door_closed() else OPEN},
     ("POST", "/v1/door/admit"): lambda engine, body, door, build: lambda: engine.admit(body),
     ENGINE_STATE: lambda engine, body, door, build: engine.state,
-    ("POST", "/v1/kb/import"): lambda engine, body, door, build: lambda: engine.service.kb_import(body.get("path")),
+    ("POST", "/v1/kb/import"): lambda engine, body, door, build: lambda: engine.service.kb_import(body.get("path"),
+                                                                                                   door),
     ("POST", "/v1/adopt"): lambda engine, body, door, build: _adopt(engine, body),
     ("POST", "/v1/migrate"): lambda engine, body, door, build: lambda: engine.service.migrate(
         str(body.get("registry", "")), body["plan"]),

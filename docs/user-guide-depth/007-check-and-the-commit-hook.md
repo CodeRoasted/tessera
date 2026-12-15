@@ -2421,8 +2421,11 @@ The hook locates your Default branch as every command does: from a configuration
 With none, it reads each remote's `HEAD` record, or in Local mode the branches that the configurations at your local
 branches name.
 
-When a remote's `HEAD` record is missing, or names a branch your clone does not hold, as a single-branch or shallow
-clone leaves it, the commit is refused `E-CONFIG-SOURCE` at `refs/remotes/<remote>/HEAD`. Its `next:` is
+When a configuration locates it and your clone records no `HEAD` for the remote, the hook asks the remote, as every
+command does, and records nothing. When it cannot locate the Default branch, the commit is refused `E-CONFIG-SOURCE`
+at `refs/remotes/<remote>/HEAD`: a remote that does not answer, or a `HEAD` record, or the remote's answer, naming a
+branch your clone does not hold, as a single-branch or shallow clone leaves it; with no configuration, a missing
+record too. Its `next:` is
 `git fetch <remote> && git remote set-head <remote> --auto`, prefixed `git remote set-branches --add <remote> '*' && `
 when the clone fetches no other branch.
 

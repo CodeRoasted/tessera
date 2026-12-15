@@ -19,7 +19,7 @@ from ..documents.forms import (PARAGRAPH, PARAGRAPH_SHAPE, PARAGRAPH_SYNTAX, SHA
 from ..documents.rows import DEFAULT_ROW_SYNTAX, HEADING, ID_KEY, TABLE, TEXT_KEY, RowForm, syntax_fields
 from ..documents.shapes import Shape, shape_of, skeleton
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
-from ..foundation.gitio import Git, Repository, failed, remembered, remote_fault, scope_url_fault
+from ..foundation.gitio import Git, Memo, Repository, failed, remembered, remote_fault, scope_url_fault
 from ..foundation.runtime import leads_to_file
 from ..foundation.slug import DEFAULT_POLICY
 from ..foundation.wire import REGISTRIES_FILE
@@ -1842,25 +1842,38 @@ NOT_LISTED = "this clone lists no remote of that name"
 """What `ask_remote` answers for a name the clone does not list, or lists and skips (ADR-29.2.4): no git is asked."""
 
 
-def ask_remote(git: Git, remote: str) -> tuple[str, ...] | str:
-    """`remote`'s branches as it answers `git ls-remote --symref <remote> HEAD 'refs/heads/*'` (ADR-26.2.3), asked once
-    per request (`gitio.remembered`) and within `ASK_SECONDS`: their names, none for an empty remote; or git's words,
-    a string, when it does not answer. The operand is the clone's own remote of that name (`Git.remotes`, ADR-29.2.4):
-    a name it does not list starts no git and is answered `NOT_LISTED`, as a remote that does not answer."""
+@dataclass(frozen=True)
+class Answer:
+    """What a remote answers `git ls-remote --symref <remote> HEAD 'refs/heads/*'` (ADR-26.2.3): `branches`, the names
+    of the branches it holds, in order, none for an empty remote; `head`, the branch its `HEAD` names when it holds
+    that branch, else None, as a new bare repository's `HEAD` naming a branch never pushed (ADR-1.2)."""
+    branches: tuple[str, ...]
+    head: str | None
+
+
+def ask_remote(git: Git, remote: str) -> Answer | str:
+    """`remote`'s answer to `git ls-remote --symref <remote> HEAD 'refs/heads/*'` (ADR-26.2.3), asked once per request
+    (`gitio.remembered`) and within `ASK_SECONDS`: its branches and the one its `HEAD` names (`Answer`); or git's
+    words, a string, when it does not answer. The operand is the clone's own remote of that name (`Git.remotes`,
+    ADR-29.2.4): a name it does not list starts no git and is answered `NOT_LISTED`, as a remote that does not
+    answer."""
     listed = [name for name in git.remotes() if name == remote]
     if not listed:
         return NOT_LISTED
 
-    def asked() -> tuple[str, ...] | str:
+    def asked() -> Answer | str:
         done = git.run_within(ASK_SECONDS, "ls-remote", "--symref", listed[0], "HEAD", "refs/heads/*")
         if done is None:
             return f"the remote did not answer within {ASK_SECONDS:g} s"
         if done.returncode != 0:
             said = [line for line in done.stderr.decode("utf-8", "replace").splitlines() if line.strip()]
             return said[0].strip() if said else f"git ls-remote exited {done.returncode}"
-        return tuple(sorted(line.split("\t", 1)[1][len("refs/heads/"):] for line in
-                            done.stdout.decode("utf-8", "replace").splitlines()
-                            if "\trefs/heads/" in line and not line.startswith("ref:")))
+        lines = done.stdout.decode("utf-8", "replace").splitlines()
+        branches = tuple(sorted(line.split("\t", 1)[1][len("refs/heads/"):] for line in lines
+                                if "\trefs/heads/" in line and not line.startswith("ref:")))
+        named = [line[len("ref: refs/heads/"):-len("\tHEAD")] for line in lines
+                 if line.startswith("ref: refs/heads/") and line.endswith("\tHEAD")]
+        return Answer(branches, named[0] if named and named[0] in branches else None)
     return remembered((str(git.worktree), "ask", remote), asked)
 
 
@@ -1912,7 +1925,8 @@ def remote_empty(git: Git, remote: str) -> bool:
     if not unfetched(git, remote):
         return False
     asked = ask_remote(git, remote)
-    return asked == () or (isinstance(asked, str) and read_as_cloned(git, remote))
+    return (isinstance(asked, Answer) and asked.branches == ()) or (isinstance(asked, str) and
+                                                                     read_as_cloned(git, remote))
 
 
 def missing_remote_next(remote: str, configured: tuple[str, ...]) -> str:
@@ -1955,17 +1969,73 @@ def unfetched_refusal(git: Git, remote: Repository) -> TesseraError:
     return fail("E-CONFIG-SOURCE", head_ref(remote),
                 f"the clone holds no ref of remote {remote}, which holds branches: fetch it before Tessera reads its "
                 "default branch", f"a ref of remote {remote} in this clone",
-                "none, and " + quantity(len(asked), "branch", "branches") + " on the remote",
+                "none, and " + quantity(len(asked.branches), "branch", "branches") + " on the remote",
                 f"git fetch {operand(remote)} && {set_head_next(remote)} && tessr init")
+
+
+def fetch_and_record_next(git: Git, remote: str) -> str:
+    """The `next:` that fetches `remote`'s default branch and records its HEAD (ADR-1.2, ADR-8.2): the fetch, then
+    `set-head --auto`, with the refspec that brings every branch first when the remote's fetch refspecs do not cover
+    `refs/heads/*`, as a single-branch, a shallow or a tag-only clone leaves them."""
+    specs = git.run("config", "--get-all", f"remote.{remote}.fetch").text.split()
+    covered = any(spec.lstrip("+").split(":", 1)[0] == "refs/heads/*" for spec in specs)
+    then = f"git fetch {operand(remote)} && {set_head_next(remote)}"
+    return then if covered else f"git remote set-branches --add {operand(remote)} '*' && {then}"
+
+
+_KEPT: Memo[tuple[str, str], tuple[tuple[str, str], str]] = Memo()
+"""The kept answers (ADR-1.2): for a clone's worktree and a remote it records no HEAD for, the branch the remote's
+`HEAD` named when asked, a branch the clone held, with what it was asked over (`_asked_over`). It outlives the request,
+so a request whose reader failed keeps nothing in it (ADR-29.2.2); each slot is replaced, never piled up."""
+
+
+def _asked_over(git: Git, remote: str) -> tuple[str, str]:
+    """What a kept answer holds for (ADR-1.2): the clone's refs under `refs/remotes/<remote>/`, each with its object,
+    which a fetch that moves, adds or prunes one changes, and the URLs the clone configures for `remote`, so that a
+    remote pointed elsewhere is asked afresh."""
+    return (git.check("for-each-ref", "--format=%(refname) %(objectname)", f"refs/remotes/{remote}/").text,
+            git.run("config", "--get-all", f"remote.{remote}.url").text)
+
+
+def asked_head(git: Git, remote: str) -> str | None:
+    """The branch `remote`'s `HEAD` names, for a clone that holds refs of `remote` and records no HEAD for it (ADR-1.2):
+    asked with `ask_remote` and never written, a branch the clone holds (`refs/remotes/<remote>/<branch>`), kept in
+    `_KEPT` while the clone's refs of `remote` and its URLs stay what they were when it was asked; None when the
+    remote's `HEAD` names no branch the remote holds, which `recorded_head` refuses as before. E-CONFIG-SOURCE at
+    `refs/remotes/<remote>/HEAD` when the remote does not answer, its found git's words, or names a branch the clone
+    does not hold, its `next:` the fetch and the record (`fetch_and_record_next`). A refusal is never kept."""
+    over = _asked_over(git, remote)
+    slot = (str(git.worktree), remote)
+    kept = _KEPT.get(slot)
+    if kept is not None and kept[0] == over:
+        return kept[1]
+    asked = ask_remote(git, remote)
+    if isinstance(asked, str):
+        why, _ = no_record(git, remote)
+        raise fail("E-CONFIG-SOURCE", head_ref(remote), f"the clone records no HEAD for the remote {remote}, which "
+                   f"names its default branch{why}", f"a symbolic ref to a branch under refs/remotes/{remote}/", asked,
+                   f"once {remote} answers: {set_head_next(remote)}; offline: git remote set-head {operand(remote)} "
+                   f"<branch>, <branch> the branch {remote}'s HEAD names")
+    if asked.head is None:
+        return None
+    target = source_ref(asked.head, remote)
+    if git.resolve(target) is None:
+        raise fail("E-CONFIG-SOURCE", head_ref(remote), f"the clone records no HEAD for the remote {remote}, whose HEAD "
+                   f"names {asked.head}, a branch this clone does not hold",
+                   f"a branch under refs/remotes/{remote}/ this clone holds", f"{describe(target)}, absent",
+                   fetch_and_record_next(git, remote))
+    return _KEPT.keep(slot, (over, asked.head))[1]
 
 
 def recorded_head(git: Git, remote: str) -> str:
     """The branch the clone records as `remote`'s HEAD, read offline from `refs/remotes/<remote>/HEAD` as last
-    fetched; for a remote the clone holds no ref of that, asked, holds no branch (`remote_empty`), the branch
-    `HEAD` names, its default branch with no commit yet (ADR-26.2.3), and for one that holds branches or does not
-    answer, `unfetched_refusal`. E-CONFIG-SOURCE located at that ref when the clone records none, records
-    a ref that is no branch of `remote`, or records a branch it does not hold, as after the remote's default branch
-    was renamed and a fetch pruned it; an empty remote on a detached `HEAD` is refused so too."""
+    fetched, a record always read first; for a remote the clone holds no ref of that, asked, holds no branch
+    (`remote_empty`), the branch `HEAD` names, its default branch with no commit yet (ADR-26.2.3), and for one that
+    holds branches or does not answer, `unfetched_refusal`; with no record and a ref of `remote`, the branch the
+    remote's `HEAD` names, asked and never written (`asked_head`, ADR-1.2). E-CONFIG-SOURCE located at that ref when the
+    clone records none and the remote's `HEAD` names no branch the remote holds, records a ref that is no branch of
+    `remote`, or records a branch it does not hold, as after the remote's default branch was renamed and a fetch pruned
+    it; an empty remote on a detached `HEAD` is refused so too."""
     ref = head_ref(remote)
     result = git.run("symbolic-ref", "--quiet", ref)
     target = result.text.strip() if result.returncode == 0 else ""
@@ -1981,6 +2051,10 @@ def recorded_head(git: Git, remote: str) -> str:
         current = checked_out(git)
         if current is not None:
             return current
+    elif not target and git.resolve(ref) is None:
+        named = asked_head(git, remote)
+        if named is not None:
+            return named
     why, next_action = no_record(git, remote)
     raise fail("E-CONFIG-SOURCE", ref, f"the clone records no HEAD for the remote {remote}, which names its default "
                f"branch{why}", f"a symbolic ref to a branch under {prefix}", describe(target) if target else "nothing",

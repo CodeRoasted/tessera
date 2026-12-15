@@ -36,7 +36,8 @@ Your repository has a remote `origin` whose Default branch is `main` below, with
 Here it holds a folder `docs/decisions` with only a `README.md` in it, where your decision records will go.
 
 1. Tell git which branch is the remote's default. A clone made with `git clone` already knows. In a repository made
-   with `git init` and `git remote add`, run this once, or every command refuses with `E-CONFIG-SOURCE`:
+   with `git init` and `git remote add`, run this once. Until you do, every command asks `origin` again after each
+   fetch, and refuses with `E-CONFIG-SOURCE` while `origin` does not answer:
 
    <!-- replay
    git init -q --bare -b main acme.git

@@ -193,7 +193,7 @@ which refuses unknown properties. Each carries the annotations `readOnlyHint: tr
 - `find` takes what `tessr find` takes and answers the bytes `tessr find --json` prints (UGD-4.8). With `plan: true`
   and no `registry`, it answers what every Registry declares.
 - Every request but `hint`'s and `import`'s carries the bounds the admission returned (UG-6.4).
-- `import` answers only outside a clone (UGD-6.9). In a clone it is refused `E-KB-IN-CLONE`.
+- `import` answers only over a knowledge folder (UGD-6.9). A door that serves a clone refuses it `E-KB-IN-CLONE`.
 
 ### 3.2. What a call answers
 
@@ -673,8 +673,8 @@ nothing is queued, or the engine has not answered by the deadline, the session p
 ## 9. Over an imported knowledge base
 
 Outside a clone, the door answers from a knowledge folder: the folder `--kb <folder>` names, else the one
-`TESSR_KB_DIR` names, else `.tessera/kb/` in the session's folder or a folder above it. `tessr system mcp --kb
-<folder>` inside a clone exits 1, `E-KB-IN-CLONE`.
+`TESSR_KB_DIR` names, else `.tessera/kb/` in the session's folder or a folder above it. `--kb` serves its folder
+inside a clone too; `TESSR_KB_DIR` is not read there.
 
 The folder holds knowledge base files, `<name>.kb.zip`, each beside its signature, `<name>.kb.manifest.json.sig`, and
 one `trust.toml`. The engine reads a file whole, then admits it when a key the trust file pins verifies its signature,
