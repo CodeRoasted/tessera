@@ -1283,13 +1283,22 @@ itself: every other command that needs a clone is refused there `E-ROOT-WRITE`."
 
 def _located(command: str, typed: list[str], kb: str | None = None) -> Located:
     """The working tree `command`, typed as `typed` in this process's folder, acts on: the folder's own repository for
-    `init` and `setup`, else the Tessera clone the folder reads (`client.locate`), or outside a clone the knowledge
+    `init` and `setup`, `setup converge` outside any refused `E-KB-READONLY` by the engine of the knowledge folder
+    found there, else the Tessera clone the folder reads (`client.locate`), or outside a clone the knowledge
     folder read in its place, `kb` the command's `--kb` (ADR-30.2.7); refused `E-ROOT-WRITE` when that
     clone lies below the folder and `command` is not one of `FOLDER_READS`."""
     from .client import Located, find_worktree, locate  # here: only a command that reaches the repository locates it
 
     if command.split(" ", 1)[0] in OWN_REPOSITORY:
-        return Located(find_worktree(Path.cwd()))
+        try:
+            return Located(find_worktree(Path.cwd()))
+        except TesseraError:
+            if command != "setup converge":
+                raise
+            served = locate(Path.cwd(), kb)
+            if served.kb is None:
+                raise
+            return served
     located = locate(Path.cwd(), kb)
     if located.clone is not None and command not in FOLDER_READS:
         raise fail("E-ROOT-WRITE", f"tessr {command}", f"this folder is no Tessera clone: tessr reads the one below "

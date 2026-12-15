@@ -29,7 +29,7 @@ from ..citations.resolution import padded_error
 from ..documents import address as grammar
 from ..foundation.errors import Diagnostic, TesseraError, fail, sent
 from ..foundation.slug import slug
-from ..kb.container import MANIFEST, TEXT, Held
+from ..kb.container import TEXT, Piece
 from ..registries.entries import BOUND, RESOLVING
 from ..registries.names import shape_refusal
 
@@ -108,26 +108,25 @@ class Written:
 
 @dataclass(frozen=True)
 class Part:
-    """One Knowledge base file read into memory: its manifest, its node and citation lines, and its text member."""
+    """One part of a Knowledge base read into memory: its manifest, its node and citation lines, its text member and
+    its content identity."""
 
     manifest: dict[str, Any]
     nodes: list[dict[str, Any]]
     citations: list[dict[str, Any]]
     text: bytes
     identity: str
-    sha256: str
 
     @property
     def stamp(self) -> dict[str, Any]:
         return self.manifest["stamp"]
 
 
-def part(held: Held) -> Part:
-    """The file `held` (`container.read`, which checked it whole) as a `Part`."""
+def part(piece: Piece) -> Part:
+    """The part `piece` (`container.read_any`, which checked its file whole and proved the part) as a `Part`."""
     def lines(name: str) -> list[dict[str, Any]]:
-        return [json.loads(line) for line in held.members[name].splitlines() if line]
-    return Part(json.loads(held.members[MANIFEST]), lines(NODES), lines(CITATIONS), held.members[TEXT],
-                held.identity, held.sha256)
+        return [json.loads(line) for line in piece.members[name].splitlines() if line]
+    return Part(piece.manifest, lines(NODES), lines(CITATIONS), piece.members[TEXT], piece.identity)
 
 
 class Imported:

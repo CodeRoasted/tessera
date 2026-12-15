@@ -335,7 +335,7 @@ class Engine:
                 continue
             self.serving = [progress]
             try:
-                with deriving(_derived(self.serving)):
+                with deriving(self._derived(self.serving)):
                     future.set_result(_side_effect(lambda: self._run_side_effect(job, progress), progress))
             except BaseException as exc:
                 future.set_exception(exc)
@@ -353,6 +353,18 @@ class Engine:
             if progress.pulse is not None:
                 progress.pulse.received()
                 progress.pulse.tick()
+
+    def _derived(self, serving: list["Progress"]) -> Callable[[], None]:
+        """What a side effect tells of each record it writes that the Derived index did not hold (`index.deriving`,
+        ADR-3.4): every request it serves, a group of mints each of its requests, then each request waiting behind it on
+        the queue, as a Ledger write that retries tells them (`lost`); a request with no client to answer has no
+        pulse. Run on whichever thread writes the record, the worker's or an attribution worker's: each pulse writes
+        under its own lock, and a request whose operation has returned has closed its pulse."""
+        def told() -> None:
+            for progress in serving + self.queue.waiting():
+                if progress.pulse is not None:
+                    progress.pulse.derived()
+        return told
 
     def _run_side_effect(self, job: Callable[[], Any], progress: "Progress") -> Any:
         self.service.begin_operation()
@@ -372,7 +384,7 @@ class Engine:
 
         self.serving = [progress for _, _, progress in group]
         try:
-            with deriving(_derived(self.serving)):
+            with deriving(self._derived(self.serving)):
                 outcomes, coordinate = _side_effect(minted, group[0][2])
         except BaseException as exc:
             for _, future, _ in group:
@@ -989,26 +1001,15 @@ class Progress:
     the queue, or a side effect that completed; a failure names the phase so that a non-idempotent request is never
     retried blind. `pulse`: what sends the request's interim answers while a foreign scope fetch it runs receives
     bytes (`Then`, ADR-33.2.3), while a Ledger write it is served by or waits behind retries (`Engine.lost`), or
-    while its judgement writes Derived-index records the index did not hold (`_derived`, ADR-3.4). `memory`: what the
-    request remembers on every thread that serves it (`gitio.remembering`), so a remote it asks is asked once
-    (ADR-26.2.3)."""
+    while its judgement, or the side effect it waits behind on the queue, writes Derived-index records the index did
+    not hold (`Engine._derived`, ADR-3.4). `memory`: what the request remembers on every thread that serves it
+    (`gitio.remembering`), so a remote it asks is asked once (ADR-26.2.3)."""
 
     def __init__(self, verb: str, pulse: scopes.Pulse | None = None):
         self.verb = verb
         self.phase = BEFORE
         self.pulse = pulse
         self.memory = gitio.Memory()
-
-
-def _derived(serving: list[Progress]) -> Callable[[], None]:
-    """What a side effect tells of each record it writes that the Derived index did not hold (`index.deriving`,
-    ADR-3.4): every request it serves, a group of mints each of its requests; a request with no client to answer has no
-    pulse."""
-    def told() -> None:
-        for progress in serving:
-            if progress.pulse is not None:
-                progress.pulse.derived()
-    return told
 
 
 def _stamped(result: Any, coordinate: Callable[[], str | None]) -> Any:

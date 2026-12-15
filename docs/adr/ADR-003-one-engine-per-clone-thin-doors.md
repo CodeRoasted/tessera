@@ -498,7 +498,7 @@ of the mint retry budget the engine was started with and 15 s, 90 s at the defau
     client waiting without end on this signal. A deadlock, an I/O that blocks, or a loop that derives again what it
     already holds writes no new record and sends nothing, so the bound fires as before. A view that writes no record
     sends none.
-  - **A request waiting behind it receives it too** (amended on 2026-12-14; decided, not built). A request waiting
+  - **A request waiting behind it receives it too** (amended on 2026-12-14). A request waiting
     behind such an operation on the serial queue receives that operation's interim answers, at most every 10 s, as a
     request behind a Ledger write that retries does. Otherwise a mint queued behind a cold validation fails
     `E-ENGINE-LOST` while the operation ahead of it progresses. A read waits behind no operation: it runs on its own

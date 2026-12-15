@@ -45,6 +45,28 @@ def second(world, remote: Path, name: str = "b") -> Path:
     return repo
 
 
+IDENTITY = "refs/tessera/identity"
+"""The fingerprint's ref (ADR-30.2.1)."""
+
+
+def fingerprint_alone(before: tuple[str, str], after: tuple[str, str]) -> None:
+    """Refused unless `after` differs from `before`, each the remote's refs and the clone's under `refs/tessera/` as
+    `git for-each-ref` lists them, by the fingerprint alone (ADR-34.2.11.4, amended on 2026-12-14: no drafted act):
+    `refs/tessera/identity` created on the remote, and at most the clone's copy of it, which `tessr system fetch`
+    writes too; no ref moved or gone."""
+    def listed(text: str) -> dict[str, str]:
+        return dict(line.split(" ", 1) for line in text.splitlines())
+
+    remote_before, remote_after = listed(before[0]), listed(after[0])
+    clone_before, clone_after = listed(before[1]), listed(after[1])
+    assert all(remote_after.get(ref) == value for ref, value in remote_before.items()) and \
+        set(remote_after) - set(remote_before) == {IDENTITY}, f"the remote's refs:\n{before[0]}\n{after[0]}"
+    added = {ref: clone_after[ref] for ref in set(clone_after) - set(clone_before)}
+    assert all(clone_after.get(ref) == value for ref, value in clone_before.items()) and \
+        added.items() <= {("refs/tessera/fetched-identity/origin", remote_after[IDENTITY])}, \
+        f"the clone's refs:\n{before[1]}\n{after[1]}"
+
+
 def moves_lines(repo: Path) -> list[str]:
     """The lines of the working tree's Moves file, none when it holds no file."""
     path = repo / MOVES

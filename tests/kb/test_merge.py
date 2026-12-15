@@ -13,7 +13,8 @@ of its own over a knowledge folder that holds no git and no clone (ADR-38, the c
 - AC-575 and AC-580: a merged file whose part member changed, and a container that is not exactly its members, are
   refused by `tessr kb verify` and by the merge, which then writes nothing.
 
-What a merged file answers through the engine (AC-574, AC-578 and the serving clauses of the others) is not built."""
+What a merged file answers through the engine (AC-574, AC-578 and the serving clauses of the others) is proved in
+tests/engine/test_kbservice_merged.py."""
 
 from __future__ import annotations
 
@@ -298,7 +299,7 @@ def test_ac571_amended_an_out_inside_the_folder_is_refused_naming_both_paths(fx,
     done = cli(fx.box, folder, "kb", "merge", str(folder))
     assert done.returncode == 1 and done.stderr.startswith("tessr: error[E-CLI-USAGE]: merged.kb.zip: the merged file "
                                                            "would be written inside the knowledge folder"), done.stderr
-    assert str(folder) in done.stderr and not (folder / "merged.kb.zip").exists(), done.stderr
+    assert folder.as_posix() in done.stderr and not (folder / "merged.kb.zip").exists(), done.stderr
 
 
 def test_ac571_amended_no_folder_inside_a_clone_is_refused_e_kb_in_clone_and_tessr_kb_dir_is_read_outside(fx,
@@ -504,6 +505,41 @@ def test_ac573_two_parts_of_one_identity_bind_neither_unless_one_alone_is_at_the
     assert [(line["verdict"], line["target"]) for line in run.bindings] == [("verified", "lib")] * 3
 
 
+def test_a_scope_whose_repository_had_no_fingerprint_at_the_export_is_refused_naming_the_fingerprint_to_create(fx,
+                                                                                                            tmp_path):
+    """The citing part was exported before the cited repository had a fingerprint: its stamp names none for the scope,
+    so its citations have no target. The refusal says so, and its `next:` names the fix, the fingerprint created and
+    fetched and the citing part exported again, never a rename, which would leave the citations bound to nothing."""
+    def unfingerprinted(data: bytes) -> bytes:
+        manifest = json.loads(data)
+        manifest["stamp"]["scopes"][LIB]["identity"] = None
+        return canonical(manifest)
+    rewritten(fx, "app", "app-unfingerprinted", "manifest.json", unfingerprinted, "app")
+    line = merge(fx, tmp_path, ("app-unfingerprinted", "lib")).refused("E-KB-MERGE")
+    stderr = fx_stderr(fx, tmp_path)
+    assert f"the citation {foreign(LIB, 'DEC-1')} in ADR-1 writes the scope lib, whose repository had no fingerprint " \
+           "when app-unfingerprinted.kb.zip was exported" in line, stderr
+    assert "expected the part of fingerprint None" not in stderr and "rename" not in stderr, stderr
+    view = json.loads(parts_of(fx.files["app"])["manifest.json"])["stamp"]["view"]["name"]
+    assert "next: create the fingerprint in the repository of lib.kb.zip: tessr system identity; then, in the " \
+           "repository of app-unfingerprinted.kb.zip, fetch it: tessr system fetch; then export that part again: " \
+           f"tessr kb export {view} --policy <its policy file>\n" in stderr, stderr
+
+
+def test_a_trust_file_key_written_as_a_stem_refuses_the_merge_and_one_naming_no_file_changes_nothing(fx, tmp_path):
+    """KBG-2.1: `[files."<file>.kb.zip"]` is the file's full name. Its stem is refused `E-KB-TRUST` at its line, naming
+    the file; a full name the folder does not hold changes no byte of the merged file."""
+    stem = fx.trust('[files."lib"]\ntrusted = true\n')
+    run = merge(fx, tmp_path / "stem", ("app", "lib"), stem)
+    line = run.refused("E-KB-TRUST")
+    assert line.startswith(f"tessr: error[E-KB-TRUST]: {tmp_path / 'stem' / 'kb' / 'trust.toml'}:2: files.lib: a file "
+                           "is named by its full name, which ends .kb.zip"), line
+    assert 'next: write [files."lib.kb.zip"] in its place' in run.done.stderr, run.done.stderr
+    plain = merge(fx, tmp_path / "plain", ("app", "lib")).ok()
+    gone = merge(fx, tmp_path / "gone", ("app", "lib"), fx.trust('[files."gone.kb.zip"]\ntrusted = true\n')).ok()
+    assert gone.out.read_bytes() == plain.out.read_bytes()
+
+
 def test_contract_215_point_8_a_refused_line_binds_nothing_and_its_scope_still_names_its_target(fx, tmp_path):
     run = merge(fx, tmp_path / "lib", ("app-broken", "lib")).ok()
     refused = [json.loads(line) for line in parts_of(fx.files["app-broken"])["citations.jsonl"].splitlines()
@@ -594,10 +630,10 @@ def test_the_merged_readme_names_the_home_scope_when_the_trust_file_sets_one(fx,
     assert run.merge["home"] == "lib"
 
 
-def test_the_engines_import_leaves_a_merged_file_out_e_kb_merge_and_serves_the_file_beside_it(fx, tmp_path):
-    """Serving a merge is not built (ADR-38.2.4 to 2.6): the engine's import, which reads one repository's file, names a
-    merged file `E-KB-MERGE` in `knowledge_base.refused` and serves the part beside it, never one of the merged
-    file's parts as if it were the folder's."""
+def test_the_engines_import_serves_a_merged_file_as_its_parts_beside_the_file_next_to_it(fx, tmp_path):
+    """A merge of merged files is the merge of their parts (ADR-38.2.1): the engine's import, which runs this merge,
+    serves the merged file's two parts beside the third file's, and its content identity is the one `tessr kb merge`
+    prints of the same folder."""
     from tessr.engine.kbservice import KnowledgeService
 
     run = merge(fx, tmp_path / "made", ("app", "lib")).ok()
@@ -606,8 +642,11 @@ def test_the_engines_import_leaves_a_merged_file_out_e_kb_merge_and_serves_the_f
     service = KnowledgeService(folder, {"XDG_CACHE_HOME": str(tmp_path / "cache"), "HOME": str(tmp_path / "cache")})
     service.load()
     served = service.knowledge_base()
-    assert served["refused"] == [{"file": "merged.kb.zip", "code": "E-KB-MERGE"}], served
-    assert [part["scope"] for part in served["parts"]] == ["team"], served
+    assert served["refused"] == [], served
+    assert [part["scope"] for part in served["parts"]] == ["lib", SCOPE, "team"], served
+    again = Run(cli(fx.box, tmp_path, "kb", "merge", str(folder), "--out", str(tmp_path / "again.kb.zip"), "--json"),
+                tmp_path / "again.kb.zip").ok()
+    assert served["identity"] == json.loads(again.done.stdout)["identity"], served
 
 
 def test_ac572_a_sections_digest_reads_its_bytes_inside_its_roots_text_and_a_global_nodes_its_names():

@@ -1,5 +1,5 @@
-"""AC-580's container clauses and AC-570's reading clauses, the reader's half (ADR-30.2.3): `container.read` checks a
-knowledge base file whole, before a byte of it is served. A zip that is not exactly its five members in order,
+"""AC-580's container clauses and AC-570's reading clauses, the reader's half (ADR-30.2.3): `container.read_any` checks
+a knowledge base file whole, before a byte of it is served. A zip that is not exactly its five members in order,
 contiguous from byte 0, is refused `E-KB-MEMBER` naming what it found; a member's declared size is held to the load
 bound before it is inflated, and inflating stops at the declared size; a member whose size or SHA-256 differs from the
 manifest's is refused naming it; a first member other than `manifest.json`, or a format other than 3, `E-KB-FORMAT`;
@@ -19,7 +19,7 @@ import pytest
 from support.kb import canonical, manifest_with, public, raw_zip, unzipped
 from tessr.foundation.errors import TesseraError
 from tessr.kb import container
-from tessr.kb.container import DEFAULT_MAX_LOAD_BYTES, MEMBERS, read
+from tessr.kb.container import DEFAULT_MAX_LOAD_BYTES, MEMBERS, read_any as read
 
 NAME = "public.kb.zip"
 

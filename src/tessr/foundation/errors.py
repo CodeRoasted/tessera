@@ -1232,6 +1232,14 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         "Files of the knowledge folder cannot be served together: two parts of one scope or of one identity not declared same_repository, a scope a citation writes naming another part, or a rename naming no part. Rename a part in the trust file.",
         "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
+    "E-KB-AMBIGUOUS": Code(
+        EXIT_REFUSED,
+        "Several parts of the merged knowledge base declare the bare argument: its prefix, its registry key or its name. Ask again with one of the scoped candidates the refusal names.",
+        "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
+    "E-KB-NO-PART": Code(
+        EXIT_REFUSED,
+        "No part of the knowledge base has the scope the argument names. Name a part by one of the scopes the refusal lists.",
+        "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
 }
 
 

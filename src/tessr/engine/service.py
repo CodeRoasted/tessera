@@ -4082,11 +4082,10 @@ class Service:
         to no ref, and a push another clone's creation beat is answered with the one the remote holds, read by a
         second fetch. In Local mode the ref is the clone's own, created by one `git update-ref` that fails where it
         exists. `created` says whether this run made it. It is a write: it reads the Desired state first, so while a
-        schema bump is in flight it is refused with the bump's `next:` as every writer is (RUL-208), and in a tree
-        that drafts every act the creation is refused `E-DRAFT-SHARED` before anything is written
-        (`moves.guard_shared`); a fingerprint that exists is answered there too, since reading it shares nothing. It
-        never moves or deletes the ref: a remote whose ref names no fingerprint commit (`ledger.read_identity`) is
-        refused, and left as it is."""
+        schema bump is in flight it is refused with the bump's `next:` as every writer is (RUL-208). It is no drafted
+        act (ADR-34.2.11.4): a tree that drafts every act creates it too, and writes no Ledger and no line of the
+        Moves file. It never moves or deletes the ref: a remote whose ref names no fingerprint commit
+        (`ledger.read_identity`) is refused, and left as it is."""
         state = self.desired()
         ref = ledger.identity_ref(state.remote)
         again = "tessr system identity"
@@ -4095,7 +4094,6 @@ class Service:
             return {"identity": held, "created": False}
         if self.git.refs(ref).get(ref) is not None:
             raise self._identity_unreadable(state, ref)
-        movesfile.guard_shared(self.git, again, state)
         built = ledger.build_identity(self.git, os.urandom(32))
         built.write(self.git)
         if state.local_mode:
