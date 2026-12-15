@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import difflib
+import html
 import json
 import os
 import random
@@ -338,24 +339,97 @@ def test_ac569_a_withheld_file_s_name_no_citation_covers_refuses_the_export_and_
     node(held, "ADR-1.2")["within"][1] = len(root["text"].encode("utf-8"))
     run = exporter.run(public(dangling), "public", answer=held)
     assert run.code == 1 and "error[E-KB-RESIDUE]" in run.err, run.err
-    assert "ADR-1  docs/adr/ADR-001-the-public-decision.md:13  ADR-002-secret-plan.md\n" in run.err, run.err
+    destination = written.split("(")[-1].rstrip(")") if written.startswith("[") else "ADR-002-secret-plan.md"
+    assert f"ADR-1  docs/adr/ADR-001-the-public-decision.md:13  {destination}\n" in run.err, run.err
     # under redact, the number in the file name is also a token of the withheld Entry, a second place
     assert not run.file.exists()
     for policy in (dangling, "block"):
         plan = exporter.run(public(policy), "public", "--plan", answer=held)
         places = "2 places" if policy == "redact" else "1 place"
         assert f"residue: {places} where what the view withholds stands in shown text\n" in plan.out and \
-            "ADR-1  docs/adr/ADR-001-the-public-decision.md:13  ADR-002-secret-plan.md\n" in plan.out, (policy, plan.out)
+            f"ADR-1  docs/adr/ADR-001-the-public-decision.md:13  {destination}\n" in plan.out, (policy, plan.out)
 
 
 def test_a_file_that_holds_a_shown_entry_too_is_no_residue(exporter):
     held = graph("view")
     root = node(held, "ADR-1")
-    inserted(held, "ADR-1", len(root["text"].encode("utf-8")), '<a href="tasks.md">the tasks</a>\n')
+    inserted(held, "ADR-1", len(root["text"].encode("utf-8")), '<a href="../tasks.md">the tasks</a>\n')
     node(held, "ADR-1.2")["within"][1] = len(root["text"].encode("utf-8"))
     run = exporter.run('schema = 1\n\n[views.v]\ninclude = ["adr", "JOB-1"]\nexclude = ["ADR-2"]\n'
                        'dangling = "remove"\n', "v", answer=held)
-    assert run.code == 0 and b'<a href="tasks.md">' in run.served("ADR-1"), run.err
+    assert run.code == 0 and b'<a href="../tasks.md">' in run.served("ADR-1"), run.err
+
+
+FOLDERS = {"docs/adr/ADR-001-the-public-decision.md": "docs/adr/ADR-1-public/README.md",
+           "docs/adr/ADR-002-secret-plan.md": "docs/adr/ADR-2-secret/README.md"}
+
+
+def per_entry(held: dict) -> dict:
+    """AC-569's folder fixture: `held` with each `adr` Entry the `README.md` of a folder of its own, as a Registry
+    storing an Entry per folder holds it, so every Entry's file has the one file name."""
+    for item in held["nodes"]:
+        item["path"] = FOLDERS.get(item.get("path"), item.get("path"))
+    return held
+
+
+def appended(held: dict, data: str) -> dict:
+    """`held` with `data` written at the end of `ADR-1`, in its last section."""
+    root = node(held, "ADR-1")
+    inserted(held, "ADR-1", len(root["text"].encode("utf-8")), data)
+    node(held, "ADR-1.2")["within"][1] = len(root["text"].encode("utf-8"))
+    return held
+
+
+@pytest.mark.parametrize("dangling", ["remove", "allow", "redact"])
+def test_ac569_a_file_name_every_entry_shares_in_prose_and_a_link_to_a_shown_one_are_no_residue(exporter, dangling):
+    """One Entry withheld of a Registry storing an Entry per folder: `README.md` written in prose and in code, a link to
+    the shown Entry's own `README.md` and to the repository's name no withheld file, so the file is written and serves
+    them as written."""
+    written = ("The `README.md` of the repository says how to build it, and so does README.md; see "
+               "[the README](../../../README.md), [this record](README.md) and <a href=\"./\">its folder</a>.\n")
+    held = appended(per_entry(graph("view")), written)
+    run = exporter.run(public(dangling), "public", answer=held)
+    assert run.code == 0, run.err
+    assert written.encode("utf-8") in run.served("ADR-1"), run.served("ADR-1")
+    plan = exporter.run(public(dangling), "public", "--plan", answer=held)
+    assert plan.code == 0 and "residue" not in plan.out, plan.out
+
+
+@pytest.mark.parametrize("dangling", ["remove", "allow", "redact"])
+@pytest.mark.parametrize("written", [
+    "[x](../ADR-2-secret/)", "[x](../ADR-2-secret)", "[x](../ADR-2-secret/README.md#y)",
+    "[x](https://example.org/o/r/blob/main/docs/adr/ADR-2-secret/README.md)",
+    "[x](https://example.org/o/r/tree/main/docs/adr/ADR-2-secret/)",
+    '<a href="../ADR-2-secret/">', "<img src='/docs/adr/ADR-2-secret/README.md'>", '<a href="../ADR-2-secret&#47;">',
+    "<a\nhref=../ADR-2-secret>",
+    "[x][ref]\n\n[ref]: ../ADR-2-secret/README.md\n"])
+def test_ac569_a_link_to_a_withheld_entry_s_folder_or_its_readme_refuses_the_export(exporter, written, dangling):
+    """A link no Citation covers that resolves to the withheld Entry's `README.md`, or to its folder, which a host
+    shows as that file, refuses `E-KB-RESIDUE`, naming the shown Entry, its file and line, and the destination."""
+    held = appended(per_entry(graph("view")), f"See {written}.\n")
+    run = exporter.run(public(dangling), "public", answer=held)
+    assert run.code == 1 and "error[E-KB-RESIDUE]" in run.err, run.err
+    destination = re.search(r"\]\(([^)]*)\)|=[\"']([^\"']*)[\"']|\]: (\S+)|=([^\s>]+)", written)
+    shown = next(group for group in destination.groups() if group is not None)
+    line = 13 + written[:written.index(shown)].count("\n")
+    shown = html.unescape(shown)
+    assert f"ADR-1  docs/adr/ADR-1-public/README.md:{line}  {shown}\n" in run.err, run.err
+    assert not run.file.exists()
+
+
+@pytest.mark.parametrize("written", ["[x](../OLD-ADR-2-secret/)", "[x](../ADR-2-secret/notes.md)",
+                                     "[x](../ADR-2-secret/README.md.bak)",
+                                     "[x](https://example.org/o/r/blob/main/OLD-ADR-2-secret/README.md)",
+                                     "[x](https://example.org/o/r/blob/main/mydocs/adr/ADR-2-secret/README.md)",
+                                     "`[x](../ADR-2-secret/)`", "[x](a.md?src=../ADR-2-secret/)",
+                                     '<img data-src="../ADR-2-secret/">', '<a xhref="../ADR-2-secret/">'])
+def test_ac569_a_destination_that_resolves_elsewhere_or_is_no_destination_is_no_residue(exporter, written):
+    """Only a destination that resolves to the withheld file or its folder is a residue: a longer folder name, another
+    file of the folder, a URL whose path ends with the withheld path but not after a `/`, a link in a code span, which
+    is no link, a query naming the path, and an attribute that is no `href` or `src` export."""
+    held = appended(per_entry(graph("view")), f"See {written}.\n")
+    run = exporter.run(public("remove"), "public", answer=held)
+    assert run.code == 0, run.err
 
 
 def test_ac569_the_words_of_a_withheld_title_written_in_a_sentence_export_and_stay(exporter):
@@ -418,3 +492,27 @@ def test_every_key_a_file_holds_is_declared_and_each_feature_it_uses_is_required
                             for key, feature in KEYS[place].items() if feature
                             and any(line.get(key) is not None for line in lines)}
     assert manifest["requires"] == sorted(used) and set(used) <= set(FEATURES), (manifest["requires"], used)
+
+
+def test_a_cut_title_its_heading_s_anchor_repeats_is_refused_as_a_residue_never_served_from_the_anchor(exporter):
+    """`served_title` locates a cut title in its heading line by the title's last occurrence there. The only text after
+    a title on its heading line is its Anchor, `{#…}`, so the title stands twice only when the Anchor repeats it, and
+    a cut title holds the cut token: then the Anchor holds the token too, which no Citation cuts, and the residue gate
+    refuses the export, naming the Anchor's place. The title is never served from the Anchor's bytes."""
+    held = graph("view")
+    root = node(held, "ADR-1")
+    text = root["text"].encode("utf-8")
+    at = text.index(b"## 2. Inner") + len(b"## 2. ")
+    root["text"] = (text[:at] + b"ADR-2" + text[at + len(b"Inner"):]).decode("utf-8")
+    inserted(held, "ADR-1", at + len(b"ADR-2"), " {#ADR-2}")
+    node(held, "ADR-1.2")["title"] = "ADR-2"
+    held["citations"].append({**next(line for line in held["citations"] if line["kind"] == "address"),
+                              "node": "ADR-1.2", "within": [at, at + 5],
+                              "range": {"end": 11, "line": 10, "start": 6}})
+    held["citations"].sort(key=lambda line: (line["root"], line["within"][0]))
+    run = exporter.run(public("redact"), "public", answer=held)
+    assert run.code == 1 and "error[E-KB-RESIDUE]" in run.err, run.err
+    assert "ADR-1  docs/adr/ADR-001-the-public-decision.md:10  ADR-2\n" in run.err, run.err
+    assert not run.file.exists()
+    kept = exporter.run(public("remove"), "public", answer=held)
+    assert kept.code == 0 and node({"nodes": kept.nodes()}, "ADR-1.2")["title"] == "ADR-2", kept.err

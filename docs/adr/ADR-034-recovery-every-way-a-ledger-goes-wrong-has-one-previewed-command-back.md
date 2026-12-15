@@ -964,6 +964,25 @@ table of refusals first, holds for both. What a reader is told, an agent and a p
   the branch protection of the host, or the agent host's own permissions (section 2.9, "Agents"). Under the policy,
   what an agent with a shell and no such right can still do is run the validation: it spends numbers and binds names,
   which costs gaps and never a meaning.
+- **The fingerprint is no drafted act** *(decided on 2026-12-14)*. `tessr system identity` creates the repository's
+  fingerprint (ADR-30.2.1) in every tree, the policy set or not, and writes no Ledger and no line of the Moves file.
+  A draft is a fork of the Ledgers (section 2.9), and the fingerprint is no Ledger: the ref is created once and
+  never moved, its value is 32 random bytes that no input chooses, and a run that finds one, or loses the race to
+  create one, answers the one the remote holds. Created by anyone, at any time, it is the value the repository
+  would have had; there is nothing in it for a review to judge, and no mistaken one to undo. That is the whole class
+  this bullet admits: a write whose only possible effect is that a value nobody chose exists. Any other write to the
+  remote stays the validation's.
+  - **Not chosen: the validation creates it.** It would keep the validation the one writer in words, and guard
+    nothing more: an agent that can run `tessr system identity` can run the validation too (the bullet above). It
+    would add a line to the plan of every validation of a repository with no fingerprint, and make a repository's
+    first export wait for a validation it has no other reason to run.
+  - **Not chosen: turning the policy off to create it.** It costs two reviewed landings per repository, and between
+    them no tree of the repository drafts, so every agent lane has to stop.
+  - **What breaks if this is wrong.** If some fingerprint could be the wrong one, an agent could create it unreviewed
+    and no command would take it back, since nothing moves or deletes the ref. ADR-30.2.1 rules that out: any value
+    tells the repository apart, and a namesake or a fork makes its own. The instructions an agent receives say that
+    nothing it runs while drafting reaches what others share; they list the acts that rule covers, mint, adopt,
+    retire, relink and restore, and the fingerprint is not among them.
 - **What it costs.** No final number before a validation: a writer cites the Provisional id until then. A new
   Registry's Ledger is created by the first validation after its declaration lands, where `tessr init` created it. A
   repair waits for two landings. A repository adopts Tessera first and turns the policy on afterwards: the first

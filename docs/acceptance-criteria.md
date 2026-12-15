@@ -2359,12 +2359,12 @@ output on one fixture.
 
 Every `import` and `from ... import` statement of every module below `src/tessr/`, function-local ones included, read by
 `ast`, names a module of its own domain, the package root, or a domain of the declared order below its own: `engine`,
-`recovery`, `migrations`, `citations`, `registries`, `config`, then `documents`, which imports `foundation` only, then
-`kb`, which imports `foundation` only, then `foundation`, which imports no other domain; `doors` imports `foundation`
-and `kb` only (`kb` amended on 2026-12-14); `slug` and `unicode15` are modules of `foundation`, and no module outside it
-defines a slug or a case folding of its own; the package root's `__init__.py` imports nothing from `tessr` and its
-`__main__.py` imports from `doors` only. A module planted with an import against the order fails the check naming the
-importing file, its line and both domains.
+`recovery`, `migrations`, `citations`, `registries`, `config`, then `kb`, which imports `documents` and `foundation`
+(amended again on 2026-12-14), then `documents`, which imports `foundation` only, then `foundation`, which imports no
+other domain; `doors` imports `foundation` and `kb` only (`kb` amended on 2026-12-14); `slug` and `unicode15` are
+modules of `foundation`, and no module outside it defines a slug or a case folding of its own; the package root's
+`__init__.py` imports nothing from `tessr` and its `__main__.py` imports from `doors` only. A module planted with an
+import against the order fails the check naming the importing file, its line and both domains.
 
 ## AC-138 — Tests mirror the domains
 
@@ -7451,6 +7451,8 @@ On the view fixture, each policy below exported with `dangling = "remove"` unles
 - `include = ["ADR-1.2"]`, `include = ["notes"]` where no Registry `notes` is declared, `include = ["Vaults"]`, no
   declared name, and a key `marker`: each refused `E-KB-POLICY`, exit 1, naming the view and the string or key, and no
   file written; `exclude = ["WORD-2"]` is refused `E-KB-POLICY` the same way, its `next:` naming `Vault` in its place;
+  (amended on 2026-12-14; decided, not built) `include = ["ADR-001"]` is refused `E-KB-POLICY` the same way, its
+  `next:` naming `ADR-1`;
 - `open = ["nowhere"]`, no scope the configuration declares, and `open = "lib"`, no list: each refused
   `E-KB-POLICY` the same way, and no file written; so is `open = ["adrs"]`, where `[scopes.adrs]` declares
   `judged = false`;
@@ -11055,8 +11057,10 @@ drafted adoption, a drafted name of the Global registry, a drafted retirement, a
   is granted until the draft is validated`;
 - a table of the test holds one command line for each command `tessr help --all` lists, its `--now` where it takes
   one and its apply where it has a plan; run on `cache`, each line moves no ref of the remote and no ref of the clone
-  under `refs/tessera/` but the copies and marks `tessr system fetch` writes, and a command `tessr help --all` lists
-  that the table does not is a failure of the test;
+  under `refs/tessera/` but the copies and marks `tessr system fetch` writes (amended on 2026-12-15: `tessr system
+  identity` excepted, which creates `refs/tessera/identity` on the remote where it holds none, and the clone's fetched
+  copy of it, and leaves the Moves file as it was), and a command `tessr help --all` lists that the table does not
+  is a failure of the test;
 - the engine's writers of a Ledger and of a remote ref, called on `cache` around every command, refuse
   `E-DRAFT-SHARED` and move no ref;
 - `tessr draft stop` on `cache` grants the drafted number and the drafted adoption, binds the drafted name, binds
@@ -11350,7 +11354,9 @@ tree, two branches `cache` and `other`, and a checkout of `main`:
   a tree that does not draft;
 - AC-469's table of one command line per command `tessr help --all` lists, run in each checkout, moves no ref of the
   remote and no ref of the clone under `refs/tessera/` but the copies and marks `tessr system fetch` writes, and the
-  engine's writers of a Ledger and of a remote ref, called around every command, refuse `E-DRAFT-SHARED`;
+  engine's writers of a Ledger and of a remote ref, called around every command, refuse `E-DRAFT-SHARED` (amended on
+  2026-12-14: but `tessr system identity`, which creates `refs/tessera/identity` on the remote where it holds none,
+  writes no Ledger and no line, and moves no other ref);
 - `tessr mint` and `tessr adopt` take no `--now`: with it, each is refused `E-CLI-USAGE` as any option the command does
   not take is, located at the command, its message naming `--now`, in this
   repository and in one where no tree drafts every act, and neither command's `--help` names the option; `tessr
@@ -12423,7 +12429,12 @@ other moment, and `b` mints before a stated number of `a`'s pushes, each of whic
 - a mint that pushes first and loses that push (AC-473): the push is its first lost attempt, and the budget and the
   count both start at it;
 - a retirement in `a` whose pushes all lose is refused by the same rule, at the same attempt, and retires nothing;
-- in none of these does `a`'s engine sleep between two attempts (AC-474).
+- in none of these does `a`'s engine sleep between two attempts (AC-474);
+- (amended on 2026-12-15; decided, not built) a pre-receive hook on the remote refuses `a`'s first push of the Ledger
+  with words that name no known refusal, and accepts the next: `a`'s mint pushes twice and exits 0, its output and its
+  Entry file those of an unrefused mint; a hook that refuses every push so: `a` pushes twice, makes no third push,
+  and is refused `E-ALLOC-REMOTE` quoting the second refusal's words, no Entry file written; a hook that refuses every
+  push with words holding `GH013`: `a` pushes once and is refused `E-ALLOC-REMOTE-RULESET`.
 
 A write that goes on after a lost attempt tells its clients. `a`'s engine is started with `TESSR_MINT_RETRY_SECONDS`
 set to `0`, so the answer bound it names is 30 s (AC-238), and serves requests over its socket; the test holds each
@@ -13689,6 +13700,9 @@ On the view fixture, its `origin` a bare repository:
   their own `tessr system identity`, a fingerprint other than `F`;
 - `F` is unchanged after `tessr ledger reset`, `tessr ledger purge` and the clear of every Ledger, each run on a copy of
   the fixture; no other command of the suite writes `refs/tessera/identity`;
+- (amended on 2026-12-14; decided, not built) on a copy of the fixture whose Default branch sets `policy.draft =
+  "all"`, `tessr system identity` run on a branch prints a fingerprint, exits 0, and `origin` holds it; the clone's
+  Moves file is unchanged and no Ledger ref of `origin` moves; run again, it prints the same and pushes nothing;
 - on a copy of the fixture that never ran `tessr system identity`, the graph holds `identity` `null`, and `tessr kb
   export all` exits 1, `E-KB-IDENTITY`, its `next:` `tessr system identity`, and writes no file;
 - on the scoped fixture, after `lib` ran `tessr system identity` and printed `L`, and the fixture ran `tessr system
@@ -13747,7 +13761,13 @@ withheld) and a view `all` (`include = ["*"]`):
 - **the residue gate**: under `redact`, a commit that writes `` `ADR-2` `` in a code span in `ADR-1` makes the export
   exit 1, `E-KB-RESIDUE`, naming the file, line and token, and `--plan` lists it; so does, under every policy, a link
   `[notes](ADR-002-secret-plan.md#x)` that `links.untracked` leaves unjudged, and a raw `<a href="ADR-002-secret-plan.md">`;
-  the words `secret plan` written in a sentence of `ADR-1` export, and stay.
+  the words `secret plan` written in a sentence of `ADR-1` export, and stay;
+- (amended on 2026-12-14; decided, not built) on a copy of the fixture whose Registry `adr` holds each Entry as the
+  `README.md` of its folder, `ADR-2`'s folder `docs/adr/ADR-2-secret`: the words `README.md` in a sentence of
+  `ADR-1`, a link to `ADR-1`'s own `README.md`, an `href` to its own folder and a link to the repository's
+  `README.md` export; in `ADR-1`, a link `[x](../ADR-2-secret/)`, a link `[x](../ADR-2-secret/README.md#y)` and a
+  link to `https://example.org/acme/app/blob/main/docs/adr/ADR-2-secret/README.md` each refuse the export
+  `E-KB-RESIDUE`, naming the destination as written, and `[x](../OLD-ADR-2-secret/)` does not.
 
 ## AC-570 — An import refuses a file that requires what it does not understand, and an exporter writes no key it does not know
 
@@ -14141,6 +14161,9 @@ On the merge fixture's files and keys, in a knowledge folder:
 - a `trust.toml` holding a key the schema does not declare, a team with no `key`, or an RSA key line, refuses the start,
   `E-KB-TRUST`, naming the line, and nothing is served; with no `trust.toml` in the folder, the same, `E-KB-TRUST`
   naming its path, and no file is refused `E-KB-SIGNATURE` (amended on 2026-12-14);
+- (amended on 2026-12-14; decided, not built) `[files."lib"] trusted = true`, with `lib.kb.zip`'s signature file
+  removed, refuses the start `E-KB-TRUST`, naming the line, its `next:` naming `lib.kb.zip`; `[files."gone.kb.zip"]
+  trusted = true`, naming no file of the folder, changes no answer;
 - with every file left out, and with a folder that holds no `*.kb.zip`, `resolve`, `brief`, `list`, `kinds`, `hint`
   and `find` are refused `E-KB-EMPTY`, naming the folder and each refused file with its code, never `E-KB-ABSENT` nor
   a file's code; `tessr status` answers with `parts` `[]` and `refused` naming each file (amended on 2026-12-14);

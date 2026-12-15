@@ -48,6 +48,11 @@ tests, and the rule for arranging code and tests is stated in a decision record.
   the graph the engine answers. The engine imports `kb` to serve an import; code that needs a judged tree to serve
   one lives in `engine`, never in `kb`. **What breaks if this is wrong:** a `kb` placed just below `engine` could
   import `citations` and `registries`, and every `tessr kb` command would load them in a door's fresh process.
+  *Amended* again on 2026-12-14 (ADR-30.2.5; decided): **`kb` sits between `config` and `documents`, and imports
+  `documents` and `foundation`.** The residue gate reads a shown text's links as a link is read, by `documents`' one
+  parser and one resolver; a second scanner in `kb` could disagree with it about what a link is. `documents` imports
+  `foundation` only, so no `tessr kb` command loads `citations` or `registries`. Only `tessr kb export`, which imports
+  the gate when it runs, pays for the parser: about 50 ms on the measuring machine, and none on the CLI's own import.
 - **One slug, in `foundation`** (ADR-32.2.7). The slug and case folding over the pinned Unicode
   15.0 tables (UG-8.2) are read by `documents`, `config`, `registries`, `citations`, the engine and, for `tessr
   explain`, the command line, a door. They live in `foundation`, as the edit distance does (`spelling`), so a door
