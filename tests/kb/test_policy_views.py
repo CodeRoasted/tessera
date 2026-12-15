@@ -81,6 +81,20 @@ def test_ac328_a_global_entry_s_number_is_refused_naming_its_name(exporter):
     assert not run.file.exists()
 
 
+@pytest.mark.parametrize(("string", "unpadded"), [("ADR-001", "ADR-1"), ("ADR-02", "ADR-2"), ("ADR-001.2", "ADR-1.2")],
+                         ids=["entry", "short-padding", "section"])
+@pytest.mark.parametrize("key", ["include", "exclude"])
+def test_a_padded_address_is_refused_naming_it_unpadded(exporter, string, unpadded, key):
+    """An entry's folder is named with its number padded (`ADR-001-…`), its Address never is: `check` refuses a padded
+    Citation, and a view, which names Addresses, refuses one too, its `next:` writing the Address to put instead."""
+    lines = [f'include = ["{string}"]'] if key == "include" else ['include = ["adr"]', f'exclude = ["{string}"]']
+    run = exporter.run(policy(*lines), "v")
+    assert run.code == 1 and "error[E-KB-POLICY]" in run.err and f'view v: {key} "{string}"' in run.err, run.err
+    assert "an address is written with its number unpadded" in run.err, run.err
+    assert f'next: write "{unpadded}" in its place' in run.err, run.err
+    assert not run.file.exists()
+
+
 def test_ac328_open_is_judged_against_the_declared_scopes_a_scope_judged_false_refused(exporter):
     """ADR-30.2.4, amended on 2026-12-13: `open` names a scope of the graph's `declared_scopes`; one declared
     `judged = false` makes no Citation, so `open` would keep none, and is refused too."""

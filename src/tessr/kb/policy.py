@@ -145,13 +145,13 @@ class Selection:
     def of(view: View, graph: dict[str, Any]) -> Selection:
         """The view's strings read against the graph's declarations: each refused that is no declared key, no declared
         name, no Address of a declared prefix and not `"*"`; an `include` of a section or of a Global entry's number, an
-        `exclude` of a Global entry's number, and an `open` that names no scope of the graph's `declared_scopes`, or
-        one declared `judged = false`."""
+        `exclude` of a Global entry's number, an Address whose number is padded, its `next:` naming it unpadded, and an
+        `open` that names no scope of the graph's `declared_scopes`, or one declared `judged = false`."""
         kinds = {kind["registry"]: kind for kind in graph["kinds"]}
         prefixes = {kind["prefix"]: kind for kind in kinds.values()}
         names = {name: item["address"] for item in graph["names"] for name in item["names"]}
         named_by = {item["address"]: item["names"][0] for item in graph["names"] if item["names"]}
-        pattern = re.compile(r"(?P<prefix>[A-Za-z][A-Za-z0-9_]*)-(?P<number>[1-9][0-9]*)(?P<section>(?:\.[^.\s]+)+)?")
+        pattern = re.compile(r"(?P<prefix>[A-Za-z][A-Za-z0-9_]*)-(?P<padding>0*)(?P<number>[1-9][0-9]*)(?P<section>(?:\.[^.\s]+)+)?")
 
         def read(key: str, string: str) -> tuple[str, str]:
             """("registry", key) or ("address", address) for one string of `include` or `exclude`."""
@@ -174,6 +174,11 @@ class Selection:
                 raise refused(view.name, f"{key} {literal(string)}", "a global entry is selected by its name, never by its "
                               "number", "a declared name", found(string),
                               f"write {literal(said)} in its place" if said else "write the entry's name")
+            if match["padding"]:
+                unpadded = f"{match['prefix']}-{match['number']}{match['section'] or ''}"
+                raise refused(view.name, f"{key} {literal(string)}", "an address is written with its number unpadded, "
+                              "as a citation writes it; an entry's folder name is no address", "an address",
+                              found(string), f"write {literal(unpadded)} in its place")
             if match["section"] and key == "include":
                 raise refused(view.name, f"{key} {literal(string)}", "a view includes registries, entries and names, never a "
                               "section", "a registry key, an entry or a name", found(string),

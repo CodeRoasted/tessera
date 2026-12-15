@@ -195,3 +195,31 @@ def test_key_lines_reads_headers_quoted_and_dotted_keys_as_toml_does_and_skips_v
                      ("teams", "app", "key"): 6, ("files",): 7, ("files", "legacy.kb.zip"): 7,
                      ("files", "legacy.kb.zip", "parts"): 8, ("files", "legacy.kb.zip", "parts", "lib"): 8,
                      ("files", "legacy.kb.zip", "parts", "lib", "scope"): 8, ("files", "legacy.kb.zip", "odd = key"): 9}
+
+
+@pytest.mark.parametrize(("held", "key", "named"), [
+    (("lib-later.kb.zip", "lib.kb.zip"), "lib", '[files."lib.kb.zip"] or [files."lib-later.kb.zip"]'),
+    (("app.kb.zip",), "lib", '[files."lib.kb.zip"]'),
+    (("lib.kb.zip",), "lib.kb", '[files."lib.kb.zip"]'),
+], ids=["stem-of-two", "stem-of-none", "no-zip"])
+def test_a_files_key_that_is_no_full_file_name_is_refused_naming_the_file_it_begins(tmp_path, held, key, named):
+    """`[files."<name>"]` names a file by its full name, ending `.kb.zip`: a key that does not is refused at its line,
+    its `next:` naming each file of the trust file's folder whose name the key begins, the key's own `.kb.zip` first,
+    or that name when no file is there; never ignored, so the file it meant is never read as one no table marks."""
+    for name in held:
+        (tmp_path / name).write_bytes(b"")
+    location = (tmp_path / "trust.toml").as_posix()
+    with pytest.raises(TesseraError) as raised:
+        load(f'schema = 1\n\n[files."{key}"]\ntrusted = true\n'.encode(), location)
+    error = raised.value.to_json()
+    assert (error["code"], error["location"]) == ("E-KB-TRUST", f"{location}:3"), error
+    assert error["message"].startswith(f"files.{key}: a file is named by its full name, which ends .kb.zip"), error
+    assert error["next"] == f"write {named} in its place", error
+
+
+def test_a_files_key_that_names_no_file_of_the_folder_is_read_and_changes_nothing(tmp_path):
+    """A well-formed key whose file the folder does not hold is no refusal: taking a file out of the folder unplugs
+    its part with no edit of the trust file, and one trust file may serve several folders."""
+    location = (tmp_path / "trust.toml").as_posix()
+    trust = load(b'schema = 1\n\n[files."gone.kb.zip"]\ntrusted = true\n', location)
+    assert trust.files["gone.kb.zip"].trusted is True
