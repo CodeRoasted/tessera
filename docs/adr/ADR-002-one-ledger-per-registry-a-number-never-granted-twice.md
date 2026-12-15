@@ -277,8 +277,9 @@ discover it at merge.
          from the start of the first attempt of a write that fetches first;
       2. **eight attempts have lost**, that push among them.
 
-      Every write of a Ledger retries by this rule, as every one is pushed and read back alike: a mint, an act, a
-      creation, a publication.
+      A mint and an act retry by this rule. The two other writes of a Ledger have no race to retry: a creation that
+      loses accepts the Ledger another clone created, and a publication that loses is refused `E-ALLOC-PUBLISH`, since
+      it pushes a history it cannot build again on another head.
       - **Why both.** The refusal states a fact about the other clones, that they won every race for the whole
         budget, and that fact needs races. Seconds alone count the machine: a clone whose attempt takes 12.8 s is
         refused after 3 of them, where a clone against GitHub has 12, at the 2.6 s that section 4's mint leaves
