@@ -451,7 +451,7 @@ def command(args: argparse.Namespace, folder: Path) -> int:
     the folder, a trust file that cannot be read or is refused, then the merge's refusals; on any, nothing is written."""
     out = Path(args.out or OUT)
     if _inside(out, folder):
-        raise refused("E-CLI-USAGE", str(out), "the merged file would be written inside the knowledge folder, where "
+        raise refused("E-CLI-USAGE", out.as_posix(), "the merged file would be written inside the knowledge folder, where "
                       "the next merge and the engine would read it as an input", "a path outside "
                       f"{folder.as_posix()}", out.as_posix(),
                       f"write it outside the folder: tessr kb merge {folder.as_posix()} --out <a path outside it>")
