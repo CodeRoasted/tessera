@@ -6,7 +6,6 @@ from __future__ import annotations
 import contextvars
 import json
 import re
-import threading
 import tomllib
 import unicodedata
 from dataclasses import dataclass, field, replace
@@ -20,7 +19,7 @@ from ..documents.forms import (PARAGRAPH, PARAGRAPH_SHAPE, PARAGRAPH_SYNTAX, SHA
 from ..documents.rows import DEFAULT_ROW_SYNTAX, HEADING, ID_KEY, TABLE, TEXT_KEY, RowForm, syntax_fields
 from ..documents.shapes import Shape, shape_of, skeleton
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
-from ..foundation.gitio import Git, Repository, failed, remembered, remote_fault, scope_url_fault
+from ..foundation.gitio import Git, Memo, Repository, failed, remembered, remote_fault, scope_url_fault
 from ..foundation.runtime import leads_to_file
 from ..foundation.slug import DEFAULT_POLICY
 from ..foundation.wire import REGISTRIES_FILE
@@ -1984,11 +1983,10 @@ def fetch_and_record_next(git: Git, remote: str) -> str:
     return then if covered else f"git remote set-branches --add {operand(remote)} '*' && {then}"
 
 
-_KEPT: dict[tuple[str, str], tuple[tuple[str, str], str]] = {}
+_KEPT: Memo[tuple[str, str], tuple[tuple[str, str], str]] = Memo()
 """The kept answers (ADR-1.2): for a clone's worktree and a remote it records no HEAD for, the branch the remote's
-`HEAD` named when asked, a branch the clone held, with what it was asked over (`_asked_over`). It outlives the request;
-each slot is replaced, never piled up."""
-_KEPT_LOCK = threading.Lock()
+`HEAD` named when asked, a branch the clone held, with what it was asked over (`_asked_over`). It outlives the request,
+so a request whose reader failed keeps nothing in it (ADR-29.2.2); each slot is replaced, never piled up."""
 
 
 def _asked_over(git: Git, remote: str) -> tuple[str, str]:
@@ -2005,12 +2003,10 @@ def asked_head(git: Git, remote: str) -> str | None:
     `_KEPT` while the clone's refs of `remote` and its URLs stay what they were when it was asked; None when the
     remote's `HEAD` names no branch the remote holds, which `recorded_head` refuses as before. E-CONFIG-SOURCE at
     `refs/remotes/<remote>/HEAD` when the remote does not answer, its found git's words, or names a branch the clone
-    does not hold, its `next:` the fetch and the record (`fetch_and_record_next`). A refusal is never kept, nor an
-    answer read by a request whose reader failed (ADR-29.2.2)."""
+    does not hold, its `next:` the fetch and the record (`fetch_and_record_next`). A refusal is never kept."""
     over = _asked_over(git, remote)
     slot = (str(git.worktree), remote)
-    with _KEPT_LOCK:
-        kept = _KEPT.get(slot)
+    kept = _KEPT.get(slot)
     if kept is not None and kept[0] == over:
         return kept[1]
     asked = ask_remote(git, remote)
@@ -2028,10 +2024,7 @@ def asked_head(git: Git, remote: str) -> str | None:
                    f"names {asked.head}, a branch this clone does not hold",
                    f"a branch under refs/remotes/{remote}/ this clone holds", f"{describe(target)}, absent",
                    fetch_and_record_next(git, remote))
-    if not failed():
-        with _KEPT_LOCK:
-            _KEPT[slot] = (over, asked.head)
-    return asked.head
+    return _KEPT.keep(slot, (over, asked.head))[1]
 
 
 def recorded_head(git: Git, remote: str) -> str:
