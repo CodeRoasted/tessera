@@ -825,8 +825,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   a scope (ADR-33). Outside a clone it serves, in this order: the folder `--kb <dir>` names on the command; else the
   folder `TESSR_KB_DIR` names; else the clone ADR-37.2.3 finds below the working directory; else `.tessera/kb/` in the
   working directory or its nearest ancestor that holds one. With none of them, a command is refused as it is today, its
-  `next:` naming the knowledge folder too. Inside a clone `TESSR_KB_DIR` is not read, and `tessr status` there names it
-  in a notice when it is set.
+  `next:` naming the knowledge folder too. Inside a clone `TESSR_KB_DIR` is not read.
   *Amended* on 2026-12-14 (decided): **`--kb` is an option of two commands**, `tessr system mcp` serving, so an MCP
   client's configuration names its folder on the line it starts, and `tessr kb import`, which names the engine it
   sends a file to. Every other command reads `TESSR_KB_DIR` or the folder found: an option on each read would add a
@@ -835,11 +834,13 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   mcp --kb <dir>` serves the folder it names, and `tessr kb import --kb <dir>` sends its file to that folder's engine,
   wherever they start, inside a clone too: the clone's own engine is neither started nor read. An engine still serves
   one source, chosen when it starts: the `--kb` of the line that starts it first, then the place it starts in.
-  `TESSR_KB_DIR` stays unread inside a clone, and `tessr status` there still names it in a notice: a variable set for
-  every command would change a clone's source with no word on the line that starts it. `E-KB-IN-CLONE` stays for what
-  names no folder: `import` sent to a clone's engine, by the door or by `tessr kb import` with no `--kb`, its `next:`
-  naming the folder to give, `tessr kb import <file> --kb <folder>` or a door started with `--kb <folder>`; and `tessr
-  kb merge` run with no folder inside a clone. Where ADR-12.2 says that `import` is refused in a clone, it means a door
+  `TESSR_KB_DIR` stays unread inside a clone: a variable set for every command would change a clone's source with no
+  word on the line that starts it. No notice names the variable there, as none was built: `tessr status` prints the
+  clone's mode, which says what is served. `E-KB-IN-CLONE` stays for what names no folder: `import` sent to a clone's
+  engine, by the door or by `tessr kb import` with no `--kb`; and `tessr kb merge` run with no folder inside a clone.
+  The import's `next:` is one action, chosen by the door that sent it (ADR-26.2.24.7; amended again on 2026-12-15,
+  decided, not built): `tessr system mcp --kb <folder>` for the MCP door, and `tessr kb import <file> --kb <folder>`
+  for the command, `<file>` the path it sent. Where ADR-12.2 says that `import` is refused in a clone, it means a door
   that serves a clone.
   - **Why.** An MCP client starts a door in the session's working directory, which is a clone whenever an agent works
     in a repository of its own. With the refusal, such a session reads no knowledge base at all: the door exits
