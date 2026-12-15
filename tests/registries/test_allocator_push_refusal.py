@@ -17,6 +17,7 @@ import pytest
 
 from support.world import write_lf
 from tessr.foundation.gitio import Completed, push_refusal
+from tessr.foundation.settings import RETRY_ENV
 
 SILENT_HOOK = "#!/bin/sh\nexit 1\n"
 DECLINED = "[remote rejected] (pre-receive hook declined)"
@@ -706,17 +707,19 @@ EVERY = 1000
 """More pushes than any mint makes: the hook refuses every one."""
 
 
-def counted_remote(world, name: str, refused: int, words: str, like: Path | None = None) -> tuple[Path, Path, Path]:
-    """A converged clone `name` of a remote of its own, whose hook counts the mint's pushes and refuses the first
-    `refused` of them: the remote, the clone and the count file. The remote is seeded, or, given `like`, a bare copy
-    of that remote as it stands."""
+def counted_remote(world, name: str, refused: int, words: str, like: Path | None = None,
+                   env: dict[str, str] | None = None) -> tuple[Path, Path, Path]:
+    """A clone `name` of a remote of its own, converged under `env`, whose hook counts the mint's pushes and refuses the
+    first `refused` of them: the remote, the clone and the count file. The remote is seeded, or, given `like`, a bare
+    copy of that remote as it stands. The converge starts the clone's engine, which keeps the settings of `env` (a
+    setting is read when an engine starts, from the environment of the client that starts it)."""
     if like is None:
         remote = world.seeded_remote(REGISTRIES, FILES)
     else:
         remote = world.root / f"{name}.git"
         world.git(world.root, "clone", "-q", "--bare", str(like), str(remote))
     clone = world.clone(remote, name)
-    ok(world.tessr(clone, "setup", "converge", "--json"), "converge")
+    ok(world.tessr(clone, "setup", "converge", "--json", env=env), "converge")
     count = remote / "pushes"
     set_hook(remote, "pre-receive", COUNTED_HOOK.format(count=count.as_posix(), refused=refused, words=words))
     return remote, clone, count
@@ -757,3 +760,42 @@ def test_ac520_a_ledger_write_refused_by_a_ruleset_is_not_pushed_again(world):
     assert pushes(count) == 1, f"the remote judged {pushes(count)} pushes: a permanent refusal is pushed once"
     assert error["code"] == "E-ALLOC-REMOTE-RULESET", error
     assert world.remote_refs(remote) == before and entry_files(clone) == files, "a refused mint wrote something"
+
+
+def test_ac520_a_ledger_write_refused_once_the_retry_budget_has_passed_is_not_pushed_again(world):
+    spent = {RETRY_ENV: "0"}
+    remote, clone, count = counted_remote(world, "budget-passed", EVERY, TRANSIENT, env=spent)
+    before, files = world.remote_refs(remote), entry_files(clone)
+    error = error_of(world.tessr(clone, "mint", "dec", "Spent", "--json", env=spent),
+                     "a mint refused with a retry budget of 0 seconds, passed as soon as its first push is made")
+    assert pushes(count) == 1, f"the remote judged {pushes(count)} pushes: a budget already passed allows no second"
+    assert error["code"] == "E-ALLOC-REMOTE", error
+    assert f"{TRANSIENT} 1" in error["found"], error["found"]
+    assert world.remote_refs(remote) == before and entry_files(clone) == files, "a refused mint wrote something"
+
+
+COUNTED_TRANSACTION = """#!/bin/sh
+[ "$1" = prepared ] || exit 0
+while read old new ref; do
+    if [ "$ref" = {ref} ]; then
+        echo x >> "{count}"
+        echo "the ledger ref is frozen here" >&2
+        exit 1
+    fi
+done
+exit 0
+"""
+"""A `reference-transaction` hook that counts every transaction writing `ref`, one line each in `count`, and aborts it
+before it commits: the count is git's own, never read from the client's output."""
+
+
+def test_ac520_a_ledger_write_refused_in_local_mode_is_not_written_again(world):
+    repo = local_clone(world, reset=False, name="local-refused")
+    count = repo / ".git/ledger-writes"
+    set_hook(repo / ".git", "reference-transaction", COUNTED_TRANSACTION.format(ref=LEDGER, count=count.as_posix()))
+    head, files = local_ref(world, repo, LEDGER), entry_files(repo)
+    error = error_of(world.tessr(repo, "mint", "dec", "Frozen", "--json"), "a local mint whose ledger write is refused")
+    set_hook(repo / ".git", "reference-transaction", None)
+    assert pushes(count) == 1, f"git judged {pushes(count)} ledger writes: a local write is made once, never again"
+    assert error["code"] == "E-GIT", error
+    assert local_ref(world, repo, LEDGER) == head and entry_files(repo) == files, "a refused mint wrote something"
