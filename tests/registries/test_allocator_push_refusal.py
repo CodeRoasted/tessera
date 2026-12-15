@@ -682,3 +682,78 @@ def test_ac246_a_reset_name_of_the_published_history_is_not_named(world):
     ok(world.tessr(repo, "setup", "converge", "--json"), "a publish beside a reset name of its own history")
     refs = world.remote_refs(remote)
     assert (refs.get(LEDGER), refs.get(FIVE)) == (head, head), refs
+
+
+# -- AC-520: a refused Ledger write is pushed once more ----------------------------------------------------------
+
+COUNTED_HOOK = """#!/bin/sh
+cat > /dev/null
+echo x >> "{count}"
+n=$(wc -l < "{count}" | tr -d ' ')
+if [ "$n" -le {refused} ]; then
+    echo "{words} $n" >&2
+    exit 1
+fi
+exit 0
+"""
+"""A `pre-receive` hook that counts every push it judges, one line each in `count`, and refuses the first `refused` of
+them with `words` then the push's number: the count is the remote's own, never read from the client's output."""
+TRANSIENT = "the remote could not store the push, refusal"
+"""Words that name no refusal git or a host is known to give (`push_refusal`): no ruleset, no archived repository."""
+RULESET = "error: GH013: Repository rule violations found for refs/tessera/alloc/dec. refusal"
+"""Words that name GitHub's ruleset refusal, a permanent one (`E-ALLOC-REMOTE-RULESET`)."""
+EVERY = 1000
+"""More pushes than any mint makes: the hook refuses every one."""
+
+
+def counted_remote(world, name: str, refused: int, words: str, like: Path | None = None) -> tuple[Path, Path, Path]:
+    """A converged clone `name` of a remote of its own, whose hook counts the mint's pushes and refuses the first
+    `refused` of them: the remote, the clone and the count file. The remote is seeded, or, given `like`, a bare copy
+    of that remote as it stands."""
+    if like is None:
+        remote = world.seeded_remote(REGISTRIES, FILES)
+    else:
+        remote = world.root / f"{name}.git"
+        world.git(world.root, "clone", "-q", "--bare", str(like), str(remote))
+    clone = world.clone(remote, name)
+    ok(world.tessr(clone, "setup", "converge", "--json"), "converge")
+    count = remote / "pushes"
+    set_hook(remote, "pre-receive", COUNTED_HOOK.format(count=count.as_posix(), refused=refused, words=words))
+    return remote, clone, count
+
+
+def pushes(count: Path) -> int:
+    return len(count.read_text("utf-8").splitlines()) if count.exists() else 0
+
+
+def entry_files(clone: Path) -> list[str]:
+    return sorted(path.name for path in (clone / "docs/dec").iterdir())
+
+
+def test_ac520_a_ledger_write_refused_once_is_pushed_once_more_and_grants_as_an_unrefused_mint(world):
+    remote, clone, count = counted_remote(world, "refused-once", 1, TRANSIENT)
+    _, twin, _ = counted_remote(world, "unrefused", 0, TRANSIENT, like=remote)
+    minted = ok(world.tessr(clone, "mint", "dec", "Retried", "--json"), "a mint whose first push is refused")
+    unrefused = ok(world.tessr(twin, "mint", "dec", "Retried", "--json"), "the same mint, never refused")
+    assert pushes(count) == 2, f"the remote judged {pushes(count)} pushes: the refused one, then one more, expected"
+    assert (minted["id"], minted["path"]) == (unrefused["id"], unrefused["path"]), (minted, unrefused)
+    assert (clone / minted["path"]).read_bytes() == (twin / unrefused["path"]).read_bytes()
+
+
+def test_ac520_a_ledger_write_refused_twice_is_refused_with_the_second_refusals_words(world):
+    remote, clone, count = counted_remote(world, "refused-twice", EVERY, TRANSIENT)
+    before, files = world.remote_refs(remote), entry_files(clone)
+    error = error_of(world.tessr(clone, "mint", "dec", "Refused", "--json"), "a mint whose every push is refused")
+    assert pushes(count) == 2, f"the remote judged {pushes(count)} pushes: two, and no third, expected"
+    assert error["code"] == "E-ALLOC-REMOTE", error
+    assert f"{TRANSIENT} 2" in error["found"] and f"{TRANSIENT} 1" not in error["found"], error["found"]
+    assert world.remote_refs(remote) == before and entry_files(clone) == files, "a refused mint wrote something"
+
+
+def test_ac520_a_ledger_write_refused_by_a_ruleset_is_not_pushed_again(world):
+    remote, clone, count = counted_remote(world, "ruleset", EVERY, RULESET)
+    before, files = world.remote_refs(remote), entry_files(clone)
+    error = error_of(world.tessr(clone, "mint", "dec", "Ruled", "--json"), "a mint a ruleset refuses")
+    assert pushes(count) == 1, f"the remote judged {pushes(count)} pushes: a permanent refusal is pushed once"
+    assert error["code"] == "E-ALLOC-REMOTE-RULESET", error
+    assert world.remote_refs(remote) == before and entry_files(clone) == files, "a refused mint wrote something"
