@@ -20,7 +20,6 @@ mkdir ../source
 (cd ../source && tessr init > /dev/null)
 (cd ../source && tessr system identity > /dev/null)
 (cd ../source && tessr kb export public > /dev/null)
-(cd ../source && unzip -p public.kb.zip manifest.json > public.kb.manifest.json)
 (cd ../source && tessr system engine stop > /dev/null)
 ssh-keygen -q -t ed25519 -N "" -C "" -f ../key
 ssh-keygen -Y sign -q -f ../key -n tessera-kb ../source/public.kb.manifest.json

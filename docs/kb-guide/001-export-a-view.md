@@ -110,6 +110,12 @@ the file name that repository.
 
 A foreign Citation `tessr check` refuses makes the commit fail `check`, so the export is refused `E-KB-CHECK`.
 
+The file names the repository each such Citation was judged against by that repository's fingerprint, which `tessr
+system fetch` reads from it. So, before you export, the cited repository must have its fingerprint (`tessr system
+identity`, run once there) and this repository must have fetched it since. A file exported while the cited repository
+had none names no fingerprint for its Scope: its citations of that Scope can never bind, and a merge beside that
+repository's file is refused `E-KB-MERGE` (KBG-2.2). Create and fetch the fingerprint, then export again.
+
 ## 6. Refusals
 
 Each refusal writes no file, exits 1, and ends with a `next:` line. They are tried in this order: the policy, then,
@@ -120,6 +126,8 @@ residue.
 
 The policy file cannot be read or is no TOML, the view named is not declared, or one of its keys is unknown, of the
 wrong type or names nothing this repository declares. The message names the view and the key. Fix the line it names.
+An Address is written unpadded, `ADR-3`, even where its entry's folder is named `ADR-003-…`: `ADR-003` is refused, its
+`next:` naming `ADR-3`.
 
 ### 6.2. `E-KB-TREE`
 
@@ -147,9 +155,11 @@ targets, or choose `remove`.
 
 ### 6.7. `E-KB-RESIDUE`
 
-What the view withholds still stands in shown text where no cut reaches it: a withheld Entry's file name outside every
-Citation and every withheld section, such as a raw HTML `href`, or a title a cut stands in whose words its heading line
-does not hold. Each place is listed with its Entry, file and line. Rewrite those lines, or widen the view.
+What the view withholds still stands in shown text where no cut reaches it: outside every Citation and every withheld
+section, a link or a raw HTML `href` or `src` whose destination resolves to a withheld Entry's file, or to its folder
+when that file is the folder's `README.md`, an `https` URL included when its path ends with either; or a title a cut
+stands in whose words its heading line does not hold. A file name written in prose is never read. Each place is listed
+with its Entry, file, line and destination. Rewrite those lines, or widen the view.
 
 ### 6.8. `E-KB-MEMBER` and `E-KB-FORMAT`
 

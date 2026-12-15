@@ -20,7 +20,7 @@ import pytest
 from support.builds import built_wheel, installed_from
 from support.world import REPO, SRC, package_copy, run_bounded, venv_executable, write_lf
 
-DOMAIN_ORDER = ["engine", "recovery", "migrations", "citations", "registries", "config", "documents", "kb",
+DOMAIN_ORDER = ["engine", "recovery", "migrations", "citations", "registries", "config", "kb", "documents",
                 "foundation"]
 DOORS = "doors"
 DOORS_IMPORT = frozenset({"foundation", "kb"})

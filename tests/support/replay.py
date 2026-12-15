@@ -36,8 +36,8 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from support.world import (ENGINE_STARTS_ENV, SRC, WINDOWS_ENVIRONMENT, engines_left, path_first, run_bounded,
-                           starts_in_flight, write_lf, write_sitecustomize)
+from support.world import (ENGINE_STARTS_ENV, SRC, WINDOWS_ENVIRONMENT, engines_left, knowledge_engines_left,
+                           path_first, run_bounded, starts_in_flight, write_lf, write_sitecustomize)
 from tessr import product_version
 from tessr.doors.client import START_TIMEOUT_SECONDS
 from tessr.doors.manual import EXITS, SECTION, SETUP, Entry
@@ -366,9 +366,12 @@ def replay(entry: Entry, root: Path) -> Replayed:
     starting included, as `World.stop_all` stops a world's: a command that starts an engine without waiting for it (a
     completion's `unanswered`, ADR-31.2.7) leaves a process that takes the engine lock only once its interpreter has
     started, so a stop sent before then finds no engine and returns, and a second engine in flight beside the first
-    takes the lock the stop released. So the starts in flight are read, then the stop runs, until a stop follows a
-    reading that found none, within `START_TIMEOUT_SECONDS`; then no engine serves a clone under `root`, or the replay
-    fails naming each and what its last stop said, rather than leaving one to fail a later test of the session."""
+    takes the lock the stop released. So the starts in flight are read, then the stop runs in the project's folder,
+    a clone or a knowledge folder, and in every other clone under `root` whose engine serves (EX-47's `source`), until
+    the stops follow a reading that found none, within `START_TIMEOUT_SECONDS`; then no engine serves a clone or a
+    knowledge folder under `root`, or the replay fails naming each and what its last stop said, rather than leaving one
+    to fail a later test of the session, and naming the step that failed before, if one did: neither hides the
+    other."""
     env = environment(root)
     work = root / PROJECT
     work.mkdir()
@@ -376,41 +379,57 @@ def replay(entry: Entry, root: Path) -> Replayed:
     digests = Digests()
     unbound: list[str] = []
 
-    def run(script: str, *, strict: bool) -> subprocess.CompletedProcess:
-        return run_bounded(shell(root, script, strict=strict), cwd=work, env=env, capture_output=True,
+    def run(script: str, *, strict: bool, cwd: Path = work) -> subprocess.CompletedProcess:
+        return run_bounded(shell(root, script, strict=strict), cwd=cwd, env=env, capture_output=True,
                            stdin=subprocess.DEVNULL)
 
-    try:
-        for at, example in enumerate((None, *entry.examples)):
+    def played() -> str:
+        """The page run from its Setup, each command's outcome in `ran`: the step that exited other than 0, or empty."""
+        for example in (None, *entry.examples):
             for step in entry.setup if example is None else example.steps:
                 done = run(step, strict=True)
                 if done.returncode != 0:
                     where = SETUP if example is None else example.title
-                    return Replayed(entry, tuple(ran), f"{entry.file}: {where}: the step {step!r} exited "
-                                                       f"{done.returncode}: {done.stderr.decode('utf-8', 'replace')}")
+                    return (f"{entry.file}: {where}: the step {step!r} exited {done.returncode}: "
+                            f"{done.stderr.decode('utf-8', 'replace')}")
             if example is not None:
                 command, defects = digests.bound(example.command, f"{entry.file}: {example.title}")
-                unbound += defects
+                unbound.extend(defects)
                 done = run(command, strict=False)
                 ran.append(Ran(done.returncode, lines(done.stdout, root), lines(done.stderr, root),
                                ledger_commits(root, env)))
                 digests.saw(example.stdout, ran[-1].stdout)
-    finally:
+        return ""
+
+    def stopped() -> str:
+        """Every engine the run started stopped: what is still in flight or serving once the stops return, or empty."""
         deadline = time.monotonic() + START_TIMEOUT_SECONDS
+        last: dict[Path, subprocess.CompletedProcess] = {}
         while True:
-            starting = starts_in_flight(root / ENGINE_STARTS)  # read before the stop: one locking during it is next
-            stopped = run("tessr system engine stop", strict=False)
+            starting = starts_in_flight(root / ENGINE_STARTS)  # read before the stops: one locking during them is next
+            for folder in dict.fromkeys([work, *engines_left(root)]):
+                last[folder] = run("tessr system engine stop", strict=False, cwd=folder)
             if not starting:
                 break
-            assert time.monotonic() < deadline, (
-                f"engine starts {starting} still in flight {START_TIMEOUT_SECONDS:g} s after the replay's stop began, "
-                "holding no engine lock")
+            if time.monotonic() >= deadline:
+                return (f"engine starts {starting} still in flight {START_TIMEOUT_SECONDS:g} s after the replay's stop "
+                        "began, holding no engine lock")
             time.sleep(0.01)
-        left = engines_left(root)
-        assert not left, (
-            f"engines still serving {[str(clone) for clone in left]} once the replay's stop returned: its last stop "
-            f"exited {stopped.returncode}: {stopped.stderr.decode('utf-8', 'replace')}")
-    return Replayed(entry, tuple(ran), "", tuple(unbound))
+        left = [*engines_left(root), *knowledge_engines_left(root)]
+        return "; ".join(
+            f"{folder} still served once the replay's stops returned, its last stop exiting {last[folder].returncode}: "
+            f"{last[folder].stderr.decode('utf-8', 'replace')}" if folder in last
+            else f"{folder} still served once the replay's stops returned, never stopped" for folder in left)
+
+    try:
+        failure = played()
+    except BaseException as raised:
+        if left := stopped():
+            raised.add_note(f"and the replay left engines: {left}")
+        raise
+    left = stopped()
+    assert not left, left + (f"; and the replay had failed before: {failure}" if failure else "")
+    return Replayed(entry, tuple(ran), failure, () if failure else tuple(unbound))
 
 
 

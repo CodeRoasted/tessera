@@ -18,6 +18,7 @@ import os
 import re
 import shlex
 import shutil
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -26,8 +27,8 @@ import pytest
 
 from support import kbimport
 from support.kb import raw_zip, unzipped
-from support.kbrepos import (ADR_1_TEXT, ADR_2_TEXT, CONFIG, LIB, Sandbox, cites_dec1, foreign, scoped_fixture,
-                             view_fixture)
+from support.kbrepos import (ADR_1_TEXT, ADR_2_TEXT, CONFIG, LIB, TESSR, Sandbox, cites_dec1, foreign,
+                             scoped_fixture, view_fixture)
 from tessr.engine.imported import NO_TEXT, NOT_HERE
 
 VIEW = ('schema = 1\n[views.public]\ninclude = ["adr", "lexicon"]\nexclude = ["ADR-2", "Vault"]\n'
@@ -715,3 +716,33 @@ def test_ac569_over_a_file_that_withholds_the_brief_find_and_hint_read_its_nodes
     assert found.value["hits"] == [] and found.value["total"]["entries"] == 0, found.value
     assert "ADR-2" in [hit["address"] for hit in clone_found.value["hits"]], (
         f"in the clone the words reach ADR-2's title: {clone_found.value['hits']}")
+
+
+def test_no_door_start_loads_the_markdown_parser_only_an_export_does(world):
+    """ADR-19.2, amended again on 2026-12-14: `kb` imports `documents` for the residue gate alone, when an export runs
+    it. Importing the CLI, the MCP door and every `kb` command's module loads no module of `documents`, and neither does
+    the MCP door's process started over a knowledge folder and answering a call: the parser's import is paid by `tessr
+    kb export` only, never by a door's start."""
+    probe = ("import sys, tessr.doors.cli, tessr.doors.mcp, tessr.kb.text, tessr.kb.verify, tessr.kb.merge, "
+             "tessr.kb.export, tessr.kb.view; print(' '.join(sorted(m for m in sys.modules if m.startswith('tessr.'))))")
+    done = subprocess.run([TESSR[0], "-c", probe], cwd=world.root, env=world.box.env, capture_output=True,
+                          encoding="utf-8", timeout=120)
+    loaded = done.stdout.split()
+    assert done.returncode == 0 and "tessr.kb.view" in loaded, (done.returncode, done.stderr)
+    assert [name for name in loaded if name.startswith("tessr.documents")] == [], loaded
+    folder = world.folder("door-start", [world.whole], world.trusting())
+    messages = [{"jsonrpc": "2.0", "id": 0, "method": "initialize",
+                 "params": {"protocolVersion": "2025-11-25", "capabilities": {},
+                            "clientInfo": {"name": "t", "version": "0"}}},
+                {"jsonrpc": "2.0", "method": "notifications/initialized"},
+                {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "kinds", "arguments": {}}}]
+    door = subprocess.run([TESSR[0], "-X", "importtime", *TESSR[1:], "system", "mcp", "--client", kbimport.CLIENT,
+                           "--kb", str(folder)], cwd=folder.parent, env=world.box.env,
+                          input="".join(json.dumps(message) + "\n" for message in messages).encode("utf-8"),
+                          capture_output=True, timeout=600)
+    replies = {reply["id"]: reply for reply in map(json.loads, door.stdout.decode("utf-8").splitlines())
+               if "id" in reply}
+    assert 1 in replies and not replies[1]["result"].get("isError"), (door.stdout, door.stderr[-2000:])
+    imported = re.findall(r"^import time:.*\| *(tessr\.\S+)$", door.stderr.decode("utf-8"), re.M)
+    assert "tessr.doors.mcp" in imported, imported
+    assert [name for name in imported if name.startswith("tessr.documents")] == [], imported

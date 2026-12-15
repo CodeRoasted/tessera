@@ -28,8 +28,10 @@ scopes = ["docs"]
 - Each part must be signed by a key a team pins, in the namespace `tessera-kb`, as the publisher signs the manifest
   the export writes beside the file: `ssh-keygen -Y sign -n tessera-kb -f <key> <name>.kb.manifest.json`. A team's
   `scopes`, when given, names the scopes its key may sign.
-- `[files."<name>"] trusted = true` reads that file of the folder unsigned. For a merged file, it reads every part of
-  it unsigned, signed or not: it vouches for the file, never for a part of it.
+- `[files."<file>.kb.zip"] trusted = true` reads that file of the folder unsigned. For a merged file, it reads every
+  part of it unsigned, signed or not: it vouches for the file, never for a part of it. The key is the file's whole
+  name, `tessera.kb.zip`, never `tessera`: a key that does not end `.kb.zip` is refused `E-KB-TRUST`. A key naming a
+  file the folder does not hold does nothing, so taking a file out of the folder needs no edit of the trust file.
 - `not_before = "YYYY-MM-DD"` refuses a part whose commit is older.
 - `home = "<scope>"` names the part a bare Address in a question goes to first; the merged file records it.
 
@@ -41,10 +43,10 @@ would read it as one more input.
 ## 2. Parts and scopes
 
 Each part keeps the Scope it was exported as. Two parts of one Scope are refused `E-KB-MERGE`: rename one in the trust
-file, `[files."<name>"] scope = "<new>"` for one repository's file, or `[files."<name>".parts.<scope>] scope =
-"<new>"` for a part of a merged file, keyed by the Scope that part holds in it. A merged file can be merged again: its
-parts are taken whole, and its own renames and home are not kept, so each part starts again from the Scope it was
-exported as.
+file, `[files."<file>.kb.zip"] scope = "<new>"` for one repository's file, or `[files."<file>.kb.zip".parts.<scope>]
+scope = "<new>"` for a part of a merged file, keyed by the Scope that part holds in it. A merged file can be merged
+again: its parts are taken whole, and its own renames and home are not kept, so each part starts again from the Scope it
+was exported as.
 
 Two parts are of one repository when their fingerprints are equal, or when both views declare the same `repository`
 URL: two views of one repository, or two exports of it. They are refused `E-KB-MERGE` unless the trust file marks both
@@ -53,6 +55,12 @@ URL: two views of one repository, or two exports of it. They are refused `E-KB-M
 A part's Scope must never name another repository than the one its citing parts mean by it. If an open Citation in one
 part writes the Scope `lib`, and the part of Scope `lib` in the merged file is not the repository that Citation was
 verified against, the merge is refused `E-KB-MERGE`, naming the Citation: rename that part.
+
+A part finds the repository it cites by the fingerprint its export recorded for the Scope, so each repository's
+fingerprint must exist, and be fetched by every repository that cites it, before those repositories export (KBG-1.5).
+A part exported while the repository it cites had no fingerprint records none: if a part of that Scope is merged beside
+it, the merge is refused `E-KB-MERGE`, naming the Citation. Create the fingerprint in the cited repository (`tessr
+system identity`), fetch it in the citing one (`tessr system fetch`), and export the citing part again.
 
 ## 3. Citations between parts
 
@@ -109,9 +117,9 @@ Each refusal writes no file, exits 1, and ends with a `next:` line.
 ### 5.1. `E-KB-MERGE`
 
 Two parts of one Scope; two parts of one repository not both marked `same_repository`; a Scope an open Citation writes
-that names another part than its target; a rename naming a part a merged file does not hold, or the Scope and
-`same_repository` of one part written on a merged file; a `home` naming no part's Scope; two files that disagree about
-one commit. The location names the files.
+that names another part than its target, or a Scope whose repository had no fingerprint when the citing part was
+exported; a rename naming a part a merged file does not hold, or the Scope and `same_repository` of one part written on
+a merged file; a `home` naming no part's Scope; two files that disagree about one commit. The location names the files.
 
 ### 5.2. `E-KB-SIGNATURE` and `E-KB-STALE`
 
@@ -125,7 +133,8 @@ a feature this build does not read.
 
 ### 5.4. `E-KB-TRUST` and `E-KB-EMPTY`
 
-No trust file in the folder, or one that is no schema 1; no `*.kb.zip` file to merge.
+No trust file in the folder, or one that is no schema 1, or a `[files."…"]` key that does not end `.kb.zip`, its
+`next:` naming the file of the folder the key begins; no `*.kb.zip` file to merge.
 
 ### 5.5. `E-CLI-USAGE` and `E-KB-IN-CLONE`
 
