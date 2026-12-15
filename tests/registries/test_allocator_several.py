@@ -419,7 +419,7 @@ def test_ac536_one_ref_refused_by_the_remote(world, monkeypatch, tmp_path, draft
     hook = refusing_hook(remote, "tasks")
     engine = Engine(a, monkeypatch, tmp_path / "a.trace")
     outcome, network, _, carried = apply(engine, drafting)
-    assert carried == [("adr", "tasks")], carried
+    assert carried == [("adr", "tasks"), ("tasks",)], f"tasks, refused, is pushed alone once more (AC-520): {carried}"
     error = outcome.diagnostics[0]
     assert (error.code, outcome.exit_code, error.location) == ("E-ALLOC-REMOTE", 2, alloc("tasks")), outcome
     assert "the hook refuses tasks" in error.found, error.found

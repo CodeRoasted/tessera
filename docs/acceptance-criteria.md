@@ -12863,12 +12863,12 @@ injected by the test; the git commands of `a`'s engine are traced.
   and exits 0, every grant made once.
 - **Landed, then built on.** A `post-receive` hook of the remote writes a Ledger commit on top of `a`'s commit of
   `adr` before `a`'s read-back (AC-494). `a` runs one push, judges `adr` landed, and exits 0 with its number.
-- **One ref refused by the remote.** The remote's `update` hook refuses `refs/tessera/alloc/tasks` alone, with a
-  stated reason. `a` runs one push, which moves `adr`'s ref alone, and exits 2 with `E-ALLOC-REMOTE` quoting that
-  reason; its message ends `; already landed: adr (DEC-<n>); not landed: tasks`. `adr`'s draft is renamed and the
-  lines of the Moves file that it consumed deleted; `tasks'` draft, candidate and lines are unchanged. With the hook
-  removed, the next attempt runs one push, which carries `tasks` alone, and exits 0; `adr` gets no commit and its
-  draft no second number.
+- **One ref refused by the remote.** The remote's `update` hook refuses `refs/tessera/alloc/tasks` alone, with a stated
+  reason. `a` runs one push, which moves `adr`'s ref alone, then pushes `tasks` alone once more, refused again (amended
+  on 2026-12-15, AC-520), and exits 2 with `E-ALLOC-REMOTE` quoting that reason; its message ends `; already landed: adr
+  (DEC-<n>); not landed: tasks`. `adr`'s draft is renamed and the lines of the Moves file that it consumed deleted;
+  `tasks'` draft, candidate and lines are unchanged. With the hook removed, the next attempt runs one push, which
+  carries `tasks` alone, and exits 0; `adr` gets no commit and its draft no second number.
 - **Lost every time.** `b` mints in `tasks` before each push of `a`, with the clock and the sleep of `a`'s engine
   injected as AC-520 injects them, attempts of 12.8 s. `a`'s first push lands `adr`. `a` is refused after its eighth
   push, the second to the eighth carrying `tasks` alone: `E-ALLOC-CONTENTION`, exit 2, located at
