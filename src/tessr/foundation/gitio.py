@@ -435,6 +435,17 @@ class PushRefusal:
     words: str
     next: str
 
+    @property
+    def permanent(self) -> bool:
+        """Whether the words name a refusal that no second push can pass, a ruleset's or an archived repository's
+        (ADR-2.2, *Each Ledger is judged alone*). No other refusal is told from its words: one they do not name costs
+        one more push, never a wrong verdict."""
+        return self.code in PERMANENT_REFUSALS
+
+
+PERMANENT_REFUSALS = frozenset({"E-ALLOC-REMOTE-RULESET", "E-ALLOC-REMOTE-ARCHIVED"})
+"""The codes `push_refusal` gives a refusal that holds however often the write is pushed (`PushRefusal.permanent`)."""
+
 
 def _lines(data: bytes) -> list[str]:
     """git's lines: a line ends at a line feed or a carriage return."""

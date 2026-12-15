@@ -4610,6 +4610,10 @@ remote is added and declared, and `tessr setup converge --json` publishes, the r
   exits 0, and the remote's `refs/tessera/alloc/dec` is at the local Ledger head;
 - **nothing lands, nothing moves** (the hook declines with a stated reason): exit 2, `E-ALLOC-REMOTE`, its `found`
   holding that reason after `git said: `;
+- (amended on 2026-12-15) **nothing lands, nothing moves, then the next push lands** (a `pre-receive` hook that declines
+  the first push only, with words that name no known refusal): two pushes and exit 0, the remote holding both refs at
+  the local commits. A hook that declines every push so: two pushes and no third, exit 2, `E-ALLOC-REMOTE`, its `found`
+  holding the second refusal's words after `git said: `. Words holding `GH013`: one push, `E-ALLOC-REMOTE-RULESET`;
 - **nothing lands, the Ledger moves** (the hook points `refs/tessera/alloc/dec` at a Ledger commit of another history
   and declines): exit 1, `E-ALLOC-PUBLISH`, its message saying nothing of this publish landed, `found` the read-back
   of both refs, and no quote of git's words;
@@ -12430,11 +12434,13 @@ other moment, and `b` mints before a stated number of `a`'s pushes, each of whic
   count both start at it;
 - a retirement in `a` whose pushes all lose is refused by the same rule, at the same attempt, and retires nothing;
 - in none of these does `a`'s engine sleep between two attempts (AC-474);
-- (amended on 2026-12-15; decided, not built) a pre-receive hook on the remote refuses `a`'s first push of the Ledger
+- (amended on 2026-12-15) a pre-receive hook on the remote refuses `a`'s first push of the Ledger
   with words that name no known refusal, and accepts the next: `a`'s mint pushes twice and exits 0, its output and its
   Entry file those of an unrefused mint; a hook that refuses every push so: `a` pushes twice, makes no third push,
   and is refused `E-ALLOC-REMOTE` quoting the second refusal's words, no Entry file written; a hook that refuses every
-  push with words holding `GH013`: `a` pushes once and is refused `E-ALLOC-REMOTE-RULESET`.
+  push with words holding `GH013`: `a` pushes once and is refused `E-ALLOC-REMOTE-RULESET`;
+- (amended on 2026-12-15) each of these three hooks with `a`'s engine started with `TESSR_MINT_RETRY_SECONDS` set to
+  `0`: the same pushes and the same outcome, so a hook refusing the first push only gives two pushes and exit 0.
 
 A write that goes on after a lost attempt tells its clients. `a`'s engine is started with `TESSR_MINT_RETRY_SECONDS`
 set to `0`, so the answer bound it names is 30 s (AC-238), and serves requests over its socket; the test holds each
@@ -12862,12 +12868,12 @@ injected by the test; the git commands of `a`'s engine are traced.
   and exits 0, every grant made once.
 - **Landed, then built on.** A `post-receive` hook of the remote writes a Ledger commit on top of `a`'s commit of
   `adr` before `a`'s read-back (AC-494). `a` runs one push, judges `adr` landed, and exits 0 with its number.
-- **One ref refused by the remote.** The remote's `update` hook refuses `refs/tessera/alloc/tasks` alone, with a
-  stated reason. `a` runs one push, which moves `adr`'s ref alone, and exits 2 with `E-ALLOC-REMOTE` quoting that
-  reason; its message ends `; already landed: adr (DEC-<n>); not landed: tasks`. `adr`'s draft is renamed and the
-  lines of the Moves file that it consumed deleted; `tasks'` draft, candidate and lines are unchanged. With the hook
-  removed, the next attempt runs one push, which carries `tasks` alone, and exits 0; `adr` gets no commit and its
-  draft no second number.
+- **One ref refused by the remote.** The remote's `update` hook refuses `refs/tessera/alloc/tasks` alone, with a stated
+  reason. `a` runs two pushes: the first moves `adr`'s ref alone, and the second carries `tasks` alone and is refused
+  again (amended on 2026-12-15, AC-520). `a` exits 2 with `E-ALLOC-REMOTE` quoting that reason; its message ends `;
+  already landed: adr (DEC-<n>); not landed: tasks`. `adr`'s draft is renamed and the lines of the Moves file that it consumed deleted;
+  `tasks'` draft, candidate and lines are unchanged. With the hook removed, the next attempt runs one push, which
+  carries `tasks` alone, and exits 0; `adr` gets no commit and its draft no second number.
 - **Lost every time.** `b` mints in `tasks` before each push of `a`, with the clock and the sleep of `a`'s engine
   injected as AC-520 injects them, attempts of 12.8 s. `a`'s first push lands `adr`. `a` is refused after its eighth
   push, the second to the eighth carrying `tasks` alone: `E-ALLOC-CONTENTION`, exit 2, located at
