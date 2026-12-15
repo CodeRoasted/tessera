@@ -323,7 +323,9 @@ def test_ac587_a_cold_check_whose_new_records_are_held_tells_its_client_and_answ
         f"after {took:.1f} s: exit {checked.code}\n{checked.out}{checked.err}")
     count = len(list(marks.iterdir()))
     assert count * HOLD > BOUND, f"{count} new records held {HOLD:g} s each: no longer than the bound, a vacuous case"
-    assert took >= count * HOLD > BOUND, f"the check was answered {took:.1f} s after it was sent, within the bound"
+    assert took > BOUND, (
+        f"the check was answered {took:.1f} s after it was sent, within the bound: a vacuous case. Its records are "
+        f"written by several threads at once, so their holds overlap and their sum bounds nothing")
     assert checked.out == baseline.out, (
         f"the held check's answer differs from the check with no hold:\n{checked.out}\n---\n{baseline.out}")
     first, second = answered(proxy, b"/v1/check")
@@ -384,7 +386,9 @@ def test_ac587_a_cold_draft_stop_whose_new_records_are_held_tells_its_client_and
         f"{minted.code}\n{minted.out}{minted.err}")
     count = len(list(marks.iterdir()))
     assert count * HOLD > BOUND, f"{count} new records held {HOLD:g} s each: no longer than the bound, a vacuous case"
-    assert took >= count * HOLD > BOUND, f"the draft stop was answered {took:.1f} s after it was sent, within the bound"
+    assert took > BOUND, (
+        f"the draft stop was answered {took:.1f} s after it was sent, within the bound: a vacuous case. Its records "
+        f"are written by several threads at once, so their holds overlap and their sum bounds nothing")
     granted, unheld_granted = stopped.json(), baseline.json()
     assert granted["sync"]["mappings"], f"the draft stop granted nothing: {stopped.out}"
     assert [granted["sync"]["mappings"], granted["written"], granted["deleted"]] == [
