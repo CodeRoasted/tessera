@@ -172,7 +172,7 @@ which refuses unknown properties. Each carries the annotations `readOnlyHint: tr
 | `resolve` | `address` (string, required); `tree` (`"default"`, `"worktree"`, `"staged"` or a revision; default `"worktree"`) | `POST /v1/resolve` |
 | `cites` | `address` (required); `offset` (integer ≥ 0) | `POST /v1/cites` |
 | `citers` | `address` (required); `offset` | `POST /v1/citers` with `{"address", "units": "utf-32"}` |
-| `brief` | `address` (required: an Address, or a declared name of the Global registry, UG-12); `tree`; `short` (boolean, default false: the short brief, UG-4.2); `list` (one of `"coverage.case_variants"`, `"coverage.equal_titles"`, `"cites"`, `"cited_by"`, `"outside_policy"`: that one list, read from `offset`); `offset` (with `list` only) | `POST /v1/brief`, `address` as its `term`, with `"short": true` when `short` is true, and `"list"` and `"offset"` when `list` is given |
+| `brief` | `address` (required: an Address, or a declared name of the Global registry, UG-12); `tree`; `short` (boolean, default false: the short brief, UG-4.2); `list` (one of `"coverage.case_variants"`, `"coverage.equal_titles"`, `"cites"`, `"cited_by"`, `"outside_policy"`, `"across.citers"`, `"across.bindings"`: that one list, read from `offset`); `offset` (with `list` only) | `POST /v1/brief`, `address` as its `term`, with `"short": true` when `short` is true, and `"list"` and `"offset"` when `list` is given |
 | `check` | `tree` (default `"worktree"`); `changed` (boolean, default false); `offset` | `POST /v1/check` |
 | `list` | `registry` (required, a declared key); `tree`; `offset` | `POST /v1/list` |
 | `kinds` | none | `GET /v1/kinds` |
@@ -321,7 +321,7 @@ $ sh ../door.sh brief '{"address": "Runbook"}' | sed 's/.*\("bounds":{[^]]*\]}\)
 ```
 $ sh ../door.sh brief '{"address": "Runbook", "offset": 1}'
 tessr: error[E-CLI-USAGE]: brief.offset: offset reads the one list that list names; expected offset together with list, found offset without list.
-  next: call brief with list, one of coverage.case_variants, coverage.equal_titles, cites, cited_by, outside_policy, or without offset
+  next: call brief with list, one of coverage.case_variants, coverage.equal_titles, cites, cited_by, outside_policy, across.citers, across.bindings, or without offset
 ```
 
 ### 4.3. The size

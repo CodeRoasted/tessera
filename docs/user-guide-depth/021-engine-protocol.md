@@ -943,6 +943,7 @@ fields (`address`, `title`, `registry`, `registry_title`, `path`, `lines`, `stat
 | `"coverage.case_variants"`, `"coverage.equal_titles"` | the coverage list, under `coverage` as the long brief gives it |
 | `"cites"` | what the node cites, under `cites` |
 | `"cited_by"`, `"outside_policy"` | the citers within the cited Entry's Cite-from policy (the registries it may be cited from, UG-14.4), or outside it, flat under that field, each Citer carrying `cited`, the Address it cites |
+| `"across.citers"`, `"across.bindings"` | what other parts of a merged knowledge base add about the node (ADR-38.2.5), under `across`; empty where no other part is served, over a clone among them |
 
 A neighbour list (`cites`, `cited_by`, `outside_policy`) without `bounds` is answered by pages of 100 items from
 `offset`, 0 by default. The answer adds `configuration`, `ledger_digest` and `fetched`, and `page`, `{"field", "total",

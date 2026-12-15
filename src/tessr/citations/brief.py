@@ -1003,12 +1003,13 @@ state."""
 
 
 def listed(payload: dict[str, Any], field: str) -> dict[str, Any]:
-    """A long brief read through one of its coverage lists: its coordinate, its node line (`NODE_LINE`) and
-    that one list, under the field the list has in the long brief (`coverage.case_variants` at `coverage` /
-    `case_variants`)."""
-    _, name = field.split(".")
+    """A long brief read through one of its coverage lists or one list of `across`: its coordinate, its node line
+    (`NODE_LINE`) and that one list, under the field the list has in the long brief (`coverage.case_variants` at
+    `coverage` / `case_variants`); a list of `across` is empty where the answer holds none, no other part being
+    served (ADR-38.2.5)."""
+    head, name = field.split(".")
     return {"coordinate": payload["coordinate"], "node": {key: payload["node"][key] for key in NODE_LINE},
-            "coverage": {name: payload["coverage"][name]}}
+            head: {name: (payload.get(head) or {}).get(name, [])}}
 
 
 def node_of(graph: Graph, address: str) -> tuple[dict[str, Any], Registry | None, tuple[str, int, int] | None]:

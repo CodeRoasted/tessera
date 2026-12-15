@@ -7,9 +7,9 @@ holds a value of it lists that name in `manifest.json`'s `requires`. The exporte
 it does not know is one it cannot cut under a view. Whatever reads the file (the engine, which serves an imported file)
 reads it against this declaration.
 
-`read` is the one reader of a file's container, for `tessr kb verify`, `tessr kb text` and the import: the zip checked
-whole, each member's size bounded before it is inflated, inflating stopped at the declared size, every member's
-digest proved against the manifest (amended on 2026-12-13). It parses the zip's records itself: Python's `zipfile` and
+`read_any` is the one reader of a file's container, for `tessr kb verify`, `tessr kb text`, the merge and the import:
+the zip checked whole, each member's size bounded before it is inflated, inflating stopped at the declared size, every
+member's digest proved against the manifest (amended on 2026-12-13). It parses the zip's records itself: Python's `zipfile` and
 `unzip` resolve a duplicate name, bytes before the first member or an entry the central directory does not list each
 their own way, and a person reading `text.md` with one and an agent reading the reader would then read two texts."""
 
@@ -308,20 +308,6 @@ def _manifest(manifest_bytes: bytes, name: str, at: str = "") -> tuple[dict[str,
     return manifest, stated_members(manifest, name)
 
 
-def read(data: bytes, name: str, max_load_bytes: int = DEFAULT_MAX_LOAD_BYTES) -> Held:
-    """One repository's knowledge base file whose bytes are `data`, read from `name`, checked whole (the module's
-    docstring). Refused `E-KB-MEMBER` for its container and members, `E-KB-FORMAT` for a first member or a format this
-    tessr does not read, `E-KB-REQUIRES` for a feature it does not know; a key no required feature covers is read
-    past. A merged file (`merged`) is refused `E-KB-MERGE` here: what reads one repository's file, the engine's import
-    among them, does not read it as one."""
-    listed = _listed(data, name, max_load_bytes)
-    if listed and listed[0].name == MERGE:
-        raise refused("E-KB-MERGE", name, "the file is a merged file, and this reads one repository's file",
-                      f"a file whose first member is {MANIFEST}", f"first member {MERGE}",
-                      "serve each part's own file, as its repository exported it")
-    return _single(data, name, listed)
-
-
 def _single(data: bytes, name: str, listed: list[Entry]) -> Held:
     if not listed or listed[0].name != MANIFEST:
         raise refused("E-KB-FORMAT", name, "the file's first member is not a manifest this tessr reads", MANIFEST,
@@ -426,7 +412,7 @@ def _merge_record(merge_bytes: bytes, name: str) -> tuple[dict[str, Any], list[t
 
 
 def _proved(at: str, members: dict[str, bytes], name: str) -> tuple[dict[str, Any], bytes]:
-    """The part at `at` of a merged file proved against its own manifest, as one repository's file is (`read`): each
+    """The part at `at` of a merged file proved against its own manifest, as one repository's file is (`_single`): each
     other member's length and SHA-256 the ones its manifest states."""
     manifest_bytes = members[f"{at}{MANIFEST}"]
     manifest, stated = _manifest(manifest_bytes, name, at)
@@ -492,7 +478,7 @@ def read_merged(data: bytes, name: str, listed: list[Entry]) -> Merged:
 
 
 def read_any(data: bytes, name: str, max_load_bytes: int = DEFAULT_MAX_LOAD_BYTES) -> Held | Merged:
-    """A knowledge base file of either kind, by its first member (ADR-30.2.3): one repository's file (`read`), or a
+    """A knowledge base file of either kind, by its first member (ADR-30.2.3): one repository's file (`_single`), or a
     merged file (`read_merged`)."""
     listed = _listed(data, name, max_load_bytes)
     if listed and listed[0].name == MERGE:

@@ -17,7 +17,10 @@ foreign Citation by identity and commit, never by a guess. It reads files alone:
 - **The file.** `merge.json`, `README.md`, `bindings.jsonl`, then each part's five members and its signature under
   `parts/<scope>/`, the parts in the order of their scopes' bytes, every byte a function of the parts' members and
   signatures, the trust file's renames, keys and `home`, and the merger's version (ADR-38.2.1). On any refusal nothing
-  is written; the engine's import, which runs this same merge, leaves out the files a refusal's location names.
+  is written.
+- **Serving.** The engine's import runs this same merge, `served`, and writes no file: it leaves out what the merge
+  refuses, a whole file or a part refused alone by its signature or `not_before`, merges the rest again, and serves
+  what holds (ADR-38.2.4).
 """
 
 from __future__ import annotations
@@ -83,10 +86,10 @@ class Placed:
 
 @dataclass(frozen=True)
 class Built:
-    """A merged file's members in order, its bytes, and the record `tessr kb merge` prints."""
+    """A merged file's members in order, its parts and its bindings: what `tessr kb merge` writes, zipped (`zipped`),
+    and what the engine's import serves, which zips nothing (ADR-38.2.5: its `sha256` names a file it read)."""
 
     members: dict[str, bytes]
-    data: bytes
     parts: list[Placed]
     bindings: list[dict[str, Any]]
 
@@ -95,9 +98,36 @@ class Built:
         return hashlib.sha256(self.members[MERGE]).hexdigest()
 
 
-def _merge_refused(files: list[str], message: str, expected: str, found: str, next: str) -> TesseraError:
-    """`E-KB-MERGE`, its location the files it names: what the engine's import would leave out (ADR-38.2.1)."""
-    return refused("E-KB-MERGE", ", ".join(files), message, expected, found, next)
+class MergeRefused(TesseraError):
+    """`E-KB-MERGE`, its location the files it names, and those files (`files`): what the engine's import leaves out
+    before it merges the rest again (ADR-38.2.1)."""
+
+    def __init__(self, files: list[str], message: str, expected: str, found: str, next: str):
+        super().__init__(refused("E-KB-MERGE", ", ".join(files), message, expected, found, next).diagnostics[0])
+        self.files = tuple(files)
+
+
+def _merge_refused(files: list[str], message: str, expected: str, found: str, next: str) -> MergeRefused:
+    return MergeRefused(files, message, expected, found, next)
+
+
+@dataclass(frozen=True)
+class Left:
+    """What the engine's import left out (ADR-38.2.1, ADR-30.2.7): a file, or one part of a merged file by the scope it
+    holds there (`part`), and the refusal that left it out."""
+
+    file: str
+    part: str | None
+    error: TesseraError
+
+    @property
+    def code(self) -> str:
+        return self.error.diagnostics[0].code
+
+    def item(self) -> dict[str, str]:
+        """Its item of `knowledge_base.refused`: the file, the part when one part of a merged file was left out, and
+        the code."""
+        return {"file": self.file, **({"part": self.part} if self.part is not None else {}), "code": self.code}
 
 
 # -- the parts -----------------------------------------------------------------------------------------------------
@@ -137,14 +167,30 @@ def _pieces(trust: Trust, name: str, held: Held | Merged, signature: bytes | Non
     return out
 
 
-def placed(trust: Trust, inputs: list[tuple[str, bytes, bytes | None]], bound: int) -> list[Placed]:
+def placed(trust: Trust, inputs: list[tuple[str, bytes, bytes | None]], bound: int,
+           left: list[Left] | None = None) -> list[Placed]:
     """Every part of `inputs`, each a file's name, its bytes and the signature beside it, read whole, verified, held to
-    `not_before` and given its scope; refused, naming the file, at the first part that is not."""
+    `not_before` and given its scope. With `left` None, refused, naming the file, at the first part that is not, as
+    `tessr kb merge` refuses; else each file that cannot be read whole, and each part that is not verified or is
+    older than `not_before`, is added to `left` and left out, as the engine's import leaves it out."""
     out: list[Placed] = []
     for name, data, signature in inputs:
-        held = read_any(data, name, bound)
-        for piece, rename, same, where in _pieces(trust, name, held, signature):
-            team, key = vouched(trust, piece, name, isinstance(held, Merged), where)
+        try:
+            held = read_any(data, name, bound)
+            pieces = _pieces(trust, name, held, signature)
+        except TesseraError as refusal:
+            if left is None:
+                raise
+            left.append(Left(name, None, refusal))
+            continue
+        for piece, rename, same, where in pieces:
+            try:
+                team, key = vouched(trust, piece, name, isinstance(held, Merged), where)
+            except TesseraError as refusal:
+                if left is None:
+                    raise
+                left.append(Left(name, piece.scope, refusal))
+                continue
             out.append(Placed(name, where, piece, piece.manifest["stamp"]["scope"],
                               rename or piece.manifest["stamp"]["scope"], team, key, same))
     return out
@@ -164,7 +210,12 @@ def rename_key(part: Placed) -> str:
 
 def checked(trust: Trust, parts: list[Placed]) -> list[Placed]:
     """`parts` in the order of their scopes' bytes, refused `E-KB-MERGE` for two parts of one scope, two parts of one
-    identity not both marked `same_repository = true`, and a `home` naming no part's scope (ADR-38.2.2)."""
+    identity not both marked `same_repository = true`, a part of no scope beside another, which no scope could tell
+    apart, and a `home` naming no part's scope (ADR-38.2.2). One part of no scope passes: the import serves it as its
+    file alone, and `merge` refuses it."""
+    unnamed = [part for part in parts if part.scope is None]
+    if unnamed and len(parts) > 1:
+        raise _unscoped(unnamed[0])
     for at, one in enumerate(parts):
         for two in parts[at + 1:]:
             same_url = one.repository is not None and one.repository == two.repository
@@ -182,10 +233,11 @@ def checked(trust: Trust, parts: list[Placed]) -> list[Placed]:
                                      "exports of it", "parts of distinct identities, or both marked same_repository",
                                      f"{one.where} and {two.where}", "keep both on purpose with same_repository = true "
                                      "on each in the trust file, or merge one of them")
-    ordered = sorted(parts, key=lambda part: _by_bytes(part.scope))
+    ordered = sorted(parts, key=lambda part: _by_bytes(part.scope or ""))
     if trust.home is not None and trust.home not in {part.scope for part in parts}:
+        named = [part.scope for part in ordered if part.scope is not None]
         raise _merge_refused(sorted({part.file for part in parts}, key=_by_bytes), "the trust file's home names no "
-                             "part's scope", "a scope among " + ", ".join(part.scope for part in ordered),
+                             "part's scope", "a scope among " + ", ".join(named) if named else "a part's scope",
                              f"home {trust.home}", "set home to a part's scope, or remove it")
     return ordered
 
@@ -400,7 +452,7 @@ def built(trust: Trust, parts: list[Placed]) -> Built:
         "members": [{"name": name, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
                     for name, data in held.items()]}
     members = {MERGE: canonical(record), **held}
-    return Built(members, zipped(members), parts, lines_)
+    return Built(members, parts, lines_)
 
 
 def merge(trust: Trust, inputs: list[tuple[str, bytes, bytes | None]]) -> Built:
@@ -408,7 +460,42 @@ def merge(trust: Trust, inputs: list[tuple[str, bytes, bytes | None]]) -> Built:
     `tessr kb merge` and the engine's import run (ADR-38.2.1). Refused at the first input, part or Citation that
     cannot be merged, its location naming the files it refuses."""
     bound = trust.max_load_bytes if trust.max_load_bytes is not None else DEFAULT_MAX_LOAD_BYTES
-    return built(trust, checked(trust, placed(trust, inputs, bound)))
+    parts = checked(trust, placed(trust, inputs, bound))
+    if parts[0].scope is None:
+        raise _unscoped(parts[0])
+    return built(trust, parts)
+
+
+def _unscoped(part: Placed) -> MergeRefused:
+    """`E-KB-MERGE` for a part of no scope, which a merged file has no `parts/<scope>/` to place under, and which no
+    answer could tell from another part's (ADR-38.2.2)."""
+    return _merge_refused([part.file], "a part holds no scope, its repository declaring none, so a merged file has no "
+                          "place for it and no answer could tell its addresses from another part's",
+                          "a scope on every part of a merged file", part.where,
+                          f"name its scope in the trust file: {rename_key(part)} scope")
+
+
+def served(trust: Trust, inputs: list[tuple[str, bytes, bytes | None]]) -> tuple[Built | None, list[Left]]:
+    """The engine's import of `inputs` (ADR-38.2.1): the same merge as `merge`, which leaves out what it refuses rather
+    than refusing as a whole. A file or a part that cannot be read, verified or dated is left out; then the merge of
+    what is left, and on each `E-KB-MERGE` the files it names are left out and the rest merged again, until a merge
+    holds or no part is left (None); one part of no scope, served as its file alone, gets no merged members. What was
+    left out, in the order of the files' names' bytes, each with its refusal."""
+    bound = trust.max_load_bytes if trust.max_load_bytes is not None else DEFAULT_MAX_LOAD_BYTES
+    left: list[Left] = []
+    parts = placed(trust, inputs, bound, left)
+    done = None
+    while parts and done is None:
+        try:
+            ordered = checked(trust, parts)
+            done = built(trust, ordered) if ordered[0].scope is not None else Built({}, ordered, [])
+        except MergeRefused as refusal:
+            named = set(refusal.files)
+            left += [Left(name, None, refusal) for name in sorted({part.file for part in parts if part.file in named},
+                                                                   key=_by_bytes)]
+            parts = [part for part in parts if part.file not in named]
+    left.sort(key=lambda item: (_by_bytes(item.file), _by_bytes(item.part or "")))
+    return done, left
 
 
 # -- the command ---------------------------------------------------------------------------------------------------
@@ -419,11 +506,11 @@ def _inside(path: Path, folder: Path) -> bool:
     return os.path.commonpath([resolved, root]) == root
 
 
-def record_of(out: str, done: Built) -> dict[str, Any]:
+def record_of(out: str, done: Built, data: bytes) -> dict[str, Any]:
     counts = {verdict: 0 for verdict in VERDICTS}
     for line in done.bindings:
         counts[line["verdict"]] += 1
-    return {"file": out, "sha256": hashlib.sha256(done.data).hexdigest(), "identity": done.identity,
+    return {"file": out, "sha256": hashlib.sha256(data).hexdigest(), "identity": done.identity,
             "parts": [{"scope": part.scope, "identity": part.piece.identity, "commit": part.stamp["commit"],
                        "committed": part.stamp["committed"]} for part in done.parts],
             "bindings": counts}
@@ -481,8 +568,9 @@ def command(args: argparse.Namespace, folder: Path) -> int:
         raise refused("E-KB-EMPTY", folder.as_posix(), "the knowledge folder holds no knowledge base file to merge",
                       "one *.kb.zip file or more", "no *.kb.zip file", "place the files and their .sig in the folder")
     done = merge(trust, inputs)
-    write(out, done.data)
-    record = record_of(str(out), done)
+    data = zipped(done.members)
+    write(out, data)
+    record = record_of(str(out), done, data)
     sys.stdout.write(json.dumps(record, sort_keys=True, ensure_ascii=False) + "\n" if args.json
                      else record_text(record))
     return 0

@@ -38,6 +38,9 @@ UNDECLARED = "no registry here has the prefix "
 """What an unresolved span of a prefix no Registry declares is: named in the note alone, never in the notice."""
 UNRESOLVED_LEAD = "- not resolved here: "
 NAME = "name"
+AMBIGUOUS = "ambiguous"
+"""The class of a hint item over a merged knowledge base for a span several parts declare (ADR-38.2.4): its
+`candidates` stand in place of an address."""
 TITLE = "title"
 ADDRESS = "address"
 LABELLED = (NAME, TITLE, ADDRESS)
@@ -74,10 +77,12 @@ quotes, never by its number; the note names a retired one so too, `"<name>" (ret
 
 
 def shown_as(item: dict[str, Any]) -> str:
-    """How the note and the notice name an item: a global entry by its name in double quotes, any other by its
-    address."""
+    """How the note and the notice name an item: a global entry by its name in double quotes, an ambiguous span by its
+    candidates, any other by its address."""
     if item.get(GLOBAL):
         return f'"{item["title"]}"' if item.get("title") is not None else ""
+    if item.get("class") == AMBIGUOUS:
+        return f'{item["span"]}, one of {", ".join(item["candidates"])}'
     return item["address"]
 
 

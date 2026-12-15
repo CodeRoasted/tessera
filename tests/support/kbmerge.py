@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from support.kbimport import Key, key, manifest_of
-from support.kbrepos import (ADR_1_MOVED, ADR_2, CONFIG, KEPT, LIB, LIB_DECLARED, LINE, Sandbox, foreign,
+from support.kbrepos import (ADR_1_MOVED, ADR_2, CONFIG, KEPT, LEXICON, LIB, LIB_DECLARED, LINE, Sandbox, foreign,
                              lib_repository, variant, view_fixture)
 
 APP_VIEW = f'schema = 1\n[views.app]\ninclude = ["*"]\nopen = ["{LIB}"]\n'
@@ -25,9 +25,24 @@ ALL_VIEW = 'schema = 1\n[views.all]\ninclude = ["*"]\n'
 DEC_1 = "docs/dec/DEC-1.md"
 DEC_2 = "docs/dec/DEC-2.md"
 DEC_4 = "docs/dec/DEC-4.md"
-DEC_1_TEXT = "# DEC-1 — Shared rule\n\nIt stands beside DEC-2.\n"
+DEC_1_TEXT = "# DEC-1 — Shared rule\n\nIt stands beside DEC-2.\n\n## 1. Scope\n\nIt holds for every part.\n"
+"""`lib`'s `DEC-1`, with the section `DEC-1.1-scope` that `app-section` cites."""
 DEC_2_TEXT = "# DEC-2 — Other rule\n\nThe other rule holds for every part.\n"
 DEC_2_LATER = "# DEC-2 — Other rule\n\nThe other rule holds for most parts.\n"
+TEAM_GLOBAL = """
+[global]
+key = "lexicon"
+prefix = "WORD"
+title = "Names"
+files = ["docs/lexicon.md"]
+
+[global.rows]
+on = "table"
+column = "Name"
+aliases = "Aliases"
+"""
+"""`team`'s Global registry, declared as the view fixture's is, so both parts declare the key `lexicon`, the prefix
+`WORD` and the name `Ledger` (AC-578)."""
 CITES = f"the Ledger keeps the Vault.\nIt follows {foreign(LIB, 'DEC-1')} and {foreign(LIB, 'DEC-2')}.\n"
 """`ADR-1`'s line in the merge fixture: `lib`'s `DEC-9` taken out of the scoped fixture's, `DEC-2` cited in its place."""
 
@@ -35,10 +50,11 @@ CITES = f"the Ledger keeps the Vault.\nIt follows {foreign(LIB, 'DEC-1')} and {f
 @dataclass
 class MergeFixture:
     """The merge fixture's sandbox, its keys, its signed files by name (`merge_fixture`), each a `<name>.kb.zip` in `out`
-    beside its signature, and the commit each was exported at."""
+    beside its signature, the commit each was exported at, and `view`, the clone of the view fixture `app` exports."""
 
     box: Sandbox
     out: Path
+    view: Path
     keys: dict[str, Key] = field(default_factory=dict)
     files: dict[str, Path] = field(default_factory=dict)
     commits: dict[str, str] = field(default_factory=dict)
@@ -75,19 +91,23 @@ def merge_fixture(root: Path) -> MergeFixture:
 
     - `app`, the view fixture under `app`, citing `lib`'s `DEC-1` twice and `DEC-2` once; `app-chain`, a commit of it
       also citing `lib`'s retired `DEC-3`, whose successor is `DEC-4`; `app-broken`, a commit of it also citing
-      `lib`'s `DEC-99`, which `lib` never allocated, exported under `foreign_broken = "mark"`;
+      `lib`'s `DEC-99`, which `lib` never allocated, exported under `foreign_broken = "mark"`; `app-section`, a commit
+      of it also citing `lib`'s section `DEC-1.1-scope`;
     - `lib`, at the tip the view fixture fetched; `lib-withheld`, the same commit under a view excluding `DEC-1`;
     - `lib-later`, after a commit that rewrites one sentence of `DEC-2` and renames `DEC-4`, leaving `DEC-1` and
       `DEC-3` unchanged; `lib-other`, that commit under another view; `lib-cut`, under a view that redacts the
       Citation of `DEC-2` inside `DEC-1`; `lib-retired`, after `DEC-1` is retired, its text unchanged;
     - `twin`, a namesake made from `lib`'s files in a new history, of scope `lib`, signed by `lib-key`; `twin-url`,
       the same declaring the repository URL `lib`'s view declares;
-    - `team`, a third repository of scope `team`, signed by `app-key`."""
+    - `team`, a third repository of scope `team` whose `adr` holds `ADR-1` "Team decision" and whose Global registry
+      declares `Ledger`, as the view fixture's does, and declares no `JOB`, signed by `app-key`; `team-withheld`, a later
+      commit that mints `ADR-2` "Team record", under a view excluding `ADR-1`: a view shows a Registry only through a
+      node it shows, so `adr` stays declared; `team-no-adr`, `team`'s commit under a view excluding the Registry `adr`."""
     box = Sandbox(root / "sandbox")
-    made = MergeFixture(box, root / "files")
+    clone = view_fixture(box, "scoped")
+    made = MergeFixture(box, root / "files", clone)
     made.out.mkdir(parents=True)
     made.keys = {"app": key(root / "keys", "app-key"), "lib": key(root / "keys", "lib-key")}
-    clone = view_fixture(box, "scoped")
     remote = lib_repository(box)
     lib = box.root / "lib-clone"
     for title in ("Other rule", "Old rule", "New rule"):
@@ -111,7 +131,8 @@ def merge_fixture(root: Path) -> MergeFixture:
     box.push(clone)
     made.export(clone, "app", APP_VIEW, "app", "app")
     for name, cited, policy in (("app-chain", "DEC-3", APP_VIEW),
-                                ("app-broken", "DEC-99", APP_VIEW + 'foreign_broken = "mark"\n')):
+                                ("app-broken", "DEC-99", APP_VIEW + 'foreign_broken = "mark"\n'),
+                                ("app-section", "DEC-1.1-scope", APP_VIEW)):
         commit = variant(box, clone, name, {ADR_2: (KEPT[1], KEPT[1] + f"It also names {foreign(LIB, cited)}.\n")},
                          f"the view cites lib's {cited}")
         made.commits[name] = commit
@@ -145,8 +166,19 @@ def merge_fixture(root: Path) -> MergeFixture:
     made.export(lib, "lib-retired", LIB_VIEW, "all", "lib")
     team = box.initialised(box.bare("team.git"), "team-clone")
     box.tessr(team, "system", "identity")
+    box.write(team / CONFIG, (team / CONFIG).read_text("utf-8") + TEAM_GLOBAL)
+    box.write(team / "docs/lexicon.md", LEXICON)
+    box.commit_all(team, "team declares its names")
+    box.push(team)
+    box.tessr(team, "setup", "converge")
     box.tessr(team, "mint", "adr", "Team decision")
-    made.commits["team"] = box.commit_all(team, "team: a decision")
+    box.tessr(team, "mint", "lexicon", "Ledger")
+    made.commits["team"] = box.commit_all(team, "team: a decision and a name")
     box.push(team)
     made.export(team, "team", ALL_VIEW, "all", "app")
+    made.export(team, "team-no-adr", ALL_VIEW + 'exclude = ["adr"]\n', "all", "app")
+    box.tessr(team, "mint", "adr", "Team record")
+    made.commits["team-withheld"] = box.commit_all(team, "team: a second decision")
+    box.push(team)
+    made.export(team, "team-withheld", ALL_VIEW + 'exclude = ["ADR-1"]\n', "all", "app")
     return made

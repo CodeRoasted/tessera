@@ -500,4 +500,4 @@ def test_ac385_a_brief_offset_without_list_names_every_list(world):
     refused = refusal(world, repo, "/v1/brief", {"term": "DEC-1", "tree": "worktree", "offset": 1})
     assert (refused["code"], refused["next"]) == (
         "E-CLI-USAGE", "remove offset, or name the list it reads with list, one of coverage.case_variants, "
-        "coverage.equal_titles, cites, cited_by, outside_policy"), refused
+        "coverage.equal_titles, cites, cited_by, outside_policy, across.citers, across.bindings"), refused

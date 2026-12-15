@@ -1,0 +1,124 @@
+# KBG-3 — Serve a knowledge folder
+
+Outside a clone, Tessera's engine serves a knowledge folder: the Knowledge base files in it, merged when it starts, to
+any agent through the MCP door and to `tessr` on the command line. Nothing is fetched and nothing is written but the
+engine's own cache; the folder can be read-only.
+
+```sh
+tessr system mcp --kb kb
+```
+
+## 1. The folder
+
+The engine serves the folder `--kb` names, else the one `TESSR_KB_DIR` names, else `.tessera/kb/` in the working
+directory or above. It holds the files, each with its signature beside it, and the `trust.toml` you write (KBG-2,
+section 1). Inside a clone the engine serves the clone, never a folder: `--kb` there is refused `E-KB-IN-CLONE`. A
+repository that declares no Scope exports a file of no Scope: the engine serves it when it is the folder's one file, and
+`tessr kb merge` refuses it, as every part of a merged file needs a Scope.
+
+When it starts, the engine merges every `*.kb.zip` of the folder by the code `tessr kb merge` runs, and serves the
+result from memory: a merged file in the folder is read as its parts. What the merge refuses is left out and the rest
+merged again, until a merge holds:
+
+- a file that cannot be read whole, or whose member differs from its manifest or from `merge.json`, is left out whole;
+- a part no pinned key verifies, or older than `not_before`, is left out alone, the other parts of its file served;
+- two files the merge cannot serve together, two parts of one Scope or of one repository not marked
+  `same_repository`, are both left out;
+- a `home` whose part was left out serves nothing: a bare Address would otherwise go to another part.
+
+Every answer names what was left out in `knowledge_base.refused`, each item its `file`, its `part` when one part of
+a merged file was left out, and its `code`, so no answer looks whole when something is missing. `tessr status` lists
+each part served, then each refusal. A folder that serves no part refuses every question `E-KB-EMPTY`, naming each
+file with its code.
+
+The merge is cached under your cache directory, keyed by the engine's build, the trust file's bytes and each file's
+Digest, so a second start reads no zip. Deleting the cache changes no answer.
+
+## 2. One part, or several
+
+A folder that serves one part answers as that file served alone, with no Scope in its Addresses. Over two parts or
+more, every Address an answer returns is written with its part's Scope, `<scope>::<address>`, in `resolve`, `brief`,
+`cites`, `citers`, `list`, `find` and `hint`. A Citation keeps the form its part wrote it in. Cite the scoped Address
+a tool returned, never an Address as a text writes it.
+
+An argument names its part by Scope: `docs::ADR-12`, `docs::Ledger`, and for `list` and `find` `docs::adr`. A bare
+argument is resolved in the one part that declares it: the part that declares the Address's prefix or the registry
+key, or holds the name. Declared by several, it is refused `E-KB-AMBIGUOUS`, which names a scoped candidate for each,
+in the order of their Scopes:
+
+```text
+tessr: error[E-KB-AMBIGUOUS]: ADR-1: ADR-1 is an address of a prefix several parts of this knowledge base declare, so it names none of them alone
+  next: ask again with one of: app::ADR-1, team::ADR-1
+```
+
+The candidates follow what each part declares, never what it shows: a part that withholds `ADR-1` is still named, so
+the refusal tells no one what a part withholds. A Scope no part has is refused `E-KB-NO-PART`, naming the parts'
+Scopes.
+
+`home = "<scope>"` in the trust file gives a bare argument to that part whenever it declares it, and to that part
+alone: an Address it declares and does not hold is `E-KB-ABSENT`, never another part's. The answer lists in
+`across.also` the other parts that declare the argument, so the choice is visible.
+
+## 3. What other parts add: `across`
+
+An answer about a node of one part is the answer that part's file gives served alone, its Addresses scoped. What the
+other parts add stands apart, in `across`, so that plugging in or leaving out a part changes no count, order, page or
+score of another part's answer:
+
+- `across.citers`, in `brief` and `citers`: the Citations of other parts that the merge bound to this node,
+  `verified`, or `verified-identical` with both commits;
+- `across.bindings`, in `brief` and `cites`: each of this node's own Citations of another part, with its verdict at
+  the merge (KBG-2, section 3), its target by its Scope in this merge, and both commits;
+- `across.also`, in every answer that resolves an argument: the other parts that declare an argument the home part
+  answered.
+
+Each list of `across` is cut on its own by the answer's `max_results`, with its own truncation record,
+`across.truncated`; `brief` reads it further with `list` set to `across.citers` or `across.bindings` and an `offset`.
+
+## 4. Stamps and trees
+
+An answer about one part carries that part's commit as its `coordinate`. An answer about no single part, `kinds`,
+`hint` and `find` with no registry, carries the merge's content identity. `tree` accepts `default`, that part's
+commit, its content identity or the merge's; for an answer about no single part, `default` or the merge's identity
+alone. Another part's commit is refused `E-KB-TREE`.
+
+`knowledge_base` holds the `identity` of what is served: over one file, that file's own content identity, as `tessr kb
+verify` prints it; over several, the merge's, the one `tessr kb merge` prints of the same folder. It holds
+`merger_version`, `home`, the parts the answer read, each with its Scope, content identity, commit, date, fingerprint,
+publisher and `withholds`, and `refused`. Its `sha256` is the Digest of the one file the folder holds, and `null` when
+it holds several: no merged file exists then, only the merge's content identity. No answer states an age: each part's
+date says how old its knowledge is.
+
+Over several parts, `kinds` lists the parts first, each with its `exported_as` and `configuration`, then every part's
+registries, each with its Scope.
+
+## 5. The hint
+
+The hint reads the text in each part and scopes each item by its part. A bare Address whose prefix several parts
+declare, or a name several parts hold, gives one item of class `ambiguous`: its `span` and its `candidates`, with no
+address and no title, unless the home part declares it. The answer stays whole: no later call resolves an ambiguity.
+A part that does not declare an Address's prefix says nothing of it when another part does. A title or a near match
+stays one item per part. A span `<scope>::<address>` is read in its part, and one whose Scope no part has is named
+unresolved.
+
+## 6. Read-only
+
+Every writing command, `check` among them, is refused `E-KB-READONLY`: each part was judged at its export, and no
+repository is here. To change what is served, export again, replace the file in the folder and restart the engine.
+
+## 7. Refusals
+
+Each refusal exits 1 and ends with a `next:` line.
+
+### 7.1. `E-KB-AMBIGUOUS`
+
+A bare Address, registry key or name that several parts declare, with no `home` part declaring it. Ask again with one
+of the scoped candidates.
+
+### 7.2. `E-KB-NO-PART`
+
+A Scope no part of the folder has; the refusal names the parts' Scopes.
+
+### 7.3. `E-KB-EMPTY` and `E-KB-TREE`
+
+A folder that serves no part; a `tree` that names another part's commit, or any other tree.

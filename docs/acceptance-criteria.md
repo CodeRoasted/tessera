@@ -9007,7 +9007,8 @@ in `ADR-2` a line citing `ADR-1.2`, and `main` then removing that section:
 - `tessr fix --plan` on a working tree whose configuration tightens a key prints `; tightened by the working tree:
   <key>`, and no output holds `worktree tree`;
 - `POST /v1/brief` with `offset` and no `list` is refused `E-CLI-USAGE`, its `next:` naming `coverage.case_variants,
-  coverage.equal_titles, cites, cited_by, outside_policy`;
+  coverage.equal_titles, cites, cited_by, outside_policy, across.citers, across.bindings` (amended on 2026-12-14:
+  the two lists of `across`);
 - `tessr mint lexicon "Name" --alias "Other"` on a Global registry that declares no aliases column is refused
   `E-CLI-USAGE` at `--alias` with `[global.rows] declares no aliases column, so a name has no place for an alias` and
   `next: mint the name without --alias, or declare aliases under [global.rows]`; with an aliases column `Aliases`
@@ -13857,19 +13858,18 @@ engine's answer over a knowledge folder holding that file and the same trust fil
 
 ## AC-572 — A foreign citation resolves at the cited commit, or at another commit whose cited text and state are byte-equal, and is otherwise marked changed with both commits
 
-Built in part on 2026-12-14: `tessr kb merge`; each clause marked (decided, not built), an answer over
-the merged file, is not.
+Built on 2026-12-14: `tessr kb merge`, and the engine's answers over the merged parts.
 
 On the merge fixture:
 
 - `tessr kb merge` over a folder holding `app.kb.zip` and `lib.kb.zip`: `bindings.jsonl` holds one line per open
   foreign Citation of `app.kb.zip` its export verified,
   the two of `lib::DEC-1` and the one of `lib::DEC-2`, each `verdict` `verified`, `target` `lib`, `cited_commit` and
-  `target_commit` both `lib.kb.zip`'s commit; (decided, not built) over the merged file, `brief <scope>::ADR-1` lists those
+  `target_commit` both `lib.kb.zip`'s commit; over the merged file, `brief <scope>::ADR-1` lists those
   citations with their target in `lib`;
 - `tessr kb merge` over a folder holding `app.kb.zip` and `lib-later.kb.zip`: the two `lib::DEC-1` lines are `verified-identical`, naming
   `cited_commit` the tip the view fixture fetched and `target_commit` `lib-later.kb.zip`'s commit; the `lib::DEC-2`
-  line is `foreign-changed`, naming both commits, with `to` and `target` `null`, and (decided, not built) the brief of
+  line is `foreign-changed`, naming both commits, with `to` and `target` `null`, and the brief of
   `lib::DEC-2` lists no citer from the view fixture's part, while the brief of `<scope>::ADR-1` holds the Citation
   in `across.bindings` with its verdict and both commits, and its own `cites` item keeps the verdict its export
   gave (amended on 2026-12-14);
@@ -13884,18 +13884,17 @@ On the merge fixture:
 
 ## AC-573 — A foreign citation never binds a part of another identity, a part left out, a part that withholds it or cuts it, or two parts at once
 
-Built in part on 2026-12-14: `tessr kb merge`'s bindings; each clause marked (decided, not built), an
-answer over the merged file, is not.
+Built on 2026-12-14: `tessr kb merge`'s bindings, and the engine's answers over the merged parts.
 
 On the merge fixture, the answers over each merged file:
 
 - **a namesake**: `app` merged with `twin`, renamed `twin`: every line of `bindings.jsonl` is
-  `unverified`, `reason` `no-part`, `target` `null`, though `twin`'s `DEC-1` is byte for byte the cited text; (decided, not built) the
+  `unverified`, `reason` `no-part`, `target` `null`, though `twin`'s `DEC-1` is byte for byte the cited text; the
   brief of `twin::DEC-1` lists no citer from the view fixture's part in `across`;
-- **a part left out**: `app.kb.zip` merged with `team.kb.zip` alone: every line is `unverified`, `no-part`, and (decided, not built) the
+- **a part left out**: `app.kb.zip` merged with `team.kb.zip` alone: every line is `unverified`, `no-part`, and the
   `brief lib::DEC-1` is refused `E-KB-NO-PART`, naming the parts' scopes;
 - **withheld**: `lib` exported at the fetched tip under `include = ["dec"]`, `exclude = ["DEC-1"]`, merged with
-  `app.kb.zip`: the `lib::DEC-1` lines are `absent`; (decided, not built) the engine answers `brief lib::DEC-1` and `brief lib::DEC-99`
+  `app.kb.zip`: the `lib::DEC-1` lines are `absent`; the engine answers `brief lib::DEC-1` and `brief lib::DEC-99`
   with the same bytes but the argument, `E-KB-ABSENT`;
 - **cut**: `lib` exported after the later commit under a view that redacts a Citation inside `DEC-1`: the `lib::DEC-1`
   lines are `unverified`, `not-comparable`, never `foreign-changed`;
@@ -13905,7 +13904,7 @@ On the merge fixture, the answers over each merged file:
 
 ## AC-574 — Every answer about a part's node equals that part's file served alone, outside the stamp and what other parts add, and states each part's date, never an age
 
-Decided, not built: the merge of the second floor.
+Built on 2026-12-14: the engine's import of a merged folder.
 
 On `app.kb.zip` merged with `lib.kb.zip` (the merge fixture), and with `lib-later.kb.zip`:
 
@@ -13922,10 +13921,16 @@ On `app.kb.zip` merged with `lib.kb.zip` (the merge fixture), and with `lib-late
 - an answer about a node of `lib` carries `coordinate` `lib`'s commit; `hint` and `kinds` carry the merged
   file's content identity, and `brief lib::DEC-1` with `tree` set to it, to `lib`'s commit or to `default` answers
   the same bytes; any other `tree` is refused `E-KB-TREE`, the view fixture's commit included;
-- (amended on 2026-12-14; decided, not built) over a folder of `app.kb.zip` alone, no Address of any answer is
+- (amended on 2026-12-14) over a folder of `app.kb.zip` alone, no Address of any answer is
   scoped, every answer equals that file's served alone outside `knowledge_base`, `brief <scope>::ADR-1` answers as
   `brief ADR-1` does but for the argument, and `knowledge_base.sha256` is the file's own; over the folder of the
   merge fixture, `knowledge_base.sha256` is `null` and `identity` is the content identity `tessr kb merge` prints;
+- (added on 2026-12-15) over a folder of one file, scoped or not, `knowledge_base.identity` is that file's own content
+  identity, as `tessr kb verify` prints it; `lib.kb.zip` written again with its manifest's `stamp.scope` `null` and
+  marked `trusted`: beside `app.kb.zip` it is left out, `knowledge_base.refused` naming it `E-KB-MERGE`, and `app` is
+  served; `tessr kb merge` over a folder holding it alone exits 1, `E-KB-MERGE`, its `next:` `name its scope in the
+  trust file: [files."<file>"] scope`, and writes no file; an import of that folder serves it as its file alone, no
+  Address scoped, `identity` the SHA-256 of its `manifest.json`;
 - `knowledge_base` holds the parts the answer read, each with its `commit` and `committed`, `committed` equal to `git
   show -s --format=%cI <commit>` converted to UTC, and no other part; `kinds` lists both parts first;
 - the engine started over a folder holding the merged file, under two clocks a year apart answers `brief lib::DEC-1`, `kinds` and `hint`
@@ -13933,24 +13938,25 @@ On `app.kb.zip` merged with `lib.kb.zip` (the merge fixture), and with `lib-late
 
 ## AC-575 — An imported Knowledge base is read-only input: no merge or import writes into a repository, and a part changed inside a file is refused
 
-Built in part on 2026-12-14: `tessr kb merge`, `tessr kb verify` of a merged file and `tessr kb --help`;
-each clause marked (decided, not built) is not.
+Built on 2026-12-14: `tessr kb merge`, `tessr kb verify` of a merged file and `tessr kb --help`, and the engine's
+import of a merged folder.
 
 On `app.kb.zip` and `lib.kb.zip` (the merge fixture), with a clone of the view fixture as the working directory:
 
-- (decided, not built) after `tessr kb merge <folder> --out ../merged.kb.zip` over a folder holding the two files and their trust file, and
+- after `tessr kb merge <folder> --out ../merged.kb.zip` over a folder holding the two files and their trust file, and
   an engine session over that folder, from outside the clone, that calls every tool: every path under the clone,
   `.git` included, under the folder and under `$HOME` has the same bytes as before, outside the engine's directory
   under the user's cache directory; `git status --porcelain` prints nothing, and `git for-each-ref` prints the same
   lines; the one file added is `../merged.kb.zip`;
-- (decided, not built) over the folder, `tessr mint adr "x"`, `tessr check`, `tessr sync`, `tessr draft start`, `tessr fix`, `tessr
-  adopt` and `tessr setup converge` each exit 1, `E-KB-READONLY`, with the message "this engine serves an imported
+- over the folder, `tessr mint adr "x"`, `tessr check`, `tessr sync`, `tessr draft start`, `tessr fix`, `tessr
+  adopt docs` (a path given, as `adopt` takes one before anything runs; amended on 2026-12-14) and `tessr setup
+  converge` each exit 1, `E-KB-READONLY`, with the message "this engine serves an imported
   knowledge base, which is read-only, and no repository is here", and change no byte;
 - `tessr kb --help` lists `export`, `merge`, `verify`, `text` and `import`, and no other word;
 - with one byte of `parts/lib/text.md` changed and the merged zip rebuilt, `merge.json` unchanged, `tessr kb verify`
-  exits 1, `E-KB-MEMBER`, naming `parts/lib/text.md`; (decided, not built) an engine over a folder holding it and `team.kb.zip` serves
+  exits 1, `E-KB-MEMBER`, naming `parts/lib/text.md`; an engine over a folder holding it and `team.kb.zip` serves
   `team`'s part alone, and every answer's `knowledge_base.refused` names the merged file and `E-KB-MEMBER`;
-- (decided, not built) an engine restarted over the folder after the merged file is replaced answers every call with the new file's
+- an engine restarted over the folder after the merged file is replaced answers every call with the new file's
   content identity.
 
 
@@ -14018,7 +14024,7 @@ commit `Q`:
 
 ## AC-578 — Asked bare of a merged file, an id, a name or a registry key several parts declare is refused with its scoped candidates, in the same bytes whatever the parts withhold, unless a home scope is declared
 
-Decided, not built: the merge of the second floor.
+Built on 2026-12-14: the engine's import of a merged folder.
 
 On a merge of `app.kb.zip` (the merge fixture) with `team.kb.zip`, the file of a repository of scope `team` whose
 directory Registry `adr` holds `ADR-1` "Team decision", and whose Global registry declares `Ledger`, exported under
@@ -14026,7 +14032,10 @@ directory Registry `adr` holds `ADR-1` "Team decision", and whose Global registr
 
 - `brief ADR-1` and `brief ADR-2` are refused `E-KB-AMBIGUOUS`, each naming the candidates `<scope>::ADR-n` and
   `team::ADR-n`, in the order of scope bytes, with no title and no state, the two answers equal but for the argument;
-  `team` exported again under `exclude = ["ADR-1"]` gives `brief ADR-1` the same bytes;
+  `team` exported again, at a later commit that mints `ADR-2` "Team record", under `exclude = ["ADR-1"]`, gives
+  `brief ADR-1` the same bytes (amended on 2026-12-14: a view shows a Registry only through a node it shows);
+- `team` exported under `exclude = ["adr"]` declares no `ADR` prefix in its file, and `brief ADR-1` answers the view
+  fixture's, as it does with no `team` Registry `adr` (added on 2026-12-14);
 - `brief JOB-1` answers the view fixture's `JOB-1`, which `team` does not declare; `brief team::ADR-1` answers `team`'s;
 - `brief Ledger` is refused `E-KB-AMBIGUOUS`, naming both parts' `Ledger`; `brief Vault`, which `team` does not hold,
   answers the view fixture's; `list adr` is refused `E-KB-AMBIGUOUS`, and `list team::adr` lists `ADR-1` alone;
@@ -14039,7 +14048,7 @@ directory Registry `adr` holds `ADR-1` "Team decision", and whose Global registr
   answer about the view fixture's part names `team`;
 - merged with `home = "team"`: `brief ADR-1` answers `team`'s, with `across.also` naming `<scope>::ADR-1`; `brief ADR-2`
   is refused `E-KB-ABSENT`, never the view fixture's; `brief JOB-1` answers the view fixture's;
-- (amended on 2026-12-14; decided, not built) merged with `home = "team"` and `team`'s signature changed by one
+- (amended on 2026-12-14) merged with `home = "team"` and `team`'s signature changed by one
   byte: no part is served; `kinds` is refused `E-KB-EMPTY`, its `found` naming both files, each with its code, and
   `status`'s `refused` names both;
 - every Address in `cites`, `citers`, `across`, `hint` and `list` answers over the merged file is written
@@ -14077,7 +14086,7 @@ On the view fixture's file under `public.toml` with `dangling = "allow"`, and on
 
 ## AC-580 — An import checks the whole container and each size before it inflates, leaves out a part older than its trust file accepts, and find refuses a query over its work budget
 
-Built in part on 2026-12-14: `tessr kb verify`, `tessr kb merge` and the engine's import; each clause marked (decided, not built) is not.
+Built on 2026-12-14: `tessr kb verify`, `tessr kb merge` and the engine's import.
 
 On a file AC-327's export wrote:
 
@@ -14088,7 +14097,7 @@ On a file AC-327's export wrote:
   the declared bytes are inflated; `--max-load-bytes 1000`, and `max_load_bytes = 1000` in the trust file, refuse a
   member declared larger, naming it and the bound;
 - `not_before = "2026-03-02"` in the trust file leaves out a part whose `committed` is `2026-03-01T04:30:00Z`,
-  `E-KB-STALE`, naming both dates; (decided, not built) of a merged file with one part older than the date, that part is left out and the
+  `E-KB-STALE`, naming both dates; of a merged file with one part older than the date, that part is left out and the
   other served, `knowledge_base.refused` naming the part;
 - a query of `find` whose selected bytes times its pattern's expanded size pass the declared budget is refused
   `E-FIND-BUDGET` in the clone and over the import of the same tree, with the same bytes, its `next:` naming a
@@ -14097,8 +14106,8 @@ On a file AC-327's export wrote:
 
 ## AC-581 — Outside a clone the engine serves a knowledge folder: it imports and merges every file there when it starts, from a cache keyed by the files' digests, within its start budget
 
-Built in part on 2026-12-14: the knowledge folder and the engine's import of one file, proved on one file of the view
-fixture; with two files or more the engine serves none and names each `E-KB-MERGE`. Each clause marked (decided, not built) is not.
+Built in part on 2026-12-14: the knowledge folder and the engine's import of one file or several, merged; each clause
+marked (decided, not built) is not.
 
 On the merge fixture's `app.kb.zip` and `lib.kb.zip`, signed, and a `trust.toml` pinning `app-key` and `lib-key`:
 
@@ -14111,15 +14120,17 @@ On the merge fixture's `app.kb.zip` and `lib.kb.zip`, signed, and a `trust.toml`
 - **Never written.** The folder, made read-only, is served; no file is created, changed or deleted in it. The engine's
   `engine.json` and its cache stand under the user's cache directory, in `tessera/kb/<id>/`, `<id>` the first 16 hex
   digits of the SHA-256 of the folder's resolved path.
-- (decided, not built) **Imported at start, merged.** The engine's first answer serves both parts, merged as `tessr kb merge` merges them:
+- **Imported at start, merged.** The engine's first answer serves both parts, merged as `tessr kb merge` merges them:
   the served base's content identity equals that of the file `tessr kb merge` writes from the same folder. A third
   file, `lib-later.kb.zip`, added without a rename, is refused as a second part of `lib`'s identity: both `lib` files
   are left out, `app` is served, and every answer's `knowledge_base.refused` names the two files and `E-KB-MERGE`.
 - **The cache.** A second start with the folder unchanged reads no member of either zip; replacing `lib.kb.zip` by
   `lib-later.kb.zip` under the same name, or changing one byte of `trust.toml`, rebuilds it; deleting the cache
   directory changes no byte of any answer.
-- (decided, not built: measured on 2026-12-14 on a file of the stated size built from the view fixture, not on
-  Tessera's two halves, which no merge yet writes) **The budget.** On the desk, over a folder holding the merged file of Tessera's two halves (AC-576,
+- (decided, not built: measured on 2026-12-14 over two halves exported from copies of the public repository's
+  documents, each of 5 764 nodes, 20 110 citations and 4.7 MB of text, merged at the start: 1.01 s with no cache,
+  signed, 0.97 s trusted, 0.38 s from the cache, the median of 5 starts each; not on Tessera's two halves, which have
+  no fingerprint to export them under) **The budget.** On the desk, over a folder holding the merged file of Tessera's two halves (AC-576,
   step 2), the time from the engine's start to its first answer, outside the interpreter's start, is at most 2 s with
   no cache and at most 0.5 s from the cache, the median of 5 starts each; the door answers `initialize` and
   `tools/list` before the import ends.
@@ -14149,7 +14160,8 @@ Over the knowledge folder of AC-581, holding `app.kb.zip` and `lib.kb.zip`:
 
 ## AC-583 — A file is imported only when a key the knowledge folder's trust file pins verifies it, or the trust file marks it trusted, and the import tool adds one by hand under the same rule
 
-Built in part on 2026-12-14: trust and the import by hand, proved on one file of the view fixture and its key; each clause marked (decided, not built) is not.
+Built on 2026-12-14: trust and the import by hand, on one file of the view fixture and its key, and on the merge
+fixture's files.
 
 On the merge fixture's files and keys, in a knowledge folder:
 
@@ -14169,8 +14181,9 @@ On the merge fixture's files and keys, in a knowledge folder:
   a file's code; `tessr status` answers with `parts` `[]` and `refused` naming each file (amended on 2026-12-14);
 - `tessr kb import <path>/lib-later.kb.zip`, signed by `lib-key`, and the door's `import` tool with the same path,
   each answer the part added and that it lasts until the engine stops, and write no file of the folder; the part is
-  then served as if it stood in the folder, refused as a second part of `lib`'s identity unless (decided, not built) the trust file marks
-  both files `same_repository = true`; after `tessr system engine stop` and a new start, it is not served;
+  then served as if it stood in the folder, refused as a second part of `lib`'s identity unless the trust file marks
+  both files `same_repository = true` and renames `lib-later.kb.zip`'s part (`[files."lib-later.kb.zip"] scope =
+  "later"`), the part then served as `later` beside `lib` (amended on 2026-12-14); after `tessr system engine stop` and a new start, it is not served;
 - the same file imported by hand, unsigned, is refused `E-KB-SIGNATURE` even when `[files."lib-later.kb.zip"]
   trusted = true` names it, since `trusted` marks files of the folder alone;
 - `ssh-keygen -Y verify -n tessera-kb` verifies each signature the fixture holds, and the engine accepts exactly the

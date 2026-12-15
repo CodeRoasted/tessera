@@ -230,8 +230,8 @@ def test_a_folder_that_holds_no_file_is_refused_as_empty_and_its_status_answers(
 
 def test_the_hint_reads_the_parts_commit_alone_and_refuses_any_other_tree(folder, tmp_path):
     over = service(folder, tmp_path / "cache")
-    commit = over.graph().stamp["commit"]
-    for label in ("default", commit, over.graph().part.identity):
+    commit = over.kinds()["knowledge_base"]["parts"][0]["commit"]
+    for label in ("default", commit, over.kinds()["knowledge_base"]["parts"][0]["identity"]):
         answer = over.hint("what is ADR-1?", label)
         assert answer["coordinate"] == {"tree": "commit", "commit": commit} and answer["fetched"] is None, answer
     with pytest.raises(TesseraError) as caught:

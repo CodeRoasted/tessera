@@ -13,7 +13,8 @@ of its own over a knowledge folder that holds no git and no clone (ADR-38, the c
 - AC-575 and AC-580: a merged file whose part member changed, and a container that is not exactly its members, are
   refused by `tessr kb verify` and by the merge, which then writes nothing.
 
-What a merged file answers through the engine (AC-574, AC-578 and the serving clauses of the others) is not built."""
+What a merged file answers through the engine (AC-574, AC-578 and the serving clauses of the others) is proved in
+tests/engine/test_kbservice_merged.py."""
 
 from __future__ import annotations
 
@@ -629,10 +630,10 @@ def test_the_merged_readme_names_the_home_scope_when_the_trust_file_sets_one(fx,
     assert run.merge["home"] == "lib"
 
 
-def test_the_engines_import_leaves_a_merged_file_out_e_kb_merge_and_serves_the_file_beside_it(fx, tmp_path):
-    """Serving a merge is not built (ADR-38.2.4 to 2.6): the engine's import, which reads one repository's file, names a
-    merged file `E-KB-MERGE` in `knowledge_base.refused` and serves the part beside it, never one of the merged
-    file's parts as if it were the folder's."""
+def test_the_engines_import_serves_a_merged_file_as_its_parts_beside_the_file_next_to_it(fx, tmp_path):
+    """A merge of merged files is the merge of their parts (ADR-38.2.1): the engine's import, which runs this merge,
+    serves the merged file's two parts beside the third file's, and its content identity is the one `tessr kb merge`
+    prints of the same folder."""
     from tessr.engine.kbservice import KnowledgeService
 
     run = merge(fx, tmp_path / "made", ("app", "lib")).ok()
@@ -641,8 +642,11 @@ def test_the_engines_import_leaves_a_merged_file_out_e_kb_merge_and_serves_the_f
     service = KnowledgeService(folder, {"XDG_CACHE_HOME": str(tmp_path / "cache"), "HOME": str(tmp_path / "cache")})
     service.load()
     served = service.knowledge_base()
-    assert served["refused"] == [{"file": "merged.kb.zip", "code": "E-KB-MERGE"}], served
-    assert [part["scope"] for part in served["parts"]] == ["team"], served
+    assert served["refused"] == [], served
+    assert [part["scope"] for part in served["parts"]] == ["lib", SCOPE, "team"], served
+    again = Run(cli(fx.box, tmp_path, "kb", "merge", str(folder), "--out", str(tmp_path / "again.kb.zip"), "--json"),
+                tmp_path / "again.kb.zip").ok()
+    assert served["identity"] == json.loads(again.done.stdout)["identity"], served
 
 
 def test_ac572_a_sections_digest_reads_its_bytes_inside_its_roots_text_and_a_global_nodes_its_names():

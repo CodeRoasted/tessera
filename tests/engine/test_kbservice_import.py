@@ -5,7 +5,7 @@ and the command line, each as its own process, over folders that hold no git and
   file whose bytes or manifest were swapped, and a file of a team the folder does not trust, are left out and named
   with their code in every answer's `knowledge_base.refused` (AC-583).
 - One file left out changes no byte about the file served, outside `knowledge_base` (ADR-38.2.5).
-- Two admitted files are not merged by this build: none is served, and each is named `E-KB-MERGE`.
+- Two admitted files of one scope cannot be merged: none is served, and each is named `E-KB-MERGE`.
 - Every row that writes, and `check`, is refused `E-KB-READONLY` (AC-582).
 - What the file does not hold is `E-KB-ABSENT`, the same bytes whether the view withholds it or its repository never
   allocated it (AC-332).
@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 from dataclasses import dataclass
@@ -146,8 +147,11 @@ def test_a_file_of_a_team_the_folder_does_not_trust_is_refused(world, case):
     folder = world.folder(f"untrusted-{case}", [world.whole], trust)
     answer, = world.ask(folder, RESOLVE)
     assert code_of(answer) == "E-KB-EMPTY" and "all.kb.zip (E-KB-SIGNATURE)" in answer.value, answer.value
-    assert (f"tessr kb verify {folder.as_posix()}/all.kb.zip --trust {folder.as_posix()}/trust.toml" in answer.value), (
-        answer.value)
+    shown = f"tessr kb merge {folder.as_posix()} --out {folder.parent.as_posix()}/merged.kb.zip"
+    assert f"\n  next: {shown}" in answer.value, answer.value
+    again = kbimport.cli(world.box, folder.parent, *shlex.split(shown)[1:])
+    assert again.returncode == 1 and "error[E-KB-SIGNATURE]" in again.stderr, (again.returncode, again.stderr)
+    assert not (folder.parent / "merged.kb.zip").exists(), "the next line's merge wrote a file"
     status = world.status(folder)
     assert status["mode"] == "knowledge-base" and status["parts"] == [], status
     assert status["refused"] == [{"file": "all.kb.zip", "code": "E-KB-SIGNATURE"}], status
@@ -182,7 +186,7 @@ def test_a_part_left_out_is_named_refused_and_changes_no_byte_about_the_part_ser
         assert less[0] == less[1], f"{tool} {arguments} differs about the part served when another is left out"
 
 
-def test_two_admitted_files_are_not_merged_none_is_served_and_each_is_named(world):
+def test_two_admitted_files_of_one_scope_are_not_merged_none_is_served_and_each_is_named(world):
     folder = world.folder("two", [world.whole, world.view], world.trusting())
     answers = world.ask(folder, *CALLS)
     assert [code_of(answer) for answer in answers] == ["E-KB-EMPTY"] * len(CALLS), [a.value for a in answers]
