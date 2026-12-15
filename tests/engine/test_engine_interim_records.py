@@ -29,6 +29,7 @@ from pathlib import Path
 
 import pytest
 
+import support.world
 from support.interjecting import Interjecting
 from support.serving import local_clone, run_engine, stop_engine
 from support.world import SRC, WAIT_SECONDS, clone_of, path_first, write_sitecustomize
@@ -370,11 +371,12 @@ def test_ac587_a_cold_draft_stop_whose_new_records_are_held_tells_its_client_and
         behind.start()
         stopped = world.tessr(clone, "draft", "stop", "--json", env=environment)
         took = time.monotonic() - sent
-        behind.join()
+        behind.join(timeout=BOUND + support.world.COMMAND_SECONDS)
     finally:
         proxy.close()
     assert stopped.code == 0 and "E-ENGINE-LOST" not in stopped.out + stopped.err, (
         f"after {took:.1f} s: exit {stopped.code}\n{stopped.out}{stopped.err}")
+    assert not behind.is_alive(), "the mint sent behind the draft stop had not ended once the draft stop had"
     assert "result" in mint, f"the draft stop sent no interim answer within {BOUND:g} s: no mint was sent behind it"
     minted = mint["result"]
     assert minted.code == 0 and "E-ENGINE-LOST" not in minted.out + minted.err, (
