@@ -1,0 +1,6 @@
+{
+  "name": "tessera",
+  "description": "Tessera's MCP door for sessions that have no tessr installed, such as cloud sessions",
+  "owner": {"name": "Tessera"},
+  "plugins": [{"name": "tessera", "source": "./.claude/plugins/tessera-cloud"}]
+}
