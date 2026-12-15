@@ -106,7 +106,7 @@ if "tessr.engine.engine" in _held_sys.orig_argv and _held_os.environ.get("{HELD}
 
     def _held_tell(pulse, event, at):
         with _held_lock:
-            with open(_held_os.environ["{HELD}TOLD"], "a") as told:
+            with open(_held_os.environ["{HELD}TOLD"], "a", encoding="utf-8") as told:
                 told.write(f"{{pulse._held_number}} {{pulse._held_path}} {{event}} {{at!r}}\\n")
 
     def _held_pulse(self, send):
@@ -293,7 +293,8 @@ def held(world, clone: Path, name: str, hold: float = 0.0, stall: float = 0.0, r
 
 def held_records(marks: Path) -> list[float]:
     """The engine's instant of each new record held, in the order they were written (`record-<n>`)."""
-    return [float((marks / f"record-{n}").read_text()) for n in range(1, len(list(marks.glob("record-*"))) + 1)]
+    return [float((marks / f"record-{n}").read_text(encoding="utf-8"))
+            for n in range(1, len(list(marks.glob("record-*"))) + 1)]
 
 
 @dataclass
