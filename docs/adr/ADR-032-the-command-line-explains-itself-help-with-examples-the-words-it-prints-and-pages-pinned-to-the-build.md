@@ -261,6 +261,16 @@ Everything `tessr` prints to explain itself is in the installed package (RUL-169
     `git+https://github.com/CodeRoasted/tessera@main`. `==` on a development release installs it with no pre-release
     flag (PEP 440; measured with uv 0.13.16 and pip 24.0 on 2026-12-16: an index holding only `tessr-0.1.0.dev1`
     installs it under `tessr==0.1.0.dev1`, and under a bare `tessr`).
+  - *Amended* on 2026-12-16 (decided, not built; AC-291): **the local plugin states the version without its local
+    segment too.** The manifest `tessr setup agents` writes, `.claude/plugins/tessera/.claude-plugin/plugin.json`
+    and its copy committed in Tessera's source repository, states the product's version with `+` and what follows
+    dropped: the release commit's copy states `V`, and its child, stating `V+unreleased`, leaves it unchanged, so the
+    child still changes `pyproject.toml` alone and the release workflow is unchanged. `pyproject.toml` stays the one
+    source; the manifest's version is derived from it. Not chosen: the child also writing the manifest's version, which
+    would widen what the release workflow admits in the child to a second file; nor a manifest with no version, which
+    `claude plugin validate --strict` refuses (Claude Code 2.1.345: "No version specified"). What breaks if this is
+    wrong: between two releases the local plugin names the last release while `tessr --version` names
+    `V+unreleased`, and a reader of the manifest alone learns only which release the code came after.
   - **The gate** on the default branch refuses a commit that states a version with no local segment unless the tag
     `v<version>` marks that commit, and names the version to state, `<B>+unreleased` (AC-402).
 - **What breaks if this is wrong:** a page at `main` shows the examples of another commit. An older binary then reads
