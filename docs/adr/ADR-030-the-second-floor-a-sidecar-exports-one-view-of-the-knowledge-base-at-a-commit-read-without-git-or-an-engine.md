@@ -390,9 +390,8 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     for a merge (ADR-38); a reader refuses a first member it does not read, `E-KB-FORMAT`.
     **A file from a newer Tessera is served and said to be newer.** Given a file whose `tessera_version` is newer than
     its own, and whose `requires` it understands, the engine imports it: every answer about its part holds
-    `"newer_tessera": true` in `knowledge_base`, and the door's instructions carry one sentence, "Part of this
-    knowledge base was built by a newer Tessera than this one: an answer may differ from its repository's where
-    Tessera changed since." Refusing would make every Tessera release a flag day for every consumer; serving with no
+    `"newer_tessera": true` in `knowledge_base`, and the door's instructions say what a part whose `newer_tessera` is
+    true means (amended on 2026-12-16, section 2.6). Refusing would make every Tessera release a flag day for every consumer; serving with no
     word would present an untested pair as tested.
     Once a file is published, a reader and a merge read a stated range of formats, and each raise of the format ships
     with a file-to-file upgrade where the new field can be derived from the old file, or a statement that it cannot.
@@ -685,6 +684,32 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     that names the parts and, when any part's `withholds` is `true`, the sentence: "This knowledge base is a view: it
     answers only what its owner chose to show, so a list may be shorter than in its repository, and what it does not
     show is answered as what it does not hold."
+  - *Amended* on 2026-12-16 (built on 2026-12-16, AC-337, AC-570, AC-581): **the instructions over an import are one
+    fixed text, and the handshake never waits for the import.** The door answers `initialize`, `server/discover` and
+    `tools/list` at once, as the start budget says (section 2.7): the admission reads the trust file alone, for its
+    `[mcp]` bounds, and a trust file that cannot be read refuses it `E-KB-TRUST`, as it refuses the import. A tool
+    call waits for the import. The instructions name no part. Over an import they gain one paragraph, the same
+    bytes for every folder: "This door serves an imported knowledge base, not a clone: every answer's knowledge_base
+    names the parts it read, each with its scope, its commit and the commit's date. Paths and line ranges name files
+    of the repository it was exported from, which are not here: read the text brief returns. It is read-only: check
+    and every writing command are refused. A part whose withholds is true is a view: it answers only what its owner
+    chose to show, so a list may be shorter than in its repository, and what it does not show is answered as what it
+    does not hold. Where knowledge_base names several parts, cite the scoped address a tool returned, never an
+    address as the text writes it. A part whose newer_tessera is true was built by a newer Tessera than this one: an
+    answer from it may differ from its repository's where Tessera changed since." It replaces the paragraph naming
+    the parts and the three sentences that a part's stamp added (section 2.3, ADR-38.2.4, ADR-38.2.5), each now
+    stated as a condition on the stamp every answer carries.
+    - **Why.** An MCP client gives a server's handshake a short wait: Claude Code gives a plugin's server 0 to 2 s
+      before the session's first turn. A handshake that waits for the import, 0.88 s with no cache over the merged
+      file of Tessera's two repositories (7 440 nodes, 2026-12-15) and longer over a larger one, misses that wait,
+      and the tools never reach the model. Instructions built from the import cannot be written before it ends.
+    - **Not chosen: naming the parts when the import has already ended.** The instructions would differ between two
+      sessions on one folder by how fast the import ran, and a test of them would race it. **Nor waiting within the
+      budget**: the budget is the engine's, measured on one desk, and the client's wait is shorter than it.
+    - **What breaks if this is wrong.** A cold agent learns which parts it reads from its first answer, not from the
+      instructions: one call later. A client that never calls a tool and acts on the instructions alone learns no
+      commit or date. With the parts named at the handshake, a large knowledge base, or a slow machine, loses the
+      door's tools for the whole session.
 - **Every answer over an import is stamped with its parts.** It carries `knowledge_base` as the merge's record states
   it (ADR-38, section 2.5): the parts it read, each with its scope, its content identity, its commit, the
   commit's date, its fingerprint, its publisher and its `withholds`. A folder of one file is served as a merge of one

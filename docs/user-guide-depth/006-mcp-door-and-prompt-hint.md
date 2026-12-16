@@ -720,5 +720,6 @@ cache directory, in `tessera/kb/`.
 - A folder that holds no `trust.toml` is refused `E-KB-TRUST` at that file's path, and nothing is served.
 - A folder that serves no part, because it holds no file or every file was refused, is refused `E-KB-EMPTY`, which
   names each refused file with its code. `tessr status` still answers, and lists them.
-- The instructions name each part with its commit and date. Over a file whose view withholds something, they say that
-  the knowledge base is a view.
+- The instructions are one fixed text over every knowledge folder: they say that every answer's `knowledge_base`
+  names the parts it read, and what a part's `withholds` and `newer_tessera` mean. The door answers `initialize`,
+  `server/discover` and `tools/list` at once, while the engine imports the folder; a tool call waits for the import.

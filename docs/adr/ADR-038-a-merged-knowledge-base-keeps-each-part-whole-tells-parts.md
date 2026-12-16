@@ -221,8 +221,8 @@ it keeps its export's verdict.
   target by its scope in this merge. **Scopes appear where two parts or more are served.** With one part served,
   an answer is the one its file gives served alone (ADR-30.2.6), with no scope, so that an import of one
   repository answers as its clone does; a scoped argument is accepted either way.
-  Over two parts or more, the instructions the door writes over an import add one sentence: "In a knowledge base of
-  several repositories, cite the scoped address a tool returned, never an address as the text writes it." The
+  The instructions the door writes over an import say: "Where knowledge_base names several parts, cite the scoped
+  address a tool returned, never an address as the text writes it." (amended on 2026-12-16, ADR-30.2.6). The
   pointer-first sentence already says to cite only what a tool returned; over a merged file it carries the scope.
 - **`hint` over a merged file** names each item's part by its scope. A bare Address of a prefix several parts declare,
   with no home, gives one item of class `ambiguous`: its span and its candidates, with no title.
@@ -287,8 +287,8 @@ it keeps its export's verdict.
     date, fingerprint, publisher, `withholds` and `configuration`, then `registries`, each row with its `scope`, in
     the parts' order. `find` with no registry plans over every part's registries in that order, each with its scope,
     and a bare registry key several parts declare is refused `E-KB-AMBIGUOUS`.
-- **`withholds`** is the read parts' in an answer, and the instructions carry ADR-30.2.6's sentence when any part's is
-  `true`.
+- **`withholds`** is the read parts' in an answer, and the instructions say what a part whose `withholds` is `true`
+  means (amended on 2026-12-16, ADR-30.2.6).
 - **The import still judges nothing.** Every binding is the merge's. The engine reads each part through the seam of
   ADR-30.2.6 as it reads one file.
 - **What breaks if this is wrong.** A second part plugged in reorders a first part's `find` hits, pushes its citers past

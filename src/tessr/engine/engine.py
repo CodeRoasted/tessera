@@ -1628,13 +1628,15 @@ def serve(worktree: Path, ready: int | None = None, serving: Callable[[], None] 
 
 def serve_knowledge(folder: Path, ready: int | None = None, serving: Callable[[], None] | None = None) -> int:
     """The engine of the knowledge folder at `folder` (ADR-30.2.7), served as a clone's is (`serve`): its lock and its
-    `engine.json` in the folder's cache directory, the folder itself never written. The import starts once the lock is
-    held, beside the first requests (`KnowledgeService.start`)."""
+    `engine.json` in the folder's cache directory, the folder itself never written. The import starts once the engine
+    has told its client it is ready, beside the first requests (`KnowledgeService.start`): started before, it would
+    hold the interpreter while the engine binds and writes its endpoint, and the door's handshake, which waits for
+    nothing of the import (ADR-30.2.6), would wait for that."""
     settings = _settings()
     if settings is None:
         return 1
     service = KnowledgeService(folder)
-    return _serve(service, settings, "knowledge folder", service.start, ready, serving)
+    return _serve(service, settings, "knowledge folder", lambda: None, ready, serving, service.start)
 
 
 def _settings() -> Settings | None:
@@ -1648,9 +1650,10 @@ def _settings() -> Settings | None:
 
 
 def _serve(service: Service | KnowledgeService, settings: Settings, serves: str, prepared: Callable[[], None],
-           ready: int | None, serving: Callable[[], None] | None) -> int:
-    """What `serve` says, for `service`: `serves` names what a second engine is told is already served, and `prepared`
-    runs once the lock is held, before the engine is built."""
+           ready: int | None, serving: Callable[[], None] | None, begun: Callable[[], None] = lambda: None) -> int:
+    """What `serve` says, for `service`: `serves` names what a second engine is told is already served, `prepared`
+    runs once the lock is held, before the engine is built, and `begun` once the engine has told its client it is
+    ready, before it serves its first request."""
     retry_seconds = settings.retry_seconds
     runtime = service.runtime
     lock_fd = open_lock(runtime.lock_path)
@@ -1680,6 +1683,7 @@ def _serve(service: Service | KnowledgeService, settings: Settings, serves: str,
         engine.start()
         if ready is not None:
             _tell_ready(ready)
+        begun()
         server.serve_forever()
         server.server_close()
         engine.end()
