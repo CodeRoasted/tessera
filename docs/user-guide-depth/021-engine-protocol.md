@@ -924,7 +924,7 @@ verdict is `exit`.
 |---|---|
 | `"files"` | the request asked for it: the number of files the findings are located in |
 | `"sync": {"count"}` | `--tree staged` prints the sync notice |
-| `"branch"` and `"unfollowed": [{"id", "path"}]` | `check` prints a move notice (UG-9.2): the branch `HEAD` names, and the notice's entries in the order of their Registry's prefix then number |
+| `"branch"` and `"unfollowed": [{"id", "path"}]` | `check` prints a move notice (UG-9.2): the branch `HEAD` names, and the notice's entries in the order of their Registry's prefix then number; then one `{"address", "location", "kind", "line"}` per Citation the branch's landing breaks, the line `sync` writes for it (UGD-8.3.4), in the order of the Address, then of the location |
 | `"drafts": {"branch", "count", "acts"}` | `--tree staged` on a branch other than the default prints the draft notice (UGD-7.1); `acts` is the drafted acts it counts (UGD-3) |
 | `"ignored"` beside `errors`, and `"ignore_list"` (`"tree"` or `"intersection"`) | the Judged tree or the Default branch holds `.tessera/ignore.toml` (UGD-7.3) |
 | `"held_shapes"` | a staged tree's shape notice prints (UGD-7.1) |
@@ -989,7 +989,8 @@ before it.
 ### 19.1. An applied sync
 
 The answer is `{"mappings": [{"provisional", "adopt", "id", "number", "path", "rewritten", "links", "days"}], "stale":
-[{"path", "line", "column", "from", "to"}], "relinks": [{"id", "path"}], "moves", "removed", "acts": [{"registry",
+[{"path", "line", "column", "from", "to"}], "relinks": [{"id", "path"}], "landing": [{"address", "location", "kind",
+"line"}], "moves", "removed", "acts": [{"registry",
 "line"}], "refused", "deleted_lines": [{"id", "path"} | {"line"}], "next", "fetch", "configuration"}`.
 
 | Field | Holds |
@@ -997,6 +998,7 @@ The answer is `{"mappings": [{"provisional", "adopt", "id", "number", "path", "r
 | `"mappings"` | each draft (`"adopt"` null) and each `adopt` line (`"provisional"` null) granted, registries in key order, each in grant order, with the files whose citations it rewrote and the links it rewrote |
 | `"stale"` | each stale Citation rewritten, after the mappings |
 | `"relinks"` | the `relink` lines sync writes on a branch (UGD-9) |
+| `"landing"` | the `confirm` and `section` lines sync writes on a branch for its landing, one per Citation that needs one, `"location"` its citing line and `"kind"` `confirm` or `section` (UGD-8.3.4) |
 | `"moves"` | `[{"id", "from", "to"}]`, the moves and the `relink` lines of the Default branch it records |
 | `"acts"` | the drafted acts of the Default branch it recorded, in order (UGD-3) |
 | `"refused"` | the findings that kept a Registry's acts unrecorded, as the plan's |
@@ -1008,7 +1010,7 @@ The answer is `{"mappings": [{"provisional", "adopt", "id", "number", "path", "r
 ### 19.2. A planned sync
 
 With `"plan": true`, nothing is written. The answer lists every write of the apply: `{"grants": [{"draft" | "adopt",
-"id", "path"}], "gaps": [{"registry", "prefix", "from", "to"}], "relinks", "acts", "refused", "moves", "removed",
+"id", "path"}], "gaps": [{"registry", "prefix", "from", "to"}], "relinks", "landing", "acts", "refused", "moves", "removed",
 "deleted_lines", "rewrites", "days": [{"draft", "name", "day", "path", "line"}], "links", "stale", "heads", "above":
 [{"registry", "path", "count"}], "claim", "digest", "fetch", "configuration"}`.
 

@@ -7,10 +7,12 @@ so both citations are refused `E-CITE-IDENTITY`. `NOTE` is a prefix this reposit
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
 
+from support.identity import SPEC_DOC, commit, fixture
 from support.world import local_repo_with, write_lf
 from tessr.registries import moves as movesfile
 
@@ -316,3 +318,35 @@ def test_adr62_a_line_read_through_the_map_keeps_every_field_after_its_addresses
     assert (six.source_body, five.source_body) == (OLD_BODY, None), read.sections
     assert (six.covers("NOTE-1.old", "Old", OLD_BODY), six.covers("NOTE-1.old", "Old", "0" * 40)) == (True, False), \
         "read through the map, the six-field line still covers only its body"
+
+
+def test_ac57_the_validation_of_a_draft_writes_the_line_its_landing_needs(world):
+    """A drafting branch renames SPEC-1.4.1 in place, then edits its body to cite a Provisional id it minted: the
+    validation of the draft grants the id, rewrites it in that body and appends the one `confirm` line whose `<body>`
+    is the section's on `main`; the merge commit of the validated branch on `main` then passes, with no `fix confirm`
+    run anywhere (ADR-6.2, a branch writes the lines its landing needs)."""
+    repo = fixture(world)
+    world.git(repo, "checkout", "-q", "-b", "drafting")
+    assert world.tessr(repo, "draft", "start").code == 0
+    world.commit_all(repo, "draft every act")
+    renamed = SPEC_DOC.replace("### 4.1 Registry form", "### 4.1 Register form")
+    commit(world, repo, {"docs/spec/SPEC-1.md": renamed}, "rename 4.1 in place")
+    minted = world.tessr(repo, "mint", "dec", "A choice")
+    draft = re.search(r"DEC-draft-[0-9a-f]+-1", minted.out)
+    assert minted.code == 0 and draft is not None, minted.out + minted.err
+    commit(world, repo, {"docs/spec/SPEC-1.md": renamed.replace("It has two lines.",
+                                                                f"It has two lines, as {draft.group(0)} says.")},
+           "edit 4.1, citing the draft")
+    planned = world.tessr(repo, "draft", "stop", "--plan")
+    digest = re.search(r"tessr draft stop --digest ([0-9a-f]+)", planned.out)
+    assert planned.code == 0 and digest is not None, planned.out + planned.err
+    validated = world.tessr(repo, "draft", "stop", "--digest", digest.group(1))
+    assert validated.code == 0, validated.out + validated.err
+    assert "It has two lines, as DEC-4 says." in (repo / "docs/spec/SPEC-1.md").read_text("utf-8")
+    lines = [line for line in (repo / movesfile.MOVES_FILE).read_text("utf-8").splitlines() if line]
+    assert len(lines) == 1 and lines[0].startswith("confirm\tSPEC-1.4.1\tRegistry form\tRegister form\t"), lines
+    world.commit_all(repo, "validate the draft")
+    world.git(repo, "checkout", "-q", "main")
+    world.git(repo, "merge", "-q", "--no-ff", "-m", "merge drafting", "drafting")
+    landed = world.tessr(repo, "check", "--tree", "HEAD")
+    assert landed.code == 0, landed.err

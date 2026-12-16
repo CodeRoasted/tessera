@@ -368,10 +368,16 @@ def test_ac56_one_line_slot_and_swap_and_same_commit_citation(world):
     assert errors(result) == [("E-CITE-IDENTITY", "docs/plan.md:3:5")], result.err
 
 
+@pytest.mark.parametrize("shape", ["one-step", "edit-then-rename"])
 @pytest.mark.parametrize("landing", ["squash", "rebase"])
-def test_ac57_confirmation_outlives_history_rewrites(world, landing):
+def test_ac57_confirmation_outlives_history_rewrites(world, landing, shape):
+    """A confirmation made once on the branch covers its landing, by a squash or a rebase, whether the branch retitles
+    the section in one commit or edits its body first and retitles it in the next (ADR-6.2, a branch writes the lines
+    its landing needs)."""
     repo = fixture(world)
     world.git(repo, "checkout", "-q", "-b", "feature")
+    if shape == "edit-then-rename":
+        commit(world, repo, {"docs/spec/SPEC-1.md": edited(SPEC_DOC, "and a clause")}, "edit 4.1")
     commit(world, repo, {"docs/spec/SPEC-1.md": RETITLED}, "re-point 4.1")
     assert world.tessr(repo, "fix", "confirm", "SPEC-1.4.1").code == 0
     world.git(repo, "add", "-A")
@@ -388,6 +394,131 @@ def test_ac57_confirmation_outlives_history_rewrites(world, landing):
         world.git(repo, "merge", "-q", "--no-ff", "-m", "merge feature", "feature")
     result = validate(world, repo, "default")
     assert result.code == 0, result.err
+
+
+RENAMED = SPEC_DOC.replace("### 4.1 Registry form", "### 4.1 Register form")
+"""SPEC-1.4.1 renamed in place, its body unchanged: a step the move rule follows."""
+CONFIRMED = re.compile(r"^confirm\tSPEC-1\.4\.1\tRegistry form\tRegister form\t([0-9a-f]+)$", re.MULTILINE)
+LANDING_NOTICE = ("tessr: notice[move]: branch rename-then-edit renames SPEC-1.4.1, which docs/plan.md:3 cites: a merge "
+                  "or a squash will not follow it until tessr sync writes its confirm line")
+
+
+def edited(text: str, clause: str) -> str:
+    """`text` with the body of SPEC-1.4.1 edited by `clause`."""
+    assert "It has two lines." in text
+    return text.replace("It has two lines.", f"It has two lines, {clause}.")
+
+
+def main_body(world) -> str:
+    """The `<body>` field of SPEC-1.4.1 as `main` holds it: the body a one-step retitle on `main` confirms."""
+    probe = fixture(world, "probe")
+    commit(world, probe, {"docs/spec/SPEC-1.md": RETITLED}, "one step")
+    planned = world.tessr(probe, "fix", "confirm", "--plan", "SPEC-1.4.1")
+    found = re.findall(r"^.*confirm\tSPEC-1\.4\.1\tRegistry form\tNaming\t([0-9a-f]+)$", planned.out, re.MULTILINE)
+    assert planned.code == 0 and len(found) == 1, planned.out + planned.err
+    return found[0]
+
+
+def landed(world, repo: Path, branch: str, how: str):
+    """`check --tree HEAD` on the commit `git merge --no-ff` (`how` "merge") or `git merge --squash` ("squash") of
+    `branch` makes on `main`, made on a branch of its own; `branch` checked out again after it."""
+    world.git(repo, "checkout", "-q", "-B", f"landing-{how}", "main")
+    if how == "merge":
+        world.git(repo, "merge", "-q", "--no-ff", "-m", f"merge {branch}", branch)
+    else:
+        world.git(repo, "merge", "-q", "--squash", branch)
+        world.git(repo, "commit", "-q", "-m", f"squash {branch}")
+    result = validate(world, repo, "HEAD")
+    world.git(repo, "checkout", "-q", branch)
+    return result
+
+
+def test_ac57_a_branch_that_edits_then_renames_confirms_its_landing_too(world):
+    """`fix confirm` on a branch that edits SPEC-1.4.1's body, then renames it and edits it again, appends two lines,
+    its own walk's and the landing step's, whose `<body>` is `main`'s; after a third body edit the branch, its merge
+    commit and its squash each pass (ADR-6.2, a branch writes the lines its landing needs)."""
+    body = main_body(world)
+    repo = fixture(world)
+    world.git(repo, "checkout", "-q", "-b", "edit-then-rename")
+    commit(world, repo, {"docs/spec/SPEC-1.md": edited(SPEC_DOC, "and a clause")}, "edit 4.1")
+    renamed = edited(RENAMED, "and a clause, and another")
+    commit(world, repo, {"docs/spec/SPEC-1.md": renamed}, "rename 4.1 and edit it")
+    confirmed = world.tessr(repo, "fix", "confirm", "SPEC-1.4.1")
+    printed = CONFIRMED.findall(confirmed.out.replace("appended to .tessera/moves: ", ""))
+    assert confirmed.code == 0 and len(printed) == 2 and printed[1] == body and printed[0] != body, \
+        f"two lines printed, the second the landing's, of main's body {body}:\n{confirmed.out}{confirmed.err}"
+    assert CONFIRMED.findall((repo / ".tessera/moves").read_text("utf-8")) == printed, "both lines appended, in order"
+    commit(world, repo, {"docs/spec/SPEC-1.md": renamed.replace("and another", "and a third")}, "edit 4.1 again")
+    branch = validate(world, repo, "staged")
+    assert branch.code == 0 and "notice[move]" not in branch.out, branch.out + branch.err
+    for how in ("merge", "squash"):
+        result = landed(world, repo, "edit-then-rename", how)
+        assert result.code == 0, f"the {how} of the branch: {result.err}"
+
+
+def test_ac57_a_branch_that_renames_then_edits_is_told_to_sync_and_its_line_covers_the_landing(world):
+    """A branch that renames SPEC-1.4.1 in place, then edits its body, passes with nothing to confirm, and its merge
+    commit is refused `E-CITE-IDENTITY`: `check --tree staged` says so, `next: tessr sync`; `sync --plan` prints the
+    line and writes none; `sync` appends the one `confirm` line whose `<body>` is `main`'s, the notice is gone, and the
+    merge commit and the squash each pass (ADR-6.2)."""
+    body = main_body(world)
+    repo = fixture(world)
+    world.git(repo, "checkout", "-q", "-b", "rename-then-edit")
+    commit(world, repo, {"docs/spec/SPEC-1.md": RENAMED}, "rename 4.1 in place")
+    commit(world, repo, {"docs/spec/SPEC-1.md": edited(RENAMED, "and a clause")}, "edit 4.1")
+    staged = validate(world, repo, "staged")
+    lines = staged.out.splitlines()
+    assert staged.code == 0 and LANDING_NOTICE in lines and lines[lines.index(LANDING_NOTICE) + 1] == "  next: tessr sync", \
+        staged.out + staged.err
+    refused = landed(world, repo, "rename-then-edit", "merge")
+    assert (refused.code, errors(refused)) == (1, [("E-CITE-IDENTITY", "docs/plan.md:3:5")]), refused.err
+    planned = world.tessr(repo, "sync", "--plan")
+    assert planned.code == 0 and CONFIRMED.findall(planned.out.replace(
+        "would append to .tessera/moves for the landing of SPEC-1.4.1: ", "")) == [body], planned.out + planned.err
+    assert not (repo / ".tessera/moves").exists(), "sync --plan wrote the moves file"
+    synced = world.tessr(repo, "sync")
+    assert synced.code == 0, synced.err
+    assert CONFIRMED.findall((repo / ".tessera/moves").read_text("utf-8")) == [body], \
+        (repo / ".tessera/moves").read_text("utf-8")
+    world.commit_all(repo, "the landing's line")
+    again = validate(world, repo, "staged")
+    assert again.code == 0 and "notice[move]" not in again.out, again.out
+    for how in ("merge", "squash"):
+        result = landed(world, repo, "rename-then-edit", how)
+        assert result.code == 0, f"the {how} of the branch after sync: {result.err}"
+
+
+def test_ac57_a_branch_that_moves_then_edits_writes_a_section_line_to_where_its_walk_followed(world):
+    """A branch that moves SPEC-1.4.1 unchanged to 4.3, then edits its body: its own walk follows the Citation to
+    SPEC-1.4.3, and the landing step finds no section proven to be it, so `sync --plan` lists the `section` line to
+    SPEC-1.4.3 whose `<body>` is `main`'s, beside the stale rewrite (ADR-6.2)."""
+    body = main_body(world)
+    repo = fixture(world)
+    world.git(repo, "checkout", "-q", "-b", "move-then-edit")
+    moved = SPEC_DOC.replace("### 4.1 Registry form\n\nThe registry form names documents.\nIt has two lines.\n\n", "") \
+        .replace("## 5 Later", "### 4.3 Registry form\n\nThe registry form names documents.\nIt has two lines.\n\n"
+                               "## 5 Later")
+    commit(world, repo, {"docs/spec/SPEC-1.md": moved}, "move 4.1 to 4.3")
+    commit(world, repo, {"docs/spec/SPEC-1.md": edited(moved, "and a clause")}, "edit 4.3")
+    planned = world.tessr(repo, "sync", "--plan")
+    assert planned.code == 0, planned.err
+    assert ("would append to .tessera/moves for the landing of SPEC-1.4.1: section\tSPEC-1.4.1\tRegistry form\t"
+            f"SPEC-1.4.3\tRegistry form\t{body}") in planned.out.splitlines(), planned.out
+
+
+@pytest.mark.parametrize("change", ["uncited", "edit"])
+def test_ac57_a_branch_that_renames_no_cited_section_gets_no_landing_notice_and_no_line(world, change):
+    """A branch that renames no cited section, or edits one without renaming it, gets no notice, and `sync` writes no
+    line (ADR-6.2)."""
+    repo = fixture(world)
+    world.git(repo, "checkout", "-q", "-b", change)
+    spec = SPEC_DOC.replace("### 5.1 Another", "### 5.1 Renamed") if change == "uncited" \
+        else edited(SPEC_DOC, "and a clause")
+    commit(world, repo, {"docs/spec/SPEC-1.md": spec}, change)
+    staged = validate(world, repo, "staged")
+    assert staged.code == 0 and "notice[move]" not in staged.out, staged.out
+    synced = world.tessr(repo, "sync")
+    assert synced.code == 0 and not (repo / ".tessera/moves").exists(), synced.out + synced.err
 
 
 def test_ac58_refusals_of_the_new_verbs(world):
