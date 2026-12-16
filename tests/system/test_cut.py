@@ -35,7 +35,8 @@ from pathlib import Path
 
 import pytest
 
-from support.world import REPO, SRC, clone_under_test, fetch_origin_ledgers, local_repo_with, run_bounded
+from support.world import (REPO, SRC, clone_under_test, fetch_origin_ledgers, local_repo_with, run_bounded,
+                           write_lf)
 
 pytestmark = pytest.mark.reads_repository
 
@@ -338,16 +339,16 @@ def pull_request(world, tmp_path, *, title="A change", body="", branch="topic", 
     the guard run on it, in it, as the `tessera` job runs it."""
     repo = world.repo("pull-request")
     world.git(repo, "checkout", "-q", "-b", "main")
-    (repo / "file.txt").write_text("base\n", "utf-8")
+    write_lf(repo / "file.txt", "base\n")
     base = world.commit_all(repo, "Base")
     world.git(repo, "checkout", "-q", "-b", branch)
     head = base
     for number, message in enumerate(messages):
-        (repo / "file.txt").write_text(f"change {number}\n", "utf-8")
+        write_lf(repo / "file.txt", f"change {number}\n")
         head = world.commit_all(repo, message)
     event = tmp_path / "event.json"
-    event.write_text(json.dumps({"pull_request": {"title": title, "body": body, "base": {"sha": base},
-                                                  "head": {"sha": head, "ref": branch}}}), "utf-8")
+    write_lf(event, json.dumps({"pull_request": {"title": title, "body": body, "base": {"sha": base},
+                                                  "head": {"sha": head, "ref": branch}}}))
     return run_bounded([sys.executable, "-I", str(PRIVATE_IDS)], cwd=repo, capture_output=True, encoding="utf-8",
                        env={**world.env, "GITHUB_EVENT_PATH": str(event)}), head
 
@@ -397,8 +398,8 @@ def test_a_pull_request_naming_public_entries_and_ordinary_words_passes(world, t
 def test_a_pull_request_whose_commits_the_checkout_lacks_cannot_be_judged(world, tmp_path):
     repo = world.repo("unjudged")
     event = tmp_path / "event.json"
-    event.write_text(json.dumps({"pull_request": {"title": "t", "body": None, "base": {"sha": "0" * 40},
-                                                  "head": {"sha": "1" * 40, "ref": "b"}}}), "utf-8")
+    write_lf(event, json.dumps({"pull_request": {"title": "t", "body": None, "base": {"sha": "0" * 40},
+                                                  "head": {"sha": "1" * 40, "ref": "b"}}}))
     run = run_bounded([sys.executable, "-I", str(PRIVATE_IDS)], cwd=repo, capture_output=True, encoding="utf-8",
                       env={**world.env, "GITHUB_EVENT_PATH": str(event)})
     assert run.returncode == 2 and "check out with fetch-depth: 0" in run.stdout, (run.returncode, run.stdout)
