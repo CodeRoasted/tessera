@@ -359,16 +359,17 @@ Nothing more is decided here for it.
   date, the commit's date, each foreign Citation's `cited` and each node's `whole` (ADR-30.2.1, ADR-30.2.3,
   ADR-30.2.5). `tessr system identity` makes the fingerprint.
 - **Not now: a pinned foreign commit.** An export of a release judges foreign citations at the other repository's tip
-  of the day (ADR-33.2.4), so two releases of two repositories bind at one commit only by the template's order
-  (ADR-30.2.7). A pin per scope, `[scopes.<scope>] at = "<commit>"`, is for a release export, decided when one is asked
+  of the day (ADR-33.2.4), so two releases of two repositories bind at one commit only when the cited one is exported
+  at the tip the citing one fetched: each template exports at its own push, and no template triggers another
+  repository's (ADR-30.2.7, amended on 2026-12-16). A pin per scope, `[scopes.<scope>] at = "<commit>"`, is for a release export, decided when one is asked
   for.
 - **Use case 2 of RUL-197 runs on Tessera's two repositories** once the merge and the engine's import are built: each exported
   under its own view, merged, and read by an agent that holds neither (AC-576).
 - **A merged file holds every part's bytes**, so it is as private as its most private part. Nothing serves it in this
   stage (ADR-30.2.7): whoever holds it reads all of it, and handing it on is handing on every part.
 - **A Citation verified at an old tip binds `verified` only to a file of that commit.** A publisher who wants every
-  Citation `verified` exports the cited repository at the tip the citing one fetched; otherwise the identical-text
-  rule binds what did not change, and marks what did.
+  Citation `verified` exports the cited repository at the tip the citing one fetched, by hand, into a file of its own;
+  otherwise the identical-text rule binds what did not change, and marks what did.
 
 ## 5. Alternatives rejected
 
