@@ -509,8 +509,9 @@ may filter on and what each filter leaves, with no text.
   was never allocated, though the ledgers were just fetched` under `--fetched`, or when a refused finding of the
   same run started the fetch. An `ignored[…]` line takes no words of its own: one finding has one message at one
   stamp, ignored or refused, and the first says what this run knows, that it did not fetch.
-- **Never.** In Local mode; with `--propose`; with `--fetched`; from the MCP door (read-only, ADR-12); from the LSP
-  door (a keystroke never reaches the network). The CLI client asks for the lazy fetch in its request, and the engine
+- **Never.** In Local mode; with `--propose`; with `--fetched`; from the MCP door (read-only, ADR-12; decided and
+  built on 2026-12-15: in a clone that never fetched its ledgers its read waits for the session's fetch instead,
+  ADR-22.2.5); from the LSP door (a keystroke never reaches the network). The CLI client asks for the lazy fetch in its request, and the engine
   honours it from the CLI door alone. The staged tree (`--tree staged`, the commit's gate, whoever runs it, the
   pre-commit framework's entry included, and `tessr system pre-commit`) fetches as the proposal below says.
   - Proposed on 2026-12-01; decided on 2026-12-02 (RUL-187), and built on 2026-12-02: **the commit

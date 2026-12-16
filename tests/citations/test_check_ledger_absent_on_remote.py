@@ -197,14 +197,17 @@ def test_ac134_a_failed_fetch_names_the_fetch_then_the_read_as_typed(world):
         assert served[0] >= 1, f"the route fetches, served {served}"
 
 
-def test_ac134_the_mcp_door_never_fetches_and_names_the_fetch_then_the_read(world):
+def test_ac134_the_mcp_door_fetches_once_for_two_reads_and_names_the_fetch_then_the_read(world):
+    """Through the MCP door, in a clone holding no Ledger of a remote that holds none, the first read waits for the
+    session's fetch (ADR-22.2.5), which finds none: one fetch for the two reads, each refused `E-CHECK-LEDGER` with the
+    fetch, then the read as typed, as its `next:`."""
     remote = Remote(world, world.seeded_remote(REGISTRIES + '\n[mcp]\nclients = ["claude-code"]\n', FILES))
     clone = remote.counting(world.clone(remote.path, "clone"))
     session = Mcp(world, clone)
     with remote.count() as served:
         answers = {verb: session.tool(verb, {"address": "ERC-20"}) for verb in ("resolve", "brief")}
     assert session.close() == 0
-    assert served == [0], f"the MCP door never fetches, served {served}"
+    assert served == [1], f"the MCP door fetches once for the two reads, served {served}"
     for verb, answer in answers.items():
         text = answer["content"][0]["text"]
         assert answer.get("isError") is True, f"{verb} through the MCP door is an error:\n{answer!r}"

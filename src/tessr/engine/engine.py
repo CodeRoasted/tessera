@@ -50,7 +50,7 @@ from . import limits
 from .folder import written_from
 from .kbservice import KnowledgeService
 from .connections import Connection, Connections, HeadReaders, Prefixed
-from .service import LAZY_FETCH_SECONDS, SESSION_FETCH_SECONDS, MintRequest, Service
+from .service import LAZY_FETCH_SECONDS, MintRequest, Service
 
 LOCK_ATTEMPTS = 11
 LOCK_RETRY_SECONDS = 0.010
@@ -689,7 +689,13 @@ class Engine:
         if is_read(method, path, body):
             if (method, path) == ENGINE_STATE:
                 return lambda: self.recalled(job, progress)
-            return lambda: self.read(self._advanced(job) if advance else job, progress)
+            read = self._advanced(job) if advance else job
+            if door == MCP_DOOR and (method, path) in FETCHED_FIRST and not isinstance(self.service, KnowledgeService):
+                def fetched_first() -> Any:
+                    _fetched_first(self)
+                    return self.read(read, progress)
+                return fetched_first
+            return lambda: self.read(read, progress)
         if isinstance(job, Then):
             if advance:
                 job = Then(self._advanced(job.job), job.beside)
@@ -827,8 +833,9 @@ def _pair(body: dict[str, Any]) -> tuple[Any, Any]:
 
 def _refresh(engine: Engine, body: dict[str, Any], door: str | None) -> Callable[[], Fetched | None] | None:
     """The lazy fetch a `check`, `brief`, `resolve` or `status` request asks for with `"lazy_fetch": true` (ADR-26.2.8,
-    ADR-26.2.4), honoured from the CLI door alone, a request naming no door; None for any other, so the MCP door, read-only (ADR-12), never
-    fetches. Its Ledgers are fetched on the serial queue, as every Ledger fetch is, under `LAZY_FETCH_SECONDS` counted
+    ADR-26.2.4), honoured from the CLI door alone, a request naming no door; None for any other: the MCP door runs no
+    lazy fetch, and its reads in a clone that never fetched its ledgers wait for the session's fetch instead
+    (`_fetched_first`, ADR-22.2.5). Its Ledgers are fetched on the serial queue, as every Ledger fetch is, under `LAZY_FETCH_SECONDS` counted
     from the moment the run asks for it: its wait in the queue, behind a side effect, counts, and the run waits for it
     no longer than the deadline (`lazy_fetch` runs no git once it has passed). Its foreign scopes are then fetched on
     the run's own thread, beside the queue, within `scopes.LAZY_SECONDS` of their own, a scope whose store another
@@ -858,27 +865,51 @@ def _refresh(engine: Engine, body: dict[str, Any], door: str | None) -> Callable
 def _session(engine: Engine) -> dict[str, Any]:
     """`POST /v1/session` (ADR-22.2.5), the session's start asking for the ledgers of a clone that never fetched them,
     a read answered on the request's thread before any fetch runs: `{"fetch": "queued", "remote": <name>}` when one is
-    queued or running, `{"fetch": null}` when none is (`Service.session_asked`). A fetch this request queues runs on the
-    serial queue, under `SESSION_FETCH_SECONDS` counted from now (`Service.session_fetch`); no answer waits for it."""
+    queued or running, `{"fetch": null}` when none is (`_session_queued`). No answer of this row waits for the fetch."""
+    remote = _session_queued(engine)
+    return {"fetch": None} if remote is None else {"fetch": "queued", "remote": remote}
+
+
+def _session_queued(engine: Engine) -> str | None:
+    """The remote of the session's fetch queued or running, which this call queues where none is and the clone never
+    fetched its ledgers (`Service.session_asked`); None when none is. A fetch it queues runs on the serial queue, under
+    `SESSION_FETCH_SECONDS` counted from its asking (`Service.session_fetch`)."""
     remote, queue = engine.service.session_asked()
-    if remote is None:
-        return {"fetch": None}
     if queue:
-        deadline = time.monotonic() + SESSION_FETCH_SECONDS
-        engine.enqueue(lambda: _session_fetch(engine, remote, deadline), Progress("session fetch"))
-    return {"fetch": "queued", "remote": remote}
+        engine.enqueue(lambda: _session_fetch(engine, remote), Progress("session fetch"))
+    return remote
 
 
-def _session_fetch(engine: Engine, remote: str, deadline: float) -> bool:
+def _fetched_first(engine: Engine) -> None:
+    """Before an MCP read (`FETCHED_FIRST`, ADR-22.2.5): in a clone that never fetched its ledgers, the session's fetch
+    queued as `POST /v1/session` queues it, under its gates, then waited for until it ends, at most to its own deadline
+    (`Service.session_wait`). Asked in a request scope of its own, so the read that follows remembers nothing it read
+    before the fetch. A refusal here is the read's own to give: the read, which asks the same configuration, gives it."""
+    def ask() -> None:
+        try:
+            remote = _session_queued(engine)
+        except TesseraError:
+            return
+        if remote is not None:
+            engine.service.session_wait()
+    gitio.serve(ask)
+
+
+def _session_fetch(engine: Engine, remote: str) -> bool:
     """The session's fetch on the serial queue, whose answer no request reads: a refusal, a regressed ledger
     (`E-ALLOC-REGRESSION`), is written to the engine's log as one line, and changes no answer (ADR-22.2.5)."""
     try:
-        return engine.service.session_fetch(remote, deadline)
+        return engine.service.session_fetch(remote)
     except TesseraError as exc:
         line = " ".join(part.strip() for part in exc.diagnostics[0].render().splitlines())
         print(f"tessr engine {os.getpid()}: the session's fetch: {line}", file=sys.stderr, flush=True)
         return False
 
+
+FETCHED_FIRST = frozenset({("POST", "/v1/brief"), ("POST", "/v1/resolve"), ("POST", "/v1/check"), ("GET", "/v1/status"),
+                           ("POST", "/v1/list"), ("POST", "/v1/find"), ("POST", "/v1/cites"), ("POST", "/v1/citers")})
+"""The MCP door's read rows a request waits on the session's fetch before (`_fetched_first`, ADR-22.2.5): those whose
+answer reads the ledgers; never `kinds`, `hint`, `validate`, the door's switch or its admission."""
 
 Handler = Callable[[Engine, dict[str, Any], "str | None", "str | None"], Any]
 """A row's handler: from the engine, the request's body, its door and the build its client names, what serves it, not

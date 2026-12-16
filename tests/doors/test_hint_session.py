@@ -20,7 +20,7 @@ from pathlib import Path
 
 from support.doorengine import RecordingServer, held_engine
 from support.hint import unhurried_hint
-from support.mcp import engine_post
+from support.mcp import Mcp, engine_post
 from support.world import WAIT_SECONDS, local_repo_with, write_lf
 from tessr.config.config import SCHEMA_VERSION
 from tessr.doors import hint
@@ -43,6 +43,13 @@ kind = "directory"
 path = "docs/doc"
 """
 FILES = {"docs/doc/DOC-1.md": "# DOC-1 — Notes\n\nA note.\n"}
+ADMITTED = REGISTRIES + '\n[mcp]\nclients = ["claude-code"]\n'
+"""The fixture's configuration with the MCP door admitting Claude Code, for the door's clauses."""
+OFFLINE_SECONDS = 6.0
+"""How long the door's read in a clone whose remote does not answer may take (AC-560)."""
+HELD_SECONDS = 8.0
+"""How long the slow remote holds a command's fetch when the door's wait must end first: past the session fetch's 5 s
+deadline and `OFFLINE_SECONDS`."""
 HOOK_SECONDS = 60
 """How long a test waits for a hook to exit: a bound on a defect, never a condition of a pass."""
 DEADLINE_SECONDS = 1.0
@@ -71,10 +78,10 @@ given, and gives no credential."""
 PROMPT = "see DOC-1"
 
 
-def session_remote(world) -> Path:
-    """The fixture's remote: the configuration and `DOC-1` on its main branch, `DOC-1` granted on its Ledger by a first
-    clone's convergence, whose engine is then stopped."""
-    remote = world.seeded_remote(REGISTRIES, FILES)
+def session_remote(world, registries: str = REGISTRIES) -> Path:
+    """The fixture's remote: the configuration (`registries`) and `DOC-1` on its main branch, `DOC-1` granted on its
+    Ledger by a first clone's convergence, whose engine is then stopped."""
+    remote = world.seeded_remote(registries, FILES)
     world.git(remote, "symbolic-ref", "HEAD", "refs/heads/main")
     first = world.clone(remote, "first")
     converged = world.tessr(first, "setup", "converge", "--json")
@@ -84,14 +91,16 @@ def session_remote(world) -> Path:
     return remote
 
 
-def fresh(world, remote: Path, name: str = "widget", mode: str = "serve") -> tuple[Path, Path]:
-    """A fresh clone of `remote` at `name`, reaching it through the recording `upload-pack` in `mode`; then the remote
-    gains the branch `other` and the tag `t1`. The clone and the log of its fetches."""
+def fresh(world, remote: Path, name: str = "widget", mode: str = "serve",
+          seconds: float = SLOW_SECONDS) -> tuple[Path, Path]:
+    """A fresh clone of `remote` at `name`, reaching it through the recording `upload-pack` in `mode`, a slow one holding
+    each fetch `seconds`; then the remote gains the branch `other` and the tag `t1`. The clone and the log of its
+    fetches."""
     clone = world.clone(remote, name)
     world.clones.append(clone)
     log = world.root / f"{name.replace('/', '-')}-fetches.log"
     script = world.root / f"{name.replace('/', '-')}-upload-pack.py"
-    write_lf(script, UPLOAD_PACK.format(mode=mode, log=str(log), seconds=SLOW_SECONDS))
+    write_lf(script, UPLOAD_PACK.format(mode=mode, log=str(log), seconds=seconds))
     world.git(clone, "config", "remote.origin.uploadpack", f'"{Path(sys.executable).as_posix()}" "{script.as_posix()}"')
     world.git(remote, "branch", "-f", "other", "main")
     world.git(remote, "tag", "-f", "t1", "main")
@@ -113,6 +122,16 @@ def fetched(world, clone: Path) -> float:
         assert time.monotonic() - start < WAIT_SECONDS, f"no ledger ref {WAIT_SECONDS:.0f} s after the session's start"
         time.sleep(0.05)
     return time.monotonic() - start
+
+
+def ended(clone: Path) -> None:
+    """Until the engine has ended the session's fetch, for `WAIT_SECONDS` at most: the ledger refs land when git
+    exits, before the fetch's job ends and marks it done, so a clone holding them may still have it running."""
+    door = Client(clone, {DOOR_HEADER: HINT_DOOR})
+    start = time.monotonic()
+    while door.request("POST", "/v1/session", {})[1].get("fetch") is not None:
+        assert time.monotonic() - start < WAIT_SECONDS, "the session's fetch never ended"
+        time.sleep(0.05)
 
 
 def session(world, folder: Path, env: dict[str, str] | None = None) -> tuple[subprocess.CompletedProcess, float]:
@@ -230,6 +249,7 @@ def test_ac560_never_twice_never_in_local_mode(world):
     clone, log = fresh(world, session_remote(world))
     assert printed(session(world, clone)[0], "the first session") == notes.fetching_output("origin")
     fetched(world, clone)
+    ended(clone)
     assert printed(session(world, clone)[0], "the second session") is None
     assert world.tessr(clone, "system", "engine", "stop").code == 0
     assert printed(session(world, clone)[0], "a session on a new engine") is None
@@ -482,3 +502,111 @@ def test_the_joined_notice_cuts_the_remote_first_then_the_clone():
         "tessr: reading the Tessera clone widget, below this folder; fetching its ledgers from origin")
     assert notes.fetching_output("o" * 40)["systemMessage"] == "tessr: fetching this clone's ledgers from " + "o" * 32 \
         + "…"
+
+
+# -- the MCP door's read waits for the session's fetch (ADR-22.2.5) ----------------------------------------------------
+
+BRIEF = {"name": "brief", "arguments": {"address": "DOC-1"}}
+
+
+def briefed(result: dict) -> dict:
+    """The entry a door's `brief` answered, after its result is no error."""
+    assert result.get("isError") is not True, result["content"][0]["text"]
+    return json.loads(result["content"][0]["text"])
+
+
+def refused_offline(result: dict) -> None:
+    """A door's `brief` of `DOC-1` refused as a clone that never fetched its ledgers is: `E-CHECK-LEDGER` at the Ledger,
+    its `next:` the fetch, then the read as sent."""
+    text = result["content"][0]["text"]
+    assert result.get("isError") is True, text
+    assert text.startswith("tessr: error[E-CHECK-LEDGER]: refs/tessera/alloc/doc: "), text
+    assert text.rstrip("\n").splitlines()[-1].strip() == "next: tessr system fetch && tessr brief DOC-1", text
+
+
+def test_ac560_the_mcp_doors_first_read_waits_for_the_sessions_fetch(world):
+    """In the fresh clone, the MCP door started with no session hook run: two `brief` calls sent while the remote holds
+    its fetch are both answered with the entry once it ends, `"fetched"` null, the remote asked for one fetch; the clone
+    then holds the remote's ledger refs and no other new ref, its working tree, index and branches unchanged; and the
+    door is still refused `POST /v1/session` and every side-effecting row, `E-MCP-READONLY`."""
+    clone, log = fresh(world, session_remote(world, ADMITTED), mode="slow")
+    before = untouched(world, clone)
+    door = Mcp(world, clone)
+    start = time.monotonic()
+    door.post(10, "tools/call", BRIEF)
+    door.post(11, "tools/call", BRIEF)
+    answers = [briefed(door.reply(10)["result"]), briefed(door.reply(11)["result"])]
+    took = time.monotonic() - start
+    assert took >= SLOW_SECONDS - 0.5, f"the reads answered {took:.2f} s in, before the fetch the remote held ended"
+    for answer in answers:
+        assert answer.get("fetched", "absent") is None, answer
+        assert answer["node"]["address"] == "DOC-1", answer["node"]
+    assert fetches(log) == 1, f"{fetches(log)} fetches"
+    new = world.git(clone, "for-each-ref", "--format=%(refname)", "refs/tessera/").splitlines()
+    assert new and all(ref.startswith("refs/tessera/fetched") for ref in new), new
+    assert untouched(world, clone) == before, "the door's read changed a ref, the index, the configuration or the tree"
+    status, data = engine_post(world, clone, "POST", "/v1/session", {})
+    assert (status, json.loads(data)["error"]["code"]) == (422, "E-MCP-READONLY"), data
+    for row in ENDPOINTS:
+        if row.cls != READ:
+            status, data = engine_post(world, clone, row.method, row.path, {})
+            assert json.loads(data)["error"]["code"] == "E-MCP-READONLY", (row, status, data)
+    assert door.close() == 0
+
+
+def test_ac560_the_mcp_door_offline_refuses_within_six_seconds_and_asks_once(world):
+    """The fresh clone's remote set to a path that holds no repository: the door's `brief` answers within 6 s,
+    `E-CHECK-LEDGER` with the fetch, then the read, as its `next:`; a second `brief` within 60 s runs no git fetch."""
+    clone, log = fresh(world, session_remote(world, ADMITTED))
+    world.git(clone, "remote", "set-url", "origin", str(world.root / "missing.git"))
+    door = Mcp(world, clone)
+    start = time.monotonic()
+    refused_offline(door.tool("brief", BRIEF["arguments"]))
+    took = time.monotonic() - start
+    assert took < OFFLINE_SECONDS, f"the offline read answered {took:.2f} s in"
+    assert fetches(log) == 1, f"{fetches(log)} fetches"
+    refused_offline(door.tool("brief", BRIEF["arguments"]))
+    assert fetches(log) == 1, f"the second read within the pause fetched: {fetches(log)} fetches"
+    assert door.close() == 0
+
+
+def test_ac560_a_running_door_follows_a_fetch_made_elsewhere(world):
+    """With the door's fetch failed as offline, and the remote restored, `tessr system fetch` run in a shell makes the
+    same door's next `brief` answer the entry, the door and the engine not restarted."""
+    clone, log = fresh(world, session_remote(world, ADMITTED))
+    url = world.git(clone, "remote", "get-url", "origin")
+    world.git(clone, "remote", "set-url", "origin", str(world.root / "missing.git"))
+    door = Mcp(world, clone)
+    refused_offline(door.tool("brief", BRIEF["arguments"]))
+    pid = json.loads((clone / ".git/tessera/engine.json").read_text("utf-8"))["pid"]
+    world.git(clone, "remote", "set-url", "origin", url)
+    fetched_here = world.tessr(clone, "system", "fetch")
+    assert fetched_here.code == 0, fetched_here.out + fetched_here.err
+    assert briefed(door.tool("brief", BRIEF["arguments"]))["node"]["address"] == "DOC-1"
+    assert door.proc.poll() is None, "the door was restarted"
+    assert json.loads((clone / ".git/tessera/engine.json").read_text("utf-8"))["pid"] == pid, "another engine answered"
+    assert door.close() == 0
+
+
+def test_ac560_the_mcp_doors_wait_ends_at_the_session_fetchs_deadline(world):
+    """While `tessr system fetch` holds the serial queue, its fetch held by the remote past the session fetch's 5 s
+    deadline, the door's `brief` waits for the session's fetch queued behind it no longer than that deadline: it answers
+    within 6 s, refused as a clone that never fetched its ledgers, before the command's fetch has ended."""
+    clone, log = fresh(world, session_remote(world, ADMITTED), mode="slow", seconds=HELD_SECONDS)
+    door = Mcp(world, clone)
+    command = subprocess.Popen([sys.executable, "-m", "tessr", "system", "fetch"], cwd=clone, env=world.env,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        start = time.monotonic()
+        while fetches(log) == 0:
+            assert time.monotonic() - start < WAIT_SECONDS, "tessr system fetch never reached the remote"
+            time.sleep(0.05)
+        start = time.monotonic()
+        result = door.tool("brief", BRIEF["arguments"])
+        took = time.monotonic() - start
+        assert command.poll() is None, "the command's fetch ended before the door answered"
+    finally:
+        assert command.wait(HOOK_SECONDS) == 0
+    refused_offline(result)
+    assert took < OFFLINE_SECONDS, f"the door waited {took:.2f} s, past the session fetch's deadline"
+    assert door.close() == 0
