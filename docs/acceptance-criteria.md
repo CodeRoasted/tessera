@@ -7759,12 +7759,10 @@ stdio, against `tessr system mcp` in a clone of the fixture:
   exported from, which are not here: read the text brief returns.";
 - over the folder, `check` answers `isError: true`, `E-KB-READONLY`, saying that each part was judged at its export;
   in the clone, `import` answers `isError: true`, `E-KB-IN-CLONE`;
-- over the folder, `initialize` and `server/discover` answer `serverInfo.name` `tessera` and `instructions` that name
-  the part with its commit and date; on a file whose stamp holds `withholds` `true` they hold, after their first
-  paragraph, the view sentence, "This knowledge base is a view: it answers only what its owner chose to show, so a
-  list may be shorter than in its repository, and what it does not show is answered as what it does not hold."; on a
-  file whose stamp holds
-  `false` they hold none;
+- (amended on 2026-12-16; decided, not built) over the folder, `initialize` and `server/discover` answer
+  `serverInfo.name` `tessera` and `instructions` whose second paragraph is ADR-30.2.6's fixed paragraph over an
+  import, byte for byte the same over a file whose stamp holds `withholds` `true` and over one that holds `false`,
+  and naming no part's scope or commit;
 - `tree` given as `"default"`, as the part's commit or as the served base's content identity answers as `tree`
   omitted; given as `"worktree"`, `"staged"`, `"HEAD"` or another commit, it is refused with `isError: true`,
   `E-KB-TREE`, naming the part's commit;
@@ -13834,9 +13832,9 @@ On a file AC-327's export wrote:
 - the exporter, given a graph answer with a key `secret_field` holding `PLANTED-123` added at its top level, on one
   node and on one citation, exits 0 and writes no byte of `secret_field` or `PLANTED-123`;
 - an engine whose version is below the file's `tessera_version`, given a file whose `requires` it understands,
-  imports it: every answer about its part holds `knowledge_base.newer_tessera` `true`, and the instructions carry
-  the sentence "Part of this knowledge base was built by a newer Tessera than this one: an answer may differ from its
-  repository's where Tessera changed since."; given a file of its own version, `newer_tessera` is `false` and the sentence absent;
+  imports it: every answer about its part holds `knowledge_base.newer_tessera` `true`; given a file of its own
+  version, `newer_tessera` is `false`; the door's instructions are the same bytes for both (amended on 2026-12-16;
+  decided, not built);
 - Tessera declares, once, each member's keys and the feature name each key requires, if any; the suite proves that
   every key a file of its fixtures holds is declared, and that a file using a feature lists its name.
 
@@ -14013,7 +14011,8 @@ the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tess
 
 1. In a fresh clone of each, the publish template of AC-584 runs `tessr system fetch`, then `tessr kb
    export`: the public one under `[views.public] include = ["*"]`, the private one under `[views.internal] include =
-   ["*"]`, `open = ["tessera"]`. Both exit 0, and each `manifest.json` is signed with its publisher's Ed25519 key.
+   ["*"]`, `open = ["tessera"]`, `dangling = "remove"`, its links to files that are no Entry's document, run
+   directories among them, written as their link text (amended on 2026-12-16). Both exit 0, and each `manifest.json` is signed with its publisher's Ed25519 key.
 2. `tessr kb merge` over a folder holding both files and a `trust.toml` that pins the two keys, with no `home`, exits
    0. Its record counts every binding `verified`, and their number equals the number of lines of the private file's
    `citations.jsonl` whose `scope` is `tessera` and `verdict` `verified`.
@@ -14186,6 +14185,11 @@ On the merge fixture's `app.kb.zip` and `lib.kb.zip`, signed, and a `trust.toml`
   step 2), the time from the engine's start to its first answer, outside the interpreter's start, is at most 2 s with
   no cache and at most 0.5 s from the cache, the median of 5 starts each; the door answers `initialize` and
   `tools/list` before the import ends.
+- (amended on 2026-12-16; decided, not built) **The handshake waits for nothing.** With the engine's import held by
+  the test until released, a door started over the folder answers `initialize` in each handshake revision,
+  `server/discover` and `tools/list`, each with the same bytes as once the import has ended; a `brief` call sent then
+  is answered only after the release. Over a folder whose `trust.toml` cannot be read, `initialize` is refused
+  `E-KB-TRUST`.
 
 
 ## AC-582 — Over an imported Knowledge base every writing command and check is refused E-KB-READONLY, and every answer names each part's commit and date
