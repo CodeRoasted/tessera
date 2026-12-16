@@ -72,10 +72,12 @@ MCP_WRITTEN, MCP_DECLARED, MCP_WITHHELD, MCP_DEFERRED = "written", "declared", "
 DESCRIPTION_MAX = 1024
 """The longest `description` line the `tessera` skill's front matter holds (ADR-26.2.12)."""
 def plugin_manifest() -> str:
-    """The Claude Code plugin's manifest, `plugin.json`, its version the product's (AC-269)."""
+    """The Claude Code plugin's manifest, `plugin.json`, its version the product's with its local segment, `+` and what
+    follows, dropped (AC-291): a build between two releases names the last one, so the child of a release commit,
+    stating `V+unreleased`, writes the release commit's manifest."""
     return canonical_json({
         "name": PLUGIN_NAME,
-        "version": product_version(),
+        "version": product_version().partition("+")[0],
         "description": "Tessera's registries in Claude Code: tessr check's errors as diagnostics after each "
                        "markdown edit, a lookup skill for tessr brief and tessr resolve, and the prompt hint naming "
                        "the declared addresses a prompt names.",
