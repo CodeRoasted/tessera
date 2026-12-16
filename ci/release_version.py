@@ -123,9 +123,11 @@ def release(tag: str) -> tuple[int, str]:
         return 1, (f"release version: refused: {version} has a local segment, which PyPI refuses; nothing is "
                    "published")
     target = tagged(tag)
+    if target is None:
+        return 1, f"release version: refused: no tag {tag} marks this commit {commit[:12]}; nothing is published"
     if target != commit:
-        marks = f"marks {target[:12]}" if target is not None else "is not in this repository"
-        return 1, f"release version: refused: the tag {tag} {marks}, not this commit {commit[:12]}; nothing is published"
+        return 1, (f"release version: refused: the tag {tag} marks {target[:12]}, not this commit {commit[:12]}; "
+                   "nothing is published")
     try:
         manifest = json.loads(committed(CLOUD_MANIFEST))
         pinned, started = manifest["version"], list(manifest["mcpServers"][CLOUD_SERVER]["args"][:2])

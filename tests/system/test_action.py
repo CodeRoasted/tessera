@@ -856,7 +856,7 @@ def test_ac588_the_release_check_passes_the_commit_its_tag_marks_that_states_its
 
 
 @pytest.mark.reads_repository
-def test_ac588_the_release_check_refuses_another_version_a_local_one_a_tag_elsewhere_and_a_stale_pin(world):
+def test_ac588_the_release_check_refuses_another_version_a_local_one_a_tag_elsewhere_or_none_and_a_stale_pin(world):
     stated = world.repo("stated")
     release_commit(world, stated, "0.1.0.dev1")
     world.git(stated, "tag", "v0.1.0.dev2")
@@ -882,6 +882,13 @@ def test_ac588_the_release_check_refuses_another_version_a_local_one_a_tag_elsew
     assert (refused.returncode, refused.stdout) == \
         (1, f"release version: refused: the tag v0.1.0.dev1 marks {tagged[:12]}, not this commit {child[:12]}; "
             "nothing is published\n"), refused.stdout + refused.stderr
+
+    untagged = world.repo("untagged")
+    commit = release_commit(world, untagged, "0.1.0.dev1")
+    refused = release_check(world, untagged, "--release", "v0.1.0.dev1")
+    assert (refused.returncode, refused.stdout) == \
+        (1, f"release version: refused: no tag v0.1.0.dev1 marks this commit {commit[:12]}; nothing is published\n"), \
+        refused.stdout + refused.stderr
 
     stale = world.repo("stale")
     release_commit(world, stale, "0.1.0.dev1", "0.1.0.dev0")
