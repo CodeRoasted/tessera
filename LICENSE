@@ -12,10 +12,16 @@ Licensed Work:        Tessera — the tessr engine and command line, its VS Code
                       MIT-0 Files. The following are not part of the Licensed
                       Work. They are licensed under the MIT No Attribution
                       License (SPDX identifier MIT-0), whose text is in the
-                      file LICENSES/MIT-0.txt:
-                      (a) the file src/tessr/registries/agents.py;
+                      file LICENSES/MIT-0.txt (in a wheel, below its
+                      .dist-info/licenses/ directory):
+                      (a) the Python module tessr.registries.agents: the file
+                      tessr/registries/agents.py in a wheel or an installed
+                      package, src/tessr/registries/agents.py in the source
+                      tree and in a source distribution;
                       (b) every file below the directories .claude/plugins/,
-                      .claude/skills/tessera/ and .claude/skills/tessera-map/;
+                      .claude/skills/tessera/ and .claude/skills/tessera-map/
+                      of the source tree, which a source distribution also
+                      holds and a wheel does not;
                       (c) everything that `tessr setup agents` writes into
                       any repository: each file it creates, and the text it
                       writes into a file that already exists, from the line
@@ -26,14 +32,18 @@ Licensed Work:        Tessera — the tessr engine and command line, its VS Code
                       It grants no right to use the rest of the Licensed
                       Work, which they call.
 
-                      Unicode Data. The tables in the file
-                      src/tessr/foundation/unicode15.py are derived from the
+                      Unicode Data. The tables in the Python module
+                      tessr.foundation.unicode15 (the file
+                      tessr/foundation/unicode15.py in a wheel or an installed
+                      package, src/tessr/foundation/unicode15.py in the source
+                      tree and in a source distribution) are derived from the
                       Unicode Character Database, data files of Unicode, Inc.,
                       and are not part of the Licensed Work. They are licensed
                       under the Unicode License v3 (SPDX identifier
                       Unicode-3.0), whose copyright and permission notice is
-                      in the file LICENSES/Unicode-3.0.txt and at the head of
-                      that file.
+                      in the file LICENSES/Unicode-3.0.txt (in a wheel, below
+                      its .dist-info/licenses/ directory) and at the head of
+                      the module's file.
 
                       Output. What the Licensed Work writes into a repository
                       from that repository's own content (its entries, rows,
