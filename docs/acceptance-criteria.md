@@ -14368,10 +14368,10 @@ Tessera is released to PyPI as `tessr` by a release train whose one source of th
 
 ## AC-draft-be8325-1 — The MCP door's first answer in a fresh clone of a repository of Tessera's size arrives within 3 s on 8 CPUs, and the same answer warm within 1 s, byte for byte whatever the parallelism
 
-Decided, not built: the contract of a later build (ADR-3.2, the first answer in a fresh clone).
+Decided, not built: the contract of a later build.
 
-The fixture is Tessera's public repository at commit `feae07a`, its ledgers on its remote, on the machine of ADR-3's
-scale rows (8 CPUs, AMD Ryzen 7 7800X3D, Linux under WSL2). Each run is a fresh `git clone` over HTTPS from github.com, as a cloud session's
+The fixture is Tessera's public repository at commit `feae07a`, its ledgers on its remote, on the reference machine
+(8 CPUs, AMD Ryzen 7 7800X3D, Linux under WSL2). Each run is a fresh `git clone` over HTTPS from github.com, as a cloud session's
 clone is, with no Derived index and no engine.
 - **The first answer within 3 s.** A client starts `tessr system mcp --client claude-code` in the clone, sends
   `initialize`, and at once a `tools/call` of `brief` with `address` `ADR-12`. From the door process's start to that
