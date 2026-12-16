@@ -13724,8 +13724,10 @@ identity` run, and a policy `[views.all] include = ["*"]`:
 - in a clone made by `git clone --depth 1`, and in one cut at the horizon its configuration declares, `tessr system
   graph --tree default --json` exits as `check` refuses, `E-CHECK-SHALLOW`, and answers no graph, and the export
   writes no file;
-- the printed record, in text and with `--json`, holds `committed` and `identity`, equal to the stamp's, and the
-  export writes beside the file `all.kb.manifest.json`, the bytes of its `manifest.json`;
+- the printed record, in text and with `--json`, holds `committed` equal to the stamp's, and `identity` equal to the
+  SHA-256 of the written `manifest.json` and to the `identity` `tessr kb verify --json` prints of the file, not the
+  stamp's `{"repository", "fingerprint"}` (amended on 2026-12-16; decided, not built), and the export writes beside
+  the file `all.kb.manifest.json`, the bytes of its `manifest.json`;
 - over the file, every answer over the import holds `knowledge_base.committed` `"2026-03-01T04:30:00Z"`, and the
   engine started under each of the two clocks above answers `brief ADR-1` with equal bytes.
 
@@ -14016,8 +14018,10 @@ Run by anyone with read access to both of Tessera's repositories, at a public co
 the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tessera.tip` of its file):
 
 1. In a fresh clone of each, the publish template of AC-584 runs `tessr system fetch`, then `tessr kb
-   export`: the public one under `[views.public] include = ["*"]`, the private one under `[views.internal] include =
-   ["*"]`, `open = ["tessera"]`. Both exit 0, and each `manifest.json` is signed with its publisher's Ed25519 key.
+   export`: the public one under `[views.public] include = ["*"]`, `history = true`, the private one under
+   `[views.internal] include = ["*"]`, `open = ["tessera"]`, `history = true` (amended on 2026-12-16; decided, not
+   built: under the default `history = false` a retired Entry's brief is its card, where its clone's brief holds its
+   text, and step 4 would count a difference for each). Both exit 0, and each `manifest.json` is signed with its publisher's Ed25519 key.
 2. `tessr kb merge` over a folder holding both files and a `trust.toml` that pins the two keys, with no `home`, exits
    0. Its record counts every binding `verified`, and their number equals the number of lines of the private file's
    `citations.jsonl` whose `scope` is `tessera` and `verdict` `verified`.
@@ -14059,7 +14063,12 @@ commit `Q`:
   each of their last segments of 8 bytes or more; every line of its tracked text files of 40 bytes or more, spaces at
   both ends trimmed; its file's fingerprint, its commit and its Ledger digest; and its remote's URL;
 - a candidate that occurs in the public repository's tree at `P`, in any tracked file or path, is no private byte, and
-  is dropped;
+  is dropped; (amended on 2026-12-16; decided, not built) so is a candidate the public repository's own graph at `P`
+  holds, computed from the public clone alone by `tessr system graph --tree P --json`: an Address it lists, the
+  number its Ledger binds to a name included, a title, and a declared name or alias. These are the public
+  repository's namesakes, `TERM-12` among them where both repositories number their Global registry `TERM`: the
+  public file holds them from the public repository, and a byte both repositories hold is no private byte. The
+  rule names no candidate and no prefix; a private Address the public graph does not list stays a candidate;
 - no remaining candidate occurs in any member of `public.kb.zip`, unzipped; the test prints the number of candidates
   kept and the number dropped, and on a failure names each candidate found and its member;
 - every member of the public part inside AC-576's merged file, under `parts/tessera/`, equals byte for byte
@@ -14067,8 +14076,10 @@ commit `Q`:
 - on a copy of the public clone whose first Entry holds one line copied from a private text file, of 40 bytes or more,
   exported again: the test fails and names that line;
 - the public file's export passes AC-569's non-interference and residue checks on the public repository
-  itself, with its view `include = ["*"]`, which withholds nothing: `withholds` is `false`, so this test, not the
-  view, carries the proof that no private byte reached the public text.
+  itself, with its view `include = ["*"]` and `history = true`, which withholds nothing: `withholds` is `false`, so
+  this test, not the view, carries the proof that no private byte reached the public text (amended on 2026-12-16;
+  decided, not built: under the default `history = false` a retired text is left out, and `withholds` is `true`, as
+  ADR-30.2.3 defines it).
 
 ## AC-578 — Asked bare of a merged file, an id, a name or a registry key several parts declare is refused with its scoped candidates, in the same bytes whatever the parts withhold, unless a home scope is declared
 
