@@ -769,6 +769,21 @@ def test_ac402_a_release_version_on_a_history_with_no_release_tag_names_the_firs
 
 
 @pytest.mark.reads_repository
+def test_ac402_a_tag_that_is_no_release_tag_names_no_version_to_state(world):
+    """Only a release tag, v and a digit, is the last release a refusal names: a nearer `vendor-x` is passed over."""
+    repo = world.repo("vendored")
+    state_version(world, repo, "0.1.0.dev1")
+    world.git(repo, "tag", "-a", "-m", "release 0.1.0.dev1", "v0.1.0.dev1")
+    state_version(world, repo, "0.1.0.dev1+unreleased")
+    world.git(repo, "tag", "vendor-x")
+    commit = state_version(world, repo, "0.2.0")
+    result = release_gate(world, repo)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert result.stdout == (f"release version: pyproject.toml states 0.2.0, and no tag v0.2.0 marks this commit "
+                             f"{commit[:12]}; state 0.1.0.dev1+unreleased in [project] version\n"), result.stdout
+
+
+@pytest.mark.reads_repository
 def test_ac402_a_development_release_is_a_release_its_tag_marks(world):
     repo = world.repo("development")
     state_version(world, repo, "0.1.0.dev0+unreleased")
@@ -901,7 +916,8 @@ def test_ac588_the_release_check_refuses_another_version_a_local_one_a_tag_elsew
 
 
 @pytest.mark.reads_repository
-@pytest.mark.parametrize("argv", [["--release"], ["--release", "0.1.0.dev1"], ["v0.1.0.dev1"]])
+@pytest.mark.parametrize("argv", [["--release"], ["--release", "0.1.0.dev1"], ["v0.1.0.dev1"],
+                                  ["--release", "vendor-x"]])
 def test_ac588_the_release_check_cannot_judge_an_argument_that_names_no_tag(world, argv):
     repo = world.repo("argued")
     release_commit(world, repo, "0.1.0.dev1")
@@ -2625,11 +2641,11 @@ def test_at_the_desk_a_draft_a_validation_granted_without_its_commit_names_the_v
 def test_the_release_workflow_runs_on_a_v_tag_alone_and_only_its_publish_job_holds_the_environment_pypi():
     """PyPI's trusted publisher for tessr names the file `.github/workflows/release.yml` and the environment `pypi`:
     renaming either makes PyPI refuse every upload, and any other job given that environment could publish. So the
-    workflow starts on a pushed tag v* and nothing else, writes nothing by default, and each job holds the
+    workflow starts on a pushed release tag, v and a digit (`v[0-9]*`), and nothing else, writes nothing by default, and each job holds the
     permissions it uses: an OIDC token for the attestation and for the upload alone, the right to write contents for
     the GitHub release alone. The upload takes no stored credential, and every job after `check` waits for it."""
     loaded = the_tests_workflow("release")
-    assert loaded["on"] == {"push": {"tags": ["v*"]}}, loaded["on"]
+    assert loaded["on"] == {"push": {"tags": ["v[0-9]*"]}}, loaded["on"]
     assert loaded["permissions"] == {} and loaded["concurrency"]["cancel-in-progress"] is False, loaded
     jobs = loaded["jobs"]
     assert {name: job.get("needs", []) for name, job in jobs.items()} == {
