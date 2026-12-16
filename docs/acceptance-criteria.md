@@ -12523,13 +12523,17 @@ with other bytes, so the package on disk is of build `B'`.
 
 - The next request of a client of build `B` that reaches that engine, a read or a `tessr mint`, receives no
   answer the engine computed: the engine refuses it `E-ENGINE-VERSION`, status 409, before it reads the request's
-  body, its `found` naming build `B'`; the client fails `E-CLIENT-STALE`, `expected` build `B`, `found` build `B'`, and
-  starts no engine; no Ledger ref of the clone or of its remote moved, and no file of the working tree changed.
+  body, its `found` naming build `B'`; the client fails `E-CLIENT-STALE`, `expected` the version and build `B`,
+  `found` the version and build `B'`, and starts no engine; no Ledger ref of the clone or of its remote moved, and no file of the working tree changed.
 - The engine then stops: within 10 s of that refusal no process holds the engine lock, and the engine's log's stop
   line names the client's build, the engine's and the package's, `B`, `B` and `B'`.
 - A language server session of build `B` whose open buffer was judged before the rewrite answers its next request
   `E-CLIENT-STALE` with `window/showMessage`, and exits with status 2; a session of build `B'` started after it is
-  served by an engine of build `B'`.
+  served by an engine of build `B'`. So it is when `B` is installed in a virtual environment and `B'`, stating another
+  version, is installed over it by `pip install --force-reinstall`: the message names `tessr <version>, build <digest>`
+  of each.
+- A session whose package states no version at its next request, as midway through a reinstall, shows
+  `E-CLIENT-STALE` once, `found` naming the package gone, and exits with status 2, writing no traceback.
 - A file of the package rewritten with its own bytes, or only touched, leaves the engine serving: its next request
   is answered 200, by an engine of the same pid.
 - The engine refuses so where the rewritten file is a module no request had imported before the rewrite, and

@@ -381,7 +381,7 @@ PURE_MEMOS = {
     "tessr.citations.naming.matcher": "a function of its name set alone",
     "tessr.citations.naming._foreign_patterns": "a function of a foreign scope's names alone",
     "tessr.foundation.slug._separates": "a function of its character and policy alone",
-    "tessr.foundation.wire.build_digest": "the package's bytes, read once; no git",
+    "tessr.foundation.wire.own_build": "the package's version and bytes, read once; no git",
     "tessr.config.wildmatch._compiled": "a function of its pattern alone",
     "tessr.config.positions.string_positions": "a function of its bytes alone",
     "tessr.engine.bounds.ranges": "the published schema's bounds; no git",

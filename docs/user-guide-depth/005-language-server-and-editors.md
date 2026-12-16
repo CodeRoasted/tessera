@@ -539,7 +539,8 @@ Hover, definition, references, completion and semantic tokens answer `null` on a
 A stale server exits. A server is stale when its package changed on disk after it started, as after an upgrade of
 `tessr`. The engine it used refuses it, since that engine's package changed too, and no engine it can start is of its
 build, so it starts none. It answers the request that met it as a failure,
-`E-CLIENT-STALE`, then exits with status 2. A client restarts it: VS Code does so on its own, and in another editor
+`E-CLIENT-STALE`, naming the version and build it runs and those installed, then exits with status 2. A client
+restarts it: VS Code does so on its own, and in another editor
 you restart the server. `tessr explain E-CLIENT-STALE` prints the code.
 
 ### 6.6. Order and cancellation

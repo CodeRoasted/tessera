@@ -26,8 +26,8 @@ from ..foundation.settings import engine_settings
 from ..kb import kbfolder as folders
 from ..foundation.wire import (BUILD_HEADER, CLONE_HEADER, GIT_DIR_HEADER, KEY_BYTES, NAMED_CLONES, NONCE_BYTES,
                                NONCE_HEADER, PACKAGE, PROOF_HEADER, PROOF_SCHEME, REGISTRIES_FILE, SEARCH_ENTRIES,
-                               SEARCHED, STOPPING_MESSAGE, build_digest, client_proof, clone_value, engine_proof,
-                               git_dir_header, is_hex, is_read, package_digest, same_proof)
+                               SEARCHED, STOPPING_MESSAGE, build_digest, client_proof, clone_value, disk_build,
+                               engine_proof, git_dir_header, is_hex, is_read, own_build, same_proof)
 
 START_TIMEOUT_SECONDS = 15.0
 START_INTERVAL_SECONDS = 2.0
@@ -745,13 +745,15 @@ class Client:
 
     def _current(self) -> None:
         """Before the client stops an engine of another build or starts one (a stale client): its package's
-        digest computed afresh from disk, which every engine it can start computes too. When it differs from the
-        client's build, the client is stale: it stops and starts no engine, and fails."""
-        found = package_digest()
-        if found != build_digest():
+        build read afresh from disk (`disk_build`), which every engine it can start reads too. When it differs from the
+        client's build, the package gone midway through a reinstall included, the client is stale: it stops and starts
+        no engine, and fails, naming the version and build it runs and those on disk. A read that proves nothing lets it
+        go on, as the engine goes on serving."""
+        found = disk_build()
+        if found is not None and found.digest != build_digest():
             raise fail("E-CLIENT-STALE", PACKAGE.as_posix(),
                        "the client's package changed on disk after the client started, so no engine it can start "
-                       "is of its build; it stopped and started none", f"build {build_digest()}", f"build {found}",
+                       "is of its build; it stopped and started none", own_build().named(), found.named(),
                        "start the command again")
 
     def engine_running(self) -> bool:

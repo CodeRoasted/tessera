@@ -3,6 +3,7 @@ imports neither the engine nor the service (each call is a fresh process)."""
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import hmac
 import json
@@ -15,7 +16,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote, unquote_to_bytes
 
-from .. import quantity, stated_version, version_witness
+from .. import Uninstalled, quantity, stated_version, version_witness
 from .errors import Diagnostic, TesseraError, fail, operand
 
 REGISTRIES_FILE = ".tessera/registries.toml"
@@ -490,12 +491,51 @@ PACKAGE = Path(__file__).resolve().parents[1]
 """The directory of the imported `tessr` package, whose files make its build."""
 
 
+@dataclass(frozen=True)
+class Build:
+    """A build of the package (ADR-3.2): the version its package states, and its digest (`package_digest`); the
+    version None, and `digest` saying why, for a package that is gone (`disk_build`)."""
+    version: str | None
+    digest: str
+
+    def named(self) -> str:
+        """The build as a person reads it, `tessr <version>, build <digest>`, or why the package is gone."""
+        return self.digest if self.version is None else f"tessr {self.version}, build {self.digest}"
+
+
+PACKAGE_GONE = "none, the package gone"
+
+
 @lru_cache(maxsize=1)
+def own_build() -> Build:
+    """The build of this process (amended): its package's version and digest, read together once, at the first call
+    (`build_digest`)."""
+    version = stated_version()
+    return Build(version, _digest_of(version))
+
+
 def build_digest() -> str:
     """The build of this process (amended): its package's digest (`package_digest`), computed once, at the
     first call. A client and an engine of different builds never serve each other. A door that lives beyond one
     request calls it when it starts (a stale client), so that its build names the code it imported."""
-    return package_digest()
+    return own_build().digest
+
+
+def disk_build() -> Build | None:
+    """The build of the package on disk now, by the build digest's own definition (ADR-3.3.15), as a stale client and
+    an outdated engine read it: a package that states no version, or whose directory or a file of it is absent, as
+    midway through a reinstall that removed the old files and has not written the new ones, is gone, its digest
+    `none, the package gone: <why>`; a read that fails otherwise (no descriptor left, an I/O error) proves nothing,
+    None."""
+    try:
+        version = stated_version()
+        return Build(version, _digest_of(version))
+    except Uninstalled as gone:
+        return Build(None, f"{PACKAGE_GONE}: {gone}")
+    except OSError as unread:
+        if unread.errno in (errno.ENOENT, errno.ENOTDIR):
+            return Build(None, f"{PACKAGE_GONE}: {unread}")
+        return None
 
 
 def package_files(root: str) -> list[tuple[bytes, str]]:
@@ -525,7 +565,12 @@ def package_digest() -> str:
     `<relative path> NUL <byte length> NUL <bytes>` for every regular file of the package directory, every domain
     included (ADR-19), outside `__pycache__/` and not a symbolic link, sorted by relative POSIX path as UTF-8 bytes
     (`package_files`), each file read once. A copy with no version raises `Uninstalled`."""
-    digest = hashlib.sha256(stated_version().encode("utf-8") + b"\0")
+    return _digest_of(stated_version())
+
+
+def _digest_of(version: str) -> str:
+    """`package_digest` of the package directory's files on disk now, the package stating `version`."""
+    digest = hashlib.sha256(version.encode("utf-8") + b"\0")
     for relative, path in package_files(os.fspath(PACKAGE)):
         with open(path, "rb") as file:
             data = file.read()
