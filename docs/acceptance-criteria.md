@@ -919,6 +919,22 @@ reverted with its commit, the break is `E-CITE-IDENTITY` again. With the working
 A `confirm` or `section` line whose `<body>` field is empty is `E-MOVES-LINE`: an empty body has a
 hash too.
 
+(Amended on 2026-12-16; decided, not built) **A branch writes the lines its landing needs.** On `main`, `DEC-2` cites
+`DEC-1.keep`, titled `Retention`. Branch `edit-then-rename` edits that section's body in one commit and renames it
+`Expiry` with another body edit in the next; branch `rename-then-edit` renames it in place, body unchanged, in one
+commit and edits its body in the next:
+- on `edit-then-rename`, `tessr fix confirm DEC-1.keep` appends two lines, the one its own walk needs and the one
+  whose `<body>` is the section's body on `main`, and prints both; after a third commit that edits the section's
+  body again, as a validation's rewrite of Provisional ids does, `check` exits 0 on the branch, on the commit
+  `git merge --no-ff` makes on `main` and on the commit `git merge --squash` makes there, with no other command;
+- on `rename-then-edit`, `check --tree staged` exits 0 and prints the notice `tessr: notice[move]: branch
+  rename-then-edit renames DEC-1.keep, which docs/decisions/DEC-002-queue.md:3 cites: a merge or a squash will not
+  follow it until tessr sync writes its confirm line` then `  next: tessr sync`; the commit `git merge --no-ff` makes
+  on `main` is refused `E-CITE-IDENTITY`; after `tessr sync` on the branch, which appends one `confirm` line whose
+  `<body>` is the section's body on `main`, the notice is gone, and that merge commit and the squash each exit 0;
+- a branch that renames no cited section, or edits one without renaming it, gets no notice and no line from `sync`;
+  `sync --plan` prints the lines and writes none.
+
 ## AC-58 — Refusals of the new verbs
 
 `fix renumber --plan SPEC-2.4.1=SPEC-2.99` (absent) exits 1 with
