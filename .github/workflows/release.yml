@@ -4,8 +4,9 @@
 #
 # PyPI's trusted publisher for the project tessr is registered under this file's name, `release.yml`, of the
 # repository CodeRoasted/tessera, and the environment `pypi`: renaming either, or publishing from any other job,
-# makes PyPI refuse the upload. The environment's protection rules (a required reviewer, deployments from tags v*
-# alone) are the human gate between a pushed tag and an upload.
+# makes PyPI refuse the upload. The environment's protection rules (a required reviewer, deployments from tags
+# v[0-9]* alone) are the human gate between a pushed tag and an upload. A release tag is v and a digit, the pattern
+# ci/release_version.py reads as the last release, so a tag such as vendor-x starts nothing.
 #
 # The jobs, each with the permissions it uses and no other, each started only once the one before it passed:
 # - check: the tagged commit is a release commit (`ci/release_version.py --release`, which compares the tag, the
@@ -25,7 +26,7 @@
 name: release
 on:
   push:
-    tags: ["v*"]
+    tags: ["v[0-9]*"]
 permissions: {}
 concurrency:
   group: release
