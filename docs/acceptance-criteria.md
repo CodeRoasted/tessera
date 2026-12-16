@@ -14341,7 +14341,7 @@ stated time of the wall clock, each write of a record the index did not hold:
 - an answer that receives interim answers keeps its final status. Every check above that exits 0 exits 0, and its
   JSON answer is the one the request gives with no hold.
 
-## AC-draft-bba748-1 — A release publishes the version its tagged commit states, every other commit states a local version, and the cloud plugin pins the last release
+## AC-588 — A release publishes the version its tagged commit states, every other commit states a local version, and the cloud plugin pins the last release
 
 Decided, not built: Tessera is released to PyPI as `tessr` by a release train whose one source of the version is
 the tree (ADR-32.2.6).

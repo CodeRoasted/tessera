@@ -239,7 +239,7 @@ Everything `tessr` prints to explain itself is in the installed package (RUL-169
   was made from.
 - **The constant is empty until the Founder publishes the repository**; setting it is part of that act. Before then,
   every `see:` line is a path.
-- **The release train** (decided on 2026-12-16, not built; AC-402, AC-draft-bba748-1). Tessera is released to PyPI
+- **The release train** (decided on 2026-12-16, not built; AC-402, AC-588). Tessera is released to PyPI
   as `tessr`, in the development series `0.1.0.devN` until a release states another series:
   - **One source.** The version is the static `[project] version` of `pyproject.toml` (ADR-3.2). A release pull
     request writes it; the tag names it and never supplies it, and no build reads git.
@@ -679,7 +679,7 @@ Built on 2026-11-18.
 - AC-400 — Every example replays: from an empty folder, its setup and its own steps exit 0, its command exits as stated, and its outputs equal the expected ones but for three placeholders and the values a run draws afresh, each held to its shape
 - AC-401 — The see line names the page at the build's version tag for a release build of a published repository, and the file's path in Tessera's repository otherwise
 - AC-402 — The default branch's gate refuses a commit that states a release version whose tag v<version> points at another commit
-- AC-draft-bba748-1 — A release publishes the version its tagged commit states, every other commit states a local version, and the cloud plugin pins the last release
+- AC-588 — A release publishes the version its tagged commit states, every other commit states a local version, and the cloud plugin pins the last release
 - AC-403 — A command's help and tessr explain read no repository, start no engine and open no connection, and print the same bytes for one build at any width and locale
 - AC-404 — tessr explain of a declared word prints its name and aliases, its meaning, the commands that use it, the names its meaning writes, and its pointers
 - AC-405 — tessr explain prints, for every code a refusal can carry, its exit, its meaning and the guide's text that details it
