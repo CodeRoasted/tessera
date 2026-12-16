@@ -27,7 +27,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Callable
 
-from .. import API_VERSION, Uninstalled, product_version, quantity
+from .. import API_VERSION, product_version, quantity
 from ..citations import identity, scopes
 from ..config.config import REGISTRIES_FILE, McpPolicy
 from ..foundation import gitio
@@ -42,7 +42,7 @@ from ..registries.index import deriving
 from ..foundation.wire import (BUILD_HEADER, CLIENT_HEADER, CLONE_HEADER, CLOSED, DOOR_HEADER, ENDPOINTS, GIT_DIR_HEADER,
                                HINT_DOOR, KEY_BYTES, MCP_DOOR, NONCE_BYTES, NONCE_HEADER, OPEN, PLAN, PROOF_HEADER,
                                PROOF_SCHEME, STOPPING_MESSAGE, Endpoint, build_digest, canonical_json, client_proof,
-                               door_rows, engine_proof, is_hex, is_read, named_clone, named_git_dir, package_digest,
+                               disk_build, door_rows, engine_proof, is_hex, is_read, named_clone, named_git_dir,
                                package_witness, row_of, same_proof)
 from ..foundation.wire import READ as READ_ROW
 from . import bounds as bounding
@@ -137,25 +137,14 @@ class OnDisk:
         self.build = build
 
     def current(self) -> str:
-        """The package's build now: one stat of each file, and one digest more only when they changed."""
+        """The package's build now: one stat of each file, and one digest more only when they changed (`disk_build`)."""
         witness = package_witness()
         with self.lock:
             if witness is None or witness != self.witness:
-                found = self._digest()
+                found = disk_build()
                 if found is not None:
-                    self.build, self.witness = found, witness
+                    self.build, self.witness = found.digest, witness
             return self.build
-
-    @staticmethod
-    def _digest() -> str | None:
-        try:
-            return package_digest()
-        except Uninstalled as gone:
-            return f"none, the package gone: {gone}"
-        except OSError as unread:
-            if unread.errno in (errno.ENOENT, errno.ENOTDIR):
-                return f"none, the package gone: {unread}"
-            return None
 
 
 class SerialQueue:
@@ -471,8 +460,9 @@ class Engine:
     def _asked_stop(self, client_build: str | None) -> Stop:
         """The stop a `shutdown` asks for, its cause naming the builds of the client that asked, of this engine, and of
         the package on disk (the stale-client amendment)."""
+        found = disk_build()
         return Stop(f"asked by a client of build {client_build or 'none named'}; this engine is of build {self.build}, "
-                    f"the package on disk of build {package_digest()}")
+                    f"the package on disk of build {'unread' if found is None else found.digest}")
 
     def stop_outdated(self, client_build: str | None, found: str) -> None:
         """Once a request was refused because the package on disk is of build `found`, no longer the engine's (ADR-3.3.15):

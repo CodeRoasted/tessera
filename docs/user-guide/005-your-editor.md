@@ -123,7 +123,8 @@ a client that draws semantic tokens.
 ## 3. When the editor shows nothing
 
 Check that the folder you opened is the root of your clone, or in VS Code a folder above it, that the editor finds
-`tessr`, and that `tessr status` runs in your clone. After an upgrade of `tessr`, the server of the old build answers its next request `E-CLIENT-STALE` and exits.
+`tessr`, and that `tessr status` runs in your clone. After an upgrade of `tessr`, the server of the old build answers its next request `E-CLIENT-STALE`, naming the
+version it runs and the version installed, and exits.
 VS Code restarts it; in another editor, restart the server.
 
 ## 4. Colour in the terminal
