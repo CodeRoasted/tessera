@@ -14393,6 +14393,8 @@ clone is, with no Derived index and no engine.
   1 worker and at one per CPU. The measurement publishes the validation's total time and its longest silence, the
   longest time between two interim answers or before the first, each the median of 5 runs, and the longest silence
   stays under the 90 s answer bound, under load as unloaded.
-- **Bounded.** The pool's processes are counted against the engine's process budget (AC-244), and an engine whose
-  budget leaves no worker scans on the request's thread, with the same bytes.
+- **Bounded.** The scan pool has as many processes as the attribution pool has workers, at least 1, each within the
+  descriptors that pool's sizing counts; under one CPU it runs one process. A worker process refused at its start
+  (the refusal injected) makes the request answer `E-ENGINE-EXHAUSTED`, exit 2, naming the OS error, as a refused git
+  process does (AC-244), never `E-ENGINE-INTERNAL` and never a table scanned on the thread.
 - Windows and macOS are published as measured, with no budget.

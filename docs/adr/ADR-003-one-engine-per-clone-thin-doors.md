@@ -280,13 +280,16 @@ working tree), and each read must answer the same question the same way whicheve
     of them. A read that needs one joins its derivation in flight; it never starts a second one.
   - **The scan runs in a pool of processes.** A file's scan record is a pure function of its bytes and of the
     configuration's scan inputs, its key in the Derived index (prefixes, slugs, the object's id). The engine scans
-    the files no record holds in a pool of worker processes, one per CPU within the process budget (AC-244), started
+    the files no record holds in a pool of worker processes, as many as the attribution pool has workers, w (section
+    3.8), which is never 0 and costs each worker a descriptor within the 8 that w's formula already counts, started
     by forkserver on Linux and by spawn on macOS and Windows, never by fork of the threaded engine. The engine
     alone writes the records and assembles the table in the order the table defines, so the bytes do not depend on
     which worker scanned which file or in what order they finished. Each record received counts as the judgement's
     progress (ADR-3.4, a judgement that derives records is progress too). A file whose parsed reading the request
-    already holds, an editor's buffer, stays on the request's thread. A pool left no process by the budget scans on
-    the request's thread, with the same bytes.
+    already holds, an editor's buffer, stays on the request's thread. At w = 1 the pool still runs one process, so
+    one worker is a pool, as the criterion's comparison needs. A worker the OS refuses to start is answered
+    `E-ENGINE-EXHAUSTED`, as a refused git process is (AC-244), never scanned on the thread instead: a path taken
+    only when the machine is short would be tested by nothing.
   - **A lost worker fails the request.** A worker that dies fails the request `E-ENGINE-INTERNAL`, which says which
     files were scanned; the request never answers from a table missing a file. The records already written stand,
     and the next request scans the rest.
