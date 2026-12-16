@@ -9,7 +9,10 @@ engine is started and no git is run.
 from __future__ import annotations
 
 import json
+import os
+import select
 import shutil
+from concurrent.futures import Future
 from pathlib import Path
 
 import pytest
@@ -18,7 +21,7 @@ from support import kbimport
 from support.kb import Exporter, canonical, manifest_with, public, raw_zip, unzipped
 from support.kbrepos import Sandbox
 from tessr.doors import mcp
-from tessr.engine import kbservice
+from tessr.engine import engine as engine_module, kbservice
 from tessr.engine.kbservice import SERVED, KnowledgeService
 from tessr.foundation.errors import TesseraError
 from tessr.foundation.wire import ENDPOINTS
@@ -244,3 +247,33 @@ def test_the_hint_reads_the_parts_commit_alone_and_refuses_any_other_tree(folder
     with pytest.raises(TesseraError) as caught:
         over.hint("what is ADR-1?", "worktree")
     assert caught.value.diagnostics[0].code == "E-KB-TREE" and commit in caught.value.diagnostics[0].message
+
+
+def test_ac581_the_import_starts_once_the_engine_has_told_its_client_it_is_ready(folder, tmp_path, monkeypatch):
+    """The import competes with nothing of the engine's own start (ADR-30.2.6, amended on 2026-12-16): it begins after
+    the engine wrote its endpoint and its ready byte, so the handshake, which waits for nothing of the import, does not
+    wait for an import holding the interpreter while the engine binds."""
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.delenv("TESSR_KB_DIR", raising=False)
+    seen: dict[str, bool] = {}
+    served: list[engine_module.Engine] = []
+    read, write = os.pipe()
+    started = engine_module.Engine.start
+
+    def engine_started(self) -> None:
+        served.append(self)
+        started(self)
+
+    def import_started(self) -> None:
+        seen["endpoint"] = self.runtime.endpoint_path.exists()
+        seen["ready"] = bool(select.select([read], [], [], 0)[0])
+        served[0].queue.put((engine_module.Stop("the test has seen the import start"), Future(),
+                             engine_module.Progress("shutdown")))
+
+    monkeypatch.setattr(engine_module.Engine, "start", engine_started)
+    monkeypatch.setattr(KnowledgeService, "start", import_started)
+    try:
+        assert engine_module.serve_knowledge(folder, write) == 0
+    finally:
+        os.close(read)
+    assert seen == {"endpoint": True, "ready": True}, seen

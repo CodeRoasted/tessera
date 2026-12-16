@@ -14148,8 +14148,8 @@ On a file AC-327's export wrote:
 
 ## AC-581 — Outside a clone the engine serves a knowledge folder: it imports and merges every file there when it starts, from a cache keyed by the files' digests, within its start budget
 
-Built in part on 2026-12-14: the knowledge folder and the engine's import of one file or several, merged; each clause
-marked (decided, not built) is not.
+Built on 2026-12-14: the knowledge folder and the engine's import of one file or several, merged; the budget and the
+handshake on 2026-12-16.
 
 On the merge fixture's `app.kb.zip` and `lib.kb.zip`, signed, and a `trust.toml` pinning `app-key` and `lib-key`:
 
@@ -14177,10 +14177,12 @@ On the merge fixture's `app.kb.zip` and `lib.kb.zip`, signed, and a `trust.toml`
 - **The cache.** A second start with the folder unchanged reads no member of either zip; replacing `lib.kb.zip` by
   `lib-later.kb.zip` under the same name, or changing one byte of `trust.toml`, rebuilds it; deleting the cache
   directory changes no byte of any answer.
-- (decided, not built: measured on 2026-12-14 over two halves exported from copies of the public repository's
-  documents, each of 5 764 nodes, 20 110 citations and 4.7 MB of text, merged at the start: 1.01 s with no cache,
-  signed, 0.97 s trusted, 0.38 s from the cache, the median of 5 starts each; not on Tessera's two halves, which have
-  no fingerprint to export them under) **The budget.** On the desk, over a folder holding the merged file of Tessera's two halves (AC-576,
+- (built on 2026-12-16: measured by `tools/measure/kb_start.py` over the merged file of Tessera's two halves, the
+  public one at this repository's commit of 2026-12-16 and the private one at its commit of 2026-12-15, 7 440 nodes
+  and 22 425 citations, on WSL2 under CPython 3.12.3, the median of 5 starts each: the import to its first answer in
+  0.706 s with no cache and 0.183 s from the cache; `initialize` answered in 0.218 s and 0.209 s, the engine's own
+  start, which a folder of one small file also takes, 0.219 s and 0.215 s, and a `brief` sent after it waited 0.683 s
+  and 0.175 s more for the import) **The budget.** On the desk, over a folder holding the merged file of Tessera's two halves (AC-576,
   step 2), the time from the engine's start to its first answer, outside the interpreter's start, is at most 2 s with
   no cache and at most 0.5 s from the cache, the median of 5 starts each; the door answers `initialize` and
   `tools/list` before the import ends.
