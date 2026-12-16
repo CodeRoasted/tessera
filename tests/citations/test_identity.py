@@ -16,6 +16,7 @@ from support.identity import DEC_DOC, PLAN, RETITLED, SPEC_DOC, commit, fixture,
 from support.serving import credential
 from support.world import (FORMS_REGISTRIES, OLD_GIT, clone_of, command_shim, index_root, local_repo_with, path_first,
                            run_bounded, write_lf)
+from tessr.foundation.gitio import SCRATCH_PREFIX
 
 SHAPE = re.compile(r"^tessr: error\[(E-[A-Z-]+)\]: ([^:\n]+:\d+:\d+|[^:\n]+): (.+); expected (.+), found (.+)\.$")
 
@@ -628,6 +629,13 @@ def _d1_clone(world, origin: Path, name: str, attributes: str) -> Path:
     return clone
 
 
+def _scratch_objects(scratch: Path) -> list[Path]:
+    """The scratch object directories git's reads made under `scratch`, the engine's `TMPDIR`
+    (`gitio.SCRATCH_PREFIX`); the runtime directory of the engine's scan pool, which lives as long as the engine, is
+    none of them."""
+    return sorted(path for path in scratch.iterdir() if path.name.startswith(SCRATCH_PREFIX))
+
+
 def _objects(repo: Path) -> list[str]:
     root = repo / ".git/objects"
     return sorted(path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_file())
@@ -711,7 +719,7 @@ def test_ac184_one_commit_one_verdict(world, tmp_path, attributes):
     worktree = validate(world, after_worktree, "worktree", env)
     assert worktree.err == baseline.err, f"check --tree worktree on a clean checkout:\n{worktree.err}\n!=\n{baseline.err}"
     assert _objects(after_worktree) == before, "the working-tree judgement wrote into the repository's object store"
-    assert list(scratch.iterdir()) == [], f"scratch object directories remain: {list(scratch.iterdir())}"
+    assert _scratch_objects(scratch) == [], f"scratch object directories remain: {_scratch_objects(scratch)}"
     assert _records_honest(after_worktree) == []
 
     plan = (after_buffer / "docs/plan.md").read_bytes().decode("utf-8")
@@ -719,7 +727,7 @@ def test_ac184_one_commit_one_verdict(world, tmp_path, attributes):
     buffered = _post(world, after_buffer, "/v1/check", {"tree": "worktree", "overlay": {"docs/plan.md": plan}}, env)
     assert [error["code"] for error in buffered["errors"]] == ["E-CITE-STALE"], buffered
     assert _objects(after_buffer) == before, "the buffer judgement wrote into the repository's object store"
-    assert list(scratch.iterdir()) == [], f"scratch object directories remain: {list(scratch.iterdir())}"
+    assert _scratch_objects(scratch) == [], f"scratch object directories remain: {_scratch_objects(scratch)}"
     assert _records_honest(after_buffer) == []
 
     for name, clone in (("after check --tree worktree", after_worktree), ("after a buffer", after_buffer)):

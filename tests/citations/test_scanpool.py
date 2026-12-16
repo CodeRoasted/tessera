@@ -1,0 +1,195 @@
+"""The scan pool (ADR-3.2): the cold Citation scan divided among worker processes, the engine alone writing the
+records. On a fixture of 200 Markdown files citing by Address and by name, the table, the brief and the check, and
+every `citations` and `scope` record the scan writes, are byte-identical with the pool at 1 worker, at 2 and at one per
+CPU. A worker killed during the scan fails the table `E-ENGINE-INTERNAL`, naming the files whose records were written,
+never a table missing a file, and the next table scans the rest. Two tables built at once over a cold index scan each
+file once: the second joins the first's scan in flight."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import signal
+import threading
+from collections import Counter
+from pathlib import Path
+
+import pytest
+
+from support.brief import brief_repo
+from tessr.citations import scanpool
+from tessr.citations.identity import cpus
+from tessr.foundation import gitio
+from tessr.foundation.errors import TesseraError
+from tessr.registries.index import INDEX_DIR, DerivedIndex, canonical_json
+
+FILES = 200
+RECORDS = ("citations", "scope")
+
+
+def cited(number: int) -> str:
+    """A note citing by Address (DEC-1, LEX-3) and by name (the Ledger, the Engine), its bytes its own."""
+    return (f"# Note {number}\n\nNote {number} follows DEC-1 and, for its format, LEX-3.\n\n"
+            f"The Ledger keeps row {number}; the Engine writes it.\n\n- See [DEC-2](../dec/DEC-2.md) too.\n")
+
+
+def fixture(world) -> Path:
+    """The brief fixture with `FILES` notes more, committed."""
+    repo = brief_repo(world, "pooled")
+    for number in range(FILES):
+        path = repo / "notes" / f"note-{number:03}.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(cited(number).encode("utf-8"))
+    world.commit_all(repo, f"{FILES} notes citing by Address and by name")
+    return repo
+
+
+def cold(repo: Path) -> None:
+    shutil.rmtree(repo / ".git/tessera" / INDEX_DIR, ignore_errors=True)
+
+
+def service_at(repo: Path, workers: int):
+    """A service over `repo`, its scan pool sized `workers` once the service sized it as the engine does."""
+    from tessr.engine.service import Service
+
+    service = Service(repo)
+    scanpool.POOL.size(workers)
+    return service
+
+
+def table_of(service) -> str:
+    """The working tree's citation table, every list it assembles, one line each."""
+    from tessr.citations.citations import citation_table
+    from tessr.registries.trees import WorktreeTree
+
+    def built():
+        state = service.desired()
+        tree = WorktreeTree(service.git, "worktree", service.git.resolve("HEAD"))
+        return citation_table(service.git, tree, state, service.index, service._judge(state, service._view(state), tree))
+
+    table = gitio.serve(built)
+    lines = [f"citation {c.path} {c.line} {c.start} {c.end} {c.address}" for c in table.citations]
+    lines += [f"padded {c.path} {c.line} {c.start} {c.end} {c.address}" for c in table.padded]
+    lines += [f"link {link}" for link in table.links]
+    lines += [f"declared {c.path} {c.line} {c.address}" for c in table.declarations]
+    lines += [f"body {path} {line}" for path, line in sorted(table.body.items())]
+    lines += [f"git line {path} {line} {number}" for (path, line), number in sorted(table.git_line.items())]
+    return "\n".join(lines)
+
+
+def records(repo: Path) -> dict[str, bytes]:
+    """Every `citations` and `scope` record file of the index, by kind and file name."""
+    return {f"{kind}/{path.name}": path.read_bytes() for kind in RECORDS
+            for path in sorted((repo / ".git/tessera" / INDEX_DIR).glob(f"*/{kind}/*.json"))}
+
+
+def answers(repo: Path, workers: int) -> dict[str, object]:
+    """From a cold index, with the pool at `workers`: the table, the brief of LEX-3, the check, and the records."""
+    cold(repo)
+    service = service_at(repo, workers)
+    table = table_of(service)
+    cold(repo)
+    service = service_at(repo, workers)
+    brief = canonical_json(gitio.serve(lambda: service.brief("LEX-3", "HEAD")))
+    cold(repo)
+    service = service_at(repo, workers)
+    check = canonical_json(gitio.serve(lambda: service.check("HEAD", False, None)))
+    return {"table": table, "brief": brief, "check": check, "records": records(repo)}
+
+
+def test_the_table_brief_check_and_records_are_byte_identical_at_1_2_and_one_worker_per_cpu(world):
+    repo = fixture(world)
+    counts = sorted({1, 2, cpus()})
+    found = {workers: answers(repo, workers) for workers in counts}
+    first = found[counts[0]]
+    assert first["table"].count("citation notes/") >= 2 * FILES, first["table"][:2000]
+    assert sum(name.startswith("citations/") for name in first["records"]) >= FILES, sorted(first["records"])[:5]
+    for workers in counts[1:]:
+        for part in ("table", "brief", "check"):
+            assert found[workers][part] == first[part], (
+                f"the {part} with {workers} workers differs from the one with {counts[0]}:\n"
+                f"{counts[0]}: {str(first[part])[:3000]}\n{workers}: {str(found[workers][part])[:3000]}")
+        other = found[workers]["records"]
+        assert sorted(other) == sorted(first["records"]), (
+            f"{workers} workers wrote other records than {counts[0]}: "
+            f"only at {workers}: {sorted(set(other) - set(first['records']))[:10]}, "
+            f"only at {counts[0]}: {sorted(set(first['records']) - set(other))[:10]}")
+        differ = [name for name in other if other[name] != first["records"][name]]
+        assert not differ, (f"{len(differ)} records differ between {counts[0]} and {workers} workers, the first "
+                            f"{differ[0]}:\n{first['records'][differ[0]][:1500]!r}\n{other[differ[0]][:1500]!r}")
+
+
+def test_a_worker_killed_during_the_scan_fails_the_table_naming_what_was_scanned_and_the_next_scans_the_rest(
+        world, monkeypatch):
+    repo = fixture(world)
+    cold(repo)
+    expected = table_of(service_at(repo, 2))
+    reference = records(repo)
+    cold(repo)
+    service = service_at(repo, 2)
+    scan = scanpool.ScanPool.scan
+    killed: list[int] = []
+
+    def killing(self, inputs, jobs, between=None):
+        for path, result in scan(self, inputs, jobs, between):
+            if not killed:
+                killed.extend(self._executor._processes)
+                for pid in killed:
+                    os.kill(pid, signal.SIGKILL)
+            yield path, result
+
+    with monkeypatch.context() as patch:
+        patch.setattr(scanpool.ScanPool, "scan", killing)
+        with pytest.raises(TesseraError) as refused:
+            table_of(service)
+    assert killed, "the scan never yielded a record, so no worker was killed"
+    error = refused.value.diagnostics[0]
+    assert error.code == "E-ENGINE-INTERNAL", error.render()
+    assert error.message == "a worker of the scan pool exited during the scan", error.render()
+    written = sorted(name for name in records(repo) if name.startswith("citations/"))
+    scanned = int(error.found.split(" of ", 1)[0])
+    assert 1 <= scanned < FILES, error.found
+    assert len(written) >= scanned, (written, error.found)
+    for name in records(repo):
+        assert records(repo)[name] == reference[name], f"the record {name} written before the loss differs"
+    assert table_of(service) == expected, "the table after the loss differs from the one never interrupted"
+    assert records(repo) == reference, "the records after the loss differ from the ones never interrupted"
+
+
+def test_two_tables_built_at_once_over_a_cold_index_scan_each_file_once(world, monkeypatch):
+    repo = fixture(world)
+    cold(repo)
+    service = service_at(repo, 2)
+    writes: Counter = Counter()
+    put = DerivedIndex.put
+    lock = threading.Lock()
+
+    def counted(self, kind, key, value, decoded=None):
+        if kind == "citations":
+            with lock:
+                writes[canonical_json(key)] += 1
+        put(self, kind, key, value, decoded)
+
+    monkeypatch.setattr(DerivedIndex, "put", counted)
+    tables: list[str] = []
+    failures: list[BaseException] = []
+    start = threading.Barrier(2)
+
+    def build() -> None:
+        try:
+            start.wait(60)
+            tables.append(table_of(service))
+        except BaseException as exc:
+            failures.append(exc)
+
+    builders = [threading.Thread(target=build) for _ in range(2)]
+    for builder in builders:
+        builder.start()
+    for builder in builders:
+        builder.join(120)
+    assert not failures, failures
+    assert len(tables) == 2 and tables[0] == tables[1], "the two tables built at once differ"
+    twice = {json.loads(key)["object"]: count for key, count in writes.items() if count > 1}
+    assert not twice, f"{len(twice)} files were scanned more than once by two tables built at once: {twice}"
+    assert len(writes) >= FILES, len(writes)

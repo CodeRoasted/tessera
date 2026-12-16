@@ -356,6 +356,12 @@ GUARDED_MODULE_MEMOS = set(MODULE_MEMOS)
 """The module memos whose every write asks `gitio.failed` first, each proven by its probe above."""
 
 NOT_STORES = {
+    "tessr.citations.scanpool.POOL": "the scan pool: its size and its worker processes, no answer; a worker returns a "
+                                     "file's scan to the request that asked for it, which writes it through the index's "
+                                     "guards (ADR-3.2)",
+    "tessr.citations.scanpool.IN_FLIGHT": "the keys of the scans running and the event each one's end sets: which "
+                                          "request derives a record, never a record; the record is read from the "
+                                          "index once its scan ends",
     "tessr.citations.identity.POOL": "the attribution pool: its workers and the batches waiting, no answer; each task "
                                      "runs in the context of the request that submitted it, so its writes meet the same "
                                      "guards",

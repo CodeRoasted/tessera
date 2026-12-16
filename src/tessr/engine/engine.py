@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .. import API_VERSION, product_version, quantity
-from ..citations import identity, scopes
+from ..citations import identity, scanpool, scopes
 from ..config.config import REGISTRIES_FILE, McpPolicy
 from ..foundation import gitio
 from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, TesseraError, fail, sent
@@ -405,14 +405,19 @@ class Engine:
         for target in (self.worker, self.idle_watch, self.watch_connections):
             self._start(target)
 
+    def beside(self, job: Callable[[Engine], None]) -> None:
+        """`job` run on a thread of its own beside the requests, joined by `end` like the engine's own threads."""
+        self._start(lambda: job(self))
+
     def end(self) -> None:
         """Once `serve`'s loop has returned: every thread the engine started has ended, the watches told to, the worker
         and the stop having returned on their own, and so has every worker of the attribution pool, which the engine's
-        service sized (`identity.POOL`)."""
+        service sized (`identity.POOL`), and every process of its scan pool (`scanpool.POOL`)."""
         self.ended.set()
         for thread in self.threads:
             thread.join()
         identity.POOL.end()
+        scanpool.POOL.end()
 
     def identified(self, named: str) -> bool:
         """Whether a request naming the client's `$GIT_DIR` as `named`, its `X-Tessera-Git-Dir` value, is this clone's
@@ -623,6 +628,8 @@ class Engine:
         if self.door_closed():
             raise _closed_error()
         policy = self._admitted(str(body.get("client", "")))
+        if not isinstance(self.service, KnowledgeService):
+            _session_started(self)
         return {"admitted": True, "max_results": policy.max_results, "max_bytes": policy.max_bytes,
                 "max_calls_per_minute": policy.max_calls_per_minute}
 
@@ -867,7 +874,37 @@ def _session_queued(engine: Engine) -> str | None:
     remote, queue = engine.service.session_asked()
     if queue:
         engine.enqueue(lambda: _session_fetch(engine, remote), Progress("session fetch"))
+        engine.beside(_cold_scan)
     return remote
+
+
+def _cold_scan(engine: Engine) -> None:
+    """The session's cold scan beside its fetch (`Service.cold_scan`, ADR-3.2), on a thread of its own, whose answer no
+    request reads: a refusal, or the OS refusing a resource (AC-244), is written to the engine's log as one line, and
+    the read that needs the records scans them itself and gives its own answer."""
+    try:
+        gitio.serve(engine.service.cold_scan)
+    except TesseraError as exc:
+        line = " ".join(part.strip() for part in exc.diagnostics[0].render().splitlines())
+        print(f"tessr engine {os.getpid()}: the session's cold scan: {line}", file=sys.stderr, flush=True)
+    except Exception as exc:
+        found = limits.refusal(exc)
+        if found is None:
+            raise
+        print(f"tessr engine {os.getpid()}: the session's cold scan: out of {found.resource} ({found.name})",
+              file=sys.stderr, flush=True)
+
+
+def _session_started(engine: Engine) -> None:
+    """At the door's admission: in a clone that never fetched its ledgers, the session's fetch queued and its cold scan
+    started beside it, as `POST /v1/session` starts them (ADR-3.2, ADR-22.2.5), waiting for neither. A refusal here is
+    the first read's own to give, as before that read (`_fetched_first`)."""
+    def ask() -> None:
+        try:
+            _session_queued(engine)
+        except TesseraError:
+            return
+    gitio.serve(ask)
 
 
 def _fetched_first(engine: Engine) -> None:

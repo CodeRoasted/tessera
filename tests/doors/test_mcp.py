@@ -1918,7 +1918,9 @@ def test_ac321_a_partial_hint_is_stated_as_the_hook_states_it(world, tmp_path):
 def test_ac321_an_unfetched_clone_is_stated_as_the_hook_states_it(world):
     """ADR-22.2.4 through the tool: in a fresh clone whose ledgers were never fetched, the tool's answer is
     `tessr system hint --json`'s, partial `unfetched` with every class missing and no item, and the hook prints its
-    rendering, the note's last line naming the fetch."""
+    rendering, the note's last line naming the fetch. The session's admission starts the ledger fetch (ADR-3.2), so the
+    clone reaches its remote through an `upload-pack` that fails: the fetch is asked for, and the clone stays one that
+    never fetched its ledgers."""
     files = {"docs/dec/DEC-1.md": f"# DEC-1 — One engine per clone\n\n{HINT_BODY}.\n",
              "docs/lexicon.md": f"# Lexicon\n\n| Term | Meaning |\n|---|---|\n| Ledger | {HINT_BODY}. |\n"}
     registries = HINT_REGISTRIES + f'\n[mcp]\nclients = ["{CLIENT}"]\n'
@@ -1929,6 +1931,7 @@ def test_ac321_an_unfetched_clone_is_stated_as_the_hook_states_it(world):
     assert world.tessr(first, "adopt", "docs/dec", "--json").code == 0
     assert world.tessr(first, "system", "engine", "stop").code == 0
     fresh = world.clone(remote, "fresh")
+    world.git(fresh, "config", "remote.origin.uploadpack", "false")
     session = Mcp(world, fresh)
     try:
         answer = assert_hint_carried(world, fresh, session, "DEC-1 and the ledger")

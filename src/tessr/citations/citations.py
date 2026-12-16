@@ -40,11 +40,12 @@ from ..documents.forms import form_key, node_table
 from ..documents.markdown import (Block, Document, SourceLine, WrittenLink, conflicts, front_matter_end, inline, parse,
                                   split_lines, split_row, written_links)
 from ..documents.rows import ID_KEY, LOCATOR_MARK, TABLE as ROW_TABLE
-from ..foundation.errors import Rewrite
+from ..foundation.errors import Rewrite, fail
 from ..foundation.gitio import Git
 from ..foundation.scope import SCOPE
 from ..foundation.slug import DEFAULT_POLICY, slug_character
-from . import directives as directing
+from ..foundation.wire import canonical_json
+from . import directives as directing, scanpool
 from .directives import CITATION, LINK, Directive, Unread
 
 if TYPE_CHECKING:
@@ -1205,25 +1206,24 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
     read: dict[str, bytes] = dict(contents)
     scopes: dict[str, dict[str, Any]] = {}
 
-    def scanned(path: str, data: bytes) -> dict[str, list[list]]:
-        if between is not None:
-            between()
+    def reading(path: str, data: bytes) -> ParseReading | None:
         held = parsed.get(path) if parsed else None
-        reading = held.reading if held is not None and held.digest == hashlib.sha256(data).hexdigest() else None
-        record, scope = _scan_record(path, data, pattern, padded, slugs, reading)
+        return held.reading if held is not None and held.digest == hashlib.sha256(data).hexdigest() else None
+
+    def written(path: str, result: scanpool.Result) -> None:
+        record, scope = result
         index.put("citations", key(path), record)
         if scope is not None:
-            scopes[blobs[path]] = scope
             index.put("scope", scope_key(blobs[path]), scope)
-        return record
 
     missing = []
+    unscanned: dict[str, bytes] = {}
     for path in blobs:
         cached = index.get("citations", key(path))
         if cached is not None:
             records[path] = cached
         elif path in contents:
-            records[path] = scanned(path, contents[path])
+            unscanned[path] = contents[path]
         else:
             missing.append(path)
     if missing:
@@ -1232,17 +1232,37 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
             data = found[blobs[path]]
             if data:
                 read[path] = data[1]
-            # The index was asked for every path before this batch scanned any: a path whose bytes another path of
-            # the batch shares finds the record that path wrote (the key names the content, never the path).
-            cached = index.get("citations", key(path))
-            if cached is not None:
-                records[path] = cached
-            elif data:
-                records[path] = scanned(path, data[1])
+                unscanned[path] = data[1]
             else:
                 records[path] = {"citations": [], "padded": [], "exempt": [], "links": [], "conflicts": [],
                                  "foreign": [], "heads": [], "directives": [], "link_texts": []}
                 index.put("citations", key(path), records[path])
+    # One scan per key: files of the same bytes and kind share their record, and a key another read is scanning is
+    # waited for, then read from the index (ADR-3.2).
+    sharing: dict[str, list[str]] = {}
+    for path in unscanned:
+        sharing.setdefault(canonical_json(key(path)).decode(), []).append(path)
+    while sharing:
+        own, others = scanpool.IN_FLIGHT.claim(list(sharing))
+        try:
+            results = _scanned_here([(sharing[claimed][0], unscanned[sharing[claimed][0]]) for claimed in own],
+                                    reading, written, (pattern, padded, slugs), between)
+        finally:
+            scanpool.IN_FLIGHT.release(own)
+        for claimed in own:
+            paths = sharing.pop(claimed)
+            record, scope = results[paths[0]]
+            for path in paths:
+                records[path] = record
+                if scope is not None:
+                    scopes[blobs[path]] = scope
+        for running in others:
+            running.wait()
+        for joined, paths in list(sharing.items()):
+            cached = index.get("citations", key(paths[0]))
+            if cached is not None:
+                del sharing[joined]
+                records.update((path, cached) for path in paths)
     citations: list[Citation] = []
     lookalikes: list[Citation] = []
     links: list[Link] = []
@@ -1280,6 +1300,38 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
                          former=read_out.citations(written), untracked=[path for path in untracked if path in objects],
                          conflicts=found, foreign=read_out.citations(foreign), scopes=tuple(sorted(state.scopes)),
                          own=state.scope, directives=read_out.directives())
+
+
+def _scanned_here(jobs: list[scanpool.Job], reading: Callable[[str, bytes], ParseReading | None],
+                  written: Callable[[str, scanpool.Result], None], inputs: tuple[re.Pattern[str], re.Pattern[str], str],
+                  between: Callable[[], None] | None) -> dict[str, scanpool.Result]:
+    """Each job's scan, by path, each written as it is had (`written`): a file whose parsed reading the request holds,
+    an editor's buffer, on this thread, every other one on the scan pool (ADR-3.2). A worker lost during the scan is
+    `E-ENGINE-INTERNAL`, naming the files whose records were written; those stand, and the next read scans the rest."""
+    pattern, padded, slugs = inputs
+    results: dict[str, scanpool.Result] = {}
+    pooled: list[scanpool.Job] = []
+    for path, data in jobs:
+        held = reading(path, data)
+        if held is None:
+            pooled.append((path, data))
+            continue
+        if between is not None:
+            between()
+        results[path] = _scan_record(path, data, pattern, padded, slugs, held)
+        written(path, results[path])
+    try:
+        for path, result in scanpool.POOL.scan((pattern.pattern, pattern.flags, padded.pattern, padded.flags, slugs),
+                                               pooled, between):
+            written(path, result)
+            results[path] = result
+    except scanpool.Lost as lost:
+        raise fail("E-ENGINE-INTERNAL", "citation scan", "a worker of the scan pool exited during the scan",
+                   f"each of the {len(pooled)} files to scan scanned",
+                   f"{len(lost.scanned)} of {len(pooled)} files scanned, their records written: "
+                   + (", ".join(sorted(lost.scanned)) if lost.scanned else "none"),
+                   "send the request again: it scans the files not scanned") from None
+    return results
 
 
 class _ReadOut:

@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping, NamedTuple, TypeVar
 
 from .. import product_version, quantity
-from ..citations import check as checking, identity, released
+from ..citations import check as checking, identity, released, scanpool
 from ..citations import brief as briefing, hints, navigation, rollout, suggestions as suggesting
 from ..citations import find as finder, knowledge, links as linking, parts as finder_parts
 from ..citations.citations import (Citation, CitationTable, NameCitation, Parsed, citation_table, evidence_of,
@@ -1776,6 +1776,7 @@ class Service:
         self.index = DerivedIndex(self.runtime.dir, cache_bytes=cache_bytes)
         self.limit = capacity()
         identity.POOL.size(self.limit.workers)
+        scanpool.POOL.size(self.limit.workers)
         self._cache: Memo = Memo()
         self._operation = threading.local()
         self._hint_tables: dict[str, hints.Titles] = {}
@@ -3932,6 +3933,15 @@ class Service:
         _, state, _ = self.judged("worktree")
         allocator = self.allocator(state)
         return checking.fetched(state, allocator.local_view(allocator.view_refs()))
+
+    def cold_scan(self) -> None:
+        """The cold Citation scan of the working tree at HEAD, its records written to the Derived index, the table
+        itself dropped: what the session's start runs beside its fetch in a clone that never fetched its ledgers
+        (ADR-3.2). It reads no Ledger, so it judges no entry; a read that needs a record it is scanning waits for
+        it (`scanpool.IN_FLIGHT`)."""
+        state = self.desired()
+        citation_table(self.git, WorktreeTree(self.git, "worktree", head_commit(self.git)), state, self.index, {},
+                       list(state.former_prefixes()))
 
     def session_wait(self) -> None:
         """An MCP read's wait for the session's fetch queued or running (ADR-22.2.5): until it ends, and no later than

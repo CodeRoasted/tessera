@@ -22,7 +22,7 @@ from support.stacks import (pytest_addoption, pytest_configure, pytest_runtest_m
 from support.leaks import descriptors_under, threads_started_since
 from support.world import (SRC, WAIT_SECONDS, World, end_knowledge_engine, engines_left, foreign_tessr,
                            knowledge_engines_left, run_bounded)
-from tessr.citations import identity
+from tessr.citations import identity, scanpool
 
 pytest_plugins = ["support.reads", "support.shards"]
 """The audit of what a test reads of this repository (`support.reads`): a test that reads it unmarked fails. The
@@ -84,9 +84,12 @@ def nothing_left_open(sandboxed_process, tmp_path_factory: pytest.TempPathFactor
     first test is still alive, and no descriptor is open on a file under its base temporary directory, where every
     clone's engine lock lives (`support.leaks`). Either fails the session's last test, naming each thread and each
     descriptor: a fake that unlocks its engine lock without closing it, or an engine served on a thread whose watch
-    threads outlive its `serve`, is a leak every test that uses it repeats."""
+    threads outlive its `serve`, is a leak every test that uses it repeats. The process's scan pool is ended first: a
+    `Service` a test builds sizes it, and, as in an engine, its workers serve every later scan of the process, so it
+    lives from the first test that scans to the session's end (`scanpool.POOL`)."""
     before = set(threading.enumerate())
     yield
+    scanpool.POOL.end()
     threads = threads_started_since(before)
     descriptors = descriptors_under(tmp_path_factory.getbasetemp())
     assert not threads and not descriptors, (
