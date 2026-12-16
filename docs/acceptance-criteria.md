@@ -14078,8 +14078,8 @@ commit `Q`:
 - the public file's export passes AC-569's non-interference and residue checks on the public repository
   itself, with its view `include = ["*"]` and `history = true`, which withholds nothing: `withholds` is `false`, so
   this test, not the view, carries the proof that no private byte reached the public text (amended on 2026-12-16;
-  decided, not built: under the default `history = false` a retired text is left out, and `withholds` is `true`, as
-  ADR-30.2.3 defines it).
+  decided, not built: under the default `history = false` a retired text is left out, which `withholds` counts as
+  withheld, so it is `true`).
 
 ## AC-578 — Asked bare of a merged file, an id, a name or a registry key several parts declare is refused with its scoped candidates, in the same bytes whatever the parts withhold, unless a home scope is declared
 
