@@ -16,6 +16,7 @@ import pytest
 
 from support import kbimport
 from support.kb import Exporter, canonical, manifest_with, public, raw_zip, unzipped
+from support.kbrepos import Sandbox
 from tessr.doors import mcp
 from tessr.engine import kbservice
 from tessr.engine.kbservice import SERVED, KnowledgeService
@@ -176,14 +177,20 @@ def test_a_key_the_reader_does_not_know_is_read_past_and_changes_no_answer(folde
 def test_ac570_a_file_of_a_newer_tessera_is_served_and_said_to_be_newer(folder, tmp_path):
     own = service(folder, tmp_path / "own")
     assert [part["newer_tessera"] for part in own.kinds()["knowledge_base"]["parts"]] == [False]
-    assert mcp.NEWER not in mcp.imported(own.knowledge_base()["parts"])
+    kept = tmp_path / "own-kb" / "kb"
+    shutil.copytree(folder, kept)
     rewritten(folder, tessera_version="999.0.0")
     newer = service(folder, tmp_path / "newer")
     for answer in (newer.kinds(), newer.brief("ADR-1", "default"), newer.resolve("ADR-1", "default")):
         assert [part["newer_tessera"] for part in answer["knowledge_base"]["parts"]] == [True], answer
-    said = mcp.imported(newer.knowledge_base()["parts"])
-    assert said.endswith("Part of this knowledge base was built by a newer Tessera than this one: an answer may "
-                         "differ from its repository's where Tessera changed since."), said
+    box = Sandbox(tmp_path / "box")
+    try:
+        said = [kbimport.session(box, made.parent, [], "--kb", str(made))[0]["instructions"]
+                for made in (kept, folder)]
+    finally:
+        kbimport.stop(box, kept)
+        kbimport.stop(box, folder)
+    assert said[0] == said[1] == f"{mcp.INSTRUCTIONS}\n\n{mcp.IMPORTED}", said
 
 
 @pytest.mark.parametrize("trust", ['schema = 1\nsurprise = true\n', 'schema = 1\n[teams.app]\nscopes = ["app"]\n',

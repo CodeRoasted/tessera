@@ -684,7 +684,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     that names the parts and, when any part's `withholds` is `true`, the sentence: "This knowledge base is a view: it
     answers only what its owner chose to show, so a list may be shorter than in its repository, and what it does not
     show is answered as what it does not hold."
-  - *Amended* on 2026-12-16 (decided, not built; AC-337, AC-570, AC-581): **the instructions over an import are one
+  - *Amended* on 2026-12-16 (built on 2026-12-16, AC-337, AC-570, AC-581): **the instructions over an import are one
     fixed text, and the handshake never waits for the import.** The door answers `initialize`, `server/discover` and
     `tools/list` at once, as the start budget says (section 2.7): the admission reads the trust file alone, for its
     `[mcp]` bounds, and a trust file that cannot be read refuses it `E-KB-TRUST`, as it refuses the import. A tool

@@ -7759,7 +7759,7 @@ stdio, against `tessr system mcp` in a clone of the fixture:
   exported from, which are not here: read the text brief returns.";
 - over the folder, `check` answers `isError: true`, `E-KB-READONLY`, saying that each part was judged at its export;
   in the clone, `import` answers `isError: true`, `E-KB-IN-CLONE`;
-- (amended on 2026-12-16; decided, not built) over the folder, `initialize` and `server/discover` answer
+- (amended on 2026-12-16) over the folder, `initialize` and `server/discover` answer
   `serverInfo.name` `tessera` and `instructions` whose second paragraph is ADR-30.2.6's fixed paragraph over an
   import, byte for byte the same over a file whose stamp holds `withholds` `true` and over one that holds `false`,
   and naming no part's scope or commit;
@@ -13833,8 +13833,7 @@ On a file AC-327's export wrote:
   node and on one citation, exits 0 and writes no byte of `secret_field` or `PLANTED-123`;
 - an engine whose version is below the file's `tessera_version`, given a file whose `requires` it understands,
   imports it: every answer about its part holds `knowledge_base.newer_tessera` `true`; given a file of its own
-  version, `newer_tessera` is `false`; the door's instructions are the same bytes for both (amended on 2026-12-16;
-  decided, not built);
+  version, `newer_tessera` is `false`; the door's instructions are the same bytes for both (amended on 2026-12-16);
 - Tessera declares, once, each member's keys and the feature name each key requires, if any; the suite proves that
   every key a file of its fixtures holds is declared, and that a file using a feature lists its name.
 
@@ -14185,7 +14184,7 @@ On the merge fixture's `app.kb.zip` and `lib.kb.zip`, signed, and a `trust.toml`
   step 2), the time from the engine's start to its first answer, outside the interpreter's start, is at most 2 s with
   no cache and at most 0.5 s from the cache, the median of 5 starts each; the door answers `initialize` and
   `tools/list` before the import ends.
-- (amended on 2026-12-16; decided, not built) **The handshake waits for nothing.** With the engine's import held by
+- (amended on 2026-12-16) **The handshake waits for nothing.** With the engine's import held by
   the test until released, a door started over the folder answers `initialize` in each handshake revision,
   `server/discover` and `tools/list`, each with the same bytes as once the import has ended; a `brief` call sent then
   is answered only after the release. Over a folder whose `trust.toml` cannot be read, `initialize` is refused
