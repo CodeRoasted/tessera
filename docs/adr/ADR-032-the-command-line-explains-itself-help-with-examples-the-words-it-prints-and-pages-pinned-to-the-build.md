@@ -232,19 +232,46 @@ Everything `tessr` prints to explain itself is in the installed package (RUL-169
   of the package; `v<version>` the tag of the build's version; `<path>` the file's path in Tessera's repository, the
   path inside the package prefixed with `src/tessr/`, or the path the code catalog names.
 - **The page is printed only for a release build of a published repository**: the constant is set, and the version
-  carries neither a `.dev` segment nor a local segment (`+…`). Otherwise the `see:` line prints the path alone, `see:
+  carries no local segment (`+…`), a development release `0.1.0.dev1` included, since the release train below makes
+  every such version a tagged commit (decided on 2026-12-16, not built: the build also prints the path for a `.dev`
+  segment). Otherwise the `see:` line prints the path alone, `see:
   src/tessr/manual/examples/EX-007-tessr-mint.md in Tessera's source repository`, which is true at the commit the build
   was made from.
 - **The constant is empty until the Founder publishes the repository**; setting it is part of that act. Before then,
   every `see:` line is a path.
-- **The release train**:
-  - a release tags `v<version>` at the commit whose `pyproject.toml` states that version;
-  - the next commit of the default branch states the next version with `.dev0` before any other change lands;
-  - the default branch's gate refuses a commit that states a release version whose tag points at another commit.
+- **The release train** (decided on 2026-12-16, not built; AC-402, AC-draft-bba748-1). Tessera is released to PyPI
+  as `tessr`, in the development series `0.1.0.devN` until a release states another series:
+  - **One source.** The version is the static `[project] version` of `pyproject.toml` (ADR-3.2). A release pull
+    request writes it; the tag names it and never supplies it, and no build reads git.
+  - **Every commit but a release commit states a local version**, `<B>+unreleased`: `B` is the version of the last
+    release tag on its history, or `0.1.0.dev0` before the first release. PyPI refuses a local version, so no build
+    of an untagged commit carries the number of a published one; PEP 440 orders it after `B` and before the next
+    release, the order of the code.
+  - **A release is one commit, tagged and published before it merges.** The release pull request holds two commits
+    on the default branch's tip: the release commit, stating `V` with no local segment, with the cloud plugin's
+    `version` and its server's `--from tessr==V` moved to `V` with it; then its child, the same tree stating
+    `V+unreleased`. The release commit is tagged `v<V>`; the release workflow checks it (`ci/release_version.py
+    --release v<V>`) and publishes it; only then does the pull request merge, by a merge commit, so the tagged commit
+    stays on the default branch's history and the plugin on the default branch never pins a version PyPI lacks. In
+    the development series, `V` is `0.1.0.devN` with `N` one more than `B`'s; a number is never used twice, since PyPI
+    takes a version once.
+  - **The cloud plugin pins the last release.** Its `version` and its `--from tessr==<version>` are the stated version
+    without its local segment; before the first release they are `0.1.0.dev0` and
+    `git+https://github.com/CodeRoasted/tessera@main`. `==` on a development release installs it with no pre-release
+    flag (PEP 440; measured with uv 0.13.16 and pip 24.0 on 2026-12-16: an index holding only `tessr-0.1.0.dev1`
+    installs it under `tessr==0.1.0.dev1`, and under a bare `tessr`).
+  - **The gate** on the default branch refuses a commit that states a version with no local segment unless the tag
+    `v<version>` marks that commit, and names the version to state, `<B>+unreleased` (AC-402).
 - **What breaks if this is wrong:** a page at `main` shows the examples of another commit. An older binary then reads
   a flag it refuses, a newer one misses a flag it has, and an agent that fetches the page runs commands of a build it
-  does not hold. A build from the default branch between a release and its `.dev0` bump would point at the release's
-  page and be that newer binary: the gate closes that window.
+  does not hold. A build from the default branch after a release that still stated the release's version would point
+  at the release's page and be that newer binary: the gate closes that window. Of the train:
+  - **A version read from git** gives the Action's install, a download with no `.git`, no version or a fallback
+    number, a second source (ADR-3.2); and one tree two versions, so two build digests, by how it was checked out.
+  - **A pin merged before its upload** fails every cloud session's MCP door at its start until the upload lands, or
+    until a revert if it never does.
+  - **A public number on an untagged commit** makes a git install report the number of a published wheel that holds
+    other code; `pip install tessr==<it>` in that environment then changes nothing.
 
 ### 2.7. `tessr explain`: what a word or a code means
 
@@ -625,6 +652,15 @@ Built on 2026-11-18.
   reads the package alone and turns a link into a `see:` line.
 - **An example per situation, linked from several commands.** A help page needs one page to point at.
 - **A page at `main` for an unreleased build.** It shows another commit's examples (section 2.6).
+- **The version from the tag** (hatch-vcs, or `N` read from `v0.1.0.devN` at build time). The version becomes a
+  function of the checkout, not of the tree: the Action's download and a `git archive` hold no `.git`, and a shallow
+  clone no tag (section 2.6). A build then needs a fallback number, the second source ADR-3.2 refuses.
+- **A release pull request of one commit, tagged after it merges.** Its plugin pin reaches the default branch before
+  the upload, and every commit after it states a published number until a bump lands (section 2.6).
+- **The default branch stating the next release's number, unlabelled.** Every build between two releases would carry
+  the number the next upload takes, from another commit.
+- **`===` in the plugin's pin.** It would refuse a local build that `==` admits, but PyPI holds no local version, and
+  PEP 440 keeps `===` for versions it cannot parse.
 - **`tessr brief` for Tessera's words**, and **`tessr help <word>`**: section 3.
 - **`explain` of configuration keys, as kubectl's `explain` reads fields.** The schema's descriptions are another
   surface; `setup declare --global` removes the one hunt the newcomer met. It is designed when a use states the need.
@@ -643,6 +679,7 @@ Built on 2026-11-18.
 - AC-400 — Every example replays: from an empty folder, its setup and its own steps exit 0, its command exits as stated, and its outputs equal the expected ones but for three placeholders and the values a run draws afresh, each held to its shape
 - AC-401 — The see line names the page at the build's version tag for a release build of a published repository, and the file's path in Tessera's repository otherwise
 - AC-402 — The default branch's gate refuses a commit that states a release version whose tag v<version> points at another commit
+- AC-draft-bba748-1 — A release publishes the version its tagged commit states, every other commit states a local version, and the cloud plugin pins the last release
 - AC-403 — A command's help and tessr explain read no repository, start no engine and open no connection, and print the same bytes for one build at any width and locale
 - AC-404 — tessr explain of a declared word prints its name and aliases, its meaning, the commands that use it, the names its meaning writes, and its pointers
 - AC-405 — tessr explain prints, for every code a refusal can carry, its exit, its meaning and the guide's text that details it
