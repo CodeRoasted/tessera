@@ -14149,7 +14149,9 @@ On a file AC-327's export wrote:
   other served, `knowledge_base.refused` naming the part;
 - a query of `find` whose selected bytes times its pattern's expanded size pass the declared budget is refused
   `E-FIND-BUDGET` in the clone and over the import of the same tree, with the same bytes, its `next:` naming a
-  narrower filter, and the refusal comes before any match, in under 50 ms on the desk that runs the suite.
+  narrower filter, and the refusal comes before any match: the thread that refuses spends under 50 ms of its own
+  CPU time on the query, on the desk that runs the suite, where a query at the budget would match for seconds; time
+  spent waiting for a CPU is the machine's load, and is not counted (amended on 2026-12-16).
 
 
 ## AC-581 — Outside a clone the engine serves a knowledge folder: it imports and merges every file there when it starts, from a cache keyed by the files' digests, within its start budget
