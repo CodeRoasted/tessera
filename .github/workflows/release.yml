@@ -1,0 +1,341 @@
+# The release train's last leg (ADR-32.2.6): a push of the tag v<V> on a release commit publishes tessr V to PyPI and
+# attaches the same two files to the GitHub release v<V>. It runs on that push alone: it never pushes a branch or a
+# tag, never merges the release pull request, and holds no stored credential.
+#
+# PyPI's trusted publisher for the project tessr is registered under this file's name, `release.yml`, of the
+# repository CodeRoasted/tessera, and the environment `pypi`: renaming either, or publishing from any other job,
+# makes PyPI refuse the upload. The environment's protection rules (a required reviewer, deployments from tags v*
+# alone) are the human gate between a pushed tag and an upload.
+#
+# The jobs, each with the permissions it uses and no other, each started only once the one before it passed:
+# - check: the tagged commit is a release commit (`ci/release_version.py --release`, which compares the tag, the
+#   version pyproject.toml states and the cloud plugin's pin), and the test gates passed on it. Those gates run on the
+#   release pull request's head, the release commit's one child, which states V+unreleased and nothing else apart
+#   (ADR-32.2.6): so the head's App check `verdict`, which passes only when every check the ruleset requires passed
+#   on it and its review covers it, is read, and the two trees are compared line for line.
+# - build: the sdist and the wheel, built from the tagged commit with no git history by hatchling, installed with
+#   --require-hashes; each states V, and the wheel installed in an empty venv prints `tessr V, build <digest>`.
+# - attest: build provenance for both files (actions/attest-build-provenance), before anything leaves the run.
+# - publish: the upload to PyPI from the environment `pypi`, by trusted publishing (OIDC), with PyPI's own PEP 740
+#   attestations.
+# - verify: PyPI's own record of V lists exactly the two files built here, digest for digest.
+# - release: the GitHub release v<V>, carrying the same two files.
+# The tag's commit is resolved once, by `check`; every later job works from that commit or from the files `build`
+# made, whose sha256 each job checks again, so a tag moved during the run changes nothing it publishes.
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions: {}
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      checks: read
+      contents: read
+      pull-requests: read
+    outputs:
+      commit: ${{ steps.release.outputs.commit }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+      # The release pull request: open, into the default branch, from a branch of this repository, its head a commit
+      # of one parent, the tagged commit, whose tree differs from the tagged one by pyproject.toml's version line alone,
+      # V to V+unreleased. Its head passed the test gates when the App's latest `verdict` on it is a success; a check
+      # run of that name that anyone else posts is not read.
+      - name: the test gates passed on the release pull request
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+          REPOSITORY: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          APP_SLUG: coderoasted-tessera-validator
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${TAG#v}"
+          commit="$(git rev-parse HEAD)"
+          pulls="$(gh api "repos/$REPOSITORY/commits/$commit/pulls" --jq "[.[] | select(.state == \"open\" and
+            .base.ref == \"$DEFAULT_BRANCH\" and .head.repo.full_name == \"$REPOSITORY\") | {number, head: .head.sha}]")"
+          if [ "$(jq length <<< "$pulls")" -ne 1 ]; then
+            echo "::error title=release::$TAG marks $commit, which no single open pull request into $DEFAULT_BRANCH holds: $pulls"
+            exit 1
+          fi
+          number="$(jq -r '.[0].number' <<< "$pulls")"
+          head="$(jq -r '.[0].head' <<< "$pulls")"
+          git fetch -q --no-tags origin "refs/pull/$number/head"
+          test "$(git rev-parse FETCH_HEAD)" = "$head"
+          if [ "$(git rev-list --no-walk --parents "$head")" != "$head $commit" ]; then
+            echo "::error title=release::the head $head of #$number is not the one child of the tagged commit $commit"
+            exit 1
+          fi
+          python3 -I - "$version" <(git show "$commit:pyproject.toml") <(git show "$head:pyproject.toml") <<'PY'
+          import sys
+          version, released, child = sys.argv[1], open(sys.argv[2], encoding="utf-8").read(), open(sys.argv[3], encoding="utf-8").read()
+          line = f'version = "{version}"\n'
+          if released.splitlines(keepends=True).count(line) != 1 or released.replace(line, f'version = "{version}+unreleased"\n') != child:
+              sys.exit(f"::error title=release::the head's pyproject.toml is not the tagged one with {line.strip()} stating {version}+unreleased")
+          PY
+          changed="$(git diff --name-only "$commit" "$head")"
+          if [ "$changed" != pyproject.toml ]; then
+            echo "::error title=release::the head $head of #$number changes more than pyproject.toml: $(tr '\n' ' ' <<< "$changed")"
+            exit 1
+          fi
+          verdict="$(gh api "repos/$REPOSITORY/commits/$head/check-runs?check_name=verdict&filter=all" --jq \
+            "[.check_runs[] | select(.app.slug == \"$APP_SLUG\" and .status == \"completed\")] | max_by(.id) | .conclusion // \"none\"")"
+          if [ "$verdict" != success ]; then
+            echo "::error title=release::the App's verdict on the head $head of #$number is $verdict, not success"
+            exit 1
+          fi
+          echo "release: the head $head of #$number, the one child of the tagged commit $commit, states $version+unreleased and passed verdict"
+      - name: the release check
+        id: release
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          python3 ci/release_version.py --release "$TAG"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+  build:
+    needs: [check]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      sums: ${{ steps.build.outputs.sums }}
+    steps:
+      # The tagged commit with no history: the build reads no git, so what it states comes from the tree alone.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+      # The build backend pyproject.toml names, hatchling, with its dependencies, each the newest uploaded a week or
+      # more before it was pinned; each sha256 is of the wheel on PyPI, read from PyPI's JSON API and from the
+      # downloaded bytes, the two agreeing (2026-12-16). packaging and pluggy are the versions
+      # .github/test-requirements.txt pins. Its own command line builds both files, so no other frontend runs.
+      - name: install the build backend
+        shell: bash
+        run: |
+          cat > "$RUNNER_TEMP/build-requirements.txt" <<'EOF'
+          hatchling==1.33.0 --hash=sha256:415290b84f464d2884303fca8974d38e7b85579069fab02a15db0828fbb1446d
+          packaging==26.3 --hash=sha256:d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c
+          pathspec==1.1.1 --hash=sha256:a00ce642f577bf7f473932318056212bc4f8bfdf53128c78bbd5af0b9b20b189
+          pluggy==1.7.0 --hash=sha256:7dd7b0d8832ba3cb632c306926ded123429211b83641b35dc5c41ad2d34f9bec
+          tomlkit==0.15.3 --hash=sha256:a83ce6de3b648e68dd9b50aabadad749ba823eb58b1d026f3c0a283c4767a9c1
+          trove-classifiers==2026.9.21.13 --hash=sha256:8b1ff4f9c191b1040b71c37f1e445ab99732911e3cd91de52838453a854d7a17
+          EOF
+          python -m venv "$RUNNER_TEMP/build"
+          "$RUNNER_TEMP/build/bin/python" -m pip install --quiet --disable-pip-version-check --require-hashes \
+            --only-binary=:all: -r "$RUNNER_TEMP/build-requirements.txt"
+      # Both files dated at the tagged commit (SOURCE_DATE_EPOCH), so a rebuild of that commit gives the same bytes.
+      # Each must state V, and the wheel, installed alone in an empty venv, must print it with its build's digest.
+      - name: build and check the sdist and the wheel
+        id: build
+        shell: bash
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct HEAD)"
+          export SOURCE_DATE_EPOCH
+          "$RUNNER_TEMP/build/bin/python" -m hatchling build -d dist
+          cd dist
+          test "$(LC_ALL=C ls)" = "$(printf 'tessr-%s-py3-none-any.whl\ntessr-%s.tar.gz' "$VERSION" "$VERSION")"
+          python3 -I - "$VERSION" <<'PY'
+          import email.parser, sys, tarfile, zipfile
+          version = sys.argv[1]
+          with zipfile.ZipFile(f"tessr-{version}-py3-none-any.whl") as wheel:
+              stated = {"wheel": wheel.read(f"tessr-{version}.dist-info/METADATA")}
+          with tarfile.open(f"tessr-{version}.tar.gz") as sdist:
+              stated["sdist"] = sdist.extractfile(f"tessr-{version}/PKG-INFO").read()
+          for kind, metadata in stated.items():
+              headers = email.parser.BytesHeaderParser().parsebytes(metadata)
+              if (headers["Name"], headers["Version"]) != ("tessr", version):
+                  sys.exit(f"build: the {kind} states {headers['Name']} {headers['Version']}, not tessr {version}")
+          PY
+          python -m venv "$RUNNER_TEMP/installed"
+          "$RUNNER_TEMP/installed/bin/python" -m pip install --quiet --disable-pip-version-check --no-index --no-deps \
+            "tessr-$VERSION-py3-none-any.whl"
+          printed="$(cd "$RUNNER_TEMP" && "$RUNNER_TEMP/installed/bin/tessr" --version)"
+          case "$printed" in
+            "tessr $VERSION, build "?*) echo "build: $printed" ;;
+            *) echo "::error title=release::the installed wheel prints '$printed', not 'tessr $VERSION, build <digest>'"; exit 1 ;;
+          esac
+          {
+            echo "sums<<EOF"
+            sha256sum -- *
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+          sha256sum -- *
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+  attest:
+    needs: [build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      attestations: write
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: the files build made
+        shell: bash
+        env:
+          SUMS: ${{ needs.build.outputs.sums }}
+        run: |
+          cd dist
+          files=(*)
+          test "${#files[@]}" -eq 2
+          printf '%s\n' "$SUMS" | sha256sum --check --strict -
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
+  publish:
+    needs: [check, build, attest]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: pypi
+      url: https://pypi.org/project/tessr/${{ needs.check.outputs.version }}/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: the files build made
+        shell: bash
+        env:
+          SUMS: ${{ needs.build.outputs.sums }}
+        run: |
+          cd dist
+          files=(*)
+          test "${#files[@]}" -eq 2
+          printf '%s\n' "$SUMS" | sha256sum --check --strict -
+      # The approval may come long after the tag: the tag must still mark the commit that was checked and built.
+      - name: the tag still marks the built commit
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+          COMMIT: ${{ needs.check.outputs.commit }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          marked="$(git ls-remote "https://github.com/$REPOSITORY.git" "refs/tags/$TAG" "refs/tags/$TAG^{}" | tail -1 | cut -f1)"
+          if [ "$marked" != "$COMMIT" ]; then
+            echo "::error title=release::$TAG now marks ${marked:-nothing}, not the built commit $COMMIT"
+            exit 1
+          fi
+      # The publishing action runs its upload in the container image it names by its own commit,
+      # ghcr.io/pypa/gh-action-pypi-publish:<commit>, a tag its maintainers can move: the commit pin above does not
+      # pin those bytes. The image's digest is read from the registry and compared with the one recorded when the
+      # action was pinned (2026-12-16), so a moved image publishes nothing; bump the two together.
+      - name: the publishing action's image is the one pinned
+        shell: bash
+        env:
+          ACTION_COMMIT: 7245906fb61fa33a13554f9d5fb856fe61758086
+          IMAGE_DIGEST: sha256:411241df99067c98b6d08fd8e26d14e86740a22460599c2af571e6dc26e27ffc
+        run: |
+          token="$(curl -fsS --proto '=https' --retry 5 --retry-all-errors \
+            "https://ghcr.io/token?scope=repository:pypa/gh-action-pypi-publish:pull" | jq -r .token)"
+          digest="$(curl -fsSI --proto '=https' --retry 5 --retry-all-errors -H "Authorization: Bearer $token" \
+            -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
+            "https://ghcr.io/v2/pypa/gh-action-pypi-publish/manifests/$ACTION_COMMIT" | tr -d '\r' | sed -n 's/^docker-content-digest: //Ip')"
+          if [ "$digest" != "$IMAGE_DIGEST" ]; then
+            echo "::error title=release::ghcr.io/pypa/gh-action-pypi-publish:$ACTION_COMMIT is ${digest:-unreadable}, not the pinned $IMAGE_DIGEST"
+            exit 1
+          fi
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dist/
+  verify:
+    needs: [check, build, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions: {}
+    steps:
+      # PyPI's JSON API, a second reader of the upload: exactly the two files, each with the digest build recorded.
+      - name: PyPI holds the files build made
+        shell: bash
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          SUMS: ${{ needs.build.outputs.sums }}
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl -fsS --proto '=https' -o "$RUNNER_TEMP/pypi.json" "https://pypi.org/pypi/tessr/$VERSION/json"; then
+              break
+            fi
+            [ "$attempt" -eq 30 ] || sleep 20
+          done
+          test -s "$RUNNER_TEMP/pypi.json"
+          diff <(printf '%s\n' "$SUMS" | sort) <(jq -r '.urls[] | "\(.digests.sha256)  \(.filename)"' "$RUNNER_TEMP/pypi.json" | sort)
+          echo "verify: https://pypi.org/project/tessr/$VERSION/ holds the two files built here"
+  release:
+    needs: [check, build, verify]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: the files build made
+        shell: bash
+        env:
+          SUMS: ${{ needs.build.outputs.sums }}
+        run: |
+          cd dist
+          files=(*)
+          test "${#files[@]}" -eq 2
+          printf '%s\n' "$SUMS" | sha256sum --check --strict -
+      # A pre-release or development version is marked a pre-release, which GitHub never shows as the latest.
+      - name: the GitHub release
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.check.outputs.version }}
+          COMMIT: ${{ needs.check.outputs.commit }}
+          SUMS: ${{ needs.build.outputs.sums }}
+          REPOSITORY: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=()
+          if [[ "$VERSION" =~ (a|b|rc|\.dev)[0-9]+ ]]; then
+            prerelease=(--prerelease)
+          fi
+          notes="$RUNNER_TEMP/notes.md"
+          {
+            echo "tessr $VERSION, built from $COMMIT by $RUN."
+            echo
+            echo "On PyPI: https://pypi.org/project/tessr/$VERSION/"
+            echo
+            echo "sha256:"
+            echo '```'
+            printf '%s\n' "$SUMS"
+            echo '```'
+            echo
+            echo "The build provenance of each file: \`gh attestation verify <file> --repo $REPOSITORY\`"
+          } > "$notes"
+          gh release create "$TAG" --repo "$REPOSITORY" --verify-tag --title "tessr $VERSION" --notes-file "$notes" \
+            "${prerelease[@]}" dist/*

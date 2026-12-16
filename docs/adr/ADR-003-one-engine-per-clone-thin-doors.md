@@ -61,6 +61,8 @@ working tree), and each read must answer the same question the same way whicheve
     repository's Ledger and files into another working tree, in silence: the one failure a gate cannot see.
 - **One product version** (from a usage audit of UG-11.1). The version of Tessera is the
   package's, `[project] version` in `pyproject.toml`, the number the package is built and installed under, and a release's once there is one.
+  It is a static string the tree states: a release's tag names it and never supplies it, and no build reads git for
+  it, so a tree with no `.git` states the same version as its clone (ADR-32.2.6).
   `ENGINE_VERSION` is that number, read from the package's own metadata, never written a second time, and every
   output that names a version prints it: the Action's install step, `tessr system engine status`, the engine's and the
   doors' log lines, `engine.json`'s `engine_version`, the API's `engine_version` and the MCP `serverInfo`.

@@ -55,15 +55,18 @@ the hook on its real commits or put it in its CI.
 
 ## What is not under this licence at all?
 
-- **The MIT-0 Files.** The licence lists them: "(a) the file src/tessr/registries/agents.py; (b) every file below the
-  directories .claude/plugins/, .claude/skills/tessera/ and .claude/skills/tessera-map/; (c) everything that `tessr
-  setup agents` writes into any repository", the text it adds to an existing file included. They are under MIT No
-  Attribution ([`LICENSES/MIT-0.txt`](LICENSES/MIT-0.txt)): your copy is yours. The licence adds that "the MIT-0
-  grant covers those files and that text only. It grants no right to use the rest of the Licensed Work, which they
-  call."
+- **The MIT-0 Files.** The licence lists them: "(a) the Python module tessr.registries.agents: the file
+  tessr/registries/agents.py in a wheel or an installed package, src/tessr/registries/agents.py in the source tree and
+  in a source distribution; (b) every file below the directories .claude/plugins/, .claude/skills/tessera/ and
+  .claude/skills/tessera-map/ of the source tree, which a source distribution also holds and a wheel does not; (c)
+  everything that `tessr setup agents` writes into any repository", the text it adds to an existing file included. They
+  are under MIT No Attribution ([`LICENSES/MIT-0.txt`](LICENSES/MIT-0.txt)): your copy is yours. The licence adds that
+  "the MIT-0 grant covers those files and that text only. It grants no right to use the rest of the Licensed Work, which
+  they call."
 - **Tessera's output in your repository.** "What the Licensed Work writes into a repository from that repository's
   own content (its entries, rows, ledgers and git refs) is not part of the Licensed Work."
-- **The Unicode tables** in `src/tessr/foundation/unicode15.py`, under the Unicode License v3
+- **The Unicode tables** in the module `tessr.foundation.unicode15` (`src/tessr/foundation/unicode15.py` in the source
+  tree), under the Unicode License v3
   ([`LICENSES/Unicode-3.0.txt`](LICENSES/Unicode-3.0.txt)).
 
 ## When does it become open source?

@@ -9513,18 +9513,24 @@ For the help of `tessr mint`, whose entry is `<file>` in `src/tessr/manual/examp
   Tessera's source repository`, and that path is a file of the tree the build was made from;
 - with the constant `https://github.com/CodeRoasted/tessera` and the version `0.2.0`: `see:
   https://github.com/CodeRoasted/tessera/blob/v0.2.0/src/tessr/manual/examples/<file>`;
-- with the same constant and the version `0.2.0.dev0`, or `0.2.0+local`: the path form of the first case;
+- with the same constant and the version `0.2.0.dev1`: `see:
+  https://github.com/CodeRoasted/tessera/blob/v0.2.0.dev1/src/tessr/manual/examples/<file>`;
+- with the same constant and the version `0.2.0+local`, or `0.2.0.dev1+unreleased`: the path form of the first case;
 - a link of a shipped file to `../../../docs/user-guide/004-brief.md` gives the path
   `docs/user-guide/004-brief.md` in either form.
 
 ## AC-402 — The default branch's gate refuses a commit that states a release version whose tag v<version> points at another commit
 
-On a fixture repository whose `pyproject.toml` states `0.2.0` at commit A, tagged `v0.2.0`:
+A release version is a version with no local segment (`+…`), a development release `0.1.0.dev1` included. On a
+fixture repository whose `pyproject.toml` states `0.2.0` at commit A, tagged `v0.2.0`:
 - the default branch's gate passes commit A;
-- it refuses a later commit that still states `0.2.0`, naming the tag and the version to state, `0.2.1.dev0` or any
-  later `.dev0`;
-- it passes a later commit that states `0.3.0.dev0`;
-- it passes a commit that states `0.3.0` while no tag `v0.3.0` exists.
+- it refuses a later commit that still states `0.2.0`, naming the tag and the version to state, `0.2.0+unreleased`;
+- it passes a later commit that states `0.2.0+unreleased`, or any version with a local segment;
+- it refuses a later commit that states `0.3.0.dev0`, or `0.3.0`, while no tag `v0.3.0.dev0` or `v0.3.0` marks it,
+  naming `0.2.0+unreleased`, from the release tag nearest on the commit's history, or `0.1.0.dev0+unreleased` where
+  its history holds none;
+- the same holds of a development release: `0.1.0.dev1` tagged `v0.1.0.dev1` at commit B passes at B, and a later
+  commit that still states it is refused, naming `0.1.0.dev1+unreleased`.
 
 ## AC-403 — A command's help and tessr explain read no repository, start no engine and open no connection, and print the same bytes for one build at any width and locale
 
@@ -14331,3 +14337,25 @@ stated time of the wall clock, each write of a record the index did not hold:
 - the same clone checked a second time, nothing changed: no interim answer is sent;
 - an answer that receives interim answers keeps its final status. Every check above that exits 0 exits 0, and its
   JSON answer is the one the request gives with no hold.
+
+## AC-588 — A release publishes the version its tagged commit states, every other commit states a local version, and the cloud plugin pins the last release
+
+Tessera is released to PyPI as `tessr` by a release train whose one source of the version is the tree.
+- **One source.** `pyproject.toml` states `[project] version` as a static string and declares no `dynamic` version;
+  a wheel built from `git archive` of a commit, a tree with no `.git`, states the same version as one built from its
+  clone, and `tessr --version` prints that version for each.
+- **Every other commit states a local version.** The version the default branch states is `<B>+unreleased`, where
+  `B` is the version of the last release tag on its history, or `0.1.0.dev0` before the first release (AC-402
+  refuses any other).
+- **The cloud plugin pins the last release.** In `.claude/plugins/tessera-cloud/.claude-plugin/plugin.json`,
+  `version` is the stated version without its local segment, and the MCP server's arguments start `--from
+  tessr==<that version>`; while that version is `0.1.0.dev0`, the arguments start `--from
+  git+https://github.com/CodeRoasted/tessera@main` instead.
+- **A development release installs without a pre-release flag.** With an index holding only the wheel of
+  `0.1.0.dev1`, `pip install tessr==0.1.0.dev1` installs it, and `tessr --version` prints `tessr 0.1.0.dev1, build`
+  then the build's digest.
+- **The release check.** `python3 ci/release_version.py --release v<V>`, run in the clone of a release commit, exits
+  0 when that commit states exactly `V`, `V` has no local segment, the tag `v<V>` marks that commit, and the cloud
+  plugin's `version` is `V` and its arguments start `--from tessr==V`. It exits 1, naming the first condition that
+  fails, on a fixture repository for each: a tag `v0.1.0.dev2` on a commit that states `0.1.0.dev1`; a commit that
+  states `0.1.0.dev1+unreleased`; a tag that marks the commit's parent; a plugin that pins `tessr==0.1.0.dev0`.

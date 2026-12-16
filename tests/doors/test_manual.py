@@ -173,7 +173,8 @@ def test_ac401_a_page_at_the_tag_for_a_release_of_a_published_repository_and_a_p
     path = f"src/tessr/manual/examples/{EXAMPLE_FILE}"
     assert page(path, "", "0.2.0") == f"{path} in Tessera's source repository"
     assert page(path, REPOSITORY, "0.2.0") == f"{REPOSITORY}/blob/v0.2.0/{path}"
-    for version in ("0.2.0.dev0", "0.2.0+local"):
+    assert page(path, REPOSITORY, "0.2.0.dev1") == f"{REPOSITORY}/blob/v0.2.0.dev1/{path}"
+    for version in ("0.2.0+local", "0.2.0.dev1+unreleased"):
         assert page(path, REPOSITORY, version) == f"{path} in Tessera's source repository", version
 
 
