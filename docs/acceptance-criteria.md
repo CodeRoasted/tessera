@@ -14365,3 +14365,29 @@ Tessera is released to PyPI as `tessr` by a release train whose one source of th
   plugin's `version` is `V` and its arguments start `--from tessr==V`. It exits 1, naming the first condition that
   fails, on a fixture repository for each: a tag `v0.1.0.dev2` on a commit that states `0.1.0.dev1`; a commit that
   states `0.1.0.dev1+unreleased`; a tag that marks the commit's parent; a plugin that pins `tessr==0.1.0.dev0`.
+
+## AC-draft-be8325-1 — The MCP door's first answer in a fresh clone of a repository of Tessera's size arrives within 3 s on 8 CPUs, and the same answer warm within 1 s, byte for byte whatever the parallelism
+
+Decided, not built: the contract of a later build (ADR-3.2, the first answer in a fresh clone).
+
+The fixture is Tessera's public repository at commit `feae07a`, its ledgers on its remote, on the machine of ADR-3's
+scale rows (8 CPUs, AMD Ryzen 7 7800X3D, Linux under WSL2). Each run is a fresh `git clone` over HTTPS from github.com, as a cloud session's
+clone is, with no Derived index and no engine.
+- **The first answer within 3 s.** A client starts `tessr system mcp --client claude-code` in the clone, sends
+  `initialize`, and at once a `tools/call` of `brief` with `address` `ADR-12`. From the door process's start to that
+  answer takes at most 3 s, the median of 5 runs. The measurement publishes, beside the total, the time of
+  `initialize`, of the ledger fetch, of the cold citation scan and of the rest, and the run's number of scan workers.
+- **Warm within 1 s.** The same `brief` sent again in the same session answers within 1 s, the median of 5.
+- **Byte for byte, whatever the parallelism.** On a fixture of 200 markdown files, cited by Address and by name,
+  the `brief` answer and every `citations` and `scope` record the scan writes are byte-identical with the scan pool
+  at 1 worker, at 2 and at one per CPU, and whether the cold scan was started by the session's start or by the
+  `brief` itself; a `check --json` of the tree is byte-identical across the same runs.
+- **Started with the session.** In a fresh clone, the door's first admission starts the ledger fetch and the cold
+  scan of the working tree, and answers without waiting for either; a `brief` sent while both run waits for both
+  and answers as above; a `brief` sent after both ended reads no file again.
+- **A worker lost fails the request.** A scan worker killed during the scan makes the request answer
+  `E-ENGINE-INTERNAL`, saying which files were scanned, never a table missing a file; the next request scans the
+  files left and answers as above.
+- **Bounded.** The pool's processes are counted against the engine's process budget (AC-244), and an engine whose
+  budget leaves no worker scans on the request's thread, with the same bytes.
+- Windows and macOS are published as measured, with no budget.
