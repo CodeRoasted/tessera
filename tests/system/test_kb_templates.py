@@ -147,7 +147,7 @@ def test_ac584_ssh_keygen_verifies_the_uploaded_signature_with_the_keys_public_h
     with zipfile.ZipFile(storage / f"{VIEW}.kb.zip") as archive:
         manifest = archive.read("manifest.json")
     signers = tmp_path / "allowed_signers"
-    signers.write_text(f"{TEAM} {team.key.line}\n", "utf-8")
+    write_lf(signers, f"{TEAM} {team.key.line}\n")
     done = run_bounded(["ssh-keygen", "-Y", "verify", "-n", "tessera-kb", "-f", str(signers), "-I", TEAM, "-s",
                         str(storage / f"{VIEW}.kb.manifest.json.sig")], input=manifest, capture_output=True)
     assert done.returncode == 0, done.stderr.decode("utf-8", "replace")
@@ -206,7 +206,7 @@ def deployed(team: Team, index: tuple[Path, str], storage: Path, root: Path, add
     bin_dir.mkdir()
     (bin_dir / "python3").symlink_to(Path(getattr(sys, "_base_executable", sys.executable)))
     claude = bin_dir / "claude"
-    claude.write_text(STANDIN.format(python=Path(getattr(sys, "_base_executable", sys.executable))), "utf-8")
+    write_lf(claude, STANDIN.format(python=Path(getattr(sys, "_base_executable", sys.executable))))
     claude.chmod(0o755)
     held = team.trust(root / "deployment-trust.toml")
     text = DEPLOY.read_text("utf-8")
@@ -214,8 +214,8 @@ def deployed(team: Team, index: tuple[Path, str], storage: Path, root: Path, add
                    '$1" >&2\n  return 1\n}\n')
     assert 'TESSR_VERSION=""\n' in text and placeholder in text, text
     script = root / "kb-deploy.sh"
-    script.write_text(text.replace('TESSR_VERSION=""\n', f'TESSR_VERSION="{index[1]}"\n')
-                      .replace(placeholder, f'download() {{\n  cp "{storage}"/* "$1"/\n}}\n'), "utf-8")
+    write_lf(script, text.replace('TESSR_VERSION=""\n', f'TESSR_VERSION="{index[1]}"\n')
+             .replace(placeholder, f'download() {{\n  cp "{storage}"/* "$1"/\n}}\n'))
     env = team.machine(index, root / "home")
     env.update({"PATH": f"{bin_dir}:/usr/bin:/bin", "KB_TRUST": str(held)})
     folder = root / "home" / "tessera-kb"

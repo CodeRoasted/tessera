@@ -20,7 +20,7 @@ from typing import Any
 
 import yaml
 
-from support.world import run_bounded
+from support.world import run_bounded, write_lf
 
 CHECKOUT = re.compile(r"actions/checkout@[0-9a-f]{40}")
 SETUP_PYTHON = re.compile(r"actions/setup-python@[0-9a-f]{40}")
@@ -121,7 +121,7 @@ def run(workflow: dict[str, Any], job: str, remote: Path, root: Path, secrets: d
             here[key] = _expanded(value, secrets, f"step {name}, env {key}")
         assert step.get("shell", "bash") == "bash", f"step {name}: this runner runs bash steps alone"
         script = temp / "step.sh"
-        script.write_text(_expanded(step["run"], secrets, f"step {name}"), "utf-8")
+        write_lf(script, _expanded(step["run"], secrets, f"step {name}"))
         ran = run_bounded(["bash", "--noprofile", "--norc", "-eo", "pipefail", str(script)], cwd=workspace,
                           env=here, capture_output=True, encoding="utf-8")
         done.append(Step(name, ran.returncode, ran.stdout + ran.stderr))
