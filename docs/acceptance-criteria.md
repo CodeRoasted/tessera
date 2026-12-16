@@ -14388,6 +14388,11 @@ clone is, with no Derived index and no engine.
 - **A worker lost fails the request.** A scan worker killed during the scan makes the request answer
   `E-ENGINE-INTERNAL`, saying which files were scanned, never a table missing a file; the next request scans the
   files left and answers as above.
+- **A cold validation in the same pool.** In a fresh clone of the fixture on a branch holding three drafts,
+  `tessr draft stop --digest` grants the same numbers and writes byte-identical records and commits with the pool at
+  1 worker and at one per CPU. The measurement publishes the validation's total time and its longest silence, the
+  longest time between two interim answers or before the first, each the median of 5 runs, and the longest silence
+  stays under the 90 s answer bound, under load as unloaded.
 - **Bounded.** The pool's processes are counted against the engine's process budget (AC-244), and an engine whose
   budget leaves no worker scans on the request's thread, with the same bytes.
 - Windows and macOS are published as measured, with no budget.

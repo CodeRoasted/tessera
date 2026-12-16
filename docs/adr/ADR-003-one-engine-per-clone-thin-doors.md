@@ -290,6 +290,14 @@ working tree), and each read must answer the same question the same way whicheve
   - **A lost worker fails the request.** A worker that dies fails the request `E-ENGINE-INTERNAL`, which says which
     files were scanned; the request never answers from a table missing a file. The records already written stand,
     and the next request scans the rest.
+  - **A cold validation uses the same pool, and the answer bound stays fixed.** Every cold judgement scans through
+    the pool, so the validation of drafts in a fresh clone, which reads every file of each view it judges, divides
+    its scan the same way; starting with the session does not apply to it, since no session precedes it. The answer
+    bound keeps its value and formula (section 3.4). Since a judgement that derives records sends interim answers,
+    the bound is a ceiling on a judgement's longest silence, not on its length, so a validation that grows with its
+    history needs no larger bound. A bound scaled by the history's size would turn work into seconds by a constant,
+    the defect section 3.4 removes; a stretch that derives nothing and outlasts the bound is the defect to fix, by
+    deriving a record or by shortening the stretch.
   - **Why.** Measured on 2026-12-16 on the 8-CPU machine of the scale rows (one exploratory run each, under load), the
     door's first answer in a fresh clone of the public repository at `feae07a` took 8.68 s: `initialize` 0.36 s, the
     ledger fetch 1.45 s, then the `brief` 6.84 s. Of the `brief`, 5.71 s was the cold citation table: 4.09 s of
