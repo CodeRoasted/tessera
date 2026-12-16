@@ -287,8 +287,10 @@ def test_ac136_a_python_file_in_the_manual_is_refused(planted):
 def test_ac136_the_wheel_holds_every_file_of_the_manual(tmp_path):
     source = tmp_path / "source"
     package_copy(source)
-    for name in ("README.md", "LICENSE", "LICENSES"):
+    readme = tomllib.loads((REPO / "pyproject.toml").read_text("utf-8"))["project"]["readme"]
+    for name in (readme, "LICENSE", "LICENSES"):
         copy = shutil.copytree if (REPO / name).is_dir() else shutil.copyfile
+        (source / name).parent.mkdir(parents=True, exist_ok=True)
         copy(REPO / name, source / name)
     for path, text in PLANTED_MANUAL.items():
         (source / "src" / path).parent.mkdir(parents=True, exist_ok=True)
