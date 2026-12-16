@@ -458,11 +458,16 @@ def test_ac503_the_budget_counts_the_bytes_each_pattern_would_read_times_its_siz
 
 @pytest.mark.slow
 def test_ac503_a_query_over_its_budget_is_refused_in_under_50_ms():
+    """The refusal's own work, read on the CPU clock of the thread that refuses: the time it waits for a CPU is the
+    machine's load, never the refusal's. Measured on the 8-CPU desk (2026-12-16, 300 refusals each): on the elapsed
+    clock, 1.46 ms at the median alone, and with 64 busy processes 26.7 ms at the median and 29 over 50 ms (the longest
+    117 ms); on the thread's CPU clock, 1.72 ms at the median and 9.5 ms at the longest under the same load."""
     source = Held(2000, 4096)
     query = held_query(source, regex=r"(\w{255}){16}")
-    started = time.perf_counter()
+    started = time.thread_time_ns()
     with pytest.raises(TesseraError) as refused:
         finding.find(query, source)
-    elapsed = time.perf_counter() - started
+    worked = time.thread_time_ns() - started
     assert refused.value.diagnostics[0].code == "E-FIND-BUDGET"
-    assert elapsed < 0.05, f"the refusal of a query over 8 192 000 bytes took {elapsed * 1000:.1f} ms, over 50 ms"
+    assert worked < 50_000_000, (
+        f"the refusal of a query over 8 192 000 bytes took {worked / 1e6:.1f} ms of CPU, over 50 ms")
