@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import shutil
 import sys
 from pathlib import Path
 
 from support.kbrepos import SRC, Sandbox
+from tessr.registries import ledger
 
 
 def test_a_process_the_sandbox_starts_imports_tessr_from_this_checkout(tmp_path):
@@ -28,3 +30,15 @@ def test_the_tessr_a_hook_of_the_sandbox_runs_is_a_shim_of_this_checkout(tmp_pat
         f"the sandbox's PATH finds tessr at {found}, which is no shim in {box.root}: {box.env['PATH']}")
     child = box.run(tmp_path, [found, "--version"])
     assert child.stdout.strip(), child
+
+
+def test_the_sandbox_pins_each_clone_s_id_and_tessr_draws_none(built):
+    """A Ledger commit a mint writes names its minter by the clone's id (UGD-17): each such head the view fixture's
+    remote holds names the id the sandbox pinned for the clone `view` (`Sandbox.pin_clone_id`), never one drawn."""
+    box, remote = built.view, built.view.root / "view.git"
+    pinned = (box.root / "view" / ".git" / "tessera" / "clone-id").read_text("ascii").split("\n")[0]
+    assert pinned == hashlib.sha256(b"clone view").hexdigest()[:32], pinned
+    listed = box.git(remote, "for-each-ref", "--format=%(objectname)", ledger.REF_PREFIX).split()
+    minted = [head for head in listed if "minter" in box.git(remote, "ls-tree", "--name-only", head).split()]
+    minters = {box.git(remote, "cat-file", "-p", f"{head}:minter").split(" ")[0] for head in minted}
+    assert minted and minters == {pinned}, (pinned, minters)

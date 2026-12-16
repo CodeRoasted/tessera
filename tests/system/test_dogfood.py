@@ -18,7 +18,8 @@ needs the network, as the allocator does. The default branch is the one the comm
 (`landed_default_branch`): a drafting branch lands only once its draft is validated, so the clone validates it first,
 and a commit the origin's default branch already holds landed as it is. AC-551 on this repository's own tree: the
 Founder's long prompt that misspells "address" as "adress", which the documents only quote or show as code, is
-offered Address as a near item, once the title table is complete."""
+offered Address as a near item, once the title table is complete. The validation of three drafts in a fresh clone of
+this repository answers within the engine's answer bound, timed."""
 
 from __future__ import annotations
 
@@ -677,3 +678,49 @@ def test_ac17_a_row_kept_beside_its_drafted_retire_is_a_finding_and_its_removal_
     removed = world.commit_all(repo, "WRK-2's row removed with its ending")
     assert heading_rows(repo, removed, "docs/work.md", "WRK") == ["WRK-1"]
     assert judged(removed) == [], "the ending landed with its row removed"
+
+
+THREE_DRAFTS = ("A first drafted criterion", "A second drafted criterion", "A third drafted criterion")
+"""The drafts validated by `test_the_validation_of_three_drafts_answers_within_the_engines_answer_bound`."""
+
+
+@pytest.mark.slow
+@pytest.mark.reads_repository
+def test_the_validation_of_three_drafts_answers_within_the_engines_answer_bound(tmp_path, launcher_environment):
+    """A fresh clone of the commit under test, the origin's ledgers fetched into it, three criteria drafted and
+    committed on its default branch as the dogfood fixture lands a drafting branch (`landed_default_branch`): `tessr
+    draft stop`, the validation the validator bot runs on every approved pull request, answers before the answer bound
+    the engine names in `engine.json` passes, timed from the command's start, the engine's own start included. Past
+    the bound the client stops waiting and reports `E-ENGINE-LOST`, as it did for three drafts on 2026-12-13."""
+    clone = tmp_path / "tessr"
+    try:
+        clone_under_test(clone)
+        fetch_origin_ledgers(clone, launcher_environment, ORIGIN_TIP)
+        started = tessr(clone, "draft", "start")
+        assert started.returncode == 0, f"tessr draft start: exit {started.returncode}:\n{started.stdout}{started.stderr}"
+        for title in THREE_DRAFTS:
+            minted = tessr(clone, "mint", "acceptance", title)
+            assert minted.returncode == 0 and "(provisional)" in minted.stdout, \
+                f"tessr mint acceptance {title!r}: exit {minted.returncode}, a provisional id expected:\n" \
+                f"{minted.stdout}{minted.stderr}"
+        git("add", "-A", cwd=clone)
+        git("-c", "user.name=Drafted", "-c", "user.email=drafted@example.invalid", "commit", "-q", "-m",
+            "Three drafted criteria", cwd=clone)
+        as_default_branch(clone)
+        tessr(clone, "system", "engine", "stop")
+        began = time.monotonic()
+        stopped = tessr(clone, "draft", "stop")
+        elapsed = time.monotonic() - began
+        bound = json.loads((clone / ".git/tessera/engine.json").read_text("utf-8"))["answer_seconds"]
+        assert stopped.returncode == 0, \
+            f"the validation of three drafts: exit {stopped.returncode} after {elapsed:.1f} s, the engine's answer " \
+            f"bound {bound} s:\n{stopped.stdout}{stopped.stderr}"
+        granted = re.findall(r"^granted AC-draft-[0-9a-f]+-[0-9]+ -> AC-[1-9][0-9]*", stopped.stdout, re.MULTILINE)
+        assert len(granted) == len(THREE_DRAFTS), \
+            f"the validation granted {granted}, one grant per draft of {THREE_DRAFTS} expected:\n{stopped.stdout}"
+        assert elapsed < bound, \
+            f"the validation of three drafts answered in {elapsed:.1f} s, past the engine's answer bound of {bound} s, " \
+            f"after which the client reports E-ENGINE-LOST"
+    finally:
+        if clone.exists():
+            tessr(clone, "system", "engine", "stop")

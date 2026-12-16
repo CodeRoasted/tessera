@@ -93,20 +93,20 @@ def ok(result, what: str):
     return result
 
 
-def ids_world(world: World) -> Path:
+def ids_world(world: World, name: str = "ids", reverse: bool = False) -> Path:
     """AC-361's fixture, in Local mode: `adr`, `ADR-1` to `ADR-12`, `ADR-3` retired, `ADR-4` released, `ADR-6` with
     sections 1, 2, 2.1 and 10; `ac`; the global registry `lexicon` declaring `Desired state` with alias `desired`;
-    branches `main` and `topic`, tag `v1`; its engine warm."""
-    repo = world.repo("ids")
-    (repo / ".tessera").mkdir()
-    write_lf(repo / CONFIG, IDS_REGISTRIES)
-    for number in (1, 2, 3, 5, 7, 8, 9, 10, 11, 12):
-        (repo / "docs/adr").mkdir(parents=True, exist_ok=True)
-        write_lf(repo / f"docs/adr/ADR-{number}.md", f"# ADR-{number} — Decision {number}\n\nBody.\n")
-    write_lf(repo / f"docs/adr/{SIX}.md", ADR_6)
-    (repo / "docs/ac").mkdir(parents=True)
-    write_lf(repo / f"docs/ac/{AC_ONE}.md", "# AC-1 — One\n\nBody.\n")
-    write_lf(repo / "docs/lexicon.md", "| Name | Aliases | Meaning |\n|---|---|---|\n")
+    branches `main` and `topic`, tag `v1`; its engine warm. With `reverse`, its files are created in the reverse
+    order."""
+    repo = world.repo(name)
+    files = {CONFIG: IDS_REGISTRIES,
+             **{f"docs/adr/ADR-{number}.md": f"# ADR-{number} — Decision {number}\n\nBody.\n"
+                for number in (1, 2, 3, 5, 7, 8, 9, 10, 11, 12)},
+             f"docs/adr/{SIX}.md": ADR_6, f"docs/ac/{AC_ONE}.md": "# AC-1 — One\n\nBody.\n",
+             "docs/lexicon.md": "| Name | Aliases | Meaning |\n|---|---|---|\n"}
+    for path in (reversed(files) if reverse else files):
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        write_lf(repo / path, files[path])
     world.commit_all(repo, "documents")
     ok(world.tessr(repo, "setup", "converge"), "converge")
     plan = ok(world.tessr(repo, "ledger", "reset", "adr", "--unknown", "released", "--plan"), "reset plan")
@@ -757,16 +757,33 @@ def test_ac364_the_same_words_at_the_same_coordinate_print_the_same_bytes(world:
     repo = ids_world(world)
     for words in [*STATIC, *CLOSED, ("brief", "ADR-"), ("brief", "ADR-6."), ("brief", ""), ("check", "--tree", "")]:
         runs = [complete(world, repo, *words).stdout for _ in range(2)]
-        if runs[0].split(b"\n", 1)[0] == runs[1].split(b"\n", 1)[0]:
+        firsts = [run.split(b"\n", 1)[0] for run in runs]
+        if firsts[0] == firsts[1]:
             assert runs[0] == runs[1], words
+        else:
+            assert b"unanswered\n" in runs, (words, runs)
+        assert all(run == b"unanswered\n" for run in runs if run.startswith(b"unanswered")), (words, runs)
+    other = world.clone(world.seeded_remote(), "other")
     for words in STATIC:
-        assert complete(world, repo, *words).stdout == complete(world, tmp_path, *words).stdout, words
+        static = complete(world, repo, *words).stdout
+        assert static == complete(world, tmp_path, *words).stdout == complete(world, other, *words).stdout, words
+    before = answered(world, repo, "brief", "ADR-1")[0]
     write_lf(repo / f"docs/adr/{THIRTEEN}.md", "# ADR-13 — Thirteen\n\nBody.\n")
     world.git(repo, "add", f"docs/adr/{THIRTEEN}.md")
     ok(world.tessr(repo, "adopt", f"docs/adr/{THIRTEEN}.md"), "adopt")
     world.commit_all(repo, "ADR-13")
     first, found = answered(world, repo, "brief", "ADR-1")
+    assert first.split(" ")[0] == "words" and first != before, (before, first)
     assert [line[0] for line in found] == ["ADR-1", "ADR-10", "ADR-11", "ADR-12", "ADR-13"], found
+
+
+def test_ac364_order_survives_files_created_in_another_order(world: World) -> None:
+    """The fixture's files created in the reverse order answer every word list with the same candidates, in the same
+    order: the order is the contract's, never the file system's."""
+    forward, backward = ids_world(world), ids_world(world, "ids-reversed", reverse=True)
+    for words in [*CLOSED, ("brief", "ADR-"), ("brief", "ADR-6."), ("brief", ""), ("status", ""),
+                  ("check", "--tree", ""), ("retire", "--name", "")]:
+        assert answered(world, forward, *words)[1] == answered(world, backward, *words)[1], words
 
 
 def test_ac364_order_survives_another_hash_seed(world: World, tmp_path: Path) -> None:

@@ -109,10 +109,10 @@ of `DEC-40`, a number never allocated, was refused:
 
 | Event | Written | What it says |
 |---|---|---|
-| `start` | when the process starts | the package's version, the first 12 characters of its build, whether standard input is a terminal or a pipe, and the clone |
+| `start` | when the process starts | the package's version, the first 12 characters of its build, whether standard input is a terminal or a pipe, and the source that answers: the clone, or, for a door started in a clone with `--kb`, `knowledge folder <path>`, the folder's path with every link resolved |
 | `client` | once, at the session's first admission: a handshake's `initialize`, or a modern session's first `tools/list` or `tools/call` | the launch name, then admitted or the refusal's code, the protocol era written as its protocol version (`era 2025-11-25`, a legacy session; section 6), and the name and version the client reports, when it reports one, as JSON strings |
 | `request` | for a request refused or failed, or answered in 1,000 ms or more | its method, the tool for a `tools/call`, the outcome and the duration; never an argument or an answer |
-| `error` | for a failure of the door or of its engine | `error tessr: error[<CODE>]: …`, with no clone, since the `start` line names it |
+| `error` | for a failure of the door or of its engine | `error tessr: error[<CODE>]: …`, with no source, since the `start` line names it |
 | `exit` | when the process ends | the exit status, its cause (the input ended, the door closed, the client removed, the admission or the launch refused, an interrupt), and the count of requests served, by outcome |
 
 - The reported client name is logged for a person, and never read for admission.
@@ -720,5 +720,6 @@ cache directory, in `tessera/kb/`.
 - A folder that holds no `trust.toml` is refused `E-KB-TRUST` at that file's path, and nothing is served.
 - A folder that serves no part, because it holds no file or every file was refused, is refused `E-KB-EMPTY`, which
   names each refused file with its code. `tessr status` still answers, and lists them.
-- The instructions name each part with its commit and date. Over a file whose view withholds something, they say that
-  the knowledge base is a view.
+- The instructions are one fixed text over every knowledge folder: they say that every answer's `knowledge_base`
+  names the parts it read, and what a part's `withholds` and `newer_tessera` mean. The door answers `initialize`,
+  `server/discover` and `tools/list` at once, while the engine imports the folder; a tool call waits for the import.

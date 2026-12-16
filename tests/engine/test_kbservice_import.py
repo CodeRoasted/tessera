@@ -15,10 +15,12 @@ from __future__ import annotations
 
 import json
 import os
+import queue
 import re
 import shlex
 import shutil
 import subprocess
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -29,6 +31,7 @@ from support import kbimport
 from support.kb import raw_zip, unzipped
 from support.kbrepos import (ADR_1_TEXT, ADR_2_TEXT, CONFIG, LIB, TESSR, Sandbox, cites_dec1, foreign,
                              scoped_fixture, view_fixture)
+from tessr.doors import mcp
 from tessr.engine.imported import NO_TEXT, NOT_HERE
 
 VIEW = ('schema = 1\n[views.public]\ninclude = ["adr", "lexicon"]\nexclude = ["ADR-2", "Vault"]\n'
@@ -369,22 +372,132 @@ def test_ac581_the_folder_is_found_by_option_then_variable_then_default_and_neve
             kbimport.cli(world.box, home, "system", "engine", "stop", env={**env, "TESSR_KB_DIR": str(folder)})
 
 
-def test_ac337_the_doors_instructions_name_the_parts_and_say_a_view_is_one(world):
+def test_ac337_the_doors_instructions_over_an_import_are_one_fixed_text_naming_no_part(world):
     whole = world.folder("says-whole", [world.whole], world.trusting())
     view = world.folder("says-view", [world.view], world.trusting())
     over_whole, _ = kbimport.session(world.box, whole.parent, [], "--kb", str(whole))
     over_view, _ = kbimport.session(world.box, view.parent, [], "--kb", str(view))
     over_clone, _ = kbimport.session(world.box, world.clone, [])
-    sentence = "This knowledge base is a view: it answers only what its owner chose to show"
-    for said in (over_whole["instructions"], over_view["instructions"]):
-        assert said.startswith(over_clone["instructions"]), said
-        assert f"view at commit {world.commit}, committed 2026-12-01T12:00:00Z" in said, said
-    assert sentence in over_view["instructions"] and sentence not in over_whole["instructions"]
+    fixed = f"{over_clone['instructions']}\n\n{mcp.IMPORTED}"
+    assert over_whole["instructions"] == over_view["instructions"] == fixed, (over_whole, over_view)
+    assert world.commit not in fixed and "upstream" not in fixed and "committed 2026" not in fixed, fixed
     assert "knowledge base" not in over_clone["instructions"], over_clone["instructions"]
-    assert "newer Tessera" not in over_whole["instructions"]
     tools = [{tool["name"] for tool in kbimport.tools(world.box, cwd, *launch)}
              for cwd, launch in ((world.clone, ()), (whole.parent, ("--kb", str(whole))))]
     assert tools[0] == tools[1] and "import" in tools[0], tools
+
+
+class Door:
+    """One `tessr system mcp --kb <folder>` process: each line it writes kept as it wrote it, read on a thread."""
+
+    def __init__(self, box: Sandbox, folder: Path):
+        self.errors = folder.parent / f"door-{id(self)}.err"
+        with open(self.errors, "wb") as errors:
+            self.proc = subprocess.Popen([*TESSR, "system", "mcp", "--client", kbimport.CLIENT, "--kb", str(folder)],
+                                         cwd=folder.parent, env=box.env, stdin=subprocess.PIPE,
+                                         stdout=subprocess.PIPE, stderr=errors)
+        self.lines: queue.Queue = queue.Queue()
+        threading.Thread(target=lambda: [self.lines.put(line) for line in self.proc.stdout], daemon=True).start()
+
+    def send(self, message: dict[str, Any]) -> None:
+        self.proc.stdin.write(json.dumps({"jsonrpc": "2.0", **message}).encode("utf-8") + b"\n")
+        self.proc.stdin.flush()
+
+    def line(self, seconds: float, awaited: str) -> bytes:
+        try:
+            return self.lines.get(timeout=seconds)
+        except queue.Empty:
+            raise AssertionError(f"the door wrote nothing within {seconds} s, awaited: {awaited}; its error stream: "
+                                 f"{self.errors.read_text('utf-8', 'replace')}") from None
+
+    def close(self) -> None:
+        self.proc.stdin.close()
+        self.proc.wait(timeout=60)
+        self.proc.stdout.close()
+
+
+MODERN = {mcp.VERSION_KEY: mcp.CURRENT_REVISION, mcp.CAPABILITIES_KEY: {}}
+WAIT = 60
+
+
+def handshakes(box: Sandbox, folder: Path) -> tuple[list[bytes], Door]:
+    """Each handshake revision's `initialize` and `tools/list`, then the current revision's `server/discover` and
+    `tools/list`, each in a door of its own, as the door wrote them; and the first door, left open."""
+    said: list[bytes] = []
+    doors = []
+    for revision in mcp.HANDSHAKE_REVISIONS:
+        door = Door(box, folder)
+        doors.append(door)
+        door.send({"id": 0, "method": "initialize", "params": {"protocolVersion": revision, "capabilities": {},
+                                                               "clientInfo": {"name": "t", "version": "0"}}})
+        said.append(door.line(WAIT, f"initialize {revision}"))
+        door.send({"method": "notifications/initialized"})
+        door.send({"id": 1, "method": "tools/list"})
+        said.append(door.line(WAIT, f"tools/list {revision}"))
+    door = Door(box, folder)
+    doors.append(door)
+    door.send({"id": 0, "method": "server/discover", "params": {"_meta": MODERN}})
+    said.append(door.line(WAIT, "server/discover"))
+    door.send({"id": 1, "method": "tools/list", "params": {"_meta": MODERN}})
+    said.append(door.line(WAIT, "tools/list, current revision"))
+    for other in doors[1:]:
+        other.close()
+    return said, doors[0]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the import is held on a named pipe, which Windows' file system has not")
+def test_ac581_the_handshake_waits_for_nothing_and_a_tool_call_waits_for_the_import(world):
+    folder = world.folder("held", [], world.trusting())
+    shutil.copy(world.whole, folder / world.whole.name)
+    signed = kbimport.manifest_of(world.whole)
+    signature = signed.with_name(signed.name + ".sig")
+    held = folder / signature.name
+    # The engine's import reads the file's signature after the trust file and before it verifies or merges anything:
+    # a named pipe no one writes holds the import there until the test writes the signature into it.
+    os.mkfifo(held)
+    released = False
+
+    def release(waiting: bool) -> None:
+        """The signature written into the pipe, once: waiting for the import to open it, or, after a failure, only
+        when it already has, so no engine is left holding its import."""
+        nonlocal released
+        if released:
+            return
+        released = True
+        try:
+            descriptor = os.open(held, os.O_WRONLY if waiting else os.O_WRONLY | os.O_NONBLOCK)
+        except OSError:
+            return
+        with open(descriptor, "wb") as pipe:
+            pipe.write(signature.read_bytes())
+
+    try:
+        before, door = handshakes(world.box, folder)
+        door.send({"id": 2, "method": "tools/call", "params": {"name": "brief", "arguments": {"address": "ADR-1"}}})
+        with pytest.raises(queue.Empty):
+            door.lines.get(timeout=0.5)
+        release(waiting=True)
+        answer = json.loads(door.line(WAIT, "brief, once the import was released"))
+        door.close()
+    finally:
+        release(waiting=False)
+    assert "error" not in answer and not answer["result"].get("isError"), answer
+    base = json.loads(answer["result"]["content"][0]["text"])["knowledge_base"]
+    assert [part["publisher"] for part in base["parts"]] == ["upstream"], base
+    after, door = handshakes(world.box, folder)
+    door.close()
+    assert before == after, (before, after)
+    assert all(b"error" not in line for line in before), before
+
+
+def test_ac581_over_a_trust_file_that_cannot_be_read_initialize_is_refused_e_kb_trust(world):
+    folder = world.folder("untrusting", [world.whole], 'schema = 1\nsurprise = true\n')
+    door = Door(world.box, folder)
+    door.send({"id": 0, "method": "initialize", "params": {"protocolVersion": mcp.HANDSHAKE_DEFAULT,
+                                                           "capabilities": {}, "clientInfo": {"name": "t"}}})
+    answer = json.loads(door.line(WAIT, "initialize"))
+    door.close()
+    assert "E-KB-TRUST" in json.dumps(answer.get("error")), answer
 
 
 def hinted(answers: list[kbimport.Answer]) -> list[dict[str, Any]]:
@@ -581,7 +694,7 @@ def test_ac334_a_foreign_address_is_an_item_when_a_shown_roots_citation_of_it_is
         assert outside(answer) == outside(clone_answer.value), (answer, clone_answer.value)
 
 
-def test_a_retired_entrys_card_under_a_view_without_history_says_its_text_is_absent(world):
+def test_adr30_2_6_a_retired_entrys_card_under_a_view_without_history_says_its_text_is_absent(world):
     """ADR-30.2.6: `ADR-3`, retired, is a card of the view, which keeps no history; `ADR-1`, shown, is none."""
     folder = world.folder("view-card", [world.view], world.trusting())
     resolved, brief, shown = world.ask(folder, ("resolve", {"address": "ADR-3"}), ("brief", {"address": "ADR-3"}),

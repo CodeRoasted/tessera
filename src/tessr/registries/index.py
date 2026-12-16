@@ -16,8 +16,8 @@ per (tip, file path, the same keys), every row key the file held on the
   file path, the same keys), every row key the file held on the tip's first-parent chain, whether the tip holds it,
   and the commits after which it was last absent (`entries._row_removals`, ADR-10.2);
 - `declarations`: per (document object, entry id, form key), the line of an entry document's root title heading,
-  where it declares its own id (UGD-8.2; `citations.py`), keyed by the git blob id (or the `sha256:` of the
-  working-tree bytes) so an unchanged document is never read again to find it;
+  where it declares its own id (UGD-8.2; `citations.py`), keyed by the git blob id (for working-tree bytes, the id git
+  would give them) so an unchanged document is never read again to find it;
 - `evidence`: per (path, file bytes), what a draft reads of one file of the
   Citation scope, its tokens, its links and its root title (ADR-26.2.26; `service._Readings`), so a repeated draft
   parses no file it read;

@@ -2399,14 +2399,20 @@ def registries_at(git: Git, commit: str) -> dict[str, Registry] | None:
 
 def registries_at_many(git: Git, commits: list[str]) -> dict[str, dict[str, Registry] | None]:
     """`registries_at` of each of `commits`, the configurations of the commits not memoised yet read by one
-    `git cat-file --batch` and validated in one `format_context`."""
+    `git cat-file --batch` and validated in one `format_context`, each configuration's bytes validated once however
+    many of those commits hold them: a history's commits share a few configurations, and validating each commit's
+    copy again made a judgement's read of its introducing commits cost one validation per commit."""
     out = {commit: _declared_at[key] for commit in commits if (key := (str(git.worktree), commit)) in _declared_at}
     unread = [commit for commit in dict.fromkeys(commits) if commit not in out]
     if unread:
         found = git.read_paths([f"{commit}:{REGISTRIES_FILE}" for commit in unread])
         ctx = format_context(git)
+        validated: dict[bytes | None, dict[str, Registry] | None] = {}
         for commit in unread:
-            out[commit] = declared_registries(git, {REGISTRIES_FILE: found[f"{commit}:{REGISTRIES_FILE}"]}, ctx)
+            data = found[f"{commit}:{REGISTRIES_FILE}"]
+            if data not in validated:
+                validated[data] = declared_registries(git, {REGISTRIES_FILE: data}, ctx)
+            out[commit] = validated[data]
             if failed():
                 continue
             if len(_declared_at) >= DECLARED_CACHE_ENTRIES:

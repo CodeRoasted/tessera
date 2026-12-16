@@ -5,26 +5,34 @@ digest reads, and the digest again only when that witness differs.
 The end-to-end clauses run the package from a copy (`support.builds.Copy`): its engine is started by a command of the
 copy's build, then the copy is edited, then a client of the build the engine was started with, which computed its build
 before the edit, sends its request. The refusal's own bytes (its status, its `found`, its drained body) are read on a
-raw socket from the real engine served on a thread of the test (`support.serving`), its package directory a copy too."""
+raw socket from the real engine served on a thread of the test (`support.serving`), its package directory a copy too.
+A language server of tessr installed from a wheel into a virtual environment meets `pip install --force-reinstall` of
+another version as it meets an edit; one that meets its package midway through a reinstall, its version unstated, is
+stale too, and exits 2."""
 
 from __future__ import annotations
 
 import errno
 import json
 import os
+import shutil
 import socket
 import subprocess
+import sys
 import time
+import tomllib
 from pathlib import Path
 
 import pytest
 
 import tessr
-from support.builds import Copy, STOP_ALLOWANCE_SECONDS, engine_left_serving, engine_serving, engine_stopped
+from support.builds import (Copy, STOP_ALLOWANCE_SECONDS, built_wheel, engine_left_serving, engine_serving,
+                            engine_stopped, installed_from)
 from support.brief import brief_repo
 from support.lsp import TIMEOUT, Session, citations_of
 from support.serving import credential, recording_closes, serve_in_thread, stop_served
-from support.world import EXAMPLE_REGISTRIES, INTERPRETER, INTERPRETER_ENV, package_copy
+from support.world import (EXAMPLE_REGISTRIES, INTERPRETER, INTERPRETER_ENV, REPO, package_copy, run_bounded,
+                           venv_executable, write_lf)
 from tessr import API_VERSION
 from tessr.engine import engine as engine_module
 from tessr.foundation import wire
@@ -276,17 +284,119 @@ def test_ac522_a_package_that_cannot_be_read_for_want_of_a_descriptor_leaves_the
     engine = served.engine
     reads: list[int] = []
 
-    def exhausted() -> str:
+    def exhausted(version: str) -> str:
         reads.append(1)
         raise OSError(errno.EMFILE, "Too many open files", "pyproject.toml")
 
-    digest = engine_module.package_digest
-    monkeypatch.setattr(engine_module, "package_digest", exhausted)
+    digest = wire._digest_of
+    monkeypatch.setattr(wire, "_digest_of", exhausted)
     for _ in range(2):
         status, payload = answered(engine.port, head(engine.port, "GET", "/v1/status",
                                                      credential(engine.key, engine.clone, "GET", "/v1/status"), 0))
         assert status == 200 and "error" not in payload, payload
     assert len(reads) == 2, f"each request read the package again: {len(reads)} reads"
     assert served.thread.is_alive(), "the engine stopped on a read that proves no change"
-    monkeypatch.setattr(engine_module, "package_digest", digest)
+    monkeypatch.setattr(wire, "_digest_of", digest)
     stop_served(repo, served.thread)
+
+
+def stale_exit(session: Session) -> list[str]:
+    """A session that just answered its stale request `null`: its exit status, 2 expected, waited for, its streams
+    drained and closed, and every `window/showMessage` it sent, in order."""
+    assert session.proc.wait(timeout=TIMEOUT) == 2, \
+        f"the stale server exited {session.proc.returncode}, 2 expected:\n{session.errors.whole().decode()}"
+    while session.incoming.get(timeout=TIMEOUT) is not None:
+        pass
+    for stream in (session.proc.stdin, session.proc.stdout, session.proc.stderr):
+        stream.close()
+    return [json.loads(body)["params"]["message"] for body in session.transcript
+            if json.loads(body).get("method") == "window/showMessage"]
+
+
+def test_ac522_a_language_server_whose_package_is_gone_midway_through_a_reinstall_exits_2_naming_it(
+        world, monkeypatch):
+    """A reinstall removes the old package before it writes the new one: a session whose package states no version at
+    its next request, the engine refusing it so, answers `null`, shows `E-CLIENT-STALE` once, naming the version and
+    build it runs and the package gone, and exits with status 2, no traceback written; it does not fail as a server
+    that met an exception it did not expect (status 1)."""
+    copy = Copy(world, monkeypatch)
+    repo = brief_repo(world)
+    session = Session(world, repo)
+    session.open(citations_of(repo)[0][0])
+    assert hover_card(session, repo).get("result") is not None, "the session is not served before the reinstall"
+    project = copy.package.parents[1] / "pyproject.toml"
+    project.unlink()
+    answered = hover_card(session, repo)
+    assert answered.get("result", "absent") is None and "error" not in answered, answered
+    shown = stale_exit(session)
+    errors = session.errors.whole().decode("utf-8", "replace")
+    assert len(shown) == 1 and "E-CLIENT-STALE" in shown[0], shown
+    own = f"tessr {tessr.stated_version()}, build {copy.own}"
+    assert own in shown[0] and "found none, the package gone: " in shown[0], \
+        f"the notice names {own!r} and the package gone: {shown[0]}"
+    assert "Traceback" not in errors, f"the stale server wrote a traceback:\n{errors}"
+    assert engine_stopped(repo), "the engine of the package gone still serves"
+
+
+NAMED_BUILD = ("import tessr\nfrom tessr.foundation.wire import build_digest\n"
+               "print(f'tessr {tessr.stated_version()}, build {build_digest()}')\n")
+
+
+def named_build(world, env: dict[str, str]) -> str:
+    """The build of the package `env` imports, as a notice names it: `tessr <version>, build <digest>`."""
+    return run_bounded([sys.executable, "-c", NAMED_BUILD], env={**world.env, **env}, capture_output=True,
+                       encoding="utf-8", check=True).stdout.strip()
+
+
+UPGRADED = "0.1.0.dev0+upgraded"
+"""The version the reinstalled wheel states, and so another build of byte-identical package files (ADR-3.2)."""
+
+
+@pytest.mark.reads_repository
+def test_ac522_a_language_server_of_an_installed_tessr_reinstalled_under_it_names_both_versions_and_the_next_is_served(
+        world, tmp_path):
+    """tessr installed from a wheel into a virtual environment, a session of it judging a buffer, then `pip install
+    --force-reinstall` of a wheel stating `UPGRADED` into the same environment, with no fetch: the session's next
+    request answers `null`, shows `E-CLIENT-STALE` once naming the version and build it runs and the version and
+    build installed, and exits with status 2; the session started in its place, as VS Code starts it, is answered by an
+    engine of the installed build."""
+    first = built_wheel(tmp_path / "first")
+    tree = tmp_path / "tree"
+    shutil.copytree(REPO / "src" / "tessr", tree / "src" / "tessr", ignore=shutil.ignore_patterns("__pycache__"))
+    for name in ("LICENSE", "LICENSES", "docs/pypi/README.md"):
+        source = REPO / name
+        (tree / name).parent.mkdir(parents=True, exist_ok=True)
+        (shutil.copytree if source.is_dir() else shutil.copyfile)(source, tree / name)
+    text = (REPO / "pyproject.toml").read_text("utf-8")
+    current = tomllib.loads(text)["project"]["version"]
+    assert text.count(f'version = "{current}"\n') == 1, f"pyproject.toml states its version otherwise than {current!r}"
+    write_lf(tree / "pyproject.toml", text.replace(f'version = "{current}"\n', f'version = "{UPGRADED}"\n'))
+    second = built_wheel(tmp_path / "second", tree)
+    venv = tmp_path / "venv"
+    package = installed_from(first, venv)
+    env = {"PYTHONPATH": str(package.parent)}
+    before = named_build(world, env)
+    repo = brief_repo(world)
+    session = Session(world, repo, env=env)
+    session.open(citations_of(repo)[0][0])
+    assert hover_card(session, repo).get("result") is not None, "the session is not served before the reinstall"
+    reinstalled = run_bounded([sys.executable, "-m", "pip", "--python", str(venv_executable(venv, "python")), "install",
+                               "--quiet", "--force-reinstall", "--no-deps", "--no-index", "--disable-pip-version-check",
+                               str(second)], capture_output=True, encoding="utf-8")
+    assert reinstalled.returncode == 0, f"pip install --force-reinstall exited {reinstalled.returncode}:\n" \
+                                        f"{reinstalled.stdout}{reinstalled.stderr}"
+    after = named_build(world, env)
+    assert after != before and UPGRADED in after, f"the reinstall left {before}, {after} found"
+    answered = hover_card(session, repo)
+    assert answered.get("result", "absent") is None and "error" not in answered, answered
+    shown = stale_exit(session)
+    assert len(shown) == 1 and "E-CLIENT-STALE" in shown[0], shown
+    assert f"expected {before}" in shown[0] and f"found {after}" in shown[0], \
+        f"the notice names the version and build it runs, {before!r}, and those installed, {after!r}: {shown[0]}"
+    assert "next: start the command again" in shown[0], f"the notice names no action that restarts it: {shown[0]}"
+    fresh = Session(world, repo, env=env)
+    assert hover_card(fresh, repo).get("result") is not None, "the session started in its place is not served"
+    endpoint = json.loads((repo / ".git/tessera/engine.json").read_text("utf-8"))
+    assert after.endswith(f", build {endpoint['build']}"), \
+        f"the engine serving the new session is of build {endpoint['build']}, {after} installed"
+    fresh.close()

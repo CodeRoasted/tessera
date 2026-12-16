@@ -159,7 +159,8 @@ stopped for editing a section nobody cites.
   UG-8.4). `tessr fix confirm <address>` appends the line
   `confirm\t<address>\t<from-title>\t<to-title>\t<body>` to `.tessera/moves`, writes no Ledger and needs no
   remote; it is reviewed, reverted and abandoned with the change it confirms. Keyed by Address and titles, it
-  survives a rebase or a squash merge. A Ledger's `confirms` record, written before this rule, is read by nothing
+  survives a rebase; a merge commit or a squash keeps it covering its break with the lines `sync` writes on the
+  branch (below, a branch writes the lines its landing needs). A Ledger's `confirms` record, written before this rule, is read by nothing
   (ADR-1.2, nothing kept for compatibility before the first release).
   - **Why the Ledger held it.** A confirmation turns a refusal green with no rewrite in the prose, so a false one
     passes silently; on the Ledger it was at least outside the branch that benefits. But the Ledger write is
@@ -175,6 +176,45 @@ stopped for editing a section nobody cites.
   section that moves elsewhere is another key: its line never conflicts with the old one, and the old line keeps
   covering the citations it always covered. Two lines conflict (`E-MOVES-CONFLICT`) only when their Address, title
   and body agree and their targets differ: the same section, moved two ways.
+- **A branch writes the lines its landing needs** (*amended* on 2026-12-16; decided, not built). A merge commit and
+  a squash read a branch's commits as one step (above, a commit off the first-parent chain is read where it enters
+  the chain), while the branch's own check walks them one by one. A cited section the branch edits in one commit and
+  renames in a later one, or renames in place and edits later, is confirmed or followed on the branch and breaks in
+  that one step: the branch's `confirm` line holds the body before its own renaming commit, a body the one step
+  never shows, and an exact rename followed on the branch has no line at all. So, as for a moved file (ADR-5.2, a
+  relink travels with its branch):
+  - The landing step is judged on the branch: with B the newest commit of the Default branch's first-parent chain
+    that the Judged tree holds, the branch's commits after B are read as commits off the chain that enter it at the
+    Judged tree, which is the step a merge commit or a squash makes.
+  - `tessr sync` run on a branch appends, for each Citation the branch's own walk resolves or follows, with the moves
+    lines the tree holds, and the landing step breaks, the line that step needs: `confirm` when the Address is kept,
+    `section` when the branch followed it to another Address, its titles and `<body>` those of the landing step's
+    break. Each line restates a proof the branch already holds, an exact step of its history or one of its lines,
+    so that the proof survives the fold; it is never a guess. The validation of a draft runs `sync` on its branch,
+    so a validated branch carries these lines as it carries its `relink` lines.
+  - `tessr fix confirm` on a branch appends, after its own lines, the lines `sync` would write for the Addresses it
+    confirms: a confirmation made once covers the branch and its landing.
+  - On a branch, `check --tree staged` and the hook print a notice for each such Citation, `next: tessr sync`, and
+    CI, which checks the pull request's merge commit, refuses it until the line is written.
+  - A body edit after the break changes no line, the validation's rewrite of Provisional ids among them: a line
+    holds the body before the breaking step.
+  - **Why.** On 2026-12-16 a scratch repository showed it with no draft at all: a branch that edits a cited
+    section's body, then renames it, passes `check` once confirmed, and its merge commit and its squash are each
+    refused `E-CITE-IDENTITY`; a branch that renames in place, then edits, passes with nothing to confirm, and its
+    merge commit and squash are refused the same way. The line the landing step needs, written on the branch,
+    covered both landings, and still did after a later body edit.
+  - **Not chosen.** Re-pinning the lines when a draft is validated: the validation's rewrite never touches the body
+    a line holds, so the merge commit stays refused, and a branch with no draft is refused too. Excluding rewritten
+    ids from the body hash: the bodies the two views compare differ in their text, not in ids, and the hash would
+    gain a second canonical form. Judging a branch as its landing alone: every proof its history holds, an exact
+    rename or move followed by an edit, would become a person's confirmation, which a false one passes silently, and
+    ADR-5.2 decided the opposite for files. Walking a merged branch's commits on the Default branch: it reverses the
+    one-step reading above, the verdict would depend on how a repository lands its branches, and a squash would
+    still break while the merge commit's check passed.
+  - **What breaks if this is wrong.** A branch's check judges the cited sections its change touches twice, its walk
+    and the landing step. A repository that lands by rebase keeps lines its history never needs, and the moves file
+    keeps every line. A Default branch that edits the section after B gives the merge commit another body before the
+    step: CI refuses it, and the branch, once it takes in the Default branch, gets the notice again.
 - **The moves file merges by union.** `.tessera/.gitattributes` holds the line `moves merge=union`, written with
   the moves file by the first command that creates it (`fix renumber`, `fix confirm`, `relink`, `adopt
   --provisional`, `mint --provisional`, `sync`, `registry migrate`), and never rewritten once it exists. Two branches that each append

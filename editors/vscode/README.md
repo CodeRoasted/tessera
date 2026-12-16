@@ -15,6 +15,11 @@ document whose clone holds `.tessera/registries.toml` and is a folder's own clon
 clone's own engine, started at its first document and reused for every other one, and stays silent for every other
 document, with no diagnostic and no message (UG-5.1).
 
+After `tessr` is upgraded or reinstalled under a running window, the server's next request shows `E-CLIENT-STALE`,
+naming the version and build it runs and those installed, and the server exits; VS Code's language client starts it
+again, of the installed build, whose engine answers from then on, with no fetch and no reload. The client restarts a
+server at most four times in three minutes; past that, `Developer: Reload Window` starts it.
+
 ## In the editor
 
 A citation that opens is underlined

@@ -193,7 +193,7 @@ def test_the_values_the_file_does_not_carry_are_null_over_the_import(both):
     assert seen > 0, "no long brief was answered over the import, so nothing was compared"
 
 
-def test_citers_in_another_unit_counts_a_shown_roots_columns_again_and_answers_none_outside(both, tmp_path):
+def test_adr30_2_6_citers_in_another_unit_counts_a_shown_roots_columns_again_and_answers_none_outside(both, tmp_path):
     """ADR-30.2.6: a `citers` request in UTF-16 units is answered, never refused. Where no character before the token
     takes two units the range is the stored one, which proves the count made from the root's text; after one that
     does, each column is one more; a citer outside every Entry's document has no range."""
