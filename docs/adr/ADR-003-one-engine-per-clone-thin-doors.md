@@ -272,7 +272,7 @@ working tree), and each read must answer the same question the same way whicheve
   which the withdrawal of the watcher (ADR-15) leaves undecided.
 - **The first answer in a fresh clone** (*amended* on 2026-12-16; decided, not built; AC-draft-be8325-1). Every cloud
   session starts in a fresh clone, so its first question pays the cold build. On a repository of Tessera's size, on
-  8 CPUs, the MCP door's first `brief` answers within 3 s of the door's start and the same `brief` warm within 1 s,
+  8 CPUs, the MCP door's first `brief` answers within 4 s of the door's start and the same `brief` warm within 1 s,
   byte for byte the answer one worker gives.
   - **The cold build starts with the session.** In a clone that never fetched its ledgers, the door's first admission
     (and the session hook's `POST /v1/session`) starts, beside the ledger fetch (ADR-22.2.5), the cold Citation scan
@@ -314,10 +314,23 @@ working tree), and each read must answer the same question the same way whicheve
     few CPUs, or on Windows, where spawn re-imports the package in each worker, it may cost more than it saves, and
     those platforms are measured, not held to the budget. A defect that makes a record depend on its worker breaks
     the determinism every answer rests on; the criterion compares the bytes at 1, 2 and one worker per CPU. The
-    fetch and the rest of the `brief` stay on the path: the fetch's 1.45 s and the `brief`'s 1.13 s of work outside
-    the scan already take 2.94 s with `initialize`, so the budget also needs the part of that work that reads no
-    Ledger to run beside the fetch. If the measured build stays above 3 s, the budget comes back here before any
-    other mechanism is built.
+    fetch and the rest of the `brief` stay on the path: `initialize`, the fetch and the part of the `brief` that
+    reads the Ledgers take about 3 s whatever the scan costs, so a budget of 3 s would have had no margin, and 4 s
+    is the figure the evidence gives. A prototype of the pool and the early start, measured quiet on 2026-12-16 (5
+    fresh clones at `feae07a`, 8 CPUs), answered first in 3.78 s at the median (3.41 to 3.82 s) against 7.73 s on
+    main, and warm in 0.38 s: `initialize` 0.30 s, the fetch about 1.55 s, and a remainder of about 1.1 to 1.2 s that
+    waits for the Ledgers, mostly the name matcher's compile (about 0.63 s), the name scan (about 0.31 s, 148
+    files) and the link edges (about 0.26 s).
+  - **The name matcher may start before the fetch ends** (decided, not built; a later slice, not a condition of
+    the 4 s). The matcher's compile and the name scan read the declared names, which the working tree's rows give,
+    and the Ledger only binds them. In a clone that never fetched, they may run beside the fetch on the names the
+    working tree declares, keyed in the Derived index by the digest of that name set, as every record is keyed by
+    what it was derived from. Once the Ledgers arrive, the read computes the name set it answers from; it reuses the
+    matcher and the name records when that set's digest equals the early one, and derives them again when it
+    differs. No answer is given before the fetch ends (ADR-22.2.5 stands), and no answer reads a record keyed by a
+    name set other than its own, so an early guess that proves wrong costs time, never a byte. **What breaks if
+    this is wrong:** where the Ledgers bind a set the tree does not declare as is (a name released, or one still
+    pending), the early work is thrown away and the first answer pays it in full, as now.
 
 ## 3. Why
 
@@ -937,4 +950,4 @@ client's build, its own and the package's. `shutdown` is served as before.
 - AC-565 — A field the endpoint does not declare is refused, null is an optional field left out, and an integer is neither a boolean nor a fraction
 - AC-566 — Each endpoint's request line in the engine protocol's chapter agrees with its declared body fields, both ways
 - AC-587 — A judgement that derives records tells its client, and one that derives none is lost at the bound
-- AC-draft-be8325-1 — The MCP door's first answer in a fresh clone of a repository of Tessera's size arrives within 3 s on 8 CPUs, and the same answer warm within 1 s, byte for byte whatever the parallelism
+- AC-draft-be8325-1 — The MCP door's first answer in a fresh clone of a repository of Tessera's size arrives within 4 s on 8 CPUs, and the same answer warm within 1 s, byte for byte whatever the parallelism

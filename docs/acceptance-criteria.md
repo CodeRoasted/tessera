@@ -14366,16 +14366,16 @@ Tessera is released to PyPI as `tessr` by a release train whose one source of th
   fails, on a fixture repository for each: a tag `v0.1.0.dev2` on a commit that states `0.1.0.dev1`; a commit that
   states `0.1.0.dev1+unreleased`; a tag that marks the commit's parent; a plugin that pins `tessr==0.1.0.dev0`.
 
-## AC-draft-be8325-1 — The MCP door's first answer in a fresh clone of a repository of Tessera's size arrives within 3 s on 8 CPUs, and the same answer warm within 1 s, byte for byte whatever the parallelism
+## AC-draft-be8325-1 — The MCP door's first answer in a fresh clone of a repository of Tessera's size arrives within 4 s on 8 CPUs, and the same answer warm within 1 s, byte for byte whatever the parallelism
 
 Decided, not built: the contract of a later build.
 
 The fixture is Tessera's public repository at commit `feae07a`, its ledgers on its remote, on the reference machine
 (8 CPUs, AMD Ryzen 7 7800X3D, Linux under WSL2). Each run is a fresh `git clone` over HTTPS from github.com, as a cloud session's
 clone is, with no Derived index and no engine.
-- **The first answer within 3 s.** A client starts `tessr system mcp --client claude-code` in the clone, sends
+- **The first answer within 4 s.** A client starts `tessr system mcp --client claude-code` in the clone, sends
   `initialize`, and at once a `tools/call` of `brief` with `address` `ADR-12`. From the door process's start to that
-  answer takes at most 3 s, the median of 5 runs. The measurement publishes, beside the total, the time of
+  answer takes at most 4 s, the median of 5 runs. The measurement publishes, beside the total, the time of
   `initialize`, of the ledger fetch, of the cold citation scan and of the rest, and the run's number of scan workers.
 - **Warm within 1 s.** The same `brief` sent again in the same session answers within 1 s, the median of 5.
 - **Byte for byte, whatever the parallelism.** On a fixture of 200 markdown files, cited by Address and by name,
