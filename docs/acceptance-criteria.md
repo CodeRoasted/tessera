@@ -1388,7 +1388,7 @@ In a modern session
 "2025-06-18"]`, capabilities `tools` only, the fixed `instructions` and the `serverInfo` `_meta` key;
 `tools/list` returns the same five tools with `resultType: "complete"`. In a legacy session,
 `initialize` answers the client's requested revision when it is `2025-11-25` or `2025-06-18`, else
-`2025-11-25`. In both, the engine receives exactly one request to the tool's endpoint per tool call; in the modern era each `tools/list` and `tools/call` is also preceded by its own admission. An unversioned `ping` before `initialize` is answered with an empty result and does not fix the era.
+`2025-11-25`. In both, the engine receives exactly one request to the tool's endpoint per tool call; in the modern era each `tools/list` and `tools/call` is also preceded by its own admission, and so is the session's first `server/discover` (amended on 2026-12-16; decided, not built). An unversioned `ping` before `initialize` is answered with an empty result and does not fix the era.
 
 A modern `tools/list` result
 carries `"ttlMs": 3600000` and `"cacheScope": "private"`; a modern `ping` answers `-32601`.
