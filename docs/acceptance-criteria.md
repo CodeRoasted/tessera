@@ -14332,12 +14332,13 @@ stated time of the wall clock, each write of a record the index did not hold:
   interim answer: the mint's client receives at least one interim answer while it waits, and the mint exits 0 once
   the validation has ended. Its id is a Provisional id: that clone's line `drafting` is committed, so its tree drafts
   until the validation's commit (AC-478), and `tessr draft stop` run again grants it;
-- (amended on 2026-12-14) a write under a key the index already holds is no progress. The
+- (amended on 2026-12-14 and 2026-12-16) a write under a key the index already holds is no progress. The
   fixture's remote holds one more commit, made before the clone, that moves `docs/dec/DEC-1.md` to
   `docs/dec/DEC-1-moved.md`, so that a check follows that entry through history and writes a `walks` record. That
-  clone, checked cold, has its engine stopped and a new one started over the warm index. Its next check rewrites its
-  `walks` record under the key that record already has. With a single stall of 40 s held at that first `walks`
-  rewrite, and at no other write, the check fails `E-ENGINE-LOST` at the bound with no interim answer received;
+  clone, checked cold, has its engine stopped, is given one commit that changes no file, and a new engine is started
+  over the warm index. Its next check walks from the tip the record holds to that commit and rewrites its `walks`
+  record under the key that record already has. With a single stall of 40 s held at that first `walks` rewrite, and
+  at no other write, the check fails `E-ENGINE-LOST` at the bound with no interim answer received;
 - the hold placed instead before the first record, a single stall of 40 s: the client of `tessr check` fails
   `E-ENGINE-LOST` at the bound, with no interim answer received;
 - the same clone checked a second time, nothing changed: no interim answer is sent;

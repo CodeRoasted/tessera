@@ -1231,6 +1231,12 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
             data = found[blobs[path]]
             if data:
                 read[path] = data[1]
+            # The index was asked for every path before this batch scanned any: a path whose bytes another path of
+            # the batch shares finds the record that path wrote (the key names the content, never the path).
+            cached = index.get("citations", key(path))
+            if cached is not None:
+                records[path] = cached
+            elif data:
                 records[path] = scanned(path, data[1])
             else:
                 records[path] = {"citations": [], "padded": [], "exempt": [], "links": [], "conflicts": [],

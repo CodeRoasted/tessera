@@ -13,7 +13,9 @@ path before it: the criterion's own definition, read independently of the engine
 first rewrite of a `walks` record, once the index's `put` of it has returned, so that an engine that counted the rewrite
 as progress would have told it before the stall. That case's remote holds one more commit, made before the clone, that
 moves `docs/dec/DEC-1.md` to `docs/dec/DEC-1-moved.md`: a check follows that row by a history walk, which a tree whose
-files all stand at their locators never takes. Every request reaches the engine through a relaying proxy
+files all stand at their locators never takes. Checked cold, the clone is then given a commit that changes no file, so
+the next check's walk advances from the tip its record holds and writes the record again under its key: an engine
+writes a `walks` record only when its walk advanced, never at a restart alone. Every request reaches the engine through a relaying proxy
 (`support.interjecting`), which records each status line that came through and when. The `sitecustomize` also records,
 on the engine's own clock, when each request's pulse was made, the instant the engine took for each interim answer it
 sent, and when the pulse was closed: the spacing the criterion bounds is read there, where the engine decides it, never
@@ -529,6 +531,7 @@ def test_ac587_a_judgement_stalled_after_rewriting_a_record_it_held_sends_nothin
     assert cold.code == 0, f"the cold check: exit {cold.code}\n{cold.out}{cold.err}"
     stopped = world.tessr(clone, "system", "engine", "stop")
     assert stopped.code == 0, f"the cold engine's stop: exit {stopped.code}\n{stopped.out}{stopped.err}"
+    world.git(clone, "commit", "-q", "--allow-empty", "-m", "A commit that changes no file: the walk advances to it")
     environment, marks, _ = held(world, clone, "rewriting", rewrite_stall=STALL, warm=True)
     proxy = Interjecting(clone)
     try:
