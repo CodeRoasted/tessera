@@ -13544,12 +13544,15 @@ bound and granted on the remote's Ledgers. Its documents without token-set recor
 DOC-1 and the ledger, and show me the brief of a commit" is sent to `tessr system hint --json` and to `tessr system
 hint --hook claude-code`. Its whole answer is `DOC-1`, class `address`; `LEX-1`, class `name`; `DOC-2`, class
 `title`.
-- **Ledgers never fetched.** In a fresh clone of the fixture, before any fetch of its ledgers, the answer is
+- **Ledgers never fetched.** In a fresh clone of the fixture, while no fetch of its ledgers has succeeded, none
+  run yet or the one run failed, the answer is
   `"partial": true`, `"partial_reason": "unfetched"`, `"missing": ["address", "name", "title", "near",
   "unresolved"]`, with no item. The note is the fixed header, then the one line `- partial: this clone has never
   fetched its ledgers, so no address is read here: tessr system fetch`; the notice reads `tessr: partial, ledgers
   never fetched`. After `tessr system fetch`, once the background build is complete, the same prompt gets the whole
-  answer.
+  answer. (Amended on 2026-12-16; decided, not built) Through the MCP door, whose first admission starts the fetch
+  and whose reads wait for a fetch in flight, this state is reached with a remote whose fetch fails: its `hint` then
+  answers as above.
 - **Still reading.** With the ledgers fetched and the title table not yet built, the answer is `"partial": true`,
   `"partial_reason": "reading"`, `"missing": ["title", "near", "unresolved"]`, its items `DOC-1` and `LEX-1`; the
   note's last line is `- partial: tessr is still reading this tree's documents, so matches by name or title may be
@@ -14420,3 +14423,36 @@ Tessera is released to PyPI as `tessr` by a release train whose one source of th
   plugin's `version` is `V` and its arguments start `--from tessr==V`. It exits 1, naming the first condition that
   fails, on a fixture repository for each: a tag `v0.1.0.dev2` on a commit that states `0.1.0.dev1`; a commit that
   states `0.1.0.dev1+unreleased`; a tag that marks the commit's parent; a plugin that pins `tessr==0.1.0.dev0`.
+
+## AC-589 — The MCP door's first answer in a fresh clone of a repository of Tessera's size arrives within 4 s on 8 CPUs, and the same answer warm within 1 s, byte for byte whatever the parallelism
+
+Decided, not built: the contract of a later build.
+
+The fixture is Tessera's public repository at commit `feae07a`, its ledgers on its remote, on the reference machine
+(8 CPUs, AMD Ryzen 7 7800X3D, Linux under WSL2). Each run is a fresh `git clone` over HTTPS from github.com, as a cloud session's
+clone is, with no Derived index and no engine.
+- **The first answer within 4 s.** A client starts `tessr system mcp --client claude-code` in the clone, sends
+  `initialize`, and at once a `tools/call` of `brief` with `address` `ADR-12`. From the door process's start to that
+  answer takes at most 4 s, the median of 5 runs. The measurement publishes, beside the total, the time of
+  `initialize`, of the ledger fetch, of the cold citation scan and of the rest, and the run's number of scan workers.
+- **Warm within 1 s.** The same `brief` sent again in the same session answers within 1 s, the median of 5.
+- **Byte for byte, whatever the parallelism.** On a fixture of 200 markdown files, cited by Address and by name,
+  the `brief` answer and every `citations` and `scope` record the scan writes are byte-identical with the scan pool
+  at 1 worker, at 2 and at one per CPU, and whether the cold scan was started by the session's start or by the
+  `brief` itself; a `check --json` of the tree is byte-identical across the same runs.
+- **Started with the session.** In a fresh clone, the door's first admission starts the ledger fetch and the cold
+  scan of the working tree, and answers without waiting for either; a `brief` sent while both run waits for both
+  and answers as above; a `brief` sent after both ended reads no file again.
+- **A worker lost fails the request.** A scan worker killed during the scan makes the request answer
+  `E-ENGINE-INTERNAL`, saying which files were scanned, never a table missing a file; the next request scans the
+  files left and answers as above.
+- **A cold validation in the same pool.** In a fresh clone of the fixture on a branch holding three drafts,
+  `tessr draft stop --digest` grants the same numbers and writes byte-identical records and commits with the pool at
+  1 worker and at one per CPU. The measurement publishes the validation's total time and its longest silence, the
+  longest time between two interim answers or before the first, each the median of 5 runs, and the longest silence
+  stays under the 90 s answer bound, under load as unloaded.
+- **Bounded.** The scan pool has as many processes as the attribution pool has workers, at least 1, each within the
+  descriptors that pool's sizing counts; under one CPU it runs one process. A worker process refused at its start
+  (the refusal injected) makes the request answer `E-ENGINE-EXHAUSTED`, exit 2, naming the OS error, as a refused git
+  process does (AC-244), never `E-ENGINE-INTERNAL` and never a table scanned on the thread.
+- Windows and macOS are published as measured, with no budget.
