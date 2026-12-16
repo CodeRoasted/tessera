@@ -6,7 +6,8 @@ The private repository keeps registries this one never declares (AC-422). Their 
 `TOKEN` reads one of them written as an id, followed by `-` and a digit, with or without a scope, wherever it stands
 in a line, a markdown code span included. The files of a commit are judged by AC-422's test of the cut,
 tests/system/test_cut.py, which reads both from here. This script judges what that test never reads: the pull
-request's title, its body, its head branch's name and the message of every commit it brings, `base..head`.
+request's title, its body, its head branch's name and the message of every commit it brings, `base..head`. The
+branch's name is read in any case (`BRANCH_TOKEN`): it lands in the public merge commit's message.
 
 It runs as a step of the `tessera` job, the check branch protection requires, on every pull request event, an edit of
 the title or the body included, so a body changed after its commits is judged again. It reads the event from
@@ -26,6 +27,9 @@ PRIVATE_PREFIXES = ("AUD", "BASE", "DNOTE", "MEAS", "PAC", "PADR", "PRUL", "TASK
 """The prefixes of the private repository's registries: none of them is ever declared here."""
 TOKEN = re.compile(rf"(?<![A-Za-z0-9_-])(?:[a-z0-9][a-z0-9-]*::)?(?:{'|'.join(PRIVATE_PREFIXES)})-[0-9]")
 """A private registry's id, scoped or not: its prefix as a word of its own, `-` and a digit."""
+BRANCH_TOKEN = re.compile(TOKEN.pattern, re.IGNORECASE)
+"""The same in any case, for a head branch's name alone: a branch named for a private entry in lower case lands in the
+public merge commit's message, and a branch name is no prose, where a word such as `base-64` would be ordinary."""
 TITLE = "private id"
 
 
@@ -33,10 +37,10 @@ class Unjudged(Exception):
     """The pull request cannot be judged: exit 2, with this message."""
 
 
-def found(where: str, text: str) -> list[str]:
-    """Each private id in `text`, as `<where>, line <n>: <id>…`."""
+def found(where: str, text: str, token: re.Pattern[str] = TOKEN) -> list[str]:
+    """Each private id `token` reads in `text`, as `<where>, line <n>: <id>…`."""
     return [f"{where}, line {number}: {match[0]}…" for number, line in enumerate(text.splitlines(), 1)
-            for match in TOKEN.finditer(line)]
+            for match in token.finditer(line)]
 
 
 def commits(base: str, head: str) -> list[tuple[str, str]]:
@@ -55,11 +59,11 @@ def judged(event: dict) -> tuple[list[str], int]:
     try:
         request = event["pull_request"]
         base, head = request["base"]["sha"], request["head"]["sha"]
-        fields = [("title", request["title"]), ("body", request.get("body") or ""),
-                  ("head branch", request["head"]["ref"])]
+        fields = [("title", request["title"], TOKEN), ("body", request.get("body") or "", TOKEN),
+                  ("head branch", request["head"]["ref"], BRANCH_TOKEN)]
     except (KeyError, TypeError) as error:
         raise Unjudged(f"{TITLE}: the event is no pull request's: {error!r}") from None
-    findings = [hit for name, text in fields for hit in found(f"pull request {name}", text)]
+    findings = [hit for name, text, token in fields for hit in found(f"pull request {name}", text, token)]
     brought = commits(base, head)
     for commit, message in brought:
         findings += found(f"commit {commit[:12]} message", message)

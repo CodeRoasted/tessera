@@ -19,8 +19,8 @@ public file that cites what it leaves out, holds a dropped registry's token or o
 label, naming the file and line; and a declared guide replaces the old, each link of an old chapter and each address of
 an old section written as the home COVERAGE.md gives it.
 The same token, read from the same script, is the `tessera` job's guard over what no file holds: a pull request whose
-title, body, head branch or commit message holds one is refused, naming where it stands, and one naming only public
-entries and ordinary words passes."""
+title, body, head branch or commit message holds one is refused, naming where it stands, the branch read in any case
+and the rest in the case of an id, and one naming only public entries and ordinary words passes."""
 
 from __future__ import annotations
 
@@ -382,6 +382,26 @@ def test_a_pull_request_whose_commit_message_holds_a_private_id_is_refused_namin
 def test_a_private_id_anywhere_in_the_pull_requests_words_is_refused(world, tmp_path, field, words):
     run, _ = pull_request(world, tmp_path, **words)
     assert run.returncode == 1 and f"pull request {field}, line 1: " in run.stdout, (run.returncode, run.stdout)
+
+
+@pytest.mark.parametrize("branch", [f"fix/{held(prefix.lower(), '110')}" for prefix in PRIVATE_PREFIXES] +
+                         [f"wording/{held('Task', '267')}b", held("base", "64")])
+def test_a_head_branch_naming_a_private_entry_in_any_case_is_refused(world, tmp_path, branch):
+    run, _ = pull_request(world, tmp_path, branch=branch)
+    assert run.returncode == 1 and "pull request head branch, line 1: " in run.stdout, (run.returncode, run.stdout)
+
+
+@pytest.mark.parametrize("branch", ["fix/task-list", "tasks/ac568-marks", "base-branch", "fix/mytask-3", "audit-3x",
+                                    "fix/pac_1", "measure-2"])
+def test_a_head_branch_with_a_private_prefix_as_a_word_and_no_digit_passes(world, tmp_path, branch):
+    run, _ = pull_request(world, tmp_path, branch=branch)
+    assert run.returncode == 0, (run.returncode, run.stdout)
+
+
+def test_the_title_body_and_commits_stay_case_sensitive(world, tmp_path):
+    run, _ = pull_request(world, tmp_path, title=f"A {held('task', '1')} list", body=f"A {held('base', '64')} key.",
+                          messages=(f"Read {held('meas', '2')} as a word",))
+    assert run.returncode == 0, (run.returncode, run.stdout)
 
 
 def test_a_pull_request_naming_public_entries_and_ordinary_words_passes(world, tmp_path):
