@@ -46,7 +46,7 @@ def service(folder: Path, cache: Path) -> KnowledgeService:
     return made
 
 
-def test_every_row_of_the_table_is_served_or_refused_read_only(folder, tmp_path):
+def test_ac582_every_row_of_the_table_is_served_or_refused_read_only(folder, tmp_path):
     assert SERVED == ADR_30_SERVES, SERVED ^ ADR_30_SERVES
     over = service(folder, tmp_path / "cache")
     table = {(row.method, row.path) for row in ENDPOINTS}
@@ -213,7 +213,7 @@ def test_ac583_a_folder_with_no_trust_file_is_refused_at_its_path_and_no_file_is
         assert refusal.next == "place the deployment's trust file there", refusal
 
 
-def test_a_folder_that_holds_no_file_is_refused_as_empty_and_its_status_answers(folder, tmp_path):
+def test_ac583_a_folder_that_holds_no_file_is_refused_as_empty_and_its_status_answers(folder, tmp_path):
     next(folder.glob("*.kb.zip")).unlink()
     over = service(folder, tmp_path / "cache")
     status = over.status()

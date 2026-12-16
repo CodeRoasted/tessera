@@ -47,7 +47,7 @@ def exported(directory: Path, policy: str, env: dict[str, str], clock: str) -> b
     return (directory / "public.kb.zip").read_bytes()
 
 
-def test_ac326_two_directories_locales_hash_seeds_and_clocks_write_the_same_bytes(tmp_path):
+def test_ac326_ac567_two_directories_locales_hash_seeds_and_clocks_write_the_same_bytes(tmp_path):
     first = exported(tmp_path / "one", public("redact"), {"LANG": "C.UTF-8", "LC_ALL": "C.UTF-8",
                                                           "PYTHONHASHSEED": "0", "TZ": "Pacific/Kiritimati"},
                      "2026-12-13T10:00:00Z")
@@ -168,7 +168,7 @@ def test_ac326_the_stamp_holds_its_sources_and_nothing_else(exporter):
                               "withholds": True}}, stamp
 
 
-def test_the_ledger_digest_of_the_shown_registries_is_the_engine_s_over_them_and_the_graph_s_when_nothing_is_withheld(
+def test_ac569_the_ledger_digest_of_the_shown_registries_is_the_engine_s_and_the_graph_s_when_nothing_is_withheld(
         exporter):
     """ADR-30.2.3, amended on 2026-12-13: computed as the engine computes a Ledger digest, so over every Registry it
     equals the graph's own `ledger_digest`."""

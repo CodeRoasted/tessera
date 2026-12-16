@@ -45,7 +45,7 @@ def remote_world(world):
     return remote, clone, made
 
 
-def test_a_reset_and_a_purge_keep_the_fingerprint(world):
+def test_ac568_a_reset_and_a_purge_keep_the_fingerprint(world):
     remote, clone, made = remote_world(world)
     reset = ok(world.tessr(clone, "ledger", "reset", "decisions", "--floor", "5", "--plan", "--json"), "plan").json()
     ok(world.tessr(clone, "ledger", "reset", "decisions", "--floor", "5", "--confirm", "decisions", "--digest",
@@ -61,14 +61,14 @@ def test_a_reset_and_a_purge_keep_the_fingerprint(world):
     assert ok(world.tessr(clone, "system", "identity"), "identity after both").out.strip() == made
 
 
-def test_the_clear_of_every_ledger_keeps_the_fingerprint_on_the_remote(world):
+def test_ac568_the_clear_of_every_ledger_keeps_the_fingerprint_on_the_remote(world):
     remote, clone, made = remote_world(world)
     cleared(world, clone, remote)
     assert world.remote_refs(remote) == {IDENTITY: made, CLEARED: world.remote_refs(remote)[CLEARED]}, \
         world.remote_refs(remote)
 
 
-def test_the_clear_keeps_the_fingerprint_in_a_local_mode_clone(world):
+def test_adr30_2_1_the_clear_keeps_the_fingerprint_in_a_local_mode_clone(world):
     repo = world.repo("local")
     (repo / "docs/decisions").mkdir(parents=True)
     write_lf(repo / "docs/decisions/DEC-1.md", "# DEC-1 — One\n")

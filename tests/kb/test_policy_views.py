@@ -84,7 +84,7 @@ def test_ac328_a_global_entry_s_number_is_refused_naming_its_name(exporter):
 @pytest.mark.parametrize(("string", "unpadded"), [("ADR-001", "ADR-1"), ("ADR-02", "ADR-2"), ("ADR-001.2", "ADR-1.2")],
                          ids=["entry", "short-padding", "section"])
 @pytest.mark.parametrize("key", ["include", "exclude"])
-def test_a_padded_address_is_refused_naming_it_unpadded(exporter, string, unpadded, key):
+def test_adr30_2_4_a_padded_address_is_refused_naming_it_unpadded(exporter, string, unpadded, key):
     """An entry's folder is named with its number padded (`ADR-001-…`), its Address never is: `check` refuses a padded
     Citation, and a view, which names Addresses, refuses one too, its `next:` writing the Address to put instead."""
     lines = [f'include = ["{string}"]'] if key == "include" else ['include = ["adr"]', f'exclude = ["{string}"]']

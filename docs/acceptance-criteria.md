@@ -13697,7 +13697,8 @@ check and its refusal, and no longer that fields are read without one.
 
 ## AC-567 — An export is refused wherever a commit would be, reads a commit and never a clock, and stamps the commit's own date
 
-Decided, not built: the contract of the second floor's export and import.
+Built in part on 2026-12-13: `tessr system graph`'s `committed` and `verdict`, and `tessr kb export`; on 2026-12-15 the
+engine's answers over the file under two clocks; each clause marked (decided, not built) is not.
 
 On the view fixture, its last commit made with `GIT_COMMITTER_DATE="2026-03-01T10:00:00+05:30"`, `tessr system
 identity` run, and a policy `[views.all] include = ["*"]`:
@@ -13720,14 +13721,15 @@ identity` run, and a policy `[views.all] include = ["*"]`:
 - in a clone made by `git clone --depth 1`, and in one cut at the horizon its configuration declares, `tessr system
   graph --tree default --json` exits as `check` refuses, `E-CHECK-SHALLOW`, and answers no graph, and the export
   writes no file;
-- the printed record, in text and with `--json`, holds `committed` and `identity`, equal to the stamp's, and the
-  export writes beside the file `all.kb.manifest.json`, the bytes of its `manifest.json`;
+- (decided, not built) the printed record, in text and with `--json`, holds `committed` and `identity`, equal to the
+  stamp's, and the export writes beside the file `all.kb.manifest.json`, the bytes of its `manifest.json`;
 - over the file, every answer over the import holds `knowledge_base.committed` `"2026-03-01T04:30:00Z"`, and the
   engine started under each of the two clocks above answers `brief ADR-1` with equal bytes.
 
 ## AC-568 — A file names its repository by a declared URL and a fingerprint no copy shares, read the same from a shallow checkout
 
-Decided, not built: the contract of the second floor's export and import.
+Built in part on 2026-12-13: `tessr system identity`, the graph's `identity` and the view's `repository`; on 2026-12-15
+the fingerprint under `policy.draft = "all"`; each clause marked (decided, not built) is not.
 
 On the view fixture, its `origin` a bare repository:
 
@@ -13744,7 +13746,7 @@ On the view fixture, its `origin` a bare repository:
   bare `origin`), the way a template is used, and a copy pushed with its branches and tags alone, each print, after
   their own `tessr system identity`, a fingerprint other than `F`;
 - `F` is unchanged after `tessr ledger reset`, `tessr ledger purge` and the clear of every Ledger, each run on a copy of
-  the fixture; no other command of the suite writes `refs/tessera/identity`;
+  the fixture; (decided, not built) no other command of the suite writes `refs/tessera/identity`;
 - (amended on 2026-12-14) on a copy of the fixture whose Default branch sets `policy.draft =
   "all"`, `tessr system identity` run on a branch prints a fingerprint, exits 0, and `origin` holds it; the clone's
   Moves file is unchanged and no Ledger ref of `origin` moves; run again, it prints the same and pushes nothing;
@@ -13756,13 +13758,13 @@ On the view fixture, its `origin` a bare repository:
   `{"fingerprint": F, "repository": "https://example.org/acme/app"}`; without `repository`, `"repository": null`;
   each of `http://example.org/acme/app`, `https://user:token@example.org/acme/app`, `https://example.org/acme/app?x=1`,
   `https://example.org/acme/app#top` and `git@example.org:acme/app` is refused `E-KB-POLICY`, naming the view;
-- with the clone's `origin` URL set to a path holding `TOKEN-123`, no member of any file holds `TOKEN-123` or that
-  path.
+- (decided, not built) with the clone's `origin` URL set to a path holding `TOKEN-123`, no member of any file holds
+  `TOKEN-123` or that path.
 
 ## AC-569 — What a view withholds changes no byte of its file, and a residue of it refuses the export
 
-Built in part on 2026-12-14: `tessr kb export`, and the engine's import reads; each clause marked (decided, not built)
-is not.
+Built on 2026-12-14: `tessr kb export`, and the engine's import reads; on 2026-12-15, the residue gate's reading of a
+path, the last clause.
 
 On the view fixture, `ADR-1` also writing the word `vault`, in lower case, in a sentence; a committed file `NOTES.md`
 that the Citation scope holds and no Registry does, citing `ADR-1` twice; with `public.toml` (`ADR-2` and `Vault`
@@ -14206,8 +14208,8 @@ Over the knowledge folder of AC-581, holding `app.kb.zip` and `lib.kb.zip`:
 - every answer of a served row about a node of `lib` holds `coordinate` `lib`'s commit and `knowledge_base` naming
   the part `lib` with its commit and `committed`, `committed` equal to `git show -s --format=%cI <commit>` converted to
   UTC; an answer about no single part names each part it read, each with its commit and date;
-- `tessr status` lists each part with its file, scope, scope as exported, publisher, repository, fingerprint, commit,
-  date, view, `withholds` and export verdict, then each refused file with its code.
+- (decided, not built) `tessr status` lists each part with its file, scope, scope as exported, publisher, repository,
+  fingerprint, commit, date, view, `withholds` and export verdict, then each refused file with its code.
 
 
 ## AC-583 — A file is imported only when a key the knowledge folder's trust file pins verifies it, or the trust file marks it trusted, and the import tool adds one by hand under the same rule

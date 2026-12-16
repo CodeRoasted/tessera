@@ -457,7 +457,7 @@ def test_ac574_a_citation_of_a_section_of_libs_node_is_among_that_nodes_citers_i
         (f"{SCOPE}::ADR-2", f"{LIB}::DEC-1.1-scope", "verified")], brief["across"]
 
 
-def test_ac574_coordinates_and_trees(fx, tmp_path):
+def test_ac574_ac582_coordinates_and_trees(fx, tmp_path):
     merged = Served(fx, tmp_path / "merged", ("app", "lib"))
     identity = merged.kinds()["knowledge_base"]["identity"]
     lib = merged.brief(f"{LIB}::DEC-1")
@@ -474,7 +474,7 @@ def test_ac574_coordinates_and_trees(fx, tmp_path):
     assert {row["scope"] for row in kinds["registries"]} == {LIB, SCOPE}, kinds["registries"]
 
 
-def test_ac574_each_part_states_its_commit_and_committed_date_and_no_other_part(fx, tmp_path):
+def test_ac567_ac574_ac582_each_part_states_its_commit_and_committed_date_and_no_other_part(fx, tmp_path):
     merged = Served(fx, tmp_path, ("app", "lib"))
     parts = merged.brief(f"{LIB}::DEC-1")["knowledge_base"]["parts"]
     shown = fx.box.git(fx.box.root / "lib-clone", "show", "-s", "--format=%cI", fx.commits["lib"])
@@ -483,7 +483,7 @@ def test_ac574_each_part_states_its_commit_and_committed_date_and_no_other_part(
         (LIB, fx.commits["lib"], utc)], parts
 
 
-def test_ac574_an_engine_started_under_two_clocks_a_year_apart_answers_the_same_bytes(fx, tmp_path, monkeypatch):
+def test_ac567_ac574_an_engine_started_under_two_clocks_a_year_apart_answers_the_same_bytes(fx, tmp_path, monkeypatch):
     folder = tmp_path / "kb"
     folder.mkdir()
     shutil.copy(_merged_file(fx, tmp_path / "made", ("app", "lib")), folder / "merged.kb.zip")

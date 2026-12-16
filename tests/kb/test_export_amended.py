@@ -50,7 +50,7 @@ def inserted(held: dict, root: str, at: int, data: str) -> dict:
 # AC-567: a commit, its own date, and a tree check passes
 
 @pytest.mark.parametrize("tree", ["worktree", "staged"])
-def test_a_worktree_or_staged_graph_is_refused_and_plan_reads_it(exporter, tree):
+def test_ac567_a_worktree_or_staged_graph_is_refused_and_plan_reads_it(exporter, tree):
     held = graph("view")
     held["coordinate"] = {"tree": tree}
     held["committed"] = None
@@ -62,7 +62,7 @@ def test_a_worktree_or_staged_graph_is_refused_and_plan_reads_it(exporter, tree)
     assert not [path for path in os.listdir(exporter.directory) if path.endswith(".zip")]
 
 
-def test_the_stamp_and_the_record_hold_the_commit_s_own_date_and_no_member_a_clock_s(exporter):
+def test_ac567_the_stamp_and_the_record_hold_the_commit_s_own_date_and_no_member_a_clock_s(exporter):
     held = graph("view")
     held["committed"] = "2026-03-01T04:30:00Z"
     run = exporter.run(public("remove"), "public", "--json", answer=held)
@@ -72,7 +72,7 @@ def test_the_stamp_and_the_record_hold_the_commit_s_own_date_and_no_member_a_clo
     assert "2026-12-13" not in every and not re.search(r"\d\d:\d\d(:\d\d)?(\.\d+)?[+-]\d\d", every), every
 
 
-def test_a_repository_with_no_fingerprint_is_refused(exporter):
+def test_ac568_a_repository_with_no_fingerprint_is_refused(exporter):
     held = graph("view")
     held["identity"] = None
     run = exporter.run(public("remove"), "public", answer=held)
@@ -82,7 +82,7 @@ def test_a_repository_with_no_fingerprint_is_refused(exporter):
 
 # AC-568, as the Founder narrowed it on 2026-12-13 (no serving in stage 2): a fingerprint, no URL
 
-def test_the_fingerprint_names_the_file_and_no_repository_unless_the_view_declares_one(exporter):
+def test_ac568_the_fingerprint_names_the_file_and_no_repository_unless_the_view_declares_one(exporter):
     run = exporter.run(public("remove"), "public")
     assert run.code == 0, run.err
     assert run.manifest()["stamp"]["identity"] == {"repository": None, "fingerprint": graph("view")["identity"]}
@@ -95,7 +95,7 @@ def test_the_fingerprint_names_the_file_and_no_repository_unless_the_view_declar
 @pytest.mark.parametrize("url", ["http://example.org/acme/app", "https://example.org", "https://example.org/",
                                  "https://token@example.org/acme/app", "https://example.org/acme/app?ref=main",
                                  "https://example.org/acme/app#readme", "git@example.org:acme/app.git", "42"])
-def test_a_repository_that_is_no_https_url_with_a_host_and_a_path_alone_is_refused(exporter, url):
+def test_ac568_a_repository_that_is_no_https_url_with_a_host_and_a_path_alone_is_refused(exporter, url):
     value = url if url == "42" else f'"{url}"'
     run = exporter.run(public("remove", repository=value), "public")
     assert run.code == 1 and "error[E-KB-POLICY]" in run.err and "view public: repository" in run.err, run.err

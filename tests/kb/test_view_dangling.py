@@ -84,7 +84,7 @@ def test_ac329_allow_keeps_the_text_and_every_edge_and_cards_each_withheld_targe
     assert "| ADR-2 | Secret plan | bound |  |  |" in run.members()["README.md"].decode("utf-8")
 
 
-def test_allow_cards_a_successor_no_citation_names_and_no_section_of_a_shown_entry(exporter):
+def test_adr30_2_5_allow_cards_a_successor_no_citation_names_and_no_section_of_a_shown_entry(exporter):
     """A withheld successor is a card under `allow` though no Citation names it; a kept Citation of a withheld
     section of a shown Entry keeps its edge, and the Entry keeps its own line, never a card's."""
     hop = exporter.run('schema = 1\n\n[views.v]\ninclude = ["ADR-3"]\ndangling = "allow"\n', "v")
@@ -172,7 +172,7 @@ def checked(name: str) -> dict:
     return held
 
 
-def test_ac329_a_tree_check_refuses_is_refused_before_any_citation_is_judged(exporter):
+def test_ac329_ac567_a_tree_check_refuses_is_refused_before_any_citation_is_judged(exporter):
     run = exporter.run(SCOPED + 'open = ["lib"]\n', "v", answer="scoped")
     commit = graph("scoped")["coordinate"]["commit"]
     findings = graph("scoped")["verdict"]["findings"]
@@ -313,7 +313,7 @@ def test_allow_cards_no_local_node_for_a_foreign_citation_that_writes_its_addres
     assert "JOB-1" not in {node["address"] for node in run.nodes()}, run.nodes()
 
 
-def test_ac329_from_a_clone_that_never_fetched_the_scope_open_is_refused_and_without_it_the_three_leave(exporter):
+def test_ac329_ac567_from_a_clone_that_never_fetched_the_scope_open_is_refused_and_without_it_the_three_leave(exporter):
     run = exporter.run(SCOPED + 'open = ["lib"]\n', "v", answer=checked("scoped-unfetched"))
     assert run.code == 1 and "error[E-KB-SCOPE]" in run.err and 'open "lib"' in run.err, run.err
     assert "next: tessr system fetch\n" in run.err, run.err

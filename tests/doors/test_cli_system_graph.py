@@ -414,7 +414,7 @@ def dated_commit(world, clone: Path, message: str, date: str) -> str:
     return world.git(clone, "rev-parse", "HEAD")
 
 
-def test_ac323_committed_is_the_commits_own_date_in_utc_whatever_clock_or_zone_reads_it(world, fixture):
+def test_ac323_ac567_committed_is_the_commits_own_date_in_utc_whatever_clock_or_zone_reads_it(world, fixture):
     clone, _, _ = fixture
     commit = dated_commit(world, clone, "dated", "2026-03-01T10:00:00+05:30")
     answer, first = graph(world, clone, commit)
@@ -428,7 +428,7 @@ def test_ac323_committed_is_the_commits_own_date_in_utc_whatever_clock_or_zone_r
     assert "+05:30" not in first and "T10:00:00" not in first, "the commit's offset reached the answer"
 
 
-def test_ac323_verdict_is_the_exit_and_the_findings_of_check_at_that_tree(world, fixture):
+def test_ac323_ac567_verdict_is_the_exit_and_the_findings_of_check_at_that_tree(world, fixture):
     clone, _, commit = fixture
     answer, _ = graph(world, clone, commit)
     passed = world.tessr(clone, "check", "--tree", commit, "--json")
@@ -454,7 +454,7 @@ def test_ac323_each_kind_names_its_ledger_head_and_the_heads_give_the_ledger_dig
     assert hashlib.sha256(lines.encode("utf-8")).hexdigest()[:12] == answer["ledger_digest"], (heads, answer)
 
 
-def test_ac323_identity_is_the_fingerprint_the_clone_fetched_and_null_before_one_is_made(world, fixture):
+def test_ac323_ac568_identity_is_the_fingerprint_the_clone_fetched_and_null_before_one_is_made(world, fixture):
     clone, remote, commit = fixture
     assert graph(world, clone, commit)[0]["identity"] is None, "a repository that made no fingerprint answers one"
     second = world.clone(remote, "second")
@@ -521,7 +521,7 @@ def test_ac323_a_node_lists_its_citers_outside_every_entrys_document(world, fixt
                 and citation["range"]["line"] == 3], "a citation no root's text holds is listed among the citations"
 
 
-def test_ac323_every_shallow_clone_is_refused_one_cut_at_the_declared_horizon_included(world, fixture):
+def test_ac323_ac567_every_shallow_clone_is_refused_one_cut_at_the_declared_horizon_included(world, fixture):
     clone, remote, _ = fixture
     horizon = world.git(clone, "rev-list", "--reverse", "HEAD").splitlines()[1]
     configured(world, clone, f'\n[horizon]\nstart = "{horizon}"\n', "declare the horizon")
@@ -578,7 +578,7 @@ LEAD_1 = "**Status:** accepted\n**Informs:** ADR-2\n**Why:** it is\n  needed, é
 LEAD_2 = "**Status:** maybe\n**Why:**\nA block\nof two lines\n\n"
 
 
-def test_the_graph_carries_what_each_registry_declares_and_each_roots_field_values(world, fixture):
+def test_adr30_2_1_the_graph_carries_what_each_registry_declares_and_each_roots_field_values(world, fixture):
     """ADR-30.2.1 as amended on 2026-12-06 (RUL-198): each `kinds` row's `declared`, which the `kinds` read answers
     too, and each root's `fields`, the lines of its declared fields as the reader `check` judges by reads them."""
     clone, _, _ = fixture
@@ -772,7 +772,7 @@ def test_ac323_a_foreign_citation_carries_its_scope_and_the_verdict_check_gives_
     assert "DEC-1" not in nodes and not [node for node in answer["nodes"] if node["registry"] == "dec"], nodes
 
 
-def test_ac323_cited_is_the_digest_the_cited_repositorys_own_graph_gives_and_scopes_its_fingerprint(world):
+def test_ac323_ac568_cited_is_the_digest_the_cited_repositorys_own_graph_gives_and_scopes_its_fingerprint(world):
     """The guard of the rule that `cited` reads the tree and the Ledger, never history (ADR-30.2.1). The citing clone
     reads `lib` from a store holding its tip at depth 1; `lib`'s own graph is read in a full clone of it. The citing
     clone cites every node and every name `lib`'s own graph holds, and for each one verified, its digest is the one
@@ -1027,7 +1027,7 @@ def test_ac323_a_warm_graph_takes_at_most_3_times_a_warm_check(world):
                                 f"load {Path('/proc/loadavg').read_text('utf-8').split()[:3] if Path('/proc/loadavg').exists() else 'unread'}")
 
 
-def test_a_global_entrys_item_of_names_holds_its_ended_names_as_list_answers_them(world, fixture):
+def test_adr30_2_1_a_global_entrys_item_of_names_holds_its_ended_names_as_list_answers_them(world, fixture):
     """ADR-30.2.1: `names[].ended`, every name of the Entry the tree does not read active, each as `tessr status
     <registry>` lists it, so a file holds what a brief by an ended name and a `list` answer."""
     clone, _, commit = fixture
@@ -1056,7 +1056,7 @@ def renamed(world, clone: Path, old: str, new: str) -> None:
     ok(world.tessr(clone, "setup", "converge"), f"converge after {old} to {new}")
 
 
-def test_the_graph_and_kinds_name_each_registrys_former_prefixes_in_byte_order(world, fixture):
+def test_adr30_2_6_the_graph_and_kinds_name_each_registrys_former_prefixes_in_byte_order(world, fixture):
     """ADR-30.2.6 as amended on 2026-12-14: each `kinds` row's `declared` holds `former`, the Registry's former prefixes
     (ADR-1.2) in byte order, so a reader of the file rewrites a span in a former prefix as the clone does. `tasks` is
     renamed `TASK` to `AXE` to `JOB`: its Ledger records `TASK` then `AXE`, and the byte order is `AXE`, `TASK`."""

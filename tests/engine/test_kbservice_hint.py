@@ -122,7 +122,7 @@ def test_a_refusal_the_file_stores_is_named_by_its_words_released_by_its_state()
         ("DEC-5", "unresolved", "released")], found
 
 
-def test_an_address_the_file_holds_no_node_for_is_named_by_the_sentence_never_a_counter():
+def test_adr30_2_6_an_address_the_file_holds_no_node_for_is_named_by_the_sentence_never_a_counter():
     for written in ("DEC-7", "DEC-1.4", "NAME-5", "DEC-07", "OLD-7", "OLD-1.4"):
         found = answer(f"about {written}")
         assert found["items"] == [{"address": written, "title": None, "class": "unresolved", "span": written,
@@ -130,7 +130,7 @@ def test_an_address_the_file_holds_no_node_for_is_named_by_the_sentence_never_a_
         assert found["partial"] is False and found["not_shown"] == 0, found
 
 
-def test_a_prefix_no_registry_declares_is_read_near_the_declared_ones_from_the_file():
+def test_adr30_2_6_a_prefix_no_registry_declares_is_read_near_the_declared_ones_from_the_file():
     found = answer("dec-1, DEX-3 and XYZ-1")["items"]
     assert [(item["address"], item["class"], item["why"], item["superseded_by"]) for item in found] == [
         ("DEC-1", "near", 'did you mean, for "dec-1"', []),
@@ -148,7 +148,7 @@ def test_a_near_candidate_is_an_entry_that_resolves_or_is_retired_and_its_sectio
         "a Global entry is named near by the Registry prefixes, as in a clone, which never read the Global one")
 
 
-def test_a_prefix_the_file_knows_neither_as_declared_nor_as_former_is_named_as_an_absent_address():
+def test_adr30_2_6_a_prefix_the_file_knows_neither_as_declared_nor_as_former_is_named_as_an_absent_address():
     for written in ("XYZ-1", "Q-7", "nam-1.2"):
         found = answer(f"about {written}")
         assert found["items"] == [{"address": written, "title": None, "class": "unresolved", "span": written,
@@ -156,7 +156,7 @@ def test_a_prefix_the_file_knows_neither_as_declared_nor_as_former_is_named_as_a
         assert "no registry here" not in json.dumps(found), found
 
 
-def test_a_file_written_before_former_was_added_reads_no_former_prefix():
+def test_adr30_2_1_a_file_written_before_former_was_added_reads_no_former_prefix():
     """ADR-30.2.1: a file written before a field was added holds no key for it and is read as without it."""
     old = part([{**_registry("dec", "DEC"), "declared": {"cite_policy": "strict"}},
                 _registry("names", "NAME", storage="global", **{"global": True})])
@@ -201,7 +201,7 @@ def test_a_foreign_address_is_an_item_when_a_shown_roots_citation_of_it_is_verif
         assert items(f"see {unverified}") == [], unverified
 
 
-def test_a_span_in_a_former_prefix_is_read_through_the_prefix_the_file_declares_for_it():
+def test_adr30_2_6_a_span_in_a_former_prefix_is_read_through_the_prefix_the_file_declares_for_it():
     why = 'did you mean, for "{}"'
     assert items("OLD-1 and OLD-1.1") == [("DEC-1", "near", "Shared rule", why.format("OLD-1")),
                                           ("OLD-1.1", "unresolved", None, NOT_HERE)]
