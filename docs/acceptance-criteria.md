@@ -14244,7 +14244,10 @@ On the merge fixture's files and keys, in a knowledge folder:
 
 ## AC-584 — The two workflow templates run as written: a team's CI exports, signs and publishes its file, and an agent's deployment downloads its files into its knowledge folder before it starts
 
-Decided, not built: the two workflow templates.
+Built on 2026-12-16: the two workflow templates, `docs/kb-guide/templates/kb-publish.yml` and `kb-deploy.sh`. The
+test runs the Publish job locally, step by step as a hosted runner runs it, its checkout and Python setup done as
+those actions do them, and the Deploy script in an environment with no `tessr` and an empty home, not in a container;
+there `claude` is a stand-in MCP host that calls `brief` first, so the model's own choice of the tool is not proved.
 
 The templates the knowledge base's User guide ships, copied as written, with only the steps each marks to fill in
 filled:

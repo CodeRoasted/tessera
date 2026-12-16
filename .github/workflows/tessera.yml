@@ -44,7 +44,8 @@ jobs:
           "$RUNNER_TEMP/ruff/bin/python" -m pip install --quiet --disable-pip-version-check --require-hashes \
             --only-binary=:all: -r "$RUNNER_TEMP/ruff-requirement.txt"
           "$RUNNER_TEMP/ruff/bin/python" -m ruff check --no-cache --output-format=github src tests tools ci
-      # shellcheck over every shell script that ships: the Action's shell half, each `ci/*.sh` git tracks, and
+      # shellcheck over every shell script that ships: the Action's shell half, each `ci/*.sh` git tracks, the
+      # knowledge base's deploy template, `docs/kb-guide/templates/*.sh`, and
       # the hooks `tessr setup hooks` writes into a user's clone, linted as the build installed by the Action's step
       # above writes them, in a scratch repository. Every default check at every severity, style included; `--norc`, so
       # no `.shellcheckrc` on the runner changes the rules. A check a script disables carries its reason on the
@@ -66,7 +67,7 @@ jobs:
           echo "$SHELLCHECK_SHA256  $bin/shellcheck.tar.xz" | sha256sum --check --strict -
           tar -xJf "$bin/shellcheck.tar.xz" -C "$bin" --strip-components=1 "shellcheck-v$SHELLCHECK_VERSION/shellcheck"
           test "$("$bin/shellcheck" --version | sed -n 's/^version: //p')" = "$SHELLCHECK_VERSION"
-          shipped="$(git ls-files -- 'ci/*.sh')"
+          shipped="$(git ls-files -- 'ci/*.sh' 'docs/kb-guide/templates/*.sh')"
           test -n "$shipped"
           readarray -t scripts <<< "$shipped"
           clone="$RUNNER_TEMP/shellcheck-hooks"
