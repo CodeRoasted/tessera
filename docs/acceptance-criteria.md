@@ -14053,7 +14053,10 @@ second in at least two of each question's three.
 
 ## AC-577 — The public repository's file holds no byte of the private repository that the public tree does not hold itself
 
-Decided, not built: the merge of the second floor.
+Built in part on 2026-12-16: the check, run by the suite on two repositories it builds, the second citing the first
+through a scope as Tessera's private repository cites the public one, their files merged as AC-576 merges Tessera's.
+Its run on Tessera's own two repositories is not built: the public one has no fingerprint to export under (AC-581),
+and its suite holds no clone of the private one.
 
 At a public commit `P`, the public file `public.kb.zip` exported under `[views.public] include = ["*"]`, and a private
 commit `Q`:
