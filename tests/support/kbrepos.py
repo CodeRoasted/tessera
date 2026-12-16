@@ -1,16 +1,20 @@
 """The second floor's shared fixtures (AC-323), built with the `tessr` this interpreter installs, and the canned graphs
 the exporter's unit tests read (`tests/fixtures/kb/*.graph.json`) taken from them.
 
-A sandbox pins git's identity and configuration and the author and committer dates of every commit, so two builds
-give graphs that differ by their coordinates and fingerprints alone (`content`). `python3 tests/support/kbrepos.py`,
-run by the interpreter whose `tessr` answers, writes the canned graphs; test_export_canned_graphs.py builds the same
-repositories and proves every canned graph's content equals the live answer's.
+A sandbox pins git's identity and configuration, the author and committer dates of every commit, each clone's id and
+each repository's fingerprint, and names a scope's remote by a URL that does not hold the sandbox's directory, so that
+two builds of one fixture differ only in their Ledger heads: a Ledger commit records a nonce drawn for its push and the
+day its rows were granted (ADR-2, UGD-17), and with the heads differ their digest and a scope's `ledgers`
+(`COORDINATES`). A canned graph holds no head (`stored`). `python3 tests/support/kbrepos.py`, run by the interpreter
+whose `tessr` answers, writes the canned graphs; test_export_canned_graphs.py builds the same repositories and proves
+every canned graph is the bytes that build writes.
 
 This repository reads its tests' text whole: a token of a scope it does not declare is spelled with `SEP`
 (`foreign`)."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -23,10 +27,11 @@ from typing import Any
 
 if __package__ in (None, ""):
     # Run as `python3 tests/support/kbrepos.py`, this file's folder leads sys.path in place of tests/, which holds the
-    # package `support` the imports below name.
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    # package `support` the imports below name; and src/ leads it, so that `tessr` is this tree's, as the suite's is.
+    sys.path[:0] = [str(Path(__file__).resolve().parents[2] / "src"), str(Path(__file__).resolve().parents[1])]
 
 from support.world import CACHE_ENV, TESSR_SHIM, command_shim
+from tessr.foundation.wire import ledger_digest
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures/kb"
 SRC = Path(__file__).resolve().parents[2] / "src"
@@ -37,6 +42,10 @@ DATE = "2026-12-01T12:00:00+00:00"
 """Every commit's author and committer date: a commit's id is a function of it, and a Ledger row's grant day too."""
 SECONDS = 600
 """The most any one git or tessr process may take before the build fails, naming it."""
+URL_BASE = "https://kb-fixture.invalid/"
+"""The base of the URL a committed configuration names a sandbox's remote by: the sandbox's git configuration reads it
+as the sandbox's directory (`url.<base>.insteadOf`), so the committed bytes, and every commit id after them, hold no
+temporary path."""
 
 CONFIG = ".tessera/registries.toml"
 DECLARED = """
@@ -147,7 +156,8 @@ class Sandbox:
         home.mkdir(parents=True)
         config = home / ".gitconfig"
         config.write_bytes(b"[user]\n\tname = Test\n\temail = test@example.invalid\n[init]\n\tdefaultBranch = main\n"
-                           b"[protocol \"file\"]\n\tallow = always\n[advice]\n\tdetachedHead = false\n")
+                           b"[protocol \"file\"]\n\tallow = always\n[advice]\n\tdetachedHead = false\n"
+                           + f'[url "{self.root.resolve().as_posix()}/"]\n\tinsteadOf = {URL_BASE}\n'.encode("utf-8"))
         kept = {name: os.environ[name] for name in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP", "PATHEXT", "COMSPEC")
                 if name in os.environ}
         # PYTHONPATH names this tree's src: without it a `python -m tessr` the sandbox starts imports whichever tessr
@@ -206,7 +216,28 @@ class Sandbox:
 
     def clone(self, remote: Path, name: str) -> Path:
         self.git(self.root, "clone", "-q", str(remote), str(self.root / name))
+        self.pin_clone_id(self.root / name)
         return self.root / name
+
+    def pin_clone_id(self, clone: Path) -> None:
+        """The clone's id, a function of its directory's name: `clone-id` written as the clone's first command would
+        draw it (UGD-15), recording the device and inode of `$GIT_DIR`, so that none is drawn. A copied clone's records
+        another inode, so `copied` pins its copy's again."""
+        git_dir = clone / ".git"
+        place = os.stat(git_dir)
+        drawn = hashlib.sha256(f"clone {clone.name}".encode("utf-8")).hexdigest()[:32]
+        (git_dir / "tessera").mkdir(exist_ok=True)
+        (git_dir / "tessera" / "clone-id").write_bytes(f"{drawn}\n{place.st_dev} {place.st_ino}\n".encode("ascii"))
+
+    def identity(self, clone: Path) -> None:
+        """The repository's fingerprint, a function of the clone's name: the commit `tessr system identity` builds
+        (`ledger.build_identity`), from 32 bytes hashed from that name in place of the system's randomness, pushed to
+        the remote's `refs/tessera/identity`; then `tessr system identity`, which fetches it and creates none."""
+        seed = hashlib.sha256(f"fingerprint {clone.name}".encode("utf-8")).hexdigest()
+        built = self.run(clone, [sys.executable, "-c", IDENTITY_PROGRAM, seed]).stdout.strip()
+        self.git(clone, "push", "-q", "origin", f"{built}:refs/tessera/identity")
+        answer = json.loads(self.tessr(clone, "system", "identity", "--json").stdout)
+        assert (answer["identity"], answer["created"]) == (built, False), (answer, built)
 
     def initialised(self, remote: Path, name: str) -> Path:
         """A clone of `remote` set up by `tessr init --defaults --preset decisions`, its draft committed and pushed,
@@ -220,6 +251,20 @@ class Sandbox:
         self.push(clone)
         self.tessr(clone, "init")
         return clone
+
+
+IDENTITY_PROGRAM = """\
+import sys
+from pathlib import Path
+from tessr.foundation.gitio import Git
+from tessr.registries import ledger
+git = Git(Path("."))
+built = ledger.build_identity(git, bytes.fromhex(sys.argv[1]))
+built.write(git)
+print(built.commit)
+"""
+"""Run in a clone with the sandbox's environment, this tree's `tessr` on its path: the fingerprint commit of the bytes
+its argument holds in hexadecimal, written to the clone's objects; prints its id."""
 
 
 def view_fixture(box: Sandbox, name: str = "view") -> Path:
@@ -252,7 +297,7 @@ def view_entries(box: Sandbox, name: str) -> Path:
     box.commit_all(clone, "Declare Tessera registries")
     box.push(clone)
     box.tessr(clone, "init")
-    box.tessr(clone, "system", "identity")
+    box.identity(clone)
     for registry, title in (("adr", "Public decision"), ("adr", "Secret plan"), ("adr", "Old decision"),
                             ("tasks", "First task"), ("tasks", "Second task")):
         box.tessr(clone, "mint", registry, title)
@@ -311,6 +356,7 @@ def copied(base: Sandbox, root: Path) -> tuple[Sandbox, Path]:
     for name in ("view.git", "view"):
         shutil.copytree(base.root / name, root / name, symlinks=True)
     clone = root / "view"
+    box.pin_clone_id(clone)
     box.git(clone, "remote", "set-url", "origin", str(root / "view.git"))
     return box, clone
 
@@ -384,7 +430,7 @@ def lib_repository(box: Sandbox) -> Path:
     """The scoped fixture's second repository, of scope `lib`, holding `DEC-1` "Shared rule". Its bare remote."""
     remote = box.bare(f"{LIB}.git")
     lib = box.initialised(remote, "lib-clone")
-    box.tessr(lib, "system", "identity")
+    box.identity(lib)
     config = lib / CONFIG
     box.write(config, config.read_text("utf-8") + LIB_DECLARED)
     box.commit_all(lib, "lib declares dec")
@@ -433,7 +479,7 @@ def scoped_fixture(box: Sandbox) -> Path:
     clone = view_fixture(box, "scoped")
     lib = lib_repository(box)
     config = clone / CONFIG
-    box.write(config, config.read_text("utf-8") + f'\n[scopes.{LIB}]\nurl = "{lib.as_posix()}"\n')
+    box.write(config, config.read_text("utf-8") + f'\n[scopes.{LIB}]\nurl = "{URL_BASE}{lib.name}"\n')
     box.commit_all(clone, "the view cites lib")
     box.push(clone)
     return clone
@@ -473,30 +519,40 @@ def built(root: Path) -> dict[str, str]:
     return graphs
 
 
-COORDINATES = ("coordinate", "configuration", "ledger_digest", "engine_version")
-"""The graph's fields that name where and by what it was read, never what it holds: the commit and the configuration
-commit, whose ids change with the scoped fixture's `lib` URL, an absolute path of the sandbox; the Ledger heads' digest,
-whose heads record the day a number is granted, and with them each Registry's head, `kinds[].ledger`; and the build that
-answered. Each scope's `tip` and `ledgers` are such coordinates too, of the other repository."""
+COORDINATES = ("ledger_digest", "engine_version")
+"""The graph's fields that a build of the same fixture does not repeat: the digest of the Ledger heads, and the build
+that answered. A Ledger commit records a nonce drawn for its push and the day its rows were granted (ADR-2, UGD-17), so
+each head, `kinds[].ledger`, and each scope's `ledgers`, differ in every build; everything else the sandbox pins."""
 
 
 def content(answer: str) -> dict[str, Any]:
-    """A graph answer less its coordinates (`COORDINATES`, and each Registry's Ledger head) and its fingerprints, each
-    read as whether it is there, since `tessr system identity` draws a new one in every build: what a canned graph and
-    the live answer of the repository it was made from must hold alike."""
+    """A graph answer less what a build of the same fixture does not repeat (`COORDINATES`, each Registry's Ledger head
+    and each scope's `ledgers`): what a canned graph and the live answer of the repository it was made from must hold
+    alike, the commits and the fingerprints included."""
     graph = {key: value for key, value in json.loads(answer).items() if key not in COORDINATES}
-    graph["identity"] = graph["identity"] is not None
     graph["kinds"] = [{key: value for key, value in kind.items() if key != "ledger"} for kind in graph["kinds"]]
-    graph["scopes"] = {scope: {key: value is None if key in ("tip", "ledgers", "identity") else value
-                               for key, value in held.items()} for scope, held in graph["scopes"].items()}
+    graph["scopes"] = {scope: {key: value for key, value in held.items() if key != "ledgers"}
+                       for scope, held in graph["scopes"].items()}
     return graph
+
+
+def stored(answer: str) -> str:
+    """A graph answer as a canned graph holds it: no Ledger head, each `kinds[].ledger` and each scope's `ledgers`
+    null, and `ledger_digest` the engine's digest of those null heads, so that the canned graph is one the engine could
+    answer and two builds of it are the same bytes (`COORDINATES`). The exporter's reading of real heads is proved on
+    live answers (test_export_ledger_heads.py)."""
+    graph = json.loads(answer)
+    graph["kinds"] = [{**kind, "ledger": None} for kind in graph["kinds"]]
+    graph["ledger_digest"] = ledger_digest({kind["registry"]: None for kind in graph["kinds"]})
+    graph["scopes"] = {scope: {**held, "ledgers": None} for scope, held in graph["scopes"].items()}
+    return json.dumps(graph, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n"
 
 
 def main() -> None:
     root = Path(tempfile.mkdtemp(prefix="tessr-kb-canned-"))
     try:
         for name, answer in built(root).items():
-            (FIXTURES / f"{name}.graph.json").write_bytes(answer.encode("utf-8"))
+            (FIXTURES / f"{name}.graph.json").write_bytes(stored(answer).encode("utf-8"))
             print(f"wrote {FIXTURES / f'{name}.graph.json'}")
     finally:
         shutil.rmtree(root, ignore_errors=True)

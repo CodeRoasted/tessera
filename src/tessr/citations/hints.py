@@ -720,7 +720,7 @@ class Clone:
 
 
 def document_blob(data: bytes) -> str:
-    """A row's own blob id: the `sha256:` digest of its bytes, as a citation table names a buffer's object."""
+    """A row's own key: the `sha256:` digest of its bytes, which no blob id git gives an object can equal."""
     return "sha256:" + hashlib.sha256(data).hexdigest()
 
 

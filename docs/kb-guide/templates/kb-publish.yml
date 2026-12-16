@@ -1,0 +1,66 @@
+# Publish this repository's Tessera knowledge base: export one view at the commit pushed, sign it, and upload the
+# file and its signature to your team's storage. Copy it to .github/workflows/, then fill in the three places marked
+# "Fill in": the tessr release, the view, and the upload step.
+#
+# The signing key is the secret TESSERA_KB_SIGNING_KEY: an Ed25519 private key with no passphrase, as
+# `ssh-keygen -t ed25519 -N "" -f kb-signing-key` writes it. Each deployment's trust.toml pins its public half.
+# The job reads the repository with the job's own token, which the checkout keeps for the job's fetches.
+name: knowledge base
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # Fill in: the tessr release this job runs, such as 1.0.0.
+      TESSR_VERSION: ""
+      # Fill in: the view of views.toml to publish.
+      KB_VIEW: ""
+    steps:
+      # The export needs the whole history: a shallow clone is refused.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+      - name: install tessr
+        run: |
+          : "${TESSR_VERSION:?fill in TESSR_VERSION, the tessr release this job runs}"
+          : "${KB_VIEW:?fill in KB_VIEW, the view of views.toml to publish}"
+          python -m venv "$RUNNER_TEMP/tessr"
+          "$RUNNER_TEMP/tessr/bin/python" -m pip install --quiet --disable-pip-version-check "tessr==$TESSR_VERSION"
+          echo "$RUNNER_TEMP/tessr/bin" >> "$GITHUB_PATH"
+      - name: fetch the ledgers
+        run: tessr system fetch
+      # Refused when tessr check refuses the commit: nothing is signed or uploaded.
+      - name: export
+        run: |
+          mkdir -p "$RUNNER_TEMP/kb"
+          tessr kb export "$KB_VIEW" --tree HEAD --out "$RUNNER_TEMP/kb/$KB_VIEW.kb.zip"
+      - name: sign
+        env:
+          KB_SIGNING_KEY: ${{ secrets.TESSERA_KB_SIGNING_KEY }}
+        run: |
+          key="$RUNNER_TEMP/kb-signing-key"
+          trap 'rm -f "$key"' EXIT
+          (umask 077 && printf '%s\n' "$KB_SIGNING_KEY" > "$key")
+          ssh-keygen -Y sign -q -n tessera-kb -f "$key" "$RUNNER_TEMP/kb/$KB_VIEW.kb.manifest.json"
+      # Fill in: copy the two files below to your storage, with its own credentials and access control. A deployment
+      # downloads both into its knowledge folder.
+      - name: upload
+        run: |
+          echo "fill in the upload step: copy $RUNNER_TEMP/kb/$KB_VIEW.kb.zip and" \
+            "$RUNNER_TEMP/kb/$KB_VIEW.kb.manifest.json.sig to your storage" >&2
+          exit 1
+      - name: stop tessr
+        if: always()
+        run: |
+          if command -v tessr > /dev/null; then
+            tessr system engine stop
+          fi

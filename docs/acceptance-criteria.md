@@ -1408,7 +1408,7 @@ In a modern session
 "2025-06-18"]`, capabilities `tools` only, the fixed `instructions` and the `serverInfo` `_meta` key;
 `tools/list` returns the same five tools with `resultType: "complete"`. In a legacy session,
 `initialize` answers the client's requested revision when it is `2025-11-25` or `2025-06-18`, else
-`2025-11-25`. In both, the engine receives exactly one request to the tool's endpoint per tool call; in the modern era each `tools/list` and `tools/call` is also preceded by its own admission. An unversioned `ping` before `initialize` is answered with an empty result and does not fix the era.
+`2025-11-25`. In both, the engine receives exactly one request to the tool's endpoint per tool call; in the modern era each `tools/list` and `tools/call` is also preceded by its own admission, and so is the session's first `server/discover` (amended on 2026-12-16; decided, not built). An unversioned `ping` before `initialize` is answered with an empty result and does not fix the era.
 
 A modern `tools/list` result
 carries `"ttlMs": 3600000` and `"cacheScope": "private"`; a modern `ping` answers `-32601`.
@@ -1483,10 +1483,14 @@ argument in both protocol eras, never `clientInfo`:
   is served; one launched `--client other` whose `clientInfo.name` is `"claude-code"` is refused
   `E-MCP-CLIENT`;
 - in a modern session, every `tools/list` and `tools/call` is admitted on the launch name, with or
-  without `io.modelcontextprotocol/clientInfo`, and a launch name not in `clients` refuses the first
-  gated request (`tools/call`: `isError: true`; `tools/list`: `-31000`) and exits 0;
-- a door launched without `--client`, or with `--client "a b"`, exits 1 before reading its input,
-  writes nothing to its standard output, and prints `E-MCP-LAUNCH` on its standard error.
+  without `io.modelcontextprotocol/clientInfo`; (amended on 2026-12-16; decided, not built) a launch name not in
+  `clients` refuses `server/discover` with `-32000`, `data.error.code` `E-MCP-CLIENT`, keeps reading, refuses the
+  `initialize` or the `tools/list` that follows with the same error, and then exits 1;
+- (amended on 2026-12-16; decided, not built) a door launched without `--client`, or with `--client "a b"`, on a
+  pipe, answers `server/discover` and then `initialize` each with `-32000` whose `message` begins
+  `tessr: error[E-MCP-LAUNCH] next: `, `data.error.code` `E-MCP-LAUNCH`, writes nothing else to its
+  standard output, prints `E-MCP-LAUNCH` on its standard error, and exits 1 after the `initialize`; on a terminal it
+  exits 1 before reading its input.
 
 ## AC-99 — The kill switch
 
@@ -1501,9 +1505,10 @@ a new session is served.
 A modern session
 behaves as the legacy one after `tessr system mcp close`: the next `tools/call` answers `isError: true` with
 `E-MCP-CLOSED` and the process exits 0 within 1 s; a `tools/list` refused at a closed door is
-JSON-RPC error `-31000` carrying the diagnostic. A modern door started while the door is closed
-answers `server/discover`, refuses its first `tools/list` or `tools/call` with `E-MCP-CLOSED`, and
-exits 0; the legacy `initialize` refusal keeps exit 1.
+JSON-RPC error `-31000` carrying the diagnostic. (Amended on 2026-12-16; decided, not built) A modern door started
+while the door is closed refuses `server/discover` with `-32000`, `data.error.code` `E-MCP-CLOSED`, sends no other
+engine request, and exits 1 after refusing the `initialize` or the `tools/list` that follows; the legacy `initialize`
+refusal keeps exit 1.
 
 ## AC-100 — Read-only
 
@@ -1534,6 +1539,18 @@ missing `address` are JSON-RPC errors `-32602`.
 In both eras, a call
 missing `address`, or with an input failing its schema, is a tool result with `isError: true` whose
 text is `E-CLI-USAGE` naming the property (no longer `-32602`); an unknown tool stays `-32602`.
+
+(Amended on 2026-12-16; decided, not built) **A refused start fails, and says why.** A door started over stdio in each
+state its start refuses, the door closed, the client not admitted, no `--client`, and a folder above two Tessera
+clones (`E-ROOT-CLONES`), receives `server/discover`, then `initialize`, then `tools/list`:
+- `server/discover` and `initialize` each answer JSON-RPC error `-32000`, no `result`; the `message` is
+  `tessr: error[<CODE>] next: <next> (<message>)` of the refusal, and for the door closed and the client not admitted
+  its `next:` line ends within its first 200 characters; `data.error` is the engine's error object, whole;
+- the process exits 1 after answering the `initialize`, the `tools/list` unanswered; no transcript of the four
+  holds a `tools` array or an `instructions` field;
+- a door refused at a closed door, opened by `tessr system mcp open` between its `server/discover` and its
+  `initialize`, still refuses the `initialize` with `E-MCP-CLOSED`: the verdict of its start holds for the process;
+- the same four states, in a legacy session that sends `initialize` first, give the same error and exit 1.
 
 ## AC-103 — The rows of a reset
 
@@ -7783,12 +7800,10 @@ stdio, against `tessr system mcp` in a clone of the fixture:
   exported from, which are not here: read the text brief returns.";
 - over the folder, `check` answers `isError: true`, `E-KB-READONLY`, saying that each part was judged at its export;
   in the clone, `import` answers `isError: true`, `E-KB-IN-CLONE`;
-- over the folder, `initialize` and `server/discover` answer `serverInfo.name` `tessera` and `instructions` that name
-  the part with its commit and date; on a file whose stamp holds `withholds` `true` they hold, after their first
-  paragraph, the view sentence, "This knowledge base is a view: it answers only what its owner chose to show, so a
-  list may be shorter than in its repository, and what it does not show is answered as what it does not hold."; on a
-  file whose stamp holds
-  `false` they hold none;
+- (amended on 2026-12-16) over the folder, `initialize` and `server/discover` answer
+  `serverInfo.name` `tessera` and `instructions` whose second paragraph is the door's one fixed paragraph over an
+  import, byte for byte the same over a file whose stamp holds `withholds` `true` and over one that holds `false`,
+  and naming no part's scope or commit;
 - `tree` given as `"default"`, as the part's commit or as the served base's content identity answers as `tree`
   omitted; given as `"worktree"`, `"staged"`, `"HEAD"` or another commit, it is refused with `isError: true`,
   `E-KB-TREE`, naming the part's commit;
@@ -12545,13 +12560,17 @@ with other bytes, so the package on disk is of build `B'`.
 
 - The next request of a client of build `B` that reaches that engine, a read or a `tessr mint`, receives no
   answer the engine computed: the engine refuses it `E-ENGINE-VERSION`, status 409, before it reads the request's
-  body, its `found` naming build `B'`; the client fails `E-CLIENT-STALE`, `expected` build `B`, `found` build `B'`, and
-  starts no engine; no Ledger ref of the clone or of its remote moved, and no file of the working tree changed.
+  body, its `found` naming build `B'`; the client fails `E-CLIENT-STALE`, `expected` the version and build `B`,
+  `found` the version and build `B'`, and starts no engine; no Ledger ref of the clone or of its remote moved, and no file of the working tree changed.
 - The engine then stops: within 10 s of that refusal no process holds the engine lock, and the engine's log's stop
   line names the client's build, the engine's and the package's, `B`, `B` and `B'`.
 - A language server session of build `B` whose open buffer was judged before the rewrite answers its next request
   `E-CLIENT-STALE` with `window/showMessage`, and exits with status 2; a session of build `B'` started after it is
-  served by an engine of build `B'`.
+  served by an engine of build `B'`. So it is when `B` is installed in a virtual environment and `B'`, stating another
+  version, is installed over it by `pip install --force-reinstall`: the message names `tessr <version>, build <digest>`
+  of each.
+- A session whose package states no version at its next request, as midway through a reinstall, shows
+  `E-CLIENT-STALE` once, `found` naming the package gone, and exits with status 2, writing no traceback.
 - A file of the package rewritten with its own bytes, or only touched, leaves the engine serving: its next request
   is answered 200, by an engine of the same pid.
 - The engine refuses so where the rewritten file is a module no request had imported before the rewrite, and
@@ -13721,7 +13740,8 @@ check and its refusal, and no longer that fields are read without one.
 
 ## AC-567 — An export is refused wherever a commit would be, reads a commit and never a clock, and stamps the commit's own date
 
-Decided, not built: the contract of the second floor's export and import.
+Built in part on 2026-12-13: `tessr system graph`'s `committed` and `verdict`, and `tessr kb export`; on 2026-12-15 the
+engine's answers over the file under two clocks; each clause marked (decided, not built) is not.
 
 On the view fixture, its last commit made with `GIT_COMMITTER_DATE="2026-03-01T10:00:00+05:30"`, `tessr system
 identity` run, and a policy `[views.all] include = ["*"]`:
@@ -13744,14 +13764,15 @@ identity` run, and a policy `[views.all] include = ["*"]`:
 - in a clone made by `git clone --depth 1`, and in one cut at the horizon its configuration declares, `tessr system
   graph --tree default --json` exits as `check` refuses, `E-CHECK-SHALLOW`, and answers no graph, and the export
   writes no file;
-- the printed record, in text and with `--json`, holds `committed` and `identity`, equal to the stamp's, and the
-  export writes beside the file `all.kb.manifest.json`, the bytes of its `manifest.json`;
+- (decided, not built) the printed record, in text and with `--json`, holds `committed` and `identity`, equal to the
+  stamp's, and the export writes beside the file `all.kb.manifest.json`, the bytes of its `manifest.json`;
 - over the file, every answer over the import holds `knowledge_base.committed` `"2026-03-01T04:30:00Z"`, and the
   engine started under each of the two clocks above answers `brief ADR-1` with equal bytes.
 
 ## AC-568 — A file names its repository by a declared URL and a fingerprint no copy shares, read the same from a shallow checkout
 
-Decided, not built: the contract of the second floor's export and import.
+Built in part on 2026-12-13: `tessr system identity`, the graph's `identity` and the view's `repository`; on 2026-12-15
+the fingerprint under `policy.draft = "all"`; each clause marked (decided, not built) is not.
 
 On the view fixture, its `origin` a bare repository:
 
@@ -13768,7 +13789,7 @@ On the view fixture, its `origin` a bare repository:
   bare `origin`), the way a template is used, and a copy pushed with its branches and tags alone, each print, after
   their own `tessr system identity`, a fingerprint other than `F`;
 - `F` is unchanged after `tessr ledger reset`, `tessr ledger purge` and the clear of every Ledger, each run on a copy of
-  the fixture; no other command of the suite writes `refs/tessera/identity`;
+  the fixture; (decided, not built) no other command of the suite writes `refs/tessera/identity`;
 - (amended on 2026-12-14) on a copy of the fixture whose Default branch sets `policy.draft =
   "all"`, `tessr system identity` run on a branch prints a fingerprint, exits 0, and `origin` holds it; the clone's
   Moves file is unchanged and no Ledger ref of `origin` moves; run again, it prints the same and pushes nothing;
@@ -13780,13 +13801,13 @@ On the view fixture, its `origin` a bare repository:
   `{"fingerprint": F, "repository": "https://example.org/acme/app"}`; without `repository`, `"repository": null`;
   each of `http://example.org/acme/app`, `https://user:token@example.org/acme/app`, `https://example.org/acme/app?x=1`,
   `https://example.org/acme/app#top` and `git@example.org:acme/app` is refused `E-KB-POLICY`, naming the view;
-- with the clone's `origin` URL set to a path holding `TOKEN-123`, no member of any file holds `TOKEN-123` or that
-  path.
+- (decided, not built) with the clone's `origin` URL set to a path holding `TOKEN-123`, no member of any file holds
+  `TOKEN-123` or that path.
 
 ## AC-569 — What a view withholds changes no byte of its file, and a residue of it refuses the export
 
-Built in part on 2026-12-14: `tessr kb export`, and the engine's import reads; each clause marked (decided, not built)
-is not.
+Built on 2026-12-14: `tessr kb export`, and the engine's import reads; on 2026-12-15, the residue gate's reading of a
+path, the last clause.
 
 On the view fixture, `ADR-1` also writing the word `vault`, in lower case, in a sentence; a committed file `NOTES.md`
 that the Citation scope holds and no Registry does, citing `ADR-1` twice; with `public.toml` (`ADR-2` and `Vault`
@@ -13858,9 +13879,8 @@ On a file AC-327's export wrote:
 - the exporter, given a graph answer with a key `secret_field` holding `PLANTED-123` added at its top level, on one
   node and on one citation, exits 0 and writes no byte of `secret_field` or `PLANTED-123`;
 - an engine whose version is below the file's `tessera_version`, given a file whose `requires` it understands,
-  imports it: every answer about its part holds `knowledge_base.newer_tessera` `true`, and the instructions carry
-  the sentence "Part of this knowledge base was built by a newer Tessera than this one: an answer may differ from its
-  repository's where Tessera changed since."; given a file of its own version, `newer_tessera` is `false` and the sentence absent;
+  imports it: every answer about its part holds `knowledge_base.newer_tessera` `true`; given a file of its own
+  version, `newer_tessera` is `false`; the door's instructions are the same bytes for both (amended on 2026-12-16);
 - Tessera declares, once, each member's keys and the feature name each key requires, if any; the suite proves that
   every key a file of its fixtures holds is declared, and that a file using a feature lists its name.
 
@@ -14037,7 +14057,8 @@ the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tess
 
 1. In a fresh clone of each, the publish template of AC-584 runs `tessr system fetch`, then `tessr kb
    export`: the public one under `[views.public] include = ["*"]`, the private one under `[views.internal] include =
-   ["*"]`, `open = ["tessera"]`. Both exit 0, and each `manifest.json` is signed with its publisher's Ed25519 key.
+   ["*"]`, `open = ["tessera"]`, `dangling = "remove"`, its links to files that are no Entry's document, run
+   directories among them, written as their link text (amended on 2026-12-16). Both exit 0, and each `manifest.json` is signed with its publisher's Ed25519 key.
 2. `tessr kb merge` over a folder holding both files and a `trust.toml` that pins the two keys, with no `home`, exits
    0. Its record counts every binding `verified`, and their number equals the number of lines of the private file's
    `citations.jsonl` whose `scope` is `tessera` and `verdict` `verified`.
@@ -14069,7 +14090,10 @@ second in at least two of each question's three.
 
 ## AC-577 — The public repository's file holds no byte of the private repository that the public tree does not hold itself
 
-Decided, not built: the merge of the second floor.
+Built in part on 2026-12-16: the check, run by the suite on two repositories it builds, the second citing the first
+through a scope as Tessera's private repository cites the public one, their files merged as AC-576 merges Tessera's.
+Its run on Tessera's own two repositories is not built: the public one has no fingerprint to export under (AC-581),
+and its suite holds no clone of the private one.
 
 At a public commit `P`, the public file `public.kb.zip` exported under `[views.public] include = ["*"]`, and a private
 commit `Q`:
@@ -14176,8 +14200,8 @@ On a file AC-327's export wrote:
 
 ## AC-581 — Outside a clone the engine serves a knowledge folder: it imports and merges every file there when it starts, from a cache keyed by the files' digests, within its start budget
 
-Built in part on 2026-12-14: the knowledge folder and the engine's import of one file or several, merged; each clause
-marked (decided, not built) is not.
+Built on 2026-12-14: the knowledge folder and the engine's import of one file or several, merged; the budget and the
+handshake on 2026-12-16.
 
 On the merge fixture's `app.kb.zip` and `lib.kb.zip`, signed, and a `trust.toml` pinning `app-key` and `lib-key`:
 
@@ -14205,13 +14229,20 @@ On the merge fixture's `app.kb.zip` and `lib.kb.zip`, signed, and a `trust.toml`
 - **The cache.** A second start with the folder unchanged reads no member of either zip; replacing `lib.kb.zip` by
   `lib-later.kb.zip` under the same name, or changing one byte of `trust.toml`, rebuilds it; deleting the cache
   directory changes no byte of any answer.
-- (decided, not built: measured on 2026-12-14 over two halves exported from copies of the public repository's
-  documents, each of 5 764 nodes, 20 110 citations and 4.7 MB of text, merged at the start: 1.01 s with no cache,
-  signed, 0.97 s trusted, 0.38 s from the cache, the median of 5 starts each; not on Tessera's two halves, which have
-  no fingerprint to export them under) **The budget.** On the desk, over a folder holding the merged file of Tessera's two halves (AC-576,
+- (built on 2026-12-16: measured by `tools/measure/kb_start.py` over the merged file of Tessera's two halves, the
+  public one at this repository's commit of 2026-12-16 and the private one at its commit of 2026-12-15, 7 440 nodes
+  and 22 425 citations, on WSL2 under CPython 3.12.3, the median of 5 starts each: the import to its first answer in
+  0.706 s with no cache and 0.183 s from the cache; `initialize` answered in 0.218 s and 0.209 s, the engine's own
+  start, which a folder of one small file also takes, 0.219 s and 0.215 s, and a `brief` sent after it waited 0.683 s
+  and 0.175 s more for the import) **The budget.** On the desk, over a folder holding the merged file of Tessera's two halves (AC-576,
   step 2), the time from the engine's start to its first answer, outside the interpreter's start, is at most 2 s with
   no cache and at most 0.5 s from the cache, the median of 5 starts each; the door answers `initialize` and
   `tools/list` before the import ends.
+- (amended on 2026-12-16) **The handshake waits for nothing.** With the engine's import held by
+  the test until released, a door started over the folder answers `initialize` in each handshake revision,
+  `server/discover` and `tools/list`, each with the same bytes as once the import has ended; a `brief` call sent then
+  is answered only after the release. Over a folder whose `trust.toml` cannot be read, `initialize` is refused
+  `E-KB-TRUST`.
 
 
 ## AC-582 — Over an imported Knowledge base every writing command and check is refused E-KB-READONLY, and every answer names each part's commit and date
@@ -14232,8 +14263,8 @@ Over the knowledge folder of AC-581, holding `app.kb.zip` and `lib.kb.zip`:
 - every answer of a served row about a node of `lib` holds `coordinate` `lib`'s commit and `knowledge_base` naming
   the part `lib` with its commit and `committed`, `committed` equal to `git show -s --format=%cI <commit>` converted to
   UTC; an answer about no single part names each part it read, each with its commit and date;
-- `tessr status` lists each part with its file, scope, scope as exported, publisher, repository, fingerprint, commit,
-  date, view, `withholds` and export verdict, then each refused file with its code.
+- (decided, not built) `tessr status` lists each part with its file, scope, scope as exported, publisher, repository,
+  fingerprint, commit, date, view, `withholds` and export verdict, then each refused file with its code.
 
 
 ## AC-583 — A file is imported only when a key the knowledge folder's trust file pins verifies it, or the trust file marks it trusted, and the import tool adds one by hand under the same rule
@@ -14270,7 +14301,10 @@ On the merge fixture's files and keys, in a knowledge folder:
 
 ## AC-584 — The two workflow templates run as written: a team's CI exports, signs and publishes its file, and an agent's deployment downloads its files into its knowledge folder before it starts
 
-Decided, not built: the two workflow templates.
+Built on 2026-12-16: the two workflow templates, `docs/kb-guide/templates/kb-publish.yml` and `kb-deploy.sh`. The
+test runs the Publish job locally, step by step as a hosted runner runs it, its checkout and Python setup done as
+those actions do them, and the Deploy script in an environment with no `tessr` and an empty home, not in a container;
+there `claude` is a stand-in MCP host that calls `brief` first, so the model's own choice of the tool is not proved.
 
 The templates the knowledge base's User guide ships, copied as written, with only the steps each marks to fill in
 filled:
@@ -14352,12 +14386,13 @@ stated time of the wall clock, each write of a record the index did not hold:
   interim answer: the mint's client receives at least one interim answer while it waits, and the mint exits 0 once
   the validation has ended. Its id is a Provisional id: that clone's line `drafting` is committed, so its tree drafts
   until the validation's commit (AC-478), and `tessr draft stop` run again grants it;
-- (amended on 2026-12-14) a write under a key the index already holds is no progress. The
+- (amended on 2026-12-14 and 2026-12-16) a write under a key the index already holds is no progress. The
   fixture's remote holds one more commit, made before the clone, that moves `docs/dec/DEC-1.md` to
   `docs/dec/DEC-1-moved.md`, so that a check follows that entry through history and writes a `walks` record. That
-  clone, checked cold, has its engine stopped and a new one started over the warm index. Its next check rewrites its
-  `walks` record under the key that record already has. With a single stall of 40 s held at that first `walks`
-  rewrite, and at no other write, the check fails `E-ENGINE-LOST` at the bound with no interim answer received;
+  clone, checked cold, has its engine stopped, is given one commit that changes no file, and a new engine is started
+  over the warm index. Its next check walks from the tip the record holds to that commit and rewrites its `walks`
+  record under the key that record already has. With a single stall of 40 s held at that first `walks` rewrite, and
+  at no other write, the check fails `E-ENGINE-LOST` at the bound with no interim answer received;
 - the hold placed instead before the first record, a single stall of 40 s: the client of `tessr check` fails
   `E-ENGINE-LOST` at the bound, with no interim answer received;
 - the same clone checked a second time, nothing changed: no interim answer is sent;

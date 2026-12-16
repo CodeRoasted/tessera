@@ -8,16 +8,20 @@ engine is started and no git is run.
 
 from __future__ import annotations
 
+import contextlib
 import json
+import os
 import shutil
+from concurrent.futures import Future
 from pathlib import Path
 
 import pytest
 
 from support import kbimport
 from support.kb import Exporter, canonical, manifest_with, public, raw_zip, unzipped
+from support.kbrepos import Sandbox
 from tessr.doors import mcp
-from tessr.engine import kbservice
+from tessr.engine import engine as engine_module, kbservice
 from tessr.engine.kbservice import SERVED, KnowledgeService
 from tessr.foundation.errors import TesseraError
 from tessr.foundation.wire import ENDPOINTS
@@ -46,7 +50,7 @@ def service(folder: Path, cache: Path) -> KnowledgeService:
     return made
 
 
-def test_every_row_of_the_table_is_served_or_refused_read_only(folder, tmp_path):
+def test_ac582_every_row_of_the_table_is_served_or_refused_read_only(folder, tmp_path):
     assert SERVED == ADR_30_SERVES, SERVED ^ ADR_30_SERVES
     over = service(folder, tmp_path / "cache")
     table = {(row.method, row.path) for row in ENDPOINTS}
@@ -176,14 +180,20 @@ def test_a_key_the_reader_does_not_know_is_read_past_and_changes_no_answer(folde
 def test_ac570_a_file_of_a_newer_tessera_is_served_and_said_to_be_newer(folder, tmp_path):
     own = service(folder, tmp_path / "own")
     assert [part["newer_tessera"] for part in own.kinds()["knowledge_base"]["parts"]] == [False]
-    assert mcp.NEWER not in mcp.imported(own.knowledge_base()["parts"])
+    kept = tmp_path / "own-kb" / "kb"
+    shutil.copytree(folder, kept)
     rewritten(folder, tessera_version="999.0.0")
     newer = service(folder, tmp_path / "newer")
     for answer in (newer.kinds(), newer.brief("ADR-1", "default"), newer.resolve("ADR-1", "default")):
         assert [part["newer_tessera"] for part in answer["knowledge_base"]["parts"]] == [True], answer
-    said = mcp.imported(newer.knowledge_base()["parts"])
-    assert said.endswith("Part of this knowledge base was built by a newer Tessera than this one: an answer may "
-                         "differ from its repository's where Tessera changed since."), said
+    box = Sandbox(tmp_path / "box")
+    try:
+        said = [kbimport.session(box, made.parent, [], "--kb", str(made))[0]["instructions"]
+                for made in (kept, folder)]
+    finally:
+        kbimport.stop(box, kept)
+        kbimport.stop(box, folder)
+    assert said[0] == said[1] == f"{mcp.INSTRUCTIONS}\n\n{mcp.IMPORTED}", said
 
 
 @pytest.mark.parametrize("trust", ['schema = 1\nsurprise = true\n', 'schema = 1\n[teams.app]\nscopes = ["app"]\n',
@@ -213,7 +223,7 @@ def test_ac583_a_folder_with_no_trust_file_is_refused_at_its_path_and_no_file_is
         assert refusal.next == "place the deployment's trust file there", refusal
 
 
-def test_a_folder_that_holds_no_file_is_refused_as_empty_and_its_status_answers(folder, tmp_path):
+def test_ac583_a_folder_that_holds_no_file_is_refused_as_empty_and_its_status_answers(folder, tmp_path):
     next(folder.glob("*.kb.zip")).unlink()
     over = service(folder, tmp_path / "cache")
     status = over.status()
@@ -237,3 +247,37 @@ def test_the_hint_reads_the_parts_commit_alone_and_refuses_any_other_tree(folder
     with pytest.raises(TesseraError) as caught:
         over.hint("what is ADR-1?", "worktree")
     assert caught.value.diagnostics[0].code == "E-KB-TREE" and commit in caught.value.diagnostics[0].message
+
+
+def test_ac581_the_import_starts_once_the_engine_has_told_its_client_it_is_ready(folder, tmp_path, monkeypatch):
+    """The import competes with nothing of the engine's own start (ADR-30.2.6, amended on 2026-12-16): it begins after
+    the engine wrote its endpoint and its ready byte, so the handshake, which waits for nothing of the import, does not
+    wait for an import holding the interpreter while the engine binds."""
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.delenv("TESSR_KB_DIR", raising=False)
+    seen: dict[str, bool] = {}
+    served: list[engine_module.Engine] = []
+    told = tmp_path / "ready"
+    # A file in place of the client's pipe: the ready byte is read off its size, on every OS (a pipe cannot be polled
+    # on Windows, whose select reads sockets alone).
+    write = os.open(told, os.O_WRONLY | os.O_CREAT | getattr(os, "O_BINARY", 0))
+    started = engine_module.Engine.start
+
+    def engine_started(self) -> None:
+        served.append(self)
+        started(self)
+
+    def import_started(self) -> None:
+        seen["endpoint"] = self.runtime.endpoint_path.exists()
+        seen["ready"] = told.stat().st_size == 1
+        served[0].queue.put((engine_module.Stop("the test has seen the import start"), Future(),
+                             engine_module.Progress("shutdown")))
+
+    monkeypatch.setattr(engine_module.Engine, "start", engine_started)
+    monkeypatch.setattr(KnowledgeService, "start", import_started)
+    try:
+        assert engine_module.serve_knowledge(folder, write) == 0
+    finally:
+        with contextlib.suppress(OSError):  # the engine closes it once it told its client; a failed start does not
+            os.close(write)
+    assert seen == {"endpoint": True, "ready": True}, seen

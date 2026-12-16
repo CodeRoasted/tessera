@@ -281,6 +281,20 @@ def renumber(world, repo: Path, *argv: str):
     return world.tessr(repo, "fix", "renumber", *argv)
 
 
+def test_ac54_a_citation_written_before_its_heading_took_an_anchor_survives_the_anchor_and_a_retitle(world):
+    """`docs/plan.md` cites DEC-3.decision while the heading reads `## Decision`; one commit adds the anchor, a later one
+    retitles the anchored heading, its body unchanged each time."""
+    repo = fixture(world)
+    for heading, message in (("## Decision {#decision}", "anchor the cited heading"),
+                             ("## The decision {#decision}", "retitle the anchored heading")):
+        commit(world, repo, {"docs/dec/DEC-3.md": DEC_DOC.replace("## Decision", heading)}, message)
+        result = validate(world, repo, "HEAD")
+        assert (result.code, result.err) == (0, ""), f"{message}: {result.err}"
+        answer = world.tessr(repo, "resolve", "DEC-3.decision", "--tree", "HEAD", "--json").json()
+        text = (repo / answer["path"]).read_text("utf-8").splitlines()
+        assert (answer["state"], text[answer["lines"][0] - 1]) == ("bound", heading), answer
+
+
 def stale_then_renumber(world, repo: Path, expected: str, location: str) -> None:
     result = validate(world, repo, "worktree")
     assert (result.code, errors(result)) == (1, [("E-CITE-STALE", location)]), result.err
@@ -770,8 +784,9 @@ def _post(world, repo: Path, path: str, body: dict, env: dict[str, str]) -> dict
 
 
 def _records_honest(repo: Path) -> list[str]:
-    """Every `node-facts` and `citations` record whose key holds a git blob id, recomputed from `git cat-file blob`:
-    the keys whose value differs."""
+    """Every `node-facts` and `citations` record whose key holds a git blob id the store holds, recomputed from `git
+    cat-file blob`: the keys whose value differs. A working-tree file's `citations` record is keyed by the blob id git
+    would give the bytes it would commit, which the store holds only once they are committed or staged."""
     from tessr.citations.check import load_desired
     from tessr.citations.citations import _scan_record, padded_pattern, token_pattern
     from tessr.citations.identity import node_facts
@@ -795,7 +810,7 @@ def _records_honest(repo: Path) -> list[str]:
             wrong.append(f"node-facts {key['blob']} {key['entry']}: {record['value']['nodes']} != {expected}")
     for record in records(repo, "citations"):
         key = record["key"]
-        if key["object"].startswith("sha256:"):
+        if run_bounded(["git", "cat-file", "-e", key["object"]], cwd=repo, capture_output=True).returncode != 0:
             continue
         data = run_bounded(["git", "cat-file", "blob", key["object"]], cwd=repo, capture_output=True,
                            check=True).stdout

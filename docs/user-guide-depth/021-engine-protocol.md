@@ -171,8 +171,9 @@ package's build. It then stops, and serves `shutdown` meanwhile. A file only tou
 changes nothing.
 
 Before it stops or starts an engine, a client computes its package's digest afresh from disk. When that differs from its
-own build, the client is stale: it stops no engine, starts none, and fails `E-CLIENT-STALE`, `expected` its own build,
-`found` its package's.
+own build, the client is stale: it stops no engine, starts none, and fails `E-CLIENT-STALE`, `expected` its own
+version and build, `found` its package's. A package that states no version, or whose directory or a file of it is
+absent, as while a reinstall replaces it, is gone: `found` says so, and the client is stale too.
 
 A door that lives beyond one request (`tessr system lsp`, `tessr system mcp`) computes its own build when it starts. The
 CLI and the Prompt hint compute theirs at their first request.

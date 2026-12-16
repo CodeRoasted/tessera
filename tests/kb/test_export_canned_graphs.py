@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from support.kb import FIXTURES, sha256, unzipped
-from support.kbrepos import Sandbox, content
+from support.kbrepos import Sandbox, content, stored
 
 NAMES = sorted(path.name.removesuffix(".graph.json") for path in FIXTURES.glob("*.graph.json"))
 POLICY = 'schema = 1\n\n[views.public]\ninclude = ["adr", "lexicon"]\nexclude = ["ADR-2", "Vault"]\n' \
@@ -31,6 +31,18 @@ def test_each_canned_graph_holds_what_its_repository_answers(built, name):
     assert name in built.graphs, f"repos.py builds no graph named {name}: {sorted(built.graphs)}"
     assert content(canned) == content(built.graphs[name]), (
         f"{name}.graph.json is not what tessr answers now: write it again, python3 tests/support/kbrepos.py")
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_each_canned_graph_is_the_bytes_a_build_of_its_repository_writes_again(built, name):
+    """A build of the fixture repositories in this session writes every canned graph byte for byte (`stored`): the
+    sandbox pins what would differ, so writing the graphs again changes no byte while `tessr` answers the same."""
+    canned = (FIXTURES / f"{name}.graph.json").read_bytes()
+    written = stored(built.graphs[name]).encode("utf-8")
+    differing = sorted(key for key in json.loads(canned).keys() | json.loads(written).keys()
+                       if json.loads(canned).get(key) != json.loads(written).get(key))
+    assert written == canned, (f"{name}.graph.json is not the bytes a build writes again; the fields that differ: "
+                               f"{differing}")
 
 
 def test_every_graph_repos_py_builds_is_canned(built):
@@ -78,7 +90,7 @@ def test_an_export_from_a_folder_above_the_clone_is_refused_e_root_write(built):
     assert sorted(os.listdir(above)) == ["clone", "views.toml"], os.listdir(above)
 
 
-def test_an_export_in_a_shallow_clone_is_refused_e_check_shallow(built):
+def test_ac567_an_export_in_a_shallow_clone_is_refused_e_check_shallow(built):
     box = built.view
     shallow = box.root / "shallow"
     box.git(box.root, "clone", "-q", "--depth", "1", f"file://{(box.root / 'view.git').as_posix()}", str(shallow))
