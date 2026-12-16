@@ -43,9 +43,21 @@ import threading
 
 import tessr.foundation.gitio as gitio
 
-gitio.READER_EXIT_SECONDS = 0.5
+_EXIT_SECONDS = gitio.READER_EXIT_SECONDS
+_CASE = os.path.join(os.environ["TESSR_TEST_GIT_LOG"], "case.json")
 _log = os.environ["TESSR_TEST_EXCHANGE_LOG"]
 _ask = gitio._Reader.ask
+_end = gitio._Reader.end
+
+
+def _ended(self):
+    try:
+        with open(_CASE, encoding="utf-8") as case:
+            hangs = '"hang"' in case.read()
+    except FileNotFoundError:
+        hangs = False
+    gitio.READER_EXIT_SECONDS = 0.5 if hangs else _EXIT_SECONDS
+    return _end(self)
 
 
 def _logged(self, questions):
@@ -58,10 +70,13 @@ def _logged(self, questions):
 
 
 gitio._Reader.ask = _logged
+gitio._Reader.end = _ended
 '''
-"""A `sitecustomize` for AC-307's engine: its reader has half a second to exit once its input is closed instead of 5 s
-(the `hang` case, whose property holds whatever that length), and each exchange with a reader (one `_Reader.ask`) is
-appended to a log: the reader, its number of questions and the asking thread."""
+"""A `sitecustomize` for AC-307's engine: in the `hang` case, whose property holds whatever that length, its reader has
+half a second to exit once its input is closed instead of 5 s; every other reader keeps the product's 5 s, since a relay
+(`support.catfile`), four processes on Windows, can take more than half a second to exit on a loaded runner (run
+49832999592). Each exchange with a reader (one `_Reader.ask`) is appended to a log: the reader, its number of questions
+and the asking thread."""
 
 
 class Served:
@@ -289,6 +304,21 @@ def test_ac307_a_reader_that_never_exits_is_ended_after_five_seconds(world, fixt
     waited = time.monotonic() - started
     problems = case_findings(served, "hang")
     assert problems == [] and waited >= 5, f"answered after {waited:.1f} s: {problems}\n{served.shown()}"
+
+
+def test_ac307_a_reader_that_exits_late_within_its_bound_answers_as_one_that_exits_at_once(world, fixture, tmp_path):
+    """A reader that exits a second after its input is closed, within the 5 s it is given, fails nothing: the request
+    answers what it answers with a reader that exits at once. The shortened bound of the `hang` case reaches no other
+    reader."""
+    clone, gitlog = fixture
+    reader_shim(gitlog, tmp_path / "shim")
+    gitlog.case(None)
+    prompt = Served(world, clone, gitlog, REQUESTS["resolve"])
+    gitlog.case("late")
+    late = Served(world, clone, gitlog, REQUESTS["resolve"])
+    gitlog.case(None)
+    assert (late.result.code, late.result.out) == (prompt.result.code, prompt.result.out), (
+        f"a reader that exited a second late: exit {late.result.code}\n{late.result.out}{late.result.err}")
 
 
 def test_ac307_a_mint_whose_reader_fails_names_its_phase(world, fixture, tmp_path):
