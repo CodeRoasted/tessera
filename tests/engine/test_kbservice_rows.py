@@ -8,9 +8,9 @@ engine is started and no git is run.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
-import select
 import shutil
 from concurrent.futures import Future
 from pathlib import Path
@@ -257,7 +257,10 @@ def test_ac581_the_import_starts_once_the_engine_has_told_its_client_it_is_ready
     monkeypatch.delenv("TESSR_KB_DIR", raising=False)
     seen: dict[str, bool] = {}
     served: list[engine_module.Engine] = []
-    read, write = os.pipe()
+    told = tmp_path / "ready"
+    # A file in place of the client's pipe: the ready byte is read off its size, on every OS (a pipe cannot be polled
+    # on Windows, whose select reads sockets alone).
+    write = os.open(told, os.O_WRONLY | os.O_CREAT | getattr(os, "O_BINARY", 0))
     started = engine_module.Engine.start
 
     def engine_started(self) -> None:
@@ -266,7 +269,7 @@ def test_ac581_the_import_starts_once_the_engine_has_told_its_client_it_is_ready
 
     def import_started(self) -> None:
         seen["endpoint"] = self.runtime.endpoint_path.exists()
-        seen["ready"] = bool(select.select([read], [], [], 0)[0])
+        seen["ready"] = told.stat().st_size == 1
         served[0].queue.put((engine_module.Stop("the test has seen the import start"), Future(),
                              engine_module.Progress("shutdown")))
 
@@ -275,5 +278,6 @@ def test_ac581_the_import_starts_once_the_engine_has_told_its_client_it_is_ready
     try:
         assert engine_module.serve_knowledge(folder, write) == 0
     finally:
-        os.close(read)
+        with contextlib.suppress(OSError):  # the engine closes it once it told its client; a failed start does not
+            os.close(write)
     assert seen == {"endpoint": True, "ready": True}, seen

@@ -7760,7 +7760,7 @@ stdio, against `tessr system mcp` in a clone of the fixture:
 - over the folder, `check` answers `isError: true`, `E-KB-READONLY`, saying that each part was judged at its export;
   in the clone, `import` answers `isError: true`, `E-KB-IN-CLONE`;
 - (amended on 2026-12-16) over the folder, `initialize` and `server/discover` answer
-  `serverInfo.name` `tessera` and `instructions` whose second paragraph is ADR-30.2.6's fixed paragraph over an
+  `serverInfo.name` `tessera` and `instructions` whose second paragraph is the door's one fixed paragraph over an
   import, byte for byte the same over a file whose stamp holds `withholds` `true` and over one that holds `false`,
   and naming no part's scope or commit;
 - `tree` given as `"default"`, as the part's commit or as the served base's content identity answers as `tree`
