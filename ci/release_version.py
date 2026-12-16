@@ -1,23 +1,31 @@
-"""The release train's gate on the default branch (ADR-32.2.6, AC-402): a commit whose `pyproject.toml` states a release
-version, one with neither a `.dev` segment nor a local segment (`+…`), is refused when the tag `v<version>` already
-marks another commit. A release tags `v<version>` at the commit that states it, and the next commit states the next
-version with `.dev0`; a later commit that still states the release would build a binary whose `see:` lines name the
-release's pages, so this gate closes that window. A release version with no tag yet passes, as does any `.dev`
-version, and so does the tagged commit itself.
+"""The release train's checks of the version a commit states (ADR-32.2.6).
 
     python3 ci/release_version.py
+    python3 ci/release_version.py --release v<version>
 
-It judges `HEAD` of the repository it runs in: the `[project] version` of `pyproject.toml` as `HEAD` commits it, and
-the tags that repository holds. Tessera's own workflow, `.github/workflows/tessera.yml`, runs it after a full-history
-checkout, which brings every tag; a shallow repository may lack the tag, so it cannot be judged, and exits 2.
+With no argument it is the default branch's gate (AC-402): a commit whose `pyproject.toml` states a release version,
+one with no local segment (`+…`), a development release `0.1.0.dev1` included, passes only when the tag
+`v<version>` marks that commit. Every other commit states `<B>+unreleased`, where `B` is the version of the release
+tag nearest on its history, or `0.1.0.dev0` before the first release: a refusal names that version. A commit that
+stated a release's number with no tag on it would build a wheel whose number PyPI holds, or will hold, for other
+code, and whose `see:` lines name the pages of another commit.
+
+With `--release v<version>` it is the release workflow's check of the tagged commit (AC-588): it passes only when
+that commit states exactly `<version>`, the version has no local segment, the tag `v<version>` marks the commit, and
+the cloud plugin's `version` is `<version>` with its server's arguments starting `--from tessr==<version>`. It names
+the first of those that fails.
+
+It judges `HEAD` of the repository it runs in, the files as `HEAD` commits them and the tags that repository holds.
+Tessera's own workflows run it after a full-history checkout, which brings every tag; the gate refuses to judge a
+shallow repository, since it may lack the nearest tag (exit 2).
 
 What a release is comes from the package itself (`tessr.doors.manual.released`), read from the `src/` beside this
-script, so the gate and the `see:` line never disagree. Exit 0: passes. Exit 1: refused, naming the tag and the
-version to state. Exit 2: the repository cannot be judged."""
+script, so the gate and the `see:` line never disagree. Exit 0: passes. Exit 1: refused, naming what to change.
+Exit 2: the repository or the argument cannot be judged."""
 
 from __future__ import annotations
 
-import re
+import json
 import subprocess
 import sys
 import tomllib
@@ -27,61 +35,125 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from tessr.doors.manual import released
 
-RELEASE = re.compile(r"^(?:[0-9]+!)?([0-9]+(?:\.[0-9]+)*)")
-"""A PEP 440 version's release segment, after its epoch if any."""
+FIRST_DEVELOPMENT = "0.1.0.dev0"
+"""The version every commit states before the first release, with the local segment `+unreleased` (ADR-32.2.6)."""
+UNRELEASED = "+unreleased"
+"""The local segment of every commit but a release commit (ADR-32.2.6)."""
+CLOUD_MANIFEST = ".claude/plugins/tessera-cloud/.claude-plugin/plugin.json"
+"""The cloud plugin's manifest, whose `version` and `--from tessr==<version>` a release commit moves (AC-588)."""
+CLOUD_SERVER = "tessera"
+"""The cloud plugin's one MCP server, the one whose arguments name what uvx installs."""
+USAGE = "release version: usage: python3 ci/release_version.py [--release v<version>]"
+
+
+class Unjudged(Exception):
+    """The repository cannot be judged: exit 2, with this message."""
 
 
 def git(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["git", *args], capture_output=True, text=True, encoding="utf-8")
 
 
-def next_development(version: str) -> str:
-    """The `.dev0` version after the release `version`: its release segment with the last number raised by one, so
-    `0.2.0` gives `0.2.1.dev0`, and a pre-release or post-release `0.2.0rc1` gives `0.2.1.dev0` as well."""
-    match = RELEASE.match(version)
-    if not match:
-        return f"a .dev0 version later than {version}"
-    numbers = match[1].split(".")
-    numbers[-1] = str(int(numbers[-1]) + 1)
-    return ".".join(numbers) + ".dev0"
-
-
-def judge() -> tuple[int, str]:
-    shallow = git("rev-parse", "--is-shallow-repository")
-    if shallow.returncode != 0:
-        return 2, f"release version: not a git repository: {shallow.stderr.strip()}"
-    if shallow.stdout.strip() == "true":
-        return 2, "release version: the checkout is shallow, so it may lack the release tags; check out with fetch-depth: 0"
+def head_commit() -> str:
     head = git("rev-parse", "--verify", "HEAD^{commit}")
     if head.returncode != 0:
-        return 2, f"release version: HEAD names no commit: {head.stderr.strip()}"
-    commit = head.stdout.strip()
-    shown = git("show", "HEAD:pyproject.toml")
+        raise Unjudged(f"release version: HEAD names no commit: {head.stderr.strip()}")
+    return head.stdout.strip()
+
+
+def committed(path: str) -> str:
+    """`path` as HEAD commits it."""
+    shown = git("show", f"HEAD:{path}")
     if shown.returncode != 0:
-        return 2, f"release version: HEAD holds no pyproject.toml: {shown.stderr.strip()}"
+        raise Unjudged(f"release version: HEAD holds no {path}: {shown.stderr.strip()}")
+    return shown.stdout
+
+
+def stated_version() -> str:
     try:
-        version = tomllib.loads(shown.stdout)["project"]["version"]
+        return tomllib.loads(committed("pyproject.toml"))["project"]["version"]
     except (tomllib.TOMLDecodeError, KeyError, TypeError) as error:
-        return 2, f"release version: HEAD's pyproject.toml states no [project] version: {error!r}"
+        raise Unjudged(f"release version: HEAD's pyproject.toml states no [project] version: {error!r}") from None
+
+
+def tagged(tag: str) -> str | None:
+    """The commit the tag `tag` marks, or None when the repository holds no such tag."""
+    found = git("rev-parse", "--verify", "--quiet", f"refs/tags/{tag}^{{commit}}")
+    return found.stdout.strip() if found.returncode == 0 else None
+
+
+def last_release() -> str:
+    """The version of the release tag nearest on HEAD's history, or `FIRST_DEVELOPMENT` when it holds none."""
+    nearest = git("describe", "--tags", "--match", "v*", "--abbrev=0", "HEAD")
+    return nearest.stdout.strip().removeprefix("v") if nearest.returncode == 0 else FIRST_DEVELOPMENT
+
+
+def gate() -> tuple[int, str]:
+    """The default branch's gate (AC-402)."""
+    shallow = git("rev-parse", "--is-shallow-repository")
+    if shallow.returncode != 0:
+        raise Unjudged(f"release version: not a git repository: {shallow.stderr.strip()}")
+    if shallow.stdout.strip() == "true":
+        raise Unjudged("release version: the checkout is shallow, so it may lack the release tags; check out with "
+                       "fetch-depth: 0")
+    commit = head_commit()
+    version = stated_version()
     if not released(version):
-        return 0, f"release version: {version} is a development version; passes"
+        return 0, f"release version: {version} is a local version; passes"
     tag = f"v{version}"
-    tagged = git("rev-parse", "--verify", "--quiet", f"refs/tags/{tag}^{{commit}}")
-    if tagged.returncode != 0:
-        return 0, f"release version: {version} is a release with no tag {tag} yet; passes"
-    target = tagged.stdout.strip()
+    target = tagged(tag)
     if target == commit:
         return 0, f"release version: {version} is the release tag {tag} marks, this commit; passes"
-    return 1, (f"release version: pyproject.toml states {version}, released as tag {tag} at {target[:12]}, and this "
-               f"commit {commit[:12]} is another; state {next_development(version)}, or any later .dev0, in "
-               f"[project] version")
+    if target is not None:
+        return 1, (f"release version: pyproject.toml states {version}, released as tag {tag} at {target[:12]}, and "
+                   f"this commit {commit[:12]} is another; state {version}{UNRELEASED} in [project] version")
+    return 1, (f"release version: pyproject.toml states {version}, and no tag {tag} marks this commit {commit[:12]}; "
+               f"state {last_release()}{UNRELEASED} in [project] version")
 
 
-def main() -> int:
-    code, said = judge()
+def release(tag: str) -> tuple[int, str]:
+    """The release workflow's check of the commit `tag` marks, checked out as HEAD (AC-588)."""
+    version = tag.removeprefix("v")
+    commit = head_commit()
+    stated = stated_version()
+    if stated != version:
+        return 1, (f"release version: refused: this commit states {stated}, and the tag {tag} names {version}; "
+                   "nothing is published")
+    if not released(version):
+        return 1, (f"release version: refused: {version} has a local segment, which PyPI refuses; nothing is "
+                   "published")
+    target = tagged(tag)
+    if target != commit:
+        marks = f"marks {target[:12]}" if target is not None else "is not in this repository"
+        return 1, f"release version: refused: the tag {tag} {marks}, not this commit {commit[:12]}; nothing is published"
+    try:
+        manifest = json.loads(committed(CLOUD_MANIFEST))
+        pinned, started = manifest["version"], list(manifest["mcpServers"][CLOUD_SERVER]["args"][:2])
+    except (json.JSONDecodeError, KeyError, TypeError) as error:
+        raise Unjudged(f"release version: HEAD's {CLOUD_MANIFEST} names no version and no {CLOUD_SERVER} server "
+                       f"arguments: {error!r}") from None
+    expected = ["--from", f"tessr=={version}"]
+    if pinned != version or started != expected:
+        return 1, (f"release version: refused: the cloud plugin's {CLOUD_MANIFEST} states version {pinned} and starts "
+                   f"its server with {' '.join(map(str, started))}; a release of {version} states version {version} "
+                   f"and starts it with {' '.join(expected)}; nothing is published")
+    return 0, (f"release version: {tag} marks this commit, which states {version}, and the cloud plugin pins "
+               f"tessr=={version}; passes")
+
+
+def main(argv: list[str]) -> int:
+    try:
+        if not argv:
+            code, said = gate()
+        elif len(argv) == 2 and argv[0] == "--release" and argv[1].startswith("v"):
+            code, said = release(argv[1])
+        else:
+            code, said = 2, USAGE
+    except Unjudged as unjudged:
+        code, said = 2, str(unjudged)
     print(said)
     return code
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

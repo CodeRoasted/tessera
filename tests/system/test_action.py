@@ -726,7 +726,7 @@ def release_gate(world, repo: Path) -> subprocess.CompletedProcess:
 
 
 @pytest.mark.reads_repository
-def test_ac402_a_release_version_tagged_on_another_commit_is_refused_and_a_dev0_or_an_untagged_release_passes(world):
+def test_ac402_a_release_version_passes_only_at_the_commit_its_tag_marks_and_a_local_version_passes(world):
     repo = world.repo("released")
     tagged = state_version(world, repo, "0.2.0")
     world.git(repo, "tag", "-a", "-m", "release 0.2.0", "v0.2.0")
@@ -739,36 +739,70 @@ def test_ac402_a_release_version_tagged_on_another_commit_is_refused_and_a_dev0_
     refused = release_gate(world, repo)
     assert refused.returncode == 1, refused.stdout + refused.stderr
     assert refused.stdout == (f"release version: pyproject.toml states 0.2.0, released as tag v0.2.0 at {tagged[:12]}, "
-                              f"and this commit {later[:12]} is another; state 0.2.1.dev0, or any later .dev0, in "
-                              "[project] version\n"), refused.stdout
+                              f"and this commit {later[:12]} is another; state 0.2.0+unreleased in [project] "
+                              "version\n"), refused.stdout
 
-    state_version(world, repo, "0.3.0.dev0")
-    development = release_gate(world, repo)
-    assert development.returncode == 0, development.stdout + development.stderr
-    assert development.stdout == "release version: 0.3.0.dev0 is a development version; passes\n"
+    state_version(world, repo, "0.2.0+unreleased")
+    local = release_gate(world, repo)
+    assert local.returncode == 0, local.stdout + local.stderr
+    assert local.stdout == "release version: 0.2.0+unreleased is a local version; passes\n"
 
-    state_version(world, repo, "0.3.0")
-    untagged = release_gate(world, repo)
-    assert untagged.returncode == 0, untagged.stdout + untagged.stderr
-    assert untagged.stdout == "release version: 0.3.0 is a release with no tag v0.3.0 yet; passes\n"
+    for version in ("0.3.0.dev0", "0.3.0"):
+        untagged = state_version(world, repo, version)
+        result = release_gate(world, repo)
+        assert result.returncode == 1, result.stdout + result.stderr
+        assert result.stdout == (f"release version: pyproject.toml states {version}, and no tag v{version} marks this "
+                                 f"commit {untagged[:12]}; state 0.2.0+unreleased in [project] version\n"), result.stdout
 
 
 @pytest.mark.reads_repository
-@pytest.mark.parametrize("version, development", [("0.2.0+desk", True), ("0.2.0rc1", False), ("1!2.0", False)])
-def test_ac402_a_local_version_is_development_and_a_pre_release_is_a_release(world, version, development):
+def test_ac402_a_release_version_on_a_history_with_no_release_tag_names_the_first_development_version(world):
+    repo = world.repo("unreleased")
+    write_lf(repo / "README", "a commit before any version\n")
+    world.commit_all(repo, "nothing stated yet")
+    world.git(repo, "tag", "not-a-release")
+    commit = state_version(world, repo, "0.1.0.dev1")
+    result = release_gate(world, repo)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert result.stdout == (f"release version: pyproject.toml states 0.1.0.dev1, and no tag v0.1.0.dev1 marks this "
+                             f"commit {commit[:12]}; state 0.1.0.dev0+unreleased in [project] version\n"), result.stdout
+
+
+@pytest.mark.reads_repository
+def test_ac402_a_development_release_is_a_release_its_tag_marks(world):
+    repo = world.repo("development")
+    state_version(world, repo, "0.1.0.dev0+unreleased")
+    released_at = state_version(world, repo, "0.1.0.dev1")
+    world.git(repo, "tag", "-a", "-m", "release 0.1.0.dev1", "v0.1.0.dev1")
+    passed = release_gate(world, repo)
+    assert (passed.returncode, passed.stdout) == \
+        (0, "release version: 0.1.0.dev1 is the release tag v0.1.0.dev1 marks, this commit; passes\n"), \
+        passed.stdout + passed.stderr
+    write_lf(repo / "later.txt", "a later change\n")
+    later = world.commit_all(repo, "a later commit that still states 0.1.0.dev1")
+    refused = release_gate(world, repo)
+    assert refused.returncode == 1, refused.stdout + refused.stderr
+    assert refused.stdout == (f"release version: pyproject.toml states 0.1.0.dev1, released as tag v0.1.0.dev1 at "
+                              f"{released_at[:12]}, and this commit {later[:12]} is another; state "
+                              "0.1.0.dev1+unreleased in [project] version\n"), refused.stdout
+
+
+@pytest.mark.reads_repository
+@pytest.mark.parametrize("version, local", [("0.2.0+desk", True), ("0.2.0.dev1+unreleased", True), ("0.2.0rc1", False),
+                                            ("0.2.0.dev3", False), ("1!2.0", False)])
+def test_ac402_a_local_version_passes_and_any_other_is_a_release(world, version, local):
     repo = world.repo("versions")
     state_version(world, repo, version)
-    if not development:
+    if not local:
         world.git(repo, "tag", f"v{version}")
     write_lf(repo / "later.txt", "a later change\n")
     world.commit_all(repo, "later")
     result = release_gate(world, repo)
-    if development:
-        assert (result.returncode, result.stdout) == (0, f"release version: {version} is a development version; passes\n")
+    if local:
+        assert (result.returncode, result.stdout) == (0, f"release version: {version} is a local version; passes\n")
     else:
-        nxt = {"0.2.0rc1": "0.2.1.dev0", "1!2.0": "2.1.dev0"}[version]
-        assert result.returncode == 1 and f"tag v{version} at " in result.stdout and f"state {nxt}," in result.stdout, \
-            result.stdout + result.stderr
+        assert result.returncode == 1 and f"tag v{version} at " in result.stdout and \
+            f"state {version}+unreleased in" in result.stdout, result.stdout + result.stderr
 
 
 @pytest.mark.reads_repository
@@ -784,6 +818,91 @@ def test_ac402_a_shallow_checkout_cannot_be_judged(world):
     assert result.returncode == 2, result.stdout + result.stderr
     assert result.stdout == ("release version: the checkout is shallow, so it may lack the release tags; check out with "
                              "fetch-depth: 0\n"), result.stdout
+
+
+# -- AC-588: the release workflow's check of a release commit, ci/release_version.py --release v<V> -------------------
+
+CLOUD_MANIFEST = ".claude/plugins/tessera-cloud/.claude-plugin/plugin.json"
+
+
+def release_commit(world, repo: Path, version: str, pinned: str | None = None) -> str:
+    """A commit stating `version`, its cloud plugin's `version` and `--from tessr==<pinned>` both `pinned`, by default
+    `version` with no local segment."""
+    pinned = version.partition("+")[0] if pinned is None else pinned
+    write_lf(repo / "pyproject.toml", f'[project]\nname = "fixture"\nversion = "{version}"\n')
+    manifest = {"name": "tessera", "version": pinned,
+                "mcpServers": {"tessera": {"command": "uvx", "args": ["--from", f"tessr=={pinned}", "tessr", "system",
+                                                                     "mcp", "--client", "claude-code"]}}}
+    (repo / CLOUD_MANIFEST).parent.mkdir(parents=True, exist_ok=True)
+    write_lf(repo / CLOUD_MANIFEST, json.dumps(manifest, indent=2) + "\n")
+    return world.commit_all(repo, f"state {version}")
+
+
+def release_check(world, repo: Path, *argv: str) -> subprocess.CompletedProcess:
+    return run_bounded([sys.executable, str(RELEASE_GATE), *argv], cwd=repo, env=world.env, capture_output=True,
+                       encoding="utf-8")
+
+
+@pytest.mark.reads_repository
+def test_ac588_the_release_check_passes_the_commit_its_tag_marks_that_states_its_version_and_pins_it(world):
+    repo = world.repo("release")
+    release_commit(world, repo, "0.1.0.dev0+unreleased", "0.1.0.dev0")
+    release_commit(world, repo, "0.1.0.dev1")
+    world.git(repo, "tag", "-a", "-m", "release 0.1.0.dev1", "v0.1.0.dev1")
+    result = release_check(world, repo, "--release", "v0.1.0.dev1")
+    assert (result.returncode, result.stdout) == \
+        (0, "release version: v0.1.0.dev1 marks this commit, which states 0.1.0.dev1, and the cloud plugin pins "
+            "tessr==0.1.0.dev1; passes\n"), result.stdout + result.stderr
+
+
+@pytest.mark.reads_repository
+def test_ac588_the_release_check_refuses_another_version_a_local_one_a_tag_elsewhere_and_a_stale_pin(world):
+    stated = world.repo("stated")
+    release_commit(world, stated, "0.1.0.dev1")
+    world.git(stated, "tag", "v0.1.0.dev2")
+    refused = release_check(world, stated, "--release", "v0.1.0.dev2")
+    assert (refused.returncode, refused.stdout) == \
+        (1, "release version: refused: this commit states 0.1.0.dev1, and the tag v0.1.0.dev2 names 0.1.0.dev2; "
+            "nothing is published\n"), refused.stdout + refused.stderr
+
+    local = world.repo("local")
+    release_commit(world, local, "0.1.0.dev1+unreleased")
+    world.git(local, "tag", "v0.1.0.dev1+unreleased")
+    refused = release_check(world, local, "--release", "v0.1.0.dev1+unreleased")
+    assert (refused.returncode, refused.stdout) == \
+        (1, "release version: refused: 0.1.0.dev1+unreleased has a local segment, which PyPI refuses; nothing is "
+            "published\n"), refused.stdout + refused.stderr
+
+    parent = world.repo("parent")
+    tagged = release_commit(world, parent, "0.1.0.dev1")
+    world.git(parent, "tag", "v0.1.0.dev1")
+    write_lf(parent / "later.txt", "a later change\n")
+    child = world.commit_all(parent, "a child that still states 0.1.0.dev1")
+    refused = release_check(world, parent, "--release", "v0.1.0.dev1")
+    assert (refused.returncode, refused.stdout) == \
+        (1, f"release version: refused: the tag v0.1.0.dev1 marks {tagged[:12]}, not this commit {child[:12]}; "
+            "nothing is published\n"), refused.stdout + refused.stderr
+
+    stale = world.repo("stale")
+    release_commit(world, stale, "0.1.0.dev1", "0.1.0.dev0")
+    world.git(stale, "tag", "v0.1.0.dev1")
+    refused = release_check(world, stale, "--release", "v0.1.0.dev1")
+    assert (refused.returncode, refused.stdout) == \
+        (1, f"release version: refused: the cloud plugin's {CLOUD_MANIFEST} states version 0.1.0.dev0 and starts its "
+            "server with --from tessr==0.1.0.dev0; a release of 0.1.0.dev1 states version 0.1.0.dev1 and starts it "
+            "with --from tessr==0.1.0.dev1; nothing is published\n"), refused.stdout + refused.stderr
+
+
+@pytest.mark.reads_repository
+@pytest.mark.parametrize("argv", [["--release"], ["--release", "0.1.0.dev1"], ["v0.1.0.dev1"]])
+def test_ac588_the_release_check_cannot_judge_an_argument_that_names_no_tag(world, argv):
+    repo = world.repo("argued")
+    release_commit(world, repo, "0.1.0.dev1")
+    world.git(repo, "tag", "v0.1.0.dev1")
+    result = release_check(world, repo, *argv)
+    assert (result.returncode, result.stdout) == \
+        (2, "release version: usage: python3 ci/release_version.py [--release v<version>]\n"), \
+        result.stdout + result.stderr
 
 
 @pytest.mark.reads_repository

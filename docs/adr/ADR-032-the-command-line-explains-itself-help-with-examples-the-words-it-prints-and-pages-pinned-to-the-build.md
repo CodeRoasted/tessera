@@ -11,6 +11,8 @@ and `see:` in lowercase (RUL-169.5), and the Global registry is declared with `t
 (RUL-169.6). The other rules of RUL-167 (every `next:` runs, a plan is inert, a held file is asked for) and RUL-168's
 four outcomes are decided apart; this record names where it meets them. Section 2.5, the User cases, with its part
 of section 2.7 (RUL-181), is built on 2026-11-28: the cases ship in the package, and `tessr explain` prints them.
+Section 2.6's release train is built on 2026-12-16: the local version every other commit states, the gate on the
+default branch, and the release check of a tagged commit; the release workflow that publishes is not.
 
 ## 1. Context
 
@@ -233,13 +235,12 @@ Everything `tessr` prints to explain itself is in the installed package (RUL-169
   path inside the package prefixed with `src/tessr/`, or the path the code catalog names.
 - **The page is printed only for a release build of a published repository**: the constant is set, and the version
   carries no local segment (`+…`), a development release `0.1.0.dev1` included, since the release train below makes
-  every such version a tagged commit (decided on 2026-12-16, not built: the build also prints the path for a `.dev`
-  segment). Otherwise the `see:` line prints the path alone, `see:
+  every such version a tagged commit. Otherwise the `see:` line prints the path alone, `see:
   src/tessr/manual/examples/EX-007-tessr-mint.md in Tessera's source repository`, which is true at the commit the build
   was made from.
 - **The constant is empty until the Founder publishes the repository**; setting it is part of that act. Before then,
   every `see:` line is a path.
-- **The release train** (decided on 2026-12-16, not built; AC-402, AC-588). Tessera is released to PyPI
+- **The release train** (AC-402, AC-588). Tessera is released to PyPI
   as `tessr`, in the development series `0.1.0.devN` until a release states another series:
   - **One source.** The version is the static `[project] version` of `pyproject.toml` (ADR-3.2). A release pull
     request writes it; the tag names it and never supplies it, and no build reads git.

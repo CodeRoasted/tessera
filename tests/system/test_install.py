@@ -5,7 +5,9 @@ AC-228, the extension's terminal links, and AC-232, the extension's Markdown pre
 under Node without VS Code; and AC-229, the Claude Code mod in `editors/claude-code`, whose kit tests and manifest
 check `claude` runs; AC-239, every licence copy the licence it names, judged from the tree; and AC-311, an
 installed copy reads its version from the one `METADATA` beside its package, loading neither the standard
-library's metadata reader nor its TOML parser.
+library's metadata reader nor its TOML parser; and AC-588, the release train's version: one source, a wheel of the
+tree with no `.git` stating the clone's, a local version on every commit but a release commit, the cloud plugin pinned
+to the last release, and a development release installed by its exact pin.
 
 AC-218's steps need Node, npm and the npm registry, so each skips naming what it lacks, and every Node on the `PATH`
 counts: one of 22 or later runs the steps, one below 22 proves the refusal. The steps never reach a VS Code in use: the
@@ -15,6 +17,7 @@ Claude Code and fails them instead (CONTRIBUTING.md)."""
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import re
@@ -22,6 +25,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tarfile
 import tomllib
 import zipfile
 from functools import cache
@@ -1706,22 +1710,31 @@ def test_ac229_the_mod_s_kit_tests_all_run_and_pass():
 # -- The repository's marketplace: the plugin a session with no tessr installed adds ------------------------------------
 
 CLOUD_PLUGIN = ".claude/plugins/tessera-cloud"
-CLOUD_DOOR = {"tessera": {"command": "uvx", "args": ["--from", "git+https://github.com/CodeRoasted/tessera@main", "tessr",
-                                                     "system", "mcp", "--client", "claude-code"]}}
+FIRST_DEVELOPMENT = "0.1.0.dev0"
+"""The version before the first release (ADR-32.2.6): while the stated version is it with a local segment, the cloud
+plugin builds tessr from the default branch, since PyPI holds no tessr to pin."""
+
+
+def cloud_door(pinned: str) -> dict:
+    """The cloud plugin's one MCP server for a plugin of version `pinned` (AC-588)."""
+    source = "git+https://github.com/CodeRoasted/tessera@main" if pinned == FIRST_DEVELOPMENT else f"tessr=={pinned}"
+    return {"tessera": {"command": "uvx", "args": ["--from", source, "tessr", "system", "mcp", "--client", "claude-code"]}}
 
 
 @pytest.mark.reads_repository
-def test_the_root_marketplace_lists_the_plugin_that_starts_the_door_by_uvx():
+def test_ac588_the_root_marketplace_lists_the_plugin_that_starts_the_door_by_uvx_pinned_to_the_last_release():
     """The marketplace at the repository's root (what `claude plugin marketplace add CodeRoasted/tessera` and
     claude.ai's Add marketplace read) lists one plugin, `tessera`, named as the plugin `tessr setup agents` writes, so
     that a machine holding both loads its own and leaves the synced one unloaded; its one MCP server starts tessr by
-    uvx, the product's version and MIT-0 like that plugin, and `claude plugin validate --strict` passes on both."""
+    uvx, MIT-0 like that plugin, and `claude plugin validate --strict` passes on both. Its version is the stated
+    version without its local segment, the last release, and its server installs that release (AC-588)."""
     marketplace = json.loads((REPO / ".claude-plugin/marketplace.json").read_text("utf-8"))
     assert marketplace["plugins"] == [{"name": "tessera", "source": f"./{CLOUD_PLUGIN}"}], marketplace
     manifest = json.loads((REPO / CLOUD_PLUGIN / ".claude-plugin/plugin.json").read_text("utf-8"))
     version = tomllib.loads((REPO / "pyproject.toml").read_text("utf-8"))["project"]["version"]
+    pinned = version.partition("+")[0]
     assert (manifest["name"], manifest["version"], manifest["license"], manifest["mcpServers"]) == \
-        ("tessera", version, "MIT-0", CLOUD_DOOR), \
+        ("tessera", pinned, "MIT-0", cloud_door(pinned)), \
         f"pyproject's version {version}, the manifest:\n{json.dumps(manifest, indent=1)}"
     assert sorted(path.relative_to(REPO / CLOUD_PLUGIN).as_posix() for path in (REPO / CLOUD_PLUGIN).rglob("*")
                   if path.is_file()) == [".claude-plugin/plugin.json", "LICENSE"], "a component the test does not read"
@@ -1732,6 +1745,82 @@ def test_the_root_marketplace_lists_the_plugin_that_starts_the_door_by_uvx():
                              stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", timeout=300)
         assert run.returncode == 0 and "Validation passed" in run.stdout, \
             f"claude plugin validate --strict {target}: exit {run.returncode}\n{run.stdout}{run.stderr}"
+
+
+@pytest.mark.reads_repository
+def test_ac588_the_tree_states_the_last_release_with_the_local_segment_unreleased_or_is_the_release_its_tag_marks():
+    """Every commit but a release commit states `<B>+unreleased` (AC-588), and a release commit is the one its tag
+    `v<version>` marks (AC-402): a tree stating any other version builds a wheel whose number PyPI may hold for other
+    code, or, with another local segment, one the cloud plugin's pin was not read from."""
+    version = tomllib.loads((REPO / "pyproject.toml").read_text("utf-8"))["project"]["version"]
+    public, plus, local = version.partition("+")
+    if plus:
+        assert local == "unreleased", f"pyproject.toml states {version}; expected {public}+unreleased"
+        return
+    head = run_bounded(["git", "rev-parse", "--verify", "HEAD^{commit}"], cwd=REPO, capture_output=True,
+                       encoding="utf-8")
+    tagged = run_bounded(["git", "rev-parse", "--verify", "--quiet", f"refs/tags/v{version}^{{commit}}"], cwd=REPO,
+                         capture_output=True, encoding="utf-8")
+    assert head.returncode == 0 and tagged.returncode == 0 and tagged.stdout == head.stdout, \
+        f"pyproject.toml states {version}, a release, and the tag v{version} does not mark HEAD " \
+        f"({head.stdout.strip()}); state {version}+unreleased, or the last release's version +unreleased"
+
+
+def archived_tree(root: Path) -> Path:
+    """`git archive` of the repository's HEAD, extracted into `root`: the tree with no `.git`, as the Action's download
+    of a commit holds it."""
+    archive = run_bounded(["git", "archive", "--format=tar", "HEAD"], cwd=REPO, capture_output=True)
+    assert archive.returncode == 0, f"git archive exited {archive.returncode}: {archive.stderr.decode('utf-8', 'replace')}"
+    with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
+        tar.extractall(root, filter="data")
+    assert not (root / ".git").exists(), f"{root} holds a .git"
+    return root
+
+
+def told_version(tessr: Path) -> str:
+    told = run_bounded([str(tessr), "--version"], capture_output=True, encoding="utf-8",
+                       env={key: value for key, value in os.environ.items() if key != "PYTHONPATH"})
+    assert (told.returncode, told.stderr) == (0, ""), f"{tessr} --version: exit {told.returncode}\n{told.stderr}"
+    return told.stdout
+
+
+@pytest.mark.reads_repository
+def test_ac588_a_wheel_of_the_tree_with_no_git_states_the_version_of_a_wheel_of_its_clone(tmp_path, wheel):
+    """One source of the version (AC-588, ADR-3.2): a wheel built from `git archive` of HEAD, a tree with no `.git`,
+    states the version HEAD's `pyproject.toml` states, as the wheel built from the clone does, and `tessr --version`
+    of each prints it."""
+    stated = tomllib.loads(run_bounded(["git", "show", "HEAD:pyproject.toml"], cwd=REPO, capture_output=True,
+                                       encoding="utf-8", check=True).stdout)["project"]["version"]
+    archived = built_wheel(tmp_path / "archived-wheel", archived_tree(tmp_path / "archived"))
+    for name, built in (("clone", wheel), ("archive", archived)):
+        assert built.name.startswith(f"tessr-{stated}-"), f"the {name}'s wheel {built.name} does not state {stated}"
+        installed_from(built, tmp_path / f"venv-{name}")
+        printed = told_version(venv_executable(tmp_path / f"venv-{name}", "tessr"))
+        assert printed.startswith(f"tessr {stated}, build "), f"the {name}'s wheel: {printed}"
+
+
+@pytest.mark.reads_repository
+def test_ac588_a_development_release_installs_by_its_exact_pin_with_no_pre_release_flag(tmp_path):
+    """With an index holding only the wheel of `0.1.0.dev1`, `pip install tessr==0.1.0.dev1`, with no `--pre`,
+    installs it, and its `tessr --version` prints that version and the build's digest (AC-588)."""
+    tree = archived_tree(tmp_path / "tree")
+    project = tree / "pyproject.toml"
+    text = project.read_text("utf-8")
+    stated = tomllib.loads(text)["project"]["version"]
+    assert text.count(f'version = "{stated}"\n') == 1, f"{project} states its version otherwise"
+    write_lf(project, text.replace(f'version = "{stated}"\n', 'version = "0.1.0.dev1"\n'))
+    index = tmp_path / "index"
+    built = built_wheel(index, tree)
+    assert sorted(path.name for path in index.iterdir()) == [built.name] and built.name.startswith("tessr-0.1.0.dev1-"), \
+        sorted(path.name for path in index.iterdir())
+    venv = tmp_path / "venv"
+    run_bounded([sys.executable, "-m", "venv", "--without-pip", str(venv)], check=True)
+    installed = run_bounded([sys.executable, "-m", "pip", "--python", str(venv_executable(venv, "python")), "install",
+                             "--no-index", "--find-links", str(index), "--disable-pip-version-check", "tessr==0.1.0.dev1"],
+                            capture_output=True, encoding="utf-8")
+    assert installed.returncode == 0, f"pip install exited {installed.returncode}:\n{installed.stdout}{installed.stderr}"
+    printed = told_version(venv_executable(venv, "tessr"))
+    assert re.fullmatch(r"tessr 0\.1\.0\.dev1, build [0-9a-f]{12}\n", printed), printed
 
 
 # -- CONTRIBUTING.md: the tests workflow fails, never skips, a test whose tool it installs --------------------------------

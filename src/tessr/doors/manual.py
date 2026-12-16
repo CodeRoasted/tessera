@@ -57,9 +57,9 @@ _IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
 # -- pages ---------------------------------------------------------------------------------------------------------
 
 def released(version: str) -> bool:
-    """Whether `version` is a release: neither a `.dev` segment nor a local one (`+…`), whose tag `v<version>` the
-    release train writes (ADR-32.2.6)."""
-    return ".dev" not in version and "+" not in version
+    """Whether `version` is a release: one with no local segment (`+…`), a development release `0.1.0.dev1` included,
+    whose tag `v<version>` the release train writes at the one commit that states it (ADR-32.2.6)."""
+    return "+" not in version
 
 
 def page(path: str, repository: str = PUBLISHED_REPOSITORY, version: str | None = None) -> str:
