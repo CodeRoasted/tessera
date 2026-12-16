@@ -14369,7 +14369,7 @@ Tessera is released to PyPI as `tessr` by a release train whose one source of th
   fails, on a fixture repository for each: a tag `v0.1.0.dev2` on a commit that states `0.1.0.dev1`; a commit that
   states `0.1.0.dev1+unreleased`; a tag that marks the commit's parent; a plugin that pins `tessr==0.1.0.dev0`.
 
-## AC-draft-be8325-1 — The MCP door's first answer in a fresh clone of a repository of Tessera's size arrives within 4 s on 8 CPUs, and the same answer warm within 1 s, byte for byte whatever the parallelism
+## AC-589 — The MCP door's first answer in a fresh clone of a repository of Tessera's size arrives within 4 s on 8 CPUs, and the same answer warm within 1 s, byte for byte whatever the parallelism
 
 Decided, not built: the contract of a later build.
 

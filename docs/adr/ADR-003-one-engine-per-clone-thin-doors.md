@@ -270,7 +270,7 @@ working tree), and each read must answer the same question the same way whicheve
   warm graph's key, whose listing of the working tree (ADR-25.2.10) walks every tracked file and directory, and no
   input leaves that key to save time. A budget at scale would need the key told of changes instead of reading them,
   which the withdrawal of the watcher (ADR-15) leaves undecided.
-- **The first answer in a fresh clone** (*amended* on 2026-12-16; decided, not built; AC-draft-be8325-1). Every cloud
+- **The first answer in a fresh clone** (*amended* on 2026-12-16; decided, not built; AC-589). Every cloud
   session starts in a fresh clone, so its first question pays the cold build. On a repository of Tessera's size, on
   8 CPUs, the MCP door's first `brief` answers within 4 s of the door's start and the same `brief` warm within 1 s,
   byte for byte the answer one worker gives.
@@ -953,4 +953,4 @@ client's build, its own and the package's. `shutdown` is served as before.
 - AC-565 — A field the endpoint does not declare is refused, null is an optional field left out, and an integer is neither a boolean nor a fraction
 - AC-566 — Each endpoint's request line in the engine protocol's chapter agrees with its declared body fields, both ways
 - AC-587 — A judgement that derives records tells its client, and one that derives none is lost at the bound
-- AC-draft-be8325-1 — The MCP door's first answer in a fresh clone of a repository of Tessera's size arrives within 4 s on 8 CPUs, and the same answer warm within 1 s, byte for byte whatever the parallelism
+- AC-589 — The MCP door's first answer in a fresh clone of a repository of Tessera's size arrives within 4 s on 8 CPUs, and the same answer warm within 1 s, byte for byte whatever the parallelism
