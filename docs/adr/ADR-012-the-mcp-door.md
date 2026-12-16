@@ -78,6 +78,35 @@ must never change shared state, and must be closable at once without stopping th
 - **Both protocol eras** (RUL-74): the current revision, `2026-07-28` (no handshake, a version on
   every request, `server/discover`), and the handshake revisions `2025-11-25` and `2025-06-18`. The
   first request fixes the era of the process; a request of the other era afterwards is `-32600`.
+- **A refused start fails, and says why** (*amended* on 2026-12-16; decided, not built). A start is refused when the
+  launch is (`E-MCP-LAUNCH`, or no clone and no knowledge folder to serve) or when the session's first admission is (a
+  closed door, a client not admitted, a folder above several clones, an engine that failed or a stale build). Such a
+  process never completes a handshake and never lists a tool.
+  - On a pipe, it reads its input and answers every request with one JSON-RPC error, `-32000`. Its `message` is
+    `tessr: error[<CODE>] next: <next> (<message>)`, the code and the `next:` line before anything else, and its
+    `data.error` is the engine's error object, whole. In the modern era `server/discover` runs the admission, as a
+    handshake's `initialize` does, so a refused admission is its error; the door then keeps reading, since a host
+    that gets no discovery falls back to `initialize`, and reads its error there. The door exits 1 once it has
+    answered an `initialize`, a `tools/list` or a `tools/call`, or when its input ends. On a terminal, a refused
+    launch prints the diagnostic on standard error and exits 1 at once, as before.
+  - The verdict holds for the process. A refused door sends no request for data, to any source, and stays refused
+    when the cause clears: only the host starting it again reads the state anew, as after a close (section 4).
+  - **Why.** Measured with Claude Code 2.1.345 on 2026-12-16: a door that exits before reading its input reaches
+    the agent as `Connection closed` and nothing else; a refused `initialize` reaches it as its `message`, cut near
+    200 characters, with the server shown failed. Claude Code speaks the modern revision, and a refused `tools/list`
+    reaches its agent as "listing their tools failed", with no code, beside the door's usual instructions, which
+    tell it to call `hint`. So the reason must travel in the handshake's own error, its code and `next:` first.
+  - **Not chosen: completing the handshake, the refusal in the instructions, every tool call refused.** Measured the
+    same day with a door shaped so: Claude Code showed the server connected, and its agent named the listed tools as
+    tools it held. The person's one signal, a failed server, would read as a working one, and a client that ignores
+    instructions would learn the reason only by a wasted call. It is also
+    the session kept alive refusing calls that section 5 rejects. **Not chosen either: the same with no tool
+    listed:** the server still shows connected, and a refusal reads as a server with no tools.
+  - **What breaks if this is wrong.** A host that shows a handshake's error neither to its agent nor to its person
+    leaves the agent as blind as before, the server marked failed. `server/discover` waits for the admission,
+    the engine's start included, as `initialize` already does: on a one-file clone, a process answering
+    `initialize` took 0.38 s with the engine stopped and 0.12 to 0.14 s with it running, against 0.09 to 0.13 s for
+    today's `server/discover`, the process's own start included.
 - **The allowlist** (RUL-57, RUL-58, RUL-75): a client is admitted only when the MCP door is open and
   the Desired state's `mcp.clients` holds its name exactly; the name is the `tessr system mcp --client
   <name>` launch argument the project's plugin file sets, in both eras, never the self-reported

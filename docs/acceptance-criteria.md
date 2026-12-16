@@ -1463,10 +1463,14 @@ argument in both protocol eras, never `clientInfo`:
   is served; one launched `--client other` whose `clientInfo.name` is `"claude-code"` is refused
   `E-MCP-CLIENT`;
 - in a modern session, every `tools/list` and `tools/call` is admitted on the launch name, with or
-  without `io.modelcontextprotocol/clientInfo`, and a launch name not in `clients` refuses the first
-  gated request (`tools/call`: `isError: true`; `tools/list`: `-31000`) and exits 0;
-- a door launched without `--client`, or with `--client "a b"`, exits 1 before reading its input,
-  writes nothing to its standard output, and prints `E-MCP-LAUNCH` on its standard error.
+  without `io.modelcontextprotocol/clientInfo`; (amended on 2026-12-16; decided, not built) a launch name not in
+  `clients` refuses `server/discover` with `-32000`, `data.error.code` `E-MCP-CLIENT`, keeps reading, refuses the
+  `initialize` or the `tools/list` that follows with the same error, and then exits 1;
+- (amended on 2026-12-16; decided, not built) a door launched without `--client`, or with `--client "a b"`, on a
+  pipe, answers `server/discover` and then `initialize` each with `-32000` whose `message` begins
+  `tessr: error[E-MCP-LAUNCH] next: `, `data.error.code` `E-MCP-LAUNCH`, writes nothing else to its
+  standard output, prints `E-MCP-LAUNCH` on its standard error, and exits 1 after the `initialize`; on a terminal it
+  exits 1 before reading its input.
 
 ## AC-99 — The kill switch
 
@@ -1481,9 +1485,10 @@ a new session is served.
 A modern session
 behaves as the legacy one after `tessr system mcp close`: the next `tools/call` answers `isError: true` with
 `E-MCP-CLOSED` and the process exits 0 within 1 s; a `tools/list` refused at a closed door is
-JSON-RPC error `-31000` carrying the diagnostic. A modern door started while the door is closed
-answers `server/discover`, refuses its first `tools/list` or `tools/call` with `E-MCP-CLOSED`, and
-exits 0; the legacy `initialize` refusal keeps exit 1.
+JSON-RPC error `-31000` carrying the diagnostic. (Amended on 2026-12-16; decided, not built) A modern door started
+while the door is closed refuses `server/discover` with `-32000`, `data.error.code` `E-MCP-CLOSED`, sends no other
+engine request, and exits 1 after refusing the `initialize` or the `tools/list` that follows; the legacy `initialize`
+refusal keeps exit 1.
 
 ## AC-100 — Read-only
 
@@ -1514,6 +1519,18 @@ missing `address` are JSON-RPC errors `-32602`.
 In both eras, a call
 missing `address`, or with an input failing its schema, is a tool result with `isError: true` whose
 text is `E-CLI-USAGE` naming the property (no longer `-32602`); an unknown tool stays `-32602`.
+
+(Amended on 2026-12-16; decided, not built) **A refused start fails, and says why.** A door started over stdio in each
+state its start refuses, the door closed, the client not admitted, no `--client`, and a folder above two Tessera
+clones (`E-ROOT-CLONES`), receives `server/discover`, then `initialize`, then `tools/list`:
+- `server/discover` and `initialize` each answer JSON-RPC error `-32000`, no `result`; the `message` is
+  `tessr: error[<CODE>] next: <next> (<message>)` of the refusal, and for the door closed and the client not admitted
+  its `next:` line ends within its first 200 characters; `data.error` is the engine's error object, whole;
+- the process exits 1 after answering the `initialize`, the `tools/list` unanswered; no transcript of the four
+  holds a `tools` array or an `instructions` field;
+- a door refused at a closed door, opened by `tessr system mcp open` between its `server/discover` and its
+  `initialize`, still refuses the `initialize` with `E-MCP-CLOSED`: the verdict of its start holds for the process;
+- the same four states, in a legacy session that sends `initialize` first, give the same error and exit 1.
 
 ## AC-103 — The rows of a reset
 
