@@ -2617,3 +2617,34 @@ def test_at_the_desk_a_draft_a_validation_granted_without_its_commit_names_the_v
     plan = world.tessr(author, "draft", "stop", "--plan", "--json")
     assert plan.code == 0, plan.err
     assert [grant["id"] for grant in plan.json()["sync"]["grants"]] == ["DEC-2"]
+
+
+# -- The release workflow (ADR-32.2.6): the names PyPI's trusted publisher is registered under --------------------------
+
+@pytest.mark.reads_repository
+def test_the_release_workflow_runs_on_a_v_tag_alone_and_only_its_publish_job_holds_the_environment_pypi():
+    """PyPI's trusted publisher for tessr names the file `.github/workflows/release.yml` and the environment `pypi`:
+    renaming either makes PyPI refuse every upload, and any other job given that environment could publish. So the
+    workflow starts on a pushed tag v* and nothing else, writes nothing by default, and each job holds the
+    permissions it uses: an OIDC token for the attestation and for the upload alone, the right to write contents for
+    the GitHub release alone. The upload takes no stored credential, and every job after `check` waits for it."""
+    loaded = the_tests_workflow("release")
+    assert loaded["on"] == {"push": {"tags": ["v*"]}}, loaded["on"]
+    assert loaded["permissions"] == {} and loaded["concurrency"]["cancel-in-progress"] is False, loaded
+    jobs = loaded["jobs"]
+    assert {name: job.get("needs", []) for name, job in jobs.items()} == {
+        "check": [], "build": ["check"], "attest": ["build"], "publish": ["check", "build", "attest"],
+        "verify": ["check", "build", "publish"], "release": ["check", "build", "verify"]}, jobs
+    assert {name: job["permissions"] for name, job in jobs.items()} == {
+        "check": {"checks": "read", "contents": "read", "pull-requests": "read"}, "build": {"contents": "read"},
+        "attest": {"attestations": "write", "id-token": "write"}, "publish": {"id-token": "write"}, "verify": {},
+        "release": {"contents": "write"}}, jobs
+    assert {name: job.get("environment") for name, job in jobs.items() if "environment" in job} == {
+        "publish": {"name": "pypi", "url": "https://pypi.org/project/tessr/${{ needs.check.outputs.version }}/"}}
+    [upload] = [step for step in jobs["publish"]["steps"] if step.get("uses", "").startswith("pypa/gh-action-pypi-publish@")]
+    assert upload["with"] == {"packages-dir": "dist/"}, upload
+    assert jobs["publish"]["steps"][-1] is upload, "the upload is the publish job's last step"
+    check = [step["run"] for step in jobs["check"]["steps"] if "run" in step]
+    assert check[-1].startswith('python3 ci/release_version.py --release "$TAG"\n'), check
+    text = (REPO / ".github/workflows/release.yml").read_text("utf-8")
+    assert "secrets." not in text and "password" not in text, "the upload holds no stored credential"
