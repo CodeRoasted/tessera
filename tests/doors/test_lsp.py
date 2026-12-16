@@ -2972,7 +2972,7 @@ def at_versions(installed: str, recorded: str) -> str:
     return f"[Claude Code {installed} installed, {recorded} recorded in tests/fixtures/{VALIDATED.name}] "
 
 
-def test_ac87_agent_plugin(world):
+def test_ac87_ac297_agent_plugin(world):
     first, second = remote_pair(world)
     for repo in (first, second):
         result = world.tessr(repo, "setup", "agents", "--json")
