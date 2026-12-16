@@ -32,7 +32,7 @@ def remote_identity(world, clone: Path) -> str:
     return world.git(clone, "ls-remote", "origin", REF).split("\t")[0]
 
 
-def test_the_first_run_creates_one_parentless_commit_of_random_bytes_and_every_later_run_prints_it(world):
+def test_ac568_the_first_run_creates_one_parentless_commit_of_random_bytes_and_every_later_run_prints_it(world):
     clone, remote = cloned(world)
     assert remote_identity(world, clone) == "", "a new repository holds a fingerprint before any was made"
     first = ok(world.tessr(clone, "system", "identity"), "system identity")
@@ -54,7 +54,7 @@ def test_the_first_run_creates_one_parentless_commit_of_random_bytes_and_every_l
     assert world.remote_refs(remote, "refs/") == before, "a later run pushed something"
 
 
-def test_two_clones_creating_at_once_print_one_fingerprint_and_origin_holds_one(world):
+def test_ac568_two_clones_creating_at_once_print_one_fingerprint_and_origin_holds_one(world):
     one, remote = cloned(world)
     two = world.clone(remote, "two")
     printed: dict[str, str] = {}
@@ -73,7 +73,7 @@ def test_two_clones_creating_at_once_print_one_fingerprint_and_origin_holds_one(
     assert list(world.remote_refs(remote, REF)) == [REF], world.remote_refs(remote, "refs/tessera/")
 
 
-def test_a_losing_creation_prints_the_one_the_remote_holds(world):
+def test_adr30_2_1_a_losing_creation_prints_the_one_the_remote_holds(world):
     """The race's losing side, made certain: the clone's view holds no fingerprint, and `origin` gains one between
     this run's read and its push only where the lease is what refuses, so the push is made to lose by a ref the
     remote already holds and the clone never fetched."""
@@ -106,7 +106,7 @@ sys.exit(subprocess.run([{git!r}, *sys.argv[1:]]).returncode)
 """A `git` that, as the fingerprint's push starts, first gives the remote a fingerprint, then runs the push."""
 
 
-def test_a_creation_another_clone_beat_between_the_read_and_the_push_keeps_the_remotes(world):
+def test_adr30_2_1_a_creation_another_clone_beat_between_the_read_and_the_push_keeps_the_remotes(world):
     """The race, made certain: the engine's `git` gives the remote a fingerprint after this run's read found none and
     just before its push. The push is create-only, so it loses, and the run prints the remote's; a push that
     forced would replace it."""
@@ -123,7 +123,7 @@ def test_a_creation_another_clone_beat_between_the_read_and_the_push_keeps_the_r
     assert (answer["identity"], answer["created"]) == (winner, False), answer
 
 
-def test_a_shallow_checkout_reads_the_fingerprint_a_full_clone_reads(world):
+def test_ac568_a_shallow_checkout_reads_the_fingerprint_a_full_clone_reads(world):
     clone, remote = cloned(world)
     made = ok(world.tessr(clone, "system", "identity"), "system identity").out.strip()
     shallow = world.root / "shallow"
@@ -136,7 +136,7 @@ def test_a_shallow_checkout_reads_the_fingerprint_a_full_clone_reads(world):
     assert world.git(full, "rev-parse", VIEW) == made
 
 
-def test_a_copy_that_carries_no_ref_of_tesseras_makes_a_fingerprint_of_its_own(world):
+def test_ac568_a_copy_that_carries_no_ref_of_tesseras_makes_a_fingerprint_of_its_own(world):
     """A repository made from the same files in a new history, as a template is used, and a copy pushed with its
     branches alone, as a host's fork that copies no ref under `refs/tessera/` is: each prints another fingerprint."""
     clone, remote = cloned(world)
@@ -160,7 +160,7 @@ def test_a_copy_that_carries_no_ref_of_tesseras_makes_a_fingerprint_of_its_own(w
     assert remote_identity(world, clone) == made, "a copy's fingerprint reached the repository copied"
 
 
-def test_a_clone_pointed_at_a_copy_drops_the_view_of_the_repository_it_left(world):
+def test_adr30_2_1_a_clone_pointed_at_a_copy_drops_the_view_of_the_repository_it_left(world):
     """Safe whichever way a host's fork goes: a clone whose `origin` is set to a copy holding no fingerprint must not
     go on answering the one of the repository it was cloned from."""
     clone, remote = cloned(world)
@@ -180,7 +180,7 @@ def test_a_clone_pointed_at_a_copy_drops_the_view_of_the_repository_it_left(worl
     assert world.remote_refs(remote, REF) == {REF: made}, "the repository left lost or changed its fingerprint"
 
 
-def test_a_copy_that_carries_the_ref_claims_the_same_fingerprint(world):
+def test_adr30_2_1_a_copy_that_carries_the_ref_claims_the_same_fingerprint(world):
     """The other way a fork goes: every ref copied. It answers the fingerprint of the repository copied, creates
     none, and is told apart at a merge, never here."""
     clone, remote = cloned(world)
@@ -192,7 +192,7 @@ def test_a_copy_that_carries_the_ref_claims_the_same_fingerprint(world):
     assert (answer["identity"], answer["created"]) == (made, False), answer
 
 
-def test_a_drafting_tree_creates_the_fingerprint_and_writes_no_ledger_and_no_line(world):
+def test_adr30_2_1_a_drafting_tree_creates_the_fingerprint_and_writes_no_ledger_and_no_line(world):
     """ADR-34.2.11.4: the fingerprint is no drafted act. A tree that drafts creates it, as any tree does, and its run
     writes no line of the Moves file and moves no Ledger ref; run again, or from another clone, it is answered."""
     clone, remote = cloned(world)
@@ -210,7 +210,7 @@ def test_a_drafting_tree_creates_the_fingerprint_and_writes_no_ledger_and_no_lin
 
 
 @pytest.mark.parametrize("checkout", ["main", "a branch"])
-def test_under_the_policy_the_fingerprint_is_created_and_no_ledger_or_line_moves(world, checkout):
+def test_ac568_under_the_policy_the_fingerprint_is_created_and_no_ledger_or_line_moves(world, checkout):
     """AC-568, amended on 2026-12-14: with `policy.draft = "all"` on the Default branch, `tessr system identity` prints
     a fingerprint, exits 0, and `origin` holds it; the Moves file is unchanged and no Ledger ref of `origin` moves; run
     again, it prints the same and pushes nothing."""
@@ -236,7 +236,7 @@ def ledger_refs(world, remote: Path) -> dict[str, str]:
     return {ref: value for ref, value in world.remote_refs(remote).items() if ref != REF}
 
 
-def test_local_mode_keeps_the_fingerprint_in_the_clone(world):
+def test_adr30_2_1_local_mode_keeps_the_fingerprint_in_the_clone(world):
     repo = world.repo("local")
     write_lf(repo / "README.md", "# Project\n")
     world.commit_all(repo, "start")
@@ -250,7 +250,7 @@ def test_local_mode_keeps_the_fingerprint_in_the_clone(world):
 
 
 @pytest.mark.parametrize("shape", ["another tree", "a parent"])
-def test_a_ref_that_names_no_fingerprint_commit_is_refused_and_left_as_it_is(world, shape):
+def test_adr30_2_1_a_ref_that_names_no_fingerprint_commit_is_refused_and_left_as_it_is(world, shape):
     """A commit of the repository's history, and a commit whose tree is a fingerprint's and that has a parent."""
     clone, remote = cloned(world)
     head = world.git(clone, "rev-parse", "HEAD")

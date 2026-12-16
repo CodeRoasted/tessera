@@ -694,7 +694,7 @@ def test_ac334_a_foreign_address_is_an_item_when_a_shown_roots_citation_of_it_is
         assert outside(answer) == outside(clone_answer.value), (answer, clone_answer.value)
 
 
-def test_a_retired_entrys_card_under_a_view_without_history_says_its_text_is_absent(world):
+def test_adr30_2_6_a_retired_entrys_card_under_a_view_without_history_says_its_text_is_absent(world):
     """ADR-30.2.6: `ADR-3`, retired, is a card of the view, which keeps no history; `ADR-1`, shown, is none."""
     folder = world.folder("view-card", [world.view], world.trusting())
     resolved, brief, shown = world.ask(folder, ("resolve", {"address": "ADR-3"}), ("brief", {"address": "ADR-3"}),
