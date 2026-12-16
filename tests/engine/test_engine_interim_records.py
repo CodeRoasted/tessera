@@ -152,6 +152,25 @@ def test_ac587_the_index_tells_a_record_it_did_not_hold_and_nothing_else(tmp_pat
     assert told == ["record"] * 2, f"a record written outside a request tells nobody: {told}"
 
 
+def no_sooner(earlier: float, later: float, seconds: float) -> bool:
+    """Whether the instant `later` of the engine's clock is `seconds` or more after `earlier`, compared as the pulse
+    compares them (`scopes.Pulse._look`: due when `sent + INTERIM_SECONDS - now <= 0`), by a sum, never a difference.
+    The two disagree on a clock that counts milliseconds, as Python 3.12's monotonic clock does on Windows
+    (GetTickCount64): 1029.062 - 1019.062 is 9.999999999999886 in binary, while 1019.062 + 10.0 <= 1029.062 holds."""
+    return later >= earlier + seconds
+
+
+def test_ac587_the_spacing_is_compared_as_the_pulse_compares_it():
+    """The pulse a Windows leg recorded for a cold check (run 49648876419), whose last interim answer the engine sent
+    exactly 10 s after the one before, on its clock: no sooner than 10 s, which a difference read as sooner; and the
+    same pulse with that answer sent a millisecond earlier, which is sooner."""
+    made, sent = 949.0, [959.015, 969.031, 979.031, 989.046, 999.062, 1009.062, 1019.062, 1029.062]
+    heads = [(b"100", 0.0), *((b"102", 10.0 * k) for k in range(1, len(sent) + 1)), (b"200", 80.5)]
+    interims(heads, Told(made, sent, 1029.546), "the cold check of run 49648876419")
+    with pytest.raises(AssertionError, match="sooner than 10 s"):
+        interims(heads, Told(made, [*sent[:-1], 1029.061], 1029.546), "the last interim answer a millisecond sooner")
+
+
 def test_ac587_the_pulse_sends_a_record_when_it_falls_due_never_sooner_and_nothing_once_closed(monkeypatch):
     interval = 0.5
     monkeypatch.setattr(scopes, "INTERIM_SECONDS", interval)
@@ -159,19 +178,22 @@ def test_ac587_the_pulse_sends_a_record_when_it_falls_due_never_sooner_and_nothi
     arrived = threading.Event()
 
     def send() -> None:
-        sent.append(time.monotonic())
+        """The instant the pulse took for this answer, the one its next is spaced from."""
+        sent.append(pulse.sent)
         arrived.set()
 
     made = time.monotonic()
     pulse = scopes.Pulse(send)
     pulse.derived()
     assert arrived.wait(WAIT_SECONDS), "a record written before the interim answer was due was never sent"
-    assert sent[0] - made >= interval, f"sent {sent[0] - made:.3f} s after the pulse was made, sooner than {interval} s"
+    assert no_sooner(made, sent[0], interval), (
+        f"sent {sent[0] - made:.3f} s after the pulse was made, sooner than {interval} s")
     arrived.clear()
     pulse.derived()
     pulse.derived()
     assert arrived.wait(WAIT_SECONDS), "a record written after an interim answer was never sent"
-    assert len(sent) == 2 and sent[1] - sent[0] >= interval, f"two interim answers {sent[1] - sent[0]:.3f} s apart"
+    assert len(sent) == 2 and no_sooner(sent[0], sent[1], interval), (
+        f"two interim answers {sent[1] - sent[0]:.3f} s apart")
     time.sleep(2 * interval)
     assert len(sent) == 2, f"no record since the last interim answer, yet {len(sent) - 2} more were sent"
     pulse.derived()
@@ -346,9 +368,10 @@ def interims(heads: list[tuple[bytes, float]], pulse: Told, what: str) -> None:
         f"{what}: the client received {len(codes) - 2} interim answers, the engine sent {len(pulse.sent)}")
     silences = [later - earlier for earlier, later in zip(instants, instants[1:])]
     assert max(silences) < BOUND, f"{what}: a silence of {max(silences):.1f} s, the bound being {BOUND:g} s: {silences}"
-    gaps = [later - earlier for earlier, later in zip([pulse.made, *pulse.sent], pulse.sent)]
-    assert all(gap >= INTERIM_SECONDS for gap in gaps), (
-        f"{what}: on the engine's clock, from the pulse's making, interim answers {gaps} s apart, sooner than "
+    decided = [pulse.made, *pulse.sent]
+    assert all(no_sooner(earlier, later, INTERIM_SECONDS) for earlier, later in zip(decided, decided[1:])), (
+        f"{what}: on the engine's clock, from the pulse's making, interim answers "
+        f"{[later - earlier for earlier, later in zip(decided, decided[1:])]} s apart, sooner than "
         f"{INTERIM_SECONDS:g} s")
 
 

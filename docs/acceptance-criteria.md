@@ -6510,6 +6510,10 @@ In a clone of a repository with one Registry declared:
   clone, serves: the language server and the MCP server answer `initialize`, and the hint hook exits 0;
 - the plugin files committed under `.claude/plugins/tessera/` in Tessera's source repository are byte for byte what
   `tessr setup agents` writes there;
+- (amended on 2026-12-16) `plugin.json`'s `version` is the product's version with its local
+  segment, `+` and what follows, dropped: a build stating `0.1.0.dev1+unreleased` writes `0.1.0.dev1`, and one stating
+  `0.1.0.dev1` writes the same bytes; the committed copy at the commit under test equals what that commit's `tessr
+  setup agents` writes;
 - the VS Code extension starts its language server with the command its `tessera.command` setting names and the
   arguments `["system","lsp"]`, and no file under `editors/` names `tessr lsp`, `tessr mcp` or `tessr hint` but as
   part of `tessr system lsp`, `tessr system mcp` or `tessr system hint`;
@@ -14145,7 +14149,9 @@ On a file AC-327's export wrote:
   other served, `knowledge_base.refused` naming the part;
 - a query of `find` whose selected bytes times its pattern's expanded size pass the declared budget is refused
   `E-FIND-BUDGET` in the clone and over the import of the same tree, with the same bytes, its `next:` naming a
-  narrower filter, and the refusal comes before any match, in under 50 ms on the desk that runs the suite.
+  narrower filter, and the refusal comes before any match: the thread that refuses spends under 50 ms of its own
+  CPU time on the query, on the desk that runs the suite, where a query at the budget would match for seconds; time
+  spent waiting for a CPU is the machine's load, and is not counted (amended on 2026-12-16).
 
 
 ## AC-581 — Outside a clone the engine serves a knowledge folder: it imports and merges every file there when it starts, from a cache keyed by the files' digests, within its start budget

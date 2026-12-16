@@ -26,6 +26,7 @@ Exit 2: the repository or the argument cannot be judged."""
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import tomllib
@@ -44,6 +45,10 @@ CLOUD_MANIFEST = ".claude/plugins/tessera-cloud/.claude-plugin/plugin.json"
 CLOUD_SERVER = "tessera"
 """The cloud plugin's one MCP server, the one whose arguments name what uvx installs."""
 USAGE = "release version: usage: python3 ci/release_version.py [--release v<version>]"
+RELEASE_TAGS = "v[0-9]*"
+"""The release tags, as git's `--match` and the release workflow's trigger read them: v and a digit, so a tag such as
+`vendor-x` is never taken for a release."""
+RELEASE_TAG = re.compile(r"v[0-9]")
 
 
 class Unjudged(Exception):
@@ -84,7 +89,7 @@ def tagged(tag: str) -> str | None:
 
 def last_release() -> str:
     """The version of the release tag nearest on HEAD's history, or `FIRST_DEVELOPMENT` when it holds none."""
-    nearest = git("describe", "--tags", "--match", "v*", "--abbrev=0", "HEAD")
+    nearest = git("describe", "--tags", "--match", RELEASE_TAGS, "--abbrev=0", "HEAD")
     return nearest.stdout.strip().removeprefix("v") if nearest.returncode == 0 else FIRST_DEVELOPMENT
 
 
@@ -147,7 +152,7 @@ def main(argv: list[str]) -> int:
     try:
         if not argv:
             code, said = gate()
-        elif len(argv) == 2 and argv[0] == "--release" and argv[1].startswith("v"):
+        elif len(argv) == 2 and argv[0] == "--release" and RELEASE_TAG.match(argv[1]):
             code, said = release(argv[1])
         else:
             code, said = 2, USAGE

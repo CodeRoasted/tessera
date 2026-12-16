@@ -38,7 +38,8 @@ from support.reads import windows_arguments
 from support.refused import CITES, CITES_TEXT, RECORD, refused_repo
 from support.scopes import CITING, names_fixture, scopes_fixture, spelled
 from support.view import ok
-from support.serving import credential, run_engine, stop_engine
+from support.leaks import threads_started_since
+from support.serving import credential, local_clone, run_engine, stop_engine
 from support.words import NOTES as WORD_NOTES, words_fixture
 from support.world import SYMLINKS, World, clone_of, run_bounded, write_lf
 from tessr import API_VERSION
@@ -201,6 +202,22 @@ def doors(world: World) -> Iterator[Callable[[Path], Door]]:
     with ExitStack() as stopping:
         for door in reversed(opened):
             stopping.callback(door.stop)
+
+
+def test_a_door_whose_shutdown_is_refused_fails_its_stop_and_still_ends_every_thread_its_engine_started(
+        world, monkeypatch):
+    """A door whose `/v1/shutdown` is not answered 200 fails its own stop, and its engine's threads end all the same.
+    On Windows (run 49166675360) AC-225 key 17's engine answered its shutdown 500, and the stop's assertion, made before
+    the threads were ended, left `idle_watch`, `watch_connections` and `tessr-head-reader` alive: the session's leak
+    check then failed the worker's last test, an unrelated one."""
+    before = set(threading.enumerate())
+    door = Door(local_clone(world))
+    asked = door.post
+    monkeypatch.setattr(door, "post", lambda path, body, mcp=False: (
+        b"500 {}" if path == SHUTDOWN_PATH else asked(path, body, mcp)))
+    with pytest.raises(AssertionError):
+        door.stop()
+    assert threads_started_since(before) == [], "a door whose shutdown was refused left its engine's threads alive"
 
 
 def fresh(doors: Callable[[Path], Door], clone: Path, batch: list[tuple[str, dict]]) -> list[bytes]:
