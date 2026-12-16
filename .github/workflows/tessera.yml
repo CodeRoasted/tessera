@@ -1,8 +1,11 @@
-# Tessera's own gate: the CI entry point at this commit (`uses: ./`), the release train's version gate,
-# then the two linters, ruff and shellcheck, on every pull request and on every push to the default branch.
+# Tessera's own gate: the CI entry point at this commit (`uses: ./`), the release train's version gate, the guard
+# against a private registry's id in a pull request's own words, then the two linters, ruff and shellcheck, on every
+# pull request and on every push to the default branch. A pull request is judged again when its title or body is
+# edited (`edited`), so the guard reads the words it will merge with; the other three types are the default ones.
 name: tessera
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
 permissions:
@@ -32,6 +35,14 @@ jobs:
         if: ${{ !cancelled() && (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'pull_request' && github.base_ref == github.event.repository.default_branch) }}
         shell: bash
         run: python3 ci/release_version.py
+      # AC-422's guard, over what the files of a commit do not hold: a pull request's title, body, head branch and
+      # the message of each commit it brings may not hold a private registry's id, which the public history would
+      # keep. tests/system/test_cut.py judges the files with the same token, read from the same script. The
+      # full-history checkout above holds both ends of `base..head`.
+      - name: private ids
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        shell: bash
+        run: python3 ci/private_ids.py
       # The one linter (its rules in pyproject.toml) at the version and hash .github/test-requirements.txt pins, over
       # src/, tests/, tools/ and ci/: any finding fails the job. It runs whatever the check above found, so a red run
       # names both.
