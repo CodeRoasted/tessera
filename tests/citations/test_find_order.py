@@ -457,7 +457,7 @@ def test_ac503_the_budget_counts_the_bytes_each_pattern_would_read_times_its_siz
 
 
 @pytest.mark.slow
-def test_ac503_a_query_over_its_budget_is_refused_in_under_50_ms():
+def test_ac580_a_query_over_its_budget_is_refused_in_under_50_ms():
     """The refusal's own work, read on the CPU clock of the thread that refuses: the time it waits for a CPU is the
     machine's load, never the refusal's. Measured on the 8-CPU desk (2026-12-16, 300 refusals each): on the elapsed
     clock, 1.46 ms at the median alone, and with 64 busy processes 26.7 ms at the median and 29 over 50 ms (the longest
