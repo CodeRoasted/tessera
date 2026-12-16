@@ -118,7 +118,7 @@ def test_ac292_the_mcp_door_refuses_the_removed_list(world):
     ("Widget", "brief an address, or declare a [global] table in .tessera/registries.toml"),
     ("Ledger", "tessr explain Ledger"),
 ])
-def test_ac292_with_no_global_registry_a_name_is_refused(world, term, next_action):
+def test_ac81_ac292_with_no_global_registry_a_name_is_refused(world, term, next_action):
     """AC-292 and AC-419: with no global registry, a name is refused `E-BRIEF-TERM`; its `next:` declares a `[global]`
     table, unless the word is one `tessr explain` defines (`Ledger`, a shipped word), which it hands over to."""
     repo = names_repo(world)
