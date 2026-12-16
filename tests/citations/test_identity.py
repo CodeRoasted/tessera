@@ -639,8 +639,9 @@ def _post(world, repo: Path, path: str, body: dict, env: dict[str, str]) -> dict
 
 
 def _records_honest(repo: Path) -> list[str]:
-    """Every `node-facts` and `citations` record whose key holds a git blob id, recomputed from `git cat-file blob`:
-    the keys whose value differs."""
+    """Every `node-facts` and `citations` record whose key holds a git blob id the store holds, recomputed from `git
+    cat-file blob`: the keys whose value differs. A working-tree file's `citations` record is keyed by the blob id git
+    would give the bytes it would commit, which the store holds only once they are committed or staged."""
     from tessr.citations.check import load_desired
     from tessr.citations.citations import _scan_record, padded_pattern, token_pattern
     from tessr.citations.identity import node_facts
@@ -664,7 +665,7 @@ def _records_honest(repo: Path) -> list[str]:
             wrong.append(f"node-facts {key['blob']} {key['entry']}: {record['value']['nodes']} != {expected}")
     for record in records(repo, "citations"):
         key = record["key"]
-        if key["object"].startswith("sha256:"):
+        if run_bounded(["git", "cat-file", "-e", key["object"]], cwd=repo, capture_output=True).returncode != 0:
             continue
         data = run_bounded(["git", "cat-file", "blob", key["object"]], cwd=repo, capture_output=True,
                            check=True).stdout
