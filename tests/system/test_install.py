@@ -1823,6 +1823,47 @@ def test_ac588_a_development_release_installs_by_its_exact_pin_with_no_pre_relea
     assert re.fullmatch(r"tessr 0\.1\.0\.dev1, build [0-9a-f]{12}\n", printed), printed
 
 
+PYPI_README = "docs/pypi/README.md"
+"""The long description PyPI shows for tessr (`[project] readme`): PyPI resolves no link relative to the repository
+and shows the page of every release, so each link is absolute, to Tessera's repository, and it holds no image."""
+REPOSITORY_URL = "https://github.com/CodeRoasted/tessera"
+LINK_TARGETS = re.compile(r"\]\(\s*<?([^)\s>]*)|^\s{0,3}\[[^\]]+\]:\s*<?(\S*?)>?(?:\s|$)|<([a-z][a-z0-9+.-]*:[^>\s]*)>|"
+                          r"\b(?:href|src)\s*=\s*[\"']?([^\"'\s>]*)", re.IGNORECASE | re.MULTILINE)
+"""Every link target Markdown or HTML can write: an inline link or image, a reference definition, an autolink, an
+`href` or `src` attribute."""
+IMAGES = re.compile(r"!\[|<img\b|<picture\b|<svg\b", re.IGNORECASE)
+
+
+def link_targets(text: str) -> list[str]:
+    return [next(group for group in found.groups() if group is not None) for found in LINK_TARGETS.finditer(text)]
+
+
+def test_link_targets_reads_every_form_of_link():
+    """The reader `test_the_pypi_readme_links_only_to_the_repository_and_holds_no_image` relies on, on each form it
+    must refuse."""
+    text = ("[a](docs/a.md) [b]( <https://x.example/b> )\n[c]: ../c.md\n  [d]: <https://x.example/d> \"t\"\n"
+            "<https://x.example/e> <a href=\"f.md\">f</a> <img src='g.png'>\n")
+    assert link_targets(text) == ["docs/a.md", "https://x.example/b", "../c.md", "https://x.example/d",
+                                  "https://x.example/e", "f.md", "g.png"], link_targets(text)
+    assert all(IMAGES.search(image) for image in ("![x](y.png)", "<img src=y>", "<picture>", "<svg>"))
+
+
+@pytest.mark.reads_repository
+def test_the_pypi_readme_links_only_to_the_repository_and_holds_no_image():
+    """`[project] readme` is `docs/pypi/README.md`, and that file's every link is absolute, at Tessera's repository,
+    and it shows no image: PyPI resolves a relative link against nothing and serves no file of the repository."""
+    project = tomllib.loads((REPO / "pyproject.toml").read_text("utf-8"))["project"]
+    assert project["readme"] == PYPI_README, project["readme"]
+    text = (REPO / PYPI_README).read_text("utf-8")
+    targets = link_targets(text)
+    assert targets, f"{PYPI_README} links nothing; it links the full README, the user guide and LICENSE"
+    outside = [target for target in targets
+               if not (target == REPOSITORY_URL or target.startswith(f"{REPOSITORY_URL}/"))]
+    assert not outside, f"{PYPI_README} links outside {REPOSITORY_URL}/ (a relative link breaks on PyPI): {outside}"
+    images = [found.group(0) for found in IMAGES.finditer(text)]
+    assert not images, f"{PYPI_README} shows an image, which PyPI cannot serve: {images}"
+
+
 # -- CONTRIBUTING.md: the tests workflow fails, never skips, a test whose tool it installs --------------------------------
 
 WORKFLOW = REPO / ".github/workflows/tests.yml"
