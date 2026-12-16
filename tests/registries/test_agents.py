@@ -449,3 +449,34 @@ def test_the_lookup_skill_and_the_doors_brief_ask_for_the_short_brief_first():
                   "cites, each with its path and lines. Ask for it first, then read the lines"
     assert first_asked in brief["description"], brief["description"]
     assert first_asked in INSTRUCTIONS, INSTRUCTIONS
+
+
+# -- AC-291: the plugin's files, committed as this build writes them, its version without the local segment ---------
+
+@pytest.mark.reads_repository
+def test_ac291_the_committed_plugin_files_are_what_setup_agents_writes_at_the_commit_under_test():
+    """Each file `tessr setup agents` writes under `.claude/plugins/tessera/` is committed at HEAD byte for byte as
+    this build writes it: a manifest left behind by a version bump is red here, not after a release."""
+    from support.world import REPO, run_bounded
+    from tessr.registries.agents import PLUGIN_DIR, PLUGIN_HOOKS, PLUGIN_HOOKS_PATH, PLUGIN_MANIFEST_PATH, \
+        PLUGIN_SKILL, PLUGIN_SKILL_PATH, plugin_manifest
+    written = {PLUGIN_MANIFEST_PATH: plugin_manifest(), PLUGIN_SKILL_PATH: PLUGIN_SKILL, PLUGIN_HOOKS_PATH: PLUGIN_HOOKS}
+    assert all(path.startswith(f"{PLUGIN_DIR}/") for path in written), sorted(written)
+    for path, text in written.items():
+        shown = run_bounded(["git", "show", f"HEAD:{path}"], cwd=REPO, capture_output=True)
+        assert shown.returncode == 0, f"HEAD holds no {path}: {shown.stderr.decode('utf-8', 'replace')}"
+        assert shown.stdout == text.encode("utf-8"), \
+            f"{path} at HEAD is not what tessr setup agents writes; run it and commit:\n" \
+            f"committed {shown.stdout.decode('utf-8', 'replace')!r}\nwritten   {text!r}"
+
+
+@pytest.mark.parametrize("stated", ["0.1.0.dev1+unreleased", "0.1.0.dev1+desk.2"])
+def test_ac291_the_manifest_states_the_version_without_its_local_segment(monkeypatch, stated):
+    """A build stating `V+…` writes the manifest a build stating `V` writes, whose `version` is `V`."""
+    from tessr.registries import agents
+    monkeypatch.setattr(agents, "product_version", lambda: "0.1.0.dev1")
+    released = agents.plugin_manifest()
+    monkeypatch.setattr(agents, "product_version", lambda: stated)
+    local = agents.plugin_manifest()
+    assert json.loads(released)["version"] == "0.1.0.dev1", released
+    assert local == released, f"stating {stated}:\n{local}\nstating 0.1.0.dev1:\n{released}"
