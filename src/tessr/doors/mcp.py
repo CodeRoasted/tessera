@@ -63,6 +63,11 @@ REFUSED = -32000
 UNSUPPORTED_VERSION = -32022
 TESSERA_REFUSAL = -31000
 ENDING = ("E-MCP-CLOSED", "E-MCP-CLIENT")
+REFUSED_ENDS = ("initialize", "tools/list", "tools/call")
+"""The requests after whose answer a refused start exits 1 (ADR-12.2): a host that got no discovery falls back to
+`initialize`, so the door keeps reading after `server/discover` and `ping`."""
+LAUNCH_REFUSED = "the launch refused"
+ADMISSION_REFUSED = "the admission refused"
 EXIT_SERVED = 0
 EXIT_REFUSED = 1
 CLIENT_NAME = re.compile(r"[A-Za-z0-9._-]{1,64}")
@@ -396,6 +401,23 @@ def _codes(error: Any) -> set[str]:
     return {item["code"] for item in (error if isinstance(error, list) else [error])}
 
 
+def refused_start(error: Any) -> str:
+    """The message of a refused start's JSON-RPC error (ADR-12.2): `tessr: error[<CODE>] next: <next> (<message>)` of
+    its first diagnostic, the code and the `next:` line first, since a host shows that message cut near 200
+    characters. Every other message keeps the one rendered shape (`rendered`)."""
+    first = (error if isinstance(error, list) else [error])[0]
+    return f"tessr: error[{first['code']}] next: {first['next']} ({first['message']})"
+
+
+class Refusal(NamedTuple):
+    """A refused start (ADR-12.2): the engine's error object, whole; whether it is a failure rather than a refusal by
+    Tessera's rules (`Refused.failed`); and the cause the log's `exit` line names."""
+
+    error: Any
+    failed: bool
+    cause: str
+
+
 def launch_name(client: str | None) -> str:
     """The client name the door admits on: its launch argument, the rule of `mcp.clients` (UGD-6 S1), checked
     before the door reads its input."""
@@ -452,19 +474,25 @@ def _rate_refusal(limit: int, counted: int, wait_s: int) -> TesseraError:
 class Server:
     def __init__(self, stdin: BinaryIO, stdout: BinaryIO, cwd: Path, name: str, call_log: int | None = None,
                  clock: Callable[[], int] = time.monotonic_ns, log: DoorLog | None = None,
-                 found: Located | Below | None = None):
+                 found: Located | Below | None = None, refusal: Refusal | None = None):
         """`name` is the launch name (`launch_name`); `clientInfo` is never read for admission, in either era: it is
         only written to the door's log. `call_log` is the open descriptor of the call log (`open_call_log`), None
         when it is off. `clock` is the monotonic clock, in nanoseconds, that the call log and the rate limit read.
         `log` is the door's log (`DoorLog`); without one, the door writes no log file and its errors still go to
-        standard error."""
+        standard error. `refusal`: the launch's own, a door that starts refused (ADR-12.2), whose folder is then not
+        searched."""
         self.stdin, self.stdout, self.cwd, self.name, self.call_log = stdin, stdout, cwd, name, call_log
+        # The verdict of a refused start, held for the process (ADR-12.2): set by the launch, or by the session's
+        # first admission when it is refused, at `initialize` or at the first `server/discover`. While it is set,
+        # every request is answered its error and no engine request is sent.
+        self.refusal = refusal
+        self.discovered = False
         # What the door's folder holds, searched once at its start (ADR-37.2.2): the clone every admission reads, and
         # the instructions, which name it when it lies below the folder.
         # `found`, what the launch already searched (`main`, which names a knowledge folder with `--kb`,
         # ADR-30.2.7).
-        self.found = found if found is not None else survey(cwd)
-        self.instructions = instructions(self.found)
+        self.found = found if found is not None or refusal is not None else survey(cwd)
+        self.instructions = "" if self.found is None else instructions(self.found)
         self.clock = clock
         self.log = log if log is not None else DoorLog(MCP_DOOR, None, None, None, False)
         self.session = uuid.uuid4().hex if call_log is not None else None
@@ -537,14 +565,19 @@ class Server:
             return owed
 
     def run(self) -> int:
-        """Serve until the host closes the input (exit 0), a handshake admission is refused (exit 1), or the engine
-        closes the door on this session (exit 0, after answering the request); `cause` then names why, for the log's
-        `exit` line. A message the door cannot read is answered and logged as an error (UGD-6)."""
+        """Serve until the host closes the input (exit 0), or the engine closes the door on this session (exit 0, after
+        answering the request); a refused start (ADR-12.2) exits 1 once it has answered an `initialize`, a
+        `tools/list` or a `tools/call`, or when the input ends. `cause` then names why, for the log's `exit` line. A
+        message the door cannot read is answered and logged as an error (UGD-6)."""
         inbox: queue.Queue = queue.Queue()
         threading.Thread(target=self._read, args=(inbox,), daemon=True).start()
+        if self.refusal is not None:
+            self.cause = self.refusal.cause
         while True:
             message = inbox.get()
             if message is _EOF:
+                if self.refusal is not None:
+                    return EXIT_REFUSED
                 self.cause = "the input ended"
                 return EXIT_SERVED
             if isinstance(message, Exception):
@@ -562,7 +595,6 @@ class Server:
             began = time.monotonic()
             self.outcome = OUTCOME_OK
             self.failed = False
-            refused = False
             try:
                 result, ending = self._answer(method, params)
                 reply: dict[str, Any] = {"id": ident, "result": result}
@@ -572,12 +604,11 @@ class Server:
                     error["data"] = exc.data
                 reply, ending = {"id": ident, "error": error}, exc.ending
                 self.outcome = _protocol_outcome(exc)
-                refused = method == "initialize" and exc.code == REFUSED
             size = self.send(reply) if self._answered(ident) else None
             self._log(taken, method, params, size)
             self._logged(method, params, size, time.monotonic() - began)
-            if refused:
-                self.cause = "the admission refused"
+            if self.refusal is not None and method in REFUSED_ENDS:
+                self.cause = self.refusal.cause
                 return EXIT_REFUSED
             if ending:
                 self.cause = "the door closed" if "E-MCP-CLOSED" in self.outcome.split(",") else "the client removed"
@@ -641,6 +672,9 @@ class Server:
         """The era rules of UGD-6: a request carrying a per-request version is modern, `initialize` is legacy,
         and the first request served fixes the era of the process; an unversioned `ping` is answered before and
         after `initialize` and fixes nothing (reading 2)."""
+        if self.refusal is not None:
+            self.failed = self.refusal.failed
+            raise _refused(self.refusal)
         meta = params.get("_meta") if isinstance(params, dict) else None
         if isinstance(meta, dict) and VERSION_KEY in meta:
             if self.era == LEGACY:
@@ -672,12 +706,25 @@ class Server:
             return self._call(params)
         raise ProtocolError(METHOD_NOT_FOUND, f"tessr system mcp does not serve {method}")
 
+    def _start_refused(self, exc: Refused) -> ProtocolError:
+        """The session's first admission refused: the verdict held for the process, and the error that answers it."""
+        self.refusal = Refusal(exc.error, exc.failed, ADMISSION_REFUSED)
+        self.failed = exc.failed
+        return _refused(self.refusal)
+
     def _modern(self, method: Any, params: dict[str, Any]) -> tuple[dict[str, Any], bool]:
-        """A current-revision request: `server/discover` is never gated; `tools/list` and `tools/call` are gated by
-        the engine, each by its own admission (reading 3), every result marked complete and stamped with the
-        server's identity; `tools/list` also carries its cache fields, constant for a build (reading 6)."""
+        """A current-revision request: the session's first `server/discover` is gated by the engine's admission, as a
+        handshake's `initialize` is, and a refusal there refuses the start (ADR-12.2); `tools/list` and `tools/call`
+        are gated by the engine, each by its own admission (reading 3), every result marked complete and stamped
+        with the server's identity; `tools/list` also carries its cache fields, constant for a build (reading 6)."""
         stamp = {"resultType": "complete", "_meta": {SERVER_KEY: server_info()}}
         if method == "server/discover":
+            if not self.discovered:
+                try:
+                    self._admit(CURRENT_REVISION, meta_of(params).get(CLIENT_INFO_KEY))
+                except Refused as exc:
+                    raise self._start_refused(exc) from None
+                self.discovered = True
             return {**stamp, "supportedVersions": list(SUPPORTED_VERSIONS), "capabilities": {"tools": {}},
                     "instructions": self.instructions}, False
         if method == "tools/list":
@@ -700,8 +747,7 @@ class Server:
         try:
             self.admission = self._admit(version, params.get("clientInfo") if isinstance(params, dict) else None)
         except Refused as exc:
-            self.failed = exc.failed
-            raise ProtocolError(REFUSED, str(exc), {"error": exc.error}) from None
+            raise self._start_refused(exc) from None
         self.era = LEGACY
         return {"protocolVersion": version, "capabilities": {"tools": {"listChanged": False}},
                 "serverInfo": server_info(), "instructions": self.instructions}
@@ -743,6 +789,12 @@ class Server:
             self.failed = exc.failed
             return _error_result(exc.error, name), exc.ending
         return {"content": [{"type": "text", "text": canonical_json(payload).decode("utf-8")}]}, False
+
+
+def _refused(refusal: Refusal) -> ProtocolError:
+    """The error a refused start answers every request with (ADR-12.2): `-32000`, its message `refused_start`, its
+    `data.error` the engine's error object, whole."""
+    return ProtocolError(REFUSED, refused_start(refusal.error), {"error": refusal.error})
 
 
 def _failure(status: int) -> bool:
@@ -811,8 +863,10 @@ def main(client: str | None, kb: str | None = None) -> int:
     """Serve the door (UGD-6), over the knowledge folder `kb` names, wherever it starts, inside a clone too; else over
     the clone its folder reads or, outside a clone, over the knowledge folder found there (ADR-30.2.7): its log opened
     first, so that a refused launch is logged too; on a terminal, its three lines on standard error before it reads
-    anything. An interrupt ends it with status 130 and no traceback; an
-    exception it did not expect is logged with its traceback, also on standard error, and ends it with status 1."""
+    anything. A refused launch is logged, on standard error too; on a terminal it then exits 1 at once, and on a pipe
+    the door reads its input and answers every request with the refusal (ADR-12.2). An interrupt ends it with status
+    130 and no traceback; an exception it did not expect is logged with its traceback, also on standard error, and
+    ends it with status 1."""
     interrupt = doorlog.Interrupt()
     log: DoorLog | None = None
     try:
@@ -820,18 +874,22 @@ def main(client: str | None, kb: str | None = None) -> int:
         log, clone = DoorLog.opened(MCP_DOOR, Path.cwd(), terminal)
         if clone is not None:
             log.start(f"clone {clone.as_posix()}")
+        name, found, call_log, refusal = client or "", None, None, None
         try:
             name = launch_name(client)
             found = survey(Path.cwd(), kb)
             call_log = open_call_log(dict(os.environ))
         except TesseraError as exc:
             log.event(f"error {exc}", error=True)
-            log.exited(exc.exit_code, "the launch refused")
-            return exc.exit_code
+            if terminal:
+                log.exited(exc.exit_code, LAUNCH_REFUSED)
+                return exc.exit_code
+            refusal = Refusal(exc.to_json(), False, LAUNCH_REFUSED)
         if terminal:
             log.notice(NOTICE)
         build_digest()  # the door's build, taken before its first message (a stale client)
-        server = Server(sys.stdin.buffer.raw, sys.stdout.buffer, Path.cwd(), name, call_log, log=log, found=found)
+        server = Server(sys.stdin.buffer.raw, sys.stdout.buffer, Path.cwd(), name, call_log, log=log, found=found,
+                        refusal=refusal)
         try:
             status = interrupt.serve(log, server.run)
         finally:
