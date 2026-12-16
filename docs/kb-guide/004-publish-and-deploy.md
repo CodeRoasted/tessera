@@ -1,0 +1,55 @@
+# KBG-4 — Publish and deploy
+
+Tessera serves nothing and authenticates no one: each team publishes its signed Knowledge base file to its own storage,
+under that storage's access control, and each agent's deployment downloads the files it may read into its knowledge
+folder before the agent starts. Two templates do both, in `docs/kb-guide/templates/` of Tessera's source repository.
+Copy them as they are and fill in only what each marks `Fill in`.
+
+## 1. Publish from CI
+
+`kb-publish.yml` is a GitHub Actions workflow: copy it to `.github/workflows/` of the repository to publish. On each
+push to `main`, its job:
+
+1. checks out the whole history: the export refuses a shallow clone, `E-CHECK-SHALLOW`;
+2. installs the `tessr` release `TESSR_VERSION` names;
+3. fetches the ledgers, `tessr system fetch`;
+4. exports the view `KB_VIEW` names at the commit checked out, `tessr kb export`, which refuses a commit `tessr check`
+   refuses, `E-KB-CHECK` (KBG-1, section 6);
+5. signs the manifest the export writes beside the file, `ssh-keygen -Y sign -n tessera-kb`, with the key the secret
+   `TESSERA_KB_SIGNING_KEY` holds;
+6. uploads `<view>.kb.zip` and `<view>.kb.manifest.json.sig`: the step you fill in for your storage, with its own
+   credentials.
+
+A step that fails ends the job, so a refused export signs and uploads nothing. Fill in `TESSR_VERSION`, `KB_VIEW`
+and the upload step; until then each refuses, naming what to fill in.
+
+Make the key once, with no passphrase, and store the private half as the repository's secret:
+
+```sh
+ssh-keygen -t ed25519 -N "" -C platform-ci -f kb-signing-key
+```
+
+Each deployment's `trust.toml` pins the public half, `kb-signing-key.pub` (KBG-2, section 1).
+
+## 2. Deploy an agent
+
+`kb-deploy.sh` is the start of an agent's deployment, run by `sh` in its container or on its host, its arguments the
+agent's prompt and any further option of `claude -p`:
+
+```sh
+KB_TRUST=/etc/tessera/trust.toml sh kb-deploy.sh "What do our decisions say about caching?"
+```
+
+It installs the `tessr` release `TESSR_VERSION` names, replaces the knowledge folder (`KB_DIR`, `$HOME/tessera-kb`
+by default) with the files your `download` step copies there, places the trust file `KB_TRUST` names, prints `tessr
+status` to standard error, and starts `claude -p` with Tessera's MCP server serving the folder, `tessr system mcp --kb
+<folder>`, and `TESSR_KB_DIR` naming it, so any `tessr` the agent runs, and the plugin's hook, read the same folder.
+It needs Python 3.12 or later as `python3`, and Claude Code as `claude` with its credentials.
+
+The trust file is the deployment's own, never one downloaded with the files: whoever can write the storage would then
+choose the keys. A file in the storage named `trust.toml` is replaced by it. Fill in `TESSR_VERSION` and the
+`download` step, with your storage's own credentials, which Tessera never reads.
+
+Nothing refreshes the folder while the agent runs: the next start downloads the newer files, and the engine imports
+them when it starts (KBG-3, section 1). A file the engine leaves out is named in `tessr status` and in every answer's
+`knowledge_base.refused`; the others are served.
