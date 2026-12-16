@@ -14340,8 +14340,7 @@ stated time of the wall clock, each write of a record the index did not hold:
 
 ## AC-588 — A release publishes the version its tagged commit states, every other commit states a local version, and the cloud plugin pins the last release
 
-Tessera is released to PyPI as `tessr` by a release train whose one source of the version is the tree
-(ADR-32.2.6).
+Tessera is released to PyPI as `tessr` by a release train whose one source of the version is the tree.
 - **One source.** `pyproject.toml` states `[project] version` as a static string and declares no `dynamic` version;
   a wheel built from `git archive` of a commit, a tree with no `.git`, states the same version as one built from its
   clone, and `tessr --version` prints that version for each.
