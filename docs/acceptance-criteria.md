@@ -13505,12 +13505,15 @@ bound and granted on the remote's Ledgers. Its documents without token-set recor
 DOC-1 and the ledger, and show me the brief of a commit" is sent to `tessr system hint --json` and to `tessr system
 hint --hook claude-code`. Its whole answer is `DOC-1`, class `address`; `LEX-1`, class `name`; `DOC-2`, class
 `title`.
-- **Ledgers never fetched.** In a fresh clone of the fixture, before any fetch of its ledgers, the answer is
+- **Ledgers never fetched.** In a fresh clone of the fixture, while no fetch of its ledgers has succeeded, none
+  run yet or the one run failed, the answer is
   `"partial": true`, `"partial_reason": "unfetched"`, `"missing": ["address", "name", "title", "near",
   "unresolved"]`, with no item. The note is the fixed header, then the one line `- partial: this clone has never
   fetched its ledgers, so no address is read here: tessr system fetch`; the notice reads `tessr: partial, ledgers
   never fetched`. After `tessr system fetch`, once the background build is complete, the same prompt gets the whole
-  answer.
+  answer. (Amended on 2026-12-16; decided, not built) Through the MCP door, whose first admission starts the fetch
+  and whose reads wait for a fetch in flight, this state is reached with a remote whose fetch fails: its `hint` then
+  answers as above.
 - **Still reading.** With the ledgers fetched and the title table not yet built, the answer is `"partial": true`,
   `"partial_reason": "reading"`, `"missing": ["title", "near", "unresolved"]`, its items `DOC-1` and `LEX-1`; the
   note's last line is `- partial: tessr is still reading this tree's documents, so matches by name or title may be
