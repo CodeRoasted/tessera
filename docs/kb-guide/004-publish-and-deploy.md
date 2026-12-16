@@ -1,4 +1,4 @@
-# KBG-draft-18c976-1 — Publish and deploy
+# KBG-4 — Publish and deploy
 
 Tessera serves nothing and authenticates no one: each team publishes its signed Knowledge base file to its own storage,
 under that storage's access control, and each agent's deployment downloads the files it may read into its knowledge
