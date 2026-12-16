@@ -190,7 +190,8 @@ stopped for editing a section nobody cites.
     lines the tree holds, and the landing step breaks, the line that step needs: `confirm` when the Address is kept,
     `section` when the branch followed it to another Address, its titles and `<body>` those of the landing step's
     break. Each line restates a proof the branch already holds, an exact step of its history or one of its lines,
-    so that the proof survives the fold; it is never a guess.
+    so that the proof survives the fold; it is never a guess. The validation of a draft runs `sync` on its branch,
+    so a validated branch carries these lines as it carries its `relink` lines.
   - `tessr fix confirm` on a branch appends, after its own lines, the lines `sync` would write for the Addresses it
     confirms: a confirmation made once covers the branch and its landing.
   - On a branch, `check --tree staged` and the hook print a notice for each such Citation, `next: tessr sync`, and

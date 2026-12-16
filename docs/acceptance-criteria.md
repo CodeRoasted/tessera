@@ -932,6 +932,10 @@ commit and edits its body in the next:
   follow it until tessr sync writes its confirm line` then `  next: tessr sync`; the commit `git merge --no-ff` makes
   on `main` is refused `E-CITE-IDENTITY`; after `tessr sync` on the branch, which appends one `confirm` line whose
   `<body>` is the section's body on `main`, the notice is gone, and that merge commit and the squash each exit 0;
+- on a third branch, drafting, that renames the section in place, then edits its body to cite a Provisional id
+  `DEC-draft-<clone>-1` it minted, the validation of the draft (`tessr draft stop --digest`) grants the id, rewrites
+  it in that body and appends the one `confirm` line whose `<body>` is the section's body on `main`; the commit
+  `git merge --no-ff` makes of the validated branch on `main` then exits 0, with no `fix confirm` run anywhere;
 - a branch that renames no cited section, or edits one without renaming it, gets no notice and no line from `sync`;
   `sync --plan` prints the lines and writes none.
 
