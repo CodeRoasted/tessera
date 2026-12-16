@@ -750,8 +750,8 @@ class NameCitation:
 @dataclass
 class CitationTable:
     """Every citation of a judged tree's scope, sorted by path, line, column; the git line of each; each
-    citing file's blob id (or, for a working-tree file that differs from the index, `sha256:` of the bytes git
-    would commit);
+    citing file's blob id (for a working-tree file that may differ from the index, the id git would give the bytes it
+    would commit, `WorktreeTree.committed_blobs`, so a file the working tree holds as a commit does is one record);
     the paths the scope excluded; the zero-padded lookalikes, which are no citations; the links of
     its markdown files, sorted the same way, which a restriction keeps whole (`check`'s arm C5 selects its own);
     the declarations, each entry's own id where it declares it (UGD-8.2), the tokens the citations leave out;
@@ -989,8 +989,8 @@ def _declared_of(index, registry, data: bytes, entry_id: str, row) -> tuple[int,
 def _declaring_lines(git: Git, tree, index, documents: list[tuple[Any, str, str, Any]], objects: dict[str, str],
                      contents: dict[str, bytes]) -> Declared:
     """What each entry document, or heading row under a declared form, declares (`Declared`), by (path, entry id, its
-    row's first byte). A file of the tree's listing is answered by its `declarations` record, keyed by its object (a
-    blob id, or `sha256:` of the working-tree bytes `contents` holds), so an unchanged file is never read again; a
+    row's first byte). A file of the tree's listing is answered by its `declarations` record, keyed by its object (its
+    blob id, the one git would give the working-tree bytes `contents` holds), so an unchanged file is never read again; a
     miss reads the object's own bytes, every blob in one batch. A file outside the listing (an untracked candidate
     while `check --propose` judges the tree, which holds none of them) is read from the tree and keyed by nothing."""
 
@@ -1187,12 +1187,13 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
     if tree.kind == "worktree":
         fresh = _worktree_overrides(tree, set(objects))
         fresh.update(tree.read_many(unindexed))
+        committed = tree.committed_blobs(sorted(path for path, data in fresh.items() if data is not None))
         for path, data in fresh.items():
             if data is None:
                 del objects[path]
             else:
                 contents[path] = data
-                objects[path] = "sha256:" + hashlib.sha256(data).hexdigest()
+                objects[path] = committed[path]
     blobs = {path: oid for path, oid in objects.items() if not exclude(path)}
 
     def key(path: str) -> dict[str, Any]:

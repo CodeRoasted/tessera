@@ -1706,6 +1706,10 @@ class CitationJudge:
         self._locator_sets: dict[tuple[str, str, str], Locators] = {}
         self._beneath: dict[tuple[str, str], Tree] = {}
         self._declarations: dict[Tree, dict[str, Registry] | None] = {}
+        self._configured: dict[str, dict[str, Registry] | None] = {}
+        """The registries each commit this judgement reads a configuration at declares (`_registries_at`), kept for
+        the judgement: its introducing commits are read in one batch, and more of them than `registries_at`'s memo
+        holds evicted one another, each read and validated again one by one."""
         self._merged: dict[str, bool] = {}
         self._merging: tuple[str, ...] = ()
         """The `MERGE_HEAD` commits of the tree judged during a merge: a step of the judged tree is then the merge's
@@ -1987,8 +1991,9 @@ class CitationJudge:
             if _is_commit(attribution) and meeting not in origins:
                 origins[meeting] = self._origin(entry, introducing(attribution), merging)
         self._read_at_commits([origin.at for origin in origins.values() if origin.at is not None])
-        registries_at_many(self.git, sorted({introducing(introduced) for (_, introduced), origin in origins.items()
-                                             if origin.diff is not None}))
+        self._configured.update(registries_at_many(
+            self.git, sorted({introducing(introduced) for (_, introduced), origin in origins.items()
+                              if origin.diff is not None and introducing(introduced) not in self._configured})))
         return Report([self._verdict(citation, attribution, entry, origins.get((entry.entry_id, attribution)),
                                      moved) for citation, attribution, entry in attributed], [])
 
@@ -2079,7 +2084,7 @@ class CitationJudge:
         """The registry as `tree`'s own configuration declares it when that places its storage elsewhere (a relocation
         between `HEAD`, the index and the working tree); else `registry`."""
         if tree not in self._declarations:
-            self._declarations[tree] = (registries_at(self.git, tree.commit) if tree.kind == "commit"
+            self._declarations[tree] = (self._registries_at(tree.commit) if tree.kind == "commit"
                                         else declared_registries(self.git, tree.read_many([REGISTRIES_FILE])))
         declared = self._declarations[tree]
         found = declared.get(registry.key) if declared is not None else None
@@ -2241,7 +2246,7 @@ class CitationJudge:
         `owner`, at the same path (`origin.at`, read with every other by `_read_at_commits`), or the one path the raw
         diff (the commit against that point) proves it came from."""
         state = origin.state
-        declared = registries_at(self.git, origin.introduced)
+        declared = self._registries_at(origin.introduced)
         former = declared.get(owner.key) if declared is not None else None
         if former is not None and redeclared(former, owner):
             number = entry.registry.id_number(entry.entry_id)
@@ -2522,7 +2527,13 @@ class CitationJudge:
         tip = entry.timeline.tip
         if tip is not None and commit in self.history.positions(tip):
             return self.history.declared_at(tip, commit)
-        return registries_at(self.git, commit)
+        return self._registries_at(commit)
+
+    def _registries_at(self, commit: str) -> dict[str, Registry] | None:
+        """`registries_at(commit)`, kept for this judgement (`_configured`)."""
+        if commit not in self._configured:
+            self._configured.update(registries_at_many(self.git, [commit]))
+        return self._configured[commit]
 
     @staticmethod
     def _reader(registry: Registry, declared: dict[str, Registry] | None) -> Registry:
@@ -2589,7 +2600,7 @@ class CitationJudge:
         form `step` declares, where it is that side's form commit, the oldest commit of the side's first-parent chain
         from which every newer one declares that form. A branch that merged the default branch is never told that its
         own merge changed the form; a merge whose sides declare none of it changed the form itself."""
-        declared = self._reader(entry.registry, registries_at(self.git, step))
+        declared = self._reader(entry.registry, self._registries_at(step))
         tag = _form_tag(declared)
         for side in self.history.merged_parents(step):
             chain = self.history.first_parent(side)
