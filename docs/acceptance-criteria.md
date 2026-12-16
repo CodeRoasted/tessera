@@ -919,6 +919,26 @@ reverted with its commit, the break is `E-CITE-IDENTITY` again. With the working
 A `confirm` or `section` line whose `<body>` field is empty is `E-MOVES-LINE`: an empty body has a
 hash too.
 
+(Amended on 2026-12-16; decided, not built) **A branch writes the lines its landing needs.** On `main`, `DEC-2` cites
+`DEC-1.keep`, titled `Retention`. Branch `edit-then-rename` edits that section's body in one commit and renames it
+`Expiry` with another body edit in the next; branch `rename-then-edit` renames it in place, body unchanged, in one
+commit and edits its body in the next:
+- on `edit-then-rename`, `tessr fix confirm DEC-1.keep` appends two lines, the one its own walk needs and the one
+  whose `<body>` is the section's body on `main`, and prints both; after a third commit that edits the section's
+  body again, as a validation's rewrite of Provisional ids does, `check` exits 0 on the branch, on the commit
+  `git merge --no-ff` makes on `main` and on the commit `git merge --squash` makes there, with no other command;
+- on `rename-then-edit`, `check --tree staged` exits 0 and prints the notice `tessr: notice[move]: branch
+  rename-then-edit renames DEC-1.keep, which docs/decisions/DEC-002-queue.md:3 cites: a merge or a squash will not
+  follow it until tessr sync writes its confirm line` then `  next: tessr sync`; the commit `git merge --no-ff` makes
+  on `main` is refused `E-CITE-IDENTITY`; after `tessr sync` on the branch, which appends one `confirm` line whose
+  `<body>` is the section's body on `main`, the notice is gone, and that merge commit and the squash each exit 0;
+- on a third branch, drafting, that renames the section in place, then edits its body to cite a Provisional id
+  `DEC-draft-<clone>-1` it minted, the validation of the draft (`tessr draft stop --digest`) grants the id, rewrites
+  it in that body and appends the one `confirm` line whose `<body>` is the section's body on `main`; the commit
+  `git merge --no-ff` makes of the validated branch on `main` then exits 0, with no `fix confirm` run anywhere;
+- a branch that renames no cited section, or edits one without renaming it, gets no notice and no line from `sync`;
+  `sync --plan` prints the lines and writes none.
+
 ## AC-58 — Refusals of the new verbs
 
 `fix renumber --plan SPEC-2.4.1=SPEC-2.99` (absent) exits 1 with
@@ -12540,13 +12560,17 @@ with other bytes, so the package on disk is of build `B'`.
 
 - The next request of a client of build `B` that reaches that engine, a read or a `tessr mint`, receives no
   answer the engine computed: the engine refuses it `E-ENGINE-VERSION`, status 409, before it reads the request's
-  body, its `found` naming build `B'`; the client fails `E-CLIENT-STALE`, `expected` build `B`, `found` build `B'`, and
-  starts no engine; no Ledger ref of the clone or of its remote moved, and no file of the working tree changed.
+  body, its `found` naming build `B'`; the client fails `E-CLIENT-STALE`, `expected` the version and build `B`,
+  `found` the version and build `B'`, and starts no engine; no Ledger ref of the clone or of its remote moved, and no file of the working tree changed.
 - The engine then stops: within 10 s of that refusal no process holds the engine lock, and the engine's log's stop
   line names the client's build, the engine's and the package's, `B`, `B` and `B'`.
 - A language server session of build `B` whose open buffer was judged before the rewrite answers its next request
   `E-CLIENT-STALE` with `window/showMessage`, and exits with status 2; a session of build `B'` started after it is
-  served by an engine of build `B'`.
+  served by an engine of build `B'`. So it is when `B` is installed in a virtual environment and `B'`, stating another
+  version, is installed over it by `pip install --force-reinstall`: the message names `tessr <version>, build <digest>`
+  of each.
+- A session whose package states no version at its next request, as midway through a reinstall, shows
+  `E-CLIENT-STALE` once, `found` naming the package gone, and exits with status 2, writing no traceback.
 - A file of the package rewritten with its own bytes, or only touched, leaves the engine serving: its next request
   is answered 200, by an engine of the same pid.
 - The engine refuses so where the rewritten file is a module no request had imported before the rewrite, and
@@ -13716,7 +13740,8 @@ check and its refusal, and no longer that fields are read without one.
 
 ## AC-567 — An export is refused wherever a commit would be, reads a commit and never a clock, and stamps the commit's own date
 
-Decided, not built: the contract of the second floor's export and import.
+Built in part on 2026-12-13: `tessr system graph`'s `committed` and `verdict`, and `tessr kb export`; on 2026-12-15 the
+engine's answers over the file under two clocks; each clause marked (decided, not built) is not.
 
 On the view fixture, its last commit made with `GIT_COMMITTER_DATE="2026-03-01T10:00:00+05:30"`, `tessr system
 identity` run, and a policy `[views.all] include = ["*"]`:
@@ -13739,14 +13764,15 @@ identity` run, and a policy `[views.all] include = ["*"]`:
 - in a clone made by `git clone --depth 1`, and in one cut at the horizon its configuration declares, `tessr system
   graph --tree default --json` exits as `check` refuses, `E-CHECK-SHALLOW`, and answers no graph, and the export
   writes no file;
-- the printed record, in text and with `--json`, holds `committed` and `identity`, equal to the stamp's, and the
-  export writes beside the file `all.kb.manifest.json`, the bytes of its `manifest.json`;
+- (decided, not built) the printed record, in text and with `--json`, holds `committed` and `identity`, equal to the
+  stamp's, and the export writes beside the file `all.kb.manifest.json`, the bytes of its `manifest.json`;
 - over the file, every answer over the import holds `knowledge_base.committed` `"2026-03-01T04:30:00Z"`, and the
   engine started under each of the two clocks above answers `brief ADR-1` with equal bytes.
 
 ## AC-568 — A file names its repository by a declared URL and a fingerprint no copy shares, read the same from a shallow checkout
 
-Decided, not built: the contract of the second floor's export and import.
+Built in part on 2026-12-13: `tessr system identity`, the graph's `identity` and the view's `repository`; on 2026-12-15
+the fingerprint under `policy.draft = "all"`; each clause marked (decided, not built) is not.
 
 On the view fixture, its `origin` a bare repository:
 
@@ -13763,7 +13789,7 @@ On the view fixture, its `origin` a bare repository:
   bare `origin`), the way a template is used, and a copy pushed with its branches and tags alone, each print, after
   their own `tessr system identity`, a fingerprint other than `F`;
 - `F` is unchanged after `tessr ledger reset`, `tessr ledger purge` and the clear of every Ledger, each run on a copy of
-  the fixture; no other command of the suite writes `refs/tessera/identity`;
+  the fixture; (decided, not built) no other command of the suite writes `refs/tessera/identity`;
 - (amended on 2026-12-14) on a copy of the fixture whose Default branch sets `policy.draft =
   "all"`, `tessr system identity` run on a branch prints a fingerprint, exits 0, and `origin` holds it; the clone's
   Moves file is unchanged and no Ledger ref of `origin` moves; run again, it prints the same and pushes nothing;
@@ -13775,13 +13801,13 @@ On the view fixture, its `origin` a bare repository:
   `{"fingerprint": F, "repository": "https://example.org/acme/app"}`; without `repository`, `"repository": null`;
   each of `http://example.org/acme/app`, `https://user:token@example.org/acme/app`, `https://example.org/acme/app?x=1`,
   `https://example.org/acme/app#top` and `git@example.org:acme/app` is refused `E-KB-POLICY`, naming the view;
-- with the clone's `origin` URL set to a path holding `TOKEN-123`, no member of any file holds `TOKEN-123` or that
-  path.
+- (decided, not built) with the clone's `origin` URL set to a path holding `TOKEN-123`, no member of any file holds
+  `TOKEN-123` or that path.
 
 ## AC-569 — What a view withholds changes no byte of its file, and a residue of it refuses the export
 
-Built in part on 2026-12-14: `tessr kb export`, and the engine's import reads; each clause marked (decided, not built)
-is not.
+Built on 2026-12-14: `tessr kb export`, and the engine's import reads; on 2026-12-15, the residue gate's reading of a
+path, the last clause.
 
 On the view fixture, `ADR-1` also writing the word `vault`, in lower case, in a sentence; a committed file `NOTES.md`
 that the Citation scope holds and no Registry does, citing `ADR-1` twice; with `public.toml` (`ADR-2` and `Vault`
@@ -14064,7 +14090,10 @@ second in at least two of each question's three.
 
 ## AC-577 — The public repository's file holds no byte of the private repository that the public tree does not hold itself
 
-Decided, not built: the merge of the second floor.
+Built in part on 2026-12-16: the check, run by the suite on two repositories it builds, the second citing the first
+through a scope as Tessera's private repository cites the public one, their files merged as AC-576 merges Tessera's.
+Its run on Tessera's own two repositories is not built: the public one has no fingerprint to export under (AC-581),
+and its suite holds no clone of the private one.
 
 At a public commit `P`, the public file `public.kb.zip` exported under `[views.public] include = ["*"]`, and a private
 commit `Q`:
@@ -14234,8 +14263,8 @@ Over the knowledge folder of AC-581, holding `app.kb.zip` and `lib.kb.zip`:
 - every answer of a served row about a node of `lib` holds `coordinate` `lib`'s commit and `knowledge_base` naming
   the part `lib` with its commit and `committed`, `committed` equal to `git show -s --format=%cI <commit>` converted to
   UTC; an answer about no single part names each part it read, each with its commit and date;
-- `tessr status` lists each part with its file, scope, scope as exported, publisher, repository, fingerprint, commit,
-  date, view, `withholds` and export verdict, then each refused file with its code.
+- (decided, not built) `tessr status` lists each part with its file, scope, scope as exported, publisher, repository,
+  fingerprint, commit, date, view, `withholds` and export verdict, then each refused file with its code.
 
 
 ## AC-583 — A file is imported only when a key the knowledge folder's trust file pins verifies it, or the trust file marks it trusted, and the import tool adds one by hand under the same rule
@@ -14272,7 +14301,10 @@ On the merge fixture's files and keys, in a knowledge folder:
 
 ## AC-584 — The two workflow templates run as written: a team's CI exports, signs and publishes its file, and an agent's deployment downloads its files into its knowledge folder before it starts
 
-Decided, not built: the two workflow templates.
+Built on 2026-12-16: the two workflow templates, `docs/kb-guide/templates/kb-publish.yml` and `kb-deploy.sh`. The
+test runs the Publish job locally, step by step as a hosted runner runs it, its checkout and Python setup done as
+those actions do them, and the Deploy script in an environment with no `tessr` and an empty home, not in a container;
+there `claude` is a stand-in MCP host that calls `brief` first, so the model's own choice of the tool is not proved.
 
 The templates the knowledge base's User guide ships, copied as written, with only the steps each marks to fill in
 filled:
@@ -14354,12 +14386,13 @@ stated time of the wall clock, each write of a record the index did not hold:
   interim answer: the mint's client receives at least one interim answer while it waits, and the mint exits 0 once
   the validation has ended. Its id is a Provisional id: that clone's line `drafting` is committed, so its tree drafts
   until the validation's commit (AC-478), and `tessr draft stop` run again grants it;
-- (amended on 2026-12-14) a write under a key the index already holds is no progress. The
+- (amended on 2026-12-14 and 2026-12-16) a write under a key the index already holds is no progress. The
   fixture's remote holds one more commit, made before the clone, that moves `docs/dec/DEC-1.md` to
   `docs/dec/DEC-1-moved.md`, so that a check follows that entry through history and writes a `walks` record. That
-  clone, checked cold, has its engine stopped and a new one started over the warm index. Its next check rewrites its
-  `walks` record under the key that record already has. With a single stall of 40 s held at that first `walks`
-  rewrite, and at no other write, the check fails `E-ENGINE-LOST` at the bound with no interim answer received;
+  clone, checked cold, has its engine stopped, is given one commit that changes no file, and a new engine is started
+  over the warm index. Its next check walks from the tip the record holds to that commit and rewrites its `walks`
+  record under the key that record already has. With a single stall of 40 s held at that first `walks` rewrite, and
+  at no other write, the check fails `E-ENGINE-LOST` at the bound with no interim answer received;
 - the hold placed instead before the first record, a single stall of 40 s: the client of `tessr check` fails
   `E-ENGINE-LOST` at the bound, with no interim answer received;
 - the same clone checked a second time, nothing changed: no interim answer is sent;

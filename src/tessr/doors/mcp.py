@@ -43,6 +43,7 @@ from ..foundation.lock import exclusive
 from ..foundation.runtime import BINARY, is_terminal
 from ..foundation.wire import (BRIEF_LISTS, CLIENT_HEADER, DOOR_HEADER, FIND_KINDS, FIND_ORDERS, MCP_DOOR, build_digest,
                                canonical_json)
+from ..kb import kbfolder as folders
 from .client import Below, Client, Located, chosen, clone_header, survey
 from . import doorlog
 from .doorlog import DoorLog, bare, quoted
@@ -873,7 +874,8 @@ def main(client: str | None, kb: str | None = None) -> int:
         terminal = is_terminal(sys.stdin)
         log, clone = DoorLog.opened(MCP_DOOR, Path.cwd(), terminal)
         if clone is not None:
-            log.start(f"clone {clone.as_posix()}")
+            # The source that answers: the folder `--kb` names wins over the clone the log lives in (ADR-30.2.7).
+            log.start(f"knowledge folder {folders.resolved(Path.cwd() / kb)}" if kb else f"clone {clone.as_posix()}")
         name, found, call_log, refusal = client or "", None, None, None
         try:
             name = launch_name(client)

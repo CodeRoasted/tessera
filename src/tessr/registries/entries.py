@@ -512,7 +512,10 @@ def _tracks(git: Git, registry: Registry, rows: tuple[Row, ...], wanted: list[Ro
         walk_key = "\n".join(storage_paths)
         start = index.walk_start(walk_key, locators, slot)
         tracks = history.walk(git, tree.commit, storage_paths, locators, is_candidate, forms, start)
-        index.save_walk(walk_key, locators, slot, tree.commit, tracks)
+        if start is None or start[0] != tree.commit:
+            # A record whose tip is the judged commit already holds these tracks: the key holds no tip, so writing
+            # it again would only rewrite the same bytes.
+            index.save_walk(walk_key, locators, slot, tree.commit, tracks)
     staged = _index_step(git, tree, storage_paths) if tree.kind in ("index", "worktree") else None
     if isinstance(tree, WorktreeTree):
         need = any(tracks[declaration.repo_path(row.locator)].current is not None

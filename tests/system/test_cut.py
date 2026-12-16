@@ -2,7 +2,8 @@
 (ADR-33.2.10). On the commit under test, the cut exits 0 (in the public half, whose tree holds no declaration, the
 cut declares nothing private and is the tree itself), declares `scope = "tessera"` and no Measurements, Audits,
 Baselines, Design notes or Tasks registry, no `[scopes]` and no `[identity]`, keeps no path the declaration lists, no
-file of it holds a token of those registries' prefixes, with or without a scope, nor the row of an entry the
+file of it holds a token of a private registry's prefix (`ci/private_ids.py`, every one the private repository
+declares), with or without a scope, a code span's included, nor the row of an entry the
 declaration leaves out, no line of it opens with the label of a field the declaration leaves out, its configuration
 declares no such field, and no agent file lists those registries. It carries the declared guide in place of the one
 the commit holds, byte for byte, its depth a registry of its own: every path of a guide chapter written in any file of
@@ -16,11 +17,15 @@ field with its value and its table of the shape, rewrites the configuration, a d
 `cites` list of a kept registry's field, writes again the agent files `tessr setup agents` wrote, and refuses a
 public file that cites what it leaves out, holds a dropped registry's token or opens a line with a left-out field's
 label, naming the file and line; and a declared guide replaces the old, each link of an old chapter and each address of
-an old section written as the home COVERAGE.md gives it."""
+an old section written as the home COVERAGE.md gives it.
+The same token, read from the same script, is the `tessera` job's guard over what no file holds: a pull request whose
+title, body, head branch or commit message holds one is refused, naming where it stands, the branch read in any case
+and the rest in the case of an id, and one naming only public entries and ordinary words passes."""
 
 from __future__ import annotations
 
 import fnmatch
+import importlib.util
 import json
 import os
 import re
@@ -30,16 +35,22 @@ from pathlib import Path
 
 import pytest
 
-from support.world import REPO, SRC, clone_under_test, fetch_origin_ledgers, local_repo_with, run_bounded
+from support.world import (REPO, SRC, clone_under_test, fetch_origin_ledgers, local_repo_with, run_bounded,
+                           write_lf)
 
 pytestmark = pytest.mark.reads_repository
 
 CUT = REPO / "tools" / "cut.py"
-PRIVATE_PREFIXES = ("MEAS", "AUD", "BASE", "DNOTE", "TASK")
+PRIVATE_IDS = REPO / "ci" / "private_ids.py"
+_SPEC = importlib.util.spec_from_file_location("ci_private_ids", PRIVATE_IDS)
+private_ids = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(private_ids)
+PRIVATE_PREFIXES, TOKEN = private_ids.PRIVATE_PREFIXES, private_ids.TOKEN
+"""The private registries' prefixes and their token, one definition: the CI's pull request step reads the same."""
+
 AGENT_FILES = ["AGENTS.md", "llms.txt", ".claude/skills/tessera/SKILL.md"]
 """The files `tessr setup agents` writes that list the registries: the cut writes them again from its configuration."""
 TESSR = {**os.environ, "PYTHONPATH": str(REPO / "src")}
-TOKEN = re.compile(rf"(?<![A-Za-z0-9_-])(?:[a-z0-9][a-z0-9-]*::)?(?:{'|'.join(PRIVATE_PREFIXES)})-[0-9]")
 CHAPTER = re.compile(r"^[0-9]{3}-[^/]+[.]md$")
 NUMBERED = re.compile(r"^#{2,6}[ \t]+([0-9]+(?:[.][0-9]+)*)[.][ \t]")
 
@@ -319,3 +330,105 @@ def test_ac422_the_cut_refuses_a_public_file_that_names_the_private_half(world, 
     repo = small(world, "cut-refused", readme)
     run = cut(repo, tmp_path / "public", world.env)
     assert run.returncode == 1 and f"cut: {finding}" in run.stderr.splitlines(), (run.returncode, run.stderr)
+
+
+# -- The same guard over a pull request's own words, ci/private_ids.py: its title, body, head branch and commits ------
+
+def pull_request(world, tmp_path, *, title="A change", body="", branch="topic", messages=("A commit",)):
+    """A repository whose `topic` brings one commit per message onto `main`, and the event of a pull request of it;
+    the guard run on it, in it, as the `tessera` job runs it."""
+    repo = world.repo("pull-request")
+    world.git(repo, "checkout", "-q", "-b", "main")
+    write_lf(repo / "file.txt", "base\n")
+    base = world.commit_all(repo, "Base")
+    world.git(repo, "checkout", "-q", "-b", branch)
+    head = base
+    for number, message in enumerate(messages):
+        write_lf(repo / "file.txt", f"change {number}\n")
+        head = world.commit_all(repo, message)
+    event = tmp_path / "event.json"
+    write_lf(event, json.dumps({"pull_request": {"title": title, "body": body, "base": {"sha": base},
+                                                  "head": {"sha": head, "ref": branch}}}))
+    return run_bounded([sys.executable, "-I", str(PRIVATE_IDS)], cwd=repo, capture_output=True, encoding="utf-8",
+                       env={**world.env, "GITHUB_EVENT_PATH": str(event)}), head
+
+
+def held(prefix: str, number: str = "3") -> str:
+    """A private registry's id built at run time, so no line of this file holds one."""
+    return f"{prefix}-{number}"
+
+
+@pytest.mark.parametrize("prefix", PRIVATE_PREFIXES)
+def test_a_pull_request_whose_body_holds_a_private_id_is_refused_naming_its_line(world, tmp_path, prefix):
+    run, _ = pull_request(world, tmp_path, body=f"Why.\n\nAs measured in {held(prefix)}.\n")
+    assert run.returncode == 1, (run.returncode, run.stdout)
+    assert f"::error title=private id::pull request body, line 3: {held(prefix)}… is a private registry's id" \
+        in run.stdout, run.stdout
+
+
+def test_a_pull_request_whose_commit_message_holds_a_private_id_is_refused_naming_the_commit(world, tmp_path):
+    run, head = pull_request(world, tmp_path, messages=("Clean first", f"Second\n\nFrom {held('TASK', '318')}."))
+    assert run.returncode == 1, (run.returncode, run.stdout)
+    assert f"commit {head[:12]} message, line 3: {held('TASK', '3')}…" in run.stdout, run.stdout
+    assert run.stdout.count("::error ") == 1, run.stdout
+
+
+@pytest.mark.parametrize(("field", "words"), [
+    ("title", {"title": f"Fix {held('PADR', '2')}"}),
+    ("head branch", {"branch": f"fix/{held('AUD', '1')}"}),
+    ("body", {"body": f"An example, `{held('AUD', '003')}`, in a code span."}),
+    ("body", {"body": f"A scoped one, private::{held('PRUL', '9')}."}),
+], ids=["the title", "the head branch", "a padded id in a code span", "a scoped id"])
+def test_a_private_id_anywhere_in_the_pull_requests_words_is_refused(world, tmp_path, field, words):
+    run, _ = pull_request(world, tmp_path, **words)
+    assert run.returncode == 1 and f"pull request {field}, line 1: " in run.stdout, (run.returncode, run.stdout)
+
+
+@pytest.mark.parametrize("branch", [f"fix/{held(prefix.lower(), '110')}" for prefix in PRIVATE_PREFIXES] +
+                         [f"wording/{held('Task', '267')}b", held("base", "64")])
+def test_a_head_branch_naming_a_private_entry_in_any_case_is_refused(world, tmp_path, branch):
+    run, _ = pull_request(world, tmp_path, branch=branch)
+    assert run.returncode == 1 and "pull request head branch, line 1: " in run.stdout, (run.returncode, run.stdout)
+
+
+@pytest.mark.parametrize("branch", ["fix/task-list", "tasks/ac568-marks", "base-branch", "fix/mytask-3", "audit-3x",
+                                    "fix/pac_1", "measure-2"])
+def test_a_head_branch_with_a_private_prefix_as_a_word_and_no_digit_passes(world, tmp_path, branch):
+    run, _ = pull_request(world, tmp_path, branch=branch)
+    assert run.returncode == 0, (run.returncode, run.stdout)
+
+
+def test_the_title_body_and_commits_stay_case_sensitive(world, tmp_path):
+    run, _ = pull_request(world, tmp_path, title=f"A {held('task', '1')} list", body=f"A {held('base', '64')} key.",
+                          messages=(f"Read {held('meas', '2')} as a word",))
+    assert run.returncode == 0, (run.returncode, run.stdout)
+
+
+def test_a_pull_request_naming_public_entries_and_ordinary_words_passes(world, tmp_path):
+    body = ("Amends ADR-30.2 and AC-422; RUL-12, UG-3, UGD-7.1, EX-4, UC-2 and tessera::ADR-1 stand.\n"
+            "A base-64 key, a TASKS-1 list, BASELINE-2, MEASURE-3, PACK-4, AUDIT-5, PADRE-6, the DNOTES-7, "
+            "X-BASE-8, my_TASK-9 and a TASK- with no digit are ordinary words.\n")
+    run, _ = pull_request(world, tmp_path, title="ADR-30: one example", body=body,
+                          messages=("ADR-30: the example names ADR-003", "Merge AC-588's check"))
+    assert run.returncode == 0, (run.returncode, run.stdout)
+    assert run.stdout.strip() == ("private id: none in the title, the body, the head branch or the 2 commit messages; "
+                                  "passes"), run.stdout
+
+
+def test_a_pull_request_whose_commits_the_checkout_lacks_cannot_be_judged(world, tmp_path):
+    repo = world.repo("unjudged")
+    event = tmp_path / "event.json"
+    write_lf(event, json.dumps({"pull_request": {"title": "t", "body": None, "base": {"sha": "0" * 40},
+                                                  "head": {"sha": "1" * 40, "ref": "b"}}}))
+    run = run_bounded([sys.executable, "-I", str(PRIVATE_IDS)], cwd=repo, capture_output=True, encoding="utf-8",
+                      env={**world.env, "GITHUB_EVENT_PATH": str(event)})
+    assert run.returncode == 2 and "check out with fetch-depth: 0" in run.stdout, (run.returncode, run.stdout)
+
+
+def test_the_required_tessera_job_runs_the_guard_on_every_pull_request_event_an_edit_included():
+    workflow = (REPO / ".github/workflows/tessera.yml").read_text("utf-8")
+    trigger = re.search(r"^  pull_request:\n    types: \[([^\]]*)\]$", workflow, re.MULTILINE)
+    assert trigger and {"opened", "synchronize", "reopened", "edited"} <= {
+        kind.strip() for kind in trigger[1].split(",")}, "tessera.yml: a body edited after the commits is not judged"
+    step = re.search(r"^      - name: private ids\n(?:        .*\n)*?        run: (.*)$", workflow, re.MULTILINE)
+    assert step and step[1] == "python3 ci/private_ids.py", "the tessera job runs no ci/private_ids.py step"

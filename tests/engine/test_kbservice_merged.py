@@ -292,6 +292,26 @@ def test_ac581_inside_a_clone_an_explicit_kb_serves_its_folder_and_no_engine_of_
         fx.box.stop()
 
 
+def test_ac581_the_door_log_of_a_kb_session_in_a_clone_names_the_folder_as_its_source_never_the_clone(fx, tmp_path):
+    """The door's log lives in the clone it was started in; its `start` line names what answers: the folder `--kb`
+    names, then, for a door started there with no `--kb`, the clone."""
+    folder = fx.folder(tmp_path / "kb", ("app", "lib"))
+    clone = fx.view
+    log = clone / ".git/tessera/mcp.log"
+    before = log.read_bytes().count(b"\n") if log.exists() else 0
+    try:
+        kbimport.session(fx.box, clone, [], "--kb", str(folder))
+        kbimport.session(fx.box, clone, [])
+    finally:
+        kbimport.stop(fx.box, folder)
+        fx.box.stop()
+    starts = [line.split(": ", 1)[1] for line in log.read_text("utf-8").splitlines()[before:]
+              if ": start tessr " in line]
+    assert len(starts) == 2, starts
+    assert starts[0].endswith(f", knowledge folder {kbfolder.resolved(folder)}"), starts[0]
+    assert starts[1].endswith(f", clone {clone.as_posix()}"), starts[1]
+
+
 # -- AC-578: collisions, told apart by scope ------------------------------------------------------------------------
 
 
@@ -457,7 +477,7 @@ def test_ac574_a_citation_of_a_section_of_libs_node_is_among_that_nodes_citers_i
         (f"{SCOPE}::ADR-2", f"{LIB}::DEC-1.1-scope", "verified")], brief["across"]
 
 
-def test_ac574_coordinates_and_trees(fx, tmp_path):
+def test_ac574_ac582_coordinates_and_trees(fx, tmp_path):
     merged = Served(fx, tmp_path / "merged", ("app", "lib"))
     identity = merged.kinds()["knowledge_base"]["identity"]
     lib = merged.brief(f"{LIB}::DEC-1")
@@ -474,7 +494,7 @@ def test_ac574_coordinates_and_trees(fx, tmp_path):
     assert {row["scope"] for row in kinds["registries"]} == {LIB, SCOPE}, kinds["registries"]
 
 
-def test_ac574_each_part_states_its_commit_and_committed_date_and_no_other_part(fx, tmp_path):
+def test_ac567_ac574_ac582_each_part_states_its_commit_and_committed_date_and_no_other_part(fx, tmp_path):
     merged = Served(fx, tmp_path, ("app", "lib"))
     parts = merged.brief(f"{LIB}::DEC-1")["knowledge_base"]["parts"]
     shown = fx.box.git(fx.box.root / "lib-clone", "show", "-s", "--format=%cI", fx.commits["lib"])
@@ -483,7 +503,7 @@ def test_ac574_each_part_states_its_commit_and_committed_date_and_no_other_part(
         (LIB, fx.commits["lib"], utc)], parts
 
 
-def test_ac574_an_engine_started_under_two_clocks_a_year_apart_answers_the_same_bytes(fx, tmp_path, monkeypatch):
+def test_ac567_ac574_an_engine_started_under_two_clocks_a_year_apart_answers_the_same_bytes(fx, tmp_path, monkeypatch):
     folder = tmp_path / "kb"
     folder.mkdir()
     shutil.copy(_merged_file(fx, tmp_path / "made", ("app", "lib")), folder / "merged.kb.zip")

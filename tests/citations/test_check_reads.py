@@ -6,11 +6,16 @@ object in every such commit is read in one batch. A citing line's commit after a
 one listing of the commits since the boundary, never one `git merge-base` per commit or per Citation (AC-313, on a
 fixture whose effective identity baseline is the readable boundary, with the answers of asking `git merge-base`
 byte for byte); the git processes of a check do not grow with its `E-CITE-SECTION` findings; and removing repeated
-findings compares each with the kept findings of its own code, location and message only."""
+findings compares each with the kept findings of its own code, location and message only. A check validates each
+configuration its history holds a number of times that does not grow with the commits that introduced its citing
+lines, however few of them `registries_at` keeps; and a file whose bytes the working tree and a commit hold alike is
+scanned for citations once, its working-tree copy keyed by the blob id git would give it, so a fresh clone, whose
+every file `git diff-files` lists, is not scanned twice."""
 
 from __future__ import annotations
 
 import json
+import os
 import shutil
 from collections import Counter
 from pathlib import Path
@@ -495,3 +500,112 @@ def test_removing_repeated_findings_is_linear_and_keeps_the_dataclass_equality()
     assert checking._sorted([plain, suggested, plain, suggested]) == sorted([plain, suggested],
                                                                             key=checking.identity.sort_key), \
         "two findings that differ only in suggestions must both be kept once"
+
+
+CONFIGURATION_SHIM = '''import json
+import os
+
+from tessr.config import config
+
+config.DECLARED_CACHE_ENTRIES = int(os.environ["TESSR_TEST_DECLARED_ENTRIES"])
+_log = os.environ["TESSR_TEST_VALIDATION_LOG"]
+_declared_registries = config.declared_registries
+
+
+def _logged(git, contents, ctx=None):
+    """Each configuration `registries_at_many` validates, one line per validation."""
+    with open(_log, "a", encoding="utf-8") as out:
+        out.write(json.dumps(sorted(contents)) + "\\n")
+    return _declared_registries(git, contents, ctx)
+
+
+config.declared_registries = _logged
+'''
+"""`registries_at` keeps the configurations of `TESSR_TEST_DECLARED_ENTRIES` commits, fewer than a judgement's
+introducing commits, and each configuration it validates is logged."""
+
+DECLARED_ENTRIES = 2
+
+
+def test_configuration_validations_do_not_grow_with_the_introducing_commits(world, tmp_path):
+    """`check --tree HEAD`, cold, on `merged_notes_repo` at 4 and at 16 notes, every citing line introduced by a commit
+    off `main`'s first-parent chain, all of them holding one configuration, with `registries_at` keeping
+    `DECLARED_ENTRIES` commits: the configurations validated are as many at both sizes. Validated once per commit, or
+    dropped by `registries_at` before the judgement read them and validated again, they grow with the notes."""
+    shim = tmp_path / "configuration-shim"
+    write_sitecustomize(shim, CONFIGURATION_SHIM)
+    log = tmp_path / "validations.log"
+    validated: dict[int, int] = {}
+    for count in MERGED_SIZES:
+        repo = merged_notes_repo(world, count)
+        world.tessr(repo, "system", "engine", "stop")
+        shutil.rmtree(repo / ".git/tessera/index", ignore_errors=True)
+        log.unlink(missing_ok=True)
+        env = {"PYTHONPATH": path_first(shim, str(SRC)), "TESSR_TEST_VALIDATION_LOG": str(log),
+               "TESSR_TEST_DECLARED_ENTRIES": str(DECLARED_ENTRIES)}
+        result = world.tessr(repo, "check", "--tree", "HEAD", "--json", env=env)
+        world.tessr(repo, "system", "engine", "stop")
+        codes = [error["code"] for error in json.loads(result.out)["errors"]]
+        assert result.code == 1 and codes == ["E-CITE-SECTION"], \
+            f"{count} notes: exit {result.code}, errors {codes}, exit 1 and one E-CITE-SECTION expected\n{result.out}"
+        assert log.exists(), f"{count} notes: the shim logged no validation, so it did not run in the engine"
+        validated[count] = len(log.read_text("utf-8").splitlines())
+    small, large = (validated[size] for size in MERGED_SIZES)
+    assert small == large, \
+        f"configurations validated by a cold check --tree HEAD, every citing line introduced off the first-parent " \
+        f"chain and one configuration in the history, registries_at keeping {DECLARED_ENTRIES} commits: {small} at " \
+        f"{MERGED_SIZES[0]} notes, {large} at {MERGED_SIZES[1]}; as many at both sizes expected"
+
+
+SCAN_SHIM = '''import os
+
+from tessr.citations import citations
+
+_log = os.environ["TESSR_TEST_SCAN_LOG"]
+_scan_record = citations._scan_record
+
+
+def _logged(path, data, *args, **kwargs):
+    """Each file the citation table scans, its path one line."""
+    with open(_log, "a", encoding="utf-8") as out:
+        out.write(path + "\\n")
+    return _scan_record(path, data, *args, **kwargs)
+
+
+citations._scan_record = _logged
+'''
+
+SCANNED_NOTES = 6
+
+
+def test_a_file_the_working_tree_holds_as_committed_is_scanned_once(world, tmp_path):
+    """`SCANNED_NOTES` notes committed, then every one of them touched, its bytes unchanged, so `git diff-files` lists
+    each, as it lists every file of a fresh clone: on a cold index, `check --tree worktree` then `check --tree HEAD`
+    scan each note once in all. Keyed apart in the working tree (by a digest of its bytes) and in the commit (by its
+    blob id), each would be scanned twice."""
+    files = {f"docs/notes/NOTE-{number}.md": note(number, SCANNED_NOTES) for number in range(1, SCANNED_NOTES + 1)}
+    repo = local_repo_with(world, files, registries=NOTES_REGISTRIES, name="touched-notes")
+    for path in files:
+        stamp = (repo / path).stat().st_mtime + 60
+        os.utime(repo / path, (stamp, stamp))
+    listed = world.git(repo, "diff-files", "--name-only").split()
+    assert sorted(listed) == sorted(files), \
+        f"git diff-files lists {listed} once every note is touched, every note expected"
+    shim = tmp_path / "scan-shim"
+    write_sitecustomize(shim, SCAN_SHIM)
+    log = tmp_path / "scans.log"
+    world.tessr(repo, "system", "engine", "stop")
+    shutil.rmtree(repo / ".git/tessera/index", ignore_errors=True)
+    env = {"PYTHONPATH": path_first(shim, str(SRC)), "TESSR_TEST_SCAN_LOG": str(log)}
+    answers = [world.tessr(repo, "check", "--tree", tree, "--json", env=env) for tree in ("worktree", "HEAD")]
+    world.tessr(repo, "system", "engine", "stop")
+    for tree, result in zip(("worktree", "HEAD"), answers):
+        codes = [error["code"] for error in json.loads(result.out)["errors"]]
+        assert result.code == 1 and codes == ["E-CITE-SECTION"], \
+            f"check --tree {tree}: exit {result.code}, errors {codes}, exit 1 and one E-CITE-SECTION expected\n" \
+            f"{result.out}"
+    scanned = Counter(log.read_text("utf-8").splitlines()) if log.exists() else Counter()
+    notes = Counter({path: 1 for path in files})
+    assert scanned == notes, \
+        f"the files scanned by check --tree worktree then --tree HEAD on a cold index, every note touched and " \
+        f"unchanged: {dict(sorted(scanned.items()))}; each note once expected: {dict(sorted(notes.items()))}"
