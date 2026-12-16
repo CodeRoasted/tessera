@@ -244,9 +244,10 @@ class KnowledgeService:
         except FileNotFoundError:
             return None
 
-    def _import(self) -> Served:
-        """The folder's trust file, then its files. A folder that holds no trust file pins no key and trusts no file,
-        so it could serve none: it is refused `E-KB-TRUST` at the trust file's path, as one that cannot be read is."""
+    def _trust_file(self) -> tuple[trusting.Trust, bytes]:
+        """The folder's trust file, read and parsed, with its bytes. A folder that holds no trust file pins no key and
+        trusts no file, so it could serve none: it is refused `E-KB-TRUST` at the trust file's path, as one that
+        cannot be read is."""
         location = (self.folder / folders.TRUST_FILE).as_posix()
         try:
             trust_bytes = self._trust_bytes()
@@ -256,7 +257,11 @@ class KnowledgeService:
         if trust_bytes is None:
             raise fail("E-KB-TRUST", location, "the knowledge folder holds no trust file, so no key is pinned and no "
                        "file is trusted", "a trust.toml", "no file", "place the deployment's trust file there")
-        trust = trusting.load(trust_bytes, location)
+        return trusting.load(trust_bytes, location), trust_bytes
+
+    def _import(self) -> Served:
+        """The folder's trust file (`_trust_file`), then its files."""
+        trust, trust_bytes = self._trust_file()
         self._trust = trust
         self._trust_bytes_read = trust_bytes
         self._inputs = [(entry.name, read_bytes(entry), self._signature(entry))
@@ -576,9 +581,11 @@ class KnowledgeService:
 
     def policy(self, client: str) -> McpPolicy:
         """The MCP door's bounds over the folder: its trust file's `[mcp]` table, with the keys and ranges of a
-        clone's, else the door's defaults. A knowledge folder is imported for any MCP client (ADR-30.2.7)."""
-        self.served()
-        return mcp_policy(self._trust, (self.folder / folders.TRUST_FILE).as_posix(), client)
+        clone's, else the door's defaults. A knowledge folder is imported for any MCP client (ADR-30.2.7). It reads
+        the trust file alone and never waits for the import, so the door's handshake answers while the import runs
+        (ADR-30.2.6, amended on 2026-12-16); a trust file that cannot be read refuses it as it refuses the import."""
+        trust, _ = self._trust_file()
+        return mcp_policy(trust, (self.folder / folders.TRUST_FILE).as_posix(), client)
 
     def refuse_unserved(self, method: str, path: str) -> None:
         """Before anything runs: `E-KB-READONLY` for every row an imported Knowledge base does not serve."""

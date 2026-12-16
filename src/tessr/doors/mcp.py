@@ -120,39 +120,24 @@ ABOVE = ("This session's folder is no Tessera clone: this door reads the one bel
 """The paragraph the instructions gain after their first when the door's folder lies above its clone (ADR-37.2.3)."""
 
 
-IMPORTED = ("This door serves an imported knowledge base, not a clone: {parts}. Paths and line ranges name files of "
-            "the repository it was exported from, which are not here: read the text brief returns. It is read-only: "
-            "check and every writing command are refused.")
-"""The paragraph the instructions gain over an import (ADR-30.2.6): it names the parts, each by its scope, its commit
-and the commit's date."""
-A_VIEW = ("This knowledge base is a view: it answers only what its owner chose to show, so a list may be shorter than "
-          "in its repository, and what it does not show is answered as what it does not hold.")
-"""ADR-30.2.6's sentence, when any part's `withholds` is true."""
-SEVERAL = ("In a knowledge base of several repositories, cite the scoped address a tool returned, never an address as "
-           "the text writes it.")
-"""ADR-38.2.4's sentence, when two parts or more are served."""
-NEWER = ("Part of this knowledge base was built by a newer Tessera than this one: an answer may differ from its "
-         "repository's where Tessera changed since.")
-"""ADR-30.2.3's sentence, when any part's `newer_tessera` is true."""
-
-
-def imported(parts: list[dict[str, Any]]) -> str:
-    """The instructions over an import whose `knowledge_base.parts` are `parts`: `INSTRUCTIONS`, then `IMPORTED`
-    naming each part, then `SEVERAL` over two parts or more, and `A_VIEW` and `NEWER` where a part calls for them."""
-    named = "; ".join(f"{part['scope']} at commit {part['commit']}, committed {part['committed']}" for part in parts)
-    sentences = [IMPORTED.format(parts=named or "no part is served, tessr status says why")]
-    if len(parts) > 1:
-        sentences.append(SEVERAL)
-    if any(part["withholds"] for part in parts):
-        sentences.append(A_VIEW)
-    if any(part["newer_tessera"] for part in parts):
-        sentences.append(NEWER)
-    return f"{INSTRUCTIONS}\n\n{' '.join(sentences)}"
+IMPORTED = ("This door serves an imported knowledge base, not a clone: every answer's knowledge_base names the parts it "
+            "read, each with its scope, its commit and the commit's date. Paths and line ranges name files of the "
+            "repository it was exported from, which are not here: read the text brief returns. It is read-only: check "
+            "and every writing command are refused. A part whose withholds is true is a view: it answers only what its "
+            "owner chose to show, so a list may be shorter than in its repository, and what it does not show is "
+            "answered as what it does not hold. Where knowledge_base names several parts, cite the scoped address a "
+            "tool returned, never an address as the text writes it. A part whose newer_tessera is true was built by a "
+            "newer Tessera than this one: an answer from it may differ from its repository's where Tessera changed "
+            "since.")
+"""The paragraph the instructions gain over an import (ADR-30.2.6, amended on 2026-12-16): the same bytes over every
+knowledge folder, so the handshake needs nothing of the import and never waits for it."""
 
 
 def instructions(found: Located | Below) -> str:
-    """The door's `instructions`: `INSTRUCTIONS`, then `ABOVE` naming the clone when `found` (`client.survey`) is one
-    clone below the folder."""
+    """The door's `instructions`: `INSTRUCTIONS`, then `IMPORTED` when `found` (`client.survey`) is a knowledge folder,
+    or `ABOVE` naming the clone when it is one clone below the folder."""
+    if isinstance(found, Located) and found.kb is not None:
+        return f"{INSTRUCTIONS}\n\n{IMPORTED}"
     if isinstance(found, Located) and found.clone is not None:
         return f"{INSTRUCTIONS}\n\n{ABOVE.format(clone=found.clone)}"
     return INSTRUCTIONS
@@ -480,7 +465,6 @@ class Server:
         # ADR-30.2.7).
         self.found = found if found is not None else survey(cwd)
         self.instructions = instructions(self.found)
-        self.described = not (isinstance(self.found, Located) and self.found.kb is not None)
         self.clock = clock
         self.log = log if log is not None else DoorLog(MCP_DOOR, None, None, None, False)
         self.session = uuid.uuid4().hex if call_log is not None else None
@@ -631,21 +615,6 @@ class Server:
             reports = f", reports {quoted(info['name'])}" + (f" {quoted(info['version'])}" if "version" in info else "")
         self.log.event(f"client {self.name}: {verdict}, era {era}{reports}")
 
-    def _describe(self, client: Client) -> None:
-        """Over an import, the instructions written for the source (ADR-30.2.6): its parts are read from the engine
-        once, at the first admission, `initialize`'s; an engine that does not answer leaves the instructions as they
-        stand, and the next admission asks again."""
-        if self.described:
-            return
-        try:
-            _, payload = client.request("GET", "/v1/status", {})
-        except TesseraError:
-            return
-        if "error" in payload:
-            return
-        self.instructions = imported(payload["knowledge_base"]["parts"])
-        self.described = True
-
     def _admit(self, era: str, info: Any) -> Admission:
         """The admission on the launch name: one `POST /v1/door/admit`, the session's first one introduced
         in the log (`_introduce`). A refusal raises `Refused`, failed when the engine failed or could not be
@@ -655,8 +624,6 @@ class Server:
             client = Client(located.worktree, {DOOR_HEADER: MCP_DOOR, CLIENT_HEADER: self.name,
                                                **clone_header(located.clone)}, located.kb)
             status, payload = client.request("POST", "/v1/door/admit", {"door": MCP_DOOR, "client": self.name})
-            if "error" not in payload:
-                self._describe(client)
         except TesseraError as exc:
             status, payload = 0, {"error": exc.to_json(), "exit": exc.exit_code}
         if "error" in payload:
