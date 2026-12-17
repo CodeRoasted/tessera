@@ -1794,14 +1794,27 @@ NO_DEFAULT_BRANCH = "; set-head records it once the remote's HEAD names a branch
 so that its `next:` stays one command line."""
 
 
-def stale_record(remote: str, branch: str) -> TesseraError:
+class DefaultUnlocated(TesseraError):
+    """`E-CONFIG-SOURCE` at `refs/remotes/<remote>/HEAD` where the default branch's commit cannot be located in remote
+    mode (ADR-1.2, as amended on 2026-12-17): the clone's record names a branch it does not hold (`stale_record`), it
+    holds no ref of the remote (`unfetched_refusal`), or it records no HEAD and the remote does not answer or names a
+    branch the clone does not hold (`asked_head`). `check`, the commit hook and every side effect refuse with it as
+    with any refusal; a read is served from the checked-out tree instead (`check.configuration`), its stamp giving
+    `remote`'s fetch and record (`fetch_and_record_next`)."""
+
+    def __init__(self, diagnostic: Diagnostic, remote: str):
+        super().__init__(diagnostic)
+        self.remote = remote
+
+
+def stale_record(remote: str, branch: str) -> DefaultUnlocated:
     """E-CONFIG-SOURCE at `refs/remotes/<remote>/HEAD` when the clone's record of the remote's HEAD names `branch`,
     a branch the clone does not hold: a fetch, then `set-head --auto`, repoints it at the remote's HEAD."""
     target = source_ref(branch, remote)
-    return fail("E-CONFIG-SOURCE", head_ref(remote),
-                f"the clone's record of the remote's HEAD names {branch}, which this clone does not hold"
-                f"{NO_DEFAULT_BRANCH}", f"a branch under refs/remotes/{remote}/ this clone holds",
-                f"{describe(target)}, absent", f"git fetch {operand(remote)} && {set_head_next(remote)}")
+    return DefaultUnlocated(Diagnostic(
+        "E-CONFIG-SOURCE", head_ref(remote), f"the clone's record of the remote's HEAD names {branch}, which this clone "
+        f"does not hold{NO_DEFAULT_BRANCH}", f"a branch under refs/remotes/{remote}/ this clone holds",
+        f"{describe(target)}, absent", f"git fetch {operand(remote)} && {set_head_next(remote)}"), remote)
 
 
 def no_record(git: Git, remote: str) -> tuple[str, str]:
@@ -1957,20 +1970,21 @@ def checked_remote(git: Git, remote: str) -> Repository:
     return configured[configured.index(remote)]
 
 
-def unfetched_refusal(git: Git, remote: Repository) -> TesseraError:
+def unfetched_refusal(git: Git, remote: Repository) -> DefaultUnlocated:
     """`E-CONFIG-SOURCE` at the record of `remote`'s HEAD for a remote the clone holds no ref of that holds branches,
     or that does not answer (ADR-26.2.3): fetch it, then record its HEAD, then `tessr init`; or, unanswered, the fetch
     alone, which states git's own reason and records the remote once it answers."""
     asked = ask_remote(git, remote)
     if isinstance(asked, str):
-        return fail("E-CONFIG-SOURCE", head_ref(remote), f"the clone holds no ref of remote {remote}, which does not "
-                    "answer, so Tessera cannot read its default branch", f"an answer of remote {remote}", asked,
-                    f"git fetch {operand(remote)}")
-    return fail("E-CONFIG-SOURCE", head_ref(remote),
-                f"the clone holds no ref of remote {remote}, which holds branches: fetch it before Tessera reads its "
-                "default branch", f"a ref of remote {remote} in this clone",
-                "none, and " + quantity(len(asked.branches), "branch", "branches") + " on the remote",
-                f"git fetch {operand(remote)} && {set_head_next(remote)} && tessr init")
+        return DefaultUnlocated(Diagnostic(
+            "E-CONFIG-SOURCE", head_ref(remote), f"the clone holds no ref of remote {remote}, which does not answer, "
+            "so Tessera cannot read its default branch", f"an answer of remote {remote}", asked,
+            f"git fetch {operand(remote)}"), remote)
+    return DefaultUnlocated(Diagnostic(
+        "E-CONFIG-SOURCE", head_ref(remote), f"the clone holds no ref of remote {remote}, which holds branches: fetch "
+        "it before Tessera reads its default branch", f"a ref of remote {remote} in this clone",
+        "none, and " + quantity(len(asked.branches), "branch", "branches") + " on the remote",
+        f"git fetch {operand(remote)} && {set_head_next(remote)} && tessr init"), remote)
 
 
 def fetch_and_record_next(git: Git, remote: str) -> str:
@@ -2012,18 +2026,19 @@ def asked_head(git: Git, remote: str) -> str | None:
     asked = ask_remote(git, remote)
     if isinstance(asked, str):
         why, _ = no_record(git, remote)
-        raise fail("E-CONFIG-SOURCE", head_ref(remote), f"the clone records no HEAD for the remote {remote}, which "
-                   f"names its default branch{why}", f"a symbolic ref to a branch under refs/remotes/{remote}/", asked,
-                   f"once {remote} answers: {set_head_next(remote)}; offline: git remote set-head {operand(remote)} "
-                   f"<branch>, <branch> the branch {remote}'s HEAD names")
+        raise DefaultUnlocated(Diagnostic(
+            "E-CONFIG-SOURCE", head_ref(remote), f"the clone records no HEAD for the remote {remote}, which names its "
+            f"default branch{why}", f"a symbolic ref to a branch under refs/remotes/{remote}/", asked,
+            f"once {remote} answers: {set_head_next(remote)}; offline: git remote set-head {operand(remote)} <branch>, "
+            f"<branch> the branch {remote}'s HEAD names"), remote)
     if asked.head is None:
         return None
     target = source_ref(asked.head, remote)
     if git.resolve(target) is None:
-        raise fail("E-CONFIG-SOURCE", head_ref(remote), f"the clone records no HEAD for the remote {remote}, whose HEAD "
-                   f"names {asked.head}, a branch this clone does not hold",
-                   f"a branch under refs/remotes/{remote}/ this clone holds", f"{describe(target)}, absent",
-                   fetch_and_record_next(git, remote))
+        raise DefaultUnlocated(Diagnostic(
+            "E-CONFIG-SOURCE", head_ref(remote), f"the clone records no HEAD for the remote {remote}, whose HEAD names "
+            f"{asked.head}, a branch this clone does not hold", f"a branch under refs/remotes/{remote}/ this clone holds",
+            f"{describe(target)}, absent", fetch_and_record_next(git, remote)), remote)
     return _KEPT.keep(slot, (over, asked.head))[1]
 
 
@@ -2213,6 +2228,17 @@ def coordinate_state(git: Git) -> DesiredState:
     of a configuration takes the Desired state."""
     _, commit, branch, remote = locate_coordinate(git)
     return DesiredState(commit, "", branch, remote, {})
+
+
+def fetch_coordinate(git: Git) -> DesiredState:
+    """The Coordinate the ledger fetch of a read reads (`coordinate_state`): the session's fetch, the lazy fetch and
+    `tessr system fetch`. Where the default branch cannot be located (`DefaultUnlocated`), the remote alone, no commit
+    and no branch: that fetch needs the remote alone, and fetches its ledgers and no branch (ADR-1.2, as amended on
+    2026-12-17). `tessr sync`, a side effect, reads `coordinate_state`, and refuses there."""
+    try:
+        return coordinate_state(git)
+    except DefaultUnlocated as unlocated:
+        return DesiredState(None, "", "", unlocated.remote, {})
 
 
 REPAIR_NEXT = (f"repair {REGISTRIES_FILE} and land it: the commit hook judges a repair by its own configuration")

@@ -2261,6 +2261,9 @@ def _source_line(payload: dict[str, Any], configuration: dict[str, Any]) -> str:
         return "working tree (detect proposes against it)" + (
             f"; declared set from default branch at {declared[:CONFIGURATION_HEX]}" if declared is not None else "")
     if configuration["source"] == "tree":
+        if "next" in configuration:
+            return (f"{configuration['tree']} (this clone holds no default branch; to read the default branch's: "
+                    f"{configuration['next']})")
         if "relocates" in configuration:
             return f"{configuration['tree']} (relocates {', '.join(configuration['relocates'])})"
         if "reforms" in configuration:
@@ -2378,7 +2381,7 @@ def scope_lines(payload: dict[str, Any]) -> list[str]:
 def _fetch_text(payload: dict[str, Any]) -> str:
     """`tessr system fetch`'s lines: the plan's command; under `--rebuild-marks`, each mark written and what
     was lost first (ADR-34.2.7); in Local mode, that there is nothing to fetch; else the
-    default branch's move, then one line per Registry, its Ledger's move, the keys padded to one column. A plan's read
+    default branch's move, or that none was fetched where the clone holds no default branch (ADR-1.2), then one line per Registry, its Ledger's move, the keys padded to one column. A plan's read
     of the remote, which moves no ref (ADR-26.2.24.3), says `read from <remote> (not fetched)` in place of `fetched
     from <remote>`. The repair of the lines of Tessera's in git's fetch configuration (ADR-2.2) is printed first, its
     `would` forms under a plan (`wire.fetch_lines_text`)."""
@@ -2393,8 +2396,9 @@ def _fetch_text(payload: dict[str, Any]) -> str:
         return "\n".join([*repaired, payload["command"]])
     branch = payload["default_branch"]
     how = f"read from {payload['remote']} (not fetched)" if payload.get("read") else f"fetched from {payload['remote']}"
-    lines = [*rebuilt, *repaired,
-             f"{how}: default branch {branch['branch']} {_ref_move(branch['before'], branch['after'])}"]
+    moved = (f"default branch {branch['branch']} {_ref_move(branch['before'], branch['after'])}" if branch is not None
+             else "no default branch held, the ledgers alone")
+    lines = [*rebuilt, *repaired, f"{how}: {moved}"]
     width = max((len(item["registry"]) for item in payload["ledgers"]), default=0) + 2
     lines += [f"  {item['registry']:<{width}}ledger {_ref_move(item['before'], item['after'])}"
               for item in payload["ledgers"]]

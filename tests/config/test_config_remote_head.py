@@ -79,6 +79,13 @@ SET_BRANCHES = "git remote set-branches --add origin '*' && git fetch origin && 
 NINE = (("check", "--tree", "staged"), ("check", "--tree", "worktree"), ("status",), ("resolve", "DEC-1"),
         ("brief", "DEC-1"), ("mint", "dec", "Probe"), ("adopt", "docs/dec"), ("setup", "converge", "--plan"), ("setup", "converge",))
 """AC-272's nine runs: every verb that reads the Desired state, each a `--json` run below."""
+READS = (("resolve", "DEC-1"), ("brief", "DEC-1"))
+"""The reads of the nine, served from the checked-out tree where the default branch's commit cannot be located
+(AC-590): the other seven refuse there."""
+SEVEN = tuple(argv for argv in NINE if argv not in READS)
+UNLOCATED = {"source": "tree", "tree": "worktree", "default_branch": None, "next": FETCH_SET_HEAD}
+"""A read's configuration where the default branch's commit cannot be located in A, whose fetch refspecs cover
+`refs/heads/*` (AC-590): the working tree's own, its `next:` the fetch and the record."""
 
 
 @dataclass
@@ -203,10 +210,21 @@ def refuses_offline(where, result) -> None:
     assert "missing.git" in errors[0]["found"], (where, errors[0])
 
 
-def nine_refuse_offline(world, fixture: Heads) -> None:
+def reads_answer_from_the_tree(world, fixture: Heads) -> None:
+    """`resolve` and `brief` exit 0, judged by the working tree's own configuration and stamped so (AC-590)."""
+    for argv in READS:
+        result = world.tessr(fixture.a, *argv, "--json")
+        assert result.code == 0, (argv, result.out, result.err)
+        assert result.json()["configuration"] == UNLOCATED, (argv, result.out)
+
+
+def seven_refuse_offline(world, fixture: Heads) -> None:
+    """The seven runs that are no read refuse offline (`refuses_offline`), the reads answer (AC-590); no Ledger ref
+    is written."""
     before = ledger_bytes(world, fixture.a, fixture.remote)
-    for argv in NINE:
+    for argv in SEVEN:
         refuses_offline(argv, world.tessr(fixture.a, *argv, "--json"))
+    reads_answer_from_the_tree(world, fixture)
     assert ledger_bytes(world, fixture.a, fixture.remote) == before, "a refused run wrote a Ledger ref"
 
 
@@ -233,12 +251,13 @@ def refuses_the_stale_record(argv: tuple[str, ...], result) -> None:
     assert "git push" not in errors[0]["next"], (argv, errors[0]["next"])
 
 
-def nine_refuse_the_stale_record(world, fixture: Heads) -> None:
-    """Each of the nine runs refuses the stale record (`refuses_the_stale_record`); neither the remote's ledgers nor
-    the clone's change."""
+def seven_refuse_the_stale_record(world, fixture: Heads) -> None:
+    """Each of the seven runs that are no read refuses the stale record (`refuses_the_stale_record`), and the reads
+    answer from the working tree (AC-590); neither the remote's ledgers nor the clone's change."""
     before = ledger_bytes(world, fixture.a, fixture.remote)
-    for argv in NINE:
+    for argv in SEVEN:
         refuses_the_stale_record(argv, world.tessr(fixture.a, *argv, "--json"))
+    reads_answer_from_the_tree(world, fixture)
     assert ledger_bytes(world, fixture.a, fixture.remote) == before, "a refused run wrote a Ledger ref"
 
 
@@ -471,7 +490,8 @@ def test_ac304_a_renamed_default_branch_needs_no_configuration_change(world):
 def test_ac272_a_clone_recording_no_remote_head_asks_the_remote_for_every_verb(world):
     """In A after `git remote set-head origin --delete`, the nine runs read the Desired state at `origin/main`, as they
     did before, and A records no HEAD after them. With `origin` then pointed at a path that holds no repository, each
-    refuses at `refs/remotes/origin/HEAD`, its found git's words and its `next:` the offline one; after `git remote
+    but the reads refuses at `refs/remotes/origin/HEAD`, its found git's words and its `next:` the offline one, and
+    the reads answer from the working tree (AC-590); after `git remote
     set-head origin main` and `origin` set back to the bare remote, which `mint` pushes to, they run as they did
     before."""
     fixture = converged(world)
@@ -485,7 +505,7 @@ def test_ac272_a_clone_recording_no_remote_head_asks_the_remote_for_every_verb(w
     assert world.git(a, "for-each-ref", AT_RECORD) == "", "a run recorded the remote's HEAD"
     url = world.git(a, "remote", "get-url", "origin")
     unreachable(world, a)
-    nine_refuse_offline(world, fixture)
+    seven_refuse_offline(world, fixture)
     world.git(a, "remote", "set-head", "origin", "main")
     world.git(a, "remote", "set-url", "origin", url)
     for argv in NINE:
@@ -649,12 +669,13 @@ def test_ac272_an_empty_remote_on_a_detached_head_names_both_cases_and_the_push_
     assert world.tessr(repo, "status", "--json").code == 0
 
 
-def test_ac272_a_stale_record_refuses_every_verb_at_the_record(world):
-    """In A, after the remote's `main` is renamed `trunk` and A fetches with `--prune`, the nine runs refuse at
-    `refs/remotes/origin/HEAD` with AC-272's message and `next:`, which names no `git push`."""
+def test_ac272_a_stale_record_refuses_every_verb_but_the_reads_at_the_record(world):
+    """In A, after the remote's `main` is renamed `trunk` and A fetches with `--prune`, the seven runs that are no read
+    refuse at `refs/remotes/origin/HEAD` with AC-272's message and `next:`, which names no `git push`; `resolve` and
+    `brief` answer from the working tree (AC-590)."""
     fixture = converged(world)
     renamed_and_pruned(world, fixture)
-    nine_refuse_the_stale_record(world, fixture)
+    seven_refuse_the_stale_record(world, fixture)
 
 
 def test_ac272_init_in_a_clone_with_a_stale_record_refuses_and_writes_nothing(world):

@@ -5552,7 +5552,8 @@ Each clause starts from that fixture.
 - **No HEAD recorded.** In A after `git remote set-head origin --delete`, the nine runs read the Desired state at
   `origin/main`, as they did before, and A still records no HEAD after them. With A's `origin` then set to a path that
   holds no repository, each exits 1 with `E-CONFIG-SOURCE` located at `refs/remotes/origin/HEAD`, its found git's words
-  and its `next:` the offline one of the init clause; after `git remote set-head origin main` and `origin` set back to
+  and its `next:` the offline one of the init clause, but `resolve` and `brief`, which answer from the working tree
+  (amended on 2026-12-17, AC-590); after `git remote set-head origin main` and `origin` set back to
   the bare remote, which `mint` pushes to, they run as they did before.
 - **A single-branch clone of another branch.** In C, made by `git clone --branch feature --single-branch` of the remote
   once A has converged, which records no HEAD and holds `refs/remotes/origin/feature` alone, `tessr status` exits 1 with
@@ -5570,7 +5571,8 @@ Each clause starts from that fixture.
   records no HEAD after it stops.
 - **A stale record.** In A, after the bare remote's branch `main` is renamed `trunk` (`git branch -m main trunk` in
   it, which moves its HEAD too) and A runs `git fetch --prune origin`, so that `refs/remotes/origin/HEAD` names
-  `refs/remotes/origin/main`, which A no longer holds: the nine runs each exit 1 with `E-CONFIG-SOURCE` located at
+  `refs/remotes/origin/main`, which A no longer holds: the nine runs but `resolve` and `brief`, which answer from the
+  working tree (amended on 2026-12-17, AC-590), each exit 1 with `E-CONFIG-SOURCE` located at
   `refs/remotes/origin/HEAD`, its message `the clone's record of the remote's HEAD names main, which this clone does
   not hold; set-head records it once the remote's HEAD names a branch the remote holds`, and its `next:` exactly `git
   fetch origin && git remote set-head origin --auto`. The same
@@ -14487,8 +14489,6 @@ clone is, with no Derived index and no engine.
     `initialize` 0.667 s, ledger fetch 1.111 s, cold scan 5.460 s, the rest 1.083 s.
 
 ## AC-590 — A read in a clone that holds no ref of the default branch is served from the checked-out tree, judged by its own configuration and stamped so, while check and every side effect still refuse
-
-Decided, not built: the contract of a later build.
 
 The fixture has a bare remote `origin` whose `HEAD` names `main`, where `main` declares a directory registry `adr`
 (prefix `ADR`) and `[mcp] clients = ["claude-code"]`, and `ADR-1` is minted and pushed, and a branch `feat` made from `main`'s tip, adding one line to

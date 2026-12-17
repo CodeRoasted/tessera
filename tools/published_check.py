@@ -7,7 +7,8 @@ Run from a clone of the default branch once the release pull request has merged,
 `<version>` (AC-588). It names each step and its measure, and stops at the first that fails:
 
 1. **The pin.** `.claude/plugins/tessera-cloud/.claude-plugin/plugin.json` states `version` `<version>` and its one
-   server runs `uvx --from tessr==<version> …`.
+   server runs `uvx --from tessr==<version> …`, and the project's server file `.mcp.json` declares that server, the
+   same command and arguments (ADR-12.2).
 2. **The install.** In a new virtual environment, `pip install --no-cache-dir tessr==<version>` installs it from the
    index, and `tessr --version` prints `tessr <version>, build ` and the build's digest.
 3. **The door, cold.** In a scratch clone of this tree, the plugin's server command, run as the manifest states it
@@ -38,6 +39,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 MANIFEST = ".claude/plugins/tessera-cloud/.claude-plugin/plugin.json"
+PROJECT_SERVERS = ".mcp.json"
+"""The project's server file, which a hosted session starts beside the plugin, its `SERVER` the plugin's (ADR-12.2)."""
 SERVER = "tessera"
 LIMIT_S = 2.0
 """The cold start's bound, in seconds, from the server's start to its `tools/list` answer."""
@@ -78,6 +81,10 @@ def pinned(version: str) -> list[str]:
         raise Failed(f"{MANIFEST} states version {manifest.get('version')} and runs {' '.join(argv[:3])}, not "
                      f"uvx --from tessr=={version}: run this from a clone of the default branch once the release "
                      "pull request has merged")
+    project = json.loads((REPO / PROJECT_SERVERS).read_text("utf-8")).get("mcpServers", {}).get(SERVER)
+    if project != server:
+        raise Failed(f"{PROJECT_SERVERS} runs its {SERVER} server as {json.dumps(project, sort_keys=True)}, and "
+                     f"{MANIFEST} as {json.dumps(server, sort_keys=True)}: a release states the same server in both")
     return argv
 
 
@@ -183,7 +190,7 @@ def main(argv: list[str]) -> int:
             raise Unrunnable(f"--find-links {options.find_links}: no such folder")
         links = ["--no-index", "--find-links", str(options.find_links.resolve())] if options.find_links else []
         command = pinned(options.version)
-        say(f"the cloud plugin pins tessr=={options.version}")
+        say(f"the cloud plugin and {PROJECT_SERVERS} pin tessr=={options.version}")
         with tempfile.TemporaryDirectory(prefix="tessr-published-check-") as scratch:
             tessr = installed(options.version, Path(scratch), links)
             started(options.version, command, Path(scratch), options.uvx, links, options.limit_s, tessr)

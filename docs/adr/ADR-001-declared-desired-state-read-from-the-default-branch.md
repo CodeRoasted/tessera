@@ -183,12 +183,13 @@ about which registries exist, and so about which numbers they own.
     default branch would be read from the file whose authority it locates, a branch could name itself, and the key
     schema 10 removed would return. **Accepted:** in such a clone a command reads the network once per fetch, and
     offline it refuses until the record exists.
-  - *Amended* (decided, not built, on 2026-12-17; AC-590): **a read in a clone that holds no ref of
+  - *Amended* (on 2026-12-17; AC-590): **a read in a clone that holds no ref of
     the default branch is served from the checked-out tree.** Where every verb above refuses `E-CONFIG-SOURCE` at
     `refs/remotes/<remote>/HEAD` in remote mode, the default branch's commit cannot be located. The cases are: the
     remote names a branch the clone does not hold, the remote does not answer, the clone holds no ref of the remote,
     or the record names a pruned branch. In each of them, a read is served instead of refused: every read verb of the
-    command line, the MCP door, the hint's door and the language server.
+    command line (decided, not built for `tessr status` naming no Registry and for `tessr system graph`, which
+    refuse as before), the MCP door, the hint's door and the language server.
     - **What it reads.** The checked-out tree, as the read's tree names it, judged by its own configuration, as RUL-77
       judges a tree whose Desired state the tool cannot read. History, identity and the states of entries are read
       along that tree's commit and its first-parent history. The Ledger view is the clone's, fetched from the

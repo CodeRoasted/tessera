@@ -840,16 +840,24 @@ def test_ac402_a_shallow_checkout_cannot_be_judged(world):
 CLOUD_MANIFEST = ".claude/plugins/tessera-cloud/.claude-plugin/plugin.json"
 
 
-def release_commit(world, repo: Path, version: str, pinned: str | None = None) -> str:
+PROJECT_SERVERS = ".mcp.json"
+
+
+def door(pinned: str) -> dict:
+    """The `tessera` server run by uvx from `tessr==<pinned>`, as the cloud plugin and `.mcp.json` declare it."""
+    return {"command": "uvx", "args": ["--from", f"tessr=={pinned}", "tessr", "system", "mcp", "--client", "claude-code"]}
+
+
+def release_commit(world, repo: Path, version: str, pinned: str | None = None, project: str | None = None) -> str:
     """A commit stating `version`, its cloud plugin's `version` and `--from tessr==<pinned>` both `pinned`, by default
-    `version` with no local segment."""
+    `version` with no local segment, and `.mcp.json`'s `tessera` server pinning `project`, by default `pinned`."""
     pinned = version.partition("+")[0] if pinned is None else pinned
+    project = pinned if project is None else project
     write_lf(repo / "pyproject.toml", f'[project]\nname = "fixture"\nversion = "{version}"\n')
-    manifest = {"name": "tessera", "version": pinned,
-                "mcpServers": {"tessera": {"command": "uvx", "args": ["--from", f"tessr=={pinned}", "tessr", "system",
-                                                                     "mcp", "--client", "claude-code"]}}}
+    manifest = {"name": "tessera", "version": pinned, "mcpServers": {"tessera": door(pinned)}}
     (repo / CLOUD_MANIFEST).parent.mkdir(parents=True, exist_ok=True)
     write_lf(repo / CLOUD_MANIFEST, json.dumps(manifest, indent=2) + "\n")
+    write_lf(repo / PROJECT_SERVERS, json.dumps({"mcpServers": {"tessera": door(project)}}, indent=2) + "\n")
     return world.commit_all(repo, f"state {version}")
 
 
@@ -866,8 +874,8 @@ def test_ac588_the_release_check_passes_the_commit_its_tag_marks_that_states_its
     world.git(repo, "tag", "-a", "-m", "release 0.1.0.dev1", "v0.1.0.dev1")
     result = release_check(world, repo, "--release", "v0.1.0.dev1")
     assert (result.returncode, result.stdout) == \
-        (0, "release version: v0.1.0.dev1 marks this commit, which states 0.1.0.dev1, and the cloud plugin pins "
-            "tessr==0.1.0.dev1; passes\n"), result.stdout + result.stderr
+        (0, "release version: v0.1.0.dev1 marks this commit, which states 0.1.0.dev1, and the cloud plugin and "
+            ".mcp.json pin tessr==0.1.0.dev1; passes\n"), result.stdout + result.stderr
 
 
 @pytest.mark.reads_repository
@@ -913,6 +921,21 @@ def test_ac588_the_release_check_refuses_another_version_a_local_one_a_tag_elsew
         (1, f"release version: refused: the cloud plugin's {CLOUD_MANIFEST} states version 0.1.0.dev0 and starts its "
             "server with --from tessr==0.1.0.dev0; a release of 0.1.0.dev1 states version 0.1.0.dev1 and starts it "
             "with --from tessr==0.1.0.dev1; nothing is published\n"), refused.stdout + refused.stderr
+
+
+@pytest.mark.reads_repository
+def test_the_release_check_refuses_a_project_server_file_that_runs_another_server_than_the_cloud_plugin(world):
+    """ADR-12.2: the project's `.mcp.json` declares the `tessera` server the cloud plugin runs, moved by the same
+    release commit; one left at the previous release refuses the release, naming both servers."""
+    stale = world.repo("project-stale")
+    release_commit(world, stale, "0.1.0.dev1", project="0.1.0.dev0")
+    world.git(stale, "tag", "v0.1.0.dev1")
+    refused = release_check(world, stale, "--release", "v0.1.0.dev1")
+    assert (refused.returncode, refused.stdout) == \
+        (1, f"release version: refused: {PROJECT_SERVERS} runs its tessera server as "
+            f"{json.dumps(door('0.1.0.dev0'), sort_keys=True)}, and the cloud plugin as "
+            f"{json.dumps(door('0.1.0.dev1'), sort_keys=True)}; a release states the same server in both; nothing is "
+            "published\n"), refused.stdout + refused.stderr
 
 
 @pytest.mark.reads_repository

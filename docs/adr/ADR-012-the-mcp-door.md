@@ -131,7 +131,7 @@ must never change shared state, and must be closable at once without stopping th
   configuration file is the default branch's (ADR-26.2.12). The door admits the plugin once the
   commit holding that table lands on the default branch: `[mcp]` is read from the Desired state
   alone.
-  - *Amended* (decided, not built, on 2026-12-17): **a hosted session starts the door from the project's server
+  - *Amended* (on 2026-12-17): **a hosted session starts the door from the project's server
     file, beside the plugin.** A cloud session started the server a repository's committed root `.mcp.json`
     declares. It did not start the plugin's: measured on 2026-12-17, `claude mcp list` said `folder not trusted`.
     So a repository that wants its hosted sessions served commits a root `.mcp.json` declaring `tessera`, run as the

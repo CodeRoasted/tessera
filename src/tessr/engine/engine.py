@@ -586,11 +586,12 @@ class Engine:
         return {MCP_DOOR: state}
 
     def _admitted(self, client: str) -> McpPolicy:
-        """Rule 2 of the admission, against the desired state this request reads: the `[mcp]` table
-        holds the client name exactly."""
+        """Rule 2 of the admission, against the configuration this request reads (`Service.read_desired`): the `[mcp]`
+        table holds the client name exactly. The door is read-only, so where the default branch cannot be located, the
+        working tree's own `[mcp]` admits it (ADR-1.2, ADR-12)."""
         if isinstance(self.service, KnowledgeService):
             return self.service.policy(client)
-        state = self.service.desired()
+        state = self.service.read_desired()[0]
         policy = state.mcp
         if policy is not None and client in policy.clients:
             return policy
