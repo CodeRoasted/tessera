@@ -190,6 +190,8 @@ while True:
     out.flush()
     answered += 1
 code = child.wait()
+if mode == "late":
+    time.sleep(1.0)
 if mode == "exit":
     said()
     sys.exit(1)
@@ -211,8 +213,9 @@ relayed, each line written to it appended to `batch-<pid>.in`, its answers alter
 first `k` answers relayed, then `fatal: injected` on its standard error and exit 128), `die-once` (`die`, in the first
 `git cat-file --batch` started once the case was set, and every later one relayed unaltered), `halfway` (`fatal: injected`,
 then the first object's bytes cut in half, then exit 128), `header` (`fatal: injected`, then a first header out of
-protocol, then exit 128), `exit` (every answer relayed, then `fatal: injected` and exit 1 once its input is closed) and
-`hang` (every answer relayed, then no exit, a process of its own started)."""
+protocol, then exit 128), `exit` (every answer relayed, then `fatal: injected` and exit 1 once its input is closed),
+`late` (every answer relayed, then exit 0 a second after its input is closed and its git has exited) and `hang` (every
+answer relayed, then no exit, a process of its own started)."""
 
 
 class GitLog:
