@@ -138,8 +138,13 @@ must never change shared state, and must be closable at once without stopping th
     cloud plugin runs it (`uvx --from tessr==<release> tessr system mcp --client claude-code`). Its pin is the cloud
     plugin's, moved by the same release step (ADR-32). The plugin stays the desktop path, since it alone carries
     the hooks, the hint and the skill. The file is beside the plugin, not instead of it. Tessera's own repository
-    commits it. Whether `tessr setup agents` writes it into other repositories is decided once a hosted session on
-    a branch is measured answering end to end (ADR-1.2, a read with no default branch held).
+    commits it. `tessr setup agents` does not write it into other repositories (decided on 2026-12-17). A hosted
+    session starts no MCP server of an account's plugin: measured on 2026-12-17, with no `.mcp.json` committed, the
+    session's start record shows the plugin synced and no MCP connection, and no tool after a minute. That is the
+    platform's behaviour, against its own documentation, and a user expects the plugin to serve there. So the plugin
+    stays the path a user installs, and the committed file is a workaround, kept to Tessera's own repository and to
+    AC-576's knowledge-folder repository. Written by `tessr setup agents`, it would put a workaround for a platform's
+    defect into every user's repository, each copy to be removed once the platform starts the plugin's server.
     - **What breaks if this is wrong.** Instead of the plugin, a desktop session would lose the hooks and the hint.
       Without the file, a hosted session has no door at all. Beside it, a desktop session that also approves the
       project's server holds two sets of the same tools, the plugin's under its own namespace. Both reach one engine
