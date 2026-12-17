@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -43,21 +44,8 @@ import threading
 
 import tessr.foundation.gitio as gitio
 
-_EXIT_SECONDS = gitio.READER_EXIT_SECONDS
-_CASE = os.path.join(os.environ["TESSR_TEST_GIT_LOG"], "case.json")
 _log = os.environ["TESSR_TEST_EXCHANGE_LOG"]
 _ask = gitio._Reader.ask
-_end = gitio._Reader.end
-
-
-def _ended(self):
-    try:
-        with open(_CASE, encoding="utf-8") as case:
-            hangs = '"hang"' in case.read()
-    except FileNotFoundError:
-        hangs = False
-    gitio.READER_EXIT_SECONDS = 0.5 if hangs else _EXIT_SECONDS
-    return _end(self)
 
 
 def _logged(self, questions):
@@ -70,13 +58,11 @@ def _logged(self, questions):
 
 
 gitio._Reader.ask = _logged
-gitio._Reader.end = _ended
 '''
-"""A `sitecustomize` for AC-307's engine: in the `hang` case, whose property holds whatever that length, its reader has
-half a second to exit once its input is closed instead of 5 s; every other reader keeps the product's 5 s, since a relay
+"""A `sitecustomize` for AC-307's engine: each exchange with a reader (one `_Reader.ask`) is appended to a log: the
+reader, its number of questions and the asking thread. Every reader keeps the product's exit bound: a relay
 (`support.catfile`), four processes on Windows, can take more than half a second to exit on a loaded runner (run
-49832999592). Each exchange with a reader (one `_Reader.ask`) is appended to a log: the reader, its number of questions
-and the asking thread."""
+49832999592)."""
 
 
 class Served:
@@ -256,13 +242,24 @@ def reader_shim(gitlog: GitLog, directory: Path) -> None:
     gitlog.env["TESSR_TEST_EXCHANGE_LOG"] = str(directory / "exchanges.log")
 
 
-CASES = (("halfway", 0), ("header", 0), ("exit", 0), ("hang", 0))
-"""AC-307's cases besides the first k answers relayed: an object's bytes cut halfway, a header out of protocol, exit 1
-once the input is closed, and no exit."""
+CASES = (("halfway", 0), ("header", 0), ("exit", 0))
+"""AC-307's failing cases besides the first k answers relayed: an object's bytes cut halfway, a header out of protocol,
+and exit 1 once the input is closed. A relay that answered every question and then exits late, or never, fails nothing
+(`hang`, `exit-late`, `late`)."""
 QUOTED = {"die": ("fatal: injected",), "halfway": ("fatal: injected",), "exit": ("fatal: injected",),
-          "header": ("fatal: injected", "tessr-injected-header"), "hang": ()}
-"""What `found` quotes in each case: git's standard error, and the header out of protocol; a reader that never exits
-said nothing (AC-307 asks only for `E-GIT` and nothing left running)."""
+          "header": ("fatal: injected", "tessr-injected-header")}
+"""What `found` quotes in each case: git's standard error, and the header out of protocol."""
+LATE_LINE = re.compile(r"^\S+ tessr engine \d+: git cat-file --batch serving (?P<request>\S+ \S+) had not exited "
+                       r"(?P<seconds>\S+) s after its input was closed, having answered every question: ended with its "
+                       r"processes, and the answer served; (?P<said>[^;]*)(?:; (?P<since>\d+) readers? ended late since "
+                       r"the line before)?$")
+"""ADR-29.2.2's engine-log line about a reader ended late: the request it served, the seconds waited, git's standard
+error, and after the first line the readers ended since the line before."""
+RESOLVE_REQUEST = "POST /v1/resolve"
+"""The method and path `tessr resolve` is served by."""
+LATE_RECEIVED_SECONDS = 3.0
+"""AC-307: the answer of a request whose reader never exits is received this long at most after that reader's input
+is closed."""
 
 
 def case_findings(served: Served, mode: str) -> list[str]:
@@ -295,30 +292,101 @@ def test_ac307_a_reader_that_fails_makes_every_read_answer_e_git(world, fixture,
     assert findings == [], "\n\n".join(findings)
 
 
-def test_ac307_a_reader_that_never_exits_is_ended_after_five_seconds(world, fixture):
-    clone, gitlog = fixture
-    Served(world, clone, gitlog, REQUESTS["resolve"])
-    gitlog.case("hang")
-    started = time.monotonic()
+def late_lines(clone: Path) -> list[str]:
+    """The engine log's lines about a reader ended late, in the order written."""
+    log = clone / ".git/tessera/engine.log"
+    text = log.read_text("utf-8") if log.exists() else ""
+    return [line for line in text.splitlines() if "git cat-file --batch serving" in line]
+
+
+def served_as_real_git(world, clone: Path, gitlog: GitLog, mode: str) -> tuple[Served, list[str]]:
+    """`tessr resolve` served by the real git, then with the relay in `mode`: the second request, and how its answer
+    differs from the first's (AC-307: exactly what it answers with the real git, its exit code that answer's)."""
+    gitlog.case(None)
+    real = Served(world, clone, gitlog, REQUESTS["resolve"])
+    gitlog.case(mode)
     served = Served(world, clone, gitlog, REQUESTS["resolve"])
-    waited = time.monotonic() - started
-    problems = case_findings(served, "hang")
-    assert problems == [] and waited >= 5, f"answered after {waited:.1f} s: {problems}\n{served.shown()}"
+    gitlog.case(None)
+    differs = [] if (served.result.code, served.result.out) == (real.result.code, real.result.out) else [
+        f"answered exit {served.result.code}, the real git exit {real.result.code}:\n{served.result.out}\n"
+        f"the real git's:\n{real.result.out}"]
+    return served, differs
 
 
-def test_ac307_a_reader_that_exits_late_within_its_bound_answers_as_one_that_exits_at_once(world, fixture, tmp_path):
-    """A reader that exits a second after its input is closed, within the 5 s it is given, fails nothing: the request
-    answers what it answers with a reader that exits at once. The shortened bound of the `hang` case reaches no other
-    reader."""
+def test_ac307_a_reader_that_never_exits_is_ended_within_its_request_and_its_answer_served(world, fixture):
+    """A relay that answers every question and never exits: the request answers what the real git gives, at most
+    `LATE_RECEIVED_SECONDS` after each relay's input is closed, nothing it started still running, and the engine log
+    holds one line naming the reader, the request and the 1 s waited, git having said nothing."""
+    clone, gitlog = fixture
+    before = late_lines(clone)
+    served, problems = served_as_real_git(world, clone, gitlog, "hang")
+    received = time.time()
+    for call in served.batches:
+        closed = gitlog.closed(call["pid"])
+        if closed is None:
+            problems.append(f"the input of git cat-file --batch {call['pid']} was never closed")
+        elif received - closed > LATE_RECEIVED_SECONDS:
+            problems.append(f"received {received - closed:.1f} s after the input of git cat-file --batch {call['pid']} "
+                            f"was closed, more than {LATE_RECEIVED_SECONDS:g} s")
+    problems += [f"still running once answered: {' '.join(call['argv'])}" for call in served.running]
+    lines = late_lines(clone)[len(before):]
+    matched = [LATE_LINE.match(line) for line in lines]
+    if len(lines) != 1 or matched[0] is None or (matched[0]["request"], matched[0]["seconds"], matched[0]["said"]) != (
+            RESOLVE_REQUEST, "1", "no output from git"):
+        problems.append(f"the engine log's lines about a reader ended late, not one naming {RESOLVE_REQUEST} and 1 s "
+                        f"with no output from git: {lines}")
+    assert problems == [], "\n".join(problems) + f"\n{served.shown()}"
+
+
+def test_ac307_a_reader_that_answered_everything_then_exits_1_after_two_seconds_is_served(world, fixture):
+    """A relay that answers every question, then says `fatal: injected` and exits 1 two seconds after its input is
+    closed: its status comes after the 1 s the reader is given, so the request answers what the real git gives."""
+    clone, gitlog = fixture
+    served, problems = served_as_real_git(world, clone, gitlog, "exit-late")
+    problems += [f"still running once answered: {' '.join(call['argv'])}" for call in served.running]
+    assert problems == [], "\n".join(problems) + f"\n{served.shown()}"
+
+
+def test_ac307_a_reader_that_exits_late_answers_as_one_that_exits_at_once(world, fixture, tmp_path):
+    """A relay that exits 0 a second after its input is closed and its git has exited fails nothing: whether it exits
+    within the 1 s it is given or is ended then, the request answers what it answers with a reader that exits at once."""
     clone, gitlog = fixture
     reader_shim(gitlog, tmp_path / "shim")
+    served, problems = served_as_real_git(world, clone, gitlog, "late")
+    assert problems == [], "\n".join(problems) + f"\n{served.shown()}"
+
+
+@pytest.mark.slow
+def test_ac307_a_reader_late_on_every_request_adds_at_most_one_line_a_minute(world, fixture):
+    """The `hang` relay on every request of a 2-minute run: the engine log's lines about a reader ended late are at
+    least 60 s apart, and each after the first counts the readers ended since the one before, which add up to every
+    reader the run ended but those of the requests answered since the last line was written."""
+    clone, gitlog = fixture
+    Served(world, clone, gitlog, REQUESTS["resolve"])
+    before = late_lines(clone)
+    gitlog.case("hang")
+    received: list[tuple[float, int]] = []
+    start = time.monotonic()
+    while time.monotonic() - start < 120:
+        served = Served(world, clone, gitlog, REQUESTS["resolve"])
+        assert served.result.code == 0 and served.running == [], served.shown()
+        received.append((time.time(), len(served.batches)))
     gitlog.case(None)
-    prompt = Served(world, clone, gitlog, REQUESTS["resolve"])
-    gitlog.case("late")
-    late = Served(world, clone, gitlog, REQUESTS["resolve"])
-    gitlog.case(None)
-    assert (late.result.code, late.result.out) == (prompt.result.code, prompt.result.out), (
-        f"a reader that exited a second late: exit {late.result.code}\n{late.result.out}{late.result.err}")
+    lines = late_lines(clone)[len(before):]
+    matched = [LATE_LINE.match(line) for line in lines]
+    assert lines and None not in matched, f"lines not of the shape of a reader ended late: {lines}"
+    times = [datetime.fromisoformat(line.split(" ", 1)[0].replace("Z", "+00:00")) for line in lines]
+    gaps = [(later - earlier).total_seconds() for earlier, later in zip(times, times[1:])]
+    counted = [int(match["since"]) for match in matched[1:] if match["since"] is not None]
+    problems = [f"two lines {gap:.1f} s apart" for gap in gaps if gap < 60]
+    if matched[0]["since"] is not None or len(counted) != len(lines) - 1:
+        problems.append("the first line counts readers, or a later one counts none")
+    ended = sum(readers for _, readers in received)
+    since_last = sum(readers for at, readers in received if at >= times[-1].timestamp())
+    if not 0 <= ended - (1 + sum(counted)) <= since_last:
+        problems.append(f"{ended} readers ended, the lines count {1 + sum(counted)}, and {since_last} were ended in "
+                        "the requests answered since the last line")
+    assert problems == [], "\n".join(problems) + "\n" + "\n".join(lines)
 
 
 def test_ac307_a_mint_whose_reader_fails_names_its_phase(world, fixture, tmp_path):
