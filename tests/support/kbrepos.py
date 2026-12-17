@@ -520,6 +520,10 @@ def built(root: Path) -> dict[str, str]:
 
 
 COORDINATES = ("ledger_digest", "engine_version")
+CANNED_VERSION = "canned"
+"""The `engine_version` every canned graph states, whatever build wrote it: a release moves the version the tree states,
+and the release commit's child may change `pyproject.toml` alone (ADR-32.2.6), so a canned graph that held the build's
+version would differ from a build's bytes at every release, with no commit allowed to write it again."""
 """The graph's fields that a build of the same fixture does not repeat: the digest of the Ledger heads, and the build
 that answered. A Ledger commit records a nonce drawn for its push and the day its rows were granted (ADR-2, UGD-17), so
 each head, `kinds[].ledger`, and each scope's `ledgers`, differ in every build; everything else the sandbox pins."""
@@ -538,13 +542,15 @@ def content(answer: str) -> dict[str, Any]:
 
 def stored(answer: str) -> str:
     """A graph answer as a canned graph holds it: no Ledger head, each `kinds[].ledger` and each scope's `ledgers`
-    null, and `ledger_digest` the engine's digest of those null heads, so that the canned graph is one the engine could
-    answer and two builds of it are the same bytes (`COORDINATES`). The exporter's reading of real heads is proved on
+    null, `ledger_digest` the engine's digest of those null heads, and `engine_version` `CANNED_VERSION`, so that the
+    canned graph is one the engine could answer and two builds of it, at any version, are the same bytes
+    (`COORDINATES`). The exporter's reading of real heads is proved on
     live answers (test_export_ledger_heads.py)."""
     graph = json.loads(answer)
     graph["kinds"] = [{**kind, "ledger": None} for kind in graph["kinds"]]
     graph["ledger_digest"] = ledger_digest({kind["registry"]: None for kind in graph["kinds"]})
     graph["scopes"] = {scope: {**held, "ledgers": None} for scope, held in graph["scopes"].items()}
+    graph["engine_version"] = CANNED_VERSION
     return json.dumps(graph, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n"
 
 
