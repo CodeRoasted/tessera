@@ -14091,9 +14091,11 @@ the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tess
    and step 4 would count a difference for each retired Entry. Exported at the public commit f819f9f under
    `include = ["*"]`, `history = true` and imported alone, the briefs of the public repository's three retired
    criteria, whose rows its tree no longer holds, equal the clone's; under `history = false` each differs in
-   `node.text`, `node.text_from` and `node.text_absent`. Step 2 needs one clause more, AC-323's (decided, not
-   built): a Citation of a retired Entry whose document the cited tip no longer holds binds in the merge as it binds
-   in the citing clone. No private Entry cites such a public Entry on 2026-12-17, so step 2 does not meet it yet.
+   `node.text`, `node.text_from` and `node.text_absent`. Step 2 needs one clause more: a Citation of a retired
+   Entry whose document the cited tip no longer holds binds in the merge as it binds in the citing clone, `verified`
+   at the cited commit, under `history = true` (built on 2026-12-17, its test
+   test_ac576_a_citation_of_a_retired_entry_whose_document_the_cited_tip_no_longer_holds_binds_as_in_its_clone). No
+   private Entry cites such a public Entry on 2026-12-17, so step 2 does not meet it yet.
 2. `tessr kb merge` over a folder holding both files and a `trust.toml` that pins the two keys, with no `home`, exits
    0. Its record counts every binding `verified`, and their number equals the number of lines of the private file's
    `citations.jsonl` whose `scope` is `tessera` and `verdict` `verified`.
