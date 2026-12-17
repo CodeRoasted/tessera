@@ -22,7 +22,7 @@ from support.bump import bump_remote, fresh_clone
 from support.check import NEXT_FETCH
 from support.identity import DEC_DOC, PLAN, SPEC_DOC
 from support.world import (FORMS_REGISTRIES, REPO, SRC, TESSR_SHIM, command_shim, git_shell,
-                           path_first, run_bounded, venv_executable, write_lf)
+                           path_first, remove_tree, run_bounded, venv_executable, write_lf)
 from tessr.foundation.gitio import END_OF_OPTIONS
 from tessr.registries.ledger import fetch_argv
 
@@ -2705,3 +2705,85 @@ def test_the_release_workflow_runs_on_a_v_tag_alone_and_only_its_publish_job_hol
     assert check[-1].startswith('python3 ci/release_version.py --release "$TAG"\n'), check
     text = (REPO / ".github/workflows/release.yml").read_text("utf-8")
     assert "secrets." not in text and "password" not in text, "the upload holds no stored credential"
+
+
+# -- ci/engine_logs.py: a failed test part's engine logs, gathered, bounded and read for a credential ---------------
+
+ENGINE_LOGS = REPO / "ci/engine_logs.py"
+TEST_WORKFLOWS = {"tests": "engine-logs-part", "tests-windows": "engine-logs-windows-part",
+                  "tests-macos": "engine-logs-macos-part"}
+
+
+def gather_logs(root: Path, out: Path, **environment: str) -> subprocess.CompletedProcess:
+    env = {name: value for name, value in os.environ.items() if name != "JOB_TOKEN"}
+    return run_bounded([sys.executable, str(ENGINE_LOGS), str(out), "--root", str(root)], capture_output=True,
+                       encoding="utf-8", env={**env, **environment})
+
+
+def planted_log(root: Path, test: str, name: str, data: bytes) -> Path:
+    path = root / "pytest-0" / "popen-gw0" / test / "repo" / ".git" / "tessera" / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    return path
+
+
+@pytest.mark.reads_repository
+def test_a_failed_parts_engine_logs_are_gathered_flat_and_each_cut_to_its_end(tmp_path):
+    """Every engine's and door's log in a `tessera` folder is gathered, cut to its last mebibyte, under a short name
+    with no `.git` folder, and listed with its path, size and the bytes kept; a log outside such a folder is not."""
+    root = tmp_path / "pytest-of-runner"
+    long = b"".join(b"line %07d\n" % n for n in range(160_000))
+    planted_log(root, "test_a0", "engine.log", long)
+    planted_log(root, "test_b0", "mcp.log", b"served\n")
+    (root / "pytest-0" / "other.log").write_bytes(b"not an engine's\n")
+    (root / "pytest-0" / "engine.log").write_bytes(b"in no tessera folder\n")
+    run = gather_logs(root, tmp_path / "out")
+    assert run.returncode == 0, (run.stdout, run.stderr)
+    kept = sorted(path.name for path in (tmp_path / "out").iterdir())
+    assert kept == ["0001-test_b0-repo-mcp.log", "0002-test_a0-repo-engine.log", "index.tsv"] or \
+        kept == ["0001-test_a0-repo-engine.log", "0002-test_b0-repo-mcp.log", "index.tsv"], kept
+    engine = next((tmp_path / "out").glob("*-test_a0-repo-engine.log")).read_bytes()
+    assert len(engine) == 1 << 20 and long.endswith(engine), len(engine)
+    index = (tmp_path / "out" / "index.tsv").read_text("utf-8").splitlines()
+    assert index[0] == "number\tpath\tbytes\tkept" and len(index) == 3, index
+    assert f"pytest-0/popen-gw0/test_a0/repo/.git/tessera/engine.log\t{len(long)}\t{1 << 20}" in "\n".join(index)
+
+
+@pytest.mark.reads_repository
+def test_engine_logs_holding_a_credential_are_not_kept_and_its_value_is_never_printed(tmp_path):
+    """A credential in any gathered log, whether a known shape or the job's own token, fails the gathering: nothing is
+    kept, and the refusal names the file and the kind of credential, never the value. The planted logs are removed at
+    the end: under pytest's own directory, which a failed part's gathering reads, they would refuse its upload."""
+    root = tmp_path / "pytest-of-runner"
+    try:
+        job_token = "stand" + "in" + "jobtoken" + "0123456789"
+        planted_log(root, "test_a0", "engine.log", b"fetch with " + job_token.encode() + b"\n")
+        run = gather_logs(root, tmp_path / "out", JOB_TOKEN=job_token)
+        assert run.returncode == 1, (run.stdout, run.stderr)
+        assert list((tmp_path / "out").iterdir()) == []
+        assert "0001-test_a0-repo-engine.log: the job's token" in run.stdout and job_token not in run.stdout + run.stderr
+        shaped = "x-access-" + "token:" + "abcdefgh12345678"
+        planted_log(root, "test_a0", "engine.log", b"remote " + shaped.encode() + b"@github.com\n")
+        run = gather_logs(root, tmp_path / "out2")
+        assert run.returncode == 1 and "an access-token credential" in run.stdout and shaped not in run.stdout, \
+            run.stdout
+    finally:
+        remove_tree(root)
+
+
+@pytest.mark.reads_repository
+def test_every_test_part_uploads_its_engine_logs_on_failure_alone_and_only_once_read():
+    """Each test workflow's part, Linux, Windows and macOS, gathers its engine logs right after pytest when the part
+    has failed, and uploads them only if the gathering found no credential, kept for 7 days."""
+    import yaml
+    for name, artifact in TEST_WORKFLOWS.items():
+        jobs = yaml.safe_load((REPO / f".github/workflows/{name}.yml").read_text("utf-8"))["jobs"]
+        steps = next(job["steps"] for job in jobs.values() if any(step.get("name") == "pytest" for step in job["steps"]))
+        at = [step.get("name") for step in steps].index("pytest")
+        gather, upload = steps[at + 1], steps[at + 2]
+        assert gather["if"] == "failure()" and gather["run"] == 'python ci/engine_logs.py "$RUNNER_TEMP/engine-logs"'
+        assert gather["env"] == {"JOB_TOKEN": "${{ github.token }}"}, gather
+        assert upload["if"] == f"failure() && steps.{gather['id']}.outcome == 'success'", upload
+        assert upload["uses"].startswith("actions/upload-artifact@"), upload
+        assert upload["with"] == {"name": f"{artifact}-${{{{ matrix.part }}}}", "path": "${{ runner.temp }}/engine-logs",
+                                  "if-no-files-found": "ignore", "retention-days": 7}, upload

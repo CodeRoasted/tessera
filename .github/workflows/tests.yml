@@ -263,6 +263,22 @@ jobs:
             set -- -n auto --dist worksteal -m "not slow" --shard "$PART/$SHARDS"
           fi
           python -m pytest -p no:cacheprovider -rfEs --durations=25 --junitxml="$RUNNER_TEMP/junit.xml" "$@"
+      # A failed part's engine logs, for a failure no run reproduces (ci/engine_logs.py): bounded, read for a
+      # credential first, and uploaded only if none was found.
+      - name: gather the engine logs
+        id: engine-logs
+        if: failure()
+        shell: bash
+        env:
+          JOB_TOKEN: ${{ github.token }}
+        run: python ci/engine_logs.py "$RUNNER_TEMP/engine-logs"
+      - if: failure() && steps.engine-logs.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: engine-logs-part-${{ matrix.part }}
+          path: ${{ runner.temp }}/engine-logs
+          if-no-files-found: ignore
+          retention-days: 7
       # What ran, for the `linux` job: each test's JUnit class name, name and outcome, and nothing else of the report
       # (tools/tests_ran.py).
       - name: record the tests that ran
