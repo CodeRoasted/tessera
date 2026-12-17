@@ -14445,8 +14445,6 @@ Tessera is released to PyPI as `tessr` by a release train whose one source of th
 
 ## AC-589 — The MCP door's first answer in a fresh clone of a repository of Tessera's size arrives within 4 s on 8 CPUs, and the same answer warm within 1 s, byte for byte whatever the parallelism
 
-Decided, not built: the contract of a later build.
-
 The fixture is Tessera's public repository at commit `feae07a`, its ledgers on its remote, on the reference machine
 (8 CPUs, AMD Ryzen 7 7800X3D, Linux under WSL2). Each run is a fresh `git clone` over HTTPS from github.com, as a cloud session's
 clone is, with no Derived index and no engine.
@@ -14459,7 +14457,7 @@ clone is, with no Derived index and no engine.
   the `brief` answer and every `citations` and `scope` record the scan writes are byte-identical with the scan pool
   at 1 worker, at 2 and at one per CPU, and whether the cold scan was started by the session's start or by the
   `brief` itself; a `check --json` of the tree is byte-identical across the same runs.
-- **History read as keys** (amended on 2026-12-17; decided, not built). For every version of
+- **History read as keys** (amended on 2026-12-17). For every version of
   `docs/acceptance-criteria.md` on the first-parent history of `feae07a`, the keys and numbers a walk of the file's
   history derives equal those of that version's full row table. The `row-history` and `row-removals` records a fresh
   clone writes are byte-identical to those that full row tables give. After the first `brief`, the Derived index
@@ -14479,4 +14477,4 @@ clone is, with no Derived index and no engine.
   descriptors that pool's sizing counts; under one CPU it runs one process. A worker process refused at its start
   (the refusal injected) makes the request answer `E-ENGINE-EXHAUSTED`, exit 2, naming the OS error, as a refused git
   process does (AC-244), never `E-ENGINE-INTERNAL` and never a table scanned on the thread.
-- Windows and macOS are published as measured, with no budget.
+- Windows and macOS are published as measured, with no budget (decided, not built).
