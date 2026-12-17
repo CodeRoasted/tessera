@@ -368,6 +368,8 @@ NOT_STORES = {
                                              "of each git's `--exec-path`; nothing a request computed from a "
                                              "repository",
     "tessr.foundation.gitio._REPORT": "the engine's log, named once at the engine's start; no git",
+    "tessr.foundation.gitio._LATE_READERS": "the engine's log of readers ended late, named once at the engine's "
+                                            "start; no git",
     "tessr.foundation.gitio._SKIPPED": "the remotes the engine's log already names as skipped (ADR-29.2.4): read from "
                                        "`git remote`, it decides only whether a log line is written again, never an "
                                        "answer",
