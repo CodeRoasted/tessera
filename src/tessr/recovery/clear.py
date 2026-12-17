@@ -35,7 +35,7 @@ from ..config.config import (REGISTRIES_FILE, DesiredState, checked_out, cleared
 from ..foundation.errors import TesseraError, fail, operand
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation.runtime import write_atomic
-from ..foundation.wire import hook_guard
+from ..foundation.wire import hook_guards
 from ..registries import agents, attributes, fetchlines, ledger, moves
 from ..registries.converge import granted_nothing
 from ..registries.entries import PENDING, judge, stated_numbers
@@ -58,10 +58,11 @@ GIT_NEEDS = ("tessr setup clear needs git 2.34.1 or later, Tessera's floor: its 
 
 def hook_script(hook: str) -> re.Pattern[str]:
     """The script `tessr setup hooks` writes at `hook`, of any build's version (`service.hook_script`): with the guard
-    that refuses a commit when no `tessr` is on the hook's PATH (`wire.hook_guard`), or without it, the three-line form
-    an earlier build wrote (AC-463)."""
+    that refuses a commit when no `tessr` is on the hook's PATH, of any install line a build wrote (`wire.hook_guards`),
+    or without it, the three-line form an earlier build wrote (AC-463)."""
+    guards = "|".join(re.escape(guard) for guard in hook_guards(hook))
     return re.compile(rf"#!/bin/sh\n# Tessera {re.escape(hook)} hook \(tessr [^)\n]*\); edits are replaced\.\n"
-                      rf"(?:{re.escape(hook_guard(hook))}\n)?exec tessr system pre-commit\n")
+                      rf"(?:(?:{guards})\n)?exec tessr system pre-commit\n")
 
 
 @dataclass(frozen=True)

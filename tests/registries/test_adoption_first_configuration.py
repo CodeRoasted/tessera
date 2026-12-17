@@ -19,7 +19,7 @@ from support.check import offline, shim
 from support.lsp import Session
 from support.world import run_bounded, write_lf
 from tessr import product_version
-from tessr.foundation.wire import hook_guard
+from tessr.foundation.wire import INSTALL_LINE, hook_guard
 
 DOCUMENTS = (("docs/adr/001-a.md", "# A\n\nThe first decision.\n"),
              ("docs/adr/002-b.md", "# B\n\nThe second decision, after ADR-1.\n"))
@@ -34,7 +34,7 @@ FIRST_NOTICE = ("tessr: notice[config]: the default branch holds no configuratio
                 "land it")
 def hook_script(hook: str, version: str) -> str:
     """The four lines `tessr setup hooks` writes at `hook` (AC-463): its marker, the guard for its name, the gate."""
-    return (f"#!/bin/sh\n# Tessera {hook} hook (tessr {version}); edits are replaced.\n{hook_guard(hook)}\n"
+    return (f"#!/bin/sh\n# Tessera {hook} hook (tessr {version}); edits are replaced.\n{hook_guard(hook, INSTALL_LINE)}\n"
             "exec tessr system pre-commit\n")
 """The bytes `tessr setup hooks` writes at each hook's path (ADR-26.2.18)."""
 

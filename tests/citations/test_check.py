@@ -22,7 +22,7 @@ from support.identity import DEC_DOC, PLAN, RETITLED, SPEC_DOC, fixture
 from support.world import (FORMS_REGISTRIES, git_shell, local_repo_with, padded_storage, run_bounded, strict_policy,
                            write_lf)
 from tessr.config.config import SCHEMA_VERSION
-from tessr.foundation.wire import hook_guard
+from tessr.foundation.wire import INSTALL_LINE, hook_guard
 
 
 def check(world, repo: Path, *argv: str, env: dict[str, str] | None = None):
@@ -841,7 +841,7 @@ def test_ac74_changed_is_the_full_verdict_restricted(world):
             world.git(repo, "commit", "-q", "-m", f"edits up to {step}")
 
 
-HOOK_LINES = [hook_guard("pre-commit").encode("utf-8"), b"exec tessr system pre-commit"]
+HOOK_LINES = [hook_guard("pre-commit", INSTALL_LINE).encode("utf-8"), b"exec tessr system pre-commit"]
 """The lines after the note of the hook `tessr setup hooks` writes: the refusal of a commit when no `tessr` is on the
 hook's PATH, then the gate (ADR-26.2.18)."""
 

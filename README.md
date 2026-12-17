@@ -28,7 +28,7 @@ You need a git repository whose remote `origin` holds at least one commit on its
 Python 3.12 or later and git 2.34.1 or later, on Linux, macOS or Windows (with Git for Windows):
 
 ```
-uv tool install git+https://github.com/CodeRoasted/tessera
+uv tool install tessr
 git remote set-head origin --auto
 tessr init
 git add .tessera && git commit -m "Declare Tessera registries" && git push origin main && tessr init
@@ -37,6 +37,7 @@ tessr check
 ```
 
 The second line records which branch the remote's HEAD names. A clone made with `git clone` already has it.
+The newest build of `main`, ahead of the releases, is `uv tool install git+https://github.com/CodeRoasted/tessera`.
 
 The first `tessr init` asks what to declare, with each default in brackets; Enter keeps it. With no numbered
 documents yet, it proposes a Registry of decision records in `docs/adr`: yes is the default in an empty repository,

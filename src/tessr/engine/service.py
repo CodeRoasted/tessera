@@ -160,8 +160,9 @@ adopted: tessr init` (ADR-26.2.24.7's rule 1), while the default branch holds no
 what landed, installs the hooks if they are missing and names `tessr setup agents`."""
 def hook_script(hook: str, version: str) -> str:
     """The script `tessr setup hooks` writes at `hook` (ADR-26.2.11, ADR-26.2.18): its `#!` line, its marker with the
-    build's `version`, the guard for that hook's name (`wire.hook_guard`) and the gate."""
-    return (f"#!/bin/sh\n{HOOK_MARK.format(hook=hook)} (tessr {version}); edits are replaced.\n{wire.hook_guard(hook)}\n"
+    build's `version`, the guard for that hook's name and the current install line (`wire.hook_guard`) and the gate."""
+    return (f"#!/bin/sh\n{HOOK_MARK.format(hook=hook)} (tessr {version}); edits are replaced.\n"
+            f"{wire.hook_guard(hook, wire.INSTALL_LINE)}\n"
             f"exec {wire.HOOK_RUN}\n")
 
 
@@ -214,9 +215,9 @@ def _shell_line(line: str) -> bool:
 def _gate(script: bytes, hook: str) -> _Gate:
     """How a hook Tessera did not write runs the gate (ADR-26.2.18), read in order from its first byte. Recognised only
     when it holds no carriage return byte, its first line is a `#!` line naming a shell (`_shell_line`), every line
-    after it up to the first command is blank, a comment, one of `HOOK_SET_LINES` or the guard Tessera writes for
-    `hook`'s name (`wire.hook_guard`), byte for byte, its indentation aside, and that first command's words,
-    a trailing comment aside, are one of `wire.HOOK_GATE_LINES`. Else, a carriage return makes it `crlf`; otherwise
+    after it up to the first command is blank, a comment, one of `HOOK_SET_LINES` or a guard Tessera wrote for
+    `hook`'s name, of any install line a build wrote (`wire.hook_guards`), byte for byte, its indentation aside, and
+    that first command's words, a trailing comment aside, are one of `wire.HOOK_GATE_LINES`. Else, a carriage return makes it `crlf`; otherwise
     the first line, a comment aside, whose words, an `exec` before them aside, begin `tessr system pre-commit` is the
     line whose verdict is lost; with none, nothing is said of it. Only the file git runs is read, never a hook
     manager's own configuration."""
@@ -224,7 +225,7 @@ def _gate(script: bytes, hook: str) -> _Gate:
         return _Gate(crlf=True)
     lines = script.decode("utf-8", "replace").split("\n")
     shell = _shell_line(lines[0])
-    guard = wire.hook_guard(hook)
+    guards = wire.hook_guards(hook)
     first = True
     gate = wire.HOOK_RUN.split()
     for number, line in enumerate(lines[1:], start=2):
@@ -232,7 +233,7 @@ def _gate(script: bytes, hook: str) -> _Gate:
         if not stripped or stripped.startswith("#"):
             continue
         words = _words(line)
-        if " ".join(words) in HOOK_SET_LINES or stripped == guard:
+        if " ".join(words) in HOOK_SET_LINES or stripped in guards:
             continue
         if first and shell and " ".join(words) in wire.HOOK_GATE_LINES:
             return _Gate(recognised=True)

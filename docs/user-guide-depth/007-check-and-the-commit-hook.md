@@ -1988,7 +1988,7 @@ Each script is fixed by the tool version, and is the same whatever the policy. O
 $ cat ../acme/.git/hooks/pre-commit
 #!/bin/sh
 # Tessera pre-commit hook (tessr <version>); edits are replaced.
-command -v tessr >/dev/null 2>&1 || { printf '%s\n' 'tessr: error[E-HOOK-TESSR]: pre-commit: this hook runs tessr, which is not on the PATH git gave it, so the commit is not checked and is refused; expected tessr on PATH, or no Tessera hook in this clone, found the hook and no tessr.' '  next: uv tool install git+https://github.com/CodeRoasted/tessera' >&2; exit 1; }
+command -v tessr >/dev/null 2>&1 || { printf '%s\n' 'tessr: error[E-HOOK-TESSR]: pre-commit: this hook runs tessr, which is not on the PATH git gave it, so the commit is not checked and is refused; expected tessr on PATH, or no Tessera hook in this clone, found the hook and no tessr.' '  next: uv tool install tessr' >&2; exit 1; }
 exec tessr system pre-commit
 ```
 
@@ -1998,7 +1998,7 @@ exec tessr system pre-commit
 $ cat ../acme/.git/hooks/pre-merge-commit
 #!/bin/sh
 # Tessera pre-merge-commit hook (tessr <version>); edits are replaced.
-command -v tessr >/dev/null 2>&1 || { printf '%s\n' 'tessr: error[E-HOOK-TESSR]: pre-merge-commit: this hook runs tessr, which is not on the PATH git gave it, so the merge is not checked and is refused; expected tessr on PATH, or no Tessera hook in this clone, found the hook and no tessr.' '  next: uv tool install git+https://github.com/CodeRoasted/tessera' >&2; exit 1; }
+command -v tessr >/dev/null 2>&1 || { printf '%s\n' 'tessr: error[E-HOOK-TESSR]: pre-merge-commit: this hook runs tessr, which is not on the PATH git gave it, so the merge is not checked and is refused; expected tessr on PATH, or no Tessera hook in this clone, found the hook and no tessr.' '  next: uv tool install tessr' >&2; exit 1; }
 exec tessr system pre-commit
 ```
 

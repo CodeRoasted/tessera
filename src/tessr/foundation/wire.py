@@ -275,21 +275,30 @@ AGENTS_NEXT = "tessr setup agents"
 `setup declare` and `setup detect` starts with it (ADR-26.2.21)."""
 HOOK_RUN = "tessr system pre-commit"
 """The command each commit hook runs (ADR-26.2.18), its whole behaviour."""
-INSTALL_LINE = "uv tool install git+https://github.com/CodeRoasted/tessera"
+INSTALL_LINE = "uv tool install tessr"
 """The command that installs `tessr`, as the first hour's chapter of the guide gives it: the `next:` of a
-hook that finds no `tessr` (`hook_guard`), checked against that chapter's block."""
+hook that finds no `tessr` (`hook_guard`), checked against that chapter's block (ADR-26.2.18)."""
+INSTALL_LINES_WRITTEN = ("uv tool install git+https://github.com/CodeRoasted/tessera",)
+"""Every install line an earlier build wrote into a hook's guard (ADR-26.2.18): a hook holds its guard as bytes, so
+`setup clear` and the check of a hook Tessera did not write recognise the guard of each (`hook_guards`)."""
 
 
-def hook_guard(hook: str) -> str:
+def hook_guards(hook: str) -> tuple[str, ...]:
+    """Every guard a build wrote at `hook`: the current one (`INSTALL_LINE`), then each of `INSTALL_LINES_WRITTEN`."""
+    return tuple(hook_guard(hook, line) for line in (INSTALL_LINE, *INSTALL_LINES_WRITTEN))
+
+
+def hook_guard(hook: str, line: str) -> str:
     """The line a hook Tessera writes at `hook` runs before its gate line (ADR-26.2.18, AC-463): where the PATH git
     gives the hook holds no `tessr`, the commit, or for `pre-merge-commit` the merge, is refused with
     `E-HOOK-TESSR` and the install as its `next:`, printed by `printf '%s\\n'`, which prints each line as written, each
-    quoted for the shell (`shlex.quote`); with `tessr` on the PATH it does nothing."""
+    quoted for the shell (`shlex.quote`); with `tessr` on the PATH it does nothing. `line` is the install it names:
+    `INSTALL_LINE` for the hook this build writes, one of `INSTALL_LINES_WRITTEN` for one an earlier build wrote."""
     act = "the merge" if hook == "pre-merge-commit" else "the commit"
     refusal = (f"tessr: error[E-HOOK-TESSR]: {hook}: this hook runs tessr, which is not on the PATH git gave it, so "
                f"{act} is not checked and is refused; expected tessr on PATH, or no Tessera hook in this clone, found "
                "the hook and no tessr.")
-    lines = " ".join(shlex.quote(line) for line in (refusal, f"  next: {INSTALL_LINE}"))
+    lines = " ".join(shlex.quote(printed) for printed in (refusal, f"  next: {line}"))
     return f"command -v tessr >/dev/null 2>&1 || {{ printf '%s\\n' {lines} >&2; exit 1; }}"
 
 
