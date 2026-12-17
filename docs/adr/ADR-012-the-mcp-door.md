@@ -78,7 +78,7 @@ must never change shared state, and must be closable at once without stopping th
 - **Both protocol eras** (RUL-74): the current revision, `2026-07-28` (no handshake, a version on
   every request, `server/discover`), and the handshake revisions `2025-11-25` and `2025-06-18`. The
   first request fixes the era of the process; a request of the other era afterwards is `-32600`.
-- **A refused start fails, and says why** (*amended* on 2026-12-16; decided, not built). A start is refused when the
+- **A refused start fails, and says why** (*amended* on 2026-12-16). A start is refused when the
   launch is (`E-MCP-LAUNCH`, or no clone and no knowledge folder to serve) or when the session's first admission is (a
   closed door, a client not admitted, a folder above several clones, an engine that failed or a stale build). Such a
   process never completes a handshake and never lists a tool.

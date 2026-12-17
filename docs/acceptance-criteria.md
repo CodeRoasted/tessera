@@ -1408,7 +1408,7 @@ In a modern session
 "2025-06-18"]`, capabilities `tools` only, the fixed `instructions` and the `serverInfo` `_meta` key;
 `tools/list` returns the same five tools with `resultType: "complete"`. In a legacy session,
 `initialize` answers the client's requested revision when it is `2025-11-25` or `2025-06-18`, else
-`2025-11-25`. In both, the engine receives exactly one request to the tool's endpoint per tool call; in the modern era each `tools/list` and `tools/call` is also preceded by its own admission, and so is the session's first `server/discover` (amended on 2026-12-16; decided, not built). An unversioned `ping` before `initialize` is answered with an empty result and does not fix the era.
+`2025-11-25`. In both, the engine receives exactly one request to the tool's endpoint per tool call; in the modern era each `tools/list` and `tools/call` is also preceded by its own admission, and so is the session's first `server/discover` (amended on 2026-12-16). An unversioned `ping` before `initialize` is answered with an empty result and does not fix the era.
 
 A modern `tools/list` result
 carries `"ttlMs": 3600000` and `"cacheScope": "private"`; a modern `ping` answers `-32601`.
@@ -1483,10 +1483,10 @@ argument in both protocol eras, never `clientInfo`:
   is served; one launched `--client other` whose `clientInfo.name` is `"claude-code"` is refused
   `E-MCP-CLIENT`;
 - in a modern session, every `tools/list` and `tools/call` is admitted on the launch name, with or
-  without `io.modelcontextprotocol/clientInfo`; (amended on 2026-12-16; decided, not built) a launch name not in
+  without `io.modelcontextprotocol/clientInfo`; (amended on 2026-12-16) a launch name not in
   `clients` refuses `server/discover` with `-32000`, `data.error.code` `E-MCP-CLIENT`, keeps reading, refuses the
   `initialize` or the `tools/list` that follows with the same error, and then exits 1;
-- (amended on 2026-12-16; decided, not built) a door launched without `--client`, or with `--client "a b"`, on a
+- (amended on 2026-12-16) a door launched without `--client`, or with `--client "a b"`, on a
   pipe, answers `server/discover` and then `initialize` each with `-32000` whose `message` begins
   `tessr: error[E-MCP-LAUNCH] next: `, `data.error.code` `E-MCP-LAUNCH`, writes nothing else to its
   standard output, prints `E-MCP-LAUNCH` on its standard error, and exits 1 after the `initialize`; on a terminal it
@@ -1505,7 +1505,7 @@ a new session is served.
 A modern session
 behaves as the legacy one after `tessr system mcp close`: the next `tools/call` answers `isError: true` with
 `E-MCP-CLOSED` and the process exits 0 within 1 s; a `tools/list` refused at a closed door is
-JSON-RPC error `-31000` carrying the diagnostic. (Amended on 2026-12-16; decided, not built) A modern door started
+JSON-RPC error `-31000` carrying the diagnostic. (Amended on 2026-12-16) A modern door started
 while the door is closed refuses `server/discover` with `-32000`, `data.error.code` `E-MCP-CLOSED`, sends no other
 engine request, and exits 1 after refusing the `initialize` or the `tools/list` that follows; the legacy `initialize`
 refusal keeps exit 1.
@@ -1540,7 +1540,7 @@ In both eras, a call
 missing `address`, or with an input failing its schema, is a tool result with `isError: true` whose
 text is `E-CLI-USAGE` naming the property (no longer `-32602`); an unknown tool stays `-32602`.
 
-(Amended on 2026-12-16; decided, not built) **A refused start fails, and says why.** A door started over stdio in each
+(Amended on 2026-12-16) **A refused start fails, and says why.** A door started over stdio in each
 state its start refuses, the door closed, the client not admitted, no `--client`, and a folder above two Tessera
 clones (`E-ROOT-CLONES`), receives `server/discover`, then `initialize`, then `tools/list`:
 - `server/discover` and `initialize` each answer JSON-RPC error `-32000`, no `result`; the `message` is
