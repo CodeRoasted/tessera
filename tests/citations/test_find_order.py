@@ -399,12 +399,23 @@ def test_ac503_a_query_over_its_work_budget_is_refused_and_a_narrower_one_is_ans
         "the same bytes are read by a small pattern"
 
 
+class Counted(bytes):
+    """An entry's bytes that count every slice taken of them: the reads of a passage's text."""
+
+    slices = 0
+
+    def __getitem__(self, key):
+        if isinstance(key, slice):
+            Counted.slices += 1
+        return super().__getitem__(key)
+
+
 class Held:
     """A source of one Registry of `count` entries held in memory, each one passage of `size` bytes: what `find`
-    reads, with no clone behind it."""
+    reads, with no clone behind it; `counted`, its bytes count each slice taken of them (`Counted`)."""
 
-    def __init__(self, count: int, size: int):
-        data = b"a" * size + b"\n"
+    def __init__(self, count: int, size: int, counted: bool = False):
+        data = (Counted if counted else bytes)(b"a" * size + b"\n")
         lines = split_lines(data)
         part = finding.Part("X-1", finding.ENTRY, 0, "t", None, ("t",), None, 1, tuple(passages(lines, [1])))
         self.held = [finding.Entry(number, f"X-{number}", "bound", None, "t", "x.md", (part,), {}, data, lines)
@@ -454,6 +465,28 @@ def test_ac503_the_budget_counts_the_bytes_each_pattern_would_read_times_its_siz
     assert matched == [], "the budget sums every pattern of the query: the 16 bytes of the titles count too"
     assert finding.find(held_query(source, regex=over, n="1..15"), source)["total"]["passages"] == 0, \
         "a range of numbers narrows what the pattern reads"
+
+
+def test_ac580_a_query_over_its_budget_is_refused_reading_no_passage():
+    """AC-580: the refusal weighs what each pattern would read from the passages' sizes alone, reading no byte of a
+    passage before it, so its cost does not grow with the bytes held (8 192 000 here)."""
+    source = Held(2000, 4096, counted=True)
+    query = held_query(source, regex=r"(\w{255}){16}")
+    Counted.slices = 0
+    with pytest.raises(TesseraError) as refused:
+        finding.find(query, source)
+    assert refused.value.diagnostics[0].code == "E-FIND-BUDGET", refused.value.diagnostics[0].render()
+    assert Counted.slices == 0, f"the refusal read {Counted.slices} slices of the passages' bytes before refusing"
+
+
+def test_ac580_the_budgets_dry_run_of_a_words_query_reads_no_passage():
+    """The budget's dry run of a query by words and a pattern (here on titles) weighs the pattern alone: words are
+    no pattern, so it matches none of them and reads no byte of a passage; the run that answers reads them once."""
+    source = Held(2000, 4096, counted=True)
+    query = held_query(source, words=["aaa"], title="t")
+    Counted.slices = 0
+    finding._budget(query, source.entries(query.key))
+    assert Counted.slices == 0, f"the budget's dry run read {Counted.slices} slices of the passages' bytes"
 
 
 @pytest.mark.slow

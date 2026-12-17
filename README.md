@@ -138,8 +138,10 @@ Pin it by commit, never by a moving tag. Its inputs are `remote` (default `origi
 
 ## Status
 
-Tessera is pre-alpha on every platform, and nothing is released. It runs as a Python package on Linux, macOS and
-Windows, where it needs Git for Windows, and its test suite runs on all three. Its own User guide, user cases and
+Tessera is pre-alpha on every platform. Its development releases, `0.1.0.devN`, are published to PyPI as
+[`tessr`](https://pypi.org/project/tessr/), and their commands, files and protocols may change between releases. It
+runs as a Python package on Linux, macOS and Windows, where it needs Git for Windows, and its test suite runs on all
+three. Its own User guide, user cases and
 command examples are Tessera registries.
 
 ## Licence

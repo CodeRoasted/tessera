@@ -131,6 +131,19 @@ must never change shared state, and must be closable at once without stopping th
   configuration file is the default branch's (ADR-26.2.12). The door admits the plugin once the
   commit holding that table lands on the default branch: `[mcp]` is read from the Desired state
   alone.
+  - *Amended* (decided, not built, on 2026-12-17): **a hosted session starts the door from the project's server
+    file, beside the plugin.** A cloud session started the server a repository's committed root `.mcp.json`
+    declares. It did not start the plugin's: measured on 2026-12-17, `claude mcp list` said `folder not trusted`.
+    So a repository that wants its hosted sessions served commits a root `.mcp.json` declaring `tessera`, run as the
+    cloud plugin runs it (`uvx --from tessr==<release> tessr system mcp --client claude-code`). Its pin is the cloud
+    plugin's, moved by the same release step (ADR-32). The plugin stays the desktop path, since it alone carries
+    the hooks, the hint and the skill. The file is beside the plugin, not instead of it. Tessera's own repository
+    commits it. Whether `tessr setup agents` writes it into other repositories is decided once a hosted session on
+    a branch is measured answering end to end (ADR-1.2, a read with no default branch held).
+    - **What breaks if this is wrong.** Instead of the plugin, a desktop session would lose the hooks and the hint.
+      Without the file, a hosted session has no door at all. Beside it, a desktop session that also approves the
+      project's server holds two sets of the same tools, the plugin's under its own namespace. Both reach one engine
+      per clone, so their answers never differ, but an agent sees each tool twice.
 
 ## 3. Why
 
