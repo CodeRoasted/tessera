@@ -12,7 +12,7 @@ import pytest
 
 from support.union import fetched_clone, git_run, landed_remote, merge_head, shown, union_remote
 from support.world import REPO, write_lf
-from tessr.foundation.wire import INSTALL_LINE, hook_guard
+from tessr.foundation.wire import INSTALL_LINE, INSTALL_LINES_WRITTEN, hook_guard
 
 PRE_COMMIT = ".git/hooks/pre-commit"
 PRE_MERGE = ".git/hooks/pre-merge-commit"
@@ -32,8 +32,9 @@ def version(world, repo: Path) -> str:
     return printed.out.split(" ", 1)[1].split(",", 1)[0]
 
 
-def script(mark: str, version_text: str) -> bytes:
-    return (f"#!/bin/sh\n# Tessera {mark} hook (tessr {version_text}); edits are replaced.\n{hook_guard(mark)}\n"
+def script(mark: str, version_text: str, line: str = INSTALL_LINE) -> bytes:
+    """The four-line hook a build of `version_text` wrote at `mark`, its guard naming the install `line`."""
+    return (f"#!/bin/sh\n# Tessera {mark} hook (tessr {version_text}); edits are replaced.\n{hook_guard(mark, line)}\n"
             "exec tessr system pre-commit\n").encode("utf-8")
 
 
@@ -204,15 +205,45 @@ def test_ac463_the_hooks_install_line_is_the_first_hours_and_every_form_a_build_
     (repo / PRE_MERGE).write_bytes(current.replace(b"is refused", b"is refuse!"))
     plan = world.tessr(repo, "setup", "clear", "--plan", "--json").json()
     assert plan["hooks"] == [PRE_COMMIT], f"a four-line hook with one byte changed is kept: {plan}"
-    own = f"#!/bin/sh\n# the gate\n{hook_guard('pre-commit')}\nexec tessr system pre-commit\n".encode("utf-8")
+    own = f"#!/bin/sh\n# the gate\n{hook_guard('pre-commit', INSTALL_LINE)}\nexec tessr system pre-commit\n".encode(
+        "utf-8")
     (repo / PRE_COMMIT).write_bytes(own)
     shown = world.tessr(repo, "setup", "hooks")
     assert (shown.code, shown.out.splitlines()[0], shown.err) == (0, "unchanged .git/hooks/pre-commit", ""), (
         shown.out + shown.err)
-    other = f"#!/bin/sh\n# the gate\n{hook_guard('pre-merge-commit')}\nexec tessr system pre-commit\n".encode("utf-8")
+    other = (f"#!/bin/sh\n# the gate\n{hook_guard('pre-merge-commit', INSTALL_LINE)}\nexec tessr system pre-commit\n"
+             .encode("utf-8"))
     (repo / PRE_COMMIT).write_bytes(other)
     answer = world.tessr(repo, "setup", "hooks", "--json").json()
     assert answer.get("lost") == [{"path": PRE_COMMIT, "line": 4}], answer
+
+
+@pytest.mark.parametrize("line", INSTALL_LINES_WRITTEN)
+def test_ac463_a_hook_an_earlier_build_wrote_keeps_its_line_until_setup_hooks_rewrites_it(world, line):
+    """AC-463: a four-line hook whose guard names an install line an earlier build wrote, with no `tessr` on the PATH,
+    refuses the commit with that line as its `next:`; `setup clear --plan` lists it for deletion; `setup hooks`
+    rewrites it to the current line and prints `wrote`. A hook Tessera did not write holding that guard before the
+    gate is reported `unchanged`, with nothing on standard error."""
+    assert line != INSTALL_LINE
+    repo = clone(world)
+    assert world.tessr(repo, "setup", "hooks").code == 0
+    old = script("pre-commit", "0.0.2", line)
+    (repo / PRE_COMMIT).write_bytes(old)
+    write_lf(repo / "note.md", "Note.\n")
+    world.git(repo, "add", "note.md")
+    committed = git_run(repo, {**world.env, "PATH": "/usr/bin:/bin"}, "commit", "-q", "-m", "note")
+    assert committed.returncode != 0 and committed.stderr.splitlines()[1:2] == [f"  next: {line}"], (
+        committed.stdout + committed.stderr)
+    plan = world.tessr(repo, "setup", "clear", "--plan", "--json").json()
+    assert PRE_COMMIT in plan["hooks"], f"a hook with the {line!r} guard is not listed for deletion: {plan}"
+    rewritten = world.tessr(repo, "setup", "hooks")
+    assert (rewritten.code, rewritten.out.splitlines()[0]) == (0, f"wrote {PRE_COMMIT}"), shown(rewritten)
+    assert (repo / PRE_COMMIT).read_bytes() == script("pre-commit", version(world, repo)), "not the current hook"
+    foreign = (f"#!/bin/sh\n# the gate\n{hook_guard('pre-commit', line)}\nexec tessr system pre-commit\n"
+               .encode("utf-8"))
+    (repo / PRE_COMMIT).write_bytes(foreign)
+    kept = world.tessr(repo, "setup", "hooks")
+    assert (kept.code, kept.out.splitlines()[0], kept.err) == (0, f"unchanged {PRE_COMMIT}", ""), shown(kept)
 
 
 def test_ac463_a_merge_with_no_tessr_on_the_path_stops_at_the_merge_hooks_refusal(world):

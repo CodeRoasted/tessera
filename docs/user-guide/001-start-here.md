@@ -22,12 +22,14 @@ for Windows. Inside WSL, `tessr` runs as on Linux.
 <!-- replay: not run: the reader installs tessr with it, from the network, before the replay's folder exists -->
 
 ```
-uv tool install git+https://github.com/CodeRoasted/tessera
+uv tool install tessr
 ```
 
-Without `uv`, install a clone of Tessera's source repository into a virtual environment: `python3 -m venv
-~/.venvs/tessr`, then `~/.venvs/tessr/bin/python -m pip install <the clone>`, and put `~/.venvs/tessr/bin` on your
-`PATH`. On Windows, the command is `python` and the folder is `Scripts`, in place of `python3` and `bin`.
+The newest build of `main`, ahead of the releases, is `uv tool install git+https://github.com/CodeRoasted/tessera`,
+and moving from it to the releases is `uv tool install --reinstall tessr`.
+
+Without `uv`, install it into a virtual environment: `python3 -m venv ~/.venvs/tessr`, then
+`~/.venvs/tessr/bin/python -m pip install tessr`, and put `~/.venvs/tessr/bin` on your `PATH`. On Windows, the command is `python` and the folder is `Scripts`, in place of `python3` and `bin`.
 `tessr --version` prints the version you have.
 
 ## 2. The first minutes

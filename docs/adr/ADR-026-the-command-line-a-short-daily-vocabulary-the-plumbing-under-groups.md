@@ -1253,7 +1253,7 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
     ```sh
     #!/bin/sh
     # Tessera pre-commit hook (tessr 0.1.0); edits are replaced.
-    command -v tessr >/dev/null 2>&1 || { printf '%s\n' 'tessr: error[E-HOOK-TESSR]: pre-commit: this hook runs tessr, which is not on the PATH git gave it, so the commit is not checked and is refused; expected tessr on PATH, or no Tessera hook in this clone, found the hook and no tessr.' '  next: uv tool install git+https://github.com/CodeRoasted/tessera' >&2; exit 1; }
+    command -v tessr >/dev/null 2>&1 || { printf '%s\n' 'tessr: error[E-HOOK-TESSR]: pre-commit: this hook runs tessr, which is not on the PATH git gave it, so the commit is not checked and is refused; expected tessr on PATH, or no Tessera hook in this clone, found the hook and no tessr.' '  next: uv tool install tessr' >&2; exit 1; }
     exec tessr system pre-commit
     ```
 
@@ -1263,7 +1263,7 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
 
       ```
       tessr: error[E-HOOK-TESSR]: pre-commit: this hook runs tessr, which is not on the PATH git gave it, so the commit is not checked and is refused; expected tessr on PATH, or no Tessera hook in this clone, found the hook and no tessr.
-        next: uv tool install git+https://github.com/CodeRoasted/tessera
+        next: uv tool install tessr
       ```
 
       `printf '%s\n'` prints each line as written, where an `echo` may read a backslash. The `next:` is one action
@@ -1281,9 +1281,8 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
       commit, then removes the hook or commits with `--no-verify`, and the gate is gone from that clone with nothing
       to say so. Recognised by `setup clear` in its three-line form alone, every hook `setup hooks` rewrote is kept
       by a clear, listed as kept, and goes on running a gate in a repository that no longer holds Tessera.
-    - **The install line is the package index's** (*amended* on 2026-12-17; decided, not built; it lands once `tessr`
-      is on PyPI). The line is `uv tool install tessr`: the hook's `next:`, the block of UG-1.1 and the README's
-      Quickstart, one string of the build as before. Without `uv`, the install is `python3 -m pip install tessr`
+    - **The install line is the package index's** (*amended* on 2026-12-17). The line is `uv tool install tessr`:
+      the hook's `next:`, the block of UG-1.1 and the README's Quickstart, one string of the build as before. Without `uv`, the install is `python3 -m pip install tessr`
       into the virtual environment UG-1.1 names, with no clone. Both install the newest release, and a development
       release while the index holds no other.
       - **Hooks already written keep their line.** A hook a build wrote holds its guard as bytes, so it goes on
@@ -3008,8 +3007,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     the two lines beside `tessr fix name --plan`, and say which names take which.
 - *Amended* (decided on 2026-11-29, built on 2026-11-29): **`uv` is a command word, and the shallow clone's line starts
   with its command.** Two lines broke the grammar above, and a reader who follows UG-7.1 misread each:
-  - **`E-HOOK-TESSR`.** Every hook Tessera writes prints `next: uv tool install
-    git+https://github.com/CodeRoasted/tessera` when the PATH git gives it holds no `tessr` (section 2.18). The line
+  - **`E-HOOK-TESSR`.** Every hook Tessera writes prints `next: uv tool install tessr` when the PATH git gives it holds no `tessr` (section 2.18). The line
     is one command, whole: with `uv` no command word, the grammar reads it as prose and its reader runs
     nothing. AC-39's collector never reads it: the hook writes the line inside a shell string, so the test judges
     it from the constant the hook writes it from.
