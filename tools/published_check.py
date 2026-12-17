@@ -14,8 +14,8 @@ Run from a clone of the default branch once the release pull request has merged,
    with an empty uv cache of its own (a cloud session holds none), answers MCP `initialize` and `tools/list`, names
    itself at `<version>` and lists the door's tools, its `tools/list` answer within `--limit-s` of its start (2 s by
    default: a server that misses the host's first-turn wait never reaches the model). The time includes uv's
-   resolution and download from the index. The same command run again on that cache is measured and printed, never
-   judged.
+   resolution and download from the index. The same command run again on that cache, its engine stopped first so
+   that it starts one as the cold run did, is measured and printed, never judged: the two differ by the download.
 
 The scratch (the environment, the clone, the uv cache) is a temporary directory, removed at the end; the engine the
 door started in the scratch clone is stopped first. Nothing outside it is written; the network is the package index
@@ -149,17 +149,21 @@ def started(version: str, argv: list[str], scratch: Path, uvx: str, links: list[
                    capture_output=True, timeout=ANSWER_S)
     env = {**clean_environment(), "UV_CACHE_DIR": str(scratch / "uv-cache")}
     command = [uvx, *links, *argv[1:]]
+    def stop() -> None:
+        subprocess.run([str(tessr), "system", "engine", "stop"], cwd=served, capture_output=True, timeout=ANSWER_S,
+                       env=clean_environment())
+
     try:
         cold, info, tools = door(command, served, env)
         if info.get("version") != version or not tools:
             raise Failed(f"the door named itself {info} and listed {tools}, not tessr {version} and its tools")
         say(f"the cloud plugin's door, cold (empty uv cache): tools/list answered in {cold:.2f} s, "
             f"{len(tools)} tools ({', '.join(tools)}), version {info['version']}")
+        stop()
         warm, _, _ = door(command, served, env)
-        say(f"the same, warm (uv cache filled): {warm:.2f} s (measured, not judged)")
+        say(f"the same, warm (uv cache filled, engine started again): {warm:.2f} s (measured, not judged)")
     finally:
-        subprocess.run([str(tessr), "system", "engine", "stop"], cwd=served, capture_output=True, timeout=ANSWER_S,
-                       env=clean_environment())
+        stop()
     if cold > limit:
         raise Failed(f"the cold start took {cold:.2f} s, over the {limit:.2f} s bound: a cloud session's first turn "
                      "would not see the door's tools")

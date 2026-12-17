@@ -2099,7 +2099,7 @@ def test_the_published_check_passes_on_the_release_installed_and_its_door_starte
     assert lines[1].startswith(f"published check: installed in a new environment: tessr {RELEASE_VERSION}, build "), lines
     assert lines[2].startswith("published check: the cloud plugin's door, cold (empty uv cache): tools/list answered in ")
     assert ", brief, " in lines[2] and lines[2].endswith(f"version {RELEASE_VERSION}"), lines
-    assert lines[3].startswith("published check: the same, warm (uv cache filled): ") and \
+    assert lines[3].startswith("published check: the same, warm (uv cache filled, engine started again): ") and \
         lines[3].endswith(" s (measured, not judged)"), lines
     assert lines[4:] == [f"published check: tessr {RELEASE_VERSION} passes"], lines
 
