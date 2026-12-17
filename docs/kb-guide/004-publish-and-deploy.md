@@ -1,11 +1,40 @@
 # KBG-4 — Publish and deploy
 
-Tessera serves nothing and authenticates no one: each team publishes its signed Knowledge base file to its own storage,
-under that storage's access control, and each agent's deployment downloads the files it may read into its knowledge
-folder before the agent starts. Two templates do both, in `docs/kb-guide/templates/` of Tessera's source repository.
-Copy them as they are and fill in only what each marks `Fill in`.
+Tessera serves nothing and authenticates no one. A team that shares its Knowledge base file publishes it to its own
+storage, under that storage's access control, and signs it so that each reader can check who made it. Each agent's
+deployment downloads the files it may read into its knowledge folder before the agent starts. Two templates do both,
+in `docs/kb-guide/templates/` of Tessera's source repository. Copy them as they are and fill in only what each marks
+`Fill in`. A file you export for your own use needs no key and no signature (section 1).
 
-## 1. Publish from CI
+## 1. Export without a key
+
+`tessr kb export` needs no key. It writes the file and, beside it, its manifest `<view>.kb.manifest.json`, and signs
+nothing. No `tessr` command signs a file or reads a private key.
+
+Sign a file when it leaves your hands. Its publisher signs the manifest with their own key, and each reader's trust
+file pins the public half:
+
+```sh
+ssh-keygen -Y sign -n tessera-kb -f <key> <view>.kb.manifest.json
+```
+
+Section 2 does this in CI.
+
+A file for your own use stays unsigned. Put it in a knowledge folder with a `trust.toml` that marks it trusted, by the
+file's whole name (KBG-2, section 1):
+
+```toml
+schema = 1
+
+[files."public.kb.zip"]
+trusted = true
+```
+
+A folder with no trust file serves nothing: the engine and `tessr kb merge` refuse it, `E-KB-TRUST`. A file that no
+pinned key signed, and that the trust file does not mark trusted, is left out by the engine and refused by the merge,
+`E-KB-SIGNATURE`. So a file someone hands you is read only once you mark it trusted or pin its publisher's key.
+
+## 2. Publish from CI
 
 `kb-publish.yml` is a GitHub Actions workflow: copy it to `.github/workflows/` of the repository to publish. On each
 push to the repository's default branch, and when run by hand, its job:
@@ -33,7 +62,7 @@ ssh-keygen -t ed25519 -N "" -C platform-ci -f kb-signing-key
 
 Each deployment's `trust.toml` pins the public half, `kb-signing-key.pub` (KBG-2, section 1).
 
-## 2. Deploy an agent
+## 3. Deploy an agent
 
 `kb-deploy.sh` is the start of an agent's deployment, run by `sh` in its container or on its host, its arguments the
 agent's prompt and any further option of `claude -p`:
