@@ -7697,10 +7697,10 @@ compared (amended on 2026-12-14):
 - `hint`, for each of 20 texts recorded with the suite, each naming addresses, names and title words of the fixture,
   among them a name in its plural, a misspelt name in backticks, an Address above a counter and the project's own
   name, gives equal answers, every class included, and no answer over the import holds `"partial": true`;
-  (amended on 2026-12-17; decided, not built) one of the 20 names an Address in lower case and padded, `job-01`,
+  (amended on 2026-12-17) one of the 20 names an Address in lower case and padded, `job-01`,
   which gets in both the item `job-1` gets in the clone, an item for `JOB-1` and never `unresolved`;
 - `find`, for every query of AC-497 to AC-504 and (decided, not built) of AC-511, gives equal answers, refusals included;
-  (amended on 2026-12-17; decided, not built) with one Registry of the fixture declaring `names` in its
+  (amended on 2026-12-17) with one Registry of the fixture declaring `names` in its
   configuration, `find` over the Global registry with `regex` `.` gives equal answers, the passage of that Registry's
   Entry included, its `stages` counting the same passages;
 - every answer over the import holds `knowledge_base` naming one part, with `withholds` `false`, the part's commit `C`

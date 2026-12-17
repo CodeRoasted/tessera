@@ -387,7 +387,8 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     nothing of is absent only while `withholds` is `true`. These keys only add, so the format stays 3 and `requires`
     gains no name. **What breaks without them:** an import refuses `brief <name>` and the hint's names, `find` has no
     field to filter on, and `kinds` differs from the clone's on a view that withholds nothing.
-    *Amended* (decided on 2026-12-17; not built): **a name the configuration declares keeps its passage.** A Global
+    *Amended* (decided on 2026-12-17; built on 2026-12-17, AC-333): **a name the configuration declares keeps its
+    passage.** A Global
     entry that the configuration declares, a Registry's own names (ADR-23.2.6), has no text: its brief's `text` is
     empty. A clone's `find` still reads one passage for it: the configuration's lines that declare its names, at the
     line `resolve` gives. Its line of `nodes.jsonl` therefore holds `declaration`, `{"lines": [<first>, <last>],

@@ -52,7 +52,7 @@ KEYS: dict[str, dict[str, str | None]] = {
              "path": None, "line": None, "resolve": None, "text_from": None, "removed_by": None,
              "table_header": None, "superseded_by": None, "within": None, "equal_titles": None,
              "outside_citers": "outside_citers", "text_bytes": None, "text_at": None, "line_at": None,
-             "whole": None, "names": None, "ended": None, "fields": None},
+             "whole": None, "names": None, "ended": None, "declaration": None, "fields": None},
     "field": {"node": None, "name": None, "value": None, "within": None, "fits": None},
     "resolve": {"address": None, "id": None, "registry": None, "state": None, "path": None, "kind": None,
                 "lines": None, "bytes": None, "row": None, "reason": None, "superseded_by": None,
@@ -67,7 +67,8 @@ manifest; its `stamp`, the stamp's `view` and `identity`, and each item of its `
 line of `nodes.jsonl`, each item of a root's `fields`, its `resolve` and a refused `resolve`'s `error`; a line of
 `citations.jsonl`. A Global entry's line holds its `names` and its `ended` names, the graph's `names` item's
 (ADR-30.2.1): the file has no other place for them, and a brief by name, a `list` and a merge's cited digest read
-them."""
+them. A Global entry the configuration declares also holds its `declaration`, the graph's too: the lines of the
+configuration that a clone's `find` reads as its one part, and their bytes, which `find` over an import serves."""
 
 
 def required(nodes: list[dict], citations: list[dict]) -> list[str]:
