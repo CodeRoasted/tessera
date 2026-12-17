@@ -2115,6 +2115,7 @@ def test_ac239_a_drifted_copy_or_a_missing_identifier_is_found(tmp_path, plant, 
 
 RELEASE_VERSION = "0.1.0.dev1"
 CLOUD_MANIFEST = ".claude/plugins/tessera-cloud/.claude-plugin/plugin.json"
+PROJECT_SERVERS = ".mcp.json"
 
 
 def find_uvx() -> str | None:
@@ -2128,7 +2129,8 @@ requires_uvx = pytest.mark.skipif(find_uvx() is None, reason="uvx is not install
 @pytest.fixture(scope="module")
 def release_tree(tmp_path_factory) -> tuple[Path, Path]:
     """A clone-able copy of the tree under test's tracked files as its release commit would state them,
-    `RELEASE_VERSION` in `pyproject.toml` and the cloud plugin pinning it, committed; and a folder holding its wheel alone."""
+    `RELEASE_VERSION` in `pyproject.toml` and the cloud plugin and `.mcp.json` pinning it, committed; and a folder
+    holding its wheel alone."""
     tree = tmp_path_factory.mktemp("release") / "tree"
     listed = run_bounded(["git", "ls-files", "-z"], cwd=REPO, capture_output=True, check=True).stdout
     for name in filter(None, listed.decode("utf-8").split("\0")):
@@ -2142,6 +2144,7 @@ def release_tree(tmp_path_factory) -> tuple[Path, Path]:
     manifest["version"] = RELEASE_VERSION
     manifest["mcpServers"]["tessera"]["args"][:2] = ["--from", f"tessr=={RELEASE_VERSION}"]
     write_lf(tree / CLOUD_MANIFEST, json.dumps(manifest, indent=2) + "\n")
+    write_lf(tree / PROJECT_SERVERS, json.dumps({"mcpServers": manifest["mcpServers"]}, indent=2) + "\n")
     for argv in (["init", "-q"], ["add", "-A"],
                  ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "release"]):
         run_bounded(["git", *argv], cwd=tree, check=True, capture_output=True)
@@ -2161,7 +2164,7 @@ def test_the_published_check_passes_on_the_release_installed_and_its_door_starte
     run = published_check(*release_tree, RELEASE_VERSION, "--limit-s", "60")
     assert run.returncode == 0, (run.returncode, run.stdout, run.stderr)
     lines = run.stdout.splitlines()
-    assert lines[0] == f"published check: the cloud plugin pins tessr=={RELEASE_VERSION}", lines
+    assert lines[0] == f"published check: the cloud plugin and {PROJECT_SERVERS} pin tessr=={RELEASE_VERSION}", lines
     assert lines[1].startswith(f"published check: installed in a new environment: tessr {RELEASE_VERSION}, build "), lines
     assert lines[2].startswith("published check: the cloud plugin's door, cold (empty uv cache): tools/list answered in ")
     assert ", brief, " in lines[2] and lines[2].endswith(f"version {RELEASE_VERSION}"), lines
@@ -2187,3 +2190,36 @@ def test_the_published_check_fails_a_version_the_cloud_plugin_does_not_pin(relea
     assert run.stdout.strip() == (f"published check: failed: {CLOUD_MANIFEST} states version {RELEASE_VERSION} and runs uvx --from "
                                   f"tessr=={RELEASE_VERSION}, not uvx --from tessr==0.1.0.dev2: run this from a clone of the "
                                   "default branch once the release pull request has merged"), run.stdout
+
+
+@pytest.mark.reads_repository
+def test_the_published_check_fails_a_project_server_file_that_runs_another_server_than_the_cloud_plugin(tmp_path):
+    """Step 1 reads `.mcp.json` beside the cloud plugin (ADR-12.2): a `tessera` server other than the plugin's fails
+    the check, naming both, before anything is installed."""
+    tree = tmp_path / "tree"
+    for name in ("tools/published_check.py", CLOUD_MANIFEST):
+        (tree / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(REPO / name, tree / name)
+    manifest = json.loads((tree / CLOUD_MANIFEST).read_text("utf-8"))
+    pinned = manifest["version"]
+    server = manifest["mcpServers"]["tessera"]
+    other = {**server, "args": ["--from", "tessr==0.0.1", *server["args"][2:]]}
+    write_lf(tree / PROJECT_SERVERS, json.dumps({"mcpServers": {"tessera": other}}, indent=2) + "\n")
+    (tmp_path / "wheels").mkdir()
+    run = run_bounded([sys.executable, str(tree / "tools/published_check.py"), pinned, "--find-links",
+                       str(tmp_path / "wheels"), "--uvx", sys.executable], cwd=tree, capture_output=True,
+                      encoding="utf-8")
+    assert run.returncode == 1, (run.returncode, run.stdout, run.stderr)
+    assert run.stdout.strip() == (f"published check: failed: {PROJECT_SERVERS} runs its tessera server as "
+                                  f"{json.dumps(other, sort_keys=True)}, and {CLOUD_MANIFEST} as "
+                                  f"{json.dumps(server, sort_keys=True)}: a release states the same server in both"), \
+        run.stdout
+
+
+@pytest.mark.reads_repository
+def test_the_project_server_file_runs_the_door_as_the_cloud_plugin_runs_it():
+    """ADR-12.2: Tessera's root `.mcp.json`, the server a hosted session starts beside the plugin, declares the one
+    server `tessera`, the same command and arguments as the cloud plugin's, so its pin is the plugin's."""
+    project = json.loads((REPO / PROJECT_SERVERS).read_text("utf-8"))
+    manifest = json.loads((REPO / CLOUD_PLUGIN / ".claude-plugin/plugin.json").read_text("utf-8"))
+    assert project == {"mcpServers": manifest["mcpServers"]}, (project, manifest["mcpServers"])

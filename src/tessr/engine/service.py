@@ -35,9 +35,9 @@ from ..config import declare as declaring
 from ..documents import address as grammar
 from ..config import debt as owed, wildmatch
 from ..config import detect
-from ..config.config import (CANDIDATES_ALL, CANDIDATES_NAMED, DURABLE, NEVER_ENTRIES, REGISTRIES_FILE, RESERVED_FOLDERS, ROOT, STRICT, REWRITTEN_LISTS, DesiredAbsent, DesiredElsewhere, DesiredRefused,
+from ..config.config import (CANDIDATES_ALL, CANDIDATES_NAMED, DURABLE, NEVER_ENTRIES, REGISTRIES_FILE, RESERVED_FOLDERS, ROOT, STRICT, REWRITTEN_LISTS, DefaultUnlocated, DesiredAbsent, DesiredElsewhere, DesiredRefused,
                              DesiredState,
-                             GlobalRegistry, Registry, SCHEMA_VERSION, bump_in_flight, coordinate_state,
+                             GlobalRegistry, Registry, SCHEMA_VERSION, bump_in_flight, coordinate_state, fetch_coordinate,
                              checked_out, checked_remote, fetch_and_record_next, head_pointers, head_ref, landing_next, recorded_head, source_ref, tessera_to_commit,
                              hook_reading, merge_first, remote_empty, unfetched_refusal, untracked_folders,
                              worktree_pointers,
@@ -1670,7 +1670,7 @@ class FetchRead:
 def _fetch_answer(remote: str, branch: str, keys: tuple[str, ...], held: dict[str, dict[str, str]],
                   now: dict[str, dict[str, str]], before: str | None, after: str | None) -> dict[str, Any]:
     """The answer of a fetch of `remote`, or of a plan's read of it (ADR-26.2.7): the default branch `branch`'s commit
-    `before` and `after`, then each ref of the view, `held` before and `now` after by kind, by name in byte order, each
+    `before` and `after`, None where the clone cannot locate the default branch and fetched none (ADR-1.2), then each ref of the view, `held` before and `now` after by kind, by name in byte order, each
     Registry of `keys`, the ledgers the configuration declares, listed."""
     namespaces = _view_namespaces(remote)
 
@@ -1682,7 +1682,7 @@ def _fetch_answer(remote: str, branch: str, keys: tuple[str, ...], held: dict[st
                 for name in names]
 
     return {"mode": "remote", "remote": remote,
-            "default_branch": {"branch": branch, "before": before, "after": after},
+            "default_branch": {"branch": branch, "before": before, "after": after} if branch else None,
             "ledgers": moves("ledgers", "registry", keys=keys),
             "resets": moves("resets", "ref", ledger.RESET_PREFIX), "floors": moves("floors", "prefix")}
 
@@ -1840,26 +1840,41 @@ class Service:
         self._operation.read = True
         return self._reading(state, self.allocator(state).local_view())
 
+    def read_desired(self) -> tuple[DesiredState, dict[str, Any]]:
+        """The configuration a read that names no tree reads, and its configuration line: the Desired state; where the
+        default branch's commit cannot be located in remote mode (`DefaultUnlocated`, ADR-1.2 as amended on
+        2026-12-17), the working tree's own, as a read judges it (`judged`, `checking.Unlocated`). Never a side
+        effect's: each reads `desired`, and refuses there."""
+        try:
+            state = self.desired()
+        except DefaultUnlocated:
+            _, state, configuration = self.judged(WORKTREE, read=True)
+            return state, configuration
+        return state, self._configuration(state)
+
     def _reading(self, state: DesiredState, refs: dict[str, str]) -> DesiredState:
         """`state` reading the former prefixes the ledger heads of `refs` record (ADR-1.2): a verb that fetched reads
         them again from the heads it fetched."""
         return checking.reading(self.git, state, refs)
 
     def judged(self, tree_label: str, overlay: dict[str, bytes] | None = None, git: Git | None = None,
-               opened: Tree | None = None) -> tuple[Tree, DesiredState, dict[str, Any]]:
+               opened: Tree | None = None, read: bool = False) -> tuple[Tree, DesiredState, dict[str, Any]]:
         """The judged tree, the configuration that judges it, chosen as `check` chooses it (UGD-7.1): the desired
         state, or the judged tree's own during a schema bump, a relocation or a declaration, and that choice's
         configuration line; a tree `check` would not judge past C1 refuses with C1's defects. `git` is the view the
         tree is read through (the identity of cited sections reads `history_git`); `opened`, a tree an
-        earlier judgement of the request read, judged again in place of the one `tree_label` names now."""
-        return self._configured(self._reach(tree_label, overlay, git, opened))
+        earlier judgement of the request read, judged again in place of the one `tree_label` names now; `read`, a read
+        verb's, which judges the tree by its own configuration where the default branch cannot be located
+        (`checking.Unlocated`, ADR-1.2), and never a side effect's."""
+        return self._configured(self._reach(tree_label, overlay, git, opened, read=read))
 
     def _reach(self, tree_label: str, overlay: dict[str, bytes] | None = None, git: Git | None = None,
-               opened: Tree | None = None, observed: bool = False) -> checking.Reach:
+               opened: Tree | None = None, observed: bool = False, read: bool = False) -> checking.Reach:
         """What `check` reads of the tree `tree_label` names, in its order (`checking.Reach`), as `judged` reads it;
-        `observed`, after the run's own fetch of the ledgers, which shows they were fetched (ADR-8.2)."""
+        `observed`, after the run's own fetch of the ledgers, which shows they were fetched (ADR-8.2); `read`, as
+        `judged` reads it."""
         return checking.Reach(git or self.git, self.index, tree_label, self._cache, self._ledgers_read, overlay,
-                              opened=opened, observed=observed)
+                              opened=opened, observed=observed, read=read)
 
     def _read_view(self, reach: checking.Reach, address: str, read: str) -> dict[str, ledger.LedgerHead | None]:
         """The ledger heads `resolve` or `brief` reads `address` against, as `check` judges the tree of `reach`: its
@@ -1879,11 +1894,13 @@ class Service:
         return projection.heads
 
     def _configured(self, reach: checking.Reach) -> tuple[Tree, DesiredState, dict[str, Any]]:
-        """`judged`'s answer from a reach's C1 reading: refused with C1's defects where the other arms cannot run."""
+        """`judged`'s answer from a reach's C1 reading: refused with C1's defects where the other arms cannot run. The
+        operation is stamped with the configuration's commit, none for a tree read with no default branch located
+        (`checking.Unlocated`): its stamp names no commit of a default branch (ADR-1.2)."""
         tree, state, errors, readable, form = reach.configured
         if not readable:
             raise TesseraError(errors)
-        self._operation.coordinate = state.coordinate
+        self._operation.coordinate = None if isinstance(form, checking.Unlocated) else state.coordinate
         self._operation.read = True
         return tree, state, checking.selected_configuration(self.git, state, form)
 
@@ -2663,7 +2680,7 @@ class Service:
         with self._hint_prompts:
             self._hint_answering += 1
         try:
-            tree, state, _ = self.judged(tree_label)
+            tree, state, _ = self.judged(tree_label, read=True)
             coordinate = checking.stamp(self.git, tree, state)
             view = self._ledgers_read(state)
             if not checking.fetched(state, view.refs):
@@ -2818,8 +2835,8 @@ class Service:
         """`GET /v1/kinds` (the MCP door's `kinds`): every declared registry in key order, with its counter
         and row counts by state from its ledger as last fetched (or local), and the address forms it serves; reads
         only."""
-        state = self.desired()
-        return {"registries": self._kind_rows(state), "configuration": self._configuration(state)}
+        state, configuration = self.read_desired()
+        return {"registries": self._kind_rows(state), "configuration": configuration}
 
     def _kind_rows(self, state: DesiredState) -> list[dict[str, Any]]:
         """Each Registry `state` declares, the Global registry last, as `kinds` lists it."""
@@ -2865,9 +2882,9 @@ class Service:
         as its projection (ADR-8.2): its counter the projection's and `"projected": true`; where the projection leaves
         it undecided, the counter and the counts `null`, no number listed, and `next` the one `check` gives its
         `E-CHECK-LEDGER`."""
-        reach = self._reach(tree_label)
+        reach = self._reach(tree_label, read=True)
         if reach.readable and reach.unfetched and refresh is not None and refresh() is not None:
-            reach = self._reach(tree_label, observed=True)
+            reach = self._reach(tree_label, observed=True, read=True)
         tree, state, configuration = self._configured(reach)
         again = f"tessr status {operand(key)}"
         if reach.unfetched:
@@ -2891,7 +2908,7 @@ class Service:
         """`POST /v1/list` (the MCP door's `list`): every allocated number of one registry, ascending, with its
         title, its state as `resolve` judges it in that tree, its path and the line of its root; `offset` drops the
         numbers before that position (a bounded request's offset is the bounds' own)."""
-        tree, state, configuration = self.judged(tree_label)
+        tree, state, configuration = self.judged(tree_label, read=True)
         return self._entries(tree, state, configuration, key, offset, self._judged_view(state, tree))
 
     def _entries(self, tree: Tree, state: DesiredState, configuration: dict[str, Any], key: str,
@@ -2942,7 +2959,7 @@ class Service:
         it, and the answer carries its stamp. `bounds`, a door's, are the outer ones (ADR-12.2): no more results than
         its `max_results`, and the last hits left out until the answer fits its `max_bytes`. Reads only: it writes no
         file, no Ledger and no ref, and never fetches."""
-        tree, state, configuration = self.judged(str(body.get("tree", self.default_tree)))
+        tree, state, configuration = self.judged(str(body.get("tree", self.default_tree)), read=True)
         source = finder_parts.Cloned(state, tree, lambda: briefing.Graph(
             self.git, self.index, state, tree, self._judged_view(state, tree)))
         return find_answer(body, _declarations(state), state.slugs, source,
@@ -2998,7 +3015,7 @@ class Service:
 
     def _graph(self, overlay: dict[str, str] | None) -> briefing.Graph:
         """The working tree with the editor buffers overlaid, its entries and its citation table."""
-        tree, state, _ = self.judged(WORKTREE, _buffers(overlay))
+        tree, state, _ = self.judged(WORKTREE, _buffers(overlay), read=True)
         return briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree))
 
     def _lenient_graph(self, overlay: dict[str, str] | None) -> tuple[briefing.Graph | None, checking.Reach]:
@@ -3116,7 +3133,7 @@ class Service:
         the default branch they name cannot be read (it is absent, or holds no `.tessera/`, as on a branch that adds
         Tessera before it lands), whichever configuration code that read carries (AC-83). A readable working tree
         is judged against the ledger heads of the reach's own projection, as `check` judges it."""
-        reach = checking.Reach(self.git, self.index, WORKTREE, self._cache, self._ledgers_read, buffers)
+        reach = checking.Reach(self.git, self.index, WORKTREE, self._cache, self._ledgers_read, buffers, read=True)
         try:
             tree, state, _ = self._configured(reach)
         except TesseraError as exc:
@@ -3839,7 +3856,7 @@ class Service:
         (`checking.unwritten`), else the first is given.
         `stamped` adds the tree's stamp, computed once, before the first answer. Every answer ends with the ledger
         clause of its stamp (`_ledger_stamp`)."""
-        reach = self._reach(tree_label, overlay)
+        reach = self._reach(tree_label, overlay, read=True)
         tree, state, configuration = self._configured(reach)
         coordinate = {"coordinate": checking.stamp(self.git, tree, state)} if stamped else {}
         try:
@@ -3849,7 +3866,7 @@ class Service:
                     or refresh() is None or stamped and not checking.unwritten(self.git, tree, state,
                                                                            coordinate["coordinate"])):
                 raise
-            reach = self._reach(tree_label, overlay, opened=tree, observed=True)
+            reach = self._reach(tree_label, overlay, opened=tree, observed=True, read=True)
             _, state, configuration = self._configured(reach)
             return {**coordinate, **answer(reach, configuration, True), **self._ledger_stamp(state, True)}
         return {**coordinate, **found, **self._ledger_stamp(state, False)}
@@ -3881,7 +3898,7 @@ class Service:
         `_fetched_configuration` reads after it (RUL-208)."""
         if time.monotonic() >= deadline:
             return {"fetched": None, "coordinate": None}
-        located = coordinate_state(self.git)
+        located = fetch_coordinate(self.git)
         allocator = self.allocator(located)
         if located.local_mode:
             scopes = self._fetched_configuration()[0].scopes
@@ -3920,14 +3937,14 @@ class Service:
         so a request sent again after a lost answer queues no second fetch. None, and nothing queued, once one
         succeeded on this engine, while the lazy fetch is paused (`lazy_fetch_paused`), and where the clone shows the
         ledgers fetched (`_shows_fetched`). An allocator remote that is no remote of the clone's own git configuration
-        is refused `E-CONFIG-SOURCE` before anything is queued (`coordinate_state`): a name the clone lacks fetches
+        is refused `E-CONFIG-SOURCE` before anything is queued (`fetch_coordinate`): a name the clone lacks fetches
         nothing, and no committed file can name a URL or an option."""
         with self._session_lock:
             if self._session_queued is not None:
                 return self._session_queued, False
             if self._session_fetched or self.lazy_fetch_paused():
                 return None, False
-        located = coordinate_state(self.git)
+        located = fetch_coordinate(self.git)
         if self._shows_fetched():
             return None, False
         with self._session_lock:
@@ -3943,7 +3960,7 @@ class Service:
         mode always passes, over the configuration that judges the working tree and the declared ledgers in the view.
         It reads the view's refs alone, never the heads, floors and purges a judgement reads (`_ledgers_read`), whose
         refs are the same."""
-        _, state, _ = self.judged("worktree")
+        _, state, _ = self.judged("worktree", read=True)
         allocator = self.allocator(state)
         return checking.fetched(state, allocator.local_view(allocator.view_refs()))
 
@@ -3955,7 +3972,7 @@ class Service:
         registry, the name matcher and the name records of the names the working tree declares, keyed by that name
         set's digest (ADR-3.2): a read whose Ledgers bind the same set reuses them, one that binds another derives its
         own, and none reads a record of a set other than its own."""
-        state = self.desired()
+        state = self.read_desired()[0]
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         table = citation_table(self.git, tree, state, self.index, {}, list(state.former_prefixes()))
         if state.names is not None:
@@ -3963,7 +3980,7 @@ class Service:
             naming.with_names(self.git, self.index, foreign_scopes.with_foreign_names(self.git, self.index, state, table),
                               state.prefixes(), declared)
         self.session_wait()
-        state = self.desired()
+        state = self.read_desired()[0]
         self._cold_nodes(briefing.Graph(self.git, self.index, state, tree, self._view(state)))
 
     def cold_rows(self) -> None:
@@ -3973,7 +3990,7 @@ class Service:
         commit = head_commit(self.git)
         if commit is None:
             return
-        for registry in self.desired().registries.values():
+        for registry in self.read_desired()[0].registries.values():
             if registry.is_file and registry.rows is not None:
                 self._cold_rows(registry, commit)
 
@@ -4045,7 +4062,7 @@ class Service:
         try:
             with self._session_lock:
                 deadline = self._session_deadline
-            located = coordinate_state(self.git)
+            located = fetch_coordinate(self.git)
             if located.remote != remote or self._shows_fetched():
                 return False
             failed = True
@@ -4181,10 +4198,14 @@ class Service:
         ADR-34.2.7) first writes a High-water file that does not read again (`_rebuilt_marks`), then fetches as ever.
 
         **During a schema bump in flight** (RUL-208): the fetch reads the Coordinate alone before it fetches
-        (`coordinate_state`), then the configuration of `_fetched_configuration`, whose line it answers; in Local
+        (`fetch_coordinate`), then the configuration of `_fetched_configuration`, whose line it answers; in Local
         mode, that line only where the working tree's configuration stands in. Where neither configuration is read,
-        what it fetched stays fetched, and the refusal is the Desired state's."""
-        located = coordinate_state(self.git)
+        what it fetched stays fetched, and the refusal is the Desired state's.
+
+        **Where the default branch cannot be located** (`DefaultUnlocated`, ADR-1.2 as amended on 2026-12-17): it needs
+        the remote alone, fetches its ledgers and no branch, and answers the working tree's own configuration, as a read
+        judges it (`_fetched_configuration`)."""
+        located = fetch_coordinate(self.git)
         rebuilt = self._rebuilt_marks(located) if rebuild else {}
         if located.local_mode:
             _, configuration, bump = self._fetched_configuration()
@@ -4259,9 +4280,13 @@ class Service:
         place, where this tool validates it, with the line `check` prints for a bump of the working tree (`Bump`),
         True. A fetch writes this clone's view alone, so reading a configuration that has not landed shares nothing;
         the bump's `check` refuses one whose Coordinate or scopes differ (`check._bump_changes`). Where this tool
-        validates neither, the Desired state's refusal, its `next:` the bump's (`bump_next`)."""
+        validates neither, the Desired state's refusal, its `next:` the bump's (`bump_next`). Where the default branch
+        cannot be located (`DefaultUnlocated`, ADR-1.2), the working tree's own, as a read judges it, True."""
         try:
             state = self.desired()
+        except DefaultUnlocated:
+            _, state, configuration = self.judged(WORKTREE, read=True)
+            return state, configuration, True
         except DesiredRefused as refused:
             bump = bump_in_flight(self.git)
             if bump is None:
@@ -4319,15 +4344,17 @@ class Service:
         remote, branch = state.remote, state.default_branch
         namespaces = _view_namespaces(remote)
         held = {kind: self.git.refs(prefix) for kind, prefix in namespaces.items()}
-        tracked = self.git.resolve(_tracking(remote, branch))
+        tracked = self.git.resolve(_tracking(remote, branch)) if branch else None
         fetched = self.git.run(*ledger.fetch_argv(remote, branch))
         if fetched.returncode != 0:
-            raise _unreached(remote, "fetching the default branch and the ledgers failed", fetched, again)
+            raise _unreached(remote, "fetching the default branch and the ledgers failed" if branch
+                             else "fetching the ledgers failed", fetched, again)
         allocator = self.allocator(state)
         allocator.accept(allocator.fetched_view())
         self._lazy_paused_until = float("-inf")
         now = {kind: self.git.refs(prefix) for kind, prefix in namespaces.items()}
-        return FetchRead(remote, branch, held, now, tracked, self.git.resolve(_tracking(remote, branch)), repaired)
+        return FetchRead(remote, branch, held, now, tracked,
+                         self.git.resolve(_tracking(remote, branch)) if branch else None, repaired)
 
     def _repaired_lines(self, state: DesiredState, plan: bool) -> dict[str, Any]:
         """`tessr system fetch`'s and `tessr sync`'s repair of the lines of Tessera's in git's fetch configuration

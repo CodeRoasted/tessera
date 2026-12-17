@@ -158,9 +158,10 @@ def identity_refspec(remote: str) -> str:
 def fetch_argv(remote: str, branch: str) -> tuple[str, ...]:
     """The arguments of `tessr system fetch`'s one `git fetch` (ADR-2.2): `--prune`, `remote`, the default branch
     `branch` into its remote-tracking ref, the refspecs `tessr mint` fetches (`fetch_refspecs`), then the
-    fingerprint's (`identity_refspec`, ADR-30.2.1), in that order."""
-    return ("fetch", "--prune", remote, f"+refs/heads/{branch}:refs/remotes/{remote}/{branch}", *fetch_refspecs(remote),
-            identity_refspec(remote))
+    fingerprint's (`identity_refspec`, ADR-30.2.1), in that order. `branch` empty, a clone that cannot locate the
+    default branch (ADR-1.2, as amended on 2026-12-17): no branch is fetched, the ledgers are."""
+    branches = (f"+refs/heads/{branch}:refs/remotes/{remote}/{branch}",) if branch else ()
+    return ("fetch", "--prune", remote, *branches, *fetch_refspecs(remote), identity_refspec(remote))
 
 
 def build_identity(git: Git, random: bytes) -> BuiltCommit:

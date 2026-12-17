@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "tessera": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "tessr==0.1.0.dev1",
+        "tessr",
+        "system",
+        "mcp",
+        "--client",
+        "claude-code"
+      ]
+    }
+  }
+}

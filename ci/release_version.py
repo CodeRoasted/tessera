@@ -11,9 +11,10 @@ stated a release's number with no tag on it would build a wheel whose number PyP
 code, and whose `see:` lines name the pages of another commit.
 
 With `--release v<version>` it is the release workflow's check of the tagged commit (AC-588): it passes only when
-that commit states exactly `<version>`, the version has no local segment, the tag `v<version>` marks the commit, and
-the cloud plugin's `version` is `<version>` with its server's arguments starting `--from tessr==<version>`. It names
-the first of those that fails.
+that commit states exactly `<version>`, the version has no local segment, the tag `v<version>` marks the commit, the
+cloud plugin's `version` is `<version>` with its server's arguments starting `--from tessr==<version>`, and the
+project's server file `.mcp.json` declares the server `tessera` run as the cloud plugin runs it, the same command and
+arguments (ADR-12.2). It names the first of those that fails.
 
 It judges `HEAD` of the repository it runs in, the files as `HEAD` commits them and the tags that repository holds.
 Tessera's own workflows run it after a full-history checkout, which brings every tag; the gate refuses to judge a
@@ -44,6 +45,9 @@ CLOUD_MANIFEST = ".claude/plugins/tessera-cloud/.claude-plugin/plugin.json"
 """The cloud plugin's manifest, whose `version` and `--from tessr==<version>` a release commit moves (AC-588)."""
 CLOUD_SERVER = "tessera"
 """The cloud plugin's one MCP server, the one whose arguments name what uvx installs."""
+PROJECT_SERVERS = ".mcp.json"
+"""The project's server file, which a hosted session starts beside the plugin (ADR-12.2): its server `CLOUD_SERVER` is
+the cloud plugin's, moved by the same release commit."""
 USAGE = "release version: usage: python3 ci/release_version.py [--release v<version>]"
 RELEASE_TAGS = "v[0-9]*"
 """The release tags, as git's `--match` and the release workflow's trigger read them: v and a digit, so a tag such as
@@ -135,7 +139,8 @@ def release(tag: str) -> tuple[int, str]:
                    "nothing is published")
     try:
         manifest = json.loads(committed(CLOUD_MANIFEST))
-        pinned, started = manifest["version"], list(manifest["mcpServers"][CLOUD_SERVER]["args"][:2])
+        pinned, server = manifest["version"], manifest["mcpServers"][CLOUD_SERVER]
+        started = list(server["args"][:2])
     except (json.JSONDecodeError, KeyError, TypeError) as error:
         raise Unjudged(f"release version: HEAD's {CLOUD_MANIFEST} names no version and no {CLOUD_SERVER} server "
                        f"arguments: {error!r}") from None
@@ -144,8 +149,18 @@ def release(tag: str) -> tuple[int, str]:
         return 1, (f"release version: refused: the cloud plugin's {CLOUD_MANIFEST} states version {pinned} and starts "
                    f"its server with {' '.join(map(str, started))}; a release of {version} states version {version} "
                    f"and starts it with {' '.join(expected)}; nothing is published")
-    return 0, (f"release version: {tag} marks this commit, which states {version}, and the cloud plugin pins "
-               f"tessr=={version}; passes")
+    try:
+        project = json.loads(committed(PROJECT_SERVERS))["mcpServers"][CLOUD_SERVER]
+    except (json.JSONDecodeError, KeyError, TypeError) as error:
+        raise Unjudged(f"release version: HEAD's {PROJECT_SERVERS} declares no {CLOUD_SERVER} server: "
+                       f"{error!r}") from None
+    if project != server:
+        return 1, (f"release version: refused: {PROJECT_SERVERS} runs its {CLOUD_SERVER} server as "
+                   f"{json.dumps(project, sort_keys=True)}, and the cloud plugin as "
+                   f"{json.dumps(server, sort_keys=True)}; a release states the same server in both; nothing is "
+                   "published")
+    return 0, (f"release version: {tag} marks this commit, which states {version}, and the cloud plugin and "
+               f"{PROJECT_SERVERS} pin tessr=={version}; passes")
 
 
 def main(argv: list[str]) -> int:

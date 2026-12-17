@@ -62,7 +62,7 @@ from ..config.config import (CANDIDATES_ALL, DIRECTORY, DURABLE, GLOBAL_KEY, GLO
                              REGISTRIES_FILE, SCHEMA_VERSION, UNREGISTERED,
                              DesiredAbsent, DesiredElsewhere, DesiredRefused, DesiredState, Registry, describe, head_pointers,
                              cleared_on, first_committed, half_move, head_ref, recorded_head, bump_in_flight, format_context,
-                             in_hook, load_desired, locate_coordinate,
+                             in_hook, load_desired, locate_coordinate, DefaultUnlocated, fetch_and_record_next,
                              worktree_files,
                              readable_at, registries_at, rewrite_prefix, state_from, unreadable, untracked_links,
                              validate_documents, validate_worktree, worktree_pointers)
@@ -198,8 +198,22 @@ class Reform:
         return {"source": TREE_SOURCE, "tree": self.tree, "reforms": list(self.reforms)}
 
 
-Form = Bump | Relocation | Declaration | Reform
-"""What makes `check` judge a tree with its own configuration (UGD-7.1), one kind of structural change."""
+@dataclass(frozen=True)
+class Unlocated:
+    """A read's tree judged by its own configuration where the default branch's commit cannot be located in remote mode
+    (`DefaultUnlocated`, ADR-1.2 as amended on 2026-12-17): the judged tree's kind and `next`, the fetch and the record of
+    the default branch (`fetch_and_record_next`). It names no default branch and no commit of one."""
+
+    tree: str
+    next: str
+
+    def to_json(self) -> dict[str, Any]:
+        return {"source": TREE_SOURCE, "tree": self.tree, "default_branch": None, "next": self.next}
+
+
+Form = Bump | Relocation | Declaration | Reform | Unlocated
+"""What makes a tree judged with its own configuration (UGD-7.1): one kind of structural change `check` judges, or a
+read where the default branch cannot be located."""
 
 
 def worktree_differs(git: Git, commit: str, ignore_list: bool = False) -> list[str]:
@@ -1497,8 +1511,8 @@ def plain_config(git: Git, commit: str) -> dict[str, dict[str, Any]]:
 
 def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
                   view: Callable[[DesiredState], LedgerView], overlay: dict[str, bytes] | None = None,
-                  proposed: str | None = None, gate: bool = True, opened: Tree | None = None, first: bool = False
-                  ) -> tuple[Tree | None, DesiredState | None, list[Diagnostic], bool, Form | None]:
+                  proposed: str | None = None, gate: bool = True, opened: Tree | None = None, first: bool = False,
+                  read: bool = False) -> tuple[Tree | None, DesiredState | None, list[Diagnostic], bool, Form | None]:
     """C1: the judged tree (the working tree with the editor buffers of `overlay`, `proposed` among them), the state the other arms
     judge with, the configuration defects, whether the other arms can run, and the schema bump when that state
     is the judged tree's own configuration (UGD-7.1: the desired state is of a schema this tool does not
@@ -1512,7 +1526,11 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
     verification's own check of the commit it names. `opened` is the tree an earlier judgement of the run read
     (`Snapshot`), judged again in place of the one `tree_label` names now. `first`, `check`'s own reading: while the
     default branch holds no configuration, a tree whose own configuration validates is judged by it, the first
-    configuration (ADR-8.2); every other reader, the editor's among them, keeps the refusal until it lands."""
+    configuration (ADR-8.2); every other reader, the editor's among them, keeps the refusal until it lands. `read`, a
+    read verb's reading (ADR-1.2, as amended on 2026-12-17): where the default branch's commit cannot be located in
+    remote mode (`DefaultUnlocated`), a tree that has a commit and whose own configuration validates is judged by it,
+    its history read along that commit (`Unlocated`); `check`, the commit hook and every side effect never set it, and
+    keep the refusal, as `--tree default` does."""
     if tree_label == DEFAULT:
         try:
             state = load_desired(git, cache)
@@ -1552,6 +1570,8 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
             if isinstance(exc, DesiredAbsent) and documents and not errors and gate else None
         if reinstalled is not None:
             return tree, None, [reinstalled, *exc.diagnostics], False, None
+        if isinstance(exc, DefaultUnlocated) and read and not errors and documents and tree.commit is not None:
+            return tree, own(tree.commit, ""), [], True, Unlocated(kind, fetch_and_record_next(git, exc.remote))
         if isinstance(exc, DesiredAbsent) and first and not errors and documents:
             keys = tuple(sorted(_registries(documents)))
             remote = worktree_pointers(git)[1]
@@ -2430,16 +2450,17 @@ class Reach:
     def __init__(self, git: Git, index: DerivedIndex, tree_label: str, cache: dict,
                  view: Callable[[DesiredState], LedgerView], overlay: dict[str, bytes] | None = None,
                  proposed: str | None = None, gate: bool = True, opened: Tree | None = None, drafting: bool = False,
-                 first: bool = False, observed: bool = False):
+                 first: bool = False, observed: bool = False, read: bool = False):
         """`opened`: the tree an earlier judgement of the run read (`Snapshot`), read again rather than the disk;
         `drafting`, `tessr init`'s draft, every Registry of which is projected as its initialisation (`project`);
         `first`, `check`'s reading, which judges the first configuration by its own (`configuration`); `observed`, a
         judgement after the run's own fetch of the ledgers, which shows they were fetched where no Ledger of the
         view can (ADR-8.2): a Ledger still absent is absent on the remote, and is projected (`project`). `--fetched`
-        states a fetch and observes none, so it never sets it."""
+        states a fetch and observes none, so it never sets it. `read`, a read verb's reading, which judges the tree by its
+        own configuration where the default branch cannot be located (`configuration`)."""
         self.git, self.index, self.tree_label, self.cache, self.view = git, index, tree_label, cache, view
         self.overlay, self.proposed, self.gate, self.opened = overlay, proposed, gate, opened
-        self.drafting, self.first_allowed, self.observed = drafting, first, observed
+        self.drafting, self.first_allowed, self.observed, self.read = drafting, first, observed, read
         self._viewed: tuple[tuple[Any, ...], LedgerView] | None = None
 
     def _view(self, state: DesiredState) -> LedgerView:
@@ -2472,7 +2493,7 @@ class Reach:
         record (`reading`, ADR-1.2)."""
         tree, state, errors, readable, form = configuration(self.git, self.index, self.tree_label, self.cache,
                                                             self._view, self.overlay, self.proposed, self.gate,
-                                                            self.opened, self.first_allowed)
+                                                            self.opened, self.first_allowed, self.read)
         if state is not None:
             view = self._view(state)
             state = reading(self.git, state, view.refs)
