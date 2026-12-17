@@ -10919,7 +10919,9 @@ On the fixture of AC-354, with a clone B that minted `ADR-6` and never committed
   `tessr setup hooks` rewrites it to the current line and prints `wrote`, and `tessr setup clear --plan` lists it for
   deletion. A hook Tessera did not write that holds either guard line is reported `unchanged` with no notice. The
   first hour's chapter and the README each give `uv tool install tessr` as their install block, and name the
-  `git+` line in one sentence as the newest build of `main`;
+  `git+` line in one sentence as the newest build of `main`, the same sentence giving `uv tool install --reinstall
+  tessr` as the move from that build to the releases; with `tessr` installed by the `git+` line, that command leaves
+  `tessr --version` printing the release the index serves, with no local label;
 - a hook Tessera did not write, `#!/bin/sh`, a comment line, the guard line for its own hook name and then `exec tessr
   system pre-commit`, is reported `unchanged` with no notice; with the guard line written for the other hook's name
   in its place, the notice names the gate line as one whose verdict may not reach the hook's exit.
