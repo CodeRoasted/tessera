@@ -8,7 +8,8 @@ of its own over a knowledge folder that holds no git and no clone (ADR-38, the c
   no folder inside a clone; the rename keyed by the scope a part holds in a merged file; a trusted merged file;
 - AC-572: each verified foreign Citation bound by identity and commit, `verified`, `verified-identical` or
   `foreign-changed` by the cited digest (`kb.cited.cited_digest`), a successor renamed since its mint and a successor
-  whose state the Ledger ended included, and a disagreement at one commit refused;
+  whose state the Ledger ended included, a Citation of a retired Entry whose file the cited tip no longer holds bound
+  as in its clone (AC-576, step 1), and a disagreement at one commit refused;
 - AC-573: a namesake, a part left out, a withheld node, a cut node and two parts of one identity bind nothing;
 - AC-575 and AC-580: a merged file whose part member changed, and a container that is not exactly its members, are
   refused by `tessr kb verify` and by the merge, which then writes nothing.
@@ -460,6 +461,28 @@ def test_ac572_a_successor_renamed_since_its_mint_leaves_the_cited_node_identica
                                     if json.loads(line)["address"] == "DEC-3"))["superseded_by"][0]["title"]
               for name in ("lib", "lib-later")}
     assert titles == {"lib": "New rule", "lib-later": "Newer rule"}, f"the successor was not renamed: {titles}"
+
+
+def test_ac572_a_citation_of_a_retired_entry_whose_document_the_cited_tip_no_longer_holds_binds_as_in_its_clone(
+        fx, tmp_path):
+    """AC-572, as AC-576's step 1 asks it: `lib`'s `DEC-5` is retired and its file removed at the tip `app-gone`
+    fetched, and `lib-gone` is exported there under `history = true`, so its line holds the text read from history.
+    The Citation binds in the merge as the citing clone judges it: `verified`, its target `DEC-5` in `lib`."""
+    cited = [json.loads(line) for line in parts_of(fx.files["app-gone"])["citations.jsonl"].splitlines()
+             if json.loads(line).get("to") == "DEC-5"]
+    assert [(line["scope"], line["verdict"]) for line in cited] == [(LIB, "verified")], (
+        f"the citing clone's export does not judge {foreign(LIB, 'DEC-5')} verified: {cited}")
+    gone = next(json.loads(line) for line in parts_of(fx.files["lib-gone"])["nodes.jsonl"].splitlines()
+                if json.loads(line)["address"] == "DEC-5")
+    assert gone["state"] == "retired" and gone.get("text_from") is not None, (
+        f"lib-gone's DEC-5 is not the retired line whose text history gave: {gone}")
+    run = merge(fx, tmp_path, ("app-gone", "lib-gone"))
+    assert run.done.returncode == 0, (
+        f"tessr kb merge of app-gone and lib-gone: exit {run.done.returncode}\n{run.done.stderr}")
+    lines = [(line["to"], line["verdict"], line["target"], line["cited_commit"], line["target_commit"])
+             for line in run.bindings if line["within"] == cited[0]["within"] and line["root"] == cited[0]["root"]]
+    gone_commit = fx.commits["lib-gone"]
+    assert lines == [("DEC-5", "verified", LIB, gone_commit, gone_commit)], run.bindings
 
 
 @pytest.mark.parametrize(("state", "verdict"), [("followed", "verified-identical"), ("relinked", "verified-identical"),

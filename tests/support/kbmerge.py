@@ -25,6 +25,9 @@ ALL_VIEW = 'schema = 1\n[views.all]\ninclude = ["*"]\n'
 DEC_1 = "docs/dec/DEC-1.md"
 DEC_2 = "docs/dec/DEC-2.md"
 DEC_4 = "docs/dec/DEC-4.md"
+DEC_5 = "docs/dec/DEC-5.md"
+DEC_5_TEXT = "# DEC-5 — Gone rule\n\nIt held for one release, and its file is gone.\n"
+"""`lib`'s `DEC-5`, retired, then its file removed, so `lib`'s tip holds no document of it."""
 DEC_1_TEXT = "# DEC-1 — Shared rule\n\nIt stands beside DEC-2.\n\n## 1. Scope\n\nIt holds for every part.\n"
 """`lib`'s `DEC-1`, with the section `DEC-1.1-scope` that `app-section` cites."""
 DEC_2_TEXT = "# DEC-2 — Other rule\n\nThe other rule holds for every part.\n"
@@ -96,7 +99,9 @@ def merge_fixture(root: Path) -> MergeFixture:
     - `lib`, at the tip the view fixture fetched; `lib-withheld`, the same commit under a view excluding `DEC-1`;
     - `lib-later`, after a commit that rewrites one sentence of `DEC-2` and renames `DEC-4`, leaving `DEC-1` and
       `DEC-3` unchanged; `lib-other`, that commit under another view; `lib-cut`, under a view that redacts the
-      Citation of `DEC-2` inside `DEC-1`; `lib-retired`, after `DEC-1` is retired, its text unchanged;
+      Citation of `DEC-2` inside `DEC-1`; `lib-retired`, after `DEC-1` is retired, its text unchanged; `lib-gone`,
+      after `DEC-5` "Gone rule" is minted, retired with `DEC-2` as its successor and its file removed, and `app-gone`,
+      a commit of the view fixture, fetched again at that tip, also citing `lib`'s `DEC-5`;
     - `twin`, a namesake made from `lib`'s files in a new history, of scope `lib`, signed by `lib-key`; `twin-url`,
       the same declaring the repository URL `lib`'s view declares;
     - `team`, a third repository of scope `team` whose `adr` holds `ADR-1` "Team decision" and whose Global registry
@@ -164,6 +169,19 @@ def merge_fixture(root: Path) -> MergeFixture:
     made.export(twin, "twin-url", LIB_VIEW, "all", "lib")
     box.tessr(lib, "retire", "--now", "DEC-1", "--by", "DEC-2", "--reason", "folded into the other rule")
     made.export(lib, "lib-retired", LIB_VIEW, "all", "lib")
+    box.tessr(lib, "mint", "dec", "Gone rule")
+    box.write(lib / DEC_5, DEC_5_TEXT)
+    box.commit_all(lib, "lib: a rule that will go")
+    box.push(lib)
+    box.tessr(lib, "retire", "--now", "DEC-5", "--by", "DEC-2", "--reason", "it went")
+    box.git(lib, "rm", "-q", DEC_5)
+    made.commits["lib-gone"] = box.commit_all(lib, "lib: DEC-5's file removed")
+    box.push(lib)
+    made.export(lib, "lib-gone", LIB_VIEW, "all", "lib")
+    box.tessr(clone, "system", "fetch")
+    made.commits["app-gone"] = variant(box, clone, "app-gone", {
+        ADR_2: (KEPT[1], KEPT[1] + f"It also names {foreign(LIB, 'DEC-5')}.\n")}, "the view cites lib's DEC-5")
+    made.export(clone, "app-gone", APP_VIEW, "app", "app", made.commits["app-gone"])
     team = box.initialised(box.bare("team.git"), "team-clone")
     box.tessr(team, "system", "identity")
     box.write(team / CONFIG, (team / CONFIG).read_text("utf-8") + TEAM_GLOBAL)
