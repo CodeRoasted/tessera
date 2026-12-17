@@ -977,7 +977,8 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   (ADR-38). A file's signature stands beside it, named with `.manifest.json.sig` in place of `.zip`, or, for
   a merged file, inside it with each part. A file refused is left out, and every answer's `knowledge_base` names it in
   `refused`, with its code, so no answer looks whole when a file was left out.
-  *Amended* (decided on 2026-12-17; not built): **the folder is read once, when the engine starts.** A change to the
+  *Amended* (decided on 2026-12-17; built on 2026-12-17, AC-581): **the folder is read once, when the engine
+  starts.** A change to the
   folder takes effect at the engine's next start: a trust file placed or edited, a file added, replaced or removed.
   The engine starts again once it has stopped itself, idle, or been stopped. It never watches the folder: a read in
   the middle of a session would change what a running agent was already told, and no answer would say so.

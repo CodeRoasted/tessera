@@ -23,7 +23,8 @@ from support.kbrepos import Sandbox
 from tessr.doors import mcp
 from tessr.engine import engine as engine_module, kbservice
 from tessr.engine.kbservice import SERVED, KnowledgeService
-from tessr.foundation.errors import TesseraError
+from tessr.foundation.errors import TesseraError, operand
+from tessr.kb import trust as trusting
 from tessr.foundation.wire import ENDPOINTS
 
 ADR_30_SERVES = {("GET", "/v1/status"), ("GET", "/v1/kinds"), ("POST", "/v1/list"), ("POST", "/v1/registry"),
@@ -42,6 +43,12 @@ def folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.Captu
     assert run.code == 0, run.err
     made = kbimport.folder(tmp_path / "kb", [run.file], kbimport.trust(trusted=(run.file.name,)))
     return made
+
+
+def restart(folder: Path) -> str:
+    """The clause every refusal of a folder's import ends its `next:` with (AC-581): the folder is read when its
+    engine starts, so a fix takes effect once that engine is stopped."""
+    return f", then stop the folder's engine: tessr system engine stop --kb {operand(folder.as_posix())}"
 
 
 def service(folder: Path, cache: Path) -> KnowledgeService:
@@ -220,7 +227,7 @@ def test_ac583_a_folder_with_no_trust_file_is_refused_at_its_path_and_no_file_is
             ask()
         refusal = caught.value.diagnostics[0]
         assert refusal.code == "E-KB-TRUST" and refusal.location == (folder / "trust.toml").as_posix(), refusal
-        assert refusal.next == "place the deployment's trust file there", refusal
+        assert refusal.next == "place the deployment's trust file there" + restart(folder), refusal
 
 
 def test_ac583_a_folder_that_holds_no_file_is_refused_as_empty_and_its_status_answers(folder, tmp_path):
@@ -235,7 +242,7 @@ def test_ac583_a_folder_that_holds_no_file_is_refused_as_empty_and_its_status_an
         refusal = caught.value.diagnostics[0]
         assert (refusal.code, refusal.location, refusal.found) == ("E-KB-EMPTY", folder.as_posix(),
                                                                    "no *.kb.zip file"), refusal
-        assert refusal.next == "place a knowledge base file and its .sig in the folder", refusal
+        assert refusal.next == "place a knowledge base file and its .sig in the folder" + restart(folder), refusal
 
 
 def test_the_hint_reads_the_parts_commit_alone_and_refuses_any_other_tree(folder, tmp_path):
@@ -281,3 +288,42 @@ def test_ac581_the_import_starts_once_the_engine_has_told_its_client_it_is_ready
         with contextlib.suppress(OSError):  # the engine closes it once it told its client; a failed start does not
             os.close(write)
     assert seen == {"endpoint": True, "ready": True}, seen
+
+
+def refusal_of(ask) -> object:
+    with pytest.raises(TesseraError) as caught:
+        ask()
+    return caught.value.diagnostics[0]
+
+
+def test_ac581_each_refusal_of_the_import_names_the_restart_after_its_fix(folder, tmp_path):
+    """Every `E-KB-TRUST` and `E-KB-EMPTY` the engine's import raises ends its `next:` with the restart, after the fix
+    AC-581 names for it: the trust file made readable, a file placed, the files the merge refuses fixed, or, for a
+    refused line of the trust file, its `[mcp]` values included, the `next:` `tessr kb merge` prints for that line."""
+    trust_path = folder / "trust.toml"
+    kept = trust_path.read_bytes()
+    trust_path.unlink()
+    trust_path.mkdir()
+    unreadable = refusal_of(service(folder, tmp_path / "a").status)
+    assert (unreadable.code, unreadable.next) == ("E-KB-TRUST", "make the trust file readable" + restart(folder)), (
+        unreadable)
+    trust_path.rmdir()
+    lines = {"unknown": b"schema = 1\nnot_a_key = 1\n", "mcp": b"schema = 1\n[mcp]\nmax_results = 0\n"}
+    for case, data in lines.items():
+        trust_path.write_bytes(data)
+        over = service(folder, tmp_path / case)
+        if case == "unknown":
+            engine = refusal_of(over.status)
+            merged = refusal_of(lambda: trusting.load(data, trust_path.as_posix()))
+        else:
+            engine = refusal_of(lambda: over.policy("claude-code"))
+            merged = refusal_of(lambda: kbservice.mcp_policy(trusting.load(data, trust_path.as_posix()),
+                                                             trust_path.as_posix(), "claude-code"))
+        assert engine.code == "E-KB-TRUST" and engine.next == merged.next + restart(folder), (case, engine, merged)
+    trust_path.write_bytes(kbimport.trust().encode("utf-8"))
+    refused = refusal_of(lambda: service(folder, tmp_path / "none").kinds())
+    out = operand((folder.parent / "merged.kb.zip").as_posix())
+    assert (refused.code, refused.next) == (
+        "E-KB-EMPTY", f"fix each file this merge refuses: tessr kb merge {operand(folder.as_posix())} --out {out}"
+        + restart(folder)), refused
+    trust_path.write_bytes(kept)
