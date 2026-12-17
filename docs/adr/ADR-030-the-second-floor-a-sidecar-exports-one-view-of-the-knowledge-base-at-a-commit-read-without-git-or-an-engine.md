@@ -1040,7 +1040,12 @@ import them into the engine of a knowledge folder.
   `<view>.kb.zip`. `--plan` is section 2.5's. An export prints its record, in text and with `--json` as one object:
   `{"file", "sha256", "identity", "commit", "committed", "configuration", "ledger_digest", "tessera_version", "view",
   "policy_sha256", "counts"}`, `policy_sha256` the SHA-256 of the policy file's bytes, which the file itself does not
-  hold. It also writes `<out>` with `.manifest.json` in place of `.zip`, the bytes of the file's `manifest.json`, for
+  hold. *Amended* on 2026-12-16 (decided, not built): `identity` there is the file's content identity, the SHA-256 of
+  its `manifest.json` (section 2.3), as in every record `tessr kb` prints: `kb verify` prints it under the same key,
+  and it is what the publisher signs. The stamp's `identity`, `{"repository", "fingerprint"}`, is not repeated in the
+  record; it is read in the `manifest.json` the export writes beside the file. One key, one meaning across the
+  group: a record whose `identity` meant the content in one command and the repository in another would let a
+  script compare the wrong two. It also writes `<out>` with `.manifest.json` in place of `.zip`, the bytes of the file's `manifest.json`, for
   the publisher to sign (section 2.7).
   - **An export is refused wherever a commit would be.** When the graph's `verdict.exit` is not 0, nothing is written:
     the export exits 1, `E-KB-CHECK`, naming the tree and the number of findings, its `next:` `tessr check --tree
