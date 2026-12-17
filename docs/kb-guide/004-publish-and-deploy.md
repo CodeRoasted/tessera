@@ -37,7 +37,7 @@ pinned key signed, and that the trust file does not mark trusted, is left out by
 ## 2. Publish from CI
 
 `kb-publish.yml` is a GitHub Actions workflow: copy it to `.github/workflows/` of the repository to publish. On each
-push to the repository's default branch, and when run by hand on it, its job enters the environment `kb-publish` and:
+push to the repository's Default branch, and when run by hand on it, its job enters the environment `kb-publish` and:
 
 1. checks out the whole history, keeping no credential: the export refuses a shallow clone, `E-CHECK-SHALLOW`;
 2. installs the `tessr` release `TESSR_VERSION` names;
@@ -45,18 +45,18 @@ push to the repository's default branch, and when run by hand on it, its job ent
 4. exports the view `KB_VIEW` names at the commit checked out, `tessr kb export`, which refuses a commit `tessr check`
    refuses, `E-KB-CHECK` (KBG-1, section 6);
 5. signs the manifest the export writes beside the file, `ssh-keygen -Y sign -n tessera-kb`, with the key the secret
-   `TESSERA_KB_SIGNING_KEY` of the environment holds, once the engine has stopped;
+   `TESSERA_KB_SIGNING_KEY` of the environment holds;
 6. uploads `<view>.kb.zip` and `<view>.kb.manifest.json.sig`: the step you fill in for your storage, with its own
    credentials.
 
 A step that fails ends the job, so a refused export signs and uploads nothing. Fill in `TESSR_VERSION`, `KB_VIEW`
 and the upload step; until then each refuses, naming what to fill in. Set the branch under `push:` to the repository's
-default branch: the template names `main`, and on a repository whose default branch has another name it never runs
+Default branch: the template names `main`, and on a repository whose Default branch has another name it never runs
 on a push.
 
-The key is a secret of the environment `kb-publish`, which only the default branch may enter. Do not store it as a
+The key is a secret of the environment `kb-publish`, which only the Default branch may enter. Do not store it as a
 repository secret: a branch's own copy of a workflow reads every repository secret, so anyone who can push a branch
-could read the key. Make the environment once, restricted to the default branch (here `main`):
+could read the key. Make the environment once, restricted to the Default branch (here `main`):
 
 ```sh
 gh api -X PUT repos/OWNER/REPO/environments/kb-publish --input - <<'JSON'
@@ -65,7 +65,7 @@ JSON
 gh api -X POST repos/OWNER/REPO/environments/kb-publish/deployment-branch-policies -f name=main -f type=branch
 ```
 
-Then make the key, with no passphrase, store its private half in the environment, and delete the file:
+Then make the key, with no passphrase, store its private half in the environment, and delete the file that holds it:
 
 ```sh
 ssh-keygen -t ed25519 -N "" -C platform-ci -f kb-signing-key
