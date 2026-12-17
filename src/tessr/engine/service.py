@@ -1083,7 +1083,7 @@ def claim_next(claimed: str) -> str:
     return f"fetch the ledgers: {FETCH_NEXT}; if this notice stays, claim the number: {claimed}"
 
 
-SYNC_WRITES = ("ledgers", "grants", "relinks", "acts", "moves", "removed", "deleted_lines", "rewrites", "days", "links", "stale")
+SYNC_WRITES = ("ledgers", "grants", "relinks", "landing", "acts", "moves", "removed", "deleted_lines", "rewrites", "days", "links", "stale")
 """The lists of a sync's plan each of whose items the apply writes."""
 
 
@@ -3781,6 +3781,17 @@ class Service:
                                           "confirm")
             taken.append((address, registry, records))
         lines = [record.line() for _, _, records in taken for record in records]
+        confirming = {address for address, _, _ in taken}
+
+        def confirmed(verdict: identity.Verdict) -> bool:
+            return verdict.kind == identity.RESOLVES or verdict.kind == identity.IDENTITY \
+                and verdict.citation.address in confirming and verdict.broken_at == verdict.citation.address \
+                and verdict.broken_to is not None
+
+        landing = [item for item in self._branch_landing(state, heads, tree, confirmed)
+                   if item["address"] in confirming and item["kind"] == "confirm"]
+        lines = list(dict.fromkeys([*lines, *(item["line"] + "\n" for address, _, _ in taken for item in landing
+                                              if item["address"] == address)]))
         if not plan_only:
             self._append_moves(lines)
         return {"plan": plan_only,
@@ -5619,6 +5630,9 @@ class Service:
         if relinks:
             written |= {movesfile.MOVES_FILE, *self._append_moves([movesfile.relink_line(item["id"], item["path"])
                                                                    for item in relinks])}
+        landing = self._branch_landing(state, self._heads(state, fetched))
+        if landing:
+            written |= {movesfile.MOVES_FILE, *self._append_moves([item["line"] + "\n" for item in landing])}
         moves, removed = self._record_moves(state), self._record_removals(state)
         deleted = self._delete_recorded_relinks(state) + self._delete_inert(state)
         if deleted:
@@ -5627,7 +5641,8 @@ class Service:
         if stopped is not None:
             written.add(movesfile.MOVES_FILE)
         endings = self._endings(state, self._heads(state, self.allocator(state).local_view()), set()) if validate else []
-        return {"mappings": mappings, "stale": stale, "relinks": relinks, "moves": landed.relinks + moves,
+        return {"mappings": mappings, "stale": stale, "relinks": relinks, "landing": landing,
+                "moves": landed.relinks + moves,
                 "removed": removed, "acts": landed.acts, "refused": landed.refused, "bound": bound,
                 "deleted_lines": deleted, **({"stopped": stopped} if stopped is not None else {}),
                 **({"endings": endings} if endings else {}),
@@ -5802,12 +5817,22 @@ class Service:
         """The `relink` lines sync writes on a branch other than the default (ADR-5.2): one per entry the working
         tree follows by a proven move to a file that is not the same entry as its file on the default branch
         (`check.unfollowed`), so the line lands with a squash; none on the default branch or a detached `HEAD`."""
-        named = self.git.run("symbolic-ref", "--quiet", "HEAD")
-        branch = named.text.strip().removeprefix("refs/heads/")
-        if named.returncode != 0 or not branch or branch == state.default_branch:
+        if checking.checked_out_branch(self.git, state) is None:
             return []
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         return checking.unfollowed(self.git, state, self._judge(state, heads, tree))
+
+    def _branch_landing(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: Tree | None = None,
+                        resolved: Callable[[identity.Verdict], bool] | None = None) -> list[dict[str, str]]:
+        """The `confirm` and `section` lines a branch's landing needs (ADR-6.2, `check.landing_lines`), judged on the
+        working tree, or on `tree`, against `heads`: none on the default branch or a detached `HEAD`. `resolved`: which
+        of the branch's own verdicts count as resolved, by default those its walk resolves or follows."""
+        if checking.checked_out_branch(self.git, state) is None:
+            return []
+        tree = tree if tree is not None else WorktreeTree(self.git, "worktree", head_commit(self.git))
+        extra = {"resolved": resolved} if resolved is not None else {}
+        return checking.landing_lines(self.history_git, state, tree, self._judge(state, heads, tree),
+                                      lambda: self._citation_judge(state, heads), **extra)
 
     def _record_moves(self, state: DesiredState) -> list[dict[str, Any]]:
         """Write one `record-move` commit per registry for every move proven on the default branch at the
@@ -6087,6 +6112,7 @@ class Service:
         endings = self._endings(state, heads, {item["line"] for item in inert}) if movesfile.VALIDATING.get() else []
         plan = {**({"ledgers": created} if created else {}), **({"endings": endings} if endings else {}),
                 "grants": grants, "gaps": layout.gaps(judged), "relinks": self._branch_relinks(state, judged),
+                "landing": self._branch_landing(state, judged),
                 "acts": acts, "refused": refused, "moves": moves, "removed": removed, "deleted_lines": deleted + inert,
                 "rewrites": _rewrites_json(layout.edits.citations),
                 "days": [{key: item[key] for key in ("draft", "name", "day", "path", "line")}

@@ -919,7 +919,7 @@ reverted with its commit, the break is `E-CITE-IDENTITY` again. With the working
 A `confirm` or `section` line whose `<body>` field is empty is `E-MOVES-LINE`: an empty body has a
 hash too.
 
-(Amended on 2026-12-16; decided, not built) **A branch writes the lines its landing needs.** On `main`, `DEC-2` cites
+(Amended on 2026-12-16) **A branch writes the lines its landing needs.** On `main`, `DEC-2` cites
 `DEC-1.keep`, titled `Retention`. Branch `edit-then-rename` edits that section's body in one commit and renames it
 `Expiry` with another body edit in the next; branch `rename-then-edit` renames it in place, body unchanged, in one
 commit and edits its body in the next:
@@ -1408,7 +1408,7 @@ In a modern session
 "2025-06-18"]`, capabilities `tools` only, the fixed `instructions` and the `serverInfo` `_meta` key;
 `tools/list` returns the same five tools with `resultType: "complete"`. In a legacy session,
 `initialize` answers the client's requested revision when it is `2025-11-25` or `2025-06-18`, else
-`2025-11-25`. In both, the engine receives exactly one request to the tool's endpoint per tool call; in the modern era each `tools/list` and `tools/call` is also preceded by its own admission, and so is the session's first `server/discover` (amended on 2026-12-16; decided, not built). An unversioned `ping` before `initialize` is answered with an empty result and does not fix the era.
+`2025-11-25`. In both, the engine receives exactly one request to the tool's endpoint per tool call; in the modern era each `tools/list` and `tools/call` is also preceded by its own admission, and so is the session's first `server/discover` (amended on 2026-12-16). An unversioned `ping` before `initialize` is answered with an empty result and does not fix the era.
 
 A modern `tools/list` result
 carries `"ttlMs": 3600000` and `"cacheScope": "private"`; a modern `ping` answers `-32601`.
@@ -1483,10 +1483,10 @@ argument in both protocol eras, never `clientInfo`:
   is served; one launched `--client other` whose `clientInfo.name` is `"claude-code"` is refused
   `E-MCP-CLIENT`;
 - in a modern session, every `tools/list` and `tools/call` is admitted on the launch name, with or
-  without `io.modelcontextprotocol/clientInfo`; (amended on 2026-12-16; decided, not built) a launch name not in
+  without `io.modelcontextprotocol/clientInfo`; (amended on 2026-12-16) a launch name not in
   `clients` refuses `server/discover` with `-32000`, `data.error.code` `E-MCP-CLIENT`, keeps reading, refuses the
   `initialize` or the `tools/list` that follows with the same error, and then exits 1;
-- (amended on 2026-12-16; decided, not built) a door launched without `--client`, or with `--client "a b"`, on a
+- (amended on 2026-12-16) a door launched without `--client`, or with `--client "a b"`, on a
   pipe, answers `server/discover` and then `initialize` each with `-32000` whose `message` begins
   `tessr: error[E-MCP-LAUNCH] next: `, `data.error.code` `E-MCP-LAUNCH`, writes nothing else to its
   standard output, prints `E-MCP-LAUNCH` on its standard error, and exits 1 after the `initialize`; on a terminal it
@@ -1505,7 +1505,7 @@ a new session is served.
 A modern session
 behaves as the legacy one after `tessr system mcp close`: the next `tools/call` answers `isError: true` with
 `E-MCP-CLOSED` and the process exits 0 within 1 s; a `tools/list` refused at a closed door is
-JSON-RPC error `-31000` carrying the diagnostic. (Amended on 2026-12-16; decided, not built) A modern door started
+JSON-RPC error `-31000` carrying the diagnostic. (Amended on 2026-12-16) A modern door started
 while the door is closed refuses `server/discover` with `-32000`, `data.error.code` `E-MCP-CLOSED`, sends no other
 engine request, and exits 1 after refusing the `initialize` or the `tools/list` that follows; the legacy `initialize`
 refusal keeps exit 1.
@@ -1540,7 +1540,7 @@ In both eras, a call
 missing `address`, or with an input failing its schema, is a tool result with `isError: true` whose
 text is `E-CLI-USAGE` naming the property (no longer `-32602`); an unknown tool stays `-32602`.
 
-(Amended on 2026-12-16; decided, not built) **A refused start fails, and says why.** A door started over stdio in each
+(Amended on 2026-12-16) **A refused start fails, and says why.** A door started over stdio in each
 state its start refuses, the door closed, the client not admitted, no `--client`, and a folder above two Tessera
 clones (`E-ROOT-CLONES`), receives `server/discover`, then `initialize`, then `tools/list`:
 - `server/discover` and `initialize` each answer JSON-RPC error `-32000`, no `result`; the `message` is
@@ -13774,8 +13774,10 @@ identity` run, and a policy `[views.all] include = ["*"]`:
 - in a clone made by `git clone --depth 1`, and in one cut at the horizon its configuration declares, `tessr system
   graph --tree default --json` exits as `check` refuses, `E-CHECK-SHALLOW`, and answers no graph, and the export
   writes no file;
-- (decided, not built) the printed record, in text and with `--json`, holds `committed` and `identity`, equal to the
-  stamp's, and the export writes beside the file `all.kb.manifest.json`, the bytes of its `manifest.json`;
+- (decided, not built) the printed record, in text and with `--json`, holds `committed` equal to the stamp's, and
+  `identity` equal to the SHA-256 of the written `manifest.json` and to the `identity` `tessr kb verify --json` prints
+  of the file, not the stamp's `{"repository", "fingerprint"}` (amended on 2026-12-16), and the export writes beside
+  the file `all.kb.manifest.json`, the bytes of its `manifest.json`;
 - over the file, every answer over the import holds `knowledge_base.committed` `"2026-03-01T04:30:00Z"`, and the
   engine started under each of the two clocks above answers `brief ADR-1` with equal bytes.
 
@@ -14066,9 +14068,12 @@ Run by anyone with read access to both of Tessera's repositories, at a public co
 the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tessera.tip` of its file):
 
 1. In a fresh clone of each, the publish template of AC-584 runs `tessr system fetch`, then `tessr kb
-   export`: the public one under `[views.public] include = ["*"]`, the private one under `[views.internal] include =
-   ["*"]`, `open = ["tessera"]`, `dangling = "remove"`, its links to files that are no Entry's document, run
-   directories among them, written as their link text (amended on 2026-12-16). Both exit 0, and each `manifest.json` is signed with its publisher's Ed25519 key.
+   export`: the public one under `[views.public] include = ["*"]`, `history = true`, the private one under
+   `[views.internal] include = ["*"]`, `open = ["tessera"]`, `history = true`, `dangling = "remove"`, its links to
+   files that are no Entry's document, run directories among them, written as their link text (amended on
+   2026-12-16; `history = true` decided, not built: under the default `history = false` a retired Entry's brief is
+   its card, where its clone's brief holds its text, and step 4 would count a difference for each). Both exit 0, and
+   each `manifest.json` is signed with its publisher's Ed25519 key.
 2. `tessr kb merge` over a folder holding both files and a `trust.toml` that pins the two keys, with no `home`, exits
    0. Its record counts every binding `verified`, and their number equals the number of lines of the private file's
    `citations.jsonl` whose `scope` is `tessera` and `verdict` `verified`.
@@ -14113,7 +14118,12 @@ commit `Q`:
   each of their last segments of 8 bytes or more; every line of its tracked text files of 40 bytes or more, spaces at
   both ends trimmed; its file's fingerprint, its commit and its Ledger digest; and its remote's URL;
 - a candidate that occurs in the public repository's tree at `P`, in any tracked file or path, is no private byte, and
-  is dropped;
+  is dropped; (amended on 2026-12-16; decided, not built) so is a candidate the public repository's own graph at `P`
+  holds, computed from the public clone alone by `tessr system graph --tree P --json`: an Address it lists, the
+  number its Ledger binds to a name included, a title, and a declared name or alias. These are the public
+  repository's namesakes, `TERM-12` among them where both repositories number their Global registry `TERM`: the
+  public file holds them from the public repository, and a byte both repositories hold is no private byte. The
+  rule names no candidate and no prefix; a private Address the public graph does not list stays a candidate;
 - no remaining candidate occurs in any member of `public.kb.zip`, unzipped; the test prints the number of candidates
   kept and the number dropped, and on a failure names each candidate found and its member;
 - every member of the public part inside AC-576's merged file, under `parts/tessera/`, equals byte for byte
@@ -14121,8 +14131,10 @@ commit `Q`:
 - on a copy of the public clone whose first Entry holds one line copied from a private text file, of 40 bytes or more,
   exported again: the test fails and names that line;
 - the public file's export passes AC-569's non-interference and residue checks on the public repository
-  itself, with its view `include = ["*"]`, which withholds nothing: `withholds` is `false`, so this test, not the
-  view, carries the proof that no private byte reached the public text.
+  itself, with its view `include = ["*"]` and `history = true`, which withholds nothing: `withholds` is `false`, so
+  this test, not the view, carries the proof that no private byte reached the public text (amended on 2026-12-16;
+  decided, not built: under the default `history = false` a retired text is left out, which `withholds` counts as
+  withheld, so it is `true`).
 
 ## AC-578 — Asked bare of a merged file, an id, a name or a registry key several parts declare is refused with its scoped candidates, in the same bytes whatever the parts withhold, unless a home scope is declared
 
@@ -14447,6 +14459,11 @@ clone is, with no Derived index and no engine.
   the `brief` answer and every `citations` and `scope` record the scan writes are byte-identical with the scan pool
   at 1 worker, at 2 and at one per CPU, and whether the cold scan was started by the session's start or by the
   `brief` itself; a `check --json` of the tree is byte-identical across the same runs.
+- **History read as keys** (amended on 2026-12-17; decided, not built). For every version of
+  `docs/acceptance-criteria.md` on the first-parent history of `feae07a`, the keys and numbers a walk of the file's
+  history derives equal those of that version's full row table. The `row-history` and `row-removals` records a fresh
+  clone writes are byte-identical to those that full row tables give. After the first `brief`, the Derived index
+  holds fewer `rows` records of that file than the walks read versions of it.
 - **Started with the session.** In a fresh clone, the door's first admission starts the ledger fetch and the cold
   scan of the working tree, and answers without waiting for either; a `brief` sent while both run waits for both
   and answers as above; a `brief` sent after both ended reads no file again.

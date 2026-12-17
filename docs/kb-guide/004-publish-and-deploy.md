@@ -8,7 +8,7 @@ Copy them as they are and fill in only what each marks `Fill in`.
 ## 1. Publish from CI
 
 `kb-publish.yml` is a GitHub Actions workflow: copy it to `.github/workflows/` of the repository to publish. On each
-push to `main`, its job:
+push to the repository's default branch, and when run by hand, its job:
 
 1. checks out the whole history: the export refuses a shallow clone, `E-CHECK-SHALLOW`;
 2. installs the `tessr` release `TESSR_VERSION` names;
@@ -21,7 +21,9 @@ push to `main`, its job:
    credentials.
 
 A step that fails ends the job, so a refused export signs and uploads nothing. Fill in `TESSR_VERSION`, `KB_VIEW`
-and the upload step; until then each refuses, naming what to fill in.
+and the upload step; until then each refuses, naming what to fill in. Set the branch under `push:` to the repository's
+default branch: the template names `main`, and on a repository whose default branch has another name it never runs
+on a push.
 
 Make the key once, with no passphrase, and store the private half as the repository's secret:
 
