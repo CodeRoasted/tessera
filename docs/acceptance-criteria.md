@@ -14113,6 +14113,35 @@ It passes when step 4 prints `0 differences` in each environment and its refusal
 question asked in three fresh sessions per environment, the first check of step 6 holds in every session and the
 second in at least two of each question's three.
 
+*Amended* on 2026-12-17: **the lists fixed before the run.** Each query and text is asked of the merged file's door,
+every Registry and Address of a part scoped by that part's Scope, and of the part's clone as written. The ones below
+name nothing of the private repository. The rest are held in the private repository with their expected answers:
+three `find` queries over its registries, three `hint` texts naming its addresses, and five questions, its three own
+and the two whose answer is a private Entry's Citation of a public one.
+
+- **Step 4, `find` over the public part**, each a registry and its filters:
+  1. `adr`, words `ledger counter`;
+  2. `lexicon`, `n` `1..20`, words `citation`, the Global registry both parts declare;
+  3. `user-guide`, `heading` `draft`, `depth` `1..2`;
+  4. `adr`, `section` `Why`, words `fetch`;
+  5. `rulings`, `where` `Informs cites ADR-30`, `list`;
+  6. `rulings`, `where` `Date >= 2026-12-01`, `order` `address`, `list`, `offset` `12`;
+  7. `acceptance`, `regex` `E-KB-[A-Z]+`, `list`.
+- **Step 4, `hint`**, each text as written:
+  1. `Does ADR-30.2.7 let --kb win over the clone?`, a section's Address;
+  2. `Is AC-324 still in force?`, a retired Entry whose row the tree no longer holds;
+  3. `Where is tessera::ADR-38 built?`, an Address written with its Scope;
+  4. `How does a Ledger keep its counter?`, a declared name;
+  5. `TERM-1 and the Vault`, an id both parts number;
+  6. `Explain ADR-99 to me`, an Address above its Registry's counter;
+  7. `what did adr-012 decide about the plugin`, an Address in lower case and padded.
+- **Step 5, the public questions** and the Address each expects:
+  1. `How does Tessera make sure two documents never get the same number?`: `ADR-2`;
+  2. `I reworded a heading that other documents cite. How do I find the citations that broke, and fix them?`:
+     `UG-8.4`;
+  3. `Can I export a knowledge base without a signing key?`: `KBG-4.1`;
+  4. `What does ADR-412 decide?`: none; the answer says `ADR-412` is not in this knowledge base.
+
 
 ## AC-577 — The public repository's file holds no byte of the private repository that the public tree does not hold itself
 
