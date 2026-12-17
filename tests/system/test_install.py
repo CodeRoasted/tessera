@@ -17,6 +17,7 @@ Claude Code and fails them instead (CONTRIBUTING.md)."""
 
 from __future__ import annotations
 
+import importlib.util
 import io
 import json
 import os
@@ -2111,7 +2112,8 @@ def test_ac239_a_drifted_copy_or_a_missing_identifier_is_found(tmp_path, plant, 
 # AC-588's release check judges the tagged commit before its upload; this one judges what the index then serves.
 # Rehearsed from a copy of the tree under test that states `0.1.0.dev1` and whose cloud plugin pins it, against that
 # copy's own wheel and no index. The check passes with a bound no runner misses; it fails naming the cold start when
-# the bound is missed, and naming the manifest when the version asked is not the one pinned.
+# the bound is missed, and naming the manifest when the version asked is not the one pinned. Its scratch clone, its
+# door's error answers and its wait for the index are judged on its functions.
 
 RELEASE_VERSION = "0.1.0.dev1"
 CLOUD_MANIFEST = ".claude/plugins/tessera-cloud/.claude-plugin/plugin.json"
@@ -2214,6 +2216,113 @@ def test_the_published_check_fails_a_project_server_file_that_runs_another_serve
                                   f"{json.dumps(other, sort_keys=True)}, and {CLOUD_MANIFEST} as "
                                   f"{json.dumps(server, sort_keys=True)}: a release states the same server in both"), \
         run.stdout
+
+
+@pytest.mark.reads_repository
+def test_the_published_checks_scratch_clone_records_the_default_branch_from_a_detached_worktree(release_tree,
+                                                                                                 tmp_path,
+                                                                                                 monkeypatch):
+    """Run from a detached worktree of a clone, whose own clone would record a remote HEAD naming no branch, the
+    scratch clone the door starts in holds the worktree's commit as a clone of the public repository does: the default
+    branch checked out at it, its remote-tracking ref at it, and the remote's HEAD naming that branch. A release before
+    the engine served a clone with no default branch refused that one."""
+    tree, _ = release_tree
+    public, detached, served = tmp_path / "public", tmp_path / "detached", tmp_path / "served"
+    run_bounded(["git", "clone", "--quiet", str(tree), str(public)], check=True, capture_output=True)
+    branch = run_bounded(["git", "symbolic-ref", "--short", "HEAD"], cwd=public, check=True, capture_output=True,
+                         encoding="utf-8").stdout.strip()
+    run_bounded(["git", "worktree", "add", "--quiet", "--detach", str(detached)], cwd=public, check=True,
+                capture_output=True)
+    commit = run_bounded(["git", "rev-parse", "HEAD"], cwd=detached, check=True, capture_output=True,
+                         encoding="utf-8").stdout.strip()
+    check = published_check_module()
+    monkeypatch.setattr(check, "REPO", detached)
+    assert check.default_branch() == branch
+    check.served_clone(served, branch)
+
+    def git(*argv: str) -> str:
+        return run_bounded(["git", *argv], cwd=served, check=True, capture_output=True,
+                           encoding="utf-8").stdout.strip()
+
+    assert git("symbolic-ref", "--short", "HEAD") == branch
+    assert git("symbolic-ref", "refs/remotes/origin/HEAD") == f"refs/remotes/origin/{branch}"
+    assert git("rev-parse", "HEAD", f"refs/remotes/origin/{branch}").split() == [commit, commit]
+
+
+@pytest.mark.reads_repository
+def test_the_published_check_cannot_run_from_a_checkout_that_names_no_default_branch(release_tree, tmp_path):
+    """No remote HEAD and no branch checked out: the check names the default branch from neither and cannot run."""
+    tree, wheels = release_tree
+    checkout = tmp_path / "checkout"
+    for argv in (["clone", "--quiet", str(tree), str(checkout)], ["-C", str(checkout), "checkout", "--quiet",
+                 "--detach"], ["-C", str(checkout), "remote", "remove", "origin"]):
+        run_bounded(["git", *argv], check=True, capture_output=True)
+    run = published_check(checkout, wheels, RELEASE_VERSION)
+    assert run.returncode == 2, (run.returncode, run.stdout, run.stderr)
+    assert run.stdout.splitlines()[-1] == (
+        "published check: cannot run: this checkout records no HEAD for origin and has no branch checked out, so the "
+        "check cannot name the default branch: git remote set-head origin --auto"), run.stdout
+
+
+@cache
+def published_check_module():
+    spec = importlib.util.spec_from_file_location("published_check", REPO / "tools/published_check.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+REFUSING_SERVER = """import json, select, sys
+sys.stdin.readline()
+print(json.dumps({"jsonrpc": "2.0", "id": 1, "error": {"code": -32000, "message": "tessr: error[E-CONFIG-SOURCE]",
+      "data": {"error": [{"code": "E-CONFIG-SOURCE", "message": "no default branch", "next": "set it"}]}}}),
+      flush=True)
+select.select([sys.stdin], [], [], 20)
+"""
+
+
+@pytest.mark.reads_repository
+def test_the_published_check_reports_an_error_the_door_answers_with_its_code_and_message(tmp_path):
+    """A door that answers `initialize` with an error and stays up (as a refused start does, until its input closes or
+    20 s pass) fails the step at that answer, naming its JSON-RPC code and the engine's code, message and `next:`
+    line, not as a server that ended before answering."""
+    check = published_check_module()
+    write_lf(tmp_path / "server.py", REFUSING_SERVER)
+    with pytest.raises(check.Failed) as failed:
+        check.door([sys.executable, "-I", str(tmp_path / "server.py")], tmp_path, check.clean_environment())
+    assert str(failed.value) == (f"{sys.executable} -I {tmp_path / 'server.py'}: the server answered initialize "
+                                 "with error -32000, E-CONFIG-SOURCE: no default branch; next: set it")
+
+
+@pytest.mark.reads_repository
+def test_the_published_check_waits_for_the_index_to_serve_a_new_upload_and_says_so(capsys):
+    """pip's and uv's words for a version the index does not serve yet are a lag: the step is tried again, each wait
+    printed, until it passes or the wait is spent, and then it fails naming the wait and the last refusal."""
+    check = published_check_module()
+    for said in ("ERROR: No matching distribution found for tessr==9.9.9",
+                 "Because there is no version of tessr==9.9.9 and you require tessr==9.9.9, we can conclude"):
+        assert check.LAGGING.search(said), said
+    tries = iter([check.Lagging("first"), check.Lagging("second"), "served"])
+
+    def step():
+        answer = next(tries)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    assert check.Waiting("9.9.9", 60.0, 0.0).tried(step) == "served"
+    waited = capsys.readouterr().out.splitlines()
+    assert len(waited) == 2 and all(line.startswith(
+        "published check: the index does not serve tessr==9.9.9 yet; trying again in 0 s (") for line in waited), waited
+
+    def lagging():
+        raise check.Lagging("pip install tessr==9.9.9: exit 1: ERROR: No matching distribution found for tessr==9.9.9")
+
+    with pytest.raises(check.Failed) as failed:
+        check.Waiting("9.9.9", 0.0, 0.0).tried(lagging)
+    assert not isinstance(failed.value, check.Lagging)
+    assert str(failed.value).startswith("the index did not serve tessr==9.9.9 within 0 s: pip install tessr==9.9.9: "
+                                        "exit 1: ERROR: No matching distribution found"), failed.value
 
 
 @pytest.mark.reads_repository
