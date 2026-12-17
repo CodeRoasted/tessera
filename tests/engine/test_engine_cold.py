@@ -11,7 +11,7 @@ def test_a_reader_started_by_a_cold_derivation_names_the_engines_job_it_serves()
     served = {}
 
     def derive() -> None:
-        scope = gitio._SCOPE.get()
+        scope = gitio._SCOPE.get(None)
         served["request"] = None if scope is None else scope.request
 
     for name in ("cold scan", "cold row tables"):
