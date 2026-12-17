@@ -31,7 +31,8 @@ An agent starts the door:
 - Serving, `tessr system mcp --client <name>` with no action, takes no other option. Its standard output belongs to
   the protocol, so `--json` and `--color` are refused `E-CLI-USAGE`.
 - The actions `close`, `open` and `status` are ordinary commands, and take both options.
-- With no `--client`, it is refused `E-MCP-LAUNCH` before it reads anything, so it holds no terminal.
+- With no `--client`, it is refused `E-MCP-LAUNCH`. On a terminal it exits 1 before it reads anything, so it holds
+  no terminal. On a pipe it answers every request with that refusal and exits 1 (section 6.4).
 - Served, it holds the terminal until its agent disconnects, and its help says so. `tessr help system mcp` prints the
   text.
 
@@ -383,8 +384,8 @@ ledger heads and tree answer the same bytes (UGD-7.2).
 - The door admits on the launch name (UG-6.4): on `initialize` in the legacy era, and on every gated request in the
   modern one.
 - `--client` takes 1 to 64 characters of `[A-Za-z0-9._-]`, the rule of `mcp.clients`. A door launched without
-  `--client`, or with a value breaking that rule, is refused `E-MCP-LAUNCH` (`tessr explain E-MCP-LAUNCH`), and
-  writes nothing to its output.
+  `--client`, or with a value breaking that rule, is refused `E-MCP-LAUNCH` (`tessr explain E-MCP-LAUNCH`). On a pipe
+  its output holds only the refused start's errors (section 6.4).
 - `tessr setup agents` writes the argument into the plugin's MCP server declaration, which starts
   `tessr system mcp --client claude-code` (UG-6.2).
 
@@ -448,10 +449,11 @@ $ printf '%s\n' '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":
 
 ### 6.2. Modern requests
 
-- `server/discover` is always answered, and is never gated. It answers `resultType: "complete"`, `supportedVersions`
-  as above, `capabilities: {"tools": {}}` (no `listChanged`), the fixed `instructions` of section 1, and
-  `_meta["io.modelcontextprotocol/serverInfo"] = {"name": "tessera", "version": <tessr version>}`. It carries no
-  `ttlMs` or `cacheScope`, and no repository data.
+- `server/discover` is gated at a session's start. The first one sends one admission, as a legacy `initialize`
+  does; a refused one refuses the start (section 6.4). Admitted, and every later one, it answers
+  `resultType: "complete"`, `supportedVersions` as above, `capabilities: {"tools": {}}` (no `listChanged`), the fixed
+  `instructions` of section 1, and `_meta["io.modelcontextprotocol/serverInfo"] = {"name": "tessera", "version":
+  <tessr version>}`. It carries no `ttlMs` or `cacheScope`, and no repository data.
 - `tools/list` and `tools/call` are gated per request, by the Tessera engine, in this order: kill switch, read-only,
   allowlist. Each is admitted on its own, with its own bounds, and nothing rests on an earlier request. Every result
   carries `resultType: "complete"` and the `serverInfo` `_meta` key, constant for a build.
@@ -460,26 +462,40 @@ $ printf '%s\n' '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":
   refusal of `tools/list` is JSON-RPC error `-31000`, `message` the rendered diagnostic, `data.error` the engine's
   error object.
 - After an `E-MCP-CLOSED` or `E-MCP-CLIENT` refusal of a call, the door closes its output and exits 0, in both eras.
-  A refused legacy `initialize` exits 1 (section 6.3). A modern door started at a closed door answers
-  `server/discover`, refuses its first gated request, and exits 0.
+  A modern door started at a closed door refuses its start: `server/discover` and the request after it answer
+  `-32000`, and the door exits 1 (section 6.4).
 - For a `notifications/cancelled` of a request in flight, the reply is never written. `subscriptions/listen` and
   every other method are `-32601`.
 
 ### 6.3. Legacy requests
 
 `initialize` sends one admission and answers `capabilities` `{"tools": {"listChanged": false}}`, the `serverInfo` and
-the `instructions`. A refused `initialize` is JSON-RPC error `-32000`, `message` the rendered diagnostic, `data.error`
-the engine's error object, and the door exits 1. After an admitted `initialize`, every tool call uses that one
-admission's bounds.
+the `instructions`. A refused `initialize` refuses the start (section 6.4), and the door exits 1. After an admitted
+`initialize`, every tool call uses that one admission's bounds.
+
+### 6.4. A refused start
+
+A start is refused when the launch is (`E-MCP-LAUNCH`, or no clone and no knowledge folder to serve), or when the
+session's first admission is, at `initialize` or at the first `server/discover`: the door closed, the client not
+admitted, a folder above several clones, an engine that failed, a stale build.
+
+- The door never completes a handshake and never lists a tool. It answers every request, `ping` included, with
+  JSON-RPC error `-32000`. Its `message` is `tessr: error[<CODE>] next: <next> (<message>)`, the code and the `next:`
+  line first, and its `data.error` is the engine's error object, whole. Notifications are read and ignored.
+- It keeps reading after `server/discover`, since a host that gets no discovery falls back to `initialize`. It exits 1
+  once it has answered an `initialize`, a `tools/list` or a `tools/call`, or when its input ends.
+- The verdict holds for the process. It sends no request for data, and stays refused when the cause clears, as after
+  `tessr system mcp open`: only the host starting the door again reads the state anew.
+- The door's log says why in its `exit` line: `the launch refused` or `the admission refused`.
 
 ## 7. For the author of an agent host
 
-1. A door started while closed exits 1, after refusing the legacy `initialize` (section 7.1): the host sees a server
-   that failed to start.
+1. A door started while closed refuses its start, `server/discover` or `initialize`, and exits 1 (section 6.4): the
+   host sees a server that failed to start.
 2. A tool call answered `E-MCP-CLIENT`, the name removed from `clients` on the Default branch, ends the session with
    exit 0, as `E-MCP-CLOSED` does. A host must not retry a door the project closed to it.
-3. A refused `initialize` is JSON-RPC error `-32000` (section 6.3). A host shows its `message`, and a program reads
-   its `data.error`.
+3. A refused start is JSON-RPC error `-32000` (section 6.4). A host shows its `message`, which begins with the code
+   and the `next:` line, and a program reads its `data.error`.
 4. `citers` carries the tree's Coordinate stamp when the request carries `X-Tessera-Door: mcp` (UGD-21).
 5. An `X-Tessera-Door` value other than `mcp` or `hint` is refused `E-CLI-USAGE`.
 6. The gate order is the kill switch, then read-only, then the allowlist, and `door/admit` checks the client its body
@@ -506,7 +522,7 @@ the switch. Each of the three prints the state, `open` or `closed`, and exits 0.
   from the door with `E-MCP-CLOSED`, a request already running included. No MCP response carrying data leaves the
   engine after the command returns.
 - The session ends. The door answers the call with `isError: true` and that diagnostic, then closes its output and
-  exits 0. A `tessr system mcp` started while the door is closed refuses a legacy `initialize`, then exits 1. Exit 0
+  exits 0. A `tessr system mcp` started while the door is closed refuses its start, then exits 1. Exit 0
   ends a session that was served, and exit 1 a server that never served. Reopening needs the host to start the server
   again.
 - The engine keeps serving every other door. The command line, the commit hook and the language server are never
@@ -656,8 +672,14 @@ claude-code --session`, fetches the ledgers of such a clone once, in the backgro
 - **Nothing interactive.** The fetch never asks for a credential: git's terminal prompt and askpass are off, and Git
   Credential Manager runs with `GCM_INTERACTIVE=never`. A credential a helper gives silently is used; one that needs
   you fails the fetch, and the hint's `unfetched` line still names `tessr system fetch`.
-- **Who asks.** `tessr system hint --session` alone. The prompt's hook, the MCP door and the language server never
-  fetch.
+- **Who asks.** `tessr system hint --session`, and the MCP door's first admission, which asks as `POST /v1/session`
+  does and answers without waiting. The prompt's hook and the language server never ask.
+- **The cold build beside it.** With the fetch, the engine starts the work the first read would otherwise do, and
+  waits for none of it: the citation scan of the working tree, the row keys of every version of each file Registry's
+  file, and the name matcher of the names the working tree declares; once the fetch ends, the address table of every
+  entry. A read that needs one of them waits for it, and nothing is derived twice. The scan runs in a pool of worker
+  processes, one per engine worker. A worker the system refuses to start fails the read `E-ENGINE-EXHAUSTED`; one that
+  dies during a read fails it `E-ENGINE-INTERNAL`, naming the files already scanned, and the next read scans the rest.
 
 When the fetch is queued, the session prints one note and one notice; `<remote>` is the remote's name, cut at 32 bytes,
 never its URL:

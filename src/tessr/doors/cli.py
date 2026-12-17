@@ -3641,6 +3641,8 @@ def _synced_text(payload: dict[str, Any]) -> str:
     lines.extend(f"rewrote stale {item['from']} -> {item['to']} at {item['path']}:{item['line']}:{item['column']}"
                  for item in payload["stale"])
     lines.extend(f"relinked {item['id']} {item['path']} (line in .tessera/moves)" for item in payload["relinks"])
+    lines.extend(f"appended to .tessera/moves for the landing of {item['address']}: {item['line']}"
+                 for item in _landing_lines(payload))
     lines.extend(f"bound {', '.join(chr(34) + item['name'] + chr(34) for item in row['names'])} to {row['id']}"
                  for row in payload.get("bound", ()))
     lines.extend(f"recorded {_drafted_text(item['line'])} in {item['registry']}" for item in payload.get("acts", ()))
@@ -3726,6 +3728,8 @@ def _sync_plan_text(payload: dict[str, Any]) -> str:
                      else f"would leave {prefix}-{gap['from']} to {prefix}-{gap['to']} ungranted (a stated number skips "
                           "them)")
     lines += [f"would relink {item['id']} {item['path']}" for item in payload["relinks"]]
+    lines += [f"would append to .tessera/moves for the landing of {item['address']}: {item['line']}"
+              for item in _landing_lines(payload)]
     lines += [f"would rewrite {item['from']} -> {item['to']} {item['path']}:{item['line']}:{item['column']}"
               for item in payload["rewrites"]]
     lines += [f"would rewrite link {item['from']} -> {item['to']} {item['path']}:{item['line']}:{item['column']}"
@@ -3793,6 +3797,22 @@ def move_notice(branch: str, item: dict[str, str], paint: _Paint) -> str:
     to a file a merge commit or a squash would leave unbound, and `sync`, which writes its relink line."""
     return (f"tessr: {paint.notice('move')}: branch {branch} moves and edits {item['id']}: a merge or a squash will not "
             f"follow it until tessr sync writes its relink line\n{paint.next('tessr sync', '  ')}")
+
+
+def _landing_lines(payload: dict[str, Any]) -> list[dict[str, str]]:
+    """The distinct lines `sync` writes, or would write, for a branch's landing (ADR-6.2), one per line however many
+    Citations need it, in the order given."""
+    return list({item["line"]: item for item in payload.get("landing", ())}.values())
+
+
+def landing_notice(branch: str, item: dict[str, str], paint: _Paint) -> str:
+    """One landing notice of `check --tree staged` on a branch other than the default (ADR-6.2): a Citation the branch
+    resolves or follows and a merge commit or a squash of it breaks, and `sync`, which writes the line that step
+    needs."""
+    verb = "renames" if item["kind"] == "confirm" else "moves"
+    return (f"tessr: {paint.notice('move')}: branch {branch} {verb} {item['address']}, which {item['location']} cites: "
+            f"a merge or a squash will not follow it until tessr sync writes its {item['kind']} line\n"
+            f"{paint.next('tessr sync', '  ')}")
 
 
 def held_shape_notice(item: dict[str, Any], paint: _Paint) -> str:
@@ -4536,7 +4556,8 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
             if payload.get("drafts") is not None:
                 print(draft_notice(payload["drafts"], colour.out))
             for item in payload.get("unfollowed", []):
-                print(move_notice(payload["branch"], item, colour.out))
+                print(move_notice(payload["branch"], item, colour.out) if "id" in item
+                      else landing_notice(payload["branch"], item, colour.out))
             for item in payload.get("held_shapes", []):
                 print(held_shape_notice(item, colour.out))
             for item in payload.get("name_notices", []):

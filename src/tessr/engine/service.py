@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping, NamedTuple, TypeVar
 
 from .. import product_version, quantity
-from ..citations import check as checking, identity, released
+from ..citations import check as checking, identity, released, scanpool
 from ..citations import brief as briefing, hints, navigation, rollout, suggestions as suggesting
 from ..citations import find as finder, knowledge, links as linking, parts as finder_parts
 from ..citations.citations import (Citation, CitationTable, NameCitation, Parsed, citation_table, evidence_of,
@@ -72,9 +72,10 @@ from ..registries.allocator import (Allocator, ConvergenceRefusal, Fetched, Firs
                                     Wanting, nobody_told)
 from ..registries.allocator import advance as allocator_advance, advances as allocator_advances
 from ..registries.entries import (BOUND, FOLLOWED, OTHER_KIND, RELINKED, SHALLOW, UNBOUND, EntryState, Judgement,
-                                  final_removals, judge, relink_path, removing_commit, shallow_error, stated_numbers)
+                                  final_removals, judge, keys_seen, relink_path, removing_commit, shallow_error,
+                                  stated_numbers)
 from ..registries.history import first_parent_of
-from ..registries.index import DerivedIndex
+from ..registries.index import IN_FLIGHT, DerivedIndex, nodes_key
 from ..foundation.settings import DEFAULT_RETRY_SECONDS, RECORD_CACHE_BYTES
 from ..registries.trees import (DEFAULT, MODIFIED, STAGED, WORKTREE, CommitTree, IndexTree, Tree, WorktreeTree,
                                 head_commit, open_tree)
@@ -1084,7 +1085,7 @@ def claim_next(claimed: str) -> str:
     return f"fetch the ledgers: {FETCH_NEXT}; if this notice stays, claim the number: {claimed}"
 
 
-SYNC_WRITES = ("ledgers", "grants", "relinks", "acts", "moves", "removed", "deleted_lines", "rewrites", "days", "links", "stale")
+SYNC_WRITES = ("ledgers", "grants", "relinks", "landing", "acts", "moves", "removed", "deleted_lines", "rewrites", "days", "links", "stale")
 """The lists of a sync's plan each of whose items the apply writes."""
 
 
@@ -1777,6 +1778,7 @@ class Service:
         self.index = DerivedIndex(self.runtime.dir, cache_bytes=cache_bytes)
         self.limit = capacity()
         identity.POOL.size(self.limit.workers)
+        scanpool.POOL.size(self.limit.workers)
         self._cache: Memo = Memo()
         self._operation = threading.local()
         self._hint_tables: dict[str, hints.Titles] = {}
@@ -3782,6 +3784,17 @@ class Service:
                                           "confirm")
             taken.append((address, registry, records))
         lines = [record.line() for _, _, records in taken for record in records]
+        confirming = {address for address, _, _ in taken}
+
+        def confirmed(verdict: identity.Verdict) -> bool:
+            return verdict.kind == identity.RESOLVES or verdict.kind == identity.IDENTITY \
+                and verdict.citation.address in confirming and verdict.broken_at == verdict.citation.address \
+                and verdict.broken_to is not None
+
+        landing = [item for item in self._branch_landing(state, heads, tree, confirmed)
+                   if item["address"] in confirming and item["kind"] == "confirm"]
+        lines = list(dict.fromkeys([*lines, *(item["line"] + "\n" for address, _, _ in taken for item in landing
+                                              if item["address"] == address)]))
         if not plan_only:
             self._append_moves(lines)
         return {"plan": plan_only,
@@ -3933,6 +3946,78 @@ class Service:
         _, state, _ = self.judged("worktree")
         allocator = self.allocator(state)
         return checking.fetched(state, allocator.local_view(allocator.view_refs()))
+
+    def cold_scan(self) -> None:
+        """The cold Citation scan of the working tree at HEAD, made beside the session's fetch in a clone that never
+        fetched its ledgers (ADR-3.2), each file scanned in the scan pool and its records written here, the answer
+        dropped; then, once the fetch has ended, the address table of every entry the working tree holds. A read that
+        needs a record being made waits for it (`index.IN_FLIGHT`). Between the two, where the project declares a global
+        registry, the name matcher and the name records of the names the working tree declares, keyed by that name
+        set's digest (ADR-3.2): a read whose Ledgers bind the same set reuses them, one that binds another derives its
+        own, and none reads a record of a set other than its own."""
+        state = self.desired()
+        tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
+        table = citation_table(self.git, tree, state, self.index, {}, list(state.former_prefixes()))
+        if state.names is not None:
+            declared = naming.name_set(state, naming_rows.judge_names(self.git, state, None, tree, self.index))
+            naming.with_names(self.git, self.index, foreign_scopes.with_foreign_names(self.git, self.index, state, table),
+                              state.prefixes(), declared)
+        self.session_wait()
+        state = self.desired()
+        self._cold_nodes(briefing.Graph(self.git, self.index, state, tree, self._view(state)))
+
+    def cold_rows(self) -> None:
+        """The row table of every version of each file registry's file on HEAD's first-parent history, which reads no
+        Ledger, made beside the session's fetch and its cold scan (ADR-3.2), each derived in the scan pool and written
+        here: the keys that history held, which judging the registry reads (`keys_seen`)."""
+        commit = head_commit(self.git)
+        if commit is None:
+            return
+        for registry in self.desired().registries.values():
+            if registry.is_file and registry.rows is not None:
+                self._cold_rows(registry, commit)
+
+    def _cold_rows(self, registry: Registry, tip: str) -> None:
+        """The keys `registry`'s file held on `tip`'s first-parent history (`keys_seen`), each version's keys derived
+        in the scan pool, in the history's order, so each worker reads versions that share most of their headings."""
+        inputs = (registry.rows, registry.prefix, list(registry.peers), registry.slugs, registry.former)
+
+        def pooled(blobs: list[str]) -> dict[str, tuple[tuple[str, int | None], ...]]:
+            found = self.git.read_objects(blobs) if blobs else {}
+            jobs = [(blob, found[blob][1]) for blob in blobs if found.get(blob)]
+            return dict(scanpool.POOL.derive(scanpool._keys_chunk, inputs, jobs))
+
+        keys_seen(self.git, registry, tip, self.index, pooled)
+
+    def _cold_nodes(self, graph: briefing.Graph) -> None:
+        """The address table of every entry of `graph`'s tree no record holds, derived in the scan pool: each entry's
+        document, or a file registry's row, as the brief reads it (`Graph.spans`)."""
+        jobs: list[tuple[str, tuple[bytes, str, Any, str, bool]]] = []
+        keys: list[dict[str, Any]] = []
+        for judgement in graph.judgements.values():
+            registry = judgement.registry
+            for entry in judgement.entries.values():
+                data = graph.document(registry, entry.path) if entry.path is not None else None
+                if data is None:
+                    continue
+                row = False
+                if entry.key is not None:
+                    found = self.index.rows(data, registry).find(entry.key)
+                    if found is None or found.kind == "table":
+                        continue
+                    data, row = data[found.start:found.end], True
+                key = nodes_key(data, entry.entry_id, registry.form, registry.slugs, row)
+                if self.index.get("nodes", key) is None and key not in keys:
+                    jobs.append((str(len(keys)), (data, entry.entry_id, registry.form, registry.slugs, row)))
+                    keys.append(key)
+        positions, _ = IN_FLIGHT.claim("nodes", keys)
+        pending = {jobs[at][0]: keys[at] for at in positions}
+        try:
+            for name, value in scanpool.POOL.derive(scanpool._nodes_chunk, None, [jobs[at] for at in positions]):
+                self.index.put("nodes", pending[name], value)
+                IN_FLIGHT.release("nodes", [pending.pop(name)])
+        finally:
+            IN_FLIGHT.release("nodes", list(pending.values()))
 
     def session_wait(self) -> None:
         """An MCP read's wait for the session's fetch queued or running (ADR-22.2.5): until it ends, and no later than
@@ -5620,6 +5705,9 @@ class Service:
         if relinks:
             written |= {movesfile.MOVES_FILE, *self._append_moves([movesfile.relink_line(item["id"], item["path"])
                                                                    for item in relinks])}
+        landing = self._branch_landing(state, self._heads(state, fetched))
+        if landing:
+            written |= {movesfile.MOVES_FILE, *self._append_moves([item["line"] + "\n" for item in landing])}
         moves, removed = self._record_moves(state), self._record_removals(state)
         deleted = self._delete_recorded_relinks(state) + self._delete_inert(state)
         if deleted:
@@ -5628,7 +5716,8 @@ class Service:
         if stopped is not None:
             written.add(movesfile.MOVES_FILE)
         endings = self._endings(state, self._heads(state, self.allocator(state).local_view()), set()) if validate else []
-        return {"mappings": mappings, "stale": stale, "relinks": relinks, "moves": landed.relinks + moves,
+        return {"mappings": mappings, "stale": stale, "relinks": relinks, "landing": landing,
+                "moves": landed.relinks + moves,
                 "removed": removed, "acts": landed.acts, "refused": landed.refused, "bound": bound,
                 "deleted_lines": deleted, **({"stopped": stopped} if stopped is not None else {}),
                 **({"endings": endings} if endings else {}),
@@ -5803,12 +5892,22 @@ class Service:
         """The `relink` lines sync writes on a branch other than the default (ADR-5.2): one per entry the working
         tree follows by a proven move to a file that is not the same entry as its file on the default branch
         (`check.unfollowed`), so the line lands with a squash; none on the default branch or a detached `HEAD`."""
-        named = self.git.run("symbolic-ref", "--quiet", "HEAD")
-        branch = named.text.strip().removeprefix("refs/heads/")
-        if named.returncode != 0 or not branch or branch == state.default_branch:
+        if checking.checked_out_branch(self.git, state) is None:
             return []
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         return checking.unfollowed(self.git, state, self._judge(state, heads, tree))
+
+    def _branch_landing(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: Tree | None = None,
+                        resolved: Callable[[identity.Verdict], bool] | None = None) -> list[dict[str, str]]:
+        """The `confirm` and `section` lines a branch's landing needs (ADR-6.2, `check.landing_lines`), judged on the
+        working tree, or on `tree`, against `heads`: none on the default branch or a detached `HEAD`. `resolved`: which
+        of the branch's own verdicts count as resolved, by default those its walk resolves or follows."""
+        if checking.checked_out_branch(self.git, state) is None:
+            return []
+        tree = tree if tree is not None else WorktreeTree(self.git, "worktree", head_commit(self.git))
+        extra = {"resolved": resolved} if resolved is not None else {}
+        return checking.landing_lines(self.history_git, state, tree, self._judge(state, heads, tree),
+                                      lambda: self._citation_judge(state, heads), **extra)
 
     def _record_moves(self, state: DesiredState) -> list[dict[str, Any]]:
         """Write one `record-move` commit per registry for every move proven on the default branch at the
@@ -6088,6 +6187,7 @@ class Service:
         endings = self._endings(state, heads, {item["line"] for item in inert}) if movesfile.VALIDATING.get() else []
         plan = {**({"ledgers": created} if created else {}), **({"endings": endings} if endings else {}),
                 "grants": grants, "gaps": layout.gaps(judged), "relinks": self._branch_relinks(state, judged),
+                "landing": self._branch_landing(state, judged),
                 "acts": acts, "refused": refused, "moves": moves, "removed": removed, "deleted_lines": deleted + inert,
                 "rewrites": _rewrites_json(layout.edits.citations),
                 "days": [{key: item[key] for key in ("draft", "name", "day", "path", "line")}

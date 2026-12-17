@@ -1,0 +1,52 @@
+# AC-589's Windows and macOS clause: the MCP door's first answer in a fresh clone, measured on hosted Windows and macOS
+# runners, published as measured, with no budget. Each job runs tools/measure/first_answer.py, 5 runs, each a fresh
+# HTTPS clone of this repository from github.com with its `main` at `feae07a` (the instrument's defaults, the Linux
+# figure's fixture), and uploads the instrument's raw output, the runner's CPU count first, as an artifact.
+# Only a dispatch starts it (`gh workflow run measure-first-answer --ref <branch>`): no schedule, no push, no pull
+# request. It reads this repository and writes nothing: the token can read contents and nothing else, and no checkout
+# keeps it on disk.
+name: measure-first-answer
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: measure-first-answer-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  measure:
+    name: first answer on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ["windows-2025", "macos-26"]
+    env:
+      OUTPUT: first-answer-${{ matrix.os }}.txt
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+      # Git Bash on Windows, as the test legs run their steps; `set -o pipefail` is bash's default here, so the step
+      # fails when the instrument does, and the output written so far is still uploaded below.
+      - name: measure
+        shell: bash
+        run: |
+          out="$RUNNER_TEMP/$OUTPUT"
+          {
+            echo "runner: $RUNNER_OS $(python -c 'import os, platform; print(platform.platform(), "cpus", os.cpu_count())')"
+            echo "python: $(python --version), git: $(git --version), commit: $GITHUB_SHA"
+          } | tee "$out"
+          python tools/measure/first_answer.py --runs 5 2>&1 | tee -a "$out"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: first-answer-${{ matrix.os }}
+          path: ${{ runner.temp }}/${{ env.OUTPUT }}
+          if-no-files-found: error
+          retention-days: 30

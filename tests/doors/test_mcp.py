@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from support.above import bare_clone
 from support.brief import ROW_TABLE_ROWS, brief_repo, by_name_alone, keyed_repo, remote_pair, row_table_repo, text
 from support.builds import DOOR_MODULES, build_of, build_environments
 from support.check import shim, token_repo
@@ -65,6 +66,12 @@ def rendered(error) -> str:
     from tessr.foundation.errors import Diagnostic
     errors = error if isinstance(error, list) else [error]
     return "\n".join(Diagnostic.from_json(item).render() for item in errors)
+
+
+def refused_start(error) -> str:
+    """The message of a refused start's error (ADR-12.2): the code and the `next:` line before the message."""
+    first = error[0] if isinstance(error, list) else error
+    return f"tessr: error[{first['code']}] next: {first['next']} ({first['message']})"
 
 
 AC78_ADDRESSES = ["DEC-1", "DEC-2", "DEC-2.d4", "NOTE-1", "NOTE-1.2", "LEX-1", "LEX-2", "LEX-3"]
@@ -275,15 +282,19 @@ def test_ac93_one_engine_request_per_tool_call(world, monkeypatch):
 
 
 def test_ac93_one_engine_request_per_tool_call_in_a_modern_session(world, monkeypatch):
-    """`server/discover` reaches no engine; each gated `tools/list` is one admission; each tool call its own admission,
-    then one request to the tool's endpoint (UGD-6, after-build reading 3)."""
+    """The session's first `server/discover` is one admission, and a second reaches no engine; each gated `tools/list`
+    is one admission; each tool call its own admission, then one request to the tool's endpoint (UGD-6, after-build
+    reading 3; ADR-12.2)."""
     repo = brief_repo(world)
     declare_mcp(world, repo)
     engine = _Recording(world, repo, monkeypatch)
     try:
         session = Mcp(world, repo, era=MODERN)
         session.call("server/discover", {})
-        assert engine.seen == [], f"server/discover reached the engine: {engine.seen}"
+        assert engine.seen == [("POST", "/v1/door/admit")], \
+            f"the first server/discover: the engine received {engine.seen}, expected one POST /v1/door/admit"
+        session.call("server/discover", {})
+        assert engine.seen == [("POST", "/v1/door/admit")], f"a second server/discover reached the engine: {engine.seen}"
         for _ in range(2):
             before = len(engine.seen)
             session.call("tools/list", {})
@@ -1059,7 +1070,7 @@ def test_ac98_the_allowlist(world):
     assert diagnostic["expected"] == f"one of {CLIENT}" and diagnostic["found"] == "other", diagnostic
     assert diagnostic["next"] == 'add "other" to [mcp] clients in .tessera/registries.toml on the default branch', \
         diagnostic
-    assert error["message"] == rendered(diagnostic), error["message"]
+    assert error["message"] == refused_start(diagnostic), error["message"]
     assert refused_initialize(world, repo, "Claude-Code")["data"]["error"]["code"] == "E-MCP-CLIENT", \
         "the name is matched exactly, case included"
 
@@ -1083,32 +1094,63 @@ def test_ac98_the_name_is_the_launch_argument_never_client_info(world):
     assert error["data"]["error"]["code"] == "E-MCP-CLIENT" and error["data"]["error"]["found"] == "other", error
 
 
+LAUNCH_NEXT = ("to launch it as .claude/plugins/tessera/.claude-plugin/plugin.json declares, a file this writes: tessr "
+               "setup agents; to launch it by hand: tessr system mcp --client <name>")
+
+
 @pytest.mark.parametrize("launch", [[], ["--client", "a b"], ["--client", ""], ["--client", "x" * 65]],
                          ids=["no-client", "space", "empty", "too-long"])
-def test_ac98_a_door_launched_without_a_valid_name_refuses_at_launch(world, launch):
+@pytest.mark.parametrize("terminal", [False, pytest.param(True, marks=pytest.mark.skipif(
+    os.name == "nt", reason="no pseudo-terminal on Windows"))], ids=["pipe", "terminal"])
+def test_ac98_a_door_launched_without_a_valid_name_refuses_at_launch(world, launch, terminal):
+    """On a pipe, the refused launch answers `server/discover` and then `initialize` each with `-32000`, its code and
+    `next:` first, and exits 1 after the `initialize`; on a terminal it exits 1 before reading its input (ADR-12.2).
+    Either way its standard error holds the refusal as its log writes it."""
     repo = brief_repo(world)
     declare_mcp(world, repo)
+    keyboard, typed = os.openpty() if terminal else (None, None)
     proc = subprocess.Popen([INTERPRETER, "-m", "tessr", "system", "mcp", *launch], cwd=repo,
                             env={**world.env, **INTERPRETER_ENV},
-                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                            stdin=typed if terminal else subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
+        if terminal:
+            os.close(typed)
+        else:
+            requests = [{"jsonrpc": "2.0", "id": 1, "method": "server/discover", "params": {"_meta": MODERN_META}},
+                        {"jsonrpc": "2.0", "id": 2, "method": "initialize",
+                         "params": {"protocolVersion": "2025-11-25", "capabilities": {},
+                                    "clientInfo": {"name": CLIENT, "version": "1.0"}}}]
+            proc.stdin.write(b"".join(json.dumps(request).encode("utf-8") + b"\n" for request in requests))
+            proc.stdin.flush()
         code = proc.wait(timeout=TIMEOUT)
     finally:
-        proc.stdin.close()
+        if terminal:
+            os.close(keyboard)
+        else:
+            proc.stdin.close()
     out = within(proc.stdout.read, "output of the refused door")
     err = within(proc.stderr.read, "error stream of the refused door").decode("utf-8")
     proc.stdout.close()
     proc.stderr.close()
-    assert code == 1, f"exit {code}, stderr {err!r}: the door read its input instead of refusing at launch"
-    assert out == b"", out
+    assert code == 1, f"exit {code}, stderr {err!r}"
+    if terminal:
+        assert out == b"", f"a refused launch on a terminal reads no input and writes nothing: {out!r}"
+    else:
+        answers = [json.loads(line) for line in out.splitlines()]
+        assert [answer["id"] for answer in answers] == [1, 2], f"server/discover then initialize answered: {out!r}"
+        for answer in answers:
+            assert "result" not in answer and answer["error"]["code"] == -32000, answer
+            assert answer["error"]["message"].startswith(f"tessr: error[E-MCP-LAUNCH] next: {LAUNCH_NEXT} ("), \
+                answer["error"]["message"]
+            assert answer["error"]["data"]["error"]["code"] == "E-MCP-LAUNCH", answer
+            assert answer["error"]["message"] == refused_start(answer["error"]["data"]["error"]), answer
     prefix = re.compile(rf"\d{{4}}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{{3}}Z tessr mcp {proc.pid}: ")
     lines = err.splitlines()
     assert len(lines) == 2 and all(prefix.match(line) for line in lines), \
         f"the refusal is the door's error, each line as its log writes it (UGD-6): {err}"
     lines = [prefix.sub("", line, count=1) for line in lines]
     assert lines[0].startswith("error tessr: error[E-MCP-LAUNCH]: tessr system mcp --client: "), err
-    assert lines[1] == ("  next: to launch it as .claude/plugins/tessera/.claude-plugin/plugin.json declares, a file "
-                        "this writes: tessr setup agents; to launch it by hand: tessr system mcp --client <name>"), err
+    assert lines[1] == f"  next: {LAUNCH_NEXT}", err
 
 
 def test_ac98_the_kill_switch_takes_no_client_name(world):
@@ -1150,12 +1192,12 @@ def test_ac98_a_modern_session_is_admitted_on_the_launch_name(world):
 
     claimed = {**MODERN_META, "io.modelcontextprotocol/clientInfo": {"name": CLIENT, "version": "1.0"}}
     listing = Mcp(world, repo, client="other", era=MODERN)
-    assert "result" in listing.call("server/discover", {}, meta=claimed), "server/discover is never gated"
-    error = listing.call("tools/list", {}, meta=claimed).get("error")
-    assert error is not None and error["code"] == -31000, f"tools/list by a name not in clients: {error}"
-    assert error["data"]["error"]["code"] == "E-MCP-CLIENT" and error["data"]["error"]["found"] == "other", error
-    assert error["message"] == rendered(error["data"]["error"]), error["message"]
-    assert listing.proc.wait(timeout=TIMEOUT) == 0, "a refused admission ends a modern session with exit 0"
+    discovered = listing.call("server/discover", {}, meta=claimed)
+    for error in (discovered.get("error"), listing.call("tools/list", {}, meta=claimed).get("error")):
+        assert error is not None and error["code"] == -32000, f"a start refused by a name not in clients: {error}"
+        assert error["data"]["error"]["code"] == "E-MCP-CLIENT" and error["data"]["error"]["found"] == "other", error
+        assert error["message"] == refused_start(error["data"]["error"]), error["message"]
+    assert listing.proc.wait(timeout=TIMEOUT) == 1, "a start refused at server/discover exits 1 after its tools/list"
 
     calling = Mcp(world, repo, client="other", era=MODERN)
     result = calling.tool("resolve", {"address": "DEC-2"})
@@ -1271,16 +1313,14 @@ def test_ac99_the_kill_switch_in_a_modern_session(world):
 
     for first in ("tools/list", "tools/call"):
         started = Mcp(world, repo, era=MODERN)
-        assert started.call("server/discover", {})["result"]["resultType"] == "complete", \
-            "a door started while closed answers server/discover"
-        if first == "tools/list":
-            error = started.call("tools/list", {})["error"]
-            assert error["code"] == -31000 and error["data"]["error"]["code"] == "E-MCP-CLOSED", error
-        else:
-            result = started.tool("resolve", {"address": "DEC-2"})
-            assert result.get("isError") is True and "error[E-MCP-CLOSED]" in result["content"][0]["text"], result
-        assert started.proc.wait(timeout=TIMEOUT) == 0, f"a modern door started while closed exits 0 at its {first}"
-        assert len(started.transcript) == 2, started.transcript
+        discovered = started.call("server/discover", {})
+        params = {} if first == "tools/list" else {"name": "resolve", "arguments": {"address": "DEC-2"}}
+        for error in (discovered.get("error"), started.call(first, params).get("error")):
+            assert error is not None and error["code"] == -32000, f"a modern door started while closed: {error}"
+            assert error["data"]["error"]["code"] == "E-MCP-CLOSED", error
+        assert started.proc.wait(timeout=TIMEOUT) == 1, f"a modern door started while closed exits 1 at its {first}"
+        assert len(started.transcript) == 2 and not any(b'"tools"' in line for line in started.transcript), \
+            started.transcript
     error = refused_initialize(world, repo, CLIENT)
     assert error["data"]["error"]["code"] == "E-MCP-CLOSED", "the legacy refused initialize keeps exit 1"
 
@@ -1404,6 +1444,77 @@ def test_ac102_the_session_survives_its_errors(world):
     assert session.call("resources/list", {})["error"]["code"] == -32601
     assert session.data("resolve", {"address": "DEC-2"})["address"] == "DEC-2", "the session survives its errors"
     assert session.close() == 0
+
+
+HOST_SHOWN = 200
+"""The characters of a handshake error's message a host shows, measured with Claude Code (ADR-12.2)."""
+INITIALIZE = {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": CLIENT, "version": "1.0"}}
+
+
+def refused_state(world, state: str) -> tuple[Path, str | None, str]:
+    """The folder a door is started in, its launch name, and the code its start is refused with, for each state a start
+    refuses (AC-102)."""
+    if state == "above":
+        above = world.root / "above"
+        for name in ("widget", "gadget"):
+            world.clones.append(bare_clone(world, above / name, name))
+        return above, CLIENT, "E-ROOT-CLONES"
+    repo = brief_repo(world)
+    declare_mcp(world, repo)
+    if state == "closed":
+        closed = world.tessr(repo, "system", "mcp", "close")
+        assert (closed.code, closed.out) == (0, "closed\n"), closed.err
+        return repo, CLIENT, "E-MCP-CLOSED"
+    return (repo, "other", "E-MCP-CLIENT") if state == "client" else (repo, None, "E-MCP-LAUNCH")
+
+
+def assert_refused_start(answer: dict, ident: int, code: str, shown: bool) -> None:
+    """`answer` is the refused start's error (ADR-12.2): `-32000`, no `result`, its message `refused_start` of its
+    `data.error`, whole; `shown`: its `next:` line ends within the characters a host shows."""
+    assert answer.get("id") == ident and "result" not in answer, answer
+    error = answer["error"]
+    assert error["code"] == -32000 and error["data"]["error"]["code"] == code, error
+    assert set(error["data"]["error"]) >= {"code", "location", "message", "expected", "found", "next"}, error
+    assert error["message"] == refused_start(error["data"]["error"]), error["message"]
+    if shown:
+        ends = len(f"tessr: error[{code}] next: {error['data']['error']['next']}")
+        assert ends <= HOST_SHOWN, f"the next: line ends at character {ends}, past {HOST_SHOWN}: {error['message']}"
+
+
+@pytest.mark.parametrize("era", [MODERN, LEGACY])
+@pytest.mark.parametrize("state", ["closed", "client", "launch", "above"])
+def test_ac102_a_refused_start_fails_and_says_why(world, state, era):
+    """A door whose start is refused answers `server/discover` and `initialize`, or a legacy host's `initialize`, with
+    one JSON-RPC error, `-32000`, its code and `next:` first, then exits 1 with the `tools/list` sent after them
+    unanswered; no answer holds a tool or the instructions (ADR-12.2)."""
+    folder, client, code = refused_state(world, state)
+    session = Mcp(world, folder, client=client, era=MODERN)
+    asked = [(1, "server/discover", {}, MODERN_META)] if era == MODERN else []
+    asked += [(2, "initialize", INITIALIZE, None), (3, "tools/list", {}, MODERN_META if era == MODERN else None)]
+    for ident, method, params, meta in asked:
+        session.post(ident, method, params, meta)
+    for ident, _, _, _ in asked[:-1]:
+        assert_refused_start(session.reply(ident), ident, code, state in ("closed", "client"))
+    assert session.proc.wait(timeout=TIMEOUT) == 1, f"a refused start exits 1: {session.errors.whole().decode()}"
+    assert session.ended.wait(TIMEOUT), f"the door's output had not ended {TIMEOUT} s after its exit"
+    assert len(session.transcript) == len(asked) - 1, f"the tools/list is unanswered: {session.transcript}"
+    answers = [json.loads(line) for line in session.transcript]
+    assert not any("result" in answer for answer in answers), f"a refused start lists no tool: {answers}"
+    session.close()
+
+
+def test_ac102_the_verdict_of_a_refused_start_holds_for_the_process(world):
+    """A door refused at a closed door, the door opened between its `server/discover` and its `initialize`, still
+    refuses the `initialize` with `E-MCP-CLOSED`, and exits 1 (ADR-12.2)."""
+    repo, client, code = refused_state(world, "closed")
+    session = Mcp(world, repo, client=client, era=MODERN)
+    assert_refused_start(session.call("server/discover", {}), 1, code, True)
+    opened = world.tessr(repo, "system", "mcp", "open")
+    assert (opened.code, opened.out) == (0, "open\n"), opened.err
+    assert_refused_start(session.call("initialize", INITIALIZE, meta=None), 2, code, True)
+    assert session.proc.wait(timeout=TIMEOUT) == 1
+    session.close()
+    assert Mcp(world, repo).initialized.get("result") is not None, "a door started after the reopen is served"
 
 
 # -- AC-121: the door's rate limit ---------------------------------------------------------------------------------
@@ -1918,7 +2029,9 @@ def test_ac321_a_partial_hint_is_stated_as_the_hook_states_it(world, tmp_path):
 def test_ac321_an_unfetched_clone_is_stated_as_the_hook_states_it(world):
     """ADR-22.2.4 through the tool: in a fresh clone whose ledgers were never fetched, the tool's answer is
     `tessr system hint --json`'s, partial `unfetched` with every class missing and no item, and the hook prints its
-    rendering, the note's last line naming the fetch."""
+    rendering, the note's last line naming the fetch. The session's admission starts the ledger fetch (ADR-3.2), so the
+    clone reaches its remote through an `upload-pack` that fails: the fetch is asked for, and the clone stays one that
+    never fetched its ledgers."""
     files = {"docs/dec/DEC-1.md": f"# DEC-1 — One engine per clone\n\n{HINT_BODY}.\n",
              "docs/lexicon.md": f"# Lexicon\n\n| Term | Meaning |\n|---|---|\n| Ledger | {HINT_BODY}. |\n"}
     registries = HINT_REGISTRIES + f'\n[mcp]\nclients = ["{CLIENT}"]\n'
@@ -1929,6 +2042,7 @@ def test_ac321_an_unfetched_clone_is_stated_as_the_hook_states_it(world):
     assert world.tessr(first, "adopt", "docs/dec", "--json").code == 0
     assert world.tessr(first, "system", "engine", "stop").code == 0
     fresh = world.clone(remote, "fresh")
+    world.git(fresh, "config", "remote.origin.uploadpack", "false")
     session = Mcp(world, fresh)
     try:
         answer = assert_hint_carried(world, fresh, session, "DEC-1 and the ledger")

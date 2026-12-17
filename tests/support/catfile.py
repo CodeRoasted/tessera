@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from tessr.foundation.lock import held
+from tessr.foundation.runtime import remove
 
 from support.world import SRC, World, command_shim, path_first, run_bounded, write_lf
 
@@ -146,6 +147,8 @@ def feed():
             child.stdin.flush()
         except (BrokenPipeError, OSError):
             break
+    else:
+        append("closed.jsonl", {"pid": pid, "at": time.time()})
     try:
         child.stdin.close()
     except OSError:
@@ -190,7 +193,13 @@ while True:
     out.flush()
     answered += 1
 code = child.wait()
+if mode == "late":
+    time.sleep(1.0)
 if mode == "exit":
+    said()
+    sys.exit(1)
+if mode == "exit-late":
+    time.sleep(2.0)
     said()
     sys.exit(1)
 if mode == "hang":
@@ -211,8 +220,11 @@ relayed, each line written to it appended to `batch-<pid>.in`, its answers alter
 first `k` answers relayed, then `fatal: injected` on its standard error and exit 128), `die-once` (`die`, in the first
 `git cat-file --batch` started once the case was set, and every later one relayed unaltered), `halfway` (`fatal: injected`,
 then the first object's bytes cut in half, then exit 128), `header` (`fatal: injected`, then a first header out of
-protocol, then exit 128), `exit` (every answer relayed, then `fatal: injected` and exit 1 once its input is closed) and
-`hang` (every answer relayed, then no exit, a process of its own started)."""
+protocol, then exit 128), `exit` (every answer relayed, then `fatal: injected` and exit 1 once its input is closed),
+`late` (every answer relayed, then exit 0 a second after its input is closed and its git has exited), `exit-late` (every
+answer relayed, then `fatal: injected` and exit 1 two seconds after its input is closed and its git has exited) and
+`hang` (every answer relayed, then no exit, a process of its own started). The time a relay's input was closed, read
+to its end, is appended to `closed.jsonl` (`GitLog.closed`)."""
 
 
 class GitLog:
@@ -238,9 +250,12 @@ class GitLog:
             write_lf(path, json.dumps({"mode": mode, "k": k}))
 
     def clear(self) -> None:
+        """The logs emptied: each deletion retried as the product's own (`runtime.remove`), since on Windows a relay
+        just ended with its tree (a reader ended late, ADR-29.2.2) can hold its `batch-<pid>.in` a moment longer."""
         (self.log / "calls.jsonl").unlink(missing_ok=True)
+        (self.log / "closed.jsonl").unlink(missing_ok=True)
         for asked in self.log.glob("batch-*.in"):
-            asked.unlink()
+            remove(asked)
 
     def calls(self, parent: int) -> list[dict[str, Any]]:
         """The git processes `parent` started since `clear`, in the order they started."""
@@ -257,6 +272,13 @@ class GitLog:
         """Each line written to the `git cat-file --batch` of `pid`, its line feed included."""
         path = self.log / f"batch-{pid}.in"
         return path.read_bytes().splitlines(keepends=True) if path.exists() else []
+
+    def closed(self, pid: int) -> float | None:
+        """The time (`time.time`) the input of the `git cat-file --batch` of `pid` was closed, read to its end, since
+        `clear`; None when it was not."""
+        path = self.log / "closed.jsonl"
+        lines = path.read_text("utf-8").splitlines() if path.exists() else []
+        return next((record["at"] for record in map(json.loads, lines) if record["pid"] == pid), None)
 
     def running(self, calls: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """The calls whose process, or a process it started, still runs: its lock, or its child's, is held."""

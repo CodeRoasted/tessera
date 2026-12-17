@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .. import API_VERSION, product_version, quantity
-from ..citations import identity, scopes
+from ..citations import identity, scanpool, scopes
 from ..config.config import REGISTRIES_FILE, McpPolicy
 from ..foundation import gitio
 from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, TesseraError, fail, sent
@@ -405,14 +405,19 @@ class Engine:
         for target in (self.worker, self.idle_watch, self.watch_connections):
             self._start(target)
 
+    def beside(self, job: Callable[[Engine], None]) -> None:
+        """`job` run on a thread of its own beside the requests, joined by `end` like the engine's own threads."""
+        self._start(lambda: job(self))
+
     def end(self) -> None:
         """Once `serve`'s loop has returned: every thread the engine started has ended, the watches told to, the worker
         and the stop having returned on their own, and so has every worker of the attribution pool, which the engine's
-        service sized (`identity.POOL`)."""
+        service sized (`identity.POOL`), and every process of its scan pool (`scanpool.POOL`)."""
         self.ended.set()
         for thread in self.threads:
             thread.join()
         identity.POOL.end()
+        scanpool.POOL.end()
 
     def identified(self, named: str) -> bool:
         """Whether a request naming the client's `$GIT_DIR` as `named`, its `X-Tessera-Git-Dir` value, is this clone's
@@ -438,7 +443,7 @@ class Engine:
             self.stopping = True
         print(f"tessr engine {os.getpid()}: {self.clone[1]} no longer names the directory this engine started in; "
               "stopping", file=sys.stderr, flush=True)
-        self.queue.put((Stop(f"{self.clone[1]} no longer names its directory"), Future(), Progress("shutdown")))
+        self.queue.put((Stop(f"{self.clone[1]} no longer names its directory"), Future(), Progress.own("shutdown")))
 
     def enter(self) -> bool:
         """Count a connection as being answered; False once the stop has drained, when it is answered nothing."""
@@ -471,7 +476,7 @@ class Engine:
         and the queue it closes then refuses the others; `shutdown` is served."""
         self.queue.put((Stop(f"the package on disk changed after this engine started: a client of build "
                              f"{client_build or 'none named'} was refused; this engine is of build {self.build}, the "
-                             f"package on disk of build {found}"), Future(), Progress("shutdown")))
+                             f"package on disk of build {found}"), Future(), Progress.own("shutdown")))
 
     def submit(self, job: Any, progress: "Progress") -> Any:
         """Run a side effect on the serial queue; its response carries the coordinate the operation read."""
@@ -500,14 +505,14 @@ class Engine:
             self.service.begin_operation()
             return _stamped(job(), self.service.coordinate_read)
 
-        with gitio.remembering(progress.memory):
+        with gitio.remembering(progress.memory), gitio.requesting(progress.request):
             return gitio.serve(run)
 
     def advancing(self, seen: list[Any]) -> None:
         """Queue the moves of the marks `seen`, to heads a command read (ADR-2.2, rule 2), and return without waiting
         for them; nothing when there is none, or when the queue is closed by a stop."""
         if seen:
-            self.queue.put((lambda: self.service.advance(seen), Future(), Progress("marks")))
+            self.queue.put((lambda: self.service.advance(seen), Future(), Progress.own("marks")))
 
     def recalled(self, job: Callable[[], Any], progress: "Progress") -> Any:
         """Answer the engine's state, a read, from its memory on the request's thread (`ENGINE_STATE`)."""
@@ -539,7 +544,7 @@ class Engine:
                 if idle:
                     self.stopping = True
             if idle:
-                self.queue.put((Stop(f"idle for {quiet:.0f} seconds"), Future(), Progress("shutdown")))
+                self.queue.put((Stop(f"idle for {quiet:.0f} seconds"), Future(), Progress.own("shutdown")))
                 return
 
     def peer_gone(self, method: str, path: str, status: int, error: OSError) -> None:
@@ -623,6 +628,8 @@ class Engine:
         if self.door_closed():
             raise _closed_error()
         policy = self._admitted(str(body.get("client", "")))
+        if not isinstance(self.service, KnowledgeService):
+            _session_started(self)
         return {"admitted": True, "max_results": policy.max_results, "max_bytes": policy.max_bytes,
                 "max_calls_per_minute": policy.max_calls_per_minute}
 
@@ -670,6 +677,7 @@ class Engine:
         (`request_body` refuses them first for a peer). Nothing of the service is touched until it runs."""
         _served(method, path)
         _fields(method, path, body)
+        progress.request = f"{method} {path}"
         if isinstance(self.service, KnowledgeService):
             self.service.refuse_unserved(method, path)
         job = HANDLERS[(method, path)](self, body, door, client_build)
@@ -840,7 +848,7 @@ def _refresh(engine: Engine, body: dict[str, Any], door: str | None) -> Callable
         if engine.service.lazy_fetch_paused():
             return None
         deadline = time.monotonic() + LAZY_FETCH_SECONDS
-        future = engine.enqueue(lambda: engine.service.lazy_fetch(deadline), Progress("lazy fetch"))
+        future = engine.enqueue(lambda: engine.service.lazy_fetch(deadline), Progress.own("lazy fetch"))
         try:
             answer = future.result(max(0.0, deadline - time.monotonic()))
         except TimeoutError:
@@ -866,8 +874,41 @@ def _session_queued(engine: Engine) -> str | None:
     `SESSION_FETCH_SECONDS` counted from its asking (`Service.session_fetch`)."""
     remote, queue = engine.service.session_asked()
     if queue:
-        engine.enqueue(lambda: _session_fetch(engine, remote), Progress("session fetch"))
+        engine.enqueue(lambda: _session_fetch(engine, remote), Progress.own("session fetch"))
+        engine.beside(lambda started: _cold(started, "cold scan", started.service.cold_scan))
+        engine.beside(lambda started: _cold(started, "cold row tables", started.service.cold_rows))
     return remote
+
+
+def _cold(engine: Engine, name: str, derive: Callable[[], None]) -> None:
+    """One of the session's cold derivations beside its fetch (`Service.cold_scan`, `Service.cold_rows`, ADR-3.2), on
+    a thread of its own, whose answer no request reads: a refusal, or the OS refusing a resource (AC-244), is written
+    to the engine's log as one line, and the read that needs the records derives them itself and gives its own
+    answer."""
+    try:
+        with gitio.requesting(f"the engine's {name}"):
+            gitio.serve(derive)
+    except TesseraError as exc:
+        line = " ".join(part.strip() for part in exc.diagnostics[0].render().splitlines())
+        print(f"tessr engine {os.getpid()}: the session's {name}: {line}", file=sys.stderr, flush=True)
+    except Exception as exc:
+        found = limits.refusal(exc)
+        if found is None:
+            raise
+        print(f"tessr engine {os.getpid()}: the session's {name}: out of {found.resource} ({found.name})",
+              file=sys.stderr, flush=True)
+
+
+def _session_started(engine: Engine) -> None:
+    """At the door's admission: in a clone that never fetched its ledgers, the session's fetch queued and its cold scan
+    started beside it, as `POST /v1/session` starts them (ADR-3.2, ADR-22.2.5), waiting for neither. A refusal here is
+    the first read's own to give, as before that read (`_fetched_first`)."""
+    def ask() -> None:
+        try:
+            _session_queued(engine)
+        except TesseraError:
+            return
+    gitio.serve(ask)
 
 
 def _fetched_first(engine: Engine) -> None:
@@ -1027,11 +1068,19 @@ class Progress:
     not hold (`Engine._derived`, ADR-3.4). `memory`: what the request remembers on every thread that serves it
     (`gitio.remembering`), so a remote it asks is asked once (ADR-26.2.3)."""
 
-    def __init__(self, verb: str, pulse: scopes.Pulse | None = None):
+    def __init__(self, verb: str, pulse: scopes.Pulse | None = None, request: str | None = None):
         self.verb = verb
         self.phase = BEFORE
         self.pulse = pulse
         self.memory = gitio.Memory()
+        self.request = request
+        """What the engine's log names the request by (`gitio.requesting`): its method and path once the endpoint table
+        routes it, never a byte a peer chose; the engine's own job's name for a job of its own."""
+
+    @classmethod
+    def own(cls, verb: str) -> "Progress":
+        """The progress of a job the engine queues of its own, named `the engine's <verb>`."""
+        return cls(verb, request=f"the engine's {verb}")
 
 
 def _stamped(result: Any, coordinate: Callable[[], str | None]) -> Any:
@@ -1047,14 +1096,14 @@ def _side_effect(run: Callable[[], Any], progress: Progress) -> Any:
     answer, `found` naming the phase it happened in and `next` to read the state before sending it again
     (ADR-29.2.2), as `E-ENGINE-INTERNAL` does in those phases."""
     try:
-        with gitio.remembering(progress.memory):
+        with gitio.remembering(progress.memory), gitio.requesting(progress.request):
             return gitio.serve(run, lambda: progress.phase)
     except gitio.ReaderFailed as failure:
         phase = (f"while {progress.verb} ran (its effect may be partial)" if failure.phase != AFTER
                  else f"after {progress.verb} completed (its effect happened; the response could not be built)")
         raise TesseraError(Diagnostic(
             "E-GIT", "git cat-file", "a git cat-file --batch read failed",
-            "every question answered in protocol, then exit status 0 once its input is closed",
+            "every question answered in protocol, then exit status 0 within 1 s of its input being closed",
             f"a failure {phase}: {failure.found}",
             f"{progress.verb} is not idempotent, so read the state before sending it again: tessr status && git status"
         )) from None
@@ -1411,7 +1460,7 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
                 except Exception as exc:
                     status, payload = _failed_payload(exc, progress)
                 if "coordinate" not in payload:
-                    with gitio.remembering(progress.memory):
+                    with gitio.remembering(progress.memory), gitio.requesting(progress.request):
                         payload["coordinate"] = engine.service.coordinate()
                 return status, payload
             finally:
@@ -1723,6 +1772,28 @@ class _ServingLog:
             print(f"tessr engine {os.getpid()}: {line}", file=sys.stderr, flush=True)
 
 
+class LateReaders:
+    """The engine log's lines about readers ended late (ADR-29.2.2): the first written when its reader is ended; each
+    later one no sooner than `limits.LINE_SECONDS` after the one before, written when a reader is ended then and
+    counting the readers ended since that one, itself included. A git late every time adds at most one line a minute."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._written: float | None = None
+        self._since = 0
+
+    def ended(self, line: str) -> None:
+        with self._lock:
+            now = time.monotonic()
+            self._since += 1
+            if self._written is not None and now - self._written < limits.LINE_SECONDS:
+                return
+            first, since = self._written is None, self._since
+            self._written, self._since = now, 0
+        counted = "" if first else f"; {quantity(since, 'reader', 'readers')} ended late since the line before"
+        print(f"tessr engine {os.getpid()}: {line}{counted}", file=sys.stderr, flush=True)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="tessr-engine")
     served = parser.add_mutually_exclusive_group(required=True)
@@ -1731,6 +1802,7 @@ def main() -> int:
     parser.add_argument("--ready", type=int, help="a descriptor written one byte and closed once the engine serves")
     args = parser.parse_args()
     log = _ServingLog()
+    gitio.report_late_readers(LateReaders().ended)
     if args.kb is not None:
         return serve_knowledge(Path(args.kb).resolve(), args.ready, log.serving)
     gitio.look_behind_launcher(log.write)
