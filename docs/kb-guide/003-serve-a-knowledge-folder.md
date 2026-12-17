@@ -35,6 +35,16 @@ file with its code.
 The merge is cached under your cache directory, keyed by the engine's build, the trust file's bytes and each file's
 Digest, so a second start reads no zip. Deleting the cache changes no answer.
 
+The engine reads the folder once, when it starts. A change to the folder takes effect at its next start: a trust file
+placed or edited, a key removed, `not_before` raised, a file added, replaced or removed. The engine stops itself after
+10 minutes with no request. To apply a change at once, stop it, and the next command starts it again:
+
+```sh
+TESSR_KB_DIR=kb tessr system engine stop
+```
+
+Revoking a key therefore means redeploying: replace the trust file, then stop the engine or start the agent anew.
+
 ## 2. One part, or several
 
 A folder that serves one part answers as that file served alone, with no Scope in its Addresses. Over two parts or

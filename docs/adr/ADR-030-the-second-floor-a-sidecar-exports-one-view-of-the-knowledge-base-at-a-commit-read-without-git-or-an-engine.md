@@ -977,6 +977,25 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   (ADR-38). A file's signature stands beside it, named with `.manifest.json.sig` in place of `.zip`, or, for
   a merged file, inside it with each part. A file refused is left out, and every answer's `knowledge_base` names it in
   `refused`, with its code, so no answer looks whole when a file was left out.
+  *Amended* (decided on 2026-12-17; not built): **the folder is read once, when the engine starts.** A change to the
+  folder takes effect at the engine's next start: a trust file placed or edited, a file added, replaced or removed.
+  The engine starts again once it has stopped itself, idle, or been stopped. It never watches the folder: a read in
+  the middle of a session would change what a running agent was already told, and no answer would say so.
+  - **Every refusal of the import names the restart.** The folder's `E-KB-TRUST`, at the trust file or at one of its
+    lines, its `[mcp]` values included, and `E-KB-EMPTY` end their `next:` with one clause after the fix:
+    `<the fix>, then stop the folder's engine: tessr system engine stop --kb <folder>`, `<folder>` the folder's
+    absolute path quoted as a shell operand (AC-39). `tessr kb merge` reads the folder on each run, so the same
+    refusals from it name no restart.
+  - **`tessr system engine status` and `stop` take `--kb <folder>`**, and name that folder's engine wherever they
+    run, inside a clone too, as `tessr kb import --kb` names the engine it sends a file to. Without it the restart
+    could not be named for a door `--kb` started inside a clone, where `TESSR_KB_DIR` is not read.
+  - **Revoking is redeploying.** A key removed from the trust file, or a later `not_before`, takes effect at the next
+    start too: replace the trust file, then stop the engine or start the agent anew. A revocation that reaches a
+    running engine needs a server its owner runs, which reads its trust on each request; none is scheduled.
+  - **What breaks if this is wrong.** A refusal whose `next:` names the fix alone sends its reader to place the trust
+    file and ask again, and the engine that refused answers the same refusal until it stops itself, 10 minutes idle
+    by default: the fix looks wrong. A watched folder would change a session's knowledge under it, with no answer
+    telling it apart, and would make a revoked key's last answers depend on when the watcher woke.
 - **The import cache.** The engine keeps what the import built under one key: the SHA-256 over the engine's build, the
   trust file's bytes, and each file's name and SHA-256 in name order. With the key unchanged, a start loads the cache
   instead of verifying, merging and indexing again. It is a cache: it holds no state, and deleting it changes no
