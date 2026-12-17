@@ -1138,14 +1138,13 @@ class remembering:
 _MEMORY: contextvars.ContextVar[Memory | None] = contextvars.ContextVar("tessr_git_memory", default=None)
 _SCOPE: contextvars.ContextVar[Scope | None] = contextvars.ContextVar("tessr_git_request", default=None)
 _REQUEST: contextvars.ContextVar[str | None] = contextvars.ContextVar("tessr_git_request_name", default=None)
-_late_reader: Callable[[str], None] | None = None
+_LATE_READERS: list[Callable[[str], None]] = []
 
 
 def report_late_readers(write: Callable[[str], None]) -> None:
     """Each reader ended late (ADR-29.2.2) told to `write`, one line naming it: the engine's log. A process that sets
     none writes nothing of a reader ended late."""
-    global _late_reader
-    _late_reader = write
+    _LATE_READERS[:] = [write]
 
 
 class requesting:
@@ -1402,9 +1401,9 @@ class _Reader:
             self._close_pipes()
             if reason is not None:
                 self._scope.record(ReaderFailed(f"{reason}; {said}"))
-            if late and _late_reader is not None:
+            if late and _LATE_READERS:
                 served = f" serving {self._scope.request}" if self._scope.request is not None else ""
-                _late_reader(f"git cat-file --batch{served} had not exited {READER_EXIT_SECONDS:g} s after its input "
+                _LATE_READERS[0](f"git cat-file --batch{served} had not exited {READER_EXIT_SECONDS:g} s after its input "
                              f"was closed, having answered every question: ended with its processes, and the "
                              f"answer served; {said}")
 
