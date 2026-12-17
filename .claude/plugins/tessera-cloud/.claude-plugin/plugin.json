@@ -1,6 +1,6 @@
 {
   "name": "tessera",
-  "version": "0.1.0.dev1",
+  "version": "0.1.0.dev2",
   "description": "Tessera's MCP door, read-only, for a session with no tessr installed: uvx installs the pinned release of tessr from PyPI at the first start and serves the Tessera clone the session runs in, or outside a clone the knowledge folder TESSR_KB_DIR names.",
   "author": {
     "name": "Tessera"
@@ -11,7 +11,7 @@
       "command": "uvx",
       "args": [
         "--from",
-        "tessr==0.1.0.dev1",
+        "tessr==0.1.0.dev2",
         "tessr",
         "system",
         "mcp",
