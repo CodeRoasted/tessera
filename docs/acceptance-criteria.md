@@ -10903,7 +10903,9 @@ On the fixture of AC-354, with a clone B that minted `ADR-6` and never committed
 - with a PATH that holds `git` and `sh` and no `tessr`, `git commit` of a staged change exits 1, makes no commit, and
   prints on standard error exactly `tessr: error[E-HOOK-TESSR]: pre-commit: this hook runs tessr, which is not on the
   PATH git gave it, so the commit is not checked and is refused; expected tessr on PATH, or no Tessera hook in this
-  clone, found the hook and no tessr.` then `  next: uv tool install git+https://github.com/CodeRoasted/tessera`;
+  clone, found the hook and no tessr.` then `  next: uv tool install git+https://github.com/CodeRoasted/tessera`,
+  and (amended on 2026-12-17; decided, not built, landing once `tessr` is on PyPI) `  next: uv tool install tessr`
+  in its place;
 - under that PATH, a `git merge` that completes with no conflict stops with the same two lines for `pre-merge-commit`,
   `the merge` in place of `the commit`, then git's `Not committing merge` line, `MERGE_HEAD` kept;
 - the command of that `next:` is byte for byte the install line of the first hour's chapter of the guide;
@@ -10912,6 +10914,12 @@ On the fixture of AC-354, with a clone B that minted `ADR-6` and never committed
 - in a clone holding the three-line hook of an earlier version, `tessr setup hooks` prints `wrote` for it; `tessr
   setup clear --plan` lists for deletion a three-line hook and a four-line hook, each of any version, and keeps a
   four-line hook with one byte changed;
+- (decided, not built, landing once `tessr` is on PyPI) a four-line hook whose guard prints the
+  `git+https://github.com/CodeRoasted/tessera` line, with no `tessr` on the PATH, prints that line as its `next:`.
+  `tessr setup hooks` rewrites it to the current line and prints `wrote`, and `tessr setup clear --plan` lists it for
+  deletion. A hook Tessera did not write that holds either guard line is reported `unchanged` with no notice. The
+  first hour's chapter and the README each give `uv tool install tessr` as their install block, and name the
+  `git+` line in one sentence as the newest build of `main`;
 - a hook Tessera did not write, `#!/bin/sh`, a comment line, the guard line for its own hook name and then `exec tessr
   system pre-commit`, is reported `unchanged` with no notice; with the guard line written for the other hook's name
   in its place, the notice names the gate line as one whose verdict may not reach the hook's exit.

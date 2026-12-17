@@ -1281,6 +1281,31 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
       commit, then removes the hook or commits with `--no-verify`, and the gate is gone from that clone with nothing
       to say so. Recognised by `setup clear` in its three-line form alone, every hook `setup hooks` rewrote is kept
       by a clear, listed as kept, and goes on running a gate in a repository that no longer holds Tessera.
+    - **The install line is the package index's** (*amended* on 2026-12-17; decided, not built; it lands once `tessr`
+      is on PyPI). The line is `uv tool install tessr`: the hook's `next:`, the block of UG-1.1 and the README's
+      Quickstart, one string of the build as before. Without `uv`, the install is `python3 -m pip install tessr`
+      into the virtual environment UG-1.1 names, with no clone. Both install the newest release, and a development
+      release while the index holds no other.
+      - **Hooks already written keep their line.** A hook a build wrote holds its guard as bytes, so it goes on
+        printing `next: uv tool install git+https://github.com/CodeRoasted/tessera`. That line still installs a
+        working `tessr`: the newest build of the source repository's `main`, never older than the newest release.
+        Nothing tells its clone to rewrite it, since what it prints is not wrong. `tessr setup hooks` rewrites it to
+        the new line, as it rewrites any hook of an earlier build, and prints `wrote`.
+      - **Every guard a build wrote is recognised.** `setup clear` deletes a four-line hook whose guard holds either
+        install line, of any version. A hook Tessera did not write may hold the guard of either line among its `set`
+        lines. The build keeps the lines it ever wrote as a list beside the current one, so a later change of the
+        line adds to the list.
+      - **Main's build stays one sentence away.** UG-1.1 and the README give the new line as the install. Each adds one
+        sentence after it: the newest build of `main`, ahead of the releases, is `uv tool install
+        git+https://github.com/CodeRoasted/tessera`. That is the line a hook written before this change prints, so a
+        reader who meets it there finds it named. It is never a block or a `next:`: a newcomer gets one command.
+      - **Why.** The index serves a built wheel, so the install builds nothing and needs no git. It installs a
+        release, not whatever `main` holds that minute, and it is the channel the cloud plugin pins.
+      - **What breaks if this is wrong.** Recognised by its current guard alone, every hook written before the
+        change would be kept by a clear, as above, and go on running a gate in a repository that no longer holds
+        Tessera. Rewritten automatically, a hook would change in a clone that never asked, against the rule that only
+        `setup hooks` writes one. Landed before the upload, the line would install nothing: it waits for the upload,
+        and for the check that an empty `uv` cache installs the release.
 - **What union leaves open.** A line outside every row, edited on both sides, is kept twice with no finding, in a
   file of table rows as in any file; such lines are a file's title and preamble.
 - **Why.** The product's promise is that two branches never collide; with a File registry the ids did not, and the
