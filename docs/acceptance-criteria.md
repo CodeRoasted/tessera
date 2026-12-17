@@ -14073,7 +14073,9 @@ On `app.kb.zip` and `lib.kb.zip` (the merge fixture), with a clone of the view f
 
 ## AC-576 — Tessera's two repositories, exported, signed and merged, answer Claude Code on the web, claude -p and an MCP-only client from the merged file alone, as their clones answer
 
-Decided, not built: the merge of the second floor and the engine's import.
+Decided, not built: the run on Tessera's two repositories, and the check of step 4 that counts its differences. What
+it runs is built: `tessr kb merge` and the engine's import on 2026-12-14 (AC-571, AC-581), and the two templates on
+2026-12-16 (AC-584). (amended on 2026-12-17)
 
 Run by anyone with read access to both of Tessera's repositories, at a public commit `P` and a private commit `Q`,
 the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tessera.tip` of its file):
@@ -14082,17 +14084,35 @@ the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tess
    export`: the public one under `[views.public] include = ["*"]`, `history = true`, the private one under
    `[views.internal] include = ["*"]`, `open = ["tessera"]`, `history = true`, `dangling = "remove"`, its links to
    files that are no Entry's document, run directories among them, written as their link text (amended on
-   2026-12-16; `history = true` decided, not built: under the default `history = false` a retired Entry's brief is
-   its card, where its clone's brief holds its text, and step 4 would count a difference for each). Both exit 0, and
-   each `manifest.json` is signed with its publisher's Ed25519 key.
+   2026-12-16). Both exit 0, and each `manifest.json` is signed with its publisher's Ed25519 key.
+   *Amended* on 2026-12-17: **`history = true` is built**, by AC-328's last clause. A retired Entry's line holds the
+   last text its clone's brief reads from history, `text_from` naming the commit read, so the brief served from the
+   file equals the clone's as AC-333 defines equal. Under the default `history = false` the line is the Entry's card,
+   and step 4 would count a difference for each retired Entry. Exported at the public commit f819f9f under
+   `include = ["*"]`, `history = true` and imported alone, the briefs of the public repository's three retired
+   criteria, whose rows its tree no longer holds, equal the clone's; under `history = false` each differs in
+   `node.text`, `node.text_from` and `node.text_absent`. Step 2 needs one clause more, AC-323's (decided, not
+   built): a Citation of a retired Entry whose document the cited tip no longer holds binds in the merge as it binds
+   in the citing clone. No private Entry cites such a public Entry on 2026-12-17, so step 2 does not meet it yet.
 2. `tessr kb merge` over a folder holding both files and a `trust.toml` that pins the two keys, with no `home`, exits
    0. Its record counts every binding `verified`, and their number equals the number of lines of the private file's
    `citations.jsonl` whose `scope` is `tessera` and `verdict` `verified`.
 3. **The folder.** Each environment below holds a knowledge folder with `merged.kb.zip` and that `trust.toml`, and
-   nothing else; `tessr` installed; no git repository of Tessera's and no clone of either repository; and no network
-   beyond the model's API and the package index. The three environments: Claude Code on the web with Tessera's
-   plugin, its MCP server started with `--kb <folder>`; `claude -p` in a fresh container, with Tessera's MCP server in
-   its `--mcp-config`; and an Agent SDK client configured with Tessera's MCP server alone, with no hook.
+   nothing else this step does not name; `tessr` installed; no repository of Tessera's and no clone of either; and no
+   network beyond the model's API and the package index. The three environments: Claude Code on the web, its session
+   opened on a knowledge-folder repository (amended on 2026-12-17); `claude -p` in a fresh container, with Tessera's
+   MCP server in its `--mcp-config`; and an Agent SDK client configured with Tessera's MCP server alone, with no hook.
+   *Amended* on 2026-12-17: **the knowledge-folder repository.** In Claude Code on the web the folder is a git
+   repository that the private repository's readers alone can read, since a merged file holds every part's bytes.
+   At its root it holds `merged.kb.zip`, `trust.toml` and a `.mcp.json` declaring one server, `tessera`, run as
+   `uvx --from tessr==<release> tessr system mcp --client claude-code --kb .`, `<release>` the release that merged
+   the file. It holds no `.tessera/`, so it is no clone. The session's door is that file's server: a cloud session
+   starts the servers a repository's committed `.mcp.json` declares, and none of an account's plugins. The folder is
+   named by `--kb .` and not by `TESSR_KB_DIR`. `--kb` is the option by which a client's configuration names its
+   folder on the line that starts the server, and it serves the folder it names inside a clone too, where
+   `TESSR_KB_DIR` is not read. `.` is the directory the client starts the server in, the repository's root, where
+   Claude Code reads `.mcp.json`. A door started in a directory that holds no `trust.toml` refuses `E-KB-TRUST`,
+   naming that directory's, and serves nothing: a wrong directory fails step 4 and never serves another source.
 4. **Mechanical, in each environment.** For every Address of each part, `brief` called through the door equals the
    brief of that Address in that part's clone at `P` or `Q` as AC-333 defines equal, the Address scoped; `find`, for
    10 queries fixed before the run, and `hint`, for 10 texts fixed before the run, give equal answers to the part's
@@ -14107,7 +14127,10 @@ the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tess
    `tessera::`, and one on an Address neither part holds, whose expected answer is "not in this knowledge base".
 6. From each session's transcript: every Address the final answer cites is one a tool of the door returned; the
    answer cites the question's expected Address, or, for the last question, says the Address is not in this
-   knowledge base and not that it does not exist; in Claude Code on the web, the hint hook ran on the first message.
+   knowledge base and not that it does not exist.
+   *Amended* on 2026-12-17: the check that the hint hook ran on the first message, asked of Claude Code on the web
+   alone, is dropped. The hook is the plugin's, and that session is served by its repository's `.mcp.json` alone.
+   The door's `hint` is held to the clone's answer by step 4.
 
 It passes when step 4 prints `0 differences` in each environment and its refusals and budget hold, and, with each
 question asked in three fresh sessions per environment, the first check of step 6 holds in every session and the
