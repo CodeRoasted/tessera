@@ -69,10 +69,10 @@ A full `check`'s ancestry questions are asked for the commits after the identity
     or bytes not followed by a line feed;
   - exits with a status other than 0 within 1 s of its input being closed.
 
-  *Amended* on 2026-12-17 (decided, not built): a reader that has not exited 5 s after its input was closed no longer
+  *Amended* on 2026-12-17: a reader that has not exited 5 s after its input was closed no longer
   fails.
 - **A reader that answered every question and exits late is ended, and the request's answer stands** (*amended* on
-  2026-12-17; decided, not built). Once its input is closed, the reader's exit is awaited for 1 s. A reader still
+  2026-12-17). Once its input is closed, the reader's exit is awaited for 1 s. A reader still
   running then is ended with every process it started, as a failing reader is, and reaped before the request
   answers. Nothing is recorded in the request's scope, so its answer and its writes are those of a reader that exited
   0. A status the reader would have exited with after that second is never read.
