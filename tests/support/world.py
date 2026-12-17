@@ -340,6 +340,34 @@ def resume(pid: int) -> None:
         _suspension(pid, "NtResumeProcess")
 
 
+def alive(pid: int) -> bool:
+    """Whether process `pid` still runs: on POSIX, signal 0 reaches it and it is no zombie; on Windows, a handle to it
+    opens and has not been signalled, which a process is once it has ended."""
+    if os.name != "nt":
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        stat = Path(f"/proc/{pid}/stat")
+        return not stat.exists() or stat.read_text("utf-8", "replace").rpartition(")")[2].split()[0] != "Z"
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    kernel32.WaitForSingleObject.restype = wintypes.DWORD
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    handle = kernel32.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+    if not handle:
+        return False
+    try:
+        return kernel32.WaitForSingleObject(handle, 0) == 0x102  # WAIT_TIMEOUT: not signalled, still running
+    finally:
+        kernel32.CloseHandle(handle)
+
+
 def _suspension(pid: int, call: str) -> None:
     import ctypes
     from ctypes import wintypes

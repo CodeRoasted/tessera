@@ -89,6 +89,22 @@ def _context() -> multiprocessing.context.BaseContext:
     return multiprocessing.get_context("spawn")
 
 
+def _watching() -> None:
+    """In a worker, at its start: a thread that ends the worker once the engine that started it has ended. A worker
+    waits for its next task on a queue whose pipe it holds both ends of, so it never reads that the engine is gone;
+    an engine that ended without ending its pool (killed, or `os._exit`) would leave its workers, and under forkserver
+    the forkserver, whose `alive` pipe each worker holds open, running for good. The engine's own end of the worker's
+    parent sentinel (`multiprocessing.parent_process`) closes when the engine ends, however it ends."""
+    parent = multiprocessing.parent_process()
+    if parent is not None:
+        threading.Thread(target=_ended_with, args=(parent,), name="scan-pool-parent", daemon=True).start()
+
+
+def _ended_with(parent: multiprocessing.process.BaseProcess) -> None:
+    parent.join()
+    os._exit(1)
+
+
 def _scan_chunk(inputs: Inputs, chunk: list[Job]) -> list[Result]:
     """In a worker: each file's scan, in the order of `chunk`."""
     from .citations import _scan_record
@@ -151,7 +167,7 @@ class ScanPool:
             if self._workers < 1:
                 raise RuntimeError("the scan pool was never sized: the engine sizes it at start")
             if self._executor is None:
-                self._executor = ProcessPoolExecutor(self._workers, mp_context=_context())
+                self._executor = ProcessPoolExecutor(self._workers, mp_context=_context(), initializer=_watching)
             return self._executor
 
     def _submit(self, executor: ProcessPoolExecutor, task: Callable[..., Any], *args: Any) -> Future[Any]:

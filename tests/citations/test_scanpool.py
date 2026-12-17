@@ -10,7 +10,10 @@ of the history is recorded as a row table."""
 from __future__ import annotations
 
 import json
+import os
 import shutil
+import subprocess
+import sys
 import threading
 import time
 from collections import Counter
@@ -305,3 +308,43 @@ def test_two_folds_of_one_history_at_once_read_each_version_once(world, monkeypa
     twice = sorted(count for count in reads.values() if count > 1)
     assert len(reads) >= VERSIONS and not twice, (f"{len(reads)} versions read, {len(twice)} of them more than once "
                                                   f"({twice}): the second fold did not join the first")
+
+
+ORPHANED = """
+import json, multiprocessing.forkserver, os, sys
+from tessr.citations import scanpool
+from tessr.documents.rows import RowForm
+scanpool.POOL.size(2)
+inputs = (RowForm("heading", level=2), "JOB", [], "ascii", ())
+jobs = [(str(number), f"## JOB-{number} \u2014 Row\\n".encode()) for number in range(1, 9)]
+assert len(dict(scanpool.POOL.derive(scanpool._keys_chunk, inputs, jobs))) == 8
+pids = list(scanpool.POOL._executor._processes)
+server = getattr(multiprocessing.forkserver._forkserver, "_forkserver_pid", None)
+with open(sys.argv[1], "w", encoding="utf-8") as out:
+    out.write(json.dumps({"workers": pids, "server": server}))
+os._exit(0)
+"""
+
+
+def test_the_scan_pools_processes_end_when_the_process_that_started_them_ends_without_ending_the_pool(tmp_path):
+    """A process that sized the pool, derived in it and then ended without ending it (`os._exit`, as a killed engine
+    ends): each worker ends, and under forkserver the forkserver too, never left running for good. The process
+    writes their ids to a file and is given no pipe, which a worker left running would hold open."""
+    from support.world import SRC, WAIT_SECONDS, alive, run_bounded
+
+    env = {**os.environ, "PYTHONPATH": str(SRC)}
+    ids = tmp_path / "pool.json"
+    log = tmp_path / "pool.log"
+    with log.open("wb") as written:
+        result = run_bounded([sys.executable, "-c", ORPHANED, str(ids)], env=env, stdin=subprocess.DEVNULL,
+                             stdout=written, stderr=subprocess.STDOUT)
+    assert result.returncode == 0 and ids.exists(), log.read_text("utf-8", "replace")
+    started = json.loads(ids.read_text("utf-8"))
+    pids = [*started["workers"], *([started["server"]] if started["server"] else [])]
+    assert len(started["workers"]) >= 1, started
+    deadline = time.monotonic() + WAIT_SECONDS
+    while [pid for pid in pids if alive(pid)] and time.monotonic() < deadline:
+        time.sleep(0.05)
+    left = [pid for pid in pids if alive(pid)]
+    assert not left, (f"{len(left)} of the pool's processes ({started}) still ran {WAIT_SECONDS:g} s after the process "
+                      f"that started them ended: {left}")
