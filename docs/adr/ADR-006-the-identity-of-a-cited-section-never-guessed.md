@@ -176,7 +176,7 @@ stopped for editing a section nobody cites.
   section that moves elsewhere is another key: its line never conflicts with the old one, and the old line keeps
   covering the citations it always covered. Two lines conflict (`E-MOVES-CONFLICT`) only when their Address, title
   and body agree and their targets differ: the same section, moved two ways.
-- **A branch writes the lines its landing needs** (*amended* on 2026-12-16; decided, not built). A merge commit and
+- **A branch writes the lines its landing needs** (*amended* on 2026-12-16). A merge commit and
   a squash read a branch's commits as one step (above, a commit off the first-parent chain is read where it enters
   the chain), while the branch's own check walks them one by one. A cited section the branch edits in one commit and
   renames in a later one, or renames in place and edits later, is confirmed or followed on the branch and breaks in

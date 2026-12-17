@@ -1945,7 +1945,10 @@ class CitationJudge:
 
     # -- the judgement ---------------------------------------------------------------------------------
 
-    def judge(self, tree: Tree, table: CitationTable | None = None) -> Report:
+    def judge(self, tree: Tree, table: CitationTable | None = None, merging: tuple[str, ...] | None = None) -> Report:
+        """The verdict of every cited section of `tree`. `merging`: the commits of the branches a merge brings into the
+        staged or working tree, read as entering it there (`_origin`); by default the `MERGE_HEAD` commits of a merge
+        in progress, and a branch's landing step names its own tip (`check.landing_lines`)."""
         table = table if table is not None else self.table(tree)
         cited, judgements = self.candidates(tree, table)
         if not cited:
@@ -1962,7 +1965,8 @@ class CitationJudge:
             paths = sorted(table.lines_by_path(has_segments))
             self._read([table.blobs[path] for path in paths])
             staged = {path: self._bytes[table.blobs[path]] for path in paths}
-        merging = merge_heads(self.git) if tree.kind in ("index", "worktree") else ()
+        if merging is None:
+            merging = merge_heads(self.git) if tree.kind in ("index", "worktree") else ()
         self._merging = merging
         floors = {citation: self._floor_of(tree, citation) for citation in cited}
         attributions: dict[str | None, dict[str, dict[int, str]]] = {}
