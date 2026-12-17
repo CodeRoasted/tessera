@@ -387,6 +387,19 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     nothing of is absent only while `withholds` is `true`. These keys only add, so the format stays 3 and `requires`
     gains no name. **What breaks without them:** an import refuses `brief <name>` and the hint's names, `find` has no
     field to filter on, and `kinds` differs from the clone's on a view that withholds nothing.
+    *Amended* (decided on 2026-12-17; not built): **a name the configuration declares keeps its passage.** A Global
+    entry that the configuration declares, a Registry's own names (ADR-23.2.6), has no text: its brief's `text` is
+    empty. A clone's `find` still reads one passage for it: the configuration's lines that declare its names, at the
+    line `resolve` gives. Its line of `nodes.jsonl` therefore holds `declaration`, `{"lines": [<first>, <last>],
+    "text": "<bytes>"}`: the line range and the text of that passage as the clone's `find` serves them, read from the
+    configuration the export reads, a comment on those lines included. Over an import, `find` reads that passage from
+    it, so both count and serve the same passages. The key goes with the Entry's line, so a withheld Entry's
+    declaration is in no line. It only adds: the format stays 3 and `requires` gains no name. An older engine reads
+    past it and serves no passage for the Entry, as every engine did before. A file exported without it gives none
+    to a newer engine either, until the next export. **What breaks if this is wrong:** set aside instead, `find`
+    over a knowledge base never finds a Registry's Entry in the Global registry by its own name, where the clone
+    does, and every `find` of that Registry counts fewer passages than the clone's. A run that compares the two, as
+    AC-576's step 4 does, could then never print `0 differences` on a repository whose registries declare names.
   - `members`: `[{"name", "bytes", "sha256"}]` for the three other members.
   - Every JSON byte is canonical: keys sorted, no space, UTF-8 unescaped, one LF after each line.
   - *Amended* (decided on 2026-12-13; built on 2026-12-14, AC-570): **what a reader must understand, the file
