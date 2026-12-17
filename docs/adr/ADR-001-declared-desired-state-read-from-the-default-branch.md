@@ -183,6 +183,44 @@ about which registries exist, and so about which numbers they own.
     default branch would be read from the file whose authority it locates, a branch could name itself, and the key
     schema 10 removed would return. **Accepted:** in such a clone a command reads the network once per fetch, and
     offline it refuses until the record exists.
+  - *Amended* (decided, not built, on 2026-12-17; AC-590): **a read in a clone that holds no ref of
+    the default branch is served from the checked-out tree.** Where every verb above refuses `E-CONFIG-SOURCE` at
+    `refs/remotes/<remote>/HEAD` in remote mode, the default branch's commit cannot be located. The cases are: the
+    remote names a branch the clone does not hold, the remote does not answer, the clone holds no ref of the remote,
+    or the record names a pruned branch. In each of them, a read is served instead of refused: every read verb of the
+    command line, the MCP door, the hint's door and the language server.
+    - **What it reads.** The checked-out tree, as the read's tree names it, judged by its own configuration, as RUL-77
+      judges a tree whose Desired state the tool cannot read. History, identity and the states of entries are read
+      along that tree's commit and its first-parent history. The Ledger view is the clone's, fetched from the
+      allocator remote the working tree's configuration names, after the checks of ADR-29.2.4. The MCP door's
+      admission reads `[mcp]` from that configuration too (ADR-12): the door is read-only, and the tree it would
+      admit a client to is one the session already reads with the command line, which no admission guards.
+    - **What it says.** Every such answer is stamped as judged against no default branch: its stamp names no
+      default-branch commit, says the configuration is the judged tree's, and gives the `next:` of the refusal
+      above, which fetches and records the default branch. It never names another branch as the default: the
+      checked-out branch is not a guess at it.
+    - **What still refuses.** `check`, from every door, the commit hook and every side effect: mint, sync, adopt,
+      retire, relink, restore and the draft's validation. Each judges or writes against the Desired state, and
+      judged by the branch's own configuration, a branch could switch off its own judging and pass green (above).
+      `--tree default` refuses as before.
+    - **The ledger fetch runs.** The session's fetch (ADR-22.2.5), the door's first admission and `tessr system
+      fetch` need the remote alone. They fetch the ledgers as before, and never a branch or the default branch.
+    - **Why.** A hosted agent session on any branch but the default gets a single-branch checkout with no record:
+      measured on 2026-12-17 with `tessr 0.1.0.dev1`, the door refused `initialize` with `E-CONFIG-SOURCE` and the
+      session had no tools. That is every pull request's session and every agent's branch. A read's answer is a
+      function of the tree it reads, its configuration and the Ledger view. With the stamp saying which
+      configuration judged it, it is as true there as anywhere.
+    - **Not chosen.** Naming the default branch from the remote and fetching only its ref: it widens ADR-22.2.5's
+      fetch, bounded to the ledgers, to a branch the user did not fetch. It writes a ref outside `refs/tessera/`, or
+      keeps a second record of the default branch beside git's. It puts a fetch of history on the first answer's
+      path, and it still refuses offline. Refusing, with the plugin or the project's server configuration running
+      the `next:` fetch first: that is a set-up script inside a client's configuration, writing refs at every start,
+      and it too fails offline.
+    - **What breaks if this is wrong.** One commit can answer differently in two clones. A branch that changes its
+      configuration is read under that change where `main` is not held, and under `main`'s where it is. The stamp
+      says which, and a reader comparing answers must compare stamps. An entry landed on `main` after the branch
+      forked reads `pending` here, true of this tree but not of `main`. If `check` were served the same way, a CI
+      job or a hook in a single-branch clone would pass a branch that loosens its own judging; so it refuses.
 - **Strict, and fatal.** The configuration is validated against a published JSON Schema; any
   defect is a hard failure naming the file, the key, what was expected and what was found. There
   are no warnings in any verdict: `setup validate`, `check`, the hook, CI and every refusal are binary, and a
@@ -567,3 +605,4 @@ about which registries exist, and so about which numbers they own.
 - AC-304 — In remote mode the configuration names no default branch and every verb reads the remote's HEAD, and in Local mode it names one
 - AC-509 — The decision records and criteria of Tessera state their build state in the field Build; no document of either holds the prose mark outside a code span, and no test reads it
 - AC-510 — A decision part marked decided whose every citing criterion is built fails the suite of Tessera
+- AC-590 — A read in a clone that holds no ref of the default branch is served from the checked-out tree, judged by its own configuration and stamped so, while check and every side effect still refuse

@@ -14485,3 +14485,29 @@ clone is, with no Derived index and no engine.
     `initialize` 0.844 s, ledger fetch 1.467 s, cold scan 7.227 s, the rest 1.808 s.
   - macOS (`macos-26`, arm64, 3 CPUs, 3 scan workers): first answer 7.240 s (7.132 to 10.120 s), warm 0.787 s;
     `initialize` 0.667 s, ledger fetch 1.111 s, cold scan 5.460 s, the rest 1.083 s.
+
+## AC-590 — A read in a clone that holds no ref of the default branch is served from the checked-out tree, judged by its own configuration and stamped so, while check and every side effect still refuse
+
+Decided, not built: the contract of a later build.
+
+The fixture has a bare remote `origin` whose `HEAD` names `main`, where `main` declares a directory registry `adr`
+(prefix `ADR`) and `[mcp] clients = ["claude-code"]`, and `ADR-1` is minted and pushed, and a branch `feat` made from `main`'s tip, adding one line to
+`docs/adr/ADR-1.md` and pushed. A clone made by `git clone --single-branch --branch feat` holds `origin/feat` alone,
+no `origin/main` and no record of `origin`'s `HEAD`, as a hosted agent session's checkout does:
+- **The door starts and answers.** `tessr system mcp --client claude-code` answers `initialize` and `tools/list`
+  with its tools, and a `brief` of `ADR-1` answers. Its stamp names no default-branch commit, says the configuration
+  is the judged tree's, and gives the `next:` that fetches and records the default branch. Apart from those stamp
+  fields, the answer is byte-identical to the same `brief` in a full clone at the same commit.
+- **The command line reads the same way.** `tessr brief ADR-1` and `tessr resolve ADR-1` exit 0, each with the same
+  stamp.
+- **The ledgers are fetched, and no branch is.** After the door's first admission, the clone holds `origin`'s
+  ledgers as a fetch writes them. No ref is added under `refs/remotes/origin/`, and `refs/remotes/origin/HEAD` is
+  still absent.
+- **The gate and the side effects still refuse.** `tessr check` through the door and from the command line,
+  `tessr system pre-commit` with a change staged, and `tessr mint adr "x"` each refuse `E-CONFIG-SOURCE` at
+  `refs/remotes/origin/HEAD`, as they do without this criterion. The mint writes no Ledger.
+- **Offline, the same.** With `origin`'s URL pointing to a path that does not exist, and the ledgers already
+  fetched, the `brief` of the first item answers with the same stamp and is not refused.
+- **Once the default branch is held, nothing of this remains.** After `git remote set-branches --add origin '*' &&
+  git fetch origin && git remote set-head origin --auto`, the same `brief` is stamped with `main`'s commit and the
+  Desired state, and `tessr check` judges the tree as in any clone.
