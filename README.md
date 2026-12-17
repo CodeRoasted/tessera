@@ -37,7 +37,8 @@ tessr check
 ```
 
 The second line records which branch the remote's HEAD names. A clone made with `git clone` already has it.
-The newest build of `main`, ahead of the releases, is `uv tool install git+https://github.com/CodeRoasted/tessera`.
+The newest build of `main`, ahead of the releases, is `uv tool install git+https://github.com/CodeRoasted/tessera`,
+and moving from it to the releases is `uv tool install --reinstall tessr`.
 
 The first `tessr init` asks what to declare, with each default in brackets; Enter keeps it. With no numbered
 documents yet, it proposes a Registry of decision records in `docs/adr`: yes is the default in an empty repository,

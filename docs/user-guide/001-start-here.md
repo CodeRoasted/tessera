@@ -25,7 +25,8 @@ for Windows. Inside WSL, `tessr` runs as on Linux.
 uv tool install tessr
 ```
 
-The newest build of `main`, ahead of the releases, is `uv tool install git+https://github.com/CodeRoasted/tessera`.
+The newest build of `main`, ahead of the releases, is `uv tool install git+https://github.com/CodeRoasted/tessera`,
+and moving from it to the releases is `uv tool install --reinstall tessr`.
 
 Without `uv`, install it into a virtual environment: `python3 -m venv ~/.venvs/tessr`, then
 `~/.venvs/tessr/bin/python -m pip install tessr`, and put `~/.venvs/tessr/bin` on your `PATH`. On Windows, the command is `python` and the folder is `Scripts`, in place of `python3` and `bin`.

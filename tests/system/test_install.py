@@ -184,6 +184,73 @@ def test_ac16_uv_tool_install(world, tmp_path, launcher_environment):
         subprocess.run([str(tessr), "system", "engine", "stop"], cwd=clone, env=run_env, capture_output=True, timeout=60)
 
 
+GIT_BUILD_LINE = "uv tool install git+https://github.com/CodeRoasted/tessera"
+SWITCHING = re.compile(r"is `" + re.escape(GIT_BUILD_LINE) + r"`, and moving from it to the releases is `([^`]+)`")
+"""ADR-26.2.18: the one sentence of UG-1.1 and the README that names main's build, and the command it gives to move
+from that build to the releases."""
+GUIDES = ("README.md", "docs/user-guide/001-start-here.md")
+
+
+def switching_command(path: str) -> str:
+    """The command the guide at `path` gives to move from main's build to the releases, read from its one sentence
+    naming the `git+` line (its line breaks read as spaces)."""
+    text = " ".join((REPO / path).read_text("utf-8").split())
+    found = SWITCHING.findall(text)
+    assert len(found) == 1, f"{path}: {len(found)} sentences name {GIT_BUILD_LINE} and the move to the releases"
+    return found[0]
+
+
+def release_source(root: Path) -> Path:
+    """The tree under test as a release builds it: its package, readme and licences, its `pyproject.toml` stating the
+    version without the local label `+unreleased` (the release workflow's rule)."""
+    for name in ("src/tessr", "LICENSES"):
+        shutil.copytree(REPO / name, root / name, ignore=shutil.ignore_patterns("__pycache__"))
+    for name in ("LICENSE", "docs/pypi/README.md"):
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(REPO / name, root / name)
+    stated = (REPO / "pyproject.toml").read_text("utf-8")
+    version = tomllib.loads(stated)["project"]["version"]
+    assert version.endswith("+unreleased"), f"the tree under test states {version}, not a version +unreleased"
+    (root / "pyproject.toml").write_text(stated.replace(f'version = "{version}"', f'version = "{version[:-11]}"'),
+                                          "utf-8", newline="\n")
+    return root
+
+
+@pytest.mark.reads_repository
+@pytest.mark.skipif(find_uv() is None, reason="uv is not installed")
+@pytest.mark.parametrize("guide", GUIDES)
+def test_ac463_the_guides_switching_command_replaces_mains_build_with_the_release(world, tmp_path, guide):
+    """AC-463: over a `tessr` uv installed from main's build, whose version carries the local label `+unreleased`,
+    the command the guide gives to move to the releases leaves `tessr --version` printing the release, with no local
+    label. The index is a folder holding the release's wheel, so no test reads the real one."""
+    command = shlex.split(switching_command(guide))
+    assert command[:3] == ["uv", "tool", "install"] and command[-1] == "tessr", f"{guide}: {command}"
+    git_build = built_wheel(tmp_path / "git-build")
+    release = built_wheel(tmp_path / "index", release_source(tmp_path / "release"))
+    env = {key: value for key, value in world.env.items() if key != "PYTHONPATH"}
+    env.update({"UV_TOOL_DIR": str(tmp_path / "tools"), "UV_TOOL_BIN_DIR": str(tmp_path / "bin"),
+                "UV_CACHE_DIR": str(tmp_path / "uv-cache"), "UV_PYTHON": sys.executable, "UV_NO_INDEX": "1",
+                "UV_FIND_LINKS": str(release.parent)})
+    tessr = executable(tmp_path / "bin", "tessr")
+
+    def version() -> str:
+        printed = run_bounded([str(tessr), "--version"], env=env, capture_output=True, encoding="utf-8")
+        assert printed.returncode == 0, printed.stderr
+        return printed.stdout.split(" ", 1)[1].split(",", 1)[0]
+
+    installed = run_bounded([find_uv(), "tool", "install", str(git_build)], env=env, capture_output=True,
+                            encoding="utf-8")
+    assert installed.returncode == 0, installed.stderr
+    before = version()
+    assert before.endswith("+unreleased"), f"main's build installed as {before}"
+    switched = run_bounded([find_uv(), *command[1:]], env=env, capture_output=True, encoding="utf-8")
+    assert switched.returncode == 0, switched.stderr
+    after = version()
+    assert after == before.removesuffix("+unreleased"), (
+        f"{guide}'s `{' '.join(command)}` left tessr --version at {after}, not the release "
+        f"{before.removesuffix('+unreleased')}:\n{switched.stderr}")
+
+
 @pytest.mark.reads_repository
 def test_the_pre_commit_framework_runs_check_on_the_staged_tree(world, tmp_path):
     """`pre-commit try-repo` installs this repository by its `.pre-commit-hooks.yaml` and runs the hook in a clone
