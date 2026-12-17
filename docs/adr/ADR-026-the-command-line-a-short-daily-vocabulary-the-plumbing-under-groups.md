@@ -1296,8 +1296,21 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
         line adds to the list.
       - **Main's build stays one sentence away.** UG-1.1 and the README give the new line as the install. Each adds one
         sentence after it: the newest build of `main`, ahead of the releases, is `uv tool install
-        git+https://github.com/CodeRoasted/tessera`. That is the line a hook written before this change prints, so a
-        reader who meets it there finds it named. It is never a block or a `next:`: a newcomer gets one command.
+        git+https://github.com/CodeRoasted/tessera`, and moving from it to the releases is `uv tool install
+        --reinstall tessr`. That is the line a hook written before this change prints, so a reader who meets it there
+        finds it named. It is never a block or a `next:`: a newcomer gets one command.
+      - **Moving from main's build takes `--reinstall`** (amended on 2026-12-17, measured that day, `tessr
+        0.1.0.dev1` on the index). Over an install of the `git+` line, `uv tool install tessr` exits 0 and prints
+        `Installed 1 executable`, yet keeps the git build (`0.1.0.dev1+unreleased`). So does `uv tool install
+        tessr==0.1.0.dev1`, since a version with a local label matches the release it labels (PEP 440). Only `uv tool
+        install --reinstall tessr` replaces it with the index's wheel. Every sentence that tells an existing user to
+        switch gives that command. The fresh install stays `uv tool install tessr`, since it is what a newcomer runs
+        and what the hook prints where no `tessr` is found.
+        - **What breaks if this is wrong.** Without `--reinstall` in the switching sentence, a user told to move to the
+          releases runs a command that succeeds and changes nothing, and goes on running main's build with no word
+          of it. With `--reinstall` in the fresh line too, the line works everywhere, but every install and every
+          hook's `next:` carries a flag that only a user moving from another source needs. A user whose `tessr` is
+          installed but off the hook's PATH gets nothing from either line, since the fix there is the PATH.
       - **Why.** The index serves a built wheel, so the install builds nothing and needs no git. It installs a
         release, not whatever `main` holds that minute, and it is the channel the cloud plugin pins.
       - **What breaks if this is wrong.** Recognised by its current guard alone, every hook written before the
