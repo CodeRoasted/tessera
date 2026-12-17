@@ -341,15 +341,12 @@ def resume(pid: int) -> None:
 
 
 def alive(pid: int) -> bool:
-    """Whether process `pid` still runs: on POSIX, signal 0 reaches it and it is no zombie; on Windows, a handle to it
-    opens and has not been signalled, which a process is once it has ended."""
+    """Whether process `pid` still runs: on POSIX, `ps` lists it and not as a zombie; on Windows, a handle to it opens
+    and has not been signalled, which a process is once it has ended. Never a signal: on Windows `os.kill` ends the
+    process it names (AC-189)."""
     if os.name != "nt":
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
-            return False
-        stat = Path(f"/proc/{pid}/stat")
-        return not stat.exists() or stat.read_text("utf-8", "replace").rpartition(")")[2].split()[0] != "Z"
+        listed = run_bounded(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, encoding="utf-8")
+        return listed.returncode == 0 and not listed.stdout.strip().startswith("Z")
     import ctypes
     from ctypes import wintypes
 
