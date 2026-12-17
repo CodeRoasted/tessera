@@ -2,21 +2,30 @@
 MCP door, started as a cloud session starts it, answers within the host's first-turn wait.
 
     python3 tools/published_check.py <version> [--find-links DIR] [--limit-s SECONDS] [--uvx PATH]
+                                     [--index-wait-s SECONDS] [--index-retry-s SECONDS]
 
-Run from a clone of the default branch once the release pull request has merged, so this tree's cloud plugin pins
-`<version>` (AC-588). It names each step and its measure, and stops at the first that fails:
+Run from a checkout of the default branch once the release pull request has merged, so this tree's cloud plugin pins
+`<version>` (AC-588): a clone, or a worktree, detached or not. It names each step and its measure, and stops at the
+first that fails:
 
 1. **The pin.** `.claude/plugins/tessera-cloud/.claude-plugin/plugin.json` states `version` `<version>` and its one
    server runs `uvx --from tessr==<version> …`, and the project's server file `.mcp.json` declares that server, the
    same command and arguments (ADR-12.2).
 2. **The install.** In a new virtual environment, `pip install --no-cache-dir tessr==<version>` installs it from the
    index, and `tessr --version` prints `tessr <version>, build ` and the build's digest.
-3. **The door, cold.** In a scratch clone of this tree, the plugin's server command, run as the manifest states it
+3. **The door, cold.** In a scratch clone of this tree's commit, checked out on the default branch and recording it
+   as its remote's HEAD as a clone of the public repository does, the plugin's server command, run as the manifest states it
    with an empty uv cache of its own (a cloud session holds none), answers MCP `initialize` and `tools/list`, names
    itself at `<version>` and lists the door's tools, its `tools/list` answer within `--limit-s` of its start (2 s by
    default: a server that misses the host's first-turn wait never reaches the model). The time includes uv's
    resolution and download from the index. The same command run again on that cache, its engine stopped first so
-   that it starts one as the cold run did, is measured and printed, never judged: the two differ by the download.
+   that it starts one as the cold run did, is measured and printed, never judged: the two differ by the download. An
+   error the door answers fails the step with its code and message.
+
+The default branch is the one this clone records as its remote's HEAD, else the branch it has checked out; with
+neither, the check cannot run. An index serves a new upload a few minutes after it (its pages are cached): when pip or
+uv finds no `<version>`, the step is tried again every `--index-retry-s` (15 s) until `--index-wait-s` (300 s) have
+passed, each wait printed, and a cold start tried again keeps an empty uv cache of its own.
 
 The scratch (the environment, the clone, the uv cache) is a temporary directory, removed at the end; the engine the
 door started in the scratch clone is stopped first. Nothing outside it is written; the network is the package index
@@ -30,6 +39,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -42,6 +52,12 @@ MANIFEST = ".claude/plugins/tessera-cloud/.claude-plugin/plugin.json"
 PROJECT_SERVERS = ".mcp.json"
 """The project's server file, which a hosted session starts beside the plugin, its `SERVER` the plugin's (ADR-12.2)."""
 SERVER = "tessera"
+INDEX_WAIT_S = 300.0
+"""How long a step waits for the index to serve a version it does not serve yet, in seconds."""
+INDEX_RETRY_S = 15.0
+"""How long it waits between two tries, in seconds."""
+LAGGING = re.compile(r"No matching distribution found for tessr==|no version of tessr==", re.IGNORECASE)
+"""pip's and uv's words for a version the index does not serve."""
 LIMIT_S = 2.0
 """The cold start's bound, in seconds, from the server's start to its `tools/list` answer."""
 ANSWER_S = 120.0
@@ -68,6 +84,34 @@ class Unrunnable(Exception):
     """The check cannot run: exit 2, with this message."""
 
 
+class Lagging(Failed):
+    """The index does not serve the version yet: tried again until the wait is spent."""
+
+
+class Waiting:
+    """The index wait one run shares between its steps: `--index-wait-s` in all, a try every `--index-retry-s`."""
+
+    def __init__(self, version: str, wait_s: float, retry_s: float):
+        self.version, self.retry_s = version, retry_s
+        self.deadline = time.monotonic() + wait_s
+        self.started = time.monotonic()
+
+    def tried(self, step):
+        """`step()`'s value, tried again after each `Lagging` while the wait lasts."""
+        while True:
+            try:
+                return step()
+            except Lagging as lagging:
+                left = self.deadline - time.monotonic()
+                if left <= 0:
+                    raise Failed(f"the index did not serve tessr=={self.version} within "
+                                 f"{time.monotonic() - self.started:.0f} s: {lagging}") from None
+                pause = min(self.retry_s, left)
+                say(f"the index does not serve tessr=={self.version} yet; trying again in {pause:.0f} s "
+                    f"({time.monotonic() - self.started:.0f} s waited)")
+                time.sleep(pause)
+
+
 def say(line: str) -> None:
     print(f"{TITLE}: {line}", flush=True)
 
@@ -88,18 +132,23 @@ def pinned(version: str) -> list[str]:
     return argv
 
 
-def installed(version: str, scratch: Path, links: list[str]) -> Path:
+def installed(version: str, scratch: Path, links: list[str], waiting: Waiting) -> Path:
     """Step 2: the venv's `tessr`, once it prints `version`."""
     venv = scratch / "venv"
     env = clean_environment()
     subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True, capture_output=True, timeout=ANSWER_S,
                    env=env)
     bin_dir = venv / ("Scripts" if os.name == "nt" else "bin")
-    pip = subprocess.run([str(bin_dir / "python"), "-m", "pip", "install", "--quiet", "--no-cache-dir",
-                          "--disable-pip-version-check", *links, f"tessr=={version}"],
-                         capture_output=True, text=True, timeout=ANSWER_S, env=env)
-    if pip.returncode != 0:
-        raise Failed(f"pip install tessr=={version}: exit {pip.returncode}: {pip.stderr.strip()[-600:]}")
+
+    def install() -> None:
+        pip = subprocess.run([str(bin_dir / "python"), "-m", "pip", "install", "--quiet", "--no-cache-dir",
+                              "--disable-pip-version-check", *links, f"tessr=={version}"],
+                             capture_output=True, text=True, timeout=ANSWER_S, env=env)
+        if pip.returncode != 0:
+            said = f"pip install tessr=={version}: exit {pip.returncode}: {pip.stderr.strip()[-600:]}"
+            raise (Lagging if LAGGING.search(pip.stderr) else Failed)(said)
+
+    waiting.tried(install)
     tessr = bin_dir / f"tessr{'.exe' if os.name == 'nt' else ''}"
     told = subprocess.run([str(tessr), "--version"], capture_output=True, text=True, timeout=ANSWER_S,
                           env=env).stdout.strip()
@@ -107,6 +156,43 @@ def installed(version: str, scratch: Path, links: list[str]) -> Path:
         raise Failed(f"tessr --version printed {told!r}, not tessr {version}, build <digest>")
     say(f"installed in a new environment: {told}")
     return tessr
+
+
+def refusal(error: dict) -> str:
+    """A JSON-RPC error as its code and message; a refused start's (ADR-12.2), whose `data.error` holds the engine's
+    diagnostics, as the JSON-RPC code and its first diagnostic's code, message and `next:` line."""
+    data = error.get("data") if isinstance(error.get("data"), dict) else {}
+    engine = data.get("error")
+    first = (engine[0] if engine else None) if isinstance(engine, list) else engine
+    if isinstance(first, dict) and first.get("code"):
+        return f"error {error.get('code')}, {first['code']}: {first.get('message', '')}" + \
+            (f"; next: {first['next']}" if first.get("next") else "")
+    return f"error {error.get('code')}: {error.get('message', '')}"
+
+
+def default_branch() -> str:
+    """The default branch of this clone: the branch it records as its remote's HEAD, else the branch it has checked
+    out."""
+    for argv in (["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"],
+                 ["symbolic-ref", "--quiet", "--short", "HEAD"]):
+        named = subprocess.run(["git", *argv], cwd=REPO, capture_output=True, text=True, timeout=ANSWER_S)
+        if named.returncode == 0 and named.stdout.strip():
+            return named.stdout.strip().removeprefix("origin/")
+    raise Unrunnable("this checkout records no HEAD for origin and has no branch checked out, so the check cannot "
+                     "name the default branch: git remote set-head origin --auto")
+
+
+def served_clone(served: Path, branch: str) -> None:
+    """A clone of this tree's commit as a clone of the public repository holds it: `branch` checked out, its
+    remote-tracking ref at that commit, and the remote's HEAD recorded as `branch`."""
+    commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True, text=True, check=True,
+                            timeout=ANSWER_S).stdout.strip()
+    for argv, cwd in ((["clone", "--quiet", "--no-hardlinks", "--no-checkout", str(REPO), str(served)], REPO),
+                      (["fetch", "--quiet", "origin", "HEAD"], served),
+                      (["checkout", "--quiet", "-B", branch, commit], served),
+                      (["update-ref", f"refs/remotes/origin/{branch}", commit], served),
+                      (["symbolic-ref", "refs/remotes/origin/HEAD", f"refs/remotes/origin/{branch}"], served)):
+        subprocess.run(["git", *argv], cwd=cwd, check=True, capture_output=True, timeout=ANSWER_S)
 
 
 def door(argv: list[str], cwd: Path, env: dict[str, str]) -> tuple[float, dict, list[str]]:
@@ -126,9 +212,13 @@ def door(argv: list[str], cwd: Path, env: dict[str, str]) -> tuple[float, dict, 
         while len(answers) < 2:
             line = server.stdout.readline()
             if not line:
-                raise Failed(f"{' '.join(argv[:3])}: the server ended before answering, exit {server.wait(5)}: "
-                             f"{server.stderr.read().strip()[-600:]}")
+                said = server.stderr.read().strip()
+                raise (Lagging if LAGGING.search(said) else Failed)(
+                    f"{' '.join(argv[:3])}: the server ended before answering, exit {server.wait(5)}: {said[-600:]}")
             answer = json.loads(line)
+            if answer.get("id") in (1, 2) and "error" in answer:
+                raise Failed(f"{' '.join(argv[:3])}: the server answered "
+                             f"{'initialize' if answer['id'] == 1 else 'tools/list'} with {refusal(answer['error'])}")
             if answer.get("id") in (1, 2):
                 answers[answer["id"]] = answer
             if time.monotonic() - start > ANSWER_S:
@@ -141,27 +231,31 @@ def door(argv: list[str], cwd: Path, env: dict[str, str]) -> tuple[float, dict, 
         except subprocess.TimeoutExpired:
             server.kill()
             server.wait(10)
-    for answer in answers.values():
-        if "error" in answer:
-            raise Failed(f"{' '.join(argv[:3])}: the server answered an error: {answer['error']}")
     return elapsed, answers[1]["result"].get("serverInfo", {}), [tool["name"] for tool in
                                                                answers[2]["result"].get("tools", [])]
 
 
 def started(version: str, argv: list[str], scratch: Path, uvx: str, links: list[str], limit: float,
-            tessr: Path) -> None:
+            tessr: Path, branch: str, waiting: Waiting) -> None:
     """Step 3, then the warm measure."""
     served = scratch / "served"
-    subprocess.run(["git", "clone", "--quiet", "--no-hardlinks", str(REPO), str(served)], check=True,
-                   capture_output=True, timeout=ANSWER_S)
-    env = {**clean_environment(), "UV_CACHE_DIR": str(scratch / "uv-cache")}
+    served_clone(served, branch)
     command = [uvx, *links, *argv[1:]]
+    caches = iter(range(1, 1000))
+    env = {}
+
     def stop() -> None:
         subprocess.run([str(tessr), "system", "engine", "stop"], cwd=served, capture_output=True, timeout=ANSWER_S,
                        env=clean_environment())
 
+    def cold_start() -> tuple[float, dict, list[str]]:
+        """The cold start on an empty uv cache of its own, a new one for each try."""
+        env.clear()
+        env.update({**clean_environment(), "UV_CACHE_DIR": str(scratch / f"uv-cache-{next(caches)}")})
+        return door(command, served, env)
+
     try:
-        cold, info, tools = door(command, served, env)
+        cold, info, tools = waiting.tried(cold_start)
         if info.get("version") != version or not tools:
             raise Failed(f"the door named itself {info} and listed {tools}, not tessr {version} and its tools")
         say(f"the cloud plugin's door, cold (empty uv cache): tools/list answered in {cold:.2f} s, "
@@ -182,6 +276,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--find-links", type=Path, help="install from the wheels in this folder and no index")
     parser.add_argument("--limit-s", type=float, default=LIMIT_S)
     parser.add_argument("--uvx", default=shutil.which("uvx"))
+    parser.add_argument("--index-wait-s", type=float, default=INDEX_WAIT_S)
+    parser.add_argument("--index-retry-s", type=float, default=INDEX_RETRY_S)
     options = parser.parse_args(argv)
     try:
         if not options.uvx:
@@ -190,10 +286,13 @@ def main(argv: list[str]) -> int:
             raise Unrunnable(f"--find-links {options.find_links}: no such folder")
         links = ["--no-index", "--find-links", str(options.find_links.resolve())] if options.find_links else []
         command = pinned(options.version)
+        branch = default_branch()
         say(f"the cloud plugin and {PROJECT_SERVERS} pin tessr=={options.version}")
+        waiting = Waiting(options.version, options.index_wait_s, options.index_retry_s)
         with tempfile.TemporaryDirectory(prefix="tessr-published-check-") as scratch:
-            tessr = installed(options.version, Path(scratch), links)
-            started(options.version, command, Path(scratch), options.uvx, links, options.limit_s, tessr)
+            tessr = installed(options.version, Path(scratch), links, waiting)
+            started(options.version, command, Path(scratch), options.uvx, links, options.limit_s, tessr, branch,
+                    waiting)
     except Unrunnable as error:
         say(f"cannot run: {error}")
         return 2
