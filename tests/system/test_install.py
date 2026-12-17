@@ -211,8 +211,7 @@ def release_source(root: Path) -> Path:
     stated = (REPO / "pyproject.toml").read_text("utf-8")
     version = tomllib.loads(stated)["project"]["version"]
     assert version.endswith("+unreleased"), f"the tree under test states {version}, not a version +unreleased"
-    (root / "pyproject.toml").write_text(stated.replace(f'version = "{version}"', f'version = "{version[:-11]}"'),
-                                          "utf-8", newline="\n")
+    write_lf(root / "pyproject.toml", stated.replace(f'version = "{version}"', f'version = "{version[:-11]}"'))
     return root
 
 
