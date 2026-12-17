@@ -2063,7 +2063,7 @@ def release_tree(tmp_path_factory) -> tuple[Path, Path]:
     """A clone-able copy of the tree under test's tracked files as its release commit would state them,
     `RELEASE_VERSION` in `pyproject.toml` and the cloud plugin pinning it, committed; and a folder holding its wheel alone."""
     tree = tmp_path_factory.mktemp("release") / "tree"
-    listed = subprocess.run(["git", "ls-files", "-z"], cwd=REPO, capture_output=True, check=True).stdout
+    listed = run_bounded(["git", "ls-files", "-z"], cwd=REPO, capture_output=True, check=True).stdout
     for name in filter(None, listed.decode("utf-8").split("\0")):
         if (REPO / name).is_file():
             (tree / name).parent.mkdir(parents=True, exist_ok=True)
@@ -2077,7 +2077,7 @@ def release_tree(tmp_path_factory) -> tuple[Path, Path]:
     write_lf(tree / CLOUD_MANIFEST, json.dumps(manifest, indent=2) + "\n")
     for argv in (["init", "-q"], ["add", "-A"],
                  ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "release"]):
-        subprocess.run(["git", *argv], cwd=tree, check=True, capture_output=True)
+        run_bounded(["git", *argv], cwd=tree, check=True, capture_output=True)
     wheels = tmp_path_factory.mktemp("wheels")
     built_wheel(wheels, tree)
     return tree, wheels
