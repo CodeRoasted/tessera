@@ -2041,10 +2041,11 @@ def test_ac239_a_drifted_copy_or_a_missing_identifier_is_found(tmp_path, plant, 
     assert [line for line in found if line.startswith(expected)] and len(found) == 1, found
 
 
-# -- tools/release_check.py, the check of a release once PyPI holds it, rehearsed before any upload ----------------
-# Rehearsed from a copy of the tree under test that states `0.1.0.dev1` and whose cloud plugin pins it, against that copy's own wheel and no index.
-# The check passes with a bound no runner misses; it fails naming the cold start when the bound is missed, and naming the
-# manifest when the version asked is not the one pinned.
+# -- tools/published_check.py, the check of a release once PyPI holds it, rehearsed before any upload -------------
+# AC-588's release check judges the tagged commit before its upload; this one judges what the index then serves.
+# Rehearsed from a copy of the tree under test that states `0.1.0.dev1` and whose cloud plugin pins it, against that
+# copy's own wheel and no index. The check passes with a bound no runner misses; it fails naming the cold start when
+# the bound is missed, and naming the manifest when the version asked is not the one pinned.
 
 RELEASE_VERSION = "0.1.0.dev1"
 CLOUD_MANIFEST = ".claude/plugins/tessera-cloud/.claude-plugin/plugin.json"
@@ -2083,40 +2084,40 @@ def release_tree(tmp_path_factory) -> tuple[Path, Path]:
     return tree, wheels
 
 
-def release_check(tree: Path, wheels: Path, *argv: str) -> subprocess.CompletedProcess:
-    return run_bounded([sys.executable, str(tree / "tools/release_check.py"), *argv, "--find-links", str(wheels),
+def published_check(tree: Path, wheels: Path, *argv: str) -> subprocess.CompletedProcess:
+    return run_bounded([sys.executable, str(tree / "tools/published_check.py"), *argv, "--find-links", str(wheels),
                         "--uvx", find_uvx()], cwd=tree, capture_output=True, encoding="utf-8")
 
 
 @pytest.mark.reads_repository
 @requires_uvx
-def test_the_release_check_passes_on_the_release_installed_and_its_door_started_from_its_wheel(release_tree):
-    run = release_check(*release_tree, RELEASE_VERSION, "--limit-s", "60")
+def test_the_published_check_passes_on_the_release_installed_and_its_door_started_from_its_wheel(release_tree):
+    run = published_check(*release_tree, RELEASE_VERSION, "--limit-s", "60")
     assert run.returncode == 0, (run.returncode, run.stdout, run.stderr)
     lines = run.stdout.splitlines()
-    assert lines[0] == f"release check: the cloud plugin pins tessr=={RELEASE_VERSION}", lines
-    assert lines[1].startswith(f"release check: installed in a new environment: tessr {RELEASE_VERSION}, build "), lines
-    assert lines[2].startswith("release check: the cloud plugin's door, cold (empty uv cache): tools/list answered in ")
+    assert lines[0] == f"published check: the cloud plugin pins tessr=={RELEASE_VERSION}", lines
+    assert lines[1].startswith(f"published check: installed in a new environment: tessr {RELEASE_VERSION}, build "), lines
+    assert lines[2].startswith("published check: the cloud plugin's door, cold (empty uv cache): tools/list answered in ")
     assert ", brief, " in lines[2] and lines[2].endswith(f"version {RELEASE_VERSION}"), lines
-    assert lines[3].startswith("release check: the same, warm (uv cache filled): ") and \
+    assert lines[3].startswith("published check: the same, warm (uv cache filled): ") and \
         lines[3].endswith(" s (measured, not judged)"), lines
-    assert lines[4:] == [f"release check: tessr {RELEASE_VERSION} passes"], lines
+    assert lines[4:] == [f"published check: tessr {RELEASE_VERSION} passes"], lines
 
 
 @pytest.mark.reads_repository
 @requires_uvx
-def test_the_release_check_fails_a_cold_start_over_its_bound(release_tree):
-    run = release_check(*release_tree, RELEASE_VERSION, "--limit-s", "0.001")
+def test_the_published_check_fails_a_cold_start_over_its_bound(release_tree):
+    run = published_check(*release_tree, RELEASE_VERSION, "--limit-s", "0.001")
     assert run.returncode == 1, (run.returncode, run.stdout, run.stderr)
-    assert run.stdout.splitlines()[-1].startswith("release check: failed: the cold start took ") and \
+    assert run.stdout.splitlines()[-1].startswith("published check: failed: the cold start took ") and \
         "over the 0.00 s bound" in run.stdout, run.stdout
 
 
 @pytest.mark.reads_repository
 @requires_uvx
-def test_the_release_check_fails_a_version_the_cloud_plugin_does_not_pin(release_tree):
-    run = release_check(*release_tree, "0.1.0.dev2")
+def test_the_published_check_fails_a_version_the_cloud_plugin_does_not_pin(release_tree):
+    run = published_check(*release_tree, "0.1.0.dev2")
     assert run.returncode == 1, (run.returncode, run.stdout, run.stderr)
-    assert run.stdout.strip() == (f"release check: failed: {CLOUD_MANIFEST} states version {RELEASE_VERSION} and runs uvx --from "
+    assert run.stdout.strip() == (f"published check: failed: {CLOUD_MANIFEST} states version {RELEASE_VERSION} and runs uvx --from "
                                   f"tessr=={RELEASE_VERSION}, not uvx --from tessr==0.1.0.dev2: run this from a clone of the "
                                   "default branch once the release pull request has merged"), run.stdout

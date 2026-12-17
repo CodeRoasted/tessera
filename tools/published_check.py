@@ -1,7 +1,7 @@
 """The check of a release once PyPI holds it: what a stranger installs is the version released, and the cloud plugin's
 MCP door, started as a cloud session starts it, answers within the host's first-turn wait.
 
-    python3 tools/release_check.py <version> [--find-links DIR] [--limit-s SECONDS] [--uvx PATH]
+    python3 tools/published_check.py <version> [--find-links DIR] [--limit-s SECONDS] [--uvx PATH]
 
 Run from a clone of the default branch once the release pull request has merged, so this tree's cloud plugin pins
 `<version>` (AC-588). It names each step and its measure, and stops at the first that fails:
@@ -44,7 +44,7 @@ LIMIT_S = 2.0
 ANSWER_S = 120.0
 """How long a step waits for a process before it fails: far beyond any start a release should have."""
 PROTOCOL = "2025-06-18"
-TITLE = "release check"
+TITLE = "published check"
 
 
 def clean_environment() -> dict[str, str]:
@@ -110,7 +110,7 @@ def door(argv: list[str], cwd: Path, env: dict[str, str]) -> tuple[float, dict, 
     try:
         requests = [{"jsonrpc": "2.0", "id": 1, "method": "initialize",
                      "params": {"protocolVersion": PROTOCOL, "capabilities": {},
-                                "clientInfo": {"name": "release-check", "version": "1"}}},
+                                "clientInfo": {"name": "published-check", "version": "1"}}},
                     {"jsonrpc": "2.0", "method": "notifications/initialized"},
                     {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}]
         server.stdin.write("".join(json.dumps(request) + "\n" for request in requests))
@@ -166,7 +166,7 @@ def started(version: str, argv: list[str], scratch: Path, uvx: str, links: list[
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="tools/release_check.py", description=__doc__.split("\n\n")[0])
+    parser = argparse.ArgumentParser(prog="tools/published_check.py", description=__doc__.split("\n\n")[0])
     parser.add_argument("version")
     parser.add_argument("--find-links", type=Path, help="install from the wheels in this folder and no index")
     parser.add_argument("--limit-s", type=float, default=LIMIT_S)
@@ -180,7 +180,7 @@ def main(argv: list[str]) -> int:
         links = ["--no-index", "--find-links", str(options.find_links.resolve())] if options.find_links else []
         command = pinned(options.version)
         say(f"the cloud plugin pins tessr=={options.version}")
-        with tempfile.TemporaryDirectory(prefix="tessr-release-check-") as scratch:
+        with tempfile.TemporaryDirectory(prefix="tessr-published-check-") as scratch:
             tessr = installed(options.version, Path(scratch), links)
             started(options.version, command, Path(scratch), options.uvx, links, options.limit_s, tessr)
     except Unrunnable as error:
