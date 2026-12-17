@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from tessr.foundation.lock import held
+from tessr.foundation.runtime import remove
 
 from support.world import SRC, World, command_shim, path_first, run_bounded, write_lf
 
@@ -249,10 +250,12 @@ class GitLog:
             write_lf(path, json.dumps({"mode": mode, "k": k}))
 
     def clear(self) -> None:
+        """The logs emptied: each deletion retried as the product's own (`runtime.remove`), since on Windows a relay
+        just ended with its tree (a reader ended late, ADR-29.2.2) can hold its `batch-<pid>.in` a moment longer."""
         (self.log / "calls.jsonl").unlink(missing_ok=True)
         (self.log / "closed.jsonl").unlink(missing_ok=True)
         for asked in self.log.glob("batch-*.in"):
-            asked.unlink()
+            remove(asked)
 
     def calls(self, parent: int) -> list[dict[str, Any]]:
         """The git processes `parent` started since `clear`, in the order they started."""

@@ -166,7 +166,9 @@ def test_ac522_a_language_server_of_the_old_build_exits_2_and_one_of_the_new_bui
              if json.loads(body).get("method") == "window/showMessage"]
     assert len(shown) == 1 and "E-CLIENT-STALE" in shown[0], shown
     assert f"build {copy.own}" in shown[0] and f"build {copy.edited}" in shown[0], shown
-    assert engine_stopped(repo), f"the engine {pid} of the old build still serves"
+    log = repo / ".git/tessera/engine.log"
+    assert engine_stopped(repo), (f"the engine {pid} of the old build still serves; its log:\n"
+                                  f"{log.read_text('utf-8') if log.exists() else '(none)'}")
     fresh = Session(world, repo)
     assert hover_card(fresh, repo).get("result") is not None, "the session of the package's build is not served"
     endpoint = json.loads((repo / ".git/tessera/engine.json").read_text("utf-8"))
