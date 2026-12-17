@@ -3939,10 +3939,17 @@ class Service:
         """The cold Citation scan of the working tree at HEAD, made beside the session's fetch in a clone that never
         fetched its ledgers (ADR-3.2), each file scanned in the scan pool and its records written here, the answer
         dropped; then, once the fetch has ended, the address table of every entry the working tree holds. A read that
-        needs a record being made waits for it (`index.IN_FLIGHT`)."""
+        needs a record being made waits for it (`index.IN_FLIGHT`). Between the two, where the project declares a global
+        registry, the name matcher and the name records of the names the working tree declares, keyed by that name
+        set's digest (ADR-3.2): a read whose Ledgers bind the same set reuses them, one that binds another derives its
+        own, and none reads a record of a set other than its own."""
         state = self.desired()
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
-        citation_table(self.git, tree, state, self.index, {}, list(state.former_prefixes()))
+        table = citation_table(self.git, tree, state, self.index, {}, list(state.former_prefixes()))
+        if state.names is not None:
+            declared = naming.name_set(state, naming_rows.judge_names(self.git, state, None, tree, self.index))
+            naming.with_names(self.git, self.index, foreign_scopes.with_foreign_names(self.git, self.index, state, table),
+                              state.prefixes(), declared)
         self.session_wait()
         state = self.desired()
         self._cold_nodes(briefing.Graph(self.git, self.index, state, tree, self._view(state)))
