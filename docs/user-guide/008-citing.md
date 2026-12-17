@@ -152,6 +152,10 @@ stamp: worktree ce7697570146, 4 paths differ (4e83be071d35) · default branch ce
 Stage what the commands wrote, `.tessera/moves` included, and commit it with your change. Another branch that still
 cites the old Address is refused when it merges yours: run `tessr fix` there.
 
+On a branch, a merge or a squash lands your commits as one step. `tessr fix confirm` writes the line that step needs
+beside its own, and when a section your branch renamed needs one, `tessr check --tree staged` prints a
+`notice[move]` whose `next:` is `tessr sync`, which writes it (UGD-8.3.4).
+
 ## 5. Citing another repository
 
 Each repository has a Scope, its name for the others. Declare the other repository under its Scope in your

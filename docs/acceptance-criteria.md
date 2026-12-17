@@ -919,7 +919,7 @@ reverted with its commit, the break is `E-CITE-IDENTITY` again. With the working
 A `confirm` or `section` line whose `<body>` field is empty is `E-MOVES-LINE`: an empty body has a
 hash too.
 
-(Amended on 2026-12-16; decided, not built) **A branch writes the lines its landing needs.** On `main`, `DEC-2` cites
+(Amended on 2026-12-16) **A branch writes the lines its landing needs.** On `main`, `DEC-2` cites
 `DEC-1.keep`, titled `Retention`. Branch `edit-then-rename` edits that section's body in one commit and renames it
 `Expiry` with another body edit in the next; branch `rename-then-edit` renames it in place, body unchanged, in one
 commit and edits its body in the next:

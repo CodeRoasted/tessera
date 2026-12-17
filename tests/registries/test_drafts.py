@@ -523,7 +523,7 @@ def test_ac275_the_plan_names_the_numbers_a_stated_number_makes_the_counter_skip
 
 # -- AC-275: the plan -----------------------------------------------------------------------------------------------
 
-PLAN_KEYS = {"grants", "gaps", "relinks", "acts", "refused", "moves", "removed", "deleted_lines", "rewrites", "links",
+PLAN_KEYS = {"grants", "gaps", "relinks", "landing", "acts", "refused", "moves", "removed", "deleted_lines", "rewrites", "links",
              "days", "stale", "heads", "above", "claim", "digest", "fetch", "configuration"}
 """The plan's keys: each grant, rewrite and record it would make, the drafted acts it would record and the findings
 that keep them back (ADR-34.2.9), the heads it read, the numbers the default branch states above the ledgers it
