@@ -12,10 +12,12 @@ two clones' mints over a fixed real time, which the load of other tests would sk
 
 from __future__ import annotations
 
+import collections
 import json
 import os
 import re
 import statistics
+import sys
 import threading
 import time
 from concurrent.futures import Future
@@ -28,6 +30,7 @@ from support.world import COMMAND_SECONDS, WAIT_SECONDS, clone_of
 from tessr.doors.client import Client
 from tessr.engine.engine import Engine, Progress
 from tessr.engine.service import MintRequest, Service
+from tessr.foundation.errors import TesseraError, fail
 from tessr.registries.allocator import Allocator
 
 AC8_PER_CLONE = int(os.environ.get("TESSR_AC8_PER_CLONE", "500"))
@@ -43,20 +46,30 @@ so the series runs at the default budget, which no environment of the harness ra
 
 def mint_many(clone, label, numbers, latencies, errors, count=None, seconds=None):
     """Mint `count` entries, or for `seconds`, one after another. A failed call is recorded and stops
-    the client: the harness never retries."""
+    the client: the harness never retries. A call the client refuses, `E-ENGINE-LOST` among them, is a failed call
+    too, recorded as its diagnostic: raised on a thread, it would end the thread unrecorded, and the test would then
+    fail on the count of numbers, naming no refusal."""
     client = Client(clone)
     until = None if seconds is None else time.monotonic() + seconds
     index = 0
     while (count is not None and index < count) or (until is not None and time.monotonic() < until):
         started = time.perf_counter()
-        status, payload = client.request("POST", "/v1/mint", {"registry": "dec", "title": f"{label} {index}",
-                                                              "provisional": False, "plan": False})
+        try:
+            status, payload = client.request("POST", "/v1/mint", {"registry": "dec", "title": f"{label} {index}",
+                                                                  "provisional": False, "plan": False})
+        except TesseraError as exc:
+            status, payload = None, {"refused": str(exc), "mint": index}
         latencies.append(time.perf_counter() - started)
         if status != 200:
             errors.append(payload)
             return
         numbers.append(payload["number"])
         index += 1
+
+
+def twice(numbers):
+    """Each number `numbers` holds more than once, in order."""
+    return sorted(number for number, times in collections.Counter(numbers).items() if times > 1)
 
 
 def joined_while_minting(threads, what, answered):
@@ -193,6 +206,36 @@ def test_group_serves_registries_in_order_and_refuses_alone(world, held_engine):
 # -- AC-9, AC-8, single-mint latency and fairness ---------------------------------------------------------
 
 
+def test_a_mint_the_client_refuses_is_a_failed_mint_of_its_series(monkeypatch, tmp_path):
+    """A call the client refuses on a series' thread is recorded as that series' failed mint, so AC-8, AC-9 and
+    AC-473 name the refusal, where it ended the thread unrecorded and AC-8 failed on its count of numbers, saying
+    "duplicate numbers" (Windows run 50136484972: 646 numbers, every one distinct, the right clone's 147th mint lost
+    at its 90 s answer bound)."""
+    lost = fail("E-ENGINE-LOST", "/v1/mint", "no answer within the answer bound the engine names",
+                "the engine's whole answer within its answer bound", "no answer within 90 seconds",
+                "stop the engine")
+
+    class Refusing:
+        def __init__(self, clone):
+            self.calls = 0
+
+        def request(self, method, path, body):
+            self.calls += 1
+            if self.calls == 2:
+                raise lost
+            return 200, {"number": self.calls}
+
+    monkeypatch.setattr(sys.modules[__name__], "Client", Refusing)
+    numbers, latencies, errors = [], [], []
+    thread = threading.Thread(target=mint_many, args=(tmp_path, "right", numbers, latencies, errors),
+                              kwargs={"count": 3})
+    thread.start()
+    thread.join(timeout=WAIT_SECONDS)
+    assert not thread.is_alive()
+    assert numbers == [1] and len(latencies) == 2
+    assert errors == [{"refused": str(lost), "mint": 1}], errors
+
+
 @pytest.mark.slow
 def test_single_client_latency(world):
     remote = world.seeded_remote()
@@ -222,7 +265,8 @@ def test_ac9_one_engine_many_clients(world):
     report("AC-9", latencies, time.perf_counter() - started)
     print(f"AC-9: {total} mints in {ledger_commits(world, remote)} ledger commits (one push each)")
     assert errors == [], f"{len(errors)} failed mints, first: {errors[:1]}"
-    assert len(numbers) == total and len(set(numbers)) == total, f"{len(numbers)} numbers, {len(set(numbers))} distinct"
+    assert len(numbers) == total, f"{len(numbers)} numbers for {total} mints"
+    assert len(set(numbers)) == len(numbers), f"numbers granted twice: {twice(numbers)[:10]}"
     assert sorted(numbers) == list(range(1, total + 1)), "the numbers have a gap"
     assert len(list((clone / "docs/dec").iterdir())) == total
 
@@ -264,7 +308,8 @@ def test_ac8_two_clones_two_branches(world):
     for clone in clones:
         assert results[clone][2] == [], f"{clone.name}: failed mint (the harness does not retry) {results[clone][2][:1]}"
     numbers = results[clones[0]][0] + results[clones[1]][0]
-    assert len(numbers) == 2 * AC8_PER_CLONE and len(set(numbers)) == 2 * AC8_PER_CLONE, "duplicate numbers"
+    assert len(numbers) == 2 * AC8_PER_CLONE, f"{len(numbers)} numbers for {2 * AC8_PER_CLONE} mints"
+    assert len(set(numbers)) == len(numbers), f"numbers granted twice: {twice(numbers)[:10]}"
     for clone in clones:
         endpoint = json.loads((clone / ".git/tessera/engine.json").read_bytes())
         assert endpoint.get("answer_seconds") == AC8_ANSWER_SECONDS, (
@@ -296,7 +341,8 @@ def test_ac473_two_clones_each_pushing_on_the_head_it_wrote_never_grant_a_number
     for clone in clones:
         assert results[clone][2] == [], f"{clone.name}: failed mint (the harness does not retry) {results[clone][2][:1]}"
     numbers = results[clones[0]][0] + results[clones[1]][0]
-    assert len(numbers) == 2 * AC8_PER_CLONE and len(set(numbers)) == 2 * AC8_PER_CLONE, "duplicate numbers"
+    assert len(numbers) == 2 * AC8_PER_CLONE, f"{len(numbers)} numbers for {2 * AC8_PER_CLONE} mints"
+    assert len(set(numbers)) == len(numbers), f"numbers granted twice: {twice(numbers)[:10]}"
     rows = {int(line.split("\t")[0]) for line in world.ledger_file(remote, REF, "entries").splitlines()}
     assert set(numbers) <= rows and len(rows) == 2 * AC8_PER_CLONE + 4, \
         f"numbers that are no row of the remote's Ledger: {sorted(set(numbers) - rows)[:10]}"
