@@ -14459,6 +14459,11 @@ clone is, with no Derived index and no engine.
   the `brief` answer and every `citations` and `scope` record the scan writes are byte-identical with the scan pool
   at 1 worker, at 2 and at one per CPU, and whether the cold scan was started by the session's start or by the
   `brief` itself; a `check --json` of the tree is byte-identical across the same runs.
+- **History read as keys** (amended on 2026-12-17; decided, not built). For every version of
+  `docs/acceptance-criteria.md` on the first-parent history of `feae07a`, the keys and numbers a walk of the file's
+  history derives equal those of that version's full row table. The `row-history` and `row-removals` records a fresh
+  clone writes are byte-identical to those that full row tables give. After the first `brief`, the Derived index
+  holds fewer `rows` records of that file than the walks read versions of it.
 - **Started with the session.** In a fresh clone, the door's first admission starts the ledger fetch and the cold
   scan of the working tree, and answers without waiting for either; a `brief` sent while both run waits for both
   and answers as above; a `brief` sent after both ended reads no file again.
