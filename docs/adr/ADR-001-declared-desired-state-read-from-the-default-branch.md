@@ -188,8 +188,8 @@ about which registries exist, and so about which numbers they own.
     `refs/remotes/<remote>/HEAD` in remote mode, the default branch's commit cannot be located. The cases are: the
     remote names a branch the clone does not hold, the remote does not answer, the clone holds no ref of the remote,
     or the record names a pruned branch. In each of them, a read is served instead of refused: every read verb of the
-    command line (decided, not built for `tessr status` naming no Registry and for `tessr system graph`, which
-    refuse as before), the MCP door, the hint's door and the language server.
+    command line but the two that "What still refuses" names below, the MCP door, the hint's door and the language
+    server.
     - **What it reads.** The checked-out tree, as the read's tree names it, judged by its own configuration, as RUL-77
       judges a tree whose Desired state the tool cannot read. History, identity and the states of entries are read
       along that tree's commit and its first-parent history. The Ledger view is the clone's, fetched from the
@@ -203,7 +203,18 @@ about which registries exist, and so about which numbers they own.
     - **What still refuses.** `check`, from every door, the commit hook and every side effect: mint, sync, adopt,
       retire, relink, restore and the draft's validation. Each judges or writes against the Desired state, and
       judged by the branch's own configuration, a branch could switch off its own judging and pass green (above).
-      `--tree default` refuses as before.
+      `--tree default` refuses as before. *Amended* on 2026-12-17: two reads refuse too.
+      - **`tessr status` naming no Registry.** Its answer is a report on the Desired state: the drafting policy, the
+        debt at the default branch's commit, the notices and the waiting moves. Read from the branch, each would pass
+        for the default branch's. Its refusal's `next:` fetches and records the default branch, which is what an
+        agent about to act needs, since every side effect refuses here anyway. The tree's Registries and counters stay
+        readable: `kinds`, `list`, and `status` naming a Registry. **What breaks if this is wrong:** a session that
+        runs `status` first stops there, told the one fetch that serves everything after it, and loses no read.
+      - **`tessr system graph`, and with it `tessr kb export`.** The graph carries `check`'s verdict, and an export
+        publishes a view. Judged by the branch's own configuration, a branch could publish a view that loosens its
+        own rules. The Publish template already checks out the whole history (ADR-30.2.7), so the full clone an
+        export needs costs nothing new. **What breaks if this is wrong:** an export from a single-branch clone is
+        refused, as one from a shallow clone already is.
     - **The ledger fetch runs.** The session's fetch (ADR-22.2.5), the door's first admission and `tessr system
       fetch` need the remote alone. They fetch the ledgers as before, and never a branch or the default branch.
     - **Why.** A hosted agent session on any branch but the default gets a single-branch checkout with no record:
