@@ -981,7 +981,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   trust file's bytes, and each file's name and SHA-256 in name order. With the key unchanged, a start loads the cache
   instead of verifying, merging and indexing again. It is a cache: it holds no state, and deleting it changes no
   answer.
-- **The start budget** (decided, not built: AC-581 marks it so). On the desk (WSL2, 8 CPUs, Python 3.12.3), the import of the merged file of Tessera's two
+- **The start budget** (built on 2026-12-16, AC-581: 0.706 s with no cache and 0.183 s from the cache, the median of 5 starts). On the desk (WSL2, 8 CPUs, Python 3.12.3), the import of the merged file of Tessera's two
   halves, a full view of each, takes at most 2 s from its cache missing, and at most 0.5 s from its cache, measured from
   the engine's start to its first answer, outside the interpreter's start. The door answers `initialize` and
   `tools/list` without waiting for the import; a tool call waits for it. On 2026-12-13 a prototype of the import's
@@ -1001,7 +1001,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   and publishes the `.sig` with it. The signature covers the content identity, so it survives a rebuild of the zip and
   a merge. No public transparency log is written: keyless signing would publish the repository's and the workflow's
   names, which a private source must not. The engine verifies with the standard library alone.
-- **Two workflow templates ship with the knowledge base's User guide** (AC-584; decided, not built):
+- **Two workflow templates ship with the knowledge base's User guide** (AC-584; built on 2026-12-16):
   - **Publish**, a team's CI job: a checkout with its full history, `tessr system fetch`, `tessr kb export <view>`, the
     signature with a key the job reads from its secrets, and the upload of the file and its `.sig` to a destination the
     team names, a step it fills in for its own storage. Each repository exports on every push to its default branch,
@@ -1026,7 +1026,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     storage's own credentials, which Tessera never reads; places a `trust.toml` the deployment holds, never one
     downloaded beside the files, since whoever writes the storage would then choose the keys; installs `tessr`; and
     starts the agent with Tessera's MCP server, `tessr system mcp --kb <folder>`, and for Claude Code its plugin.
-    *Amended* on 2026-12-14 (decided, not built): the agent starts with `TESSR_KB_DIR` naming the folder, so the plugin's hook
+    *Amended* on 2026-12-14 (decided; built on 2026-12-16, AC-584): the agent starts with `TESSR_KB_DIR` naming the folder, so the plugin's hook
     and any `tessr` the agent runs read the folder the door serves.
 - **What breaks if this is wrong.** A trust file downloaded with the files trusts whatever the storage holds. A cache
   keyed by file names serves yesterday's knowledge under today's file. An import that stops at its first refused file
