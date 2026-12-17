@@ -32,6 +32,11 @@ tessr = "tessr.doors.cli:main"
 [tool.hatch.build.targets.wheel]
 packages = ["src/tessr"]
 
+# The source distribution holds what builds the wheel and what states its terms: the package, this file, the
+# readme the metadata names, the licence files. The tests, the tools and the documentation stay in the repository.
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/pyproject.toml", "/README*", "/docs/pypi/README.md", "/LICENSE*", "/LICENSES"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = [
