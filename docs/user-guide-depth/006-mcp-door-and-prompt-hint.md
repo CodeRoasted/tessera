@@ -672,8 +672,14 @@ claude-code --session`, fetches the ledgers of such a clone once, in the backgro
 - **Nothing interactive.** The fetch never asks for a credential: git's terminal prompt and askpass are off, and Git
   Credential Manager runs with `GCM_INTERACTIVE=never`. A credential a helper gives silently is used; one that needs
   you fails the fetch, and the hint's `unfetched` line still names `tessr system fetch`.
-- **Who asks.** `tessr system hint --session` alone. The prompt's hook, the MCP door and the language server never
-  fetch.
+- **Who asks.** `tessr system hint --session`, and the MCP door's first admission, which asks as `POST /v1/session`
+  does and answers without waiting. The prompt's hook and the language server never ask.
+- **The cold build beside it.** With the fetch, the engine starts the work the first read would otherwise do, and
+  waits for none of it: the citation scan of the working tree, the row keys of every version of each file Registry's
+  file, and the name matcher of the names the working tree declares; once the fetch ends, the address table of every
+  entry. A read that needs one of them waits for it, and nothing is derived twice. The scan runs in a pool of worker
+  processes, one per engine worker. A worker the system refuses to start fails the read `E-ENGINE-EXHAUSTED`; one that
+  dies during a read fails it `E-ENGINE-INTERNAL`, naming the files already scanned, and the next read scans the rest.
 
 When the fetch is queued, the session prints one note and one notice; `<remote>` is the remote's name, cut at 32 bytes,
 never its URL:

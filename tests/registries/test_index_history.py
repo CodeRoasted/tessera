@@ -91,14 +91,14 @@ def test_every_versions_rows_read_through_the_memos_equal_their_direct_reading(m
 def test_the_keys_folded_over_every_first_parent_version_equal_their_union_read_directly(monkeypatch, tmp_path):
     git = Git(REPO)
     index = DerivedIndex(tmp_path, build="history-test")
-    read_versions: list[str] = []
-    real = DerivedIndex.rows
+    read_versions: list[bytes] = []
+    real = entries.row_keys
 
-    def counted(self, data, registry):
-        read_versions.append(registry.path)
-        return real(self, data, registry)
+    def counted(data, *inputs):
+        read_versions.append(data)
+        return real(data, *inputs)
 
-    monkeypatch.setattr(DerivedIndex, "rows", counted)
+    monkeypatch.setattr(entries, "row_keys", counted)
 
     def fold() -> None:
         cut = entries.history_digest(git)
