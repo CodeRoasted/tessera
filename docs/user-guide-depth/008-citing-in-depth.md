@@ -1352,6 +1352,18 @@ is `-`, it ends dropped.
   titled as recorded, breaks while A′ holds t′ after it, whichever commit makes that step. It changes nothing in a
   tree that holds no such step.
 - Only T's own Moves file counts. A move on another branch covers nothing here until T merges it.
+- A branch writes the lines its landing needs. A merge commit or a squash reads a branch's commits as one step,
+  where the branch's own check walks them one by one, so a section the branch edits and then renames, or renames in
+  place and then edits, is followed or confirmed on the branch and breaks in that one step. On a branch other than the
+  default, `check --tree staged` and the commit hook also judge that step: from B, the newest commit of the Default
+  branch's first-parent chain that the tree holds, to the Judged tree. For each Citation the branch resolves or
+  follows and that step breaks, they print `tessr: notice[move]: branch <branch> renames <address>, which
+  <path>:<line> cites: a merge or a squash will not follow it until tessr sync writes its confirm line`, then
+  `next: tessr sync`; for a Citation the branch followed to another Address, `moves <address>` and `section line`.
+  `tessr sync` on the branch appends that line, whose titles and body are those of the one step, and `tessr sync
+  --plan` lists it as `would append to .tessera/moves for the landing of <address>: <line>`. The validation of a
+  draft runs `sync`, so it writes them too. `tessr fix confirm` on a branch appends, after its own lines, the line
+  the landing of each Address it confirms needs. A body edit after the step changes no line.
 - Titles chain. A Citation's meaning advances through every rename in place, every confirmation and every section
   move from its introduction to T.
 - Only the first refusal of a lineage is reported. The judgement never guesses a successor.

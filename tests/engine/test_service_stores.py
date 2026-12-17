@@ -356,6 +356,12 @@ GUARDED_MODULE_MEMOS = set(MODULE_MEMOS)
 """The module memos whose every write asks `gitio.failed` first, each proven by its probe above."""
 
 NOT_STORES = {
+    "tessr.citations.scanpool.POOL": "the scan pool: its size and its worker processes, no answer; a worker returns a "
+                                     "file's scan to the request that asked for it, which writes it through the index's "
+                                     "guards (ADR-3.2)",
+    "tessr.registries.index.IN_FLIGHT": "the keys of the records being derived and the event each one's end sets: "
+                                        "which derivation makes a record, never a record; the record is read from the "
+                                        "index once its derivation ends",
     "tessr.citations.identity.POOL": "the attribution pool: its workers and the batches waiting, no answer; each task "
                                      "runs in the context of the request that submitted it, so its writes meet the same "
                                      "guards",
@@ -368,6 +374,8 @@ NOT_STORES = {
                                              "of each git's `--exec-path`; nothing a request computed from a "
                                              "repository",
     "tessr.foundation.gitio._REPORT": "the engine's log, named once at the engine's start; no git",
+    "tessr.foundation.gitio._LATE_READERS": "the engine's log of readers ended late, named once at the engine's "
+                                            "start; no git",
     "tessr.foundation.gitio._SKIPPED": "the remotes the engine's log already names as skipped (ADR-29.2.4): read from "
                                        "`git remote`, it decides only whether a log line is written again, never an "
                                        "answer",
@@ -431,6 +439,8 @@ EXEMPT_WRITES = {
     ("tessr.engine.service.Service", "session_fetch"): "the session's fetch ended, and whether the remote served it: "
                                                          "facts of the queue and the remote",
     ("tessr.engine.service.Service", "rebuild_index"): "drops the warm graph and the index",
+    ("tessr.engine.service.Service", "_cold_nodes"): "the address tables the scan pool derived, written through "
+                                                      "`DerivedIndex.put`, which asks `gitio.failed` (its probe above)",
     ("tessr.registries.index.RecordCache", "get"): "the hit and miss counts; a held record's recency and request are "
                                                    "`_own`'s, guarded",
     ("tessr.registries.index.RecordCache", "clear"): "drops every record",

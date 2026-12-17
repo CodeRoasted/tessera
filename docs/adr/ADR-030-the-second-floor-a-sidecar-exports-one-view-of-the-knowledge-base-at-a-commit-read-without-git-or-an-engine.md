@@ -1004,9 +1004,24 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
 - **Two workflow templates ship with the knowledge base's User guide** (AC-584; decided, not built):
   - **Publish**, a team's CI job: a checkout with its full history, `tessr system fetch`, `tessr kb export <view>`, the
     signature with a key the job reads from its secrets, and the upload of the file and its `.sig` to a destination the
-    team names, a step it fills in for its own storage. The job of a citing repository exports, reads
-    `stamp.scopes.<scope>.tip`, and triggers the cited repository's job at that commit, so a merge binds at the exact
-    commit.
+    team names, a step it fills in for its own storage. Each repository exports on every push to its default branch,
+    and by hand; nothing another repository runs starts its job. *Amended* on 2026-12-16 (decided; the template
+    already runs so, AC-584): the citing repository's job no longer triggers the cited repository's job at the tip its
+    stamp names, `stamp.scopes.<scope>.tip`.
+    - **Why.** The trigger needs a token that starts another repository's workflow, a credential across repositories
+      that a template whose steps hold none cannot carry. It would export the cited repository at a commit the citer
+      chooses into the one file per view the cited repository's storage holds, so the citer that ran last would decide
+      which commit every reader of that repository reads. Two citers at two tips would still leave one of them
+      inexact. The merge already binds a Citation judged at another commit without a guess (ADR-38.2.3).
+    - **What a merge then says.** A Citation its export verified at tip T, merged beside the cited repository's latest
+      part at another commit U, is `verified-identical` when the cited node is whole at U and its digest unchanged;
+      `foreign-changed`, naming both commits and no target, when that digest differs; `absent`, no target, when U
+      holds no node of that Address, removed or moved after T, or allocated after U; `unverified` `not-comparable`
+      when U's view cut or rewrote it. None says `verified` of a node cited at T.
+    - **What breaks if this is wrong.** A citer whose tip the cited repository's latest export no longer covers reads
+      no text for what it cited: an entry removed after T answers `absent`, where an export at T would have answered
+      with its text then. A team that needs that text exports the cited repository at T into a file of its own
+      (ADR-38.4), never into the file the cited repository publishes.
   - **Deploy**, an agent's start: it downloads the files the agent may read into the knowledge folder, with the
     storage's own credentials, which Tessera never reads; places a `trust.toml` the deployment holds, never one
     downloaded beside the files, since whoever writes the storage would then choose the keys; installs `tessr`; and
@@ -1040,7 +1055,12 @@ import them into the engine of a knowledge folder.
   `<view>.kb.zip`. `--plan` is section 2.5's. An export prints its record, in text and with `--json` as one object:
   `{"file", "sha256", "identity", "commit", "committed", "configuration", "ledger_digest", "tessera_version", "view",
   "policy_sha256", "counts"}`, `policy_sha256` the SHA-256 of the policy file's bytes, which the file itself does not
-  hold. It also writes `<out>` with `.manifest.json` in place of `.zip`, the bytes of the file's `manifest.json`, for
+  hold. *Amended* on 2026-12-16 (decided, not built): `identity` there is the file's content identity, the SHA-256 of
+  its `manifest.json` (section 2.3), as in every record `tessr kb` prints: `kb verify` prints it under the same key,
+  and it is what the publisher signs. The stamp's `identity`, `{"repository", "fingerprint"}`, is not repeated in the
+  record; it is read in the `manifest.json` the export writes beside the file. One key, one meaning across the
+  group: a record whose `identity` meant the content in one command and the repository in another would let a
+  script compare the wrong two. It also writes `<out>` with `.manifest.json` in place of `.zip`, the bytes of the file's `manifest.json`, for
   the publisher to sign (section 2.7).
   - **An export is refused wherever a commit would be.** When the graph's `verdict.exit` is not 0, nothing is written:
     the export exits 1, `E-KB-CHECK`, naming the tree and the number of findings, its `next:` `tessr check --tree

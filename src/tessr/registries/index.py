@@ -463,21 +463,15 @@ class DerivedIndex:
         line, label column], ...], "errors": [...]}`; the root carries an eighth field, its title heading's line (0
         without one); a node's label is its declared label or anchor (None, with line and column 0, for the default
         form), at the 0-based column `prepareRename` answers."""
-        key = {"bytes": hashlib.sha256(data).hexdigest(), "entry": entry_id, "form": form_key(form, slugs, row)}
+        key = nodes_key(data, entry_id, form, slugs, row)
         value = self.get("nodes", key)
+        if value is None and IN_FLIGHT.joined("nodes", key):
+            value = self.get("nodes", key)
         if value is not None:
             return value
-        table = node_table(data, entry_id, form, slugs, row)
-        value = {
-            "root": [table.root.address, "root", table.root.line, table.root.last_line, table.root.start,
-                     table.root.end, table.root.title, table.root.text_line],
-            "nodes": [[node.address, node.kind, node.line, node.last_line, node.start, node.end, node.title,
-                       node.label, node.label_line, node.label_column] for node in table.nodes],
-            "errors": [_error_json(error) for error in table.errors],
-        }
+        value = address_value(data, entry_id, form, slugs, row)
         self.put("nodes", key, value)
         return value
-
 
     def entry_addresses(self, registry, data: bytes, entry_id: str, key: str | None) -> dict[str, Any]:
         """The address table of an entry: its document's, or for a file registry its row's (UGD-12), with
@@ -511,11 +505,14 @@ class DerivedIndex:
         return {**key, "former": list(registry.former)} if registry.former else key
 
     def rows(self, data: bytes | None, registry) -> RowTable:
-        """The file's row table, cached as its objects (AC-197)."""
+        """The file's row table, cached as its objects (AC-197); a record another derivation is making is waited for
+        (`IN_FLIGHT`), never made twice."""
         if data is None:
             return RowTable((), (), ())
         key = {**self._rows_key(registry), "bytes": _content_digest(data)}
         table = self.get("rows", key, _table_from)
+        if table is None and IN_FLIGHT.joined("rows", key):
+            table = self.get("rows", key, _table_from)
         if table is None:
             table = read_rows(data, registry.rows, registry.prefix, list(registry.peers), registry.slugs,
                               registry.former)
@@ -525,15 +522,18 @@ class DerivedIndex:
             self.put("rows", key, value, table)
         return table
 
+    def row_history_key(self, commit: str, path: str, registry, cut: str) -> dict[str, Any]:
+        """The key of the `row-history` record of `commit`'s first-parent history of the file at `path`."""
+        return {**self._rows_key(registry), "commit": commit, "path": path, "cut": cut}
+
     def row_history(self, commit: str, path: str, registry, cut: str) -> list[str] | None:
         """Every row key the file at `path` held on the first-parent history of `commit`, `commit` itself included,
         as this clone reads that history (`cut`, the digest of its shallow and grafts files): a fold over the chain,
         so the record of a commit is a function of the commit, and of the cut."""
-        return self.get("row-history", {**self._rows_key(registry), "commit": commit, "path": path, "cut": cut})
+        return self.get("row-history", self.row_history_key(commit, path, registry, cut))
 
     def save_row_history(self, commit: str, path: str, registry, cut: str, keys: list[str]) -> None:
-        self.put("row-history", {**self._rows_key(registry), "commit": commit, "path": path, "cut": cut},
-                 sorted(keys))
+        self.put("row-history", self.row_history_key(commit, path, registry, cut), sorted(keys))
 
 
 RECENT_DIGESTS = 16
@@ -599,6 +599,69 @@ def _value(data: bytes, key: dict[str, Any]) -> Any:
     if not isinstance(record, dict) or record.get("key") != key or "value" not in record:
         return None
     return record["value"]
+
+
+def nodes_key(data: bytes, entry_id: str, form: DocumentForm | None, slugs: str, row: bool = False) -> dict[str, Any]:
+    """The key of the `nodes` record, the address table, of `data` as `entry_id`'s document or row."""
+    return {"bytes": hashlib.sha256(data).hexdigest(), "entry": entry_id, "form": form_key(form, slugs, row)}
+
+
+def address_value(data: bytes, entry_id: str, form: DocumentForm | None, slugs: str, row: bool = False
+                  ) -> dict[str, Any]:
+    """The `nodes` record of `data` as `entry_id`'s document or row: a pure function of its key's inputs, so a worker
+    of the scan pool derives it as the engine would (ADR-3.2)."""
+    table = node_table(data, entry_id, form, slugs, row)
+    return {
+        "root": [table.root.address, "root", table.root.line, table.root.last_line, table.root.start,
+                 table.root.end, table.root.title, table.root.text_line],
+        "nodes": [[node.address, node.kind, node.line, node.last_line, node.start, node.end, node.title,
+                   node.label, node.label_line, node.label_column] for node in table.nodes],
+        "errors": [_error_json(error) for error in table.errors],
+    }
+
+
+class InFlight:
+    """The records being derived in this process, by kind and key: a read that needs a record another derivation is
+    making waits for that one (`joined`) and never derives it a second time (ADR-3.2)."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._running: dict[tuple[str, bytes], threading.Event] = {}
+
+    def claim(self, kind: str, keys: list[dict[str, Any]]) -> tuple[list[int], list[threading.Event]]:
+        """Of `keys`, the positions now this caller's to derive, and the ends of those another caller derives."""
+        own: list[int] = []
+        others: list[threading.Event] = []
+        with self._lock:
+            for at, key in enumerate(keys):
+                slot = (kind, canonical_json(key))
+                running = self._running.get(slot)
+                if running is None:
+                    self._running[slot] = threading.Event()
+                    own.append(at)
+                else:
+                    others.append(running)
+        return own, others
+
+    def release(self, kind: str, keys: list[dict[str, Any]]) -> None:
+        """`keys`, claimed by this caller, derived or given up: whoever waits on them reads the index again."""
+        with self._lock:
+            ended = [self._running.pop((kind, canonical_json(key))) for key in keys]
+        for event in ended:
+            event.set()
+
+    def joined(self, kind: str, key: dict[str, Any]) -> bool:
+        """Whether the record was being derived by another caller, waited for until it ended."""
+        with self._lock:
+            running = self._running.get((kind, canonical_json(key)))
+        if running is None:
+            return False
+        running.wait()
+        return True
+
+
+IN_FLIGHT = InFlight()
+"""The records being derived in this process, of every index."""
 
 
 def _row_json(row: FileRow) -> list:

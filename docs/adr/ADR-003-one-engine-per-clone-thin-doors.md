@@ -270,7 +270,7 @@ working tree), and each read must answer the same question the same way whicheve
   warm graph's key, whose listing of the working tree (ADR-25.2.10) walks every tracked file and directory, and no
   input leaves that key to save time. A budget at scale would need the key told of changes instead of reading them,
   which the withdrawal of the watcher (ADR-15) leaves undecided.
-- **The first answer in a fresh clone** (*amended* on 2026-12-16; decided, not built; AC-589). Every cloud
+- **The first answer in a fresh clone** (*amended* on 2026-12-16; AC-589). Every cloud
   session starts in a fresh clone, so its first question pays the cold build. On a repository of Tessera's size, on
   8 CPUs, the MCP door's first `brief` answers within 4 s of the door's start and the same `brief` warm within 1 s,
   byte for byte the answer one worker gives.
@@ -324,9 +324,8 @@ working tree), and each read must answer the same question the same way whicheve
     main, and warm in 0.38 s: `initialize` 0.30 s, the fetch about 1.55 s, and a remainder of about 1.1 to 1.2 s that
     waits for the Ledgers, mostly the name matcher's compile (about 0.63 s), the name scan (about 0.31 s, 148
     files) and the link edges (about 0.26 s).
-  - **The name matcher may start before the fetch ends** (decided, not built; a later slice, not a condition of
-    the 4 s). The matcher's compile and the name scan read the declared names, which the working tree's rows give,
-    and the Ledger only binds them. In a clone that never fetched, they may run beside the fetch on the names the
+  - **The name matcher may start before the fetch ends.** The matcher's compile and the name scan read the declared
+    names, which the working tree's rows give, and the Ledger only binds them. In a clone that never fetched, they may run beside the fetch on the names the
     working tree declares, keyed in the Derived index by the digest of that name set, as every record is keyed by
     what it was derived from. Once the Ledgers arrive, the read computes the name set it answers from; it reuses the
     matcher and the name records when that set's digest equals the early one, and derives them again when it
@@ -334,6 +333,41 @@ working tree), and each read must answer the same question the same way whicheve
     name set other than its own, so an early guess that proves wrong costs time, never a byte. **What breaks if
     this is wrong:** where the Ledgers bind a set the tree does not declare as is (a name released, or one still
     pending), the early work is thrown away and the first answer pays it in full, as now.
+  - **A file Registry's history is folded as keys** (*amended* on 2026-12-17). A row the Ledger
+    records and the judged file lacks is `unbound`, or `removed`, when the file once held its key on the judged
+    tree's first-parent history, and `pending` when it never did. That is read from the `row-history` record, the
+    fold of every key each version of the file held. The fold now derives each version's keys alone, and so does
+    every other walk of the file's versions that reads only its rows' keys and numbers (the `row-removals` record,
+    and the fold of the rows a Ledger's convergence reads):
+    - **One key function.** A version's keys, each with the number its row states, are those its full row table
+      would hold. They are read by the same reading of the file (its top-level headings, or its tables' key cells)
+      and keyed by the same function, which `read_rows` also builds its rows from. The rest of the table is not built
+      for a version such a walk alone reads: titles, spans, fields, errors and duplicates. A heading's key is a pure function of its content lines and of
+      the Row form, prefixes and slugs it is read under, so the fold computes it once per distinct heading. The fold
+      reads no Ledger, so it starts at admission beside the fetch, in the pool. A worker returns a version's keys,
+      never its table.
+    - **What the Derived index records.** The `row-history` and `row-removals` records are unchanged in key and
+      value. No such walk writes a `rows` record for a version it reads. The `rows` kind still records the full table of every version
+      an answer reads as a table: the judged file, the staged file, and the versions a row Citation's identity or a
+      relink reads (ADR-6). Each of those derives its table, keyed by its content, when it first reads it, where a
+      walk used to have derived it already. No record kind is added: the `row-history` records the fold keeps at the
+      newest commit that changed the file, and at the tip, already spare a later fold the walk.
+    - **Why.** The build measured 4.239 s at the median (4.124 to 4.431 s) against the 4 s of AC-589 (fresh clones at
+      `feae07a`, 8 CPUs, 2026-12-17). A trace put 3.1 to 3.5 s of the `brief` in the fold. It built the full row table
+      of each of about 160 versions of the criteria file, and wrote each as a record, to read only its keys.
+    - **Not chosen.** A key scanner of its own, matching heading lines by pattern: a second grammar of one file,
+      wrong on a heading in a fence or a setext heading, and it decides an Entry's state. Stopping the fold once
+      every absent key is found: a key never held still walks the whole history, and the record would hold a partial
+      fold that differs with the question asked. Classifying the absent rows only when an answer reads one: the
+      judgement classifies every Entry of a Registry at once, and changing that for every request to spare a cold one
+      moves the risk into the graph.
+    - **What breaks if this is wrong.** Two copies of the key function, rather than one shared, could give an Entry
+      one state on a cold read and another on a warm one. The criterion compares the walks' keys and numbers with the
+      full tables' on every version. If the cost is the reading of the headings, not the table and its record, the
+      median stays above 4 s. The build measures the gain before it lands, and the budget does not move without a
+      ruling. A reader of a historical version's table pays its derivation where a walk used to pay it, but only for
+      the versions it reads. One walk left on full tables would build every version's table anyway, and the gain
+      would be lost.
 
 ## 3. Why
 

@@ -921,8 +921,10 @@ the objects the repository holds and on the replace view."""
 _ID_LENGTHS = {40: hashlib.sha1, 64: hashlib.sha256}
 _FULL_ID = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 """A full object id, the one name of a commit whose history a request may remember (`Git.first_parent_changes`)."""
-READER_EXIT_SECONDS = 5.0
-"""How long a reader whose input is closed is given to exit before it is ended and the request fails (ADR-29.2.2)."""
+READER_EXIT_SECONDS = 1.0
+"""How long a reader whose input is closed is given to exit (ADR-29.2.2): one that exits with a status other than 0
+within it fails the request; one still running then, having answered every question, is ended with every process it
+started and the request's answer stands."""
 INLINE_QUESTIONS_BYTES = 512
 """The most question bytes written on the asking thread: POSIX's least pipe buffer, which a pipe a reader has emptied
 always takes whole. More are written by a thread of their own while the answers are read, so no exchange blocks on a
@@ -1009,7 +1011,7 @@ class ReaderFailed(TesseraError):
     def __init__(self, found: str):
         super().__init__(Diagnostic(
             "E-GIT", "git cat-file", "a git cat-file --batch read failed",
-            "every question answered in protocol, then exit status 0 once its input is closed", found,
+            "every question answered in protocol, then exit status 0 within 1 s of its input being closed", found,
             "see why git cannot read the objects of this clone, then send the request again: git fsck"))
         self.found = found
         self.phase: str | None = None
@@ -1030,6 +1032,8 @@ class Scope:
         self.failure: ReaderFailed | None = None
         self.closed = False
         self._memory = Memory()
+        self.request = _REQUEST.get() or (parent.request if parent is not None else None)
+        """The request this scope serves (`requesting`), else its parent's, else None."""
 
     def memory(self) -> Memory:
         """Where the request this scope serves remembers its facts: the one `remembering` opened, when one is, so every
@@ -1133,6 +1137,30 @@ class remembering:
 
 _MEMORY: contextvars.ContextVar[Memory | None] = contextvars.ContextVar("tessr_git_memory", default=None)
 _SCOPE: contextvars.ContextVar[Scope | None] = contextvars.ContextVar("tessr_git_request", default=None)
+_REQUEST: contextvars.ContextVar[str | None] = contextvars.ContextVar("tessr_git_request_name", default=None)
+_LATE_READERS: list[Callable[[str], None]] = []
+
+
+def report_late_readers(write: Callable[[str], None]) -> None:
+    """Each reader ended late (ADR-29.2.2) told to `write`, one line naming it: the engine's log. A process that sets
+    none writes nothing of a reader ended late."""
+    _LATE_READERS[:] = [write]
+
+
+class requesting:
+    """A context within which every scope of this thread or task names the request it serves (`name`, such as `POST
+    /v1/check`), so a line about one of its readers says which request it served."""
+
+    def __init__(self, name: str | None):
+        self._name = name
+        self._token: contextvars.Token | None = None
+
+    def __enter__(self) -> None:
+        self._token = _REQUEST.set(self._name)
+
+    def __exit__(self, *_: object) -> None:
+        assert self._token is not None
+        _REQUEST.reset(self._token)
 _OVERLAY: contextvars.ContextVar[dict[str, str | None] | None] = contextvars.ContextVar("tessr_git_overlay",
                                                                                        default=None)
 """The refs a plan read from the remote without moving one (ADR-26.2.24.3), by full name, None for a ref the remote
@@ -1345,8 +1373,10 @@ class _Reader:
         return failure
 
     def end(self) -> None:
-        """Its input closed, then its exit awaited for `READER_EXIT_SECONDS`: a reader that has not exited by then is
-        ended with every process it started, and one that exits with a status other than 0 fails the request."""
+        """Its input closed, then its exit awaited for `READER_EXIT_SECONDS`: one that exits with a status other than 0
+        fails the request; one that has not exited by then, having answered every question in protocol (a reader that
+        did not has failed already), is ended and reaped with every process it started, records nothing, and is told
+        to the engine's log (`report_late_readers`)."""
         with self._lock:
             if self._ended or self._proc is None:
                 self._ended = True
@@ -1358,12 +1388,12 @@ class _Reader:
                 proc.stdin.close()
             except OSError:
                 pass
-            reason = None
+            reason, late = None, False
             try:
                 code = proc.wait(READER_EXIT_SECONDS)
             except subprocess.TimeoutExpired:
                 _end_tree(proc)
-                reason = f"git cat-file --batch had not exited {READER_EXIT_SECONDS:g} s after its input was closed"
+                late = True
             else:
                 if code != 0:
                     reason = f"git cat-file --batch exited with status {code} once its input was closed"
@@ -1371,6 +1401,11 @@ class _Reader:
             self._close_pipes()
             if reason is not None:
                 self._scope.record(ReaderFailed(f"{reason}; {said}"))
+            if late and _LATE_READERS:
+                served = f" serving {self._scope.request}" if self._scope.request is not None else ""
+                _LATE_READERS[0](f"git cat-file --batch{served} had not exited {READER_EXIT_SECONDS:g} s after its input "
+                             f"was closed, having answered every question: ended with its processes, and the "
+                             f"answer served; {said}")
 
     def _said(self) -> str:
         """git's standard error, quoted once and its file deleted: `git said: ` and its lines joined by ` | `. The
