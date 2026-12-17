@@ -947,6 +947,24 @@ def test_every_checkout_leaves_no_credential_and_the_default_branch_runs_the_rel
     assert "run: python3 ci/release_version.py" in workflow, workflow
 
 
+@pytest.mark.reads_repository
+def test_the_first_answer_measurement_runs_only_when_dispatched_and_reads_contents_alone():
+    """The workflow measuring the first answer on Windows and macOS (`measure-first-answer.yml`): only a dispatch
+    starts it, its token holds no permission but the job's `contents: read`, and it runs the instrument on both."""
+    import yaml
+
+    workflow = yaml.safe_load((REPO / ".github/workflows/measure-first-answer.yml").read_text("utf-8"))
+    triggers = workflow[True]
+    assert triggers == {"workflow_dispatch": None}, f"the measurement starts on more than a dispatch: {triggers}"
+    assert workflow["permissions"] == {}, workflow["permissions"]
+    jobs = workflow["jobs"]
+    assert [job["permissions"] for job in jobs.values()] == [{"contents": "read"}], jobs
+    measure = jobs["measure"]
+    assert measure["strategy"]["matrix"]["os"] == ["windows-2025", "macos-26"], measure["strategy"]
+    runs = [step["run"] for step in measure["steps"] if "run" in step]
+    assert any("python tools/measure/first_answer.py --runs 5" in run for run in runs), runs
+
+
 # -- The owner's approval validates (CONTRIBUTING.md): the review bell, the validator and the check `verdict` ----------
 
 VALIDATOR_WORKFLOWS = {name: REPO / f".github/workflows/{name}.yml" for name in ("review", "validator", "verdict")}
