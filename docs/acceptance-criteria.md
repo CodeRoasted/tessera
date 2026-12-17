@@ -14477,4 +14477,11 @@ clone is, with no Derived index and no engine.
   descriptors that pool's sizing counts; under one CPU it runs one process. A worker process refused at its start
   (the refusal injected) makes the request answer `E-ENGINE-EXHAUSTED`, exit 2, naming the OS error, as a refused git
   process does (AC-244), never `E-ENGINE-INTERNAL` and never a table scanned on the thread.
-- Windows and macOS are published as measured, with no budget (decided, not built).
+- **Windows and macOS, published as measured, with no budget** (amended on 2026-12-17).
+  `tools/measure/first_answer.py`, 5 runs on each runner, dispatched as the workflow `measure-first-answer` (run
+  50021087233, commit `b778a03`, the fixture at `feae07a`), Python 3.12.10. Medians, the first answer's range in
+  brackets:
+  - Windows (`windows-2025`, 4 CPUs, 4 scan workers): first answer 9.900 s (9.783 to 12.832 s), warm 0.816 s;
+    `initialize` 0.844 s, ledger fetch 1.467 s, cold scan 7.227 s, the rest 1.808 s.
+  - macOS (`macos-26`, arm64, 3 CPUs, 3 scan workers): first answer 7.240 s (7.132 to 10.120 s), warm 0.787 s;
+    `initialize` 0.667 s, ledger fetch 1.111 s, cold scan 5.460 s, the rest 1.083 s.
