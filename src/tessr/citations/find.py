@@ -654,7 +654,8 @@ def _holds(word: Word, raw: bytes, lowered: bytes, collapsed: Callable[[bool], b
 
 class _Run:
     """One pass of a query over its Registry's entries. `dry`: every pattern keeps everything and matches nothing,
-    and `work` sums, for each, the bytes it would read times its expanded size (the work budget)."""
+    and `work` sums, for each, the bytes it would read times its expanded size (the work budget). A dry run reads
+    no byte of a passage: a passage's size is its bounds' (AC-580), and words, no pattern, are not matched."""
 
     def __init__(self, query: Query, entries: list[Entry], dry: bool):
         self.query, self.entries, self.dry = query, entries, dry
@@ -791,7 +792,10 @@ class _Run:
         return {"<": value < wanted, "<=": value <= wanted, ">": value > wanted, ">=": value >= wanted}[operator]
 
     def worded(self, kept: Kept) -> Kept:
-        """Stage 4 by words: the passages that hold every word, or one under `--any`, and their row."""
+        """Stage 4 by words: the passages that hold every word, or one under `--any`, and their row; in a dry run,
+        every passage, none read."""
+        if self.dry:
+            return kept
         query = self.query
         per_word = {word.written: 0 for word in query.words}
         holding = 0
@@ -818,7 +822,12 @@ class _Run:
                                 + (" --any" if query.any else ""), found, any_word=holding, per_word=per_word)
 
     def patterned(self, kept: Kept) -> Kept:
-        """Stage 4 by one pattern: the passages one of whose lines matches."""
+        """Stage 4 by one pattern: the passages one of whose lines matches; in a dry run, every passage, its size
+        weighed from its bounds and none read."""
+        if self.dry:
+            self.work += self.query.regex.size * sum(passage.end - passage.start for entry, at in kept
+                                                     for passage in entry.parts[at].passages)
+            return kept
         found = [_Found(entry, at, passage, ()) for entry, at in kept for passage in entry.parts[at].passages
                  if self.matches(self.query.regex, _raw(entry, passage))]
         self.found = found
