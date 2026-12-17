@@ -10,9 +10,7 @@ of the history is recorded as a row table."""
 from __future__ import annotations
 
 import json
-import os
 import shutil
-import signal
 import threading
 import time
 from collections import Counter
@@ -137,9 +135,10 @@ def test_ac589_a_worker_killed_during_the_scan_fails_the_table_naming_what_was_s
     def killing(self, inputs, jobs, between=None):
         for path, result in scan(self, inputs, jobs, between):
             if not killed:
-                killed.extend(self._executor._processes)
-                for pid in killed:
-                    os.kill(pid, signal.SIGKILL)
+                workers = list(self._executor._processes.values())
+                killed.extend(worker.pid for worker in workers)
+                for worker in workers:
+                    worker.kill()
             yield path, result
 
     with monkeypatch.context() as patch:
