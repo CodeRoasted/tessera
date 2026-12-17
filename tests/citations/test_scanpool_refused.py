@@ -19,7 +19,7 @@ STARTS = [name for name in ("ForkServerProcess", "SpawnProcess") if hasattr(mult
 """The process classes a scan worker starts as: forkserver's on Linux, spawn's elsewhere."""
 
 
-def test_a_scan_worker_the_os_refuses_is_exhausted_and_no_file_is_scanned_on_the_thread(world, monkeypatch):
+def test_ac589_a_scan_worker_the_os_refuses_is_exhausted_and_no_file_is_scanned_on_the_thread(world, monkeypatch):
     repo = brief_repo(world, "refused")
     serve_in_thread(world, monkeypatch, repo)
     shutil.rmtree(repo / ".git/tessera" / INDEX_DIR, ignore_errors=True)

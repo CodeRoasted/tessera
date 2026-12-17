@@ -57,7 +57,7 @@ def briefed(door: Mcp) -> str:
     return json.dumps(door.data("brief", {"address": SUBJECT}), sort_keys=True)
 
 
-def test_the_admission_starts_the_cold_scan_beside_the_fetch_and_every_brief_reads_the_same_bytes(world):
+def test_ac589_the_admission_starts_the_cold_scan_beside_the_fetch_and_every_brief_reads_the_same_bytes(world):
     bare = remote(world)
 
     # The reference: a clone whose ledgers were fetched before its session, its index removed, scanned by the brief.

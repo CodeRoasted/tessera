@@ -101,7 +101,7 @@ def answers(repo: Path, workers: int) -> dict[str, object]:
     return {"table": table, "brief": brief, "check": check, "records": records(repo)}
 
 
-def test_the_table_brief_check_and_records_are_byte_identical_at_1_2_and_one_worker_per_cpu(world):
+def test_ac589_the_table_brief_check_and_records_are_byte_identical_at_1_2_and_one_worker_per_cpu(world):
     repo = fixture(world)
     counts = sorted({1, 2, cpus()})
     found = {workers: answers(repo, workers) for workers in counts}
@@ -123,7 +123,7 @@ def test_the_table_brief_check_and_records_are_byte_identical_at_1_2_and_one_wor
                             f"{differ[0]}:\n{first['records'][differ[0]][:1500]!r}\n{other[differ[0]][:1500]!r}")
 
 
-def test_a_worker_killed_during_the_scan_fails_the_table_naming_what_was_scanned_and_the_next_scans_the_rest(
+def test_ac589_a_worker_killed_during_the_scan_fails_the_table_naming_what_was_scanned_and_the_next_scans_the_rest(
         world, monkeypatch):
     repo = fixture(world)
     cold(repo)

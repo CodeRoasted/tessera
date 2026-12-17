@@ -82,7 +82,7 @@ def validated(world, copy: Path, cpus: set[int]) -> dict[str, object]:
 
 @linux
 @pytest.mark.slow
-def test_a_cold_validation_grants_and_writes_the_same_bytes_at_one_worker_and_at_one_per_cpu(world):
+def test_ac589_a_cold_validation_grants_and_writes_the_same_bytes_at_one_worker_and_at_one_per_cpu(world):
     remote, drafter = drafted(world)
     every = os.sched_getaffinity(0)
     assert len(every) >= 2, f"the comparison needs two CPUs at least, this machine gives {len(every)}"
