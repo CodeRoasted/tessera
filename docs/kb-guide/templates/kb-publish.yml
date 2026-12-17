@@ -1,6 +1,6 @@
 # Publish this repository's Tessera knowledge base: export one view at the commit pushed, sign it, and upload the
-# file and its signature to your team's storage. Copy it to .github/workflows/, then fill in the three places marked
-# "Fill in": the tessr release, the view, and the upload step.
+# file and its signature to your team's storage. Copy it to .github/workflows/, then fill in the four places marked
+# "Fill in": the branch, the tessr release, the view, and the upload step.
 #
 # The signing key is the secret TESSERA_KB_SIGNING_KEY: an Ed25519 private key with no passphrase, as
 # `ssh-keygen -t ed25519 -N "" -f kb-signing-key` writes it. Each deployment's trust.toml pins its public half.
@@ -8,6 +8,7 @@
 name: knowledge base
 on:
   push:
+    # Fill in: your repository's default branch, if it is not main.
     branches: [main]
   workflow_dispatch:
 permissions:

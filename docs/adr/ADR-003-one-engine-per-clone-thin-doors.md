@@ -260,7 +260,8 @@ working tree), and each read must answer the same question the same way whicheve
   doubled would still read as measured. One scale row is a gate, because it misses today for one reason a fix
   removes: the staged row at 1 000 documents (2.2 s, AC-195). The cold rows (index deleted: the worktree row I and
   the full check C) get no budget: they grow with the tracked text the Citation scan reads and parses, and with the
-  one record written per scanned file, not with the history's depth. Git's blame runs only on the cited lines a
+  one record written per scanned file, not with the history's depth. One cold read has a budget, the first answer
+  in a fresh clone (below). Git's blame runs only on the cited lines a
   check attributes, bounded below by the identity baseline (ADR-6.2), so it grows with the history written since
   adoption, not with the history before it. Having no budget, a cold row fires none of the evidence thresholds
   above, whatever share of it the scan takes.
@@ -269,6 +270,105 @@ working tree), and each read must answer the same question the same way whicheve
   warm graph's key, whose listing of the working tree (ADR-25.2.10) walks every tracked file and directory, and no
   input leaves that key to save time. A budget at scale would need the key told of changes instead of reading them,
   which the withdrawal of the watcher (ADR-15) leaves undecided.
+- **The first answer in a fresh clone** (*amended* on 2026-12-16; decided, not built; AC-589). Every cloud
+  session starts in a fresh clone, so its first question pays the cold build. On a repository of Tessera's size, on
+  8 CPUs, the MCP door's first `brief` answers within 4 s of the door's start and the same `brief` warm within 1 s,
+  byte for byte the answer one worker gives.
+  - **The cold build starts with the session.** In a clone that never fetched its ledgers, the door's first admission
+    (and the session hook's `POST /v1/session`) starts, beside the ledger fetch (ADR-22.2.5), the cold Citation scan
+    of the working tree and every other record the first read derives without reading a Ledger, and waits for none
+    of them. A read that needs one joins its derivation in flight; it never starts a second one.
+  - **The scan runs in a pool of processes.** A file's scan record is a pure function of its bytes and of the
+    configuration's scan inputs, its key in the Derived index (prefixes, slugs, the object's id). The engine scans
+    the files no record holds in a pool of worker processes, as many as the attribution pool has workers, w (section
+    3.8), which is never 0 and costs each worker a descriptor within the 8 that w's formula already counts, started
+    by forkserver on Linux and by spawn on macOS and Windows, never by fork of the threaded engine. The engine
+    alone writes the records and assembles the table in the order the table defines, so the bytes do not depend on
+    which worker scanned which file or in what order they finished. Each record received counts as the judgement's
+    progress (ADR-3.4, a judgement that derives records is progress too). A file whose parsed reading the request
+    already holds, an editor's buffer, stays on the request's thread. At w = 1 the pool still runs one process, so
+    one worker is a pool, as the criterion's comparison needs. A worker the OS refuses to start is answered
+    `E-ENGINE-EXHAUSTED`, as a refused git process is (AC-244), never scanned on the thread instead: a path taken
+    only when the machine is short would be tested by nothing.
+  - **A lost worker fails the request.** A worker that dies fails the request `E-ENGINE-INTERNAL`, which says which
+    files were scanned; the request never answers from a table missing a file. The records already written stand,
+    and the next request scans the rest.
+  - **A cold validation uses the same pool, and the answer bound stays fixed.** Every cold judgement scans through
+    the pool, so the validation of drafts in a fresh clone, which reads every file of each view it judges, divides
+    its scan the same way; starting with the session does not apply to it, since no session precedes it. The answer
+    bound keeps its value and formula (section 3.4). Since a judgement that derives records sends interim answers,
+    the bound is a ceiling on a judgement's longest silence, not on its length, so a validation that grows with its
+    history needs no larger bound. A bound scaled by the history's size would turn work into seconds by a constant,
+    the defect section 3.4 removes; a stretch that derives nothing and outlasts the bound is the defect to fix, by
+    deriving a record or by shortening the stretch.
+  - **Why.** Measured on 2026-12-16 on the 8-CPU machine of the scale rows (one exploratory run each, under load), the
+    door's first answer in a fresh clone of the public repository at `feae07a` took 8.68 s: `initialize` 0.36 s, the
+    ledger fetch 1.45 s, then the `brief` 6.84 s. Of the `brief`, 5.71 s was the cold citation table: 4.09 s of
+    scanning 817 files one after another on the request's thread, bound by the CPU, and about 1.6 s of git object
+    reads and record writes. Threads would not help, since the interpreter's lock serialises the scan. Python stays
+    the language (above): a pool divides the work, and no file is scanned in a faster language.
+  - **Not chosen.** Starting the scan with the session alone: it hides at most the fetch's 1.45 s, and leaves the
+    answer near 7 s. Optimising the parser first: a gain nobody has measured, on code whose every byte is an
+    answer; it stays open to a measured change that keeps the bytes. A Derived index shared across clones, keyed
+    by content: the records are already keyed by content, but a cloud session starts on a machine that holds no
+    such cache, so it would not reach the case this budget is for; fetched from the remote, it would be computed
+    records nobody reviews, trusted to answer, and a key that holds the build digest misses on every new build.
+  - **What breaks if this is wrong.** The pool's start costs time and memory on every cold scan: on a machine with
+    few CPUs, or on Windows, where spawn re-imports the package in each worker, it may cost more than it saves, and
+    those platforms are measured, not held to the budget. A defect that makes a record depend on its worker breaks
+    the determinism every answer rests on; the criterion compares the bytes at 1, 2 and one worker per CPU. The
+    fetch and the rest of the `brief` stay on the path: `initialize`, the fetch and the part of the `brief` that
+    reads the Ledgers take about 3 s whatever the scan costs, so a budget of 3 s would have had no margin, and 4 s
+    is the figure the evidence gives. A prototype of the pool and the early start, measured quiet on 2026-12-16 (5
+    fresh clones at `feae07a`, 8 CPUs), answered first in 3.78 s at the median (3.41 to 3.82 s) against 7.73 s on
+    main, and warm in 0.38 s: `initialize` 0.30 s, the fetch about 1.55 s, and a remainder of about 1.1 to 1.2 s that
+    waits for the Ledgers, mostly the name matcher's compile (about 0.63 s), the name scan (about 0.31 s, 148
+    files) and the link edges (about 0.26 s).
+  - **The name matcher may start before the fetch ends** (decided, not built; a later slice, not a condition of
+    the 4 s). The matcher's compile and the name scan read the declared names, which the working tree's rows give,
+    and the Ledger only binds them. In a clone that never fetched, they may run beside the fetch on the names the
+    working tree declares, keyed in the Derived index by the digest of that name set, as every record is keyed by
+    what it was derived from. Once the Ledgers arrive, the read computes the name set it answers from; it reuses the
+    matcher and the name records when that set's digest equals the early one, and derives them again when it
+    differs. No answer is given before the fetch ends (ADR-22.2.5 stands), and no answer reads a record keyed by a
+    name set other than its own, so an early guess that proves wrong costs time, never a byte. **What breaks if
+    this is wrong:** where the Ledgers bind a set the tree does not declare as is (a name released, or one still
+    pending), the early work is thrown away and the first answer pays it in full, as now.
+  - **A file Registry's history is folded as keys** (*amended* on 2026-12-17; decided, not built). A row the Ledger
+    records and the judged file lacks is `unbound`, or `removed`, when the file once held its key on the judged
+    tree's first-parent history, and `pending` when it never did. That is read from the `row-history` record, the
+    fold of every key each version of the file held. The fold now derives each version's keys alone, and so does
+    every other walk of the file's versions that reads only its rows' keys and numbers (the `row-removals` record,
+    and the fold of the rows a Ledger's convergence reads):
+    - **One key function.** A version's keys, each with the number its row states, are those its full row table
+      would hold. They are read by the same reading of the file (its top-level headings, or its tables' key cells)
+      and keyed by the same function, which `read_rows` also builds its rows from. The rest of the table is not built
+      for a version such a walk alone reads: titles, spans, fields, errors and duplicates. A heading's key is a pure function of its content lines and of
+      the Row form, prefixes and slugs it is read under, so the fold computes it once per distinct heading. The fold
+      reads no Ledger, so it starts at admission beside the fetch, in the pool. A worker returns a version's keys,
+      never its table.
+    - **What the Derived index records.** The `row-history` and `row-removals` records are unchanged in key and
+      value. No such walk writes a `rows` record for a version it reads. The `rows` kind still records the full table of every version
+      an answer reads as a table: the judged file, the staged file, and the versions a row Citation's identity or a
+      relink reads (ADR-6). Each of those derives its table, keyed by its content, when it first reads it, where a
+      walk used to have derived it already. No record kind is added: the `row-history` records the fold keeps at the
+      newest commit that changed the file, and at the tip, already spare a later fold the walk.
+    - **Why.** The build measured 4.239 s at the median (4.124 to 4.431 s) against the 4 s of AC-589 (fresh clones at
+      `feae07a`, 8 CPUs, 2026-12-17). A trace put 3.1 to 3.5 s of the `brief` in the fold. It built the full row table
+      of each of about 160 versions of the criteria file, and wrote each as a record, to read only its keys.
+    - **Not chosen.** A key scanner of its own, matching heading lines by pattern: a second grammar of one file,
+      wrong on a heading in a fence or a setext heading, and it decides an Entry's state. Stopping the fold once
+      every absent key is found: a key never held still walks the whole history, and the record would hold a partial
+      fold that differs with the question asked. Classifying the absent rows only when an answer reads one: the
+      judgement classifies every Entry of a Registry at once, and changing that for every request to spare a cold one
+      moves the risk into the graph.
+    - **What breaks if this is wrong.** Two copies of the key function, rather than one shared, could give an Entry
+      one state on a cold read and another on a warm one. The criterion compares the walks' keys and numbers with the
+      full tables' on every version. If the cost is the reading of the headings, not the table and its record, the
+      median stays above 4 s. The build measures the gain before it lands, and the budget does not move without a
+      ruling. A reader of a historical version's table pays its derivation where a walk used to pay it, but only for
+      the versions it reads. One walk left on full tables would build every version's table anyway, and the gain
+      would be lost.
 
 ## 3. Why
 
@@ -888,3 +988,4 @@ client's build, its own and the package's. `shutdown` is served as before.
 - AC-565 — A field the endpoint does not declare is refused, null is an optional field left out, and an integer is neither a boolean nor a fraction
 - AC-566 — Each endpoint's request line in the engine protocol's chapter agrees with its declared body fields, both ways
 - AC-587 — A judgement that derives records tells its client, and one that derives none is lost at the bound
+- AC-589 — The MCP door's first answer in a fresh clone of a repository of Tessera's size arrives within 4 s on 8 CPUs, and the same answer warm within 1 s, byte for byte whatever the parallelism
