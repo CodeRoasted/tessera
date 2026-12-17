@@ -816,8 +816,8 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     no clone, and a line that named one would send the user to look for it.
   - **What breaks if this is wrong.** A former prefix or a padding read as unknown tells an agent that an Address it
     remembers correctly does not exist. A near item for an Address the file does not hold would make two "not here"
-    answers differ by their argument. A hook that asks for `worktree` prints nothing in the one environment of
-    AC-576 that runs the plugin.
+    answers differ by their argument. A hook that asks for `worktree` prints nothing to an agent whose plugin runs
+    over a knowledge folder, as an agent the Deploy template starts may.
 - **`find` over an import is the engine's** (ADR-36.2.10), over the roots and fields the file shows, under the one work
   budget ADR-36 states for both sources.
   *Amended* (decided on 2026-12-14; built on 2026-12-14, AC-506): **what `find` answers of what the file does not
