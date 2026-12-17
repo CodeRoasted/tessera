@@ -5,9 +5,11 @@ job's and the step's `env`, with `GITHUB_PATH` read between steps.
 It knows the two actions the templates use and nothing else. `actions/checkout` is what that action does: `git init`,
 `origin` added, a fetch of every branch at the depth `fetch-depth` names (1 when it names none), the default branch
 checked out, and no `refs/remotes/origin/HEAD`. `actions/setup-python` puts this interpreter's base first on `PATH`,
-as `python` and `python3`. The one expression it evaluates is `${{ secrets.<NAME> }}`, from the secrets it is given,
-and the one condition `always()`: any other `uses:`, expression or `if:` fails the test, naming it, so a template
-cannot hold a step this runner would run otherwise than a hosted runner does."""
+as `python` and `python3`. The expressions it evaluates are `${{ secrets.<NAME> }}`, from the secrets of the job's
+environment it is given, and `${{ github.token }}`, a stand-in token; the one step condition is `always()`, and the
+one job condition `DEFAULT_BRANCH`, which holds, since the run is a push to the default branch: any other `uses:`,
+expression or `if:` fails the test, naming it, so a template cannot hold a step this runner would run otherwise than a
+hosted runner does."""
 
 from __future__ import annotations
 
@@ -26,6 +28,12 @@ CHECKOUT = re.compile(r"actions/checkout@[0-9a-f]{40}")
 SETUP_PYTHON = re.compile(r"actions/setup-python@[0-9a-f]{40}")
 SECRET = re.compile(r"\$\{\{\s*secrets\.([A-Za-z_][A-Za-z0-9_]*)\s*\}\}")
 EXPRESSION = re.compile(r"\$\{\{.*?\}\}")
+JOB_TOKEN = re.compile(r"\$\{\{\s*github\.token\s*\}\}")
+STAND_IN_TOKEN = "stand-in-job-token"
+"""What `${{ github.token }}` evaluates to: the checkout's remote is a local path, which no `http.<url>` setting
+reaches."""
+DEFAULT_BRANCH = "github.ref == format('refs/heads/{0}', github.event.repository.default_branch)"
+"""The one job condition this runner evaluates, and it holds: what it runs is a push to the default branch."""
 
 
 @dataclass(frozen=True)
@@ -84,6 +92,7 @@ def _named(step: dict[str, Any]) -> str:
 def _expanded(value: Any, secrets: dict[str, str], where: str) -> str:
     text = str(value)
     text = SECRET.sub(lambda found: secrets[found.group(1)], text)
+    text = JOB_TOKEN.sub(STAND_IN_TOKEN, text)
     left = EXPRESSION.search(text)
     assert left is None, f"{where}: this runner evaluates no expression {left.group(0)}"
     return text
@@ -92,8 +101,11 @@ def _expanded(value: Any, secrets: dict[str, str], where: str) -> str:
 def run(workflow: dict[str, Any], job: str, remote: Path, root: Path, secrets: dict[str, str],
         env: dict[str, str], depth: int | None = None) -> Job:
     """Job `job` of `workflow` run against the repository `remote`, in fresh directories under `root`: `env` the
-    machine's environment (PATH, HOME and what the package index needs), `secrets` the repository's secrets; `depth`,
-    when given, the checkout's fetch depth in place of the step's own, as a shallow checkout would leave."""
+    machine's environment (PATH, HOME and what the package index needs), `secrets` the secrets of the environment the
+    job enters; `depth`, when given, the checkout's fetch depth in place of the step's own, as a shallow checkout would
+    leave."""
+    condition = workflow["jobs"][job].get("if")
+    assert condition in (None, DEFAULT_BRANCH), f"job {job}: this runner evaluates no condition {condition!r}"
     workspace, temp = root / "workspace", root / "runner-temp"
     workspace.mkdir(parents=True)
     temp.mkdir()
