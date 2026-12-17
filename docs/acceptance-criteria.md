@@ -6985,11 +6985,18 @@ of AC-306's first item, and `tessr mint adr "x"`, sent from the CLI door:
 - the relay answers one question with a header that is neither `<id> <type> <size>`, `<question> missing` nor
   `<question> ambiguous`: the same, `found` naming that header;
 - the relay answers every question, then exits 1 once its input is closed: the same;
-- the relay answers every question, then does not exit once its input is closed: the request answers `E-GIT`, and
-  when it does, neither the relay nor any process it started is running;
+- (amended on 2026-12-17; decided, not built) the relay answers every question, then does not exit once its input is
+  closed: the request answers exactly what it answers with the real git, its exit code that answer's, received no
+  more than 3 s after the relay's input is closed. When the answer is received, neither the relay nor any process it started is running, and
+  the engine log holds one line naming `git cat-file --batch`, the request's method and path, and the 1 s it waited.
+  The same relay on every request of a 2-minute run adds at most one such line in any 60 s, each after the first
+  counting the readers ended since the one before;
+- (decided, not built) the relay answers every question, then exits 1 two seconds after its input is closed: the
+  request answers exactly what it answers with the real git;
 - for `tessr mint adr "x"`, `found` names the phase, while or after the side effect ran, and `next:` is to read the
   state before sending it again; after a failure in the phase after, `tessr status` shows the grant the mint made;
-- no case answers exit 0 or 1, and after each case the same request with the real git answers exactly what it
+- no case answers exit 0 or 1, except the two of a relay that answered every question and then exited late (amended
+  on 2026-12-17; decided, not built), and after each case the same request with the real git answers exactly what it
   answers on a freshly started engine.
 
 That every other k fails its request the same way is the reader's own: in one request of two exchanges, of three
