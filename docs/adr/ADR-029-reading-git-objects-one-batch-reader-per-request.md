@@ -67,8 +67,44 @@ A full `check`'s ancestry questions are asked for the commits after the identity
   - ends before an answer is complete;
   - answers out of protocol: a header other than `<id> <type> <size>`, `<question> missing` or `<question> ambiguous`,
     or bytes not followed by a line feed;
-  - exits with a status other than 0 once its input is closed;
-  - has not exited 5 s after its input was closed.
+  - exits with a status other than 0 within 1 s of its input being closed.
+
+  *Amended* on 2026-12-17 (decided, not built): a reader that has not exited 5 s after its input was closed no longer
+  fails.
+- **A reader that answered every question and exits late is ended, and the request's answer stands** (*amended* on
+  2026-12-17; decided, not built). Once its input is closed, the reader's exit is awaited for 1 s. A reader still
+  running then is ended with every process it started, as a failing reader is, and reaped before the request
+  answers. Nothing is recorded in the request's scope, so its answer and its writes are those of a reader that exited
+  0. A status the reader would have exited with after that second is never read.
+  - **What is logged.** In the engine, one line in the engine log names `git cat-file --batch`, the request's method
+    and path, the 1 s it waited and git's standard error, or that it wrote none. A second such line is written no
+    sooner than 60 s after the one before it and counts the readers ended since, so a git that is late every time adds
+    at most one line a minute. The answer carries no notice, since nothing in it is less true. A reader in a process
+    with no engine log is ended the same way, and nothing is written.
+  - **Nothing outlives the request.** The reader is ended and reaped inside the request, so no git process of a
+    request is running when its answer reaches the client (AC-306), and there is no reaper and no process left
+    behind. The engine's process budget (AC-244) is unchanged: a late reader holds its processes for at most 1 s
+    longer than one that exits at once, two on Windows behind Git for Windows' launcher (section 4.1), and always
+    inside the request that started it. A start refused because the budget is spent still answers
+    `E-ENGINE-EXHAUSTED`.
+  - **Why.** The answer is the exchange's, checked question by question: every header in protocol, every object's
+    bytes counted and followed by a line feed. A late exit adds no doubt about bytes already read and checked, and
+    the request's writes, made from those bytes before the reader is closed, already outlive it whatever its exit. On
+    a hosted Windows runner, a reader that had answered every question had not exited 5 s after its input was closed,
+    and the `adopt` it served answered `E-GIT` after its effect had happened (2026-12-16). Its standard error was
+    empty. On a Linux desk the same close took a median of 1.5 ms and at most 68 ms under load. 1 s is more than ten
+    times that maximum, and it bounds what a stall costs a user.
+  - **Not chosen.** A background reaper that answers at once and ends the reader later. A reader outside the engine
+    has no later: its process may exit first and leave the reader orphaned. In the engine, the process would outlive
+    its request, so AC-306's "every git process has exited when the answer reaches the client" would no longer hold.
+    The budget would also charge its process to no request, so a later request could be refused `E-ENGINE-EXHAUSTED`
+    by a reader nothing owns. All of that to save at most 1 s, on the rare request that meets a stall. Keeping 5 s and
+    serving the answer was not chosen either: the stall costs the user 5 s for the same outcome.
+  - **What breaks if this is wrong.** A git that exits non-zero later than 1 s after its input closes, having
+    answered every question in protocol, is served as if it exited 0. The only signal lost is a status that comes
+    after a complete, checked exchange, and its bytes were already trusted by the request's writes. If the stall
+    means git is about to fail on every read, the next request's exchange meets it as an answer cut short or out of
+    protocol, and fails `E-GIT` as before.
 - **That answer replaces the request's**, whatever the request's code did with the failure. A request during which
   a reader failed answers that failure, never a verdict, a brief, a status or a partial answer. Every later read of
   the same request fails the same way, and no reader is started again in that request.
