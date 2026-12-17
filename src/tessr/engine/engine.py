@@ -874,24 +874,26 @@ def _session_queued(engine: Engine) -> str | None:
     remote, queue = engine.service.session_asked()
     if queue:
         engine.enqueue(lambda: _session_fetch(engine, remote), Progress("session fetch"))
-        engine.beside(_cold_scan)
+        engine.beside(lambda started: _cold(started, "cold scan", started.service.cold_scan))
+        engine.beside(lambda started: _cold(started, "cold row tables", started.service.cold_rows))
     return remote
 
 
-def _cold_scan(engine: Engine) -> None:
-    """The session's cold scan beside its fetch (`Service.cold_scan`, ADR-3.2), on a thread of its own, whose answer no
-    request reads: a refusal, or the OS refusing a resource (AC-244), is written to the engine's log as one line, and
-    the read that needs the records scans them itself and gives its own answer."""
+def _cold(engine: Engine, name: str, derive: Callable[[], None]) -> None:
+    """One of the session's cold derivations beside its fetch (`Service.cold_scan`, `Service.cold_rows`, ADR-3.2), on
+    a thread of its own, whose answer no request reads: a refusal, or the OS refusing a resource (AC-244), is written
+    to the engine's log as one line, and the read that needs the records derives them itself and gives its own
+    answer."""
     try:
-        gitio.serve(engine.service.cold_scan)
+        gitio.serve(derive)
     except TesseraError as exc:
         line = " ".join(part.strip() for part in exc.diagnostics[0].render().splitlines())
-        print(f"tessr engine {os.getpid()}: the session's cold scan: {line}", file=sys.stderr, flush=True)
+        print(f"tessr engine {os.getpid()}: the session's {name}: {line}", file=sys.stderr, flush=True)
     except Exception as exc:
         found = limits.refusal(exc)
         if found is None:
             raise
-        print(f"tessr engine {os.getpid()}: the session's cold scan: out of {found.resource} ({found.name})",
+        print(f"tessr engine {os.getpid()}: the session's {name}: out of {found.resource} ({found.name})",
               file=sys.stderr, flush=True)
 
 

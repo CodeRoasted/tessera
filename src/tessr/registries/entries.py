@@ -697,11 +697,17 @@ def keys_seen(git: Git, registry: Registry, tip: str, index: DerivedIndex) -> li
     held = index.row_history(tip, registry.path, registry, cut)
     if held is not None:
         return list(held)
-    out = git.check("--no-replace-objects", "log", "--first-parent", "--diff-merges=first-parent", "--root", "--raw",
-                    "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", tip, "--", registry.path).stdout
-    found = keys_folded(git, registry, changes_by_commit(out, registry.path), cut, index)
+    found = keys_folded(git, registry, file_versions(git, registry, tip), cut, index)
     index.save_row_history(tip, registry.path, registry, cut, found)
     return found
+
+
+def file_versions(git: Git, registry: Registry, tip: str) -> list[tuple[str, str | None]]:
+    """The commits of `tip`'s first-parent history that changed the registry's file, newest first, each with the blob
+    it left there (`changes_by_commit`): the versions `keys_seen` folds."""
+    out = git.check("--no-replace-objects", "log", "--first-parent", "--diff-merges=first-parent", "--root", "--raw",
+                    "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", tip, "--", registry.path).stdout
+    return changes_by_commit(out, registry.path)
 
 
 def keys_folded(git: Git, registry: Registry, changes: list[tuple[str, str | None]], cut: str,

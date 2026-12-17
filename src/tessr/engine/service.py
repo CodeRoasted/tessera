@@ -72,9 +72,10 @@ from ..registries.allocator import (Allocator, ConvergenceRefusal, Fetched, Firs
                                     Wanting, nobody_told)
 from ..registries.allocator import advance as allocator_advance, advances as allocator_advances
 from ..registries.entries import (BOUND, FOLLOWED, OTHER_KIND, RELINKED, SHALLOW, UNBOUND, EntryState, Judgement,
-                                  final_removals, judge, relink_path, removing_commit, shallow_error, stated_numbers)
+                                  file_versions, final_removals, judge, keys_seen, relink_path, removing_commit,
+                                  shallow_error, stated_numbers)
 from ..registries.history import first_parent_of
-from ..registries.index import DerivedIndex
+from ..registries.index import IN_FLIGHT, DerivedIndex, nodes_key
 from ..foundation.settings import DEFAULT_RETRY_SECONDS, RECORD_CACHE_BYTES
 from ..registries.trees import (DEFAULT, MODIFIED, STAGED, WORKTREE, CommitTree, IndexTree, Tree, WorktreeTree,
                                 head_commit, open_tree)
@@ -3935,13 +3936,77 @@ class Service:
         return checking.fetched(state, allocator.local_view(allocator.view_refs()))
 
     def cold_scan(self) -> None:
-        """The cold Citation scan of the working tree at HEAD, its records written to the Derived index, the table
-        itself dropped: what the session's start runs beside its fetch in a clone that never fetched its ledgers
-        (ADR-3.2). It reads no Ledger, so it judges no entry; a read that needs a record it is scanning waits for
-        it (`scanpool.IN_FLIGHT`)."""
+        """The cold Citation scan of the working tree at HEAD, made beside the session's fetch in a clone that never
+        fetched its ledgers (ADR-3.2), each file scanned in the scan pool and its records written here, the answer
+        dropped; then, once the fetch has ended, the address table of every entry the working tree holds. A read that
+        needs a record being made waits for it (`index.IN_FLIGHT`)."""
         state = self.desired()
-        citation_table(self.git, WorktreeTree(self.git, "worktree", head_commit(self.git)), state, self.index, {},
-                       list(state.former_prefixes()))
+        tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
+        citation_table(self.git, tree, state, self.index, {}, list(state.former_prefixes()))
+        self.session_wait()
+        state = self.desired()
+        self._cold_nodes(briefing.Graph(self.git, self.index, state, tree, self._view(state)))
+
+    def cold_rows(self) -> None:
+        """The row table of every version of each file registry's file on HEAD's first-parent history, which reads no
+        Ledger, made beside the session's fetch and its cold scan (ADR-3.2), each derived in the scan pool and written
+        here: the keys that history held, which judging the registry reads (`keys_seen`)."""
+        commit = head_commit(self.git)
+        if commit is None:
+            return
+        for registry in self.desired().registries.values():
+            if registry.is_file and registry.rows is not None:
+                self._cold_rows(registry, commit)
+
+    def _cold_rows(self, registry: Registry, tip: str) -> None:
+        """The row table of every version of `registry`'s file on `tip`'s first-parent history no record holds,
+        derived in the scan pool, then the keys that history held (`keys_seen`), which reads them."""
+        blobs = sorted({blob for _, blob in file_versions(self.git, registry, tip) if blob is not None})
+        read = self.git.read_objects(blobs) if blobs else {}
+        versions = [(blob, read[blob][1]) for blob in blobs if read.get(blob)]
+        keys = [self.index.rows_key(data, registry) for _, data in versions]
+        jobs = [(str(at), versions[at][1]) for at, key in enumerate(keys) if self.index.get("rows", key) is None]
+        positions, _ = IN_FLIGHT.claim("rows", [keys[int(name)] for name, _ in jobs])
+        pending = {name: keys[int(name)] for name, _ in (jobs[at] for at in positions)}
+        try:
+            inputs = (registry.rows, registry.prefix, list(registry.peers), registry.slugs, registry.former)
+            for name, value in scanpool.POOL.derive(scanpool._rows_chunk, inputs,
+                                                     [job for job in jobs if job[0] in pending]):
+                self.index.put_rows(pending[name], value)
+                IN_FLIGHT.release("rows", [pending.pop(name)])
+        finally:
+            IN_FLIGHT.release("rows", list(pending.values()))
+        keys_seen(self.git, registry, tip, self.index)
+
+    def _cold_nodes(self, graph: briefing.Graph) -> None:
+        """The address table of every entry of `graph`'s tree no record holds, derived in the scan pool: each entry's
+        document, or a file registry's row, as the brief reads it (`Graph.spans`)."""
+        jobs: list[tuple[str, tuple[bytes, str, Any, str, bool]]] = []
+        keys: list[dict[str, Any]] = []
+        for judgement in graph.judgements.values():
+            registry = judgement.registry
+            for entry in judgement.entries.values():
+                data = graph.document(registry, entry.path) if entry.path is not None else None
+                if data is None:
+                    continue
+                row = False
+                if entry.key is not None:
+                    found = self.index.rows(data, registry).find(entry.key)
+                    if found is None or found.kind == "table":
+                        continue
+                    data, row = data[found.start:found.end], True
+                key = nodes_key(data, entry.entry_id, registry.form, registry.slugs, row)
+                if self.index.get("nodes", key) is None and key not in keys:
+                    jobs.append((str(len(keys)), (data, entry.entry_id, registry.form, registry.slugs, row)))
+                    keys.append(key)
+        positions, _ = IN_FLIGHT.claim("nodes", keys)
+        pending = {jobs[at][0]: keys[at] for at in positions}
+        try:
+            for name, value in scanpool.POOL.derive(scanpool._nodes_chunk, None, [jobs[at] for at in positions]):
+                self.index.put("nodes", pending[name], value)
+                IN_FLIGHT.release("nodes", [pending.pop(name)])
+        finally:
+            IN_FLIGHT.release("nodes", list(pending.values()))
 
     def session_wait(self) -> None:
         """An MCP read's wait for the session's fetch queued or running (ADR-22.2.5): until it ends, and no later than

@@ -3,7 +3,8 @@ records. On a fixture of 200 Markdown files citing by Address and by name, the t
 every `citations` and `scope` record the scan writes, are byte-identical with the pool at 1 worker, at 2 and at one per
 CPU. A worker killed during the scan fails the table `E-ENGINE-INTERNAL`, naming the files whose records were written,
 never a table missing a file, and the next table scans the rest. Two tables built at once over a cold index scan each
-file once: the second joins the first's scan in flight."""
+file once: the second joins the first's scan in flight. The session's cold row tables and address tables, derived in
+the pool, are byte-identical to the records a brief derives on its own thread, at every pool size."""
 
 from __future__ import annotations
 
@@ -17,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from support.brief import brief_repo
+from support.brief import brief_repo, keyed_repo
 from tessr.citations import scanpool
 from tessr.citations.identity import cpus
 from tessr.foundation import gitio
@@ -193,3 +194,61 @@ def test_two_tables_built_at_once_over_a_cold_index_scan_each_file_once(world, m
     twice = {json.loads(key)["object"]: count for key, count in writes.items() if count > 1}
     assert not twice, f"{len(twice)} files were scanned more than once by two tables built at once: {twice}"
     assert len(writes) >= FILES, len(writes)
+
+
+VERSIONS = 6
+COLD = ("rows", "row-history", "nodes")
+
+
+def kinds(repo: Path, names: tuple[str, ...]) -> dict[str, bytes]:
+    """Every record file of the index of the kinds `names`, by kind and file name."""
+    return {f"{kind}/{path.name}": path.read_bytes() for kind in names
+            for path in sorted((repo / ".git/tessera" / INDEX_DIR).glob(f"*/{kind}/*.json"))}
+
+
+def versioned(world) -> Path:
+    """The keyed brief fixture (`LEX` the text-keyed file registry `docs/lexicon.md`) with `VERSIONS` more versions of
+    the registry's file committed, each its own bytes, the last without the row of LEX-2: an entry whose row is absent,
+    so judging the registry folds the file's whole history (`keys_seen`)."""
+    repo = keyed_repo(world, "versioned")
+    lexicon = repo / "docs/lexicon.md"
+    for version in range(VERSIONS):
+        data = lexicon.read_bytes() + f"\nVersion {version} of the lexicon.\n".encode("utf-8")
+        if version == VERSIONS - 1:
+            data = data.replace(b"| Allocator | Hands out numbers through the ledger. |\n", b"")
+        lexicon.write_bytes(data)
+        world.commit_all(repo, f"the lexicon's version {version}")
+    return repo
+
+
+def test_the_cold_row_and_address_tables_are_the_records_a_brief_derives_at_1_2_and_one_worker_per_cpu(world):
+    """The session's cold derivations (`Service.cold_rows`, `Service.cold_scan`) write each `rows`, `row-history` and
+    `nodes` record byte-identical to the one a brief derives on its own thread, at every pool size; every version of
+    the registry's file has its row table; and a brief after them derives none of those records again."""
+    repo = versioned(world)
+    cold(repo)
+    service = service_at(repo, 1)
+    reference_brief = canonical_json(gitio.serve(lambda: service.brief("LEX-3", "HEAD")))
+    reference = kinds(repo, COLD)
+    rows = sum(name.startswith("rows/") for name in reference)
+    assert rows >= VERSIONS + 1, f"the reference brief wrote {rows} rows records: {sorted(reference)}"
+    for workers in sorted({1, 2, cpus()}):
+        cold(repo)
+        service = service_at(repo, workers)
+        gitio.serve(service.cold_rows)
+        made = kinds(repo, COLD)
+        missing = sorted(name for name in reference if name.startswith(("rows/", "row-history/")) and name not in made)
+        assert not missing, f"with {workers} workers the cold row tables left {missing} to the brief: {sorted(made)}"
+        gitio.serve(service.cold_scan)
+        made = kinds(repo, COLD)
+        assert any(name.startswith("nodes/") for name in made), f"{workers} workers wrote no address table: {made}"
+        differ = [name for name in made if name in reference and made[name] != reference[name]]
+        assert not differ, (f"with {workers} workers {len(differ)} records differ from the brief's own, the first "
+                            f"{differ[0]}:\n{reference[differ[0]][:1500]!r}\n{made[differ[0]][:1500]!r}")
+        brief = canonical_json(gitio.serve(lambda: service.brief("LEX-3", "HEAD")))
+        assert brief == reference_brief, (f"the brief after the cold derivations with {workers} workers differs:\n"
+                                          f"{reference_brief[:3000]}\n{brief[:3000]}")
+        after = kinds(repo, COLD)
+        again = sorted(set(after) - set(made))
+        assert not [name for name in again if not name.startswith("row-history/")], (
+            f"the brief after the cold derivations with {workers} workers derived {again} again")

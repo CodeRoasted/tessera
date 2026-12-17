@@ -98,13 +98,24 @@ def _scan_chunk(inputs: Inputs, chunk: list[Job]) -> list[Result]:
     return [_scan_record(path, data, pattern, padded, slugs) for path, data in chunk]
 
 
-def _ready() -> None:
-    """In a worker: nothing, once the scan's module is imported; what `ScanPool.start` sends each worker."""
-    from . import citations  # noqa: F401
+def _rows_chunk(inputs: tuple[Any, str, list[str], str, Any], chunk: list[tuple[str, bytes]]) -> list[dict[str, Any]]:
+    """In a worker: each version's `rows` record, in the order of `chunk` (`index.rows_value`)."""
+    from ..registries.index import rows_value
+
+    rows, prefix, peers, slugs, former = inputs
+    return [rows_value(data, rows, prefix, peers, slugs, former) for _, data in chunk]
+
+
+def _nodes_chunk(inputs: None, chunk: list[tuple[str, tuple[bytes, str, Any, str, bool]]]) -> list[dict[str, Any]]:
+    """In a worker: each document's or row's `nodes` record, its address table, in the order of `chunk`
+    (`index.address_value`)."""
+    from ..registries.index import address_value
+
+    return [address_value(*job) for _, job in chunk]
 
 
 class ScanPool:
-    """The pool of one process: its size, and its executor once a scan or `start` has needed one."""
+    """The pool of one process: its size, and its executor once a derivation has needed one."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -126,18 +137,6 @@ class ScanPool:
             executor, self._executor = self._executor, None
         if executor is not None:
             executor.shutdown(wait=True, cancel_futures=True)
-
-    def start(self) -> None:
-        """Every worker started and its scan module imported, so that the first scan pays neither: what the engine
-        does at its start."""
-        executor = self._running()
-        try:
-            futures = [self._submit(executor, _ready) for _ in range(self._workers)]
-            for future in futures:
-                future.result()
-        except BrokenProcessPool:
-            self._broken(executor)
-            raise
 
     def end(self) -> None:
         """Every worker ended and joined; the size is kept, and a later scan starts the pool again."""
@@ -170,67 +169,40 @@ class ScanPool:
 
     def scan(self, inputs: Inputs, jobs: list[Job], between: Callable[[], None] | None = None
              ) -> Iterator[tuple[str, Result]]:
-        """Each job's path and scan, chunk by chunk in the order the chunks finish. `between`, when given, runs
-        before each one is yielded. Raises `Lost`, naming the paths already yielded, when a worker dies."""
+        """Each file's path and scan (`derive` of `_scan_chunk`)."""
+        return self.derive(_scan_chunk, inputs, jobs, between)
+
+    def derive(self, task: Callable[[Any, list[tuple[str, Any]]], list[Any]], inputs: Any, jobs: list[tuple[str, Any]],
+               between: Callable[[], None] | None = None) -> Iterator[tuple[str, Any]]:
+        """Each job's name and what `task` derived of it in a worker, chunk by chunk in the order the chunks finish,
+        `inputs` shared by every job. `between`, when given, runs before each one is yielded. Raises `Lost`, naming the
+        jobs already yielded, when a worker dies."""
         if not jobs:
             return
         executor = self._running()
         size = -(-len(jobs) // (self._workers * CHUNKS_PER_WORKER))
         chunks = [jobs[start:start + size] for start in range(0, len(jobs), size)]
-        scanned: list[str] = []
-        pending: dict[Future[Any], list[Job]] = {}
+        derived: list[str] = []
+        pending: dict[Future[Any], list[tuple[str, Any]]] = {}
         try:
             for chunk in chunks:
-                pending[self._submit(executor, _scan_chunk, inputs, chunk)] = chunk
+                pending[self._submit(executor, task, inputs, chunk)] = chunk
             while pending:
                 done, _ = wait(pending, return_when=FIRST_COMPLETED)
                 for future in done:
                     chunk = pending.pop(future)
-                    for (path, _), result in zip(chunk, future.result()):
+                    for (name, _), result in zip(chunk, future.result()):
                         if between is not None:
                             between()
-                        scanned.append(path)
-                        yield path, result
+                        derived.append(name)
+                        yield name, result
         except BrokenProcessPool:
             self._broken(executor)
-            raise Lost(scanned) from None
+            raise Lost(derived) from None
         finally:
             for future in pending:
                 future.cancel()
 
 
-class InFlight:
-    """The scans running in this process, by their record's key: a read that needs a record another read is deriving
-    waits for that one (`claim`) and never scans the file a second time (ADR-3.2)."""
-
-    def __init__(self) -> None:
-        self._lock = threading.Lock()
-        self._running: dict[str, threading.Event] = {}
-
-    def claim(self, keys: list[str]) -> tuple[list[str], list[threading.Event]]:
-        """Of `keys`, those now this caller's to derive, and the ends of those another caller derives."""
-        own: list[str] = []
-        others: list[threading.Event] = []
-        with self._lock:
-            for key in keys:
-                running = self._running.get(key)
-                if running is None:
-                    self._running[key] = threading.Event()
-                    own.append(key)
-                else:
-                    others.append(running)
-        return own, others
-
-    def release(self, keys: list[str]) -> None:
-        """`keys`, claimed by this caller, derived or given up: whoever waits on them reads the index again."""
-        with self._lock:
-            ended = [self._running.pop(key) for key in keys]
-        for event in ended:
-            event.set()
-
-
 POOL = ScanPool()
 """The scan pool of this process: the engine's service sizes it at its start, as it sizes the attribution pool."""
-
-IN_FLIGHT = InFlight()
-"""The scans running in this process, every table's."""

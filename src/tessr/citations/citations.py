@@ -45,6 +45,7 @@ from ..foundation.gitio import Git
 from ..foundation.scope import SCOPE
 from ..foundation.slug import DEFAULT_POLICY, slug_character
 from ..foundation.wire import canonical_json
+from ..registries.index import IN_FLIGHT
 from . import directives as directing, scanpool
 from .directives import CITATION, LINK, Directive, Unread
 
@@ -1243,12 +1244,15 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
     for path in unscanned:
         sharing.setdefault(canonical_json(key(path)).decode(), []).append(path)
     while sharing:
-        own, others = scanpool.IN_FLIGHT.claim(list(sharing))
+        names = list(sharing)
+        keys = [key(sharing[name][0]) for name in names]
+        positions, others = IN_FLIGHT.claim("citations", keys)
+        own = [names[at] for at in positions]
         try:
             results = _scanned_here([(sharing[claimed][0], unscanned[sharing[claimed][0]]) for claimed in own],
                                     reading, written, (pattern, padded, slugs), between)
         finally:
-            scanpool.IN_FLIGHT.release(own)
+            IN_FLIGHT.release("citations", [keys[at] for at in positions])
         for claimed in own:
             paths = sharing.pop(claimed)
             record, scope = results[paths[0]]
