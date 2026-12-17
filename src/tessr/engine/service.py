@@ -72,8 +72,8 @@ from ..registries.allocator import (Allocator, ConvergenceRefusal, Fetched, Firs
                                     Wanting, nobody_told)
 from ..registries.allocator import advance as allocator_advance, advances as allocator_advances
 from ..registries.entries import (BOUND, FOLLOWED, OTHER_KIND, RELINKED, SHALLOW, UNBOUND, EntryState, Judgement,
-                                  file_versions, final_removals, judge, keys_seen, relink_path, removing_commit,
-                                  shallow_error, stated_numbers)
+                                  final_removals, judge, keys_seen, relink_path, removing_commit, shallow_error,
+                                  stated_numbers)
 from ..registries.history import first_parent_of
 from ..registries.index import IN_FLIGHT, DerivedIndex, nodes_key
 from ..foundation.settings import DEFAULT_RETRY_SECONDS, RECORD_CACHE_BYTES
@@ -3966,24 +3966,16 @@ class Service:
                 self._cold_rows(registry, commit)
 
     def _cold_rows(self, registry: Registry, tip: str) -> None:
-        """The row table of every version of `registry`'s file on `tip`'s first-parent history no record holds,
-        derived in the scan pool, then the keys that history held (`keys_seen`), which reads them."""
-        blobs = sorted({blob for _, blob in file_versions(self.git, registry, tip) if blob is not None})
-        read = self.git.read_objects(blobs) if blobs else {}
-        versions = [(blob, read[blob][1]) for blob in blobs if read.get(blob)]
-        keys = [self.index.rows_key(data, registry) for _, data in versions]
-        jobs = [(str(at), versions[at][1]) for at, key in enumerate(keys) if self.index.get("rows", key) is None]
-        positions, _ = IN_FLIGHT.claim("rows", [keys[int(name)] for name, _ in jobs])
-        pending = {name: keys[int(name)] for name, _ in (jobs[at] for at in positions)}
-        try:
-            inputs = (registry.rows, registry.prefix, list(registry.peers), registry.slugs, registry.former)
-            for name, value in scanpool.POOL.derive(scanpool._rows_chunk, inputs,
-                                                     [job for job in jobs if job[0] in pending]):
-                self.index.put_rows(pending[name], value)
-                IN_FLIGHT.release("rows", [pending.pop(name)])
-        finally:
-            IN_FLIGHT.release("rows", list(pending.values()))
-        keys_seen(self.git, registry, tip, self.index)
+        """The keys `registry`'s file held on `tip`'s first-parent history (`keys_seen`), each version's keys derived
+        in the scan pool, in the history's order, so each worker reads versions that share most of their headings."""
+        inputs = (registry.rows, registry.prefix, list(registry.peers), registry.slugs, registry.former)
+
+        def pooled(blobs: list[str]) -> dict[str, tuple[tuple[str, int | None], ...]]:
+            found = self.git.read_objects(blobs) if blobs else {}
+            jobs = [(blob, found[blob][1]) for blob in blobs if found.get(blob)]
+            return dict(scanpool.POOL.derive(scanpool._keys_chunk, inputs, jobs))
+
+        keys_seen(self.git, registry, tip, self.index, pooled)
 
     def _cold_nodes(self, graph: briefing.Graph) -> None:
         """The address table of every entry of `graph`'s tree no record holds, derived in the scan pool: each entry's

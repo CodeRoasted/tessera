@@ -213,8 +213,22 @@ def read_rows(data: bytes | None, form: RowForm, prefix: str, other_prefixes: li
         return RowTable((), (), ())
     others = _id_pattern(other_prefixes)
     prefixes = (prefix, *former)
-    table = (_heading_rows(top_headings(data), data, form, prefixes, others, slugs) if form.on == HEADING
-             else _table_rows(parse(data, tables=True), form, prefixes, others, slugs))
+    if form.on == HEADING:
+        document = top_headings(data)
+        readings, errors = _heading_readings(document, data, form, prefixes, others, slugs, spans=True)
+        rows: list[FileRow] = []
+        for reading in readings:
+            if reading.foreign is not None:
+                errors.append(_rows_error(reading.line, reading.column, "a row heading starts with another "
+                                          "registry's id", f"a row of registry prefix {prefixes[0]}", reading.foreign,
+                                          "move the row to its own registry, or reword the heading"))
+                continue
+            last, start, stop = reading.span
+            rows.append(FileRow(reading.key, reading.number, reading.title, reading.block.start_line, last, start,
+                                stop, reading.line, reading.column, HEADING))
+        table = RowTable(tuple(rows), (), tuple(errors))
+    else:
+        table = _table_rows(parse(data, tables=True), form, prefixes, others, slugs)
     seen: dict[str, FileRow] = {}
     unique: list[FileRow] = []
     duplicates: list[FileRow] = []
@@ -231,6 +245,31 @@ def read_rows(data: bytes | None, form: RowForm, prefix: str, other_prefixes: li
             unique.append(row)
     errors.sort(key=lambda error: (error.line, error.column))
     return RowTable(tuple(unique), tuple(duplicates), tuple(errors), table.tables)
+
+
+def row_keys(data: bytes | None, form: RowForm, prefix: str, other_prefixes: list[str], slugs: str,
+             former: tuple[str, ...] = ()) -> tuple[tuple[str, int | None], ...]:
+    """The key of each row `read_rows` gives the file, with the number its row states, in the table's order: the same
+    reading of the file and the same key function, with no row's span, title, fields or errors built, for a walk of
+    the file's versions that reads only their keys (ADR-3.2). A heading row's span is read only where its heading holds
+    a `[`, whose key reads the row's own bytes (`_heading_read`)."""
+    if data is None:
+        return ()
+    others = _id_pattern(other_prefixes)
+    prefixes = (prefix, *former)
+    if form.on == HEADING:
+        readings, _ = _heading_readings(top_headings(data), data, form, prefixes, others, slugs, spans=False)
+        found = [(reading.key, reading.number) for reading in readings if reading.foreign is None]
+    else:
+        found = [(row.key, row.number) for row in _table_rows(parse(data, tables=True), form, prefixes, others,
+                                                              slugs).rows]
+    seen: set[str] = set()
+    unique: list[tuple[str, int | None]] = []
+    for key, number in found:
+        if key not in seen:
+            seen.add(key)
+            unique.append((key, number))
+    return tuple(unique)
 
 
 def _last_line(source: list[SourceLine], first: int, end: int) -> int:
@@ -338,24 +377,38 @@ def _heading_read(raw: str, row: bytes | None, pattern: re.Pattern[str], others:
     return found
 
 
-def _heading_rows(document: TopHeadings, data: bytes, form: RowForm, prefixes: tuple[str, ...],
-                  others: re.Pattern[str] | None, slugs: str) -> RowTable:
-    """Heading rows; a row's key and title are read within its own bytes (ruled after items 1-2), so
-    a link reference definition outside the row does not apply inside it (`_heading_read`)."""
+@dataclass(frozen=True)
+class _HeadingReading:
+    """A heading that opens a row: where it is written, its row's span (`_row_span`) where it was read, and what it
+    reads as (`_heading_read`)."""
+
+    block: Block
+    line: int
+    column: int
+    span: tuple[int, int, int] | None
+    number: int | None
+    title: str
+    key: str
+    foreign: str | None
+
+
+def _heading_readings(document: TopHeadings, data: bytes, form: RowForm, prefixes: tuple[str, ...],
+                      others: re.Pattern[str] | None, slugs: str, spans: bool
+                      ) -> tuple[list[_HeadingReading], list[FormError]]:
+    """Each heading of `document` that opens a row of `form`, read (`_HeadingReading`), and the refusal of each lower
+    heading that ends a row (`_opened_rows`): the one reading of heading rows that `read_rows` builds its rows from and
+    `row_keys` its keys. A row's key and title are read within its own bytes (ruled after items 1-2), so a link
+    reference definition outside the row does not apply inside it (`_heading_read`); its span is read for every row
+    when `spans`, else only for a heading holding a `[`."""
     pattern = _syntax_pattern(form.syntax, prefixes)
     opened, boundaries, errors = _opened_rows(document, form)
-    rows: list[FileRow] = []
+    readings: list[_HeadingReading] = []
     for block, raw, line, column in opened:
-        last, start, stop = _row_span(document, boundaries, block)
-        number, title, key, foreign = _heading_read(raw, data[start:stop] if "[" in raw else None, pattern, others,
-                                                    slugs)
-        if foreign is not None:
-            errors.append(_rows_error(line, column, "a row heading starts with another registry's id",
-                                      f"a row of registry prefix {prefixes[0]}", foreign,
-                                      "move the row to its own registry, or reword the heading"))
-            continue
-        rows.append(FileRow(key, number, title, block.start_line, last, start, stop, line, column, HEADING))
-    return RowTable(tuple(rows), (), tuple(errors))
+        span = _row_span(document, boundaries, block) if spans or "[" in raw else None
+        number, title, key, foreign = _heading_read(raw, data[span[1]:span[2]] if "[" in raw else None, pattern,
+                                                    others, slugs)
+        readings.append(_HeadingReading(block, line, column, span, number, title, key, foreign))
+    return readings, errors
 
 
 def _table_rows(document, form: RowForm, prefixes: tuple[str, ...], others: re.Pattern[str] | None,

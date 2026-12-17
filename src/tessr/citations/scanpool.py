@@ -98,12 +98,13 @@ def _scan_chunk(inputs: Inputs, chunk: list[Job]) -> list[Result]:
     return [_scan_record(path, data, pattern, padded, slugs) for path, data in chunk]
 
 
-def _rows_chunk(inputs: tuple[Any, str, list[str], str, Any], chunk: list[tuple[str, bytes]]) -> list[dict[str, Any]]:
-    """In a worker: each version's `rows` record, in the order of `chunk` (`index.rows_value`)."""
-    from ..registries.index import rows_value
+def _keys_chunk(inputs: tuple[Any, str, list[str], str, Any], chunk: list[tuple[str, bytes]]
+                ) -> list[tuple[tuple[str, int | None], ...]]:
+    """In a worker: each version's row keys and numbers, in the order of `chunk` (`rows.row_keys`), never its table."""
+    from ..documents.rows import row_keys
 
     rows, prefix, peers, slugs, former = inputs
-    return [rows_value(data, rows, prefix, peers, slugs, former) for _, data in chunk]
+    return [row_keys(data, rows, prefix, peers, slugs, former) for _, data in chunk]
 
 
 def _nodes_chunk(inputs: None, chunk: list[tuple[str, tuple[bytes, str, Any, str, bool]]]) -> list[dict[str, Any]]:

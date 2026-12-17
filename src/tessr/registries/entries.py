@@ -24,16 +24,16 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass, field, replace
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 
 from ..config.config import REGISTRIES_FILE, UNREGISTERED, Registry, registries_at_many, relocated
 from ..config.template import NUMBERED, REFUSED, BoundTemplate
-from ..documents.rows import LOCATOR_MARK, RowTable
+from ..documents.rows import LOCATOR_MARK, RowTable, row_keys
 from ..foundation import wire
 from ..foundation.errors import Diagnostic, fail, operand
 from ..foundation.gitio import Git
 from . import history
-from .index import DerivedIndex
+from .index import IN_FLIGHT, DerivedIndex
 from .ledger import ACTIVE, REMOVED, RETIRED, VACATED, LedgerHead, Row, former_of, with_rows
 from .ledger import recorded_locators as ledger_history
 from .ledger import recorded_removals as ledger_removals
@@ -555,7 +555,7 @@ def _judge_file(git: Git, registry: Registry, head: LedgerHead | None, tree: Tre
     judgement = Judgement(registry, head, tree)
     judgement.data = tree.read(registry.path) if registry.path in files else None
     judgement.rows = index.rows(judgement.data, registry)
-    keys = _row_keys(registry, judgement.rows)
+    keys = _row_keys(registry, table_keys(judgement.rows))
     judgement.candidates = [registry.repo_path(row.locator) for row in judgement.rows.rows
                             if row_draft(registry, row) is None]
     rows = tuple(row for row in head.rows if row.state not in VACATED) if head is not None else ()
@@ -633,17 +633,39 @@ def _id_forms(registry: Registry, key: str) -> list[str]:
     return [] if number is None else [f"{prefix}-{number}" for prefix in registry.prefixes]
 
 
-def _row_keys(registry: Registry, table: RowTable) -> dict[str, str]:
-    """Each key a ledger locator may record, with the key of the row of the file it names: every row's own key, and,
-    for a row keyed by its id, that id written in each other prefix of the registry (ADR-1.2), so a row recorded as
-    `#RUL-9` is the row `RL-9` once its prefix changed and its id is rewritten. A row's own key wins."""
+def _row_keys(registry: Registry, keys: Iterable[tuple[str, int | None]]) -> dict[str, str]:
+    """Each key a ledger locator may record, with the key of the row of the file it names, of the rows `keys` gives
+    (each row's key and the number it states): every row's own key, and, for a row keyed by its id, that id written in
+    each other prefix of the registry (ADR-1.2), so a row recorded as `#RUL-9` is the row `RL-9` once its prefix
+    changed and its id is rewritten. A row's own key wins."""
+    keys = list(keys)
     out: dict[str, str] = {}
-    for row in table.rows:
-        if row.number is not None and registry.id_number(row.key) == row.number:
-            for alias in _id_forms(registry, row.key):
-                out.setdefault(alias, row.key)
-    out.update({row.key: row.key for row in table.rows})
+    for key, number in keys:
+        if number is not None and registry.id_number(key) == number:
+            for alias in _id_forms(registry, key):
+                out.setdefault(alias, key)
+    out.update({key: key for key, _ in keys})
     return out
+
+
+def table_keys(table: RowTable) -> list[tuple[str, int | None]]:
+    """Each row of `table` as its key and the number it states, what `row_keys` gives of the same version."""
+    return [(row.key, row.number) for row in table.rows]
+
+
+VersionKeys = Callable[[list[str]], dict[str, tuple[tuple[str, int | None], ...]]]
+"""What reads the keys of versions of a file registry's file: each blob's rows as `row_keys` gives them."""
+
+
+def version_keys(git: Git, registry: Registry) -> VersionKeys:
+    """The keys of each version, by blob, read on this thread: every blob in one batch, each version's keys by
+    `row_keys`, the reading `read_rows` builds its rows from; no `rows` record is written for a version a walk reads."""
+    def read(blobs: list[str]) -> dict[str, tuple[tuple[str, int | None], ...]]:
+        found = git.read_objects(blobs) if blobs else {}
+        return {blob: row_keys(found[blob][1], registry.rows, registry.prefix, list(registry.peers), registry.slugs,
+                               registry.former)
+                for blob in blobs if found.get(blob)}
+    return read
 
 
 def _rekeyed(git: Git, registry: Registry, tree: Tree, judgement: Judgement, index: DerivedIndex,
@@ -684,36 +706,45 @@ def _row_keys_seen(git: Git, registry: Registry, tree: Tree, index: DerivedIndex
     return seen
 
 
-def keys_seen(git: Git, registry: Registry, tip: str, index: DerivedIndex) -> list[str]:
+def keys_seen(git: Git, registry: Registry, tip: str, index: DerivedIndex, read: VersionKeys | None = None
+              ) -> list[str]:
     """Every row key the registry's file held on the first-parent history of `tip` (`--root`, so a user's
     `log.showRoot = false` hides nothing), sorted: a fold over the chain, `keys_seen(c) = keys(file at c) ∪
     keys_seen(first parent of c)`, so the record of the nearest commit of the chain that changed the file and has one
     (`DerivedIndex.row_history`) is that commit's whole answer, and only the versions after it are read; the record is
     then kept at the newest commit that changed the file, whose answer is `tip`'s, and at `tip`, whose record answers
-    without the walk. A version's keys are those of its row table (`DerivedIndex.rows`), the table the identity of a
-    row's history reads of the same versions. The records are keyed by the clone's shallow and grafts files too
-    (`history_digest`), which cut the history the fold reads."""
+    without the walk. A version's keys are those its row table would hold, read by `read` (`version_keys` when None),
+    which builds no table (ADR-3.2). The records are keyed by the clone's shallow and grafts files too
+    (`history_digest`), which cut the history the fold reads. A fold another caller is making of the same record is
+    waited for, never made twice (`index.IN_FLIGHT`)."""
     cut = history_digest(git)
-    held = index.row_history(tip, registry.path, registry, cut)
-    if held is not None:
-        return list(held)
-    found = keys_folded(git, registry, file_versions(git, registry, tip), cut, index)
-    index.save_row_history(tip, registry.path, registry, cut, found)
+    key = index.row_history_key(tip, registry.path, registry, cut)
+    while True:
+        held = index.row_history(tip, registry.path, registry, cut)
+        if held is not None:
+            return list(held)
+        own, others = IN_FLIGHT.claim("row-history", [key])
+        if own:
+            break
+        for running in others:
+            running.wait()
+    try:
+        out = git.check("--no-replace-objects", "log", "--first-parent", "--diff-merges=first-parent", "--root",
+                        "--raw", "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", tip, "--",
+                        registry.path).stdout
+        found = keys_folded(git, registry, changes_by_commit(out, registry.path), cut, index, read)
+        index.save_row_history(tip, registry.path, registry, cut, found)
+    finally:
+        IN_FLIGHT.release("row-history", [key])
     return found
 
 
-def file_versions(git: Git, registry: Registry, tip: str) -> list[tuple[str, str | None]]:
-    """The commits of `tip`'s first-parent history that changed the registry's file, newest first, each with the blob
-    it left there (`changes_by_commit`): the versions `keys_seen` folds."""
-    out = git.check("--no-replace-objects", "log", "--first-parent", "--diff-merges=first-parent", "--root", "--raw",
-                    "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", tip, "--", registry.path).stdout
-    return changes_by_commit(out, registry.path)
-
 
 def keys_folded(git: Git, registry: Registry, changes: list[tuple[str, str | None]], cut: str,
-                index: DerivedIndex) -> list[str]:
+                index: DerivedIndex, read: VersionKeys | None = None) -> list[str]:
     """`keys_seen` over `changes`, the commits of a first-parent chain that changed the registry's file, newest first,
-    each with the blob it left there (`changes_by_commit`), as the clone reads the chain (`cut`)."""
+    each with the blob it left there (`changes_by_commit`), as the clone reads the chain (`cut`), each version's keys
+    read by `read` (`version_keys` when None), the blobs in the chain's order, newest first."""
     if not changes:
         return []
     found: set[str] = set()
@@ -724,11 +755,9 @@ def keys_folded(git: Git, registry: Registry, changes: list[tuple[str, str | Non
             found.update(held)
             newer = changes[:at]
             break
-    blobs = sorted({blob for _, blob in newer if blob is not None})
-    read = git.read_objects(blobs) if blobs else {}
-    for blob in blobs:
-        if read.get(blob):
-            found.update(index.rows(read[blob][1], registry).keys())
+    blobs = list(dict.fromkeys(blob for _, blob in newer if blob is not None))
+    for keys in (read or version_keys(git, registry))(blobs).values():
+        found.update(key for key, _ in keys)
     if newer:
         index.save_row_history(changes[0][0], registry.path, registry, cut, sorted(found))
     return sorted(found)
@@ -916,7 +945,7 @@ def _absences(git: Git, registry: Registry, tip: str, index: DerivedIndex,
     if since != tip:
         revisions = f"{since}..{tip}" if since is not None else tip
         if registry.is_file:
-            _fold_rows(git, registry, revisions, index, state)
+            _fold_rows(git, registry, revisions, state)
         else:
             _fold_files(git, registry, revisions, state)
         state["tip"] = tip
@@ -940,17 +969,16 @@ def _thawed(stored: Any, registry: Registry) -> dict[str, Any]:
     return out
 
 
-def _fold_rows(git: Git, registry: Registry, revisions: str, index: DerivedIndex, state: dict[str, Any]) -> None:
+def _fold_rows(git: Git, registry: Registry, revisions: str, state: dict[str, Any]) -> None:
     out = git.check("--no-replace-objects", "log", "--first-parent", "--diff-merges=first-parent", "--root",
                     "--reverse", "--raw", "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", revisions, "--",
                     registry.path).stdout
     versions = _file_versions(out, registry.path)
-    blobs = git.read_objects(sorted({blob for _, blob in versions if blob is not None}))
+    keys = version_keys(git, registry)(list(dict.fromkeys(blob for _, blob in versions if blob is not None)))
     present = set(state["present"])
     removed = state["removed"]
     for commit, blob in versions:
-        held = blobs[blob] if blob is not None else None
-        now = set(_row_keys(registry, index.rows(held[1], registry))) if held is not None else set()
+        now = set(_row_keys(registry, keys[blob])) if blob in keys else set()
         for gone in sorted(present - now):
             removed.setdefault(gone, commit)
         present = now
@@ -1023,12 +1051,11 @@ def _row_removals(git: Git, registry: Registry, tip: str, index: DerivedIndex) -
                     "--reverse", "--raw", "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", tip, "--",
                     registry.path).stdout
     versions = _file_versions(out, registry.path)
-    blobs = git.read_objects(sorted({blob for _, blob in versions if blob is not None}))
+    keys = version_keys(git, registry)(list(dict.fromkeys(blob for _, blob in versions if blob is not None)))
     walked: dict[str, list] = {}
     present: set[str] = set()
     for commit, blob in versions:
-        found = blobs[blob] if blob is not None else None
-        now = set(index.rows(found[1], registry).keys()) if found is not None else set()
+        now = {key for key, _ in keys[blob]} if blob in keys else set()
         for gone in present - now:
             walked[gone][1] = walked[gone][2] = commit
         for held in now:
@@ -1091,7 +1118,7 @@ def landed_pending(git: Git, index: DerivedIndex, registry: Registry, row: Row, 
     tree = CommitTree(git, DEFAULT, coordinate)
     if registry.is_file:
         data = tree.read(registry.path)
-        return data is not None and row.locator[len(LOCATOR_MARK):] in _row_keys(registry, index.rows(data, registry))
+        return data is not None and row.locator[len(LOCATOR_MARK):] in _row_keys(registry, table_keys(index.rows(data, registry)))
     return registry.repo_path(row.locator) in tree.files(registry.path)
 
 

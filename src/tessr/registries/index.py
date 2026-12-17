@@ -504,39 +504,36 @@ class DerivedIndex:
                "slugs": registry.slugs}
         return {**key, "former": list(registry.former)} if registry.former else key
 
-    def rows_key(self, data: bytes, registry) -> dict[str, Any]:
-        """The key of the `rows` record of `data`, a version of `registry`'s file."""
-        return {**self._rows_key(registry), "bytes": _content_digest(data)}
-
     def rows(self, data: bytes | None, registry) -> RowTable:
         """The file's row table, cached as its objects (AC-197); a record another derivation is making is waited for
         (`IN_FLIGHT`), never made twice."""
         if data is None:
             return RowTable((), (), ())
-        key = self.rows_key(data, registry)
+        key = {**self._rows_key(registry), "bytes": _content_digest(data)}
         table = self.get("rows", key, _table_from)
         if table is None and IN_FLIGHT.joined("rows", key):
             table = self.get("rows", key, _table_from)
         if table is None:
-            value = rows_value(data, registry.rows, registry.prefix, list(registry.peers), registry.slugs,
-                               registry.former)
-            table = _table_from(value)
+            table = read_rows(data, registry.rows, registry.prefix, list(registry.peers), registry.slugs,
+                              registry.former)
+            value = {"rows": [_row_json(row) for row in table.rows],
+                     "duplicates": [_row_json(row) for row in table.duplicates],
+                     "errors": [_error_json(error) for error in table.errors], "tables": table.tables}
             self.put("rows", key, value, table)
         return table
 
-    def put_rows(self, key: dict[str, Any], value: dict[str, Any]) -> None:
-        """A `rows` record derived elsewhere (`rows_value`), written and cached as its objects."""
-        self.put("rows", key, value, _table_from(value))
+    def row_history_key(self, commit: str, path: str, registry, cut: str) -> dict[str, Any]:
+        """The key of the `row-history` record of `commit`'s first-parent history of the file at `path`."""
+        return {**self._rows_key(registry), "commit": commit, "path": path, "cut": cut}
 
     def row_history(self, commit: str, path: str, registry, cut: str) -> list[str] | None:
         """Every row key the file at `path` held on the first-parent history of `commit`, `commit` itself included,
         as this clone reads that history (`cut`, the digest of its shallow and grafts files): a fold over the chain,
         so the record of a commit is a function of the commit, and of the cut."""
-        return self.get("row-history", {**self._rows_key(registry), "commit": commit, "path": path, "cut": cut})
+        return self.get("row-history", self.row_history_key(commit, path, registry, cut))
 
     def save_row_history(self, commit: str, path: str, registry, cut: str, keys: list[str]) -> None:
-        self.put("row-history", {**self._rows_key(registry), "commit": commit, "path": path, "cut": cut},
-                 sorted(keys))
+        self.put("row-history", self.row_history_key(commit, path, registry, cut), sorted(keys))
 
 
 RECENT_DIGESTS = 16
@@ -602,14 +599,6 @@ def _value(data: bytes, key: dict[str, Any]) -> Any:
     if not isinstance(record, dict) or record.get("key") != key or "value" not in record:
         return None
     return record["value"]
-
-
-def rows_value(data: bytes, rows, prefix: str, peers: list[str], slugs: str, former) -> dict[str, Any]:
-    """The `rows` record of `data`, a version of a file registry's file: a pure function of its bytes and of the
-    registry's row inputs, so a worker of the scan pool derives it as the engine would (ADR-3.2)."""
-    table = read_rows(data, rows, prefix, peers, slugs, former)
-    return {"rows": [_row_json(row) for row in table.rows], "duplicates": [_row_json(row) for row in table.duplicates],
-            "errors": [_error_json(error) for error in table.errors], "tables": table.tables}
 
 
 def nodes_key(data: bytes, entry_id: str, form: DocumentForm | None, slugs: str, row: bool = False) -> dict[str, Any]:

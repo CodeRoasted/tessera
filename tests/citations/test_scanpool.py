@@ -3,8 +3,9 @@ records. On a fixture of 200 Markdown files citing by Address and by name, the t
 every `citations` and `scope` record the scan writes, are byte-identical with the pool at 1 worker, at 2 and at one per
 CPU. A worker killed during the scan fails the table `E-ENGINE-INTERNAL`, naming the files whose records were written,
 never a table missing a file, and the next table scans the rest. Two tables built at once over a cold index scan each
-file once: the second joins the first's scan in flight. The session's cold row tables and address tables, derived in
-the pool, are byte-identical to the records a brief derives on its own thread, at every pool size."""
+file once: the second joins the first's scan in flight. The session's cold row keys and address tables, derived in
+the pool, are byte-identical to the records a brief derives on its own thread, at every pool size, and no version
+of the history is recorded as a row table."""
 
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ import os
 import shutil
 import signal
 import threading
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -221,24 +223,29 @@ def versioned(world) -> Path:
     return repo
 
 
-def test_the_cold_row_and_address_tables_are_the_records_a_brief_derives_at_1_2_and_one_worker_per_cpu(world):
-    """The session's cold derivations (`Service.cold_rows`, `Service.cold_scan`) write each `rows`, `row-history` and
-    `nodes` record byte-identical to the one a brief derives on its own thread, at every pool size; every version of
-    the registry's file has its row table; and a brief after them derives none of those records again."""
+def test_the_cold_row_keys_and_address_tables_are_the_records_a_brief_derives_at_1_2_and_one_worker_per_cpu(world):
+    """The session's cold derivations (`Service.cold_rows`, `Service.cold_scan`) write the `row-history` record of the
+    registry's file, its versions' keys read in the pool, and each `nodes` record, byte-identical to the ones a brief
+    derives on its own thread, at every pool size; neither writes a `rows` record of a version of the history; and a
+    brief after them derives none of those records again."""
     repo = versioned(world)
     cold(repo)
     service = service_at(repo, 1)
     reference_brief = canonical_json(gitio.serve(lambda: service.brief("LEX-3", "HEAD")))
     reference = kinds(repo, COLD)
-    rows = sum(name.startswith("rows/") for name in reference)
-    assert rows >= VERSIONS + 1, f"the reference brief wrote {rows} rows records: {sorted(reference)}"
+    assert any(name.startswith("row-history/") for name in reference), (
+        f"the reference brief folded no history of the registry's file: {sorted(reference)}")
+    tables = sorted(name for name in reference if name.startswith("rows/"))
+    assert len(tables) == 1, f"the reference brief wrote {len(tables)} rows records, not the judged file's alone: {tables}"
     for workers in sorted({1, 2, cpus()}):
         cold(repo)
         service = service_at(repo, workers)
         gitio.serve(service.cold_rows)
         made = kinds(repo, COLD)
-        missing = sorted(name for name in reference if name.startswith(("rows/", "row-history/")) and name not in made)
-        assert not missing, f"with {workers} workers the cold row tables left {missing} to the brief: {sorted(made)}"
+        missing = sorted(name for name in reference if name.startswith("row-history/") and name not in made)
+        assert not missing, f"with {workers} workers the cold row keys left {missing} to the brief: {sorted(made)}"
+        assert not [name for name in made if name.startswith("rows/")], (
+            f"with {workers} workers the cold row keys wrote a rows record: {sorted(made)}")
         gitio.serve(service.cold_scan)
         made = kinds(repo, COLD)
         assert any(name.startswith("nodes/") for name in made), f"{workers} workers wrote no address table: {made}"
@@ -252,3 +259,50 @@ def test_the_cold_row_and_address_tables_are_the_records_a_brief_derives_at_1_2_
         again = sorted(set(after) - set(made))
         assert not [name for name in again if not name.startswith("row-history/")], (
             f"the brief after the cold derivations with {workers} workers derived {again} again")
+
+
+def test_two_folds_of_one_history_at_once_read_each_version_once(world, monkeypatch):
+    """Two callers folding the registry file's history at once (`entries.keys_seen`): the second joins the first's
+    fold in flight, so each version's keys are read once, and both answer the same keys."""
+    from tessr.registries import entries
+
+    repo = versioned(world)
+    cold(repo)
+    service = service_at(repo, 1)
+    reads: Counter = Counter()
+    real = entries.row_keys
+    lock = threading.Lock()
+    reading = threading.Event()
+
+    def counted(data, *inputs):
+        with lock:
+            reads[data] += 1
+        reading.set()
+        time.sleep(0.05)
+        return real(data, *inputs)
+
+    monkeypatch.setattr(entries, "row_keys", counted)
+    registry = next(registry for registry in service.desired().registries.values() if registry.is_file)
+    tip = service.git.resolve("HEAD")
+    answers: list[list[str]] = []
+    failures: list[BaseException] = []
+
+    def fold() -> None:
+        try:
+            answers.append(gitio.serve(lambda: entries.keys_seen(service.git, registry, tip, service.index)))
+        except BaseException as exc:
+            failures.append(exc)
+
+    first = threading.Thread(target=fold)
+    first.start()
+    assert reading.wait(60), "the first fold read no version within 60 s"
+    second = threading.Thread(target=fold)
+    second.start()
+    for thread in (first, second):
+        thread.join(120)
+        assert not thread.is_alive(), "a fold did not end within 120 s"
+    assert not failures, failures
+    assert answers[0] == answers[1], answers
+    twice = sorted(count for count in reads.values() if count > 1)
+    assert len(reads) >= VERSIONS and not twice, (f"{len(reads)} versions read, {len(twice)} of them more than once "
+                                                  f"({twice}): the second fold did not join the first")
