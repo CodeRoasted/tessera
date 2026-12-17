@@ -14486,7 +14486,7 @@ clone is, with no Derived index and no engine.
   - macOS (`macos-26`, arm64, 3 CPUs, 3 scan workers): first answer 7.240 s (7.132 to 10.120 s), warm 0.787 s;
     `initialize` 0.667 s, ledger fetch 1.111 s, cold scan 5.460 s, the rest 1.083 s.
 
-## AC-draft-dee2ff-1 — A read in a clone that holds no ref of the default branch is served from the checked-out tree, judged by its own configuration and stamped so, while check and every side effect still refuse
+## AC-590 — A read in a clone that holds no ref of the default branch is served from the checked-out tree, judged by its own configuration and stamped so, while check and every side effect still refuse
 
 Decided, not built: the contract of a later build.
 

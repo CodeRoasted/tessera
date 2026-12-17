@@ -183,7 +183,7 @@ about which registries exist, and so about which numbers they own.
     default branch would be read from the file whose authority it locates, a branch could name itself, and the key
     schema 10 removed would return. **Accepted:** in such a clone a command reads the network once per fetch, and
     offline it refuses until the record exists.
-  - *Amended* (decided, not built, on 2026-12-17; AC-draft-dee2ff-1): **a read in a clone that holds no ref of
+  - *Amended* (decided, not built, on 2026-12-17; AC-590): **a read in a clone that holds no ref of
     the default branch is served from the checked-out tree.** Where every verb above refuses `E-CONFIG-SOURCE` at
     `refs/remotes/<remote>/HEAD` in remote mode, the default branch's commit cannot be located. The cases are: the
     remote names a branch the clone does not hold, the remote does not answer, the clone holds no ref of the remote,
@@ -605,4 +605,4 @@ about which registries exist, and so about which numbers they own.
 - AC-304 — In remote mode the configuration names no default branch and every verb reads the remote's HEAD, and in Local mode it names one
 - AC-509 — The decision records and criteria of Tessera state their build state in the field Build; no document of either holds the prose mark outside a code span, and no test reads it
 - AC-510 — A decision part marked decided whose every citing criterion is built fails the suite of Tessera
-- AC-draft-dee2ff-1 — A read in a clone that holds no ref of the default branch is served from the checked-out tree, judged by its own configuration and stamped so, while check and every side effect still refuse
+- AC-590 — A read in a clone that holds no ref of the default branch is served from the checked-out tree, judged by its own configuration and stamped so, while check and every side effect still refuse
