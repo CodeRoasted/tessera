@@ -11,7 +11,7 @@ import shutil
 from pathlib import Path
 
 from support.identity import fixture
-from support.world import SRC, index_root, path_first, write_sitecustomize
+from support.world import SRC, index_root, path_first, removed, write_sitecustomize
 
 from tessr.registries.index import DerivedIndex
 
@@ -109,7 +109,7 @@ def test_ac194_a_torn_record_is_recomputed_and_rewritten(world):
     """Every record a fixture's answers wrote, damaged in each form at once: every answer is byte-identical to the
     answer with the index deleted, and afterwards every file holds its complete record again."""
     repo = fixture(world)
-    shutil.rmtree(repo / ".git/tessera/index", ignore_errors=True)
+    removed(repo / ".git/tessera/index")
     expected = [world.tessr(repo, *query).out for query in QUERIES]
     complete = index_files(repo)
     assert len(complete) >= 10 and {path.split("/")[0] for path in complete} >= {"nodes", "citations", "timelines", "attributions"}, \
@@ -147,7 +147,7 @@ def test_ac194_no_fsync_under_the_index_on_a_cold_full_check(world, tmp_path):
     log = tmp_path / "fsync.log"
     env = {"PYTHONPATH": path_first(shim, str(SRC)), "TESSR_TEST_FSYNC_LOG": str(log)}
     world.tessr(repo, "system", "engine", "stop")
-    shutil.rmtree(repo / ".git/tessera/index", ignore_errors=True)
+    removed(repo / ".git/tessera/index")
     result = world.tessr(repo, "check", "--tree", "default", "--json", env=env)
     world.tessr(repo, "system", "engine", "stop")
     assert result.code == 0, f"check --tree default exited {result.code}\n{result.out}{result.err}"

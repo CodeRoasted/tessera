@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from support.limited import limited_engine
-from support.world import write_lf
+from support.world import removed, write_lf
 from tessr.registries.index import INDEX_DIR
 
 DECISIONS = 30
@@ -57,7 +57,7 @@ def copied(world, remote: Path, clone: Path, name: str) -> Path:
     shutil.copytree(clone, world.root / name, symlinks=True)
     copy = world.root / name
     world.git(copy, "remote", "set-url", "origin", str(world.root / f"{name}.git"))
-    shutil.rmtree(copy / ".git/tessera" / INDEX_DIR, ignore_errors=True)
+    removed(copy / ".git/tessera" / INDEX_DIR)
     world.git(copy, "update-index", "-q", "--refresh", check=False)
     return copy
 

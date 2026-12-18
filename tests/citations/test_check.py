@@ -19,8 +19,8 @@ from support.fixing import offered
 from support.check import (FIXTURE, NEXT_FETCH, TOKENS_REGISTRIES, located, offline, shim, stale_clone, stamp_block,
                            token_repo)
 from support.identity import DEC_DOC, PLAN, RETITLED, SPEC_DOC, fixture
-from support.world import (FORMS_REGISTRIES, git_shell, local_repo_with, padded_storage, run_bounded, strict_policy,
-                           write_lf)
+from support.world import (FORMS_REGISTRIES, git_shell, local_repo_with, padded_storage, removed, run_bounded,
+                           strict_policy, write_lf)
 from tessr.config.config import SCHEMA_VERSION
 from tessr.foundation.wire import INSTALL_LINE, hook_guard
 
@@ -70,7 +70,7 @@ def shared_table(repo: Path, parsed: dict) -> str:
     from tessr.citations.citations import citation_table
     from tessr.engine.service import Service
     from tessr.registries.trees import WorktreeTree
-    shutil.rmtree(repo / ".git/tessera/index", ignore_errors=True)
+    removed(repo / ".git/tessera/index")
     service = Service(repo)
     state = service.desired()
     tree = WorktreeTree(service.git, "worktree", service.git.resolve("HEAD"))

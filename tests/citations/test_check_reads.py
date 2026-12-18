@@ -16,11 +16,10 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 from collections import Counter
 from pathlib import Path
 
-from support.world import SRC, configured, local_repo_with, path_first, write_lf, write_sitecustomize
+from support.world import SRC, configured, local_repo_with, path_first, removed, write_lf, write_sitecustomize
 from tessr.citations import check as checking
 from tessr.foundation.errors import Diagnostic
 
@@ -125,7 +124,7 @@ def counted(world, repo: Path, shim: Path, log: Path, argv: tuple[str, ...], col
     subcommand, and its JSON answer."""
     world.tessr(repo, "system", "engine", "stop")
     if cold:
-        shutil.rmtree(repo / ".git/tessera/index", ignore_errors=True)
+        removed(repo / ".git/tessera/index")
     log.unlink(missing_ok=True)
     env = {"PYTHONPATH": path_first(shim, str(SRC)), "TESSR_TEST_GIT_LOG": str(log),
            "TESSR_TEST_ONE_READ_PER_PROCESS": "1" if one_per_process else "0",
@@ -539,7 +538,7 @@ def test_configuration_validations_do_not_grow_with_the_introducing_commits(worl
     for count in MERGED_SIZES:
         repo = merged_notes_repo(world, count)
         world.tessr(repo, "system", "engine", "stop")
-        shutil.rmtree(repo / ".git/tessera/index", ignore_errors=True)
+        removed(repo / ".git/tessera/index")
         log.unlink(missing_ok=True)
         env = {"PYTHONPATH": path_first(shim, str(SRC)), "TESSR_TEST_VALIDATION_LOG": str(log),
                "TESSR_TEST_DECLARED_ENTRIES": str(DECLARED_ENTRIES)}
@@ -595,7 +594,7 @@ def test_a_file_the_working_tree_holds_as_committed_is_scanned_once(world, tmp_p
     write_sitecustomize(shim, SCAN_SHIM)
     log = tmp_path / "scans.log"
     world.tessr(repo, "system", "engine", "stop")
-    shutil.rmtree(repo / ".git/tessera/index", ignore_errors=True)
+    removed(repo / ".git/tessera/index")
     env = {"PYTHONPATH": path_first(shim, str(SRC)), "TESSR_TEST_SCAN_LOG": str(log)}
     answers = [world.tessr(repo, "check", "--tree", tree, "--json", env=env) for tree in ("worktree", "HEAD")]
     world.tessr(repo, "system", "engine", "stop")
