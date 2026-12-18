@@ -819,6 +819,32 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     as in a clone that never fetched the scope. The `cited` digest gives no item: it is a hash, and holds no title.
     A clone that fetched the scope can name a foreign Address no shown root cites; the file does not hold it, and
     that is a second stated difference.
+  *Amended* (decided on 2026-12-18; not built): **what a scoped argument reads, and the third stated difference.**
+  - **A foreign Citation's cited node is not in the file.** In a clone, an item of `cites` for a foreign Citation
+    holds the cited node's `path`, `line`, `title`, `state` and `registry`, read at the Scope's tip it fetched. The
+    file holds no node of another repository, so over an import they are `null`: the third stated difference. A
+    merged door does not fill them from the part that holds the cited node. An answer about a part's node is that
+    part's file served alone (ADR-38.2.5), and what another part adds stands in `across`, whose `bindings` name the
+    bound target. **What breaks if they were filled:** a part's answer would change with the other files in the
+    folder, and a reader could no longer trust a part's answer whatever else is merged.
+  - **Its verdict is in both.** That item holds `verdict` over an import, the export's judgement of the Citation. The
+    clone judged the same Citation (ADR-33.2.4), and its graph already gives the verdict (section 2.1), so the
+    clone's item holds `verdict` too: a field one side lacks is added to that side, never set aside.
+  - **This repository's own Scope, written, names its own Address everywhere.** ADR-33.2.2 reads `<own scope>::ADR-10`
+    in a text as the local `ADR-10`. A clone reads it so in every argument, `brief`, `resolve`, `cites` and
+    `citers`, in a `find` `where` value and in a hint span, as an import already reads its part's own Scope (AC-574),
+    and answers with the Address as it writes its own, bare. **What breaks otherwise:** an Address copied from a
+    merged answer, where every Address is scoped, is refused by the clone that owns it, and a hint naming it names
+    nothing.
+  - **A `where` value is read in its Registry's part.** `find <scope>::<registry>` over a merged folder reads each
+    Address of a `where` value written bare or with that same Scope as an Address of that part. One written with
+    another Scope is refused `E-FIND-VALUE`, its `next:` naming the value bare: a declared field cites the registries
+    of its own repository (ADR-21), never another's.
+  - **A scoped span is read as its part reads the span alone.** In a hint, `<scope>::<span>` is read after the Scope
+    as that part reads the bare span: case folded, padding and former prefix rewritten (above, and ADR-22.2), its
+    near items drawn from that part's nodes, each Address scoped. Over a merged folder this holds for each served
+    part's Scope, and in a clone for its own Scope. A foreign Scope in a clone keeps the rule above: an item only
+    for a Citation that verifies.
   - **A card** joins the title table by its title and is matched by its Address and its title; it holds no text, so
     it adds no token set and counts in no document frequency, and it holds no name, so no name matches it.
   - **The hook reads the folder too.** Outside a clone, `tessr system hint --hook` finds the knowledge folder as
