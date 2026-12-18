@@ -7687,7 +7687,7 @@ Address the graph's nodes do not name, which the import answers as AC-332 does, 
 address-shaped span naming such an Address, the clone's near items, which the import never gives, and a foreign Address
 no served part holds and no shown root's Citation verifies, which the import gives no item, every other span's items
 compared (amended on 2026-12-14); and, in an item of `cites` for a foreign Citation, the cited node's `path`,
-`line`, `title`, `state` and `registry`, which the import answers `null` (amended on 2026-12-18; decided, not built):
+`line`, `title`, `state` and `registry`, which the import answers `null` (amended on 2026-12-18):
 
 - for every Address the graph's nodes name, every section included, `resolve`, `brief`, `brief` with `short`, `cites`
   and `citers` give equal answers, the citers that stand outside every Entry's document listed in both; with
@@ -14052,15 +14052,15 @@ On `app.kb.zip` merged with `lib.kb.zip` (the merge fixture), and with `lib-late
   show -s --format=%cI <commit>` converted to UTC, and no other part; `kinds` lists both parts first;
 - the engine started over a folder holding the merged file, under two clocks a year apart answers `brief lib::DEC-1`, `kinds` and `hint`
   with equal bytes.
-- (amended on 2026-12-18; decided, not built) **A foreign Citation, in the clone and over the folder.** The item of
+- (amended on 2026-12-18) **A foreign Citation, in the clone and over the folder.** The item of
   `cites` for `lib::DEC-1` in `brief ADR-1`, asked in the clone of `app`, and in `brief <scope>::ADR-1`, asked over the
   merged folder, holds `verdict` `verified` in both; over the folder its `path`, `line`, `title`, `state` and
   `registry` are `null`, with `lib`'s part served beside it and without it.
-- (amended on 2026-12-18; decided, not built) **The clone's own Scope.** In the clone of `app`, whose Scope is
+- (amended on 2026-12-18) **The clone's own Scope.** In the clone of `app`, whose Scope is
   `<scope>`: `brief`, `resolve`, `cites` and `citers` of `<scope>::ADR-1` answer as for `ADR-1` but for the argument;
   a `find` whose `where` value cites `<scope>::ADR-1` answers as one citing `ADR-1`; and the hint of `<scope>::ADR-1
   and <scope>::adr-01` gives the items `ADR-1 and adr-01` gives, each span as written.
-- (amended on 2026-12-18; decided, not built) **A scoped argument over the folder.** Over the merged folder,
+- (amended on 2026-12-18) **A scoped argument over the folder.** Over the merged folder,
   `find <scope>::<registry>` with a `where` value citing `<scope>::ADR-1` answers as with `ADR-1`, and one citing
   `lib::DEC-1` is refused `E-FIND-VALUE`, its `next:` naming the registries the field cites and not `DEC-1`, and so
   is the same value in the clone of `app`; the hint of `lib::dec-01` gives the near

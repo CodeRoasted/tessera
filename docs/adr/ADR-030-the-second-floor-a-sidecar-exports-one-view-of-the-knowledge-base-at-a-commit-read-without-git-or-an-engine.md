@@ -819,7 +819,8 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     as in a clone that never fetched the scope. The `cited` digest gives no item: it is a hash, and holds no title.
     A clone that fetched the scope can name a foreign Address no shown root cites; the file does not hold it, and
     that is a second stated difference.
-  *Amended* (decided on 2026-12-18; not built): **what a scoped argument reads, and the third stated difference.**
+  *Amended* (decided on 2026-12-18; built on 2026-12-18, AC-333 and AC-574): **what a scoped argument reads, and the
+  third stated difference.**
   - **A foreign Citation's cited node is not in the file.** In a clone, an item of `cites` for a foreign Citation
     holds the cited node's `path`, `line`, `title`, `state` and `registry`, read at the Scope's tip it fetched. The
     file holds no node of another repository, so over an import they are `null`: the third stated difference. A

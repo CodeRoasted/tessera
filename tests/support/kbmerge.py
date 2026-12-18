@@ -46,6 +46,11 @@ aliases = "Aliases"
 """
 """`team`'s Global registry, declared as the view fixture's is, so both parts declare the key `lexicon`, the prefix
 `WORD` and the name `Ledger` (AC-578)."""
+CARRIES = '\n[[registries.tasks.shape.fields]]\nname = "Carries"\ncites = ["adr"]\nrequired = false\n'
+"""A field of the view fixture's `tasks` that cites `adr`, which `JOB-1` writes (`CARRIED`): a `where` value has an
+Address to cite (ADR-30.2.6)."""
+CARRIED = ("It carries out ADR-1.\n", "It carries out ADR-1.\n\n**Carries:** ADR-1\n")
+"""`JOB-1`'s edit in the merge fixture: its `Carries` field, citing `ADR-1`."""
 CITES = f"the Ledger keeps the Vault.\nIt follows {foreign(LIB, 'DEC-1')} and {foreign(LIB, 'DEC-2')}.\n"
 """`ADR-1`'s line in the merge fixture: `lib`'s `DEC-9` taken out of the scoped fixture's, `DEC-2` cited in its place."""
 
@@ -53,7 +58,8 @@ CITES = f"the Ledger keeps the Vault.\nIt follows {foreign(LIB, 'DEC-1')} and {f
 @dataclass
 class MergeFixture:
     """The merge fixture's sandbox, its keys, its signed files by name (`merge_fixture`), each a `<name>.kb.zip` in `out`
-    beside its signature, the commit each was exported at, and `view`, the clone of the view fixture `app` exports."""
+    beside its signature, the commit each was exported at, `view`, the clone of the view fixture `app` exports, and
+    `app`, a second clone of it that fetched `lib` at the tip `app` was exported against and never fetches again."""
 
     box: Sandbox
     out: Path
@@ -61,6 +67,7 @@ class MergeFixture:
     keys: dict[str, Key] = field(default_factory=dict)
     files: dict[str, Path] = field(default_factory=dict)
     commits: dict[str, str] = field(default_factory=dict)
+    app: Path | None = None
 
     def export(self, clone: Path, name: str, policy: str, view: str, signer: str, tree: str = "HEAD") -> Path:
         """`clone` exported under `policy`'s `view` at `tree` as `<name>.kb.zip`, signed by `signer`'s key."""
@@ -92,7 +99,8 @@ class MergeFixture:
 def merge_fixture(root: Path) -> MergeFixture:
     """AC-571's merge fixture, built under `root`, and the files its criteria derive from it:
 
-    - `app`, the view fixture under `app`, citing `lib`'s `DEC-1` twice and `DEC-2` once; `app-chain`, a commit of it
+    - `app`, the view fixture under `app`, citing `lib`'s `DEC-1` twice and `DEC-2` once, its `JOB-1` citing `ADR-1` in
+      the field `Carries`, and the clone `app` made then; `app-chain`, a commit of it
       also citing `lib`'s retired `DEC-3`, whose successor is `DEC-4`; `app-broken`, a commit of it also citing
       `lib`'s `DEC-99`, which `lib` never allocated, exported under `foreign_broken = "mark"`; `app-section`, a commit
       of it also citing `lib`'s section `DEC-1.1-scope`;
@@ -124,7 +132,9 @@ def merge_fixture(root: Path) -> MergeFixture:
     box.push(lib)
     box.tessr(lib, "retire", "--now", "DEC-3", "--by", "DEC-4", "--reason", "replaced by the new rule")
     config = clone / CONFIG
-    box.write(config, config.read_text("utf-8") + f'\n[scopes.{LIB}]\nurl = "{remote.as_posix()}"\n')
+    box.write(config, config.read_text("utf-8") + f'\n[scopes.{LIB}]\nurl = "{remote.as_posix()}"\n' + CARRIES)
+    tasks = clone / "docs/tasks.md"
+    box.write(tasks, tasks.read_text("utf-8").replace(*CARRIED, 1))
     box.commit_all(clone, "the view cites lib")
     box.push(clone)
     box.tessr(clone, "system", "fetch")
@@ -135,6 +145,8 @@ def merge_fixture(root: Path) -> MergeFixture:
     made.commits["app"] = box.commit_all(clone, "the view cites lib's DEC-1 and DEC-2")
     box.push(clone)
     made.export(clone, "app", APP_VIEW, "app", "app")
+    made.app = box.clone(box.root / "scoped.git", "app")
+    box.tessr(made.app, "system", "fetch")
     for name, cited, policy in (("app-chain", "DEC-3", APP_VIEW),
                                 ("app-broken", "DEC-99", APP_VIEW + 'foreign_broken = "mark"\n'),
                                 ("app-section", "DEC-1.1-scope", APP_VIEW)):

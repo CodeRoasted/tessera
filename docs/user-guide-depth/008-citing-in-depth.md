@@ -809,13 +809,23 @@ tip, with `"scope"` and the stamp's line for that Scope, `scope_stamp`.
   `logcraft::decisions`).
 - Its citers are your repository's citations of the node alone, never the Scope's own.
 - A node of yours lists its citations of another repository among its cites, written with the Scope, and never
-  among the citers of a node of yours.
+  among the citers of a node of yours. Each such item holds its `scope` and its `verdict`, the one `check` gives it
+  (2.4.1): `verified`, `refused` or `unverified`, and `null` for a Scope your configuration does not declare and for a
+  citation in a record file (UGD-8.2), which `check` does not judge.
 - `brief` and `resolve` take a name the same way: `tessr brief "logcraft::desired state"`.
 - A Scope never fetched is refused `E-SCOPE-UNFETCHED`, `next: tessr system fetch`, which a command-line read runs
   once by itself.
 
 The MCP door answers the same, its `cites` and `citers` of `logcraft::DEC-10` included, and the Prompt hint lists a
 foreign Address it resolves.
+
+Your own Scope written before an Address or a name reads your own node: in a repository whose Scope is `tessr`,
+`brief`, `resolve`, `cites` and `citers` of `tessr::DEC-1` answer as for `DEC-1`, the Address given bare, and a brief
+keeps the argument as written in `resolved.argument`. So does a `--where` value of `tessr find`, `Informs cites
+tessr::DEC-1` reading as `Informs cites DEC-1`; a value written with another Scope is refused `E-FIND-VALUE`, since a
+field cites your own registries, and its `next:` names the registries the field cites: the value bare would be
+another repository's number read in yours. In the Prompt hint, a span `tessr::dec-01` is
+read as the span `dec-01` alone, case folded and padding read as for any span, each item naming the span as written.
 
 The language server colours a foreign token as one. It opens the node only where your git configuration names a
 clone of the Scope, `git config tessera.scope.logcraft.clone /path/to/logcraft`, which is never committed. Its

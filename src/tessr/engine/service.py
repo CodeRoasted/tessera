@@ -1714,13 +1714,15 @@ def brief_shaped(answer: dict[str, Any], listed: Any, short: bool, offset: int |
 
 
 def find_answer(body: dict[str, Any], declarations: list[dict[str, Any]], slugs: str, source: finder.Source,
-                rows: Callable[[], list[dict[str, Any]]], stamp: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+                rows: Callable[[], list[dict[str, Any]]], stamp: Callable[[], dict[str, Any]],
+                scope: str | None) -> dict[str, Any]:
     """`POST /v1/find`'s answer over `source`, for a clone and an import alike (ADR-30.2.6, ADR-36.2.10): the query
-    read against `declarations` before anything else is (`find.parsed`), then `rows`, the Registry rows as `kinds`
+    read against `declarations` before anything else is (`find.parsed`), an Address of a `where` value written after
+    `scope`, the scope of the repository that declares them, read bare; then `rows`, the Registry rows as `kinds`
     answers them, and `stamp`, the answer's stamp, each asked only once the query parses. `bounds`, a door's, are the
     outer ones (ADR-12.2): no more results than its `max_results`, and the last hits left out until the answer fits
     its `max_bytes`, refused `E-MCP-BOUND` when even its first hit does not."""
-    query = finder.parsed(body, declarations, slugs, source)
+    query = finder.parsed(body, declarations, slugs, source, scope)
     outer = body.get("bounds")
     if outer is not None:
         query = replace(query, max_results=min(query.max_results, outer["max_results"]))
@@ -2635,7 +2637,8 @@ class Service:
         list by `briefing.PAGE` items. `listed` with `short` is refused, as is any other value, before anything is
         read. `named`, which the command line's text asks for, adds `global`, the Global registry's key and its
         prefixes, by which the text names a global entry by its name, never its number (ADR-23.2.10); the JSON a
-        program reads is unchanged."""
+        program reads is unchanged. An argument written with this repository's own scope is read bare
+        (`own_argument`, ADR-30.2.6), `resolved.argument` keeping it as written."""
         brief_usage(listed, short)
 
         def built(reach: checking.Reach, configuration: dict[str, Any], fetched: bool) -> dict[str, Any]:
@@ -2648,14 +2651,17 @@ class Service:
                 judging.append(view.state)
                 return {**foreign_scopes.briefed(view, foreign[1], fetched, short, graph),
                         "configuration": configuration}
-            heads = self._read_view(reach, argument, f"tessr brief {operand(argument)}")
-            refused = resolution.former_refusal(state, argument, "brief", lambda: drafts.granted_all(state, heads),
+            bare = foreign_scopes.own_argument(argument, state)
+            heads = self._read_view(reach, bare, f"tessr brief {operand(argument)}")
+            refused = resolution.former_refusal(state, bare, "brief", lambda: drafts.granted_all(state, heads),
                                                 (" --short" if short else "")
                                                 + (f" --tree {tree_label}" if tree_label != "worktree" else ""))
             if refused is not None:
                 raise refused
             payload = briefing.build(self.git, self.index, state, tree, heads,
-                                     resolution.relaxed_reading(state, argument) or argument, fetched, short)
+                                     resolution.relaxed_reading(state, bare) or bare, fetched, short)
+            if bare != argument:
+                payload["resolved"] = {**payload["resolved"], "argument": argument}
             global_.append(state.names)
             judging.append(state)
             return {**payload, "configuration": configuration,
@@ -2690,7 +2696,8 @@ class Service:
             if projection.shallow is not None:
                 raise TesseraError(projection.shallow)
             graph = briefing.Graph(self.git, self.index, state, tree, projection.heads)
-            return {"coordinate": coordinate, **hints.hint(hints.Clone(graph), text, lambda: self._titles(graph), named)}
+            return {"coordinate": coordinate, **hints.hint(hints.Clone(graph), text, lambda: self._titles(graph), named,
+                                                           state.scope)}
         finally:
             with self._hint_prompts:
                 self._hint_answering -= 1
@@ -2965,7 +2972,7 @@ class Service:
         return find_answer(body, _declarations(state), state.slugs, source,
                            lambda: self._kind_rows_in(state, source.graph.heads),
                            lambda: {"coordinate": checking.stamp(self.git, tree, state), "configuration": configuration,
-                                    **self._ledger_digest(state)})
+                                    **self._ledger_digest(state)}, state.scope)
 
     # -- the Knowledge graph (ADR-30.2.1) -------------------------------------------------------------------
 
@@ -3231,7 +3238,8 @@ class Service:
 
     def citers(self, body: dict[str, Any], stamped: bool) -> dict[str, Any]:
         """`POST /v1/citers`: the citers of an address, or of the node or resolving citation at a position
-        (`navigation.reference_target`: no address on a citation that does not resolve, AC-83). `stamped` (an
+        (`navigation.reference_target`: no address on a citation that does not resolve, AC-83), an address written
+        with this repository's own scope read bare (`own_argument`, ADR-30.2.6). `stamped` (an
         answer through the MCP door, UGD-21) carries the coordinate stamp of the tree it read
         in place of the default-branch commit, and refuses an unreadable working-tree configuration;
         the LSP door's answer is read as `_lenient_graph` reads, `{UNANSWERED: True}` when no configuration can
@@ -3251,19 +3259,22 @@ class Service:
             found = foreign_scopes.citers_of(view, foreign[1], graph, units)
         else:
             found = ({"address": None, "declaration": None, "citers": []} if address is None
-                     else navigation.citers(graph, address, bool(body.get("include_declaration", False)), units))
+                     else navigation.citers(graph, foreign_scopes.own_argument(address, graph.state),
+                                            bool(body.get("include_declaration", False)), units))
         return {"coordinate": checking.stamp(self.git, graph.tree, graph.state), **found} if stamped else found
 
     def cites(self, address: str) -> dict[str, Any]:
         """`POST /v1/cites` (UGD-21): the brief's cites of the node at `address`, in the working tree, stamped
-        with that tree's coordinate, as the brief is."""
+        with that tree's coordinate, as the brief is; `address` written with this repository's own scope is read bare
+        (`own_argument`, ADR-30.2.6)."""
         graph = self._graph(None)
         foreign = foreign_scopes.foreign_argument(address, graph.state)
         if foreign is not None:
             view = foreign_scopes.read_view(self.git, self.index, graph.state, foreign[0])
             return {"coordinate": checking.stamp(self.git, graph.tree, graph.state),
                     **foreign_scopes.cites_of(view, foreign[1])}
-        return {"coordinate": checking.stamp(self.git, graph.tree, graph.state), **briefing.node_cites(graph, address)}
+        return {"coordinate": checking.stamp(self.git, graph.tree, graph.state),
+                **briefing.node_cites(graph, foreign_scopes.own_argument(address, graph.state))}
 
     def complete(self, body: dict[str, Any]) -> dict[str, Any]:
         """`POST /v1/complete`: the completions at a position (the editor's body, `{"path", "line", "character"}`), the
@@ -4082,16 +4093,18 @@ class Service:
 
     def _resolved(self, reach: checking.Reach, address: str, fetched: bool) -> dict[str, Any]:
         """`resolve`'s answer of `address` in the tree of `reach`, judged by its configuration, against its heads
-        (`_read_view`); `fetched`, the ledgers were just fetched. An address written with leading zeros in a prefix
-        read under the cite policy `relaxed` is its Address (`relaxed_reading`, ADR-7.2)."""
+        (`_read_view`); `fetched`, the ledgers were just fetched. An address written with this repository's own scope
+        is read bare (`own_argument`, ADR-30.2.6), and one written with leading zeros in a prefix read under the cite
+        policy `relaxed` is its Address (`relaxed_reading`, ADR-7.2)."""
         tree, state = reach.configured[0], reach.configured[1]
         typed = address
-        address = relaxed_reading(state, address) or address
+        bare = foreign_scopes.own_argument(typed, state)
+        address = relaxed_reading(state, bare) or bare
         foreign = foreign_scopes.foreign_argument(address, state)
         if foreign is not None:
             view = foreign_scopes.read_view(self.git, self.index, state, foreign[0])
             return foreign_scopes.resolved(view, foreign[1], fetched)
-        heads = self._read_view(reach, typed, f"tessr resolve {operand(typed)}")
+        heads = self._read_view(reach, bare, f"tessr resolve {operand(typed)}")
         try:
             found = resolve_address(
                 state, tree, address, self.index,
