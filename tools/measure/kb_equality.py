@@ -84,20 +84,23 @@ class Stop(Exception):
 
 # -- the door -------------------------------------------------------------------------------------------------------
 class Door:
-    """The MCP door, started in `cwd` with `launch` after `--client claude-code`; each call answered in turn, as
+    """The MCP door, started in `cwd` with `launch` after `command` (by default this interpreter's `tessr system mcp
+    --client claude-code`); each call answered in turn, as
     `{"refused": bool, "value": ...}`, the value the engine's JSON or, refused, the refusal's text. The door limits
     the tool calls one process serves in 60 s (`E-MCP-RATE`): a call it refuses so, after the session's first, is
     asked again in a new session, the engine staying up; one refused so as a session's first stops the instrument."""
 
-    def __init__(self, cwd: Path, *launch: str, env: dict[str, str] | None = None):
-        self.cwd, self.launch, self.env = cwd, launch, env
+    def __init__(self, cwd: Path, *launch: str, env: dict[str, str] | None = None,
+                 command: tuple[str, ...] = (sys.executable, "-m", "tessr", "system", "mcp", "--client",
+                                             "claude-code")):
+        self.cwd, self.launch, self.env, self.command = cwd, launch, env, command
         self.sessions = 0
         self._start()
 
     def _start(self) -> None:
-        self.process = subprocess.Popen([sys.executable, "-m", "tessr", "system", "mcp", "--client", "claude-code",
-                                         *self.launch], cwd=self.cwd, env=self.env, stdin=subprocess.PIPE,
-                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8")
+        self.process = subprocess.Popen([*self.command, *self.launch], cwd=self.cwd, env=self.env,
+                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                        encoding="utf-8")
         self.sessions += 1
         self.number = 0
         reply = self._ask("initialize", {"protocolVersion": HANDSHAKE, "capabilities": {},
@@ -167,14 +170,15 @@ def hinted(door: Door, text: str) -> dict[str, Any]:
 
 
 # -- the lists ------------------------------------------------------------------------------------------------------
-def numbered(text: str, tool: str) -> list[str]:
-    """The items of the bullet whose bold label names `Step 4` and `tool`, each its continuation lines joined."""
+def numbered(text: str, tool: str | None, step: str = "Step 4") -> list[str]:
+    """The items of every bullet whose bold label names `step` and, unless None, `tool`, each its continuation lines
+    joined."""
     items: list[str] = []
     inside = False
     for line in text.splitlines():
         if re.match(r"^- \*\*", line):
             label = line.split("**")[1] if line.count("**") >= 2 else ""
-            inside = "Step 4" in label and f"`{tool}`" in label
+            inside = step in label and (tool is None or f"`{tool}`" in label)
             continue
         if not inside:
             continue
@@ -186,7 +190,7 @@ def numbered(text: str, tool: str) -> list[str]:
         elif line.strip():
             inside = False
     if not items:
-        raise Stop(f"no list of `{tool}` under a bold label naming Step 4")
+        raise Stop(f"no list{f' of `{tool}`' if tool else ''} under a bold label naming {step}")
     return items
 
 
@@ -298,11 +302,17 @@ class Part:
     def absent(self, span: str) -> bool:
         """Whether `span`, read as the hint reads it (its scope dropped, case folded, padding and a former prefix
         rewritten), names an Address of one of the part's Registries that no node of the part's graph names."""
+        read = self.read(span)
+        return read is not None and read not in self.addresses
+
+    def read(self, span: str) -> str | None:
+        """The Address of one of the part's Registries `span` names, read as the hint reads it (its scope dropped,
+        case folded, padding and a former prefix rewritten), unscoped; None when it names none."""
         found = re.fullmatch(r"(?:%s::)?([A-Za-z][A-Za-z0-9]*)-0*(\d+)((?:\.[0-9A-Za-z]+)*)" % re.escape(self.scope),
                              span)
         if found is None or found.group(1).upper() not in self.reads:
-            return False
-        return f"{self.reads[found.group(1).upper()]}-{found.group(2)}{found.group(3)}" not in self.addresses
+            return None
+        return f"{self.reads[found.group(1).upper()]}-{found.group(2)}{found.group(3)}"
 
     def scoped(self, value: Any, spans: bool = False) -> Any:
         """A clone's answer as the door writes it: each Address under `address` or `id` scoped; with `spans`, each
