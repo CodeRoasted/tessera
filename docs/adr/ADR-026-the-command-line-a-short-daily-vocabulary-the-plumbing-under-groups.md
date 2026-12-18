@@ -1156,6 +1156,34 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
   - **What it does not judge.** A fast-forward makes no merge commit; `git rebase` and a cherry-pick run neither
     hook; `git merge --no-verify` skips it, as `git commit --no-verify` skips the other. CI judges each of these on
     the pull request (UG-11.1).
+  - *Amended* (decided on 2026-12-18; not built): **a clean merge's verdicts that read history are given after it.**
+    - **Why the hook cannot give them.** Git runs `pre-merge-commit` before it writes `MERGE_HEAD`, so the hook
+      knows `HEAD` and the merged tree, never the commits merged. A verdict that reads the commit that wrote a line,
+      the identity check and the landing step (ADR-6.2), cannot be given there. Read as a squash, the merged lines
+      uncommitted, it passes a merge that `tessr check --tree HEAD` and CI then refuse. Verified: a branch adds a
+      line citing a section that `main` retitles afterwards, and `git merge --no-ff` of that branch on `main`
+      passes the hook, while the merge commit is refused `E-CITE-IDENTITY` at that line. A hook that passes what CI
+      refuses is worse than no hook, because the user trusts its silence.
+    - **So `pre-merge-commit` gives only the verdicts its tree decides**: a conflict marker, a row union keeping a
+      number twice, an Address never allocated, every finding that reads no line's commit. It refuses no merge on a
+      verdict that reads history and passes none on it either: it does not give one.
+    - **A third hook, `post-merge`, gives the rest.** `tessr setup hooks` writes it beside the other two, marked
+      `# Tessera post-merge hook`, running `exec tessr system post-merge`. When `HEAD` is a merge commit whose first
+      parent is `ORIG_HEAD`, it judges `HEAD` as `tessr check --tree HEAD` does, every parent read, which is what CI
+      judges. A fast-forward makes no merge commit and is not judged.
+    - **What the user sees.** The merge is made, since git lets no `post-merge` hook undo it. Then, on a finding,
+      the hook prints `check`'s findings, the line `tessr: this merge commit is refused as CI refuses it; it is not
+      pushed`, and `next: undo the merge: git reset --merge ORIG_HEAD; or repair the finding and commit the repair`.
+      Git ignores its exit status. A merge holding no finding prints nothing more. The refusal arrives once the
+      merge is made, before any push, never at CI as a surprise.
+    - **Not chosen.**
+      - **Reading the merged commits from `GIT_REFLOG_ACTION` or the parent process's arguments.** The first is a
+        reflog message, not an interface. Both would need a second parser of git's options and revisions, and a
+        `git pull` names `FETCH_HEAD`.
+      - **Reading `.git/MERGE_MSG`.** Git writes it after this hook.
+      - **Failing `pre-merge-commit` so that git writes `MERGE_HEAD` and leaves the merge to `git commit`.** That
+        gives the exact verdict before the commit, but it would stop every merge that brings a citing line, a
+        daily `git pull` among them, since the hook cannot tell which ones the history verdict changes.
   - **Each hook is recognised by its own marker**, by section 2.11's rule: its first line `#!/bin/sh`, its second
     beginning `# Tessera pre-merge-commit hook` or `# Tessera pre-commit hook`; the rest of the line is a note, never
     matched. Neither marker begins with the other, so neither hook is taken for the other.

@@ -4528,6 +4528,16 @@ citing line, `MERGE_HEAD` naming both. `tessr check --tree worktree` in each cas
 staged check's verdicts. A `git merge --squash` of the same branch, which writes no `MERGE_HEAD`, gives the staged
 and the committed check the same verdicts too.
 
+*Amended* (decided on 2026-12-18; not built): **a clean merge.** Take case (b) with the merge completing without a
+conflict, `git merge --no-ff` of the branch on `main`, the three hooks `tessr setup hooks` writes in place. The
+`pre-merge-commit` hook gives no `E-CITE-IDENTITY`, and the merge is made. The `post-merge` hook then prints
+`E-CITE-IDENTITY` at the branch's line, the codes and addresses `tessr check --tree HEAD` gives Citation by Citation,
+the line `tessr: this merge commit is refused as CI refuses it; it is not pushed` and `next: undo the merge: git reset
+--merge ORIG_HEAD; or repair the finding and commit the repair`. `git reset --merge ORIG_HEAD` then restores `main`'s
+commit. In case (a), made the same way, the `post-merge` hook prints nothing. A fast-forward merge runs it and it
+prints nothing. A clean merge keeping a number twice by a row union is still refused by `pre-merge-commit`, with
+`MERGE_HEAD` written.
+
 ## AC-244 — An engine out of descriptors, threads or processes pauses its accepts, refuses with the limit, and logs a vanished peer in one line
 
 On Linux, an engine started under an open-file limit below N's floor, 16, plus the descriptors it holds of its own,
