@@ -195,7 +195,7 @@ def test_a_windows_process_tree_is_ended_from_this_process_starting_no_program(m
     from tessr.foundation.lock import held
 
     holder, stop = tmp_path / "holder.py", tmp_path / "stop"
-    holder.write_text(HOLDER, encoding="utf-8")
+    write_lf(holder, HOLDER)
     locks = [tmp_path / name for name in ("root", "child", "grandchild")]
     proc = subprocess.Popen([sys.executable, str(holder), str(stop), *map(str, locks)], **gitio._session())
     try:
