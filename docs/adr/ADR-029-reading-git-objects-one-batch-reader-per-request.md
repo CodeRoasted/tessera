@@ -160,10 +160,19 @@ A full `check`'s ancestry questions are asked for the commits after the identity
 - **Objects that arrive during a request.** A reader that answered `missing` finds an object fetched afterwards: git
   reads its pack directory again when an object is missing (verified on git 2.43.0 with a new pack; not verified on
   2.34.1).
-- **Windows.** The reader's input and output are binary pipes. It starts in a process group of its own, as every
-  git under a deadline does, and is ended with its tree by `taskkill /T /F`. Its standard error goes to a file the
-  engine does not hold open, read when the reader fails or ends. A reader holds the pack files it opened for its
-  request's duration alone, as a process per read call does.
+- **Windows.** The reader's input and output are binary pipes. Its standard error goes to a file the engine does not
+  hold open, read when the reader fails or ends. A reader holds the pack files it opened for its request's duration
+  alone, as a process per read call does. It starts in a process group of its own, as every git under a deadline
+  does, and is ended with its Job object (amended on 2026-12-18; built on 2026-12-18, AC-307):
+  - Git starts suspended and is put in a Job object of its own before its first instruction, so every process it
+    starts is in the job. The engine ends the job from its own process (`TerminateJobObject`) and starts no program.
+    It never ends a process found by its number, which Windows can give to a process outside the tree.
+  - The job ends every process still in it when its handle closes, so a process git leaves running when it exits on
+    its own is ended too: on Windows, no git the engine starts leaves a process behind. On POSIX such a process
+    outlives git in git's session, and a git daemon leaves the session, where no group signal reaches it.
+  - **What breaks with `taskkill /T /F`:** starting `taskkill.exe` on a loaded runner took up to 2.4 s (hosted
+    windows-2025, 2026-12-18), and AC-307 gives a reader's request 3 s once its input closes. A walk of the system's
+    process snapshots ends the wrong process when a child's number is given again between the snapshot and the end.
 - **One file is git, on every platform** (RUL-195; built on 2026-12-05). Each Tessera process starts git
   by an absolute path: the first `git`, on Windows the first `git.exe`, among the absolute directories that the
   `PATH` of the git view's environment names, in the order `PATH` gives them. It is found once per process and `PATH`
