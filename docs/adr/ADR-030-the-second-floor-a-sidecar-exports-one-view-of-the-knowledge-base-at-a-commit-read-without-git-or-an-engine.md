@@ -387,6 +387,20 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     nothing of is absent only while `withholds` is `true`. These keys only add, so the format stays 3 and `requires`
     gains no name. **What breaks without them:** an import refuses `brief <name>` and the hint's names, `find` has no
     field to filter on, and `kinds` differs from the clone's on a view that withholds nothing.
+    *Amended* (decided on 2026-12-17; built on 2026-12-17, AC-333): **a name the configuration declares keeps its
+    passage.** A Global
+    entry that the configuration declares, a Registry's own names (ADR-23.2.6), has no text: its brief's `text` is
+    empty. A clone's `find` still reads one passage for it: the configuration's lines that declare its names, at the
+    line `resolve` gives. Its line of `nodes.jsonl` therefore holds `declaration`, `{"lines": [<first>, <last>],
+    "text": "<bytes>"}`: the line range and the text of that passage as the clone's `find` serves them, read from the
+    configuration the export reads, a comment on those lines included. Over an import, `find` reads that passage from
+    it, so both count and serve the same passages. The key goes with the Entry's line, so a withheld Entry's
+    declaration is in no line. It only adds: the format stays 3 and `requires` gains no name. An older engine reads
+    past it and serves no passage for the Entry, as every engine did before. A file exported without it gives none
+    to a newer engine either, until the next export. **What breaks if this is wrong:** set aside instead, `find`
+    over a knowledge base never finds a Registry's Entry in the Global registry by its own name, where the clone
+    does, and every `find` of that Registry counts fewer passages than the clone's. A run that compares the two, as
+    AC-576's step 4 does, could then never print `0 differences` on a repository whose registries declare names.
   - `members`: `[{"name", "bytes", "sha256"}]` for the three other members.
   - Every JSON byte is canonical: keys sorted, no space, UTF-8 unescaped, one LF after each line.
   - *Amended* (decided on 2026-12-13; built on 2026-12-14, AC-570): **what a reader must understand, the file
@@ -805,6 +819,36 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     as in a clone that never fetched the scope. The `cited` digest gives no item: it is a hash, and holds no title.
     A clone that fetched the scope can name a foreign Address no shown root cites; the file does not hold it, and
     that is a second stated difference.
+  *Amended* (decided on 2026-12-18; built on 2026-12-18, AC-333 and AC-574): **what a scoped argument reads, and the
+  third stated difference.**
+  - **A foreign Citation's cited node is not in the file.** In a clone, an item of `cites` for a foreign Citation
+    holds the cited node's `path`, `line`, `title`, `state` and `registry`, read at the Scope's tip it fetched. The
+    file holds no node of another repository, so over an import they are `null`: the third stated difference. A
+    merged door does not fill them from the part that holds the cited node. An answer about a part's node is that
+    part's file served alone (ADR-38.2.5), and what another part adds stands in `across`, whose `bindings` name the
+    bound target. **What breaks if they were filled:** a part's answer would change with the other files in the
+    folder, and a reader could no longer trust a part's answer whatever else is merged.
+  - **Its verdict is in both.** That item holds `verdict` over an import, the export's judgement of the Citation. The
+    clone judged the same Citation (ADR-33.2.4), and its graph already gives the verdict (section 2.1), so the
+    clone's item holds `verdict` too: a field one side lacks is added to that side, never set aside.
+  - **This repository's own Scope, written, names its own Address everywhere.** ADR-33.2.2 reads `<own scope>::ADR-10`
+    in a text as the local `ADR-10`. A clone reads it so in every argument, `brief`, `resolve`, `cites` and
+    `citers`, in a `find` `where` value and in a hint span, as an import already reads its part's own Scope (AC-574),
+    and answers with the Address as it writes its own, bare. **What breaks otherwise:** an Address copied from a
+    merged answer, where every Address is scoped, is refused by the clone that owns it, and a hint naming it names
+    nothing.
+  - **A `where` value is read in its Registry's part.** `find <scope>::<registry>` over a merged folder reads each
+    Address of a `where` value written bare or with that same Scope as an Address of that part. A declared field
+    cites the registries of its own repository (ADR-21), never another's, so a value written with another Scope is
+    refused `E-FIND-VALUE`, over a folder and in a clone alike: in a clone, any Scope but its own. The `next:` names
+    the registries the field cites. It never names the value bare, which would be another repository's number read
+    in this one's registries. A foreign Citation written in a field's cell is a Citation of the Entry, which `cites`
+    and `citers` answer.
+  - **A scoped span is read as its part reads the span alone.** In a hint, `<scope>::<span>` is read after the Scope
+    as that part reads the bare span: case folded, padding and former prefix rewritten (above, and ADR-22.2), its
+    near items drawn from that part's nodes, each Address scoped. Over a merged folder this holds for each served
+    part's Scope, and in a clone for its own Scope. A foreign Scope in a clone keeps the rule above: an item only
+    for a Citation that verifies.
   - **A card** joins the title table by its title and is matched by its Address and its title; it holds no text, so
     it adds no token set and counts in no document frequency, and it holds no name, so no name matches it.
   - **The hook reads the folder too.** Outside a clone, `tessr system hint --hook` finds the knowledge folder as
@@ -977,7 +1021,8 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   (ADR-38). A file's signature stands beside it, named with `.manifest.json.sig` in place of `.zip`, or, for
   a merged file, inside it with each part. A file refused is left out, and every answer's `knowledge_base` names it in
   `refused`, with its code, so no answer looks whole when a file was left out.
-  *Amended* (decided on 2026-12-17; not built): **the folder is read once, when the engine starts.** A change to the
+  *Amended* (decided on 2026-12-17; built on 2026-12-17, AC-581): **the folder is read once, when the engine
+  starts.** A change to the
   folder takes effect at the engine's next start: a trust file placed or edited, a file added, replaced or removed.
   The engine starts again once it has stopped itself, idle, or been stopped. It never watches the folder: a read in
   the middle of a session would change what a running agent was already told, and no answer would say so.

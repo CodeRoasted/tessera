@@ -2274,46 +2274,58 @@ def test_the_published_check_fails_a_project_server_file_that_runs_another_serve
         run.stdout
 
 
+def committed_check(root: Path) -> Path:
+    """A repository at `root` holding, in one commit on `main`, the published check and the two files its first step
+    reads, as this tree states them: what its scratch clone and its default branch are judged on. Not the release tree:
+    cloned under a test's temporary folder, that tree's longest path passes Windows' 260 characters."""
+    for name in ("tools/published_check.py", CLOUD_MANIFEST, PROJECT_SERVERS):
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(REPO / name, root / name)
+    for argv in (["init", "-q", "-b", "main"], ["add", "-A"],
+                 ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "release"]):
+        run_bounded(["git", *argv], cwd=root, check=True, capture_output=True)
+    return root
+
+
 @pytest.mark.reads_repository
-def test_the_published_checks_scratch_clone_records_the_default_branch_from_a_detached_worktree(release_tree,
-                                                                                                 tmp_path,
+def test_the_published_checks_scratch_clone_records_the_default_branch_from_a_detached_worktree(tmp_path,
                                                                                                  monkeypatch):
     """Run from a detached worktree of a clone, whose own clone would record a remote HEAD naming no branch, the
     scratch clone the door starts in holds the worktree's commit as a clone of the public repository does: the default
     branch checked out at it, its remote-tracking ref at it, and the remote's HEAD naming that branch. A release before
     the engine served a clone with no default branch refused that one."""
-    tree, _ = release_tree
+    tree = committed_check(tmp_path / "tree")
     public, detached, served = tmp_path / "public", tmp_path / "detached", tmp_path / "served"
     run_bounded(["git", "clone", "--quiet", str(tree), str(public)], check=True, capture_output=True)
-    branch = run_bounded(["git", "symbolic-ref", "--short", "HEAD"], cwd=public, check=True, capture_output=True,
-                         encoding="utf-8").stdout.strip()
     run_bounded(["git", "worktree", "add", "--quiet", "--detach", str(detached)], cwd=public, check=True,
                 capture_output=True)
     commit = run_bounded(["git", "rev-parse", "HEAD"], cwd=detached, check=True, capture_output=True,
                          encoding="utf-8").stdout.strip()
     check = published_check_module()
     monkeypatch.setattr(check, "REPO", detached)
-    assert check.default_branch() == branch
-    check.served_clone(served, branch)
+    assert check.default_branch() == "main"
+    check.served_clone(served, "main")
 
     def git(*argv: str) -> str:
         return run_bounded(["git", *argv], cwd=served, check=True, capture_output=True,
                            encoding="utf-8").stdout.strip()
 
-    assert git("symbolic-ref", "--short", "HEAD") == branch
-    assert git("symbolic-ref", "refs/remotes/origin/HEAD") == f"refs/remotes/origin/{branch}"
-    assert git("rev-parse", "HEAD", f"refs/remotes/origin/{branch}").split() == [commit, commit]
+    assert git("symbolic-ref", "--short", "HEAD") == "main"
+    assert git("symbolic-ref", "refs/remotes/origin/HEAD") == "refs/remotes/origin/main"
+    assert git("rev-parse", "HEAD", "refs/remotes/origin/main").split() == [commit, commit]
 
 
 @pytest.mark.reads_repository
-def test_the_published_check_cannot_run_from_a_checkout_that_names_no_default_branch(release_tree, tmp_path):
-    """No remote HEAD and no branch checked out: the check names the default branch from neither and cannot run."""
-    tree, wheels = release_tree
-    checkout = tmp_path / "checkout"
-    for argv in (["clone", "--quiet", str(tree), str(checkout)], ["-C", str(checkout), "checkout", "--quiet",
-                 "--detach"], ["-C", str(checkout), "remote", "remove", "origin"]):
-        run_bounded(["git", *argv], check=True, capture_output=True)
-    run = published_check(checkout, wheels, RELEASE_VERSION)
+def test_the_published_check_cannot_run_from_a_checkout_that_names_no_default_branch(tmp_path):
+    """No remote HEAD and no branch checked out: the check names the default branch from neither and cannot run,
+    before it installs anything."""
+    checkout = committed_check(tmp_path / "checkout")
+    run_bounded(["git", "checkout", "--quiet", "--detach"], cwd=checkout, check=True, capture_output=True)
+    pinned = json.loads((checkout / CLOUD_MANIFEST).read_text("utf-8"))["version"]
+    (tmp_path / "wheels").mkdir()
+    run = run_bounded([sys.executable, str(checkout / "tools/published_check.py"), pinned, "--find-links",
+                       str(tmp_path / "wheels"), "--uvx", sys.executable], cwd=checkout, capture_output=True,
+                      encoding="utf-8")
     assert run.returncode == 2, (run.returncode, run.stdout, run.stderr)
     assert run.stdout.splitlines()[-1] == (
         "published check: cannot run: this checkout records no HEAD for origin and has no branch checked out, so the "

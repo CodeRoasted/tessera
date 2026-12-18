@@ -14,7 +14,6 @@ import importlib.util
 import os
 import re
 import shlex
-import shutil
 import subprocess
 import sys
 import threading
@@ -25,7 +24,7 @@ import pytest
 
 from support.identity import DEC_DOC, PLAN, SPEC_DOC, commit
 from support.limited import limited_engine, log_lines
-from support.world import REPO, local_repo_with, write_lf
+from support.world import REPO, local_repo_with, removed, write_lf
 
 HOLD_SECONDS = 30.0
 STAGGER_SECONDS = 0.3
@@ -226,7 +225,7 @@ def _cold_engine(world, repo: Path, cpus: set[int], trace: Path | None = None) -
     """The clone's engine stopped, its derived index removed, and an engine started on `cpus` (none answering yet),
     its git processes traced to `trace` when given."""
     assert world.tessr(repo, "system", "engine", "stop").code == 0
-    shutil.rmtree(repo / ".git/tessera/index", ignore_errors=True)
+    removed(repo / ".git/tessera/index")
     engine, _ = limited_engine(world, repo, None, cpus, None if trace is None else {"GIT_TRACE": str(trace)})
     return engine
 
@@ -386,7 +385,7 @@ def test_ac250_the_hook_s_check_on_a_cold_index_blames_only_the_file_it_judges(w
     traced = {"GIT_TRACE": str(trace)}
 
     assert world.tessr(repo, "system", "engine", "stop").code == 0
-    shutil.rmtree(repo / ".git/tessera/index", ignore_errors=True)
+    removed(repo / ".git/tessera/index")
     write_lf(trace, "")
     cold = world.tessr(repo, "check", "--tree", "staged", "--changed", env=traced)
     assert cold.code == 0, cold.out + cold.err

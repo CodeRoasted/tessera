@@ -127,6 +127,30 @@ def test_the_fields_ac333_and_ac574_set_aside_differ_freely_and_any_other_is_nam
 
 
 @pytest.mark.reads_repository
+def test_a_foreign_citations_cited_node_fields_differ_freely_and_its_verdict_is_compared():
+    """AC-333's third stated difference: in an item of `cites` for a foreign Citation, the one carrying its `scope`,
+    the cited node's `path`, `line`, `title`, `state` and `registry`, which the import answers `null`."""
+    part = kb_equality.Part("alpha", KINDS)
+    foreign = f"lib{SEP}{address('DEC', '1')}"
+    cited = {"address": foreign, "code": None, "scope": "lib", "verdict": "verified"}
+    clone = {"refused": False, "value": {"cites": [
+        {"address": address("ADR", "2"), "code": None, "title": "Secret plan", "registry": "adr",
+         "path": "docs/adr/secret-plan.md", "line": 1, "state": "active"},
+        {**cited, "title": "Shared rule", "registry": f"lib{SEP}dec", "path": "docs/dec/shared-rule.md", "line": 1,
+         "state": "active"}]}}
+    door = {"refused": False, "value": {"cites": [
+        {**clone["value"]["cites"][0], "address": f"alpha{SEP}{address('ADR', '2')}"},
+        {**cited, **dict.fromkeys(kb_equality.CITED_NODE)}]}}
+    assert kb_equality.difference("brief", f"alpha{SEP}{ADDRESS}", clone, door, part) == []
+    door["value"]["cites"][1]["verdict"] = "unverified"
+    door["value"]["cites"][0]["title"] = None
+    assert kb_equality.difference("brief", f"alpha{SEP}{ADDRESS}", clone, door, part) == [
+        f"brief alpha{SEP}{ADDRESS}: 2 fields differ",
+        '  cites[0].title\n    clone: "Secret plan"\n    door:  null',
+        '  cites[1].verdict\n    clone: "verified"\n    door:  "unverified"']
+
+
+@pytest.mark.reads_repository
 def test_a_refusal_equals_the_clones_as_written_and_an_answer_never_equals_a_refusal():
     part = kb_equality.Part("alpha", KINDS)
     clone = {"refused": True, "value": f"error[E-X]: {address('ADR', '9')} is not here"}

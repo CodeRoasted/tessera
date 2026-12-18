@@ -251,6 +251,17 @@ class Graph:
         return {item.citation: item.finding.code for verdicts in found.verdicts.values() for item in verdicts
                 if item.verdict == scopes.REFUSED}
 
+    def foreign_verdicts(self, citations: list[ForeignCitation | ForeignName]) -> dict[Any, str | None]:
+        """The verdict `check` gives each of `citations`, foreign Citations and names of the tree (ADR-33.2.4), as the
+        Knowledge graph holds it (ADR-30.2.1): judged as `foreign_refusals` judges them, fetching nothing; `null` for
+        one of a scope the configuration does not declare and for one in history, which `check` does not judge."""
+        judged = [citation for citation in citations if not self.state.in_history(citation.path)]
+        found = scopes.judged(self.git, self.index, self.state,
+                              [citation for citation in judged if isinstance(citation, ForeignCitation)], False,
+                              check.fetch_dependent, [citation for citation in judged if isinstance(citation, ForeignName)])
+        verdicts = {item.citation: item.verdict for items in found.verdicts.values() for item in items}
+        return {citation: verdicts.get(citation) for citation in citations}
+
     @kept_property
     def citers(self) -> dict[str, list[Cited]]:
         """Each cited address and its citations, by address then by name (`CitationTable.citers`), then its link edges
@@ -833,8 +844,8 @@ def describe(graph: Graph, address: str, place: str | None, ranged: bool = False
 
 def cites_on(graph: Graph, lines: tuple[str, int, int] | None, ranged: bool = False) -> list[dict[str, Any]]:
     """What the node on `lines` (its path, first and last line) cites, one hop out, by address, by name and by link
-    edge (ADR-7.2), in first-occurrence order, each foreign Citation with its scope (`scopes.cited`,
-    ADR-33.2.9); nothing for no node. An item carries no `kind` (ADR-23.2.1). With `ranged`, each item `tessr resolve`
+    edge (ADR-7.2), in first-occurrence order, each foreign Citation with its scope and its verdict (`scopes.cited`,
+    ADR-33.2.9, `Graph.foreign_verdicts`); nothing for no node. An item carries no `kind` (ADR-23.2.1). With `ranged`, each item `tessr resolve`
     gives a range carries it (`describe`)."""
     if lines is None:
         return []
@@ -845,8 +856,9 @@ def cites_on(graph: Graph, lines: tuple[str, int, int] | None, ranged: bool = Fa
     found += graph.names_in(path, first, last)
     found += [edge for edge in graph.link_edges if edge.path == path and first <= edge.line <= last]
     place = places(graph.judgements)(path, first)
-    foreign = scopes.cited(graph, [citation for citation in [*graph.table.foreign, *graph.table.foreign_names]
-                                   if citation.path == path and first <= citation.line <= last], ranged)
+    held = [citation for citation in [*graph.table.foreign, *graph.table.foreign_names]
+            if citation.path == path and first <= citation.line <= last]
+    foreign = scopes.cited(graph, held, graph.foreign_verdicts(held) if held else {}, ranged)
     listed: dict[str, dict[str, Any] | None] = {}
     for _, _, address, item in sorted([*((citation.line, citation.start, citation.address, None) for citation in found),
                                        *((line, start, item["address"], item) for line, start, item in foreign)],

@@ -28,8 +28,9 @@ recording's, every Address and Registry scoped by that part's Scope as AC-576 wr
 The door's rate limit is its process's: a call it refuses `E-MCP-RATE` is asked again in a new session.
 
 Two answers are equal when, set aside the fields AC-333 and AC-574 state differ (`coordinate`, `fetched`,
-`knowledge_base`, `across`, a Global entry's `coverage.case_variants` and `coverage.excluded.mentioning`, and a
-Truncation record naming one of these two), the clone's answer, each of its Addresses under `address` or `id`
+`knowledge_base`, `across`, a Global entry's `coverage.case_variants` and `coverage.excluded.mentioning`, a
+Truncation record naming one of these two, and the cited node's `path`, `line`, `title`, `state` and `registry` in an
+item of `cites` for a foreign Citation), the clone's answer, each of its Addresses under `address` or `id`
 scoped, the argument of `resolved` and each hint `span` written as asked, is the door's, byte for byte as canonical
 JSON. In a hint, AC-333's one stated difference is set aside: a span naming an Address of the part that no node
 names, which the clone answers with near items or its counter and the door with one `unresolved` item saying it is
@@ -67,6 +68,9 @@ OUTSIDE = ("coordinate", "fetched", "knowledge_base", "across")
 """The top-level fields AC-333 and AC-574 set aside."""
 SET_ASIDE_LISTS = ("coverage.case_variants", "coverage.excluded.mentioning")
 """The fields inside a brief AC-333 sets aside, as a Truncation record names them."""
+CITED_NODE = ("path", "line", "title", "state", "registry")
+"""The fields of an item of `cites` for a foreign Citation, one that carries its `scope`, that AC-333 sets aside: the
+cited node's, which the import answers `null`."""
 HINT_WAIT = 120.0
 COLD_BUDGET = 2.0
 CACHED_BUDGET = 0.5
@@ -341,7 +345,8 @@ class Part:
 
 def compared(answer: Any) -> Any:
     """An answer less the fields AC-333 and AC-574 set aside, and less the Truncation record of a list set aside,
-    which names that list: the clone's `coverage.case_variants` is a list the bound can cut, the import's is `null`."""
+    which names that list: the clone's `coverage.case_variants` is a list the bound can cut, the import's is `null`.
+    Each item of `cites` for a foreign Citation is kept less the cited node's fields (`CITED_NODE`)."""
     if not isinstance(answer, dict):
         return answer
     kept = {key: value for key, value in answer.items() if key not in OUTSIDE}
@@ -350,6 +355,9 @@ def compared(answer: Any) -> Any:
         if isinstance(coverage.get("excluded"), dict):
             coverage["excluded"] = {key: value for key, value in coverage["excluded"].items() if key != "mentioning"}
         kept["coverage"] = coverage
+    if isinstance(kept.get("cites"), list):
+        kept["cites"] = [{key: value for key, value in item.items() if key not in CITED_NODE}
+                         if isinstance(item, dict) and "scope" in item else item for item in kept["cites"]]
     if isinstance(kept.get("bounds"), dict) and isinstance(kept["bounds"].get("truncated"), list):
         kept["bounds"] = {**kept["bounds"], "truncated": [
             record for record in kept["bounds"]["truncated"]

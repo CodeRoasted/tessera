@@ -43,6 +43,7 @@ tree's build), and on a runner that installs none, no `tessr` at all. `foreign_t
 from tessr.doors.client import LOCK_WAIT_SECONDS, START_TIMEOUT_SECONDS, Client, Lost, NotSent
 from tessr.foundation.lock import held
 from tessr.foundation.gitio import Git
+from tessr.foundation import runtime
 from tessr.foundation.runtime import Runtime, write_private
 from tessr.foundation.wire import STOPPING_MESSAGE, build_digest
 
@@ -281,6 +282,17 @@ def index_root(repo: Path) -> Path:
     """The directory of this build's Derived index in the plain clone `repo` (ADR-6.2): `.git/tessera/index/<build>/`,
     `<build>` the build digest of the package under test, the one every engine a test starts runs."""
     return repo / ".git/tessera/index" / build_digest()
+
+
+def removed(path: Path) -> None:
+    """The directory `path` deleted with everything under it, as the engine deletes one (`runtime.remove_tree`: a file
+    made writable first, a deletion refused while a process that has just ended still holds a file retried), and absent
+    once this returns; an absent `path` is no failure. A test that makes an index cold must know it is: deleted with
+    `ignore_errors=True`, a record a stopped engine's process still held stayed behind on Windows and was read as
+    warm, the test then counting fewer files scanned (hosted windows-2025, 2026-12-18)."""
+    if path.exists():
+        runtime.remove_tree(path)
+    assert not path.exists(), f"{path} still exists once deleted"
 
 
 def write_lf(path: Path, text: str) -> int:

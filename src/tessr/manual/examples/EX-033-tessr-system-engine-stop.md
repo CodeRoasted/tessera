@@ -23,3 +23,17 @@ tessr init > /dev/null
 $ tessr system engine stop
 engine stopped
 ```
+
+## 3. Stop the engine of a knowledge folder, named by its folder
+
+The engine reads a knowledge folder once, when it starts, so a change to the folder takes effect once that engine stops.
+`--kb` names the folder from anywhere, inside a clone too. Here no engine runs for it yet.
+
+```sh
+mkdir ../kb
+```
+
+```console
+$ tessr system engine stop --kb ../kb
+no engine running
+```

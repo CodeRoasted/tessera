@@ -882,7 +882,8 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         (
          "A predicate of tessr find compares with a value its name cannot hold: one outside the declared "
-         "enum, no calendar date, an Address of a Registry the field's cites does not list, or no state."),
+         "enum, no calendar date, an Address of a Registry the field's cites does not list or written with "
+         "another repository's scope, or no state."),
         "docs/user-guide/004-brief.md#5-searching-a-registry-by-words"),
     "E-FIND-OP": Code(
         EXIT_REFUSED,

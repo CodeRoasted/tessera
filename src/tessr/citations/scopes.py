@@ -1170,6 +1170,14 @@ def foreign_argument(argument: str, state: DesiredState) -> tuple[str, str] | No
 ARGUMENT = re.compile(rf"({SCOPE})::(\S.*)", re.DOTALL)
 
 
+def own_argument(argument: str, state: DesiredState) -> str:
+    """A read's argument as this repository reads it (ADR-30.2.6, ADR-33.2.2): written after its own scope, what
+    follows `::`, its own Address or name written bare; any other argument as written."""
+    found = ARGUMENT.fullmatch(argument)
+    return found.group(2) if found is not None and state.scope is not None and found.group(1) == state.scope \
+        else argument
+
+
 def read_view(git: Git, index: DerivedIndex, state: DesiredState, scope: str) -> Foreign:
     """The scope a read names, read from its store (ADR-33.2.9): refused `E-CITE-SCOPE` for a scope `state` declares no
     table for, and `E-SCOPE-UNFETCHED` for one never fetched, or whose configuration this build does not read at its
@@ -1262,42 +1270,46 @@ def scoped(scope: str, item: dict[str, Any]) -> dict[str, Any]:
             "registry": f"{scope}::{registry}" if registry is not None else None, "scope": scope}
 
 
-def cited(local: Any, citations: list[ForeignCitation | ForeignName],
+def cited(local: Any, citations: list[ForeignCitation | ForeignName], verdicts: dict[Any, str | None],
           ranged: bool = False) -> list[tuple[int, int, dict[str, Any]]]:
     """Each foreign Citation of `citations`, which a node of `local` (a `brief.Graph`) holds, as its cites list it
     (ADR-33.2.9): its line, its column and its item, the node it cites described as the scope resolves it at its
-    fetched tip, written with the scope (`scoped`), with its range there under `ranged` (`brief.describe`). One that does not resolve there has the code `tessr resolve`
-    refuses it with, its fields None: `E-CITE-SCOPE` for a scope `local` declares no table for, `E-SCOPE-UNFETCHED` for
-    one never fetched at a readable tip, else the refusal of the scope's own resolution."""
+    fetched tip, written with the scope (`scoped`), with its range there under `ranged` (`brief.describe`), and its
+    `verdict`, the one `verdicts` gives it, as an import's item holds it (ADR-30.2.6). One that does not resolve there
+    has the code `tessr resolve` refuses it with, its fields None: `E-CITE-SCOPE` for a scope `local` declares no table
+    for, `E-SCOPE-UNFETCHED` for one never fetched at a readable tip, else the refusal of the scope's own
+    resolution."""
     from .brief import describe
 
     views: dict[str, tuple[Foreign | None, Any]] = {}
     out = []
     for citation in citations:
-        scope = citation.scope
+        scope, verdict = citation.scope, verdicts[citation]
         written = citation.written.split("::", 1)[1] if isinstance(citation, ForeignName) else citation.address
         if scope not in local.state.scopes:
-            out.append((citation.line, citation.start, _unresolved(scope, written, "E-CITE-SCOPE")))
+            out.append((citation.line, citation.start, _unresolved(scope, written, "E-CITE-SCOPE", verdict)))
             continue
         if scope not in views:
             view = opened(local.git, local.index, scope)
             views[scope] = (view, foreign_graph(view) if view is not None and view.state is not None else None)
         view, graph = views[scope]
         if graph is None:
-            out.append((citation.line, citation.start, _unresolved(scope, written, "E-SCOPE-UNFETCHED")))
+            out.append((citation.line, citation.start, _unresolved(scope, written, "E-SCOPE-UNFETCHED", verdict)))
             continue
         try:
             address = citation.address if isinstance(citation, ForeignCitation) else addressed(view, written)
         except TesseraError as refusal:
-            out.append((citation.line, citation.start, _unresolved(scope, written, refusal.diagnostics[0].code)))
+            out.append((citation.line, citation.start,
+                        _unresolved(scope, written, refusal.diagnostics[0].code, verdict)))
             continue
-        out.append((citation.line, citation.start, scoped(scope, describe(graph, address, None, ranged))))
+        out.append((citation.line, citation.start,
+                    {**scoped(scope, describe(graph, address, None, ranged)), "verdict": verdict}))
     return out
 
 
-def _unresolved(scope: str, written: str, code: str) -> dict[str, Any]:
+def _unresolved(scope: str, written: str, code: str, verdict: str | None) -> dict[str, Any]:
     return {"address": f"{scope}::{written}", "code": code, "title": None, "registry": None, "path": None,
-            "line": None, "state": None, "scope": scope}
+            "line": None, "state": None, "scope": scope, "verdict": verdict}
 
 
 def local_citations(view: Foreign, local: Any, address: str) -> list[ForeignCitation | ForeignName]:

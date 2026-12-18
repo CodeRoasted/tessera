@@ -26,7 +26,7 @@ import pytest
 
 from support.identity import RETITLED, commit, fixture
 from support.limited import limited_engine, log_lines
-from support.world import finished
+from support.world import finished, removed
 
 linux = pytest.mark.skipif(sys.platform != "linux", reason="the open-file limit, the affinity and /proc are Linux's here")
 
@@ -188,7 +188,7 @@ def test_ac249_two_cpus_serving_four_checks_run_at_most_two_blames_and_answer_as
     repo = _citing_fixture(world)
     assert world.tessr(repo, "system", "engine", "stop").code == 0
     index = repo / ".git/tessera/index"
-    shutil.rmtree(index, ignore_errors=True)
+    removed(index)
     engine, _ = limited_engine(world, repo, None, set(available[:2]))
     samples: list[set[int]] = []
     sampling = threading.Event()
@@ -235,7 +235,7 @@ def test_ac249_four_checks_served_at_once_run_every_blame_on_one_pool_of_w(world
 
     repo = _citing_fixture(world)
     assert world.tessr(repo, "system", "engine", "stop").code == 0
-    shutil.rmtree(repo / ".git/tessera/index", ignore_errors=True)
+    removed(repo / ".git/tessera/index")
     monkeypatch.setattr(service_module, "capacity", lambda: Capacity(176, 256, 2, 2))
     lock = threading.Lock()
     running = [0]

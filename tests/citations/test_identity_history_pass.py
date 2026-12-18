@@ -10,7 +10,7 @@ import shutil
 from collections import Counter
 from pathlib import Path
 
-from support.world import SRC, local_repo_with, path_first, remove_tree, write_lf, write_sitecustomize
+from support.world import SRC, local_repo_with, path_first, remove_tree, removed, write_lf, write_sitecustomize
 
 REGISTRIES = """\
 schema = 14
@@ -186,7 +186,7 @@ def counted(world, repo: Path, shim: Path, scratch: Path, oracle: bool, cold: bo
     log, timelines = scratch / "git.log", scratch / "timelines.log"
     world.tessr(repo, "system", "engine", "stop")
     if cold:
-        shutil.rmtree(repo / ".git/tessera/index", ignore_errors=True)
+        removed(repo / ".git/tessera/index")
     log.unlink(missing_ok=True)
     timelines.unlink(missing_ok=True)
     env = {"PYTHONPATH": path_first(shim, str(SRC)), "TESSR_TEST_GIT_LOG": str(log), "TESSR_TEST_TIMELINES": str(timelines),

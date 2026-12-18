@@ -7,13 +7,13 @@ its ledgers fetched before the session."""
 from __future__ import annotations
 
 import json
-import shutil
 import time
 from pathlib import Path
 
 from support.brief import REPO_FILES, adopt, text
 from support.mcp import Mcp
-from support.world import WAIT_SECONDS
+from support.world import WAIT_SECONDS, removed
+from tessr.foundation import runtime
 from tessr.registries.index import INDEX_DIR
 
 NOTES = 60
@@ -41,11 +41,13 @@ def remote(world) -> Path:
 
 def records(clone: Path) -> dict[str, tuple[int, bytes]]:
     """Every `citations` and `scope` record of the clone's index, by kind and file name: its inode and its bytes (a read
-    touches a record's time, never its inode)."""
+    touches a record's time, never its inode), each read as the engine reads one (`runtime.read_bytes`): on Windows a
+    record the engine is writing again refuses its reader for that moment, `PermissionError` (hosted windows-2025,
+    2026-12-18)."""
     out = {}
     for kind in RECORDS:
         for path in sorted((clone / ".git/tessera" / INDEX_DIR).glob(f"*/{kind}/*.json")):
-            out[f"{kind}/{path.name}"] = (path.stat().st_ino, path.read_bytes())
+            out[f"{kind}/{path.name}"] = (path.stat().st_ino, runtime.read_bytes(path))
     return out
 
 
@@ -64,7 +66,7 @@ def test_ac589_the_admission_starts_the_cold_scan_beside_the_fetch_and_every_bri
     fetched = world.clone(bare, "fetched-first")
     assert world.tessr(fetched, "setup", "converge").code == 0
     assert world.tessr(fetched, "system", "engine", "stop").code == 0
-    shutil.rmtree(fetched / ".git/tessera" / INDEX_DIR, ignore_errors=True)
+    removed(fetched / ".git/tessera" / INDEX_DIR)
     door = Mcp(world, fetched)
     expected = briefed(door)
     door.close()

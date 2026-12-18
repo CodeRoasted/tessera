@@ -374,9 +374,32 @@ class Knowledge:
         for bound in judgement.bindings().values():
             if bound.state != ACTIVE:
                 ended.setdefault(bound.number, []).append(name_state(judgement, bound))
-        return [{"address": self.state.names.entry_id(number), "state": judgement.entries[number],
-                 "names": bound_names(judgement, number), "ended": ended.get(number, [])}
-                for number in sorted(judgement.entries)]
+        out = []
+        for number in sorted(judgement.entries):
+            item = {"address": self.state.names.entry_id(number), "state": judgement.entries[number],
+                    "names": bound_names(judgement, number), "ended": ended.get(number, [])}
+            declaration = self._declaration(number)
+            if declaration is not None:
+                item["declaration"] = declaration
+            out.append(item)
+        return out
+
+    def _declaration(self, number: int) -> dict[str, Any] | None:
+        """A Global entry the configuration declares, a Registry's own names (ADR-23.2.6), has no brief text, and a
+        clone's `find` reads its one part from the configuration's lines that `resolution.global_row` locates
+        (`parts.Parts`): those lines and their bytes, the last line's ending left out, comments included
+        (ADR-30.2.1, `declaration`). None for an entry a declaring file's row declares, or no row."""
+        judgement = self.graph.names
+        row = judgement.row_of(number)
+        if row is None or row.registry is None:
+            return None
+        found = resolution.global_row(self.graph.tree, judgement, number)
+        if found is None:
+            return None
+        first, last = found["lines"]
+        source = split_lines(judgement.config)
+        text = judgement.config[source[first - 1].start:source[last - 1].end]
+        return {"lines": [first, last], "text": text.decode("utf-8", "replace")}
 
     # -- citations -----------------------------------------------------------------------------------------------
 

@@ -7686,7 +7686,8 @@ Address the graph's nodes do not name, which the import answers as AC-332 does, 
 `E-RESOLVE-UNKNOWN` or names its counter (amended on 2026-12-14; decided, not built); and in `hint`, for an
 address-shaped span naming such an Address, the clone's near items, which the import never gives, and a foreign Address
 no served part holds and no shown root's Citation verifies, which the import gives no item, every other span's items
-compared (amended on 2026-12-14):
+compared (amended on 2026-12-14); and, in an item of `cites` for a foreign Citation, the cited node's `path`,
+`line`, `title`, `state` and `registry`, which the import answers `null` (amended on 2026-12-18):
 
 - for every Address the graph's nodes name, every section included, `resolve`, `brief`, `brief` with `short`, `cites`
   and `citers` give equal answers, the citers that stand outside every Entry's document listed in both; with
@@ -7697,7 +7698,12 @@ compared (amended on 2026-12-14):
 - `hint`, for each of 20 texts recorded with the suite, each naming addresses, names and title words of the fixture,
   among them a name in its plural, a misspelt name in backticks, an Address above a counter and the project's own
   name, gives equal answers, every class included, and no answer over the import holds `"partial": true`;
+  (amended on 2026-12-17) one of the 20 names an Address in lower case and padded, `job-01`,
+  which gets in both the item `job-1` gets in the clone, an item for `JOB-1` and never `unresolved`;
 - `find`, for every query of AC-497 to AC-504 and (decided, not built) of AC-511, gives equal answers, refusals included;
+  (amended on 2026-12-17) with one Registry of the fixture declaring `names` in its
+  configuration, `find` over the Global registry with `regex` `.` gives equal answers, the passage of that Registry's
+  Entry included, its `stages` counting the same passages;
 - every answer over the import holds `knowledge_base` naming one part, with `withholds` `false`, the part's commit `C`
   and its date;
 - (decided, not built) with `[mcp]` setting `max_results` 1 and `max_bytes` 4 096 in the clone's configuration at a second commit, and in
@@ -14046,6 +14052,19 @@ On `app.kb.zip` merged with `lib.kb.zip` (the merge fixture), and with `lib-late
   show -s --format=%cI <commit>` converted to UTC, and no other part; `kinds` lists both parts first;
 - the engine started over a folder holding the merged file, under two clocks a year apart answers `brief lib::DEC-1`, `kinds` and `hint`
   with equal bytes.
+- (amended on 2026-12-18) **A foreign Citation, in the clone and over the folder.** The item of
+  `cites` for `lib::DEC-1` in `brief ADR-1`, asked in the clone of `app`, and in `brief <scope>::ADR-1`, asked over the
+  merged folder, holds `verdict` `verified` in both; over the folder its `path`, `line`, `title`, `state` and
+  `registry` are `null`, with `lib`'s part served beside it and without it.
+- (amended on 2026-12-18) **The clone's own Scope.** In the clone of `app`, whose Scope is
+  `<scope>`: `brief`, `resolve`, `cites` and `citers` of `<scope>::ADR-1` answer as for `ADR-1` but for the argument;
+  a `find` whose `where` value cites `<scope>::ADR-1` answers as one citing `ADR-1`; and the hint of `<scope>::ADR-1
+  and <scope>::adr-01` gives the items `ADR-1 and adr-01` gives, each span as written.
+- (amended on 2026-12-18) **A scoped argument over the folder.** Over the merged folder,
+  `find <scope>::<registry>` with a `where` value citing `<scope>::ADR-1` answers as with `ADR-1`, and one citing
+  `lib::DEC-1` is refused `E-FIND-VALUE`, its `next:` naming the registries the field cites and not `DEC-1`, and so
+  is the same value in the clone of `app`; the hint of `lib::dec-01` gives the near
+  item `lib::DEC-1`, as `lib.kb.zip` served alone gives `DEC-1` for `dec-01`.
 
 ## AC-575 — An imported Knowledge base is read-only input: no merge or import writes into a repository, and a part changed inside a file is refused
 
@@ -14120,7 +14139,12 @@ the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tess
    10 queries fixed before the run, and `hint`, for 10 texts fixed before the run, give equal answers to the part's
    clone's, `across` aside, as AC-574 defines it. The check prints `0 differences`. `brief TERM-1` and
    `list lexicon` are refused `E-KB-AMBIGUOUS` with the two scoped candidates, both repositories declaring the Global
-   registry under `lexicon` and `TERM`. Starting the engine takes at most 2 s with its cache missing and at most 0.5 s
+   registry under `lexicon` and `TERM`. (amended on 2026-12-17) Step 4 sets nothing aside beyond what AC-333 and AC-574
+   state: a Registry's Entry in the Global registry keeps its passage over the import, and a span in lower case and
+   padded gets the item its unpadded form gets in the clone. (amended on 2026-12-18) The door is asked each Address of
+   a `where` value and of a hint text scoped by its part's Scope, and the clone as written; a refusal is compared by its
+   text as written; a Truncation record that names a field set aside is set aside with it. Starting the engine takes at
+   most 2 s with its cache missing and at most 0.5 s
    from it, from its start to its first answer, on WSL2 with 8 CPUs and Python 3.12.3.
 5. **The sessions.** In each environment, each question of a list fixed before the run, which a stranger reads beside
    this criterion, is asked in a fresh session, its first message the question alone: three on the public repository
@@ -14330,21 +14354,21 @@ On the merge fixture's `app.kb.zip` and `lib.kb.zip`, signed, and a `trust.toml`
   `server/discover` and `tools/list`, each with the same bytes as once the import has ended; a `brief` call sent then
   is answered only after the release. Over a folder whose `trust.toml` cannot be read, `initialize` is refused
   `E-KB-TRUST`.
-- (amended on 2026-12-17; decided, not built) **Read at start.** In a directory that is no clone, over the fixture's
+- (amended on 2026-12-17) **Read at start.** In a directory that is no clone, over the fixture's
   folder without its `trust.toml`, `tessr status` is refused `E-KB-TRUST` with exactly the `next:` `place the
   deployment's trust file there, then stop the folder's engine: tessr system engine stop --kb <folder>`, `<folder>`
   the folder's absolute path quoted as a shell operand. With the trust file then placed, `tessr status` is refused the
   same, and the engine's pid is unchanged; once that `next:`'s command has run as printed, `tessr status` answers both
   parts. With `lib-key` then removed from the trust file, every answer still serves `lib`'s part until the engine is
   stopped, and after it leaves the part out, `E-KB-SIGNATURE`.
-- (amended on 2026-12-17; decided, not built) **Each refusal of the import names the restart.** The `next:` of every
+- (amended on 2026-12-17) **Each refusal of the import names the restart.** The `next:` of every
   `E-KB-TRUST` and `E-KB-EMPTY` the engine's import raises ends with `, then stop the folder's engine: tessr system
   engine stop --kb <folder>`, and passes AC-39's reading of a `next:`: a folder whose trust file cannot be read gives
   `make the trust file readable` before it; one holding no `*.kb.zip` file gives `place a knowledge base file and its
   .sig in the folder`; one whose every file is refused gives `fix each file this merge refuses: tessr kb merge
   <folder> --out <out>`; a refused line of the trust file, its `[mcp]` values included, gives the `next:` that
   `tessr kb merge` prints for that line. No refusal of `tessr kb merge` names `engine stop`.
-- (amended on 2026-12-17; decided, not built) **The folder's engine by name.** In a clone of the view fixture, with a
+- (amended on 2026-12-17) **The folder's engine by name.** In a clone of the view fixture, with a
   door started there by `tessr system mcp --kb <folder>`, `tessr system engine status --kb <folder>` answers that
   folder's engine, its pid the one the door's answers come from, and `tessr system engine stop --kb <folder>` stops
   it; the clone's engine keeps its pid, and the door's next answer comes from a new engine over the folder.

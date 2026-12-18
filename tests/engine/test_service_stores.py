@@ -380,6 +380,8 @@ NOT_STORES = {
                                        "`git remote`, it decides only whether a log line is written again, never an "
                                        "answer",
     "tessr.doors.client._WSA_IOCTL": "Windows' `WSAIoctl`, loaded at a client's first connection; no git",
+    "tessr.foundation.gitio._JOBS": "on Windows, the Job object of each git started in a session of its own and not "
+                                    "yet ended: which processes `_end_tree` ends, never an answer",
 }
 """Module-level objects written after import that hold nothing a request computed from git, with the reason."""
 
@@ -394,6 +396,7 @@ PURE_MEMOS = {
     "tessr.config.positions.string_positions": "a function of its bytes alone",
     "tessr.engine.bounds.ranges": "the published schema's bounds; no git",
     "tessr.foundation.words.shipped_words": "the package's shipped words file, read once; no git",
+    "tessr.foundation.gitio._windows_api": "Windows' kernel32 and ntdll, their functions declared once; no git",
 }
 """Memoised functions (`functools.cache`, `lru_cache`): each answer a function of its arguments and of files the
 package ships, so an answer kept from a failed request is the answer any request computes for the same arguments."""

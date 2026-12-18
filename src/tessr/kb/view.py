@@ -363,6 +363,8 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
                 if item["node"] in shown and not moved.touched(*item["within"])]
         if address in named_entries:
             line["names"], line["ended"] = named_entries[address]["names"], named_entries[address]["ended"]
+            if "declaration" in named_entries[address]:
+                line["declaration"] = named_entries[address]["declaration"]
         result.nodes.append(line)
     result.residue = residue(graph, shown, roots_of, carded)
     if view.dangling == "redact":

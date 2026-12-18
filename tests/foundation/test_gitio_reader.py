@@ -248,7 +248,7 @@ def test_a_chain_of_operators_after_a_full_id_is_an_object_name(world, logged):
 
 def test_a_reader_whose_error_file_is_held_a_moment_after_its_end_still_ends_in_place(world, monkeypatch):
     """The reader's standard-error file, deleted once the reader has ended, can still be held by a process that has
-    just ended: on Windows, `taskkill /T` ends a git's tree and the last handle on the file goes a moment later, so its
+    just ended: on Windows a git's tree is ended and the last handle on the file goes a moment later, so its
     deletion is refused (`PermissionError [WinError 32]`, hosted windows-2025, the AC-307 hang case of public run
     49146530437). The deletion waits for it as `runtime.remove` does, and the request is answered. Here the
     holder is a handle this test opens on the file when the reader creates it, and closes at the deletion's first
