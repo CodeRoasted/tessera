@@ -17,6 +17,7 @@ Claude Code and fails them instead (CONTRIBUTING.md)."""
 
 from __future__ import annotations
 
+import ast
 import importlib.util
 import io
 import json
@@ -1953,6 +1954,61 @@ def test_the_tests_workflow_requires_every_tool_it_installs_and_runs_the_validat
     pins = {line.split("==")[0] for line in (REPO / ".github/test-requirements.txt").read_text("utf-8").splitlines()
             if "==" in line and not line.startswith("#")}
     assert "pre-commit" in pins, sorted(pins)
+
+
+MEASURE_PINS = REPO / ".github/measure-requirements.txt"
+MEASURE_BUILD_PINS = REPO / ".github/measure-build-requirements.txt"
+MEASURE_ONLY = frozenset({"claude_agent_sdk", "mcp"})
+"""The packages `MEASURE_PINS` installs for AC-576's Agent SDK client, which only the measurement harness may load."""
+
+
+def pinned_lines(text: str) -> list[str]:
+    """The requirement lines of a pins file, each with its continuation lines joined, comments and blanks left out."""
+    joined = re.sub(r" *\\\n *", " ", text)
+    return [line.strip() for line in joined.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+
+
+@pytest.mark.reads_repository
+def test_the_agent_sdk_client_is_pinned_apart_hashed_and_built_from_its_source():
+    """The measurement harness's Agent SDK client is pinned in its own files, never in the product's dependencies or
+    the test tools: every pin hashed, the SDK by its source distribution's hash alone, so a wheel of it, which
+    bundles a Claude Code executable, is refused; its build backend's pins are the release build's, line for line."""
+    lines = pinned_lines(MEASURE_PINS.read_text("utf-8"))
+    assert all(" --hash=sha256:" in line for line in lines), [line for line in lines if "--hash" not in line]
+    sdk = [line for line in lines if line.startswith("claude-agent-sdk==")]
+    assert len(sdk) == 1 and sdk[0].count("--hash=") == 1, sdk
+    release = (REPO / ".github/workflows/release.yml").read_text("utf-8")
+    inline = re.search(r"build-requirements\.txt\" <<'EOF'\n(.*?)\n *EOF\n", release, re.DOTALL)
+    release_pins = [line.strip() for line in inline.group(1).splitlines()]
+    assert pinned_lines(MEASURE_BUILD_PINS.read_text("utf-8")) == release_pins, release_pins
+    project = tomllib.loads((REPO / "pyproject.toml").read_text("utf-8"))["project"]
+    test_tools = pinned_lines((REPO / ".github/test-requirements.txt").read_text("utf-8"))
+    for name in ("claude-agent-sdk", "mcp=="):
+        assert not any(name in dependency for dependency in project["dependencies"]), project["dependencies"]
+        assert not any(line.startswith(name) for line in test_tools), name
+
+
+@pytest.mark.reads_repository
+def test_neither_the_product_nor_the_suite_imports_the_agent_sdk_client():
+    """No module of the product, the suite or the CI scripts imports the Agent SDK or the MCP SDK, and a module of
+    tools/ imports them only inside a function: the suite imports the harness's modules, and runs with neither
+    installed."""
+    listed = run_bounded(["git", "ls-files", "-z", "--", "src", "tests", "ci", "tools"], cwd=REPO,
+                         capture_output=True, check=True).stdout.decode("utf-8").split("\0")
+    found = []
+    for name in [name for name in listed if name.endswith(".py") and not name.startswith("tests/fixtures/")]:
+        tree = ast.parse((REPO / name).read_bytes(), name)
+        top_level = {id(node) for node in tree.body}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                roots = {alias.name.split(".")[0] for alias in node.names}
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                roots = {node.module.split(".")[0]}
+            else:
+                continue
+            if roots & MEASURE_ONLY and (not name.startswith("tools/") or id(node) in top_level):
+                found.append(f"{name}:{node.lineno}")
+    assert found == [], found
 
 
 @pytest.mark.parametrize("required, outcome", [("", pytest.skip.Exception), ("pre-commit claude", pytest.fail.Exception),
