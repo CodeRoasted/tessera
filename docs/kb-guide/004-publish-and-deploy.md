@@ -52,10 +52,11 @@ push to the repository's Default branch, and when run by hand on it, its job ent
 7. uploads `<view>.kb.zip` and `<view>.kb.manifest.json.sig`: the step you fill in for your storage, with its own
    credentials.
 
-A step that fails ends the job, so a refused export signs and uploads nothing. Fill in `TESSR_VERSION`, `KB_VIEW`
-and the upload step; until then each refuses, naming what to fill in. Set the branch under `push:` to the repository's
-Default branch: the template names `main`, and on a repository whose Default branch has another name it never runs
-on a push.
+A step that fails ends the job, so a refused export signs and uploads nothing. The export has 10 minutes; one that fails
+or runs out of time prints the last 256 KiB of its engine's log to the job log, unless the log holds the shape of a
+credential, which it then withholds. Fill in `TESSR_VERSION`, `KB_VIEW` and the upload step; until then each refuses,
+naming what to fill in. Set the branch under `push:` to the repository's Default branch: the template names `main`, and
+on a repository whose Default branch has another name it never runs on a push.
 
 The key is a secret of the environment `kb-publish`, which only the Default branch may enter. Do not store it as a
 repository secret: a branch's own copy of a workflow reads every repository secret, so anyone who can push a branch
