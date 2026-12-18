@@ -10109,6 +10109,10 @@ In `priv`, with `git config tessera.scope.pub.clone <a clone of pub>`:
 
 - the language server's definition of `pub::ADR-1.2` opens that clone's file at `ADR-1.2`'s heading; without the
   setting it answers no definition and still a hover card;
+- (amended on 2026-12-18; decided, not built) without the setting, the hover card of `pub::ADR-1.2` ends with the
+  line `Open in a clone of pub: git config tessera.scope.pub.clone <path>`, and with it, no such line. In both,
+  references of `pub::ADR-1.2` list every Citation of it in `priv`, and with the setting, they also list its
+  heading in that clone when the declaration is asked;
 - a section added to `ADR-1` in that clone and not pushed: a Citation of it is refused, its `found` saying the clone
   holds it unlanded, `next:` to land it and fetch; `check`'s other verdicts and its stamp are byte for byte those
   without the setting;
