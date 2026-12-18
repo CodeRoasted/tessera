@@ -1,6 +1,6 @@
 {
   "name": "tessera",
-  "description": "Tessera's MCP door for sessions that have no tessr installed, such as cloud sessions",
+  "description": "Tessera's read-only MCP door for a Claude Code session with no tessr installed. A claude.ai/code session does not start this plugin's server: there, a project .mcp.json gives the door",
   "owner": {"name": "Tessera"},
   "plugins": [{"name": "tessera", "source": "./.claude/plugins/tessera-cloud"}]
 }
