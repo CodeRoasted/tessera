@@ -395,21 +395,123 @@ WATCH_SECONDS = 0.1
 
 def _end_tree(proc: subprocess.Popen) -> None:
     """End `proc` and every process it started (`Git.run_within`), then reap it: on POSIX its session, which it leads;
-    on Windows its process tree, by the system directory's `taskkill /T /F`, `proc.kill` ending it should taskkill find
-    it gone. A session whose every process has exited is ended already, and `killpg` refuses it as each system does:
-    `ESRCH` once its leader is reaped; before that, Linux signals the unreaped leader and succeeds, where macOS passes
-    over an exited process and, having signalled none, answers `EPERM` (XNU's `killpg1`; a reader whose git died,
-    hosted macOS 26 runner, 2026-12-06). The reap after it ends either."""
+    on Windows its process tree, walked and ended from this process (`_end_windows_tree`), which starts no program. A
+    session whose every process has exited is ended already, and `killpg` refuses it as each system does: `ESRCH` once
+    its leader is reaped; before that, Linux signals the unreaped leader and succeeds, where macOS passes over an
+    exited process and, having signalled none, answers `EPERM` (XNU's `killpg1`; a reader whose git died, hosted
+    macOS 26 runner, 2026-12-06). The reap after it ends either."""
     if os.name != "nt":
         try:
             os.killpg(proc.pid, signal.SIGKILL)
         except (ProcessLookupError, PermissionError):
             pass
     else:
-        subprocess.run([windows_system_program("taskkill.exe"), "/T", "/F", "/PID", str(proc.pid)], stdin=subprocess.DEVNULL,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        proc.kill()
+        _end_windows_tree(proc)
     proc.wait()
+
+
+TREE_PASSES = 8
+"""How many snapshots of the system's processes `_end_windows_tree` reads at most: each ends every process of the tree
+it lists, and the next lists only those a process of the tree started before it was ended; the walk stops at the first
+that lists none."""
+
+
+def tree_members(known: dict[int, int], listed: list[tuple[int, int]], created: Callable[[int], int | None]) -> list[int]:
+    """The processes of one snapshot, `listed` as (process, parent) pairs in any order, that belong to the tree whose
+    processes `known` holds, each with its creation time: a process whose parent is known, created no earlier than
+    that parent (an older one names a parent whose number was reused), `created` reading its creation time, None once
+    it has exited. Each found is added to `known`, so a grandchild listed before its parent is found too; the result
+    is in the order found."""
+    found: list[int] = []
+    grew = True
+    while grew:
+        grew = False
+        for pid, parent in listed:
+            if pid in known or parent not in known:
+                continue
+            born = created(pid)
+            if born is None or born < known[parent]:
+                continue
+            known[pid] = born
+            found.append(pid)
+            grew = True
+    return found
+
+
+def _end_windows_tree(proc: subprocess.Popen) -> None:
+    """End `proc` and every process it started, as `taskkill /T /F` would, without starting it: a program started on a
+    loaded machine took up to 2.4 s to end a tree (`taskkill.exe`, hosted windows-2025, 2026-12-18), where AC-307
+    gives a reader's request 3 s from its input closed, 1 s of them its wait. `proc` is ended first, so it starts
+    nothing more; then each snapshot of the system's processes (`CreateToolhelp32Snapshot`) ends the tree's processes
+    it lists (`tree_members`), until one lists none or `TREE_PASSES` were read. A process that exits before it is
+    opened needs no ending."""
+    import ctypes  # Windows only: no other process loads it for this
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+    class Entry(ctypes.Structure):
+        _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD), ("th32ProcessID", wintypes.DWORD),
+                    ("th32DefaultHeapID", ctypes.c_size_t), ("th32ModuleID", wintypes.DWORD),
+                    ("cntThreads", wintypes.DWORD), ("th32ParentProcessID", wintypes.DWORD),
+                    ("pcPriClassBase", wintypes.LONG), ("dwFlags", wintypes.DWORD), ("szExeFile", wintypes.WCHAR * 260)]
+
+    kernel32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+    kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    kernel32.Process32FirstW.argtypes = kernel32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(Entry)]
+    kernel32.Process32FirstW.restype = kernel32.Process32NextW.restype = wintypes.BOOL
+    kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(ctypes.c_ulonglong)] * 4
+    kernel32.GetProcessTimes.restype = wintypes.BOOL
+    kernel32.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
+    kernel32.TerminateProcess.restype = wintypes.BOOL
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    snapshot_process, terminate, query = 0x2, 0x1, 0x1000
+    invalid = wintypes.HANDLE(-1).value
+    opened: dict[int, int] = {}
+
+    def created(pid: int) -> int | None:
+        handle = kernel32.OpenProcess(terminate | query, False, pid)
+        if not handle:
+            return None
+        times = [ctypes.c_ulonglong() for _ in range(4)]
+        if not kernel32.GetProcessTimes(handle, *(ctypes.byref(time) for time in times)):
+            kernel32.CloseHandle(handle)
+            return None
+        opened[pid] = handle
+        return times[0].value
+
+    def listed() -> list[tuple[int, int]]:
+        snapshot = kernel32.CreateToolhelp32Snapshot(snapshot_process, 0)
+        if snapshot == invalid:
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            entry, pairs = Entry(), []
+            entry.dwSize = ctypes.sizeof(Entry)
+            more = kernel32.Process32FirstW(snapshot, ctypes.byref(entry))
+            while more:
+                pairs.append((entry.th32ProcessID, entry.th32ParentProcessID))
+                more = kernel32.Process32NextW(snapshot, ctypes.byref(entry))
+            return pairs
+        finally:
+            kernel32.CloseHandle(snapshot)
+
+    root = created(proc.pid)
+    proc.kill()
+    if root is None:
+        return
+    known = {proc.pid: root}
+    try:
+        for _ in range(TREE_PASSES):
+            found = tree_members(known, listed(), created)
+            for pid in found:
+                kernel32.TerminateProcess(opened[pid], 1)
+            if not found:
+                break
+    finally:
+        for handle in opened.values():
+            kernel32.CloseHandle(handle)
 
 
 @dataclass(frozen=True)

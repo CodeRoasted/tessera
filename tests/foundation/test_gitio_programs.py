@@ -11,6 +11,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -20,7 +21,7 @@ from tessr.foundation import gitio
 from tessr.foundation.errors import TesseraError
 from tessr.foundation.gitio import Git
 
-WINDOWS_ONLY = pytest.mark.skipif(os.name != "nt", reason="CreateProcess's search and taskkill are Windows'")
+WINDOWS_ONLY = pytest.mark.skipif(os.name != "nt", reason="CreateProcess's search is Windows'")
 POSIX_ONLY = pytest.mark.skipif(os.name == "nt", reason="the POSIX execute bit and PATH separator")
 
 
@@ -153,33 +154,67 @@ def test_a_git_gone_from_its_path_is_e_git_and_is_looked_up_again(tmp_path, monk
     assert os.path.normcase(gitio.git_program(path)) != os.path.normcase(copied)
 
 
-class _Ended:
-    pid = 4242
-
-    def __init__(self) -> None:
-        self.calls: list[str] = []
-
-    def kill(self) -> None:
-        self.calls.append("kill")
-
-    def wait(self, timeout: float | None = None) -> int:
-        self.calls.append("wait")
-        return 1
+def test_a_tree_s_members_are_the_processes_its_known_ones_started_no_earlier_than_them():
+    """`tree_members` over one snapshot: a grandchild listed before its parent is found, a process older than the
+    known one whose number it names as its parent is not (that number was reused), nor one that exited before it was
+    read, nor one outside the tree; each found is added to what is known, with its creation time."""
+    born = {20: 110, 30: 120, 40: 90, 50: 130, 60: None, 70: 140}
+    known = {10: 100}
+    listed = [(30, 20), (40, 10), (20, 10), (50, 99), (60, 10), (70, 60), (10, 1)]
+    assert gitio.tree_members(known, listed, born.get) == [20, 30]
+    assert known == {10: 100, 20: 110, 30: 120}
 
 
-def test_a_process_tree_is_ended_by_the_system_directory_s_taskkill(monkeypatch):
-    """On Windows `_end_tree` starts taskkill by its path in the system directory, never by its name, which
-    `CreateProcess` would look up in the engine's current directory, the clone's root first."""
-    system = "C:\\Windows\\System32"
-    ran: list[list[str]] = []
-    monkeypatch.setattr(gitio.os, "name", "nt")
-    monkeypatch.setattr(gitio, "windows_system_program", lambda name: ntpath.join(system, name))
-    monkeypatch.setattr(gitio.subprocess, "run", lambda argv, **_: ran.append(list(argv)))
-    proc = _Ended()
-    gitio._end_tree(proc)
-    assert ran == [[ntpath.join(system, "taskkill.exe"), "/T", "/F", "/PID", "4242"]], ran
-    assert ntpath.isabs(ran[0][0]) and ntpath.dirname(ran[0][0]) == system, ran
-    assert proc.calls == ["kill", "wait"], proc.calls
+HOLDER = """import msvcrt, os, subprocess, sys, time
+fd = os.open(sys.argv[2], os.O_RDWR | os.O_CREAT | os.O_BINARY, 0o600)
+os.lseek(fd, 1 << 30, os.SEEK_SET)
+msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+if sys.argv[3:]:
+    subprocess.Popen([sys.executable, __file__, sys.argv[1], *sys.argv[3:]])
+while not os.path.exists(sys.argv[1]):
+    time.sleep(0.05)
+"""
+"""A process that holds, at its second argument, the lock `tessr.foundation.lock.held` reads on Windows, let go when
+it ends; starts itself again over the arguments after it; and exits once its first argument names a file."""
+
+
+def waited(condition, what: str) -> None:
+    """`condition()` true within `WAIT_SECONDS`, or the test fails naming `what`: a bound on a hang, never a speed."""
+    deadline = time.monotonic() + WAIT_SECONDS
+    while not condition():
+        assert time.monotonic() < deadline, f"{what}: not within {WAIT_SECONDS} s"
+        time.sleep(0.05)
+
+
+@WINDOWS_ONLY
+def test_a_windows_process_tree_is_ended_from_this_process_starting_no_program(monkeypatch, tmp_path):
+    """On Windows `_end_tree` ends a process, the process it started and the one that one started, and reaps the
+    first, starting no program: `taskkill.exe`, which it started before, took up to 2.4 s to end a reader's tree on a
+    loaded runner, where AC-307 gives that request 3 s from the reader's input closed (hosted windows-2025,
+    2026-12-18)."""
+    from tessr.foundation.lock import held
+
+    holder, stop = tmp_path / "holder.py", tmp_path / "stop"
+    holder.write_text(HOLDER, encoding="utf-8")
+    locks = [tmp_path / name for name in ("root", "child", "grandchild")]
+    proc = subprocess.Popen([sys.executable, str(holder), str(stop), *map(str, locks)], **gitio._session())
+    try:
+        waited(lambda: all(lock.exists() and held(lock) for lock in locks), "the tree's three processes started")
+
+        def started(*args, **kwargs):
+            raise AssertionError(f"a program started: {args[0] if args else kwargs.get('args')}")
+
+        monkeypatch.setattr(subprocess, "Popen", started)
+        monkeypatch.setattr(subprocess, "run", started)
+        try:
+            gitio._end_tree(proc)
+        finally:
+            monkeypatch.undo()
+        assert proc.returncode is not None
+        waited(lambda: not any(held(lock) for lock in locks), "the tree's three processes ended")
+    finally:
+        stop.touch()
+        proc.wait(WAIT_SECONDS)
 
 
 @pytest.mark.skipif(os.name == "nt", reason="a POSIX session, ended by killpg")
@@ -210,7 +245,6 @@ SPAWNS |= {("asyncio", "create_subprocess_exec"), ("asyncio", "create_subprocess
 
 STARTS = {
     ("tessr/doors/client.py", "Client._start"): "the engine: this interpreter, `-P`, by the client's absolute path",
-    ("tessr/foundation/gitio.py", "_end_tree"): "taskkill.exe in the Windows system directory",
     ("tessr/foundation/gitio.py", "Git.popen"): "git, by `started_by`'s absolute path: `git_program`'s, or the binary "
                                                 "`real_binary` found behind it",
     ("tessr/foundation/gitio.py", "_exec_path.asked"): "git asked `--exec-path`: `git_program`'s absolute path, or the "
