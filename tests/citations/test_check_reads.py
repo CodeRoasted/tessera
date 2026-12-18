@@ -39,12 +39,28 @@ kind = "directory"
 path = "docs/notes"
 """
 
+APPEND = '''
+from tessr.foundation.lock import exclusive as _exclusive
+from tessr.foundation.runtime import BINARY as _BINARY
+
+
+def _append(path, text):
+    """One whole line appended, under the file's lock: on Windows the C runtime's O_APPEND seeks to the end, then
+    writes, so two processes appending at once write over each other's line, which is then lost."""
+    fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | _BINARY)
+    try:
+        with _exclusive(fd):
+            os.write(fd, text.encode("utf-8"))
+    finally:
+        os.close(fd)
+'''
+"""The shims' one log writer: every process of a check, the engine and its scan pool's workers among them, appends to
+one log, and a line lost to a concurrent append would count as a file never scanned or a git never run (one note of
+six missing from the scan log, hosted windows-2025, run 50260521840, 2026-12-18)."""
+
 GIT_SHIM = '''import contextvars
 import json
 import os
-
-from tessr.foundation.lock import exclusive
-from tessr.foundation.runtime import BINARY
 
 from tessr.foundation import gitio
 
@@ -52,16 +68,6 @@ _log = os.environ["TESSR_TEST_GIT_LOG"]
 _run = gitio.Git.run
 _read_objects = gitio.Git.read_objects
 _start_reader = gitio._Reader._start
-
-
-def _append(path, text):
-    """One whole line appended, under the file's lock: O_APPEND alone interleaves writers on Windows."""
-    fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | BINARY)
-    try:
-        with exclusive(fd):
-            os.write(fd, text.encode("utf-8"))
-    finally:
-        os.close(fd)
 
 
 def _logged(self, *args, input_bytes=None):
@@ -92,7 +98,7 @@ if os.environ.get("TESSR_TEST_ANCESTRY_BY_MERGE_BASE") == "1":
     from tessr.citations import identity
 
     identity.History.listed = lambda self, ancestor, commit, tip: None
-'''
+''' + APPEND
 
 TREES = (("--tree", "staged", "--changed"), ("--tree", "HEAD"), ("--tree", "default"))
 SIZES = (5, 50)
@@ -513,13 +519,12 @@ _declared_registries = config.declared_registries
 
 def _logged(git, contents, ctx=None):
     """Each configuration `registries_at_many` validates, one line per validation."""
-    with open(_log, "a", encoding="utf-8") as out:
-        out.write(json.dumps(sorted(contents)) + "\\n")
+    _append(_log, json.dumps(sorted(contents)) + "\\n")
     return _declared_registries(git, contents, ctx)
 
 
 config.declared_registries = _logged
-'''
+''' + APPEND
 """`registries_at` keeps the configurations of `TESSR_TEST_DECLARED_ENTRIES` commits, fewer than a judgement's
 introducing commits, and each configuration it validates is logged."""
 
@@ -566,13 +571,12 @@ _scan_record = citations._scan_record
 
 def _logged(path, data, *args, **kwargs):
     """Each file the citation table scans, its path one line."""
-    with open(_log, "a", encoding="utf-8") as out:
-        out.write(path + "\\n")
+    _append(_log, path + "\\n")
     return _scan_record(path, data, *args, **kwargs)
 
 
 citations._scan_record = _logged
-'''
+''' + APPEND
 
 SCANNED_NOTES = 6
 
