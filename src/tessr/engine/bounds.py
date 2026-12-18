@@ -436,8 +436,6 @@ def _cited(out: dict[str, Any]) -> dict[str, Any]:
         return out
     nulled = [cited_null(item) for item in items]
     foreign = [index for index, item in enumerate(items) if isinstance(item, dict) and "scope" in item]
-    if all(items[index] == nulled[index] for index in foreign):
-        return out
     records = out["bounds"]["truncated"]
 
     def recorded(filled: int) -> list[dict[str, Any]]:
