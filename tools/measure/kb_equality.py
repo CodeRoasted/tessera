@@ -29,8 +29,9 @@ The door's rate limit is its process's: a call it refuses `E-MCP-RATE` is asked 
 
 Two answers are equal when, set aside the fields AC-333 and AC-574 state differ (`coordinate`, `fetched`,
 `knowledge_base`, `across`, a Global entry's `coverage.case_variants` and `coverage.excluded.mentioning`, a
-Truncation record naming one of these two, and the cited node's `path`, `line`, `title`, `state` and `registry` in an
-item of `cites` for a foreign Citation), the clone's answer, each of its Addresses under `address` or `id`
+Truncation record naming one of these two, the cited node's `path`, `line`, `title`, `state` and `registry` in an
+item of `cites` for a foreign Citation, and the clone's Truncation record of the items it could not fill, ADR-12.2's
+`cites.cited`), the clone's answer, each of its Addresses under `address` or `id`
 scoped, the argument of `resolved` and each hint `span` written as asked, is the door's, byte for byte as canonical
 JSON. In a hint, AC-333's one stated difference is set aside: a span naming an Address of the part that no node
 names, which the clone answers with near items or its counter and the door with one `unresolved` item saying it is
@@ -66,8 +67,9 @@ FORMAT = 1
 HANDSHAKE = "2025-11-25"
 OUTSIDE = ("coordinate", "fetched", "knowledge_base", "across")
 """The top-level fields AC-333 and AC-574 set aside."""
-SET_ASIDE_LISTS = ("coverage.case_variants", "coverage.excluded.mentioning")
-"""The fields inside a brief AC-333 sets aside, as a Truncation record names them."""
+SET_ASIDE_LISTS = ("coverage.case_variants", "coverage.excluded.mentioning", "cites.cited")
+"""The fields inside a brief AC-333 sets aside, as a Truncation record names them: the two lists, and the cited-node
+fields of the foreign items of `cites` a clone could not fill within 50 000 bytes (ADR-12.2)."""
 CITED_NODE = ("path", "line", "title", "state", "registry")
 """The fields of an item of `cites` for a foreign Citation, one that carries its `scope`, that AC-333 sets aside: the
 cited node's, which the import answers `null`."""
@@ -344,8 +346,9 @@ class Part:
 
 
 def compared(answer: Any) -> Any:
-    """An answer less the fields AC-333 and AC-574 set aside, and less the Truncation record of a list set aside,
-    which names that list: the clone's `coverage.case_variants` is a list the bound can cut, the import's is `null`.
+    """An answer less the fields AC-333 and AC-574 set aside, and less the Truncation record of a field set aside,
+    which names that field: the clone's `coverage.case_variants` is a list the bound can cut, the import's is `null`;
+    the foreign items of `cites` a clone could not fill hold `null` as the import's do, and its record names them.
     Each item of `cites` for a foreign Citation is kept less the cited node's fields (`CITED_NODE`)."""
     if not isinstance(answer, dict):
         return answer

@@ -1453,7 +1453,8 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
                     if clone is not None:
                         payload = written_from(payload, clone)
                     if limits is not None:
-                        payload = bounding.bound(self.path, {**payload, "engine_version": product_version()}, limits)
+                        payload = bounding.bound(self.path, {**payload, "engine_version": product_version()}, limits,
+                                                 engine.service.measure())
                 except TesseraError as exc:
                     status = 422 if exc.exit_code == EXIT_REFUSED else 503
                     payload = {"error": exc.to_json(), "exit": exc.exit_code, **exc.extra,

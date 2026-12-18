@@ -25,9 +25,10 @@ again, its content and its stamp, so the sizes the fill reasoned about are the s
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, field as dataclass_field
 from functools import lru_cache
-from typing import Any
+from typing import Any, Callable, Mapping
 
 from .. import quantity
 from ..config.config import load_schema
@@ -63,7 +64,67 @@ STAMP = ("coordinate", "fetched", "knowledge_base", "across", "clone")
 the same part merged, write differently (ADR-12.2), so every source cuts one answer at the same unit."""
 CEILING = 50_000
 """The bytes of a whole answer while its stamp fits: the stamp's share is `CEILING - max_bytes`, which the lists of
-`across` are cut to fit (ADR-12.2)."""
+`across` are cut to fit, and the most a clone's answer reaches as it fills its foreign `cites` items (ADR-12.2)."""
+ADDRESS_KEYS = frozenset({"address", "id"})
+"""The keys whose value, an Address of the part answering, a merged answer scopes (ADR-38.2.4)."""
+MEASURED_KEYS = ADDRESS_KEYS | {"argument"}
+"""The keys whose value the measured form counts as an Address of its part (ADR-12.2): `ADDRESS_KEYS`, and the
+argument `resolved` echoes as asked, which names the part's Address bare in a clone and scoped over a merge."""
+SHAPED = re.compile(r"([A-Z][A-Z0-9]{0,7})-[0-9]")
+"""The start of an Address, padded or not: its prefix is the first group."""
+CITED = ("path", "line", "title", "state", "registry")
+"""The cited node's fields in a foreign Citation's item of `cites`, an item that carries its `scope`: an import holds
+them `null` (ADR-30.2.6), and the measured form counts them so (ADR-12.2)."""
+UNFILLED = "cites.cited"
+"""The field of the Truncation record naming the foreign items of `cites` a clone could not fill within `CEILING`."""
+
+
+def _declares_none(prefix: str) -> bool:
+    return False
+
+
+@dataclass(frozen=True)
+class Measure:
+    """The form `max_bytes` measures an answer's content in, whatever its source (ADR-12.2): each Address of a part
+    counted as its part's own Scope writes it, and a foreign Citation's cited-node fields counted `null`.
+
+    `scope` is the own Scope a bare Address is counted under when `declares` its prefix: a clone's, or a file's served
+    alone; None counts it bare. `names` maps each name a merge serves a part under to the part's own Scope, so an
+    Address scoped by a name the trust file gave counts as its own Scope writes it."""
+
+    scope: str | None = None
+    declares: Callable[[str], bool] = _declares_none
+    names: Mapping[str, str] = dataclass_field(default_factory=dict)
+
+    def address(self, value: str) -> str:
+        name, scoped, rest = value.partition("::")
+        if scoped:
+            return f"{self.names[name]}::{rest}" if name in self.names else value
+        shaped = SHAPED.match(value)
+        if self.scope is not None and shaped is not None and self.declares(shaped.group(1)):
+            return f"{self.scope}::{value}"
+        return value
+
+    def of(self, value: Any) -> Any:
+        """`value` with each Address under `MEASURED_KEYS` in its measured form."""
+        if isinstance(value, dict):
+            return {key: self.address(item) if key in MEASURED_KEYS and isinstance(item, str) else self.of(item)
+                    for key, item in value.items()}
+        if isinstance(value, list):
+            return [self.of(item) for item in value]
+        return value
+
+
+BARE = Measure()
+"""The measure of a repository that declares no Scope: every Address counted as written."""
+
+
+def cited_null(item: Any) -> Any:
+    """An item of `cites` as an import holds it: a foreign Citation's, one that carries its `scope`, with its cited
+    node's fields `null`."""
+    if isinstance(item, dict) and "scope" in item:
+        return {**item, **{key: None for key in CITED if key in item}}
+    return item
 
 
 @dataclass(frozen=True)
@@ -169,7 +230,7 @@ def _put(payload: dict[str, Any], field: str, value: Any) -> None:
 class _Field:
     """One bounded field: its units after the count cut, their encoded lengths, and how many are kept."""
 
-    def __init__(self, name: str, payload: dict[str, Any], bounds: Bounds, offset: int):
+    def __init__(self, name: str, payload: dict[str, Any], bounds: Bounds, offset: int, measure: Measure):
         self.name = name
         self.kept = 0
         self.grouped = False
@@ -193,7 +254,8 @@ class _Field:
         self.total = len(items)
         window = slice(self.offset, self.offset + bounds.max_results)
         self.units, self.groups = items[window], self.groups[window]
-        self.lengths = [_size(unit) for unit in self.units]
+        measured = (lambda unit: cited_null(measure.of(unit))) if name == "cites" else measure.of
+        self.lengths = [_size(measured(unit)) for unit in self.units]
 
     def full(self) -> bool:
         return self.kept == len(self.units)
@@ -245,18 +307,30 @@ def _truncated(fields: list[_Field]) -> list[dict[str, Any]]:
 
 
 def content(payload: dict[str, Any]) -> dict[str, Any]:
-    """The response less its stamp (`STAMP`): what `max_bytes` counts."""
+    """The response less its stamp (`STAMP`)."""
     return {key: value for key, value in payload.items() if key not in STAMP}
 
 
-def content_size(payload: dict[str, Any]) -> int:
-    """The canonical JSON size of `payload` less its stamp."""
-    return _size(content(payload))
+def measured(payload: dict[str, Any], measure: Measure) -> dict[str, Any]:
+    """What `max_bytes` counts (ADR-12.2): the response less its stamp, in `measure`'s form, each foreign item of
+    `cites` with its cited node's fields `null` and no `UNFILLED` record, which only a clone's fill writes."""
+    out = measure.of(content(payload))
+    if isinstance(out.get("cites"), list):
+        out["cites"] = [cited_null(item) for item in out["cites"]]
+    if isinstance(out.get("bounds"), dict) and isinstance(out["bounds"].get("truncated"), list):
+        out["bounds"] = {**out["bounds"], "truncated": [record for record in out["bounds"]["truncated"]
+                                                        if record.get("field") != UNFILLED]}
+    return out
+
+
+def content_size(payload: dict[str, Any], measure: Measure) -> int:
+    """The canonical JSON size of `payload` less its stamp, measured in `measure`'s form."""
+    return _size(measured(payload, measure))
 
 
 def _stamp_size(payload: dict[str, Any]) -> int:
     """The bytes the stamp adds to the response's canonical JSON."""
-    return _size(payload) - content_size(payload)
+    return _size(payload) - _size(content(payload))
 
 
 def _bounded(path: str, payload: dict[str, Any], bounds: Bounds) -> tuple[tuple[str, ...], tuple[str, ...]]:
@@ -301,13 +375,14 @@ def _fill(fields: list[_Field], size: int, limit: int) -> int:
     return size
 
 
-def bound(path: str, payload: dict[str, Any], bounds: Bounds) -> dict[str, Any]:
+def bound(path: str, payload: dict[str, Any], bounds: Bounds, measure: Measure) -> dict[str, Any]:
     """The bounded response of `path` for the complete response `payload` (stamp and engine version included): the
-    count cut, the greedy size fill of the content within `max_bytes`, then that of the lists of `across` within the
-    stamp's share, `CEILING - max_bytes`, and the truncation records (ADR-12.2)."""
+    count cut, the greedy size fill of the content, in `measure`'s form, within `max_bytes`, then that of the lists of
+    `across` within the stamp's share, `CEILING - max_bytes`, unbounded by bytes when there is none, the truncation
+    records, and last the fill of the foreign items of `cites` (ADR-12.2)."""
     own_names, across_names = _bounded(path, payload, bounds)
-    own = [_Field(name, payload, bounds, _offset(name, bounds)) for name in own_names]
-    across = [_Field(name, payload, bounds, _offset(name, bounds)) for name in across_names]
+    own = [_Field(name, payload, bounds, _offset(name, bounds), measure) for name in own_names]
+    across = [_Field(name, payload, bounds, _offset(name, bounds), measure) for name in across_names]
     empty = _containers(payload)
     for field in own + across:
         field.place(empty)
@@ -315,7 +390,7 @@ def bound(path: str, payload: dict[str, Any], bounds: Bounds) -> dict[str, Any]:
     stamped = isinstance(empty.get("across"), dict)
     if stamped:
         empty["across"]["truncated"] = []
-    base = content_size(empty) - 2
+    base = content_size(empty, measure) - 2
     if base + _size(_truncated(own)) > bounds.max_bytes:
         raise fail("E-MCP-BOUND", "bounds.max_bytes",
                    "the response less its stamp exceeds the byte bound with every bounded field emptied",
@@ -323,21 +398,63 @@ def bound(path: str, payload: dict[str, Any], bounds: Bounds) -> dict[str, Any]:
                    quantity(base + _size(_truncated(own)), "byte", "bytes"),
                    "raise max_bytes in the [mcp] table on the default branch, or ask for a smaller answer")
     size = _fill(own, base, bounds.max_bytes)
-    stamp = _fill(across, _stamp_size(empty) - 2, CEILING - bounds.max_bytes) if stamped else _stamp_size(empty)
-    return _built(empty, own, across, bounds, size, stamp)
+    share = CEILING - bounds.max_bytes if bounds.max_bytes < CEILING else None
+    if not stamped:
+        stamp = _stamp_size(empty)
+    elif share is None:
+        for field in across:
+            field.kept = len(field.units)
+        stamp = None
+    else:
+        stamp = _fill(across, _stamp_size(empty) - 2, share)
+    return _cited(_built(empty, own, across, bounds, measure, size, stamp))
 
 
-def _built(empty: dict[str, Any], own: list[_Field], across: list[_Field], bounds: Bounds, size: int,
-           stamp: int) -> dict[str, Any]:
+def _built(empty: dict[str, Any], own: list[_Field], across: list[_Field], bounds: Bounds, measure: Measure,
+           size: int, stamp: int | None) -> dict[str, Any]:
     out = _containers(empty)
     for field in own + across:
         field.place(out)
     out["bounds"]["truncated"] = _truncated(own)
     if isinstance(out.get("across"), dict):
         out["across"]["truncated"] = _truncated(across)
-    measured, stamped = content_size(out), _stamp_size(out)
-    if measured != size or measured > bounds.max_bytes or stamped != stamp:
-        raise RuntimeError(f"bounded response measured {quantity(measured, 'byte', 'bytes')} and a stamp of "
+    counted, stamped = content_size(out, measure), _stamp_size(out)
+    if counted != size or counted > bounds.max_bytes or stamped != (stamped if stamp is None else stamp):
+        raise RuntimeError(f"bounded response measured {quantity(counted, 'byte', 'bytes')} and a stamp of "
                            f"{quantity(stamped, 'byte', 'bytes')}, computed {size} and {stamp}, bound "
                            f"{bounds.max_bytes}")
+    return out
+
+
+def _cited(out: dict[str, Any]) -> dict[str, Any]:
+    """`out` with each foreign item of `cites` holding its cited node's fields as the source wrote them, filled in fill
+    order while the whole answer stays at most `CEILING` bytes; the items after the first that does not fit keep them
+    `null`, named by an `UNFILLED` Truncation record (ADR-12.2). An import's items already hold `null`: nothing to
+    fill."""
+    items = out.get("cites")
+    if not isinstance(items, list):
+        return out
+    nulled = [cited_null(item) for item in items]
+    pending = [index for index, (item, null) in enumerate(zip(items, nulled)) if item != null]
+    if not pending:
+        return out
+    records = out["bounds"]["truncated"]
+
+    def unfilled(filled: int) -> list[dict[str, Any]]:
+        left = [items[index]["address"] for index in pending[filled:]]
+        return records + ([{"field": UNFILLED, "unfilled": left}] if left else [])
+
+    out = {**out, "cites": nulled, "bounds": {**out["bounds"], "truncated": unfilled(0)}}
+    size = _size(out)
+    filled = 0
+    for index in pending:
+        grown = size + _size(items[index]) - _size(nulled[index]) + _size(unfilled(filled + 1)) - \
+            _size(unfilled(filled))
+        if grown > CEILING:
+            break
+        nulled[index] = items[index]
+        filled, size = filled + 1, grown
+    out["bounds"]["truncated"] = unfilled(filled)
+    if _size(out) != size:
+        raise RuntimeError(f"filled response measured {quantity(_size(out), 'byte', 'bytes')}, computed {size}")
     return out

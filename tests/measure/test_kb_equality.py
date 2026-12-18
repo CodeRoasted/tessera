@@ -129,7 +129,8 @@ def test_the_fields_ac333_and_ac574_set_aside_differ_freely_and_any_other_is_nam
 @pytest.mark.reads_repository
 def test_a_foreign_citations_cited_node_fields_differ_freely_and_its_verdict_is_compared():
     """AC-333's third stated difference: in an item of `cites` for a foreign Citation, the one carrying its `scope`,
-    the cited node's `path`, `line`, `title`, `state` and `registry`, which the import answers `null`."""
+    the cited node's `path`, `line`, `title`, `state` and `registry`, which the import answers `null`, and the
+    Truncation record naming the items a clone could not fill (ADR-12.2)."""
     part = kb_equality.Part("alpha", KINDS)
     foreign = f"lib{SEP}{address('DEC', '1')}"
     cited = {"address": foreign, "code": None, "scope": "lib", "verdict": "verified"}
@@ -142,6 +143,10 @@ def test_a_foreign_citations_cited_node_fields_differ_freely_and_its_verdict_is_
         {**clone["value"]["cites"][0], "address": f"alpha{SEP}{address('ADR', '2')}"},
         {**cited, **dict.fromkeys(kb_equality.CITED_NODE)}]}}
     assert kb_equality.difference("brief", f"alpha{SEP}{ADDRESS}", clone, door, part) == []
+    clone["value"]["bounds"] = {"truncated": [{"field": "cites.cited", "unfilled": [foreign]}]}
+    door["value"]["bounds"] = {"truncated": []}
+    assert kb_equality.difference("brief", f"alpha{SEP}{ADDRESS}", clone, door, part) == [], \
+        "the record of the foreign items a clone could not fill (ADR-12.2) is set aside with their fields"
     door["value"]["cites"][1]["verdict"] = "unverified"
     door["value"]["cites"][0]["title"] = None
     assert kb_equality.difference("brief", f"alpha{SEP}{ADDRESS}", clone, door, part) == [
