@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from support.appending import APPEND
 from support.interjecting import Interjecting
 from support.remotes import Daemon, Refusing, Silent, Throttle, bridged
 from support.scopes import CITING, ENGINE, landed, scopes_fixture, spelled
@@ -541,14 +542,56 @@ def requested(proxy: Interjecting, path: str) -> int:
     return max(index for index, line in enumerate(proxy.requests) if line.split(b" ")[1] == path.encode("ascii"))
 
 
+WATCHED = APPEND + """
+import time as _watched_time
+import tessr.citations.scopes as _watched_scopes
+
+_watched_look = _watched_scopes.Watch.__call__
+
+
+def _watched(self):
+    sizes, reason = self.sizes, _watched_look(self)
+    if self.sizes != sizes or reason is not None:
+        _append({log!r}, f"{{_watched_time.monotonic()!r}} {{self.sizes[0]}} {{self.sizes[1]}} {{reason}}\\n")
+    return reason
+
+
+_watched_scopes.Watch.__call__ = _watched
+"""
+"""Each look of a scope fetch's watch (`scopes.Watch`) that found its traces grown, or ended the fetch, written to `log`:
+its instant, the packet and pack traces' sizes, and the reason it ended the fetch, None while it went on."""
+
+
 def interim_shim(world, seconds: float) -> dict[str, str]:
     """The environment under which an engine sends its interim answers at most every `seconds` instead of 10: a
-    `sitecustomize` first on its `PYTHONPATH` (`support.world.shortened_client_waits`' pattern)."""
+    `sitecustomize` first on its `PYTHONPATH` (`support.world.shortened_client_waits`' pattern). Each look of a scope
+    fetch's watch that saw bytes, or ended the fetch, is written to `watched_log(world)` (`WATCHED`)."""
     directory = world.root / "interim-shim"
     directory.mkdir(parents=True, exist_ok=True)
     write_sitecustomize(directory,
-                        f"import tessr.citations.scopes\ntessr.citations.scopes.INTERIM_SECONDS = {float(seconds)!r}\n")
+                        f"import tessr.citations.scopes\ntessr.citations.scopes.INTERIM_SECONDS = {float(seconds)!r}\n"
+                        + WATCHED.format(log=str(watched_log(world))))
     return {"PYTHONPATH": path_first(directory, str(SRC))}
+
+
+def watched_log(world) -> Path:
+    return world.root / "watched.log"
+
+
+def watched(world, throttle: Throttle) -> str:
+    """What a failed fetch's two sides did: the throttle's silences, and the watch's longest wait between two looks
+    that saw the traces grow, with the instant and reason it ended the fetch, if it did, in seconds from the
+    throttle's first byte down."""
+    log = watched_log(world)
+    looks = [line.split(" ", 3) for line in log.read_text("utf-8").splitlines()] if log.exists() else []
+    origin = throttle.downs[0][0] if throttle.downs else 0.0
+    grew = [float(look[0]) for look in looks if look[3] == "None"]
+    gaps = [(later - earlier, earlier) for earlier, later in zip(grew, grew[1:])]
+    longest = max(gaps, default=(0.0, origin))
+    ended = [f"{float(look[0]) - origin:.1f} s: {look[3]} (traces {look[1]} and {look[2]} bytes)"
+             for look in looks if look[3] != "None"]
+    return (f"throttle: {throttle.silences()}. watch: {len(grew)} looks saw bytes, longest wait between them "
+            f"{longest[0]:.1f} s from {longest[1] - origin:.1f} s, ended at {ended}")
 
 
 def stamp_tip(world, clone) -> str | None:
@@ -619,7 +662,7 @@ def test_adr3_4_an_interim_answer_comes_only_while_bytes_arrive(world, verb):
         daemon.close()
     assert answered.code == 0, answered.out + answered.err
     (item,) = answered.json()["scopes"]
-    assert item["fetched"] and item["error"] is None, item
+    assert item["fetched"] and item["error"] is None, f"{item}; {watched(world, throttle)}"
     interims = proxy.interims[requested(proxy, "/v1/" + verb[-1])]
     gaps = [later - earlier for earlier, later in zip(interims, interims[1:])]
     assert len(interims) >= 4 and min(gaps) >= 1.0 - JITTER, f"interim answers at {interims}, gaps {gaps}"

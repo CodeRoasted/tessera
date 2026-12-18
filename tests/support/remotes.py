@@ -225,12 +225,15 @@ class Throttle(_Listener):
     """A proxy in front of `upstream` (a port on 127.0.0.1): what the client sends goes up at once; what the server
     sends comes down `chunk` bytes per `every` seconds, and, with `pause`, falls silent for `pause` seconds once
     `pause_after` bytes of one connection have come down. `paused` holds the instant (`time.monotonic()`) each pause
-    began, in the order they began."""
+    began, in the order they began; `downs`, each connection's bytes coming down, as `(instant, connection, what,
+    bytes)`, `what` being `received` from the server or `sent` to the client, for a failure to say which side fell
+    silent (`silences`)."""
 
     def __init__(self, upstream: int, chunk: int, every: float, pause_after: int | None = None, pause: float = 0.0):
         self.upstream, self.chunk, self.every = upstream, chunk, every
         self.pause_after, self.pause = pause_after, pause
         self.paused: list[float] = []
+        self.downs: list[tuple[float, int, str, int]] = []
         super().__init__(self._proxied)
 
     def _proxied(self, conn: socket.socket) -> None:
@@ -239,7 +242,27 @@ class Throttle(_Listener):
         for sock in (conn, up):
             sock.settimeout(ACCEPT_SECONDS)
         self._start(self._up, conn, up)
-        self._start(self._down, up, conn)
+        self._start(self._down, up, conn, self.connections)
+
+    def silences(self) -> str:
+        """Each connection's longest wait for the server's next bytes and longest wait between two sends to the client,
+        with when each began, in seconds from the first byte down, and how many bytes came down: which side of the
+        proxy fell silent, and for how long."""
+        if not self.downs:
+            return "the throttle carried no byte down"
+        origin = self.downs[0][0]
+        told = []
+        for connection in sorted({down[1] for down in self.downs}):
+            said = [f"connection {connection}"]
+            for what in ("received", "sent"):
+                at = [(instant, size) for instant, number, kind, size in self.downs
+                      if number == connection and kind == what]
+                gaps = [(later[0] - earlier[0], earlier[0]) for earlier, later in zip(at, at[1:])]
+                longest = max(gaps, default=(0.0, at[0][0] if at else origin))
+                said.append(f"{what} {sum(size for _, size in at)} bytes in {len(at)} pieces, longest silence "
+                            f"{longest[0]:.1f} s from {longest[1] - origin:.1f} s")
+            told.append(", ".join(said))
+        return "; ".join(told) + f"; pauses began at {[round(instant - origin, 1) for instant in self.paused]} s"
 
     def _received(self, sock: socket.socket, size: int) -> bytes | None:
         """The next bytes `sock` gives, b"" at its end, None once the proxy is closed."""
@@ -265,7 +288,7 @@ class Throttle(_Listener):
         except OSError:
             pass
 
-    def _down(self, server: socket.socket, client: socket.socket) -> None:
+    def _down(self, server: socket.socket, client: socket.socket, connection: int) -> None:
         """Each chunk sent at its due instant, `every` seconds after the one before it was due: a wait that overshoots,
         or a send that takes time, shortens the next wait instead of lengthening the transfer, so n chunks take n times
         `every` on any machine. A wait of 0.195 s overshoots by 46 ms on macOS 26 (arm64), which made a 50 s transfer
@@ -273,6 +296,7 @@ class Throttle(_Listener):
         sent, paused = 0, False
         due = time.monotonic()
         while data := self._received(server, self.chunk):
+            self.downs.append((time.monotonic(), connection, "received", len(data)))
             if self.pause_after is not None and sent >= self.pause_after and not paused:
                 paused = True
                 self.paused.append(time.monotonic())
@@ -283,6 +307,7 @@ class Throttle(_Listener):
                 client.sendall(data)
             except OSError:
                 return
+            self.downs.append((time.monotonic(), connection, "sent", len(data)))
             sent += len(data)
             due += self.every
             if self.stopped.wait(max(0.0, due - time.monotonic())):
