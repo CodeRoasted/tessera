@@ -14151,8 +14151,10 @@ the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tess
    directory holds the folder alone. Its system prompt is empty, the SDK's default, neither the `claude_code` preset
    nor a prompt written for the run: the environment proves that the door's own tools and descriptions are enough
    for a model with nothing else, as a client of another vendor gives it. The preset would make it a second
-   `claude -p`. Each environment's results record its client's version and the model that answered, and this one's
-   whether the server's instructions reached the model, read from the session's transcript.
+   `claude -p`. Each environment's results record its client's version, the model that answered, and the status the
+   client gives each MCP server when the session starts (amended on 2026-12-18). Whether the server's instructions
+   reach the model is not recorded: no message of the client carries or acknowledges them, and the environment's
+   pass rule holds either way, with or without them, since its tools and their descriptions are the same.
    *Amended* on 2026-12-17: **the knowledge-folder repository.** In Claude Code on the web the folder is a git
    repository that the private repository's readers alone can read, since a merged file holds every part's bytes.
    At its root it holds `merged.kb.zip`, `trust.toml` and a `.mcp.json` declaring one server, `tessera`, run as
