@@ -28,7 +28,10 @@ ENGINE_SECONDS = 10
 
 
 def session(world, folder: Path) -> tuple[int, str, str]:
-    result = world.tessr(folder, "system", "hint", "--hook", "claude-code", "--session")
+    """The session's start at `folder`, its deadline lifted (`unhurried_hint`): what it says, never whether a loaded
+    machine started it within its 1 s, which prints nothing (a Windows runner, run 50260521840, 2026-12-18); that
+    deadline is `test_the_sessions_note_is_dropped_past_the_deadline`'s."""
+    result = world.tessr(folder, "system", "hint", "--hook", "claude-code", "--session", env=unhurried_hint(world))
     return result.code, result.out, result.err
 
 
