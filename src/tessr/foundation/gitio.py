@@ -15,7 +15,7 @@ import zlib
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from functools import cached_property
+from functools import cache, cached_property
 from pathlib import Path
 from typing import Any, TypeVar
 
@@ -395,123 +395,145 @@ WATCH_SECONDS = 0.1
 
 def _end_tree(proc: subprocess.Popen) -> None:
     """End `proc` and every process it started (`Git.run_within`), then reap it: on POSIX its session, which it leads;
-    on Windows its process tree, walked and ended from this process (`_end_windows_tree`), which starts no program. A
-    session whose every process has exited is ended already, and `killpg` refuses it as each system does: `ESRCH` once
-    its leader is reaped; before that, Linux signals the unreaped leader and succeeds, where macOS passes over an
-    exited process and, having signalled none, answers `EPERM` (XNU's `killpg1`; a reader whose git died, hosted
-    macOS 26 runner, 2026-12-06). The reap after it ends either."""
+    on Windows its Job object (`_JOBS`), whose every process `TerminateJobObject` ends from this process, starting no
+    program (`taskkill.exe`, started before, took up to 2.4 s on a loaded runner, where AC-307 gives a reader's request
+    3 s from its input closed; hosted windows-2025, 2026-12-18). A session whose every process has exited is ended
+    already, and `killpg` refuses it as each system does: `ESRCH` once its leader is reaped; before that, Linux signals
+    the unreaped leader and succeeds, where macOS passes over an exited process and, having signalled none, answers
+    `EPERM` (XNU's `killpg1`; a reader whose git died, hosted macOS 26 runner, 2026-12-06). The reap after it ends
+    either; a job's processes all exited, `TerminateJobObject` succeeds."""
     if os.name != "nt":
         try:
             os.killpg(proc.pid, signal.SIGKILL)
         except (ProcessLookupError, PermissionError):
             pass
-    else:
-        _end_windows_tree(proc)
+        proc.wait()
+        return
+    import ctypes  # Windows only, as in `windows_system_program`
+
+    kernel32 = _windows_api().kernel32
+    job = _JOBS.pop(proc)
+    ended = kernel32.TerminateJobObject(job, 1)
+    refusal = ctypes.get_last_error()
+    kernel32.CloseHandle(job)
     proc.wait()
+    if not ended:
+        raise ctypes.WinError(refusal)
 
 
-TREE_PASSES = 8
-"""How many snapshots of the system's processes `_end_windows_tree` reads at most: each ends every process of the tree
-it lists, and the next lists only those a process of the tree started before it was ended; the walk stops at the first
-that lists none."""
+def _session_left(proc: subprocess.Popen) -> None:
+    """`proc`, started in a session of its own and exited by itself, no longer tracked: on Windows its Job object's
+    handle closed, which ends any process of the job still running (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`); nothing on
+    POSIX, whose session ends with its last process."""
+    if os.name == "nt":
+        _windows_api().kernel32.CloseHandle(_JOBS.pop(proc))
 
 
-def tree_members(known: dict[int, int], listed: list[tuple[int, int]], created: Callable[[int], int | None]) -> list[int]:
-    """The processes of one snapshot, `listed` as (process, parent) pairs in any order, that belong to the tree whose
-    processes `known` holds, each with its creation time: a process whose parent is known, created no earlier than
-    that parent (an older one names a parent whose number was reused), `created` reading its creation time, None once
-    it has exited. Each found is added to `known`, so a grandchild listed before its parent is found too; the result
-    is in the order found."""
-    found: list[int] = []
-    grew = True
-    while grew:
-        grew = False
-        for pid, parent in listed:
-            if pid in known or parent not in known:
-                continue
-            born = created(pid)
-            if born is None or born < known[parent]:
-                continue
-            known[pid] = born
-            found.append(pid)
-            grew = True
-    return found
+_JOBS: dict[subprocess.Popen, int] = {}
+"""On Windows, the handle of the Job object of each process started in a session of its own (`_joined`) and not yet
+ended (`_end_tree`) nor left (`_session_left`)."""
+CREATE_SUSPENDED = 0x00000004
+"""`CreateProcess`'s flag that starts a process with its first thread suspended, so it runs nothing before `_joined`
+puts it in its Job object; `subprocess` does not name it."""
+JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x00002000
+"""The limit that ends every process of a Job object once its last handle is closed: the engine's own end, however it
+comes, ends every git it started on Windows."""
 
 
-def _end_windows_tree(proc: subprocess.Popen) -> None:
-    """End `proc` and every process it started, as `taskkill /T /F` would, without starting it: a program started on a
-    loaded machine took up to 2.4 s to end a tree (`taskkill.exe`, hosted windows-2025, 2026-12-18), where AC-307
-    gives a reader's request 3 s from its input closed, 1 s of them its wait. `proc` is ended first, so it starts
-    nothing more; then each snapshot of the system's processes (`CreateToolhelp32Snapshot`) ends the tree's processes
-    it lists (`tree_members`), until one lists none or `TREE_PASSES` were read. A process that exits before it is
-    opened needs no ending."""
-    import ctypes  # Windows only: no other process loads it for this
+@cache
+def _windows_api() -> Any:
+    """kernel32 and ntdll, each function `_joined` and `_end_tree` call declared once per process, with the extended
+    limit structure of a Job object (`JOBOBJECT_EXTENDED_LIMIT_INFORMATION`)."""
+    import ctypes  # Windows only, as in `windows_system_program`
     from ctypes import wintypes
+    from types import SimpleNamespace
+
+    class Basic(ctypes.Structure):
+        _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64),
+                    ("LimitFlags", wintypes.DWORD), ("MinimumWorkingSetSize", ctypes.c_size_t),
+                    ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wintypes.DWORD),
+                    ("Affinity", ctypes.c_size_t), ("PriorityClass", wintypes.DWORD),
+                    ("SchedulingClass", wintypes.DWORD)]
+
+    class Limits(ctypes.Structure):
+        _fields_ = [("BasicLimitInformation", Basic), ("IoInfo", ctypes.c_uint64 * 6),
+                    ("ProcessMemoryLimit", ctypes.c_size_t), ("JobMemoryLimit", ctypes.c_size_t),
+                    ("PeakProcessMemoryUsed", ctypes.c_size_t), ("PeakJobMemoryUsed", ctypes.c_size_t)]
 
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-
-    class Entry(ctypes.Structure):
-        _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD), ("th32ProcessID", wintypes.DWORD),
-                    ("th32DefaultHeapID", ctypes.c_size_t), ("th32ModuleID", wintypes.DWORD),
-                    ("cntThreads", wintypes.DWORD), ("th32ParentProcessID", wintypes.DWORD),
-                    ("pcPriClassBase", wintypes.LONG), ("dwFlags", wintypes.DWORD), ("szExeFile", wintypes.WCHAR * 260)]
-
-    kernel32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
-    kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
-    kernel32.Process32FirstW.argtypes = kernel32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(Entry)]
-    kernel32.Process32FirstW.restype = kernel32.Process32NextW.restype = wintypes.BOOL
+    ntdll = ctypes.WinDLL("ntdll")
+    kernel32.CreateJobObjectW.argtypes = [wintypes.LPVOID, wintypes.LPCWSTR]
+    kernel32.CreateJobObjectW.restype = wintypes.HANDLE
+    kernel32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD]
+    kernel32.SetInformationJobObject.restype = wintypes.BOOL
     kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
     kernel32.OpenProcess.restype = wintypes.HANDLE
-    kernel32.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(ctypes.c_ulonglong)] * 4
-    kernel32.GetProcessTimes.restype = wintypes.BOOL
-    kernel32.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
-    kernel32.TerminateProcess.restype = wintypes.BOOL
+    kernel32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    kernel32.AssignProcessToJobObject.restype = wintypes.BOOL
+    kernel32.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
+    kernel32.TerminateJobObject.restype = wintypes.BOOL
     kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-    snapshot_process, terminate, query = 0x2, 0x1, 0x1000
-    invalid = wintypes.HANDLE(-1).value
-    opened: dict[int, int] = {}
+    kernel32.CloseHandle.restype = wintypes.BOOL
+    ntdll.NtResumeProcess.argtypes = [wintypes.HANDLE]
+    ntdll.NtResumeProcess.restype = ctypes.c_long
+    ntdll.RtlNtStatusToDosError.argtypes = [ctypes.c_long]
+    ntdll.RtlNtStatusToDosError.restype = wintypes.ULONG
+    return SimpleNamespace(kernel32=kernel32, ntdll=ntdll, Limits=Limits)
 
-    def created(pid: int) -> int | None:
-        handle = kernel32.OpenProcess(terminate | query, False, pid)
+
+def _joined(proc: subprocess.Popen) -> None:
+    """On Windows, `proc`, started suspended (`_session`), put in a Job object of its own, then resumed: every process
+    it starts is in the job from its first instruction, a nested job when the engine runs in one already (Windows 8
+    and later), and `_end_tree` ends the job, never a process found by its number, which the system can give again to
+    a process outside the tree. `proc` is opened by its number, which names it alone while Popen holds its handle; Popen
+    has closed the handle of its first thread, so the process is resumed whole (`NtResumeProcess`). A refusal ends
+    `proc`, and is raised. Nothing on POSIX."""
+    if os.name != "nt":
+        return
+    import ctypes  # Windows only, as in `windows_system_program`
+
+    api = _windows_api()
+    kernel32 = api.kernel32
+    set_quota_terminate_resume = 0x0100 | 0x0001 | 0x0800
+    extended_limits = 9
+    job = kernel32.CreateJobObjectW(None, None)
+    if not job:
+        proc.kill()
+        _reaped(proc)
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        limits = api.Limits()
+        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        if not kernel32.SetInformationJobObject(job, extended_limits, ctypes.byref(limits), ctypes.sizeof(limits)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        handle = kernel32.OpenProcess(set_quota_terminate_resume, False, proc.pid)
         if not handle:
-            return None
-        times = [ctypes.c_ulonglong() for _ in range(4)]
-        if not kernel32.GetProcessTimes(handle, *(ctypes.byref(time) for time in times)):
-            kernel32.CloseHandle(handle)
-            return None
-        opened[pid] = handle
-        return times[0].value
-
-    def listed() -> list[tuple[int, int]]:
-        snapshot = kernel32.CreateToolhelp32Snapshot(snapshot_process, 0)
-        if snapshot == invalid:
             raise ctypes.WinError(ctypes.get_last_error())
         try:
-            entry, pairs = Entry(), []
-            entry.dwSize = ctypes.sizeof(Entry)
-            more = kernel32.Process32FirstW(snapshot, ctypes.byref(entry))
-            while more:
-                pairs.append((entry.th32ProcessID, entry.th32ParentProcessID))
-                more = kernel32.Process32NextW(snapshot, ctypes.byref(entry))
-            return pairs
+            if not kernel32.AssignProcessToJobObject(job, handle):
+                raise ctypes.WinError(ctypes.get_last_error())
+            status = api.ntdll.NtResumeProcess(handle)
+            if status != 0:
+                raise ctypes.WinError(api.ntdll.RtlNtStatusToDosError(status))
         finally:
-            kernel32.CloseHandle(snapshot)
-
-    root = created(proc.pid)
-    proc.kill()
-    if root is None:
-        return
-    known = {proc.pid: root}
-    try:
-        for _ in range(TREE_PASSES):
-            found = tree_members(known, listed(), created)
-            for pid in found:
-                kernel32.TerminateProcess(opened[pid], 1)
-            if not found:
-                break
-    finally:
-        for handle in opened.values():
             kernel32.CloseHandle(handle)
+    except BaseException:
+        kernel32.CloseHandle(job)
+        proc.kill()
+        _reaped(proc)
+        raise
+    _JOBS[proc] = job
+
+
+def _reaped(proc: subprocess.Popen) -> None:
+    """`proc`, ended, with its pipes closed and its exit awaited."""
+    for pipe in (proc.stdin, proc.stdout, proc.stderr):
+        if pipe is not None:
+            try:
+                pipe.close()
+            except OSError:
+                pass
+    proc.wait()
 
 
 @dataclass(frozen=True)
@@ -639,11 +661,11 @@ class Git:
     def run_within(self, seconds: float, *args: str) -> Completed | None:
         """Run git under a deadline: its answer, or None when it has not exited `seconds` after its start, every process
         it started then ended (`_end_tree`). Its output goes to files, never pipes, so a process git started that
-        outlived its end would hold nothing this call waits on. On POSIX git leads a session of its own."""
+        outlived its end would hold nothing this call waits on. git runs in a session of its own (`_session`)."""
         import tempfile  # the engine's alone: a CLI process, which never calls this, does not load it
 
         with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
-            proc = self.popen(args, subprocess.DEVNULL, out, err, _session())
+            proc = self.popen(args, subprocess.DEVNULL, out, err, True)
             try:
                 proc.wait(seconds)
             except subprocess.TimeoutExpired:
@@ -652,6 +674,7 @@ class Git:
             except BaseException:
                 _end_tree(proc)
                 raise
+            _session_left(proc)
             out.seek(0)
             err.seek(0)
             return Completed(proc.returncode, out.read(), err.read())
@@ -663,7 +686,7 @@ class Git:
         import tempfile  # the engine's alone, as `run_within`'s
 
         with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
-            proc = self.popen(args, subprocess.DEVNULL, out, err, _session())
+            proc = self.popen(args, subprocess.DEVNULL, out, err, True)
             try:
                 while True:
                     try:
@@ -677,6 +700,7 @@ class Git:
             except BaseException:
                 _end_tree(proc)
                 raise
+            _session_left(proc)
             out.seek(0)
             err.seek(0)
             return Completed(proc.returncode, out.read(), err.read()), None
@@ -688,11 +712,11 @@ class Git:
         return self._spawn(args, subprocess.PIPE if piped_input else subprocess.DEVNULL)
 
     def _spawn(self, args: tuple[str, ...], stdin: int) -> subprocess.Popen:
-        return self.popen(args, stdin, subprocess.PIPE, subprocess.PIPE, {})
+        return self.popen(args, stdin, subprocess.PIPE, subprocess.PIPE, False)
 
-    def popen(self, args: tuple[str, ...], stdin, stdout, stderr, options: dict) -> subprocess.Popen:
+    def popen(self, args: tuple[str, ...], stdin, stdout, stderr, session: bool) -> subprocess.Popen:
         """git started with `args` in this view (`-C`, the view's options and environment), by the file `started_by`
-        names, its streams as given and Popen's `options`; a `fetch`, `push` or `ls-remote` with its repository operand
+        names, its streams as given, in a session of its own when `session` (`_session`, `_joined`); a `fetch`, `push` or `ls-remote` with its repository operand
         checked and marked (`operands_marked`), or refused before any process starts. A git that cannot be found or no longer starts is `E-GIT`
         naming its file, the files found forgotten (`forget_git`); any other refusal of its start is `SpawnRefused`, which
         the engine answers as a limit when it is one."""
@@ -700,13 +724,19 @@ class Git:
         path = self._env.get("PATH")
         program, env = started_by(path, args, self._env)
         try:
-            return subprocess.Popen([program, "-C", str(self.worktree), *self.options, *args], stdin=stdin,
-                                    stdout=stdout, stderr=stderr, env=env, **options)
+            proc = subprocess.Popen([program, "-C", str(self.worktree), *self.options, *args], stdin=stdin,
+                                    stdout=stdout, stderr=stderr, env=env, **(_session() if session else {}))
         except FileNotFoundError as exc:
             forget_git(path, _GIT_PROGRAMS.get(path or ""))
             raise _unrunnable(f"{program}: {exc}") from exc
         except OSError as exc:
             raise SpawnRefused(exc) from exc
+        if session:
+            try:
+                _joined(proc)
+            except OSError as exc:
+                raise SpawnRefused(exc) from exc
+        return proc
 
     @staticmethod
     def finish(proc: subprocess.Popen, input_bytes: bytes | None = None) -> Completed:
@@ -1075,9 +1105,12 @@ def ignored_paths(gitignores: dict[str, bytes], paths: list[str]) -> set[str]:
 
 
 def _session() -> dict:
-    """Popen's options that start a process in a group of its own, which `_end_tree` ends with every process it
-    started: on POSIX a session it leads, on Windows a process group."""
-    return {"start_new_session": True} if os.name != "nt" else {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
+    """Popen's options that start a process in a session of its own, which `_end_tree` ends with every process it
+    started: on POSIX a session it leads; on Windows a process group, started suspended for `_joined` to put it in its
+    Job object."""
+    if os.name != "nt":
+        return {"start_new_session": True}
+    return {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | CREATE_SUSPENDED}
 
 
 def _batchable(question: str) -> bool:
@@ -1424,7 +1457,7 @@ class _Reader:
 
         fd, self._stderr = tempfile.mkstemp(prefix=SCRATCH_PREFIX)
         try:
-            self._proc = self._git.popen(("cat-file", "--batch"), subprocess.PIPE, subprocess.PIPE, fd, _session())
+            self._proc = self._git.popen(("cat-file", "--batch"), subprocess.PIPE, subprocess.PIPE, fd, True)
         except BaseException:
             os.close(fd)
             os.unlink(self._stderr)
@@ -1497,6 +1530,7 @@ class _Reader:
                 _end_tree(proc)
                 late = True
             else:
+                _session_left(proc)
                 if code != 0:
                     reason = f"git cat-file --batch exited with status {code} once its input was closed"
             said = self._said()
@@ -1511,7 +1545,7 @@ class _Reader:
 
     def _said(self) -> str:
         """git's standard error, quoted once and its file deleted: `git said: ` and its lines joined by ` | `. The
-        deletion waits as `runtime.remove` does: on Windows a git just ended with its tree (`_end_tree`) can hold the
+        deletion waits as `runtime.remove` does: on Windows a git just ended with its Job object (`_end_tree`) can hold the
         file a moment longer (`PermissionError [WinError 32]`, hosted windows-2025, 2026-12-13)."""
         if self._stderr is None:
             return NO_OUTPUT
