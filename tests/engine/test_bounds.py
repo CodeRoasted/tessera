@@ -529,13 +529,16 @@ CITED_FIELDS = ("path", "line", "title", "state", "registry")
 
 
 def a_brief(text: str = LONG, cites: int = 3, foreign: int = 0) -> dict:
-    """A brief's content as a clone and a file served alone write it, its Addresses bare; with `foreign` items of
-    `cites` for foreign Citations of `OTHER`, their cited node's fields as a clone fills them."""
+    """A brief's content as a clone and a file served alone write it, its Addresses bare, one of them `WORD-1`, of a
+    prefix the part does not declare, which no source scopes; with `foreign` items of `cites` for foreign Citations
+    of `OTHER`, their cited node's fields as a clone fills them."""
     return {"address": "DEC-1", "engine_version": "0.0.0",
+            "resolved": {"address": "DEC-1", "argument": "DEC-1", "by": "address", "row": None},
             "node": {"address": "DEC-1", "title": "Long", "table_header": None, "text": text},
             "cites": [{"address": f"DEC-{number}", "title": f"Cited {number}"} for number in range(2, 2 + cites)]
             + [foreign_cited(number) for number in range(foreign)],
-            "cited_by": [{"registry": "dec", "citers": [{"path": "notes.md", "line": 1, "address": "DEC-9"}]}],
+            "cited_by": [{"registry": "dec", "citers": [{"path": "notes.md", "line": 1, "address": "DEC-9"},
+                                                         {"path": "docs/lexicon.md", "line": 5, "address": "WORD-1"}]}],
             "coverage": {"equal_titles": [], "case_variants": None}}
 
 
@@ -561,7 +564,7 @@ def imported(content: dict) -> dict:
 def scoped_in(value, name: str):
     """`value` with each bare Address of the part under `address` or `id` scoped by `name`, as a merge serves it."""
     if isinstance(value, dict):
-        return {key: f"{name}::{item}" if key in ("address", "id") and isinstance(item, str)
+        return {key: f"{name}::{item}" if key in ("address", "id", "argument") and isinstance(item, str)
                 and item.startswith("DEC-") else scoped_in(item, name) for key, item in value.items()}
     if isinstance(value, list):
         return [scoped_in(item, name) for item in value]
@@ -581,7 +584,7 @@ def measured_form(answer: dict) -> dict:
         if isinstance(value, dict):
             out = {}
             for key, item in value.items():
-                if key in ("address", "id") and isinstance(item, str):
+                if key in ("address", "id", "argument") and isinstance(item, str):
                     item = f"{PART}::{item}" if item.startswith("DEC-") else \
                         f"{PART}::{item[len(RENAMED) + 2:]}" if item.startswith(f"{RENAMED}::") else item
                     out[key] = item
@@ -666,6 +669,59 @@ def test_ac574_a_clone_a_file_and_the_file_merged_cut_one_answer_at_the_same_uni
     assert answers["merged"]["across"]["truncated"] == [], answers["merged"]["across"]
     assert answers["clone"]["cites"] == content["cites"], "the clone fills every foreign item it keeps"
     assert answers["renamed"]["address"] == f"{RENAMED}::DEC-1" and answers["merged"]["address"] == f"{PART}::DEC-1"
+
+
+@pytest.mark.parametrize("max_bytes", [4096, 16384])
+def test_ac574_an_answer_that_fits_its_bound_exactly_fits_it_from_every_source(max_bytes):
+    """ADR-12.2: bounded at exactly the measured size of the clone's cut answer, every source keeps the same units, the
+    last line included: a byte counted differently by any of them, an Address scoped, renamed or left bare, the
+    echoed argument, a foreign item's cited fields, would cut that line from it."""
+    content = a_brief(LONG, foreign=3)
+    exact = measured(bounded(stamped(content, "clone"), max_bytes))
+    answers = {source: bounded(stamped(content, source), exact) for source in SOURCES}
+    forms = {source: measured_form(answer) for source, answer in answers.items()}
+    assert all(len(canonical(form)) == exact for form in forms.values()), {
+        source: len(canonical(form)) for source, form in forms.items()}
+    assert all(form == forms["clone"] for form in forms.values()), {
+        source: answer["bounds"]["truncated"] for source, answer in answers.items()}
+
+
+def test_a_clone_fills_its_foreign_items_in_fill_order_and_stops_at_the_first_that_does_not_fit():
+    """ADR-12.2: the fill stops at the first foreign item that does not fit; a later, smaller item that would fit
+    stays `null` too, and the record names every item from the first."""
+    content = a_brief(LONG * 3, foreign=20)
+    first = next(index for index, item in enumerate(content["cites"]) if "scope" in item)
+    content["cites"][first]["title"] = "A title too long to fit " + "x" * 3000
+    clone = bounded(stamped(content, "clone"), 48000)
+    foreign = [item for item in clone["cites"] if "scope" in item]
+    assert all(all(item[key] is None for key in CITED_FIELDS) for item in foreign), foreign[:2]
+    assert clone["bounds"]["truncated"][-1] == {"field": "cites.cited",
+                                                "unfilled": [item["address"] for item in foreign]}
+    second = copy.deepcopy(clone)
+    second["cites"][first + 1] = content["cites"][first + 1]
+    second["bounds"]["truncated"][-1]["unfilled"].remove(content["cites"][first + 1]["address"])
+    assert len(canonical(second)) <= CEILING, "the second item would fit alone: the case does not test the stop"
+
+
+def test_a_clone_fills_a_foreign_item_that_brings_its_answer_to_exactly_50_000_bytes():
+    """The 50 000 bytes are inclusive: the first item left `null` at the default bound, its title shortened so that
+    filling it brings the answer to exactly 50 000 bytes, is filled."""
+    content = a_brief(LONG * 3, foreign=20)
+    for item in content["cites"]:
+        if "scope" in item:
+            item["title"] += " " + "y" * 300
+    clone = bounded(stamped(content, "clone"), 48000)
+    left = clone["bounds"]["truncated"][-1]["unfilled"]
+    index = next(index for index, item in enumerate(clone["cites"]) if item["address"] == left[0])
+    filled = copy.deepcopy(clone)
+    filled["cites"][index] = content["cites"][index]
+    filled["bounds"]["truncated"][-1]["unfilled"] = left[1:]
+    over = len(canonical(filled)) - CEILING
+    assert 0 < over < 300, over
+    content["cites"][index]["title"] = content["cites"][index]["title"][:-over]
+    exact = bounded(stamped(content, "clone"), 48000)
+    assert exact["cites"][index] == content["cites"][index] and len(canonical(exact)) == CEILING, (
+        exact["cites"][index]["title"], len(canonical(exact)))
 
 
 def test_ac574_an_answer_its_clone_holds_whole_at_the_default_bound_is_whole_over_an_import():

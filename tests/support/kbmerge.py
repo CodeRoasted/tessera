@@ -30,9 +30,9 @@ DEC_5_TEXT = "# DEC-5 — Gone rule\n\nIt held for one release, and its file is 
 """`lib`'s `DEC-5`, retired, then its file removed, so `lib`'s tip holds no document of it."""
 DEC_1_TEXT = ("# DEC-1 — Shared rule\n\nIt stands beside DEC-2.\n\n## 1. Scope\n\nIt holds for every part.\n\n"
               + "".join(f"Clause {number:02d} keeps the shared rule whole for each part that reads it.\n"
-                        for number in range(1, 81)))
-"""`lib`'s `DEC-1`, with the section `DEC-1.1-scope` that `app-section` cites, and 80 clauses, about 5 KB, so its
-brief is cut at the smallest `max_bytes` (AC-574)."""
+                        for number in range(1, 161)))
+"""`lib`'s `DEC-1`, with the section `DEC-1.1-scope` that `app-section` cites, and 160 clauses, about 10 KB, so its
+brief is cut at 8 192 bytes, and at the size measured there, more than the smallest `max_bytes` (AC-574)."""
 DEC_2_TEXT = "# DEC-2 — Other rule\n\nThe other rule holds for every part.\n"
 DEC_2_LATER = "# DEC-2 — Other rule\n\nThe other rule holds for most parts.\n"
 TEAM_GLOBAL = """

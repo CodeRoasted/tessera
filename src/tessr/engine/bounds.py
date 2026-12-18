@@ -313,13 +313,11 @@ def content(payload: dict[str, Any]) -> dict[str, Any]:
 
 def measured(payload: dict[str, Any], measure: Measure) -> dict[str, Any]:
     """What `max_bytes` counts (ADR-12.2): the response less its stamp, in `measure`'s form, each foreign item of
-    `cites` with its cited node's fields `null` and no `UNFILLED` record, which only a clone's fill writes."""
+    `cites` with its cited node's fields `null`. It is measured before a clone's fill, which writes the `UNFILLED`
+    record."""
     out = measure.of(content(payload))
     if isinstance(out.get("cites"), list):
         out["cites"] = [cited_null(item) for item in out["cites"]]
-    if isinstance(out.get("bounds"), dict) and isinstance(out["bounds"].get("truncated"), list):
-        out["bounds"] = {**out["bounds"], "truncated": [record for record in out["bounds"]["truncated"]
-                                                        if record.get("field") != UNFILLED]}
     return out
 
 

@@ -817,8 +817,7 @@ def counted(answer: dict[str, Any]) -> int:
 def measured_form(answer: dict[str, Any]) -> dict[str, Any]:
     """The form `max_bytes` measures `lib`'s answers in (ADR-12.2), written here apart from the engine: less the stamp,
     each Address of `lib`, bare or scoped by the name it is served under, `resolved`'s argument included, written
-    `lib::<Address>`, and each foreign item of `cites` with its cited-node fields `null`. The `configuration` a clone
-    stamps names its own commit, of the import's length: set aside."""
+    `lib::<Address>`, and each foreign item of `cites` with its cited-node fields `null`."""
     def own(value: Any) -> Any:
         if isinstance(value, dict):
             out = {}
@@ -833,7 +832,7 @@ def measured_form(answer: dict[str, Any]) -> dict[str, Any]:
         if isinstance(value, list):
             return [own(item) for item in value]
         return value
-    form = own({key: value for key, value in answer.items() if key not in (*STAMP, "configuration")})
+    form = own({key: value for key, value in answer.items() if key not in STAMP})
     if isinstance(form.get("cites"), list):
         form["cites"] = [{**item, **dict.fromkeys(CITED)} if "scope" in item else item for item in form["cites"]]
     return form
@@ -859,57 +858,81 @@ def bounded_clone(fx: MergeFixture, mirrored: Path, name: str, max_bytes: int | 
     return clone
 
 
-@pytest.mark.parametrize("max_bytes", [4096, None])
-def test_ac574_a_clone_its_file_alone_merged_and_renamed_cut_lib_at_the_same_units(fx, tmp_path, max_bytes):
-    """AC-574's clause of 2026-12-18 (ADR-12.2): at 4 096 bytes and at the default, the brief of `lib`'s `DEC-1` keeps
-    the same units in a clone of `lib`, in `lib.kb.zip` served alone, merged with `app.kb.zip`, and merged under the
-    name `library` the trust file gives it: equal in the measured form, Truncation records included, and at most
-    `max_bytes` so measured; a `find` cut by its outer bound keeps the same hits in each. Measured as served, the
-    merge's scoped Addresses would cut the merged answers some bytes earlier than the file's."""
+NAMED = {"alone": "", "merged": f"{LIB}::", "renamed": f"{RENAMED}::", "clone": ""}
+"""How each source of AC-574's equality names `lib`'s Addresses and Registry in a request."""
+
+
+def every_source(fx: MergeFixture, where: Path, max_bytes: int | None, sources: tuple[str, ...] = tuple(NAMED)
+                 ) -> dict[str, tuple[kbimport.Answer, kbimport.Answer]]:
+    """The brief of `lib`'s `DEC-1` and a `find` of every node of `dec`, at `max_bytes` (the default when None), from
+    each of `sources`: `lib.kb.zip` served alone, merged with `app.kb.zip`, merged under the name `RENAMED` the trust
+    file gives it, and a clone of `lib` at the commit it was exported at."""
     table = "" if max_bytes is None else f"[mcp]\nmax_bytes = {max_bytes}\n"
-    folders = {"alone": fx.folder(tmp_path / "alone" / "kb", ("lib",), fx.trust(table)),
-               "merged": fx.folder(tmp_path / "merged" / "kb", ("app", "lib"), fx.trust(table)),
-               "renamed": fx.folder(tmp_path / "renamed" / "kb", ("app", "lib"), fx.trust(
-                   f'{table}[files."lib.kb.zip"]\nscope = "{RENAMED}"\n'))}
-    clone = bounded_clone(fx, fx.lib_at_export, f"lib-bounded-{tmp_path.name}", max_bytes)
-    assert fx.box.git(clone, "rev-parse", "HEAD~1") == fx.commits["lib"], "lib's mirror is not at its export's tip"
-    named = {"alone": "", "merged": f"{LIB}::", "renamed": f"{RENAMED}::"}
+    trusts = {"alone": ("lib",), "merged": ("app", "lib"), "renamed": ("app", "lib")}
     answers = {}
-    try:
-        for source, folder in folders.items():
-            answers[source] = kbimport.session(fx.box, folder.parent, [
-                ("brief", {"address": f"{named[source]}DEC-1"}),
-                ("find", {"registry": f"{named[source]}dec", "regex": "."})], "--kb", str(folder))[1]
-    finally:
-        for folder in folders.values():
+    for source in sources:
+        calls = [("brief", {"address": f"{NAMED[source]}DEC-1"}),
+                 ("find", {"registry": f"{NAMED[source]}dec", "regex": "."})]
+        if source == "clone":
+            clone = bounded_clone(fx, fx.lib_at_export, f"lib-bounded-{where.name}-{max_bytes}", max_bytes)
+            assert fx.box.git(clone, "rev-parse", "HEAD~1") == fx.commits["lib"], "lib's mirror is not at its export"
+            answers[source] = tuple(kbimport.session(fx.box, clone, calls)[1])
+            continue
+        renamed = f'[files."lib.kb.zip"]\nscope = "{RENAMED}"\n' if source == "renamed" else ""
+        folder = fx.folder(where / f"{source}-{max_bytes}" / "kb", trusts[source], fx.trust(table + renamed))
+        try:
+            answers[source] = tuple(kbimport.session(fx.box, folder.parent, calls, "--kb", str(folder))[1])
+        finally:
             kbimport.stop(fx.box, folder)
-    answers["clone"] = kbimport.session(fx.box, clone, [("brief", {"address": "DEC-1"}),
-                                                        ("find", {"registry": "dec", "regex": "."})])[1]
     assert not any(answer.refused for pair in answers.values() for answer in pair), {
         source: [answer.value for answer in pair if answer.refused] for source, pair in answers.items()}
-    briefs = {source: measured_form(pair[0].value) for source, pair in answers.items()}
-    finds = {source: measured_form(pair[1].value) for source, pair in answers.items()}
-    assert all(form == briefs["alone"] for form in briefs.values()), {
-        source: {key: (value, briefs["alone"].get(key)) for key, value in form.items()
-                 if value != briefs["alone"].get(key)}
-        for source, form in briefs.items()}
-    assert all(form == finds["alone"] for form in finds.values()), {
-        source: {key: (value, finds["alone"].get(key)) for key, value in form.items()
-                 if value != finds["alone"].get(key)}
-        for source, form in finds.items()}
-    limit = 48000 if max_bytes is None else max_bytes
-    sizes = {source: len(canonical_bytes(form)) for source, form in (*briefs.items(), *finds.items())}
-    assert all(size <= limit for size in sizes.values()), sizes
-    cut = briefs["alone"]["bounds"]["truncated"]
-    if max_bytes is None:
-        assert cut == [] and briefs["alone"]["node"]["text"].startswith("# DEC-1"), cut
-    else:
-        assert [record["field"] for record in cut] == ["node.text"] and 0 < cut[0]["returned_bytes"] < \
-            cut[0]["total_bytes"], cut
-        assert finds["alone"]["bounds"]["truncated"], finds["alone"]["bounds"]
-    assert answers["renamed"][0].value["resolved"]["address"] == f"{RENAMED}::DEC-1", answers["renamed"][0].value["resolved"]
-    assert answers["merged"][0].value["across"]["truncated"] == [] and \
-        len(answers["merged"][0].value["across"]["citers"]) == 2, answers["merged"][0].value["across"]
+    return answers
+
+
+def compared(answer: dict[str, Any]) -> dict[str, Any]:
+    """`answer`'s measured form less `configuration`, which in a clone names the clone's own commit, a hash of the
+    length the file's has."""
+    return {key: value for key, value in measured_form(answer).items() if key != "configuration"}
+
+
+def differing(forms: dict[str, dict[str, Any]], base: str) -> dict[str, dict[str, Any]]:
+    return {source: {key: (value, forms[base].get(key)) for key, value in form.items() if value != forms[base].get(key)}
+            for source, form in forms.items()}
+
+
+@pytest.mark.parametrize("tool", ["brief", "find"])
+def test_ac574_a_clone_its_file_alone_merged_and_renamed_cut_lib_at_the_same_units(fx, tmp_path, tool):
+    """AC-574's clause of 2026-12-18 (ADR-12.2): the brief of `lib`'s `DEC-1`, and a `find` of every node of `dec`, keep
+    the same units in a clone of `lib`, in `lib.kb.zip` served alone, merged with `app.kb.zip`, and merged under the
+    name `library` the trust file gives it: equal in the measured form, Truncation records included, at most
+    `max_bytes` so measured. First at 8 192 bytes, which cuts the brief and holds the `find` whole; then at exactly the
+    measured size of the file's answer at 8 192, where a byte counted differently by any source (an Address scoped,
+    renamed or bare, the argument echoed) would cut one more unit from it."""
+    index = ("brief", "find").index(tool)
+    first = every_source(fx, tmp_path, 8192)
+    exact = len(canonical_bytes(measured_form(first["alone"][index].value)))
+    assert 4096 <= exact <= 8192, exact
+    for max_bytes, answers in ((8192, first), (exact, every_source(fx, tmp_path, exact))):
+        sizes = {source: len(canonical_bytes(measured_form(pair[index].value))) for source, pair in answers.items()}
+        assert all(size <= max_bytes for size in sizes.values()), sizes
+        forms = {source: compared(pair[index].value) for source, pair in answers.items()}
+        assert all(form == forms["alone"] for form in forms.values()), (max_bytes, differing(forms, "alone"))
+    assert sizes["alone"] == exact, (sizes, exact)
+    if tool == "brief":
+        assert forms["alone"]["bounds"]["truncated"], forms["alone"]["bounds"]
+        assert first["renamed"][0].value["resolved"]["address"] == f"{RENAMED}::DEC-1", first["renamed"][0].value
+        across = first["merged"][0].value["across"]
+        assert across["truncated"] == [] and len(across["citers"]) == 2, across
+
+
+def test_ac574_at_the_default_bound_a_clone_its_file_alone_merged_and_renamed_answer_lib_whole_and_equal(fx, tmp_path):
+    """AC-574's clause of 2026-12-18 at the default `max_bytes`: the brief of `lib`'s `DEC-1`, about 10 KB, is whole from
+    each source, and equal in the measured form."""
+    answers = every_source(fx, tmp_path, None)
+    forms = {source: compared(pair[0].value) for source, pair in answers.items()}
+    assert all(form == forms["alone"] for form in forms.values()), differing(forms, "alone")
+    assert forms["alone"]["bounds"]["truncated"] == [] and forms["alone"]["node"]["text"].startswith("# DEC-1"), \
+        forms["alone"]["bounds"]
 
 
 def test_ac574_a_clone_of_app_keeps_null_the_foreign_fields_it_cannot_fill_within_50_000_bytes(fx, tmp_path):
