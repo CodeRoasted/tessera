@@ -173,8 +173,10 @@ def test_ac584_publish_of_a_commit_check_refuses_fails_at_the_export_and_uploads
         job, storage = team.publish(index, "refused")
     finally:
         team.box.stop()
-    assert job.failed_at == "export" and "E-KB-CHECK" in job.steps[-2].output, job.log()
+    export = next(step for step in job.steps if step.name == "export")
+    assert job.failed_at == "export" and "E-KB-CHECK" in export.output, job.log()
     assert not job.ran("sign") and not job.ran("upload") and job.ran("stop tessr"), job.log()
+    assert job.ran(ENGINE_LOG_STEP), job.log()
     assert list(storage.iterdir()) == [], job.log()
 
 
@@ -187,6 +189,16 @@ def test_ac584_publish_on_a_shallow_checkout_fails_e_check_shallow_and_uploads_n
 
 JOB_TOKEN_STEP = "fetch the ledgers"
 """The one step given the job's token, as the basic credential `x-access-token:<token>` of that step's git fetch."""
+ENGINE_LOG_STEP = "engine log"
+"""The step that prints a failed export's engine log, unless it holds a credential's shape, which its `shapes=` lines
+name: a pattern, never a credential."""
+
+
+def without_shapes(step: dict) -> dict:
+    if step.get("name") != ENGINE_LOG_STEP:
+        return step
+    kept = [line for line in step["run"].splitlines() if not line.lstrip().startswith("shapes=")]
+    return {**step, "run": "\n".join(kept)}
 
 
 def test_ac584_no_step_of_either_template_holds_a_credential_a_url_or_a_listener():
@@ -201,7 +213,7 @@ def test_ac584_no_step_of_either_template_holds_a_credential_a_url_or_a_listener
     given = [step["name"] for step in job["steps"] if workflow.JOB_TOKEN.search(json.dumps(step))]
     assert given == [JOB_TOKEN_STEP], given
     deploy = DEPLOY.read_text("utf-8")
-    texts = [json.dumps(step) if step.get("name") != JOB_TOKEN_STEP else
+    texts = [json.dumps(without_shapes(step)) if step.get("name") != JOB_TOKEN_STEP else
              workflow.JOB_TOKEN.sub("", json.dumps(step)).replace("x-access-token:", "", 1)
              for step in job["steps"]] + [deploy]
     for text in texts:
@@ -210,6 +222,54 @@ def test_ac584_no_step_of_either_template_holds_a_credential_a_url_or_a_listener
     secrets = [found for text in texts for found in workflow.SECRET.findall(text)]
     assert secrets == [SECRET], secrets
     assert "trust.toml" not in deploy.split("download() {")[1].split("}")[0], deploy
+
+
+CREDENTIAL_SHAPES = {
+    "a GitHub token": "gh" + "s_" + "A1b2" * 9,
+    "a fine-grained token": "github" + "_pat_" + "A1b2_" * 8,
+    "a basic authorization": "AUTHORIZATION: " + "basic " + "eDphYmNkZWZnaGlqa2w=",
+    "an access-token credential": "x-access-" + "token:" + "abcdefghijkl",
+    "an Anthropic API key": "sk-" + "ant-" + "abcdefghijkl",
+    "a private key": "-----BEGIN OPENSSH " + "PRIVATE KEY-----",
+}
+"""One sample of each shape ci/engine_logs.py refuses, built here so that this file holds none."""
+
+
+def engine_log_step(tmp_path: Path, log: str | None) -> subprocess.CompletedProcess:
+    """The Publish template's engine log step run by bash in a checkout whose engine wrote `log`, or no log."""
+    step = next(step for step in workflow.load(PUBLISH)["jobs"]["publish"]["steps"]
+                if step.get("name") == ENGINE_LOG_STEP)
+    assert step["if"] == "failure()", step
+    workspace, temp = tmp_path / "workspace", tmp_path / "temp"
+    (workspace / ".git/tessera").mkdir(parents=True)
+    temp.mkdir()
+    if log is not None:
+        write_lf(workspace / ".git/tessera/engine.log", log)
+    return run_bounded(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step["run"]], cwd=workspace,
+                       env={"PATH": "/usr/bin:/bin", "RUNNER_TEMP": str(temp), "LANG": "C.UTF-8"},
+                       capture_output=True, encoding="utf-8")
+
+
+def test_ac584_a_failed_exports_engine_log_is_printed_cut_to_its_last_256_kib(tmp_path):
+    lines = "".join(f"line {n:06d} of the engine's account\n" for n in range(20000))
+    done = engine_log_step(tmp_path, lines)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.endswith("line 019999 of the engine's account\n"), done.stdout[-200:]
+    assert len(done.stdout.encode("utf-8")) == 262144 and "line 000000 " not in done.stdout
+
+
+def test_ac584_no_engine_log_is_said_and_passes(tmp_path):
+    done = engine_log_step(tmp_path, None)
+    assert (done.returncode, done.stdout) == (0, "the engine wrote no log\n"), done
+
+
+@pytest.mark.parametrize("kind", sorted(CREDENTIAL_SHAPES))
+def test_ac584_an_engine_log_holding_a_credentials_shape_is_not_printed(tmp_path, kind):
+    sample = CREDENTIAL_SHAPES[kind]
+    done = engine_log_step(tmp_path, f"the engine started\nconfig {sample} read\nthe engine stopped\n")
+    assert done.returncode == 1, (kind, done)
+    assert sample not in done.stdout + done.stderr and "the engine started" not in done.stdout, (kind, done)
+    assert "credential's shape" in done.stdout, done.stdout
 
 
 def deployed(team: Team, index: tuple[Path, str], storage: Path, root: Path, address: str,

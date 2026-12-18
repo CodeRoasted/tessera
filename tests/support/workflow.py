@@ -13,7 +13,8 @@ It knows the two actions the templates use and nothing else. `actions/checkout` 
 the token not kept, the default branch checked out, and no `refs/remotes/origin/HEAD`. `actions/setup-python` puts
 this interpreter's base first on `PATH`, as `python` and `python3`. The expressions it evaluates are
 `${{ secrets.<NAME> }}`, from the secrets of the job's environment it is given, `${{ github.token }}`, a stand-in
-token, and `${{ github.event.repository.default_branch }}`, `main`; the one step condition is `always()`, and the one
+token, and `${{ github.event.repository.default_branch }}`, `main`; the step conditions are `always()` and `failure()`,
+a step before it having failed, and the one
 job condition `DEFAULT_BRANCH`, which holds, since the run is a push to the default branch: any other `uses:`,
 expression or `if:` fails the test, naming it, so a template cannot hold a step this runner would run otherwise than a
 hosted runner does."""
@@ -143,8 +144,10 @@ def _run(workflow: dict[str, Any], job: str, url: str, root: Path, secrets: dict
     for step in workflow["jobs"][job]["steps"]:
         name = _named(step)
         condition = step.get("if")
-        assert condition in (None, "always()"), f"step {name}: this runner evaluates no condition {condition!r}"
-        if condition is None and not all(ran.code == 0 for ran in done):
+        assert condition in (None, "always()", "failure()"), \
+            f"step {name}: this runner evaluates no condition {condition!r}"
+        failed = not all(ran.code == 0 for ran in done)
+        if (condition is None and failed) or (condition == "failure()" and not failed):
             continue
         added = [line for line in github_path.read_text("utf-8").splitlines() if line]
         here = {**environment, "PATH": os.pathsep.join([*reversed(added), environment["PATH"]])}

@@ -62,10 +62,31 @@ jobs:
           tessr system engine stop
       # Refused when tessr check refuses the commit: nothing is signed or uploaded.
       - name: export
+        # A bound on a hang: a healthy export of thousands of Entries takes under a minute on a hosted runner.
+        timeout-minutes: 10
         run: |
           mkdir -p "$RUNNER_TEMP/kb"
           tessr kb export "$KB_VIEW" --tree HEAD --out "$RUNNER_TEMP/kb/$KB_VIEW.kb.zip"
           tessr system engine stop
+      # A failed or timed-out export's own account: the last 256 KiB of the engine's log, printed to the job log only
+      # when it holds no credential's shape (those CodeRoasted/tessera's ci/engine_logs.py refuses to upload).
+      - name: engine log
+        if: failure()
+        run: |
+          log=.git/tessera/engine.log
+          if [ ! -s "$log" ]; then
+            echo "the engine wrote no log"
+            exit 0
+          fi
+          tail -c 262144 "$log" > "$RUNNER_TEMP/engine.log"
+          shapes='\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})'
+          shapes="$shapes"'|(?i:authorization:\s*(?:basic|bearer)\s+[A-Za-z0-9+/=._-]{8,})'
+          shapes="$shapes"'|x-access-token:[^\s@]{8,}|sk-ant-[A-Za-z0-9_-]{8,}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
+          if grep -aqP "$shapes" "$RUNNER_TEMP/engine.log"; then
+            echo "::error::the engine log holds a credential's shape: it is not printed"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/engine.log"
       - name: sign
         env:
           KB_SIGNING_KEY: ${{ secrets.TESSERA_KB_SIGNING_KEY }}
