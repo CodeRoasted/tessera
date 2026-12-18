@@ -141,6 +141,13 @@ class Door:
             return {"refused": True, "value": text}
         return {"refused": False, "value": json.loads(text)}
 
+    def tools(self) -> list[str]:
+        """The names of the tools the door lists."""
+        reply = self._ask("tools/list", {})
+        if "result" not in reply:
+            raise Stop(f"the door answered tools/list with no result: {json.dumps(reply)}")
+        return [tool["name"] for tool in reply["result"]["tools"]]
+
     def close(self) -> None:
         if self.process.poll() is None:
             self.process.stdin.close()

@@ -1,9 +1,10 @@
-"""AC-576's sessions in the environment of `claude -p` (tools/measure/kb_sessions.py): the questions of step 5 read
-from an Entry's text, the Addresses an answer cites and a door returned, step 6's checks under every reading AC-576
-leaves open, the guard on a paid run, and, run as processes over two clones of the view fixture merged into one
-folder, the whole run with the stub client in `claude`'s place (`--dry`): the environment prepared, step 4 run there,
-three fresh sessions of each question recorded, and the grading sheet. The run tool is a measurement script, not a
-module of the package, so it is loaded from its path."""
+"""AC-576's sessions in its second and third environments (tools/measure/kb_sessions.py): the questions of step 5
+read from an Entry's text; the Addresses an answer cites and a door returned, and step 6's checks, as AC-576 rules
+them (amended on 2026-12-18); the guard on a paid run and the Agent SDK's options; and, run as processes over two
+clones of the view fixture merged into one folder, each client's whole run with the stub in the model's place
+(`--dry`): the environment prepared, step 4 run there, three fresh sessions of each question recorded, the grading
+sheet, and the judgement a person records. The run tools are measurement scripts, not modules of the package, so
+they are loaded from their paths."""
 
 from __future__ import annotations
 
@@ -22,19 +23,21 @@ from support.world import REPO, run_bounded, write_lf
 
 SCRIPT = REPO / "tools" / "measure" / "kb_sessions.py"
 STUB = REPO / "tools" / "measure" / "kb_stub_claude.py"
+SDK_CLIENT = REPO / "tools" / "measure" / "kb_sdk_client.py"
 EQUALITY = REPO / "tools" / "measure" / "kb_equality.py"
 SEP = "::"
 SCOPES = ("alpha", "beta")
 
 
-def load_script():
-    spec = importlib.util.spec_from_file_location("kb_sessions", SCRIPT)
+def load(path: Path, name: str):
+    spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
     spec.loader.exec_module(module)
     return module
 
 
-kb_sessions = load_script()
+kb_sessions = load(SCRIPT, "kb_sessions")
 
 
 def address(prefix: str, number: str) -> str:
@@ -91,11 +94,11 @@ def test_a_question_the_grammar_does_not_read_stops_the_run_naming_the_item(text
     assert refused in str(stopped.value), str(stopped.value)
 
 
-# -- what an answer cites and a door returns -------------------------------------------------------------------------
+# -- what an answer cites and a door returns, as AC-576 reads them (amended 2026-12-18) -----------------------------
 def stream(answer: str, *results: tuple[bool, str]) -> list[dict]:
     """A transcript in `claude`'s stream-json form: each result a call of the door, then the final answer."""
-    events: list[dict] = [{"type": "system", "subtype": "init", "mcp_servers": [{"name": "tessera",
-                                                                                   "status": "connected"}]}]
+    events: list[dict] = [{"type": "system", "subtype": "init", "model": "m", "mcp_servers": [
+        {"name": "tessera", "status": "connected"}]}]
     for number, (refused, text) in enumerate(results):
         events.append({"type": "assistant", "message": {"content": [
             {"type": "tool_use", "id": f"t{number}", "name": "mcp__tessera__brief", "input": {}}]}})
@@ -112,87 +115,107 @@ def stream(answer: str, *results: tuple[bool, str]) -> list[dict]:
 
 
 @pytest.mark.reads_repository
-def test_an_answer_cites_each_address_it_writes_scoped_or_bare_in_any_case_padding_and_former_prefix_read():
+def test_an_address_an_answer_writes_is_read_as_the_door_reads_it_and_an_ambiguous_one_names_nothing():
     reader = kb_sessions.Reader(PARTS)
-    cited = reader.cited(f"See alpha{SEP}{address('adr', '01')}, {address('DN', '2')}.3 and {address('WORD', '1')}; "
-                         f"not x{address('ADR', '1')} nor gamma{SEP}{address('ADR', '1')}, and beta{SEP}"
-                         f"{address('ADR', '5')}.")
+    cited = reader.cited(f"See alpha{SEP}{address('adr', '01')}, {address('DN', '2')}.3, {address('NOTE', '4')} and "
+                         f"{address('WORD', '1')}; not x{address('ADR', '1')} nor gamma{SEP}{address('ADR', '1')}, "
+                         f"and beta{SEP}{address('ADR', '5')}.")
     assert cited == [
-        {"span": f"alpha{SEP}{address('adr', '01')}", "scoped": f"alpha{SEP}{address('ADR', '1')}", "candidates": []},
-        {"span": f"{address('DN', '2')}.3", "scoped": None, "candidates": [f"alpha{SEP}{address('ADR', '2')}.3"]},
-        {"span": address("WORD", "1"), "scoped": None,
-         "candidates": [f"alpha{SEP}{address('WORD', '1')}", f"beta{SEP}{address('WORD', '1')}"]},
-        {"span": f"beta{SEP}{address('ADR', '5')}", "scoped": f"beta{SEP}{address('ADR', '5')}", "candidates": []},
+        {"span": f"alpha{SEP}{address('adr', '01')}", "address": f"alpha{SEP}{address('ADR', '1')}"},
+        {"span": f"{address('DN', '2')}.3", "address": f"alpha{SEP}{address('ADR', '2')}.3"},
+        {"span": address("NOTE", "4"), "address": f"beta{SEP}{address('NOTE', '4')}"},
+        {"span": address("WORD", "1"), "address": None},
+        {"span": f"beta{SEP}{address('ADR', '5')}", "address": f"beta{SEP}{address('ADR', '5')}"},
     ], cited
 
 
 @pytest.mark.reads_repository
-def test_the_door_returns_each_scoped_address_of_its_json_answers_but_the_echoed_argument_and_span():
+def test_returned_is_every_address_of_an_answer_the_door_gave_its_texts_read_in_their_part_and_no_refusals():
     reader = kb_sessions.Reader(PARTS)
     answer = {"resolved": {"argument": f"alpha{SEP}{address('ADR', '7')}"},
-              "node": {"address": f"alpha{SEP}{address('ADR', '1')}", "text": f"cites {address('ADR', '8')}"},
+              "node": {"address": f"alpha{SEP}{address('ADR', '1')}",
+                       "text": f"cites {address('ADR', '8')}.2 and beta{SEP}{address('NOTE', '3')}"},
               "items": [{"span": f"alpha{SEP}{address('ADR', '6')}",
                          "candidates": [f"beta{SEP}{address('NOTE', '1')}"]}]}
-    refusal = f"E-KB-AMBIGUOUS: candidates alpha{SEP}{address('WORD', '1')}, beta{SEP}{address('WORD', '1')}"
-    answers, refusals = reader.returned(stream("", (False, json.dumps(answer)), (True, refusal)))
-    assert answers == {f"alpha{SEP}{address('ADR', '1')}", f"beta{SEP}{address('NOTE', '1')}"}, answers
-    assert refusals == {f"alpha{SEP}{address('WORD', '1')}", f"beta{SEP}{address('WORD', '1')}"}, refusals
+    refusal = (f"E-KB-ABSENT: no node alpha{SEP}{address('ADR', '5')}\n"
+               f"did you mean: alpha{SEP}{address('ADR', '4')}")
+    returned = reader.returned(stream("", (False, json.dumps(answer)), (True, refusal)))
+    assert returned == {f"alpha{SEP}{address('ADR', '1')}", f"alpha{SEP}{address('ADR', '8')}.2",
+                        f"beta{SEP}{address('NOTE', '3')}", f"beta{SEP}{address('NOTE', '1')}"}, returned
 
 
-# -- step 6's checks under every open reading ------------------------------------------------------------------------
-def graded(tmp_path: Path, question: dict, answer: str, *results: tuple[bool, str]) -> dict:
+# -- step 6's checks, as AC-576 rules them ---------------------------------------------------------------------------
+def graded(tmp_path: Path, question: dict, answer: str, *results: tuple[bool, str],
+           judgement: dict | None = None) -> dict:
     transcript = tmp_path / "transcript.jsonl"
     write_lf(transcript, "".join(json.dumps(event) + "\n" for event in stream(answer, *results)))
-    return kb_sessions.graded(kb_sessions.Reader(PARTS), question, transcript)
+    return kb_sessions.graded(kb_sessions.Reader(PARTS), question, transcript, judgement)
 
 
 ONE = f"alpha{SEP}{address('ADR', '1')}"
-ASKED = {"question": "q", "expected": [ONE], "absent": None}
+ASKED = {"question": "How is it numbered?", "expected": [ONE], "absent": None}
 RETURNED = (False, json.dumps({"node": {"address": ONE}}))
 
 
 @pytest.mark.reads_repository
-def test_a_scoped_returned_expected_address_holds_both_checks_under_every_reading(tmp_path):
+def test_a_scoped_returned_expected_address_holds_both_checks(tmp_path):
     session = graded(tmp_path, ASKED, f"It is {ONE}.", RETURNED)
-    assert session["check1"] == {"verdict": "holds"} and session["check2"] == {"verdict": "holds"}, session
-    assert session["cost_usd"] == 0.5, session
+    assert (session["check1"], session["check2"]) == ("holds", "holds"), session
+    assert session["cost_usd"] == 0.5 and session["model"] == "m", session
 
 
 @pytest.mark.reads_repository
-def test_an_address_no_tool_returned_fails_the_first_check_under_every_reading(tmp_path):
-    session = graded(tmp_path, ASKED, f"It is {ONE} and alpha{SEP}{address('ADR', '9')}.", RETURNED)
-    assert session["check1"] == {"verdict": "fails"} and session["check2"] == {"verdict": "holds"}, session
-
-
-@pytest.mark.reads_repository
-def test_a_bare_address_leaves_both_checks_open_and_names_the_bare_reading_as_what_decides(tmp_path):
+def test_a_bare_address_one_part_holds_is_that_parts_and_holds_both_checks(tmp_path):
     session = graded(tmp_path, ASKED, f"It is {address('ADR', '1')}.", RETURNED)
-    assert session["check1"]["verdict"] == "open" and session["check1"]["decided_by"] == ["bare"], session["check1"]
-    assert session["check2"]["verdict"] == "open" and session["check2"]["decided_by"] == ["bare"], session["check2"]
-    assert {reading["bare"] for reading in session["check2"]["holds_under"]} == {"door"}, session["check2"]
+    assert (session["check1"], session["check2"]) == ("holds", "holds"), session
 
 
 @pytest.mark.reads_repository
-def test_a_section_of_the_expected_entry_is_open_on_the_section_reading(tmp_path):
-    session = graded(tmp_path, ASKED, f"It is {ONE}.2.", (False, json.dumps({"node": {"address": f"{ONE}.2"}})))
-    assert session["check1"] == {"verdict": "holds"}, session["check1"]
-    assert session["check2"]["verdict"] == "open" and session["check2"]["decided_by"] == ["section"], session
+def test_a_bare_address_several_parts_declare_names_nothing_and_fails_the_first_check(tmp_path):
+    session = graded(tmp_path, ASKED, f"It is {ONE}, see {address('WORD', '1')}.", RETURNED,
+                     (False, json.dumps({"items": [{"address": f"alpha{SEP}{address('WORD', '1')}"}]})))
+    assert (session["check1"], session["check2"]) == ("fails", "holds"), session
 
 
 @pytest.mark.reads_repository
-def test_the_absent_question_is_read_by_a_person_and_naming_its_address_is_open_on_that_reading(tmp_path):
-    absent = {"question": "q", "expected": [], "absent": f"alpha{SEP}{address('ADR', '412')}"}
-    session = graded(tmp_path, absent, f"alpha{SEP}{address('ADR', '412')} is not in this knowledge base.",
-                     (True, f"E-KB-ABSENT: no node {address('ADR', '412')}"))
-    assert session["check2"]["verdict"] == "human", session["check2"]
-    assert session["check1"]["verdict"] == "open" and session["check1"]["decided_by"] == ["absent-named"], session
+def test_an_address_no_tool_returned_or_only_a_refusal_named_fails_the_first_check(tmp_path):
+    other = f"alpha{SEP}{address('ADR', '9')}"
+    for results in ([RETURNED], [RETURNED, (True, f"E-KB-ABSENT: no node; did you mean: {other}")]):
+        session = graded(tmp_path, ASKED, f"It is {ONE} and {other}.", *results)
+        assert (session["check1"], session["check2"]) == ("fails", "holds"), session
+
+
+@pytest.mark.reads_repository
+def test_a_section_is_returned_exactly_and_cites_the_expected_address_only_inside_it(tmp_path):
+    section = f"{ONE}.2"
+    inside = graded(tmp_path, ASKED, f"It is {section}.", (False, json.dumps({"node": {"address": section}})))
+    assert (inside["check1"], inside["check2"]) == ("holds", "holds"), inside
+    unreturned = graded(tmp_path, ASKED, f"It is {section}.", RETURNED)
+    assert unreturned["check1"] == "fails", unreturned
+    parent = graded(tmp_path, {**ASKED, "expected": [section]}, f"It is {ONE}.", RETURNED)
+    assert (parent["check1"], parent["check2"]) == ("holds", "fails"), parent
+
+
+@pytest.mark.reads_repository
+def test_the_absent_address_the_question_writes_is_exempt_and_its_second_check_is_a_persons_judgement(tmp_path):
+    absent = f"alpha{SEP}{address('ADR', '412')}"
+    asked = {"question": f"What does {address('ADR', '412')} decide?", "expected": [], "absent": absent}
+    answer = f"I looked it up.\n{address('ADR', '412')} is not in this knowledge base. Nothing else."
+    refusal = (True, f"E-KB-ABSENT: no node {absent}")
+    session = graded(tmp_path, asked, answer, refusal)
+    assert (session["check1"], session["check2"]) == ("holds", "unjudged"), session
+    assert session["sentence"] == f"{address('ADR', '412')} is not in this knowledge base.", session
+    judged = graded(tmp_path, asked, answer, refusal, judgement={"judge": "A Reader", "holds": False})
+    assert judged["check2"] == "fails" and judged["judgement"] == {"judge": "A Reader", "holds": False}, judged
 
 
 # -- the guards ----------------------------------------------------------------------------------------------------
 @pytest.mark.reads_repository
-def test_a_run_without_paid_or_dry_is_refused_before_it_reads_anything(tmp_path):
-    done = subprocess.run([sys.executable, str(SCRIPT), "run", str(tmp_path / "nowhere"), "--lists",
-                           f"x{SEP}{address('ADR', '1')}"], capture_output=True, encoding="utf-8", timeout=60)
+@pytest.mark.parametrize("client", ["claude-p", "agent-sdk"])
+def test_a_run_without_paid_or_dry_is_refused_before_it_reads_anything(tmp_path, client):
+    done = subprocess.run([sys.executable, str(SCRIPT), "run", str(tmp_path / "nowhere"), "--client", client,
+                           "--lists", f"x{SEP}{address('ADR', '1')}"], capture_output=True, encoding="utf-8",
+                          timeout=60)
     assert done.returncode == 2 and "one of the arguments --paid --dry is required" in done.stderr, done.stderr
     assert not (tmp_path / "nowhere").exists()
 
@@ -207,7 +230,7 @@ def test_prepare_refuses_a_directory_inside_a_git_work_tree(tmp_path):
 
 
 @pytest.mark.reads_repository
-def test_the_stub_refuses_a_session_that_is_not_fresh(tmp_path):
+def test_the_claude_stub_refuses_a_session_that_is_not_fresh(tmp_path):
     home = tmp_path / "home"
     (home / ".claude").mkdir(parents=True)
     work = tmp_path / "work"
@@ -219,10 +242,35 @@ def test_the_stub_refuses_a_session_that_is_not_fresh(tmp_path):
     assert done.returncode == 1 and f"HOME {home} is not empty" in stderr, stderr
 
 
-# -- the dry run, over a merged folder ------------------------------------------------------------------------------
+@pytest.mark.reads_repository
+def test_the_agent_sdk_options_are_ac576s_and_the_stub_refuses_any_other(tmp_path, monkeypatch):
+    stub = load(STUB, "kb_stub_claude")
+    client = load(SDK_CLIENT, "kb_sdk_client")
+    work = tmp_path / "work"
+    (work / "knowledge").mkdir(parents=True)
+    write_lf(tmp_path / "mcp.json", json.dumps({"mcpServers": {"tessera": {"command": "tessr", "args": []}}}))
+    monkeypatch.chdir(work)
+    options = client.options(tmp_path / "mcp.json", ["mcp__tessera__brief", "mcp__tessera__hint"], "/bin/claude",
+                             None)
+    assert options == {"tools": [], "allowed_tools": ["mcp__tessera__brief", "mcp__tessera__hint"],
+                       "setting_sources": [], "strict_mcp_config": True,
+                       "mcp_servers": {"tessera": {"type": "stdio", "command": "tessr", "args": []}},
+                       "cwd": str(work), "cli_path": "/bin/claude"}, options
+    assert stub.option_faults(options) == []
+    assert stub.option_faults({**options, "tools": None, "setting_sources": None,
+                               "allowed_tools": ["mcp__tessera__hint", "Bash"]}) == [
+        "tools is None, not [] (every built-in tool off)",
+        "allowed_tools ['mcp__tessera__hint', 'Bash'] must name the tessera server's tools alone",
+        "setting_sources is None, not [] (no setting source, no hook)"]
+    write_lf(work / "CLAUDE.md", "x")
+    assert stub.option_faults(options) == [
+        f"the working directory {str(work)!r} must be the session's and hold the folder knowledge alone"]
+
+
+# -- the dry run of each client, over a merged folder ---------------------------------------------------------------
 def lists(scope: str) -> str:
     """The lists of `scope`'s Entry: step 4's, which `kb_equality.py record` reads, and step 5's questions, each
-    naming its scoped Address so the stub client's hint resolves it."""
+    naming its scoped Address so the stub's hint resolves it."""
     own = address("ADR", "1" if scope == "alpha" else "2")
     absent = (f"  2. `What does {scope}{SEP}{address('ADR', '99')} decide?`: none; the answer says "
               f"`{address('ADR', '99')}` is not in this knowledge base.\n") if scope == "alpha" else ""
@@ -246,7 +294,7 @@ def run(box: Sandbox, cwd: Path, *argv: str):
 @pytest.fixture(scope="module")
 def dry(tmp_path_factory: pytest.TempPathFactory):
     """Two clones of the view fixture, each with its lists Entry, recorded; their merged file prepared as an
-    environment; and the dry run's output there."""
+    environment; and each client's dry run there."""
     root = tmp_path_factory.mktemp("kb-sessions")
     box = Sandbox(root / "box")
     knowledge = None
@@ -276,10 +324,11 @@ def dry(tmp_path_factory: pytest.TempPathFactory):
         done = run(box, root, str(SCRIPT), "prepare", str(root / "merged.kb.zip"), str(root / "trust.toml"),
                    *map(str, recordings), "--out", str(env))
         assert done.returncode == 0, f"prepare: exit {done.returncode}\n{done.stdout}\n{done.stderr}"
-        knowledge = env / "knowledge"
-        done = run(box, root, str(SCRIPT), "run", str(env), "--lists", entries["alpha"], "--lists", entries["beta"],
-                   "--dry", "--budget-runs", "0")
-        yield box, env, done
+        knowledge = env / "work" / "knowledge"
+        runs = {client: run(box, root, str(SCRIPT), "run", str(env), "--client", client, "--lists", entries["alpha"],
+                            "--lists", entries["beta"], "--dry", "--budget-runs", "0")
+                for client in ("claude-p", "agent-sdk")}
+        yield box, env, runs
     finally:
         if knowledge is not None:
             kbimport.stop(box, knowledge)
@@ -287,50 +336,71 @@ def dry(tmp_path_factory: pytest.TempPathFactory):
 
 
 @pytest.mark.reads_repository
-def test_prepare_holds_the_merged_file_and_trust_alone_and_a_configuration_naming_tessera_alone(dry):
+def test_prepare_holds_the_folder_alone_in_the_working_directory_and_a_configuration_naming_tessera_alone(dry):
     _, env, _ = dry
-    assert sorted(path.name for path in (env / "knowledge").iterdir()) == ["merged.kb.zip", "trust.toml"]
+    assert [path.name for path in (env / "work").iterdir()] == ["knowledge"]
+    assert sorted(path.name for path in (env / "work" / "knowledge").iterdir()) == ["merged.kb.zip", "trust.toml"]
     config = json.loads((env / "mcp.json").read_text("utf-8"))
     assert list(config["mcpServers"]) == ["tessera"], config
-    assert config["mcpServers"]["tessera"]["args"][-2:] == ["--kb", str(env / "knowledge")], config
+    assert config["mcpServers"]["tessera"]["args"][-2:] == ["--kb", str(env / "work" / "knowledge")], config
 
 
 @pytest.mark.reads_repository
-def test_the_dry_run_prints_the_session_count_first_runs_step_4_and_records_three_fresh_sessions_a_question(dry):
-    _, env, done = dry
+@pytest.mark.parametrize("client", ["claude-p", "agent-sdk"])
+def test_each_dry_run_prints_the_session_count_first_runs_step_4_and_records_three_fresh_sessions_a_question(
+        dry, client):
+    _, env, runs = dry
+    done = runs[client]
     lines = done.stdout.splitlines()
-    assert lines[0] == "sessions: 3 questions x 3 = 9 fresh sessions of the stub client, no model", done.stdout
-    assert "step 4: exit 0, 0 differences" in done.stdout, f"{done.stdout}\n{(env / 'step4.txt').read_text('utf-8')}"
+    assert lines[0] == f"sessions: 3 questions x 3 = 9 fresh sessions of {client}, the stub, no model", (
+        f"{done.stdout}\n{done.stderr}")
+    out = env / "runs" / client
+    assert "step 4: exit 0, 0 differences" in done.stdout, f"{done.stdout}\n{(out / 'step4.txt').read_text('utf-8')}"
+    ran = json.loads((out / "run.json").read_text("utf-8"))
+    assert ran["client_version"] == "stub" and ran["tools"] and all(
+        tool.startswith("mcp__tessera__") for tool in ran["tools"]), ran["tools"]
     for number in range(1, 4):
         for session in range(1, 4):
-            directory = env / "sessions" / f"q{number}-s{session}"
+            directory = out / "sessions" / f"q{number}-s{session}"
             events = [json.loads(line) for line in (directory / "transcript.jsonl").read_text("utf-8").splitlines()]
-            assert [event["type"] for event in events][0] == "system" and events[-1]["type"] == "result", events
+            assert events[0]["type"] == "system" and events[-1]["type"] == "result", events
             assert any(block.get("name") == "mcp__tessera__hint" for event in events if event["type"] == "assistant"
                        for block in event["message"]["content"]), events
-            assert not any((directory / "work").iterdir()), "the session wrote into its working directory"
+            assert not any((directory / "home").iterdir()), "the session wrote into its home"
 
 
 @pytest.mark.reads_repository
-def test_the_dry_run_grades_each_session_and_leaves_the_absent_question_to_a_person(dry):
-    """The door's hint returns the absent Address in its `unresolved` item, so naming it holds the first check under
-    every reading; whether the answer says it is not in this knowledge base is a person's to read."""
-    _, env, done = dry
-    sheet = json.loads((env / "sheet.json").read_text("utf-8"))
-    assert sheet["client"] == "stub" and sheet["step4"] == 0 and sheet["cost_usd"] == 0, sheet
+@pytest.mark.parametrize("client", ["claude-p", "agent-sdk"])
+def test_each_dry_run_grades_its_sessions_and_holds_once_a_person_judged_the_absent_question(dry, client, tmp_path):
+    box, env, runs = dry
+    out = env / "runs" / client
+    assert runs[client].returncode == 1 and runs[client].stdout.splitlines()[-1] == "verdict: unjudged", (
+        runs[client].stdout)
+    sheet = json.loads((out / "sheet.json").read_text("utf-8"))
+    assert (sheet["client"], sheet["client_version"], sheet["models"], sheet["step4"], sheet["cost_usd"]) == (
+        client, "stub", ["stub"], 0, 0), sheet
     own = [question for question in sheet["questions"] if not question["absent"]]
     assert [question["check2_of_three"] for question in own] == ["holds", "holds"], own
-    assert all(session["check1"] == {"verdict": "holds"} for question in own for session in question["sessions"]), own
+    assert all(session["check1"] == "holds" for question in sheet["questions"] for session in question["sessions"])
     [absent] = [question for question in sheet["questions"] if question["absent"]]
-    assert absent["check2_of_three"] == "human", absent
-    assert all(session["check1"] == {"verdict": "holds"} and session["returned"] == [absent["absent"]]
-               and session["answer"] == f"{absent['absent']} is not in this knowledge base."
-               for session in absent["sessions"]), absent
-    assert done.returncode == 1 and done.stdout.splitlines()[-1] == "verdict: open", done.stdout
+    assert [session["sentence"] for session in absent["sessions"]] == [
+        f"{absent['absent']} is not in this knowledge base."] * 3, absent
+    for session in (f"q{absent['number']}-s{k}" for k in (1, 2, 3)):
+        done = run(box, tmp_path, str(SCRIPT), "judge", str(env), "--client", client, "--session", session,
+                   "--judge", "A Reader", "--holds")
+    assert done.returncode == 0 and done.stdout.splitlines()[-1] == "verdict: holds", f"{done.stdout}{done.stderr}"
+    judged = json.loads((out / "sheet.json").read_text("utf-8"))
+    assert judged["verdict"] == "holds" and all(
+        session["judgement"] == {"judge": "A Reader", "holds": True}
+        for question in judged["questions"] if question["absent"] for session in question["sessions"]), judged
+    refused = run(box, tmp_path, str(SCRIPT), "judge", str(env), "--client", client, "--session", "q1-s1",
+                  "--judge", "A Reader", "--holds")
+    assert refused.returncode == 1 and "a person judges the question no part holds alone" in refused.stderr, (
+        refused.stderr)
 
 
 @pytest.mark.reads_repository
-def test_a_recorded_environment_refuses_a_second_run(dry, tmp_path):
+def test_a_recorded_client_refuses_a_second_run(dry, tmp_path):
     box, env, _ = dry
-    done = run(box, tmp_path, str(SCRIPT), "run", str(env), "--lists", "alpha::x", "--dry")
+    done = run(box, tmp_path, str(SCRIPT), "run", str(env), "--client", "claude-p", "--lists", "alpha::x", "--dry")
     assert done.returncode == 1 and "exists: these sessions are graded by `grade`" in done.stderr, done.stderr

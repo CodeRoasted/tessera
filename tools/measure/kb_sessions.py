@@ -1,69 +1,78 @@
-"""AC-576's steps 3 to 6 in the environment of `claude -p`: the knowledge folder, step 4 run there, the sessions, and
-the grading sheet of their transcripts.
+"""AC-576's steps 3 to 6 in its second and third environments: the knowledge folder, step 4 run there, the sessions
+of `claude -p` or of the Agent SDK client, and the grading sheet of their transcripts.
 
 usage: python3 tools/measure/kb_sessions.py prepare MERGED TRUST RECORDING [RECORDING ...] --out ENV
-       python3 tools/measure/kb_sessions.py run ENV --lists ADDRESS [--lists ADDRESS ...] (--paid | --dry)
-                                                [--claude PATH] [--model MODEL] [--budget-runs 5]
-       python3 tools/measure/kb_sessions.py grade ENV
+       python3 tools/measure/kb_sessions.py run ENV --client {claude-p,agent-sdk} --lists ADDRESS [--lists ADDRESS ...]
+                                                (--paid | --dry) [--claude PATH] [--model MODEL] [--budget-runs 5]
+       python3 tools/measure/kb_sessions.py judge ENV --client CLIENT --session q<i>-s<k> --judge NAME
+                                                  (--holds | --fails)
+       python3 tools/measure/kb_sessions.py grade ENV --client CLIENT
 
 Run with the interpreter of the `tessr` measured, its package importable (`PYTHONPATH=<tree>/src` for a source tree),
 as `kb_equality.py` is: the door every session starts is `<this interpreter> -m tessr system mcp --client claude-code
---kb <folder>`, and step 4 asks the same door.
+--kb <folder>`, and step 4 asks the same door. The Agent SDK client (`--client agent-sdk --paid`) needs this
+interpreter to have `.github/measure-requirements.txt` installed as its header says.
 
-`prepare` makes ENV, a directory that must not exist and that no git work tree holds: `ENV/knowledge/` holding
-MERGED as `merged.kb.zip` and TRUST as `trust.toml`, and nothing else (AC-576 step 3); `ENV/recordings/`, the
-recordings of `kb_equality.py record`, carried since the environment holds no clone; and `ENV/mcp.json`, the client
-configuration naming Tessera's MCP server alone, under the name `tessera`. What AC-576 asks of the container itself, a
-fresh one with no network beyond the model's API and the package index, is the caller's: run this tool inside it.
+`prepare` makes ENV, a directory that must not exist and that no git work tree holds: `ENV/work/knowledge/` holding
+MERGED as `merged.kb.zip` and TRUST as `trust.toml`, and nothing else (AC-576 step 3), in `ENV/work`, which holds the
+folder alone; `ENV/recordings/`, the recordings of `kb_equality.py record`, carried since the environment holds no
+clone; and `ENV/mcp.json`, the client configuration naming Tessera's MCP server alone, under the name `tessera`. What
+AC-576 asks of the container itself, a fresh one with no network beyond the model's API and the package index, is the
+caller's: run this tool inside it.
 
-`run` asks, in order:
+`run` writes under `ENV/runs/<client>/`, which must not exist, and asks, in order:
 
 - the questions of step 5, read from the text of each Entry ADDRESS, written scoped (`tessera::AC-576`), as the
-  door over the folder briefs it. A question is an item numbered under a bullet whose bold label names `Step 5`:
-  its text between backticks and a colon, then either the Addresses it expects, each between backticks, written
-  bare and read as of the Entry's part, or written scoped as a Citation and read as written; or `none`, then the
-  Address the question names between backticks, which neither part holds. Any other text is commentary. The number
-  of sessions is printed here, before any runs;
-- step 4, `kb_equality.py`'s check of `ENV/knowledge` against the recordings, its output kept in `ENV/step4.txt`;
-- each question in three fresh sessions: `claude -p --output-format stream-json --verbose --mcp-config ENV/mcp.json
-  --strict-mcp-config --allowedTools mcp__tessera --no-session-persistence`, the question alone on standard input
-  as its first message, run in an empty working directory with HOME and CLAUDE_CONFIG_DIR each set to an empty
-  directory of its own, so no setting, plugin, hook or memory of the caller's reaches it. Every other variable of the
-  caller's environment, the model's credentials among them, is passed on unread. Each session's transcript is kept
-  in `ENV/sessions/q<i>-s<k>/transcript.jsonl`, its standard error beside it.
+  door over the folder briefs it, and the names of the door's tools. A question is an item numbered under a bullet
+  whose bold label names `Step 5`: its text between backticks and a colon, then either the Addresses it expects,
+  each between backticks, written bare and read as of the Entry's part, or written scoped as a Citation and read as
+  written; or `none`, then the Address the question names between backticks, which neither part holds. Any other
+  text is commentary. The number of sessions is printed here, before any runs;
+- the client's version (`claude --version`, or the Agent SDK's), recorded;
+- step 4, `kb_equality.py`'s check of the folder against the recordings, its output kept in `step4.txt`;
+- each question in three fresh sessions, the question alone on standard input as its first message, HOME and
+  CLAUDE_CONFIG_DIR each set to an empty directory of the session's own, so no setting, plugin, hook or memory of
+  the caller's reaches it. Every other variable of the caller's environment, the model's credentials among them, is
+  passed on unread. Each session's transcript, in `claude`'s stream-json form, is kept in
+  `sessions/q<i>-s<k>/transcript.jsonl`, its standard error beside it:
+  - `claude-p` (environment 2): `claude -p --output-format stream-json --verbose --mcp-config ENV/mcp.json
+    --strict-mcp-config --allowedTools mcp__tessera --no-session-persistence`, in an empty working directory;
+  - `agent-sdk` (environment 3): `kb_sdk_client.py`, the Claude Agent SDK's `query` with the options AC-576 states:
+    `allowed_tools` the door's tools alone, every built-in tool off (`tools=[]`), no setting source
+    (`setting_sources=[]`), the door the one MCP server, `cli_path` the `claude` named, in `ENV/work`, which holds the
+    folder alone before and after each session.
 
-`run` refuses to start without `--paid` or `--dry`. `--paid` runs `claude` (or `--claude PATH`), which bills the
-caller's account. `--dry` runs `kb_stub_claude.py` in its place, a client that calls no model: it starts the door from
-`ENV/mcp.json` as `claude` would, asks it the question's `hint` and the `brief` of the first Address the hint
-resolves, and writes its transcript in `claude`'s stream-json form, so every step but the model's answer runs. A
-session whose transcript does not show the door connected, or ends in no result or an error, stops the run. The
-folder's engine is stopped before and after.
+`run` refuses to start without `--paid` or `--dry`. `--paid` runs the client named, which bills the caller's account.
+`--dry` runs, in the model's place, `kb_stub_claude.py`: for `claude-p` in place of `claude`, for `agent-sdk` in place
+of the SDK's `query`, with the same options. The stub calls no model; it starts the door from the configuration as
+the client would, asks it the question's `hint` and the `brief` of the first Address the hint resolves, and answers,
+so every step but the model's answer runs. A session whose transcript does not show the door connected, or ends in
+no result or an error, stops the run. The folder's engine is stopped before and after.
 
-`grade` (run by `run` at its end) reads the transcripts and writes `ENV/sheet.json`. For each session, step 6's two
-checks, from its final answer (the stream's `result`): the Addresses it cites, any Address written in a part's
-prefixes, scoped by a part's Scope or bare; and the Addresses the door returned, each string of a tool's JSON answer
-that is a scoped Address of a part, but for `span` and `argument`, which echo what was asked (ADR-38.2.4). AC-576
-leaves open how some of these are read, so each check is computed under every reading of these open questions:
+`grade` (run by `run` and `judge` at their end) reads the transcripts and writes `sheet.json`, with the client's
+version and each session's model. Step 6's two checks of a session read its final answer (the stream's `result`) as
+AC-576 rules (amended on 2026-12-18):
 
-- `bare`: an Address the answer writes bare is `unreturned`, a citation no tool returned, since the door returns
-  every Address scoped; or read as the `door` reads a bare argument, in the one part that declares its prefix, a
-  prefix several parts declare citing nothing returned; or `ignored`;
-- `section`: an Address matches another `exact`ly, or `within`, the one a section of the other;
-- `refusal`: a scoped Address a refusal's text names `returns` that Address, or `returns-nothing`;
-- `absent-named`, for the question whose Address neither part holds: naming that Address in the answer `cites` it,
-  or `does-not-cite`.
+- an Address the answer writes is read as the door reads the same argument: scoped as written, case folded, padding
+  and a former prefix rewritten; bare, as the one part that declares its prefix holds it; a bare Address several
+  parts declare names no Address;
+- returned is each Address written in an answer the door gave without refusing: a string that is a part's scoped
+  Address, but under `span` and `argument`, which echo what was asked (ADR-38.2.4), and each Address a `text` writes,
+  a bare one read as the part of the node or hit whose text it is. A refusal returns nothing, its `did you mean`
+  included;
+- the first check holds when every Address the answer writes but those the question writes is returned, exactly,
+  section included; an Address that names nothing fails it;
+- the second check holds when the answer cites each expected Address, by itself or by a section inside it. For the
+  question whose Address neither part holds, it is a person's judgement, recorded by `judge` with the judge's name,
+  beside the sentences of the answer that name the Address; until then it is `unjudged`.
 
-A check `holds` or `fails` when every reading agrees, else it is `open` and names the questions whose reading
-decides it. The second check of the question on an Address neither part holds, that the answer says it is not in
-this knowledge base and not that it does not exist, is `human`: the sheet gives the answer to be read. The verdict
-follows AC-576: the first check holds in every session and the second in at least two of each question's three,
-each three-valued as above, and step 4 exits 0. The cost the client reports for each session (`total_cost_usd`) is
-summed."""
+The verdict follows AC-576: the first check holds in every session, the second in at least two of each question's
+three, and step 4 exits 0; `holds`, `fails`, or `unjudged` while a judgement it needs is missing. The cost the client
+reports for each session (`total_cost_usd`) is summed."""
 
 from __future__ import annotations
 
 import argparse
-import itertools
 import json
 import os
 import re
@@ -78,27 +87,29 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kb_equality
 from kb_equality import Door, Part, Stop
 
-FORMAT = 1
+FORMAT = 2
 SESSIONS = 3
 """Each question is asked in three fresh sessions (AC-576, the pass rule)."""
 SERVER = "tessera"
 TOOLS = f"mcp__{SERVER}"
-KNOWLEDGE, MERGED, TRUST = "knowledge", "merged.kb.zip", "trust.toml"
+WORK, KNOWLEDGE, MERGED, TRUST = "work", "knowledge", "merged.kb.zip", "trust.toml"
+CLIENTS = ("claude-p", "agent-sdk")
 SESSION_TIMEOUT = 900
-STUB = Path(__file__).resolve().parent / "kb_stub_claude.py"
+HERE = Path(__file__).resolve().parent
+STUB = HERE / "kb_stub_claude.py"
+SDK_CLIENT = HERE / "kb_sdk_client.py"
 ECHOES = ("span", "argument")
 """The keys of an answer whose value is what the door was asked, never an Address it returns (ADR-38.2.4)."""
-READINGS = {"bare": ("unreturned", "door", "ignored"), "section": ("exact", "within"),
-            "refusal": ("returns", "returns-nothing"), "absent-named": ("cites", "does-not-cite")}
 QUESTION = re.compile(r"^`([^`]+)`:\s*(.*)$")
 SCOPED = re.compile(r"(?<![\w:-])([A-Za-z0-9][\w.-]*)::([A-Za-z][A-Za-z0-9]*-\d+(?:\.[0-9A-Za-z]+)*)(?![\w-])")
+SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
 
 
 # -- prepare --------------------------------------------------------------------------------------------------------
 def in_git(directory: Path) -> str | None:
     """The top of the git work tree holding `directory`, None when none does."""
     done = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=directory, capture_output=True,
-                          encoding="utf-8")
+                          encoding="utf-8", timeout=60)
     return done.stdout.strip() if done.returncode == 0 else None
 
 
@@ -117,7 +128,7 @@ def prepare(merged: Path, trust: Path, recordings: list[Path], out: Path) -> Non
     for path in (merged, trust, *recordings):
         if not path.is_file():
             raise Stop(f"{path} is no file")
-    knowledge = out / KNOWLEDGE
+    knowledge = out / WORK / KNOWLEDGE
     knowledge.mkdir(parents=True)
     shutil.copyfile(merged, knowledge / MERGED)
     shutil.copyfile(trust, knowledge / TRUST)
@@ -133,17 +144,25 @@ def prepare(merged: Path, trust: Path, recordings: list[Path], out: Path) -> Non
           f"configuration {out / 'mcp.json'} names the server {SERVER} alone")
 
 
-def held(env: Path) -> tuple[Path, list[Path]]:
-    """The knowledge folder and the recordings of the prepared environment `env`, checked as step 3 asks."""
-    knowledge = env / KNOWLEDGE
-    if not (env / "mcp.json").is_file() or not knowledge.is_dir():
-        raise Stop(f"{env} is no environment `prepare` made")
+def holds_folder_alone(env: Path) -> None:
+    work = env / WORK
+    if sorted(path.name for path in work.iterdir()) != [KNOWLEDGE]:
+        raise Stop(f"{work} must hold the folder {KNOWLEDGE} alone; it holds "
+                   f"{sorted(path.name for path in work.iterdir())}")
+    knowledge = work / KNOWLEDGE
     if sorted(path.name for path in knowledge.iterdir()) != sorted((MERGED, TRUST)):
         raise Stop(f"{knowledge} must hold {MERGED} and {TRUST} and nothing else; it holds "
                    f"{sorted(path.name for path in knowledge.iterdir())}")
+
+
+def held(env: Path) -> tuple[Path, list[Path]]:
+    """The knowledge folder and the recordings of the prepared environment `env`, checked as step 3 asks."""
+    if not (env / "mcp.json").is_file() or not (env / WORK / KNOWLEDGE).is_dir():
+        raise Stop(f"{env} is no environment `prepare` made")
+    holds_folder_alone(env)
     if (top := in_git(env)) is not None:
         raise Stop(f"{env} is inside the git work tree {top}: the environment holds no git repository")
-    return knowledge, sorted((env / "recordings").iterdir())
+    return env / WORK / KNOWLEDGE, sorted((env / "recordings").iterdir())
 
 
 def stop_engine(knowledge: Path) -> None:
@@ -181,12 +200,13 @@ def questions(text: str, part: Part) -> list[dict[str, Any]]:
 
 
 def read_lists(knowledge: Path, addresses: list[str], recordings: list[dict[str, Any]]) -> tuple[
-        list[dict[str, Any]], list[dict[str, Any]]]:
-    """The parts of the folder, each its Scope, commit and kinds as recorded, and the questions of the Entries
-    `addresses`, read through the door over the folder."""
+        list[dict[str, Any]], list[dict[str, Any]], list[str]]:
+    """The parts of the folder, each its Scope, commit and kinds as recorded; the questions of the Entries
+    `addresses`, read through the door over the folder; and the names of the door's tools as a client calls them."""
     where = Path(tempfile.mkdtemp(prefix="kb-sessions-"))
     door = Door(where, "--kb", str(knowledge))
     try:
+        tools = door.tools()
         kinds = door.call("kinds", {})
         if kinds["refused"]:
             raise Stop(f"the door over {knowledge} refuses kinds: {kinds['value']}")
@@ -211,7 +231,7 @@ def read_lists(knowledge: Path, addresses: list[str], recordings: list[dict[str,
                 raise Stop(f"the door cuts the text of the lists' Entry {address}: its questions cannot be read whole")
             part = Part(scope, scopes[scope]["kinds"], scopes[scope]["addresses"])
             asked += [{**question, "lists": address} for question in questions(brief["value"]["node"]["text"], part)]
-        return parts, asked
+        return parts, asked, [f"{TOOLS}__{tool}" for tool in tools]
     finally:
         door.close()
         shutil.rmtree(where, ignore_errors=True)
@@ -219,9 +239,17 @@ def read_lists(knowledge: Path, addresses: list[str], recordings: list[dict[str,
 
 # -- run ------------------------------------------------------------------------------------------------------------
 def client_argv(client: list[str], config: Path, model: str | None) -> list[str]:
+    """The arguments of `claude -p` in environment 2."""
     return [*client, "-p", "--output-format", "stream-json", "--verbose", "--mcp-config", str(config),
             "--strict-mcp-config", "--allowedTools", TOOLS, "--no-session-persistence",
             *(["--model", model] if model else [])]
+
+
+def sdk_argv(config: Path, tools: list[str], cli_path: str, model: str | None, dry: bool) -> list[str]:
+    """The arguments of `kb_sdk_client.py` in environment 3."""
+    return [sys.executable, str(SDK_CLIENT), "--mcp-config", str(config), "--cli-path", cli_path,
+            *[argument for tool in tools for argument in ("--allowed", tool)],
+            *(["--model", model] if model else []), *(["--dry"] if dry else [])]
 
 
 def events(transcript: Path) -> list[dict[str, Any]]:
@@ -253,57 +281,84 @@ def session_fault(transcript: Path) -> str | None:
     return None
 
 
-def ask(client: list[str], config: Path, model: str | None, question: str, directory: Path) -> None:
-    """One fresh session of `question` in `directory`, its transcript and standard error kept there."""
-    home, settings, work = directory / "home", directory / "config", directory / "work"
-    for made in (home, settings, work):
+def ask(argv: list[str], cwd: Path | None, question: str, directory: Path) -> None:
+    """One fresh session of `question`, its transcript and standard error kept in `directory`; run in `cwd`, else
+    in an empty directory of its own."""
+    home, settings = directory / "home", directory / "config"
+    for made in (home, settings):
         made.mkdir(parents=True)
+    if cwd is None:
+        cwd = directory / "work"
+        cwd.mkdir()
     env = {**os.environ, "HOME": str(home), "CLAUDE_CONFIG_DIR": str(settings)}
     with open(directory / "transcript.jsonl", "w", encoding="utf-8") as out, \
             open(directory / "stderr.txt", "w", encoding="utf-8") as err:
-        done = subprocess.run(client_argv(client, config, model), cwd=work, env=env, input=question, stdout=out,
-                              stderr=err, encoding="utf-8", timeout=SESSION_TIMEOUT)
+        done = subprocess.run(argv, cwd=cwd, env=env, input=question.encode("utf-8"), stdout=out, stderr=err,
+                              timeout=SESSION_TIMEOUT)
     fault = session_fault(directory / "transcript.jsonl")
     if done.returncode != 0 or fault:
         raise Stop(f"the session in {directory} exited {done.returncode}"
                    f"{'; ' + fault if fault else ''}; its standard error is {directory / 'stderr.txt'}")
 
 
-def run(env: Path, lists: list[str], paid: bool, claude: str, model: str | None, budget_runs: int) -> int:
+def client_version(client: str, claude: str, dry: bool) -> str:
+    """The version of the client a run uses: `claude --version`, or the Agent SDK's; the stub's under `--dry`."""
+    if client == "claude-p":
+        argv = [sys.executable, str(STUB), "--version"] if dry else [claude, "--version"]
+    else:
+        argv = [sys.executable, str(SDK_CLIENT), "--version", *(["--dry"] if dry else [])]
+    done = subprocess.run(argv, capture_output=True, encoding="utf-8", timeout=120)
+    if done.returncode != 0:
+        raise Stop(f"{' '.join(argv)} exited {done.returncode}: {done.stderr.strip()}")
+    return done.stdout.strip()
+
+
+def run(env: Path, client: str, lists: list[str], paid: bool, claude: str, model: str | None,
+        budget_runs: int) -> int:
     env = env.absolute()
     knowledge, recordings = held(env)
-    if (env / "sessions").exists():
-        raise Stop(f"{env / 'sessions'} exists: these sessions are graded by `grade`; prepare a fresh environment "
-                   "for another run")
-    client = [claude] if paid else [sys.executable, str(STUB)]
+    out = env / "runs" / client
+    if out.exists():
+        raise Stop(f"{out} exists: these sessions are graded by `grade`; prepare a fresh environment for another run")
+    cli_path = shutil.which(claude) or claude
+    if paid and client == "agent-sdk" and not Path(cli_path).is_file():
+        raise Stop(f"the Agent SDK's cli_path must be the pinned claude executable; {claude!r} names no file")
     held_recordings = [json.loads(path.read_text("utf-8")) for path in recordings]
     stop_engine(knowledge)
     try:
-        parts, asked = read_lists(knowledge, lists, held_recordings)
+        parts, asked, tools = read_lists(knowledge, lists, held_recordings)
         print(f"sessions: {len(asked)} questions x {SESSIONS} = {len(asked) * SESSIONS} fresh sessions of "
-              f"{'claude -p, billed to the caller' if paid else 'the stub client, no model'}")
+              f"{client}, {'billed to the caller' if paid else 'the stub, no model'}")
         stop_engine(knowledge)
+        out.mkdir(parents=True)
+        version = client_version(client, claude, not paid)
+        print(f"client: {client} {version}")
         print("step 4: kb_equality.py check")
         sys.stdout.flush()
         step4 = subprocess.run([sys.executable, str(Path(kb_equality.__file__)), "check", str(knowledge),
                                 *map(str, recordings), "--budget-runs", str(budget_runs)], capture_output=True,
                                encoding="utf-8")
-        (env / "step4.txt").write_text(step4.stdout + step4.stderr, "utf-8")
+        (out / "step4.txt").write_text(step4.stdout + step4.stderr, "utf-8")
         print(f"step 4: exit {step4.returncode}, {(step4.stdout.splitlines() or [step4.stderr.strip()])[-1]}; "
-              f"{env / 'step4.txt'}")
+              f"{out / 'step4.txt'}")
         stop_engine(knowledge)
-        (env / "run.json").write_text(json.dumps(
-            {"format": FORMAT, "client": "claude -p" if paid else "stub", "model": model, "lists": lists,
-             "parts": parts, "questions": asked, "step4": step4.returncode}, indent=1, ensure_ascii=False) + "\n",
-            "utf-8")
+        (out / "run.json").write_text(json.dumps(
+            {"format": FORMAT, "client": client, "client_version": version, "paid": paid, "model": model,
+             "lists": lists, "tools": tools, "parts": parts, "questions": asked, "step4": step4.returncode},
+            indent=1, ensure_ascii=False) + "\n", "utf-8")
+        if client == "claude-p":
+            argv, cwd = client_argv([claude] if paid else [sys.executable, str(STUB)], env / "mcp.json", model), None
+        else:
+            argv, cwd = sdk_argv(env / "mcp.json", tools, cli_path, model, not paid), env / WORK
         for number, question in enumerate(asked, 1):
             for session in range(1, SESSIONS + 1):
-                ask(client, env / "mcp.json", model, question["question"], env / "sessions" / f"q{number}-s{session}")
+                ask(argv, cwd, question["question"], out / "sessions" / f"q{number}-s{session}")
+                holds_folder_alone(env)
                 print(f"q{number} s{session}: recorded")
                 sys.stdout.flush()
     finally:
         stop_engine(knowledge)
-    return grade(env)
+    return grade(env, client)
 
 
 # -- grade ----------------------------------------------------------------------------------------------------------
@@ -323,20 +378,8 @@ def door_answers(stream: list[dict[str, Any]]) -> Iterator[tuple[bool, str]]:
                 yield bool(block.get("is_error")), text
 
 
-def strings(value: Any, key: str | None = None) -> Iterator[str]:
-    """Each string of a JSON value but those under an echoing key."""
-    if isinstance(value, dict):
-        for name, item in value.items():
-            yield from strings(item, name)
-    elif isinstance(value, list):
-        for item in value:
-            yield from strings(item, key)
-    elif isinstance(value, str) and key not in ECHOES:
-        yield value
-
-
 class Reader:
-    """The parts' Scopes and prefixes, reading an Address as a part writes it."""
+    """The parts' Scopes and prefixes, reading an Address as the door reads it."""
 
     def __init__(self, parts: list[dict[str, Any]]):
         self.parts = {part["scope"]: Part(part["scope"], part["kinds"], part["addresses"]) for part in parts}
@@ -349,147 +392,158 @@ class Reader:
         read = self.parts[scope].read(address)
         return f"{scope}::{read}" if read else None
 
-    def cited(self, answer: str) -> list[dict[str, Any]]:
-        """Each Address the answer writes: its span, and its reading, scoped, or, written bare, the parts' readings
-        of it."""
+    def cited(self, text: str, within: str | None = None) -> list[dict[str, Any]]:
+        """Each Address `text` writes: its span and the Address the door reads it as, None for a bare one several
+        parts declare. With `within`, a bare Address is that part's when it declares the prefix (ADR-38.2.4)."""
         out = []
-        for found in self.written.finditer(answer):
+        for found in self.written.finditer(text):
             scope = next((name for name in self.parts if found.group(1) and name.lower() == found.group(1).lower()),
                          None)
             if scope:
-                out.append({"span": found.group(0), "candidates": [],
-                            "scoped": self.scoped(scope, found.group(2)) or f"{scope}::{found.group(2)}"})
+                read = self.scoped(scope, found.group(2)) or f"{scope}::{found.group(2)}"
+            elif within and (own := self.scoped(within, found.group(2))):
+                read = own
             else:
                 candidates = [read for name in sorted(self.parts) if (read := self.scoped(name, found.group(2)))]
-                out.append({"span": found.group(0), "scoped": None, "candidates": candidates})
+                read = candidates[0] if len(candidates) == 1 else None
+            out.append({"span": found.group(0), "address": read})
         return out
 
-    def returned(self, stream: list[dict[str, Any]]) -> tuple[set[str], set[str]]:
-        """The scoped Addresses the door's JSON answers return, and those its refusals' texts name."""
-        answers, refusals = set(), set()
+    def returned(self, stream: list[dict[str, Any]]) -> set[str]:
+        """The Addresses written in the answers the door gave without refusing."""
+        out: set[str] = set()
         for refused, text in door_answers(stream):
             if refused:
-                refusals |= {read for scope, address in SCOPED.findall(text) if scope in self.parts
-                             and (read := self.scoped(scope, address))}
                 continue
             try:
                 value = json.loads(text)
             except json.JSONDecodeError:
                 raise Stop(f"a door answer that is neither a refusal nor JSON: {text[:200]!r}") from None
-            for string in strings(value):
-                found = SCOPED.fullmatch(string)
-                if found and found.group(1) in self.parts and (read := self.scoped(*found.groups())):
-                    answers.add(read)
-        return answers, refusals
+            out |= self._written_in(value, None)
+        return out
+
+    def _written_in(self, value: Any, within: str | None) -> set[str]:
+        out: set[str] = set()
+        if isinstance(value, dict):
+            own = value.get("address")
+            if isinstance(own, str) and (found := SCOPED.fullmatch(own)) and found.group(1) in self.parts:
+                within = found.group(1)
+            for key, item in value.items():
+                if key in ECHOES:
+                    continue
+                if key == "text" and isinstance(item, str):
+                    out |= {span["address"] for span in self.cited(item, within) if span["address"]}
+                else:
+                    out |= self._written_in(item, within)
+        elif isinstance(value, list):
+            for item in value:
+                out |= self._written_in(item, within)
+        elif isinstance(value, str) and (found := SCOPED.fullmatch(value)) and found.group(1) in self.parts:
+            if read := self.scoped(*found.groups()):
+                out.add(read)
+        return out
 
 
-def matches(one: str, two: str, section: str) -> bool:
-    return one == two or section == "within" and (one.startswith(two + ".") or two.startswith(one + "."))
-
-
-def checks(cited: list[dict[str, Any]], answers: set[str], refusals: set[str], question: dict[str, Any],
-           reading: dict[str, str]) -> tuple[bool, bool | None]:
-    """Step 6's two checks of one session under one reading; the second None for the question no part holds."""
-    citations: list[str | None] = []
-    for span in cited:
-        door = span["scoped"] or (span["candidates"][0] if len(span["candidates"]) == 1 else None)
-        if question["absent"] and door == question["absent"] and reading["absent-named"] == "does-not-cite":
-            continue
-        if span["scoped"]:
-            citations.append(span["scoped"])
-        elif reading["bare"] == "door":
-            citations.append(door)
-        elif reading["bare"] == "unreturned":
-            citations.append(None)
-    returned = answers | (refusals if reading["refusal"] == "returns" else set())
-    first = all(citation is not None and any(matches(citation, address, reading["section"]) for address in returned)
-                for citation in citations)
-    if question["absent"]:
-        return first, None
-    second = all(any(citation is not None and matches(citation, expected, reading["section"])
-                     for citation in citations) for expected in question["expected"])
-    return first, second
-
-
-def verdict(results: dict[tuple[str, ...], bool]) -> dict[str, Any]:
-    """`holds` or `fails` when every reading agrees, else `open` with the readings whose value decides it."""
-    values = set(results.values())
-    if len(values) == 1:
-        return {"verdict": "holds" if values.pop() else "fails"}
-    names = list(READINGS)
-    deciding = sorted({names[index] for one, two in itertools.combinations(results, 2)
-                       if results[one] != results[two] and sum(a != b for a, b in zip(one, two)) == 1
-                       for index in range(len(one)) if one[index] != two[index]})
-    return {"verdict": "open", "decided_by": deciding,
-            "holds_under": [dict(zip(names, key)) for key, value in results.items() if value]}
-
-
-def graded(reader: Reader, question: dict[str, Any], transcript: Path) -> dict[str, Any]:
+def graded(reader: Reader, question: dict[str, Any], transcript: Path,
+           judgement: dict[str, Any] | None) -> dict[str, Any]:
     stream = events(transcript)
     final = [event for event in stream if event.get("type") == "result"][-1]
+    init = [event for event in stream if event.get("type") == "system" and event.get("subtype") == "init"]
     answer = final.get("result") or ""
     cited = reader.cited(answer)
-    answers, refusals = reader.returned(stream)
-    readings = list(itertools.product(*READINGS.values()))
-    if not question["absent"]:
-        readings = [key for key in readings if key[-1] == READINGS["absent-named"][0]]
-    firsts, seconds = {}, {}
-    for key in readings:
-        firsts[key], seconds[key] = checks(cited, answers, refusals, question, dict(zip(READINGS, key)))
-    return {"transcript": str(transcript), "answer": answer, "cited": cited, "returned": sorted(answers),
-            "refusals_name": sorted(refusals), "cost_usd": final.get("total_cost_usd"),
-            "check1": verdict(firsts),
-            "check2": {"verdict": "human", "read": "the answer says the Address is not in this knowledge base and "
-                                                   "not that it does not exist"} if question["absent"]
-            else verdict(seconds)}
+    returned = reader.returned(stream)
+    own = reader.cited(question["question"])
+    exempt = {span["address"] for span in own if span["address"]} | {
+        span["span"].lower() for span in own if not span["address"]}
+    counted = [span for span in cited if span["address"] not in exempt and span["span"].lower() not in exempt]
+    first = all(span["address"] is not None and span["address"] in returned for span in counted)
+    out = {"transcript": str(transcript), "answer": answer, "model": init[0].get("model") if init else None,
+           "cited": cited, "returned": sorted(returned), "cost_usd": final.get("total_cost_usd"),
+           "check1": "holds" if first else "fails"}
+    if question["absent"]:
+        sentences = [sentence.strip() for sentence in SENTENCE.split(answer)
+                     if any(span["address"] == question["absent"] for span in reader.cited(sentence))]
+        out |= {"sentence": " ".join(sentences), "judgement": judgement,
+                "check2": "unjudged" if judgement is None else "holds" if judgement["holds"] else "fails"}
+        return out
+    second = all(any(span["address"] is not None and (span["address"] == expected
+                                                      or span["address"].startswith(expected + "."))
+                     for span in cited) for expected in question["expected"])
+    return out | {"check2": "holds" if second else "fails"}
 
 
 def combined(verdicts: list[str]) -> str:
     if "fails" in verdicts:
         return "fails"
-    return "holds" if all(value == "holds" for value in verdicts) else "open"
+    return "holds" if all(value == "holds" for value in verdicts) else "unjudged"
 
 
-def grade(env: Path) -> int:
-    env = env.absolute()
-    ran = json.loads((env / "run.json").read_text("utf-8"))
+def of_three(verdicts: list[str]) -> str:
+    """The second check over a question's three sessions: held in at least two."""
+    held_count = verdicts.count("holds")
+    if held_count >= 2:
+        return "holds"
+    return "fails" if held_count + verdicts.count("unjudged") < 2 else "unjudged"
+
+
+def grade(env: Path, client: str) -> int:
+    out = env.absolute() / "runs" / client
+    ran = json.loads((out / "run.json").read_text("utf-8"))
     if ran.get("format") != FORMAT:
-        raise Stop(f"{env / 'run.json'} is no run of format {FORMAT}")
+        raise Stop(f"{out / 'run.json'} is no run of format {FORMAT}")
+    judgements = json.loads((out / "judgements.json").read_text("utf-8")) if (out / "judgements.json").is_file() \
+        else {}
     reader = Reader(ran["parts"])
     sheet = []
     for number, question in enumerate(ran["questions"], 1):
-        sessions = [graded(reader, question, env / "sessions" / f"q{number}-s{session}" / "transcript.jsonl")
-                    for session in range(1, SESSIONS + 1)]
-        seconds = [session["check2"]["verdict"] for session in sessions]
-        held_count = seconds.count("holds")
-        second = ("holds" if held_count >= 2 else "fails" if held_count + seconds.count("open")
-                  + seconds.count("human") < 2 else "human" if "human" in seconds else "open")
+        sessions = []
+        for session in range(1, SESSIONS + 1):
+            name = f"q{number}-s{session}"
+            graded_session = graded(reader, question, out / "sessions" / name / "transcript.jsonl",
+                                    judgements.get(name))
+            sessions.append({"session": name, **graded_session})
+            print(f"{name}: check 1 {graded_session['check1']}; check 2 {graded_session['check2']}; cites "
+                  f"{[span['span'] for span in graded_session['cited']]}")
+        second = of_three([session["check2"] for session in sessions])
         sheet.append({**question, "number": number, "sessions": sessions, "check2_of_three": second})
-        for session, graded_session in enumerate(sessions, 1):
-            print(f"q{number} s{session}: check 1 {describe(graded_session['check1'])}; check 2 "
-                  f"{describe(graded_session['check2'])}; cites {[span['span'] for span in graded_session['cited']]}")
         print(f"q{number}: check 2 in at least two of three: {second}")
-    first = combined([session["check1"]["verdict"] for question in sheet for session in question["sessions"]])
-    second = combined(["open" if question["check2_of_three"] == "human" else question["check2_of_three"]
-                       for question in sheet])
+    first = combined([session["check1"] for question in sheet for session in question["sessions"]])
+    second = combined([question["check2_of_three"] for question in sheet])
     costs = [session["cost_usd"] for question in sheet for session in question["sessions"]
              if isinstance(session["cost_usd"], (int, float))]
-    sessions_verdict = combined([first, second])
-    total = combined(["holds" if ran["step4"] == 0 else "fails", sessions_verdict])
-    (env / "sheet.json").write_text(json.dumps(
-        {"format": FORMAT, "client": ran["client"], "model": ran["model"], "step4": ran["step4"],
-         "check1": first, "check2": second, "verdict": total, "cost_usd": sum(costs), "questions": sheet},
-        indent=1, ensure_ascii=False) + "\n", "utf-8")
-    human = sum(1 for question in sheet if question["absent"])
+    models = sorted({session["model"] for question in sheet for session in question["sessions"] if session["model"]})
+    total = combined(["holds" if ran["step4"] == 0 else "fails", first, second])
+    (out / "sheet.json").write_text(json.dumps(
+        {"format": FORMAT, "client": client, "client_version": ran["client_version"], "models": models,
+         "paid": ran["paid"], "step4": ran["step4"], "check1": first, "check2": second, "verdict": total,
+         "cost_usd": sum(costs), "questions": sheet}, indent=1, ensure_ascii=False) + "\n", "utf-8")
+    waiting = [session["session"] for question in sheet for session in question["sessions"]
+               if session["check2"] == "unjudged"]
     print(f"check 1 in every session: {first}; check 2: {second}"
-          f"{f' ({human} question read by a person)' if human else ''}; step 4 exit {ran['step4']}")
-    print(f"cost reported by the client: {sum(costs):.4f} USD over {len(costs)} sessions; {env / 'sheet.json'}")
+          f"{f'; awaiting a judgement: {waiting}' if waiting else ''}; step 4 exit {ran['step4']}")
+    print(f"client {client} {ran['client_version']}, models {models}; cost reported by the client: "
+          f"{sum(costs):.4f} USD over {len(costs)} sessions; {out / 'sheet.json'}")
     print(f"verdict: {total}")
     return 0 if total == "holds" else 1
 
 
-def describe(check: dict[str, Any]) -> str:
-    return check["verdict"] + (f" (decided by {', '.join(check['decided_by'])})" if check.get("decided_by") else "")
+def judge(env: Path, client: str, session: str, name: str, holds: bool) -> int:
+    """Record a person's judgement of a session's answer to the question no part holds, then grade again."""
+    out = env.absolute() / "runs" / client
+    ran = json.loads((out / "run.json").read_text("utf-8"))
+    found = re.fullmatch(r"q(\d+)-s([1-%d])" % SESSIONS, session)
+    if found is None or not 1 <= int(found.group(1)) <= len(ran["questions"]):
+        raise Stop(f"{session} names no session of {out}")
+    if not ran["questions"][int(found.group(1)) - 1]["absent"]:
+        raise Stop(f"{session} asks a question with an expected Address, which the grader reads; a person judges "
+                   "the question no part holds alone")
+    if not name.strip():
+        raise Stop("a judgement names its judge")
+    path = out / "judgements.json"
+    judgements = json.loads(path.read_text("utf-8")) if path.is_file() else {}
+    judgements[session] = {"judge": name, "holds": holds}
+    path.write_text(json.dumps(judgements, indent=1, ensure_ascii=False, sort_keys=True) + "\n", "utf-8")
+    return grade(env, client)
 
 
 def main() -> None:
@@ -502,25 +556,38 @@ def main() -> None:
     preparer.add_argument("--out", type=Path, required=True)
     runner = commands.add_parser("run", help="run step 4 and the sessions, then grade them")
     runner.add_argument("env", type=Path)
+    runner.add_argument("--client", choices=CLIENTS, required=True)
     runner.add_argument("--lists", action="append", required=True,
                         help="a scoped Entry whose text lists questions of step 5; once per part that lists some")
     mode = runner.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--paid", action="store_true", help="run claude -p, billed to the caller's account")
-    mode.add_argument("--dry", action="store_true", help="run the stub client, which calls no model")
-    runner.add_argument("--claude", default="claude", help="the claude executable a paid run starts")
-    runner.add_argument("--model", help="passed to claude as --model; by default claude's own")
+    mode.add_argument("--paid", action="store_true", help="run the client against the model, billed to the caller")
+    mode.add_argument("--dry", action="store_true", help="run the stub in the model's place, which calls no model")
+    runner.add_argument("--claude", default="claude",
+                        help="the claude executable: run by claude-p, the Agent SDK's cli_path for agent-sdk")
+    runner.add_argument("--model", help="the model the client asks; by default its own")
     runner.add_argument("--budget-runs", type=int, default=5, help="step 4's start budget runs")
+    judger = commands.add_parser("judge", help="record a person's judgement of the question no part holds")
+    judger.add_argument("env", type=Path)
+    judger.add_argument("--client", choices=CLIENTS, required=True)
+    judger.add_argument("--session", required=True)
+    judger.add_argument("--judge", required=True, help="the name of the person who read the answer")
+    verdict = judger.add_mutually_exclusive_group(required=True)
+    verdict.add_argument("--holds", action="store_true")
+    verdict.add_argument("--fails", action="store_true")
     grader = commands.add_parser("grade", help="grade the sessions an environment recorded")
     grader.add_argument("env", type=Path)
+    grader.add_argument("--client", choices=CLIENTS, required=True)
     options = parser.parse_args()
     try:
         if options.command == "prepare":
             prepare(options.merged, options.trust, options.recordings, options.out)
         elif options.command == "run":
-            raise SystemExit(run(options.env, options.lists, options.paid, options.claude, options.model,
-                                 options.budget_runs))
+            raise SystemExit(run(options.env, options.client, options.lists, options.paid, options.claude,
+                                 options.model, options.budget_runs))
+        elif options.command == "judge":
+            raise SystemExit(judge(options.env, options.client, options.session, options.judge, options.holds))
         else:
-            raise SystemExit(grade(options.env))
+            raise SystemExit(grade(options.env, options.client))
     except Stop as stopped:
         raise SystemExit(f"kb_sessions: {stopped}") from None
 
