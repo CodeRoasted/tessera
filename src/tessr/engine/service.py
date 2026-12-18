@@ -25,9 +25,9 @@ from .. import product_version, quantity
 from ..citations import check as checking, identity, released, scanpool
 from ..citations import brief as briefing, hints, navigation, rollout, suggestions as suggesting
 from ..citations import find as finder, knowledge, links as linking, parts as finder_parts
-from ..citations.citations import (Citation, CitationTable, NameCitation, Parsed, citation_table, evidence_of,
-                                   other_width, read_parse, rewrite, rewrite_spans, scan_bytes, token_pattern,
-                                   untracked_citations)
+from ..citations.citations import (Citation, CitationTable, ForeignCitation, NameCitation, Parsed, citation_table,
+                                   evidence_of, other_width, read_parse, rewrite, rewrite_spans, scan_bytes,
+                                   token_pattern, untracked_citations)
 from ..citations import horizon as horizons
 from ..citations import resolution, scopes as foreign_scopes
 from ..citations.resolution import ABOVE_VIEW_PLAN_NEXT, above_view, relaxed_reading, resolve as resolve_address
@@ -1489,6 +1489,12 @@ def _reset_unknown(value: Any) -> str | None:
         raise fail("E-CLI-USAGE", "unknown", "unknown numbers are only ever released", '"released"', sent(value),
                    "pass --unknown released")
     return value
+
+
+def _foreign_token(graph: briefing.Graph, path: str, line: int, column: int) -> ForeignCitation | None:
+    """The foreign Citation at a position whose scope the configuration declares (ADR-33.2.5), None off one."""
+    return next((item for item in graph.table.foreign if item.path == path and item.line == line
+                 and item.start <= column < item.end and item.scope in graph.state.scopes), None)
 
 
 def _units(units: Any) -> str:
@@ -3202,11 +3208,11 @@ class Service:
                          units: str) -> dict[str, Any] | None:
         """`locate` on a foreign Citation (ADR-33.2.5, ADR-33.2.9): its token's range, the hover card of its node read
         from its scope's store, and the definition the local clone setting opens (`scopes.definition`), None without
-        it; a card of None where the Address does not resolve there. None off a foreign Citation. The card is read once
+        it, the card then carrying the setting to write as `clone_setting`, `{"scope", "command"}`; a card of None
+        where the Address does not resolve there. None off a foreign Citation. The card is read once
         per graph (`Graph.foreign_card`), so a hit runs no git process beyond the key's; the clone's file, which no key
         reads, is read by each request and never kept."""
-        token = next((item for item in graph.table.foreign if item.path == path and item.line == line
-                      and item.start <= column < item.end and item.scope in graph.state.scopes), None)
+        token = _foreign_token(graph, path, line, column)
         if token is None:
             return None
         lines = navigation.Lines(graph.tree)
@@ -3215,8 +3221,26 @@ class Service:
         found = graph.foreign_card(token.scope, token.address, lambda: self._foreign_card(token.scope, token.address))
         if found is None:
             return answer
-        return {**answer, "card": {**found.card, "address": token.written},
+        unopened = None if found.clone is not None else {"scope": token.scope,
+                                                         "command": foreign_scopes.clone_command(token.scope)}
+        return {**answer, "card": {**found.card, "address": token.written, "clone_setting": unopened},
                 "definition": foreign_scopes.definition(found)}
+
+    def _foreign_citers(self, graph: briefing.Graph, token: ForeignCitation, include_declaration: bool,
+                        units: str) -> dict[str, Any]:
+        """References on a foreign Citation (ADR-33.2.5): this repository's Citations of its Address
+        (`scopes.citers_of`), which need no setting; with `include_declaration`, first the node's heading in the local
+        clone the setting names, where definition opens it, None without one. Nothing, as on a local Citation that
+        does not resolve (AC-83), where its card is None: the scope unfetched, or the Address not resolving there."""
+        found = graph.foreign_card(token.scope, token.address, lambda: self._foreign_card(token.scope, token.address))
+        if found is None:
+            return {"address": None, "declaration": None, "citers": []}
+        view = foreign_scopes.read_view(self.git, self.index, graph.state, token.scope)
+        answer = foreign_scopes.citers_of(view, token.address, graph, units)
+        opened = foreign_scopes.definition(found) if include_declaration else None
+        declaration = None if opened is None else {"path": opened["path"], "address": answer["address"],
+                                                   "range": {"line": opened["line"], "start": 0, "end": 0}}
+        return {**answer, "declaration": declaration}
 
     def _foreign_card(self, scope: str, address: str) -> foreign_scopes.Card | None:
         """The card of `address` read in the store of `scope` (`scopes.card_of`), None where the scope was never
@@ -3268,6 +3292,11 @@ class Service:
             address, units = str(body["address"]), _units(body.get("units"))
         else:
             graph, path, line, column, units = self._at(graph, body)
+            token = _foreign_token(graph, path, line, column)
+            if token is not None:
+                found = self._foreign_citers(graph, token, bool(body.get("include_declaration", False)), units)
+                return {"coordinate": checking.stamp(self.git, graph.tree, graph.state), **found} if stamped \
+                    else found
             target = navigation.reference_target(graph, path, line, column)
             address = None if target is None else target.address
         foreign = foreign_scopes.foreign_argument(address, graph.state) if address is not None else None

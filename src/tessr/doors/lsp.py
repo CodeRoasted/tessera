@@ -328,7 +328,8 @@ def _card_markdown(card: dict[str, Any]) -> str:
     """The hover card: address and title, registry key and title, path:line, state, then the lead
     paragraph (labelled: the markerless summary) or a table row's fields. A global
     entry's card is headed by its name alone, never its number (ADR-23.2.10), and shows the name's meaning under its
-    header line, as `tessr explain` prints it."""
+    header line, as `tessr explain` prints it. A foreign node's card that no local clone opens ends with the setting
+    that would (`clone_setting`, ADR-33.2.5)."""
     if card.get("global") and card["title"]:
         head = f"**{card['title']}**"
     else:
@@ -343,6 +344,9 @@ def _card_markdown(card: dict[str, Any]) -> str:
         lines += [""] + [f"{header}: {value}  " for header, value in card["fields"]]
     elif card["lead"]:
         lines += ["", "*Lead paragraph:*", "", card["lead"]]
+    unopened = card.get("clone_setting")
+    if unopened is not None:
+        lines += ["", f"Open in a clone of {unopened['scope']}: `{unopened['command']}`"]
     return "\n".join(lines)
 
 

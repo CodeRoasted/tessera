@@ -639,6 +639,12 @@ CLONE_SETTING = "tessera.scope.{scope}.clone"
 """The git setting naming a scope's local clone (ADR-33.2.5), in the clone's `.git/config` or the user's own."""
 
 
+def clone_command(scope: str) -> str:
+    """The command that names `scope`'s local clone (ADR-33.2.5), `<path>` standing for the clone's: what the hover
+    card of a foreign Address names while no setting names one, since definition then opens nothing."""
+    return f"git config {CLONE_SETTING.format(scope=scope)} <path>"
+
+
 def local_clone(git: Git, scope: str) -> Path | None:
     """The clone the git setting names for `scope`, read from git's configuration alone; None without one."""
     found = git.run("config", "--get", CLONE_SETTING.format(scope=scope))
