@@ -143,7 +143,7 @@ def test_a_foreign_citations_cited_node_fields_differ_freely_and_its_verdict_is_
         {**clone["value"]["cites"][0], "address": f"alpha{SEP}{address('ADR', '2')}"},
         {**cited, **dict.fromkeys(kb_equality.CITED_NODE)}]}}
     assert kb_equality.difference("brief", f"alpha{SEP}{ADDRESS}", clone, door, part) == []
-    clone["value"]["bounds"] = {"truncated": [{"field": "cites.cited", "unfilled": [foreign]}]}
+    clone["value"]["bounds"] = {"truncated": [{"field": "cites.cited", "total": 1, "returned": 0}]}
     door["value"]["bounds"] = {"truncated": []}
     assert kb_equality.difference("brief", f"alpha{SEP}{ADDRESS}", clone, door, part) == [], \
         "the record of the foreign items a clone could not fill (ADR-12.2) is set aside with their fields"

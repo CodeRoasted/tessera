@@ -688,18 +688,17 @@ def test_ac574_an_answer_that_fits_its_bound_exactly_fits_it_from_every_source(m
 
 def test_a_clone_fills_its_foreign_items_in_fill_order_and_stops_at_the_first_that_does_not_fit():
     """ADR-12.2: the fill stops at the first foreign item that does not fit; a later, smaller item that would fit
-    stays `null` too, and the record names every item from the first."""
+    stays `null` too, and the record counts the items and the none filled."""
     content = a_brief(LONG * 3, foreign=20)
     first = next(index for index, item in enumerate(content["cites"]) if "scope" in item)
     content["cites"][first]["title"] = "A title too long to fit " + "x" * 3000
     clone = bounded(stamped(content, "clone"), 48000)
     foreign = [item for item in clone["cites"] if "scope" in item]
     assert all(all(item[key] is None for key in CITED_FIELDS) for item in foreign), foreign[:2]
-    assert clone["bounds"]["truncated"][-1] == {"field": "cites.cited",
-                                                "unfilled": [item["address"] for item in foreign]}
+    assert clone["bounds"]["truncated"][-1] == {"field": "cites.cited", "total": len(foreign), "returned": 0}, \
+        clone["bounds"]["truncated"]
     second = copy.deepcopy(clone)
     second["cites"][first + 1] = content["cites"][first + 1]
-    second["bounds"]["truncated"][-1]["unfilled"].remove(content["cites"][first + 1]["address"])
     assert len(canonical(second)) <= CEILING, "the second item would fit alone: the case does not test the stop"
 
 
@@ -711,17 +710,36 @@ def test_a_clone_fills_a_foreign_item_that_brings_its_answer_to_exactly_50_000_b
         if "scope" in item:
             item["title"] += " " + "y" * 300
     clone = bounded(stamped(content, "clone"), 48000)
-    left = clone["bounds"]["truncated"][-1]["unfilled"]
-    index = next(index for index, item in enumerate(clone["cites"]) if item["address"] == left[0])
+    record = clone["bounds"]["truncated"][-1]
+    assert record["field"] == "cites.cited" and 0 < record["returned"] < record["total"], record
+    index = [index for index, item in enumerate(clone["cites"]) if "scope" in item][record["returned"]]
     filled = copy.deepcopy(clone)
     filled["cites"][index] = content["cites"][index]
-    filled["bounds"]["truncated"][-1]["unfilled"] = left[1:]
+    filled["bounds"]["truncated"][-1]["returned"] += 1
     over = len(canonical(filled)) - CEILING
     assert 0 < over < 300, over
     content["cites"][index]["title"] = content["cites"][index]["title"][:-over]
     exact = bounded(stamped(content, "clone"), 48000)
     assert exact["cites"][index] == content["cites"][index] and len(canonical(exact)) == CEILING, (
         exact["cites"][index]["title"], len(canonical(exact)))
+
+
+def test_a_clone_that_fills_every_foreign_item_writes_no_fill_record_and_its_record_does_not_grow_with_the_items():
+    """ADR-12.2: the fill record is a Truncation record of the usual form: absent when every foreign item is filled,
+    and of one size whatever the number of items left `null`, so the fill's account holds it before it starts. Its
+    `total` counts the foreign items the answer holds after the cut."""
+    content = a_brief(LONG, foreign=3)
+    whole = bounded(stamped(content, "clone"), 4096)
+    assert whole["cites"] == content["cites"] and all(record["field"] != "cites.cited"
+                                                      for record in whole["bounds"]["truncated"]), whole["bounds"]
+    sizes = set()
+    for foreign in (20, 90):
+        answer = bounded(stamped(a_brief(LONG * 3, foreign=foreign), "clone"), 49900)
+        kept = sum(1 for item in answer["cites"] if "scope" in item)
+        record = answer["bounds"]["truncated"][-1]
+        assert record == {"field": "cites.cited", "total": kept, "returned": 0}, (record, kept)
+        sizes.add(len(canonical({key: value for key, value in record.items() if key != "total"})))
+    assert len(sizes) == 1, sizes
 
 
 def test_ac574_an_answer_its_clone_holds_whole_at_the_default_bound_is_whole_over_an_import():
@@ -741,7 +759,8 @@ def test_ac574_an_answer_its_clone_holds_whole_at_the_default_bound_is_whole_ove
 def test_ac574_a_clone_fills_its_foreign_items_after_the_cut_while_its_answer_stays_within_50_000_bytes():
     """ADR-12.2: the cut counts a foreign item's cited fields `null`; then the clone fills them, item by item, while its
     answer stays at most 50 000 bytes. The first item that does not fit and every later one keep them `null`, and a
-    Truncation record names them; the import's answer is the clone's in the measured form, and holds no such record."""
+    Truncation record counts the items and those filled; the import's answer is the clone's in the measured form, and
+    holds no such record."""
     content = a_brief(LONG * 3, foreign=40)
     clone = bounded(stamped(content, "clone"), 48000)
     file = bounded(stamped(content, "import"), 48000)
@@ -753,14 +772,11 @@ def test_ac574_a_clone_fills_its_foreign_items_after_the_cut_while_its_answer_st
     left = [clone["cites"][index] for index in foreign[len(filled):]]
     assert all(all(item[key] is None for key in CITED_FIELDS) for item in left), left[:1]
     record = clone["bounds"]["truncated"][-1]
-    assert record == {"field": "cites.cited", "unfilled": [item["address"] for item in left]}, record
+    assert record == {"field": "cites.cited", "total": len(foreign), "returned": len(filled)}, record
     assert len(canonical(clone)) <= CEILING, len(canonical(clone))
     longer = copy.deepcopy(clone)
     longer["cites"][foreign[len(filled)]] = content["cites"][foreign[len(filled)]]
-    record = longer["bounds"]["truncated"][-1]
-    record["unfilled"] = record["unfilled"][1:]
-    if not record["unfilled"]:
-        longer["bounds"]["truncated"].pop()
+    longer["bounds"]["truncated"][-1]["returned"] += 1
     assert len(canonical(longer)) > CEILING, "the next item fits within 50 000 bytes: the fill stopped early"
 
 
