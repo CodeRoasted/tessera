@@ -356,8 +356,9 @@ A unit is a list item, or one line of `node.text`, its LF included.
   size reached. The stamp never causes this refusal.
 
 After the cut, a clone fills the cited node's fields of each foreign item in `cites`, item by item in fill order,
-while the whole answer stays at most 50 000 bytes. The first item that does not fit, and every item after it, keep
-those fields `null`. The record `{"field":"cites.cited","unfilled":[...]}` in `truncated` lists their Addresses.
+while the whole answer, its records included, stays at most 50 000 bytes. The first item that does not fit stops
+the fill: it and every item after it keep those fields `null`. The record `cites.cited` in `truncated` then says how
+many were filled (section 4.4).
 
 A table row is not bounded. A table row, a declaring row of the Global registry included, is one line. That line
 (`node.text`), under its table's header and delimiter rows (`node.table_header`, UGD-4), is its definition. A row
@@ -398,8 +399,9 @@ The same call with `"offset": 1` answers the next item, its record ending
 - A list is recorded with `total` (items in the full list), `offset`, `returned`, and `next_offset` (`offset +
   returned`, or `null` when no item follows).
 - `node.text` is recorded with `total_bytes` and `returned_bytes` (UTF-8).
-- `cites.cited` is recorded with `unfilled`, the Addresses of the foreign items of `cites` whose cited node's fields
-  a clone left `null` (section 4.3). An import never writes it.
+- `cites.cited` is recorded with `total` (the foreign items of `cites` the answer holds) and `returned` (how many,
+  from the first, have their cited node's fields filled). The items after them hold those fields `null`
+  (section 4.3). Only a clone writes it.
 - An empty `truncated` list states that nothing of the content was cut, and an empty `across.truncated` that
   nothing of `across` was.
 - A field is listed when it was cut by either bound. A list read from an `offset` past its first item but holding

@@ -942,8 +942,8 @@ def test_ac574_at_the_default_bound_a_clone_its_file_alone_merged_and_renamed_an
 def test_ac574_a_clone_of_app_keeps_null_the_foreign_fields_it_cannot_fill_within_50_000_bytes(fx, tmp_path):
     """AC-574's clause of 2026-12-18 (ADR-12.2): in a clone of `app` bounded at 49 990 bytes, the brief of `ADR-1`, cut
     in its text, leaves its foreign items of `cites` no room under 50 000 bytes beside its stamp, which is never cut:
-    each keeps its cited-node fields `null`, and a Truncation record after the text's names them; the first, filled as
-    `cites` fills it, would pass 50 000 bytes."""
+    each keeps its cited-node fields `null`, and a Truncation record after the text's counts them, none returned; the
+    first, filled as `cites` fills it, would pass 50 000 bytes."""
     clone = bounded_clone(fx, fx.box.root / "scoped.git", f"app-bounded-{tmp_path.name}", 49990)
     fx.box.write(clone / ADR_1_MOVED, (clone / ADR_1_MOVED).read_text("utf-8") + "".join(
         f"Clause {number:03d} keeps the public decision whole for every reader of it.\n" for number in range(800)))
@@ -957,15 +957,14 @@ def test_ac574_a_clone_of_app_keeps_null_the_foreign_fields_it_cannot_fill_withi
     assert foreign and all(all(item[key] is None for key in CITED) for item in foreign), foreign
     records = answer["bounds"]["truncated"]
     assert [record["field"] for record in records] == ["node.text", "cites.cited"], records
-    assert records[1]["unfilled"] == [item["address"] for item in foreign], records[1]
+    assert records[1] == {"field": "cites.cited", "total": len(foreign), "returned": 0}, records[1]
     assert counted({**answer, "bounds": {**answer["bounds"], "truncated": records[:1]}}) <= 49990
     filled = {item["address"]: item for item in cites.value["cites"] if "scope" in item}
     assert all(filled[item["address"]][key] is not None for item in foreign for key in ("path", "title")), filled
     first = copy.deepcopy(answer)
     index = first["cites"].index(foreign[0])
     first["cites"][index] = {**foreign[0], **{key: filled[foreign[0]["address"]][key] for key in CITED}}
-    first["bounds"]["truncated"] = records[:1] + ([{**records[1], "unfilled": records[1]["unfilled"][1:]}]
-                                                  if len(foreign) > 1 else [])
+    first["bounds"]["truncated"] = records[:1] + ([{**records[1], "returned": 1}] if len(foreign) > 1 else [])
     assert len(canonical_bytes(first)) > 50_000, (len(canonical_bytes(first)), "the first item fits: the fill stopped early")
 
 

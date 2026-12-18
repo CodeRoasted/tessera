@@ -76,7 +76,8 @@ CITED = ("path", "line", "title", "state", "registry")
 """The cited node's fields in a foreign Citation's item of `cites`, an item that carries its `scope`: an import holds
 them `null` (ADR-30.2.6), and the measured form counts them so (ADR-12.2)."""
 UNFILLED = "cites.cited"
-"""The field of the Truncation record naming the foreign items of `cites` a clone could not fill within `CEILING`."""
+"""The field of the Truncation record of a clone's fill (ADR-12.2): `total`, the foreign items of `cites`, and
+`returned`, those filled, written when the fill stopped before the last."""
 
 
 def _declares_none(prefix: str) -> bool:
@@ -426,33 +427,34 @@ def _built(empty: dict[str, Any], own: list[_Field], across: list[_Field], bound
 
 def _cited(out: dict[str, Any]) -> dict[str, Any]:
     """`out` with each foreign item of `cites` holding its cited node's fields as the source wrote them, filled in fill
-    order while the whole answer stays at most `CEILING` bytes; the items after the first that does not fit keep them
-    `null`, named by an `UNFILLED` Truncation record (ADR-12.2). An import's items already hold `null`: nothing to
-    fill."""
+    order while the whole answer, the fill's record included, stays at most `CEILING` bytes. The first item that does
+    not fit stops the fill, as a cut stops its field: it and every later item keep those fields `null`, and the
+    `UNFILLED` Truncation record counts the items and those filled (ADR-12.2). An item an import holds, `null`
+    already, costs nothing to fill."""
     items = out.get("cites")
     if not isinstance(items, list):
         return out
     nulled = [cited_null(item) for item in items]
-    pending = [index for index, (item, null) in enumerate(zip(items, nulled)) if item != null]
-    if not pending:
+    foreign = [index for index, item in enumerate(items) if isinstance(item, dict) and "scope" in item]
+    if all(items[index] == nulled[index] for index in foreign):
         return out
     records = out["bounds"]["truncated"]
 
-    def unfilled(filled: int) -> list[dict[str, Any]]:
-        left = [items[index]["address"] for index in pending[filled:]]
-        return records + ([{"field": UNFILLED, "unfilled": left}] if left else [])
+    def recorded(filled: int) -> list[dict[str, Any]]:
+        return records + ([{"field": UNFILLED, "total": len(foreign), "returned": filled}]
+                          if filled < len(foreign) else [])
 
-    out = {**out, "cites": nulled, "bounds": {**out["bounds"], "truncated": unfilled(0)}}
+    out = {**out, "cites": nulled, "bounds": {**out["bounds"], "truncated": recorded(0)}}
     size = _size(out)
     filled = 0
-    for index in pending:
-        grown = size + _size(items[index]) - _size(nulled[index]) + _size(unfilled(filled + 1)) - \
-            _size(unfilled(filled))
+    for index in foreign:
+        grown = size + _size(items[index]) - _size(nulled[index]) + _size(recorded(filled + 1)) - \
+            _size(recorded(filled))
         if grown > CEILING:
             break
         nulled[index] = items[index]
         filled, size = filled + 1, grown
-    out["bounds"]["truncated"] = unfilled(filled)
+    out["bounds"]["truncated"] = recorded(filled)
     if _size(out) != size:
         raise RuntimeError(f"filled response measured {quantity(_size(out), 'byte', 'bytes')}, computed {size}")
     return out
