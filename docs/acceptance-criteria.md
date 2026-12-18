@@ -7697,7 +7697,12 @@ compared (amended on 2026-12-14):
 - `hint`, for each of 20 texts recorded with the suite, each naming addresses, names and title words of the fixture,
   among them a name in its plural, a misspelt name in backticks, an Address above a counter and the project's own
   name, gives equal answers, every class included, and no answer over the import holds `"partial": true`;
+  (amended on 2026-12-17) one of the 20 names an Address in lower case and padded, `job-01`,
+  which gets in both the item `job-1` gets in the clone, an item for `JOB-1` and never `unresolved`;
 - `find`, for every query of AC-497 to AC-504 and (decided, not built) of AC-511, gives equal answers, refusals included;
+  (amended on 2026-12-17) with one Registry of the fixture declaring `names` in its
+  configuration, `find` over the Global registry with `regex` `.` gives equal answers, the passage of that Registry's
+  Entry included, its `stages` counting the same passages;
 - every answer over the import holds `knowledge_base` naming one part, with `withholds` `false`, the part's commit `C`
   and its date;
 - (decided, not built) with `[mcp]` setting `max_results` 1 and `max_bytes` 4 096 in the clone's configuration at a second commit, and in
@@ -14120,7 +14125,9 @@ the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tess
    10 queries fixed before the run, and `hint`, for 10 texts fixed before the run, give equal answers to the part's
    clone's, `across` aside, as AC-574 defines it. The check prints `0 differences`. `brief TERM-1` and
    `list lexicon` are refused `E-KB-AMBIGUOUS` with the two scoped candidates, both repositories declaring the Global
-   registry under `lexicon` and `TERM`. Starting the engine takes at most 2 s with its cache missing and at most 0.5 s
+   registry under `lexicon` and `TERM`. (amended on 2026-12-17) Step 4 sets nothing aside beyond what AC-333 and AC-574
+   state: a Registry's Entry in the Global registry keeps its passage over the import, and a span in lower case and
+   padded gets the item its unpadded form gets in the clone. Starting the engine takes at most 2 s with its cache missing and at most 0.5 s
    from it, from its start to its first answer, on WSL2 with 8 CPUs and Python 3.12.3.
 5. **The sessions.** In each environment, each question of a list fixed before the run, which a stranger reads beside
    this criterion, is asked in a fresh session, its first message the question alone: three on the public repository

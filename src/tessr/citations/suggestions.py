@@ -62,7 +62,7 @@ DIGITS = "0123456789"
 TOKENS = (3, 0)
 REFUSALS = frozenset({"E-RESOLVE-UNKNOWN", "E-RESOLVE-SECTION", "E-RESOLVE-ADDRESS", "E-BRIEF-TERM"})
 CONDITIONED = frozenset({"E-BRIEF-TERM"})
-_LOOSE_ID = re.compile(r"([^.\-]+)-([1-9][0-9]*)((?:[.].+)?)\Z")
+_LOOSE_ID = re.compile(r"([^.\-]+)-0*([1-9][0-9]*)((?:[.].+)?)\Z")
 
 
 def suggested(graph: Graph, argument: str, refusal: TesseraError) -> TesseraError:
@@ -288,7 +288,8 @@ def _padded(graph: Graph, address: str) -> list[tuple[Any, str, str | None, str]
 
 def _address_candidates(graph: Any, argument: str) -> list[tuple[Any, str, str | None, str]]:
     """The declared prefixes equal to the argument's under case folding, or at distance 1 once folded, with its
-    number and sections kept, when that address, or a node equal to it under case folding, resolves; unordered. Each
+    number read unpadded (ADR-22.2: a span in any case, padded or not, reads as its unpadded Address) and its sections
+    kept, when that address, or a node equal to it under case folding, resolves; unordered. Each
     prefix and Entry is asked of the source (`registry_prefixes`, `suggestable`)."""
     match = _LOOSE_ID.match(argument)
     if match is None:

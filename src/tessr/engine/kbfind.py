@@ -9,7 +9,8 @@ boundary found and no Citation read from the text again; the passages are cut by
   root names a `text_from`, has no line. A pending, unbound or removed Entry, a retired one whose text is read from
   the history, and a card hold none: each is counted in its Registry's row, by its state, and no filter keeps
   anything of it. Its successor is the first hop of its root's
-  `superseded_by`, which the export cuts before the first hop the view withholds.
+  `superseded_by`, which the export cuts before the first hop the view withholds. A Global entry the configuration
+  declares has no text, and its one part is its `declaration`, the configuration's lines a clone's `find` reads.
 - **A part** is one node line of the Entry, its root first, in the file's order, which is the order of their bytes.
   A section's lines are those its `within` covers in its root's text, and a line belongs to the deepest node that
   holds it. Its kind is the one `resolve` answers for it, `entry` for the root; a retired Entry's sections, which
@@ -121,6 +122,8 @@ class Found:
         number = grammar.parse(address).number
         chain = root.get("superseded_by") or []
         successor = chain[0]["address"] if chain else None
+        if root.get("declaration") is not None:
+            return _declared(number, address, root, successor)
         if root.get("line") is None or root.get("text_at") is None:
             return find.Entry(number, address, root["state"], successor, None, None, (), {}, None, None)
         data = self.graph.served(root)
@@ -185,6 +188,20 @@ class Found:
                                 holding[term] = holding.get(term, 0) + 1
             self._weights = Weights(count, holding)
         return self._weights
+
+
+def _declared(number: int, address: str, root: dict[str, Any], successor: str | None) -> find.Entry:
+    """A Global entry the configuration declares, read as a clone reads it (`parts.Parts`): one part, the Entry's own,
+    titled by its primary name, whose passages are cut from its `declaration`, the configuration's lines a clone's
+    `find` reads, numbered from their first line."""
+    first, _ = root["declaration"]["lines"]
+    data = root["declaration"]["text"].encode("utf-8")
+    lines = Numbered([replace(line, number=line.number + first - 1) for line in split_lines(data)], first)
+    title = root["title"]
+    part = find.Part(address, find.ENTRY, 0, title, None, (title,), None, first,
+                     tuple(passages(lines, range(first, first + len(lines.lines)))))
+    return find.Entry(number, address, root["state"], successor, title, root["path"], (part,), {}, data, lines,
+                      located=bool(root["whole"]))
 
 
 def _kinds(nodes: list[dict[str, Any]], data: bytes, first: int, lines: list[int]) -> list[str]:

@@ -16,12 +16,12 @@ import pytest
 
 from support import kbimport
 from support.hint import unhurried_at
-from support.kbrepos import ADR_2, ADR_2_TEXT, TESSR, Sandbox, view_fixture
+from support.kbrepos import ADR_2, ADR_2_TEXT, CONFIG, TESSR, Sandbox, view_fixture
 from tessr.engine.imported import NOT_HERE
 from tessr.engine.kbservice import KnowledgeService
 
 ADDRESSES = ("ADR-1", "ADR-1.1", "ADR-1.2", "ADR-2", "ADR-2.1", "ADR-3", "ADR-4", "JOB-1", "JOB-2", "WORD-1", "WORD-2")
-NAMES = ("Ledger", "Ledgers book", "Vault", "ledger", "ledgers  BOOK")
+NAMES = ("Ledger", "Ledgers book", "Vault", "ledger", "ledgers  BOOK", "Job board")
 REGISTRIES = ("adr", "tasks", "lexicon", "design-notes")
 NO_SECTION = "ADR-1" + ".9"
 """A section the fixture's `ADR-1` does not hold, written in two pieces: whole, it would cite this repository's own."""
@@ -41,7 +41,7 @@ TEXTS = (
     ("JOB-01 and ADR-002", ()),
     ("the Vault and the Ledger", ()),
     ("XYZ-1 is no prefix", ("XYZ-1",)),
-    ("job-2 and Adr-1.1", ()),
+    ("job-2, job-01 and Adr-1.1", ()),  # an Address in lower case and padded
     (f"Is {NO_SECTION} a section?", (NO_SECTION,)),
     ("WORD-1 and WORD-7", ("WORD-7",)),
     ('the Ledger, in `Vault` and "Secret plan"', ()),
@@ -53,10 +53,14 @@ as AC-332 answers it, where the clone names a counter or suggests."""
 CLI_BRIEFS = ("ADR-1", "Ledger", "JOB-2")
 
 
-FINDS = ({"regex": ".", "list": True}, {"words": ["ledger", "vault", "plan", "decision"], "any": True, "list": True},
+FINDS = ({"regex": ".", "list": True}, {"regex": "."}, {"words": ["ledger", "vault", "plan", "decision"], "any": True, "list": True},
          {"words": ["ledger"]})
 """The `find` queries asked of each Registry, the Global one included: the score of a word query counts the passages
-of every Registry, the names among them."""
+of every Registry, the names among them, and `regex` `.` serves the passage of the Registry's Entry the configuration
+declares (`JOB_NAMES`)."""
+JOB_NAMES = 'names = ["Job board"]  # the jobs, by their own name\n'
+"""The `names` line `widened` gives the Registry `tasks`, a comment on it: its Entry in the Global registry has no
+brief text, and its one `find` passage is this line, which the file carries as the Entry's `declaration`."""
 
 
 def calls(commit: str | None) -> list[tuple[str, dict[str, Any]]]:
@@ -108,6 +112,9 @@ def widened(box: Sandbox, clone: Path) -> str:
     box.tessr(clone, "retire", "--now", "--name", "Ledgers book")
     box.tessr(clone, "mint", "adr", "Secret plan")  # a fourth decision, its title another's
     box.tessr(clone, "mint", "lexicon", "View")  # the project's own Entry, named as the project
+    config = clone / CONFIG
+    box.write(config, config.read_text("utf-8").replace('title = "Tasks"\n', 'title = "Tasks"\n' + JOB_NAMES, 1))
+    box.tessr(clone, "adopt", ".tessera/registries.toml#Job board")
     commit = box.commit_all(clone, "citers outside, links and an equal title")
     box.push(clone)
     box.tessr(clone, "system", "fetch")
@@ -158,6 +165,22 @@ def test_ac333_every_tool_answers_over_the_import_what_it_answers_over_the_clone
     assert not different, (f"{len(different)} of {len(asked)} calls answer differently over the import, outside the "
                            "stated fields:\n" + "\n".join(different))
     assert len(asked) == 1 + len(REGISTRIES) + 5 * len(ADDRESSES) + len(NAMES) + len(REGISTRIES) * len(FINDS)
+
+
+def test_ac333_a_registrys_name_the_configuration_declares_keeps_its_find_passage_over_the_import(both):
+    """The Global registry's Entry of `Job board`, which `tasks` declares in the configuration, has no brief text; its
+    one `find` passage is its `names` line, comment included, which the file carries as its `declaration`."""
+    _, asked, over_clone, over_import = both[:4]
+    at = asked.index(("find", {"registry": "lexicon", "regex": "."}))
+    held = []
+    for answer in (over_clone[at], over_import[at]):
+        assert not answer.refused, answer.value
+        hits = [hit for hit in answer.value["hits"] if hit["path"] == CONFIG]
+        held.append(([(hit["section"], hit["lines"], hit["text"]) for hit in hits], answer.value["stages"]))
+    line = JOB_NAMES.rstrip("\n")
+    assert [(section, text) for section, _, text in held[0][0]] == [(["Job board"], line)], (
+        f"the clone's find serves {held[0][0]}, not {line!r}")
+    assert held[1] == held[0], f"over the import: {held[1]}\nin the clone: {held[0]}"
 
 
 def test_an_answer_over_the_import_is_stamped_with_its_part_and_the_parts_commit(both):
@@ -271,6 +294,12 @@ def test_ac333_the_hint_answers_over_the_import_what_it_answers_over_the_clone_f
             different.append(f"hint {json.dumps(text)}\n  clone : {one}\n  import: {two}")
     assert not different, f"{len(different)} of 20 texts answer differently over the import:\n" + "\n".join(different)
     assert classes == {"address", "name", "title", "near", "unresolved"}, f"classes answered over the import: {classes}"
+    at = [text for text, _ in TEXTS].index("job-2, job-01 and Adr-1.1")
+    for side, answer in (("clone", hint_clone[at]), ("import", hint_import[at])):
+        padded = [(item["class"], item["address"], item["title"]) for item in answer.value["items"]
+                  if item["span"] == "job-01"]
+        assert padded == [("near", "JOB-1", "First task")], (
+            f"over the {side}, job-01, in lower case and padded, answers {padded}, not the item job-1 gets")
 
 
 def test_ac333_system_hint_and_brief_on_the_command_line_answer_with_tessr_kb_dir_as_in_the_clone(both):
