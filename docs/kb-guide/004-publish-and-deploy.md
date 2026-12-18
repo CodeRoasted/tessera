@@ -40,9 +40,8 @@ pinned key signed, and that the trust file does not mark trusted, is left out by
 push to the repository's Default branch, and when run by hand on it, its job enters the environment `kb-publish` and:
 
 1. checks out the whole history, keeping no credential: the export refuses a shallow clone, `E-CHECK-SHALLOW`;
-2. records the repository's Default branch, `git remote set-head origin`, from the push event and without asking
-   `origin`: the checkout records none, and with no credential kept a private repository would refuse the question,
-   `E-CONFIG-SOURCE`;
+2. records the repository's Default branch from the push event, `git remote set-head origin`: the checkout records
+   none, and a private repository's export that asks `origin` with no credential is refused, `E-CONFIG-SOURCE`;
 3. installs the `tessr` release `TESSR_VERSION` names;
 4. fetches the ledgers, `tessr system fetch`, the one step given the job's token;
 5. exports the view `KB_VIEW` names at the commit checked out, `tessr kb export`, which refuses a commit `tessr check`
@@ -52,9 +51,9 @@ push to the repository's Default branch, and when run by hand on it, its job ent
 7. uploads `<view>.kb.zip` and `<view>.kb.manifest.json.sig`: the step you fill in for your storage, with its own
    credentials.
 
-A step that fails ends the job, so a refused export signs and uploads nothing. The export has 10 minutes; one that fails
-or runs out of time prints the last 256 KiB of its engine's log to the job log, unless the log holds the shape of a
-credential, which it then withholds. Fill in `TESSR_VERSION`, `KB_VIEW` and the upload step; until then each refuses,
+A step that fails ends the job, so a refused export signs and uploads nothing. The export step has 10 minutes. When it
+fails or runs out of time, the next step prints the last 256 KiB of the engine's log to the job log, or nothing if the
+log holds the shape of a credential. Fill in `TESSR_VERSION`, `KB_VIEW` and the upload step; until then each refuses,
 naming what to fill in. Set the branch under `push:` to the repository's Default branch: the template names `main`, and
 on a repository whose Default branch has another name it never runs on a push.
 

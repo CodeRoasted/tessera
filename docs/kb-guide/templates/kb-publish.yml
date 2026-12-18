@@ -38,8 +38,8 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.12"
-      # actions/checkout records no refs/remotes/origin/HEAD, the default branch tessr reads, and keeps no credential to
-      # ask origin for it, which a private repository refuses: it is recorded here, offline, from the event.
+      # actions/checkout records no refs/remotes/origin/HEAD, which names the default branch tessr reads, and keeps no
+      # credential to ask origin for it. This step records it from the push event, without asking origin.
       - name: record the default branch
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
@@ -62,14 +62,14 @@ jobs:
           tessr system engine stop
       # Refused when tessr check refuses the commit: nothing is signed or uploaded.
       - name: export
-        # A bound on a hang: a healthy export of thousands of Entries takes under a minute on a hosted runner.
+        # Ends a hung export. A healthy export of thousands of entries takes under a minute on a hosted runner.
         timeout-minutes: 10
         run: |
           mkdir -p "$RUNNER_TEMP/kb"
           tessr kb export "$KB_VIEW" --tree HEAD --out "$RUNNER_TEMP/kb/$KB_VIEW.kb.zip"
           tessr system engine stop
-      # A failed or timed-out export's own account: the last 256 KiB of the engine's log, printed to the job log only
-      # when it holds no credential's shape (those CodeRoasted/tessera's ci/engine_logs.py refuses to upload).
+      # When the export fails or times out, print the last 256 KiB of the engine's log to the job log. Print nothing if
+      # the log holds a credential's shape, one of those CodeRoasted/tessera's ci/engine_logs.py refuses to upload.
       - name: engine log
         if: failure()
         run: |
