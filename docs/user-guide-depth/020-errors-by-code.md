@@ -269,7 +269,7 @@ A shallow boundary is fixed by fetching the full history, never by a partial dee
 | `E-MCP-CLIENT` | the MCP client's name is not in the Desired state's `mcp.clients`, or no `[mcp]` table is declared (UG-6.4); location = `.tessera/registries.toml#mcp.clients`; `next:` names that file and the Default branch, then `git fetch` in a clone of a remote | 1 |
 | `E-MCP-CLOSED` | the MCP door is closed in this clone by the kill switch (UGD-6) | 1 |
 | `E-MCP-READONLY` | a request from the MCP door names a method and path that none of the door's rows of the endpoint table holds (UG-3.2, UGD-21) | 1 |
-| `E-MCP-BOUND` | a bounded response exceeds `max_bytes` with every bounded field emptied, or a table row's unbounded fields exceed it (UGD-6) | 1 |
+| `E-MCP-BOUND` | a bounded response, less its stamp and measured as ADR-12.2 states, exceeds `max_bytes` with every bounded field emptied, or a table row's unbounded fields exceed it (UGD-6) | 1 |
 | `E-MCP-LAUNCH` | `tessr system mcp` launched without `--client`, or with a value outside `[A-Za-z0-9._-]{1,64}`, or with a `TESSR_MCP_CALL_LOG` the door cannot open, located at that variable; on a terminal, printed on standard error before any input is read; on a pipe, also the handshake's error, `-32000` (UGD-6 S1, UGD-6) | 1 |
 | `E-MCP-RATE` | a `tools/call` would exceed `mcp.max_calls_per_minute` in a 60 s window of the door process (UGD-6 S2) | 1 |
 | `E-HINT-READONLY` | a request carrying `X-Tessera-Door: hint` to any method and path but `POST /v1/hint`, the door's one row of the endpoint table, refused before it is queued (UGD-21); the hook door prints no diagnostic, and `tessr system hint --json` shows it | 1 |

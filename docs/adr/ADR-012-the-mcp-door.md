@@ -118,7 +118,8 @@ must never change shared state, and must be closable at once without stopping th
   order (neighbours before the node's text) while the encoding fits; a Truncation record states what
   was cut and the `next_offset`. An answer that cannot fit even emptied is refused `E-MCP-BOUND`. A
   table row's cells are never cut.
-  - *Amended* (decided on 2026-12-18; not built): **`max_bytes` bounds the content, and the stamp has the rest.**
+  - *Amended* (decided on 2026-12-18; built on 2026-12-18):
+    **`max_bytes` bounds the content, and the stamp has the rest.**
     The bytes counted are the answer's content: the response less its stamp, `coordinate`, `fetched`,
     `knowledge_base`, `across` and `clone`. Those are the fields a clone and an import, or a part alone and the same
     part merged, write differently (AC-333, ADR-38.2.5, ADR-37.2.3). So every source cuts one answer at the same unit,
@@ -133,7 +134,7 @@ must never change shared state, and must be closable at once without stopping th
       then stores the result instead of showing it inline.
     - **The default stays 48 000.** Lowered to 44 000, it would hold the guarantee up to about 10 parts, but it
       would cut every clone's answer about 8% sooner, and no folder of more than two parts has been measured.
-    - *Amended* (decided on 2026-12-18; not built): **the content is measured in one form, whatever the source.**
+    - *Amended* (decided on 2026-12-18; built on 2026-12-18): **the content is measured in one form, whatever the source.**
       The stamp is not the only thing a source writes differently. Over a merged folder every Address of a part is
       scoped, so the same content is longer: at `max_bytes` 4 096, a brief keeps 3 171 bytes alone and in its
       clone, and 3 104 merged. And a foreign Citation's `cites` item holds its cited node's fields in a clone and `null` over an

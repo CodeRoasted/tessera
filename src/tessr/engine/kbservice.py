@@ -28,7 +28,6 @@ from __future__ import annotations
 import hashlib
 import marshal
 import os
-import re
 import sys
 import threading
 from dataclasses import dataclass, replace
@@ -47,6 +46,7 @@ from ..foundation.wire import build_digest, canonical_json
 from ..kb import kbfolder as folders, merge as merging, trust as trusting
 from ..kb.container import read_any
 from ..kb.verify import signature_path
+from .bounds import ADDRESS_KEYS, SHAPED, Measure
 from .connections import capacity
 from .imported import ABSENT, Imported, Part, absent, absent_registry, part as read_part
 from .kbfind import Found
@@ -68,10 +68,6 @@ AMBIGUOUS = "E-KB-AMBIGUOUS"
 NO_PART = "E-KB-NO-PART"
 BOUND = (merging.VERIFIED, merging.IDENTICAL)
 """The verdicts at the merge that bind a foreign Citation to its target (ADR-38.2.3): `across.citers` lists those."""
-ADDRESS_KEYS = frozenset({"address", "id"})
-"""The keys whose value, an Address of the part answering, is scoped in an answer over several parts (ADR-38.2.4)."""
-_SHAPED = re.compile(r"([A-Z][A-Z0-9]{0,7})-[0-9]")
-"""The start of an Address, padded or not: an argument so written is read by its prefix, never as a name."""
 
 
 def version_key(version: str) -> tuple[int, ...]:
@@ -156,7 +152,7 @@ def _no_part(scope: str, scopes: list[str]) -> TesseraError:
 
 
 def _declares_address(graph: Imported, argument: str) -> bool:
-    shaped = _SHAPED.match(argument)
+    shaped = SHAPED.match(argument)
     return shaped is not None and graph.declares(shaped.group(1))
 
 
@@ -172,7 +168,7 @@ def _holds_name(graph: Imported, argument: str) -> bool:
 
 def _declares_term(graph: Imported, argument: str) -> bool:
     """Whether the part declares a brief's argument: an Address by its prefix, any other text as a name it holds."""
-    if _SHAPED.match(argument):
+    if SHAPED.match(argument):
         return _declares_address(graph, argument)
     return _holds_name(graph, argument)
 
@@ -188,9 +184,15 @@ def _declares_find(graph: Imported, key: str) -> bool:
 def _elsewhere(served: Served, serving: Serving, item: dict[str, Any]) -> bool:
     """Whether `item` is a part's unresolved Address of a prefix it does not declare and another part does: that part
     answers the span, and the one that does not declare it has nothing to say of it."""
-    shaped = _SHAPED.match(item["span"])
+    shaped = SHAPED.match(item["span"])
     return item["class"] == notes.UNRESOLVED and shaped is not None and not serving.graph.declares(shaped.group(1)) \
         and any(other.graph.declares(shaped.group(1)) for other in served.parts if other is not serving)
+
+
+def part_measure(serving: Serving) -> Measure:
+    """The measured form of an answer about `serving`'s part as its file alone writes it, bare (ADR-12.2)."""
+    names = {serving.scope: serving.exported_as} if serving.exported_as is not None else {}
+    return Measure(serving.exported_as, serving.graph.declares, names)
 
 
 def scoped(value: Any, serving: Serving) -> Any:
@@ -354,6 +356,15 @@ class KnowledgeService:
         if self._refusal is not None:
             raise self._refusal
         return self._served
+
+    def measure(self) -> Measure:
+        """The form `max_bytes` measures an answer in (ADR-12.2): over one part, its bare Addresses under the Scope it
+        was exported as; over several, each Address scoped by a part's name counted under that part's own Scope."""
+        served = self.served()
+        names = {serving.scope: serving.exported_as for serving in served.parts if serving.exported_as is not None}
+        if served.several or not served.parts:
+            return Measure(names=names)
+        return part_measure(served.parts[0])
 
     def _serving(self) -> Served:
         """What the import built, refused `E-KB-EMPTY` when it serves no part, naming each file the import refused
@@ -762,7 +773,7 @@ class KnowledgeService:
                 named[item["span"]].append(serving)
 
         def declaring(item: dict[str, Any]) -> list[Serving] | None:
-            shaped = _SHAPED.match(item["span"])
+            shaped = SHAPED.match(item["span"])
             if shaped is not None and item["class"] in (notes.ADDRESS, notes.UNRESOLVED):
                 return [serving for serving in served.parts if serving.graph.declares(shaped.group(1))]
             return named.get(item["span"]) if item["class"] == notes.NAME else None
@@ -836,7 +847,8 @@ class KnowledgeService:
                          "declared": row["declared"]} for row in shown]
         answer = find_answer(body, declarations, graph.slugs, source, lambda: self._kind_rows(serving),
                              lambda: {**self._at(serving), "configuration": graph.stamp["configuration"],
-                                      "ledger_digest": graph.stamp["ledger_digest"], "fetched": None}, serving.scope)
+                                      "ledger_digest": graph.stamp["ledger_digest"], "fetched": None}, serving.scope,
+                             part_measure(serving))
         return self._local(serving, answer, {"also": also})
 
     def brief(self, argument: str, tree_label: Any, overlay: Any = None, short: bool = False, listed: Any = None,

@@ -64,6 +64,7 @@ from ..foundation.wire import (AGENTS_NEXT, BRIEF_LISTS, FETCH_NEXT, NEIGHBOUR_L
                                canonical_json, yes_no,
                                init_ask_refusal)
 from ..citations import naming
+from . import bounds as bounding
 from ..foundation.wire import coordinate_text, ledger_digest, marked
 from ..registries import (adoption, converge, drafted, drafts, fetchlines, ledger, moves as movesfile,
                           names as naming_rows)
@@ -1713,15 +1714,26 @@ def brief_shaped(answer: dict[str, Any], listed: Any, short: bool, offset: int |
     return answer
 
 
+def clone_measure(state: DesiredState) -> bounding.Measure:
+    """The form `max_bytes` measures a clone's answer in (ADR-12.2): its bare Addresses of a prefix its configuration
+    declares counted under its own Scope, `project.scope`; bare when it declares none."""
+    if state.scope is None:
+        return bounding.BARE
+    prefixes = {registry.prefix for registry in state.registries.values()}
+    if state.names is not None:
+        prefixes.add(state.names.prefix)
+    return bounding.Measure(state.scope, prefixes.__contains__)
+
+
 def find_answer(body: dict[str, Any], declarations: list[dict[str, Any]], slugs: str, source: finder.Source,
                 rows: Callable[[], list[dict[str, Any]]], stamp: Callable[[], dict[str, Any]],
-                scope: str | None) -> dict[str, Any]:
+                scope: str | None, measure: bounding.Measure) -> dict[str, Any]:
     """`POST /v1/find`'s answer over `source`, for a clone and an import alike (ADR-30.2.6, ADR-36.2.10): the query
     read against `declarations` before anything else is (`find.parsed`), an Address of a `where` value written after
     `scope`, the scope of the repository that declares them, read bare; then `rows`, the Registry rows as `kinds`
     answers them, and `stamp`, the answer's stamp, each asked only once the query parses. `bounds`, a door's, are the
-    outer ones (ADR-12.2): no more results than its `max_results`, and the last hits left out until the answer fits
-    its `max_bytes`, refused `E-MCP-BOUND` when even its first hit does not."""
+    outer ones (ADR-12.2): no more results than its `max_results`, and the last hits left out until the answer less
+    its stamp, in `measure`'s form, fits its `max_bytes`, refused `E-MCP-BOUND` when even its first hit does not."""
     query = finder.parsed(body, declarations, slugs, source, scope)
     outer = body.get("bounds")
     if outer is not None:
@@ -1735,11 +1747,12 @@ def find_answer(body: dict[str, Any], declarations: list[dict[str, Any]], slugs:
         answer = {**finder.find(replace(query, row=row), source), **stamped}
     if outer is None:
         return answer
-    fitting = finder.fitted(answer, outer["max_bytes"], lambda payload: len(canonical_json(
-        {**payload, "engine_version": product_version()})))
+    fitting = finder.fitted(answer, outer["max_bytes"],
+                            lambda payload: bounding.content_size({**payload, "engine_version": product_version()},
+                                                                         measure))
     if fitting is None:
         raise fail("E-MCP-BOUND", "bounds.max_bytes",
-                   "the response exceeds the byte bound with every hit but its first left out",
+                   "the response less its stamp exceeds the byte bound with every hit but its first left out",
                    f"at most {quantity(outer['max_bytes'], 'byte', 'bytes')}", "a larger answer",
                    "raise max_bytes in the [mcp] table on the default branch, or ask for a smaller answer")
     return fitting
@@ -1841,6 +1854,10 @@ class Service:
         self._operation.coordinate = state.coordinate
         self._operation.read = True
         return self._reading(state, self.allocator(state).local_view())
+
+    def measure(self) -> bounding.Measure:
+        """The form `max_bytes` measures this clone's answers in (`clone_measure`), by the Desired state."""
+        return clone_measure(self.read_desired()[0])
 
     def read_desired(self) -> tuple[DesiredState, dict[str, Any]]:
         """The configuration a read that names no tree reads, and its configuration line: the Desired state; where the
@@ -2972,7 +2989,7 @@ class Service:
         return find_answer(body, _declarations(state), state.slugs, source,
                            lambda: self._kind_rows_in(state, source.graph.heads),
                            lambda: {"coordinate": checking.stamp(self.git, tree, state), "configuration": configuration,
-                                    **self._ledger_digest(state)}, state.scope)
+                                    **self._ledger_digest(state)}, state.scope, clone_measure(state))
 
     # -- the Knowledge graph (ADR-30.2.1) -------------------------------------------------------------------
 

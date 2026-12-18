@@ -330,21 +330,51 @@ tessr: error[E-CLI-USAGE]: brief.offset: offset reads the one list that list nam
 
 ### 4.3. The size
 
+B bounds an answer's content: its canonical JSON less its stamp, measured as ADR-12.2 states. The stamp is
+`coordinate`, `fetched`, `knowledge_base`, `across` and `clone`. Every source measures the content in one form:
+
+- Each Address of a part counts as its part's own Scope writes it, `<scope>::<Address>`, whether the answer writes it
+  bare or scoped, and whatever name the trust file gives the part. The argument `resolved` echoes counts the same
+  way.
+- In an item of `cites` for a foreign Citation, the cited node's `path`, `line`, `title`, `state` and `registry`
+  count as `null`.
+- A repository that declares no Scope counts its Addresses bare.
+
+So a clone, a knowledge base file, a merged folder and a folder above a clone cut the same content at the same unit.
+The bytes served can differ from the bytes measured: a clone writes its own Addresses bare, and a part renamed
+longer by the trust file writes each of its Addresses longer.
+
 A unit is a list item, or one line of `node.text`, its LF included.
 
-- The units that survived the count cut are added one by one, in fill order, while the canonical JSON encoding,
-  `bounds` object included, stays at most B bytes.
+- The units that survived the count cut are added one by one, in fill order, while the content, `bounds` object
+  included, stays at most B bytes.
 - The first unit that does not fit stops its field, and every later field holds no unit. Nothing is skipped to fit a
   later unit.
-- Unbounded fields are always present: addresses, titles, counts, `coordinate`, and every `node` field but the
+- Unbounded fields are always present: addresses, titles, counts, the stamp, and every `node` field but the
   `node.text` of a node that is no table row.
-- If the response with every bounded field emptied exceeds B, the request is refused `E-MCP-BOUND`, which names the
-  size reached.
+- If the content with every bounded field emptied exceeds B, the request is refused `E-MCP-BOUND`, which names the
+  size reached. The stamp never causes this refusal.
+
+After the cut, a clone fills the cited node's fields of each foreign item in `cites`, item by item in fill order,
+while the whole answer stays at most 50 000 bytes. The first item that does not fit, and every item after it, keep
+those fields `null`. The record `{"field":"cites.cited","unfilled":[...]}` in `truncated` lists their Addresses.
 
 A table row is not bounded. A table row, a declaring row of the Global registry included, is one line. That line
 (`node.text`), under its table's header and delimiter rows (`node.table_header`, UGD-4), is its definition. A row
 whose unbounded fields exceed B is refused `E-MCP-BOUND`, naming its size. The agent then reads the row from
 `node.path` and `node.lines`.
+
+The stamp has the 50 000 − B bytes the content leaves: 2 000 at the default B of 48 000.
+
+- `coordinate`, `fetched`, `knowledge_base` and `clone` are never cut.
+- The lists of `across`, `across.citers` then `across.bindings`, come after them. They are cut by R and by bytes, unit
+  by unit as the content is, so that the stamp stays within its share. Their record is `across.truncated` (section
+  4.4).
+- Every bounded answer cuts `across` this way, a `brief` that reads one list through `list` included. When `list`
+  names a list of `across`, that list is read from `offset` within the stamp's share.
+- An answer is at most 50 000 bytes while its uncut stamp fits that share. Each part an answer reads adds its entry
+  to `knowledge_base`: an answer that reads many parts can pass 50 000 bytes by what its uncut stamp passes the share.
+- If B is 50 000 or more, the stamp has no share, and R alone cuts `across`.
 
 B measures the Tessera engine's response body, which is the text item's content. The JSON-RPC envelope around it is
 not counted.
@@ -363,11 +393,15 @@ $ sh ../door.sh cites '{"address": "DEC-5"}' | sed 's/.*\("bounds":{[^]]*\]}\).*
 The same call with `"offset": 1` answers the next item, its record ending
 `"next_offset":2,"offset":1,"returned":1,"total":3}]`.
 
-- `truncated` lists, in fill order, every bounded field that does not hold all of its units.
+- `truncated` lists, in fill order, every bounded field of the content that does not hold all of its units.
+  `across.truncated` does the same for the lists of `across`.
 - A list is recorded with `total` (items in the full list), `offset`, `returned`, and `next_offset` (`offset +
   returned`, or `null` when no item follows).
 - `node.text` is recorded with `total_bytes` and `returned_bytes` (UTF-8).
-- An empty `truncated` list states that nothing was cut.
+- `cites.cited` is recorded with `unfilled`, the Addresses of the foreign items of `cites` whose cited node's fields
+  a clone left `null` (section 4.3). An import never writes it.
+- An empty `truncated` list states that nothing of the content was cut, and an empty `across.truncated` that
+  nothing of `across` was.
 - A field is listed when it was cut by either bound. A list read from an `offset` past its first item but holding
   every item to its end is not listed.
 

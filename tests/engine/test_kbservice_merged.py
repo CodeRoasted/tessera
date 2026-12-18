@@ -15,6 +15,7 @@ which the engine applies to the service's answer, and the door's instructions ar
 
 from __future__ import annotations
 
+import copy
 import datetime
 import hashlib
 import json
@@ -31,7 +32,7 @@ import pytest
 from support import kbimport
 from support.kbmerge import MergeFixture, merge_fixture
 from support.kb import manifest_with, raw_zip, unzipped
-from support.kbrepos import LIB
+from support.kbrepos import ADR_1_MOVED, CONFIG, LIB
 from support.world import write_lf
 from tessr.engine.kbservice import KnowledgeService
 from tessr.foundation.errors import TesseraError, operand
@@ -794,6 +795,216 @@ def test_ac574_a_bound_of_one_cuts_each_across_list_on_its_own_with_its_own_reco
     assert both.value["bounds"] == single.value["bounds"], (both.value["bounds"], single.value["bounds"])
     assert without(both.value, (*LOCAL, "bounds")) == scoped_as(without(single.value, (*LOCAL, "bounds")), LIB,
                                                                 {"DEC"})
+
+
+STAMP = ("coordinate", "fetched", "knowledge_base", "across", "clone")
+"""The fields of an answer `max_bytes` does not count (ADR-12.2)."""
+CEILING = 50_000
+"""The most bytes an answer over a folder of two parts holds at the default `max_bytes` (AC-574)."""
+
+
+CITED = ("path", "line", "title", "state", "registry")
+"""A foreign item of `cites`'s cited-node fields: an import holds them `null`, and the measured form counts them so."""
+RENAMED = "library"
+"""The name a trust file gives `lib.kb.zip` in AC-574's renamed folder."""
+
+
+def counted(answer: dict[str, Any]) -> int:
+    """The bytes of the answer's canonical JSON less its stamp."""
+    return len(canonical_bytes({key: value for key, value in answer.items() if key not in STAMP}))
+
+
+def measured_form(answer: dict[str, Any]) -> dict[str, Any]:
+    """The form `max_bytes` measures `lib`'s answers in (ADR-12.2), written here apart from the engine: less the stamp,
+    each Address of `lib`, bare or scoped by the name it is served under, `resolved`'s argument included, written
+    `lib::<Address>`, and each foreign item of `cites` with its cited-node fields `null`."""
+    def own(value: Any) -> Any:
+        if isinstance(value, dict):
+            out = {}
+            for key, item in value.items():
+                if key in ("address", "id", "argument") and isinstance(item, str):
+                    name, scoped, rest = item.partition("::")
+                    out[key] = (f"{LIB}::{rest}" if name in (LIB, RENAMED) else item) if scoped else \
+                        f"{LIB}::{item}" if item.split("-", 1)[0] == "DEC" else item
+                else:
+                    out[key] = own(item)
+            return out
+        if isinstance(value, list):
+            return [own(item) for item in value]
+        return value
+    form = own({key: value for key, value in answer.items() if key not in STAMP})
+    if isinstance(form.get("cites"), list):
+        form["cites"] = [{**item, **dict.fromkeys(CITED)} if "scope" in item else item for item in form["cites"]]
+    return form
+
+
+def canonical_bytes(value: Any) -> bytes:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
+def bounded_clone(fx: MergeFixture, mirrored: Path, name: str, max_bytes: int | None) -> Path:
+    """A clone of a mirror of `mirrored`, its ledgers fetched, whose `[mcp]` table, committed on that mirror, serves
+    `claude-code` within `max_bytes`, the default when None; the clone."""
+    remote = fx.box.root / f"{name}.git"
+    fx.box.git(fx.box.root, "clone", "-q", "--mirror", str(mirrored), str(remote))
+    clone = fx.box.clone(remote, name)
+    config = (clone / CONFIG).read_text("utf-8")
+    bound = "" if max_bytes is None else f"max_bytes = {max_bytes}\n"
+    table = '[mcp]\nclients = ["claude-code"]\n'
+    fx.box.write(clone / CONFIG, config.replace(table, table + bound) if table in config else f"{config}\n{table}{bound}")
+    fx.box.commit_all(clone, "the clone bounds its answers")
+    fx.box.push(clone)
+    fx.box.tessr(clone, "system", "fetch")
+    return clone
+
+
+NAMED = {"alone": "", "merged": f"{LIB}::", "renamed": f"{RENAMED}::", "clone": ""}
+"""How each source of AC-574's equality names `lib`'s Addresses and Registry in a request."""
+
+
+def every_source(fx: MergeFixture, where: Path, max_bytes: int | None, sources: tuple[str, ...] = tuple(NAMED)
+                 ) -> dict[str, tuple[kbimport.Answer, kbimport.Answer]]:
+    """The brief of `lib`'s `DEC-1` and a `find` of every node of `dec`, at `max_bytes` (the default when None), from
+    each of `sources`: `lib.kb.zip` served alone, merged with `app.kb.zip`, merged under the name `RENAMED` the trust
+    file gives it, and a clone of `lib` at the commit it was exported at."""
+    table = "" if max_bytes is None else f"[mcp]\nmax_bytes = {max_bytes}\n"
+    trusts = {"alone": ("lib",), "merged": ("app", "lib"), "renamed": ("app", "lib")}
+    answers = {}
+    for source in sources:
+        calls = [("brief", {"address": f"{NAMED[source]}DEC-1"}),
+                 ("find", {"registry": f"{NAMED[source]}dec", "regex": "."})]
+        if source == "clone":
+            clone = bounded_clone(fx, fx.lib_at_export, f"lib-bounded-{where.name}-{max_bytes}", max_bytes)
+            assert fx.box.git(clone, "rev-parse", "HEAD~1") == fx.commits["lib"], "lib's mirror is not at its export"
+            answers[source] = tuple(kbimport.session(fx.box, clone, calls)[1])
+            continue
+        renamed = f'[files."lib.kb.zip"]\nscope = "{RENAMED}"\n' if source == "renamed" else ""
+        folder = fx.folder(where / f"{source}-{max_bytes}" / "kb", trusts[source], fx.trust(table + renamed))
+        try:
+            answers[source] = tuple(kbimport.session(fx.box, folder.parent, calls, "--kb", str(folder))[1])
+        finally:
+            kbimport.stop(fx.box, folder)
+    assert not any(answer.refused for pair in answers.values() for answer in pair), {
+        source: [answer.value for answer in pair if answer.refused] for source, pair in answers.items()}
+    return answers
+
+
+def compared(answer: dict[str, Any]) -> dict[str, Any]:
+    """`answer`'s measured form less `configuration`, which in a clone names the clone's own commit, a hash of the
+    length the file's has."""
+    return {key: value for key, value in measured_form(answer).items() if key != "configuration"}
+
+
+def differing(forms: dict[str, dict[str, Any]], base: str) -> dict[str, dict[str, Any]]:
+    return {source: {key: (value, forms[base].get(key)) for key, value in form.items() if value != forms[base].get(key)}
+            for source, form in forms.items()}
+
+
+@pytest.mark.parametrize("tool", ["brief", "find"])
+def test_ac574_a_clone_its_file_alone_merged_and_renamed_cut_lib_at_the_same_units(fx, tmp_path, tool):
+    """AC-574's clause of 2026-12-18 (ADR-12.2): the brief of `lib`'s `DEC-1`, and a `find` of every node of `dec`, keep
+    the same units in a clone of `lib`, in `lib.kb.zip` served alone, merged with `app.kb.zip`, and merged under the
+    name `library` the trust file gives it: equal in the measured form, Truncation records included, at most
+    `max_bytes` so measured. First at 8 192 bytes, which cuts the brief and holds the `find` whole; then at exactly the
+    measured size of the file's answer at 8 192, and one byte less, where every source cuts one more unit: a byte
+    counted differently by any of them (an Address scoped, renamed or bare, the argument echoed) would part it from the
+    others at one of the two."""
+    index = ("brief", "find").index(tool)
+    first = every_source(fx, tmp_path, 8192)
+    exact = len(canonical_bytes(measured_form(first["alone"][index].value)))
+    assert 4096 <= exact <= 8192, exact
+    measured = {}
+    for max_bytes, answers in ((8192, first), (exact, every_source(fx, tmp_path, exact)),
+                               (exact - 1, every_source(fx, tmp_path, exact - 1))):
+        sizes = {source: len(canonical_bytes(measured_form(pair[index].value))) for source, pair in answers.items()}
+        assert all(size <= max_bytes for size in sizes.values()), sizes
+        forms = {source: compared(pair[index].value) for source, pair in answers.items()}
+        assert all(form == forms["alone"] for form in forms.values()), (max_bytes, differing(forms, "alone"))
+        measured[max_bytes] = (sizes["alone"], forms["alone"]["bounds"]["truncated"])
+    assert measured[exact][0] == exact and measured[exact - 1][0] < exact - 1, measured
+    assert measured[exact - 1][1] != measured[exact][1], ("one byte less cuts one more unit", measured)
+    if tool == "brief":
+        assert first["renamed"][0].value["resolved"]["address"] == f"{RENAMED}::DEC-1", first["renamed"][0].value
+        across = first["merged"][0].value["across"]
+        assert across["truncated"] == [] and len(across["citers"]) == 2, across
+
+
+def test_ac574_at_the_default_bound_a_clone_its_file_alone_merged_and_renamed_answer_lib_whole_and_equal(fx, tmp_path):
+    """AC-574's clause of 2026-12-18 at the default `max_bytes`: the brief of `lib`'s `DEC-1`, about 10 KB, is whole from
+    each source, and equal in the measured form."""
+    answers = every_source(fx, tmp_path, None)
+    forms = {source: compared(pair[0].value) for source, pair in answers.items()}
+    assert all(form == forms["alone"] for form in forms.values()), differing(forms, "alone")
+    assert forms["alone"]["bounds"]["truncated"] == [] and forms["alone"]["node"]["text"].startswith("# DEC-1"), \
+        forms["alone"]["bounds"]
+
+
+def test_ac574_a_clone_of_app_keeps_null_the_foreign_fields_it_cannot_fill_within_50_000_bytes(fx, tmp_path):
+    """AC-574's clause of 2026-12-18 (ADR-12.2): in a clone of `app` bounded at 49 990 bytes, the brief of `ADR-1`, cut
+    in its text, leaves its foreign items of `cites` no room under 50 000 bytes beside its stamp, which is never cut:
+    each keeps its cited-node fields `null`, and a Truncation record after the text's names them; the first, filled as
+    `cites` fills it, would pass 50 000 bytes."""
+    clone = bounded_clone(fx, fx.box.root / "scoped.git", f"app-bounded-{tmp_path.name}", 49990)
+    fx.box.write(clone / ADR_1_MOVED, (clone / ADR_1_MOVED).read_text("utf-8") + "".join(
+        f"Clause {number:03d} keeps the public decision whole for every reader of it.\n" for number in range(800)))
+    fx.box.commit_all(clone, "ADR-1 grows past the bound")
+    fx.box.push(clone)
+    brief, cites = kbimport.session(fx.box, clone, [("brief", {"address": "ADR-1"}),
+                                                    ("cites", {"address": "ADR-1"})])[1]
+    assert not (brief.refused or cites.refused), (brief.value, cites.value)
+    answer = brief.value
+    foreign = [item for item in answer["cites"] if "scope" in item]
+    assert foreign and all(all(item[key] is None for key in CITED) for item in foreign), foreign
+    records = answer["bounds"]["truncated"]
+    assert [record["field"] for record in records] == ["node.text", "cites.cited"], records
+    assert records[1]["unfilled"] == [item["address"] for item in foreign], records[1]
+    assert counted({**answer, "bounds": {**answer["bounds"], "truncated": records[:1]}}) <= 49990
+    filled = {item["address"]: item for item in cites.value["cites"] if "scope" in item}
+    assert all(filled[item["address"]][key] is not None for item in foreign for key in ("path", "title")), filled
+    first = copy.deepcopy(answer)
+    index = first["cites"].index(foreign[0])
+    first["cites"][index] = {**foreign[0], **{key: filled[foreign[0]["address"]][key] for key in CITED}}
+    first["bounds"]["truncated"] = records[:1] + ([{**records[1], "unfilled": records[1]["unfilled"][1:]}]
+                                                  if len(foreign) > 1 else [])
+    assert len(canonical_bytes(first)) > 50_000, (len(canonical_bytes(first)), "the first item fits: the fill stopped early")
+
+
+def test_ac574_with_max_bytes_50_000_across_holds_every_unit_max_results_keeps(fx, tmp_path):
+    """AC-574's clause of 2026-12-18 (ADR-12.2): at `max_bytes` 50 000 the stamp has no share, and `across` is cut by
+    `max_results` alone: the brief of `lib`'s `DEC-1` over the merged folder lists both of `app`'s citers at
+    `max_results` 2, and one, with its record, at 1."""
+    answers = {}
+    for max_results in (2, 1):
+        folder = fx.folder(tmp_path / str(max_results) / "kb", ("app", "lib"),
+                           fx.trust(f"[mcp]\nmax_bytes = 50000\nmax_results = {max_results}\n"))
+        try:
+            answers[max_results] = kbimport.session(fx.box, folder.parent, [
+                ("brief", {"address": f"{LIB}::DEC-1"})], "--kb", str(folder))[1][0]
+        finally:
+            kbimport.stop(fx.box, folder)
+    assert not any(answer.refused for answer in answers.values()), {key: answer.value for key, answer in answers.items()}
+    whole, one = answers[2].value["across"], answers[1].value["across"]
+    assert len(whole["citers"]) == 2 and whole["truncated"] == [], whole
+    assert len(one["citers"]) == 1 and one["truncated"] == [
+        {"field": "across.citers", "total": 2, "offset": 0, "returned": 1, "next_offset": 1}], one
+
+
+def test_ac574_with_the_default_bound_every_answer_over_two_parts_is_at_most_50_000_bytes(fx, tmp_path):
+    """AC-574's clause of 2026-12-18: at the default `max_bytes`, every tool over the merged folder answers at most
+    50 000 bytes, stamp included; `across` cut by bytes is proved on the bound itself (tests/engine/test_bounds.py)."""
+    merged = fx.folder(tmp_path / "merged" / "kb", ("app", "lib"))
+    calls = [("kinds", {}), ("hint", {"text": "see DEC-1, ADR-1 and the Ledger"}),
+             ("list", {"registry": f"{LIB}::dec"}), ("find", {"registry": f"{LIB}::dec", "regex": "."})]
+    for address in (f"{LIB}::DEC-1", f"{LIB}::DEC-2", f"{SCOPE}::ADR-1", f"{SCOPE}::ADR-2"):
+        calls += [(tool, {"address": address}) for tool in ("resolve", "cites", "citers", "brief")]
+    try:
+        answers = kbimport.session(fx.box, merged.parent, calls, "--kb", str(merged))[1]
+    finally:
+        kbimport.stop(fx.box, merged)
+    sizes = {f"{tool} {arguments}": len(canonical_bytes(answer.value)) for (tool, arguments), answer
+             in zip(calls, answers)}
+    assert not any(answer.refused for answer in answers), [answer.value for answer in answers if answer.refused]
+    assert all(size <= CEILING for size in sizes.values()), sizes
 
 
 def _bytes_under(root: Path, outside: Path) -> dict[str, bytes | None]:

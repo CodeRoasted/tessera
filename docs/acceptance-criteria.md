@@ -1451,6 +1451,10 @@ endpoint.
   record's `total`, `returned` and `next_offset` equal the measured counts.
 - In both, the kept units are a greedy fill in fill order (units added one by one while the whole
   response stays within the bound): adding the next unit in fill order exceeds the bound.
+- *Amended* on 2026-12-18: the size bounded is the response body less its stamp, `coordinate`,
+  `fetched`, `knowledge_base`, `across` and `clone`, in every clause above, measured in the one form every source
+  computes: each Address counted as its part's own Scope writes it, and a foreign Citation's cited-node fields
+  counted `null`. The stamp is not counted.
 - A table row is not bounded: a row whose line (`node.text`) and table header (`node.table_header`) make the
   emptied response exceed the bound is refused `E-MCP-BOUND`, naming its size, and no response holds a table row's
   `node.text` cut or emptied.
@@ -14079,12 +14083,13 @@ On `app.kb.zip` merged with `lib.kb.zip` (the merge fixture), and with `lib-late
   `lib::DEC-1` is refused `E-FIND-VALUE`, its `next:` naming the registries the field cites and not `DEC-1`, and so
   is the same value in the clone of `app`; the hint of `lib::dec-01` gives the near
   item `lib::DEC-1`, as `lib.kb.zip` served alone gives `DEC-1` for `dec-01`.
-- (amended on 2026-12-18; decided, not built) **The bound counts the content.** With `max_bytes` set so that `brief
+- (amended on 2026-12-18; built on 2026-12-18)
+  **The bound counts the content.** With `max_bytes` set so that `brief
   lib::DEC-1` is cut in `lib.kb.zip` served alone, the merged folder's answer is cut at the same unit, its Truncation
   records equal; in both, and in the clone of `lib`, the answer's canonical JSON less `coordinate`, `fetched`,
   `knowledge_base`, `across` and `clone` is at most `max_bytes`; and with the default `max_bytes`, every answer over
   the merged folder of two parts is at most 50 000 bytes, `across` cut by bytes where it would not fit.
-  (amended on 2026-12-18; decided, not built) The size is measured in one form for every source: each Address counted
+  (amended on 2026-12-18; built on 2026-12-18) The size is measured in one form for every source: each Address counted
   as its part's own Scope writes it, and a foreign Citation's cited-node fields counted `null`. So `brief DEC-1` in the
   clone of `lib`, `brief DEC-1` over `lib.kb.zip` alone and `brief lib::DEC-1` over the merged folder keep the same
   units, at `max_bytes` 4 096 and at the default. With `lib.kb.zip` renamed by the trust file, the units stay those

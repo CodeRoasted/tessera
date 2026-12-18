@@ -138,8 +138,12 @@ def test_ac504_through_the_door_a_query_is_bounded_by_the_door_s_own_bounds_as_w
     door = Mcp(world, repo)
     text = door.tool("find", asked)["content"][0]["text"]
     found = json.loads(text)
-    assert 0 < len(found["hits"]) < 50 and len(text.encode("utf-8")) <= 4096, \
-        f"the last hits are left out until the answer fits the door's 4 096 bytes: {len(found['hits'])} hits"
+    content = {key: value for key, value in found.items() if key not in ("coordinate", "fetched", "knowledge_base",
+                                                                         "across", "clone")}
+    size = len(json.dumps(content, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+    assert 0 < len(found["hits"]) < 50 and size <= 4096, \
+        f"the last hits are left out until the answer less its stamp fits the door's 4 096 bytes: " \
+        f"{len(found['hits'])} hits, {size} bytes"
     record = found["bounds"]["truncated"][0]
     assert record == {"field": "hits", "total": 150, "offset": 0, "returned": len(found["hits"]),
                       "next_offset": len(found["hits"])}, record

@@ -28,8 +28,11 @@ DEC_4 = "docs/dec/DEC-4.md"
 DEC_5 = "docs/dec/DEC-5.md"
 DEC_5_TEXT = "# DEC-5 — Gone rule\n\nIt held for one release, and its file is gone.\n"
 """`lib`'s `DEC-5`, retired, then its file removed, so `lib`'s tip holds no document of it."""
-DEC_1_TEXT = "# DEC-1 — Shared rule\n\nIt stands beside DEC-2.\n\n## 1. Scope\n\nIt holds for every part.\n"
-"""`lib`'s `DEC-1`, with the section `DEC-1.1-scope` that `app-section` cites."""
+DEC_1_TEXT = ("# DEC-1 — Shared rule\n\nIt stands beside DEC-2.\n\n## 1. Scope\n\nIt holds for every part.\n\n"
+              + "".join(f"Clause {number:02d} keeps the shared rule whole for each part that reads it.\n"
+                        for number in range(1, 161)))
+"""`lib`'s `DEC-1`, with the section `DEC-1.1-scope` that `app-section` cites, and 160 clauses, about 10 KB, so its
+brief is cut at 8 192 bytes, and at the size measured there, more than the smallest `max_bytes` (AC-574)."""
 DEC_2_TEXT = "# DEC-2 — Other rule\n\nThe other rule holds for every part.\n"
 DEC_2_LATER = "# DEC-2 — Other rule\n\nThe other rule holds for most parts.\n"
 TEAM_GLOBAL = """
@@ -68,6 +71,8 @@ class MergeFixture:
     files: dict[str, Path] = field(default_factory=dict)
     commits: dict[str, str] = field(default_factory=dict)
     app: Path | None = None
+    lib_at_export: Path | None = None
+    """A mirror of `lib`'s remote as `lib.kb.zip` was exported, its ledgers included, to clone `lib` at that tip."""
 
     def export(self, clone: Path, name: str, policy: str, view: str, signer: str, tree: str = "HEAD") -> Path:
         """`clone` exported under `policy`'s `view` at `tree` as `<name>.kb.zip`, signed by `signer`'s key."""
@@ -104,7 +109,7 @@ def merge_fixture(root: Path) -> MergeFixture:
       also citing `lib`'s retired `DEC-3`, whose successor is `DEC-4`; `app-broken`, a commit of it also citing
       `lib`'s `DEC-99`, which `lib` never allocated, exported under `foreign_broken = "mark"`; `app-section`, a commit
       of it also citing `lib`'s section `DEC-1.1-scope`;
-    - `lib`, at the tip the view fixture fetched; `lib-withheld`, the same commit under a view excluding `DEC-1`;
+    - `lib`, at the tip the view fixture fetched, its remote mirrored then (`lib_at_export`); `lib-withheld`, the same commit under a view excluding `DEC-1`;
     - `lib-later`, after a commit that rewrites one sentence of `DEC-2` and renames `DEC-4`, leaving `DEC-1` and
       `DEC-3` unchanged; `lib-other`, that commit under another view; `lib-cut`, under a view that redacts the
       Citation of `DEC-2` inside `DEC-1`; `lib-retired`, after `DEC-1` is retired, its text unchanged; `lib-gone`,
@@ -155,6 +160,8 @@ def merge_fixture(root: Path) -> MergeFixture:
         made.commits[name] = commit
         made.export(clone, name, policy, "app", "app", commit)
     made.export(lib, "lib", LIB_VIEW, "all", "lib")
+    made.lib_at_export = box.root / "lib-at-export.git"
+    box.git(box.root, "clone", "-q", "--mirror", str(remote), str(made.lib_at_export))
     made.export(lib, "lib-withheld", LIB_VIEW.replace('include = ["*"]', 'include = ["dec"]\nexclude = ["DEC-1"]'),
                 "all", "lib")
     box.write(lib / DEC_2, DEC_2_LATER)
