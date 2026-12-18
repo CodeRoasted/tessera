@@ -8,7 +8,8 @@ usage: python3 tools/measure/kb_sdk_client.py --mcp-config FILE --cli-path CLAUD
 It reads the question on standard input and asks it, as the session's first message, through the SDK's `query` with
 the options AC-576 states (amended on 2026-12-18): `allowed_tools` the door's tools alone (`--allowed`), every
 built-in tool off (`tools=[]`), no setting source (`setting_sources=[]`; the SDK's default loads the user's and the
-project's, hooks included), the one MCP server the configuration names, `strict_mcp_config`, the working directory
+project's, hooks included), no `system_prompt`, so the SDK's default, empty, neither the `claude_code` preset nor a
+prompt written for the run, the one MCP server the configuration names, `strict_mcp_config`, the working directory
 the one it is started in, and `cli_path` the `claude` executable the workflows pin. It writes each message the SDK
 yields on standard output as one JSON event of `claude -p`'s stream-json form, so that `kb_sessions.py` reads both
 environments' transcripts alike. `--version` prints the SDK's version.

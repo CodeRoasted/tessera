@@ -258,10 +258,12 @@ def test_the_agent_sdk_options_are_ac576s_and_the_stub_refuses_any_other(tmp_pat
                        "cwd": str(work), "cli_path": "/bin/claude"}, options
     assert stub.option_faults(options) == []
     assert stub.option_faults({**options, "tools": None, "setting_sources": None,
-                               "allowed_tools": ["mcp__tessera__hint", "Bash"]}) == [
+                               "allowed_tools": ["mcp__tessera__hint", "Bash"],
+                               "system_prompt": {"type": "preset", "preset": "claude_code"}}) == [
         "tools is None, not [] (every built-in tool off)",
         "allowed_tools ['mcp__tessera__hint', 'Bash'] must name the tessera server's tools alone",
-        "setting_sources is None, not [] (no setting source, no hook)"]
+        "setting_sources is None, not [] (no setting source, no hook)",
+        "system_prompt is {'type': 'preset', 'preset': 'claude_code'}: the SDK's default, empty, is AC-576's"]
     write_lf(work / "CLAUDE.md", "x")
     assert stub.option_faults(options) == [
         f"the working directory {str(work)!r} must be the session's and hold the folder knowledge alone"]

@@ -6,8 +6,9 @@ of a session but the model's answer runs.
   directories and its working directory is empty, as a fresh session's are.
 - `query(prompt, options)` stands for the Agent SDK's `query`, which `kb_sdk_client.py --dry` calls with the options
   it gives the SDK. It refuses options other than AC-576's: no built-in tool (`tools` empty), only the `tessera`
-  server's tools allowed, no setting source, the one MCP server `tessera` with `strict_mcp_config`, and a working
-  directory that holds the knowledge folder alone; and the same fresh HOME and CLAUDE_CONFIG_DIR.
+  server's tools allowed, no setting source, no system prompt but the SDK's default, empty, the one MCP server
+  `tessera` with `strict_mcp_config`, and a working directory that holds the knowledge folder alone; and the same
+  fresh HOME and CLAUDE_CONFIG_DIR.
 
 Either way it reads the question; starts the one server its configuration names, with that server's command,
 arguments and environment; asks it the `hint` of the question, then the `brief` of the first Address the hint
@@ -147,6 +148,8 @@ def option_faults(options: dict[str, Any]) -> list[str]:
     cwd = options.get("cwd")
     if cwd != os.getcwd() or sorted(path.name for path in Path(cwd).iterdir()) != [KNOWLEDGE]:
         faults.append(f"the working directory {cwd!r} must be the session's and hold the folder {KNOWLEDGE} alone")
+    if options.get("system_prompt") is not None:
+        faults.append(f"system_prompt is {options['system_prompt']!r}: the SDK's default, empty, is AC-576's")
     if not options.get("cli_path"):
         faults.append("no cli_path names the claude executable")
     return faults
