@@ -906,20 +906,24 @@ def test_ac574_a_clone_its_file_alone_merged_and_renamed_cut_lib_at_the_same_uni
     the same units in a clone of `lib`, in `lib.kb.zip` served alone, merged with `app.kb.zip`, and merged under the
     name `library` the trust file gives it: equal in the measured form, Truncation records included, at most
     `max_bytes` so measured. First at 8 192 bytes, which cuts the brief and holds the `find` whole; then at exactly the
-    measured size of the file's answer at 8 192, where a byte counted differently by any source (an Address scoped,
-    renamed or bare, the argument echoed) would cut one more unit from it."""
+    measured size of the file's answer at 8 192, and one byte less, where every source cuts one more unit: a byte
+    counted differently by any of them (an Address scoped, renamed or bare, the argument echoed) would part it from the
+    others at one of the two."""
     index = ("brief", "find").index(tool)
     first = every_source(fx, tmp_path, 8192)
     exact = len(canonical_bytes(measured_form(first["alone"][index].value)))
     assert 4096 <= exact <= 8192, exact
-    for max_bytes, answers in ((8192, first), (exact, every_source(fx, tmp_path, exact))):
+    measured = {}
+    for max_bytes, answers in ((8192, first), (exact, every_source(fx, tmp_path, exact)),
+                               (exact - 1, every_source(fx, tmp_path, exact - 1))):
         sizes = {source: len(canonical_bytes(measured_form(pair[index].value))) for source, pair in answers.items()}
         assert all(size <= max_bytes for size in sizes.values()), sizes
         forms = {source: compared(pair[index].value) for source, pair in answers.items()}
         assert all(form == forms["alone"] for form in forms.values()), (max_bytes, differing(forms, "alone"))
-    assert sizes["alone"] == exact, (sizes, exact)
+        measured[max_bytes] = (sizes["alone"], forms["alone"]["bounds"]["truncated"])
+    assert measured[exact][0] == exact and measured[exact - 1][0] < exact - 1, measured
+    assert measured[exact - 1][1] != measured[exact][1], ("one byte less cuts one more unit", measured)
     if tool == "brief":
-        assert forms["alone"]["bounds"]["truncated"], forms["alone"]["bounds"]
         assert first["renamed"][0].value["resolved"]["address"] == f"{RENAMED}::DEC-1", first["renamed"][0].value
         across = first["merged"][0].value["across"]
         assert across["truncated"] == [] and len(across["citers"]) == 2, across
