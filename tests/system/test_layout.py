@@ -508,10 +508,50 @@ def harness_findings(texts: dict[str, str]) -> list[str]:
     return findings
 
 
+STARTERS = frozenset({"run", "Popen", "check_output", "check_call", "call"})
+"""The `subprocess` functions that start a process."""
+
+
+def environment_findings(texts: dict[str, str]) -> list[str]:
+    """AC-189 over the environments the test files hand a process they start (`subprocess.<STARTERS>` and
+    `run_bounded`): an environment built by hand, a dict display passed as `env=` or bound to the name passed in the
+    same function, unpacks a base (`**world.env`, `**os.environ`, `**support.world.windows_environment()`), since one
+    without `SYSTEMROOT` starts a process that cannot load Winsock on Windows (`OSError [WinError 10106]`). A base that
+    is itself a bare display, unpacked by name, is not followed."""
+    findings = []
+    for path, text in sorted(texts.items()):
+        tree = ast.parse(text)
+        for scope in [tree, *(node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)))]:
+            nodes, stack = [], list(ast.iter_child_nodes(scope))
+            while stack:
+                node = stack.pop()
+                nodes.append(node)
+                if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+                    stack.extend(ast.iter_child_nodes(node))
+            bound = {node.targets[0].id: node.value for node in nodes if isinstance(node, ast.Assign)
+                     and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)
+                     and isinstance(node.value, ast.Dict)}
+            for node in nodes:
+                if not isinstance(node, ast.Call):
+                    continue
+                function = node.func
+                starts = ((isinstance(function, ast.Attribute) and isinstance(function.value, ast.Name)
+                           and function.value.id == "subprocess" and function.attr in STARTERS)
+                          or (isinstance(function, ast.Name) and function.id == "run_bounded"))
+                for keyword in node.keywords if starts else ():
+                    built = keyword.value if isinstance(keyword.value, ast.Dict) else bound.get(
+                        getattr(keyword.value, "id", None))
+                    if keyword.arg == "env" and built is not None and None not in built.keys:
+                        findings.append(f"{path}:{node.lineno}: an environment with no base starts a process that "
+                                        "cannot load Winsock on Windows; unpack windows_environment()")
+    return findings
+
+
 @pytest.mark.reads_repository
 def test_ac189_the_suite_writes_lf_decodes_utf8_and_reads_liveness_from_the_lock():
     _, texts, _, _ = repository_layout(REPO)
-    findings = harness_findings({path: text for path, text in texts.items() if path.startswith("tests/")})
+    tests = {path: text for path, text in texts.items() if path.startswith("tests/")}
+    findings = harness_findings(tests) + environment_findings(tests)
     assert findings == [], "AC-189:\n" + "\n".join(findings)
 
 
@@ -530,3 +570,20 @@ def test_ac189_the_suite_writes_lf_decodes_utf8_and_reads_liveness_from_the_lock
 def test_ac189_a_planted_harness_defect_is_found(text, expected):
     findings = harness_findings({"tests/planted.py": text})
     assert len(findings) == 1 and findings[0].startswith(expected), findings
+
+
+
+@pytest.mark.parametrize("text, expected", [
+    pytest.param("subprocess.run(['git'], env={'PATH': '/usr/bin'})\n", 1, id="display"),
+    pytest.param("def f():\n    env = {'PATH': '/usr/bin'}\n    run_bounded(['git'], env=env)\n", 3, id="bound"),
+    pytest.param("subprocess.Popen(['git'], env={'PATH': '/usr/bin', **windows_environment()})\n", None,
+                 id="based"),
+    pytest.param("world.tessr(repo, 'status', env={'NO_COLOR': '1'})\n", None, id="not-a-start"),
+])
+def test_ac189_a_planted_environment_with_no_base_is_found(text, expected):
+    findings = environment_findings({"tests/planted.py": text})
+    if expected is None:
+        assert findings == [], findings
+    else:
+        assert len(findings) == 1 and findings[0].startswith(f"tests/planted.py:{expected}: an environment"), \
+            findings

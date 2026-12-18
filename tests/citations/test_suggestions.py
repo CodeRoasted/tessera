@@ -15,7 +15,7 @@ import pytest
 
 from support.appending import APPEND
 from support.mcp import Mcp, declare_mcp
-from support.world import command_shim, local_repo_with, write_lf
+from support.world import command_shim, local_repo_with, windows_environment, write_lf
 from tessr.citations import suggestions as suggesting
 from tessr.foundation.spelling import distance
 
@@ -471,7 +471,7 @@ def typed_at_a_prompt(shell: str, line: str, cwd: Path, tmp_path: Path) -> list[
     home = tmp_path / f"home-{shell}"
     home.mkdir(exist_ok=True)
     env = {"PATH": os.pathsep.join([str(bin_), "/usr/bin", "/bin"]), "HOME": str(home), "TERM": "dumb",
-           "TYPED_RECORD": str(record), "LC_ALL": "C.UTF-8"}
+           "TYPED_RECORD": str(record), "LC_ALL": "C.UTF-8", **windows_environment()}
     main, side = pty.openpty()
     process = subprocess.Popen([shutil.which(shell), *SHELLS[shell]], cwd=cwd, env=env, stdin=side, stdout=side,
                                stderr=side, preexec_fn=controlled)

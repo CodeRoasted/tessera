@@ -21,7 +21,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from support.world import COMMAND_SECONDS, REPO, WINDOWS_ENVIRONMENT, refusing_port, run_bounded, write_lf
+from support.world import COMMAND_SECONDS, REPO, refusing_port, run_bounded, windows_environment, write_lf
 
 HOSTED_TEST = REPO / "tests/registries/test_allocator_hosted.py"
 
@@ -55,7 +55,7 @@ def skip_reason(tmp_path: Path, rewrite: bool) -> str:
         env = {"PATH": os.environ["PATH"], "PYTHONPATH": os.pathsep.join([str(run), str(REPO / "tests")]),
                "LANG": "C.UTF-8", "PYTHONUTF8": "1", "HOME": str(home), "GIT_CONFIG_NOSYSTEM": "1",
                "GIT_TERMINAL_PROMPT": "0", "TESSR_HOSTED_REMOTE": url,
-               **{name: os.environ[name] for name in WINDOWS_ENVIRONMENT if name in os.environ}}
+               **windows_environment()}
         ran = subprocess.run([sys.executable, "-m", "pytest", "-p", "conftest", "-p", "stop_at_the_version_gate",
                               "-p", "no:cacheprovider", "-rs", f"--basetemp={tmp_path / 'basetemp'}",
                               "test_hosted.py"],

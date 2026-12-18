@@ -34,7 +34,7 @@ from typing import Any
 import yaml
 
 from support.doorengine import RecordingServer
-from support.world import WAIT_SECONDS, run_bounded, write_lf
+from support.world import WAIT_SECONDS, run_bounded, windows_environment, write_lf
 
 CHECKOUT = re.compile(r"actions/checkout@[0-9a-f]{40}")
 SETUP_PYTHON = re.compile(r"actions/setup-python@[0-9a-f]{40}")
@@ -254,7 +254,7 @@ class _GitHandler(BaseHTTPRequestHandler):
                "GIT_PROJECT_ROOT": str(repository.bare.parent), "GIT_HTTP_EXPORT_ALL": "1", "PATH_INFO": path,
                "QUERY_STRING": query, "REQUEST_METHOD": self.command, "REMOTE_USER": "x-access-token",
                "REMOTE_ADDR": "127.0.0.1", "CONTENT_TYPE": self.headers.get("Content-Type", ""),
-               "CONTENT_LENGTH": str(len(body))}
+               "CONTENT_LENGTH": str(len(body)), **windows_environment()}
         for header in ("Content-Encoding", "Git-Protocol"):
             if header in self.headers:
                 cgi["HTTP_" + header.upper().replace("-", "_")] = self.headers[header]

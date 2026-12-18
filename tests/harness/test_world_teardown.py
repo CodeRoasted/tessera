@@ -21,7 +21,7 @@ from support.brief import brief_repo
 from support.lsp import Session
 from support.serving import local_clone, serve_in_thread
 from support.world import (SRC, WAIT_SECONDS, World, engines_left, knowledge_engines_left, starts_in_flight, within,
-                           write_lf)
+                           windows_environment, write_lf)
 from tessr.doors.client import SHUTDOWN_PATH, Client
 from tessr.foundation.lock import held, open_lock, try_lock
 
@@ -50,7 +50,8 @@ def started(world: World) -> Path:
 def holder(world: World, clone: Path) -> subprocess.Popen:
     lock_of(clone).parent.mkdir(parents=True, exist_ok=True)
     proc = subprocess.Popen([sys.executable, "-c", HOLDER, str(lock_of(clone))], stdin=subprocess.PIPE,
-                            stdout=subprocess.PIPE, env={"PYTHONPATH": str(SRC), "PATH": world.env["PATH"]})
+                            stdout=subprocess.PIPE,
+                            env={"PYTHONPATH": str(SRC), "PATH": world.env["PATH"], **windows_environment()})
     assert within(proc.stdout.readline, "line from the lock's holder").strip() == b"held"
     world.clones.append(clone)
     return proc

@@ -36,8 +36,8 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from support.world import (ENGINE_STARTS_ENV, SRC, WINDOWS_ENVIRONMENT, engines_left, knowledge_engines_left,
-                           path_first, run_bounded, starts_in_flight, write_lf, write_sitecustomize)
+from support.world import (ENGINE_STARTS_ENV, SRC, engines_left, knowledge_engines_left, path_first, run_bounded,
+                           starts_in_flight, windows_environment, write_lf, write_sitecustomize)
 from tessr import product_version
 from tessr.doors.client import START_TIMEOUT_SECONDS
 from tessr.doors.manual import EXITS, SECTION, SETUP, Entry
@@ -194,7 +194,7 @@ def environment(root: Path) -> dict[str, str]:
             "GIT_COMMITTER_DATE": "2026-01-01T00:00:00Z", "PATH": os.pathsep.join([str(bin_), str(Path(GIT).parent),
                                                                                     "/usr/bin", "/bin"]),
             ENGINE_STARTS_ENV: str(root / ENGINE_STARTS),
-            **{name: os.environ[name] for name in WINDOWS_ENVIRONMENT if name in os.environ}}
+            **windows_environment()}
 
 
 ENGINE_STARTS = "engine-starts"
