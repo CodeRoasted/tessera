@@ -19,12 +19,13 @@ from pathlib import Path
 
 import pytest
 
+from support.appending import APPEND
 from support.world import SRC, local_repo_with, path_first, run_bounded, write_lf, write_sitecustomize
 from tessr.foundation import gitio
 
 STARTS_ENV = "TESSR_TEST_PROCESS_STARTS"
 
-RECORDER = """
+RECORDER = APPEND + """
 def _recorder():
     import json, os, sys
     log = os.environ.get("TESSR_TEST_PROCESS_STARTS")
@@ -32,8 +33,7 @@ def _recorder():
         return
 
     def write(record):
-        with open(log, "a", encoding="utf-8") as out:
-            out.write(json.dumps(record) + "\\n")
+        _append(log, json.dumps(record) + "\\n")
 
     def text(value):
         return os.fsdecode(value) if isinstance(value, (bytes, os.PathLike)) else str(value)
@@ -64,9 +64,8 @@ _recorder()
 writes its `sys.flags.safe_path`, one JSON line each."""
 
 MARKER_ENV = "TESSR_TEST_PLANTED_MARKER"
-PLANTED_PACKAGE = """import os
-with open(os.environ["TESSR_TEST_PLANTED_MARKER"], "a", encoding="utf-8") as marker:
-    marker.write("imported from the clone\\n")
+PLANTED_PACKAGE = APPEND + """import os
+_append(os.environ["TESSR_TEST_PLANTED_MARKER"], "imported from the clone\\n")
 """
 
 

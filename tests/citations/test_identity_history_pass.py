@@ -10,6 +10,7 @@ import shutil
 from collections import Counter
 from pathlib import Path
 
+from support.appending import APPEND
 from support.world import SRC, local_repo_with, path_first, remove_tree, removed, write_lf, write_sitecustomize
 
 REGISTRIES = """\
@@ -43,11 +44,9 @@ level = 2
 
 STORAGE_PATHS = ("docs/notes", "docs/jobs.md")
 
-GIT_SHIM = '''import json
+GIT_SHIM = APPEND + '''import json
 import os
 
-from tessr.foundation.lock import exclusive
-from tessr.foundation.runtime import BINARY
 
 from tessr.citations import identity
 from tessr.foundation import gitio
@@ -56,15 +55,6 @@ _log = os.environ["TESSR_TEST_GIT_LOG"]
 _timelines = os.environ["TESSR_TEST_TIMELINES"]
 _run = gitio.Git.run
 
-
-def _append(path, text):
-    """One whole line appended, under the file's lock: O_APPEND alone interleaves writers on Windows."""
-    fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | BINARY)
-    try:
-        with exclusive(fd):
-            os.write(fd, text.encode("utf-8"))
-    finally:
-        os.close(fd)
 
 
 def _logged(self, *args, input_bytes=None):

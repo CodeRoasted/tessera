@@ -40,6 +40,7 @@ the interpreter's site directories hold, on a desk the editable install of anoth
 engines `test_ac238_a_replacement_during_a_long_mint_waits_for_it_and_is_answered_by_its_own_build` started ran the main
 tree's build), and on a runner that installs none, no `tessr` at all. `foreign_tessr` proves it holds."""
 
+from support.appending import APPEND
 from tessr.doors.client import LOCK_WAIT_SECONDS, START_TIMEOUT_SECONDS, Client, Lost, NotSent
 from tessr.foundation.lock import held
 from tessr.foundation.gitio import Git
@@ -321,11 +322,10 @@ TESSR_SHIM = "import runpy\nrunpy.run_module('tessr', run_name='__main__', alter
 """A shim's source that runs `python -m tessr` with the shim's arguments, the package found on `PYTHONPATH`."""
 
 
-OLD_GIT = """import subprocess, sys
+OLD_GIT = APPEND + """import subprocess, sys
 calls = {calls!r}
 if calls:
-    with open(calls, "a", encoding="utf-8") as log:
-        log.write(" ".join(sys.argv[1:]) + "\\n")
+    _append(calls, " ".join(sys.argv[1:]) + "\\n")
 if "--version" in sys.argv[1:]:
     print("git version {version}")
     sys.exit(0)

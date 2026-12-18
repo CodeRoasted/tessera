@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from support.appending import APPEND
 from support.lazy import citing, stale_pair
 from support.serving import serve_in_thread
 from support.view import ok
@@ -20,15 +21,14 @@ from tessr.engine import service as service_module
 PRODUCT_SECONDS = service_module.LAZY_FETCH_SECONDS
 """The product's deadline, as this process, which no harness `sitecustomize` runs in, imports it."""
 
-SEEN_SHIM = '''
+SEEN_SHIM = APPEND + '''
 if "tessr.engine.engine" in _sys.orig_argv and _os.environ.get("TESSR_TEST_LAZY_SEEN"):
     import tessr.engine.service as _seen_service
 
     _seen_paused = _seen_service.Service.lazy_fetch_paused
 
     def _seen(self):
-        with open(_os.environ["TESSR_TEST_LAZY_SEEN"], "a", encoding="utf-8", newline="\\n") as log:
-            log.write(repr(_sys.modules["__main__"].LAZY_FETCH_SECONDS) + "\\n")
+        _append(_os.environ["TESSR_TEST_LAZY_SEEN"], repr(_sys.modules["__main__"].LAZY_FETCH_SECONDS) + "\\n")
         return _seen_paused(self)
 
     _seen_service.Service.lazy_fetch_paused = _seen

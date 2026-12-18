@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from support.appending import APPEND
 from support.mcp import Mcp, declare_mcp
 from support.world import command_shim, local_repo_with, write_lf
 from tessr.citations import suggestions as suggesting
@@ -439,9 +440,8 @@ def test_an_unknown_prefix(world):
 HOSTILE = 'Run $(touch substituted) and `touch ticked` # no; comment * here: "quoted"'
 """A title holding what a shell reads as more than text: a command substitution, a backtick, a `#`, a `;`, a glob,
 `: ` and a double quote. A title is a document's text, written by whoever lands the document."""
-RECORDER = """import json, os, sys
-with open(os.environ["TYPED_RECORD"], "a", encoding="utf-8") as record:
-    record.write(json.dumps([os.path.basename(sys.argv[0]), *sys.argv[1:]]) + "\\n")
+RECORDER = APPEND + """import json, os, sys
+_append(os.environ["TYPED_RECORD"], json.dumps([os.path.basename(sys.argv[0]), *sys.argv[1:]]) + "\\n")
 """
 """A command that writes its name and its operands, one JSON line a run, and does nothing else."""
 SHELLS = {"bash": ("--norc", "--noprofile", "-i"), "zsh": ("-f", "-i"), "fish": ("--no-config", "-i")}

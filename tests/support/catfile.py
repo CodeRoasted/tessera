@@ -15,9 +15,10 @@ from typing import Any
 from tessr.foundation.lock import held
 from tessr.foundation.runtime import remove
 
+from support.appending import APPEND
 from support.world import SRC, World, command_shim, path_first, run_bounded, write_lf
 
-RELAY = r'''import json
+RELAY = APPEND + r'''import json
 import os
 import subprocess
 import sys
@@ -34,9 +35,6 @@ if os.name == "nt":
     from ctypes import wintypes
 
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    kernel32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
-                                     wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
-    kernel32.CreateFileW.restype = wintypes.HANDLE
     kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
     kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
 
@@ -59,14 +57,6 @@ if os.name == "nt":
         os.lseek(fd, 1 << 30, os.SEEK_SET)
         msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
         return fd
-
-    def open_append(path):
-        """A handle opened to append alone (FILE_APPEND_DATA), whose every write the OS lands whole at the file's end:
-        the C runtime's O_APPEND seeks, then writes, so two processes appending at once overwrite each other."""
-        handle = kernel32.CreateFileW(path, 0x4, 0x7, None, 4, 0x80, None)
-        if handle == wintypes.HANDLE(-1).value:
-            raise ctypes.WinError(ctypes.get_last_error())
-        return msvcrt.open_osfhandle(handle, os.O_WRONLY | os.O_BINARY)
 
     def processes():
         """Every process's parent and program file name, as the system's process snapshot names them."""
@@ -103,19 +93,12 @@ else:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         return fd
 
-    def open_append(path):
-        return os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT)
-
     pid, ppid = os.getpid(), os.getppid()
 
 
 def append(name, record):
     """One whole line appended, in one write."""
-    fd = open_append(os.path.join(LOG, name))
-    try:
-        os.write(fd, (json.dumps(record) + "\n").encode("utf-8"))
-    finally:
-        os.close(fd)
+    _append(os.path.join(LOG, name), json.dumps(record) + "\n")
 
 
 lock = lock_own(os.path.join(LOG, "live", str(pid)))

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from support.appending import APPEND
 from support.check import shim
 from support.world import SRC, index_root, path_first, remove_tree, run_bounded, write_lf, write_sitecustomize
 from tessr.config.config import SCHEMA_VERSION
@@ -144,14 +145,13 @@ def test_ac389_lines_moved_add_nothing_and_a_file_moved_whole_counts_its_old_pat
     assert (moved["errors"], moved["debt_grown"]["files"]) == ([], []), moved
 
 
-BASE_JUDGEMENTS_SHIM = """import os
+BASE_JUDGEMENTS_SHIM = APPEND + """import os
 if os.environ.get("TESSR_TEST_DEBT_LOG"):
     from tessr.citations import check as _check
     _judge = _check._debt_judgement
 
     def _logged(git, index, cache, view, reach, tree, *rest, **options):
-        with open(os.environ["TESSR_TEST_DEBT_LOG"], "a", encoding="utf-8") as log:
-            log.write(tree.label + "\\n")
+        _append(os.environ["TESSR_TEST_DEBT_LOG"], tree.label + "\\n")
         return _judge(git, index, cache, view, reach, tree, *rest, **options)
 
     _check._debt_judgement = _logged

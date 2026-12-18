@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from support.appending import APPEND
 from support.world import command_shim, path_first
 
 ONE_REGISTRY = """\
@@ -31,9 +32,8 @@ path = "docs/adr"
 """
 VERSION_LINE = re.compile(r"^tessr (\S+), build ([0-9a-f]{12})\n\Z")
 ENGINE_VERSION = re.compile(r"^  version   (\S+), API \d+, build ([0-9a-f]{12})$", re.M)
-RECORDING_GIT = """import os, subprocess, sys
-with open({marker!r}, "a", encoding="utf-8") as marker:
-    marker.write(" ".join(sys.argv[1:]) + "\\n")
+RECORDING_GIT = APPEND + """import os, subprocess, sys
+_append({marker!r}, " ".join(sys.argv[1:]) + "\\n")
 sys.exit(subprocess.run([{git!r}, *sys.argv[1:]]).returncode)
 """
 

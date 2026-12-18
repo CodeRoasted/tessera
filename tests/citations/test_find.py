@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from support.appending import APPEND
 from support.finding import (ADR, ADR_PATHS, COUNTER, GLO, KEYS, NOTE, RULE, RULINGS, addresses, answer, counts,
                              documents, find, finding_repo, fixture_parts, refusal, row_counts)
 from support.world import SRC, path_first, write_lf, write_sitecustomize
@@ -105,35 +106,28 @@ def test_ac496_a_run_changes_no_file_no_ref_and_starts_no_fetch(world, tmp_path)
 
 # -- AC-497: every filter is read from a declaration --------------------------------------------------------------
 
-GIT_SHIM = '''import json
+GIT_SHIM = APPEND + '''import json
 import os
 
 from tessr.foundation import gitio
-from tessr.foundation.lock import exclusive
-from tessr.foundation.runtime import BINARY
 
 _log = os.environ["TESSR_TEST_GIT_LOG"]
 _run = gitio.Git.run
 _objects = gitio.Git.objects
 
 
-def _append(record):
-    fd = os.open(_log, os.O_WRONLY | os.O_APPEND | os.O_CREAT | BINARY)
-    try:
-        with exclusive(fd):
-            os.write(fd, (json.dumps(record) + "\\n").encode("utf-8"))
-    finally:
-        os.close(fd)
+def _record(record):
+    _append(_log, json.dumps(record) + "\\n")
 
 
 def _logged_run(self, *args, input_bytes=None):
-    _append({"run": list(args), "objects": []})
+    _record({"run": list(args), "objects": []})
     return _run(self, *args, input_bytes=input_bytes)
 
 
 def _logged_objects(self, specs):
     specs = list(specs)
-    _append({"run": [], "objects": specs})
+    _record({"run": [], "objects": specs})
     return _objects(self, specs)
 
 
