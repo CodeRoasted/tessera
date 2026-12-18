@@ -1020,14 +1020,43 @@ def test_the_bell_runs_the_pull_requests_definition_so_it_holds_no_permission_an
         assert all("uses" not in step for step in job["steps"]), job
 
 
+DEFAULT_BRANCH_ONLY = "github.ref == format('refs/heads/{0}', github.event.repository.default_branch)"
+
+
+def publish_names_its_key_alone(text: str) -> None:
+    """kb-publish.yml, which signs the knowledge base's file on each push to main: it runs on that push and on a
+    dispatch alone, each job enters the environment `kb-publish`, which only the Default branch may enter, and runs on
+    the Default branch alone; the one secret it names is that environment's signing key, in the `env` of the step
+    `sign`, and no `run:` holds an expression. The engine the export started is stopped in the export step, so no
+    process of `tessr` runs while the key is on disk."""
+    import yaml
+    loaded = yaml.safe_load(text)
+    on = loaded[True]
+    assert set(on) <= {"push", "workflow_dispatch"} and on["push"] == {"branches": ["main"]}, on
+    assert text.count("secrets.") == 1, "kb-publish.yml names more than its signing key"
+    for name, job in loaded["jobs"].items():
+        assert job["environment"] == "kb-publish" and job["if"] == DEFAULT_BRANCH_ONLY, (name, job)
+        steps = {step.get("name"): step for step in job["steps"]}
+        assert steps["sign"]["env"] == {"KB_SIGNING_KEY": "${{ secrets.TESSERA_KB_SIGNING_KEY }}"}, steps["sign"]
+        assert steps["export"]["run"].rstrip().endswith("tessr system engine stop"), steps["export"]
+        named = [step.get("name") for step in job["steps"]]
+        assert named.index("export") < named.index("sign"), named
+        for step in job["steps"]:
+            assert "${{" not in step.get("run", ""), step
+
+
 @pytest.mark.reads_repository
 def test_only_the_default_branchs_definitions_name_a_secret_and_each_in_the_environment_validation():
     """A secret of the repository's scope reaches every workflow a pull request defines; the App's key is an
     environment secret, named only by the jobs of the two workflows that run the Default branch's definition. The
     one job that runs `tessr` on a pull request's tree before any approval, verdict.yml's `drafts`, enters no
-    environment and names no secret: a step that ran code there could read every secret its job was given."""
+    environment and names no secret: a step that ran code there could read every secret its job was given. The
+    knowledge base's signing key is the secret of the environment `kb-publish` (`publish_names_its_key_alone`)."""
     for path in sorted((REPO / ".github/workflows").glob("*.yml")):
         text = path.read_text("utf-8")
+        if path.stem == "kb-publish":
+            publish_names_its_key_alone(text)
+            continue
         if path.stem not in ("validator", "verdict"):
             assert "secrets." not in text, f"{path.name} names a secret"
             continue

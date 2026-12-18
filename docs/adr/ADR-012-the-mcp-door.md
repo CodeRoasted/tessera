@@ -134,6 +134,32 @@ must never change shared state, and must be closable at once without stopping th
       then stores the result instead of showing it inline.
     - **The default stays 48 000.** Lowered to 44 000, it would hold the guarantee up to about 10 parts, but it
       would cut every clone's answer about 8% sooner, and no folder of more than two parts has been measured.
+    - *Amended* (decided on 2026-12-18; not built): **the content is measured in one form, whatever the source.**
+      The stamp is not the only thing a source writes differently. Over a merged folder every Address of a part is
+      scoped, so the same content is longer: at `max_bytes` 4 096, a brief keeps 3 171 bytes alone and in its
+      clone, and 3 104 merged. And a foreign Citation's `cites` item holds its cited node's fields in a clone and `null` over an
+      import (ADR-30.2.6). Measured as served, each source cuts at another unit: 77 differences of AC-576's step 4
+      on Tessera's two repositories, every one the cut of a long `node.text`. So `max_bytes` bounds the content in
+      its measured form, which every source computes alike:
+      - **Each Address of a part is counted as its part's own Scope writes it**, `<scope>::<Address>`, the Scope its
+        repository declares and its file's `stamp.scope` holds, whether the source writes it bare or scoped, and
+        whatever name a trust file gives the part in a merge. A repository that declares no Scope counts its
+        Addresses bare, and only ever serves them alone, unscoped (ADR-38.2.2).
+      - **The cited node's `path`, `line`, `title`, `state` and `registry` in a foreign Citation's item are counted
+        `null`**, which is what an import holds. After the cut, a clone fills them, item by item in fill order,
+        while its answer stays at most 50 000 bytes. An item it cannot fill keeps them `null`, and its Truncation
+        record names them, set aside with them (AC-333).
+      - **What it costs.** A clone's content is cut sooner by `len(scope) + 2` bytes for each Address it keeps: 909
+        of 47 819 bytes on the brief of ADR-12 (101 Addresses, Scope `tessera`). An answer served as measured, over
+        a merged folder with no rename, is at most `max_bytes`, so the 50 000-byte guarantee holds as decided
+        above. A clone serves fewer bytes than it measures. A part renamed longer by its trust file serves
+        `len(new) - len(own)` bytes more for each Address than it measures.
+      - **Not chosen: cutting the bare form and scoping after the cut.** Equality holds as well, but the scoping
+        then adds bytes the stamp's share must absorb: 909 bytes on that same brief, beside two parts' 1 160 bytes
+        of `knowledge_base`, past 2 000. The longest answers, the ones the bound exists for, would break the
+        guarantee.
+      - **`max_bytes` of 50 000 or more** leaves the stamp no share: the answer passes 50 000 bytes by choice. `across`
+        is then cut by `max_results` alone, never emptied for want of bytes.
     - **What breaks if this is wrong.** Counted whole, as before, the stamp of an import, about 580 bytes for each
       part, moves every cut of a long answer: a brief of 47 784 bytes in its clone is cut over a folder of one part,
       its text at 17 960 of 18 475 bytes, and no equality can hold for the answers that are long enough to be cut.

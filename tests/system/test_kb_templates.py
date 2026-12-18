@@ -185,10 +185,25 @@ def test_ac584_publish_on_a_shallow_checkout_fails_e_check_shallow_and_uploads_n
     assert list(storage.iterdir()) == [], job.log()
 
 
+JOB_TOKEN_STEP = "fetch the ledgers"
+"""The one step given the job's token, as the basic credential `x-access-token:<token>` of that step's git fetch."""
+
+
 def test_ac584_no_step_of_either_template_holds_a_credential_a_url_or_a_listener():
+    """No step holds a credential, a URL or a listener. Two credentials are named, each where one step reads it: the
+    signing key, the secret of the environment only the default branch may enter, and the job's token, which the
+    checkout does not keep and the ledger fetch alone is given."""
     publish = workflow.load(PUBLISH)
+    job = publish["jobs"]["publish"]
+    assert job["environment"] == "kb-publish" and job["if"] == workflow.DEFAULT_BRANCH, job
+    checkout = next(step for step in job["steps"] if "actions/checkout@" in step.get("uses", ""))
+    assert checkout["with"]["persist-credentials"] is False, checkout
+    given = [step["name"] for step in job["steps"] if workflow.JOB_TOKEN.search(json.dumps(step))]
+    assert given == [JOB_TOKEN_STEP], given
     deploy = DEPLOY.read_text("utf-8")
-    texts = [json.dumps(step) for step in publish["jobs"]["publish"]["steps"]] + [deploy]
+    texts = [json.dumps(step) if step.get("name") != JOB_TOKEN_STEP else
+             workflow.JOB_TOKEN.sub("", json.dumps(step)).replace("x-access-token:", "", 1)
+             for step in job["steps"]] + [deploy]
     for text in texts:
         assert not re.search(r"https?://", text), text
         assert not re.search(r"(?i)token|password|listen|--port|\bnc\b|socat", text), text
