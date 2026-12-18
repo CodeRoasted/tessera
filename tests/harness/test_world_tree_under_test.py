@@ -26,7 +26,7 @@ from pathlib import Path
 
 import pytest
 
-from support.world import REPO, SRC, WINDOWS_ENVIRONMENT, package_copy, write_lf, write_sitecustomize
+from support.world import REPO, SRC, package_copy, windows_environment, write_lf, write_sitecustomize
 
 PROBE = '''\
 import subprocess
@@ -77,7 +77,7 @@ def inner_run(tmp_path: Path, where: str) -> subprocess.CompletedProcess:
     write_lf(run / "test_probe.py", PROBE)
     env = {"PATH": os.environ["PATH"], "PYTHONPATH": os.pathsep.join([str(shim), str(REPO / "tests")]),
            "LANG": "C.UTF-8", "PYTHONUTF8": "1", "HOME": str(tmp_path), "GIT_TERMINAL_PROMPT": "0",
-           **{name: os.environ[name] for name in WINDOWS_ENVIRONMENT if name in os.environ}}
+           **windows_environment()}
     return subprocess.run([sys.executable, "-m", "pytest", "-p", "conftest", "-p", "no:cacheprovider",
                            f"--basetemp={tmp_path / 'basetemp'}", "test_probe.py"],
                           cwd=run, env=env, capture_output=True, encoding="utf-8", timeout=300)

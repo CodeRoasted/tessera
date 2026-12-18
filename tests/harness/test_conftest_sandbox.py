@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from support.world import REPO, WINDOWS_ENVIRONMENT, write_lf
+from support.world import REPO, windows_environment, write_lf
 
 PROBES = '''\
 import os
@@ -104,7 +104,7 @@ def test_no_test_process_git_reads_the_launcher_s_configuration(tmp_path: Path, 
     (launcher / "home").mkdir(parents=True)
     env = {"PATH": os.environ["PATH"], "PYTHONPATH": str(REPO / "tests"), "LANG": "C.UTF-8", "PYTHONUTF8": "1",
            "HOME": str(launcher / "home"), "GIT_TERMINAL_PROMPT": "0",
-           **{name: os.environ[name] for name in WINDOWS_ENVIRONMENT if name in os.environ}}
+           **windows_environment()}
     for vector in vectors:
         env.update(hostile(launcher, vector))
     proc = subprocess.run([sys.executable, "-m", "pytest", "-p", "conftest", "-p", "no:cacheprovider", *workers,

@@ -715,6 +715,13 @@ WINDOWS_ENVIRONMENT = ("SYSTEMROOT", "WINDIR", "TEMP", "TMP", "USERPROFILE", "PA
 start (`OSError [WinError 10106]`, Windows 11, CPython 3.12.10, surveyed 2026-10-28); the others locate the
 temporary directory, the profile and the command interpreter."""
 
+
+def windows_environment() -> dict[str, str]:
+    """`WINDOWS_ENVIRONMENT`'s variables, as this process holds them: the base of every environment a test builds by
+    hand for a process it starts. On POSIX none is set, and it is empty. AC-189's harness rules refuse a hand-built
+    environment with no base."""
+    return {name: os.environ[name] for name in WINDOWS_ENVIRONMENT if name in os.environ}
+
 TEMPLATE_DONE = ".template-built"
 """The file a template's directory holds once its repository is whole, beside it: a name no repository a test builds
 takes (a repository named `built` once found this file in its place)."""
@@ -991,7 +998,7 @@ class World:
             ENGINE_STARTS_ENV: str(root / "engine-starts"), "TESSR_ENGINE_IDLE_SECONDS": "60",
             **({} if lazy_fetch_seconds is None else {LAZY_FETCH_ENV: str(float(lazy_fetch_seconds))}),
             "LANG": "C.UTF-8", "PYTHONUTF8": "1", CACHE_ENV: str(home / ".cache"),
-            **{name: os.environ[name] for name in WINDOWS_ENVIRONMENT if name in os.environ},
+            **windows_environment(),
         }
         self.clones: list[Path] = []
         # The door processes (`tessr system lsp`, `tessr system mcp`) this world's sessions started, each ended at

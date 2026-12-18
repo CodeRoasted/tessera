@@ -24,7 +24,7 @@ from pathlib import Path
 import pytest
 
 from support import stacks
-from support.world import COMMAND_SECONDS, REPO, WAIT_SECONDS, WINDOWS_ENVIRONMENT, within, write_lf
+from support.world import COMMAND_SECONDS, REPO, WAIT_SECONDS, windows_environment, within, write_lf
 
 DELIBERATE = '''\
 import os
@@ -98,7 +98,7 @@ def test_a_test_past_the_bound_writes_the_hung_frame_and_a_failure_carries_every
     with socket.create_server(("127.0.0.1", 0)) as listener, report.open("wb") as out:
         env = {"PATH": os.environ["PATH"], "PYTHONPATH": str(REPO / "tests"), "LANG": "C.UTF-8", "PYTHONUTF8": "1",
                "RELEASE_PORT": str(listener.getsockname()[1]),
-               **{name: os.environ[name] for name in WINDOWS_ENVIRONMENT if name in os.environ}}
+               **windows_environment()}
         proc = subprocess.Popen([sys.executable, *launch, "-p", "support.stacks", "-p", "no:cacheprovider",
                                  "-o", f"{stacks.BOUND_OPTION}=1", *workers, "test_deliberate.py"],
                                 cwd=tmp_path, env=env, stdout=out, stderr=subprocess.PIPE)
@@ -171,7 +171,7 @@ def test_a_test_s_own_mark_is_its_bound_in_place_of_the_option(tmp_path: Path):
     with socket.create_server(("127.0.0.1", 0)) as listener:
         env = {"PATH": os.environ["PATH"], "PYTHONPATH": str(REPO / "tests"), "LANG": "C.UTF-8", "PYTHONUTF8": "1",
                "RELEASE_PORT": str(listener.getsockname()[1]),
-               **{name: os.environ[name] for name in WINDOWS_ENVIRONMENT if name in os.environ}}
+               **windows_environment()}
         proc = subprocess.Popen([sys.executable, "-m", "pytest", "-p", "support.stacks", "-p", "no:cacheprovider",
                                  "-o", f"{stacks.BOUND_OPTION}=3600", "test_marked.py"],
                                 cwd=tmp_path, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -215,7 +215,7 @@ def test_a_run_whose_configuration_failed_before_the_hooks_ends_on_that_failure_
     write_lf(tmp_path / "test_nothing.py", "def test_nothing():\n    pass\n")
     env = {"PATH": os.environ["PATH"], "PYTHONPATH": os.pathsep.join([str(tmp_path), str(REPO / "tests")]),
            "LANG": "C.UTF-8", "PYTHONUTF8": "1",
-           **{name: os.environ[name] for name in WINDOWS_ENVIRONMENT if name in os.environ}}
+           **windows_environment()}
     ran = subprocess.run([sys.executable, "-m", "pytest", "-p", "support.stacks", "-p", "failing_configure",
                           "-p", "no:cacheprovider", "test_nothing.py"],
                          cwd=tmp_path, env=env, capture_output=True, encoding="utf-8", timeout=COMMAND_SECONDS)

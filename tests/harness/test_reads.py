@@ -19,7 +19,7 @@ import pytest
 
 from support import reads
 from support.landing import landing_suite
-from support.world import COMMAND_SECONDS, REPO, WINDOWS_ENVIRONMENT, write_lf
+from support.world import COMMAND_SECONDS, REPO, windows_environment, write_lf
 
 PLANTED = '''\
 import contextlib
@@ -109,7 +109,7 @@ def test_an_unmarked_test_that_reads_the_repository_fails_and_a_marked_one_passe
     write_lf(tmp_path / "test_planted.py", PLANTED)
     env = {"PATH": os.environ["PATH"], "PYTHONPATH": os.pathsep.join([str(REPO / "tests"), str(REPO / "src")]),
            "LANG": "C.UTF-8", "PYTHONUTF8": "1",
-           **{name: os.environ[name] for name in WINDOWS_ENVIRONMENT if name in os.environ}}
+           **windows_environment()}
     run = subprocess.run([sys.executable, "-m", "pytest", "-p", "support.reads", "-p", "no:cacheprovider", *workers, "test_planted.py"],
                          cwd=tmp_path, env=env, capture_output=True, encoding="utf-8", timeout=COMMAND_SECONDS)
     output = run.stdout + run.stderr

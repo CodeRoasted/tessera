@@ -27,7 +27,7 @@ from support import kbimport
 from support import workflow
 from support.builds import built_wheel
 from support.kbrepos import Sandbox, view_fixture
-from support.world import REPO, run_bounded, write_lf
+from support.world import REPO, run_bounded, windows_environment, write_lf
 
 pytestmark = [pytest.mark.reads_repository,
               pytest.mark.skipif(sys.platform != "linux", reason="the templates run on Linux: a hosted ubuntu runner "
@@ -246,7 +246,8 @@ def engine_log_step(tmp_path: Path, log: str | None) -> subprocess.CompletedProc
     if log is not None:
         write_lf(workspace / ".git/tessera/engine.log", log)
     return run_bounded(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step["run"]], cwd=workspace,
-                       env={"PATH": "/usr/bin:/bin", "RUNNER_TEMP": str(temp), "LANG": "C.UTF-8"},
+                       env={"PATH": "/usr/bin:/bin", "RUNNER_TEMP": str(temp), "LANG": "C.UTF-8",
+                            **windows_environment()},
                        capture_output=True, encoding="utf-8")
 
 
