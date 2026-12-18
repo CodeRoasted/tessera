@@ -199,7 +199,7 @@ def test_a_run_without_paid_or_dry_is_refused_before_it_reads_anything(tmp_path)
 
 @pytest.mark.reads_repository
 def test_prepare_refuses_a_directory_inside_a_git_work_tree(tmp_path):
-    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True, timeout=60)
     write_lf(tmp_path / "f", "x")
     with pytest.raises(kb_sessions.Stop) as stopped:
         kb_sessions.prepare(tmp_path / "f", tmp_path / "f", [tmp_path / "f"], tmp_path / "env")
@@ -213,9 +213,10 @@ def test_the_stub_refuses_a_session_that_is_not_fresh(tmp_path):
     work = tmp_path / "work"
     work.mkdir()
     done = subprocess.run([sys.executable, str(STUB), *kb_sessions.client_argv([], tmp_path / "mcp.json", None)],
-                          cwd=work, input="q", capture_output=True, encoding="utf-8", timeout=60,
+                          cwd=work, input=b"q", capture_output=True, timeout=60,
                           env={"PATH": "/usr/bin:/bin", "HOME": str(home), "CLAUDE_CONFIG_DIR": str(home / ".claude")})
-    assert done.returncode == 1 and f"HOME {home} is not empty" in done.stderr, done.stderr
+    stderr = done.stderr.decode("utf-8")
+    assert done.returncode == 1 and f"HOME {home} is not empty" in stderr, stderr
 
 
 # -- the dry run, over a merged folder ------------------------------------------------------------------------------
@@ -299,7 +300,7 @@ def test_the_dry_run_prints_the_session_count_first_runs_step_4_and_records_thre
     _, env, done = dry
     lines = done.stdout.splitlines()
     assert lines[0] == "sessions: 3 questions x 3 = 9 fresh sessions of the stub client, no model", done.stdout
-    assert "step 4: exit 0, 0 differences" in done.stdout, f"{done.stdout}\n{(env / 'step4.txt').read_text()}"
+    assert "step 4: exit 0, 0 differences" in done.stdout, f"{done.stdout}\n{(env / 'step4.txt').read_text('utf-8')}"
     for number in range(1, 4):
         for session in range(1, 4):
             directory = env / "sessions" / f"q{number}-s{session}"
