@@ -118,7 +118,8 @@ must never change shared state, and must be closable at once without stopping th
   order (neighbours before the node's text) while the encoding fits; a Truncation record states what
   was cut and the `next_offset`. An answer that cannot fit even emptied is refused `E-MCP-BOUND`. A
   table row's cells are never cut.
-  - *Amended* (decided on 2026-12-18; not built): **`max_bytes` bounds the content, and the stamp has the rest.**
+  - *Amended* (decided on 2026-12-18; built on 2026-12-18, but for a part merged cutting at its file's unit, AC-574):
+    **`max_bytes` bounds the content, and the stamp has the rest.**
     The bytes counted are the answer's content: the response less its stamp, `coordinate`, `fetched`,
     `knowledge_base`, `across` and `clone`. Those are the fields a clone and an import, or a part alone and the same
     part merged, write differently (AC-333, ADR-38.2.5, ADR-37.2.3). So every source cuts one answer at the same unit,
