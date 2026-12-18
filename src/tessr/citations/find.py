@@ -349,24 +349,27 @@ def _predicate(text: str, row: dict[str, Any], rows: list[dict[str, Any]], scope
     if not value:
         raise where()
     if operator == CITES or kind == SUPERSEDED_BY:
-        bare = _unscoped(name, value, scope)
+        bare = _unscoped(name, value, scope, row, rows, None if kind == SUPERSEDED_BY else rules.get(name))
         written, value = written[:len(written) - len(value)] + bare, bare
     return Predicate(written, name, kind, operator, _value(name, kind, operator, value, row, rows, rules.get(name)))
 
 
-def _unscoped(name: str, value: str, scope: str | None) -> str:
+def _unscoped(name: str, value: str, scope: str | None, row: dict[str, Any], rows: list[dict[str, Any]],
+              rule: dict[str, Any] | None) -> str:
     """An Address a predicate compares with, as its Registry's repository reads it (ADR-30.2.6): written after
-    `scope`, what follows `::`; written after another scope, refused `E-FIND-VALUE`, its `next:` naming it bare, since
-    a declared field cites the registries of its own repository (ADR-21); else as written."""
+    `scope`, what follows `::`; written after another scope, refused `E-FIND-VALUE`, its `next:` naming the registries
+    the field cites (`_cited`) and never the value bare, another repository's number read in this one's registries,
+    since a declared field cites the registries of its own repository (ADR-21); else as written."""
     written_scope, separator, rest = value.partition("::")
     if not separator or SCOPE_NAME.match(written_scope) is None:
         return value
     if written_scope == scope:
         return rest
-    own = f", or written after {scope}::" if scope is not None else ""
+    cited = _cited(row, rows, rule)
+    own = f" or after {scope}::" if scope is not None else ""
     raise _refused("E-FIND-VALUE", f"{name} takes no value {value}: a field cites the registries of its own "
-                   "repository, never another's", f"an address written bare{own}", sent(value),
-                   f"write the value bare: {rest}")
+                   "repository, never another's", f"{cited}, written bare{own}", sent(value),
+                   f"write the value as {cited}")
 
 
 def _kind_text(kind: str, cites: bool) -> str:
@@ -375,6 +378,16 @@ def _kind_text(kind: str, cites: bool) -> str:
     if kind == SUPERSEDED_BY:
         return "the successor"
     return f"a field of kind {kind}" + (" that cites" if cites and kind == TEXT else "")
+
+
+def _cited(row: dict[str, Any], rows: list[dict[str, Any]], rule: dict[str, Any] | None) -> str:
+    """What a value citing an Address is written as: for `superseded-by` (no `rule`), an Entry of the Registry of
+    `row`; else an Address of a Registry the field's `cites` lists, every Registry when it lists none."""
+    if rule is None:
+        return f"the address of an entry of {row['registry']}, {row['prefix']}-<n>"
+    listed = tuple(rule["cites"]) or tuple(other["registry"] for other in rows)
+    prefixes = ", ".join(f"{other['prefix']}-<n>" for other in rows if other["registry"] in listed)
+    return f"an address of {', '.join(listed)}: {prefixes}"
 
 
 def _value(name: str, kind: str, operator: str, value: str, row: dict[str, Any], rows: list[dict[str, Any]],
@@ -402,12 +415,11 @@ def _value(name: str, kind: str, operator: str, value: str, row: dict[str, Any],
     owner = next((other for other in rows if parsed is not None and other["prefix"] == parsed.prefix), None)
     if kind == SUPERSEDED_BY:
         if owner is None or owner["registry"] != row["registry"] or parsed.segments:
-            raise refusal(f"the address of an entry of {row['registry']}, {row['prefix']}-<n>")
+            raise refusal(_cited(row, rows, None))
         return value
     listed = tuple(rule["cites"]) or tuple(other["registry"] for other in rows)
     if owner is None or owner["registry"] not in listed:
-        prefixes = ", ".join(f"{other['prefix']}-<n>" for other in rows if other["registry"] in listed)
-        raise refusal(f"an address of {', '.join(listed)}: {prefixes}")
+        raise refusal(_cited(row, rows, rule))
     return value
 
 

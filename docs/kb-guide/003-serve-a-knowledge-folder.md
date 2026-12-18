@@ -54,8 +54,8 @@ a tool returned, never an Address as a text writes it.
 
 An argument names its part by Scope: `docs::ADR-12`, `docs::Ledger`, and for `list` and `find` `docs::adr`. An
 Address in a `find` `--where` value is read in the part of the registry asked, written bare or with that part's Scope;
-written with another Scope it is refused `E-FIND-VALUE`, its `next:` naming the value bare, since a field cites the
-registries of its own repository. A bare
+written with another Scope it is refused `E-FIND-VALUE`, as it is in a clone, since a field cites the registries of
+its own repository; its `next:` names the registries the field cites, never the value bare. A bare
 argument is resolved in the one part that declares it: the part that declares the Address's prefix or the registry
 key, or holds the name. Declared by several, it is refused `E-KB-AMBIGUOUS`, which names a scoped candidate for each,
 in the order of their Scopes:

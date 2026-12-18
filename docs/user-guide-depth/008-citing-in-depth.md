@@ -823,7 +823,8 @@ Your own Scope written before an Address or a name reads your own node: in a rep
 `brief`, `resolve`, `cites` and `citers` of `tessr::DEC-1` answer as for `DEC-1`, the Address given bare, and a brief
 keeps the argument as written in `resolved.argument`. So does a `--where` value of `tessr find`, `Informs cites
 tessr::DEC-1` reading as `Informs cites DEC-1`; a value written with another Scope is refused `E-FIND-VALUE`, since a
-field cites your own registries, and its `next:` names the value bare. In the Prompt hint, a span `tessr::dec-01` is
+field cites your own registries, and its `next:` names the registries the field cites: the value bare would be
+another repository's number read in yours. In the Prompt hint, a span `tessr::dec-01` is
 read as the span `dec-01` alone, case folded and padding read as for any span, each item naming the span as written.
 
 The language server colours a foreign token as one. It opens the node only where your git configuration names a

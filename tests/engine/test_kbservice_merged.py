@@ -592,7 +592,8 @@ def test_ac574_in_the_clone_an_argument_written_with_its_own_scope_is_its_own_ad
 
 def test_ac574_over_the_folder_a_where_value_and_a_hint_span_are_read_in_their_part(fx, tmp_path):
     """Over the merged folder: `find <scope>::tasks` with a `where` value citing `<scope>::ADR-1` answers as with
-    `ADR-1`, one citing `lib`'s `DEC-1` scoped is refused `E-FIND-VALUE`, its `next:` naming the value bare; the hint
+    `ADR-1`, one citing `lib`'s `DEC-1` scoped is refused `E-FIND-VALUE`, as in the clone of `app`, where so is a
+    `superseded-by` value, its `next:` naming the registries the field cites and never `DEC-1` bare; the hint
     of `dec-01` scoped by `lib` gives the near item `DEC-1` scoped by `lib`, as `lib`'s file served alone gives `DEC-1`
     for `dec-01`; over the
     folder of `app` alone, a span written with its scope is read as the span alone."""
@@ -602,7 +603,14 @@ def test_ac574_over_the_folder_a_where_value_and_a_hint_span_are_read_in_their_p
     assert [hit["address"] for hit in scoped["hits"]] == [f"{SCOPE}::JOB-1"], scoped
     assert scoped == merged.find({"registry": registry, "where": ["Carries cites ADR-1"]})
     other = refusal(lambda: merged.find({"registry": registry, "where": [f"Carries cites {LIB}::DEC-1"]}))
-    assert (other["code"], other["next"]) == ("E-FIND-VALUE", "write the value bare: DEC-1"), other
+    cited = "write the value as an address of adr: ADR-<n>"
+    assert (other["code"], other["next"]) == ("E-FIND-VALUE", cited), other
+    successor = "write the value as the address of an entry of tasks, JOB-<n>"
+    _, answers = kbimport.session(fx.box, fx.app, [("find", {"registry": "tasks", "where": [where]}) for where in (
+        f"Carries cites {LIB}::DEC-1", f"superseded-by = {LIB}::DEC-1")])
+    assert [answer.refused for answer in answers] == [True, True], [answer.value for answer in answers]
+    for answer, expected in zip(answers, (cited, successor)):
+        assert "E-FIND-VALUE" in answer.value and f"next: {expected}\n" in f"{answer.value}\n", answer.value
     alone = Served(fx, tmp_path / "alone", ("lib",)).hint("see dec-01")
     assert [(item["class"], item["address"]) for item in alone["items"]] == [("near", "DEC-1")], alone
     hinted = merged.hint(f"see {LIB}::dec-01")
