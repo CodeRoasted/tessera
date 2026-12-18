@@ -829,21 +829,33 @@ def test_ac574_the_bound_counts_the_content_so_a_clone_and_its_file_cut_at_the_s
         fx, tmp_path):
     """AC-574's clause of 2026-12-18 (ADR-12.2): at 4 096 bytes, the brief of `lib`'s `DEC-1` is cut in `lib.kb.zip`
     served alone, and a clone of `lib` cuts it at the same unit, with an equal Truncation record; in both and in the
-    merged folder the answer less its stamp is at most 4 096 bytes, `across` whole beside it. Counted whole, the file's `knowledge_base`,
+    merged folder the answer less its stamp is at most 4 096 bytes, `across` whole beside it; a `find` cut by its outer
+    bound keeps as many hits in each. Counted whole, the file's `knowledge_base`,
     about 580 bytes against the clone's 100 of stamp, would cut the file's answer some lines earlier."""
     bounded = fx.trust("[mcp]\nmax_bytes = 4096\n")
     merged = fx.folder(tmp_path / "merged" / "kb", ("app", "lib"), bounded)
     alone = fx.folder(tmp_path / "alone" / "kb", ("lib",), bounded)
     clone = lib_clone_bounded(fx, f"lib-bounded-{tmp_path.name}",
                               '\n[mcp]\nclients = ["claude-code"]\nmax_bytes = 4096\n')
+    found = {"regex": "."}
     try:
-        both, = kbimport.session(fx.box, merged.parent, [("brief", {"address": f"{LIB}::DEC-1"})], "--kb",
-                                 str(merged))[1]
-        single, = kbimport.session(fx.box, alone.parent, [("brief", {"address": "DEC-1"})], "--kb", str(alone))[1]
+        both, found_both = kbimport.session(fx.box, merged.parent, [
+            ("brief", {"address": f"{LIB}::DEC-1"}), ("find", {"registry": f"{LIB}::dec", **found})], "--kb",
+            str(merged))[1]
+        single, found_single = kbimport.session(fx.box, alone.parent, [
+            ("brief", {"address": "DEC-1"}), ("find", {"registry": "dec", **found})], "--kb", str(alone))[1]
     finally:
         kbimport.stop(fx.box, merged)
         kbimport.stop(fx.box, alone)
-    own, = kbimport.session(fx.box, clone, [("brief", {"address": "DEC-1"})])[1]
+    own, found_own = kbimport.session(fx.box, clone, [("brief", {"address": "DEC-1"}),
+                                                      ("find", {"registry": "dec", **found})])[1]
+    finds = {"merged": found_both, "alone": found_single, "clone": found_own}
+    assert not any(answer.refused for answer in finds.values()), {key: answer.value for key, answer in finds.items()}
+    hits = {key: len(answer.value["hits"]) for key, answer in finds.items()}
+    assert hits["alone"] == hits["clone"] == hits["merged"] and finds["alone"].value["bounds"]["truncated"], (
+        hits, finds["alone"].value["bounds"])
+    assert all(counted(answer.value) <= 4096 for answer in finds.values()), {
+        key: counted(answer.value) for key, answer in finds.items()}
     assert not (both.refused or single.refused or own.refused), (both.value, single.value, own.value)
     cut = single.value["bounds"]["truncated"]
     assert [record["field"] for record in cut] == ["node.text"] and 0 < cut[0]["returned_bytes"] < \

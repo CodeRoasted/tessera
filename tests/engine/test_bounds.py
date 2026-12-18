@@ -631,7 +631,8 @@ def test_ac574_with_the_default_bound_across_is_cut_by_bytes_to_the_stamps_share
 
 def test_ac574_across_is_cut_by_count_too_and_read_from_list_in_the_stamps_share():
     """`across.citers` is cut by `max_results` as the content's lists are; read through `list` from an offset, it is
-    the answer's one list, cut in the stamp's share, and the content's own lists are left whole."""
+    the answer's one list, cut in the stamp's share, and the content's own lists are left whole; with `list` naming one
+    of the content's lists, the offset is that list's, and `across` is read from its start."""
     answer = bounded(stamped(a_brief(), "merged", citers=5), 48000, max_results=2)
     assert answer["across"]["truncated"] == [{"field": "across.citers", "total": 5, "offset": 0, "returned": 2,
                                               "next_offset": 2}], answer["across"]
@@ -641,8 +642,10 @@ def test_ac574_across_is_cut_by_count_too_and_read_from_list_in_the_stamps_share
     assert paged["bounds"]["truncated"] == [] and paged["node"]["text"] == LONG, paged["bounds"]
     assert paged["across"]["truncated"][0]["next_offset"] == 10 + len(citers), paged["across"]
     assert stamp_of(paged) <= CEILING - 48000, stamp_of(paged)
-    listed = bounded(stamped(a_brief(), "merged", citers=400), 48000, listed="cites")
-    assert stamp_of(listed) <= CEILING - 48000 and listed["across"]["truncated"][0]["offset"] == 0, listed["across"]
+    listed = bounded(stamped(a_brief(), "merged", citers=400), 48000, listed="cites", offset=1)
+    assert listed["cites"] == a_brief()["cites"][1:], listed["cites"]
+    assert stamp_of(listed) <= CEILING - 48000 and listed["across"]["citers"][0] == foreign_citer(0) and \
+        listed["across"]["truncated"][0]["offset"] == 0, listed["across"]
 
 
 def test_ac574_a_stamp_past_its_share_is_never_cut_but_in_across_and_is_never_refused():
@@ -678,3 +681,44 @@ def test_e_mcp_bound_names_the_size_less_the_stamp():
         bounded(payload, 4096)
     emptied = {**row, "bounds": {"max_results": 100, "max_bytes": 4096, "truncated": []}}
     assert raised.value.to_json()["found"] == f"{counted(emptied)} bytes", raised.value.to_json()
+
+
+def test_an_answer_whose_emptied_content_is_exactly_max_bytes_is_served():
+    """The bound is inclusive: emptied content of exactly `max_bytes` bytes is served, one byte more is refused."""
+    from tessr.foundation.errors import TesseraError
+
+    row = {**a_brief(text="| Wide | cell |\n", cites=0), "cited_by": [{"registry": "dec", "citers": []}]}
+    row["node"] = {**row["node"], "table_header": {"lines": [1, 2], "text": "| Term | Meaning |\n|---|---|\n"}}
+    emptied = {**row, "bounds": {"max_results": 100, "max_bytes": 4096, "truncated": []}}
+    row["node"]["title"] += "x" * (4096 - counted(emptied))
+    served = bounded(stamped(row, "import"), 4096)
+    assert counted(served) == 4096 and served["bounds"]["truncated"] == [], counted(served)
+    row["node"]["title"] += "x"
+    with pytest.raises(TesseraError) as raised:
+        bounded(stamped(row, "import"), 4096)
+    assert raised.value.to_json()["found"] == "4097 bytes", raised.value.to_json()
+
+
+def test_finds_outer_bound_counts_the_answer_less_its_stamp(monkeypatch):
+    """`find` bounds its own answer by the door's `max_bytes` as the engine bounds the rest (ADR-12.2): its last hits
+    are left out until the answer less its stamp fits, so a `knowledge_base` of 2 000 bytes leaves out no hit a clone
+    keeps."""
+    from tessr.citations import find as finder
+    from tessr.engine import service
+
+    hits = [{"address": f"DEC-{number}", "text": "x" * 480} for number in range(12)]
+    monkeypatch.setattr(finder, "parsed", lambda *_: finder.Query(row={"registry": "dec"}))
+    monkeypatch.setattr(finder, "find", lambda query, source: {
+        "hits": hits[:query.max_results], "bounds": {"max_results": query.max_results, "max_bytes": 12000,
+                                                     "truncated": []}})
+    rows = [{"registry": "dec"}]
+
+    def found(stamp: dict) -> dict:
+        return service.find_answer({"bounds": {"max_results": 100, "max_bytes": 4096}}, [], "", None,
+                                   lambda: rows, lambda: stamp, None)
+
+    clone = found({"coordinate": "e" * 40, "fetched": None})
+    imported = found({"coordinate": "e" * 40, "knowledge_base": {"padding": "x" * 2000}})
+    assert 0 < len(clone["hits"]) < 12 and counted(clone) <= 4096, (len(clone["hits"]), counted(clone))
+    assert imported["hits"] == clone["hits"] and imported["bounds"] == clone["bounds"], \
+        (len(imported["hits"]), len(clone["hits"]))
