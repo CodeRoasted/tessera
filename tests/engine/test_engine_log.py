@@ -4,14 +4,18 @@ another log. The engine runs as its client starts it, its output appended to `$G
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
 from support.builds import engine_stopped
 from support.serving import local_clone
+from support.world import WAIT_SECONDS, path_first, write_sitecustomize
+from tessr.doors.client import Client
 
 STAMPED = re.compile(r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z) (.*)")
 """A line of the engine log: its UTC time to the millisecond, one space, what the engine wrote."""
@@ -75,3 +79,48 @@ def test_each_line_of_a_traceback_in_the_engine_log_starts_with_its_utc_time(wor
         any(line.startswith("tessr.foundation.errors.TesseraError: ") for line in written), (
         f"the log holds no whole traceback of the start's failure: {written}")
     assert len(written) > 2, f"the traceback is one line: {written}"
+
+
+OVERLAP_ENV = "TESSR_TEST_OVERLAPPING_STARTS"
+OVERLAPPING_STARTS = """
+import os, sys, time
+_marks = os.environ.get("TESSR_TEST_OVERLAPPING_STARTS")
+if _marks and "tessr.engine.engine" in sys.orig_argv:
+    os.close(os.open(os.path.join(_marks, f"{os.getpid()}.started"), os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+    _bound = time.monotonic() + 60
+    while sum(name.endswith(".started") for name in os.listdir(_marks)) < 2 and time.monotonic() < _bound:
+        time.sleep(0.01)
+    sys.stderr.write(f"start {os.getpid()} reports\\n")
+    sys.stderr.flush()
+    os.close(os.open(os.path.join(_marks, f"{os.getpid()}.reported"), os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+    os._exit(1)
+"""
+"""A `sitecustomize` under which an engine, before its module is imported, records its start in `OVERLAP_ENV`'s
+directory, holds its one line of report until two starts are recorded, writes it to its standard error, the engine log
+its client opened for it, records that it wrote, and exits. Every other process starts as it would."""
+
+
+def test_each_start_reaches_the_engine_log_when_two_starts_overlap(world, monkeypatch):
+    """Two engines the client starts one after the other (`Client._start`), the first silent until the second is
+    started, so the log is opened for both before either writes, as a start that takes longer than the client's wait
+    before the next makes it: each one's report is in the log. Hosted windows-2025 run 50361453360 (part 6,
+    2026-12-18): AC-183's log held 6 start failures of 7, whole, the seventh lost where another landed."""
+    repo = local_clone(world)
+    shim = world.root / "overlapping-starts"
+    write_sitecustomize(shim, OVERLAPPING_STARTS)
+    marks = world.root / "starts"
+    marks.mkdir()
+    monkeypatch.setenv("PYTHONPATH", path_first(shim, os.environ["PYTHONPATH"]))
+    monkeypatch.setenv(OVERLAP_ENV, str(marks))
+    client = Client(repo)
+    client._start()
+    client._start()
+    deadline = time.monotonic() + WAIT_SECONDS
+    while len(list(marks.glob("*.reported"))) < 2:
+        assert time.monotonic() < deadline, f"the two engines had not both reported within {WAIT_SECONDS:g} s: " \
+                                            f"{sorted(path.name for path in marks.iterdir())}"
+        time.sleep(0.01)
+    started = sorted(path.stem for path in marks.glob("*.started"))
+    log = (repo / ".git/tessera/engine.log").read_text("utf-8", "replace")
+    lost = [pid for pid in started if f"start {pid} reports\n" not in log]
+    assert len(started) == 2 and lost == [], f"starts {started}, the reports of {lost} not in the engine log:\n{log}"
