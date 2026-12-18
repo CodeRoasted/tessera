@@ -37,6 +37,8 @@ TOOL_ENDPOINTS = {"hint": "/v1/hint", "resolve": "/v1/resolve", "cites": "/v1/ci
                   "check": "/v1/check", "list": "/v1/list", "kinds": "/v1/kinds"}
 TOOL_METHODS = {"kinds": "GET"}
 SIZES = (4096, 65536, 1048576)
+STAMP = ("coordinate", "fetched", "knowledge_base", "across", "clone")
+"""The fields of an answer `max_bytes` does not count (ADR-12.2)."""
 LARGE = {"max_results": 1000, "max_bytes": 1048576}
 SUPPORTED = ["2026-07-28", "2025-11-25", "2025-06-18"]
 SERVER_KEY = "io.modelcontextprotocol/serverInfo"
@@ -939,9 +941,9 @@ FIXTURES = {
 
 @pytest.mark.parametrize("fixture", sorted(FIXTURES))
 def test_ac96_every_tool_answers_within_the_bound(world, fixture):
-    """For every tool, on every fixture of AC-96, at each of the three byte bounds: the text item is at most
-    `max_bytes` bytes and names that bound, or the call is refused `E-MCP-BOUND`. That the item is the engine's own
-    bytes is AC-94's (`test_ac94_the_engines_answer_verbatim`)."""
+    """For every tool, on every fixture of AC-96, at each of the three byte bounds: the text item less its stamp is at
+    most `max_bytes` bytes (ADR-12.2) and names that bound, or the call is refused `E-MCP-BOUND`. That the item is the
+    engine's own bytes is AC-94's (`test_ac94_the_engines_answer_verbatim`)."""
     build, addresses, terms = FIXTURES[fixture]
     repo = build(world)
     calls = [(name, {"address": address}) for address in addresses for name in ("resolve", "cites", "citers")]
@@ -956,8 +958,11 @@ def test_ac96_every_tool_answers_within_the_bound(world, fixture):
             if result.get("isError"):
                 assert "error[E-MCP-BOUND]" in item, f"{fixture} {name} {arguments} at {max_bytes}: {item}"
                 continue
-            size = len(item.encode("utf-8"))
-            assert size <= max_bytes, f"{fixture} {name} {arguments}: {size} bytes over the bound {max_bytes}"
+            answer = json.loads(item)
+            size = len(json.dumps({key: value for key, value in answer.items() if key not in STAMP}, sort_keys=True,
+                                  separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+            assert size <= max_bytes, \
+                f"{fixture} {name} {arguments}: {size} bytes less the stamp, over the bound {max_bytes}"
             assert json.loads(item)["bounds"]["max_bytes"] == max_bytes
         assert session.close() == 0
 

@@ -31,7 +31,7 @@ import pytest
 from support import kbimport
 from support.kbmerge import MergeFixture, merge_fixture
 from support.kb import manifest_with, raw_zip, unzipped
-from support.kbrepos import LIB
+from support.kbrepos import CONFIG, LIB
 from support.world import write_lf
 from tessr.engine.kbservice import KnowledgeService
 from tessr.foundation.errors import TesseraError, operand
@@ -794,6 +794,83 @@ def test_ac574_a_bound_of_one_cuts_each_across_list_on_its_own_with_its_own_reco
     assert both.value["bounds"] == single.value["bounds"], (both.value["bounds"], single.value["bounds"])
     assert without(both.value, (*LOCAL, "bounds")) == scoped_as(without(single.value, (*LOCAL, "bounds")), LIB,
                                                                 {"DEC"})
+
+
+STAMP = ("coordinate", "fetched", "knowledge_base", "across", "clone")
+"""The fields of an answer `max_bytes` does not count (ADR-12.2)."""
+CEILING = 50_000
+"""The most bytes an answer over a folder of two parts holds at the default `max_bytes` (AC-574)."""
+
+
+def counted(answer: dict[str, Any]) -> int:
+    """The bytes `max_bytes` counts: the answer's canonical JSON less its stamp."""
+    return len(canonical_bytes({key: value for key, value in answer.items() if key not in STAMP}))
+
+
+def canonical_bytes(value: Any) -> bytes:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
+def lib_clone_bounded(fx: MergeFixture, name: str, mcp: str) -> Path:
+    """A clone of `lib` at the tip `lib.kb.zip` was exported at, its ledgers fetched, with `mcp` committed as its
+    `[mcp]` table on a remote of its own; the clone."""
+    remote = fx.box.root / f"{name}.git"
+    fx.box.git(fx.box.root, "clone", "-q", "--mirror", str(fx.lib_at_export), str(remote))
+    clone = fx.box.clone(remote, name)
+    assert fx.box.git(clone, "rev-parse", "HEAD") == fx.commits["lib"], "lib's mirror is not at its export's tip"
+    fx.box.write(clone / CONFIG, (clone / CONFIG).read_text("utf-8") + mcp)
+    fx.box.commit_all(clone, "lib bounds its answers")
+    fx.box.push(clone)
+    fx.box.tessr(clone, "system", "fetch")
+    return clone
+
+
+def test_ac574_the_bound_counts_the_content_so_a_clone_and_its_file_cut_at_the_same_unit_and_each_source_fits(
+        fx, tmp_path):
+    """AC-574's clause of 2026-12-18 (ADR-12.2): at 4 096 bytes, the brief of `lib`'s `DEC-1` is cut in `lib.kb.zip`
+    served alone, and a clone of `lib` cuts it at the same unit, with an equal Truncation record; in both and in the
+    merged folder the answer less its stamp is at most 4 096 bytes, `across` whole beside it. Counted whole, the file's `knowledge_base`,
+    about 580 bytes against the clone's 100 of stamp, would cut the file's answer some lines earlier."""
+    bounded = fx.trust("[mcp]\nmax_bytes = 4096\n")
+    merged = fx.folder(tmp_path / "merged" / "kb", ("app", "lib"), bounded)
+    alone = fx.folder(tmp_path / "alone" / "kb", ("lib",), bounded)
+    clone = lib_clone_bounded(fx, f"lib-bounded-{tmp_path.name}",
+                              '\n[mcp]\nclients = ["claude-code"]\nmax_bytes = 4096\n')
+    try:
+        both, = kbimport.session(fx.box, merged.parent, [("brief", {"address": f"{LIB}::DEC-1"})], "--kb",
+                                 str(merged))[1]
+        single, = kbimport.session(fx.box, alone.parent, [("brief", {"address": "DEC-1"})], "--kb", str(alone))[1]
+    finally:
+        kbimport.stop(fx.box, merged)
+        kbimport.stop(fx.box, alone)
+    own, = kbimport.session(fx.box, clone, [("brief", {"address": "DEC-1"})])[1]
+    assert not (both.refused or single.refused or own.refused), (both.value, single.value, own.value)
+    cut = single.value["bounds"]["truncated"]
+    assert [record["field"] for record in cut] == ["node.text"] and 0 < cut[0]["returned_bytes"] < \
+        cut[0]["total_bytes"], cut
+    sizes = {source: counted(answer.value) for source, answer in (("merged", both), ("alone", single), ("clone", own))}
+    assert all(size <= 4096 for size in sizes.values()), sizes
+    assert single.value["bounds"] == own.value["bounds"], (single.value["bounds"], own.value["bounds"])
+    assert single.value["node"]["text"] == own.value["node"]["text"]
+    assert both.value["across"]["truncated"] == [] and len(both.value["across"]["citers"]) == 2, both.value["across"]
+
+
+def test_ac574_with_the_default_bound_every_answer_over_two_parts_is_at_most_50_000_bytes(fx, tmp_path):
+    """AC-574's clause of 2026-12-18: at the default `max_bytes`, every tool over the merged folder answers at most
+    50 000 bytes, stamp included; `across` cut by bytes is proved on the bound itself (tests/engine/test_bounds.py)."""
+    merged = fx.folder(tmp_path / "merged" / "kb", ("app", "lib"))
+    calls = [("kinds", {}), ("hint", {"text": "see DEC-1, ADR-1 and the Ledger"}),
+             ("list", {"registry": f"{LIB}::dec"}), ("find", {"registry": f"{LIB}::dec", "regex": "."})]
+    for address in (f"{LIB}::DEC-1", f"{LIB}::DEC-2", f"{SCOPE}::ADR-1", f"{SCOPE}::ADR-2"):
+        calls += [(tool, {"address": address}) for tool in ("resolve", "cites", "citers", "brief")]
+    try:
+        answers = kbimport.session(fx.box, merged.parent, calls, "--kb", str(merged))[1]
+    finally:
+        kbimport.stop(fx.box, merged)
+    sizes = {f"{tool} {arguments}": len(canonical_bytes(answer.value)) for (tool, arguments), answer
+             in zip(calls, answers)}
+    assert not any(answer.refused for answer in answers), [answer.value for answer in answers if answer.refused]
+    assert all(size <= CEILING for size in sizes.values()), sizes
 
 
 def _bytes_under(root: Path, outside: Path) -> dict[str, bytes | None]:

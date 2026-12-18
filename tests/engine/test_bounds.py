@@ -3,8 +3,9 @@
 `tests/doors/test_mcp.py`.
 
 Every bounded response is compared byte for byte with an oracle written here, independently of the engine: it
-rebuilds the whole response for each candidate prefix and measures it, where the engine computes the size from
-per-unit lengths."""
+rebuilds the whole response for each candidate prefix and measures it less its stamp, where the engine computes the
+size from per-unit lengths. `max_bytes` counts the response less its stamp (ADR-12.2): a clone's stamp is its
+`coordinate` and `fetched`, and `clone` at a folder above it."""
 
 from __future__ import annotations
 
@@ -26,12 +27,19 @@ FILL = {
     "/v1/brief": ("cites", "cited_by", "coverage.equal_titles", "node.text", "coverage.case_variants"),
 }
 SIZES = (4096, 65536, 1048576)
+STAMP = ("coordinate", "fetched", "knowledge_base", "across", "clone")
+"""The fields `max_bytes` does not count (ADR-12.2), written here apart from the engine's list."""
 CITERS = 250
 VARIANTS = 1200
 
 
 def canonical(value) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
+def counted(value: dict) -> int:
+    """The bytes `max_bytes` counts: the canonical JSON of the response less its stamp."""
+    return len(canonical({key: item for key, item in value.items() if key not in STAMP}))
 
 
 def post(world, repo, path: str, body: dict) -> tuple[int, bytes]:
@@ -134,28 +142,29 @@ def _assembler(path: str, unbounded: dict, max_results: int, max_bytes: int, off
 def emptied_size(path: str, unbounded: dict, max_results: int, max_bytes: int, offset: int = 0) -> int:
     """The byte size of the response with every bounded field emptied: the size `E-MCP-BOUND` names."""
     names, _, assemble = _assembler(path, unbounded, max_results, max_bytes, offset)
-    return len(canonical(assemble({name: 0 for name in names})))
+    return counted(assemble({name: 0 for name in names}))
 
 
 def reference(path: str, unbounded: dict, max_results: int, max_bytes: int, offset: int = 0) -> dict | None:
     """The bound read literally: the count cut, then units added in fill order until the first one whose
-    response, rebuilt whole with its truncation record, exceeds the bound. None means `E-MCP-BOUND`."""
+    response, rebuilt whole with its truncation record and measured less its stamp, exceeds the bound. None means
+    `E-MCP-BOUND`."""
     names, cut, assemble = _assembler(path, unbounded, max_results, max_bytes, offset)
     kept = {name: 0 for name in names}
-    if len(canonical(assemble(kept))) > max_bytes:
+    if counted(assemble(kept)) > max_bytes:
         return None
     for name in names:
         for _ in cut[name][0]:
             kept[name] += 1
-            if len(canonical(assemble(kept))) > max_bytes:
+            if counted(assemble(kept)) > max_bytes:
                 kept[name] -= 1
                 return assemble(kept)
     return assemble(kept)
 
 
 def assert_bounded(world, repo, path: str, request: dict, max_results: int, max_bytes: int, offset: int = 0):
-    """The bounded answer equals the oracle's bytes and is at most `max_bytes`; returns it parsed (None when the
-    engine refuses `E-MCP-BOUND`, which the oracle must also predict)."""
+    """The bounded answer equals the oracle's bytes and, less its stamp, is at most `max_bytes`; returns it parsed (None
+    when the engine refuses `E-MCP-BOUND`, which the oracle must also predict)."""
     unbounded = answer(world, repo, path, request)
     body = {**request, "bounds": bounds(max_results, max_bytes), **({"offset": offset} if offset else {})}
     expected = reference(path, unbounded, max_results, max_bytes, offset)
@@ -166,7 +175,8 @@ def assert_bounded(world, repo, path: str, request: dict, max_results: int, max_
             f"{path} at {max_bytes} bytes: the oracle predicts E-MCP-BOUND, the engine answered {status} {data[:300]!r}"
         return None
     assert status == 200, f"{path} at {max_bytes} bytes: status {status}, {data[:500]!r}"
-    assert len(data) <= max_bytes, f"{path}: {len(data)} bytes over the bound {max_bytes}"
+    assert counted(json.loads(data)) <= max_bytes, \
+        f"{path}: {counted(json.loads(data))} bytes less the stamp, over the bound {max_bytes}"
     if data != canonical(expected):
         found = json.loads(data)
         raise AssertionError(f"{path} at R={max_results}, B={max_bytes}, offset={offset}: the engine's response "
@@ -322,7 +332,7 @@ def test_ac96_long_node_text(world):
     longer = copy.deepcopy(found)
     longer["node"]["text"] = kept + nxt
     longer["bounds"]["truncated"][0]["returned_bytes"] += len(nxt.encode("utf-8"))
-    assert len(canonical(longer)) > 65536, "adding the next line must exceed the bound"
+    assert counted(longer) > 65536, "adding the next line must exceed the bound"
 
 
 def test_ac96_case_variants_cut_and_recorded(world):
@@ -348,8 +358,8 @@ def test_ac96_case_variants_cut_and_recorded(world):
     longer = copy.deepcopy(found)
     longer["coverage"]["case_variants"] = variants[:len(kept) + 1]
     longer["bounds"]["truncated"][0].update(returned=len(kept) + 1, next_offset=len(kept) + 1)
-    assert len(canonical(longer)) > 16384, \
-        f"adding variant {len(kept) + 1} gives {len(canonical(longer))} bytes, which fits in 16 384: the fill stopped early"
+    assert counted(longer) > 16384, \
+        f"adding variant {len(kept) + 1} gives {counted(longer)} bytes less the stamp, which fits in 16 384: the fill stopped early"
     for max_bytes in SIZES:
         assert_bounded(world, repo, "/v1/brief", request, 100, max_bytes)
 
@@ -371,7 +381,7 @@ def test_ac96_nothing_is_skipped_to_fit_a_later_unit(world):
     assert found["node"]["text"] == "", "every field after the stopped one holds no unit"
     fields = [record["field"] for record in found["bounds"]["truncated"]]
     assert fields == ["cites", "cited_by", "node.text"], fields
-    assert len(canonical(full)) > 4096
+    assert counted(full) > 4096
 
 
 def test_ac96_row_over_the_bound_is_refused(world):
@@ -401,7 +411,7 @@ def test_ac96_row_over_the_bound_is_refused(world):
     assert size > 4096, size
     lineless = copy.deepcopy(full)
     lineless["node"]["text"] = ""
-    assert len(canonical({**lineless, "bounds": {**bounds(100, 4096), "truncated": []}})) <= 4096, \
+    assert counted({**lineless, "bounds": {**bounds(100, 4096), "truncated": []}}) <= 4096, \
         "without its line the emptied row fits 4 096 bytes: the line must be what exceeds the bound, so an engine " \
         "that bounded a table row's node.text would answer it emptied instead of refusing"
     error = refusal(world, repo, "/v1/brief", {**request, "bounds": bounds(100, 4096)})
@@ -501,3 +511,170 @@ def test_ac385_a_brief_offset_without_list_names_every_list(world):
     assert (refused["code"], refused["next"]) == (
         "E-CLI-USAGE", "remove offset, or name the list it reads with list, one of coverage.case_variants, "
         "coverage.equal_titles, cites, cited_by, outside_policy, across.citers, across.bindings"), refused
+
+
+# -- ADR-12.2: the bound counts the content, the stamp has the rest -----------------------------------------------
+
+CEILING = 50_000
+"""The bytes of a whole answer while its stamp fits (ADR-12.2): the stamp's share is `CEILING - max_bytes`."""
+LONG = "".join(f"Line {index:03d} of a long decision, with some prose to fill it.\n" for index in range(400))
+"""A node text of about 26 KB, 400 lines: cut at every bound below it."""
+PART, OTHER = "lib", "app"
+"""The scopes of the part answered and of the part that cites it."""
+KNOWLEDGE_BASE = {"parts": [{"scope": PART, "commit": "c" * 40, "date": "2026-12-18T00:00:00Z", "withholds": False,
+                             "sha256": "a" * 64, "manifest": "b" * 64, "view": "all", "team": PART,
+                             "repository": "https://example.invalid/acme/lib"}], "sha256": "d" * 64}
+"""An import's `knowledge_base`, of the size one part's takes (about 580 bytes): no field of it is cut."""
+
+
+def a_brief(text: str = LONG, cites: int = 3) -> dict:
+    """A brief's content: what the clone and the import write alike."""
+    return {"address": "DEC-1", "engine_version": "0.0.0",
+            "node": {"address": "DEC-1", "title": "Long", "table_header": None, "text": text},
+            "cites": [{"address": f"DEC-{number}", "title": f"Cited {number}"} for number in range(2, 2 + cites)],
+            "cited_by": [{"registry": "dec", "citers": [{"path": "notes.md", "line": 1}]}],
+            "coverage": {"equal_titles": [], "case_variants": None}}
+
+
+def foreign_citer(number: int) -> dict:
+    return {"scope": OTHER, "address": f"{OTHER}::ADR-{number}", "cites": f"{PART}::DEC-1", "verdict": "verified"}
+
+
+def stamped(content: dict, source: str, citers: int = 0, knowledge_base: dict | None = None) -> dict:
+    """`content` as `source` answers it: a clone (`coordinate`, `fetched`), the clone at a folder above it (and
+    `clone`), one file imported (and `knowledge_base`), or a part merged with another (and `across`)."""
+    out = {**content, "coordinate": "e" * 40}
+    if source in ("clone", "folder"):
+        out["fetched"] = None
+    if source == "folder":
+        out["clone"] = PART
+    if source in ("import", "merged"):
+        out["knowledge_base"] = KNOWLEDGE_BASE if knowledge_base is None else knowledge_base
+    if source == "merged":
+        out["across"] = {"citers": [foreign_citer(number) for number in range(citers)], "bindings": [], "also": []}
+    return out
+
+
+def bounded(payload: dict, max_bytes: int, max_results: int = 100, listed: str | None = None,
+            offset: int = 0) -> dict:
+    from tessr.engine import bounds as bounding
+
+    return bounding.bound("/v1/brief", copy.deepcopy(payload),
+                          bounding.Bounds(max_results, max_bytes, offset, listed))
+
+
+def stamp_of(answer: dict) -> int:
+    """The bytes the stamp adds to the answer."""
+    return len(canonical(answer)) - counted(answer)
+
+
+def contents(answers: dict[str, dict]) -> dict[str, dict]:
+    return {source: {key: value for key, value in answer.items() if key not in STAMP}
+            for source, answer in answers.items()}
+
+
+@pytest.mark.parametrize("max_bytes", [4096, 16384])
+def test_ac574_a_clone_and_an_import_cut_one_answer_at_the_same_unit(max_bytes):
+    """ADR-12.2: the same content, from a clone, the clone at a folder above it, one imported file and that file merged
+    with another, is cut at the same unit: equal less the stamp, with equal Truncation records, at most `max_bytes`,
+    and the next line would not fit. Counted whole, the import's `knowledge_base` would move the cut."""
+    content = a_brief()
+    answers = {source: bounded(stamped(content, source), max_bytes)
+               for source in ("clone", "folder", "import", "merged")}
+    cut = contents(answers)
+    assert all(value == cut["clone"] for value in cut.values()), {
+        source: answer["bounds"]["truncated"] for source, answer in answers.items()}
+    kept = cut["clone"]["node"]["text"]
+    assert kept and content["node"]["text"].startswith(kept) and len(kept) < len(content["node"]["text"]), len(kept)
+    assert counted(answers["merged"]) <= max_bytes, counted(answers["merged"])
+    longer = copy.deepcopy(cut["clone"])
+    line = content["node"]["text"][len(kept):].split("\n", 1)[0] + "\n"
+    longer["node"]["text"] = kept + line
+    longer["bounds"]["truncated"][0]["returned_bytes"] += len(line.encode("utf-8"))
+    assert counted(longer) > max_bytes, f"the line after the cut fits in {max_bytes} bytes: the fill stopped early"
+    assert answers["merged"]["across"]["truncated"] == [], answers["merged"]["across"]
+
+
+def test_ac574_an_answer_its_clone_holds_whole_at_the_default_bound_is_whole_over_an_import():
+    """The case measured on 2026-12-18: a brief of about 47 800 bytes whole in its clone, at the default 48 000 bytes,
+    is whole over one imported file and over that file merged, whose stamp adds about 600 bytes; the answer is then
+    at most 50 000 bytes."""
+    text = LONG * 2 + LONG[:1100]
+    answers = {source: bounded(stamped(a_brief(text), source), 48000) for source in ("clone", "import", "merged")}
+    assert all(answer["bounds"]["truncated"] == [] and answer["node"]["text"] == text for answer in answers.values()), \
+        {source: answer["bounds"]["truncated"] for source, answer in answers.items()}
+    assert 47000 < counted(answers["clone"]) <= 48000 < counted(answers["clone"]) + len(canonical(KNOWLEDGE_BASE)), \
+        "counted whole, the import's stamp must pass the bound the clone's answer keeps"
+    assert all(len(canonical(answer)) <= CEILING for answer in answers.values()), \
+        {source: len(canonical(answer)) for source, answer in answers.items()}
+
+
+def test_ac574_with_the_default_bound_across_is_cut_by_bytes_to_the_stamps_share():
+    """ADR-12.2: at the default 48 000 bytes the stamp has 2 000; 400 foreign citers do not fit there, so
+    `across.citers` is cut by bytes, with its own record, where the next citer would pass the share, and the answer is
+    at most 50 000 bytes; the content, whole, is not cut."""
+    answer = bounded(stamped(a_brief(), "merged", citers=400), 48000)
+    assert answer["bounds"]["truncated"] == [], answer["bounds"]
+    citers = answer["across"]["citers"]
+    assert 0 < len(citers) < 400, len(citers)
+    assert answer["across"]["truncated"] == [{"field": "across.citers", "total": 400, "offset": 0,
+                                              "returned": len(citers), "next_offset": len(citers)}], answer["across"]
+    assert stamp_of(answer) <= CEILING - 48000 and len(canonical(answer)) <= CEILING, \
+        (stamp_of(answer), len(canonical(answer)))
+    longer = copy.deepcopy(answer)
+    longer["across"]["citers"].append(foreign_citer(len(citers)))
+    longer["across"]["truncated"][0].update(returned=len(citers) + 1, next_offset=len(citers) + 1)
+    assert stamp_of(longer) > CEILING - 48000, "the next citer fits in the stamp's share: the fill stopped early"
+    whole = bounded(stamped(a_brief(), "merged", citers=10), 48000)
+    assert len(whole["across"]["citers"]) == 10 and whole["across"]["truncated"] == [], whole["across"]
+
+
+def test_ac574_across_is_cut_by_count_too_and_read_from_list_in_the_stamps_share():
+    """`across.citers` is cut by `max_results` as the content's lists are; read through `list` from an offset, it is
+    the answer's one list, cut in the stamp's share, and the content's own lists are left whole."""
+    answer = bounded(stamped(a_brief(), "merged", citers=5), 48000, max_results=2)
+    assert answer["across"]["truncated"] == [{"field": "across.citers", "total": 5, "offset": 0, "returned": 2,
+                                              "next_offset": 2}], answer["across"]
+    paged = bounded(stamped(a_brief(), "merged", citers=400), 48000, listed="across.citers", offset=10)
+    citers = paged["across"]["citers"]
+    assert citers and citers[0] == foreign_citer(10), citers[:1]
+    assert paged["bounds"]["truncated"] == [] and paged["node"]["text"] == LONG, paged["bounds"]
+    assert paged["across"]["truncated"][0]["next_offset"] == 10 + len(citers), paged["across"]
+    assert stamp_of(paged) <= CEILING - 48000, stamp_of(paged)
+    listed = bounded(stamped(a_brief(), "merged", citers=400), 48000, listed="cites")
+    assert stamp_of(listed) <= CEILING - 48000 and listed["across"]["truncated"][0]["offset"] == 0, listed["across"]
+
+
+def test_ac574_a_stamp_past_its_share_is_never_cut_but_in_across_and_is_never_refused():
+    """The stamp's fields but `across` are never cut: a `knowledge_base` larger than the share empties `across`, with
+    its record, and the answer is served, its content cut as a clone's; a stamp counts for no `E-MCP-BOUND`."""
+    wide = {"parts": [{**KNOWLEDGE_BASE["parts"][0], "scope": f"part{index}"} for index in range(5)],
+            "sha256": "d" * 64}
+    answer = bounded(stamped(a_brief(), "merged", citers=3, knowledge_base=wide), 48000)
+    assert answer["knowledge_base"] == wide and answer["across"]["citers"] == [], answer["across"]
+    assert answer["across"]["truncated"] == [{"field": "across.citers", "total": 3, "offset": 0, "returned": 0,
+                                              "next_offset": 0}], answer["across"]
+    assert stamp_of(answer) > CEILING - 48000, stamp_of(answer)
+    clone = bounded(stamped(a_brief(), "clone"), 4096)
+    over = bounded(stamped(a_brief(), "merged", citers=3, knowledge_base=wide), 4096)
+    assert {key: value for key, value in over.items() if key not in STAMP} == \
+        {key: value for key, value in clone.items() if key not in STAMP}
+    small = a_brief(text="Short.\n", cites=0)
+    padded = {"parts": [], "padding": "x" * 5000}
+    served = bounded(stamped(small, "import", knowledge_base=padded), 4096)
+    assert counted(served) < 4096 < len(canonical(served)), "the stamp must pass the bound the content keeps"
+    assert served["bounds"]["truncated"] == [] and served["knowledge_base"] == padded, served["bounds"]
+
+
+def test_e_mcp_bound_names_the_size_less_the_stamp():
+    """`E-MCP-BOUND` names the size of the emptied answer less its stamp: a table row whose line passes the bound."""
+    from tessr.foundation.errors import TesseraError
+
+    row = {**a_brief(text="| Wide | " + "cell " * 1000 + "|\n", cites=0),
+           "cited_by": [{"registry": "dec", "citers": []}]}
+    row["node"] = {**row["node"], "table_header": {"lines": [1, 2], "text": "| Term | Meaning |\n|---|---|\n"}}
+    payload = stamped(row, "import")
+    with pytest.raises(TesseraError) as raised:
+        bounded(payload, 4096)
+    emptied = {**row, "bounds": {"max_results": 100, "max_bytes": 4096, "truncated": []}}
+    assert raised.value.to_json()["found"] == f"{counted(emptied)} bytes", raised.value.to_json()

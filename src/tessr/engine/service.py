@@ -64,6 +64,7 @@ from ..foundation.wire import (AGENTS_NEXT, BRIEF_LISTS, FETCH_NEXT, NEIGHBOUR_L
                                canonical_json, yes_no,
                                init_ask_refusal)
 from ..citations import naming
+from . import bounds as bounding
 from ..foundation.wire import coordinate_text, ledger_digest, marked
 from ..registries import (adoption, converge, drafted, drafts, fetchlines, ledger, moves as movesfile,
                           names as naming_rows)
@@ -1720,8 +1721,8 @@ def find_answer(body: dict[str, Any], declarations: list[dict[str, Any]], slugs:
     read against `declarations` before anything else is (`find.parsed`), an Address of a `where` value written after
     `scope`, the scope of the repository that declares them, read bare; then `rows`, the Registry rows as `kinds`
     answers them, and `stamp`, the answer's stamp, each asked only once the query parses. `bounds`, a door's, are the
-    outer ones (ADR-12.2): no more results than its `max_results`, and the last hits left out until the answer fits
-    its `max_bytes`, refused `E-MCP-BOUND` when even its first hit does not."""
+    outer ones (ADR-12.2): no more results than its `max_results`, and the last hits left out until the answer less
+    its stamp fits its `max_bytes`, refused `E-MCP-BOUND` when even its first hit does not."""
     query = finder.parsed(body, declarations, slugs, source, scope)
     outer = body.get("bounds")
     if outer is not None:
@@ -1735,11 +1736,11 @@ def find_answer(body: dict[str, Any], declarations: list[dict[str, Any]], slugs:
         answer = {**finder.find(replace(query, row=row), source), **stamped}
     if outer is None:
         return answer
-    fitting = finder.fitted(answer, outer["max_bytes"], lambda payload: len(canonical_json(
-        {**payload, "engine_version": product_version()})))
+    fitting = finder.fitted(answer, outer["max_bytes"],
+                            lambda payload: bounding.content_size({**payload, "engine_version": product_version()}))
     if fitting is None:
         raise fail("E-MCP-BOUND", "bounds.max_bytes",
-                   "the response exceeds the byte bound with every hit but its first left out",
+                   "the response less its stamp exceeds the byte bound with every hit but its first left out",
                    f"at most {quantity(outer['max_bytes'], 'byte', 'bytes')}", "a larger answer",
                    "raise max_bytes in the [mcp] table on the default branch, or ask for a smaller answer")
     return fitting
