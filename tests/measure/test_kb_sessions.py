@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -19,7 +20,7 @@ import pytest
 
 from support import kbimport
 from support.kbrepos import SRC, Sandbox, view_fixture
-from support.world import REPO, run_bounded, write_lf
+from support.world import REPO, WINDOWS_ENVIRONMENT, run_bounded, write_lf
 
 SCRIPT = REPO / "tools" / "measure" / "kb_sessions.py"
 STUB = REPO / "tools" / "measure" / "kb_stub_claude.py"
@@ -237,7 +238,8 @@ def test_the_claude_stub_refuses_a_session_that_is_not_fresh(tmp_path):
     work.mkdir()
     done = subprocess.run([sys.executable, str(STUB), *kb_sessions.client_argv([], tmp_path / "mcp.json", None)],
                           cwd=work, input=b"q", capture_output=True, timeout=60,
-                          env={"PATH": "/usr/bin:/bin", "HOME": str(home), "CLAUDE_CONFIG_DIR": str(home / ".claude")})
+                          env={"PATH": "/usr/bin:/bin", "HOME": str(home), "CLAUDE_CONFIG_DIR": str(home / ".claude"),
+                               **{name: os.environ[name] for name in WINDOWS_ENVIRONMENT if name in os.environ}})
     stderr = done.stderr.decode("utf-8")
     assert done.returncode == 1 and f"HOME {home} is not empty" in stderr, stderr
 
