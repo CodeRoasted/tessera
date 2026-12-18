@@ -4528,6 +4528,16 @@ citing line, `MERGE_HEAD` naming both. `tessr check --tree worktree` in each cas
 staged check's verdicts. A `git merge --squash` of the same branch, which writes no `MERGE_HEAD`, gives the staged
 and the committed check the same verdicts too.
 
+*Amended* (decided on 2026-12-18; not built): **a clean merge.** Take case (b) with the merge completing without a
+conflict, `git merge --no-ff` of the branch on `main`, the three hooks `tessr setup hooks` writes in place. The
+`pre-merge-commit` hook gives no `E-CITE-IDENTITY`, and the merge is made. The `post-merge` hook then prints
+`E-CITE-IDENTITY` at the branch's line, the codes and addresses `tessr check --tree HEAD` gives Citation by Citation,
+the line `tessr: CI will refuse this merge commit; undo or repair it before you push` and `next: undo the merge: git reset
+--merge ORIG_HEAD; or repair the finding and commit the repair`. `git reset --merge ORIG_HEAD` then restores `main`'s
+commit. In case (a), made the same way, the `post-merge` hook prints nothing. A fast-forward merge runs it and it
+prints nothing. A clean merge keeping a number twice by a row union is still refused by `pre-merge-commit`, with
+`MERGE_HEAD` written.
+
 ## AC-244 — An engine out of descriptors, threads or processes pauses its accepts, refuses with the limit, and logs a vanished peer in one line
 
 On Linux, an engine started under an open-file limit below N's floor, 16, plus the descriptors it holds of its own,
@@ -14141,8 +14151,10 @@ the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tess
    directory holds the folder alone. Its system prompt is empty, the SDK's default, neither the `claude_code` preset
    nor a prompt written for the run: the environment proves that the door's own tools and descriptions are enough
    for a model with nothing else, as a client of another vendor gives it. The preset would make it a second
-   `claude -p`. Each environment's results record its client's version and the model that answered, and this one's
-   whether the server's instructions reached the model, read from the session's transcript.
+   `claude -p`. Each environment's results record its client's version, the model that answered, and the status the
+   client gives each MCP server when the session starts (amended on 2026-12-18). Whether the server's instructions
+   reach the model is not recorded: no message of the client carries or acknowledges them, and the environment's
+   pass rule holds either way, with or without them, since its tools and their descriptions are the same.
    *Amended* on 2026-12-17: **the knowledge-folder repository.** In Claude Code on the web the folder is a git
    repository that the private repository's readers alone can read, since a merged file holds every part's bytes.
    At its root it holds `merged.kb.zip`, `trust.toml` and a `.mcp.json` declaring one server, `tessera`, run as
