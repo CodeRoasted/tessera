@@ -1,0 +1,83 @@
+# Publish this repository's Tessera knowledge base: export the view `public` of views.toml at the commit pushed to
+# main, sign its manifest, and upload the file and its signature as this run's artifact. Instantiated from
+# docs/kb-guide/templates/kb-publish.yml, its four places filled in: the branch, the tessr release, the view, and the
+# upload step.
+#
+# The signing key is the secret TESSERA_KB_SIGNING_KEY of the GitHub environment `kb-publish`, which only the default
+# branch may enter: an Ed25519 private key with no passphrase, as `ssh-keygen -t ed25519 -N "" -f kb-signing-key`
+# writes it. Each deployment's trust.toml pins its public half. It is no repository secret: a branch's own copy of a
+# workflow reads every repository secret, and an environment only the default branch may enter is the one place such
+# a copy cannot reach. The key reaches the sign step alone, once the engine the export started has stopped.
+# The checkout keeps no credential: the ledger fetch is given the job's token for that one step, and the engine it
+# started is stopped before the step ends, so no later step holds the token.
+name: knowledge base
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  publish:
+    # Only the default branch is published, and only it may enter the environment that holds the key.
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    environment: kb-publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      TESSR_VERSION: "0.1.0.dev2"
+      KB_VIEW: "public"
+    steps:
+      # The export needs the whole history: a shallow clone is refused.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+      - name: install tessr
+        run: |
+          : "${TESSR_VERSION:?fill in TESSR_VERSION, the tessr release this job runs}"
+          : "${KB_VIEW:?fill in KB_VIEW, the view of views.toml to publish}"
+          python -m venv "$RUNNER_TEMP/tessr"
+          "$RUNNER_TEMP/tessr/bin/python" -m pip install --quiet --disable-pip-version-check "tessr==$TESSR_VERSION"
+          echo "$RUNNER_TEMP/tessr/bin" >> "$GITHUB_PATH"
+      - name: fetch the ledgers
+        env:
+          FETCH_AUTH: ${{ github.token }}
+        run: |
+          auth="$(printf 'x-access-token:%s' "$FETCH_AUTH" | base64 -w0)"
+          echo "::add-mask::$auth"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
+            tessr system fetch
+          tessr system engine stop
+      # Refused when tessr check refuses the commit: nothing is signed or uploaded.
+      - name: export
+        run: |
+          mkdir -p "$RUNNER_TEMP/kb"
+          tessr kb export "$KB_VIEW" --tree HEAD --out "$RUNNER_TEMP/kb/$KB_VIEW.kb.zip"
+          tessr system engine stop
+      - name: sign
+        env:
+          KB_SIGNING_KEY: ${{ secrets.TESSERA_KB_SIGNING_KEY }}
+        run: |
+          key="$RUNNER_TEMP/kb-signing-key"
+          trap 'rm -f "$key"' EXIT
+          (umask 077 && printf '%s\n' "$KB_SIGNING_KEY" > "$key")
+          ssh-keygen -Y sign -q -n tessera-kb -f "$key" "$RUNNER_TEMP/kb/$KB_VIEW.kb.manifest.json"
+      # The file and its signature, as this run's artifact: a deployment downloads both into its knowledge folder.
+      - name: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.KB_VIEW }}.kb
+          path: |
+            ${{ runner.temp }}/kb/${{ env.KB_VIEW }}.kb.zip
+            ${{ runner.temp }}/kb/${{ env.KB_VIEW }}.kb.manifest.json.sig
+          if-no-files-found: error
+      - name: stop tessr
+        if: always()
+        run: |
+          if command -v tessr > /dev/null; then
+            tessr system engine stop
+          fi
