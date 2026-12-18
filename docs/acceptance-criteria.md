@@ -14094,7 +14094,8 @@ On `app.kb.zip` merged with `lib.kb.zip` (the merge fixture), and with `lib-late
   clone of `lib`, `brief DEC-1` over `lib.kb.zip` alone and `brief lib::DEC-1` over the merged folder keep the same
   units, at `max_bytes` 4 096 and at the default. With `lib.kb.zip` renamed by the trust file, the units stay those
   of its own Scope. In the clone of `app`, a brief whose foreign `cites` items' fields cannot all be filled within
-  50 000 bytes keeps the rest `null`, and a Truncation record names them. With `max_bytes` 50 000, `across` holds
+  50 000 bytes keeps the rest `null`, from the first that does not fit, and the record `{"field": "cites.cited",
+  "total": ..., "returned": ...}` counts them (amended on 2026-12-18). With `max_bytes` 50 000, `across` holds
   every unit `max_results` keeps.
 
 ## AC-575 — An imported Knowledge base is read-only input: no merge or import writes into a repository, and a part changed inside a file is refused
