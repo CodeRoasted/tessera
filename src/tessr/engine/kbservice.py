@@ -244,20 +244,33 @@ class KnowledgeService:
         except FileNotFoundError:
             return None
 
+    def restarted(self, refusal: TesseraError) -> TesseraError:
+        """`refusal`, raised by this folder's import, its `next:` ended with the restart: the engine reads the folder
+        once, when it starts, so a fix takes effect once that engine is stopped (ADR-30.2.6, AC-581). The folder is
+        named as `--kb` names it, absolute, so the line runs as printed from any directory, a clone's included."""
+        folder = operand(Path(os.path.abspath(self.folder)).as_posix())
+        tail = f", then stop the folder's engine: tessr system engine stop --kb {folder}"
+        restated = [replace(diagnostic, next=diagnostic.next + tail) for diagnostic in refusal.diagnostics]
+        return TesseraError(restated if refusal.is_list else restated[0], refusal.extra, refusal.listing)
+
     def _trust_file(self) -> tuple[trusting.Trust, bytes]:
         """The folder's trust file, read and parsed, with its bytes. A folder that holds no trust file pins no key and
         trusts no file, so it could serve none: it is refused `E-KB-TRUST` at the trust file's path, as one that
-        cannot be read is."""
+        cannot be read is, and as a line the trust file's schema refuses is, each `next:` naming the restart."""
         location = (self.folder / folders.TRUST_FILE).as_posix()
         try:
             trust_bytes = self._trust_bytes()
         except OSError as cause:
-            raise fail("E-KB-TRUST", location, "the trust file cannot be read", "a readable trust.toml",
-                       cause.strerror or type(cause).__name__, "make the trust file readable") from None
+            raise self.restarted(fail("E-KB-TRUST", location, "the trust file cannot be read", "a readable trust.toml",
+                                      cause.strerror or type(cause).__name__, "make the trust file readable")) from None
         if trust_bytes is None:
-            raise fail("E-KB-TRUST", location, "the knowledge folder holds no trust file, so no key is pinned and no "
-                       "file is trusted", "a trust.toml", "no file", "place the deployment's trust file there")
-        return trusting.load(trust_bytes, location), trust_bytes
+            raise self.restarted(fail("E-KB-TRUST", location, "the knowledge folder holds no trust file, so no key is "
+                                      "pinned and no file is trusted", "a trust.toml", "no file",
+                                      "place the deployment's trust file there"))
+        try:
+            return trusting.load(trust_bytes, location), trust_bytes
+        except TesseraError as refusal:
+            raise self.restarted(refusal) from None
 
     def _import(self) -> Served:
         """The folder's trust file (`_trust_file`), then its files."""
@@ -349,10 +362,11 @@ class KnowledgeService:
         if not served.parts:
             codes = ", ".join(f"{item['file']} ({item['code']})" for item in served.refused)
             out = operand((self.folder.parent / merging.OUT).as_posix())
-            raise fail("E-KB-EMPTY", self.folder.as_posix(), "this knowledge folder serves no knowledge base file",
-                       "one knowledge base file its trust file admits", codes or "no *.kb.zip file",
-                       f"tessr kb merge {operand(self.folder.as_posix())} --out {out}" if codes
-                       else "place a knowledge base file and its .sig in the folder")
+            raise self.restarted(fail(
+                "E-KB-EMPTY", self.folder.as_posix(), "this knowledge folder serves no knowledge base file",
+                "one knowledge base file its trust file admits", codes or "no *.kb.zip file",
+                f"fix each file this merge refuses: tessr kb merge {operand(self.folder.as_posix())} --out {out}"
+                if codes else "place a knowledge base file and its .sig in the folder"))
         return served
 
     def _route(self, argument: str, declares: Callable[[Imported, str], bool], what: str,
@@ -585,7 +599,10 @@ class KnowledgeService:
         the trust file alone and never waits for the import, so the door's handshake answers while the import runs
         (ADR-30.2.6, amended on 2026-12-16); a trust file that cannot be read refuses it as it refuses the import."""
         trust, _ = self._trust_file()
-        return mcp_policy(trust, (self.folder / folders.TRUST_FILE).as_posix(), client)
+        try:
+            return mcp_policy(trust, (self.folder / folders.TRUST_FILE).as_posix(), client)
+        except TesseraError as refusal:
+            raise self.restarted(refusal) from None
 
     def refuse_unserved(self, method: str, path: str) -> None:
         """Before anything runs: `E-KB-READONLY` for every row an imported Knowledge base does not serve."""

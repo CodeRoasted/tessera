@@ -238,8 +238,8 @@ ENGINE = Command("engine", "see or stop this clone's engine, which serves every 
                   "that runs each write one at a time. The first command that needs it starts",
                   "it, and it stops itself after 10 minutes with no request",
                   "(TESSR_ENGINE_IDLE_SECONDS sets the period). Nothing needs starting by hand."),
-                 (Command("status", "whether this clone's engine runs: its pid, version and uptime", ("Prints whether this clone's engine runs, with its process id, its version and", 'its uptime. It never starts one.')),
-                  Command("stop", "stop this clone's engine; the next command needing one starts it", ("Stops this clone's engine. The next command that needs one starts it again.",))),
+                 (Command("status", "whether this clone's engine runs: its pid, version and uptime", ("Prints whether this clone's engine runs, with its process id, its version and", 'its uptime. It never starts one. With --kb, it is the engine of that knowledge', 'folder, inside a clone too.')),
+                  Command("stop", "stop this clone's engine; the next command needing one starts it", ("Stops this clone's engine. The next command that needs one starts it again.", "With --kb, it stops the engine of that knowledge folder, inside a clone too:", "the folder is read when its engine starts, so a change to it takes effect", "then."))),
                  prints=False)
 MCP = Command("mcp", "serve the read-only MCP door to an agent, or close and open it",
               ("The MCP door lets an agent read this repository's registries through the Model",
@@ -1197,6 +1197,9 @@ def _parser() -> _Parser:
     merged.add_argument("folder", nargs="?", help="the knowledge folder (default: the one found)", kind=FOLDERS)
     merged.add_argument("--out", metavar="file", help="the file to write, outside the folder (default: merged.kb.zip)",
                         kind=FILES)
+    for action in ("status", "stop"):
+        commands[f"system engine {action}"].add_argument(
+            "--kb", metavar="dir", help="the knowledge folder whose engine this is, inside a clone too", kind=FOLDERS)
     imported = commands["kb import"]
     imported.add_argument("file", help="the knowledge base file", kind=FILES)
     imported.add_argument("--kb", metavar="dir", help="the knowledge folder whose engine imports it", kind=FOLDERS)
@@ -1277,6 +1280,9 @@ def _parser() -> _Parser:
 OWN_REPOSITORY = ("init", "setup")
 """The commands that act on the git repository their folder lies in, whatever lies below it (ADR-37.2.1)."""
 FOLDER_READS = ("brief", "resolve", "status", "check", "system hint")
+KB_NAMED = ("kb import", "system engine status", "system engine stop")
+"""The commands whose `--kb` names the knowledge folder they act on, inside a clone too (ADR-30.2.7): the engine a
+file is sent to, and the engine whose state is read or which is stopped, since the folder is read when it starts."""
 """The commands a folder above its clone serves (ADR-37.2.3), with `tessr system mcp`'s door, which locates its clone
 itself: every other command that needs a clone is refused there `E-ROOT-WRITE`."""
 
@@ -5078,7 +5084,7 @@ def _run(argv: list[str] | None) -> int:
             return serve_mcp(args.client, args.kb)
         from .client import Client, clone_header  # here: `--version`, `help` and a refusal never reach an engine
 
-        located = _located(command, typed, args.kb if command == "kb import" else None)
+        located = _located(command, typed, args.kb if command in KB_NAMED else None)
         client = Client(located.worktree, {**({DOOR_HEADER: HINT_DOOR} if command == "system hint" else {}),
                                            **clone_header(located.clone)}, located.kb)
         if located.clone is not None and not args.json:

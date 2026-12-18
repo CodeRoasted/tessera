@@ -40,8 +40,11 @@ placed or edited, a key removed, `not_before` raised, a file added, replaced or 
 10 minutes with no request. To apply a change at once, stop it, and the next command starts it again:
 
 ```sh
-TESSR_KB_DIR=kb tessr system engine stop
+tessr system engine stop --kb kb
 ```
+
+`--kb` names the folder from any directory, a clone included. A refusal of the folder ends its `next:` line with this
+command, the folder's absolute path in place of `kb`.
 
 Revoking a key therefore means redeploying: replace the trust file, then stop the engine or start the agent anew.
 

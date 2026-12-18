@@ -34,7 +34,7 @@ from support.kb import manifest_with, raw_zip, unzipped
 from support.kbrepos import LIB
 from support.world import write_lf
 from tessr.engine.kbservice import KnowledgeService
-from tessr.foundation.errors import TesseraError
+from tessr.foundation.errors import TesseraError, operand
 from tessr.kb import kbfolder
 from tessr.kb.archive import canonical, zipped
 
@@ -222,7 +222,8 @@ def test_ac583_a_files_key_that_is_no_file_name_refuses_the_start_and_one_naming
             ask()
         refusal = caught.value.diagnostics[0]
         assert (refusal.code, refusal.location) == ("E-KB-TRUST", f"{(folder / 'trust.toml').as_posix()}:2"), refusal
-        assert refusal.next == 'write [files."lib.kb.zip"] in its place', refusal
+        assert refusal.next == ('write [files."lib.kb.zip"] in its place, then stop the folder\'s engine: tessr system '
+                                f"engine stop --kb {operand(folder.as_posix())}"), refusal
     plain = Served(fx, tmp_path / "plain", ("app", "lib"))
     gone = Served(fx, tmp_path / "gone", ("app", "lib"), fx.trust('[files."gone.kb.zip"]\ntrusted = true\n'))
     for ask in (lambda served: served.kinds(), lambda served: served.brief(f"{LIB}::DEC-1"),
@@ -289,6 +290,76 @@ def test_ac581_inside_a_clone_an_explicit_kb_serves_its_folder_and_no_engine_of_
     finally:
         kbimport.stop(fx.box, folder)
         kbimport.stop(fx.box, other)
+        fx.box.stop()
+
+
+def engine_of(fx: MergeFixture, cwd: Path, *where: str, env: dict[str, str] | None = None) -> dict[str, Any]:
+    """`tessr system engine status --json` run in `cwd`, then `where`: the engine it names, running or not."""
+    done = kbimport.cli(fx.box, cwd, "system", "engine", "status", "--json", *where, env=env)
+    assert done.returncode == 0, f"tessr system engine status {' '.join(where)}: exit {done.returncode}\n{done.stderr}"
+    return json.loads(done.stdout)
+
+
+def test_ac581_a_folder_is_read_when_its_engine_starts_and_its_refusal_names_the_restart(fx, tmp_path):
+    """Read at start: a trust file placed after the engine refused the folder changes nothing until the engine is
+    stopped as the refusal's `next:` says, and a key removed from the trust file still admits its part until then."""
+    folder = fx.folder(tmp_path / "kb", ("app", "lib"))
+    trust = (folder / "trust.toml").read_bytes()
+    (folder / "trust.toml").unlink()
+    env = {"TESSR_KB_DIR": str(folder)}
+    restart = f"tessr system engine stop --kb {operand(folder.as_posix())}"
+    wanted = [f"place the deployment's trust file there, then stop the folder's engine: {restart}"]
+    try:
+        merged = kbimport.cli(fx.box, tmp_path, "kb", "merge", str(folder), "--out", str(tmp_path / "m.kb.zip"))
+        assert merged.returncode == 1 and "error[E-KB-TRUST]" in merged.stderr, (merged.returncode, merged.stderr)
+        assert "engine stop" not in merged.stderr, f"tessr kb merge names the engine's restart:\n{merged.stderr}"
+        first = kbimport.cli(fx.box, tmp_path, "status", env=env)
+        assert first.returncode == 1 and "error[E-KB-TRUST]" in first.stderr, (first.returncode, first.stderr)
+        assert next_lines(first.stderr) == wanted, first.stderr
+        pid = engine_of(fx, tmp_path, env=env)["pid"]
+        (folder / "trust.toml").write_bytes(trust)
+        again = kbimport.cli(fx.box, tmp_path, "status", env=env)
+        assert (again.returncode, next_lines(again.stderr)) == (1, wanted), (
+            f"the trust file placed, the running engine read the folder again:\n{again.stdout}{again.stderr}")
+        assert engine_of(fx, tmp_path, env=env)["pid"] == pid, "the engine that refused the folder was replaced"
+        stopped = kbimport.cli(fx.box, tmp_path, *shlex.split(restart)[1:])
+        assert stopped.returncode == 0, f"{restart}: exit {stopped.returncode}\n{stopped.stderr}"
+        served = json.loads(kbimport.cli(fx.box, tmp_path, "status", "--json", env=env).stdout)
+        assert sorted(part["scope"] for part in served["parts"]) == sorted([LIB, SCOPE]), served
+        (folder / "trust.toml").write_bytes(f'schema = 1\n[teams.app]\nkey = "{fx.keys["app"].line}"\n'.encode())
+        still = json.loads(kbimport.cli(fx.box, tmp_path, "status", "--json", env=env).stdout)
+        assert sorted(part["scope"] for part in still["parts"]) == sorted([LIB, SCOPE]), (
+            f"lib-key removed, the running engine left lib's part out before it was stopped: {still}")
+        kbimport.cli(fx.box, tmp_path, *shlex.split(restart)[1:])
+        after = json.loads(kbimport.cli(fx.box, tmp_path, "status", "--json", env=env).stdout)
+        assert [part["scope"] for part in after["parts"]] == [SCOPE], after
+        assert after["refused"] == [{"file": "lib.kb.zip", "code": "E-KB-SIGNATURE"}], after
+    finally:
+        kbimport.stop(fx.box, folder)
+
+
+def test_ac581_engine_status_and_stop_name_the_folders_engine_by_kb_inside_a_clone(fx, tmp_path):
+    """In a clone, `--kb <folder>` names the folder's engine, the one a door started there with `--kb` reads, and
+    stopping it leaves the clone's engine running; the door's next answer comes from a new engine over the folder."""
+    folder = fx.folder(tmp_path / "kb", ("app", "lib"))
+    clone, env = fx.view, {"TESSR_KB_DIR": str(folder)}
+    try:
+        kbimport.cli(fx.box, clone, "status")
+        own = engine_of(fx, clone)
+        assert own["worktree"] == clone.as_posix() and "pid" in own, own
+        _, (kinds,) = kbimport.session(fx.box, clone, [("kinds", {})], "--kb", str(folder))
+        assert not kinds.refused, kinds.value
+        named = engine_of(fx, clone, "--kb", str(folder))
+        assert named["pid"] == engine_of(fx, tmp_path, env=env)["pid"] and named["pid"] != own["pid"], (named, own)
+        stopped = kbimport.cli(fx.box, clone, "system", "engine", "stop", "--kb", str(folder))
+        assert stopped.returncode == 0 and stopped.stdout == "engine stopped\n", (stopped.stdout, stopped.stderr)
+        assert engine_of(fx, clone, "--kb", str(folder))["engine"] == "not running"
+        assert engine_of(fx, clone)["pid"] == own["pid"], "stopping the folder's engine stopped the clone's"
+        _, (again,) = kbimport.session(fx.box, clone, [("kinds", {})], "--kb", str(folder))
+        assert not again.refused and again.value == kinds.value, (again.value, kinds.value)
+        assert engine_of(fx, clone, "--kb", str(folder))["pid"] != named["pid"], "no new engine served the door"
+    finally:
+        kbimport.stop(fx.box, folder)
         fx.box.stop()
 
 
