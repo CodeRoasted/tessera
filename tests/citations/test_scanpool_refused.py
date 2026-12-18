@@ -8,10 +8,10 @@ from __future__ import annotations
 import errno
 import multiprocessing.context
 import os
-import shutil
 
 from support.brief import brief_repo
 from support.serving import serve_in_thread
+from support.world import removed
 from tessr.citations import citations, scanpool
 from tessr.registries.index import INDEX_DIR
 
@@ -22,7 +22,7 @@ STARTS = [name for name in ("ForkServerProcess", "SpawnProcess") if hasattr(mult
 def test_ac589_a_scan_worker_the_os_refuses_is_exhausted_and_no_file_is_scanned_on_the_thread(world, monkeypatch):
     repo = brief_repo(world, "refused")
     serve_in_thread(world, monkeypatch, repo)
-    shutil.rmtree(repo / ".git/tessera" / INDEX_DIR, ignore_errors=True)
+    removed(repo / ".git/tessera" / INDEX_DIR)
     scanpool.POOL.end()
     refused: list[str] = []
     on_thread: list[str] = []
@@ -49,7 +49,7 @@ def test_ac589_a_scan_worker_the_os_refuses_is_exhausted_and_no_file_is_scanned_
     assert "(EAGAIN), in a read, which changed nothing; out of processes; " in error["found"], error["found"]
     assert "Traceback" not in error["found"], error["found"]
     again = world.tessr(repo, "check", "--json")
-    shutil.rmtree(repo / ".git/tessera" / INDEX_DIR, ignore_errors=True)
+    removed(repo / ".git/tessera" / INDEX_DIR)
     scanpool.POOL.end()
     never = world.tessr(repo, "check", "--json")
     assert (again.code, again.out) == (never.code, never.out), (

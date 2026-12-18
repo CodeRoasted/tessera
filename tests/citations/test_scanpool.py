@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import threading
@@ -22,6 +21,7 @@ from pathlib import Path
 import pytest
 
 from support.brief import brief_repo, keyed_repo
+from support.world import removed
 from tessr.citations import scanpool
 from tessr.citations.identity import cpus
 from tessr.foundation import gitio
@@ -50,7 +50,7 @@ def fixture(world) -> Path:
 
 
 def cold(repo: Path) -> None:
-    shutil.rmtree(repo / ".git/tessera" / INDEX_DIR, ignore_errors=True)
+    removed(repo / ".git/tessera" / INDEX_DIR)
 
 
 def service_at(repo: Path, workers: int):

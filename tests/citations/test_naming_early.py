@@ -7,18 +7,17 @@ read gives with no early work."""
 from __future__ import annotations
 
 import json
-import shutil
 from pathlib import Path
 
 from support.brief import brief_repo
 from support.names import landed
-from support.world import write_lf
+from support.world import removed, write_lf
 from tessr.foundation import gitio
 from tessr.registries.index import INDEX_DIR, canonical_json
 
 
 def cold(repo: Path) -> None:
-    shutil.rmtree(repo / ".git/tessera" / INDEX_DIR, ignore_errors=True)
+    removed(repo / ".git/tessera" / INDEX_DIR)
 
 
 def names_records(repo: Path) -> dict[str, bytes]:

@@ -14,7 +14,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 import threading
 import time
 from collections.abc import Callable
@@ -23,7 +22,7 @@ from pathlib import Path
 import pytest
 
 from support.identity import fixture
-from support.world import SRC, WAIT_SECONDS, index_root, package_copy, path_first, write_sitecustomize
+from support.world import SRC, WAIT_SECONDS, index_root, package_copy, path_first, removed, write_sitecustomize
 
 from tessr.documents.forms import DocumentForm, LabelRule, form_key
 from tessr.documents.rows import RowForm
@@ -212,7 +211,7 @@ def warm(world, repo: Path) -> list[str]:
     """The fixture's answers with the index deleted first, the engine then stopped: the reference every clause's
     answers are compared with."""
     world.tessr(repo, "system", "engine", "stop")
-    shutil.rmtree(repo / ".git/tessera/index", ignore_errors=True)
+    removed(repo / ".git/tessera/index")
     expected = answers(world, repo)
     world.tessr(repo, "system", "engine", "stop")
     return expected

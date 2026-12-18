@@ -4,12 +4,11 @@ after the index was asked for each; the first scanned writes the record, and eve
 
 from __future__ import annotations
 
-import shutil
 from collections import Counter
 from pathlib import Path
 
 from support.check import TOKENS_REGISTRIES
-from support.world import local_repo_with
+from support.world import local_repo_with, removed
 from tessr.registries.index import DerivedIndex, canonical_json
 
 COPY = "It follows DEC-1 and DEC-2.\n"
@@ -24,7 +23,7 @@ def table(repo: Path, monkeypatch) -> tuple[str, Counter]:
     from tessr.engine.service import Service
     from tessr.registries.trees import WorktreeTree
 
-    shutil.rmtree(repo / ".git/tessera/index", ignore_errors=True)
+    removed(repo / ".git/tessera/index")
     writes: Counter = Counter()
     put = DerivedIndex.put
 

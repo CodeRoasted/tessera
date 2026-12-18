@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import json
 import re
-import shutil
 import subprocess
 import sys
 import time
@@ -18,7 +17,7 @@ from pathlib import Path
 import pytest
 
 from support.catfile import GitLog, decisions, edit_staged, engine_pid, is_batch
-from support.world import path_first, write_sitecustomize
+from support.world import path_first, removed, write_sitecustomize
 
 REQUESTS = {
     "check-worktree": ("check", "--tree", "worktree", "--json"),
@@ -113,7 +112,7 @@ def fixture(world) -> tuple[Path, GitLog]:
 
 
 def drop_index(clone: Path) -> None:
-    shutil.rmtree(clone / ".git/tessera/index", ignore_errors=True)
+    removed(clone / ".git/tessera/index")
 
 
 def test_ac306_each_request_reads_through_one_batch_per_view_asked_object_ids(world, fixture):

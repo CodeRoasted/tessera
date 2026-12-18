@@ -6,7 +6,6 @@ only, where the pool starts by forkserver."""
 from __future__ import annotations
 
 import json
-import shutil
 import stat
 import sys
 import time
@@ -15,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from support.brief import brief_repo
-from support.world import WAIT_SECONDS
+from support.world import WAIT_SECONDS, removed
 from tessr.citations import scanpool
 from tessr.registries.index import INDEX_DIR
 
@@ -31,7 +30,7 @@ def test_an_engine_under_a_tmpdir_too_long_for_the_socket_scans_and_leaves_nothi
     repo = brief_repo(world, "long-tmpdir")
     short = world.tessr(repo, "check", "--json")
     assert world.tessr(repo, "system", "engine", "stop").code == 0
-    shutil.rmtree(repo / ".git/tessera" / INDEX_DIR, ignore_errors=True)
+    removed(repo / ".git/tessera" / INDEX_DIR)
     long = tmp_path / ("t" * (scanpool.SOCKET_PATH_BYTES - len(str(tmp_path))))
     long.mkdir()
     assert len(str(long)) + scanpool.SOCKET_BELOW_BYTES > scanpool.SOCKET_PATH_BYTES, len(str(long))
