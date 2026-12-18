@@ -718,7 +718,7 @@ class KnowledgeService:
             serving = served.parts[0]
             self.tree(serving, tree_label)
             graph = serving.graph
-            return {**hints.hint(graph, text, graph.titles), **self._at(serving), "fetched": None}
+            return {**hints.hint(graph, text, graph.titles, scope=serving.scope), **self._at(serving), "fetched": None}
         self._merged_tree(served, tree_label)
         return {**self._hint_merged(served, text), **self._merged_at(served), "fetched": None}
 
@@ -728,15 +728,17 @@ class KnowledgeService:
         declare, a bare Address by its prefix or an exact name several parts hold, is one item of class `ambiguous`,
         with `candidates`, `<scope>::<span>` in the order of scope bytes, chosen by what each part declares, never by
         what it shows, and every item a part draws from it is dropped; when the home part declares it, the home part's
-        item alone stands, with `also` naming the others. The answer stays whole. A span `<scope>::<Address>` is its
-        part's item for the Address, written as the span; of a scope no part has, an unresolved item naming it."""
+        item alone stands, with `also` naming the others. The answer stays whole. A span `<scope>::<span>` is read by
+        that part as it reads the span alone, in any case (`hints.hint` with its scope), each of its items naming the
+        span as written (ADR-30.2.6); of a scope no part has, an unresolved item naming it."""
         judged = hints.judged_text(text)
         if judged is None:
             return {"items": [], "not_shown": 0, "partial": False, "partial_reason": None, "missing": []}
         home = served.by_scope.get(served.home) if served.home is not None else None
         drawn = [(serving, item) for serving in served.parts
-                 for item in hints.hint(serving.graph, judged, serving.graph.titles)["items"]
-                 if "::" not in item["span"] and not _elsewhere(served, serving, item)]
+                 for item in hints.hint(serving.graph, judged, serving.graph.titles, scope=serving.scope)["items"]
+                 if ("::" not in item["span"] or item["span"].startswith(f"{serving.scope}::"))
+                 and not _elsewhere(served, serving, item)]
         named: dict[str, list[Serving]] = {}
         for serving, item in drawn:
             if item["class"] == notes.NAME and serving not in named.setdefault(item["span"], []):
@@ -770,16 +772,11 @@ class KnowledgeService:
                     "candidates": [serving.scoped(span) for serving in held]}))
         scopes = ", ".join(serving.scope for serving in served.parts)
         for start, end, scope, address in foreign_line(judged, []):
-            span = judged[start:end]
-            serving = served.by_scope.get(scope)
-            if serving is None:
+            if scope not in served.by_scope:
+                span = judged[start:end]
                 found.append((start, scope, {"address": span, "title": None, "class": notes.UNRESOLVED, "span": span,
                                              "why": f"no part of this knowledge base has the scope {scope}: its parts "
                                              f"are {scopes}", "superseded_by": [], "cut": False, "anchor": []}))
-                continue
-            found += [(start, scope, {**scoped(item, serving), "span": span})
-                      for item in hints.hint(serving.graph, address, serving.graph.titles)["items"]
-                      if item["span"] == address]
         items: dict[Any, dict[str, Any]] = {}
         for _, _, item in sorted(found, key=lambda held: (held[0], _by_bytes(held[1]))):
             items.setdefault(item["address"] if item["address"] is not None else ("span", item["span"]), item)
@@ -822,7 +819,7 @@ class KnowledgeService:
                          "declared": row["declared"]} for row in shown]
         answer = find_answer(body, declarations, graph.slugs, source, lambda: self._kind_rows(serving),
                              lambda: {**self._at(serving), "configuration": graph.stamp["configuration"],
-                                      "ledger_digest": graph.stamp["ledger_digest"], "fetched": None})
+                                      "ledger_digest": graph.stamp["ledger_digest"], "fetched": None}, serving.scope)
         return self._local(serving, answer, {"also": also})
 
     def brief(self, argument: str, tree_label: Any, overlay: Any = None, short: bool = False, listed: Any = None,

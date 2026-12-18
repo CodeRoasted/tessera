@@ -103,7 +103,8 @@ NAME = notes.NAME
 TITLE = notes.TITLE
 NEAR = notes.NEAR
 UNRESOLVED = notes.UNRESOLVED
-_SHAPED = re.compile(r"(?<![A-Za-z0-9_-])(?<!::)[A-Za-z][A-Za-z0-9]{0,7}-0*[1-9][0-9]*")
+_SHAPE = r"[A-Za-z][A-Za-z0-9]{0,7}-0*[1-9][0-9]*"
+_SHAPED = re.compile(rf"(?<![A-Za-z0-9_-])(?<!::){_SHAPE}")
 _QUOTED = re.compile(r"`([^`\n]+)`|\"([^\"\n]+)\"")
 _SPACE = re.compile("[\t\n\v\f\r ]+")
 _LINE_END = re.compile("\r\n|\n|\r")
@@ -226,10 +227,17 @@ def own_entries(source: Any) -> frozenset[str]:
     return frozenset(entry_id for name, entry_id in source.bound_names() if slug(name, source.slugs) == wanted)
 
 
+def _own_shaped(scope: str) -> re.Pattern[str]:
+    """An address-shaped span written after the scope `scope`, as one span (ADR-30.2.6)."""
+    return re.compile(rf"(?<![A-Za-z0-9_-]){re.escape(scope)}::{_SHAPE}")
+
+
 class _Matcher:
-    def __init__(self, graph: Any, text: str):
+    def __init__(self, graph: Any, text: str, scope: str | None):
         self.graph = graph
         self.text = text
+        self.scope = scope
+        """The source's own scope: an address-shaped span written after it is read as the span alone (ADR-30.2.6)."""
         self.own = own_entries(graph)
         """The project's own Entry, no item of the name or near classes and no near candidate (ADR-22.2)."""
         self.keys: list[tuple[str, str | None, list[str]]] = []
@@ -240,8 +248,9 @@ class _Matcher:
         for position, (token, _, _) in enumerate(self.tokens):
             self.starts.setdefault(token, []).append(position)
         self.matched: list[tuple[int, int]] = []
-        self.unresolved: dict[int, tuple[str, str]] = {}
-        """Each address-shaped span with no item yet, by its start: the span and what it is (ADR-22.2)."""
+        self.unresolved: dict[int, tuple[str, str, str]] = {}
+        """Each address-shaped span with no item yet, by its start: the span as read, as written and what it is
+        (ADR-22.2)."""
 
     def span(self, first: int, last: int) -> tuple[str, int, int]:
         """The prompt's text from token `first`'s word to token `last`'s."""
@@ -253,18 +262,29 @@ class _Matcher:
         that resolves in its fetched store; an id written after `::` is never read as a local one."""
         found = []
         for start, end, scope, address in foreign_line(self.text, []):
-            if not self.graph.foreign_resolves(scope, address):
+            if scope == self.scope or not self.graph.foreign_resolves(scope, address):
                 continue
             self.matched.append((start, end))
             found.append(_item(f"{scope}::{address}", None, ADDRESS, self.text[start:end], None))
         return found
 
-    def addresses(self) -> tuple[list[dict[str, Any]], list[tuple[int, str, str]]]:
-        """Class 1's items in prompt order, and the address-shaped spans that do not resolve, with their refusal
-        codes, for class 4; each span that resolves neither is kept with what it is (`unresolved`, ADR-22.2)."""
+    def shaped(self) -> list[tuple[int, int, str, str]]:
+        """Each address-shaped span of the prompt, in prompt order: its start and end, the span as read and as written.
+        One written after the source's own scope is read as what follows `::` (ADR-30.2.6), and written whole."""
+        found = [(start, end, written, written) for start, end, written in scan_line(self.text, _SHAPED, [])]
+        if self.scope is not None:
+            cut = len(self.scope) + 2
+            found += [(start, end, written[cut:], written)
+                      for start, end, written in scan_line(self.text, _own_shaped(self.scope), [])]
+        return sorted(found)
+
+    def addresses(self) -> tuple[list[dict[str, Any]], list[tuple[int, str, str, str]]]:
+        """Class 1's items in prompt order, and the address-shaped spans that do not resolve, each as read, with its
+        refusal code and as written, for class 4; each span that resolves neither is kept with what it is
+        (`unresolved`, ADR-22.2). A span is read as `shaped` reads it, and its item names it as written."""
         graph = self.graph
         found, misses = self.foreign(), []
-        for start, end, written in scan_line(self.text, _SHAPED, []):
+        for start, end, written, span in self.shaped():
             self.matched.append((start, end))
             token = graph.read(written)
             prefix = token.split("-", 1)[0]
@@ -272,40 +292,40 @@ class _Matcher:
             try:
                 removal = graph.removed(token) if declared and not graph.is_global(token) else None
                 if removal is not None:
-                    self.unresolved[start] = (written, removal_words(removal))
+                    self.unresolved[start] = (written, span, removal_words(removal))
                     continue
                 answer = graph.resolve_span(token) if declared else None
             except TesseraError as refusal:
                 code = refusal.diagnostics[0].code if not refusal.is_list else ""
                 if code in suggestions.REFUSALS:
-                    misses.append((start, written, code))
-                self.unresolved[start] = (written, graph.unresolved_why(token, refusal))
+                    misses.append((start, written, code, span))
+                self.unresolved[start] = (written, span, graph.unresolved_why(token, refusal))
                 continue
             if answer is None:
                 rewritten = graph.rewrite(token)
                 if rewritten is None:
-                    misses.append((start, written, UNDECLARED))
-                    self.unresolved[start] = (written, graph.undeclared_why(prefix))
+                    misses.append((start, written, UNDECLARED, span))
+                    self.unresolved[start] = (written, span, graph.undeclared_why(prefix))
                     continue
                 try:
                     graph.resolve(rewritten)
                 except TesseraError as refusal:
-                    self.unresolved[start] = (written, graph.unresolved_why(token, refusal))
+                    self.unresolved[start] = (written, span, graph.unresolved_why(token, refusal))
                     continue
-                misses.append((start, written, FORMER))
+                misses.append((start, written, FORMER, span))
                 continue
             if graph.is_global(token):
                 retired = answer["state"] == RETIRED
                 chain = answer.get("superseded_by", [])
-                found.append(_item(answer["id"], graph.title_of(answer["id"]), ADDRESS, written,
+                found.append(_item(answer["id"], graph.title_of(answer["id"]), ADDRESS, span,
                                    _successor_why(chain, True) if retired else None, chain))
                 continue
             if answer["state"] == RETIRED:
                 chain = answer.get("superseded_by", [])
-                found.append(_item(answer["id"], graph.title_of(answer["id"]), ADDRESS, written,
+                found.append(_item(answer["id"], graph.title_of(answer["id"]), ADDRESS, span,
                                    _successor_why(chain), chain))
                 continue
-            found.append(_item(token, graph.title_of(token), ADDRESS, written, None))
+            found.append(_item(token, graph.title_of(token), ADDRESS, span, None))
         return found, misses
 
     def _occurrences(self, wanted: list[str]) -> list[int]:
@@ -362,23 +382,23 @@ class _Matcher:
                            _item(entry_id, title, NAME, text, f'name "{_quoted(text)}"')))
         return [item for _, item in sorted(ranked, key=lambda pair: pair[0])]
 
-    def _read_through(self, argument: str) -> dict[str, Any]:
+    def _read_through(self, argument: str, span: str) -> dict[str, Any]:
         """The near item of a span in a former prefix whose one rewrite resolves (ADR-22.2): that Address, titled, `did
-        you mean, for "<span>"`, a retired one marked with its chain."""
+        you mean, for "<argument>"`, a retired one marked with its chain; its span `span`, as written."""
         graph = self.graph
         rewritten = graph.rewrite(argument)
         answer = graph.resolve(rewritten)
         why = f'did you mean, for "{_quoted(argument)}"'
         if answer.get("state") == RETIRED:
             chain = answer.get("superseded_by", [])
-            return _item(answer["id"], graph.title_of(answer["id"]), NEAR, argument,
+            return _item(answer["id"], graph.title_of(answer["id"]), NEAR, span,
                          f"{why}; {_successor_why(chain)}", chain)
-        return _item(rewritten, graph.title_of(rewritten), NEAR, argument, why)
+        return _item(rewritten, graph.title_of(rewritten), NEAR, span, why)
 
     def unnamed(self) -> list[dict[str, Any]]:
         """The class `unresolved` (ADR-22.2, RUL-167.9): each address-shaped span no class gave an item, in prompt
         order, with what it is."""
-        return [_item(token, None, UNRESOLVED, token, why) for _, (token, why) in sorted(self.unresolved.items())]
+        return [_item(token, None, UNRESOLVED, span, why) for _, (token, span, why) in sorted(self.unresolved.items())]
 
     def titles(self, table: Titles) -> list[dict[str, Any]]:
         prompt = [token for token, _, _ in self.tokens]
@@ -413,22 +433,22 @@ class _Matcher:
             out.append((inner, start, end))
         return out
 
-    def near(self, misses: list[tuple[int, str, str]], table: Titles | None) -> list[dict[str, Any]]:
+    def near(self, misses: list[tuple[int, str, str, str]], table: Titles | None) -> list[dict[str, Any]]:
         """Class 4: "did you mean" for each address-shaped span that does not resolve, and the name each quoted span
         misspells (`_quoted_misspelling`), in prompt order; then the prompt's misspellings of a name (`misspelt`). The
         title table's words, `table`, guard both misspellings: with no table, none is read."""
         spans = list(misses)
         read: list[tuple[int, int]] = []
         for inner, start, end in self._quoted_spans():
-            spans.append((start, inner, QUOTED))
+            spans.append((start, inner, QUOTED, inner))
             read.append((start, end))
         out = []
-        for start, argument, code in sorted(spans, key=lambda item: item[0]):
+        for start, argument, code, span in sorted(spans, key=lambda item: item[0]):
             if code == QUOTED:
                 out.extend(self._quoted_misspelling(argument, start, table) if table is not None else [])
                 continue
             if code == FORMER:
-                out.append(self._read_through(argument))
+                out.append(self._read_through(argument, span))
                 continue
             found = (self.graph.addressed(argument, self.own) if code == UNDECLARED
                      else self.graph.candidates(argument, code, self.own))
@@ -440,7 +460,7 @@ class _Matcher:
                 chain = suggestion.get("superseded_by", [])
                 named = self.graph.is_global(suggestion["address"])
                 why = f'did you mean, for "{_quoted(argument)}"' + (f"; {_successor_why(chain, named)}" if retired else "")
-                out.append(_item(suggestion["address"], suggestion["title"], NEAR, argument, why, chain))
+                out.append(_item(suggestion["address"], suggestion["title"], NEAR, span, why, chain))
         return out + (self.misspelt(table, read) if table is not None else [])
 
     def _spellings(self) -> dict[tuple[str, int], list[tuple[str, int, int]]]:
@@ -923,7 +943,8 @@ def _answer(items: list[dict[str, Any]], not_shown: int, reason: str | None, mis
             "missing": missing}
 
 
-def hint(graph: Any, text: str, titles: Callable[[], Titles | None], named: bool = True) -> dict[str, Any]:
+def hint(graph: Any, text: str, titles: Callable[[], Titles | None], named: bool = True,
+         scope: str | None = None) -> dict[str, Any]:
     """The items the note shows over `graph`, a source of a Judged tree (`Clone`, or an imported Knowledge base's
     `Imported`), in order, how many it leaves out (`not_shown`), and whether the answer is `partial`, with its
     `partial_reason` and the classes it lacks, `missing` (ADR-22.2.4). `titles` gives the judged tree's title
@@ -935,11 +956,12 @@ def hint(graph: Any, text: str, titles: Callable[[], Titles | None], named: bool
     and left with the classes a partial answer lacks (near, unresolved), never an item the whole answer would not
     have. A partial answer names no unresolved span.
     A global entry's item carries `"global": true`, which the note and the notice read to name it by its name, never
-    its number; its `address` stays (ADR-23.2.10)."""
+    its number; its `address` stays (ADR-23.2.10). `scope`, the source's own scope: an address-shaped span written
+    after it, in any case, is read as the span alone, and its items name the span as written (ADR-30.2.6)."""
     judged = judged_text(text)
     if judged is None:
         return _answer([], 0, None, [])
-    matcher = _Matcher(graph, judged)
+    matcher = _Matcher(graph, judged, scope)
     addressed, misses = matcher.addresses()
     classes = [addressed]
     missing: list[str] = []

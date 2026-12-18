@@ -52,7 +52,10 @@ more, every Address an answer returns is written with its part's Scope, `<scope>
 `cites`, `citers`, `list`, `find` and `hint`. A Citation keeps the form its part wrote it in. Cite the scoped Address
 a tool returned, never an Address as a text writes it.
 
-An argument names its part by Scope: `docs::ADR-12`, `docs::Ledger`, and for `list` and `find` `docs::adr`. A bare
+An argument names its part by Scope: `docs::ADR-12`, `docs::Ledger`, and for `list` and `find` `docs::adr`. An
+Address in a `find` `--where` value is read in the part of the registry asked, written bare or with that part's Scope;
+written with another Scope it is refused `E-FIND-VALUE`, its `next:` naming the value bare, since a field cites the
+registries of its own repository. A bare
 argument is resolved in the one part that declares it: the part that declares the Address's prefix or the registry
 key, or holds the name. Declared by several, it is refused `E-KB-AMBIGUOUS`, which names a scoped candidate for each,
 in the order of their Scopes:
@@ -109,8 +112,9 @@ The hint reads the text in each part and scopes each item by its part. A bare Ad
 declare, or a name several parts hold, gives one item of class `ambiguous`: its `span` and its `candidates`, with no
 address and no title, unless the home part declares it. The answer stays whole: no later call resolves an ambiguity.
 A part that does not declare an Address's prefix says nothing of it when another part does. A title or a near match
-stays one item per part. A span `<scope>::<address>` is read in its part, and one whose Scope no part has is named
-unresolved.
+stays one item per part. A span `<scope>::<address>` is read in its part as that part reads the span alone, in any
+case, padded or in a former prefix, `docs::adr-012` as `adr-012`, each item naming the span as written; one whose
+Scope no part has is named unresolved.
 
 ## 6. Read-only
 

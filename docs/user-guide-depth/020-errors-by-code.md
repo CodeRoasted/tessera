@@ -330,7 +330,7 @@ refused.
 |---|---|---|
 | `E-FIND-REGISTRY` | a query names no Registry and is no plan, or names a second one, a key the configuration does not declare, or a path; its `next:` lists the declared registries, and for a path names `grep` (UG-4.5) | 1 |
 | `E-FIND-FIELD` | a predicate reads a name the Registry's Entry shape does not declare; its `next:` lists the declared fields with their kinds (UGD-4.8.3) | 1 |
-| `E-FIND-VALUE` | a predicate compares with a value its name cannot hold: one outside the declared set, no calendar date, an Address of a Registry the field does not cite, or no state | 1 |
+| `E-FIND-VALUE` | a predicate compares with a value its name cannot hold: one outside the declared set, no calendar date, an Address of a Registry the field does not cite or of another repository's Scope, or no state | 1 |
 | `E-FIND-OP` | a predicate uses an operator the kind of its name does not take; its `next:` lists those it takes | 1 |
 | `E-FIND-WHERE` | a predicate is none of its three forms | 1 |
 | `E-FIND-SECTION` | a `--section` names a section a closed Entry shape does not declare, or a filter of the Document form is written for a Registry of table rows (UGD-4.8.2) | 1 |

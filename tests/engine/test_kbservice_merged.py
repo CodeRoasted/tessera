@@ -522,6 +522,100 @@ def test_ac567_ac574_an_engine_started_under_two_clocks_a_year_apart_answers_the
     assert answers("later") == now
 
 
+# -- AC-574: a scoped argument, in the clone and over the folder ----------------------------------------------------
+
+ABOVE, UNDECLARED = "-".join(("ADR", "9")), "-".join(("XYZ", "1"))
+"""An Address above the view fixture's counter of `adr`, and one of a prefix it does not declare: each hint span
+unresolved, built so this file cites neither."""
+NODE_FIELDS = ("path", "line", "title", "state", "registry")
+"""The cited node's fields of a foreign Citation's item of `cites`, which the file does not hold (AC-333)."""
+
+
+def _clone(fx: MergeFixture, calls: list[tuple[str, dict[str, Any]]]) -> list[dict[str, Any]]:
+    """Each call's answer through the MCP door of the clone of `app`, every one asked in one session."""
+    _, answers = kbimport.session(fx.box, fx.app, calls)
+    for (tool, arguments), answer in zip(calls, answers):
+        assert not answer.refused, f"the clone of app refused {tool} {arguments}: {answer.value}"
+    return [answer.value for answer in answers]
+
+
+def _cited(brief: dict[str, Any], address: str) -> dict[str, Any]:
+    found = [item for item in brief["cites"] if item["address"] == address]
+    assert len(found) == 1, f"the cites of {brief['node']['address']} hold {len(found)} items for {address}: " \
+                            f"{json.dumps(brief['cites'], indent=1)}"
+    return found[0]
+
+
+def test_ac333_ac574_a_foreign_citations_item_holds_its_verdict_in_the_clone_and_over_the_folder(fx, tmp_path):
+    """The item of `cites` for `lib`'s `DEC-1` in the brief of `ADR-1`: `verdict` `verified` in the clone of `app` and
+    over the folder, `lib`'s part served beside `app` or not; over the folder the cited node's fields are `null`, the
+    rest of the item the clone's."""
+    clone = _cited(_clone(fx, [("brief", {"address": "ADR-1"})])[0], f"{LIB}::DEC-1")
+    assert clone["verdict"] == "verified", clone
+    assert all(clone[name] is not None for name in NODE_FIELDS), f"the clone names the cited node: {clone}"
+    outside = {name: value for name, value in clone.items() if name not in NODE_FIELDS}
+    for names in (("app", "lib"), ("app",)):
+        door = _cited(Served(fx, tmp_path / "-".join(names), names).brief(f"{SCOPE}::ADR-1"), f"{LIB}::DEC-1")
+        assert {name: door[name] for name in NODE_FIELDS} == dict.fromkeys(NODE_FIELDS), (names, door)
+        assert {name: value for name, value in door.items() if name not in NODE_FIELDS} == outside, (names, door, clone)
+
+
+def test_ac574_in_the_clone_an_argument_written_with_its_own_scope_is_its_own_address(fx):
+    """In the clone of `app`, whose scope is the view fixture's: `brief`, `resolve`, `cites` and `citers` of
+    `<scope>::ADR-1` answer as for `ADR-1` but for the argument, a `where` value citing `<scope>::ADR-1` as one citing
+    `ADR-1`, and the hint of `<scope>::ADR-1 and <scope>::adr-01` gives the items `ADR-1 and adr-01` gives, each span
+    as written; so are two spans no node answers, their near and `unresolved` items."""
+
+    def calls(scope: str) -> list[tuple[str, dict[str, Any]]]:
+        address = f"{scope}ADR-1"
+        return [("brief", {"address": address}), ("resolve", {"address": address}), ("cites", {"address": address}),
+                ("citers", {"address": address}),
+                ("find", {"registry": "tasks", "where": [f"Carries cites {address}"]}),
+                ("hint", {"text": f"{address} and {scope}adr-01"}),
+                ("hint", {"text": f"{scope}{ABOVE} and {scope}{UNDECLARED}"})]
+
+    scoped = f"{SCOPE}::ADR-1"
+    answers = _clone(fx, calls("") + calls(f"{SCOPE}::"))
+    bare, written = answers[:7], answers[7:]
+    brief, resolved, cites, citers, found, hinted, unresolved = written
+    assert brief["node"]["address"] == "ADR-1" and brief["resolved"]["argument"] == scoped, brief["resolved"]
+    assert brief == {**bare[0], "resolved": {**bare[0]["resolved"], "argument": scoped}}
+    assert (resolved, cites, citers) == tuple(bare[1:4])
+    assert [hit["address"] for hit in found["hits"]] == ["JOB-1"], found
+    assert found == bare[4]
+    assert hinted["items"] and hinted["items"][0]["address"] == "ADR-1", hinted
+    assert hinted == {**bare[5], "items": [{**item, "span": f"{SCOPE}::{item['span']}"} for item in bare[5]["items"]]}
+    assert {"near", "unresolved"} <= {item["class"] for item in bare[6]["items"]}, bare[6]
+    assert unresolved == {**bare[6], "items": [{**item, "span": f"{SCOPE}::{item['span']}"}
+                                               for item in bare[6]["items"]]}
+
+
+def test_ac574_over_the_folder_a_where_value_and_a_hint_span_are_read_in_their_part(fx, tmp_path):
+    """Over the merged folder: `find <scope>::tasks` with a `where` value citing `<scope>::ADR-1` answers as with
+    `ADR-1`, one citing `lib`'s `DEC-1` scoped is refused `E-FIND-VALUE`, its `next:` naming the value bare; the hint
+    of `dec-01` scoped by `lib` gives the near item `DEC-1` scoped by `lib`, as `lib`'s file served alone gives `DEC-1`
+    for `dec-01`; over the
+    folder of `app` alone, a span written with its scope is read as the span alone."""
+    merged = Served(fx, tmp_path / "merged", ("app", "lib"))
+    registry = f"{SCOPE}::tasks"
+    scoped = merged.find({"registry": registry, "where": [f"Carries cites {SCOPE}::ADR-1"]})
+    assert [hit["address"] for hit in scoped["hits"]] == [f"{SCOPE}::JOB-1"], scoped
+    assert scoped == merged.find({"registry": registry, "where": ["Carries cites ADR-1"]})
+    other = refusal(lambda: merged.find({"registry": registry, "where": [f"Carries cites {LIB}::DEC-1"]}))
+    assert (other["code"], other["next"]) == ("E-FIND-VALUE", "write the value bare: DEC-1"), other
+    alone = Served(fx, tmp_path / "alone", ("lib",)).hint("see dec-01")
+    assert [(item["class"], item["address"]) for item in alone["items"]] == [("near", "DEC-1")], alone
+    hinted = merged.hint(f"see {LIB}::dec-01")
+    assert hinted["items"] == [{**scoped_as(item, LIB, {"DEC"}), "span": f"{LIB}::{item['span']}"}
+                               for item in alone["items"]], (hinted, alone)
+    assert (hinted["partial"], hinted["not_shown"]) == (False, 0), hinted
+    app = Served(fx, tmp_path / "app", ("app",))
+    bare = app.hint("see ADR-1 and adr-01")
+    assert bare["items"] and bare["items"][0]["address"] == "ADR-1", bare
+    assert app.hint(f"see {SCOPE}::ADR-1 and {SCOPE}::adr-01") == {
+        **bare, "items": [{**item, "span": f"{SCOPE}::{item['span']}"} for item in bare["items"]]}
+
+
 # -- AC-572, AC-573: a foreign Citation's verdict at the merge, in a brief ------------------------------------------
 
 

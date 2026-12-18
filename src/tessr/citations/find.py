@@ -37,6 +37,7 @@ from ..documents.passages import Passage, Weights, terms, text_of
 from ..documents.shapes import ADDRESSES, DATE, ENUM, GRANTED, HEADINGS_CLOSED, TEXT, is_date
 from ..foundation.errors import TesseraError, fail, operand, sent
 from ..foundation.pattern import DIALECT, SIZE_MAX, Pattern, PatternError, compiled
+from ..foundation.scope import SCOPE_NAME
 from ..foundation.slug import nfc, slug
 from ..foundation.wire import FIND_KINDS, FIND_LEDGER_NAMES, FIND_ORDERS
 
@@ -288,9 +289,11 @@ def _asked_name(body: str) -> str:
     return body[:cut].strip()
 
 
-def _predicate(text: str, row: dict[str, Any], rows: list[dict[str, Any]]) -> Predicate:
+def _predicate(text: str, row: dict[str, Any], rows: list[dict[str, Any]], scope: str | None) -> Predicate:
     """One `--where` read against what the Registry of `row` declares (ADR-36.2.3): its name is the longest declared
-    name that opens it, so a name that holds spaces is never split."""
+    name that opens it, so a name that holds spaces is never split. An Address it compares with, written after
+    `scope`, the scope of the repository that declares the Registry, is read bare, and the predicate as if written so
+    (`_unscoped`)."""
     key = row["registry"]
     rules = {rule["name"]: rule for rule in row["declared"]["fields"]}
     names = [*rules, *LEDGER_NAMES]
@@ -345,7 +348,25 @@ def _predicate(text: str, row: dict[str, Any], rows: list[dict[str, Any]]) -> Pr
                        f"write the predicate with one of {', '.join(taken)}")
     if not value:
         raise where()
+    if operator == CITES or kind == SUPERSEDED_BY:
+        bare = _unscoped(name, value, scope)
+        written, value = written[:len(written) - len(value)] + bare, bare
     return Predicate(written, name, kind, operator, _value(name, kind, operator, value, row, rows, rules.get(name)))
+
+
+def _unscoped(name: str, value: str, scope: str | None) -> str:
+    """An Address a predicate compares with, as its Registry's repository reads it (ADR-30.2.6): written after
+    `scope`, what follows `::`; written after another scope, refused `E-FIND-VALUE`, its `next:` naming it bare, since
+    a declared field cites the registries of its own repository (ADR-21); else as written."""
+    written_scope, separator, rest = value.partition("::")
+    if not separator or SCOPE_NAME.match(written_scope) is None:
+        return value
+    if written_scope == scope:
+        return rest
+    own = f", or written after {scope}::" if scope is not None else ""
+    raise _refused("E-FIND-VALUE", f"{name} takes no value {value}: a field cites the registries of its own "
+                   "repository, never another's", f"an address written bare{own}", sent(value),
+                   f"write the value bare: {rest}")
 
 
 def _kind_text(kind: str, cites: bool) -> str:
@@ -552,9 +573,11 @@ def _string(value: Any, option: str) -> str | None:
     return value
 
 
-def parsed(body: dict[str, Any], rows: list[dict[str, Any]], slugs: str, source: Source) -> Query:
+def parsed(body: dict[str, Any], rows: list[dict[str, Any]], slugs: str, source: Source,
+           scope: str | None = None) -> Query:
     """The query of a request's `body`, read against `rows`, the rows `kinds` answers, in the order of its stages:
-    the first thing a declaration proves empty or malformed is refused, before any Entry is read."""
+    the first thing a declaration proves empty or malformed is refused, before any Entry is read. `scope`, the scope
+    of the repository that declares the rows: an Address of a `where` value written after it is read bare."""
     plan, listed = body.get("plan") is True, body.get("list") is True
     row = _registry(body.get("registry"), rows, plan, source)
     words = body.get("words")
@@ -596,7 +619,7 @@ def parsed(body: dict[str, Any], rows: list[dict[str, Any]], slugs: str, source:
     sections = _sections(sections_asked, row, slugs)
     heading_pattern = _pattern(heading, "--heading") if heading is not None else None
     depths = _ranges(depths_text, "--depth") if depths_text else None
-    predicates = tuple(_predicate(text, row, rows) for text in _strings(filters["where"], "where"))
+    predicates = tuple(_predicate(text, row, rows, scope) for text in _strings(filters["where"], "where"))
     regex = _string(filters["regex"], "regex")
     if regex is not None and words:
         raise _refused("E-FIND-QUERY", "a query takes words or one pattern, and holds both",
