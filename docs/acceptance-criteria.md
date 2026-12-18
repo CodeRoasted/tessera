@@ -14080,8 +14080,8 @@ On `app.kb.zip` merged with `lib.kb.zip` (the merge fixture), and with `lib-late
   records equal; in both, and in the clone of `lib`, the answer's canonical JSON less `coordinate`, `fetched`,
   `knowledge_base`, `across` and `clone` is at most `max_bytes`; and with the default `max_bytes`, every answer over
   the merged folder of two parts is at most 50 000 bytes, `across` cut by bytes where it would not fit.
-  (amended on 2026-12-18; decided, not built) The size is the measured one of ADR-12.2: each Address counted as its
-  part's own Scope writes it, and a foreign Citation's cited-node fields counted `null`. So `brief DEC-1` in the
+  (amended on 2026-12-18; decided, not built) The size is measured in one form for every source: each Address counted
+  as its part's own Scope writes it, and a foreign Citation's cited-node fields counted `null`. So `brief DEC-1` in the
   clone of `lib`, `brief DEC-1` over `lib.kb.zip` alone and `brief lib::DEC-1` over the merged folder keep the same
   units, at `max_bytes` 4 096 and at the default. With `lib.kb.zip` renamed by the trust file, the units stay those
   of its own Scope. In the clone of `app`, a brief whose foreign `cites` items' fields cannot all be filled within
