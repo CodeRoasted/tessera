@@ -14062,7 +14062,8 @@ On `app.kb.zip` merged with `lib.kb.zip` (the merge fixture), and with `lib-late
   and <scope>::adr-01` gives the items `ADR-1 and adr-01` gives, each span as written.
 - (amended on 2026-12-18; decided, not built) **A scoped argument over the folder.** Over the merged folder,
   `find <scope>::<registry>` with a `where` value citing `<scope>::ADR-1` answers as with `ADR-1`, and one citing
-  `lib::DEC-1` is refused `E-FIND-VALUE`, its `next:` naming the value bare; the hint of `lib::dec-01` gives the near
+  `lib::DEC-1` is refused `E-FIND-VALUE`, its `next:` naming the registries the field cites and not `DEC-1`, and so
+  is the same value in the clone of `app`; the hint of `lib::dec-01` gives the near
   item `lib::DEC-1`, as `lib.kb.zip` served alone gives `DEC-1` for `dec-01`.
 
 ## AC-575 — An imported Knowledge base is read-only input: no merge or import writes into a repository, and a part changed inside a file is refused

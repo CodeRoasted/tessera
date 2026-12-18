@@ -837,9 +837,12 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     merged answer, where every Address is scoped, is refused by the clone that owns it, and a hint naming it names
     nothing.
   - **A `where` value is read in its Registry's part.** `find <scope>::<registry>` over a merged folder reads each
-    Address of a `where` value written bare or with that same Scope as an Address of that part. One written with
-    another Scope is refused `E-FIND-VALUE`, its `next:` naming the value bare: a declared field cites the registries
-    of its own repository (ADR-21), never another's.
+    Address of a `where` value written bare or with that same Scope as an Address of that part. A declared field
+    cites the registries of its own repository (ADR-21), never another's, so a value written with another Scope is
+    refused `E-FIND-VALUE`, over a folder and in a clone alike: in a clone, any Scope but its own. The `next:` names
+    the registries the field cites. It never names the value bare, which would be another repository's number read
+    in this one's registries. A foreign Citation written in a field's cell is a Citation of the Entry, which `cites`
+    and `citers` answer.
   - **A scoped span is read as its part reads the span alone.** In a hint, `<scope>::<span>` is read after the Scope
     as that part reads the bare span: case folded, padding and former prefix rewritten (above, and ADR-22.2), its
     near items drawn from that part's nodes, each Address scoped. Over a merged folder this holds for each served
