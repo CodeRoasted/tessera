@@ -452,14 +452,43 @@ def test_ac139_the_wheel_carries_the_schema_and_presets_and_works_installed(worl
         run("system", "engine", "stop")
 
 
+APPENDING = "tests/support/appending.py"
+"""The one source a test hands another process to append to a log with: `_append`, whose every write the OS lands
+whole at the file's end."""
+APPENDS_ELSEWHERE = {APPENDING: "the one source", "tests/system/test_layout.py": "the appends planted below"}
+"""The files whose sources may append, and why."""
+ONE_WRITER = {("tests/support/catfile.py", 'asked = open(os.path.join(LOG, f"batch-{pid}.in"), "ab")'):
+              "one relay's own file, opened once for the relay's life: no other process writes it"}
+"""The appends of one writer, line by line, and why no other process writes their file."""
+BARE_APPEND = re.compile(r"""\bopen\(.*,\s*(?:mode\s*=\s*)?["'][bt+]*a|\bO_APPEND\b""")
+"""An append in a source's text: `open(..., "a")` or `O_APPEND`."""
+
+
+def bare_appends(path: str, source: str) -> list[str]:
+    """The lines of `source`, a string of the file at `path`, that append outside `APPENDING`'s `_append`."""
+    if path in APPENDS_ELSEWHERE:
+        return []
+    return [line.strip() for line in source.splitlines()
+            if BARE_APPEND.search(line) and (path, line.strip()) not in ONE_WRITER]
+
+
 def harness_findings(texts: dict[str, str]) -> list[str]:
     """AC-189 over the test files' text: no `write_text(` call (fixtures go through `support.world.write_lf`), no
     `text=True` nor a `read_text()` without its encoding (output and files are decoded as UTF-8), and no
     `os.kill(<pid>, 0)` liveness probe (the engine lock is the liveness truth), and no text `input=` (bytes go to a
-    child's standard input, which a text one writes with CR LF on Windows)."""
+    child's standard input, which a text one writes with CR LF on Windows). And no append in a source a test writes
+    for another process (a shim, a recording git, a hook) but `APPENDING`'s, `ONE_WRITER`'s and the planted ones:
+    processes appending to one log at once lose lines on Windows, where the C runtime's append seeks to the end, then
+    writes."""
     findings = []
     for path, text in sorted(texts.items()):
-        for node in ast.walk(ast.parse(text)):
+        tree = ast.parse(text)
+        prose = {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Expr)}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in prose:
+                findings.extend(f"{path}:{node.lineno}: a bare append in a source written for another process loses "
+                                f"lines on Windows; use support.appending.APPEND: {line}"
+                                for line in bare_appends(path, node.value))
             if not isinstance(node, ast.Call):
                 continue
             name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
@@ -491,6 +520,10 @@ def test_ac189_the_suite_writes_lf_decodes_utf8_and_reads_liveness_from_the_lock
     pytest.param("subprocess.run(['git'], text=True)\n", "tests/planted.py:1: text=True", id="text-mode"),
     pytest.param("os.kill(pid, 0)\n", "tests/planted.py:1: os.kill(pid, 0)", id="kill-zero"),
     pytest.param("path.read_text()\n", "tests/planted.py:1: read_text()", id="read-locale"),
+    pytest.param('SHIM = """with open(log, "a", encoding="utf-8") as out:\n    out.write(line)\n"""\n',
+                 "tests/planted.py:1: a bare append", id="open-append-in-a-shim"),
+    pytest.param('SHIM = """fd = os.open(log, os.O_WRONLY | os.O_APPEND | os.O_CREAT)"""\n',
+                 "tests/planted.py:1: a bare append", id="o-append-in-a-shim"),
     pytest.param("subprocess.run(['git'], input='x', encoding='utf-8')\n", "tests/planted.py:1: a text input=",
                  id="text-input"),
 ])

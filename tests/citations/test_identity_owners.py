@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from support.appending import APPEND
 from support.identity import DEC_DOC, SPEC_DOC, commit, write
 from support.world import (FORMS_REGISTRIES, SPEC_FORM, SRC, configured, local_repo_with, path_first, run_bounded,
                            write_lf, write_sitecustomize)
@@ -65,7 +66,7 @@ def test_the_citing_order_changes_no_verdict_of_a_shared_document(world):
 
 
 ORDER_ENV = "TESSR_TEST_BUILD_ORDER"
-PERMUTED = """import os, sys
+PERMUTED = APPEND + """import os, sys
 if "tessr.engine.engine" in sys.orig_argv:
     from tessr.citations import identity
     candidates = identity.CitationJudge.candidates
@@ -76,8 +77,7 @@ if "tessr.engine.engine" in sys.orig_argv:
             order = [int(i) for i in told.read().split(",")]
         if sorted(order) != list(range(len(cited))):
             raise AssertionError(f"build order {{order}} for {{len(cited)}} cited Citations")
-        with open(os.environ["{order}"] + ".applied", "a", encoding="utf-8") as applied:
-            applied.write(",".join(map(str, order)) + "\\n")
+        _append(os.environ["{order}"] + ".applied", ",".join(map(str, order)) + "\\n")
         return [cited[i] for i in order], judgements
 
     identity.CitationJudge.candidates = permuted

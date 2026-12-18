@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from support.appending import APPEND
 from support.catfile import GitLog, decisions, edit_staged, engine_pid, is_batch
 from support.world import path_first, removed, write_sitecustomize
 
@@ -38,7 +39,7 @@ BOUNDS = {"check-worktree": 17, "check-worktree-changed": 19, "check-staged": 19
 """AC-309's table: each request served a second time, the Derived index warm, starts at most this many git processes."""
 FULL_ID = re.compile(rb"[0-9a-f]{40}(?:[0-9a-f]{24})?(?![0-9a-f])")
 NO_REPLACE = "--no-replace-objects"
-READER_SHIM = '''import os
+READER_SHIM = APPEND + '''import os
 import threading
 
 import tessr.foundation.gitio as gitio
@@ -48,11 +49,7 @@ _ask = gitio._Reader.ask
 
 
 def _logged(self, questions):
-    fd = os.open(_log, os.O_WRONLY | os.O_APPEND | os.O_CREAT)
-    try:
-        os.write(fd, f"{id(self)} {len(questions)} {threading.get_ident()}\\n".encode("ascii"))
-    finally:
-        os.close(fd)
+    _append(_log, f"{id(self)} {len(questions)} {threading.get_ident()}\\n")
     return _ask(self, questions)
 
 

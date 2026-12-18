@@ -17,11 +17,11 @@ import shutil
 import sys
 from pathlib import Path
 
+from support.appending import APPEND
 from support.world import write_lf
 
-SHIM = """import json, os, subprocess, sys
-with open({log!r}, "a", encoding="utf-8") as log:
-    log.write(json.dumps(sys.argv[1:]) + "\\n")
+SHIM = APPEND + """import json, os, subprocess, sys
+_append({log!r}, json.dumps(sys.argv[1:]) + "\\n")
 if os.name == "nt":
     sys.exit(subprocess.run([{real!r}, *sys.argv[1:]]).returncode)
 os.execv({real!r}, [{real!r}, *sys.argv[1:]])

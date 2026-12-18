@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from support.appending import APPEND
 from support.world import SRC, local_repo_with, path_first, write_lf, write_sitecustomize
 
 NOTES_REGISTRIES = """\
@@ -26,12 +27,10 @@ kind = "directory"
 path = "docs/notes"
 """
 
-GIT_SHIM = '''import json
+GIT_SHIM = APPEND + '''import json
 import os
 
 from tessr.foundation import gitio
-from tessr.foundation.lock import exclusive
-from tessr.foundation.runtime import BINARY
 
 _log = os.environ["TESSR_TEST_GIT_LOG"]
 _run = gitio.Git.run
@@ -42,12 +41,7 @@ def _logged(self, *args, input_bytes=None):
     file's lock."""
     result = _run(self, *args, input_bytes=input_bytes)
     line = json.dumps({"args": list(args), "lines": len(result.stdout.splitlines())}) + "\\n"
-    fd = os.open(_log, os.O_WRONLY | os.O_APPEND | os.O_CREAT | BINARY)
-    try:
-        with exclusive(fd):
-            os.write(fd, line.encode("utf-8"))
-    finally:
-        os.close(fd)
+    _append(_log, line)
     return result
 
 

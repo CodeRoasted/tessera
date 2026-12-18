@@ -18,6 +18,7 @@ import time
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
+from support.appending import APPEND
 from support.doorengine import RecordingServer, held_engine
 from support.hint import unhurried_hint
 from support.mcp import Mcp, engine_post
@@ -56,10 +57,9 @@ DEADLINE_SECONDS = 1.0
 """The door's deadline (ADR-22.2.5), counted from its start."""
 SLOW_SECONDS = 3.0
 """How long the slow remote holds a fetch before it answers: past the door's deadline, within the fetch's 5 s."""
-UPLOAD_PACK = """import os, subprocess, sys, time
+UPLOAD_PACK = APPEND + """import os, subprocess, sys, time
 mode = {mode!r}
-with open({log!r}, "a", encoding="utf-8") as log:
-    log.write("fetch\\n")
+_append({log!r}, "fetch\\n")
 if mode in ("slow", "slow-fail"):
     time.sleep({seconds})
 if mode in ("fail", "slow-fail"):
@@ -68,9 +68,8 @@ sys.exit(subprocess.call(["git", "upload-pack", *sys.argv[1:]]))
 """
 """The recording `upload-pack` the clone reaches its remote through: it logs each fetch, then serves it or fails it,
 after `SLOW_SECONDS` when slow."""
-RECORDER = """import os, sys
-with open({log!r}, "a", encoding="utf-8") as log:
-    log.write(" ".join([*sys.argv[1:], "GCM_INTERACTIVE=" + os.environ.get("GCM_INTERACTIVE", "unset")]) + "\\n")
+RECORDER = APPEND + """import os, sys
+_append({log!r}, " ".join([*sys.argv[1:], "GCM_INTERACTIVE=" + os.environ.get("GCM_INTERACTIVE", "unset")]) + "\\n")
 sys.exit(1)
 """
 """A test askpass program or credential helper: it records each call, its arguments and the `GCM_INTERACTIVE` it was

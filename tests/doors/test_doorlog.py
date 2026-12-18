@@ -29,6 +29,7 @@ from pathlib import Path
 
 import pytest
 
+from support.appending import APPEND
 from support.mcp import CLIENT, declare_mcp
 from support.world import COMMAND_SECONDS, INTERPRETER, INTERPRETER_ENV, WAIT_SECONDS, World, joined, local_repo_with, within
 from tessr.doors import doorlog
@@ -636,7 +637,7 @@ def test_ac271_an_interrupt_exits_130_with_no_traceback_and_logs_exit_130(world,
     assert re.match(r"exit 130\b", read[-1][1]), read
 
 
-INTERRUPTED_IN_A_WAIT = """\
+INTERRUPTED_IN_A_WAIT = APPEND + """\
 import inspect, os, queue, signal, sys, threading
 site, again, marker = sys.argv[1], sys.argv[2] == "again", sys.argv[3]
 from tessr.doors import cli
@@ -675,8 +676,7 @@ def trace(frame, event, arg):
             os.kill(os.getpid(), signal.SIGINT)
     if again and sent and not resent and event == "call" and frame.f_code is EXITED:
         resent = True
-        with open(marker, "a", encoding="utf-8") as written:
-            written.write(f", again as {threading.current_thread().name} writes the exit line")
+        _append(marker, f", again as {threading.current_thread().name} writes the exit line")
         os.kill(os.getpid(), signal.SIGINT)
     return trace
 

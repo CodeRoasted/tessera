@@ -34,6 +34,7 @@ from tessr.foundation import gitio
 from tessr.foundation.gitio import Git
 from tessr.registries.allocator import Allocator
 
+from support.appending import APPEND
 from support.check import located, stamp_block
 from support.lazy import NOTES, REGISTRIES, Remote, citing, landed, refs, stale_pair, view
 from support.lsp import Session
@@ -727,7 +728,7 @@ def test_ac287_a_lazy_fetch_that_waited_past_its_deadline_pauses_the_next(world,
 
 
 
-JUDGE_SHIM = '''import os
+JUDGE_SHIM = APPEND + '''import os
 
 from tessr.citations import check
 
@@ -735,8 +736,7 @@ _run = check.run
 
 
 def _logged(*args, **kwargs):
-    with open(os.environ["TESSR_TEST_JUDGED"], "a", encoding="utf-8", newline="\\n") as log:
-        log.write("judged\\n")
+    _append(os.environ["TESSR_TEST_JUDGED"], "judged\\n")
     return _run(*args, **kwargs)
 
 

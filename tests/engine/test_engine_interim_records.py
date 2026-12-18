@@ -35,6 +35,7 @@ from pathlib import Path
 import pytest
 
 import support.world
+from support.appending import APPEND
 from support.interjecting import Interjecting
 from support.serving import local_clone, run_engine, stop_engine
 from support.world import SRC, WAIT_SECONDS, clone_of, path_first, write_sitecustomize
@@ -58,7 +59,7 @@ FILES = 40
 """The fixture's Markdown entries, each citing the next (the criterion's 40)."""
 HELD = "TESSR_TEST_RECORD_"
 """The prefix of the variables that tell the engine how to hold its new records."""
-SHIM = f"""
+SHIM = APPEND + f"""
 import os as _held_os, sys as _held_sys
 if "tessr.engine.engine" in _held_sys.orig_argv and _held_os.environ.get("{HELD}MARKS"):
     import threading as _held_threading, time as _held_time
@@ -108,8 +109,7 @@ if "tessr.engine.engine" in _held_sys.orig_argv and _held_os.environ.get("{HELD}
 
     def _held_tell(pulse, event, at):
         with _held_lock:
-            with open(_held_os.environ["{HELD}TOLD"], "a", encoding="utf-8") as told:
-                told.write(f"{{pulse._held_number}} {{pulse._held_path}} {{event}} {{at!r}}\\n")
+            _append(_held_os.environ["{HELD}TOLD"], f"{{pulse._held_number}} {{pulse._held_path}} {{event}} {{at!r}}\\n")
 
     def _held_pulse(self, send):
         _held_made(self, send)

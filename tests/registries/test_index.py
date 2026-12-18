@@ -10,6 +10,7 @@ import json
 import shutil
 from pathlib import Path
 
+from support.appending import APPEND
 from support.identity import fixture
 from support.world import SRC, index_root, path_first, removed, write_sitecustomize
 
@@ -23,23 +24,12 @@ SAMPLE_RECORDS = (
     ("timelines", {"tip": "c" * 40, "path": "docs/spec/SPEC-1.md"}, [["d" * 40, None, ["4.1", "Registry form"]]]),
     ("citations", {"path": "docs/plan.md", "bytes": "e" * 64}, {"text": "naïve — “quoted” \\n escaped", "n": 0}),
 )
-FSYNC_SHIM = '''import os
+FSYNC_SHIM = APPEND + '''import os
 
-from tessr.foundation.lock import exclusive
-from tessr.foundation.runtime import BINARY
 
 _log = os.environ["TESSR_TEST_FSYNC_LOG"]
 _fsync = os.fsync
 
-
-def _append(path, text):
-    """One whole line appended, under the file's lock: O_APPEND alone interleaves writers on Windows."""
-    fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | BINARY)
-    try:
-        with exclusive(fd):
-            os.write(fd, text.encode("utf-8"))
-    finally:
-        os.close(fd)
 
 
 def _path_of(fd):

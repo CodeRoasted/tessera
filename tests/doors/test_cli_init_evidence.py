@@ -10,6 +10,7 @@ import tomllib
 from collections import Counter
 from pathlib import Path
 
+from support.appending import APPEND
 from support.world import SRC, World, local_repo_with, path_first, write_lf, write_sitecustomize
 
 P = "ADR"
@@ -278,26 +279,18 @@ def test_ac542_setup_detect_proposes_the_include_with_its_evidence_line(world):
 
 
 
-PARSE_SHIM = '''import os
+PARSE_SHIM = APPEND + '''import os
 
 from tessr.documents import markdown
-from tessr.foundation.lock import exclusive
-from tessr.foundation.runtime import BINARY
 
 _log = os.environ["TESSR_TEST_PARSE_LOG"]
 _parse = markdown._BlockParser.parse
 
 
 def _logged(self):
-    """Each markdown parse, one line holding the document's first line, appended under the log's lock: O_APPEND alone
-    interleaves writers on Windows. The block parser's method, looked up on each parse, so a module that bound
-    `markdown.parse` before this ran is counted too."""
-    fd = os.open(_log, os.O_WRONLY | os.O_APPEND | os.O_CREAT | BINARY)
-    try:
-        with exclusive(fd):
-            os.write(fd, (self.source[0].text if self.source else "").encode("utf-8") + b"\\n")
-    finally:
-        os.close(fd)
+    """Each markdown parse, one line holding the document's first line. The block parser's method, looked up on each
+    parse, so a module that bound `markdown.parse` before this ran is counted too."""
+    _append(_log, (self.source[0].text if self.source else "") + "\\n")
     return _parse(self)
 
 

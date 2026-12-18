@@ -13,12 +13,13 @@ from pathlib import Path
 
 import pytest
 
+from support.appending import APPEND
 from support.world import EXAMPLE_REGISTRIES, command_shim, local_repo_with, path_first, run_bounded
 
 REF = "refs/tessera/alloc/dec"
 LEASE = "--force-with-lease="
 
-WRAPPER = '''"""The test's git (tests/registries/test_allocator_lease.py): every git it is given runs as its child, since a Windows
+WRAPPER = APPEND + '''"""The test's git (tests/registries/test_allocator_lease.py): every git it is given runs as its child, since a Windows
 exec starts a new process and exits, so its parent would read the exit code before the git ends."""
 import json, os, subprocess, sys
 
@@ -51,8 +52,7 @@ if first:
         subprocess.run([REAL, "-C", REMOTE, *step], check=True, capture_output=True)
     changed = refs()
 code = subprocess.run([REAL, *args]).returncode
-with open(LOG, "a", encoding="utf-8") as log:
-    log.write(json.dumps({{"argv": args, "first": first, "changed": changed, "after": refs() if first else None,
+_append(LOG, json.dumps({{"argv": args, "first": first, "changed": changed, "after": refs() if first else None,
                           "exit": code}}) + "\\n")
 sys.exit(code)
 '''

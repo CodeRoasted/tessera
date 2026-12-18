@@ -16,6 +16,7 @@ import subprocess
 import time
 from pathlib import Path
 
+from support.appending import APPEND
 from support.builds import engine_stopped
 from tessr.doors.client import _engine_interpreter
 from tessr.foundation.lock import open_lock, try_lock, unlock
@@ -32,7 +33,7 @@ SPACING_SECONDS = 0.010
 FAILURE_BOUND_SECONDS = 30
 """How long a test waits for an event before it fails: a bound on a defect, never a condition of a pass."""
 
-HOOKED_ENGINE = r"""
+HOOKED_ENGINE = APPEND + r"""
 import os, runpy, sys, time
 lock, attempts_path, released_path, held_at = sys.argv[1:5]
 target = os.stat(lock)
@@ -54,8 +55,7 @@ def hook(event, args):
     except OSError:
         return
     attempts += 1
-    with open(attempts_path, "a", encoding="utf-8") as out:
-        out.write(f"{time.monotonic()!r}\n")
+    _append(attempts_path, f"{time.monotonic()!r}\n")
     if attempts == int(held_at):
         while not os.path.exists(released_path):
             time.sleep(0.001)

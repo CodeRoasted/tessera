@@ -16,6 +16,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from support.appending import APPEND
 from support.lsp import Session
 from support.world import SRC, local_repo_with, path_first, write_lf, write_sitecustomize
 from tessr.config.config import FILE, make_registry
@@ -27,11 +28,9 @@ from tessr.registries.index import DerivedIndex
 SESSION_REQUESTS = 1000
 SMALL_BUDGET = 16 * 1024
 
-CACHE_SHIM = '''import json
+CACHE_SHIM = APPEND + '''import json
 import os
 
-from tessr.foundation.lock import exclusive
-from tessr.foundation.runtime import BINARY
 
 from tessr.engine import service
 from tessr.registries import index
@@ -41,15 +40,6 @@ _put = index.RecordCache.put
 _get = index.RecordCache.get
 _begin = service.Service.begin_operation
 
-
-def _append(path, text):
-    """One whole line appended, under the file's lock: O_APPEND alone interleaves writers on Windows."""
-    fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | BINARY)
-    try:
-        with exclusive(fd):
-            os.write(fd, text.encode("utf-8"))
-    finally:
-        os.close(fd)
 
 
 def _write(event, cache, kind=None):

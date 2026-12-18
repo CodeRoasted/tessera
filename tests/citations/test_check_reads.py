@@ -19,6 +19,7 @@ import os
 from collections import Counter
 from pathlib import Path
 
+from support.appending import APPEND
 from support.world import SRC, configured, local_repo_with, path_first, removed, write_lf, write_sitecustomize
 from tessr.citations import check as checking
 from tessr.foundation.errors import Diagnostic
@@ -38,25 +39,6 @@ counter_start = 1
 kind = "directory"
 path = "docs/notes"
 """
-
-APPEND = '''
-from tessr.foundation.lock import exclusive as _exclusive
-from tessr.foundation.runtime import BINARY as _BINARY
-
-
-def _append(path, text):
-    """One whole line appended, under the file's lock: on Windows the C runtime's O_APPEND seeks to the end, then
-    writes, so two processes appending at once write over each other's line, which is then lost."""
-    fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | _BINARY)
-    try:
-        with _exclusive(fd):
-            os.write(fd, text.encode("utf-8"))
-    finally:
-        os.close(fd)
-'''
-"""The shims' one log writer: every process of a check, the engine and its scan pool's workers among them, appends to
-one log, and a line lost to a concurrent append would count as a file never scanned or a git never run (one note of
-six missing from the scan log, hosted windows-2025, run 50260521840, 2026-12-18)."""
 
 GIT_SHIM = '''import contextvars
 import json

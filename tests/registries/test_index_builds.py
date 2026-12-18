@@ -21,6 +21,7 @@ from pathlib import Path
 
 import pytest
 
+from support.appending import APPEND
 from support.identity import fixture
 from support.world import SRC, WAIT_SECONDS, index_root, package_copy, path_first, removed, write_sitecustomize
 
@@ -91,7 +92,7 @@ pathlib.Path.read_bytes = _raced
 '''
 """Every record a request reads is deleted while that request runs: `before` its read (the read misses), or `after`
 it, before the reader refreshes its modification time."""
-READ_LOG_SHIM = '''import os
+READ_LOG_SHIM = APPEND + '''import os
 import pathlib
 
 _log = os.environ["TESSR_TEST_READ_LOG"]
@@ -101,18 +102,14 @@ _read_bytes = pathlib.Path.read_bytes
 def _logged(self):
     data = _read_bytes(self)
     if "/tessera/index/" in self.as_posix() and self.suffix == ".json":
-        fd = os.open(_log, os.O_WRONLY | os.O_APPEND | os.O_CREAT)
-        try:
-            os.write(fd, (self.resolve().as_posix() + "\\n").encode("utf-8"))
-        finally:
-            os.close(fd)
+        _append(_log, self.resolve().as_posix() + "\\n")
     return data
 
 
 pathlib.Path.read_bytes = _logged
 '''
 """Every record file the engine reads, appended to a log, one absolute path per line."""
-PRUNE_END_SHIM = '''import os
+PRUNE_END_SHIM = APPEND + '''import os
 import threading
 
 _ends = os.environ["TESSR_TEST_PRUNE_ENDS"]
@@ -124,11 +121,7 @@ def _logged(self):
         _run(self)
     finally:
         if self.name == "tessr-prune":
-            fd = os.open(_ends, os.O_WRONLY | os.O_APPEND | os.O_CREAT)
-            try:
-                os.write(fd, b"ended\\n")
-            finally:
-                os.close(fd)
+            _append(_ends, "ended\\n")
 
 
 threading.Thread.run = _logged

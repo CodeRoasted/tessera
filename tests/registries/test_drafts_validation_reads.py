@@ -12,6 +12,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
+from support.appending import APPEND
 from support.world import SRC, local_repo_with, path_first, write_lf, write_sitecustomize
 
 REGISTRIES = """\
@@ -45,24 +46,17 @@ level = 2
 DRAFT_ALL = '\n[policy]\ndraft = "all"\n'
 """Every act drafted, declared once the Ledgers are converged, which a drafting tree never writes."""
 
-GIT_SHIM = '''import json
+GIT_SHIM = APPEND + '''import json
 import os
 
 from tessr.foundation import gitio
-from tessr.foundation.lock import exclusive
-from tessr.foundation.runtime import BINARY
 
 _log = os.environ["TESSR_TEST_GIT_LOG"]
 _run = gitio.Git.run
 
 
 def _logged(self, *args, input_bytes=None):
-    fd = os.open(_log, os.O_WRONLY | os.O_APPEND | os.O_CREAT | BINARY)
-    try:
-        with exclusive(fd):
-            os.write(fd, (json.dumps({"options": list(self.options), "args": list(args)}) + "\\n").encode("utf-8"))
-    finally:
-        os.close(fd)
+    _append(_log, json.dumps({"options": list(self.options), "args": list(args)}) + "\\n")
     return _run(self, *args, input_bytes=input_bytes)
 
 
