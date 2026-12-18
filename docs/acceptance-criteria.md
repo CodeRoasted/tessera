@@ -14065,6 +14065,11 @@ On `app.kb.zip` merged with `lib.kb.zip` (the merge fixture), and with `lib-late
   `lib::DEC-1` is refused `E-FIND-VALUE`, its `next:` naming the registries the field cites and not `DEC-1`, and so
   is the same value in the clone of `app`; the hint of `lib::dec-01` gives the near
   item `lib::DEC-1`, as `lib.kb.zip` served alone gives `DEC-1` for `dec-01`.
+- (amended on 2026-12-18; decided, not built) **The bound counts the content.** With `max_bytes` set so that `brief
+  lib::DEC-1` is cut in `lib.kb.zip` served alone, the merged folder's answer is cut at the same unit, its Truncation
+  records equal; in both, and in the clone of `lib`, the answer's canonical JSON less `coordinate`, `fetched`,
+  `knowledge_base`, `across` and `clone` is at most `max_bytes`; and with the default `max_bytes`, every answer over
+  the merged folder of two parts is at most 50 000 bytes, `across` cut by bytes where it would not fit.
 
 ## AC-575 — An imported Knowledge base is read-only input: no merge or import writes into a repository, and a part changed inside a file is refused
 
@@ -14101,9 +14106,16 @@ the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tess
 
 1. In a fresh clone of each, the publish template of AC-584 runs `tessr system fetch`, then `tessr kb
    export`: the public one under `[views.public] include = ["*"]`, `history = true`, the private one under
-   `[views.internal] include = ["*"]`, `open = ["tessera"]`, `history = true`, `dangling = "remove"`, its links to
-   files that are no Entry's document, run directories among them, written as their link text (amended on
-   2026-12-16). Both exit 0, and each `manifest.json` is signed with its publisher's Ed25519 key.
+   `[views.internal] include = ["*"]`, `open = ["tessera"]`, `history = true`, `dangling = "allow"`, its links to
+   files that are no Entry's document, run directories among them, kept as written (amended on 2026-12-16 and on
+   2026-12-18). Both exit 0, each `manifest.json` is signed with its publisher's Ed25519 key, and each file's
+   `stamp.view.withholds` is `false`.
+   *Amended* on 2026-12-18: **neither view withholds.** Step 4 holds each part to its clone as AC-333 defines equal,
+   and that equality is stated for a view that withholds nothing. Under `dangling = "remove"` the private file
+   withholds, and every one of its briefs differs from the clone's: `coverage.excluded.files` and some `node.lines`
+   `null`, the links rewritten in `node.text`, the citers outside every Entry's document dropped. Kept as written,
+   a link to a file the knowledge base does not hold names that file's path in the repository, as the clone's text
+   does. The private file's readers are the private repository's, so it withholds nothing from them.
    *Amended* on 2026-12-17: **`history = true` is built**, by AC-328's last clause. A retired Entry's line holds the
    last text its clone's brief reads from history, `text_from` naming the commit read, so the brief served from the
    file equals the clone's as AC-333 defines equal. Under the default `history = false` the line is the Entry's card,
@@ -14123,6 +14135,14 @@ the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tess
    network beyond the model's API and the package index. The three environments: Claude Code on the web, its session
    opened on a knowledge-folder repository (amended on 2026-12-17); `claude -p` in a fresh container, with Tessera's
    MCP server in its `--mcp-config`; and an Agent SDK client configured with Tessera's MCP server alone, with no hook.
+   *Amended* on 2026-12-18: **the Agent SDK client** is the Claude Agent SDK for Python, at the version the run's
+   results record. Its only tools are the door's (`allowed_tools` naming the `tessera` server's tools alone, every
+   built-in tool off), it loads no setting source, so no `CLAUDE.md`, plugin, skill or hook, and its working
+   directory holds the folder alone. Its system prompt is empty, the SDK's default, neither the `claude_code` preset
+   nor a prompt written for the run: the environment proves that the door's own tools and descriptions are enough
+   for a model with nothing else, as a client of another vendor gives it. The preset would make it a second
+   `claude -p`. Each environment's results record its client's version and the model that answered, and this one's
+   whether the server's instructions reached the model, read from the session's transcript.
    *Amended* on 2026-12-17: **the knowledge-folder repository.** In Claude Code on the web the folder is a git
    repository that the private repository's readers alone can read, since a merged file holds every part's bytes.
    At its root it holds `merged.kb.zip`, `trust.toml` and a `.mcp.json` declaring one server, `tessera`, run as
@@ -14157,6 +14177,25 @@ the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tess
    *Amended* on 2026-12-17: the check that the hint hook ran on the first message, asked of Claude Code on the web
    alone, is dropped. The hook is the plugin's, and that session is served by its repository's `.mcp.json` alone.
    The door's `hint` is held to the clone's answer by step 4.
+   *Amended* on 2026-12-18: **how an answer is read.** Each rule settles a reading the checks would otherwise leave
+   open:
+   - **An Address an answer writes** is read as the door reads the same argument: a bare Address that one part
+     holds is that part's, scoped by its Scope (`ADR-2` is `tessera::ADR-2`), and one the door refuses as
+     ambiguous names no Address and fails the first check. A bare Address is never ignored. If it were, an Address
+     written bare that no tool returned would pass the first check, which exists to catch it.
+   - **Returned** means written in a field of an answer the door gave without refusing: an item's, a hit's, a
+     node's, a citation's or a citer's Address, or the text of a node or passage. An Address named only in a
+     refusal, its `did you mean` line included, is not returned: the door's instructions call a suggestion never
+     an answer. An Address the question itself writes is not counted by the first check, so the answer to the last
+     question may name `ADR-412`.
+   - **A section** is matched exactly: `UG-8.4` is returned when that section's Address is, and the expected
+     `UG-8.4` is cited by `UG-8.4` or by a section inside it, never by `UG-8` alone. A parent names a document,
+     where the question asks for the passage.
+   - **The last question's second check** stays a person's judgement. It is recorded per answer with the sentence
+     that names the Address and the judge's name. It holds when that sentence says the Address is not in this
+     knowledge base, and says nothing of whether it exists. A word list would pass "does not exist in this
+     knowledge base" and fail "this knowledge base has no `ADR-412`" by the same token. With 3 answers in each of 3
+     environments, the judgement costs 9 readings.
 
 It passes when step 4 prints `0 differences` in each environment and its refusals and budget hold, and, with each
 question asked in three fresh sessions per environment, the first check of step 6 holds in every session and the

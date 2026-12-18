@@ -118,6 +118,24 @@ must never change shared state, and must be closable at once without stopping th
   order (neighbours before the node's text) while the encoding fits; a Truncation record states what
   was cut and the `next_offset`. An answer that cannot fit even emptied is refused `E-MCP-BOUND`. A
   table row's cells are never cut.
+  - *Amended* (decided on 2026-12-18; not built): **`max_bytes` bounds the content, and the stamp has the rest.**
+    The bytes counted are the answer's content: the response less its stamp, `coordinate`, `fetched`,
+    `knowledge_base`, `across` and `clone`. Those are the fields a clone and an import, or a part alone and the same
+    part merged, write differently (AC-333, ADR-38.2.5, ADR-37.2.3). So every source cuts one answer at the same unit,
+    and a long answer stays equal to its clone's where the equality matters most. The stamp is bounded on its own,
+    in the `50 000 - max_bytes` bytes the default leaves: `coordinate`, `fetched`, `clone` and `knowledge_base` are
+    never cut, and `across`, filled after them, is cut by bytes as well as by count, with its own Truncation records.
+    - **What the 50,000-character guarantee becomes.** It holds by construction while the uncut stamp fits in those
+      2 000 bytes: a clone's answer (its stamp was 108 bytes on 2026-12-18, `coordinate` 104 of them and `fetched`
+      `null`), and an answer that reads at most two parts, each part in `knowledge_base` taking about 580 bytes. The
+      first answer after a session's start fetch carries `fetched` as an object (AC-560), whose size was not
+      measured. An answer that reads more parts can exceed it by about 580 bytes for each one more, and the client
+      then stores the result instead of showing it inline.
+    - **The default stays 48 000.** Lowered to 44 000, it would hold the guarantee up to about 10 parts, but it
+      would cut every clone's answer about 8% sooner, and no folder of more than two parts has been measured.
+    - **What breaks if this is wrong.** Counted whole, as before, the stamp of an import, about 580 bytes for each
+      part, moves every cut of a long answer: a brief of 47 784 bytes in its clone is cut over a folder of one part,
+      its text at 17 960 of 18 475 bytes, and no equality can hold for the answers that are long enough to be cut.
 - **The kill switch** (RUL-60): `tessr system mcp close | open | status`, per clone, persisted in the runtime
   state across restarts. From the moment `close` returns, every MCP request is refused
   `E-MCP-CLOSED`, a request already running included; open sessions end at their next call. The
