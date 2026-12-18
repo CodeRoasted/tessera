@@ -93,8 +93,8 @@ from ..registries.entries import (BOUND, FOLLOWED, PENDING, recorded_at, RELEASE
 from ..registries.index import DerivedIndex
 from ..registries.names import (Creation, NamesJudgement, changed_entries, default_declared, judge_names,
                                 name_errors, name_key, projected_only)
-from ..registries.trees import (DEFAULT, CommitTree, IndexTree, Tree, by_prefix, head_commit, open_tree, parse_raw,
-                                shallow_short_of, WorktreeTree)
+from ..registries.trees import (DEFAULT, CommitTree, IndexTree, Tree, by_prefix, head_commit, merge_heads, open_tree,
+                                parse_raw, shallow_short_of, WorktreeTree)
 from . import baseline as baselines, identity, ignore, naming, released, rollout, scopes as foreign_scopes, suggestions
 from .citations import (TESSERA_DIR, Citation, CitationTable, Conflict, ForeignCitation, NameCitation, Width, citation_table,
                         other_width, scan_bytes, token_pattern)
@@ -3981,17 +3981,21 @@ def unfollowed(git: Git, state: DesiredState, judgements: dict[str, Judgement]) 
                                          grammar.parse(item["id"]).number))
 
 
-def landing_base(git: Git, state: DesiredState, tree: Tree) -> str | None:
+def landing_base(git: Git, state: DesiredState, tree: Tree, merging: tuple[str, ...] = ()) -> str | None:
     """B, where a branch's landing step starts (ADR-6.2): the newest commit of the default branch's first-parent chain
-    that the judged tree's commit holds. None when there is no default branch's commit or no commit beneath the judged
-    tree, and when that commit is B itself, a branch with no commit of its own to land."""
+    that the judged tree holds, the commit beneath it or, during a merge, the merge commit it becomes, whose parents
+    are that commit and the `MERGE_HEAD` commits (`merging`, AC-243): a branch merging the default branch in holds
+    that branch's tip. None when there is no default branch's commit or no commit beneath the judged tree, and when
+    that commit is B itself, a branch with no commit of its own to land."""
     if tree.commit is None or state.coordinate is None:
         return None
+    held = (tree.commit, *merging)
     chain = git.check("rev-list", "--first-parent", state.coordinate).text.split()
-    bases = set(git.run("merge-base", "--all", state.coordinate, tree.commit).text.split())
+    # note: `merge-base A B C` answers the bases of A and a merge of B and C, the merge commit `held` becomes.
+    bases = set(git.run("merge-base", "--all", state.coordinate, *held).text.split())
     base = next((commit for commit in chain if commit in bases), None)
     if base is None:
-        base = next((commit for commit in chain if git.is_ancestor(commit, tree.commit)), None)
+        base = next((commit for commit in chain if any(git.is_ancestor(commit, head) for head in held)), None)
     return None if base == tree.commit else base
 
 
@@ -4021,8 +4025,11 @@ def landing_lines(git: Git, state: DesiredState, tree: Tree, judgements: dict[st
     citation judge of the request; `table`, the judged tree's citations, by default the judge's own reading.
     `{"address", "location", "kind", "line"}` each, `location` the citing line, `line` without its line feed, in the
     order of the Address, then of the location."""
-    base = landing_base(git, state, tree)
-    if base is None or not isinstance(tree, (IndexTree, WorktreeTree)):
+    if not isinstance(tree, (IndexTree, WorktreeTree)):
+        return []
+    merging = merge_heads(git)
+    base = landing_base(git, state, tree, merging)
+    if base is None:
         return []
     landed = CommitTree(git, "landing", base)
     changed: set[str] = set()
@@ -4048,7 +4055,7 @@ def landing_lines(git: Git, state: DesiredState, tree: Tree, judgements: dict[st
     restricted = table.restricted(lambda citation: citation in keep)
     own = {verdict.citation: verdict for verdict in own_judge.judge(tree, restricted).verdicts}
     out = []
-    for verdict in judge().judge(_landing_tree(tree, base), restricted, (tree.commit,)).verdicts:
+    for verdict in judge().judge(_landing_tree(tree, base), restricted, (tree.commit, *merging)).verdicts:
         mine = own.get(verdict.citation)
         if verdict.kind != identity.IDENTITY or mine is None or not resolved(mine) or verdict.broken_body is None:
             continue
