@@ -33,7 +33,7 @@ from typing import Any
 import yaml
 
 from support.doorengine import RecordingServer
-from support.world import run_bounded, write_lf
+from support.world import WAIT_SECONDS, run_bounded, write_lf
 
 CHECKOUT = re.compile(r"actions/checkout@[0-9a-f]{40}")
 SETUP_PYTHON = re.compile(r"actions/setup-python@[0-9a-f]{40}")
@@ -208,7 +208,8 @@ class PrivateRepository:
     def __exit__(self, *exc: object) -> None:
         self.server.shutdown()
         self.server.server_close()
-        self.thread.join()
+        self.thread.join(WAIT_SECONDS)
+        assert not self.thread.is_alive(), "the repository's server did not stop"
         assert not self.server.errors, self.server.errors
 
 
