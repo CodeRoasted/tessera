@@ -15,7 +15,7 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, BinaryIO, Callable
 
 from .. import API_VERSION, product_version, quantity
 from ..foundation.errors import TesseraError, fail, operand
@@ -713,7 +713,7 @@ class Client:
                 "--repo" if self.kb is None else "--kb", str(self.worktree)]
         ready: tuple[int, int] | None = None
         try:
-            with open(self.runtime.log_path, "ab") as log:
+            with _appending(self.runtime.log_path) as log:
                 options = {"stdin": subprocess.DEVNULL, "stdout": log, "stderr": log, "close_fds": True,
                            "cwd": str(self.worktree), "env": env}
                 if os.name != "nt":
@@ -1101,6 +1101,41 @@ ENGINE_FLAGS = ("-P",)
 """The interpreter's options of every engine start: `-P` leaves the current directory, the clone's root, off
 `sys.path`, where `-m` would put it first, so a `tessr` package a clone holds is never imported in the installed
 one's place. `-I` would also drop the user's site directory, where `pip install --user` puts Tessera."""
+
+
+def _appending(path: Path) -> BinaryIO:
+    """`path` opened, created if absent, for every process that writes through it to land each write at the file's
+    end: the engine log, the standard streams of every engine its clients start (`Client._start`). On POSIX the append
+    (`O_APPEND`) belongs to the open file, which each engine inherits. On Windows the C runtime's append belongs to the
+    process that opened the file, and the handle an engine inherits writes where the file ended at the open, so two
+    starts that overlap write their reports at one offset and one is lost: the handle is opened for appending alone
+    (`FILE_APPEND_DATA`, with `FILE_READ_ATTRIBUTES` and `SYNCHRONIZE` for the stream's own reads of it), and the OS
+    lands every write at the end. Shared for reading, writing and deletion, as the C runtime shares a file; `Popen`
+    duplicates the handle, its access unchanged, into the inheritable one an engine is given. A refusal is the OS's
+    `OSError`."""
+    if os.name != "nt":
+        return open(path, "ab")
+    import ctypes  # Windows only, at an engine start: no other process loads it for this
+    import msvcrt
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+                                     wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    kernel32.CreateFileW.restype = wintypes.HANDLE
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    append_data, read_attributes, synchronize = 0x0004, 0x0080, 0x00100000
+    share_all, open_always, normal = 0x7, 4, 0x80
+    handle = kernel32.CreateFileW(os.fspath(path), append_data | read_attributes | synchronize, share_all, None,
+                                  open_always, normal, None)
+    if handle == wintypes.HANDLE(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        fd = msvcrt.open_osfhandle(handle, os.O_WRONLY | os.O_BINARY)
+    except OSError:
+        kernel32.CloseHandle(handle)
+        raise
+    return open(fd, "wb")
 
 
 def _engine_interpreter(env: dict[str, str]) -> str:
