@@ -1172,10 +1172,15 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
       parent is `ORIG_HEAD`, it judges `HEAD` as `tessr check --tree HEAD` does, every parent read, which is what CI
       judges. A fast-forward makes no merge commit and is not judged.
     - **What the user sees.** The merge is made, since git lets no `post-merge` hook undo it. Then, on a finding,
-      the hook prints `check`'s findings, the line `tessr: this merge commit is refused as CI refuses it; it is not
-      pushed`, and `next: undo the merge: git reset --merge ORIG_HEAD; or repair the finding and commit the repair`.
-      Git ignores its exit status. A merge holding no finding prints nothing more. The refusal arrives once the
-      merge is made, before any push, never at CI as a surprise.
+      the hook prints `check`'s findings, the line `tessr: CI will refuse this merge commit; undo or repair it before
+      you push`, and `next: undo the merge: git reset --merge ORIG_HEAD; or repair the finding and commit the
+      repair`. Git ignores its exit status. A merge holding no finding prints nothing more. The hook warns and
+      enforces nothing: no Tessera hook judges a push, and CI is the gate that refuses the merge commit if it is
+      pushed as it is. What the hook guarantees is that the user hears CI's verdict on their own machine before
+      pushing, never first from CI.
+    - **Not chosen: a `pre-push` hook that judges the pushed commits again.** It would block a push that CI already
+      refuses, so it adds no protection. It would also add a fourth hook to install, and a check on every push of
+      every branch for a case that one warning already covers.
     - **Not chosen.**
       - **Reading the merged commits from `GIT_REFLOG_ACTION` or the parent process's arguments.** The first is a
         reflog message, not an interface. Both would need a second parser of git's options and revisions, and a
