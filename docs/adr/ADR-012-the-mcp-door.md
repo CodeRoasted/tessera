@@ -141,13 +141,17 @@ must never change shared state, and must be closable at once without stopping th
       on Tessera's two repositories, every one the cut of a long `node.text`. So `max_bytes` bounds the content in
       its measured form, which every source computes alike:
       - **Each Address of a part is counted as its part's own Scope writes it**, `<scope>::<Address>`, the Scope its
-        repository declares and its file's `stamp.scope` holds, whether the source writes it bare or scoped, and
+        repository declares and its file's `stamp.scope` holds, `resolved.argument` included when it is an Address
+        (amended on 2026-12-18), whether the source writes it bare or scoped, and
         whatever name a trust file gives the part in a merge. A repository that declares no Scope counts its
         Addresses bare, and only ever serves them alone, unscoped (ADR-38.2.2).
       - **The cited node's `path`, `line`, `title`, `state` and `registry` in a foreign Citation's item are counted
         `null`**, which is what an import holds. After the cut, a clone fills them, item by item in fill order,
-        while its answer stays at most 50 000 bytes. An item it cannot fill keeps them `null`, and its Truncation
-        record names them, set aside with them (AC-333).
+        while its answer, the record below included, stays at most 50 000 bytes. The first item that does not fit
+        stops the fill, and every later item keeps them `null`, as a cut stops its field. *Amended* on 2026-12-18:
+        the record is a Truncation record of the usual form, `{"field": "cites.cited", "total": <foreign items>,
+        "returned": <items filled>}`, set aside with the fields it names (AC-333). Its size does not grow with the
+        items, so it fits the fill's account. A list of the unfilled items would grow past any share left for it.
       - **What it costs.** A clone's content is cut sooner by `len(scope) + 2` bytes for each Address it keeps: 909
         of 47 819 bytes on the brief of ADR-12 (101 Addresses, Scope `tessera`). An answer served as measured, over
         a merged folder with no rename, is at most `max_bytes`, so the 50 000-byte guarantee holds as decided
@@ -159,6 +163,13 @@ must never change shared state, and must be closable at once without stopping th
         guarantee.
       - **`max_bytes` of 50 000 or more** leaves the stamp no share: the answer passes 50 000 bytes by choice. `across`
         is then cut by `max_results` alone, never emptied for want of bytes.
+      - *Amended* on 2026-12-18: **the guarantee is stated for any `max_bytes` whose share holds the uncut stamp**,
+        not for the default alone. `coordinate`, `fetched`, `clone` and `knowledge_base` are never cut, whatever
+        `max_bytes` is. A `max_bytes` that leaves them less than they take, 49 990 leaving 10 bytes to a clone's
+        108, passes 50 000 bytes by what they exceed the share, as one of 50 000 or more does, and fills no foreign
+        item. Cutting the stamp instead would drop the coordinate an answer is judged at. At the default
+        `max_bytes`, the share holds a clone's stamp and two parts' with room to spare, so the default path keeps
+        the guarantee.
     - **What breaks if this is wrong.** Counted whole, as before, the stamp of an import, about 580 bytes for each
       part, moves every cut of a long answer: a brief of 47 784 bytes in its clone is cut over a folder of one part,
       its text at 17 960 of 18 475 bytes, and no equality can hold for the answers that are long enough to be cut.
