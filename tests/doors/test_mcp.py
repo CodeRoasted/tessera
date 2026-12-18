@@ -48,6 +48,11 @@ def canonical(value) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
 
+def counted(answer: dict) -> int:
+    """The bytes `max_bytes` counts: the answer's canonical JSON less its stamp (ADR-12.2)."""
+    return len(canonical({key: value for key, value in answer.items() if key not in STAMP}))
+
+
 def engine_body(name: str, arguments: dict, bounds: dict) -> dict:
     """The request the door maps a tool call to, written here independently of the door."""
     tree = arguments.get("tree", "worktree")
@@ -958,9 +963,7 @@ def test_ac96_every_tool_answers_within_the_bound(world, fixture):
             if result.get("isError"):
                 assert "error[E-MCP-BOUND]" in item, f"{fixture} {name} {arguments} at {max_bytes}: {item}"
                 continue
-            answer = json.loads(item)
-            size = len(json.dumps({key: value for key, value in answer.items() if key not in STAMP}, sort_keys=True,
-                                  separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+            size = counted(json.loads(item))
             assert size <= max_bytes, \
                 f"{fixture} {name} {arguments}: {size} bytes less the stamp, over the bound {max_bytes}"
             assert json.loads(item)["bounds"]["max_bytes"] == max_bytes
@@ -978,7 +981,7 @@ def test_ac96_a_long_text_is_cut_after_a_whole_line(world):
     result = session.tool("brief", {"address": "DEC-1"})
     item = result["content"][0]["text"].encode("utf-8")
     found = json.loads(item)
-    assert len(item) <= 65536, len(item)
+    assert counted(found) <= 65536, counted(found)
     assert found["cites"] == full["cites"] and found["cited_by"] == full["cited_by"], "the neighbours are whole"
     kept = found["node"]["text"]
     assert kept and kept.endswith("\n") and full["node"]["text"].startswith(kept), "cut after a whole line"
@@ -988,7 +991,7 @@ def test_ac96_a_long_text_is_cut_after_a_whole_line(world):
     longer = copy.deepcopy(found)
     longer["node"]["text"] = kept + following
     longer["bounds"]["truncated"][0]["returned_bytes"] += len(following.encode("utf-8"))
-    assert len(canonical(longer)) > 65536, "the greedy fill: adding the next line exceeds the bound"
+    assert counted(longer) > 65536, "the greedy fill: adding the next line exceeds the bound"
     assert session.close() == 0
 
 
@@ -1002,14 +1005,14 @@ def test_ac96_case_variants_are_cut_and_recorded(world):
     item = session.tool("brief", {"address": "Ledger"})["content"][0]["text"].encode("utf-8")
     found = json.loads(item)
     kept = found["coverage"]["case_variants"]
-    assert len(item) <= 16384 and 0 < len(kept) < 1200, (len(item), len(kept))
+    assert counted(found) <= 16384 and 0 < len(kept) < 1200, (counted(found), len(kept))
     assert kept == full["coverage"]["case_variants"][:len(kept)], "the kept case variants are a prefix"
     assert found["bounds"]["truncated"] == [{"field": "coverage.case_variants", "total": 1200, "offset": 0,
                                              "returned": len(kept), "next_offset": len(kept)}], found["bounds"]
     longer = copy.deepcopy(found)
     longer["coverage"]["case_variants"] = full["coverage"]["case_variants"][:len(kept) + 1]
     longer["bounds"]["truncated"][0].update(returned=len(kept) + 1, next_offset=len(kept) + 1)
-    assert len(canonical(longer)) > 16384, "the greedy fill: adding the next case variant exceeds the bound"
+    assert counted(longer) > 16384, "the greedy fill: adding the next case variant exceeds the bound"
     assert session.close() == 0
 
 

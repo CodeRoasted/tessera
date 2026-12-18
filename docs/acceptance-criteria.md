@@ -1451,7 +1451,7 @@ endpoint.
   record's `total`, `returned` and `next_offset` equal the measured counts.
 - In both, the kept units are a greedy fill in fill order (units added one by one while the whole
   response stays within the bound): adding the next unit in fill order exceeds the bound.
-- *Amended* on 2026-12-18 (ADR-12.2): the size bounded is the response body less its stamp, `coordinate`,
+- *Amended* on 2026-12-18: the size bounded is the response body less its stamp, `coordinate`,
   `fetched`, `knowledge_base`, `across` and `clone`, in every clause above; the stamp is not counted.
 - A table row is not bounded: a row whose line (`node.text`) and table header (`node.table_header`) make the
   emptied response exceed the bound is refused `E-MCP-BOUND`, naming its size, and no response holds a table row's
