@@ -40,13 +40,16 @@ pinned key signed, and that the trust file does not mark trusted, is left out by
 push to the repository's Default branch, and when run by hand on it, its job enters the environment `kb-publish` and:
 
 1. checks out the whole history, keeping no credential: the export refuses a shallow clone, `E-CHECK-SHALLOW`;
-2. installs the `tessr` release `TESSR_VERSION` names;
-3. fetches the ledgers, `tessr system fetch`, the one step given the job's token;
-4. exports the view `KB_VIEW` names at the commit checked out, `tessr kb export`, which refuses a commit `tessr check`
+2. records the repository's Default branch, `git remote set-head origin`, from the push event and without asking
+   `origin`: the checkout records none, and with no credential kept a private repository would refuse the question,
+   `E-CONFIG-SOURCE`;
+3. installs the `tessr` release `TESSR_VERSION` names;
+4. fetches the ledgers, `tessr system fetch`, the one step given the job's token;
+5. exports the view `KB_VIEW` names at the commit checked out, `tessr kb export`, which refuses a commit `tessr check`
    refuses, `E-KB-CHECK` (KBG-1, section 6);
-5. signs the manifest the export writes beside the file, `ssh-keygen -Y sign -n tessera-kb`, with the key the secret
+6. signs the manifest the export writes beside the file, `ssh-keygen -Y sign -n tessera-kb`, with the key the secret
    `TESSERA_KB_SIGNING_KEY` of the environment holds;
-6. uploads `<view>.kb.zip` and `<view>.kb.manifest.json.sig`: the step you fill in for your storage, with its own
+7. uploads `<view>.kb.zip` and `<view>.kb.manifest.json.sig`: the step you fill in for your storage, with its own
    credentials.
 
 A step that fails ends the job, so a refused export signs and uploads nothing. Fill in `TESSR_VERSION`, `KB_VIEW`
