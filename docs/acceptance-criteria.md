@@ -7686,7 +7686,8 @@ Address the graph's nodes do not name, which the import answers as AC-332 does, 
 `E-RESOLVE-UNKNOWN` or names its counter (amended on 2026-12-14; decided, not built); and in `hint`, for an
 address-shaped span naming such an Address, the clone's near items, which the import never gives, and a foreign Address
 no served part holds and no shown root's Citation verifies, which the import gives no item, every other span's items
-compared (amended on 2026-12-14):
+compared (amended on 2026-12-14); and, in an item of `cites` for a foreign Citation, the cited node's `path`,
+`line`, `title`, `state` and `registry`, which the import answers `null` (amended on 2026-12-18; decided, not built):
 
 - for every Address the graph's nodes name, every section included, `resolve`, `brief`, `brief` with `short`, `cites`
   and `citers` give equal answers, the citers that stand outside every Entry's document listed in both; with
@@ -14051,6 +14052,19 @@ On `app.kb.zip` merged with `lib.kb.zip` (the merge fixture), and with `lib-late
   show -s --format=%cI <commit>` converted to UTC, and no other part; `kinds` lists both parts first;
 - the engine started over a folder holding the merged file, under two clocks a year apart answers `brief lib::DEC-1`, `kinds` and `hint`
   with equal bytes.
+- (amended on 2026-12-18; decided, not built) **A foreign Citation, in the clone and over the folder.** The item of
+  `cites` for `lib::DEC-1` in `brief ADR-1`, asked in the clone of `app`, and in `brief <scope>::ADR-1`, asked over the
+  merged folder, holds `verdict` `verified` in both; over the folder its `path`, `line`, `title`, `state` and
+  `registry` are `null`, with `lib`'s part served beside it and without it.
+- (amended on 2026-12-18; decided, not built) **The clone's own Scope.** In the clone of `app`, whose Scope is
+  `<scope>`: `brief`, `resolve`, `cites` and `citers` of `<scope>::ADR-1` answer as for `ADR-1` but for the argument;
+  a `find` whose `where` value cites `<scope>::ADR-1` answers as one citing `ADR-1`; and the hint of `<scope>::ADR-1
+  and <scope>::adr-01` gives the items `ADR-1 and adr-01` gives, each span as written.
+- (amended on 2026-12-18; decided, not built) **A scoped argument over the folder.** Over the merged folder,
+  `find <scope>::<registry>` with a `where` value citing `<scope>::ADR-1` answers as with `ADR-1`, and one citing
+  `lib::DEC-1` is refused `E-FIND-VALUE`, its `next:` naming the registries the field cites and not `DEC-1`, and so
+  is the same value in the clone of `app`; the hint of `lib::dec-01` gives the near
+  item `lib::DEC-1`, as `lib.kb.zip` served alone gives `DEC-1` for `dec-01`.
 
 ## AC-575 — An imported Knowledge base is read-only input: no merge or import writes into a repository, and a part changed inside a file is refused
 
@@ -14127,7 +14141,10 @@ the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tess
    `list lexicon` are refused `E-KB-AMBIGUOUS` with the two scoped candidates, both repositories declaring the Global
    registry under `lexicon` and `TERM`. (amended on 2026-12-17) Step 4 sets nothing aside beyond what AC-333 and AC-574
    state: a Registry's Entry in the Global registry keeps its passage over the import, and a span in lower case and
-   padded gets the item its unpadded form gets in the clone. Starting the engine takes at most 2 s with its cache missing and at most 0.5 s
+   padded gets the item its unpadded form gets in the clone. (amended on 2026-12-18) The door is asked each Address of
+   a `where` value and of a hint text scoped by its part's Scope, and the clone as written; a refusal is compared by its
+   text as written; a Truncation record that names a field set aside is set aside with it. Starting the engine takes at
+   most 2 s with its cache missing and at most 0.5 s
    from it, from its start to its first answer, on WSL2 with 8 CPUs and Python 3.12.3.
 5. **The sessions.** In each environment, each question of a list fixed before the run, which a stranger reads beside
    this criterion, is asked in a fresh session, its first message the question alone: three on the public repository
