@@ -1452,8 +1452,9 @@ endpoint.
 - In both, the kept units are a greedy fill in fill order (units added one by one while the whole
   response stays within the bound): adding the next unit in fill order exceeds the bound.
 - *Amended* on 2026-12-18: the size bounded is the response body less its stamp, `coordinate`,
-  `fetched`, `knowledge_base`, `across` and `clone`, measured as ADR-12.2 states, in every clause above; the stamp
-  is not counted.
+  `fetched`, `knowledge_base`, `across` and `clone`, in every clause above, measured in the one form every source
+  computes: each Address counted as its part's own Scope writes it, and a foreign Citation's cited-node fields
+  counted `null`. The stamp is not counted.
 - A table row is not bounded: a row whose line (`node.text`) and table header (`node.table_header`) make the
   emptied response exceed the bound is refused `E-MCP-BOUND`, naming its size, and no response holds a table row's
   `node.text` cut or emptied.
@@ -14084,7 +14085,7 @@ On `app.kb.zip` merged with `lib.kb.zip` (the merge fixture), and with `lib-late
   records equal; in both, and in the clone of `lib`, the answer's canonical JSON less `coordinate`, `fetched`,
   `knowledge_base`, `across` and `clone` is at most `max_bytes`; and with the default `max_bytes`, every answer over
   the merged folder of two parts is at most 50 000 bytes, `across` cut by bytes where it would not fit.
-  (amended on 2026-12-18; built on 2026-12-18) The size is the measured one of ADR-12.2: each Address counted as its
+  (amended on 2026-12-18; built on 2026-12-18) The size is the measured one: each Address counted as its
   part's own Scope writes it, and a foreign Citation's cited-node fields counted `null`. So `brief DEC-1` in the
   clone of `lib`, `brief DEC-1` over `lib.kb.zip` alone and `brief lib::DEC-1` over the merged folder keep the same
   units, at `max_bytes` 4 096 and at the default. With `lib.kb.zip` renamed by the trust file, the units stay those
