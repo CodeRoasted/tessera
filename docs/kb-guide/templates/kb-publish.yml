@@ -2,9 +2,13 @@
 # file and its signature to your team's storage. Copy it to .github/workflows/, then fill in the four places marked
 # "Fill in": the branch, the tessr release, the view, and the upload step.
 #
-# The signing key is the secret TESSERA_KB_SIGNING_KEY: an Ed25519 private key with no passphrase, as
-# `ssh-keygen -t ed25519 -N "" -f kb-signing-key` writes it. Each deployment's trust.toml pins its public half.
-# The job reads the repository with the job's own token, which the checkout keeps for the job's fetches.
+# The signing key is the secret TESSERA_KB_SIGNING_KEY of the GitHub environment `kb-publish`, which only the default
+# branch may enter: an Ed25519 private key with no passphrase, as `ssh-keygen -t ed25519 -N "" -f kb-signing-key`
+# writes it. Each deployment's trust.toml pins its public half. It is no repository secret: a branch's own copy of a
+# workflow reads every repository secret, and an environment only the default branch may enter is the one place such
+# a copy cannot reach. The key reaches the sign step alone, once the engine the export started has stopped.
+# The checkout keeps no credential: the ledger fetch is given the job's token for that one step, and the engine it
+# started is stopped before the step ends, so no later step holds the token.
 name: knowledge base
 on:
   push:
@@ -15,6 +19,9 @@ permissions:
   contents: read
 jobs:
   publish:
+    # Only the default branch is published, and only it may enter the environment that holds the key.
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    environment: kb-publish
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -27,6 +34,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.12"
@@ -38,12 +46,20 @@ jobs:
           "$RUNNER_TEMP/tessr/bin/python" -m pip install --quiet --disable-pip-version-check "tessr==$TESSR_VERSION"
           echo "$RUNNER_TEMP/tessr/bin" >> "$GITHUB_PATH"
       - name: fetch the ledgers
-        run: tessr system fetch
+        env:
+          FETCH_AUTH: ${{ github.token }}
+        run: |
+          auth="$(printf 'x-access-token:%s' "$FETCH_AUTH" | base64 -w0)"
+          echo "::add-mask::$auth"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
+            tessr system fetch
+          tessr system engine stop
       # Refused when tessr check refuses the commit: nothing is signed or uploaded.
       - name: export
         run: |
           mkdir -p "$RUNNER_TEMP/kb"
           tessr kb export "$KB_VIEW" --tree HEAD --out "$RUNNER_TEMP/kb/$KB_VIEW.kb.zip"
+          tessr system engine stop
       - name: sign
         env:
           KB_SIGNING_KEY: ${{ secrets.TESSERA_KB_SIGNING_KEY }}
