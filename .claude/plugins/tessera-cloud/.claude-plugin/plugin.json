@@ -1,6 +1,6 @@
 {
   "name": "tessera",
-  "version": "0.1.0.dev2",
+  "version": "0.1.0.dev3",
   "description": "Tessera's read-only MCP door for a Claude Code session with no tessr installed. At its first start, uvx installs the pinned release of tessr from PyPI, which serves the Tessera clone the session runs in, or outside a clone the knowledge folder TESSR_KB_DIR names. A claude.ai/code session does not start this plugin's server. There, a project .mcp.json that runs uvx --from tessr==<version> tessr system mcp --client claude-code gives the door.",
   "author": {
     "name": "Tessera"
@@ -11,7 +11,7 @@
       "command": "uvx",
       "args": [
         "--from",
-        "tessr==0.1.0.dev2",
+        "tessr==0.1.0.dev3",
         "tessr",
         "system",
         "mcp",
