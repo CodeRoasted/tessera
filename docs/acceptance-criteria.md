@@ -14121,7 +14121,7 @@ On `app.kb.zip` merged with `lib.kb.zip` (the merge fixture), and with `lib-late
   `lib::DEC-1` is refused `E-FIND-VALUE`, its `next:` naming the registries the field cites and not `DEC-1`, and so
   is the same value in the clone of `app`; the hint of `lib::dec-01` gives the near
   item `lib::DEC-1`, as `lib.kb.zip` served alone gives `DEC-1` for `dec-01`.
-- (amended on 2026-12-19; decided, not built) **Every Address field of a hit is scoped.** Over the merged folder, a
+- (amended on 2026-12-19; built on 2026-12-19) **Every Address field of a hit is scoped.** Over the merged folder, a
   `find` hit for the section `<scope>::ADR-1.2` holds `entry` `<scope>::ADR-1`, and `superseded_by`, when it names an
   Address, is scoped too. Over `app.kb.zip` served alone and in the clone of `app`, `entry` is `ADR-1`. On 2026-12-19
   the door wrote `entry` bare beside a scoped `address`, against the rule that every field whose value is an Address

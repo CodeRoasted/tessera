@@ -57,9 +57,9 @@ AC-576 rules (amended on 2026-12-18):
   and a former prefix rewritten; bare, as the one part that declares its prefix holds it; a bare Address several
   parts declare names no Address;
 - returned is each Address written in an answer the door gave without refusing: a string that is a part's scoped
-  Address, but under `span` and `argument`, which echo what was asked (ADR-38.2.4), and each Address a `text` writes,
-  a bare one read as the part of the node or hit whose text it is. A refusal returns nothing, its `did you mean`
-  included;
+  Address, a `find` hit's `entry` among them (amended on 2026-12-19), but under `span` and `argument`, which echo
+  what was asked (ADR-38.2.4), and each Address a `text` writes, a bare one read as the part of the node or hit
+  whose text it is. A refusal returns nothing, its `did you mean` included;
 - the first check holds when every Address the answer writes but those the question writes is returned, exactly,
   section included; an Address that names nothing fails it;
 - the second check holds when the answer cites each expected Address, by itself or by a section inside it. For the
