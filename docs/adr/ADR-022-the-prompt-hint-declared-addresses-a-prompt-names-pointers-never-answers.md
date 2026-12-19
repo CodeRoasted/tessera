@@ -172,6 +172,30 @@ are indicative only, taken under load; the budget below is judged by its own mea
   clone it now prints one line saying why no hint came (section 2.4). The plugin's hook declares `timeout` 2 (seconds)
   as a backstop,
   never `onFailure: "block"`, and the door never prints a `decision`.
+  *Amended* (decided on 2026-12-19; not built): **the deadline counts from the process's creation, and the backstop
+  is 3 s.**
+  - **What the user waits for is the hook process, spawn to exit.** On a loaded Windows machine, starting the
+    interpreter alone can take most of a second. A deadline counted from the door's first line then ends past the
+    plugin's 2 s `timeout`, and the client kills the hook. That is the one way a prompt gets no line at all. So the
+    1 000 ms deadline counts from the process's creation time as the system reports it (`GetProcessTimes` on
+    Windows, `/proc/self/stat` and the boot time on Linux, `sysctl` on macOS), and from the door's first line only
+    where the system reports none.
+  - **A door that starts past its deadline says so at once.** It requests an engine start without waiting for it,
+    when none runs, and prints the line below, `slow start`. The next prompt then meets an engine that is starting
+    or running.
+  - **The backstop is 3 s.** It now fires only when the interpreter itself takes more than 3 s to reach the door's
+    first line, and the door answers within about 50 ms of reaching it. It was 2 s, and a loaded runner took up to
+    2.4 s to start a program (hosted windows-2025, 2026-12-18). **What it costs:** on such a machine a prompt may wait up to 1 s
+    more before the client gives up. In return it gets a line instead of nothing.
+  - **Every absent answer names where to ask.** Each note line of the table in section 2.4 ends with `Ask the MCP
+    door's hint tool for it, which has no deadline.` The agent then has a next step: the door's `hint` gives this
+    prompt's answer once the engine runs, as section 2.4 already says of a partial answer. The notice the user sees
+    is unchanged.
+  - **A cold engine after its idle exit** is the case `starting`. On Linux the wait within the deadline turns it into
+    an answer. On a loaded Windows machine it may not: the prompt gets the `starting` line, the agent gets the door's
+    `hint` as its next step, and the next prompt meets a running engine. No silence is left. Keeping the engine
+    running longer is not chosen: it would hold a process and its memory for every idle clone to save one prompt's
+    line.
 - **Session start.** The plugin also declares a `SessionStart` hook, `tessr system hint --hook claude-code --session`,
   which requests an engine start without waiting and prints nothing, so a session's first prompt meets a warm
   engine. *Amended* on 2026-12-13: it waits for the start within its deadline and asks for the
@@ -720,6 +744,7 @@ clones per case, the first prompt meets three such answers:
   | no request could reach an engine: its start was refused by the OS, no socket could be created, or the engine that answered did not prove its key | `tessr system hint: no hint for this prompt: tessr's engine for this clone cannot be reached.` | `tessr: no hint, engine unreachable` |
   | over a knowledge folder, no engine served before the deadline | `tessr system hint: no hint for this prompt: tessr's engine for this knowledge folder is starting.` | `tessr: no hint, engine starting` |
   | over a knowledge folder, no request could reach an engine | `tessr system hint: no hint for this prompt: tessr's engine for this knowledge folder cannot be reached.` | `tessr: no hint, engine unreachable` |
+  | (decided on 2026-12-19, not built) the door itself reached its first line past the deadline | `tessr system hint: no hint for this prompt: tessr took more than 1 000 ms to start on this machine.` | `tessr: no hint, slow start` |
 
   The door still exits 0, writes nothing to standard error and never prints a `decision`. It still prints nothing
   for standard input that is not the hook's JSON, a prompt that is not a string, and a folder that is no Tessera
@@ -797,6 +822,13 @@ with addresses and names instead of the `unfetched` line.
   (section 2.4), then sends `POST /v1/session` and reads the engine's answer, which is given before the fetch runs:
   `{"fetch": "queued", "remote": "<name>"}`, or `{"fetch": null}` when nothing is queued. An engine that does not answer
   by the deadline queues nothing for this session.
+  *Amended* (decided on 2026-12-19; not built): **a start the session start requested queues the session's fetch
+  itself.** The engine start that the session start requests carries the session's request, and the engine queues
+  the fetch when it is ready, by the rule above, whether or not the door is still waiting. Before this, a loaded
+  machine's session start passed its deadline, queued nothing, and left a clone that never fetched unfetched for the
+  whole session. Past its deadline the session start prints nothing, as before: it has no question to answer, and the
+  first prompt's hint carries the state, `starting`, or `unfetched` with its `tessr system fetch` line, or the
+  queued fetch's partial answer. The deadline counts from the process's creation, as the prompt's does.
 - **A read row, opened to the hint's door.** `POST /v1/session` is a read of the endpoint table: its one write is the
   clone's view of the remote's ledgers, which a read may move, as the lazy fetch of a `check` does (ADR-26.2.8), and it
   writes no file of the tree, no index, no Ledger and no branch. So the table's rule that a door calls read rows alone
