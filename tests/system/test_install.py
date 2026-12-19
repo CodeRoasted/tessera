@@ -283,6 +283,20 @@ def test_the_pre_commit_framework_runs_check_on_the_staged_tree(world, tmp_path)
     assert green.returncode == 0, f"exit {green.returncode}\n{green.stdout}{green.stderr}"
 
 
+@pytest.mark.reads_repository
+def test_the_pre_commit_frameworks_manifest_runs_each_hooks_command_at_its_own_stage():
+    """ADR-26.2.18: `tessr-check` runs `tessr system pre-commit` at the `pre-commit` stage alone, and
+    `tessr-check-merge` runs `tessr system pre-merge-commit` at the `pre-merge-commit` stage; neither reads file
+    names, and each runs at every commit or merge of its stage."""
+    import yaml  # a test tool (.github/test-requirements.txt), read by this test alone
+
+    hooks = yaml.safe_load((REPO / ".pre-commit-hooks.yaml").read_text("utf-8"))
+    assert [(hook["id"], hook["entry"], hook["stages"], hook["pass_filenames"], hook["always_run"])
+            for hook in hooks] == [
+        ("tessr-check", "tessr system pre-commit", ["pre-commit"], False, True),
+        ("tessr-check-merge", "tessr system pre-merge-commit", ["pre-merge-commit"], False, True)], hooks
+
+
 # -- AC-217, AC-218: the VS Code extension -----------------------------------------------------------------------
 
 EXTENSION = "editors/vscode"

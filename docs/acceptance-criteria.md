@@ -9878,10 +9878,11 @@ has landed, with a hand-written `.git/hooks/pre-commit` whose first line is `#!/
   1; so with `#!/usr/bin/env bash` and with `#!/bin/zsh` as the first line;
 - holding that line inside a function, after a line ending in a backslash, inside a heredoc, after `if true; then
   exit 0; fi`, after `true && exit 0`, after `echo linted`, or as `tessr system pre-commit` alone, it exits 0,
-  lists the hook under `foreign` and in `lost` with the gate line's number, and prints `tessr: notice[hook]:
-  .git/hooks/pre-commit:<line>: this line runs the gate, but only the hook's first command, in one of two exact
-  forms, is known to run with its verdict`, then `  next: make it the first command of that hook, after its #!
-  line: "tessr system pre-commit || exit $?"`; no answer holds `ended_by`;
+  lists the hook under `foreign` and in `lost` with the gate line's number and `"runs": "tessr system pre-commit"`,
+  and prints `tessr: notice[hook]: .git/hooks/pre-commit:<line>: this line runs tessr system pre-commit, but only
+  the hook's first command, in one of two exact forms, is known to run with its verdict`, then `  next: make it the
+  first command of that hook, after its #! line: "tessr system pre-commit || exit $?"`; no answer holds
+  `ended_by`;
 - with `#!/usr/bin/env python3`, `#!/bin/sh -n` or no `#!` line, and the gate line second, it lists the hook under
   `foreign` with the notice that tessr cannot see whether it runs the gate;
 - with every line ending in CR LF, it lists the hook under `foreign` and in `crlf`, and prints `tessr: notice[hook]:

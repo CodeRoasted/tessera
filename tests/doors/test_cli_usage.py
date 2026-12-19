@@ -73,7 +73,8 @@ def test_every_command_records_exactly_the_options_argparse_renders():
         assert recorded == advertised(parser.format_help()), (parser.location(), parser.format_help())
     assert tabled == {"tessr setup", "tessr fix", "tessr draft", "tessr registry", "tessr ledger", "tessr kb", "tessr system",
                       "tessr system mcp",
-                      "tessr system lsp", "tessr system engine", "tessr system index", "tessr system pre-commit"}, \
+                      "tessr system lsp", "tessr system engine", "tessr system index", "tessr system pre-commit",
+                      "tessr system pre-merge-commit", "tessr system post-merge"}, \
         sorted(tabled)
     assert advertised(root.commands["mint"].format_help()) == {
         "-h": False, "--help": False, "--json": False, "--color": True, "--also": True, "--provisional": False,

@@ -79,7 +79,7 @@ NAME_WIDTH = 9
 """The width a top-level command's name is padded to in the short help (ADR-26.2.2): `registry` and a space."""
 ACTION_WIDTH = 10
 """The width a subcommand's or an action's name is padded to, in `help --all` and in every `actions:` section
-(ADR-26.2.2): `pre-commit`."""
+(ADR-26.2.2): `pre-commit`. A wider name, a hook's command named as its hook, is written whole (`_checked`)."""
 OPTION_WIDTH = 16
 """The width an option and its `<metavar>` are padded to in a help the table renders."""
 SHARED_OPTIONS = ("--json", "--color")
@@ -163,8 +163,9 @@ class Command:
 
 def _checked(command: Command, depth: int) -> None:
     """Refuse, when the table is built, a command whose lines do not fit the help: a top-level name wider than
-    `NAME_WIDTH`, a subcommand's or an action's wider than `ACTION_WIDTH`, a line it renders longer than `HELP_WIDTH`,
-    or a declaration that contradicts itself; then its subcommands, each in turn."""
+    `NAME_WIDTH`, a line it renders longer than `HELP_WIDTH`, or a declaration that contradicts itself; then its
+    subcommands, each in turn. A subcommand's or an action's name wider than `ACTION_WIDTH`, a hook's command that
+    is the hook's name, `pre-merge-commit`, is written whole, its text after it, when its line fits."""
     if depth == 0 and (len(command.name) > NAME_WIDTH or len(_listed_line(command.name, command.line)) > HELP_WIDTH):
         raise ValueError(f"the command table's line of {command.name} does not fit {NAME_WIDTH} and {HELP_WIDTH} "
                          f"characters: {command.line!r}")
@@ -179,7 +180,7 @@ def _checked(command: Command, depth: int) -> None:
     listed = [*command.actions, *(((SERVED, command.served),) if command.served is not None else ()),
               *((sub.name, sub.line) for sub in command.subcommands)]
     for name, line in listed:
-        if len(_action_line(name, line)) > HELP_WIDTH or len(name) > ACTION_WIDTH:
+        if len(_action_line(name, line)) > HELP_WIDTH:
             raise ValueError(f"the command table's line of {command.name} {name} does not fit {HELP_WIDTH} "
                              f"characters: {line!r}")
     if any(len(line) > HELP_WIDTH for line in (command.line, *command.about)):
@@ -391,6 +392,16 @@ COMMANDS = _sections((
                     prints=False),
             Command("fetch", "bring the remote's ledgers and default branch to this clone", ("Fetches the remote's ledgers and its default branch into this clone, as each", 'command that needs them does on its own. In Local mode it has nothing to fetch.', '--plan prints the git fetch it would run, and runs nothing.')),
             Command("pre-commit", "run the commit hook: tessr check on what you commit", ("The commit hook's command: it runs tessr check on the staged tree, the content", 'the commit will hold, and refuses the commit when it finds anything. tessr', 'setup hooks installs it; it is not meant to be run by hand.'), prints=False),
+            Command("pre-merge-commit", "run the merge hook: tessr check on what a merge commits",
+                    ("The merge hook's command: it runs tessr check on the merge's staged tree and",
+                     "refuses the merge when it finds anything that tree decides. It gives no",
+                     "verdict that reads the commit that wrote a line, which the hook after the merge",
+                     "gives. tessr setup hooks installs it; it is not meant to be run by hand."), prints=False),
+            Command("post-merge", "run the post-merge hook: tessr check on the merge commit",
+                    ("The command of the hook git runs after a merge: on a merge commit, it runs",
+                     "tessr check --tree HEAD, as CI will, and prints what it finds with how to undo",
+                     "the merge. It cannot refuse the merge, which is made. tessr setup hooks",
+                     "installs it; it is not meant to be run by hand."), prints=False),
             Command("completion", "print the script your shell loads to complete tessr", ("Prints the script your shell loads to complete tessr's commands, options and", 'operands. The script asks tessr system complete for every candidate, so it', 'stays true to the build installed.'), prints=False),
             Command("complete", "the words that complete a command line, for that script", ("The completion script's callback: given the words after tessr, the last the", 'one to complete, it prints their candidates. The script runs it; it is not', 'meant to be run by hand.'), prints=False),
         ), prints=False),
@@ -1673,8 +1684,10 @@ a move notice, a sync notice, a configuration notice, a scope notice and a name 
 horizon notice and a debt notice, one each; a moves notice, two (ADR-26.2.24.13)."""
 
 
-def _pre_commit(client: Client, colour: _Colour) -> int:
-    """`tessr system pre-commit` (ADR-26.2.6), the pre-commit hook's whole behaviour, as two engine calls,
+def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
+    """`tessr system pre-commit` (ADR-26.2.6), the pre-commit hook's whole behaviour, as two engine calls, and, without
+    `history`, `tessr system pre-merge-commit`'s (ADR-26.2.18), whose check gives no verdict that reads the commit that
+    wrote a line (`"history": false`),
     painted by `colour` (`_Colour.hooked`). A commit that holds no configuration while none has landed, which the
     adoption answers `unjudged` (ADR-8.2), exits 0 with no check, printing nothing but the notice of each remote read
     as cloned, empty (`offline_notice`), which the adoption names: it reads the Desired state whenever the check
@@ -1698,6 +1711,7 @@ def _pre_commit(client: Client, colour: _Colour) -> int:
         try:
             _, payload = client.request("POST", "/v1/check", {"tree": "staged", "changed": True, "first": True,
                                                                "hook": True, "index_file": index_file,
+                                                               **({} if history else {"history": False}),
                                                                **LAZY_FETCH, **VERDICT_FILES})
             code = _print(payload, "check", False, colour)
         except TesseraError as exc:
@@ -1715,6 +1729,39 @@ def _pre_commit(client: Client, colour: _Colour) -> int:
         at += max(count, 1)
     if shown:
         print("\n".join(shown))
+    return code
+
+
+POST_MERGE_REFUSED = "tessr: CI will refuse this merge commit; undo or repair it before you push"
+POST_MERGE_NEXT = "undo the merge: git reset --merge ORIG_HEAD; or repair the finding and commit the repair"
+"""What the `post-merge` hook prints after the findings of a merge commit CI will refuse (ADR-26.2.18)."""
+
+
+def _post_merge(client: Client, colour: _Colour) -> int:
+    """`tessr system post-merge` (ADR-26.2.18), the hook git runs after a merge, which cannot undo it: when `HEAD` is a
+    merge commit whose first parent is `ORIG_HEAD`, `tessr check --tree HEAD`, every parent read, which is what CI
+    judges; on a finding, its whole output, then `POST_MERGE_REFUSED` and `POST_MERGE_NEXT`. A merge holding no
+    finding, and a fast-forward, which makes no merge commit, print nothing. Git ignores the exit code, which is
+    `check`'s. The request is the one `tessr check --tree HEAD` sends, so the verdict is that command's."""
+    read = Git(client.worktree).run("rev-parse", "HEAD^1", "HEAD^2", "ORIG_HEAD")
+    parents = read.text.split() if read.returncode == 0 else []
+    if len(parents) != 3 or parents[0] != parents[2]:
+        return EXIT_OK
+    captured = io.StringIO()
+    with contextlib.redirect_stdout(captured), contextlib.redirect_stderr(captured):
+        try:
+            _, payload = client.request("POST", "/v1/check", {"tree": "HEAD", "changed": False, "fetched": False,
+                                                               "first": True, "index_file": None, **LAZY_FETCH,
+                                                               **VERDICT_FILES})
+            code = _print(payload, "check", False, colour)
+        except TesseraError as exc:
+            print(colour.errors(str(exc)), file=sys.stderr)
+            code = exc.exit_code
+    if code == EXIT_OK:
+        return code
+    print(captured.getvalue().rstrip("\n"))
+    print(POST_MERGE_REFUSED)
+    print(colour.out.next(POST_MERGE_NEXT))
     return code
 
 
@@ -4845,18 +4892,20 @@ def foreign_hook_notice(path: str, paint: _Paint, lost: dict[str, dict[str, Any]
     """What `tessr setup hooks`, and every step that installs the hooks, prints at a hook Tessera did not write whose
     lines do not carry the gate's verdict (ADR-26.2.18): it is kept, and the notice names why and the one edit. A
     hook holding a carriage return, which git cannot run as written (`crlf`); a gate line that is not the hook's first
-    command in one of two exact forms (`lost`); else the line that runs the gate from that hook or its manager."""
+    command in one of two exact forms (`lost`), named by its `line` and `runs` alone, the hook never read again; else
+    the line that runs the gate from that hook or its manager."""
     item = (lost or {}).get(path)
     if crlf:
         return (f"tessr: {paint.notice('hook')}: {path}: its lines end in CR LF, which the shell cannot run as written\n"
                 f"{paint.next(wire.HOOK_CRLF_NEXT, '  ')}")
+    hook = PurePosixPath(path).name
     if item is not None:
-        return (f"tessr: {paint.notice('hook')}: {path}:{item['line']}: this line runs the gate, but only the hook's "
-                f"first command, in one of two exact forms, is known to run with its verdict\n"
-                f"{paint.next(wire.HOOK_LOST_NEXT, '  ')}")
-    return (f"tessr: {paint.notice('hook')}: {path}: a {PurePosixPath(path).name} hook Tessera did not write, and tessr "
-            f"cannot see whether it runs the gate: commits are checked here only if it does\n"
-            f"{paint.next(wire.HOOK_GATE_NEXT, '  ')}")
+        return (f"tessr: {paint.notice('hook')}: {path}:{item['line']}: this line runs {item['runs']}, but only the "
+                f"hook's first command, in one of two exact forms, is known to run with its verdict\n"
+                f"{paint.next(wire.hook_lost_next(hook), '  ')}")
+    return (f"tessr: {paint.notice('hook')}: {path}: a {hook} hook Tessera did not write, and tessr cannot see whether "
+            f"it runs {wire.hook_run(hook)}: {wire.HOOK_CHECKS[hook]} checked here only if it does\n"
+            f"{paint.next(wire.hook_gate_next(hook), '  ')}")
 
 
 def _hook_notice(paint: _Paint) -> str:
@@ -5101,6 +5150,10 @@ def _run(argv: list[str] | None) -> int:
             return prompted(client, args, colour)
         if command == "system pre-commit":
             return _pre_commit(client, colour)
+        if command == "system pre-merge-commit":
+            return _pre_commit(client, colour, history=False)
+        if command == "system post-merge":
+            return _post_merge(client, colour)
         if command == "kb export":
             from ..kb.export import export
             return export(args, _graph_read(client))

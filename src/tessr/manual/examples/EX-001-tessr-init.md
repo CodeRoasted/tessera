@@ -23,6 +23,7 @@ drafted decisions at docs/decisions: 1 file, {PREFIX}-{n}.md
   1 numbered, DEC-1
 wrote .git/hooks/pre-commit
 wrote .git/hooks/pre-merge-commit
+wrote .git/hooks/post-merge
 wrote remote.origin.fetch: 4 lines, so git fetch and git pull bring the ledgers
 next: git add .tessera && git commit -m "Declare Tessera registries" && git push origin main && tessr init
 ```
@@ -41,6 +42,7 @@ created ledger decisions refs/tessera/alloc/decisions
 adopted 1 in decisions
 unchanged .git/hooks/pre-commit
 unchanged .git/hooks/pre-merge-commit
+unchanged .git/hooks/post-merge
 unchanged remote.origin.fetch
 for coding agents: instructions, skills and the Claude Code plugin
 next: tessr setup agents
@@ -71,6 +73,7 @@ would create ledger lexicon refs/tessera/alloc/lexicon
 would write union merge lexicon docs/names.md
 unchanged .git/hooks/pre-commit
 unchanged .git/hooks/pre-merge-commit
+unchanged .git/hooks/post-merge
 unchanged remote.origin.fetch
 configuration: default branch at 9af844b0bcaf
 ```

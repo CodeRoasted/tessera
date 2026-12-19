@@ -4288,7 +4288,7 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
                       historic: bool = False, lasting: bool | None = None, named: NamesJudgement | None = None,
                       branch: Callable[[], bool] = lambda: False, fetched: bool = False,
                       located: dict[tuple[str, str | None], baselines.Baseline | None] | None = None,
-                      ignoring: bool = False) -> list[Diagnostic]:
+                      ignoring: bool = False, history: bool = True) -> list[Diagnostic]:
     """C4: one verdict per address citation of `table`, `entry_verdict`'s, the routed ones judged by
     `routed_verdicts`; the refusals. With `historic`, the verdicts history's citations would have had: a
     provisional id is one in every tree, and no cite-from policy judges. `lasting` (by default, a staged tree or a
@@ -4301,7 +4301,9 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
     `located`: the identity baselines the request has located (`identity.CitationJudge`). A section citation refused
     `E-CITE-FROM` is judged by the identity of cited sections too, in the working tree and wherever an ignore list
     applies (`ignoring`): its `E-CITE-FROM` carries the verdicts after it (`Diagnostic.then`) and the `E-CITE-STALE`
-    rewrite among them (ADR-8.2)."""
+    rewrite among them (ADR-8.2). Without `history`, the merge hook's judgement (ADR-26.2.18), the `ROUTED` citations
+    get no verdict: every verdict the identity of cited sections gives reads the commit that wrote a line, a Citation
+    naming no node of the tree among them, whose code depends on when its line was written."""
     prefixes = {registry.prefix: registry for registry in state.registries.values()}
     out: list[Diagnostic] = []
     routed: list[Citation] = []
@@ -4426,7 +4428,7 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
 
         out += name_verdicts(table, named, lasting, chain)
     judged, after = routed_verdicts(git, index, state, heads, tree, table, judgements, judge_tree, routed, located,
-                                    list(behind))
+                                    list(behind)) if history else ([], {})
     for citation, then in after.items():
         rewrites = tuple(item for verdict in then if verdict.code == "E-CITE-STALE" for item in verdict.rewrites)
         out[behind[citation]] = replace(out[behind[citation]], rewrites=rewrites, then=tuple(then))
@@ -4684,8 +4686,10 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         overlay: dict[str, bytes] | None = None, proposed: str | None = None, fetched: bool = False,
         plan_shapes: bool = False, gate: bool = True, snapshot: Snapshot | None = None,
         reach: "Reach | None" = None, only: frozenset[str] | None = None, first: bool = False,
-        refreshed: bool = False, validating: bool = False) -> Outcome:
-    """`check` over one judged tree; `validating`, the validation's own judgement of the working tree
+        refreshed: bool = False, validating: bool = False, history: bool = True) -> Outcome:
+    """`check` over one judged tree; without `history`, the merge hook's judgement (ADR-26.2.18), no verdict that reads
+    the commit that wrote a line: neither the identity of cited sections (`citation_verdicts`) nor the landing step
+    (`landing_lines`); `validating`, the validation's own judgement of the working tree
     (ADR-34.2.11.1): its drafts read as a branch's are, on the Default branch's checkout and with `HEAD` detached
     too, since the validation grants every one of them, a draft another clone's validation already recorded included
     (`Drafts.validating`); `first`, `check`'s own request, judges the first configuration by its own while the
@@ -4946,7 +4950,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     taken = replace(taken, scopes=foreign.coordinates()) if taken is not None else None
     errors += citation_verdicts(git, index, state, heads, tree, table, judgements, unaddressable, judge_tree, drafted,
                                 lasting=True, named=named, branch=lambda: judging_branch() is not None, fetched=fetched,
-                                located={(tree.kind, tree.commit): located}, ignoring=bool(lists.applies))
+                                located={(tree.kind, tree.commit): located}, ignoring=bool(lists.applies),
+                                history=history)
     if moves.present:
         errors += moves_errors(state, moves, drafted(), judgements)
     if projection.drafted is not None:
@@ -4966,7 +4971,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     if state.declares_history or state.carried is not None and state.carried.declares_history:
         would = citation_verdicts(git, index, state, heads, tree, historic, judgements, unaddressable, judge_tree,
                                   drafted, historic=True, lasting=not allows_unfinished, named=named, fetched=fetched,
-                                  located={(tree.kind, tree.commit): located})
+                                  located={(tree.kind, tree.commit): located}, history=history)
         would += [former_error(state, citation, lambda: drafted().granted, named) for citation in historic.former]
         listed = history_listing(historic, would)
     declared = declared_finding(state, bump, tokens)
@@ -5004,10 +5009,10 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     drafting = branch is not None and (held or state.draft_all)
     ends = branch is not None and not held and moving.head_line(git) is not None and not ungranted()
     moving_on = [*unfollowed(git, state, judgements),
-                 *landing_lines(git, state, tree, judgements,
-                                lambda: identity.CitationJudge(git, index, state, heads, judge_tree,
-                                                               {(tree.kind, tree.commit): located}),
-                                table)] \
+                 *(landing_lines(git, state, tree, judgements,
+                                 lambda: identity.CitationJudge(git, index, state, heads, judge_tree,
+                                                                {(tree.kind, tree.commit): located}),
+                                 table) if history else [])] \
         if branch is not None else []
     return Outcome(coordinate, ledgers, _sorted(kept), arms, judged, projection.projected, listed,
                    ignored if listing is not None else None, listing, tokens,

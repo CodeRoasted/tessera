@@ -973,7 +973,7 @@ HANDLERS: dict[tuple[str, str], Handler] = {
         str(body.get("tree", engine.service.default_tree)), bool(body.get("changed", False)),
         None if body.get("index_file") is None else str(body["index_file"]), body.get("overlay"), body.get("units"),
         body.get("propose"), body.get("fetched") is True, _refresh(engine, body, door), body.get("files") is True,
-        body.get("first") is True, body.get("hook") is True),
+        body.get("first") is True, body.get("hook") is True, body.get("history") is not False),
     ("POST", "/v1/graph"): lambda engine, body, door, build: lambda: engine.service.graph(
         str(body.get("tree", engine.service.default_tree))),
     ("POST", "/v1/hint"): lambda engine, body, door, build: lambda: engine.service.hint(
