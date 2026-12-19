@@ -7300,6 +7300,18 @@ the configuration and the block on the default branch:
 - `git merge --no-verify` of the first case completes the merge;
 - with the `pre-commit` hook present and no `pre-merge-commit` hook, the daily commands print no `notice[hook]`;
 - `tessr setup -h` describes `hooks` as `install the hooks: tessr check on what you commit or merge`.
+- (amended on 2026-12-19; decided, not built) **Three hooks, three commands.** In a clone holding no hook, `tessr
+  setup hooks` prints `wrote` for `.git/hooks/pre-commit`, `.git/hooks/pre-merge-commit` and `.git/hooks/post-merge`,
+  in that order, each four lines, their gate lines `exec tessr system pre-commit`, `exec tessr system
+  pre-merge-commit` and `exec tessr system post-merge`, and `--json` lists three items. Run again, it prints three
+  `unchanged` lines. In a clone whose `pre-merge-commit` hook an earlier build wrote, running `tessr system
+  pre-commit`, it prints `unchanged` for the first, then `wrote` for the other two. A `pre-merge-commit` hook the user
+  wrote whose first command is `tessr system pre-commit || exit $?` is kept, and named by the notice whose `next:`
+  is `make it the first command of that hook, after its #! line: "tessr system pre-merge-commit || exit $?"`. A
+  `post-merge` hook the user wrote with no gate line is kept, and named by `tessr: notice[hook]:
+  .git/hooks/post-merge: a post-merge hook Tessera did not write, and tessr cannot see whether it runs tessr system
+  post-merge: merge commits are checked here only if it does`; one whose first command is `tessr system post-merge ||
+  exit $?` is reported `unchanged` with no notice.
 
 `tessr setup hooks` also makes git's own fetch bring the ledgers. In a clone of a bare remote
 `origin`, in Remote mode, whose `remote.origin.fetch` holds `+refs/heads/*:refs/remotes/origin/*` alone:
@@ -10957,6 +10969,13 @@ On the fixture of AC-354, with a clone B that minted `ADR-6` and never committed
 - a hook Tessera did not write, `#!/bin/sh`, a comment line, the guard line for its own hook name and then `exec tessr
   system pre-commit`, is reported `unchanged` with no notice; with the guard line written for the other hook's name
   in its place, the notice names the gate line as one whose verdict may not reach the hook's exit.
+- (amended on 2026-12-19; decided, not built) **The post-merge hook.** Under the PATH with no `tessr`, `git merge --no-verify`,
+  which skips `pre-merge-commit` and not `post-merge`, of a branch merging with no conflict makes its merge commit,
+  exit 0, and prints on standard error exactly `tessr:
+  error[E-HOOK-TESSR]: post-merge: this hook runs tessr, which is not on the PATH git gave it, so the merge it made is
+  not checked; expected tessr on PATH, or no Tessera hook in this clone, found the hook and no tessr.` then `  next:
+  uv tool install tessr`. The `pre-merge-commit` hook's guard is that of the line above for it, and, with `tessr`
+  on the PATH, its gate line runs `tessr system pre-merge-commit`.
 
 ## AC-464 — The first grant of a prefix whose tree shows another numbering of it is refused, its next: the move into the Registry, and classifying the evidence lifts it
 
