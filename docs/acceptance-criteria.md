@@ -7371,7 +7371,7 @@ Entry `ADR-1` with a section `ADR-1.2`, and the door started as `tessr system mc
 - The door's `tools/list` gives `hint` a `description` that says, in this order, to call it first with the user's
   message, that it returns pointers and never a document's text, to call `brief` on the addresses returned, and never
   to guess an id; it is the fixed text the package declares, byte for byte.
-  (amended on 2026-12-19; decided, not built) Its closing sentence, and the same sentence in the instructions,
+  (amended on 2026-12-19) Its closing sentence, and the same sentence in the instructions,
   read "Never guess an id: cite or offer only an address that hint, find, list or brief returned, or
   that resolve accepted."
 - `initialize` in each handshake revision, and `server/discover` at revision `2026-07-28`, answer `instructions` that
@@ -7693,7 +7693,7 @@ revision `2026-07-28`, its result's text item read, `<folder>` holding the file 
   `ADR-2` and `ADR-7` are swapped; neither names a counter, a state, a title or a suggestion, each says that the
   argument is not in this knowledge base, never allocated in its repository or not shown by the file's view, and the
   `next:` names `hint`, `find` and `list`;
-  (amended on 2026-12-19; decided, not built) the `next:` reads `search for its topic with find, by words; a number
+  (amended on 2026-12-19) the `next:` reads `search for its topic with find, by words; a number
   near it names another document, so offer none in its place`, and names neither `hint` nor `list`;
 - each of these pairs gives texts equal once its two arguments are swapped: `brief`, `cites` and `citers` of `ADR-2.1`
   against `ADR-7.1`; `brief` of `Vault` against `Nothing`, both `E-KB-ABSENT`; `hint` of `about Vault and ADR-2`
@@ -7856,7 +7856,7 @@ stdio, against `tessr system mcp` in a clone of the fixture:
   exported from, which are not here: read the text brief returns.";
 - over the folder, `check` answers `isError: true`, `E-KB-READONLY`, saying that each part was judged at its export;
   in the clone, `import` answers `isError: true`, `E-KB-IN-CLONE`;
-- (amended on 2026-12-19; decided, not built) **each source lists the tools it serves.** In place of the first
+- (amended on 2026-12-19) **each source lists the tools it serves.** In place of the first
   clause's one list of ten: over the folder, `tools/list` lists nine tools, `hint`, `resolve`, `cites`, `citers`,
   `brief`, `list`, `kinds`, `find` and `import`, and no `check`. In the clone it lists the same nine with `check` in
   place of `import`. Each tool both lists hold is the same bytes in both. The two calls of the clause above, sent
@@ -12025,7 +12025,7 @@ and `superseded`; a File registry `rulings` of heading rows, whose shape declare
 - no answer holds an Entry of a Registry other than the one named, `--follow` aside;
 - `tessr find --plan` exits 0 and lists the four registries, each with its key, prefix, title, declarations and
   count of entries;
-- (amended on 2026-12-19; decided, not built) **words with no Registry.** With a word that both an `adr` Entry and a
+- (amended on 2026-12-19) **words with no Registry.** With a word that both an `adr` Entry and a
   `rulings` row hold, `tessr find --every-registry <word>` exits 0 and answers hits of both registries, `registry`
   `null`, its first row's filter `every registry` counting the four registries' entries, and each hit's `registry`
   its own key. With `--order address`, the hits stand in the order `tessr kinds` lists their registries, then by
@@ -14114,11 +14114,11 @@ On `app.kb.zip` merged with `lib.kb.zip` (the merge fixture), and with `lib-late
   `lib`'s file served alone under the same bound); over the merge with `lib-later.kb.zip`, each such citer
   is `verified-identical` and names both commits;
 - `brief <scope>::ADR-1` holds in `across.bindings` the verdict of each of its foreign citations;
-- (amended on 2026-12-19; decided, not built) each item of `across.citers` in `brief lib::DEC-1` holds `title`, the
+- (amended on 2026-12-19) each item of `across.citers` in `brief lib::DEC-1` holds `title`, the
   title of its citing Entry as `brief <scope>::ADR-1` gives it. Each item of `across.bindings` in `brief
   <scope>::ADR-1` holds `title`, its `target`'s title as `brief` of that target gives it, or `null` where `target`
   is `null`;
-- (amended on 2026-12-19; decided, not built) `find` with a word both parts hold, and no `registry`, answers hits of
+- (amended on 2026-12-19) `find` with a word both parts hold, and no `registry`, answers hits of
   both parts, each hit's `address` and `registry` scoped, its `coordinate` the merged file's content identity. The
   hits of `lib` that it shares with the same query over `lib.kb.zip` served alone stand in the same order in both;
 - an answer about a node of `lib` carries `coordinate` `lib`'s commit; `hint` and `kinds` carry the merged

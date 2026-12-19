@@ -51,7 +51,7 @@ from .connections import capacity
 from .imported import ABSENT, Imported, Part, absent, absent_registry, part as read_part
 from .kbfind import Found
 from .kbtrust import mcp_policy
-from .service import brief_shaped, brief_usage, find_answer
+from .service import brief_shaped, brief_usage, find_answer, fitted_find
 
 SERVED = frozenset({("GET", "/v1/status"), ("GET", "/v1/kinds"), ("POST", "/v1/list"), ("POST", "/v1/registry"),
                     ("POST", "/v1/resolve"), ("POST", "/v1/cites"), ("POST", "/v1/citers"), ("POST", "/v1/brief"),
@@ -187,6 +187,23 @@ def _elsewhere(served: Served, serving: Serving, item: dict[str, Any]) -> bool:
     shaped = SHAPED.match(item["span"])
     return item["class"] == notes.UNRESOLVED and shaped is not None and not serving.graph.declares(shaped.group(1)) \
         and any(other.graph.declares(shaped.group(1)) for other in served.parts if other is not serving)
+
+
+def _summed(parts: list[list[dict[str, Any]]]) -> list[dict[str, Any]]:
+    """The rows of one query's stages over several parts, each part's rows in the same order and with the same filters:
+    each count the sum of the parts' counts, a count by name (`by_state`, `per_word`) summed name by name, in the
+    first part's order of its names, then any name another part adds."""
+    out = []
+    for rows in zip(*parts):
+        row = dict(rows[0])
+        for other in rows[1:]:
+            for name, value in other.items():
+                if isinstance(value, dict):
+                    row[name] = {**row[name], **{key: row[name].get(key, 0) + count for key, count in value.items()}}
+                elif isinstance(value, int) and not isinstance(value, bool) and name != "stage":
+                    row[name] += value
+        out.append(row)
+    return out
 
 
 def part_measure(serving: Serving) -> Measure:
@@ -540,9 +557,10 @@ class KnowledgeService:
     def _across(self, serving: Serving, address: str | None, also: list[str], citers: bool, bindings: bool
                 ) -> dict[str, Any]:
         """What the other parts add about the node at `address` of `serving`'s part (ADR-38.2.5): `citers`, the
-        foreign citations bound to it, `verified` or `verified-identical`, the latter with both commits; `bindings`,
-        each of its own foreign citations' verdict at the merge, with both commits; `also`, the other parts that declare
-        the argument the home part answered."""
+        foreign citations bound to it, `verified` or `verified-identical`, the latter with both commits, each with the
+        citing Entry's `title`; `bindings`, each of its own foreign citations' verdict at the merge, with both commits
+        and its target's `title`, None with no target; `also`, the other parts that declare the argument the home part
+        answered. Each `title` is the one a brief of its node gives."""
         served = self.served()
         out: dict[str, Any] = {}
         if citers:
@@ -560,6 +578,7 @@ class KnowledgeService:
                 continue
             for line in lines:
                 item = {"scope": line["part"], "address": f"{line['part']}::{line['root']}",
+                        "title": served.by_scope[line["part"]].graph.brief_title(line["root"]),
                         "cites": serving.scoped(to), "verdict": line["verdict"]}
                 if line["verdict"] == merging.IDENTICAL:
                     item.update(cited_commit=line["cited_commit"], target_commit=line["target_commit"])
@@ -582,6 +601,8 @@ class KnowledgeService:
             out.append({"address": span if "::" in span else f"{line['scope']}::{span}", "scope": line["scope"],
                         "verdict": line["verdict"], "reason": line["reason"],
                         "target": f"{line['target']}::{line['to']}" if line["target"] is not None else None,
+                        "title": (served.by_scope[line["target"]].graph.brief_title(line["to"])
+                                  if line["target"] is not None else None),
                         "cited_commit": line["cited_commit"], "target_commit": line["target_commit"]})
         return out
 
@@ -816,21 +837,24 @@ class KnowledgeService:
         part shows (`kbfind.Found`), the query read against the declarations of the registries its manifest lists, its
         rows as `kinds` answers them there, stamped as a clone stamps the tree it read, `fetched` null. A Registry
         argument that is one word, no Registry the file shows and no path it shows is refused `E-KB-ABSENT`, as `list`
-        refuses it. Over several parts the Registry names its part (`_route`), and a query with no Registry lists
-        every part's registries, each scoped."""
+        refuses it. Over several parts the Registry names its part (`_route`); a query with no Registry and words or a
+        pattern searches every part's registries (`_find_every`), and one with neither lists them, each scoped."""
         served = self._serving()
         asked = body.get("registry")
         if served.several and not (isinstance(asked, str) and asked):
             self._merged_tree(served, body.get("tree"))
             first = served.parts[0]
-            finder.parsed(body, [{"registry": serving.scoped(row["registry"]), "prefix": row["prefix"],
-                                  "title": row["title"], "declared": row["declared"]}
-                                 for serving in served.parts for row in serving.graph.part.manifest["registries"]],
-                          first.graph.slugs, first.source)
+            query = finder.parsed(body, [{"registry": serving.scoped(row["registry"]), "prefix": row["prefix"],
+                                          "title": row["title"], "declared": row["declared"]}
+                                         for serving in served.parts
+                                         for row in serving.graph.part.manifest["registries"]],
+                                  first.graph.slugs, first.source)
             rows = [{**row, "registry": serving.scoped(row["registry"]), "scope": serving.scope,
                      "entries": serving.source.count(row["registry"])}
                     for serving in served.parts for row in self._kind_rows(serving)]
-            return {"registries": rows, **self._merged_at(served), "fetched": None}
+            if not query.every:
+                return {"registries": rows, **self._merged_at(served), "fetched": None}
+            return self._find_every(served, body, rows)
         serving, also = served.parts[0], []
         if isinstance(asked, str) and asked:
             serving, bare, also = self._route(asked, _declares_find, "a registry key", self._absent_registry)
@@ -850,6 +874,56 @@ class KnowledgeService:
                                       "ledger_digest": graph.stamp["ledger_digest"], "fetched": None}, serving.scope,
                              part_measure(serving))
         return self._local(serving, answer, {"also": also})
+
+    def _find_every(self, served: Served, body: dict[str, Any], registries: list[dict[str, Any]]) -> dict[str, Any]:
+        """`find` with words or a pattern and no Registry over several parts (ADR-36.2.1, ADR-38.2.5): each part's
+        registries searched as that part's file served alone searches them, each hit scored over its own part, then
+        one list ranked by the count of words, then the score, then the parts' order and each part's Address order,
+        so a part's hits keep among themselves the order the part gives alone. Each hit's `registry` and Addresses are
+        scoped; the stages count every part; the answer carries the merged file's content identity. Under `plan`, every
+        part's registries, scoped (`registries`), then the query's rows."""
+        outer = body.get("bounds")
+        runs = []
+        for index, serving in enumerate(served.parts):
+            declarations = [{"registry": row["registry"], "prefix": row["prefix"], "title": row["title"],
+                             "declared": row["declared"]} for row in serving.graph.part.manifest["registries"]]
+            query = finder.parsed(body, declarations, serving.graph.slugs, serving.source, serving.scope)
+            if outer is not None:
+                query = replace(query, max_results=min(query.max_results, outer["max_results"]))
+            rows = self._kind_rows(serving)
+            done, kept = finder.run(query, serving.source, rows)
+            runs.append((index, serving, query, done, kept, rows))
+        query = runs[0][2]
+        stages = _summed([done.rows for *_, done, _, _ in runs])
+        answer: dict[str, Any] = {"registry": None, "stages": stages,
+                                  "total": {name: stages[-1][name] for name in ("entries", "parts", "passages")}}
+        stamp = {**self._merged_at(served), "fetched": None}
+        if query.plan:
+            return {"registries": registries, **answer, **stamp}
+        items: list[finder.Listed] = []
+        origin: dict[int, Serving] = {}
+        left_out, held_back = 0, None
+        for index, serving, part_query, done, kept, rows in runs:
+            listed, capped = finder.listed(part_query, done, kept, serving.source,
+                                           {row["registry"]: row for row in rows})
+            ranked = part_query.order == finder.RANK
+            for item in listed:
+                order = (*item.order[:2], index, *item.order[2:]) if ranked else (index, *item.order)
+                items.append(replace(item, order=order, key=serving.scoped(item.key)))
+                origin[id(item.entry)] = serving
+            left_out += capped.left_out
+            if capped.held_back is not None:
+                order, key, number = capped.held_back
+                merged = ((*order[:2], index, *order[2:]), serving.scoped(key), number)
+                held_back = merged if held_back is None or merged[0] < held_back[0] else held_back
+        items.sort(key=lambda item: item.order)
+        answer.update(finder.page(query, items, finder.Capped(left_out, held_back),
+                                  lambda item, hit: scoped(hit, origin[id(item.entry)])))
+        if len(query.words) > 1 and not query.any and not any(done.found for *_, done, _, _ in runs):
+            counts = ", ".join(f"{operand(word)} {count}" for word, count in stages[-1]["per_word"].items())
+            answer["next"] = (f"no passage holds every word ({counts}); to keep a passage that holds one of them: "
+                              f"{query.command(any=True)}")
+        return fitted_find({**answer, **stamp}, outer, self.measure())
 
     def brief(self, argument: str, tree_label: Any, overlay: Any = None, short: bool = False, listed: Any = None,
               refresh: Any = None, offset: int | None = None, named: bool = False) -> dict[str, Any]:

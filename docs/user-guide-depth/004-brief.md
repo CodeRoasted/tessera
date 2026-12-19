@@ -468,6 +468,10 @@ answers the bytes `tessr find --json` prints (UGD-6.3.1).
 
 - A query reads one Registry, named by its key or its prefix. Any other first operand is refused `E-FIND-REGISTRY`,
   and for a path the `next:` line names `grep`. `tessr find --plan` alone lists what every Registry declares.
+- `tessr find --every-registry <word>…`, or `--every-registry --regex <pattern>`, reads every Registry, and every
+  operand is a word. A filter of stages 1 to 3 reads one Registry's declarations, so with no Registry it is refused
+  `E-FIND-REGISTRY`, and so is a query with no Registry, no word, no pattern and no `--plan`. Row 0's filter is
+  `every registry`, and it counts the Entries of every Registry.
 - A part is an addressed node of an Entry with text of its own: the Entry itself, at depth 0 with kind `entry`, then
   each heading (`heading`) and each addressed list item (`item`) under it, one deeper a level. A table row is one part,
   its Entry's.
@@ -496,8 +500,9 @@ Each stage reads one layer the Registry declares, and each filter written prints
   lists the declared sections.
 - `--heading` keeps the parts whose own title matches, `--depth` those at these depths, `--kind` those of these kinds.
 - In a Registry of table rows, a filter of stage 2 is refused `E-FIND-SECTION`: a row is one node.
-- The words keep the passages that hold every word; `--any` keeps those that hold one. A word is compared whatever its
-  case, and a word of several terms, typed in quotes, is held where its terms stand next to one another.
+- The words keep the passages that hold every word; `--any` keeps those that hold one. A word matches as a substring
+  of the text, so `sign` finds `signs` and `signing`, and `signing` does not find `signs`. A word is compared whatever
+  its case, and a word of several terms, typed in quotes, is held where its terms stand next to one another.
   `--regex` keeps the passages a line of which matches, and is written without words.
 
 A filter removes hits and never adds one, and a row that keeps nothing is printed with its zeros.
@@ -543,6 +548,9 @@ filters that narrow what the pattern reads.
 - With words, hits are ranked: first by how many of the query's words the passage holds, then by the passage's score,
   then in Address order. `--order address` sorts them in Address order instead. Without words, the order is Address
   order, and `--order rank` is refused `E-FIND-ORDER`.
+- Across registries, Address order takes the registries in the order `tessr kinds` lists them, then each Registry's
+  numbers. The score is counted over every declared document of the tree, so two passages of two registries compare
+  as two passages of one.
 - In rank order an Entry enters at most 3 passages. The answer says how many were left out, and names the query that
   reads them.
 - An answer holds 12 hits, 100 under `--list`; `--max-results` asks for 1 to 100.
@@ -555,7 +563,8 @@ left out until the answer fits its bytes.
 
 ### 8.6. The text output, line by line
 
-1. Under `--plan`, each Registry's line, then `declared:` and one line per layer with the filters it gives.
+1. Under `--plan`, each Registry's line, then `declared:` and one line per layer with the filters it gives. With
+   `--every-registry` and words, the rows of the stages follow.
 2. The rows of the stages: `stage`, `filter`, then the counts of `entries`, `parts` and `passages`, and what the row
    adds. Row 0 adds the Entries by state; row 3 `not written` and `off shape`; row 4 the count for any word and for
    each word.
@@ -568,12 +577,13 @@ left out until the answer fits its bytes.
 ### 8.7. The `--json` output
 
 `{"registry": {"key", "prefix", "title"}, "stages", "total": {"entries", "parts", "passages"}, "hits", "bounds",
-"coordinate", "configuration", "ledger_digest"}`.
+"coordinate", "configuration", "ledger_digest"}`. With `--every-registry`, `registry` is `null`.
 
 - A stage is `{"stage", "filter", "entries", "parts", "passages"}` with what its row adds: `"by_state"` at stage 0,
   `"not_written"` and `"off_shape"` at stage 3, `"any_word"` and `"per_word"` at stage 4.
-- A hit is `{"n", "address", "entry", "kind", "depth", "section", "state", "superseded_by", "fields", "path", "lines",
-  "matched", "text", "cut"}`. `n` is its place, counted from 1 across pages. `section` holds the titles from the Entry
+- A hit is `{"n", "registry", "address", "entry", "kind", "depth", "section", "state", "superseded_by", "fields",
+  "path", "lines", "matched", "text", "cut"}`. `n` is its place, counted from 1 across pages. `registry` is its
+  Registry's key, which a narrower query takes. `section` holds the titles from the Entry
   down to the part. `fields` maps each declared field of kind `enum`, `date`, `granted` or `addresses`, and each
   field a predicate names, to `{"value", "from", "default", "off_shape"}`: `value` is `null` where the Entry does not
   write the field, and a value is read at the Entry itself, so `from` is `null` and `default` is `false`. `lines` is the
@@ -584,4 +594,5 @@ left out until the answer fits its bytes.
   `{"field": "hits", "total", "offset", "returned", "next_offset"}`, and passages left out by the cap of 3 an Entry add
   `{"field": "hits", "cap": "entry", "left_out", "next"}`.
 - Under `--plan`, the answer holds no `hits`, and adds `"kind"`, the Registry's row as `tessr find --plan` prints it,
-  and `"declared"`. Without a Registry, it is `{"registries": [...]}`, one such row per Registry.
+  and `"declared"`. Without a Registry, it is `{"registries": [...]}`, one such row per Registry; with
+  `--every-registry` and words, it adds `registry` `null`, `stages` and `total`.

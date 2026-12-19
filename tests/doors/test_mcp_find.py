@@ -27,6 +27,9 @@ QUERIES = [
     ({"registry": "adr", "plan": True}, ("adr", "--plan")),
     ({"plan": True}, ("--plan",)),
     ({"registry": "notes", "words": ["needle"]}, ("notes", "needle")),
+    ({"words": ["cache"]}, ("--every-registry", "cache")),
+    ({"words": ["cache"], "order": "address", "max_results": 100}, ("--every-registry", "cache", "--order", "address",
+                                                                    "--max-results", "100")),
 ]
 
 
@@ -71,6 +74,8 @@ REFUSED = [({"registry": "adr", "where": ["Phase = done"]}, "E-FIND-FIELD", "Sta
            ({"registry": "glossary", "depth": "0"}, "E-FIND-SECTION", "a row is one node"),
            ({"registry": "docs/adr"}, "E-FIND-REGISTRY", "grep"),
            ({}, "E-FIND-REGISTRY", "adr (ADR), glossary (GLO), notes (NOTE), rulings (RULE)"),
+           ({"where": ["state = active"], "words": ["cache"]}, "E-FIND-REGISTRY",
+            "adr (ADR), glossary (GLO), notes (NOTE), rulings (RULE)"),
            ({"registry": "adr", "regex": "(a"}, "E-FIND-PATTERN", "write the pattern with literals"),
            ({"registry": "adr", "words": ["cache"], "max_results": 101}, "E-FIND-RANGE", "from 1 to 100")]
 
@@ -117,10 +122,17 @@ def test_ac499_the_find_tool_is_listed_after_kinds_with_the_inputs_of_the_comman
         "list", "order", "offset", "max_results", "tree"]) and schema["required"] == []
     assert schema["properties"]["words"]["type"] == ["array", "string"]
     said = [tool["description"].index(text) for text in (
-        "one registry a call", "four stages", "plan true and no registry", "is refused", "A hit carries", "grep")]
+        "one registry a call", "four stages", "as a substring", "no registry search every registry",
+        "needs one registry", "plan true and no registry", "is refused", "A hit carries its place, its registry",
+        "grep")]
     assert said == sorted(said), "the description says, in this order, what ADR-36.2.10 lists"
-    assert tool["description"].startswith("Search one registry a call, by what it declares; ") and \
+    assert tool["description"].startswith("Search every registry by words, or one registry a call by what it "
+                                          "declares; ") and \
         tool["description"].endswith(" are not searched: use grep for them."), tool["description"]
+    assert '"sign" finds "signs" and "signing", while "signing" does not find "signs"' in tool["description"]
+    assert schema["properties"]["registry"]["description"] == (
+        "a declared registry, by its key or its prefix; none with words or regex searches every registry, and none "
+        "with plan lists every registry")
     assert door.close() == 0
 
 

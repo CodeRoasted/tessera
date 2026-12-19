@@ -267,6 +267,10 @@ def test_ac332_what_a_view_withholds_and_what_was_never_allocated_are_refused_wi
         name, = texts[True]
         assert name == address.replace("found <argument>.", 'found "<argument>".'), \
             f"{tool} says more of a name than of an address:\n{name}\n{address}"
+        next_line = next(line.strip() for line in address.splitlines() if line.strip().startswith("next:"))
+        assert next_line == ("next: search for its topic with find, by words; a number near it names another "
+                             "document, so offer none in its place"), \
+            f"{tool}: the next line sends to find by words and names neither hint nor list (AC-332): {next_line!r}"
 
 
 def test_ac332_a_list_and_the_kinds_of_a_view_hold_only_what_it_shows(world):
@@ -375,6 +379,8 @@ def test_ac581_the_folder_is_found_by_option_then_variable_then_default_and_neve
 
 
 def test_ac337_the_doors_instructions_over_an_import_are_one_fixed_text_naming_no_part(world):
+    """AC-337, amended on 2026-12-19: each source lists the nine tools it serves, `check` left out over the folder and
+    `import` in the clone."""
     whole = world.folder("says-whole", [world.whole], world.trusting())
     view = world.folder("says-view", [world.view], world.trusting())
     over_whole, _ = kbimport.session(world.box, whole.parent, [], "--kb", str(whole))
@@ -384,9 +390,14 @@ def test_ac337_the_doors_instructions_over_an_import_are_one_fixed_text_naming_n
     assert over_whole["instructions"] == over_view["instructions"] == fixed, (over_whole, over_view)
     assert world.commit not in fixed and "upstream" not in fixed and "committed 2026" not in fixed, fixed
     assert "knowledge base" not in over_clone["instructions"], over_clone["instructions"]
-    tools = [{tool["name"] for tool in kbimport.tools(world.box, cwd, *launch)}
-             for cwd, launch in ((world.clone, ()), (whole.parent, ("--kb", str(whole))))]
-    assert tools[0] == tools[1] and "import" in tools[0], tools
+    clone_tools, folder_tools = (kbimport.tools(world.box, cwd, *launch)
+                                 for cwd, launch in ((world.clone, ()), (whole.parent, ("--kb", str(whole)))))
+    shared = ["hint", "resolve", "cites", "citers", "brief", "list", "kinds", "find"]
+    assert [tool["name"] for tool in folder_tools] == [*shared, "import"], folder_tools
+    assert [tool["name"] for tool in clone_tools] == [*shared[:5], "check", *shared[5:]], clone_tools
+    assert [tool for tool in clone_tools if tool["name"] != "check"] == folder_tools[:-1], \
+        "each tool both lists hold is the same bytes in both"
+    assert "It is read-only: it serves no check, and every writing command is refused." in fixed, fixed
 
 
 class Door:

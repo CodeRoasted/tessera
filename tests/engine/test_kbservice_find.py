@@ -597,11 +597,15 @@ def test_ac580_a_query_over_its_budget_is_refused_with_the_same_bytes_in_the_clo
 
 # -- AC-507, AC-337: the door's tools ----------------------------------------------------------------------------
 
-def test_ac507_ac337_tools_list_is_the_same_bytes_in_the_clone_and_over_a_knowledge_folder(served):
+def test_ac507_ac337_each_tool_both_lists_hold_is_the_same_bytes_in_the_clone_and_over_a_knowledge_folder(served):
+    """AC-337, amended on 2026-12-19: the clone leaves out `import` and the folder `check`; `find` and every other tool
+    both list are the same bytes in both."""
     in_clone = kbimport.tools(served.world, served.repo)
     folder = served.folders["C"]
     over_import = kbimport.tools(served.world, folder.parent, "--kb", str(folder))
-    assert canonical(in_clone) == canonical(over_import), "tools/list differs between the clone and the folder"
+    shared = [tool for tool in in_clone if tool["name"] != "check"]
+    assert canonical(shared) == canonical([tool for tool in over_import if tool["name"] != "import"]), \
+        "a tool both lists hold differs between the clone and the folder"
     names = [tool["name"] for tool in over_import]
     assert names[names.index("kinds") + 1] == "find", names
 
@@ -691,11 +695,14 @@ def test_ac506_a_registry_the_view_withholds_whole_is_refused_as_a_key_never_dec
 
 
 def test_ac506_a_registry_argument_that_is_no_one_word_keeps_the_clone_s_refusal(served, tmp_path):
-    """No Registry named, several, or one that is no string: the clone's `E-FIND-REGISTRY`, read in this process as
-    the endpoint reads a body no door shaped."""
+    """Several Registries, or one that is no string, and no Registry with a filter of stages 1 to 3: the clone's
+    `E-FIND-REGISTRY`, read in this process as the endpoint reads a body no door shaped. No Registry with words alone
+    searches every one (AC-496, amended on 2026-12-19)."""
     over_import = KnowledgeService(served.folders["C"], {"XDG_CACHE_HOME": str(tmp_path), "HOME": str(tmp_path)})
     over_import.load()
-    for registry in ("", ["adr"], "adr,rulings", None):
+    for registry in ("", None):
+        assert over_import.find({"registry": registry, "words": ["cache"]})["registry"] is None, registry
+    for body in ({"registry": ["adr"]}, {"registry": "adr,rulings"}, {"registry": None, "where": ["state = active"]}):
         with pytest.raises(TesseraError) as refused:
-            over_import.find({"registry": registry, "words": ["cache"]})
-        assert refused.value.diagnostics[0].code == "E-FIND-REGISTRY", (registry, refused.value.diagnostics[0])
+            over_import.find({**body, "words": ["cache"]})
+        assert refused.value.diagnostics[0].code == "E-FIND-REGISTRY", (body, refused.value.diagnostics[0])

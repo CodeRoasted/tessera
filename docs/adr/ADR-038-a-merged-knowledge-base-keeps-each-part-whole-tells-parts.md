@@ -261,7 +261,7 @@ it keeps its export's verdict.
     table names them;
   - `across.also`: the other parts that declare a bare argument resolved through the home scope.
 
-  *Amended* on 2026-12-19 (decided, not built): **an item of `across.citers` or `across.bindings` carries a
+  *Amended* on 2026-12-19: **an item of `across.citers` or `across.bindings` carries a
   `title`.** In `across.citers` it is the citing Entry's title, as its part's file gives it, just as a citer of
   `cited_by` carries its own. In `across.bindings` it is the title of the item's `target`, and `null` where
   `target` is `null` or the node has no title. The title counts toward the stamp's share (ADR-12.2), so `across` is

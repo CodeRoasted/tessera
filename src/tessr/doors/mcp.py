@@ -90,7 +90,7 @@ NOTICE = ("tessr system mcp: the MCP door an agent starts. It is waiting for an 
 POINTER_FIRST = (
     "Call hint with the user's message first: it returns the declared addresses and names the message mentions, with "
     "titles, never content. Then call brief on the addresses you need, and read them before relying on them. Never "
-    "guess an id: cite only an address that hint, find, list or brief returned, or that resolve accepted. ")
+    "guess an id: cite or offer only an address that hint, find, list or brief returned, or that resolve accepted. ")
 """The instructions' first sentences, the pointer-first habit (ADR-12.2), fixed text."""
 INSTRUCTIONS = (
     POINTER_FIRST
@@ -106,8 +106,9 @@ INSTRUCTIONS = (
     "check: the verdict on a tree, every refused citation and entry. "
     "list: every allocated number of one registry with its title, state, path and line. "
     "kinds: every declared registry and the address forms it serves. "
-    "find: search one registry by what it declares and by words, each hit in its entry with its address, state and "
-    "successor; call it first with plan true and no registry, and read the rest of its hits with offset. "
+    "find: search every registry by words, or one registry by what it declares and by words, each hit in its entry "
+    "with its registry, address, state and successor; plan true with no registry lists what each registry declares; "
+    "read the rest of its hits with offset. "
     "A refusal's did you mean line names addresses to ask for, by address and title: a suggestion is never an "
     "answer; call the tool again with the address you chose. "
     "Every answer is the engine's JSON, stamped with the coordinate it describes (the tree or commit it read). "
@@ -128,15 +129,15 @@ ABOVE = ("This session's folder is no Tessera clone: this door reads the one bel
 
 IMPORTED = ("This door serves an imported knowledge base, not a clone: every answer's knowledge_base names the parts it "
             "read, each with its scope, its commit and the commit's date. Paths and line ranges name files of the "
-            "repository it was exported from, which are not here: read the text brief returns. It is read-only: check "
-            "and every writing command are refused. A part whose withholds is true is a view: it answers only what its "
-            "owner chose to show, so a list may be shorter than in its repository, and what it does not show is "
-            "answered as what it does not hold. Where knowledge_base names several parts, cite the scoped address a "
-            "tool returned, never an address as the text writes it. A part whose newer_tessera is true was built by a "
-            "newer Tessera than this one: an answer from it may differ from its repository's where Tessera changed "
-            "since.")
-"""The paragraph the instructions gain over an import (ADR-30.2.6, amended on 2026-12-16): the same bytes over every
-knowledge folder, so the handshake needs nothing of the import and never waits for it."""
+            "repository it was exported from, which are not here: read the text brief returns. It is read-only: it "
+            "serves no check, and every writing command is refused. A part whose withholds is true is a view: it "
+            "answers only what its owner chose to show, so a list may be shorter than in its repository, and what it "
+            "does not show is answered as what it does not hold. Where knowledge_base names several parts, cite the "
+            "scoped address a tool returned, never an address as the text writes it. A part whose newer_tessera is "
+            "true was built by a newer Tessera than this one: an answer from it may differ from its repository's "
+            "where Tessera changed since.")
+"""The paragraph the instructions gain over an import (ADR-30.2.6, amended on 2026-12-16 and 2026-12-19): the same bytes
+over every knowledge folder, so the handshake needs nothing of the import and never waits for it."""
 
 
 def instructions(found: Located | Below) -> str:
@@ -155,17 +156,22 @@ _ADDRESS = {"type": "string", "minLength": 1, "description": "a registry address
 _OFFSET = {"type": "integer", "minimum": 0,
            "description": "the position of the first list item to return; a truncation record's next_offset"}
 FIND_DESCRIPTION = (
-    "Search one registry a call, by what it declares; each hit is answered inside the entry that holds it. "
+    "Search every registry by words, or one registry a call by what it declares; each hit is answered inside the "
+    "entry that holds it. "
     "A query is narrowed in four stages: the entries by number and title (n, title); their parts by section, heading, "
     "depth and kind (section, heading, depth, kind); the parts by the value of a declared field, the state or the "
     "successor (where); the passages by words, or one pattern (words, regex). "
-    "Call it first with plan true and no registry: the answer lists every registry with what it declares, which is "
-    "what the filters read. "
+    "A word matches as a substring of the text, so write a word as its stem: \"sign\" finds \"signs\" and "
+    "\"signing\", while \"signing\" does not find \"signs\". "
+    "Words or a pattern with no registry search every registry, ranked as one list; a filter of the first three "
+    "stages reads one registry's declarations, so it needs one registry. "
+    "With plan true and no registry, the answer lists every registry with what it declares, which is what the "
+    "filters read. "
     "A field, a value, an operator or a section the registry does not declare is refused, and the refusal names the "
     "declared ones. "
-    "A hit carries its place, the address of the deepest node that holds its passage, that node's kind and depth, "
-    "its entry's state, successor and declared field values, the titles down to it, its file and lines, and its "
-    "text. "
+    "A hit carries its place, its registry, the address of the deepest node that holds its passage, that node's kind "
+    "and depth, its entry's state, successor and declared field values, the titles down to it, its file and lines, "
+    "and its text. "
     "Code and files no registry declares are not searched: use grep for them.")
 """The `find` tool's description (ADR-36.2.10): fixed text."""
 
@@ -186,8 +192,8 @@ def _tool(name: str, description: str, properties: dict[str, Any], required: lis
 
 HINT_DESCRIPTION = ("Call this first, with the user's message as text. It returns the declared addresses and names the "
                     "message mentions, each with its title and why it matched: pointers, never a document's text. Then "
-                    "call brief on the addresses you need, and read them before relying on them. Never guess an id: cite "
-                    "only an address that hint, find, list or brief returned, or that resolve accepted.")
+                    "call brief on the addresses you need, and read them before relying on them. Never guess an id: "
+                    "cite or offer only an address that hint, find, list or brief returned, or that resolve accepted.")
 """`hint`'s description, which every MCP client shows its agent (ADR-12.2), fixed text."""
 
 TOOLS: list[dict[str, Any]] = [
@@ -234,8 +240,8 @@ TOOLS: list[dict[str, Any]] = [
                    "the address forms it serves.", {}, []),
     _tool("find", FIND_DESCRIPTION,
           {"registry": {"type": "string", "minLength": 1,
-                        "description": "a declared registry, by its key or its prefix; none with plan lists every "
-                                       "registry"},
+                        "description": "a declared registry, by its key or its prefix; none with words or regex "
+                                       "searches every registry, and none with plan lists every registry"},
            "n": {"type": "string", "minLength": 1,
                  "description": "stage 1: the entries of these numbers, as ranges: 10..20,35,40.."},
            "title": {"type": "string", "minLength": 1,
@@ -272,6 +278,19 @@ TOOLS: list[dict[str, Any]] = [
           ["path"]),
 ]
 _BY_NAME = {tool["name"]: tool for tool in TOOLS}
+CLONE_TOOLS = [tool for tool in TOOLS if tool["name"] != "import"]
+"""The tools the door lists in a clone, which answers from its own tree and imports nothing (ADR-30.2.6)."""
+FOLDER_TOOLS = [tool for tool in TOOLS if tool["name"] != "check"]
+"""The tools the door lists anywhere else, a knowledge folder among them, where no tree is judged (ADR-30.2.6). A tool
+both lists hold is the same object in both, so the same bytes; a call of the tool a list leaves out is still answered
+with its refusal."""
+
+
+def served_tools(found: Located | Below | None) -> list[dict[str, Any]]:
+    """The tools `tools/list` answers for the source `found` names (`client.survey`): in a clone, or above one clone it
+    reads, `CLONE_TOOLS`; otherwise `FOLDER_TOOLS`."""
+    in_clone = isinstance(found, Located) and found.kb is None
+    return CLONE_TOOLS if in_clone else FOLDER_TOOLS
 _TYPES = {"string": lambda value: isinstance(value, str),
           "integer": lambda value: isinstance(value, int) and not isinstance(value, bool),
           "boolean": lambda value: isinstance(value, bool),
@@ -702,7 +721,7 @@ class Server:
             raise ProtocolError(INVALID_REQUEST, "the server is not initialized and the request carries no _meta "
                                                  f"{VERSION_KEY}")
         if method == "tools/list":
-            return {"tools": TOOLS}, False
+            return {"tools": served_tools(self.found)}, False
         if method == "tools/call":
             return self._call(params)
         raise ProtocolError(METHOD_NOT_FOUND, f"tessr system mcp does not serve {method}")
@@ -734,7 +753,8 @@ class Server:
             except Refused as exc:
                 self.failed = exc.failed
                 raise ProtocolError(TESSERA_REFUSAL, str(exc), {"error": exc.error}, exc.ending) from None
-            return {**stamp, "tools": TOOLS, "ttlMs": TOOLS_TTL_MS, "cacheScope": TOOLS_CACHE_SCOPE}, False
+            return {**stamp, "tools": served_tools(self.found), "ttlMs": TOOLS_TTL_MS,
+                    "cacheScope": TOOLS_CACHE_SCOPE}, False
         if method == "tools/call":
             result, ending = self._call(params)
             return {**stamp, **result}, ending

@@ -1746,11 +1746,20 @@ def find_answer(body: dict[str, Any], declarations: list[dict[str, Any]], slugs:
         query = replace(query, max_results=min(query.max_results, outer["max_results"]))
     listed = rows()
     stamped = stamp()
-    if query.row is None:
+    if query.row is None and not query.every:
         answer = {**finder.plan_of_all(listed, source), **stamped}
+    elif query.every:
+        answer = {**finder.find(query, source, listed), **stamped}
     else:
         row = next(row for row in listed if row["registry"] == query.key)
-        answer = {**finder.find(replace(query, row=row), source), **stamped}
+        answer = {**finder.find(replace(query, row=row), source, listed), **stamped}
+    return fitted_find(answer, outer, measure)
+
+
+def fitted_find(answer: dict[str, Any], outer: dict[str, Any] | None, measure: bounding.Measure) -> dict[str, Any]:
+    """A `find` answer within a door's outer `bounds` (ADR-12.2): as it is with none; else its last hits left out until
+    the answer less its stamp, in `measure`'s form, fits `max_bytes`, refused `E-MCP-BOUND` when even its first hit
+    does not."""
     if outer is None:
         return answer
     fitting = finder.fitted(answer, outer["max_bytes"],
