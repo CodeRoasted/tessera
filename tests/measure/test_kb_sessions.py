@@ -259,6 +259,22 @@ def test_the_claude_stub_refuses_a_session_that_is_not_fresh(tmp_path):
 
 
 @pytest.mark.reads_repository
+def test_claude_p_runs_with_no_built_in_tool_and_the_stub_refuses_it_with_any(tmp_path):
+    """AC-576, amended on 2026-12-19: `claude -p` runs with `--tools ""`, so its only tools are the door's; the stub
+    that stands for it refuses the arguments without it, or with a built-in tool named."""
+    argv = kb_sessions.client_argv([], tmp_path / "mcp.json", None)
+    at = argv.index("--tools")
+    assert argv[at + 1] == "", argv
+    work = tmp_path / "work"
+    work.mkdir()
+    for wrong in (argv[:at] + argv[at + 2:], [*argv[:at + 1], "Bash", *argv[at + 2:]]):
+        done = subprocess.run([sys.executable, str(STUB), *wrong], cwd=work, input=b"q", capture_output=True,
+                              timeout=60, env={"PATH": "/usr/bin:/bin", **windows_environment()})
+        stderr = done.stderr.decode("utf-8")
+        assert done.returncode == 2 and "--tools" in stderr, (wrong, done.returncode, stderr)
+
+
+@pytest.mark.reads_repository
 def test_the_agent_sdk_options_are_ac576s_and_the_stub_refuses_any_other(tmp_path, monkeypatch):
     stub = load(STUB, "kb_stub_claude")
     client = load(SDK_CLIENT, "kb_sdk_client")

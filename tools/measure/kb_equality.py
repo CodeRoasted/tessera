@@ -330,13 +330,17 @@ class Part:
         return f"{self.reads[found.group(1).upper()]}-{found.group(2)}{found.group(3)}"
 
     def scoped(self, value: Any, spans: bool = False) -> Any:
-        """A clone's answer as the door writes it: each Address under `ADDRESS_FIELDS` scoped; with `spans`, each
-        hint `span` the text wrote in the part's prefixes."""
+        """A clone's answer as the door writes it: each Address under `ADDRESS_FIELDS` scoped, and each `find` hit's
+        `registry`; with `spans`, each hint `span` the text wrote in the part's prefixes."""
         if isinstance(value, dict):
             out = {}
             for key, item in value.items():
                 if key in ADDRESS_FIELDS and isinstance(item, str) and self.owns(item):
                     out[key] = f"{self.scope}::{item}"
+                elif key == "hits" and isinstance(item, list):
+                    out[key] = [{**self.scoped(hit, spans), "registry": f"{self.scope}::{hit['registry']}"}
+                                if isinstance(hit, dict) and isinstance(hit.get("registry"), str)
+                                else self.scoped(hit, spans) for hit in item]
                 elif spans and key == "span" and isinstance(item, str):
                     out[key] = self.scoped_text(item)
                 else:

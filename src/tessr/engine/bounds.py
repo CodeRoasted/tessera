@@ -88,8 +88,9 @@ def _declares_none(prefix: str) -> bool:
 
 @dataclass(frozen=True)
 class Measure:
-    """The form `max_bytes` measures an answer's content in, whatever its source (ADR-12.2): each Address of a part
-    counted as its part's own Scope writes it, and a foreign Citation's cited-node fields counted `null`.
+    """The form `max_bytes` measures an answer's content in, whatever its source (ADR-12.2): each Address of a part,
+    and each `find` hit's `registry`, counted as its part's own Scope writes it, and a foreign Citation's cited-node
+    fields counted `null`.
 
     `scope` is the own Scope a bare Address is counted under when `declares` its prefix: a clone's, or a file's served
     alone; None counts it bare. `names` maps each name a merge serves a part under to the part's own Scope, so an
@@ -108,14 +109,29 @@ class Measure:
             return f"{self.scope}::{value}"
         return value
 
+    def key(self, value: str) -> str:
+        """A `find` hit's `registry` in its measured form, `<scope>::<key>` under the part's own Scope (ADR-36.2.1):
+        a merge scopes it as it scopes the hit's `address`, so a key bare in a clone or a file served alone counts as
+        that Scope writes it; None counts it bare."""
+        name, scoped, rest = value.partition("::")
+        if scoped:
+            return f"{self.names[name]}::{rest}" if name in self.names else value
+        return f"{self.scope}::{value}" if self.scope is not None else value
+
     def of(self, value: Any) -> Any:
-        """`value` with each Address under `MEASURED_KEYS` in its measured form."""
+        """`value` with each Address under `MEASURED_KEYS`, and each hit's `registry` under `hits`, in its measured
+        form."""
         if isinstance(value, dict):
-            return {key: self.address(item) if key in MEASURED_KEYS and isinstance(item, str) else self.of(item)
+            return {key: self._hits(item) if key == "hits" and isinstance(item, list)
+                    else self.address(item) if key in MEASURED_KEYS and isinstance(item, str) else self.of(item)
                     for key, item in value.items()}
         if isinstance(value, list):
             return [self.of(item) for item in value]
         return value
+
+    def _hits(self, hits: list[Any]) -> list[Any]:
+        return [{**self.of(hit), "registry": self.key(hit["registry"])}
+                if isinstance(hit, dict) and isinstance(hit.get("registry"), str) else self.of(hit) for hit in hits]
 
 
 BARE = Measure()

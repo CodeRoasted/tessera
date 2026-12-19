@@ -82,6 +82,63 @@ def test_ac496_a_plan_of_no_registry_takes_no_filter(world):
     assert error["code"] == "E-FIND-REGISTRY" and REGISTRIES_NAMED in error["next"], error
 
 
+def test_ac496_words_with_no_registry_search_every_registry_each_hit_naming_its_own(world):
+    """AC-496, amended on 2026-12-19: `--every-registry` with a word both `adr` and `rulings` hold answers hits of
+    both, `registry` null, the first row `every registry` counting the four registries' entries, and each hit's
+    `registry` its own key. Ranked across registries, the hits of one Registry keep the order a query of it alone
+    gives them, since the score is counted over the whole tree."""
+    repo = finding_repo(world)
+    found = answer(world, repo, "--every-registry", "cache", "--max-results", "100")
+    plan = answer(world, repo, "--plan")
+    assert found["registry"] is None, found["registry"]
+    assert (found["stages"][0]["filter"], found["stages"][0]["entries"]) == (
+        "every registry", sum(row["entries"] for row in plan["registries"])), found["stages"][0]
+    assert {"adr", "rulings"} <= {hit["registry"] for hit in found["hits"]}, addresses(found)
+    assert all(hit["entry"].split("-")[0] == KEYS[hit["registry"]] for hit in found["hits"]), found["hits"]
+    for key in KEYS:
+        alone = answer(world, repo, key, "cache", "--max-results", "100")
+        assert [hit["address"] for hit in found["hits"] if hit["registry"] == key] == addresses(alone), key
+
+
+def test_ac496_in_address_order_every_registry_stands_in_the_order_kinds_lists_them_then_by_number(world):
+    """`--plan` lists the registries as `kinds` does."""
+    repo = finding_repo(world)
+    found = answer(world, repo, "--every-registry", "cache", "--order", "address", "--max-results", "100")
+    listed = [row["registry"] for row in answer(world, repo, "--plan")["registries"]]
+    places = [(listed.index(hit["registry"]), int(hit["entry"].split("-")[1])) for hit in found["hits"]]
+    assert len({place for place, _ in places}) > 1 and places == sorted(places), places
+
+
+def test_ac496_in_address_order_the_cut_of_every_registry_keeps_the_first_registries(world):
+    """With one result, Address order keeps the first hit of the first Registry `kinds` lists that holds the word."""
+    repo = finding_repo(world)
+    every = answer(world, repo, "--every-registry", "cache", "--order", "address", "--max-results", "100")["hits"]
+    first = answer(world, repo, "--every-registry", "cache", "--order", "address", "--max-results", "1")["hits"]
+    assert [hit["address"] for hit in first] == [every[0]["address"]], (first, every[:2])
+
+
+def test_ac496_with_every_registry_every_operand_is_a_word(world):
+    found = answer(world, finding_repo(world), "--every-registry", "adr")
+    assert found["registry"] is None and found["stages"][-1]["filter"] == "adr", found["stages"]
+
+
+@pytest.mark.parametrize("argv", [("--n", "1"), ("--where", "state = active"), ("--section", "2")],
+                         ids=["n", "where", "section"])
+def test_ac496_a_filter_of_stages_1_to_3_with_no_registry_is_refused(world, argv):
+    error = refusal(world, finding_repo(world), "--every-registry", *argv, "cache")
+    assert error["code"] == "E-FIND-REGISTRY" and REGISTRIES_NAMED in error["next"], error
+
+
+def test_ac496_a_plan_of_words_with_no_registry_lists_every_registry_then_the_query_s_rows(world):
+    repo = finding_repo(world)
+    plan = answer(world, repo, "--every-registry", "--plan", "cache")
+    assert [row["registry"] for row in plan["registries"]] == list(KEYS), plan["registries"]
+    assert all("declared" in row for row in plan["registries"]) and "hits" not in plan, sorted(plan)
+    assert [row["filter"] for row in plan["stages"]] == ["every registry", "cache"], plan["stages"]
+    text = world.tessr(repo, "find", "--every-registry", "--plan", "cache")
+    assert text.code == 0 and "every registry" in text.out, text.out
+
+
 def test_ac496_a_run_changes_no_file_no_ref_and_starts_no_fetch(world, tmp_path):
     repo = finding_repo(world)
     shim = tmp_path / "shim"
@@ -95,7 +152,8 @@ def test_ac496_a_run_changes_no_file_no_ref_and_starts_no_fetch(world, tmp_path)
 
     before = state()
     env = {"PYTHONPATH": path_first(shim, str(SRC)), "TESSR_TEST_GIT_LOG": str(log)}
-    for argv in (("adr", "cache"), ("--plan",), ("rulings", "--where", "Date >= 2026-01-01"), ("src", "cache")):
+    for argv in (("adr", "cache"), ("--plan",), ("rulings", "--where", "Date >= 2026-01-01"), ("src", "cache"),
+                 ("--every-registry", "cache")):
         world.tessr(repo, "find", *argv, "--json", env=env)
     world.tessr(repo, "system", "engine", "stop")
     assert state() == before, "the tree, the Ledger refs and the remote-tracking refs are as they were"
@@ -503,8 +561,9 @@ def test_ac501_a_hit_names_its_node_its_state_its_fields_and_the_lines_that_hold
     repo = finding_repo(world)
     found = answer(world, repo, "adr", "cache", "--max-results", "100")
     for hit in found["hits"]:
-        assert set(hit) == {"n", "address", "entry", "kind", "depth", "state", "superseded_by", "fields", "section",
-                            "path", "lines", "matched", "text", "cut"}, sorted(hit)
+        assert set(hit) == {"n", "registry", "address", "entry", "kind", "depth", "state", "superseded_by", "fields",
+                            "section", "path", "lines", "matched", "text", "cut"}, sorted(hit)
+        assert hit["registry"] == "adr", hit
         assert hit["kind"] in ("entry", "heading", "item") and hit["matched"] == ["cache"]
         resolved = world.tessr(repo, "resolve", hit["address"], "--json").json()
         assert resolved["path"] == hit["path"], resolved

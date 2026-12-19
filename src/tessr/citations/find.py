@@ -1,5 +1,6 @@
-"""`tessr find` (ADR-36): one Registry a query, narrowed in four stages by what its configuration declares, each hit
-answered in its node with its Address, its state, its successor and its declared field values.
+"""`tessr find` (ADR-36): one Registry a query, narrowed in four stages by what its configuration declares, or every
+Registry for words or a pattern alone (ADR-36.2.1), each hit answered in its node with its Registry, its Address, its
+state, its successor and its declared field values.
 
 - **The query** (`parsed`) is read against the declarations alone, the rows `kinds` answers: a Registry, a field, a
   value, an operator or a section they do not declare is refused before any Entry is read (ADR-36.2.8), and so is a
@@ -14,10 +15,11 @@ answered in its node with its Address, its state, its successor and its declared
 - **The work budget** (`BUDGET`): before any pattern is matched, the bytes each pattern would read are counted as if
   no pattern had kept anything out, each times its pattern's expanded size; a sum over the budget is refused
   `E-FIND-BUDGET`.
-- **Order and bounds** (`_answer`, ADR-36.2.7): words are ranked by the count of the query's words a passage holds,
-  then by the passage score, then in Address order; everything else stands in Address order. The results, the bytes
-  of one hit, the bytes of an answer and the passages of one Entry in rank order are each bounded, each cut a
-  Truncation record.
+- **Order and bounds** (`listed`, `page`, ADR-36.2.7): words are ranked by the count of the query's words a passage
+  holds, then by the passage score, then in Address order; everything else stands in Address order. Across
+  registries, Address order takes them in the order `kinds` lists them, then each one's numbers, then the bytes. The
+  results, the bytes of one hit, the bytes of an answer and the passages of one Entry in rank order are each bounded,
+  each cut a Truncation record.
 
 The answer is a function of the source's records, the query and the caps: integers, bytes and exact fractions, no
 clock, no order of a hash table, no floating-point number and no table of Unicode but the pinned one the slug
@@ -27,7 +29,6 @@ from __future__ import annotations
 
 import shlex
 from dataclasses import dataclass
-from fractions import Fraction
 from typing import Any, Callable, Protocol, Sequence
 
 from .. import quantity
@@ -85,6 +86,13 @@ _SIGNS = ("!=", "<=", ">=", "!~", "=", "<", ">", "~")
 _WORDS = (MEMBERSHIP, CITES)
 FORMS = "<name> <operator> <value>, <name> (the field is written) or !<name> (the field is not written)"
 LOCATION = "tessr find"
+EVERY_OPTION = "--every-registry"
+"""The command line's option of a query of every Registry (ADR-36.2.1): with it, every operand is a word."""
+EVERY_FILTER = "every registry"
+"""The filter of the first row of a query of every Registry (ADR-36.2.1)."""
+DECLARING = ("n", "title", "section", "heading", "depth", "kind", "where")
+"""The filters of stages 1 to 3, each read against one Registry's declarations, in the order a refusal names the
+first written, with their command line's option (`--<name>`)."""
 
 
 # -- the records a source answers ------------------------------------------------------------------------------
@@ -449,7 +457,8 @@ class Section:
 
 @dataclass(frozen=True)
 class Query:
-    """A query read against the declarations, each filter None or empty where it is not written."""
+    """A query read against the declarations, each filter None or empty where it is not written. `row` is None for a
+    plan of every Registry, and for a query of words or a pattern alone over every Registry (`every`)."""
 
     row: dict[str, Any] | None
     numbers: Ranges | None = None
@@ -470,18 +479,20 @@ class Query:
     offset: int = 0
     max_results: int = RESULTS
     max_bytes: int = ANSWER_BYTES
+    every: bool = False
 
     @property
     def key(self) -> str:
         return self.row["registry"]
 
     def command(self, **changed: Any) -> str:
-        """The query as a command line a shell reads back, with `numbers_text`, `order` or `any` changed: what a
-        `next` names."""
+        """The query as a command line a shell reads back, with `registry`, `numbers_text`, `order` or `any` changed:
+        what a `next` names. A query of every Registry is written `--every-registry` unless `registry` names one."""
         numbers = changed.get("numbers_text", self.numbers_text)
         order = changed.get("order")
         words = [word.written for word in self.words]
-        said = ["tessr", "find", self.key]
+        registry = changed.get("registry", self.key if self.row is not None else None)
+        said = ["tessr", "find", registry if registry is not None else EVERY_OPTION]
         said += ["--n", numbers] if numbers else []
         said += ["--title", self.title.source] if self.title is not None else []
         for section in self.sections:
@@ -522,13 +533,11 @@ def _word(written: str) -> Word:
     return Word(written, _collapsed(raw) if phrase else raw, fold, phrase)
 
 
-def _registry(asked: Any, rows: list[dict[str, Any]], plan: bool, source: Source) -> dict[str, Any] | None:
-    """The row of the Registry a query names by its key or its prefix; none is refused `E-FIND-REGISTRY` unless the
-    query is a plan, and so is a second Registry, an undeclared key and a path (ADR-36.2.8)."""
+def _registry(asked: Any, rows: list[dict[str, Any]], source: Source) -> dict[str, Any] | None:
+    """The row of the Registry a query names by its key or its prefix, None when it names none, which `parsed` judges;
+    a second Registry, an undeclared key and a path are refused `E-FIND-REGISTRY` (ADR-36.2.8)."""
     if asked is None or asked == "":
-        if plan:
-            return None
-        raise _no_registry(rows, "a query reads one registry, and names none", "no registry")
+        return None
     if not isinstance(asked, str):
         raise _no_registry(rows, "a query reads one registry", sent(asked))
     found = next((row for row in rows if asked in (row["registry"], row["prefix"])), None)
@@ -588,10 +597,13 @@ def _string(value: Any, option: str) -> str | None:
 def parsed(body: dict[str, Any], rows: list[dict[str, Any]], slugs: str, source: Source,
            scope: str | None = None) -> Query:
     """The query of a request's `body`, read against `rows`, the rows `kinds` answers, in the order of its stages:
-    the first thing a declaration proves empty or malformed is refused, before any Entry is read. `scope`, the scope
-    of the repository that declares the rows: an Address of a `where` value written after it is read bare."""
+    the first thing a declaration proves empty or malformed is refused, before any Entry is read. A query that names no
+    Registry reads every one when it writes words or a pattern, and is then refused a filter of stages 1 to 3, which
+    reads one Registry's declarations (ADR-36.2.1); with neither, it is a plan of every Registry, or refused.
+    `scope`, the scope of the repository that declares the rows: an Address of a `where` value written after it is
+    read bare."""
     plan, listed = body.get("plan") is True, body.get("list") is True
-    row = _registry(body.get("registry"), rows, plan, source)
+    row = _registry(body.get("registry"), rows, source)
     words = body.get("words")
     if isinstance(words, str):
         try:
@@ -601,15 +613,19 @@ def parsed(body: dict[str, Any], rows: list[dict[str, Any]], slugs: str, source:
                            "words separated by white space, a phrase between quotes", sent(words),
                            "close the quote, or send words as a list of strings") from None
     words = _strings(words, "words")
-    filters = {name: body.get(name) for name in ("n", "title", "section", "heading", "depth", "kind", "where", "regex")}
+    filters = {name: body.get(name) for name in (*DECLARING, "regex")}
     if row is None:
-        written = [name for name, value in filters.items() if value not in (None, [], "")] + (["words"] if words else [])
-        if written:
-            raise _no_registry(rows, f"a plan of no registry takes no filter, and {written[0]} is written",
-                               "no registry, with a filter")
-        return Query(None, plan=True)
-    key = row["registry"]
-    table = (row["declared"]["rows"] or {}).get("on") == TABLE_ROWS
+        declaring = next((name for name in DECLARING if filters[name] not in (None, [], "")), None)
+        if declaring is not None:
+            raise _no_registry(rows, f"--{declaring} reads one registry's declarations, and no registry is named",
+                               f"no registry, with --{declaring}")
+        if not words and filters["regex"] in (None, ""):
+            if plan:
+                return Query(None, plan=True)
+            raise _no_registry(rows, "a query reads one registry, or every registry for words or a pattern, and "
+                               "names no registry and no word", "no registry and no word")
+    key = row["registry"] if row is not None else None
+    table = row is not None and (row["declared"]["rows"] or {}).get("on") == TABLE_ROWS
     numbers_text = _string(filters["n"], "n") or ""
     numbers = _ranges(numbers_text, "--n") if numbers_text else None
     title = _string(filters["title"], "title")
@@ -628,7 +644,7 @@ def parsed(body: dict[str, Any], rows: list[dict[str, Any]], slugs: str, source:
             raise _refused("E-FIND-KIND", f"{kind} is no kind of part", f"one of {', '.join(KINDS)}", sent(kind),
                            f"write --kind as one of {', '.join(KINDS)}")
     title_pattern = _pattern(title, "--title") if title is not None else None
-    sections = _sections(sections_asked, row, slugs)
+    sections = _sections(sections_asked, row, slugs) if row is not None else ()
     heading_pattern = _pattern(heading, "--heading") if heading is not None else None
     depths = _ranges(depths_text, "--depth") if depths_text else None
     predicates = tuple(_predicate(text, row, rows, scope) for text in _strings(filters["where"], "where"))
@@ -655,7 +671,8 @@ def parsed(body: dict[str, Any], rows: list[dict[str, Any]], slugs: str, source:
                  _count(body.get("offset"), "--offset", 0, None, 0),
                  _count(body.get("max_results"), "--max-results", 1, RESULTS_MAX,
                         LIST_RESULTS if listed else RESULTS),
-                 _count(body.get("max_bytes"), "--max-bytes", HIT_BYTES, ANSWER_BYTES_MAX, ANSWER_BYTES))
+                 _count(body.get("max_bytes"), "--max-bytes", HIT_BYTES, ANSWER_BYTES_MAX, ANSWER_BYTES),
+                 every=row is None)
 
 
 # -- the four stages ---------------------------------------------------------------------------------------------
@@ -688,12 +705,17 @@ def _holds(word: Word, raw: bytes, lowered: bytes, collapsed: Callable[[bool], b
 
 
 class _Run:
-    """One pass of a query over its Registry's entries. `dry`: every pattern keeps everything and matches nothing,
-    and `work` sums, for each, the bytes it would read times its expanded size (the work budget). A dry run reads
-    no byte of a passage: a passage's size is its bounds' (AC-580), and words, no pattern, are not matched."""
+    """One pass of a query over the entries of its Registry, or of every Registry (`registries`, each key with its
+    entries, in the order `kinds` lists them). `dry`: every pattern keeps everything and matches nothing, and `work`
+    sums, for each, the bytes it would read times its expanded size (the work budget). A dry run reads no byte of a
+    passage: a passage's size is its bounds' (AC-580), and words, no pattern, are not matched."""
 
-    def __init__(self, query: Query, entries: list[Entry], dry: bool):
-        self.query, self.entries, self.dry = query, entries, dry
+    def __init__(self, query: Query, registries: list[tuple[str, list[Entry]]], dry: bool):
+        self.query, self.dry = query, dry
+        self.entries = [entry for _, entries in registries for entry in entries]
+        self.places = {id(entry): (place, key) for place, (key, entries) in enumerate(registries)
+                       for entry in entries}
+        """Each Entry's Registry, by the Entry's identity: its place among the registries, and its key."""
         self.work = 0
         self.rows: list[dict[str, Any]] = []
         self.found: list[_Found] | None = None
@@ -715,7 +737,7 @@ class _Run:
         states: dict[str, int] = {}
         for entry in self.entries:
             states[entry.state] = states.get(entry.state, 0) + 1
-        self.row(0, f"registry {query.key}", kept, by_state=states)
+        self.row(0, EVERY_FILTER if query.every else f"registry {query.key}", kept, by_state=states)
         self.rows[0]["entries"] = len(self.entries)
         if query.numbers is not None:
             kept = [(entry, at) for entry, at in kept if _within(query.numbers, entry.number)]
@@ -920,13 +942,13 @@ def _shown(query: Query, entry: Entry, passage: Passage) -> tuple[str, list[int]
     return ("\n".join(line.text for line in lines[first:last + 1]), [lines[first].number, lines[last].number], True)
 
 
-def _fields(query: Query, entry: Entry) -> dict[str, Any]:
+def _fields(query: Query, entry: Entry, row: dict[str, Any]) -> dict[str, Any]:
     """A hit's `fields` (ADR-36.2.6): each declared field of kind `enum`, `date`, `granted` or `addresses`, and any
     field a predicate named, with its value, `null` where the Entry does not write it. A value is read at the Entry
     and no field declares a default, so `from` is `null` and `default` false on every one."""
     named = {predicate.name for predicate in query.predicates}
     out = {}
-    for rule in query.row["declared"]["fields"]:
+    for rule in row["declared"]["fields"]:
         if rule["value"] in (ENUM, DATE, GRANTED, ADDRESSES) or rule["name"] in named:
             written = entry.fields.get(rule["name"])
             out[rule["name"]] = {"value": written.value if written is not None else None, "from": None,
@@ -934,13 +956,15 @@ def _fields(query: Query, entry: Entry) -> dict[str, Any]:
     return out
 
 
-def _hit(query: Query, entry: Entry, at: int, passage: Passage | None, matched: tuple[str, ...] | None) -> dict[str, Any]:
-    """One hit, less its place in the list: the part's Address, kind and depth, its Entry's state, successor and
-    declared values, the titles down to it, and its passage's file, lines and text. A hit of a query with no content
-    shows the part's opening passage; a part that holds no passage shows no text, at its own first line."""
+def _hit(query: Query, key: str, entry: Entry, at: int, passage: Passage | None, matched: tuple[str, ...] | None,
+         row: dict[str, Any]) -> dict[str, Any]:
+    """One hit, less its place in the list: its Registry's key, the part's Address, kind and depth, its Entry's state,
+    successor and declared values (`row`'s fields), the titles down to it, and its passage's file, lines and text. A
+    hit of a query with no content shows the part's opening passage; a part that holds no passage shows no text, at its
+    own first line."""
     part = entry.parts[at]
-    hit = {"address": part.address, "entry": entry.address, "kind": part.kind, "depth": part.depth,
-           "state": entry.state, "superseded_by": entry.superseded_by, "fields": _fields(query, entry),
+    hit = {"registry": key, "address": part.address, "entry": entry.address, "kind": part.kind, "depth": part.depth,
+           "state": entry.state, "superseded_by": entry.superseded_by, "fields": _fields(query, entry, row),
            "section": list(part.section), "path": entry.path}
     if matched is not None:
         hit["matched"] = list(matched)
@@ -954,56 +978,93 @@ def _hit(query: Query, entry: Entry, at: int, passage: Passage | None, matched: 
     return {**hit, **shown, **({} if entry.located else {"lines": None})}
 
 
-def _ranked(query: Query, found: list[_Found], source: Source) -> tuple[list[_Found], int, int | None]:
-    """The passages kept, in the query's order, then what the cap of `ENTRY_PASSAGES` an Entry left out in rank
-    order: how many, and the number of the first Entry it held one back of."""
+@dataclass(frozen=True)
+class Listed:
+    """One item of the list an answer pages through (`page`): its place in the query's order (`order`), its
+    Registry's key and row, its Entry, the place of its part among the Entry's parts, the passage it shows (None for a
+    part that holds none) and the words it holds (None for a query with no words)."""
+
+    order: tuple[Any, ...]
+    key: str
+    row: dict[str, Any]
+    entry: Entry
+    part: int
+    passage: Passage | None
+    matched: tuple[str, ...] | None
+
+
+@dataclass(frozen=True)
+class Capped:
+    """What the cap of `ENTRY_PASSAGES` an Entry left out in rank order: how many passages, and the first Entry it held
+    one back of, by its place in the query's order, its Registry's key and its number; None when it held none."""
+
+    left_out: int = 0
+    held_back: tuple[tuple[Any, ...], str, int] | None = None
+
+
+def listed(query: Query, run: _Run, kept: Kept, source: Source, rows: dict[str, dict[str, Any]]
+           ) -> tuple[list[Listed], Capped]:
+    """The items of the answer in the query's order (ADR-36.2.7), each Entry holding at most `ENTRY_PASSAGES` of them
+    in rank order, and what that cap left out. Rank is the count of the query's words a passage holds, then its score,
+    then Address order; Address order is the Registry's place, then the number, then the part and the bytes. The score
+    is `source`'s, counted over every document it holds, so two registries' passages compare as one's do."""
+    def item(order: tuple[Any, ...], entry: Entry, at: int, passage: Passage | None,
+             matched: tuple[str, ...] | None) -> Listed:
+        key = run.places[id(entry)][1]
+        return Listed(order, key, rows[key], entry, at, passage, matched)
+
+    def place(entry: Entry) -> int:
+        return run.places[id(entry)][0]
+
+    if run.found is None:
+        return [item((place(entry), entry.number, at, 0), entry, at,
+                     entry.parts[at].passages[0] if entry.parts[at].passages else None, None)
+                for entry, at in kept], Capped()
+    matched = (lambda found: found.matched) if query.words else (lambda found: None)
     if query.order != RANK:
-        return found, 0, None
+        return [item((place(found.entry), found.entry.number, found.part, found.passage.start), found.entry,
+                     found.part, found.passage, matched(found)) for found in run.found], Capped()
     subject = frozenset().union(*(terms(word.written.encode("utf-8")) for word in query.words))
     score = source.weights().scorer(subject)
-    scored: list[tuple[int, Fraction, int, int, _Found]] = [
-        (-len(item.matched), -score(terms(_raw(item.entry, item.passage))), item.entry.number, item.passage.start, item)
-        for item in found]
-    scored.sort(key=lambda ranked: ranked[:4])
-    kept: list[_Found] = []
-    taken: dict[int, int] = {}
+    scored = sorted((item((-len(found.matched), -score(terms(_raw(found.entry, found.passage))), place(found.entry),
+                           found.entry.number, found.passage.start), found.entry, found.part, found.passage,
+                          matched(found)) for found in run.found), key=lambda ranked: ranked.order)
+    kept_items: list[Listed] = []
+    taken: dict[tuple[int, int], int] = {}
     left_out, held_back = 0, None
-    for *_, item in scored:
-        number = item.entry.number
-        if taken.get(number, 0) >= ENTRY_PASSAGES:
+    for ranked in scored:
+        entry = (place(ranked.entry), ranked.entry.number)
+        if taken.get(entry, 0) >= ENTRY_PASSAGES:
             left_out += 1
-            held_back = number if held_back is None else held_back
+            held_back = (ranked.order, ranked.key, ranked.entry.number) if held_back is None else held_back
             continue
-        taken[number] = taken.get(number, 0) + 1
-        kept.append(item)
-    return kept, left_out, held_back
+        taken[entry] = taken.get(entry, 0) + 1
+        kept_items.append(ranked)
+    return kept_items, Capped(left_out, held_back)
 
 
-def _answer(query: Query, run: _Run, kept: Kept, source: Source) -> dict[str, Any]:
-    """The hits of one answer and its bounds: the list in the query's order, the results from `offset`, then the
-    hits whose text fits `max_bytes`; every cut a Truncation record (ADR-36.2.7)."""
+def page(query: Query, items: list[Listed], capped: Capped,
+         shaped: Callable[[Listed, dict[str, Any]], dict[str, Any]] = lambda item, hit: hit) -> dict[str, Any]:
+    """The hits of one answer and its bounds: `items` from `offset`, then the hits whose text fits `max_bytes`, each
+    as `shaped` gives it; every cut a Truncation record (ADR-36.2.7). The cap's record names the query on the Registry
+    of the first Entry it held a passage back of, by its number, in Address order."""
     truncated: list[dict[str, Any]] = []
-    if run.found is None:
-        listed = [(entry, at, entry.parts[at].passages[0] if entry.parts[at].passages else None, None)
-                  for entry, at in kept]
-    else:
-        ranked, left_out, held_back = _ranked(query, run.found, source)
-        listed = [(item.entry, item.part, item.passage, item.matched if query.words else None) for item in ranked]
-        if left_out:
-            truncated.append({"field": "hits", "cap": "entry", "left_out": left_out,
-                              "next": query.command(numbers_text=str(held_back), order=BY_ADDRESS)})
+    if capped.left_out:
+        _, key, number = capped.held_back
+        truncated.append({"field": "hits", "cap": "entry", "left_out": capped.left_out,
+                          "next": query.command(registry=key, numbers_text=str(number), order=BY_ADDRESS)})
     hits = []
     size = 0
-    for place, (entry, at, passage, matched) in enumerate(listed[query.offset:query.offset + query.max_results]):
-        hit = _hit(query, entry, at, passage, matched)
+    for place, item in enumerate(items[query.offset:query.offset + query.max_results]):
+        hit = shaped(item, _hit(query, item.key, item.entry, item.part, item.passage, item.matched, item.row))
         size += len((hit["text"] or "").encode("utf-8"))
         if size > query.max_bytes:
             break
         hits.append({"n": query.offset + place + 1, **hit})
     following = query.offset + len(hits)
-    if query.offset > 0 or following < len(listed):
-        truncated.insert(0, {"field": "hits", "total": len(listed), "offset": query.offset, "returned": len(hits),
-                             "next_offset": following if following < len(listed) else None})
+    if query.offset > 0 or following < len(items):
+        truncated.insert(0, {"field": "hits", "total": len(items), "offset": query.offset, "returned": len(hits),
+                             "next_offset": following if following < len(items) else None})
     return {"hits": hits, "bounds": {"max_results": query.max_results, "max_bytes": query.max_bytes,
                                      "truncated": truncated}}
 
@@ -1030,14 +1091,14 @@ def fitted(answer: dict[str, Any], max_bytes: int, size: Callable[[dict[str, Any
     return None
 
 
-def _budget(query: Query, entries: list[Entry]) -> None:
+def _budget(query: Query, registries: list[tuple[str, list[Entry]]]) -> None:
     """Refuse `E-FIND-BUDGET`, before any pattern is matched, a query whose patterns would be asked more than
     `BUDGET`: the bytes each would read with no pattern keeping anything out, times its expanded size."""
     patterns = [query.title, query.heading, query.regex,
                 *(predicate.value for predicate in query.predicates if predicate.operator in MATCHING)]
     if not any(pattern is not None for pattern in patterns):
         return
-    dry = _Run(query, entries, dry=True)
+    dry = _Run(query, registries, dry=True)
     dry.run()
     if dry.work > BUDGET:
         raise _refused("E-FIND-BUDGET", "the query's patterns would read more than its work budget allows",
@@ -1053,22 +1114,46 @@ def plan_of_all(rows: list[dict[str, Any]], source: Source) -> dict[str, Any]:
     return {"registries": [{**row, "entries": source.count(row["registry"])} for row in rows]}
 
 
-def find(query: Query, source: Source) -> dict[str, Any]:
-    """The answer of a query on one Registry (ADR-36.2.6), less the stamp its caller adds: the rows of its stages, the
-    total, then its hits and their bounds, or under `--plan` the declarations and no text."""
-    entries = source.entries(query.key)
-    _budget(query, entries)
-    run = _Run(query, entries, dry=False)
-    kept = run.run()
+def run(query: Query, source: Source, rows: list[dict[str, Any]]) -> tuple[_Run, Kept]:
+    """The stages of `query` over its Registry, or over every Registry of `rows` in their order, its budget judged
+    first (`_budget`)."""
+    named = rows if query.every else [query.row]
+    registries = [(row["registry"], source.entries(row["registry"])) for row in named]
+    _budget(query, registries)
+    done = _Run(query, registries, dry=False)
+    return done, done.run()
+
+
+def head(query: Query, done: _Run) -> dict[str, Any]:
+    """An answer's Registry, `null` for every Registry, the rows of its stages and its total (ADR-36.2.6)."""
     row = query.row
-    answer: dict[str, Any] = {"registry": {"key": row["registry"], "prefix": row["prefix"], "title": row["title"]},
-                              "stages": run.rows,
-                              "total": {name: run.rows[-1][name] for name in ("entries", "parts", "passages")}}
+    return {"registry": None if row is None else {"key": row["registry"], "prefix": row["prefix"],
+                                                   "title": row["title"]},
+            "stages": done.rows, "total": {name: done.rows[-1][name] for name in ("entries", "parts", "passages")}}
+
+
+def unmatched(query: Query, done: _Run) -> str | None:
+    """The `next` of a query of several words that no passage holds all of: the same query under `--any`."""
+    if len(query.words) > 1 and not query.any and not done.found:
+        counts = ", ".join(f"{operand(word)} {count}" for word, count in done.rows[-1]["per_word"].items())
+        return (f"no passage holds every word ({counts}); to keep a passage that holds one of them: "
+                f"{query.command(any=True)}")
+    return None
+
+
+def find(query: Query, source: Source, rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """The answer of a query on one Registry, or on every Registry of `rows`, the rows `kinds` answers (ADR-36.2.6),
+    less the stamp its caller adds: the rows of its stages, the total, then its hits and their bounds, or under
+    `--plan` the declarations and no text, every Registry's for a query of every Registry."""
+    done, kept = run(query, source, rows)
+    answer = head(query, done)
     if query.plan:
-        return {**answer, "declared": row["declared"], "kind": row}
-    answer.update(_answer(query, run, kept, source))
-    if len(query.words) > 1 and not query.any and not run.found:
-        counts = ", ".join(f"{operand(word)} {count}" for word, count in run.rows[-1]["per_word"].items())
-        answer["next"] = (f"no passage holds every word ({counts}); to keep a passage that holds one of them: "
-                          f"{query.command(any=True)}")
+        if query.every:
+            return {**plan_of_all(rows, source), **answer}
+        return {**answer, "declared": query.row["declared"], "kind": query.row}
+    items, capped = listed(query, done, kept, source, {row["registry"]: row for row in rows})
+    answer.update(page(query, items, capped))
+    said = unmatched(query, done)
+    if said is not None:
+        answer["next"] = said
     return answer

@@ -307,11 +307,11 @@ COMMANDS = _sections((
         Command("brief", "everything the repository declares about an address or a name", ('Prints everything the repository declares about an address or a declared name:', 'its node, its text, what it cites, what cites it, and how much lies beyond. It', "reads the tree --tree names under the default branch's configuration, and", "writes nothing. For a word of tessr's own output, ask tessr explain.")),
         Command("find", "search one registry by words, each hit in its entry",
                 ("Searches one registry and prints each hit inside the entry that holds it, with",
-                 "its address, its state and its successor. A query is narrowed in four stages:",
-                 "the entries by number and title, their parts by section, heading, depth and",
-                 "kind, then by the value of a field the registry declares, its state or its",
-                 "successor, then by the words a passage holds, or one pattern. --plan prints",
-                 "what the registry declares, which is what the filters read, and what each",
+                 "its address, its state and its successor; with --every-registry, words or one",
+                 "pattern search every registry, ranked as one list. A query is narrowed in four",
+                 "stages: the entries by number and title, their parts by section, heading,",
+                 "depth and kind, then by a declared field, the state or the successor, then by",
+                 "words or one pattern. --plan prints what the registry declares and what each",
                  "filter leaves; with no registry, it lists every registry. It reads the tree",
                  "--tree names under the default branch's configuration, and writes nothing.")),
         Command("status", "the registries and their counters, or one registry's entries", ("Lists each registry the default branch's configuration declares, with its key,", 'prefix, counter, pending drafts and epoch, then the global registry and every', "ledger no longer declared. With a registry's key, it lists that registry's", 'entries, each with its number, state and file, in the tree --tree names. It', 'writes nothing.')),
@@ -1029,6 +1029,8 @@ def _parser() -> _Parser:
     find = commands["find"]
     find.add_argument("registry", nargs="?", default=None, kind=REGISTRY,
                       help="a declared registry, by its key or its prefix; with --plan and none, every registry")
+    find.add_argument("--every-registry", dest="every", action="store_true",
+                      help="search every registry by words or --regex: every operand is then a word")
     find.add_argument("words", nargs="*", metavar="word", kind=NONE,
                       help="a passage is kept when it holds every word; a quoted phrase is one word")
     find.add_argument("--n", metavar="ranges", kind=NONE, help="the entries of these numbers: 10..20,35,40..")
@@ -1514,7 +1516,9 @@ def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[st
         return "POST", "/v1/brief", {"term": args.term, "tree": args.tree, **({"short": True} if args.short else {}),
                                      **_brief_list(args), **LAZY_FETCH, **({} if args.json else NAMED)}
     if command == "find":
-        asked = {"registry": args.registry, "words": args.words, "n": args.n, "title": args.title,
+        registry, words = (None, [args.registry, *args.words] if args.registry is not None else args.words) \
+            if args.every else (args.registry, args.words)
+        asked = {"registry": registry, "words": words, "n": args.n, "title": args.title,
                  "section": args.section, "heading": args.heading, "depth": args.depth, "kind": args.kind,
                  "where": args.where, "regex": args.regex, "any": args.any, "plan": args.plan, "list": args.listed,
                  "order": args.order, "offset": args.offset, "max_results": args.max_results,

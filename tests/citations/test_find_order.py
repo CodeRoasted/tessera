@@ -451,19 +451,19 @@ def test_ac503_the_budget_counts_the_bytes_each_pattern_would_read_times_its_siz
     monkeypatch.setattr(finding.Pattern, "matches_a_line", lambda self, text: matched.append(self.source) or False)
     at_budget, over = r"\w{255}\w{255}\w{255}\w{255}\w{4}", r"\w{255}\w{255}\w{255}\w{255}\w{5}"
     assert finding.compiled(at_budget).size * 16 * 4096 == finding.BUDGET == 67_108_864
-    assert finding.find(held_query(source, regex=at_budget), source)["total"]["passages"] == 0
+    assert finding.find(held_query(source, regex=at_budget), source, [ROW])["total"]["passages"] == 0
     assert matched == [at_budget] * 16, "a query at the budget is run"
     matched.clear()
     with pytest.raises(TesseraError) as refused:
-        finding.find(held_query(source, regex=over), source)
+        finding.find(held_query(source, regex=over), source, [ROW])
     error = refused.value.diagnostics[0]
     assert error.code == "E-FIND-BUDGET" and str(16 * 4096 * 1025) in error.found, error
     assert matched == [], "the refusal comes before any pattern is matched"
     matched.clear()
     with pytest.raises(TesseraError):
-        finding.find(held_query(source, regex=at_budget, title="t"), source)
+        finding.find(held_query(source, regex=at_budget, title="t"), source, [ROW])
     assert matched == [], "the budget sums every pattern of the query: the 16 bytes of the titles count too"
-    assert finding.find(held_query(source, regex=over, n="1..15"), source)["total"]["passages"] == 0, \
+    assert finding.find(held_query(source, regex=over, n="1..15"), source, [ROW])["total"]["passages"] == 0, \
         "a range of numbers narrows what the pattern reads"
 
 
@@ -474,7 +474,7 @@ def test_ac580_a_query_over_its_budget_is_refused_reading_no_passage():
     query = held_query(source, regex=r"(\w{255}){16}")
     Counted.slices = 0
     with pytest.raises(TesseraError) as refused:
-        finding.find(query, source)
+        finding.find(query, source, [ROW])
     assert refused.value.diagnostics[0].code == "E-FIND-BUDGET", refused.value.diagnostics[0].render()
     assert Counted.slices == 0, f"the refusal read {Counted.slices} slices of the passages' bytes before refusing"
 
@@ -485,7 +485,7 @@ def test_ac580_the_budgets_dry_run_of_a_words_query_reads_no_passage():
     source = Held(2000, 4096, counted=True)
     query = held_query(source, words=["aaa"], title="t")
     Counted.slices = 0
-    finding._budget(query, source.entries(query.key))
+    finding._budget(query, [(query.key, source.entries(query.key))])
     assert Counted.slices == 0, f"the budget's dry run read {Counted.slices} slices of the passages' bytes"
 
 
@@ -499,7 +499,7 @@ def test_ac580_a_query_over_its_budget_is_refused_in_under_50_ms():
     query = held_query(source, regex=r"(\w{255}){16}")
     started = time.thread_time_ns()
     with pytest.raises(TesseraError) as refused:
-        finding.find(query, source)
+        finding.find(query, source, [ROW])
     worked = time.thread_time_ns() - started
     assert refused.value.diagnostics[0].code == "E-FIND-BUDGET"
     assert worked < 50_000_000, (

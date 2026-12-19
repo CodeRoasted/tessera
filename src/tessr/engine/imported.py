@@ -66,10 +66,12 @@ def absent(argument: str) -> TesseraError:
     """`E-KB-ABSENT` for `argument`: the same bytes for every argument but the argument itself (AC-332). `found`
     writes it as the clone's refusal of the same argument does, by its shape alone, which tells nothing of what the
     file holds: an Address bare, as `E-RESOLVE-UNKNOWN` writes it; any other text between double quotes, as
-    `E-BRIEF-TERM` writes a name."""
+    `E-BRIEF-TERM` writes a name. The `next:` sends to `find` by words and names neither `hint`, which has just named
+    the argument absent, nor `list`, whose numbers a guess is made from (ADR-30, amended on 2026-12-19)."""
     return fail(ABSENT, argument, f"{argument} {NOT_HERE}", "an address or a name this knowledge base holds",
                 argument if grammar.parse(argument) is not None else sent(argument),
-                "find what it holds with hint, find or list")
+                "search for its topic with find, by words; a number near it names another document, so offer none "
+                "in its place")
 
 
 def absent_registry(argument: str, shown: list[dict[str, Any]]) -> TesseraError:
@@ -297,8 +299,7 @@ class Imported:
         root = self.nodes[self.roots[address]]
         row = self.registries[line["registry"]]
         stored = stored_resolve(line)
-        ended = line["state"] in (RETIRED, REMOVED)
-        shown = "error" not in stored and not ended
+        shown = self._shown(line, stored)
         text = self.text_of(address)
         node = {"address": address, "registry": line["registry"], "registry_title": row["title"],
                 "state": line["state"], "path": stored.get("path") if "error" not in stored else None,
@@ -568,6 +569,18 @@ class Imported:
         if node is None or node["state"] != REMOVED:
             return None
         return hints.Removed(node.get("removed_by"))
+
+    @staticmethod
+    def _shown(line: dict[str, Any], stored: dict[str, Any]) -> bool:
+        """Whether a brief shows the title and lines of the node of `line`, whose stored resolution is `stored`: it
+        resolves, and it is neither retired nor removed."""
+        return "error" not in stored and line["state"] not in (RETIRED, REMOVED)
+
+    def brief_title(self, address: str) -> str | None:
+        """The `title` a brief of the node at `address` gives (`node_of`), None where the brief shows none; asked only
+        of an Address the file holds."""
+        line = self.nodes[address]
+        return line["title"] if self._shown(line, stored_resolve(line)) else None
 
     def title_of(self, address: str) -> str | None:
         """The title the line of the node at `address` holds, a card's included (ADR-30.2.6: a card is named by its

@@ -109,14 +109,17 @@ ADDRESS_FIELDS = ("address", "id", "entry", "superseded_by")
 
 
 def scoped_as(value: Any, scope: str, prefixes: set[str]) -> Any:
-    """`value`, a single file's answer, with every Address of that file under `ADDRESS_FIELDS` scoped, as AC-574's
-    equality reads it: written here apart from the engine's own scoping."""
+    """`value`, a single file's answer, with every Address of that file under `ADDRESS_FIELDS` scoped, and each
+    `find` hit's `registry`, as AC-574's equality reads it: written here apart from the engine's own scoping."""
     if isinstance(value, dict):
         out = {}
         for key, item in value.items():
             if key in ADDRESS_FIELDS and isinstance(item, str) and "::" not in item \
                     and item.split("-", 1)[0] in prefixes:
                 out[key] = f"{scope}::{item}"
+            elif key == "hits" and isinstance(item, list):
+                out[key] = [{**scoped_as(hit, scope, prefixes), "registry": f"{scope}::{hit['registry']}"}
+                            for hit in item]
             else:
                 out[key] = scoped_as(item, scope, prefixes)
         return out
@@ -533,6 +536,49 @@ def test_ac574_find_over_libs_dec_ranks_the_same_hits_with_or_without_another_pa
         assert without(merged) == scoped_as(without(alone), LIB, {"DEC"}), names
 
 
+def test_ac574_a_hit_of_one_scoped_registry_holds_its_registry_scoped_and_bare_in_the_file_served_alone(fx, tmp_path):
+    """AC-574: over the merged folder, a hit of `find <scope>::<registry>` holds `registry` `<scope>::<registry>`, the
+    argument `find` takes there; over the part's file served alone it holds the bare key."""
+    query = {"registry": "dec", "words": ["rule"]}
+    alone = Served(fx, tmp_path / "alone", ("lib",)).find(query)
+    merged = Served(fx, tmp_path / "merged", ("app", "lib")).find({**query, "registry": f"{LIB}::dec"})
+    assert alone["hits"] and merged["hits"], (alone, merged)
+    assert {hit["registry"] for hit in alone["hits"]} == {"dec"}, [hit["registry"] for hit in alone["hits"]]
+    assert {hit["registry"] for hit in merged["hits"]} == {f"{LIB}::dec"}, [hit["registry"] for hit in merged["hits"]]
+
+
+def test_ac574_find_with_words_and_no_registry_answers_both_parts_each_hit_scoped_in_its_part_s_order(fx, tmp_path):
+    """AC-574, amended on 2026-12-19: `find` with a word both parts hold and no `registry` answers hits of both parts,
+    each hit's `address` and `registry` scoped, its `coordinate` the merged file's content identity; the hits of `lib`
+    stand in the order the same query gives over `lib.kb.zip` served alone."""
+    merged = Served(fx, tmp_path / "merged", ("app", "lib"))
+    query = {"words": ["the"], "max_results": 100}
+    found = merged.find(query)
+    assert found["registry"] is None and found["coordinate"] == merged.kinds()["knowledge_base"]["identity"], found
+    assert {hit["registry"].split("::")[0] for hit in found["hits"]} == {LIB, SCOPE}, found["hits"]
+    assert all(hit["address"].startswith(hit["registry"].split("::")[0] + "::") for hit in found["hits"])
+    alone = Served(fx, tmp_path / "alone", ("lib",)).find(query)
+    assert [hit["address"] for hit in found["hits"] if hit["registry"].startswith(f"{LIB}::")] == [
+        f"{LIB}::{hit['address']}" for hit in alone["hits"]], (found["hits"], alone["hits"])
+
+
+def test_ac574_find_with_no_registry_counts_every_part_and_lists_the_parts_in_address_order(fx, tmp_path):
+    """The first row counts every part's entries, as each part's file served alone counts its own; in Address order
+    the hits stand part by part in the order `kinds` lists the parts, then by Registry and number within one."""
+    merged = Served(fx, tmp_path / "merged", ("app", "lib"))
+    query = {"words": ["it"], "max_results": 100, "order": "address"}
+    found = merged.find(query)
+    alone = [Served(fx, tmp_path / f"alone-{name}", (name,)).find(query) for name in ("app", "lib")]
+    assert found["stages"][0]["entries"] == sum(answer["stages"][0]["entries"] for answer in alone), (
+        found["stages"][0], [answer["stages"][0] for answer in alone])
+    assert found["stages"][-1]["passages"] == sum(answer["stages"][-1]["passages"] for answer in alone)
+    listed = [f"{row['scope']}::{row['registry']}" for row in merged.kinds()["registries"]]
+    places = [(listed.index(hit["registry"]), int(hit["entry"].split("-")[1])) for hit in found["hits"]]
+    parts = {hit["registry"].split("::")[0] for hit in found["hits"]}
+    assert len(parts) == 2 and len({place for place, _ in places}) > 2 and places == sorted(places), \
+        [hit["address"] for hit in found["hits"]]
+
+
 def _hit(answer: dict[str, Any], address: str) -> dict[str, Any]:
     found = [hit for hit in answer["hits"] if hit["address"] == address]
     assert len(found) == 1, f"{len(found)} hits for {address}: {json.dumps(answer['hits'], indent=1)}"
@@ -564,6 +610,27 @@ def test_ac574_libs_brief_lists_the_view_fixtures_citations_in_across_and_its_ow
     assert {item["verdict"] for item in later["across"]["citers"]} == {"verified-identical"}, later["across"]
     assert all(item["cited_commit"] == fx.commits["lib"] and item["target_commit"] == fx.commits["lib-later"]
                for item in later["across"]["citers"]), later["across"]
+
+
+def test_ac574_each_item_of_across_carries_the_title_a_brief_of_its_node_gives(fx, tmp_path):
+    """AC-574, amended on 2026-12-19: an item of `across.citers` carries its citing Entry's title, and an item of
+    `across.bindings` its target's title, `null` where `target` is `null`, each as `brief` of that node gives it."""
+    merged = Served(fx, tmp_path / "merged", ("app", "lib"))
+    citers = merged.brief(f"{LIB}::DEC-1")["across"]["citers"]
+    assert citers and all(item["title"] == merged.brief(item["address"])["node"]["title"] is not None
+                          for item in citers), \
+        citers
+    bindings = merged.brief(f"{SCOPE}::ADR-1")["across"]["bindings"]
+    assert bindings and all(item["title"] == merged.brief(item["target"])["node"]["title"] is not None
+                            for item in bindings), bindings
+    retired = Served(fx, tmp_path / "retired", ("lib-retired",))
+    graph = retired.service.served().parts[0].graph
+    assert graph.nodes["DEC-1"]["title"] and graph.brief_title("DEC-1") is None, \
+        "a retired node's brief shows no title, so an item of across naming it holds none"
+    assert retired.brief("DEC-1")["node"]["title"] is None
+    later = Served(fx, tmp_path / "later", ("app", "lib-later")).brief(f"{SCOPE}::ADR-1")["across"]["bindings"]
+    changed = next(item for item in later if item["address"] == f"{LIB}::DEC-2")
+    assert changed["target"] is None and changed["title"] is None, changed
 
 
 def test_ac574_a_citation_of_a_section_of_libs_node_is_among_that_nodes_citers_in_across(fx, tmp_path):
@@ -843,7 +910,8 @@ def counted(answer: dict[str, Any]) -> int:
 def measured_form(answer: dict[str, Any]) -> dict[str, Any]:
     """The form `max_bytes` measures `lib`'s answers in (ADR-12.2), written here apart from the engine: less the stamp,
     each Address of `lib`, bare or scoped by the name it is served under, `resolved`'s argument included, written
-    `lib::<Address>`, and each foreign item of `cites` with its cited-node fields `null`."""
+    `lib::<Address>`, each `find` hit's `registry` written `lib::<key>`, and each foreign item of `cites` with its
+    cited-node fields `null`."""
     def own(value: Any) -> Any:
         if isinstance(value, dict):
             out = {}
@@ -852,6 +920,9 @@ def measured_form(answer: dict[str, Any]) -> dict[str, Any]:
                     name, scoped, rest = item.partition("::")
                     out[key] = (f"{LIB}::{rest}" if name in (LIB, RENAMED) else item) if scoped else \
                         f"{LIB}::{item}" if item.split("-", 1)[0] == "DEC" else item
+                elif key == "hits" and isinstance(item, list):
+                    out[key] = [{**own(hit), "registry": f"{LIB}::{hit['registry'].rpartition('::')[2]}"}
+                                for hit in item]
                 else:
                     out[key] = own(item)
             return out
@@ -1060,7 +1131,8 @@ def test_ac575_a_merge_and_a_session_calling_every_tool_write_nothing_but_the_me
         answers = kbimport.session(fx.box, tmp_path, list(calls.items()), "--kb", str(folder))[1]
     finally:
         kbimport.stop(fx.box, folder)
-    assert listed == sorted(calls), f"the door lists {listed}, and this test calls {sorted(calls)}"
+    assert listed == sorted(set(calls) - {"check"}), \
+        f"the door lists {listed}, and this test calls {sorted(calls)}: every tool listed, and check, which it is not"
     refused = {tool: answer.value for tool, answer in zip(calls, answers) if answer.refused}
     assert list(refused) == ["check"] and "E-KB-READONLY" in refused["check"], refused
     assert [_bytes_under(where, engine) for where in (clone, folder, home)] == before, "a path was written"

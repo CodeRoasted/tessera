@@ -83,11 +83,16 @@ other parts add stands apart, in `across`, so that plugging in or leaving out a 
 score of another part's answer:
 
 - `across.citers`, in `brief` and `citers`: the Citations of other parts that the merge bound to this node,
-  `verified`, or `verified-identical` with both commits;
+  `verified`, or `verified-identical` with both commits, each with its citing Entry's title;
 - `across.bindings`, in `brief` and `cites`: each of this node's own Citations of another part, with its verdict at
-  the merge (KBG-2, section 3), its target by its Scope in this merge, and both commits;
+  the merge (KBG-2, section 3), its target by its Scope in this merge and that target's title, and both commits;
 - `across.also`, in every answer that resolves an argument: the other parts that declare an argument the home part
   answered.
+
+`find` with words and no registry searches every part's registries and ranks the hits as one list, each hit's
+`address` and `registry` scoped. Each hit's score is counted over its own part, so the hits of one part keep the order
+that part's file gives them served alone. A hit of a query of one registry holds its `registry` scoped too,
+`<scope>::<key>`, which is the argument `find` takes over the folder.
 
 Each list of `across` is cut on its own by the answer's `max_results`, with its own truncation record,
 `across.truncated`; `brief` reads it further with `list` set to `across.citers` or `across.bindings` and an `offset`.

@@ -2,8 +2,8 @@
 of a session but the model's answer runs.
 
 - Run as a program, it stands for `claude -p`: it accepts the arguments `kb_sessions.py` gives `claude` and no
-  other, `--version` printing `stub`, and refuses to answer unless its HOME and CLAUDE_CONFIG_DIR are empty
-  directories and its working directory is empty, as a fresh session's are.
+  other, `--tools ""` among them, `--version` printing `stub`, and refuses to answer unless its HOME and
+  CLAUDE_CONFIG_DIR are empty directories and its working directory is empty, as a fresh session's are.
 - `query(prompt, options)` stands for the Agent SDK's `query`, which `kb_sdk_client.py --dry` calls with the options
   it gives the SDK. It refuses options other than AC-576's: no built-in tool (`tools` empty), only the `tessera`
   server's tools allowed, no setting source, no system prompt but the SDK's default, empty, the one MCP server
@@ -172,6 +172,7 @@ def main() -> None:
     parser.add_argument("-p", action="store_true", required=True)
     parser.add_argument("--output-format", choices=["stream-json"], required=True)
     parser.add_argument("--verbose", action="store_true", required=True)
+    parser.add_argument("--tools", choices=[""], required=True)
     parser.add_argument("--mcp-config", type=Path, required=True)
     parser.add_argument("--strict-mcp-config", action="store_true", required=True)
     parser.add_argument("--allowedTools", choices=[f"mcp__{SERVER}"], required=True)
