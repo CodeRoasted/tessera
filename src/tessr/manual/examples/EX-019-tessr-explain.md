@@ -16,7 +16,8 @@ answer describes: its coordinate, the Default branch's commit, and the digest
 of each Ledger head it read. `resolve`'s names no tree: only the configuration
 and the ledger heads. Guide: which tree a brief describes.
 used by: tessr check, tessr brief, tessr find, tessr status, tessr explain,
-  tessr resolve, tessr system graph, tessr system pre-commit
+  tessr resolve, tessr system graph, tessr system pre-commit, tessr system
+  pre-merge-commit, tessr system post-merge
 see also: Default branch, Ledger head
 see: docs/user-guide/004-brief.md#3-briefing-what-you-are-about-to-commit in Tessera's source repository
 ```

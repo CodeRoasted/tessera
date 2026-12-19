@@ -174,7 +174,7 @@ the one line to add to it.
 The hook judges only what your commit can affect. Findings in files you did not touch mean your
 change altered a section those files cite, or a merge brought a move or a number your clone has not fetched.
 
-To remove the hooks from a clone: `cd "$(git rev-parse --git-path hooks)" && rm pre-commit pre-merge-commit`. Your
+To remove the hooks from a clone: `cd "$(git rev-parse --git-path hooks)" && rm pre-commit pre-merge-commit post-merge`. Your
 commits are then unchecked there, and CI still judges your pull requests (UG-11).
 
 More: `tessr explain UC-3` answers twenty-seven refusals one by one. `tessr explain <CODE>`, `tessr help check`,

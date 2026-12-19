@@ -157,6 +157,8 @@ EVERY_COMMAND = {
     "tessr system index rebuild": ("system", "index", "rebuild"),
     "tessr system fetch": ("system", "fetch"),
     "tessr system pre-commit": ("system", "pre-commit"),
+    "tessr system pre-merge-commit": ("system", "pre-merge-commit"),
+    "tessr system post-merge": ("system", "post-merge"),
     "tessr system completion": ("system", "completion", "bash"),
     "tessr system complete": ("system", "complete", "--", "tessr", "re"),
 }

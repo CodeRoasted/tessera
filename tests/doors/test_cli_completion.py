@@ -175,7 +175,7 @@ def test_ac356_system_lists_completion_and_complete_and_its_line_names_shells(wo
     short = ok(world.tessr(tmp_path, "help"), "help").out.splitlines()
     assert "  system     what editors, agents, shells, the commit hook and CI run" in short, short
     every = ok(world.tessr(tmp_path, "help", "--all"), "help --all").out.splitlines()
-    at = every.index("    pre-commit  " + table_line("system", "pre-commit"))
+    at = every.index("    post-merge  " + table_line("system", "post-merge"))
     assert every[at + 1:at + 3] == ["    completion  " + table_line("system", "completion"),
                                     "    complete    " + table_line("system", "complete")], every
     assert all(len(line) <= 79 for line in every), [line for line in every if len(line) > 79]
@@ -308,7 +308,7 @@ STATIC = {
     ("sys",): ["system"],
     ("s",): ["setup", "status", "sync", "system"],
     ("system", ""): ["mcp", "lsp", "hint", "graph", "identity", "engine", "index", "fetch", "pre-commit",
-                     "completion", "complete"],
+                     "pre-merge-commit", "post-merge", "completion", "complete"],
     ("system", "engine", "s"): ["status", "stop"],
     ("fix", ""): ["renumber", "confirm", "name"],
     ("help", "sys"): ["system"],
