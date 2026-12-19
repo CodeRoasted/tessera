@@ -103,13 +103,18 @@ def but_argument(refused: dict[str, Any], argument: str) -> str:
     return json.dumps(refused, sort_keys=True).replace(argument, "<argument>")
 
 
+ADDRESS_FIELDS = ("address", "id", "entry", "superseded_by")
+"""The fields whose value, when it is a string, is an Address: a node's or an item's, and a `find` hit's `entry` and
+`superseded_by` (AC-574, amended on 2026-12-19)."""
+
+
 def scoped_as(value: Any, scope: str, prefixes: set[str]) -> Any:
-    """`value`, a single file's answer, with every Address of that file under `address` or `id` scoped, as AC-574's
+    """`value`, a single file's answer, with every Address of that file under `ADDRESS_FIELDS` scoped, as AC-574's
     equality reads it: written here apart from the engine's own scoping."""
     if isinstance(value, dict):
         out = {}
         for key, item in value.items():
-            if key in ("address", "id") and isinstance(item, str) and "::" not in item \
+            if key in ADDRESS_FIELDS and isinstance(item, str) and "::" not in item \
                     and item.split("-", 1)[0] in prefixes:
                 out[key] = f"{scope}::{item}"
             else:
@@ -528,6 +533,27 @@ def test_ac574_find_over_libs_dec_ranks_the_same_hits_with_or_without_another_pa
         assert without(merged) == scoped_as(without(alone), LIB, {"DEC"}), names
 
 
+def _hit(answer: dict[str, Any], address: str) -> dict[str, Any]:
+    found = [hit for hit in answer["hits"] if hit["address"] == address]
+    assert len(found) == 1, f"{len(found)} hits for {address}: {json.dumps(answer['hits'], indent=1)}"
+    return found[0]
+
+
+def test_ac574_every_address_field_of_a_find_hit_is_scoped_over_the_merged_folder(fx, tmp_path):
+    """AC-574, amended on 2026-12-19: over the merged folder, a `find` hit for a section holds its `entry` scoped, and
+    its `superseded_by` too when it names an Address; over `app.kb.zip` served alone and in the clone of `app`, the
+    `entry` of the same section is bare."""
+    merged = Served(fx, tmp_path / "merged", ("app", "lib-retired"))
+    section = _hit(merged.find({"registry": f"{SCOPE}::adr", "words": ["context"]}), f"{SCOPE}::ADR-1.1")
+    assert (section["entry"], section["superseded_by"]) == (f"{SCOPE}::ADR-1", None), section
+    retired = _hit(merged.find({"registry": f"{LIB}::dec", "words": ["scope"]}), f"{LIB}::DEC-1.1-scope")
+    assert (retired["entry"], retired["superseded_by"]) == (f"{LIB}::DEC-1", f"{LIB}::DEC-2"), retired
+    alone = _hit(Served(fx, tmp_path / "alone", ("app",)).find({"registry": "adr", "words": ["context"]}), "ADR-1.1")
+    assert alone["entry"] == "ADR-1", alone
+    clone, = _clone(fx, [("find", {"registry": "adr", "words": ["context"]})])
+    assert _hit(clone, "ADR-1.1")["entry"] == "ADR-1", clone
+
+
 def test_ac574_libs_brief_lists_the_view_fixtures_citations_in_across_and_its_own_citers_alone(fx, tmp_path):
     merged = Served(fx, tmp_path / "merged", ("app", "lib"))
     brief = merged.brief(f"{LIB}::DEC-1")
@@ -822,7 +848,7 @@ def measured_form(answer: dict[str, Any]) -> dict[str, Any]:
         if isinstance(value, dict):
             out = {}
             for key, item in value.items():
-                if key in ("address", "id", "argument") and isinstance(item, str):
+                if key in (*ADDRESS_FIELDS, "argument") and isinstance(item, str):
                     name, scoped, rest = item.partition("::")
                     out[key] = (f"{LIB}::{rest}" if name in (LIB, RENAMED) else item) if scoped else \
                         f"{LIB}::{item}" if item.split("-", 1)[0] == "DEC" else item

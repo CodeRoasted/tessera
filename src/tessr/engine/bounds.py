@@ -65,8 +65,10 @@ the same part merged, write differently (ADR-12.2), so every source cuts one ans
 CEILING = 50_000
 """The bytes of a whole answer while its stamp fits: the stamp's share is `CEILING - max_bytes`, which the lists of
 `across` are cut to fit, and the most a clone's answer reaches as it fills its foreign `cites` items (ADR-12.2)."""
-ADDRESS_KEYS = frozenset({"address", "id"})
-"""The keys whose value, an Address of the part answering, a merged answer scopes (ADR-38.2.4)."""
+ADDRESS_KEYS = frozenset({"address", "id", "entry", "superseded_by"})
+"""The keys whose value, an Address of the part answering, a merged answer scopes (ADR-38.2.4): a node's or an
+item's, and a `find` hit's `entry` and `superseded_by`. A value that is not a string, as `superseded_by`'s chain of
+hops in a brief, is read for the Addresses it holds."""
 MEASURED_KEYS = ADDRESS_KEYS | {"argument"}
 """The keys whose value the measured form counts as an Address of its part (ADR-12.2): `ADDRESS_KEYS`, and the
 argument `resolved` echoes as asked, which names the part's Address bare in a clone and scoped over a merge."""
