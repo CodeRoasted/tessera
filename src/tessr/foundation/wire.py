@@ -273,8 +273,37 @@ AGENTS_NEXT = "tessr setup agents"
 """The command `tessr init` names last when the files it writes are absent or differ from this build's (ADR-26.2.3), and
 `notice[agents]` and `tessr registry move` name when a file it wrote names another configuration, and the landing line of
 `setup declare` and `setup detect` starts with it (ADR-26.2.21)."""
-HOOK_RUN = "tessr system pre-commit"
-"""The command each commit hook runs (ADR-26.2.18), its whole behaviour."""
+HOOK_CHECKS = {"pre-commit": "commits are", "pre-merge-commit": "merges are", "post-merge": "merge commits are"}
+"""What each hook Tessera writes checks, as the notice at one it did not write says it (ADR-26.2.18), in the order
+`tessr setup hooks` reads, writes and prints them."""
+
+
+def hook_run(hook: str) -> str:
+    """The command the hook `hook` runs, its whole behaviour (ADR-26.2.18): git tells a hook nothing about which hook
+    it is, so each names itself by its command."""
+    return f"tessr system {hook}"
+
+
+def hook_gate_lines(hook: str) -> tuple[str, str]:
+    """The two lines that carry `hook`'s verdict to its exit (ADR-26.2.18), compared word by word: `exec` replaces the
+    shell, and `|| exit $?` leaves with the gate's code when it refuses."""
+    return f"exec {hook_run(hook)}", f"{hook_run(hook)} || exit $?"
+
+
+def hook_gate_next(hook: str) -> str:
+    """The `next:` of the notice at a `hook` Tessera did not write and does not recognise as running its command
+    (ADR-26.2.18): the line that runs it, in that hook or in the hook manager's configuration."""
+    return (f"make this line the first command of that hook, or add it to the configuration of the tool that runs it: "
+            f'"{hook_run(hook)} || exit $?"')
+
+
+def hook_lost_next(hook: str) -> str:
+    """The `next:` of the notice at a line of `hook` that runs a hook's command in another form, whose verdict may not
+    reach the hook's exit (ADR-26.2.18, ADR-26.2.24.7): a line to write is a value, between double quotes, and no
+    command; run as one, it would end the reader's shell when the check refuses."""
+    return f'make it the first command of that hook, after its #! line: "{hook_run(hook)} || exit $?"'
+
+
 INSTALL_LINE = "uv tool install tessr"
 """The command that installs `tessr`, as the first hour's chapter of the guide gives it: the `next:` of a
 hook that finds no `tessr` (`hook_guard`), checked against that chapter's block (ADR-26.2.18)."""
@@ -292,30 +321,21 @@ def hook_guard(hook: str, line: str) -> str:
     """The line a hook Tessera writes at `hook` runs before its gate line (ADR-26.2.18, AC-463): where the PATH git
     gives the hook holds no `tessr`, the commit, or for `pre-merge-commit` the merge, is refused with
     `E-HOOK-TESSR` and the install as its `next:`, printed by `printf '%s\\n'`, which prints each line as written, each
-    quoted for the shell (`shlex.quote`); with `tessr` on the PATH it does nothing. `line` is the install it names:
-    `INSTALL_LINE` for the hook this build writes, one of `INSTALL_LINES_WRITTEN` for one an earlier build wrote."""
-    act = "the merge" if hook == "pre-merge-commit" else "the commit"
+    quoted for the shell (`shlex.quote`); with `tessr` on the PATH it does nothing. The `post-merge` hook runs once the
+    merge commit exists, so it cannot refuse, and its line says that the merge it made is not checked. `line` is the
+    install it names: `INSTALL_LINE` for the hook this build writes, one of `INSTALL_LINES_WRITTEN` for one an earlier
+    build wrote."""
+    said = {"pre-commit": "the commit is not checked and is refused",
+            "pre-merge-commit": "the merge is not checked and is refused",
+            "post-merge": "the merge it made is not checked"}[hook]
     refusal = (f"tessr: error[E-HOOK-TESSR]: {hook}: this hook runs tessr, which is not on the PATH git gave it, so "
-               f"{act} is not checked and is refused; expected tessr on PATH, or no Tessera hook in this clone, found "
-               "the hook and no tessr.")
+               f"{said}; expected tessr on PATH, or no Tessera hook in this clone, found the hook and no tessr.")
     lines = " ".join(shlex.quote(printed) for printed in (refusal, f"  next: {line}"))
     return f"command -v tessr >/dev/null 2>&1 || {{ printf '%s\\n' {lines} >&2; exit 1; }}"
 
 
-HOOK_GATE_NEXT = (f"make this line the first command of that hook, or add it to the configuration of the tool that runs "
-                  f'it: "{HOOK_RUN} || exit $?"')
-HOOK_GATE_LINES = (f"exec {HOOK_RUN}", f"{HOOK_RUN} || exit $?")
-"""The two lines that carry the gate's verdict to a hook's exit (ADR-26.2.18), compared word by word: `exec` replaces
-the shell, and `|| exit $?` leaves with the gate's code when it refuses."""
-HOOK_LOST_NEXT = f'make it the first command of that hook, after its #! line: "{HOOK_RUN} || exit $?"'
-"""The two `next:` lines of the hook notice that give a line to write into a hook (ADR-26.2.24.7): a line to write is a
-value, between double quotes, and no command; run as one, it would end the reader's shell when the check refuses."""
 HOOK_CRLF_NEXT = "convert that hook's line endings to LF, then: tessr setup hooks"
 """The `next:` of the hook notice at a hook holding a carriage return, which git cannot run as written (ADR-26.2.18)."""
-"""The `next:` of the hook notice at a line that runs the gate in another form, whose verdict may not reach the hook's
-exit (ADR-26.2.18)."""
-"""The `next:` of the hook notice at a commit hook Tessera did not write and does not recognise as running the gate
-(ADR-26.2.18): the line that runs it, in that hook or in the hook manager's configuration."""
 FETCHED_PREFIX = "refs/tessera/fetched/"
 FETCHED_RESET_PREFIX = "refs/tessera/fetched-reset/"
 FETCHED_FLOOR_PREFIX = "refs/tessera/fetched-floor/"

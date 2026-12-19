@@ -1968,16 +1968,33 @@ commit is not made.
 tessr setup hooks
 ```
 
-The command writes two hooks under `git rev-parse --git-path hooks`, so `core.hooksPath` is honoured. Each has mode
-0755. It prints one line per hook, `wrote <path>` or `unchanged <path>`, `pre-commit` first. Then, in Remote mode, it
+The command writes three hooks under `git rev-parse --git-path hooks`, so `core.hooksPath` is honoured. Each has mode
+0755. It prints one line per hook, `wrote <path>` or `unchanged <path>`, in the order `pre-commit`, `pre-merge-commit`,
+`post-merge`. Then, in Remote mode, it
 adds the four lines to `remote.<R>.fetch` that make `git fetch` and `git pull` bring the ledgers, and prints `wrote
 remote.origin.fetch: 4 lines, so git fetch and git pull bring the ledgers` or `unchanged remote.origin.fetch` (UGD-17.11). When your clone's view then holds no Ledger of a Registry your
 configuration declares, its last line is `next: tessr system fetch`. `--json` answers `{"hooks": [{"path", "changed"}, …]}`, in the same order, with `"fetch"`
 for the lines.
 
 Git runs the `pre-commit` hook before a commit. It runs the `pre-merge-commit` hook before a merge it completes on its
-own, which runs no `pre-commit` hook. Each hook runs the one gate, so a merge passes or fails exactly as a commit
-holding its result would.
+own, which runs no `pre-commit` hook, and the `post-merge` hook once that merge is made. Each hook runs its own command,
+`tessr system <hook>`, since git does not tell a hook which hook it is.
+
+- `tessr system pre-commit` judges the staged tree, as section 3 describes.
+- `tessr system pre-merge-commit` judges the merge's staged tree the same way, against `HEAD`, and refuses the merge on
+  a finding that tree decides: a conflict marker, a row union keeping a number twice, an Address never allocated. It
+  gives no verdict that reads the commit that wrote a line: neither the identity of a cited section nor the landing
+  step. Git runs this hook before it records the commits merged, so such a verdict would read the merge as a squash
+  and could pass a merge CI refuses. A Citation naming no node of the merged tree gets no verdict here either: its
+  code, and so its fix, depends on when its line was written.
+- `tessr system post-merge` gives those verdicts. When `HEAD` is a merge commit whose first parent is `ORIG_HEAD`, it
+  judges `HEAD` as `tessr check --tree HEAD` does, which is what CI judges. On a finding it prints the findings, then
+  `tessr: CI will refuse this merge commit; undo or repair it before you push` and `next: undo the merge: git reset
+  --merge ORIG_HEAD; or repair the finding and commit the repair`. Git ignores this hook's exit, so the merge stays
+  made until you undo it. A merge with no finding, and a fast-forward, which makes no merge commit, print nothing.
+
+No hook judges `git rebase` or a cherry-pick, and `git merge --no-verify` skips `pre-merge-commit` but still runs
+`post-merge`. CI judges each of these on the pull request (UG-11.1).
 
 Each script is fixed by the tool version, and is the same whatever the policy. On this build they read:
 
@@ -1999,28 +2016,40 @@ $ cat ../acme/.git/hooks/pre-merge-commit
 #!/bin/sh
 # Tessera pre-merge-commit hook (tessr <version>); edits are replaced.
 command -v tessr >/dev/null 2>&1 || { printf '%s\n' 'tessr: error[E-HOOK-TESSR]: pre-merge-commit: this hook runs tessr, which is not on the PATH git gave it, so the merge is not checked and is refused; expected tessr on PATH, or no Tessera hook in this clone, found the hook and no tessr.' '  next: uv tool install tessr' >&2; exit 1; }
-exec tessr system pre-commit
+exec tessr system pre-merge-commit
+```
+
+<!-- replay: shows cat ../acme/.git/hooks/post-merge -->
+
+```sh
+$ cat ../acme/.git/hooks/post-merge
+#!/bin/sh
+# Tessera post-merge hook (tessr <version>); edits are replaced.
+command -v tessr >/dev/null 2>&1 || { printf '%s\n' 'tessr: error[E-HOOK-TESSR]: post-merge: this hook runs tessr, which is not on the PATH git gave it, so the merge it made is not checked; expected tessr on PATH, or no Tessera hook in this clone, found the hook and no tessr.' '  next: uv tool install tessr' >&2; exit 1; }
+exec tessr system post-merge
 ```
 
 The third line refuses the commit, or the merge, when git runs the hook with no `tessr` on its PATH. That happens on the
 machine of a teammate who never installed it, or in a git client started with another PATH. In place of the shell's own
 `not found`, the line prints `E-HOOK-TESSR`, and its `next:` installs `tessr` with the command of UG-1.1. With `tessr`
-on the PATH the line does nothing.
+on the PATH the line does nothing. The `post-merge` hook runs once the merge is made, so its third line refuses
+nothing: it says that the merge is not checked.
 
 #### 3.1.1. A hook an earlier build wrote
 
-Each hook is recognised by its own marker, its second line, which begins `# Tessera pre-commit hook` or
-`# Tessera pre-merge-commit hook`.
+Each hook is recognised by its own marker, its second line, which begins `# Tessera pre-commit hook`,
+`# Tessera pre-merge-commit hook` or `# Tessera post-merge hook`.
 
-- A hook an earlier build wrote is replaced, the script without the third line among them.
-- A run with both hooks current prints `unchanged` twice and writes nothing.
-- A clone set up when `setup hooks` wrote the `pre-commit` hook alone gains the second at its next `tessr init` or
-  `tessr setup hooks`. That run prints `unchanged .git/hooks/pre-commit`, then `wrote .git/hooks/pre-merge-commit`.
+- A hook an earlier build wrote is replaced: the script without the third line, and a `pre-merge-commit` hook running
+  `tessr system pre-commit`, among them.
+- A run with the three hooks current prints `unchanged` three times and writes nothing.
+- A clone holding the `pre-commit` hook alone gains the other two at its next `tessr init` or `tessr setup hooks`.
+  That run prints `unchanged .git/hooks/pre-commit`, then `wrote` for `pre-merge-commit` and `post-merge`.
 
 #### 3.1.2. A hook Tessera did not write
 
 Husky, lefthook and similar tools write their own pre-commit hook. An existing hook without Tessera's marker line is
-never overwritten and never refused. `tessr setup hooks` keeps it, writes the other hook, and exits 0:
+never overwritten and never refused. `tessr setup hooks` keeps it, writes the other hooks, and exits 0:
 
 <!-- replay: in fresh -->
 <!-- replay
@@ -2033,7 +2062,8 @@ chmod +x .husky/pre-commit
 ```
 $ tessr setup hooks
 wrote .husky/pre-merge-commit
-tessr: notice[hook]: .husky/pre-commit: a pre-commit hook Tessera did not write, and tessr cannot see whether it runs the gate: commits are checked here only if it does
+wrote .husky/post-merge
+tessr: notice[hook]: .husky/pre-commit: a pre-commit hook Tessera did not write, and tessr cannot see whether it runs tessr system pre-commit: commits are checked here only if it does
   next: make this line the first command of that hook, or add it to the configuration of the tool that runs it: "tessr system pre-commit || exit $?"
 wrote remote.origin.fetch: 4 lines, so git fetch and git pull bring the ledgers
 next: tessr system fetch
@@ -2041,7 +2071,8 @@ next: tessr system fetch
 
 Make the line that hook's first command, right after its `#!` line. A hook that a tool generates (husky from version 9,
 lefthook, the pre-commit framework) is rewritten by that tool, so its gate goes in the tool's configuration. A hook
-manager adds the line to its `pre-merge-commit` list too. Once the hook git runs starts with the line,
+manager adds `tessr system pre-merge-commit || exit $?` to its `pre-merge-commit` list, and `tessr system post-merge`
+to its `post-merge` list. Once the hook git runs starts with the line,
 `tessr setup hooks` recognises it and prints no notice:
 
 <!-- replay
@@ -2052,6 +2083,7 @@ printf '#!/bin/sh\ntessr system pre-commit || exit $?\nnpx lint-staged\n' > .hus
 $ tessr setup hooks
 unchanged .husky/pre-commit
 unchanged .husky/pre-merge-commit
+unchanged .husky/post-merge
 unchanged remote.origin.fetch
 next: tessr system fetch
 ```
@@ -2518,8 +2550,9 @@ $ git commit -m "Add notes"
 ### 3.5. With the pre-commit framework
 
 A repository that manages its hooks with [pre-commit](https://pre-commit.com) does not run `tessr setup hooks`. It names
-Tessera's source repository and the hook id `tessr-check` in its `.pre-commit-config.yaml`. The `.pre-commit-hooks.yaml`
-of Tessera's source repository declares that hook:
+Tessera's source repository and the hook ids `tessr-check` and `tessr-check-merge` in its `.pre-commit-config.yaml`,
+then runs `pre-commit install --hook-type pre-commit --hook-type pre-merge-commit`. The `.pre-commit-hooks.yaml` of
+Tessera's source repository declares both hooks:
 
 <!-- replay: not run: a configuration the reader writes -->
 
@@ -2529,6 +2562,7 @@ repos:
     rev: <commit sha>
     hooks:
       - id: tessr-check
+      - id: tessr-check-merge
 ```
 
 The framework installs `tessr` from that ref into an environment of its own. Every clone's hook therefore runs the one
@@ -2536,9 +2570,10 @@ The framework installs `tessr` from that ref into an environment of its own. Eve
 
 What the framework's hook does:
 
-- It runs `tessr check --tree staged --changed` before every commit.
-- Once `pre-commit install --hook-type pre-merge-commit` has installed that hook too, it runs the same check before
-  every merge git completes on its own. The manifest names both stages.
+- `tessr-check` runs `tessr system pre-commit` before every commit, at the `pre-commit` stage alone.
+- `tessr-check-merge` runs `tessr system pre-merge-commit` before every merge git completes on its own, at the
+  `pre-merge-commit` stage. The framework runs no `post-merge` stage for this check, so a clone using it hears CI's
+  verdict on a merge commit only from the hook `tessr setup hooks` writes.
 - It passes no file names (`pass_filenames: false`), because `check` reads the index itself.
 - It runs on every commit (`always_run: true`), so a commit that only deletes files is judged too.
 - Its exit code is `check`'s.

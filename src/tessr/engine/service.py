@@ -129,13 +129,13 @@ START_COMMIT = "Draft every act"
 """The message of the commit `tessr draft start` names (ADR-34.2.11.7)."""
 
 
-HOOKS = ("pre-commit", "pre-merge-commit")
+HOOKS = tuple(wire.HOOK_CHECKS)
 """The hooks `tessr setup hooks` writes, in the order it reads, writes and prints them (ADR-26.2.18): git runs the
-second for a merge it completes on its own, which runs no `pre-commit` hook."""
+second before a merge it completes on its own, which runs no `pre-commit` hook, and the third after it."""
 HOOK_MARK = "# Tessera {hook} hook"
 """What recognises a hook this or an earlier build wrote at the path of `{hook}`, after `#!/bin/sh` (ADR-26.2.11): its
-second line beginning so; the rest of that line is a note for a reader, never matched, and names no command. Neither
-hook's marker begins with the other's."""
+second line beginning so; the rest of that line is a note for a reader, never matched, and names no command. No
+hook's marker begins with another's."""
 GLOBAL_DEFAULTS = ("lexicon", "TERM", "Lexicon")
 """The key, the prefix and the title `tessr setup declare <file> --global` gives the global registry when no option
 names them (ADR-32.2.12)."""
@@ -162,10 +162,11 @@ adopted: tessr init` (ADR-26.2.24.7's rule 1), while the default branch holds no
 what landed, installs the hooks if they are missing and names `tessr setup agents`."""
 def hook_script(hook: str, version: str) -> str:
     """The script `tessr setup hooks` writes at `hook` (ADR-26.2.11, ADR-26.2.18): its `#!` line, its marker with the
-    build's `version`, the guard for that hook's name and the current install line (`wire.hook_guard`) and the gate."""
+    build's `version`, the guard for that hook's name and the current install line (`wire.hook_guard`) and its own
+    gate line, `exec tessr system <hook>`."""
     return (f"#!/bin/sh\n{HOOK_MARK.format(hook=hook)} (tessr {version}); edits are replaced.\n"
             f"{wire.hook_guard(hook, wire.INSTALL_LINE)}\n"
-            f"exec {wire.HOOK_RUN}\n")
+            f"{wire.hook_gate_lines(hook)[0]}\n")
 
 
 def _toml_at(table: dict[str, Any], path: tuple[str, ...]) -> Any:
@@ -178,7 +179,7 @@ def _toml_at(table: dict[str, Any], path: tuple[str, ...]) -> Any:
 @dataclass(frozen=True)
 class _Gate:
     """How a hook Tessera did not write runs the gate (ADR-26.2.18, `_gate`): `recognised`, its first command carries
-    the gate's verdict to the hook's exit; else `line`, the 1-based number of its first line that runs the gate
+    the gate's verdict to the hook's exit; else `line`, the 1-based number of its first line that runs a hook's command
     otherwise; `crlf`, a file git cannot run as written."""
 
     recognised: bool = False
@@ -219,17 +220,19 @@ def _gate(script: bytes, hook: str) -> _Gate:
     when it holds no carriage return byte, its first line is a `#!` line naming a shell (`_shell_line`), every line
     after it up to the first command is blank, a comment, one of `HOOK_SET_LINES` or a guard Tessera wrote for
     `hook`'s name, of any install line a build wrote (`wire.hook_guards`), byte for byte, its indentation aside, and
-    that first command's words, a trailing comment aside, are one of `wire.HOOK_GATE_LINES`. Else, a carriage return makes it `crlf`; otherwise
-    the first line, a comment aside, whose words, an `exec` before them aside, begin `tessr system pre-commit` is the
-    line whose verdict is lost; with none, nothing is said of it. Only the file git runs is read, never a hook
-    manager's own configuration."""
+    that first command's words, a trailing comment aside, are one of `hook`'s own gate lines (`wire.hook_gate_lines`).
+    Else, a carriage return makes it `crlf`; otherwise the first line, a comment aside, whose words, an `exec` before
+    them aside, begin `tessr system <hook>`, or for `pre-merge-commit` `tessr system pre-commit`, the gate an earlier
+    build and hook managers ran there, is the line whose verdict is lost; with none, nothing is said of it. Only the
+    file git runs is read, never a hook manager's own configuration."""
     if b"\r" in script:
         return _Gate(crlf=True)
     lines = script.decode("utf-8", "replace").split("\n")
     shell = _shell_line(lines[0])
     guards = wire.hook_guards(hook)
     first = True
-    gate = wire.HOOK_RUN.split()
+    gate_lines = wire.hook_gate_lines(hook)
+    runs = [wire.hook_run(named).split() for named in (hook, *(HOOKS[:1] if hook == HOOKS[1] else ()))]
     for number, line in enumerate(lines[1:], start=2):
         stripped = line.strip()
         if not stripped or stripped.startswith("#"):
@@ -237,11 +240,11 @@ def _gate(script: bytes, hook: str) -> _Gate:
         words = _words(line)
         if " ".join(words) in HOOK_SET_LINES or stripped in guards:
             continue
-        if first and shell and " ".join(words) in wire.HOOK_GATE_LINES:
+        if first and shell and " ".join(words) in gate_lines:
             return _Gate(recognised=True)
         first = False
         run = words[1:] if words[:1] == ["exec"] else words
-        if run[:len(gate)] == gate:
+        if any(run[:len(gate)] == gate for gate in runs):
             return _Gate(line=number)
     return _Gate()
 
@@ -2407,12 +2410,14 @@ class Service:
     def check(self, tree_label: str, changed: bool, index_file: str | None, overlay: dict[str, str] | None = None,
               units: str | None = None, propose: dict[str, Any] | None = None,
               fetched: bool = False, refresh: Refresh | None = None, files: bool = False, first: bool = False,
-              hook: bool = False) -> dict[str, Any]:
+              hook: bool = False, history: bool = True) -> dict[str, Any]:
         """`tessr check [--tree …] [--changed] [--fetched]`: reads the ledgers as last fetched, writes nothing.
         `first`, the request's `"first": true`, which the CLI door's `check` and commit hook send: a tree declaring the
         first configuration while the default branch holds none is judged by its own (ADR-8.2); the editor's
         diagnostics, which send none, keep the refusal (AC-222). `hook`, the commit hook's `"hook": true`: the Desired
-        state read as the hook reads it (`config.hook_reading`); the hook's notice is named by `adopt_staged`.
+        state read as the hook reads it (`config.hook_reading`); the hook's notice is named by `adopt_staged`. Without
+        `history`, the merge hook's `"history": false` (ADR-26.2.18), no verdict that reads the commit that wrote a line
+        is given (`checking.run`).
         With `files`, which the CLI's text asks for, the response adds `files`, the count its verdict names
         (ADR-26.2.13): the distinct paths the findings are located in, `NOWHERE` (a ref, a clone's own state) counted
         by none, a finding that states no path by its location, so it is never dropped from the count, and
@@ -2444,14 +2449,15 @@ class Service:
         `"fetched": "run"`; else the first is. The staged tree's answer carries `sync`, the count of
         `notice[sync]` (ADR-26.2.7), when the default branch states a number above a ledger in the view."""
         if not hook:
-            return self._check(tree_label, changed, index_file, overlay, units, propose, fetched, refresh, files, first)
+            return self._check(tree_label, changed, index_file, overlay, units, propose, fetched, refresh, files, first,
+                               history)
         with hook_reading():
             return self._check(tree_label, changed, index_file, overlay, units, propose, fetched, refresh, files,
-                               first)
+                               first, history)
 
     def _check(self, tree_label: str, changed: bool, index_file: str | None, overlay: dict[str, str] | None,
                units: str | None, propose: dict[str, Any] | None, fetched: bool, refresh: Refresh | None, files: bool,
-               first: bool) -> dict[str, Any]:
+               first: bool, history: bool) -> dict[str, Any]:
         proposed = None
         if propose is not None:
             proposed = _proposed_path(propose)
@@ -2470,7 +2476,7 @@ class Service:
 
         buffers = _buffers(overlay)
         judged = checking.run(git, self.index, tree_label, changed, self._cache, self._ledgers_read, buffers, proposed,
-                              fetched, first=first)
+                              fetched, first=first, history=history)
         lazy = (refresh is not None and not fetched and propose is None and not overlay
                 and (index_file is None or tree_label == STAGED))
         wants = (checking.only_asks_fetch(judged.errors) if tree_label == STAGED else
@@ -2485,7 +2491,7 @@ class Service:
         elif fetch is not None and checking.unwritten(git, judged.snapshot.tree, judged.snapshot.state,
                                                       judged.snapshot.coordinate):
             judged = checking.run(git, self.index, tree_label, changed, self._cache, self._ledgers_read, buffers,
-                                  proposed, True, snapshot=judged.snapshot, first=first, refreshed=True)
+                                  proposed, True, snapshot=judged.snapshot, first=first, refreshed=True, history=history)
             judged.fetched = checking.FETCHED_BY_RUN
         outcome = judged.to_json()
         if judged.snapshot is not None:
@@ -3412,8 +3418,8 @@ class Service:
         return self.brief(term, "worktree", body.get("overlay"), named=body.get("named") is True)
 
     def hooks_install(self, plan: bool = False) -> dict[str, Any]:
-        """`tessr setup hooks` (ADR-26.2.18): the `pre-commit` and the `pre-merge-commit` hook, each `exec tessr
-        system pre-commit` under `git rev-parse --git-path hooks`, byte-determined by the hook and the tool version. Each
+        """`tessr setup hooks` (ADR-26.2.18): the `pre-commit`, `pre-merge-commit` and `post-merge` hooks, each `exec tessr
+        system <hook>` under `git rev-parse --git-path hooks`, byte-determined by the hook and the tool version. Each
         path is judged alone, in `HOOKS`' order: one that is free, or holds a hook Tessera wrote, is written; one that
         holds another hook is never written, and is listed `unchanged` when it carries the gate's verdict (`_gate`),
         else under `foreign`, which the door names with its notice; a hook whose line runs the gate in another form is

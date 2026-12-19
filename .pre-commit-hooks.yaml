@@ -1,8 +1,9 @@
-# Tessera's hook for the pre-commit framework: `tessr system pre-commit`, the program the hooks `tessr setup
-# hooks` writes run: the staged adoption, then the check of the staged tree, and a commit that holds no configuration
-# before the first landing passes. It reads the index itself, so no file names are passed, and it runs on every
-# commit, a commit that only deletes files included, and on every merge git completes on its own, which
-# `pre-commit install --hook-type pre-merge-commit` installs.
+# Tessera's hooks for the pre-commit framework: `tessr system pre-commit` and `tessr system pre-merge-commit`, the
+# programs the hooks `tessr setup hooks` writes run. `tessr-check` judges a commit: the staged adoption, then the check
+# of the staged tree, and a commit that holds no configuration before the first landing passes. `tessr-check-merge`
+# judges a merge git completes on its own, which `pre-commit install --hook-type pre-merge-commit` installs. Each reads
+# the index itself, so no file names are passed, and each runs at every commit or merge of its stage, one that only
+# deletes files included.
 - id: tessr-check
   name: tessr check
   description: Judge the staged tree's registries and citations with tessr check.
@@ -10,4 +11,12 @@
   language: python
   pass_filenames: false
   always_run: true
-  stages: [pre-commit, pre-merge-commit]
+  stages: [pre-commit]
+- id: tessr-check-merge
+  name: tessr check of a merge
+  description: Judge a merge's staged tree with tessr check, as the merge hook does.
+  entry: tessr system pre-merge-commit
+  language: python
+  pass_filenames: false
+  always_run: true
+  stages: [pre-merge-commit]
