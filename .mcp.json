@@ -4,7 +4,7 @@
       "command": "uvx",
       "args": [
         "--from",
-        "tessr==0.1.0.dev3",
+        "tessr==0.1.0.dev4",
         "tessr",
         "system",
         "mcp",
