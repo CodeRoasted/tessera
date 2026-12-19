@@ -256,21 +256,18 @@ it keeps its export's verdict.
   `cites` carries `bindings` and `also`; `resolve`, `list` and `find` carry `also`. `hint` answers about no single
   part, and its item resolved through the home scope carries the other parts' scoped arguments as its own `also`:
   - `across.citers`: the foreign citations of other parts bound to the node `verified` or `verified-identical`, each
-    with its verdict and, for the latter, both commits;
+    with its verdict, for the latter both commits, and `title`, the citing Entry's title as its part's file gives
+    it, as a citer of `cited_by` carries its own;
   - `across.bindings`: for each foreign Citation of the node, its verdict at the merge, with both commits where the
-    table names them;
+    table names them, and `title`, the title of its `target`, `null` where `target` is `null` or the node has none;
   - `across.also`: the other parts that declare a bare argument resolved through the home scope.
 
-  *Amended* on 2026-12-19: **an item of `across.citers` or `across.bindings` carries a
-  `title`.** In `across.citers` it is the citing Entry's title, as its part's file gives it, just as a citer of
-  `cited_by` carries its own. In `across.bindings` it is the title of the item's `target`, and `null` where
-  `target` is `null` or the node has no title. The title counts toward the stamp's share (ADR-12.2), so `across` is
-  cut by bytes sooner, and its Truncation record says so. **Why:** in AC-576's two-repository run of 2026-12-19,
-  in two sessions the Entry whose title restates the question stood in `across.citers` as a bare Address beside
-  the one the model was reading, and neither model briefed it. A citer of `cited_by` carries its title, so a bare
-  Address there was the one place a reader had no reason to open the item. **What breaks if this is wrong:** at the
-  default share of 2 000 bytes, `across` holds fewer items in one answer, and an agent reads the rest with
-  `list` and `offset`.
+  **Why an item of `across` carries a title.** A bare Address in a list gives a reader no reason to open it. In a
+  two-repository run of AC-576, in two sessions the Entry whose title restates the question stood in `across.citers`
+  as a bare Address beside the one the model was reading, and neither model briefed it. The title counts toward the
+  stamp's share (ADR-12.2), so `across` is cut by bytes sooner, and its Truncation record says so. **What breaks if
+  this is wrong:** at the default share of 2 000 bytes, `across` holds fewer items in one answer, and an agent reads
+  the rest with `list` and `offset`.
 
   So every count, cap, offset, score and Truncation record outside `across` is computed over P alone: `find` takes a
   scoped Registry and ranks over that part's corpus, a brief's coverage counts that part, and leaving another part

@@ -1123,137 +1123,102 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
   - **`--changed`** keeps it by the path it carries: a merge changes that path, so the commit hook refuses a file
     added with its markers, which it passes today (verified: a merge commit holding `<<<<<<<` in `docs/tasks.md`
     passed the hook).
-- **A merge git completes on its own is judged as a commit is.** Git runs no `pre-commit` hook for a merge that
-  completes without a conflict; it runs `pre-merge-commit`. Without a hook there, a row union keeps twice lands in
-  the merge commit unjudged, and a later commit's hook, judging with `--changed`, sees it only when that commit
-  changes the file. So `tessr setup hooks` writes two hooks, under `git rev-parse --git-path hooks`, so that
-  `core.hooksPath` is honoured, each with mode 0755, each running the one gate:
+- **A merge git completes on its own is judged in two hooks.** Git runs no `pre-commit` hook for a merge that
+  completes without a conflict: it runs `pre-merge-commit` before the merge commit, and `post-merge` after it.
+  Without a hook there, a row union that keeps a number twice lands in the merge commit unjudged, and a later
+  commit's hook, judging with `--changed`, sees it only when that commit changes the file. So `tessr setup hooks`
+  writes three hooks, under `git rev-parse --git-path hooks`, so that `core.hooksPath` is honoured, each with mode
+  0755, and each runs its own command:
 
   ```sh
   #!/bin/sh
   # Tessera pre-merge-commit hook (tessr 0.1.0); edits are replaced.
-  exec tessr system pre-commit
+  exec tessr system pre-merge-commit
   ```
 
-  beside the `pre-commit` hook, unchanged:
-
-  ```sh
-  #!/bin/sh
-  # Tessera pre-commit hook (tessr 0.1.0); edits are replaced.
-  exec tessr system pre-commit
-  ```
-
-  - **The gate is the same.** `tessr system pre-commit` judges the index git will record, which during the merge
-    holds its result, with `--changed` against `HEAD`, the merge's first parent, so every path the merge changes is
-    judged; under `policy.adopt_on_commit` it adopts as for a commit. One gate, so a merge passes or fails exactly as
-    a commit holding its result would.
-  - **What the user sees.** A merge that holds a finding stops: `check`'s output, then git's own line `Not
-    committing merge; use 'git commit' to complete the merge.`, exit 1, `MERGE_HEAD` kept and the result staged. The
-    user repairs it, and `git commit` runs the `pre-commit` hook on the repair. A clean merge prints git's lines
-    alone and completes, exit 0. `git pull` merges so too. Verified with a hook of exactly these bytes: a union
-    merge keeping `RISK-1` twice stopped, by `git merge` and by `git pull`, exit 1, `MERGE_HEAD` present; one row
-    deleted, `git commit` completed it; a union merge of two minted rows completed, exit 0.
-  - **What it does not judge.** A fast-forward makes no merge commit; `git rebase` and a cherry-pick run neither
-    hook; `git merge --no-verify` skips it, as `git commit --no-verify` skips the other. CI judges each of these on
-    the pull request (UG-11.1).
-  - *Amended* (decided on 2026-12-18; not built): **a clean merge's verdicts that read history are given after it.**
-    - **Why the hook cannot give them.** Git runs `pre-merge-commit` before it writes `MERGE_HEAD`, so the hook
-      knows `HEAD` and the merged tree, never the commits merged. A verdict that reads the commit that wrote a line,
-      the identity check and the landing step (ADR-6.2), cannot be given there. Read as a squash, the merged lines
-      uncommitted, it passes a merge that `tessr check --tree HEAD` and CI then refuse. Verified: a branch adds a
-      line citing a section that `main` retitles afterwards, and `git merge --no-ff` of that branch on `main`
-      passes the hook, while the merge commit is refused `E-CITE-IDENTITY` at that line. A hook that passes what CI
-      refuses is worse than no hook, because the user trusts its silence.
-    - **So `pre-merge-commit` gives only the verdicts its tree decides**: a conflict marker, a row union keeping a
-      number twice, an Address never allocated, every finding that reads no line's commit. It refuses no merge on a
-      verdict that reads history and passes none on it either: it does not give one.
-    - **A third hook, `post-merge`, gives the rest.** `tessr setup hooks` writes it beside the other two, marked
-      `# Tessera post-merge hook`, running `exec tessr system post-merge`. When `HEAD` is a merge commit whose first
-      parent is `ORIG_HEAD`, it judges `HEAD` as `tessr check --tree HEAD` does, every parent read, which is what CI
-      judges. A fast-forward makes no merge commit and is not judged.
-    - **What the user sees.** The merge is made, since git lets no `post-merge` hook undo it. Then, on a finding,
-      the hook prints `check`'s findings, the line `tessr: CI will refuse this merge commit; undo or repair it before
-      you push`, and `next: undo the merge: git reset --merge ORIG_HEAD; or repair the finding and commit the
-      repair`. Git ignores its exit status. A merge holding no finding prints nothing more. The hook warns and
-      enforces nothing: no Tessera hook judges a push, and CI is the gate that refuses the merge commit if it is
-      pushed as it is. What the hook guarantees is that the user hears CI's verdict on their own machine before
-      pushing, never first from CI.
-    - **Not chosen: a `pre-push` hook that judges the pushed commits again.** It would block a push that CI already
-      refuses, so it adds no protection. It would also add a fourth hook to install, and a check on every push of
-      every branch for a case that one warning already covers.
-    - **Not chosen.**
-      - **Reading the merged commits from `GIT_REFLOG_ACTION` or the parent process's arguments.** The first is a
-        reflog message, not an interface. Both would need a second parser of git's options and revisions, and a
-        `git pull` names `FETCH_HEAD`.
-      - **Reading `.git/MERGE_MSG`.** Git writes it after this hook.
-      - **Failing `pre-merge-commit` so that git writes `MERGE_HEAD` and leaves the merge to `git commit`.** That
-        gives the exact verdict before the commit, but it would stop every merge that brings a citing line, a
-        daily `git pull` among them, since the hook cannot tell which ones the history verdict changes.
-    - *Amended* (decided on 2026-12-19; not built): **each hook runs its own command, and `setup hooks` writes
-      three.**
-      - **Three commands, one per hook.** `tessr system pre-commit` gives every verdict, as today. `tessr system
-        pre-merge-commit` gives the verdicts the merged tree decides, as above. `tessr system post-merge` gives the
-        merge commit's, as above. Git tells a hook nothing about which hook it is. `AUTO_MERGE`, `ORIG_HEAD` equal to
-        `HEAD` and `GIT_REFLOG_ACTION` are what git leaves behind, not an interface, and this section already
-        refuses to read them. So the hook says which one it is by the command it runs. **What breaks otherwise:** one
-        command for two hooks would have to guess, and a wrong guess either drops the history verdicts from every
-        commit or puts the squash reading back into every merge.
-      - **The hooks `setup hooks` writes**, each four lines: `#!/bin/sh`, its marker, the guard written for its own
-        name, then its gate line. The gate lines are `exec tessr system pre-commit`, `exec tessr system
-        pre-merge-commit` and `exec tessr system post-merge`. The post-merge hook's marker is `# Tessera post-merge
-        hook`; no marker begins with another. A gate line is recognised, in a hook Tessera did not write, by the
-        rule above for its own hook's command, in its two forms, `exec <command>` or `<command> || exit $?`.
-      - **What `setup hooks` prints** is three lines, in the order `pre-commit`, `pre-merge-commit`, `post-merge`,
-        each `wrote <path>` or `unchanged <path>`, and `--json` lists three items in that order. A clone set up by an
-        earlier build holds a `pre-merge-commit` hook running `tessr system pre-commit`. It is Tessera's by its
-        marker, so it is rewritten and prints `wrote`, and so is the absent `post-merge` hook. `setup clear` and the
-        uninstall recipe remove a hook of any of the three markers, in each form a build wrote.
-      - **The guard of the post-merge hook says what is true after the merge.** It runs once the merge commit
-        exists, so it cannot refuse. Its line is `tessr: error[E-HOOK-TESSR]: post-merge: this hook runs tessr,
-        which is not on the PATH git gave it, so the merge it made is not checked; expected tessr on PATH, or no
-        Tessera hook in this clone, found the hook and no tessr.`, then `  next: uv tool install tessr`. The other
-        two guards keep `is not checked and is refused`, which is true of them.
-      - **A hook another tool wrote** (husky, lefthook, a hand-written one) is judged by the same rule, its own
-        hook's command in place of `tessr system pre-commit`, and its notices name that hook and that command:
-        - the gate line not first: `tessr: notice[hook]: <path>:<line>: this line runs tessr system <hook>, but only
-          the hook's first command, in one of two exact forms, is known to run with its verdict`, with `  next: make
-          it the first command of that hook, after its #! line: "tessr system <hook> || exit $?"`;
-        - no gate line: `tessr: notice[hook]: <path>: a <hook> hook Tessera did not write, and tessr cannot see
-          whether it runs tessr system <hook>: <what> checked here only if it does`, `<what>` being `commits are`,
-          `merges are` or `merge commits are`, with `  next: make this line the first command of that hook, or add
-          it to the configuration of the tool that runs it: "tessr system <hook> || exit $?"`;
-        - CR LF: as today, the hook's path named.
-        A `pre-merge-commit` hook whose first command is `tessr system pre-commit` in either form, the form an
-        earlier build or a hook manager's list wrote, gets the first notice, its line naming `tessr system
-        pre-commit`, and its `next:` the merge's command. That gate gives history verdicts as a squash, which this
-        section has ruled out.
-      - **The pre-commit framework** gets a second hook id, `tessr-check-merge`, whose entry is `tessr system
-        pre-merge-commit` and whose stage is `pre-merge-commit`. `tessr-check` keeps the `pre-commit` stage alone.
-        `pre-commit install --hook-type pre-commit --hook-type pre-merge-commit` installs both, as today. The
-        framework runs no `post-merge` stage for this check, and a clone using it gets the post-merge warning only
-        from `tessr setup hooks`.
+  beside `# Tessera pre-commit hook`, whose gate line is `exec tessr system pre-commit`, and `# Tessera post-merge
+  hook`, whose gate line is `exec tessr system post-merge`; each holds its guard line before the gate line (below).
+  - **Each hook names itself by its command.** Git tells a hook nothing about which hook it is. `AUTO_MERGE`,
+    `ORIG_HEAD` equal to `HEAD` and `GIT_REFLOG_ACTION` are what git leaves behind, not an interface, and this
+    section does not read them. **What breaks otherwise:** one command for two hooks would have to guess, and a wrong
+    guess either drops the history verdicts from every commit or reads every merge as a squash.
+  - **`pre-merge-commit` gives the verdicts its tree decides.** `tessr system pre-merge-commit` judges the index git
+    will record, which during the merge holds its result, with `--changed` against `HEAD`, the merge's first parent,
+    so every path the merge changes is judged; under `policy.adopt_on_commit` it adopts as for a commit. It gives a
+    conflict marker, a row union keeping a number twice, an Address never allocated, and every finding that reads no
+    line's commit. It runs neither the judge of a cited section's identity nor the landing step (ADR-6.2), since every
+    verdict of either reads the commit that wrote a line. That holds for a Citation that names no node of the merged
+    tree too: it is refused in every history, but its code and its fix (`E-CITE-SECTION`, `E-CITE-STALE`,
+    `E-CITE-IDENTITY`, `E-CITE-DROPPED`) depend on when its line was written, and a code the hook guessed would hand
+    the user a `next:` that CI's own verdict contradicts. So the hook refuses no merge on a verdict that reads
+    history and passes none on it either: it does not give one.
+  - **Why the hook cannot read history.** Git runs `pre-merge-commit` before it writes `MERGE_HEAD`, so the hook
+    knows `HEAD` and the merged tree, never the commits merged. Read as a squash, the merged lines uncommitted, it
+    passes a merge that `tessr check --tree HEAD` and CI then refuse. Verified: a branch adds a line citing a
+    section that `main` retitles afterwards, and `git merge --no-ff` of that branch on `main` passes such a hook,
+    while the merge commit is refused `E-CITE-IDENTITY` at that line. A hook that passes what CI refuses is worse
+    than no hook, because the user trusts its silence.
+  - **`post-merge` gives the rest.** When `HEAD` is a merge commit whose first parent is `ORIG_HEAD`, `tessr system
+    post-merge` judges `HEAD` as `tessr check --tree HEAD` does, every parent read, which is what CI judges. A
+    fast-forward makes no merge commit and is not judged.
+  - **What the user sees.** A merge whose tree holds a finding stops at `pre-merge-commit`: `check`'s output, then
+    git's own line `Not committing merge; use 'git commit' to complete the merge.`, exit 1, `MERGE_HEAD` kept and the
+    result staged. The user repairs it, and `git commit` runs the `pre-commit` hook on the repair. Verified with a
+    hook of this form: a union merge keeping `RISK-1` twice stopped, by `git merge` and by `git pull`, exit 1,
+    `MERGE_HEAD` present; one row deleted, `git commit` completed it; a union merge of two minted rows completed,
+    exit 0. A merge that passes is made, since git lets no `post-merge` hook undo it. Then, on a finding, the
+    `post-merge` hook prints `check`'s findings, the line `tessr: CI will refuse this merge commit; undo or repair
+    it before you push`, and `next: undo the merge: git reset --merge ORIG_HEAD; or repair the finding and commit the
+    repair`. Git ignores its exit status. A merge holding no finding prints nothing more. The hook warns and enforces
+    nothing: no Tessera hook judges a push, and CI is the gate that refuses the merge commit if it is pushed as it
+    is. What the hook guarantees is that the user hears CI's verdict on their own machine before pushing, never
+    first from CI.
+  - **What no hook judges.** `git rebase` and a cherry-pick run none of these hooks; `git merge --no-verify` skips
+    `pre-merge-commit`, as `git commit --no-verify` skips `pre-commit`, and still runs `post-merge`. CI judges each
+    of these on the pull request (UG-11.1).
+  - **What `setup hooks` prints** is three lines, in the order `pre-commit`, `pre-merge-commit`, `post-merge`, each
+    `wrote <path>` or `unchanged <path>`, and `--json` lists three items in that order. A `pre-merge-commit` hook
+    carrying Tessera's marker and running `tessr system pre-commit` is Tessera's by its marker, so it is rewritten
+    and prints `wrote`, and so is an absent `post-merge` hook. `setup clear` and the uninstall recipe remove a hook of
+    any of the three markers, in each form a build wrote.
+  - **Not chosen.**
+    - **A `pre-push` hook that judges the pushed commits again.** It would block a push that CI already refuses, so
+      it adds no protection, and it would add a fourth hook and a check on every push of every branch for a case
+      that one warning already covers.
+    - **Reading the merged commits from `GIT_REFLOG_ACTION` or the parent process's arguments.** The first is a
+      reflog message, not an interface. Both would need a second parser of git's options and revisions, and a `git
+      pull` names `FETCH_HEAD`.
+    - **Reading `.git/MERGE_MSG`.** Git writes it after this hook.
+    - **Failing `pre-merge-commit` so that git writes `MERGE_HEAD` and leaves the merge to `git commit`.** That gives
+      the exact verdict before the commit, but it would stop every merge that brings a citing line, a daily `git
+      pull` among them, since the hook cannot tell which ones the history verdict changes.
+    - **Refusing, in `pre-merge-commit`, a Citation that names no node of the merged tree.** Every history refuses
+      it, so the merge would stop on a true finding; but the hook would name it with a code of its own reading, and
+      the code decides the fix. The `post-merge` hook names it with CI's code at once, and `git reset --merge
+      ORIG_HEAD` undoes the merge.
   - **Each hook is recognised by its own marker**, by section 2.11's rule: its first line `#!/bin/sh`, its second
-    beginning `# Tessera pre-merge-commit hook` or `# Tessera pre-commit hook`; the rest of the line is a note, never
-    matched. Neither marker begins with the other, so neither hook is taken for the other.
-  - **What `setup hooks` writes.** It reads both paths before it writes either. It writes each hook whose bytes differ
-    from this build's, a path that holds a hook Tessera did not write aside (below), and prints one line per hook,
-    in the order `pre-commit`, `pre-merge-commit`, `wrote <path>` or `unchanged <path>`:
+    beginning `# Tessera pre-commit hook`, `# Tessera pre-merge-commit hook` or `# Tessera post-merge hook`; the rest
+    of the line is a note, never matched. No marker begins with another, so no hook is taken for another.
+  - **What `setup hooks` writes.** It reads the three paths before it writes any. It writes each hook whose bytes
+    differ from this build's, a path that holds a hook Tessera did not write aside (below), and prints one line per
+    hook, in the order `pre-commit`, `pre-merge-commit`, `post-merge`, `wrote <path>` or `unchanged <path>`:
 
     ```
     $ tessr setup hooks
     wrote .git/hooks/pre-commit
     wrote .git/hooks/pre-merge-commit
+    wrote .git/hooks/post-merge
     $ tessr setup hooks
     unchanged .git/hooks/pre-commit
     unchanged .git/hooks/pre-merge-commit
+    unchanged .git/hooks/post-merge
     ```
 
-    A clone set up by an earlier build holds the `pre-commit` hook alone: `tessr init`'s hooks step, or `tessr
-    setup hooks`, then prints `unchanged .git/hooks/pre-commit` and `wrote .git/hooks/pre-merge-commit`. `--json`
-    answers `"hooks"`, one `{"path", "changed"}` per hook in that order; `path` and `changed` at the top level
-    leave.
+    In a clone holding the `pre-commit` hook alone, `tessr init`'s hooks step, or `tessr setup hooks`, prints
+    `unchanged .git/hooks/pre-commit`, then `wrote` for the other two. `--json` answers `"hooks"`, one `{"path",
+    "changed"}` per hook in that order, and no `path` or `changed` at the top level.
   - **A hook Tessera did not write is kept, and never refused** (built on 2026-11-24; AC-421). Each path is
-    judged alone, in the order `pre-commit`, `pre-merge-commit`. A path that is free, or holds Tessera's hook, is
+    judged alone, in the order `pre-commit`, `pre-merge-commit`, `post-merge`. A path that is free, or holds Tessera's hook, is
     written as above. A path that holds another hook is never written.
 
     *Amended* (built on 2026-11-24; AC-421): **the gate line must be the hook's first command.** A reader of
@@ -1268,8 +1233,9 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
       errexit`, `set -o nounset`, a comment after them allowed: each only makes the shell stricter, and none can
       skip the gate line or change its verdict; the list is closed, so `set -o pipefail`, which `sh` refuses, and
       `set +e` are not in it;
-    - the gate line's words, its indentation aside, are exactly `exec tessr system pre-commit` or exactly `tessr
-      system pre-commit || exit $?`, then nothing, or a comment, a word beginning with `#` and the rest of the line.
+    - the gate line's words, its indentation aside, are exactly `exec tessr system <hook>` or exactly `tessr system
+      <hook> || exit $?`, `<hook>` the hook's own name, then nothing, or a comment, a word beginning with `#` and
+      the rest of the line.
 
     The first command of a script the named shell runs is reached, and either form carries its verdict to the
     hook's exit, whatever follows: `exec` replaces the shell, and `|| exit $?` leaves with the gate's code when it
@@ -1280,22 +1246,26 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
     - a carriage return byte: `tessr: notice[hook]: <path>: its lines end in CR LF, which the shell cannot run as
       written`, `  next: convert that hook's line endings to LF, then: tessr setup hooks`; its path is also listed
       in `"crlf"`;
-    - a line whose words, an `exec` before them aside, begin `tessr system pre-commit`, a comment line aside, that
-      is not the first command in one of the two forms: `tessr: notice[hook]: <path>:<line>: this line runs the
-      gate, but only the hook's first command, in one of two exact forms, is known to run with its verdict`,
-      `  next: make it the first command of that hook, after its #! line: "tessr system pre-commit || exit $?"`;
-      `"lost"` lists it as `{"path", "line"}`, `line` the 1-based number of the line the notice names;
+    - a line whose words, an `exec` before them aside, begin `tessr system <hook>`, a comment line aside, that is
+      not the first command in one of the two forms: `tessr: notice[hook]: <path>:<line>: this line runs tessr
+      system <hook>, but only the hook's first command, in one of two exact forms, is known to run with its
+      verdict`, `  next: make it the first command of that hook, after its #! line: "tessr system <hook> || exit
+      $?"`; `"lost"` lists it as `{"path", "line"}`, `line` the 1-based number of the line the notice names. A
+      `pre-merge-commit` hook whose first command is `tessr system pre-commit`, in either form, gets this notice, its
+      line naming `tessr system pre-commit` and its `next:` the merge's command: that gate would read the merge as a
+      squash, which this section rules out;
     - otherwise, an interpreter other than `sh`, `bash` or `zsh` or no `#!` line included: `tessr: notice[hook]:
-      <path>: a <hook> hook Tessera did not write, and tessr cannot see whether it runs the gate: commits are
-      checked here only if it does`, `  next: make this line the first command of that hook, or add it to the
-      configuration of the tool that runs it: "tessr system pre-commit || exit $?"`. The line to write stands
-      between double quotes in both `next:` lines, as a value does (section 2.24.7).
+      <path>: a <hook> hook Tessera did not write, and tessr cannot see whether it runs tessr system <hook>: <what>
+      checked here only if it does`, `<what>` being `commits are`, `merges are` or `merge commits are`, with `  next:
+      make this line the first command of that hook, or add it to the configuration of the tool that runs it:
+      "tessr system <hook> || exit $?"`. The line to write stands between double quotes in both `next:` lines, as a
+      value does (section 2.24.7).
 
     No notice names a line that ends the script. **A hook a tool generates** (the pre-commit
     framework's, husky's from version 9, lefthook's) is rewritten by that tool, so a line put in it does not last:
-    its gate goes in the tool's configuration. For the pre-commit framework, the hook id `tessr-check` in
-    `.pre-commit-config.yaml`, then `pre-commit install --hook-type pre-commit --hook-type pre-merge-commit`
-    (UG-7.5). Tessera reads no tool's configuration, so such a hook keeps the "cannot see" notice. **What breaks if
+    its gate goes in the tool's configuration. For the pre-commit framework, the hook ids `tessr-check` and
+    `tessr-check-merge` in `.pre-commit-config.yaml`, then `pre-commit install --hook-type pre-commit --hook-type
+    pre-merge-commit` (UG-7.5). Tessera reads no tool's configuration, so such a hook keeps the "cannot see" notice. **What breaks if
     this is wrong:** recognised anywhere in the file, a gate line inside a function, after a continuation, inside a
     heredoc, or after a conditional `exit 0` was reported `unchanged`, with no notice, and never ran: every commit
     through that hook went unjudged while the clone was told it was checked. **Accepted:** a hand-written hook that
@@ -1309,18 +1279,20 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
     hook manager runs the gate from its own configuration could never complete `tessr init`, whose every `next:`
     before the landing ends with it (section 2.3), and adding the line the refusal names changed nothing: a loop. A
     parser per manager is a reader of formats Tessera does not own, each one stale at that manager's next release.
-  - **The pre-commit framework runs the gate** (built on 2026-11-24; AC-421). The `tessr-check` entry of
-    `.pre-commit-hooks.yaml` is `tessr system pre-commit`, its stages unchanged, so a commit through the framework is
-    judged by the program the hooks `setup hooks` writes run: the commit hook's adoption, and its rule for a commit
-    that holds no configuration before the first landing (ADR-8.2). Section 2.10's row follows. **What breaks if
+  - **The pre-commit framework runs the gate** (AC-421). The `tessr-check` entry of `.pre-commit-hooks.yaml` is
+    `tessr system pre-commit`, at the `pre-commit` stage alone, and the `tessr-check-merge` entry is `tessr system
+    pre-merge-commit`, at the `pre-merge-commit` stage, so a commit or a merge through the framework is judged by the
+    program the hook `setup hooks` writes for it runs. The framework runs no `post-merge` stage for this check, and a
+    clone using it gets the post-merge warning only from `tessr setup hooks`. A commit through the framework keeps the
+    commit hook's adoption, and its rule for a commit that holds no configuration before the first landing
+    (ADR-8.2). Section 2.10's row follows. **What breaks if
     this is wrong:** `tessr check --tree staged --changed` keeps refusing a tree with no configuration, so, in a
     repository whose hooks the framework runs, every unrelated commit before the first landing is refused.
   - **The rest follows.** The `hooks` action's help line becomes `install the hooks: tessr check on what you commit
     or merge` (74 characters under `help --all`). `notice[hook]` keeps its test, the `pre-commit` hook alone: any
-    file there silences it, a hook manager's included. A hook manager runs `tessr system pre-commit` from its
-    `pre-merge-commit` list too. The pre-commit framework's `tessr-check` manifest names both stages, so that
-    `pre-commit install --hook-type pre-merge-commit` installs the second. The uninstall recipe deletes a hook whose
-    second line begins with either marker.
+    file there silences it, a hook manager's included. A hook manager runs `tessr system pre-merge-commit` from its
+    `pre-merge-commit` list. `pre-commit install --hook-type pre-merge-commit` installs `tessr-check-merge`. The
+    uninstall recipe deletes a hook whose second line begins with any of the three markers.
   - **A hook that finds no `tessr` refuses with a `next:`** (built on 2026-11-28; AC-463). Without it, in a clone
     whose PATH holds no `tessr`, a teammate who never installed it or a git client started with another PATH, the
     shell prints `exec: tessr: not found` and exits 127, and the commit stops with no word of why or of what to do.
@@ -1333,8 +1305,12 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
     exec tessr system pre-commit
     ```
 
-    The `pre-merge-commit` hook is the same, its own marker on the second line, and in its guard
-    `pre-merge-commit:` as the location and `the merge` in place of `the commit`.
+    The `pre-merge-commit` hook is the same, its own marker on the second line, its own gate line, and in its guard
+    `pre-merge-commit:` as the location and `the merge` in place of `the commit`. The `post-merge` hook runs once the
+    merge commit exists, so it cannot refuse, and its guard says what is true then: `tessr: error[E-HOOK-TESSR]:
+    post-merge: this hook runs tessr, which is not on the PATH git gave it, so the merge it made is not checked;
+    expected tessr on PATH, or no Tessera hook in this clone, found the hook and no tessr.`, then `  next: uv tool
+    install tessr`.
     - **What a commit then prints**, on standard error, the commit refused, exit 1, as a refusal of the gate is:
 
       ```
@@ -4326,7 +4302,7 @@ which change only where their output is quoted.
 - AC-317 — check refuses an unresolved git conflict in a markdown file of the Citation scope, in every tree
 - AC-318 — tessr setup declare declares a registry over a folder of existing documents, and its next line commits, lands and adopts them
 - AC-319 — check, brief, resolve and status of one registry print their stamp as one line, and the full block under --verbose
-- AC-320 — tessr setup hooks installs a pre-merge-commit hook beside the pre-commit hook, and a merge git completes on its own is refused when it holds a finding
+- AC-320 — tessr setup hooks installs the pre-commit, pre-merge-commit and post-merge hooks, and a merge git completes on its own is refused when its tree holds a finding
 - AC-341 — A Citation of a Registry that holds no Entry names the Registry's place, never a correction of the id
 - AC-342 — registry move --plan prints the configuration diff it would stage, and nothing to move only when nothing would change
 - AC-344 — setup detect refuses a write that would make the working tree's configuration a change the gate refuses

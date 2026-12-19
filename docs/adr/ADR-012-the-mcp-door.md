@@ -33,17 +33,15 @@ must never change shared state, and must be closable at once without stopping th
   names it among the tools whose addresses may be cited: "that hint, find, list or brief returned".
   *Amended* on 2026-12-13 (RUL-212; decided, built on 2026-12-14): a tenth tool, `import`, listed after `find`. It
   maps to `POST /v1/kb/import` with `{"path"}` and is refused `E-KB-IN-CLONE` in a clone. Outside a clone the door
-  serves a knowledge folder with the same ten tools (ADR-30.2.6, ADR-30.2.7), and `hint` and `find` are built in the
-  same stage.
-  *Amended* on 2026-12-19: each source lists the nine tools it serves, `check` left out over a
-  knowledge folder and `import` in a clone (ADR-30.2.6).
+  serves a knowledge folder, and `hint` and `find` are built in the same stage. Each source lists the nine tools it
+  serves, `check` left out over a knowledge folder and `import` in a clone (ADR-30.2.6, ADR-30.2.7).
 - **The pointer-first habit** (RUL-157; built on 2026-12-14), carried where each client reads it, since none reads
   every carrier (AC-322):
   - **`hint`'s description**, which every MCP client shows its agent, fixed text: "Call this first, with the user's
     message as text. It returns the declared addresses and names the message mentions, each with its title and why
     it matched: pointers, never a document's text. Then call brief on the addresses you need, and read them before
-    relying on them. Never guess an id: cite only an address that hint, find, list or brief returned, or that
-    resolve accepted."
+    relying on them. Never guess an id: cite or offer only an address that hint, find, list or brief returned, or
+    that resolve accepted."
   - **the plugin's skill**, `tessera-lookup`, which `tessr setup agents` writes and which loads in claude.ai chat,
     Cowork and Claude Code alike, where the plugin's hook, language server and stdio server do not all run: with the
     `tessera` tools present, call `hint` with the user's message first, then `brief` the addresses it returns; in a
@@ -51,16 +49,13 @@ must never change shared state, and must be closable at once without stopping th
   - **the server's `instructions`**, at `initialize` and at `server/discover`, a bonus where a client reads them,
     beginning: "Call hint with the user's message first: it returns the declared addresses and names the message
     mentions, with titles, never content. Then call brief on the addresses you need, and read them before relying on
-    them. Never guess an id: cite only an address that hint, find, list or brief returned, or that resolve
-    accepted." The
-    sentences after it are the door's today, `hint` added to the list of what each tool answers.
-  - *Amended* on 2026-12-19: in `hint`'s description and in the instructions, the closing
-    sentence reads "Never guess an id: cite or offer only an address that hint, find, list or brief returned, or that
-    resolve accepted." In AC-576's two-repository run of 2026-12-19, two answers about an Address never allocated
-    offered the reader a number that no tool had returned. The old sentence speaks of citing, and a number offered
-    as a suggestion is not a citation. The skill's "never invent an id" already covers both.
+    them. Never guess an id: cite or offer only an address that hint, find, list or brief returned, or that resolve
+    accepted." The sentences after it are the door's today, `hint` added to the list of what each tool answers.
     *Amended* (decided on 2026-12-02, built; RUL-189): they end with the sentences on drafting that ADR-34.2.11.8
     fixes, for an agent that also holds a shell.
+  - **Why "cite or offer".** A number offered as a suggestion is not a citation, and a sentence about citing alone
+    does not reach it. In a two-repository run of AC-576, two answers about an Address never allocated offered the
+    reader a number that no tool had returned. The skill's "never invent an id" covers both.
 - **A brief is where to read, not what to answer** (decided and built on 2026-12-11). The door's instructions, the
   `brief` tool's description and its `short` property, and the plugin's skill said to ask for the short brief first
   "then only what it does not answer". An agent read a declared name's row as answering, and answered from it without
@@ -148,11 +143,13 @@ must never change shared state, and must be closable at once without stopping th
       import (ADR-30.2.6). Measured as served, each source cuts at another unit: 77 differences of AC-576's step 4
       on Tessera's two repositories, every one the cut of a long `node.text`. So `max_bytes` bounds the content in
       its measured form, which every source computes alike:
-      - **Each Address of a part is counted as its part's own Scope writes it**, `<scope>::<Address>`, the Scope its
-        repository declares and its file's `stamp.scope` holds, `resolved.argument` included when it is an Address
-        (amended on 2026-12-18), whether the source writes it bare or scoped, and
+      - **Each Address of a part, and each `find` hit's `registry`, is counted as its part's own Scope writes it**,
+        `<scope>::<Address>` and `<scope>::<key>`, the Scope its repository declares and its file's `stamp.scope`
+        holds, `resolved.argument` included when it is an Address, whether the source writes it bare or scoped, and
         whatever name a trust file gives the part in a merge. A repository that declares no Scope counts its
-        Addresses bare, and only ever serves them alone, unscoped (ADR-38.2.2).
+        Addresses and keys bare, and only ever serves them alone, unscoped (ADR-38.2.2). A hit's `registry` is no
+        Address, but a merged answer scopes it as it scopes the hit's `address` (ADR-36.2.1), so it is measured the
+        same way: counted bare, a merged answer would carry bytes the fit never saw.
       - **The cited node's `path`, `line`, `title`, `state` and `registry` in a foreign Citation's item are counted
         `null`**, which is what an import holds. After the cut, a clone fills them, item by item in fill order,
         while its answer, the record below included, stays at most 50 000 bytes. The first item that does not fit
