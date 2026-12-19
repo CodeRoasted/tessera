@@ -50,10 +50,10 @@ Not built: `find` over an imported Knowledge base (section 2.10), `--follow`, an
 - **It exposes nothing that is not declared.** A filter names a number, a title, a section, a field or a value that
   the Registry's configuration declares. A field or a value it does not declare is refused before any text is read,
   and the refusal names what is declared (section 2.8).
-- **One Registry a query.** There is no second Registry and no OR between two predicates: an agent runs the command
-  again. Filters of different options intersect, and a repeated `--section` or `--kind` unites.
-  *Amended* on 2026-12-19 (decided, not built): **words with no Registry search every Registry.**
-  - **The query.** A query that names no Registry and writes words or a pattern reads every declared Registry and
+- **One Registry a query that filters; words alone may read every Registry.** A query that filters by stages 1 to 3
+  names one Registry. There is no second Registry and no OR between two predicates: an agent runs the command again.
+  Filters of different options intersect, and a repeated `--section` or `--kind` unites.
+  - **Words with no Registry.** A query that names no Registry and writes words or a pattern reads every declared Registry and
     ranks its passages as one list. On the MCP door it is `find` with `words` or `regex` and no `registry`. On the
     command line it is `tessr find --every-registry <word>…`, where every operand is a word, since a word may also
     be a Registry's key.
@@ -69,14 +69,22 @@ Not built: `find` over an imported Knowledge base (section 2.10), `--follow`, an
     of one part therefore keep among themselves the order that a query of that part alone gives them, and the answer,
     which is about no single part, carries the merged file's content identity as its coordinate.
   - **The answer is section 2.6's**, with `registry` `null` and the first row of `stages` counting every Registry,
-    its filter `every registry`. Each hit of every `find` answer carries `registry`, its Registry's key, scoped over
-    a merged file. A narrower query takes the key, which the prefix does not always spell: the key `kb-guide` has
-    the prefix `KBG`.
+    its filter `every registry`.
+  - **Each hit names its Registry.** Each hit of every `find` answer carries `registry`, its Registry's key. A
+    narrower query takes the key, which the prefix does not always spell: the key `kb-guide` has the prefix `KBG`.
+    Over a merged file of several parts, `registry` is scoped, `<scope>::<key>`, in every answer, the hits of a query
+    of one scoped Registry included, so a hit's `registry` is always the argument `find` takes in that source
+    (ADR-38.2.4). It is measured as ADR-12.2 measures an Address, counted as its part's own Scope writes it in every
+    source, so a merged answer and its part's file served alone cut at the same unit. **Not chosen: scoped in an
+    answer over every Registry and bare in one over a single Registry.** One field would then hold two forms in one
+    source, and a bare key copied from a hit over a merged file is refused `E-KB-AMBIGUOUS` where two parts declare
+    it, as both of Tessera's parts declare `lexicon`. **Nor scoping after the fit**: the stamp's share would absorb
+    bytes the fit never counted, and the 50 000-byte guarantee would not hold.
   - **`--plan` with words and no Registry** lists every Registry with its declarations, as it does with no word, and
     then the query's rows. It returns no text.
   - **Why.** "One vocabulary to refuse against" (section 3) holds for stages 1 to 3, each of which reads a
     declaration. It does not hold for stage 4: a word means the same in every Registry, and the score that ranks it
-    is already counted over the whole tree. In AC-576's two-repository run of 2026-12-19 (54 agent sessions), 28
+    is already counted over the whole tree. In a two-repository run of AC-576 (54 agent sessions), 28
     sessions sent words with no Registry, and all 29 of those calls were refused. Four of them missed the expected
     Entry, and in none of the four did a later call search the Registry that held it. For two of those four, the
     refused words, asked of that Registry, return the expected Entry as the first hit. That they rank first across
@@ -365,7 +373,7 @@ refused. A number range above the counter matches nothing in this tree, so it co
 
 | Refusal | When | Its `next:` names |
 |---|---|---|
-| `E-FIND-REGISTRY` | no Registry without `--plan`, a second Registry, an undeclared key, a path; *amended* on 2026-12-19 (decided, not built): the first case reads no Registry with no word, no pattern and no `--plan`, or with a filter of stages 1 to 3 | the declared registries, each by key and prefix; for a path, that grep searches code and undeclared files |
+| `E-FIND-REGISTRY` | no Registry with no word, no pattern and no `--plan`, or with a filter of stages 1 to 3; a second Registry, an undeclared key, a path | the declared registries, each by key and prefix; for a path, that grep searches code and undeclared files |
 | `E-FIND-FIELD` | a predicate on a name the shape does not declare | the declared fields, each with its kind, values and `cites`; `state` and `superseded-by`; the declared spelling where only the case differs; where no field is declared, `tessr setup detect <registry> --shape --plan` |
 | `E-FIND-VALUE` | a value outside the declared enum; no date; an Address of a Registry the field's `cites` does not list; no state | the declared values |
 | `E-FIND-OP` | an operator the name's kind does not take | the operators of that kind |
@@ -447,21 +455,19 @@ the Knowledge graph holds that edge.
     they reached the tool.
   - The tool list is static, so a Registry's fields cannot stand in the schema. The plan and the refusals carry
     them.
-  - The description is fixed text, the same on both. It says, in this order: one Registry a call; the four stages;
-    to call it first with `plan` and no Registry; that an undeclared field or value is refused with the declared
-    ones; what a hit carries; `follow`; and that code and undeclared files are grep's.
-    *Amended* on 2026-12-19 (decided, not built): the description opens with "Search every registry by words, or
-    one registry a call by what it declares;". In place of "Call it first with plan true and no registry", it says
-    that words with no registry search every registry, that a filter of the first three stages needs one registry,
-    and that `plan` with no registry lists every registry with what it declares. A hit's list of what it carries
-    gains its registry. After the stages, it says that a word matches as a substring of the text, so a word is
-    best written as its stem: "sign" finds "signs" and "signing", while "signing" does not find "signs".
-    In AC-576's two-repository run of 2026-12-19, `find kb-guide "export signing key"` missed the section that says "signs nothing", and
-    `"sign key"` returns it first. `registry`'s property says "a declared registry, by its key or its prefix; none with words
-    or regex searches every registry, and none with plan lists every registry". The door's instructions describe
-    `find` as "find: search every registry by words, or one registry by what it declares and by words, each hit in
-    its entry with its registry, address, state and successor; plan true with no registry lists what each registry
-    declares; read the rest of its hits with offset."
+  - The description is fixed text, the same on both. It opens with "Search every registry by words, or one
+    registry a call by what it declares;". It then says, in this order: the four stages; that a word matches as a
+    substring of the text, so a word is best written as its stem, "sign" finding "signs" and "signing" while
+    "signing" does not find "signs"; that words with no registry search every registry, that a filter of the first
+    three stages needs one registry, and that `plan` with no registry lists every registry with what it declares;
+    that an undeclared field or value is refused with the declared ones; what a hit carries, its registry included;
+    `follow`; and that code and undeclared files are grep's. In a two-repository run of AC-576, `find kb-guide
+    "export signing key"` missed the section that says "signs nothing", and `"sign key"` returns it first.
+  - `registry`'s property says "a declared registry, by its key or its prefix; none with words or regex searches
+    every registry, and none with plan lists every registry". The door's instructions describe `find` as "find:
+    search every registry by words, or one registry by what it declares and by words, each hit in its entry with its
+    registry, address, state and successor; plan true with no registry lists what each registry declares; read the
+    rest of its hits with offset."
 - **On the MCP door** it is the ninth tool, listed after `kinds` (ADR-12.2).
 - **Over an imported Knowledge base** it is the same tool of the same door, run by the same code (ADR-30.2.6). The
   import judges nothing of the repository, so it parses no field and reads no configuration. The exporting engine
@@ -502,10 +508,9 @@ the Knowledge graph holds that edge.
 - **Declared filters, because a guessed status deletes true answers.** A status read from prose attaches to the wrong
   sentence. A value read from a declared field is the value `check` already judges, and a Registry that declares
   none says so in a refusal.
-- **One Registry a query.** A Registry is the unit that has one form, one shape and one Ledger. A query over two
-  would need the intersection of two vocabularies, and a predicate would mean two things.
-  *Amended* on 2026-12-19: this holds for a filter. Words read no declaration, so a query of words alone may
-  read every Registry (section 2.1).
+- **One Registry a query that filters.** A Registry is the unit that has one form, one shape and one Ledger. A
+  filter over two would need the intersection of two vocabularies, and a predicate would mean two things. Words read
+  no declaration, so a query of words alone may read every Registry (section 2.1).
 - **Refuse what a declaration proves empty.** An agent that writes `Status = Done` against a shape that declares
   `accepted` gets 0 hits under a lenient rule and concludes that nothing is done. The refusal hands it the declared
   values at the moment it needs them.
