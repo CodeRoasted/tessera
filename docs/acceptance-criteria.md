@@ -12034,7 +12034,9 @@ and `superseded`; a File registry `rulings` of heading rows, whose shape declare
   --where 'state = active' <word>`, `--every-registry --section 2 <word>` and the door's `find` with `where` and no
   `registry` each exit 1 with `E-FIND-REGISTRY`, and each `next:` names the four registries by key and prefix.
   `tessr find --every-registry --plan <word>` lists the four registries with their declarations, then the query's
-  rows, and no text. Every hit of `tessr find adr <word>` carries `registry` `adr`;
+  rows, and no text. Every hit of `tessr find adr <word>` carries `registry` `adr`. The `find` tool's description
+  says that a word matches as a substring, so a word is written as its stem, with the example that "sign" finds
+  "signs" and "signing";
 - every run leaves the tree, each Ledger's ref and the remote-tracking refs as they were, and starts no fetch.
 
 ## AC-497 — Every filter of find is derived from a declaration: a predicate on a field or a value the Entry shape does not declare is refused before any text is read, its next line naming what is declared

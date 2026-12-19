@@ -454,7 +454,10 @@ the Knowledge graph holds that edge.
     one registry a call by what it declares;". In place of "Call it first with plan true and no registry", it says
     that words with no registry search every registry, that a filter of the first three stages needs one registry,
     and that `plan` with no registry lists every registry with what it declares. A hit's list of what it carries
-    gains its registry. `registry`'s property says "a declared registry, by its key or its prefix; none with words
+    gains its registry. After the stages, it says that a word matches as a substring of the text, so a word is
+    best written as its stem: "sign" finds "signs" and "signing", while "signing" does not find "signs".
+    In AC-576's two-repository run of 2026-12-19, `find kb-guide "export signing key"` missed the section that says "signs nothing", and
+    `"sign key"` returns it first. `registry`'s property says "a declared registry, by its key or its prefix; none with words
     or regex searches every registry, and none with plan lists every registry". The door's instructions describe
     `find` as "find: search every registry by words, or one registry by what it declares and by words, each hit in
     its entry with its registry, address, state and successor; plan true with no registry lists what each registry
