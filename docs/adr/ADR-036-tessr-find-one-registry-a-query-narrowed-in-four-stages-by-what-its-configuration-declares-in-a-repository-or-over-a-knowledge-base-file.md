@@ -365,7 +365,7 @@ refused. A number range above the counter matches nothing in this tree, so it co
 
 | Refusal | When | Its `next:` names |
 |---|---|---|
-| `E-FIND-REGISTRY` | no Registry without `--plan`, a second Registry, an undeclared key, a path; *amended* on 2026-12-19 (built on 2026-12-19): the first case reads no Registry with no word, no pattern and no `--plan`, or with a filter of stages 1 to 3 | the declared registries, each by key and prefix; for a path, that grep searches code and undeclared files |
+| `E-FIND-REGISTRY` | no Registry without `--plan`, a second Registry, an undeclared key, a path; *amended* on 2026-12-19: the first case reads no Registry with no word, no pattern and no `--plan`, or with a filter of stages 1 to 3 | the declared registries, each by key and prefix; for a path, that grep searches code and undeclared files |
 | `E-FIND-FIELD` | a predicate on a name the shape does not declare | the declared fields, each with its kind, values and `cites`; `state` and `superseded-by`; the declared spelling where only the case differs; where no field is declared, `tessr setup detect <registry> --shape --plan` |
 | `E-FIND-VALUE` | a value outside the declared enum; no date; an Address of a Registry the field's `cites` does not list; no state | the declared values |
 | `E-FIND-OP` | an operator the name's kind does not take | the operators of that kind |
@@ -450,7 +450,7 @@ the Knowledge graph holds that edge.
   - The description is fixed text, the same on both. It says, in this order: one Registry a call; the four stages;
     to call it first with `plan` and no Registry; that an undeclared field or value is refused with the declared
     ones; what a hit carries; `follow`; and that code and undeclared files are grep's.
-    *Amended* on 2026-12-19 (built on 2026-12-19): the description opens with "Search every registry by words, or
+    *Amended* on 2026-12-19: the description opens with "Search every registry by words, or
     one registry a call by what it declares;". In place of "Call it first with plan true and no registry", it says
     that words with no registry search every registry, that a filter of the first three stages needs one registry,
     and that `plan` with no registry lists every registry with what it declares. A hit's list of what it carries

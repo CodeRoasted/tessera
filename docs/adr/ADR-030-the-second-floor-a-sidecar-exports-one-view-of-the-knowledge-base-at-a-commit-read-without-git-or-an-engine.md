@@ -709,7 +709,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   answer shapes. Over an import, `check` is refused `E-KB-READONLY` (below). Over a clone, `import` is refused
   `E-KB-IN-CLONE`. The `hint` tool is the door's, required in this stage (ADR-12.2, AC-321, AC-322), and so is `find`
   (ADR-36.2.10).
-  *Amended* on 2026-12-19 (built on 2026-12-19): **the door lists the tools its source serves.**
+  *Amended* on 2026-12-19: **the door lists the tools its source serves.**
   - Over a knowledge folder `tools/list` leaves out `check`, and in a clone it leaves out `import`. Each tool listed
     in both is the same bytes in both: its name, inputs, description and annotations. The door knows its source
     before it answers the handshake, since it writes the instructions for it, so the list still needs nothing of
@@ -805,7 +805,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   file holds no node or name for, whether its view withholds it or its repository never allocated it, is refused
   `E-KB-ABSENT` with the same bytes but the argument: "<argument> is not in this knowledge base: its repository never
   allocated it, or this file's view does not show it", its `next:` naming `hint`, `find` and `list`. No counter, no
-  suggestion and no state reaches the answer. *Amended* on 2026-12-19 (built on 2026-12-19): the `next:` reads "search for
+  suggestion and no state reaches the answer. *Amended* on 2026-12-19: the `next:` reads "search for
   its topic with find, by words; a number near it names another document, so offer none in its place". In AC-576's
   two-repository run of 2026-12-19, two of the six sessions asked about an Address that was never allocated offered
   a number of their own: one a digit rearrangement, one the same number in another Registry. Each had just read
