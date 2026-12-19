@@ -899,9 +899,9 @@ def unhooked(err: str) -> str:
 
 
 def _gate(argv: tuple[str, ...]) -> bool:
-    """Whether `argv` is one of the two runs that print `CHECK_NOTICES` (AC-2): the commit hook, or `check` judging the
-    staged tree."""
-    if argv[:2] == ("system", "pre-commit"):
+    """Whether `argv` is one of the runs that print `CHECK_NOTICES` (AC-2): the commit hook or the merge hook, each
+    judging the staged tree, or `check` judging it."""
+    if argv[:2] in (("system", "pre-commit"), ("system", "pre-merge-commit")):
         return True
     return argv[:1] == ("check",) and any(word == "--tree" and following == "staged"
                                           for word, following in zip(argv, argv[1:]))
