@@ -14083,6 +14083,12 @@ On `app.kb.zip` merged with `lib.kb.zip` (the merge fixture), and with `lib-late
   `lib::DEC-1` is refused `E-FIND-VALUE`, its `next:` naming the registries the field cites and not `DEC-1`, and so
   is the same value in the clone of `app`; the hint of `lib::dec-01` gives the near
   item `lib::DEC-1`, as `lib.kb.zip` served alone gives `DEC-1` for `dec-01`.
+- (amended on 2026-12-19; decided, not built) **Every Address field of a hit is scoped.** Over the merged folder, a
+  `find` hit for the section `<scope>::ADR-1.2` holds `entry` `<scope>::ADR-1`, and `superseded_by`, when it names an
+  Address, is scoped too. Over `app.kb.zip` served alone and in the clone of `app`, `entry` is `ADR-1`. On 2026-12-19
+  the door wrote `entry` bare beside a scoped `address`, against the rule that every field whose value is an Address
+  of a part is scoped. AC-576's step 4 counted no difference, because its checker scoped only `address` and `id` in
+  the clone's answer. The checker now scopes every Address field of a hit.
 - (amended on 2026-12-18; built on 2026-12-18)
   **The bound counts the content.** With `max_bytes` set so that `brief
   lib::DEC-1` is cut in `lib.kb.zip` served alone, the merged folder's answer is cut at the same unit, its Truncation
@@ -14213,10 +14219,17 @@ the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tess
      ambiguous names no Address and fails the first check. A bare Address is never ignored. If it were, an Address
      written bare that no tool returned would pass the first check, which exists to catch it.
    - **Returned** means written in a field of an answer the door gave without refusing: an item's, a hit's, a
-     node's, a citation's or a citer's Address, or the text of a node or passage. An Address named only in a
+     node's, a citation's or a citer's Address, a hit's `entry` among them (amended on 2026-12-19), or the text of a
+     node or passage. An Address named only in a
      refusal, its `did you mean` line included, is not returned: the door's instructions call a suggestion never
      an answer. An Address the question itself writes is not counted by the first check, so the answer to the last
      question may name `ADR-412`.
+     *Amended* on 2026-12-19: **the entry of a returned section is returned.** A `find` hit names its section's
+     entry in `entry`, scoped as every Address field is, so an answer that cites the entry of a section it read cites
+     an Address the door returned. The first check exists to catch an Address no tool named: on the run of
+     2026-12-19 it caught three such Addresses, each a guess near the one the last question asks about. A section's
+     entry, named in the hit, is not a guess. Its precision is the second check's affair, which matches a section
+     inside the expected Address.
    - **A section** is matched exactly: `UG-8.4` is returned when that section's Address is, and the expected
      `UG-8.4` is cited by `UG-8.4` or by a section inside it, never by `UG-8` alone. A parent names a document,
      where the question asks for the passage.
