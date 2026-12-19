@@ -147,7 +147,7 @@ def test_ac320_a_merge_hook_the_user_wrote_running_the_commit_gate_is_named_as_l
         "command, in one of two exact forms, is known to run with its verdict",
         '  next: make it the first command of that hook, after its #! line: "tessr system pre-merge-commit || exit $?"',
         WROTE_FETCH], shown(kept)
-    assert world.tessr(repo, "setup", "hooks", "--json").json()["lost"] == [{"path": PRE_MERGE, "line": 2}]
+    assert world.tessr(repo, "setup", "hooks", "--json").json()["lost"] == [{"path": PRE_MERGE, "line": 2, "runs": "tessr system pre-commit"}]
 
 
 def test_ac320_a_post_merge_hook_the_user_wrote_is_kept_and_named_or_recognised(world):
@@ -287,7 +287,7 @@ def test_ac463_the_hooks_install_line_is_the_first_hours_and_every_form_a_build_
              .encode("utf-8"))
     (repo / PRE_COMMIT).write_bytes(other)
     answer = world.tessr(repo, "setup", "hooks", "--json").json()
-    assert answer.get("lost") == [{"path": PRE_COMMIT, "line": 4}], answer
+    assert answer.get("lost") == [{"path": PRE_COMMIT, "line": 4, "runs": "tessr system pre-commit"}], answer
     merge = (f"#!/bin/sh\n# the gate\n{hook_guard('pre-merge-commit', INSTALL_LINE)}\nexec tessr system "
              "pre-merge-commit\n").encode("utf-8")
     (repo / PRE_MERGE).write_bytes(merge)
@@ -361,3 +361,16 @@ def test_ac463_a_merge_no_verify_with_no_tessr_on_the_path_is_made_and_the_post_
         "merge it made is not checked; expected tessr on PATH, or no Tessera hook in this clone, found the hook and no "
         "tessr.", f"  next: {INSTALL_LINE}"]), merged.stdout + merged.stderr
     assert len(world.git(repo, "rev-list", "--parents", "-n", "1", "HEAD").split()) == 3, "no merge commit"
+
+
+def test_adr26_2_18_the_lost_notice_is_printed_from_the_answer_and_reads_no_hook(tmp_path, monkeypatch):
+    """The door prints a lost line's notice from the answer's `{"path", "line", "runs"}` alone: run where no hook
+    and no repository exists, it still names the command the judgement read."""
+    from tessr.doors.cli import _Colour, foreign_hook_notice
+
+    monkeypatch.chdir(tmp_path)
+    item = {"path": PRE_MERGE, "line": 2, "runs": "tessr system pre-commit"}
+    assert foreign_hook_notice(PRE_MERGE, _Colour.decided("never").out, {PRE_MERGE: item}).splitlines() == [
+        f"tessr: notice[hook]: {PRE_MERGE}:2: this line runs tessr system pre-commit, but only the hook's first "
+        "command, in one of two exact forms, is known to run with its verdict",
+        '  next: make it the first command of that hook, after its #! line: "tessr system pre-merge-commit || exit $?"']

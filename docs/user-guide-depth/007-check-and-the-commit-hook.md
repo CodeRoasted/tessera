@@ -2107,11 +2107,11 @@ Every other hook is kept and named by one notice and its `next:`, the first of t
 | The hook | The notice | Its `next:` |
 |---|---|---|
 | its lines end in CR LF | `tessr: notice[hook]: <path>: its lines end in CR LF, which the shell cannot run as written` | `  next: convert that hook's line endings to LF, then: tessr setup hooks` |
-| it holds a line, a comment aside, that runs `tessr system pre-commit` but is not that first command | `tessr: notice[hook]: <path>:<line>: this line runs the gate, but only the hook's first command, in one of two exact forms, is known to run with its verdict` | `  next: make it the first command of that hook, after its #! line: "tessr system pre-commit \|\| exit $?"` |
-| any other | `tessr: notice[hook]: <path>: a <hook> hook Tessera did not write, and tessr cannot see whether it runs the gate: commits are checked here only if it does` | `  next: make this line the first command of that hook, or add it to the configuration of the tool that runs it: "tessr system pre-commit \|\| exit $?"` |
+| it holds a line, a comment aside, that runs `tessr system <hook>`, or in a `pre-merge-commit` hook `tessr system pre-commit`, but is not that first command | `tessr: notice[hook]: <path>:<line>: this line runs <command>, but only the hook's first command, in one of two exact forms, is known to run with its verdict` | `  next: make it the first command of that hook, after its #! line: "tessr system <hook> \|\| exit $?"` |
+| any other | `tessr: notice[hook]: <path>: a <hook> hook Tessera did not write, and tessr cannot see whether it runs tessr system <hook>: <what> checked here only if it does`, `<what>` being `commits are`, `merges are` or `merge commits are` | `  next: make this line the first command of that hook, or add it to the configuration of the tool that runs it: "tessr system <hook> \|\| exit $?"` |
 
-`--json` lists every kept hook under `foreign`, the second kind under `lost`, each `{"path", "line"}`, and the CR LF
-ones under `crlf`. `tessr setup hooks` exits 0.
+`--json` lists every kept hook under `foreign`, the second kind under `lost`, each `{"path", "line", "runs"}`, `runs`
+the command that line runs, which the notice names, and the CR LF ones under `crlf`. `tessr setup hooks` exits 0.
 
 ### 3.2. What the hook runs: `tessr system pre-commit`
 

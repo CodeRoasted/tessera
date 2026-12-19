@@ -497,7 +497,7 @@ def test_ac421_a_hook_whose_gate_line_may_lose_its_verdict_is_named_at_that_line
         hooked.out
     answer = world.tessr(repo, "setup", "hooks", "--json")
     assert (answer.json()["foreign"], answer.json()["lost"]) == (
-        [".git/hooks/pre-commit"], [{"path": ".git/hooks/pre-commit", "line": 3}]), answer.out
+        [".git/hooks/pre-commit"], [{"path": ".git/hooks/pre-commit", "line": 3, "runs": "tessr system pre-commit"}]), answer.out
     write_lf(repo / ".git/hooks/pre-commit", "#!/bin/sh\n  tessr   system pre-commit ||  exit $?\necho linted\n")
     exact = world.tessr(repo, "setup", "hooks")
     assert exact.out.splitlines()[:3] == ["unchanged .git/hooks/pre-commit", "unchanged .git/hooks/pre-merge-commit",
@@ -550,7 +550,7 @@ def hook_answer(world, repo: Path, script: bytes) -> dict:
 
 def test_ac421_a_gate_line_is_compared_word_by_word_and_the_first_lost_line_is_named(world):
     repo = cloned(world, "acme")
-    lost = [{"path": ".git/hooks/pre-commit", "line": 2}]
+    lost = [{"path": ".git/hooks/pre-commit", "line": 2, "runs": "tessr system pre-commit"}]
     for script, foreign, named in (
             (b"#!/bin/sh\nexec\ttessr\tsystem   pre-commit\n", None, None),
             (b"#!/bin/sh\n  tessr system pre-commit\t|| exit $?\necho linted\n", None, None),
@@ -571,7 +571,7 @@ def test_ac421_a_closed_list_of_set_lines_may_precede_the_gate_line(world):
         shown = world.tessr(repo, "setup", "hooks")
         assert (shown.code, shown.out.splitlines()[0], shown.err) == (0, "unchanged .git/hooks/pre-commit", ""), \
             (strict, shown.out, shown.err)
-    lost = [{"path": ".git/hooks/pre-commit", "line": 3}]
+    lost = [{"path": ".git/hooks/pre-commit", "line": 3, "runs": "tessr system pre-commit"}]
     for loose in ("set -o pipefail", "set +e", "set -ex", "set -e -u", "set -eux", "set -o errexit -o nounset",
                   "set -euo pipefail", "set -e; true", "set -e && true", "set", "set -o", "set -E"):
         script = f"#!/bin/sh\n{loose}\nexec tessr system pre-commit\n".encode()
@@ -863,7 +863,7 @@ def test_ac421_a_shebang_is_read_as_the_kernel_reads_it_and_an_option_on_it_is_n
                                (b"\xef\xbb\xbf#!/bin/sh\nexec tessr system pre-commit\n", False)):
         answer = hook_answer(world, repo, script)
         assert (answer["hooks"][0]["path"] == ".git/hooks/pre-commit") is recognised, (script, answer)
-        assert answer.get("lost") == (None if recognised else [{"path": ".git/hooks/pre-commit", "line": 2}]), \
+        assert answer.get("lost") == (None if recognised else [{"path": ".git/hooks/pre-commit", "line": 2, "runs": "tessr system pre-commit"}]), \
             (script, answer)
 
 

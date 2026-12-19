@@ -4892,30 +4892,20 @@ def foreign_hook_notice(path: str, paint: _Paint, lost: dict[str, dict[str, Any]
     """What `tessr setup hooks`, and every step that installs the hooks, prints at a hook Tessera did not write whose
     lines do not carry the gate's verdict (ADR-26.2.18): it is kept, and the notice names why and the one edit. A
     hook holding a carriage return, which git cannot run as written (`crlf`); a gate line that is not the hook's first
-    command in one of two exact forms (`lost`); else the line that runs the gate from that hook or its manager."""
+    command in one of two exact forms (`lost`), named by its `line` and `runs` alone, the hook never read again; else
+    the line that runs the gate from that hook or its manager."""
     item = (lost or {}).get(path)
     if crlf:
         return (f"tessr: {paint.notice('hook')}: {path}: its lines end in CR LF, which the shell cannot run as written\n"
                 f"{paint.next(wire.HOOK_CRLF_NEXT, '  ')}")
     hook = PurePosixPath(path).name
     if item is not None:
-        return (f"tessr: {paint.notice('hook')}: {path}:{item['line']}: this line runs {_lost_runs(path, item['line'])}, but only the "
+        return (f"tessr: {paint.notice('hook')}: {path}:{item['line']}: this line runs {item['runs']}, but only the "
                 f"hook's first command, in one of two exact forms, is known to run with its verdict\n"
                 f"{paint.next(wire.hook_lost_next(hook), '  ')}")
     return (f"tessr: {paint.notice('hook')}: {path}: a {hook} hook Tessera did not write, and tessr cannot see whether "
             f"it runs {wire.hook_run(hook)}: {wire.HOOK_CHECKS[hook]} checked here only if it does\n"
             f"{paint.next(wire.hook_gate_next(hook), '  ')}")
-
-
-def _lost_runs(path: str, line: int) -> str:
-    """The command the line `line` of the hook at `path` runs, which `tessr setup hooks` listed under `lost`: its first
-    three words, an `exec` before them aside, `tessr system <hook>`, the hook's own or, in a `pre-merge-commit` hook,
-    `tessr system pre-commit` (ADR-26.2.18). `path` is as the answer shows it, relative to the working tree or
-    absolute."""
-    from .client import find_worktree  # here: only a hook holding such a line is read again
-    hook = Path(path) if Path(path).is_absolute() else find_worktree(Path.cwd()) / path
-    words = hook.read_bytes().decode("utf-8", "replace").split("\n")[line - 1].split()
-    return " ".join((words[1:] if words[:1] == ["exec"] else words)[:3])
 
 
 def _hook_notice(paint: _Paint) -> str:

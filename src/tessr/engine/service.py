@@ -180,10 +180,11 @@ def _toml_at(table: dict[str, Any], path: tuple[str, ...]) -> Any:
 class _Gate:
     """How a hook Tessera did not write runs the gate (ADR-26.2.18, `_gate`): `recognised`, its first command carries
     the gate's verdict to the hook's exit; else `line`, the 1-based number of its first line that runs a hook's command
-    otherwise; `crlf`, a file git cannot run as written."""
+    otherwise, and `runs`, that command, `tessr system <hook>`; `crlf`, a file git cannot run as written."""
 
     recognised: bool = False
     line: int | None = None
+    runs: str | None = None
     crlf: bool = False
 
 
@@ -244,8 +245,9 @@ def _gate(script: bytes, hook: str) -> _Gate:
             return _Gate(recognised=True)
         first = False
         run = words[1:] if words[:1] == ["exec"] else words
-        if any(run[:len(gate)] == gate for gate in runs):
-            return _Gate(line=number)
+        found = next((gate for gate in runs if run[:len(gate)] == gate), None)
+        if found is not None:
+            return _Gate(line=number, runs=" ".join(found))
     return _Gate()
 
 
@@ -3423,7 +3425,8 @@ class Service:
         path is judged alone, in `HOOKS`' order: one that is free, or holds a hook Tessera wrote, is written; one that
         holds another hook is never written, and is listed `unchanged` when it carries the gate's verdict (`_gate`),
         else under `foreign`, which the door names with its notice; a hook whose line runs the gate in another form is
-        also listed under `lost`, `{"path", "line"}`, the line the door's notice names; one git cannot run as written,
+        also listed under `lost`, `{"path", "line", "runs"}`, the line the door's notice names and the command it runs,
+        from which alone the door prints that notice; one git cannot run as written,
         under `crlf`. It never refuses: it wrote what it may. Then the lines of Tessera's in git's own fetch
         configuration (`_fetch_lines`, ADR-2.2), under `fetch`, and, when the view then holds no Ledger of a Registry the
         working tree's configuration declares, `next`, the fetch that brings them. Under `plan` (`init --plan`,
@@ -3445,7 +3448,7 @@ class Service:
                 if gate.crlf:
                     crlf.append(shown)
                 elif gate.line is not None:
-                    lost.append({"path": shown, "line": gate.line})
+                    lost.append({"path": shown, "line": gate.line, "runs": gate.runs})
                 continue
             script = hook_script(hook, product_version()).encode("utf-8")
             if before != script and not plan:

@@ -857,8 +857,10 @@ The request is `{}`. The answer is `{"hooks": [{"path", "changed"}, …], "forei
 Three more fields are each present only when there is one such hook (UGD-7.3):
 
 - `"foreign"`, the paths of the hooks it kept and does not recognise as running their own command;
-- `"lost"`, `[{"path", "line"}]`, those of them holding a line that runs the hook's command, or in a `pre-merge-commit`
-  hook `tessr system pre-commit`, but is not the hook's first command in one of the two exact forms;
+- `"lost"`, `[{"path", "line", "runs"}]`, those of them holding a line that runs the hook's command, or in a
+  `pre-merge-commit` hook `tessr system pre-commit`, but is not the hook's first command in one of the two exact
+  forms: `line` its 1-based number and `runs` the command it runs. The door prints the notice from these fields and
+  never reads the hook again;
 - `"crlf"`, those whose lines end in CR LF.
 
 ### 15.7. `POST /v1/draft` and `POST /v1/draft/stop`
