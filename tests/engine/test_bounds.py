@@ -903,7 +903,7 @@ def test_finds_outer_bound_counts_the_answer_less_its_stamp(monkeypatch):
 
     hits = [{"address": f"DEC-{number}", "text": "x" * 480} for number in range(12)]
     monkeypatch.setattr(finder, "parsed", lambda *_: finder.Query(row={"registry": "dec"}))
-    monkeypatch.setattr(finder, "find", lambda query, source: {
+    monkeypatch.setattr(finder, "find", lambda query, source, rows: {
         "hits": hits[:query.max_results], "bounds": {"max_results": query.max_results, "max_bytes": 12000,
                                                      "truncated": []}})
     rows = [{"registry": "dec"}]

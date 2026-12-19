@@ -163,7 +163,9 @@ never to invent an id (UG-6.2).
 
 ### 3.1. What each tool takes
 
-`tools/list` lists the tools in the order below. Each has a fixed description and a JSON Schema for its input,
+`tools/list` lists the tools in the order below, nine of them: in a clone every tool but `import`, and over a
+knowledge folder every tool but `check` (section 9). A tool both lists hold is the same bytes in both. Each has a
+fixed description and a JSON Schema for its input,
 which refuses unknown properties. Each carries the annotations `readOnlyHint: true`, `destructiveHint: false`,
 `idempotentHint: true` and `openWorldHint: false`.
 
@@ -191,10 +193,12 @@ which refuses unknown properties. Each carries the annotations `readOnlyHint: tr
 - `hint` answers exactly as `tessr system hint --json` (section 8): at most 5 items, which bound it, with no
   `bounds` object. It has no deadline and prints no notice. A partial answer carries `"partial": true`, its
   `partial_reason` and the classes `missing` (section 8.4).
-- `find` takes what `tessr find` takes and answers the bytes `tessr find --json` prints (UGD-4.8). With `plan: true`
-  and no `registry`, it answers what every Registry declares.
+- `find` takes what `tessr find` takes and answers the bytes `tessr find --json` prints (UGD-4.8). With `words` or
+  `regex` and no `registry`, it searches every Registry, as `tessr find --every-registry` does. With `plan: true` and
+  no `registry`, it answers what every Registry declares.
 - Every request but `hint`'s and `import`'s carries the bounds the admission returned (UG-6.4).
-- `import` answers only over a knowledge folder (UGD-6.9). A door that serves a clone refuses it `E-KB-IN-CLONE`.
+- `import` answers only over a knowledge folder (UGD-6.9). A door that serves a clone does not list it, and refuses a
+  call of it `E-KB-IN-CLONE`.
 
 ### 3.2. What a call answers
 
@@ -743,7 +747,7 @@ cache directory, in `tessera/kb/`.
 | Tool | Over an import |
 |---|---|
 | `hint`, `resolve`, `cites`, `citers`, `brief`, `list`, `kinds`, `find` | answer from the file, as in a clone at the file's commit |
-| `check` | refused `E-KB-READONLY`: each part was judged when it was exported |
+| `check` | not listed, and a call of it refused `E-KB-READONLY`: each part was judged when it was exported |
 | `import` | adds the file at `path` under the trust file's rule, until the engine stops, and writes no file |
 
 - Every answer holds `coordinate`, the part's commit, `fetched`, `null`, and `knowledge_base`, which names each part
@@ -751,8 +755,9 @@ cache directory, in `tessera/kb/`.
 - `tree` may be omitted, `"default"`, the part's commit or its content identity. Any other value is refused
   `E-KB-TREE`, which names the commit.
 - An Address or a name the file does not hold is refused `E-KB-ABSENT`, with the same words whether its repository
-  never allocated it or the file's view does not show it. `hint` names such an Address as an `unresolved` item whose
-  `why` is that refusal's reason.
+  never allocated it or the file's view does not show it. Its `next:` sends the agent to search for the topic with
+  `find`, by words, and to offer no number near it in its place. `hint` names such an Address as an `unresolved` item
+  whose `why` is that refusal's reason.
 - A Registry the file shows nothing of, named to `list` or `find`, is refused `E-KB-ABSENT` too, with the same words
   whether its repository never declared it or the view withholds all of it; the `next:` names the registries the
   file shows. A word that is no path the file shows is no path: `find` refuses it this way, where a clone says that

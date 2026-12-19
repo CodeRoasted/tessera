@@ -139,8 +139,8 @@ def test_ac590_the_door_starts_answers_every_tool_and_a_brief_byte_identical_to_
     tools = door.call("tools/list", {})
     assert "result" in tools, tools
     names = sorted(tool["name"] for tool in tools["result"]["tools"])
-    assert names == ["brief", "check", "citers", "cites", "find", "hint", "import", "kinds", "list",
-                     "resolve"], names
+    assert names == ["brief", "check", "citers", "cites", "find", "hint", "kinds", "list", "resolve"], \
+        f"a clone lists the nine tools it serves, import left out (AC-337): {names}"
 
     # The door's first admission fetched the ledgers, and no branch.
     deadline = time.monotonic() + WAIT_SECONDS

@@ -180,7 +180,11 @@ stamp: worktree 782b927a36e8 · default branch 782b927a36e8 · ledgers c65b6f1e9
 ```
 
 The table above the hits counts what each filter kept: Entries, parts and passages. A filter that keeps nothing shows
-on its own row, so you see which one to loosen. A retired Entry stays in the answer with its state, and `superseded by`
+on its own row, so you see which one to loosen.
+
+When you do not know the Registry either, `tessr find --every-registry <word>…` searches every Registry and ranks the
+passages as one list. Every operand is then a word, and each hit names its Registry, so the next query can name it. A
+word matches inside longer words: write its stem, as `sign` finds `signs` and `signing`. A retired Entry stays in the answer with its state, and `superseded by`
 names what replaced it.
 
 Each layer a Registry declares gives you a filter. `tessr find --plan` lists them for every Registry, and reads no

@@ -35,8 +35,9 @@ caller's: run this tool inside it.
   the caller's reaches it. Every other variable of the caller's environment, the model's credentials among them, is
   passed on unread. Each session's transcript, in `claude`'s stream-json form, is kept in
   `sessions/q<i>-s<k>/transcript.jsonl`, its standard error beside it:
-  - `claude-p` (environment 2): `claude -p --output-format stream-json --verbose --mcp-config ENV/mcp.json
-    --strict-mcp-config --allowedTools mcp__tessera --no-session-persistence`, in an empty working directory;
+  - `claude-p` (environment 2): `claude -p --output-format stream-json --verbose --tools "" --mcp-config
+    ENV/mcp.json --strict-mcp-config --allowedTools mcp__tessera --no-session-persistence`, every built-in tool off,
+    in an empty working directory;
   - `agent-sdk` (environment 3): `kb_sdk_client.py`, the Claude Agent SDK's `query` with the options AC-576 states:
     `allowed_tools` the door's tools alone, every built-in tool off (`tools=[]`), no setting source
     (`setting_sources=[]`), the door the one MCP server, `cli_path` the `claude` named, in `ENV/work`, which holds the
@@ -239,8 +240,9 @@ def read_lists(knowledge: Path, addresses: list[str], recordings: list[dict[str,
 
 # -- run ------------------------------------------------------------------------------------------------------------
 def client_argv(client: list[str], config: Path, model: str | None) -> list[str]:
-    """The arguments of `claude -p` in environment 2."""
-    return [*client, "-p", "--output-format", "stream-json", "--verbose", "--mcp-config", str(config),
+    """The arguments of `claude -p` in environment 2: `--tools ""` turns every built-in tool off, so its only tools are
+    the door's, as the Agent SDK client's are, and `--allowedTools` approves them (AC-576, amended on 2026-12-19)."""
+    return [*client, "-p", "--output-format", "stream-json", "--verbose", "--tools", "", "--mcp-config", str(config),
             "--strict-mcp-config", "--allowedTools", TOOLS, "--no-session-persistence",
             *(["--model", model] if model else [])]
 

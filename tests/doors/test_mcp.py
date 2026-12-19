@@ -121,10 +121,10 @@ def test_ac93_the_door_is_a_thin_client():
 
 
 def assert_the_tools(tools: list) -> None:
-    """The ten tools built, in ADR-12's order: `hint` first (AC-321), `find` after `kinds`, `import` after `find`
-    (ADR-30.2.6); each read-only and its schema closed."""
+    """The nine tools a clone lists, in ADR-12's order: `hint` first (AC-321), `find` after `kinds`, and no `import`,
+    which a clone does not serve (ADR-30.2.6, AC-337 amended on 2026-12-19); each read-only and its schema closed."""
     assert [tool["name"] for tool in tools] == ["hint", "resolve", "cites", "citers", "brief", "check", "list",
-                                                "kinds", "find", "import"], [tool["name"] for tool in tools]
+                                                "kinds", "find"], [tool["name"] for tool in tools]
     expected_properties = {"hint": ["text"], "resolve": ["address", "tree"], "cites": ["address", "offset"],
                            "citers": ["address", "offset"], "brief": ["address", "list", "offset", "short", "tree"],
                            "check": ["changed", "offset", "tree"], "list": ["offset", "registry", "tree"], "kinds": [],
@@ -177,7 +177,7 @@ def test_ac93_initialize_negotiates_the_handshake_revision(world, asked, answere
 
 def test_ac93_discover_and_the_tools_in_a_modern_session(world):
     from tessr import product_version
-    from tessr.doors.mcp import INSTRUCTIONS, TOOLS
+    from tessr.doors.mcp import CLONE_TOOLS, INSTRUCTIONS
 
     repo = brief_repo(world)
     declare_mcp(world, repo)
@@ -192,7 +192,7 @@ def test_ac93_discover_and_the_tools_in_a_modern_session(world):
         f"a modern tools/list carries resultType, _meta, tools, ttlMs and cacheScope; found {sorted(listed)}"
     assert listed["resultType"] == "complete" and listed["ttlMs"] == 3600000 and listed["cacheScope"] == "private", \
         f"expected resultType complete, ttlMs 3600000, cacheScope private (UGD-6, item 6); found {listed}"
-    assert listed["_meta"] == server and listed["tools"] == TOOLS, listed
+    assert listed["_meta"] == server and listed["tools"] == CLONE_TOOLS, listed
     assert session.call("tools/list", {})["result"] == listed, "the cache fields are constant for a build"
     assert_the_tools(listed["tools"])
     result = session.tool("resolve", {"address": "DEC-2"})
@@ -1831,14 +1831,14 @@ HINT_TEXTS = (
 quoted misspelling, a prefix no Registry declares, French, a code fence, more than 5 items, and non-ASCII text."""
 HINT_DESCRIPTION = ("Call this first, with the user's message as text. It returns the declared addresses and names the "
                     "message mentions, each with its title and why it matched: pointers, never a document's text. Then "
-                    "call brief on the addresses you need, and read them before relying on them. Never guess an id: cite "
-                    "only an address that hint, find, list or brief returned, or that resolve accepted.")
-"""`hint`'s description, byte for byte as ADR-12.2 fixes it (AC-322)."""
+                    "call brief on the addresses you need, and read them before relying on them. Never guess an id: "
+                    "cite or offer only an address that hint, find, list or brief returned, or that resolve accepted.")
+"""`hint`'s description, byte for byte as ADR-12.2 fixes it (AC-322, amended on 2026-12-19)."""
 HINT_LEAD = ("Call hint with the user's message first: it returns the declared addresses and names the message mentions, "
              "with titles, never content. Then call brief on the addresses you need, and read them before relying on "
-             "them. Never guess an id: cite only an address that hint, find, list or brief returned, or that resolve "
-             "accepted.")
-"""The instructions' first sentences, byte for byte as ADR-12.2 fixes them (AC-322)."""
+             "them. Never guess an id: cite or offer only an address that hint, find, list or brief returned, or that "
+             "resolve accepted.")
+"""The instructions' first sentences, byte for byte as ADR-12.2 fixes them (AC-322, amended on 2026-12-19)."""
 HELD_BUILD = """import os as _os, sys as _sys, time as _time
 if "tessr.engine.engine" in _sys.orig_argv:
     import tessr.engine.service as _service
