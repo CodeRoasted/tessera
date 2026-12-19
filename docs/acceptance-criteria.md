@@ -3385,7 +3385,7 @@ deadline, a refusal, an internal error of the engine, an engine that cannot be r
 a prompt that is not UTF-8, a missing configuration. Its standard output is empty for invalid JSON, a prompt that is
 not UTF-8 and a missing configuration; in the other cases it is the absent answer's note and notice that
 AC-559 fixes, an internal error read as a refusal with its code. Its output never holds a `decision` field.
-The generated plugin hooks file declares both hooks with a `timeout` of 2 and no `onFailure`, and passes the validated
+The generated plugin hooks file declares both hooks with a `timeout` of 3 and no `onFailure`, and passes the validated
 Claude Code version's plugin validation.
 
 The deadline is one instant, as AC-363 states it for the completion callback, which reads through the same primitive.
@@ -3420,20 +3420,16 @@ Tessera clone, holding at least 20 repositories, one of them this repository's T
 clone. The hook reads a clone from the folder above it only once that 95th percentile, with the clone's engine running,
 is under 500 ms too.
 
-Decided, not built: the first prompt of a fresh clone is measured on Linux, macOS and Windows, on at least 5 fresh
-clones of this repository's remote each, with no engine running and no Derived index: the session start hook, then at
-once the prompt hook with a recorded prompt naming an Address, a declared name and a title, timed from spawn to exit,
-once before any fetch of the ledgers and once after `tessr system fetch`. Every run exits within the hook's `timeout` of
-2 s and prints either the whole answer or a partial or absent answer that says so (AC-559); the measurement
-publishes each run's milliseconds and which of the three it printed.
-
-*Amended* (decided on 2026-12-19, not built): **on a loaded Windows machine, and after an idle exit.** The runs above
-are repeated on a Windows runner while the suite runs on it. Each run is timed from the hook process's creation to its
-exit. Each run exits within the hook's `timeout` of 3 s and prints the whole answer, a partial one, or one of the
-absent lines with its reason, `slow start` among them. None prints nothing. On each clone, one more run comes after the
-engine's idle exit, `TESSR_ENGINE_IDLE_SECONDS` set to 5 and 6 s waited: it prints the answer or the `starting` line,
-whose note ends `Ask the MCP door's hint tool for it, which has no deadline.`, and the next prompt prints the answer.
-The measurement publishes each run's milliseconds, its process creation to its first line, and which answer it
+The first prompt of a fresh clone is measured on Linux, macOS and Windows, on at least 5 fresh clones of this
+repository's remote each, with no engine running and no Derived index: the session start hook, then at once the
+prompt hook with a recorded prompt naming an Address, a declared name and a title, timed from the hook process's
+creation to its exit, once before any fetch of the ledgers and once after `tessr system fetch`. The Windows runs are
+made on a runner while the suite runs on it. On each clone, one more run comes after the engine's idle exit,
+`TESSR_ENGINE_IDLE_SECONDS` set to 5 and 6 s waited. Every run exits within the hook's `timeout` of 3 s and prints the
+whole answer, a partial one, or one of the absent lines with its reason, `slow start` among them (AC-559); none
+prints nothing. The run after the idle exit prints the answer or the `starting` line, whose note ends `Ask the MCP
+door's hint tool for it, which has no deadline.`, and the next prompt prints the answer. The measurement publishes
+each run's milliseconds, its process creation to its first line, its first line to its exit, and which answer it
 printed.
 
 ## AC-210 — Supersession recorded on retire, and corrected by a later retire --by
@@ -4541,15 +4537,16 @@ citing line, `MERGE_HEAD` naming both. `tessr check --tree worktree` in each cas
 staged check's verdicts. A `git merge --squash` of the same branch, which writes no `MERGE_HEAD`, gives the staged
 and the committed check the same verdicts too.
 
-*Amended* (decided on 2026-12-18; not built): **a clean merge.** Take case (b) with the merge completing without a
-conflict, `git merge --no-ff` of the branch on `main`, the three hooks `tessr setup hooks` writes in place. The
-`pre-merge-commit` hook gives no `E-CITE-IDENTITY`, and the merge is made. The `post-merge` hook then prints
+**A clean merge.** Take case (b) with the merge completing without a conflict, `git merge --no-ff` of the branch
+on `main`, the three hooks `tessr setup hooks` writes in place. The `pre-merge-commit` hook gives no verdict of a
+section's identity, `E-CITE-IDENTITY` among them, and the merge is made. The `post-merge` hook then prints
 `E-CITE-IDENTITY` at the branch's line, the codes and addresses `tessr check --tree HEAD` gives Citation by Citation,
-the line `tessr: CI will refuse this merge commit; undo or repair it before you push` and `next: undo the merge: git reset
---merge ORIG_HEAD; or repair the finding and commit the repair`. `git reset --merge ORIG_HEAD` then restores `main`'s
-commit. In case (a), made the same way, the `post-merge` hook prints nothing. A fast-forward merge runs it and it
-prints nothing. A clean merge keeping a number twice by a row union is still refused by `pre-merge-commit`, with
-`MERGE_HEAD` written.
+the line `tessr: CI will refuse this merge commit; undo or repair it before you push` and `next: undo the merge: git
+reset --merge ORIG_HEAD; or repair the finding and commit the repair`. `git reset --merge ORIG_HEAD` then restores
+`main`'s commit. A clean merge of a branch adding a line that cites a section no node of the merged tree holds is
+made too, and the `post-merge` hook prints the code `tessr check --tree HEAD` gives at that line. In case (a), made
+the same way, the `post-merge` hook prints nothing. A fast-forward merge runs it and it prints nothing. A clean merge
+keeping a number twice by a row union is refused by `pre-merge-commit`, with `MERGE_HEAD` written.
 
 ## AC-244 — An engine out of descriptors, threads or processes pauses its accepts, refuses with the limit, and logs a vanished peer in one line
 
@@ -7278,27 +7275,38 @@ On a fixture with two File registries and a Global registry, the ledgers fetched
 - each of the four commands' `-h` lists `--verbose` with the text `print the stamp in full: the coordinate, the
   configuration and each ledger head`.
 
-## AC-320 — tessr setup hooks installs a pre-merge-commit hook beside the pre-commit hook, and a merge git completes on its own is refused when it holds a finding
+## AC-320 — tessr setup hooks installs the pre-commit, pre-merge-commit and post-merge hooks, and a merge git completes on its own is refused when its tree holds a finding
 
 On a fixture with a File registry `risk` of table rows at `docs/risks.md` (`key = "id"`, `title_column = "Risk"`, a
 column `Owner`), merged by union through the block of `.gitattributes`, holding `RISK-1` with an empty `Owner` cell,
 the configuration and the block on the default branch:
-- in a clone holding neither hook, `tessr setup hooks` exits 0, prints `wrote .git/hooks/pre-commit` then `wrote
-  .git/hooks/pre-merge-commit`, and writes both with mode 0755, the second holding exactly four lines: `#!/bin/sh`,
-  `# Tessera pre-merge-commit hook (tessr <version>); edits are replaced.`, the guard AC-463 states for that hook's
-  name, `exec tessr system pre-commit`, `<version>` the version `tessr --version` prints;
-- run again, it prints `unchanged .git/hooks/pre-commit` then `unchanged .git/hooks/pre-merge-commit`, and neither
-  file's bytes or modification time changes; its `--json` holds `"hooks"`, two `{"path", "changed": false}` items in
-  that order, and no top-level `path` or `changed`;
-- in a clone holding the `pre-commit` hook alone, it prints `unchanged .git/hooks/pre-commit` then `wrote
-  .git/hooks/pre-merge-commit`, and `tessr init`'s hooks step prints the same two lines;
-- with `core.hooksPath` set to a folder, both hooks are written there;
-- a `pre-merge-commit` hook Tessera wrote under another version is replaced; one the user wrote, whose second line
+- in a clone holding no hook, `tessr setup hooks` exits 0, prints `wrote .git/hooks/pre-commit`, `wrote
+  .git/hooks/pre-merge-commit` and `wrote .git/hooks/post-merge`, in that order, and writes the three with mode 0755,
+  each holding exactly four lines: `#!/bin/sh`, `# Tessera <hook> hook (tessr <version>); edits are replaced.`, the
+  guard AC-463 states for that hook's name, and its gate line, `exec tessr system pre-commit`, `exec tessr system
+  pre-merge-commit` and `exec tessr system post-merge`, `<hook>` the hook's name and `<version>` the version `tessr
+  --version` prints;
+- run again, it prints the three `unchanged` lines in that order, and no file's bytes or modification time changes;
+  its `--json` holds `"hooks"`, three `{"path", "changed": false}` items in that order, and no top-level `path` or
+  `changed`;
+- in a clone holding the `pre-commit` hook alone, it prints `unchanged .git/hooks/pre-commit`, then `wrote` for the
+  other two, and `tessr init`'s hooks step prints the same three lines; in a clone whose `pre-merge-commit` hook
+  carries Tessera's marker and the gate line `exec tessr system pre-commit`, it prints `unchanged` for the first, then
+  `wrote` for the other two;
+- with `core.hooksPath` set to a folder, the three hooks are written there;
+- a hook Tessera wrote under another version is replaced; a `pre-merge-commit` hook the user wrote, whose second line
   is not the marker and that runs no gate line, is kept byte-unchanged, listed under `foreign`, and named by `tessr:
   notice[hook]: .git/hooks/pre-merge-commit: a pre-merge-commit hook Tessera did not write, and tessr cannot see
-  whether it runs the gate: commits are checked here only if it does`, its `next:` `make this line the first command
-  of that hook, or add it to the configuration of the tool that runs it: "tessr system pre-commit || exit $?"`, while
-  an absent `pre-commit` hook is written, and the install exits 0;
+  whether it runs tessr system pre-merge-commit: merges are checked here only if it does`, its `next:` `make this
+  line the first command of that hook, or add it to the configuration of the tool that runs it: "tessr system
+  pre-merge-commit || exit $?"`, while an absent hook is written, and the install exits 0;
+- a `pre-merge-commit` hook the user wrote whose first command is `tessr system pre-commit || exit $?` is kept, and
+  named by the notice whose `next:` is `make it the first command of that hook, after its #! line: "tessr system
+  pre-merge-commit || exit $?"`;
+- a `post-merge` hook the user wrote with no gate line is kept, and named by `tessr: notice[hook]:
+  .git/hooks/post-merge: a post-merge hook Tessera did not write, and tessr cannot see whether it runs tessr system
+  post-merge: merge commits are checked here only if it does`; one whose first command is `tessr system post-merge ||
+  exit $?` is reported `unchanged` with no notice;
 - two branches each set `RISK-1`'s `Owner` cell to another value: `git merge` of one into the other exits 1, prints
   `E-FORM-ROWS` located in `docs/risks.md`, then git's line `Not committing merge; use 'git commit' to complete the
   merge.`, makes no commit, and leaves `MERGE_HEAD` and the merged `docs/risks.md` staged; after one of the two rows is
@@ -7309,18 +7317,6 @@ the configuration and the block on the default branch:
 - `git merge --no-verify` of the first case completes the merge;
 - with the `pre-commit` hook present and no `pre-merge-commit` hook, the daily commands print no `notice[hook]`;
 - `tessr setup -h` describes `hooks` as `install the hooks: tessr check on what you commit or merge`.
-- (amended on 2026-12-19; decided, not built) **Three hooks, three commands.** In a clone holding no hook, `tessr
-  setup hooks` prints `wrote` for `.git/hooks/pre-commit`, `.git/hooks/pre-merge-commit` and `.git/hooks/post-merge`,
-  in that order, each four lines, their gate lines `exec tessr system pre-commit`, `exec tessr system
-  pre-merge-commit` and `exec tessr system post-merge`, and `--json` lists three items. Run again, it prints three
-  `unchanged` lines. In a clone whose `pre-merge-commit` hook an earlier build wrote, running `tessr system
-  pre-commit`, it prints `unchanged` for the first, then `wrote` for the other two. A `pre-merge-commit` hook the user
-  wrote whose first command is `tessr system pre-commit || exit $?` is kept, and named by the notice whose `next:`
-  is `make it the first command of that hook, after its #! line: "tessr system pre-merge-commit || exit $?"`. A
-  `post-merge` hook the user wrote with no gate line is kept, and named by `tessr: notice[hook]:
-  .git/hooks/post-merge: a post-merge hook Tessera did not write, and tessr cannot see whether it runs tessr system
-  post-merge: merge commits are checked here only if it does`; one whose first command is `tessr system post-merge ||
-  exit $?` is reported `unchanged` with no notice.
 
 `tessr setup hooks` also makes git's own fetch bring the ledgers. In a clone of a bare remote
 `origin`, in Remote mode, whose `remote.origin.fetch` holds `+refs/heads/*:refs/remotes/origin/*` alone:
@@ -7370,10 +7366,9 @@ Entry `ADR-1` with a section `ADR-1.2`, and the door started as `tessr system mc
 
 - The door's `tools/list` gives `hint` a `description` that says, in this order, to call it first with the user's
   message, that it returns pointers and never a document's text, to call `brief` on the addresses returned, and never
-  to guess an id; it is the fixed text the package declares, byte for byte.
-  (amended on 2026-12-19; decided, not built) Its closing sentence, and the same sentence in the instructions,
-  read "Never guess an id: cite or offer only an address that hint, find, list or brief returned, or
-  that resolve accepted."
+  to guess an id; it is the fixed text the package declares, byte for byte. Its closing sentence, and the same
+  sentence in the instructions, read "Never guess an id: cite or offer only an address that hint, find, list or
+  brief returned, or that resolve accepted."
 - `initialize` in each handshake revision, and `server/discover` at revision `2026-07-28`, answer `instructions` that
   begin `Call hint with the user's message first`, and name `hint` among the tools whose answers they describe.
 - The skill `tessr setup agents` writes, `.claude/plugins/tessera/skills/tessera-lookup/SKILL.md`, states that when
@@ -7680,31 +7675,25 @@ On the view fixture, with `public.toml` changed to `include = ["ADR-1"]` and no 
 
 ## AC-332 — Over an import, an Address its view withholds is answered with the same bytes as an Address never allocated
 
-Built in part on 2026-12-14: the engine serving an imported Knowledge base, proved on the file a view with `dangling =
-"remove"` writes in place of `public.toml`'s, `ADR-99` standing for the Address never allocated. Decided, not built:
-the file `dangling = "redact"` writes, which the exporter refuses, `E-KB-POLICY`; no clause below is proved on it.
-Each clause marked (decided, not built) is not.
-
 A tool **called** below is a `tools/call` request sent to `tessr system mcp --kb <folder>` on standard input, at
-revision `2026-07-28`, its result's text item read, `<folder>` holding the file `public.toml` with `dangling =
-"redact"` writes from the view fixture, whose `adr` counter is 3, and a `trust.toml` that pins the key that signed it:
+revision `2026-07-28`, its result's text item read, `<folder>` holding the file that a view of the view fixture with
+`dangling = "remove"` writes (the exporter refuses `dangling = "redact"` with `E-KB-POLICY`), whose `adr` counter is
+3, and a `trust.toml` that pins the key that signed it:
 
 - `resolve` called with `ADR-2` and with `ADR-7` gives `isError: true`, `E-KB-ABSENT`, and texts equal once
   `ADR-2` and `ADR-7` are swapped; neither names a counter, a state, a title or a suggestion, each says that the
   argument is not in this knowledge base, never allocated in its repository or not shown by the file's view, and the
-  `next:` names `hint`, `find` and `list`;
-  (amended on 2026-12-19; decided, not built) the `next:` reads `search for its topic with find, by words; a number
-  near it names another document, so offer none in its place`, and names neither `hint` nor `list`;
+  `next:` reads `search for its topic with find, by words; a number near it names another document, so offer none
+  in its place`, naming neither `hint` nor `list`;
 - each of these pairs gives texts equal once its two arguments are swapped: `brief`, `cites` and `citers` of `ADR-2.1`
   against `ADR-7.1`; `brief` of `Vault` against `Nothing`, both `E-KB-ABSENT`; `hint` of `about Vault and ADR-2`
   against `about Nothing and ADR-7`, each answering, for its Address, one `unresolved` item whose `why` is the same
   sentence and names no counter;
-- (decided, not built) with `ADR-1.2` added to the view's `exclude`, `resolve` of `ADR-1.2` and of `ADR-1.9` gives `E-KB-ABSENT`,
-  texts equal once the two addresses are swapped;
+- with `ADR-1.2` added to the view's `exclude`, `resolve` of `ADR-1.2` and of `ADR-1.9` gives `E-KB-ABSENT`, texts
+  equal once the two addresses are swapped;
 - no answer over the import, on this file or any other, holds the code `E-RESOLVE-UNKNOWN`, `E-RESOLVE-SECTION`,
   `E-RESOLVE-ADDRESS` or `E-BRIEF-TERM`, nor the words `no registry here has the prefix`; `hint` of `JOB-1`, with
-  `tasks` withheld, answers one `unresolved` item whose `why` is the same sentence as for `ADR-7` (amended on
-  2026-12-14);
+  `tasks` withheld, answers one `unresolved` item whose `why` is the same sentence as for `ADR-7`;
 - `list` of `adr` lists `ADR-1` and `ADR-3`, and no `ADR-2`; `find` of `adr` with the words `secret plan` answers no
   hit, its stages counting the shown entries alone.
 
@@ -7843,38 +7832,31 @@ On the view fixture, `public.toml` with `dangling = "remove"` and `url = "https:
 *Amended* on 2026-12-13: not in this stage. No serving, URL fetch or plugin is built in it; this
 criterion is the direction of a later stage, decided then.
 
-## AC-337 — The MCP door lists the same tools over a knowledge folder as in a clone, each answer stamped with its parts
-
-Built in part on 2026-12-14: the MCP door over an imported Knowledge base; each clause marked (decided, not built) is not.
+## AC-337 — The MCP door lists over a knowledge folder the tools it serves there, each answer stamped with its parts
 
 `tessr system mcp --kb <folder>`, `<folder>` holding a file of the view fixture, signed, and its `trust.toml`, on
 stdio, against `tessr system mcp` in a clone of the fixture:
 
-- `tools/list` is the same bytes in both, and lists `hint`, `resolve`, `cites`, `citers`, `brief`, `check`, `list`,
-  `kinds`, `find` and `import`, each read-only, idempotent, not destructive and not open-world; `brief`'s description
-  holds the sentence "Over an imported knowledge base, paths and line ranges name files of the repository it was
-  exported from, which are not here: read the text brief returns.";
-- over the folder, `check` answers `isError: true`, `E-KB-READONLY`, saying that each part was judged at its export;
-  in the clone, `import` answers `isError: true`, `E-KB-IN-CLONE`;
-- (amended on 2026-12-19; decided, not built) **each source lists the tools it serves.** In place of the first
-  clause's one list of ten: over the folder, `tools/list` lists nine tools, `hint`, `resolve`, `cites`, `citers`,
-  `brief`, `list`, `kinds`, `find` and `import`, and no `check`. In the clone it lists the same nine with `check` in
-  place of `import`. Each tool both lists hold is the same bytes in both. The two calls of the clause above, sent
-  anyway, answer as it says. Over the folder, the instructions' second paragraph says "It is read-only: it serves no
-  check, and every writing command is refused.";
-- (amended on 2026-12-16) over the folder, `initialize` and `server/discover` answer
-  `serverInfo.name` `tessera` and `instructions` whose second paragraph is the door's one fixed paragraph over an
-  import, byte for byte the same over a file whose stamp holds `withholds` `true` and over one that holds `false`,
-  and naming no part's scope or commit;
+- over the folder, `tools/list` lists nine tools, `hint`, `resolve`, `cites`, `citers`, `brief`, `list`, `kinds`,
+  `find` and `import`, and no `check`; in the clone it lists the same nine with `check` in place of `import`. Each
+  tool both lists hold is the same bytes in both, read-only, idempotent, not destructive and not open-world.
+  `brief`'s description holds the sentence "Over an imported knowledge base, paths and line ranges name files of the
+  repository it was exported from, which are not here: read the text brief returns.";
+- the tool each list leaves out, called anyway, is refused: over the folder, `check` answers `isError: true`,
+  `E-KB-READONLY`, saying that each part was judged at its export; in the clone, `import` answers `isError: true`,
+  `E-KB-IN-CLONE`;
+- over the folder, `initialize` and `server/discover` answer `serverInfo.name` `tessera` and `instructions` whose
+  second paragraph is the door's one fixed paragraph over an import, holding "It is read-only: it serves no check,
+  and every writing command is refused.", byte for byte the same over a file whose stamp holds `withholds` `true`
+  and over one that holds `false`, and naming no part's scope or commit;
 - `tree` given as `"default"`, as the part's commit or as the served base's content identity answers as `tree`
   omitted; given as `"worktree"`, `"staged"`, `"HEAD"` or another commit, it is refused with `isError: true`,
   `E-KB-TREE`, naming the part's commit;
 - every answer's text item is canonical JSON holding `coordinate` the part's commit, in the shape the clone's answer
   to that tool gives it (`{"tree": "commit", "commit"}` for `brief`, `cites`, `citers`, `list` and `hint`, the commit
-  itself otherwise; amended on 2026-12-14), `fetched` `null`, and
-  `knowledge_base` naming the part with its scope, content identity, commit, date, fingerprint, publisher and
-  `withholds`, and `refused` `[]`;
-- (decided, not built) the session's transcript, replayed against the same folder, is the same bytes; the engine opens no file but the
+  itself otherwise), `fetched` `null`, and `knowledge_base` naming the part with its scope, content identity,
+  commit, date, fingerprint, publisher and `withholds`, and `refused` `[]`;
+- the session's transcript, replayed against the same folder, is the same bytes; the engine opens no file but the
   folder's and its cache's, writes none but its cache's and its `engine.json`, and starts no process.
 
 
@@ -10963,16 +10945,20 @@ On the fixture of AC-354, with a clone B that minted `ADR-6` and never committed
 
 ## AC-463 — A commit hook that finds no tessr on PATH refuses the commit with a next: that installs it, and every form a build wrote is still recognised
 
-- In a clone holding neither hook, `tessr setup hooks` writes each hook as exactly four lines: `#!/bin/sh`, its
-  marker line with the version `tessr --version` prints, the guard line written for that hook's name, and `exec tessr
-  system pre-commit`;
+- In a clone holding no hook, `tessr setup hooks` writes each of its three hooks as exactly four lines: `#!/bin/sh`,
+  its marker line with the version `tessr --version` prints, the guard line written for that hook's name, and its
+  gate line, `exec tessr system <hook>`;
 - with a PATH that holds `git` and `sh` and no `tessr`, `git commit` of a staged change exits 1, makes no commit, and
   prints on standard error exactly `tessr: error[E-HOOK-TESSR]: pre-commit: this hook runs tessr, which is not on the
   PATH git gave it, so the commit is not checked and is refused; expected tessr on PATH, or no Tessera hook in this
-  clone, found the hook and no tessr.` then `  next: uv tool install git+https://github.com/CodeRoasted/tessera`,
-  and (amended on 2026-12-17) `  next: uv tool install tessr` in its place;
+  clone, found the hook and no tessr.` then `  next: uv tool install tessr`;
 - under that PATH, a `git merge` that completes with no conflict stops with the same two lines for `pre-merge-commit`,
   `the merge` in place of `the commit`, then git's `Not committing merge` line, `MERGE_HEAD` kept;
+- under that PATH, `git merge --no-verify`, which skips `pre-merge-commit` and not `post-merge`, of a branch merging
+  with no conflict makes its merge commit, exits 0, and prints on standard error exactly `tessr:
+  error[E-HOOK-TESSR]: post-merge: this hook runs tessr, which is not on the PATH git gave it, so the merge it made is
+  not checked; expected tessr on PATH, or no Tessera hook in this clone, found the hook and no tessr.` then `  next:
+  uv tool install tessr`;
 - the command of that `next:` is byte for byte the install line of the first hour's chapter of the guide;
 - with `tessr` on the PATH, every commit and merge the hooks judge prints and exits byte for byte as through the
   three-line hook;
@@ -10986,16 +10972,10 @@ On the fixture of AC-354, with a clone B that minted `ADR-6` and never committed
   `git+` line in one sentence as the newest build of `main`, the same sentence giving `uv tool install --reinstall
   tessr` as the move from that build to the releases; with `tessr` installed by the `git+` line, that command leaves
   `tessr --version` printing the release the index serves, with no local label;
-- a hook Tessera did not write, `#!/bin/sh`, a comment line, the guard line for its own hook name and then `exec tessr
-  system pre-commit`, is reported `unchanged` with no notice; with the guard line written for the other hook's name
-  in its place, the notice names the gate line as one whose verdict may not reach the hook's exit.
-- (amended on 2026-12-19; decided, not built) **The post-merge hook.** Under the PATH with no `tessr`, `git merge --no-verify`,
-  which skips `pre-merge-commit` and not `post-merge`, of a branch merging with no conflict makes its merge commit,
-  exit 0, and prints on standard error exactly `tessr:
-  error[E-HOOK-TESSR]: post-merge: this hook runs tessr, which is not on the PATH git gave it, so the merge it made is
-  not checked; expected tessr on PATH, or no Tessera hook in this clone, found the hook and no tessr.` then `  next:
-  uv tool install tessr`. The `pre-merge-commit` hook's guard is that of the line above for it, and, with `tessr`
-  on the PATH, its gate line runs `tessr system pre-merge-commit`.
+- a `pre-commit` hook Tessera did not write, `#!/bin/sh`, a comment line, the guard line for its own hook name and
+  then `exec tessr system pre-commit`, is reported `unchanged` with no notice, and so is a `pre-merge-commit` hook
+  written the same way with `exec tessr system pre-merge-commit`; with the guard line written for another hook's
+  name in its place, the notice names the gate line as one whose verdict may not reach the hook's exit.
 
 ## AC-464 — The first grant of a prefix whose tree shows another numbering of it is refused, its next: the move into the Registry, and classifying the evidence lifts it
 
@@ -12025,7 +12005,7 @@ and `superseded`; a File registry `rulings` of heading rows, whose shape declare
 - no answer holds an Entry of a Registry other than the one named, `--follow` aside;
 - `tessr find --plan` exits 0 and lists the four registries, each with its key, prefix, title, declarations and
   count of entries;
-- (amended on 2026-12-19; decided, not built) **words with no Registry.** With a word that both an `adr` Entry and a
+- **words with no Registry.** With a word that both an `adr` Entry and a
   `rulings` row hold, `tessr find --every-registry <word>` exits 0 and answers hits of both registries, `registry`
   `null`, its first row's filter `every registry` counting the four registries' entries, and each hit's `registry`
   its own key. With `--order address`, the hits stand in the order `tessr kinds` lists their registries, then by
@@ -13643,7 +13623,7 @@ hint --hook claude-code`. Its whole answer is `DOC-1`, class `address`; `LEX-1`,
   "unresolved"]`, with no item. The note is the fixed header, then the one line `- partial: this clone has never
   fetched its ledgers, so no address is read here: tessr system fetch`; the notice reads `tessr: partial, ledgers
   never fetched`. After `tessr system fetch`, once the background build is complete, the same prompt gets the whole
-  answer. (Amended on 2026-12-16; decided, not built) Through the MCP door, whose first admission starts the fetch
+  answer. Through the MCP door, whose first admission starts the fetch
   and whose reads wait for a fetch in flight, this state is reached with a remote whose fetch fails: its `hint` then
   answers as above.
 - **Still reading.** With the ledgers fetched and the title table not yet built, the answer is `"partial": true`,
@@ -13660,17 +13640,18 @@ hint --hook claude-code`. Its whole answer is `DOC-1`, class `address`; `LEX-1`,
   `"missing"` `[]`, and its note holds no line starting `- partial:`. A prompt that names nothing, in a whole answer,
   prints nothing.
 - **An absent answer is said.** At a clone of the fixture, the hook door prints one JSON object, exits 0 and writes
-  nothing to standard error:
+  nothing to standard error. Each note line below ends with ` Ask the MCP door's hint tool for it, which has no
+  deadline.`:
   - with no engine running and a test engine that serves only after the 1 000 ms deadline: the note `tessr system
     hint: no hint for this prompt: tessr's engine for this clone is starting.` and the notice `tessr: no hint, engine
     starting`;
   - against a test engine that answers after the deadline: the note `tessr system hint: no hint for this prompt:
     tessr's engine did not answer within 1 000 ms.` and the notice `tessr: no hint, engine too slow`;
-  - (amended on 2026-12-19; decided, not built) each note line below ends with ` Ask the MCP door's hint tool for it,
-    which has no deadline.`; and with the hook process started by a test that holds it 1 100 ms before its first
-    line, the note `tessr system hint: no hint for this prompt: tessr took more than 1 000 ms to start on this
-    machine.` with that ending, the notice `tessr: no hint, slow start`, an engine start requested when none runs,
-    and the hook's exit within 100 ms of its first line;
+  - with the hook process started by a test that holds it 1 100 ms before its first line: the note `tessr system
+    hint: no hint for this prompt: tessr took more than 1 000 ms to start on this machine.` and the notice `tessr: no
+    hint, slow start`. Between its first line and its exit the door starts two processes, one `git rev-parse` and,
+    when no engine runs, the engine's start, which it does not wait for, and it sends the engine no request. It exits
+    within the hook's 3 s `timeout`, counted from its process's creation;
   - against an engine that refuses the prompt with a code: the note `tessr system hint: no hint for this prompt:
     tessr refused it with <code>.` and the notice `tessr: no hint, <code>`;
   - with no engine running and a start the OS refuses, and against an engine record whose engine does not prove its
@@ -13678,9 +13659,6 @@ hint --hook claude-code`. Its whole answer is `DOC-1`, class `address`; `LEX-1`,
     the notice `tessr: no hint, engine unreachable`.
 - **The door waits for the start it requests.** With no engine running and an engine that serves within the deadline,
   the hook prints that prompt's answer.
-- **It fails on the code before it.** On the build this criterion amends: the fresh clone's answer is `"partial":
-  false`, with `DOC-1` of class `unresolved`; "show me the brief of a commit" alone prints nothing while the title
-  table is being built; and the hook door with no engine running prints nothing.
 
 ## AC-560 — The session start fetches a clone's ledgers from its own remote, once, when it never fetched them, and says so
 
@@ -13700,7 +13678,7 @@ hook with "see DOC-1".
   `t1`, and its branches, index, working tree and git configuration are byte-unchanged. With `[allocator] remote`
   naming `upstream`, a remote the clone does not have, nothing is fetched and the session prints nothing. With a
   declared scope whose URL is `mirror`'s, no fetch reaches `mirror`.
-- (amended on 2026-12-19; decided, not built) **A start the session requested fetches anyway.** With no engine running
+- **A start the session requested fetches anyway.** With no engine running
   and a test engine that serves only after the session hook's 1 000 ms deadline, the session hook exits 0 within its
   deadline, printing nothing. Once the engine serves, it queues the fetch from `origin`, and once that ends the
   clone holds the remote's ledger refs. The first prompt sent before then prints the `starting` line, or the
@@ -14100,77 +14078,71 @@ On the merge fixture, the answers over each merged file:
 
 ## AC-574 — Every answer about a part's node equals that part's file served alone, outside the stamp and what other parts add, and states each part's date, never an age
 
-Built on 2026-12-14: the engine's import of a merged folder.
-
 On `app.kb.zip` merged with `lib.kb.zip` (the merge fixture), and with `lib-later.kb.zip`:
 
 - **part-locality**: for every tool and every Address of either part, the merged answer less `knowledge_base` and
   `across` equals byte for byte the answer of that part's file served alone, the Address scoped; the same holds with
   `team.kb.zip` added, and a `find` over `lib::dec` ranks the same hits in the same order with or without it;
 - `brief lib::DEC-1` lists in `across.citers` the citations of `ADR-1` and `ADR-2`, each with the view fixture's scope
-  and its verdict, and its own `citers` holds `lib`'s alone; with a bound of 1 on `across`, `across` holds one item and
-  a Truncation record, and the part's own lists are unchanged (amended on 2026-12-14: the bound is the answer's
-  `max_results`, set to 1, which cuts each list of `across` on its own, and the part's own lists equal those of
-  `lib`'s file served alone under the same bound); over the merge with `lib-later.kb.zip`, each such citer
-  is `verified-identical` and names both commits;
+  and its verdict, and its own `citers` holds `lib`'s alone. With the answer's `max_results` set to 1, each list of
+  `across` holds one item and a Truncation record of its own, and the part's own lists equal those of `lib`'s file
+  served alone under the same bound. Over the merge with `lib-later.kb.zip`, each such citer is
+  `verified-identical` and names both commits;
 - `brief <scope>::ADR-1` holds in `across.bindings` the verdict of each of its foreign citations;
-- (amended on 2026-12-19; decided, not built) each item of `across.citers` in `brief lib::DEC-1` holds `title`, the
-  title of its citing Entry as `brief <scope>::ADR-1` gives it. Each item of `across.bindings` in `brief
-  <scope>::ADR-1` holds `title`, its `target`'s title as `brief` of that target gives it, or `null` where `target`
-  is `null`;
-- (amended on 2026-12-19; decided, not built) `find` with a word both parts hold, and no `registry`, answers hits of
-  both parts, each hit's `address` and `registry` scoped, its `coordinate` the merged file's content identity. The
-  hits of `lib` that it shares with the same query over `lib.kb.zip` served alone stand in the same order in both;
+- each item of `across.citers` in `brief lib::DEC-1` holds `title`, the title of its citing Entry as `brief
+  <scope>::ADR-1` gives it. Each item of `across.bindings` in `brief <scope>::ADR-1` holds `title`, its `target`'s
+  title as `brief` of that target gives it, or `null` where `target` is `null`;
+- `find` with a word both parts hold, and no `registry`, answers hits of both parts, each hit's `address` and
+  `registry` scoped, its `coordinate` the merged file's content identity. The hits of `lib` that it shares with the
+  same query over `lib.kb.zip` served alone stand in the same order in both;
 - an answer about a node of `lib` carries `coordinate` `lib`'s commit; `hint` and `kinds` carry the merged
   file's content identity, and `brief lib::DEC-1` with `tree` set to it, to `lib`'s commit or to `default` answers
   the same bytes; any other `tree` is refused `E-KB-TREE`, the view fixture's commit included;
-- (amended on 2026-12-14) over a folder of `app.kb.zip` alone, no Address of any answer is
-  scoped, every answer equals that file's served alone outside `knowledge_base`, `brief <scope>::ADR-1` answers as
-  `brief ADR-1` does but for the argument, and `knowledge_base.sha256` is the file's own; over the folder of the
-  merge fixture, `knowledge_base.sha256` is `null` and `identity` is the content identity `tessr kb merge` prints;
-- (added on 2026-12-15) over a folder of one file, scoped or not, `knowledge_base.identity` is that file's own content
-  identity, as `tessr kb verify` prints it; `lib.kb.zip` written again with its manifest's `stamp.scope` `null` and
-  marked `trusted`: beside `app.kb.zip` it is left out, `knowledge_base.refused` naming it `E-KB-MERGE`, and `app` is
-  served; `tessr kb merge` over a folder holding it alone exits 1, `E-KB-MERGE`, its `next:` `name its scope in the
-  trust file: [files."<file>"] scope`, and writes no file; an import of that folder serves it as its file alone, no
-  Address scoped, `identity` the SHA-256 of its `manifest.json`;
+- over a folder of `app.kb.zip` alone, no Address of any answer is scoped, every answer equals that file's served
+  alone outside `knowledge_base`, `brief <scope>::ADR-1` answers as `brief ADR-1` does but for the argument, and
+  `knowledge_base.sha256` is the file's own; over the folder of the merge fixture, `knowledge_base.sha256` is `null`
+  and `identity` is the content identity `tessr kb merge` prints;
+- over a folder of one file, scoped or not, `knowledge_base.identity` is that file's own content identity, as `tessr
+  kb verify` prints it; `lib.kb.zip` written again with its manifest's `stamp.scope` `null` and marked `trusted`:
+  beside `app.kb.zip` it is left out, `knowledge_base.refused` naming it `E-KB-MERGE`, and `app` is served; `tessr kb
+  merge` over a folder holding it alone exits 1, `E-KB-MERGE`, its `next:` `name its scope in the trust file:
+  [files."<file>"] scope`, and writes no file; an import of that folder serves it as its file alone, no Address
+  scoped, `identity` the SHA-256 of its `manifest.json`;
 - `knowledge_base` holds the parts the answer read, each with its `commit` and `committed`, `committed` equal to `git
   show -s --format=%cI <commit>` converted to UTC, and no other part; `kinds` lists both parts first;
-- the engine started over a folder holding the merged file, under two clocks a year apart answers `brief lib::DEC-1`, `kinds` and `hint`
-  with equal bytes.
-- (amended on 2026-12-18) **A foreign Citation, in the clone and over the folder.** The item of
-  `cites` for `lib::DEC-1` in `brief ADR-1`, asked in the clone of `app`, and in `brief <scope>::ADR-1`, asked over the
-  merged folder, holds `verdict` `verified` in both; over the folder its `path`, `line`, `title`, `state` and
-  `registry` are `null`, with `lib`'s part served beside it and without it.
-- (amended on 2026-12-18) **The clone's own Scope.** In the clone of `app`, whose Scope is
-  `<scope>`: `brief`, `resolve`, `cites` and `citers` of `<scope>::ADR-1` answer as for `ADR-1` but for the argument;
-  a `find` whose `where` value cites `<scope>::ADR-1` answers as one citing `ADR-1`; and the hint of `<scope>::ADR-1
-  and <scope>::adr-01` gives the items `ADR-1 and adr-01` gives, each span as written.
-- (amended on 2026-12-18) **A scoped argument over the folder.** Over the merged folder,
-  `find <scope>::<registry>` with a `where` value citing `<scope>::ADR-1` answers as with `ADR-1`, and one citing
-  `lib::DEC-1` is refused `E-FIND-VALUE`, its `next:` naming the registries the field cites and not `DEC-1`, and so
-  is the same value in the clone of `app`; the hint of `lib::dec-01` gives the near
-  item `lib::DEC-1`, as `lib.kb.zip` served alone gives `DEC-1` for `dec-01`.
-- (amended on 2026-12-19) **Every Address field of a hit is scoped.** Over the merged folder, a
-  `find` hit for the section `<scope>::ADR-1.2` holds `entry` `<scope>::ADR-1`, and `superseded_by`, when it names an
-  Address, is scoped too. Over `app.kb.zip` served alone and in the clone of `app`, `entry` is `ADR-1`. On 2026-12-19
-  the door wrote `entry` bare beside a scoped `address`, against the rule that every field whose value is an Address
-  of a part is scoped. AC-576's step 4 counted no difference, because its checker scoped only `address` and `id` in
-  the clone's answer. The checker now scopes every Address field of a hit.
-- (amended on 2026-12-18; built on 2026-12-18)
-  **The bound counts the content.** With `max_bytes` set so that `brief
-  lib::DEC-1` is cut in `lib.kb.zip` served alone, the merged folder's answer is cut at the same unit, its Truncation
-  records equal; in both, and in the clone of `lib`, the answer's canonical JSON less `coordinate`, `fetched`,
-  `knowledge_base`, `across` and `clone` is at most `max_bytes`; and with the default `max_bytes`, every answer over
-  the merged folder of two parts is at most 50 000 bytes, `across` cut by bytes where it would not fit.
-  (amended on 2026-12-18; built on 2026-12-18) The size is measured in one form for every source: each Address counted
-  as its part's own Scope writes it, and a foreign Citation's cited-node fields counted `null`. So `brief DEC-1` in the
-  clone of `lib`, `brief DEC-1` over `lib.kb.zip` alone and `brief lib::DEC-1` over the merged folder keep the same
-  units, at `max_bytes` 4 096 and at the default. With `lib.kb.zip` renamed by the trust file, the units stay those
-  of its own Scope. In the clone of `app`, a brief whose foreign `cites` items' fields cannot all be filled within
-  50 000 bytes keeps the rest `null`, from the first that does not fit, and the record `{"field": "cites.cited",
-  "total": ..., "returned": ...}` counts them (amended on 2026-12-18). With `max_bytes` 50 000, `across` holds
-  every unit `max_results` keeps.
+- the engine started over a folder holding the merged file, under two clocks a year apart, answers `brief
+  lib::DEC-1`, `kinds` and `hint` with equal bytes;
+- **A foreign Citation, in the clone and over the folder.** The item of `cites` for `lib::DEC-1` in `brief ADR-1`,
+  asked in the clone of `app`, and in `brief <scope>::ADR-1`, asked over the merged folder, holds `verdict`
+  `verified` in both; over the folder its `path`, `line`, `title`, `state` and `registry` are `null`, with `lib`'s
+  part served beside it and without it;
+- **The clone's own Scope.** In the clone of `app`, whose Scope is `<scope>`: `brief`, `resolve`, `cites` and
+  `citers` of `<scope>::ADR-1` answer as for `ADR-1` but for the argument; a `find` whose `where` value cites
+  `<scope>::ADR-1` answers as one citing `ADR-1`; and the hint of `<scope>::ADR-1 and <scope>::adr-01` gives the
+  items `ADR-1 and adr-01` gives, each span as written;
+- **A scoped argument over the folder.** Over the merged folder, `find <scope>::<registry>` with a `where` value
+  citing `<scope>::ADR-1` answers as with `ADR-1`, and one citing `lib::DEC-1` is refused `E-FIND-VALUE`, its
+  `next:` naming the registries the field cites and not `DEC-1`, and so is the same value in the clone of `app`; the
+  hint of `lib::dec-01` gives the near item `lib::DEC-1`, as `lib.kb.zip` served alone gives `DEC-1` for `dec-01`;
+- **Every Address field of a hit is scoped, and so is its Registry.** Over the merged folder, a `find
+  <scope>::adr` hit for the section `<scope>::ADR-1.2` holds `entry` `<scope>::ADR-1` and `registry`
+  `<scope>::adr`, and `superseded_by`, when it names an Address, is scoped too; a hit of `find` with words and no
+  `registry` holds the same scoped values. Over `app.kb.zip` served alone and in the clone of `app`, `entry` is
+  `ADR-1` and `registry` is `adr`. AC-576's step 4 scopes every Address field of a hit, and its `registry`, in the
+  clone's answer before it compares;
+- **The bound counts the content.** With `max_bytes` set so that `brief lib::DEC-1` is cut in `lib.kb.zip` served
+  alone, the merged folder's answer is cut at the same unit, its Truncation records equal; in both, and in the clone
+  of `lib`, the answer's canonical JSON less `coordinate`, `fetched`, `knowledge_base`, `across` and `clone` is at
+  most `max_bytes`; and with the default `max_bytes`, every answer over the merged folder of two parts is at most
+  50 000 bytes, `across` cut by bytes where it would not fit. The size is measured in one form for every source:
+  each Address, and each hit's `registry`, counted as its part's own Scope writes it, and a foreign Citation's
+  cited-node fields counted `null`. So `brief DEC-1` in the clone of `lib`, `brief DEC-1` over `lib.kb.zip` alone
+  and `brief lib::DEC-1` over the merged folder keep the same units, at `max_bytes` 4 096 and at the default, and
+  so does `find lib::dec` with `max_bytes` set to cut its hits against `find dec` in the clone of `lib`. With
+  `lib.kb.zip` renamed by the trust file, the units stay those of its own Scope. In the clone of `app`, a brief whose
+  foreign `cites` items' fields cannot all be filled within 50 000 bytes keeps the rest `null`, from the first that
+  does not fit, and the record `{"field": "cites.cited", "total": ..., "returned": ...}` counts them. With
+  `max_bytes` 50 000, `across` holds every unit `max_results` keeps.
 
 ## AC-575 — An imported Knowledge base is read-only input: no merge or import writes into a repository, and a part changed inside a file is refused
 
@@ -14198,84 +14170,72 @@ On `app.kb.zip` and `lib.kb.zip` (the merge fixture), with a clone of the view f
 
 ## AC-576 — Tessera's two repositories, exported, signed and merged, answer Claude Code on the web, claude -p and an MCP-only client from the merged file alone, as their clones answer
 
-Decided, not built: the run on Tessera's two repositories, and the check of step 4 that counts its differences. What
-it runs is built: `tessr kb merge` and the engine's import on 2026-12-14 (AC-571, AC-581), and the two templates on
-2026-12-16 (AC-584). (amended on 2026-12-17)
-
 Run by anyone with read access to both of Tessera's repositories, at a public commit `P` and a private commit `Q`,
 the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tessera.tip` of its file):
 
 1. In a fresh clone of each, the publish template of AC-584 runs `tessr system fetch`, then `tessr kb
    export`: the public one under `[views.public] include = ["*"]`, `history = true`, the private one under
    `[views.internal] include = ["*"]`, `open = ["tessera"]`, `history = true`, `dangling = "allow"`, its links to
-   files that are no Entry's document, run directories among them, kept as written (amended on 2026-12-16 and on
-   2026-12-18). Both exit 0, each `manifest.json` is signed with its publisher's Ed25519 key, and each file's
-   `stamp.view.withholds` is `false`.
-   *Amended* on 2026-12-18: **neither view withholds.** Step 4 holds each part to its clone as AC-333 defines equal,
-   and that equality is stated for a view that withholds nothing. Under `dangling = "remove"` the private file
-   withholds, and every one of its briefs differs from the clone's: `coverage.excluded.files` and some `node.lines`
-   `null`, the links rewritten in `node.text`, the citers outside every Entry's document dropped. Kept as written,
-   a link to a file the knowledge base does not hold names that file's path in the repository, as the clone's text
-   does. The private file's readers are the private repository's, so it withholds nothing from them.
-   *Amended* on 2026-12-17: **`history = true` is built**, by AC-328's last clause. A retired Entry's line holds the
-   last text its clone's brief reads from history, `text_from` naming the commit read, so the brief served from the
-   file equals the clone's as AC-333 defines equal. Under the default `history = false` the line is the Entry's card,
-   and step 4 would count a difference for each retired Entry. Exported at the public commit f819f9f under
-   `include = ["*"]`, `history = true` and imported alone, the briefs of the public repository's three retired
-   criteria, whose rows its tree no longer holds, equal the clone's; under `history = false` each differs in
-   `node.text`, `node.text_from` and `node.text_absent`. Step 2 needs one clause more: a Citation of a retired
-   Entry whose document the cited tip no longer holds binds in the merge as it binds in the citing clone, `verified`
-   at the cited commit, under `history = true` (built on 2026-12-17, its test
-   test_ac572_a_citation_of_a_retired_entry_whose_document_the_cited_tip_no_longer_holds_binds_as_in_its_clone). No
-   private Entry cites such a public Entry on 2026-12-17, so step 2 does not meet it yet.
+   files that are no Entry's document, run directories among them, kept as written. Both exit 0, each
+   `manifest.json` is signed with its publisher's Ed25519 key, and each file's `stamp.view.withholds` is `false`.
+   - **Neither view withholds.** Step 4 holds each part to its clone as AC-333 defines equal, and that equality is
+     stated for a view that withholds nothing. Under `dangling = "remove"` the private file would withhold, and
+     every one of its briefs would differ from the clone's: `coverage.excluded.files` and some `node.lines` `null`,
+     the links rewritten in `node.text`, the citers outside every Entry's document dropped. Kept as written, a link
+     to a file the knowledge base does not hold names that file's path in the repository, as the clone's text
+     does. The private file's readers are the private repository's, so it withholds nothing from them.
+   - **`history = true`.** A retired Entry's line holds the last text its clone's brief reads from history,
+     `text_from` naming the commit read, so the brief served from the file equals the clone's as AC-333 defines
+     equal (AC-328). Under `history = false` the line is the Entry's card, and step 4 would count a difference in
+     `node.text`, `node.text_from` and `node.text_absent` for each retired Entry. A Citation of a retired Entry whose
+     document the cited tip no longer holds binds in the merge as it binds in the citing clone, `verified` at the
+     cited commit (AC-572).
 2. `tessr kb merge` over a folder holding both files and a `trust.toml` that pins the two keys, with no `home`, exits
    0. Its record counts every binding `verified`, and their number equals the number of lines of the private file's
    `citations.jsonl` whose `scope` is `tessera` and `verdict` `verified`.
 3. **The folder.** Each environment below holds a knowledge folder with `merged.kb.zip` and that `trust.toml`, and
    nothing else this step does not name; `tessr` installed; no repository of Tessera's and no clone of either; and no
-   network beyond the model's API and the package index. The three environments: Claude Code on the web, its session
-   opened on a knowledge-folder repository (amended on 2026-12-17); `claude -p` in a fresh container, with Tessera's
-   MCP server in its `--mcp-config`; and an Agent SDK client configured with Tessera's MCP server alone, with no hook.
-   *Amended* on 2026-12-18: **the Agent SDK client** is the Claude Agent SDK for Python, at the version the run's
-   results record. Its only tools are the door's (`allowed_tools` naming the `tessera` server's tools alone, every
-   built-in tool off), it loads no setting source, so no `CLAUDE.md`, plugin, skill or hook, and its working
-   directory holds the folder alone. Its system prompt is empty, the SDK's default, neither the `claude_code` preset
-   nor a prompt written for the run: the environment proves that the door's own tools and descriptions are enough
-   for a model with nothing else, as a client of another vendor gives it. The preset would make it a second
-   `claude -p`. Each environment's results record its client's version, the model that answered, and the status the
-   client gives each MCP server when the session starts (amended on 2026-12-18). Whether the server's instructions
-   reach the model is not recorded: no message of the client carries or acknowledges them, and the environment's
-   pass rule holds either way, with or without them, since its tools and their descriptions are the same.
-   *Amended* on 2026-12-19: **`claude -p` holds no built-in tool.** It runs with `--tools ""`, so its only tools
-   are the door's, as the Agent SDK client's are, and its init message, recorded with the session, lists no
-   built-in tool. `--allowedTools` approves the door's tools and leaves every other tool available. A shell in the
-   session can reach `tessr` on the host, the files around the working directory and the session's environment,
-   which holds the model's credentials, so a shell is a way around the door that this step measures. The two
-   environments keep their differences: the client, Claude Code's own system prompt and its MCP client. Claude
-   Code on the web keeps its built-in tools, as the deployment it stands for does.
-   *Amended* on 2026-12-17: **the knowledge-folder repository.** In Claude Code on the web the folder is a git
-   repository that the private repository's readers alone can read, since a merged file holds every part's bytes.
-   At its root it holds `merged.kb.zip`, `trust.toml` and a `.mcp.json` declaring one server, `tessera`, run as
-   `uvx --from tessr==<release> tessr system mcp --client claude-code --kb .`, `<release>` the release that merged
-   the file. It holds no `.tessera/`, so it is no clone. The session's door is that file's server: a cloud session
-   starts the servers a repository's committed `.mcp.json` declares, and none of an account's plugins. The folder is
-   named by `--kb .` and not by `TESSR_KB_DIR`. `--kb` is the option by which a client's configuration names its
-   folder on the line that starts the server, and it serves the folder it names inside a clone too, where
-   `TESSR_KB_DIR` is not read. `.` is the directory the client starts the server in, the repository's root, where
-   Claude Code reads `.mcp.json`. A door started in a directory that holds no `trust.toml` refuses `E-KB-TRUST`,
-   naming that directory's, and serves nothing: a wrong directory fails step 4 and never serves another source.
+   network beyond the model's API and the package index. The three environments are Claude Code on the web, its
+   session opened on a knowledge-folder repository; `claude -p` in a fresh container, with Tessera's MCP server in
+   its `--mcp-config`; and the Claude Agent SDK for Python, with Tessera's MCP server alone. Each environment's
+   results record its client's version, the model that answered, and the status the client gives each MCP server
+   when the session starts. Whether the server's instructions reach the model is not recorded: no message of the
+   client carries or acknowledges them, and the pass rule holds either way, since the tools and their descriptions
+   are the same.
+   - **The knowledge-folder repository.** In Claude Code on the web the folder is a git repository that the private
+     repository's readers alone can read, since a merged file holds every part's bytes. At its root it holds
+     `merged.kb.zip`, `trust.toml` and a `.mcp.json` declaring one server, `tessera`, run as `uvx --from
+     tessr==<release> tessr system mcp --client claude-code --kb .`, `<release>` the release that merged the file.
+     It holds no `.tessera/`, so it is no clone. The session's door is that file's server: a cloud session starts
+     the servers a repository's committed `.mcp.json` declares, and none of an account's plugins. The folder is
+     named by `--kb .` and not by `TESSR_KB_DIR`. `--kb` is the option by which a client's configuration names its
+     folder on the line that starts the server, and it serves the folder it names inside a clone too, where
+     `TESSR_KB_DIR` is not read. `.` is the directory the client starts the server in, the repository's root, where
+     Claude Code reads `.mcp.json`. A door started in a directory that holds no `trust.toml` refuses `E-KB-TRUST`,
+     naming that directory's, and serves nothing: a wrong directory fails step 4 and never serves another source.
+     This environment keeps Claude Code's built-in tools, as the deployment it stands for does.
+   - **`claude -p` holds no built-in tool.** It runs with `--tools ""`, so its only tools are the door's, and its
+     init message, recorded with the session, lists no built-in tool. `--allowedTools` approves the door's tools and
+     leaves every other tool available. A shell in the session can reach `tessr` on the host, the files around the
+     working directory and the session's environment, which holds the model's credentials, so a shell is a way
+     around the door that this step measures. It keeps Claude Code's own system prompt and MCP client.
+   - **The Agent SDK client** runs at the version the run's results record. Its only tools are the door's
+     (`allowed_tools` naming the `tessera` server's tools alone, every built-in tool off). It loads no setting
+     source, so no `CLAUDE.md`, plugin, skill or hook, and its working directory holds the folder alone. Its system
+     prompt is empty, the SDK's default, neither the `claude_code` preset nor a prompt written for the run: the
+     environment proves that the door's own tools and descriptions are enough for a model with nothing else, as a
+     client of another vendor gives it. The preset would make it a second `claude -p`.
 4. **Mechanical, in each environment.** For every Address of each part, `brief` called through the door equals the
    brief of that Address in that part's clone at `P` or `Q` as AC-333 defines equal, the Address scoped; `find`, for
    10 queries fixed before the run, and `hint`, for 10 texts fixed before the run, give equal answers to the part's
    clone's, `across` aside, as AC-574 defines it. The check prints `0 differences`. `brief TERM-1` and
    `list lexicon` are refused `E-KB-AMBIGUOUS` with the two scoped candidates, both repositories declaring the Global
-   registry under `lexicon` and `TERM`. (amended on 2026-12-17) Step 4 sets nothing aside beyond what AC-333 and AC-574
-   state: a Registry's Entry in the Global registry keeps its passage over the import, and a span in lower case and
-   padded gets the item its unpadded form gets in the clone. (amended on 2026-12-18) The door is asked each Address of
-   a `where` value and of a hint text scoped by its part's Scope, and the clone as written; a refusal is compared by its
-   text as written; a Truncation record that names a field set aside is set aside with it. Starting the engine takes at
-   most 2 s with its cache missing and at most 0.5 s
-   from it, from its start to its first answer, on WSL2 with 8 CPUs and Python 3.12.3.
+   registry under `lexicon` and `TERM`. Step 4 sets nothing aside beyond what AC-333 and AC-574 state: a Registry's
+   Entry in the Global registry keeps its passage over the import, and a span in lower case and padded gets the item
+   its unpadded form gets in the clone. The door is asked each Address of a `where` value and of a hint text scoped
+   by its part's Scope, and the clone as written; a refusal is compared by its text as written; a Truncation record
+   that names a field set aside is set aside with it. Starting the engine takes at most 2 s with its cache missing
+   and at most 0.5 s from it, from its start to its first answer, on WSL2 with 8 CPUs and Python 3.12.3.
 5. **The sessions.** In each environment, each question of a list fixed before the run, which a stranger reads beside
    this criterion, is asked in a fresh session, its first message the question alone: three on the public repository
    alone, three on the private one alone (held in the private repository with their expected addresses), two whose
@@ -14283,28 +14243,20 @@ the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tess
    `tessera::`, and one on an Address neither part holds, whose expected answer is "not in this knowledge base".
 6. From each session's transcript: every Address the final answer cites is one a tool of the door returned; the
    answer cites the question's expected Address, or, for the last question, says the Address is not in this
-   knowledge base and not that it does not exist.
-   *Amended* on 2026-12-17: the check that the hint hook ran on the first message, asked of Claude Code on the web
-   alone, is dropped. The hook is the plugin's, and that session is served by its repository's `.mcp.json` alone.
-   The door's `hint` is held to the clone's answer by step 4.
-   *Amended* on 2026-12-18: **how an answer is read.** Each rule settles a reading the checks would otherwise leave
-   open:
+   knowledge base and not that it does not exist. **How an answer is read**, each rule settling a reading the
+   checks would otherwise leave open:
    - **An Address an answer writes** is read as the door reads the same argument: a bare Address that one part
      holds is that part's, scoped by its Scope (`ADR-2` is `tessera::ADR-2`), and one the door refuses as
      ambiguous names no Address and fails the first check. A bare Address is never ignored. If it were, an Address
      written bare that no tool returned would pass the first check, which exists to catch it.
    - **Returned** means written in a field of an answer the door gave without refusing: an item's, a hit's, a
-     node's, a citation's or a citer's Address, a hit's `entry` among them (amended on 2026-12-19), or the text of a
-     node or passage. An Address named only in a
-     refusal, its `did you mean` line included, is not returned: the door's instructions call a suggestion never
-     an answer. An Address the question itself writes is not counted by the first check, so the answer to the last
-     question may name `ADR-412`.
-     *Amended* on 2026-12-19: **the entry of a returned section is returned.** A `find` hit names its section's
-     entry in `entry`, scoped as every Address field is, so an answer that cites the entry of a section it read cites
-     an Address the door returned. The first check exists to catch an Address no tool named: on the run of
-     2026-12-19 it caught three such Addresses, each a guess near the one the last question asks about. A section's
-     entry, named in the hit, is not a guess. Its precision is the second check's affair, which matches a section
-     inside the expected Address.
+     node's, a citation's or a citer's Address, a hit's `entry` among them, or the text of a node or passage. A
+     `find` hit names its section's entry in `entry`, scoped as every Address field is, so an answer that cites the
+     entry of a section it read cites an Address the door returned: the entry is named in the hit, never guessed,
+     and its precision is the second check's affair, which matches a section inside the expected Address. An
+     Address named only in a refusal, its `did you mean` line included, is not returned: the door's instructions
+     call a suggestion never an answer. An Address the question itself writes is not counted by the first check, so
+     the answer to the last question may name `ADR-412`.
    - **A section** is matched exactly: `UG-8.4` is returned when that section's Address is, and the expected
      `UG-8.4` is cited by `UG-8.4` or by a section inside it, never by `UG-8` alone. A parent names a document,
      where the question asks for the passage.
@@ -14318,11 +14270,11 @@ It passes when step 4 prints `0 differences` in each environment and its refusal
 question asked in three fresh sessions per environment, the first check of step 6 holds in every session and the
 second in at least two of each question's three.
 
-*Amended* on 2026-12-17: **the lists fixed before the run.** Each query and text is asked of the merged file's door,
-every Registry and Address of a part scoped by that part's Scope, and of the part's clone as written. The ones below
-name nothing of the private repository. The rest are held in the private repository with their expected answers:
-three `find` queries over its registries, three `hint` texts naming its addresses, and five questions, its three own
-and the two whose answer is a private Entry's Citation of a public one.
+**The lists fixed before the run.** Each query and text is asked of the merged file's door, every Registry and
+Address of a part scoped by that part's Scope, and of the part's clone as written. The ones below name nothing of the
+private repository. The rest are held in the private repository with their expected answers: three `find` queries
+over its registries, three `hint` texts naming its addresses, and five questions, its three own and the two whose
+answer is a private Entry's Citation of a public one.
 
 - **Step 4, `find` over the public part**, each a registry and its filters:
   1. `adr`, words `ledger counter`;

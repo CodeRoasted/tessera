@@ -704,33 +704,28 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     Citation the view redacted, judged again, reads as a refusal its repository never gave.
 - **The engine serves either a clone or a knowledge folder**, chosen where it starts (section 2.7), never both.
   Reading another repository's knowledge from inside a clone stays the foreign Citation's job (ADR-33).
-- **The door's tools are the same over a clone and over an import**, one static list: `hint`, `resolve`, `cites`,
-  `citers`, `brief`, `check`, `list`, `kinds`, `find` and `import`, with the same names, inputs, descriptions and
-  answer shapes. Over an import, `check` is refused `E-KB-READONLY` (below). Over a clone, `import` is refused
-  `E-KB-IN-CLONE`. The `hint` tool is the door's, required in this stage (ADR-12.2, AC-321, AC-322), and so is `find`
-  (ADR-36.2.10).
-  *Amended* on 2026-12-19 (decided, not built): **the door lists the tools its source serves.**
-  - Over a knowledge folder `tools/list` leaves out `check`, and in a clone it leaves out `import`. Each tool listed
-    in both is the same bytes in both: its name, inputs, description and annotations. The door knows its source
-    before it answers the handshake, since it writes the instructions for it, so the list still needs nothing of
-    the import and never waits for it.
-  - A call of the tool left out is still answered: `check` over an import with `E-KB-READONLY`, and `import` in a
-    clone with `E-KB-IN-CLONE`. A client that holds an older list learns why.
-  - In the instructions' paragraph over an import, "It is read-only: check and every writing command are refused."
-    becomes "It is read-only: it serves no check, and every writing command is refused."
-  - **Why.** No call of `check` over an import can be answered, so the tool is only a way to fail. In AC-576's
-    two-repository run of 2026-12-19, every session that missed the question on fixing a reworded heading had called
+- **The door lists the tools its source serves.** Over a clone, `tools/list` lists `hint`, `resolve`, `cites`,
+  `citers`, `brief`, `check`, `list`, `kinds` and `find`; over a knowledge folder, the same with `import` in place of
+  `check`. Each tool listed in both is the same bytes in both: its name, inputs, description and annotations, and its
+  answer has the same shape. The `hint` tool is the door's, required in this stage (ADR-12.2, AC-321, AC-322), and so
+  is `find` (ADR-36.2.10).
+  - **The list waits for nothing.** The door knows its source before it answers the handshake, since it writes the
+    instructions for it, so the list needs nothing of the import.
+  - **The tool left out is still answered.** `check` called over an import is refused `E-KB-READONLY` (below), and
+    `import` called in a clone `E-KB-IN-CLONE`, so a client that holds another source's list learns why.
+  - **Why.** No call of `check` over an import can be answered, so listing it offers only a way to fail. In a
+    two-repository run of AC-576, every session that missed the question on fixing a reworded heading had called
     `check`. Two of them called nothing else and answered from the tools' descriptions. The other two read the
     refusal as "this cannot be done over your documents" and never called `find`. A `next:` cannot send an agent to
     the document it needs: that depends on the question, which the refusal does not see, and naming a user guide
-    assumes that a Knowledge base holds one.
-  - **Not chosen: a `next:` that names `find`.** The agent would still spend a call on a path that can only fail,
-    and the refusal comes after the agent has already chosen that path.
+    assumes that a Knowledge base holds one. `import` in a clone is the same case, the other way round.
+  - **Not chosen: one static list, `check`'s refusal naming `find`.** The agent would still spend a call on a path
+    that can only fail, and the refusal comes after the agent has already chosen that path.
   - **The cost.** An agent that moves between a clone and an import sees nine tools in each, one of them different.
-    The missing tool tells it what the refusal told it, sooner and with no call. No tool answers a call
-    differently between the two sources.
+    The missing tool tells it what the refusal would, sooner and with no call. No tool answers a call differently
+    between the two sources.
   - **What breaks if this is wrong.** A client that reads the tool list once per server name, then moves that server
-    from a clone to a folder, offers a tool the door refuses. The refusal then says why, as it does today.
+    from a clone to a folder, offers a tool the door refuses, and the refusal says why.
   - `brief`'s description says, for both sources: "Over an imported knowledge base, paths and line ranges name files
     of the repository it was exported from, which are not here: read the text brief returns." The rest of the door's
     description stands (ADR-12.2).
@@ -745,8 +740,8 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     call waits for the import. The instructions name no part. Over an import they gain one paragraph, the same
     bytes for every folder: "This door serves an imported knowledge base, not a clone: every answer's knowledge_base
     names the parts it read, each with its scope, its commit and the commit's date. Paths and line ranges name files
-    of the repository it was exported from, which are not here: read the text brief returns. It is read-only: check
-    and every writing command are refused. A part whose withholds is true is a view: it answers only what its owner
+    of the repository it was exported from, which are not here: read the text brief returns. It is read-only: it
+    serves no check, and every writing command is refused. A part whose withholds is true is a view: it answers only what its owner
     chose to show, so a list may be shorter than in its repository, and what it does not show is answered as what it
     does not hold. Where knowledge_base names several parts, cite the scoped address a tool returned, never an
     address as the text writes it. A part whose newer_tessera is true was built by a newer Tessera than this one: an
@@ -804,15 +799,14 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
 - **What is not in the file is answered as what the file does not hold** (AC-332). An Address, a section or a name the
   file holds no node or name for, whether its view withholds it or its repository never allocated it, is refused
   `E-KB-ABSENT` with the same bytes but the argument: "<argument> is not in this knowledge base: its repository never
-  allocated it, or this file's view does not show it", its `next:` naming `hint`, `find` and `list`. No counter, no
-  suggestion and no state reaches the answer. *Amended* on 2026-12-19 (decided, not built): the `next:` reads "search for
-  its topic with find, by words; a number near it names another document, so offer none in its place". In AC-576's
-  two-repository run of 2026-12-19, two of the six sessions asked about an Address that was never allocated offered
-  a number of their own: one a digit rearrangement, one the same number in another Registry. Each had just read
-  the counters that `kinds` or a plan of `find` shows. `hint` adds nothing over an Address it has just named as
-  absent, and `list` shows the numbers such a guess is made from. The reason stays the same bytes, and the hint's
-  `unresolved` item keeps it as its `why`. The hint's `unresolved` item for such an Address gives that sentence's
-  reason as its `why`, never a counter.
+  allocated it, or this file's view does not show it", its `next:` "search for its topic with find, by words; a
+  number near it names another document, so offer none in its place". No counter, no suggestion and no state
+  reaches the answer. The hint's `unresolved` item for such an Address gives that sentence's reason as its `why`,
+  never a counter.
+  - **Why the `next:` names `find` alone.** In a two-repository run of AC-576, two of the six sessions asked about an
+    Address never allocated offered a number of their own: one a digit rearrangement, one the same number in
+    another Registry. Each had just read the counters that `kinds` or a plan of `find` shows. `hint` adds nothing
+    over an Address it has just named as absent, and `list` shows the numbers such a guess is made from.
 - **The hint over an import is the engine's, whole for what the file holds.** Its title table and its token sets are
   computed by the engine's code from the roots the file shows, so the title, near and unresolved classes are served,
   and over a view that withholds nothing the answer equals the clone's. A withheld node or name is never an item, and
@@ -1387,7 +1381,7 @@ sentence marked not built excepted):
 - AC-334 — Over an import, the hint answers addresses, names and titles, never a node's text, whole for what the file holds
 - AC-335 — The reader serves stateless Streamable HTTP, and loads a file from an https URL only at the digest it is told to expect
 - AC-336 — export --plugin writes a plugin of a skill and one remote MCP server, which Claude Code's strict validation passes
-- AC-337 — The MCP door lists the same tools over a knowledge folder as in a clone, each answer stamped with its parts
+- AC-337 — The MCP door lists over a knowledge folder the tools it serves there, each answer stamped with its parts
 - AC-567 — An export is refused wherever a commit would be, reads a commit and never a clock, and stamps the commit's own date
 - AC-568 — A file names its repository by a declared URL and a fingerprint no copy shares, read the same from a shallow checkout
 - AC-569 — What a view withholds changes no byte of its file, and a residue of it refuses the export
