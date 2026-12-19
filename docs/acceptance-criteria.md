@@ -13666,7 +13666,7 @@ hint --hook claude-code`. Its whole answer is `DOC-1`, class `address`; `LEX-1`,
     starting`;
   - against a test engine that answers after the deadline: the note `tessr system hint: no hint for this prompt:
     tessr's engine did not answer within 1 000 ms.` and the notice `tessr: no hint, engine too slow`;
-  - (amended on 2026-12-19; decided, not built) each note line below ends with ` Ask the MCP door's hint tool for it,
+  - (amended on 2026-12-19; built on 2026-12-19) each note line below ends with ` Ask the MCP door's hint tool for it,
     which has no deadline.`; and with the hook process started by a test that holds it 1 100 ms before its first
     line, the note `tessr system hint: no hint for this prompt: tessr took more than 1 000 ms to start on this
     machine.` with that ending, the notice `tessr: no hint, slow start`, an engine start requested when none runs,
@@ -13700,7 +13700,7 @@ hook with "see DOC-1".
   `t1`, and its branches, index, working tree and git configuration are byte-unchanged. With `[allocator] remote`
   naming `upstream`, a remote the clone does not have, nothing is fetched and the session prints nothing. With a
   declared scope whose URL is `mirror`'s, no fetch reaches `mirror`.
-- (amended on 2026-12-19; decided, not built) **A start the session requested fetches anyway.** With no engine running
+- (amended on 2026-12-19; built on 2026-12-19) **A start the session requested fetches anyway.** With no engine running
   and a test engine that serves only after the session hook's 1 000 ms deadline, the session hook exits 0 within its
   deadline, printing nothing. Once the engine serves, it queues the fetch from `origin`, and once that ends the
   clone holds the remote's ledger refs. The first prompt sent before then prints the `starting` line, or the

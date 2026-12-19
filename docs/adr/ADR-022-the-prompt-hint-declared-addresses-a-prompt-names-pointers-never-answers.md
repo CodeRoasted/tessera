@@ -172,7 +172,7 @@ are indicative only, taken under load; the budget below is judged by its own mea
   clone it now prints one line saying why no hint came (section 2.4). The plugin's hook declares `timeout` 2 (seconds)
   as a backstop,
   never `onFailure: "block"`, and the door never prints a `decision`.
-  *Amended* (decided on 2026-12-19; not built): **the deadline counts from the process's creation, and the backstop
+  *Amended* (decided on 2026-12-19; built on 2026-12-19): **the deadline counts from the process's creation, and the backstop
   is 3 s.**
   - **What the user waits for is the hook process, spawn to exit.** On a loaded Windows machine, starting the
     interpreter alone can take most of a second. A deadline counted from the door's first line then ends past the
@@ -744,7 +744,7 @@ clones per case, the first prompt meets three such answers:
   | no request could reach an engine: its start was refused by the OS, no socket could be created, or the engine that answered did not prove its key | `tessr system hint: no hint for this prompt: tessr's engine for this clone cannot be reached.` | `tessr: no hint, engine unreachable` |
   | over a knowledge folder, no engine served before the deadline | `tessr system hint: no hint for this prompt: tessr's engine for this knowledge folder is starting.` | `tessr: no hint, engine starting` |
   | over a knowledge folder, no request could reach an engine | `tessr system hint: no hint for this prompt: tessr's engine for this knowledge folder cannot be reached.` | `tessr: no hint, engine unreachable` |
-  | (decided on 2026-12-19, not built) the door itself reached its first line past the deadline | `tessr system hint: no hint for this prompt: tessr took more than 1 000 ms to start on this machine.` | `tessr: no hint, slow start` |
+  | (built on 2026-12-19) the door itself reached its first line past the deadline | `tessr system hint: no hint for this prompt: tessr took more than 1 000 ms to start on this machine.` | `tessr: no hint, slow start` |
 
   The door still exits 0, writes nothing to standard error and never prints a `decision`. It still prints nothing
   for standard input that is not the hook's JSON, a prompt that is not a string, and a folder that is no Tessera
@@ -822,7 +822,7 @@ with addresses and names instead of the `unfetched` line.
   (section 2.4), then sends `POST /v1/session` and reads the engine's answer, which is given before the fetch runs:
   `{"fetch": "queued", "remote": "<name>"}`, or `{"fetch": null}` when nothing is queued. An engine that does not answer
   by the deadline queues nothing for this session.
-  *Amended* (decided on 2026-12-19; not built): **a start the session start requested queues the session's fetch
+  *Amended* (decided on 2026-12-19; built on 2026-12-19): **a start the session start requested queues the session's fetch
   itself.** The engine start that the session start requests carries the session's request, and the engine queues
   the fetch when it is ready, by the rule above, whether or not the door is still waiting. Before this, a loaded
   machine's session start passed its deadline, queued nothing, and left a clone that never fetched unfetched for the

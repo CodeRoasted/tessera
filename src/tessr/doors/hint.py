@@ -2,9 +2,12 @@
 `cli.py` (it imports only the client's modules).
 
 It never blocks a prompt: it exits 0 in every case, writes nothing to standard error, and gives up at
-`DEADLINE_SECONDS` counted from its start. When no engine runs it requests a start and waits for it within that
-deadline (`Client.within`). `--session` (`SessionStart`) waits for it the same way to ask for the session's fetch of
-a clone that never fetched its ledgers (`POST /v1/session`, ADR-22.2.5), says so when one is queued, and at a folder
+`DEADLINE_SECONDS` counted from its process's creation as the system reports it (`created`), or from its first line
+where the system reports none. A door that reaches its first line past that deadline requests an engine start, when
+none runs, without waiting for it, and says so (`notes.SLOW`). When no engine runs it requests a start and waits for
+it within the deadline (`Client.within`). `--session` (`SessionStart`) waits for it the same way to ask for the session's fetch of
+a clone that never fetched its ledgers (`POST /v1/session`, ADR-22.2.5), the start it requests carrying that request,
+so the engine queues the fetch once it serves whether or not the door still waits; it says so when one is queued, and at a folder
 that is no Tessera clone prints once what lies below it (ADR-37.2.5). Otherwise it reads the hook's JSON on standard
 input, sends its `prompt` to `POST /v1/hint` with `X-Tessera-Door: hint`, at a clone's working tree or, outside a
 clone, at the one tree of the knowledge folder every command reads there (ADR-30.2.7), and prints one JSON object:
@@ -24,6 +27,7 @@ import time
 from pathlib import Path
 
 from ..foundation import notes
+from ..foundation.created import created
 from ..foundation.wire import DOOR_HEADER, HINT_DOOR, canonical_json
 from .client import LATE, STARTING, UNREACHABLE, Below, Client, Located, chosen, clone_header, survey
 
@@ -37,10 +41,11 @@ ABSENT_CASES = {STARTING: notes.STARTING, LATE: notes.LATE, UNREACHABLE: notes.U
 """The absent answer's case (`notes.absent_output`) of each way `Client.within` gets no answer at a Tessera clone."""
 
 
-def _answer(started: float, session: bool) -> bytes:
+def _answer(started: float, session: bool, slow: bool) -> bytes:
     """The bytes the hook prints: on a prompt, the engine's answer within the deadline, nothing for a whole answer with
-    no item, and at a Tessera clone why no answer came (`_absent`); at the session's start, the note on what lies below
-    a folder that is no Tessera clone (`_session`)."""
+    no item, and at a Tessera clone why no answer came (`_absent`), at once when the door's first line came past its
+    deadline (`slow`), an engine start requested and not waited for; at the session's start, the note on what lies
+    below a folder that is no Tessera clone (`_session`)."""
     if session:
         return _session(Path.cwd(), started)
     found = survey(Path.cwd())
@@ -51,9 +56,12 @@ def _answer(started: float, session: bool) -> bytes:
     if not isinstance(prompt, str):
         return b""
     tree = WORKTREE if located.kb is None else DEFAULT
-    answer = client.within("POST", PATH, {"text": prompt, "tree": tree}, started + DEADLINE_SECONDS)
     read = isinstance(found, Located)
     engine = notes.CLONE_ENGINE if located.kb is None else notes.FOLDER_ENGINE
+    if slow:
+        client.request_start()
+        return _absent(read, notes.SLOW, engine)
+    answer = client.within("POST", PATH, {"text": prompt, "tree": tree}, started + DEADLINE_SECONDS)
     if isinstance(answer, str):
         return _absent(read, ABSENT_CASES[answer], engine)
     status, payload = answer
@@ -93,7 +101,9 @@ def _session(folder: Path, started: float) -> bytes:
     folder that is no Tessera clone, what lies below it said once: the one clone read, the several none is chosen
     among, or a folder too wide to search. The folder's note never waits on the engine: a search that ends past the
     deadline prints nothing, and an engine that has not answered by the deadline leaves the folder's note alone. At a
-    working tree that is no Tessera clone, its engine's start requested, never waited for, and nothing printed."""
+    working tree that is no Tessera clone, its engine's start requested, never waited for, and nothing printed. The
+    start the session requests at a clone carries its request (`session`), so the engine queues the fetch once it
+    serves, whether or not the door still waits; a door past its deadline requests it and prints nothing."""
     found = survey(folder)
     if isinstance(found, Below) and (found.clones is None or found.clones):
         return _in_time(notes.session_output(found.clones), started)
@@ -101,10 +111,11 @@ def _session(folder: Path, started: float) -> bytes:
         if found.top is not None:
             Client(found.top, {DOOR_HEADER: HINT_DOOR}).request_start()
         return b""
-    if time.monotonic() >= started + DEADLINE_SECONDS:
-        return b""
     client = Client(found.worktree, {DOOR_HEADER: HINT_DOOR, **clone_header(found.clone)})
-    remote = _queued(client.within("POST", SESSION_PATH, {}, started + DEADLINE_SECONDS))
+    if time.monotonic() >= started + DEADLINE_SECONDS:
+        client.request_start(session=True)
+        return b""
+    remote = _queued(client.within("POST", SESSION_PATH, {}, started + DEADLINE_SECONDS, session=True))
     if found.clone is not None:
         return canonical_json(notes.session_output([found.clone], remote)) + b"\n"
     return b"" if remote is None else canonical_json(notes.fetching_output(remote)) + b"\n"
@@ -130,10 +141,13 @@ def note_text(payload: dict) -> str:
     return notes.note(items, not_shown, payload.get("clone"), partial) if items or not_shown or partial else ""
 
 
-def hook(argv: list[str], started: float) -> int:
+def hook(argv: list[str], first_line: float) -> int:
     """The hook door: `argv` after `hint`, exactly `--hook claude-code` and optionally `--session`; any other is a
-    silent exit 0, since a hook may never refuse."""
+    silent exit 0, since a hook may never refuse. Its deadline counts from its process's creation (`created`), or from
+    `first_line`, the `time.monotonic()` instant of the door's first line, where the system reports none."""
     try:
+        born = created()
+        started = born if born is not None else first_line
         sys.stderr = open(os.devnull, "w", encoding="utf-8")
         flags = list(argv)
         session = "--session" in flags
@@ -141,7 +155,7 @@ def hook(argv: list[str], started: float) -> int:
             flags.remove("--session")
         if flags != ["--hook", CLAUDE_CODE]:
             return 0
-        out = _answer(started, session)
+        out = _answer(started, session, first_line >= started + DEADLINE_SECONDS)
         if out:
             sys.stdout.buffer.write(out)
             sys.stdout.buffer.flush()
