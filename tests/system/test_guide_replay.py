@@ -248,6 +248,12 @@ line of a file a step wrote, its stale block indented as in a list item; then a 
 a block no marker accounts for, at line 39."""
 
 
+def shown(proc: subprocess.CompletedProcess) -> str:
+    """A run of the replay, whole, for a failure's message: pytest cuts the repr of a `CompletedProcess` short, and
+    the end of its standard error is what names the cause."""
+    return f"exit {proc.returncode}\n-- stdout:\n{proc.stdout}\n-- stderr:\n{proc.stderr}"
+
+
 def test_a_shows_marker_holds_its_block_to_its_command_and_the_write_mode_writes_it(tmp_path: Path) -> None:
     folder = tmp_path / "guide"
     folder.mkdir()
@@ -259,19 +265,19 @@ def test_a_shows_marker_holds_its_block_to_its_command_and_the_write_mode_writes
                            capture_output=True, encoding="utf-8", stdin=subprocess.DEVNULL)
 
     stale = tool()
-    assert stale.returncode == 1, stale
+    assert stale.returncode == 1, shown(stale)
     assert "099-a-chapter.md:11: shows tessr resolve DEC-1 --json: exit 1 (stated 0)\n" \
-           "printed  ['{\"coordinate\":null," in stale.stderr, stale
+           "printed  ['{\"coordinate\":null," in stale.stderr, shown(stale)
     assert "099-a-chapter.md:24: shows sed -n 2p notes.txt: exit 0 (stated 0)\nprinted  ['two']\nexpected ['one']" \
-           in stale.stderr, stale
-    assert "guide_replay: 1 chapters run, 2 difference(s)" in stale.stderr, stale
+           in stale.stderr, shown(stale)
+    assert "guide_replay: 1 chapters run, 2 difference(s)" in stale.stderr, shown(stale)
     unmarked = tool("--unmarked")
     assert (unmarked.returncode, unmarked.stdout) == (1, (
         "  099-a-chapter.md:39: tessr: error[E-CITE-UNKNOWN]: an old refusal\n  099-a-chapter.md: 1\n"
-        "guide_replay: 1 chapters read, 1 block(s) unmarked\n")), unmarked
+        "guide_replay: 1 chapters read, 1 block(s) unmarked\n")), shown(unmarked)
     wrote = tool("--write")
     assert wrote.returncode == 0 and "099-a-chapter.md: 2 examples, 2 of them shown, 2 rewritten, 0 not run" \
-        in wrote.stdout, wrote
+        in wrote.stdout, shown(wrote)
     text = page.read_text("utf-8")
     assert ("<!-- replay: shows tessr resolve DEC-1 --json  # exits 1 -->\n\n```json\n$ tessr resolve DEC-1 --json  "
             "# exits 1\n{\"coordinate\":null,") in text, text
@@ -279,7 +285,7 @@ def test_a_shows_marker_holds_its_block_to_its_command_and_the_write_mode_writes
     assert "```\ntessr resolve <address>\n```" in text and "```\ntessr: error[E-CITE-UNKNOWN]: an old refusal\n```" \
         in text, text
     checked = tool()
-    assert checked.returncode == 0, checked
+    assert checked.returncode == 0, shown(checked)
     assert page.read_text("utf-8") == text
 
 
