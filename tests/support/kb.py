@@ -99,7 +99,8 @@ class Exporter:
         exporter = self
 
         class Answering:
-            def __init__(self, worktree: Path, headers: dict[str, str] | None = None, kb: Path | None = None):
+            def __init__(self, worktree: Path, headers: dict[str, str] | None = None, kb: Path | None = None,
+                         git_dir: Path | None = None):
                 self.worktree = worktree
 
             def request(self, method: str, path: str, body: Any = None) -> tuple[int, Any]:

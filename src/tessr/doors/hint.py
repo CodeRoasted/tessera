@@ -51,7 +51,7 @@ def _answer(started: float, session: bool, slow: bool) -> bytes:
     found = survey(Path.cwd())
     located = chosen(found, Path.cwd())
     client = Client(located.worktree, {DOOR_HEADER: HINT_DOOR, **clone_header(located.clone)}, located.kb,
-                    located.git_dir)
+                    git_dir=located.git_dir)
     hook = json.loads(sys.stdin.buffer.read())
     prompt = hook.get("prompt") if isinstance(hook, dict) else None
     if not isinstance(prompt, str):
