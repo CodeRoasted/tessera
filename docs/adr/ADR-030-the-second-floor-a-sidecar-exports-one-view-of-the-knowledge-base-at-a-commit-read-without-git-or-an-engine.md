@@ -709,6 +709,28 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   answer shapes. Over an import, `check` is refused `E-KB-READONLY` (below). Over a clone, `import` is refused
   `E-KB-IN-CLONE`. The `hint` tool is the door's, required in this stage (ADR-12.2, AC-321, AC-322), and so is `find`
   (ADR-36.2.10).
+  *Amended* on 2026-12-19 (decided, not built): **the door lists the tools its source serves.**
+  - Over a knowledge folder `tools/list` leaves out `check`, and in a clone it leaves out `import`. Each tool listed
+    in both is the same bytes in both: its name, inputs, description and annotations. The door knows its source
+    before it answers the handshake, since it writes the instructions for it, so the list still needs nothing of
+    the import and never waits for it.
+  - A call of the tool left out is still answered: `check` over an import with `E-KB-READONLY`, and `import` in a
+    clone with `E-KB-IN-CLONE`. A client that holds an older list learns why.
+  - In the instructions' paragraph over an import, "It is read-only: check and every writing command are refused."
+    becomes "It is read-only: it serves no check, and every writing command is refused."
+  - **Why.** No call of `check` over an import can be answered, so the tool is only a way to fail. In AC-576's
+    two-repository run of 2026-12-19, every session that missed the question on fixing a reworded heading had called
+    `check`. Two of them called nothing else and answered from the tools' descriptions. The other two read the
+    refusal as "this cannot be done over your documents" and never called `find`. A `next:` cannot send an agent to
+    the document it needs: that depends on the question, which the refusal does not see, and naming a user guide
+    assumes that a Knowledge base holds one.
+  - **Not chosen: a `next:` that names `find`.** The agent would still spend a call on a path that can only fail,
+    and the refusal comes after the agent has already chosen that path.
+  - **The cost.** An agent that moves between a clone and an import sees nine tools in each, one of them different.
+    The missing tool tells it what the refusal told it, sooner and with no call. No tool answers a call
+    differently between the two sources.
+  - **What breaks if this is wrong.** A client that reads the tool list once per server name, then moves that server
+    from a clone to a folder, offers a tool the door refuses. The refusal then says why, as it does today.
   - `brief`'s description says, for both sources: "Over an imported knowledge base, paths and line ranges name files
     of the repository it was exported from, which are not here: read the text brief returns." The rest of the door's
     description stands (ADR-12.2).
@@ -783,7 +805,13 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   file holds no node or name for, whether its view withholds it or its repository never allocated it, is refused
   `E-KB-ABSENT` with the same bytes but the argument: "<argument> is not in this knowledge base: its repository never
   allocated it, or this file's view does not show it", its `next:` naming `hint`, `find` and `list`. No counter, no
-  suggestion and no state reaches the answer. The hint's `unresolved` item for such an Address gives that sentence's
+  suggestion and no state reaches the answer. *Amended* on 2026-12-19 (decided, not built): the `next:` reads "search for
+  its topic with find, by words; a number near it names another document, so offer none in its place". In AC-576's
+  two-repository run of 2026-12-19, two of the six sessions asked about an Address that was never allocated offered
+  a number of their own: one a digit rearrangement, one the same number in another Registry. Each had just read
+  the counters that `kinds` or a plan of `find` shows. `hint` adds nothing over an Address it has just named as
+  absent, and `list` shows the numbers such a guess is made from. The reason stays the same bytes, and the hint's
+  `unresolved` item keeps it as its `why`. The hint's `unresolved` item for such an Address gives that sentence's
   reason as its `why`, never a counter.
 - **The hint over an import is the engine's, whole for what the file holds.** Its title table and its token sets are
   computed by the engine's code from the roots the file shows, so the title, near and unresolved classes are served,

@@ -7371,6 +7371,9 @@ Entry `ADR-1` with a section `ADR-1.2`, and the door started as `tessr system mc
 - The door's `tools/list` gives `hint` a `description` that says, in this order, to call it first with the user's
   message, that it returns pointers and never a document's text, to call `brief` on the addresses returned, and never
   to guess an id; it is the fixed text the package declares, byte for byte.
+  (amended on 2026-12-19; decided, not built) Its closing sentence, and the same sentence in the instructions,
+  read "Never guess an id: cite or offer only an address that hint, find, list or brief returned, or
+  that resolve accepted."
 - `initialize` in each handshake revision, and `server/discover` at revision `2026-07-28`, answer `instructions` that
   begin `Call hint with the user's message first`, and name `hint` among the tools whose answers they describe.
 - The skill `tessr setup agents` writes, `.claude/plugins/tessera/skills/tessera-lookup/SKILL.md`, states that when
@@ -7690,6 +7693,8 @@ revision `2026-07-28`, its result's text item read, `<folder>` holding the file 
   `ADR-2` and `ADR-7` are swapped; neither names a counter, a state, a title or a suggestion, each says that the
   argument is not in this knowledge base, never allocated in its repository or not shown by the file's view, and the
   `next:` names `hint`, `find` and `list`;
+  (amended on 2026-12-19; decided, not built) the `next:` reads `search for its topic with find, by words; a number
+  near it names another document, so offer none in its place`, and names neither `hint` nor `list`;
 - each of these pairs gives texts equal once its two arguments are swapped: `brief`, `cites` and `citers` of `ADR-2.1`
   against `ADR-7.1`; `brief` of `Vault` against `Nothing`, both `E-KB-ABSENT`; `hint` of `about Vault and ADR-2`
   against `about Nothing and ADR-7`, each answering, for its Address, one `unresolved` item whose `why` is the same
@@ -7851,6 +7856,12 @@ stdio, against `tessr system mcp` in a clone of the fixture:
   exported from, which are not here: read the text brief returns.";
 - over the folder, `check` answers `isError: true`, `E-KB-READONLY`, saying that each part was judged at its export;
   in the clone, `import` answers `isError: true`, `E-KB-IN-CLONE`;
+- (amended on 2026-12-19; decided, not built) **each source lists the tools it serves.** In place of the first
+  clause's one list of ten: over the folder, `tools/list` lists nine tools, `hint`, `resolve`, `cites`, `citers`,
+  `brief`, `list`, `kinds`, `find` and `import`, and no `check`. In the clone it lists the same nine with `check` in
+  place of `import`. Each tool both lists hold is the same bytes in both. The two calls of the clause above, sent
+  anyway, answer as it says. Over the folder, the instructions' second paragraph says "It is read-only: it serves no
+  check, and every writing command is refused.";
 - (amended on 2026-12-16) over the folder, `initialize` and `server/discover` answer
   `serverInfo.name` `tessera` and `instructions` whose second paragraph is the door's one fixed paragraph over an
   import, byte for byte the same over a file whose stamp holds `withholds` `true` and over one that holds `false`,
@@ -11998,7 +12009,7 @@ whose title is longer than the cap takes the cut name when it is given its numbe
 whose title field holds 137 characters keeps its name through `tessr mint`, `tessr check` and a `tessr registry move`
 to a template that keeps `{title}`.
 
-## AC-496 — tessr find reads one Registry a query: a second Registry, an undeclared key or a path is refused E-FIND-REGISTRY, its next line naming the declared registries
+## AC-496 — tessr find reads one Registry a query, or every Registry for words with none named: a second Registry, an undeclared key, a path, or a filter of stages 1 to 3 with no Registry is refused E-FIND-REGISTRY, its next line naming the declared registries
 
 The find fixture is a repository with four registries: a directory Registry `adr`, prefix `ADR`, whose shape is closed,
 declares the sections `1 Context` and `2 Decision` and an optional `Status` field, an `enum` of `proposed`, `accepted`
@@ -12014,6 +12025,16 @@ and `superseded`; a File registry `rulings` of heading rows, whose shape declare
 - no answer holds an Entry of a Registry other than the one named, `--follow` aside;
 - `tessr find --plan` exits 0 and lists the four registries, each with its key, prefix, title, declarations and
   count of entries;
+- (amended on 2026-12-19; decided, not built) **words with no Registry.** With a word that both an `adr` Entry and a
+  `rulings` row hold, `tessr find --every-registry <word>` exits 0 and answers hits of both registries, `registry`
+  `null`, its first row's filter `every registry` counting the four registries' entries, and each hit's `registry`
+  its own key. With `--order address`, the hits stand in the order `tessr kinds` lists their registries, then by
+  number. The door's `find` with that word in `words` and no `registry` answers the same JSON. `tessr find
+  --every-registry adr` searches the word `adr`. `tessr find --every-registry --n 1 <word>`, `--every-registry
+  --where 'state = active' <word>`, `--every-registry --section 2 <word>` and the door's `find` with `where` and no
+  `registry` each exit 1 with `E-FIND-REGISTRY`, and each `next:` names the four registries by key and prefix.
+  `tessr find --every-registry --plan <word>` lists the four registries with their declarations, then the query's
+  rows, and no text. Every hit of `tessr find adr <word>` carries `registry` `adr`;
 - every run leaves the tree, each Ledger's ref and the remote-tracking refs as they were, and starts no fetch.
 
 ## AC-497 — Every filter of find is derived from a declaration: a predicate on a field or a value the Entry shape does not declare is refused before any text is read, its next line naming what is declared
@@ -14091,6 +14112,13 @@ On `app.kb.zip` merged with `lib.kb.zip` (the merge fixture), and with `lib-late
   `lib`'s file served alone under the same bound); over the merge with `lib-later.kb.zip`, each such citer
   is `verified-identical` and names both commits;
 - `brief <scope>::ADR-1` holds in `across.bindings` the verdict of each of its foreign citations;
+- (amended on 2026-12-19; decided, not built) each item of `across.citers` in `brief lib::DEC-1` holds `title`, the
+  title of its citing Entry as `brief <scope>::ADR-1` gives it. Each item of `across.bindings` in `brief
+  <scope>::ADR-1` holds `title`, its `target`'s title as `brief` of that target gives it, or `null` where `target`
+  is `null`;
+- (amended on 2026-12-19; decided, not built) `find` with a word both parts hold, and no `registry`, answers hits of
+  both parts, each hit's `address` and `registry` scoped, its `coordinate` the merged file's content identity. The
+  hits of `lib` that it shares with the same query over `lib.kb.zip` served alone stand in the same order in both;
 - an answer about a node of `lib` carries `coordinate` `lib`'s commit; `hint` and `kinds` carry the merged
   file's content identity, and `brief lib::DEC-1` with `tree` set to it, to `lib`'s commit or to `default` answers
   the same bytes; any other `tree` is refused `E-KB-TREE`, the view fixture's commit included;
@@ -14210,6 +14238,13 @@ the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tess
    client gives each MCP server when the session starts (amended on 2026-12-18). Whether the server's instructions
    reach the model is not recorded: no message of the client carries or acknowledges them, and the environment's
    pass rule holds either way, with or without them, since its tools and their descriptions are the same.
+   *Amended* on 2026-12-19: **`claude -p` holds no built-in tool.** It runs with `--tools ""`, so its only tools
+   are the door's, as the Agent SDK client's are, and its init message, recorded with the session, lists no
+   built-in tool. `--allowedTools` approves the door's tools and leaves every other tool available. A shell in the
+   session can reach `tessr` on the host, the files around the working directory and the session's environment,
+   which holds the model's credentials, so a shell is a way around the door that this step measures. The two
+   environments keep their differences: the client, Claude Code's own system prompt and its MCP client. Claude
+   Code on the web keeps its built-in tools, as the deployment it stands for does.
    *Amended* on 2026-12-17: **the knowledge-folder repository.** In Claude Code on the web the folder is a git
    repository that the private repository's readers alone can read, since a merged file holds every part's bytes.
    At its root it holds `merged.kb.zip`, `trust.toml` and a `.mcp.json` declaring one server, `tessera`, run as

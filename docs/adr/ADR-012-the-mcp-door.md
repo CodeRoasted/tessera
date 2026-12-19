@@ -35,6 +35,8 @@ must never change shared state, and must be closable at once without stopping th
   maps to `POST /v1/kb/import` with `{"path"}` and is refused `E-KB-IN-CLONE` in a clone. Outside a clone the door
   serves a knowledge folder with the same ten tools (ADR-30.2.6, ADR-30.2.7), and `hint` and `find` are built in the
   same stage.
+  *Amended* on 2026-12-19 (decided, not built): each source lists the nine tools it serves, `check` left out over a
+  knowledge folder and `import` in a clone (ADR-30.2.6).
 - **The pointer-first habit** (RUL-157; built on 2026-12-14), carried where each client reads it, since none reads
   every carrier (AC-322):
   - **`hint`'s description**, which every MCP client shows its agent, fixed text: "Call this first, with the user's
@@ -52,6 +54,11 @@ must never change shared state, and must be closable at once without stopping th
     them. Never guess an id: cite only an address that hint, find, list or brief returned, or that resolve
     accepted." The
     sentences after it are the door's today, `hint` added to the list of what each tool answers.
+  - *Amended* on 2026-12-19 (decided, not built): in `hint`'s description and in the instructions, the closing
+    sentence reads "Never guess an id: cite or offer only an address that hint, find, list or brief returned, or that
+    resolve accepted." In AC-576's two-repository run of 2026-12-19, two answers about an Address never allocated
+    offered the reader a number that no tool had returned. The old sentence speaks of citing, and a number offered
+    as a suggestion is not a citation. The skill's "never invent an id" already covers both.
     *Amended* (decided on 2026-12-02, built; RUL-189): they end with the sentences on drafting that ADR-34.2.11.8
     fixes, for an agent that also holds a shell.
 - **A brief is where to read, not what to answer** (decided and built on 2026-12-11). The door's instructions, the
