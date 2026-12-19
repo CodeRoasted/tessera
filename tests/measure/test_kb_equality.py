@@ -91,6 +91,16 @@ KINDS = [{"registry": "adr", "prefix": "ADR", "declared": {"former": ["DN"]}},
 
 
 @pytest.mark.reads_repository
+def test_a_hits_registry_is_scoped_in_the_clones_answer_and_no_other_registry():
+    """AC-574: step 4 scopes each `find` hit's `registry` in the clone's answer before it compares, as the door scopes
+    it over the merged folder; a `registry` outside a hit, such as a `list` answer's, is kept as written."""
+    part = kb_equality.Part("alpha", KINDS)
+    found = part.scoped({"registry": "adr", "hits": [{"registry": "adr", "address": address("ADR", "1")}]})
+    assert found == {"registry": "adr", "hits": [{"registry": f"alpha{SEP}adr",
+                                                  "address": f"alpha{SEP}{address('ADR', '1')}"}]}, found
+
+
+@pytest.mark.reads_repository
 def test_each_address_the_text_writes_in_the_parts_prefixes_is_scoped_in_any_case_and_no_other_word():
     part = kb_equality.Part("alpha", KINDS)
     text = (f"{address('ADR', '30')}.2.7 and {address('adr', '012')}, {address('DN', '4')}, {address('WORD', '1')}; "

@@ -873,7 +873,10 @@ class KnowledgeService:
                              lambda: {**self._at(serving), "configuration": graph.stamp["configuration"],
                                       "ledger_digest": graph.stamp["ledger_digest"], "fetched": None}, serving.scope,
                              part_measure(serving))
-        return self._local(serving, answer, {"also": also})
+        out = self._local(serving, answer, {"also": also})
+        if self.served().several and "hits" in out:
+            out["hits"] = [{**hit, "registry": serving.scoped(hit["registry"])} for hit in out["hits"]]
+        return out
 
     def _find_every(self, served: Served, body: dict[str, Any], registries: list[dict[str, Any]]) -> dict[str, Any]:
         """`find` with words or a pattern and no Registry over several parts (ADR-36.2.1, ADR-38.2.5): each part's

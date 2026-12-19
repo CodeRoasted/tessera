@@ -780,6 +780,43 @@ def test_ac574_a_clone_fills_its_foreign_items_after_the_cut_while_its_answer_st
     assert len(canonical(longer)) > CEILING, "the next item fits within 50 000 bytes: the fill stopped early"
 
 
+def test_the_measured_form_counts_a_hits_registry_as_its_parts_own_scope_writes_it():
+    """ADR-12.2: each `find` hit's `registry` is counted `<scope>::<key>` in every source: bare in a clone or a file
+    served alone, under the part's own Scope; scoped by the name a merge serves the part under, under that part's own
+    Scope. The answer's own `registry` and every other field are counted as written."""
+    from tessr.engine import bounds as bounding
+
+    answer = {"registry": "dec", "hits": [{"registry": "dec", "address": "DEC-1", "text": "registry"}]}
+    alone = bounding.Measure(PART, {"DEC"}.__contains__, {PART: PART}).of(answer)
+    merged = bounding.Measure(names={RENAMED: PART}).of(
+        {"registry": "dec", "hits": [{"registry": f"{RENAMED}::dec", "address": f"{RENAMED}::DEC-1",
+                                      "text": "registry"}]})
+    expected = {"registry": "dec", "hits": [{"registry": f"{PART}::dec", "address": f"{PART}::DEC-1",
+                                             "text": "registry"}]}
+    assert (alone, merged) == (expected, expected), (alone, merged)
+    assert bounding.BARE.of(answer) == answer, bounding.BARE.of(answer)
+
+
+def test_a_find_answer_bare_and_its_hits_scoped_cut_at_the_same_hit():
+    """ADR-36.2.1, ADR-12.2: one `find` answer as a part's file served alone writes it, each hit's `registry` bare, and
+    as a merge writes it, scoped, keeps the same hits under the same `max_bytes`: the scoped key's bytes were counted
+    by the fit in both."""
+    from tessr.engine import bounds as bounding, service
+
+    def answer(scope: str | None) -> dict:
+        key = "dec" if scope is None else f"{scope}::dec"
+        number = "DEC-{}" if scope is None else f"{scope}::DEC-{{}}"
+        hits = [{"registry": key, "address": number.format(index), "text": "x" * 300} for index in range(40)]
+        return {"registry": "dec", "hits": hits, "bounds": {"max_results": 100, "max_bytes": 50000, "truncated": []}}
+
+    outer = {"max_results": 100, "max_bytes": 4096}
+    alone = service.fitted_find(answer(None), outer, bounding.Measure(PART, {"DEC"}.__contains__, {PART: PART}))
+    merged = service.fitted_find(answer(RENAMED), outer, bounding.Measure(names={RENAMED: PART}))
+    assert 0 < len(alone["hits"]) < 40, len(alone["hits"])
+    assert (len(merged["hits"]), merged["bounds"]) == (len(alone["hits"]), alone["bounds"]), (
+        len(merged["hits"]), len(alone["hits"]))
+
+
 def test_a_repository_with_no_scope_measures_its_addresses_bare():
     """ADR-12.2: a repository that declares no Scope counts its Addresses as it writes them, bare, so it keeps more
     than the same answer measured under a Scope."""

@@ -104,14 +104,17 @@ def but_argument(refused: dict[str, Any], argument: str) -> str:
 
 
 def scoped_as(value: Any, scope: str, prefixes: set[str]) -> Any:
-    """`value`, a single file's answer, with every Address of that file under `address` or `id` scoped, as AC-574's
-    equality reads it: written here apart from the engine's own scoping."""
+    """`value`, a single file's answer, with every Address of that file under `address` or `id` scoped, and each
+    `find` hit's `registry`, as AC-574's equality reads it: written here apart from the engine's own scoping."""
     if isinstance(value, dict):
         out = {}
         for key, item in value.items():
             if key in ("address", "id") and isinstance(item, str) and "::" not in item \
                     and item.split("-", 1)[0] in prefixes:
                 out[key] = f"{scope}::{item}"
+            elif key == "hits" and isinstance(item, list):
+                out[key] = [{**scoped_as(hit, scope, prefixes), "registry": f"{scope}::{hit['registry']}"}
+                            for hit in item]
             else:
                 out[key] = scoped_as(item, scope, prefixes)
         return out
@@ -528,6 +531,17 @@ def test_ac574_find_over_libs_dec_ranks_the_same_hits_with_or_without_another_pa
         assert without(merged) == scoped_as(without(alone), LIB, {"DEC"}), names
 
 
+def test_ac574_a_hit_of_one_scoped_registry_holds_its_registry_scoped_and_bare_in_the_file_served_alone(fx, tmp_path):
+    """AC-574: over the merged folder, a hit of `find <scope>::<registry>` holds `registry` `<scope>::<registry>`, the
+    argument `find` takes there; over the part's file served alone it holds the bare key."""
+    query = {"registry": "dec", "words": ["rule"]}
+    alone = Served(fx, tmp_path / "alone", ("lib",)).find(query)
+    merged = Served(fx, tmp_path / "merged", ("app", "lib")).find({**query, "registry": f"{LIB}::dec"})
+    assert alone["hits"] and merged["hits"], (alone, merged)
+    assert {hit["registry"] for hit in alone["hits"]} == {"dec"}, [hit["registry"] for hit in alone["hits"]]
+    assert {hit["registry"] for hit in merged["hits"]} == {f"{LIB}::dec"}, [hit["registry"] for hit in merged["hits"]]
+
+
 def test_ac574_find_with_words_and_no_registry_answers_both_parts_each_hit_scoped_in_its_part_s_order(fx, tmp_path):
     """AC-574, amended on 2026-12-19: `find` with a word both parts hold and no `registry` answers hits of both parts,
     each hit's `address` and `registry` scoped, its `coordinate` the merged file's content identity; the hits of `lib`
@@ -870,7 +884,8 @@ def counted(answer: dict[str, Any]) -> int:
 def measured_form(answer: dict[str, Any]) -> dict[str, Any]:
     """The form `max_bytes` measures `lib`'s answers in (ADR-12.2), written here apart from the engine: less the stamp,
     each Address of `lib`, bare or scoped by the name it is served under, `resolved`'s argument included, written
-    `lib::<Address>`, and each foreign item of `cites` with its cited-node fields `null`."""
+    `lib::<Address>`, each `find` hit's `registry` written `lib::<key>`, and each foreign item of `cites` with its
+    cited-node fields `null`."""
     def own(value: Any) -> Any:
         if isinstance(value, dict):
             out = {}
@@ -879,6 +894,9 @@ def measured_form(answer: dict[str, Any]) -> dict[str, Any]:
                     name, scoped, rest = item.partition("::")
                     out[key] = (f"{LIB}::{rest}" if name in (LIB, RENAMED) else item) if scoped else \
                         f"{LIB}::{item}" if item.split("-", 1)[0] == "DEC" else item
+                elif key == "hits" and isinstance(item, list):
+                    out[key] = [{**own(hit), "registry": f"{LIB}::{hit['registry'].rpartition('::')[2]}"}
+                                for hit in item]
                 else:
                     out[key] = own(item)
             return out

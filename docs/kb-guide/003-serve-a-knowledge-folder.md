@@ -91,7 +91,8 @@ score of another part's answer:
 
 `find` with words and no registry searches every part's registries and ranks the hits as one list, each hit's
 `address` and `registry` scoped. Each hit's score is counted over its own part, so the hits of one part keep the order
-that part's file gives them served alone.
+that part's file gives them served alone. A hit of a query of one registry holds its `registry` scoped too,
+`<scope>::<key>`, which is the argument `find` takes over the folder.
 
 Each list of `across` is cut on its own by the answer's `max_results`, with its own truncation record,
 `across.truncated`; `brief` reads it further with `list` set to `across.citers` or `across.bindings` and an `offset`.
