@@ -5,11 +5,14 @@ Tokens are spelled with `@` for the fixture's prefix, which this repository decl
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from tessr.engine.service import Service
 from tessr.foundation.errors import TesseraError
 
+from support.lsp import Session, uri_path
 from support.mcp import Mcp, declare_mcp
 from support.scopes import CITING, ENGINE, NUMBER, TERM, landed, names_fixture, scopes_fixture, spelled
 from support.world import write_lf
@@ -104,6 +107,52 @@ def test_ac430_an_unlanded_section_is_said_in_found_and_nothing_else_changes(wor
     assert with_it["coordinate"] == without["coordinate"] and with_it["scopes"]["pub"]["tip"] == \
         without["scopes"]["pub"]["tip"]
     assert world.git(scopes.priv, "ls-files", "-s") == tracked and not (scopes.priv / ".tessera/local.toml").exists()
+
+
+def hover_lines(session: Session) -> list[str]:
+    """The lines of the hover card on `pub::@-1.2`, line 3 of the citing file, as the language server writes it."""
+    found = session.request("textDocument/hover", session.at(CITING, 2, 20))
+    assert found is not None, "no hover card on a foreign Address that resolves"
+    return found["contents"]["value"].split("\n")
+
+
+def references(session: Session, include: bool) -> list[tuple[Path, int, int]]:
+    """The references of `pub::@-1.2` from its Citation, each as its file, its 0-based line and start character."""
+    found = session.request("textDocument/references", {**session.at(CITING, 2, 20),
+                                                        "context": {"includeDeclaration": include}})
+    return [(uri_path(item["uri"]), item["range"]["start"]["line"], item["range"]["start"]["character"])
+            for item in found or []]
+
+
+def test_ac430_without_the_setting_the_hover_names_it_and_references_need_none(world):
+    """The hover card's last line names the setting while the clone has none, and leaves once it is set, in one session
+    of the language server; references list `priv`'s one Citation of `pub::@-1.2` either way, and, with the setting
+    and the declaration asked, its heading in `pub`'s clone first."""
+    scopes = fetched(world)
+    session = Session(world, scopes.priv)
+    opening = "Open in a clone of pub: `git config tessera.scope.pub.clone <path>`"
+    bare = hover_lines(session)
+    assert bare[-1] == opening and bare.count(opening) == 1, "\n".join(bare)
+    assert session.request("textDocument/definition", session.at(CITING, 2, 20)) is None
+    citation = (scopes.priv / CITING, 2, len(spelled("See pub::@-1, ")))
+    for include in (False, True):
+        assert references(session, include) == [citation], (include, references(session, include))
+    unknown = session.call("textDocument/references", {
+        **session.at(CITING, 2, len(spelled("See pub::@-1, pub::@-1.2, "))), "context": {"includeDeclaration": True}})
+    assert "error" not in unknown and unknown.get("result", "absent") is None, \
+        f"pub::@-9 resolves nowhere in pub, so it answers no references, as a local one does: {unknown}"
+    unknown = Service(scopes.priv).citers({"path": CITING, "line": 3, "character": 32}, False)
+    assert unknown == {"address": None, "declaration": None, "citers": []}, \
+        f"the engine answers nothing, and refuses nothing, on a foreign Address that resolves nowhere: {unknown}"
+    world.git(scopes.priv, "config", "tessera.scope.pub.clone", str(scopes.pub))
+    opened = hover_lines(session)
+    assert opening not in opened and not any(line.startswith("Open in a clone of") for line in opened), \
+        "\n".join(opened)
+    assert opened == bare[:-2], f"the card changed beyond its last line:\n{chr(10).join(opened)}"
+    assert references(session, False) == [citation], references(session, False)
+    assert references(session, True) == [(scopes.pub / spelled("docs/adr/@-1.md"), 2, 0), citation], \
+        references(session, True)
+    session.close()
 
 
 # -- AC-429, ADR-33.2.9 and ADR-33.2.10: no answer presents a foreign Citation as a local one ----------------------

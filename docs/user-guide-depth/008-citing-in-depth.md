@@ -829,9 +829,11 @@ read as the span `dec-01` alone, case folded and padding read as for any span, e
 
 The language server colours a foreign token as one. It opens the node only where your git configuration names a
 clone of the Scope, `git config tessera.scope.logcraft.clone /path/to/logcraft`, which is never committed. Its
-definition then opens that clone's file at the node's heading. Without the setting, only a hover card is given.
-That clone judges nothing: a refused section the clone holds unlanded says so in its `found`, and its `next:` is to
-land it and fetch.
+definition then opens that clone's file at the node's heading. Without the setting, definition opens nothing, and
+the hover card ends with the line `Open in a clone of logcraft: git config tessera.scope.logcraft.clone <path>`.
+References need no setting: they list your Citations of the Address, and with the setting, when the declaration is
+asked for, its heading in that clone first. That clone judges nothing: a refused section the clone holds unlanded
+says so in its `found`, and its `next:` is to land it and fetch.
 
 ### 2.5. Where citations are read
 
