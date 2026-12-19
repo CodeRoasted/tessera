@@ -1250,10 +1250,12 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
       not the first command in one of the two forms: `tessr: notice[hook]: <path>:<line>: this line runs tessr
       system <hook>, but only the hook's first command, in one of two exact forms, is known to run with its
       verdict`, `  next: make it the first command of that hook, after its #! line: "tessr system <hook> || exit
-      $?"`; `"lost"` lists it as `{"path", "line"}`, `line` the 1-based number of the line the notice names. A
-      `pre-merge-commit` hook whose first command is `tessr system pre-commit`, in either form, gets this notice, its
-      line naming `tessr system pre-commit` and its `next:` the merge's command: that gate would read the merge as a
-      squash, which this section rules out;
+      $?"`; `"lost"` lists it as `{"path", "line", "runs"}`, `line` the 1-based number of the line the notice names and
+      `runs` the command that line runs, `tessr system <hook>`, the words the notice names. The door prints the
+      notice from these fields alone and never reads the hook again: the judgement read the hook once, and a second
+      reading could name a line the judgement did not see. A `pre-merge-commit` hook whose first command is `tessr
+      system pre-commit`, in either form, gets this notice, its `runs` and its line naming `tessr system pre-commit`
+      and its `next:` the merge's command: that gate would read the merge as a squash, which this section rules out;
     - otherwise, an interpreter other than `sh`, `bash` or `zsh` or no `#!` line included: `tessr: notice[hook]:
       <path>: a <hook> hook Tessera did not write, and tessr cannot see whether it runs tessr system <hook>: <what>
       checked here only if it does`, `<what>` being `commits are`, `merges are` or `merge commits are`, with `  next:

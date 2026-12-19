@@ -202,3 +202,105 @@ def test_a_branch_merging_another_branch_lands_that_branchs_commits_at_its_merge
     commit(world, repo, {"docs/plan.md": plan_with("Feature")}, "feature works")
     found = judged_as_its_commit(world, repo, tmp_path, ["--no-ff", "--no-commit", "side"], {})
     assert found == (0, []), found
+
+
+CI_REFUSES = "tessr: CI will refuse this merge commit; undo or repair it before you push"
+UNDO_NEXT = "next: undo the merge: git reset --merge ORIG_HEAD; or repair the finding and commit the repair"
+"""The two lines the `post-merge` hook prints after the findings of a merge commit CI will refuse (ADR-26.2.18)."""
+
+
+def merged_cleanly(world, repo: Path, tmp_path: Path, *merge: str) -> tuple[subprocess.CompletedProcess, list[str]]:
+    """`git merge --no-edit <merge>` through the three hooks `tessr setup hooks` writes, `tessr` on the hooks' PATH:
+    git's answer and every line it and the hooks printed, standard output then standard error, git sending a hook's
+    output to its standard error."""
+    env = {**world.env, **shim(tmp_path)}
+    assert world.tessr(repo, "setup", "hooks").code == 0
+    merged = run_bounded(["git", "merge", "--no-edit", *merge], cwd=repo, env=env, capture_output=True,
+                         encoding="utf-8")
+    return merged, (merged.stdout + merged.stderr).splitlines()
+
+
+def said(lines: list[str]) -> list[tuple[str, str]]:
+    """The codes and addresses of the diagnostics among `lines`, as `verdict` reads them."""
+    return sorted(match.groups() for line in lines if (match := DIAGNOSTIC.match(line)) is not None)
+
+
+def test_ac243_a_clean_merge_is_made_and_the_post_merge_hook_gives_ci_s_verdict_and_how_to_undo_it(world, tmp_path):
+    """Case (b), the merge completing with no conflict: the `pre-merge-commit` hook gives no verdict of a section's
+    identity, so the merge is made; the `post-merge` hook prints what `tessr check --tree HEAD` gives, Citation by
+    Citation, then CI's line and the undo; `git reset --merge ORIG_HEAD` restores `main`'s commit."""
+    repo = fixture(world)
+    branch(world, repo, "side", {"docs/dec/DEC-3.md": f"{DEC_DOC}\n{SIDE_LINE}\n"})
+    before = commit(world, repo, {"docs/spec/SPEC-1.md": RETITLED}, "main retitles 4.1")
+    merged, lines = merged_cleanly(world, repo, tmp_path, "--no-ff", "side")
+    assert merged.returncode == 0, "\n".join(lines)
+    assert len(world.git(repo, "rev-list", "--parents", "-n", "1", "HEAD").split()) == 3, "no merge commit"
+    committed = world.tessr(repo, "check", "--tree", "HEAD")
+    assert ("E-CITE-IDENTITY", "docs/dec/DEC-3.md:16:5") in verdict(committed)[1], committed.err
+    assert said(lines) == verdict(committed)[1], (
+        f"the post-merge hook is not CI's verdict:\nhook: {lines}\ncommitted: {committed.err}")
+    assert lines[-2:] == [CI_REFUSES, UNDO_NEXT], "\n".join(lines)
+    world.git(repo, "reset", "-q", "--merge", "ORIG_HEAD")
+    assert world.git(repo, "rev-parse", "HEAD") == before, "git reset --merge ORIG_HEAD did not restore main's commit"
+
+
+def test_ac243_a_clean_merge_citing_a_section_no_node_holds_is_made_and_named_by_ci_s_code(world, tmp_path):
+    """A branch adds a line citing a section no node of the merged tree holds: every history refuses it, and the
+    `pre-merge-commit` hook, which reads no history, gives it no verdict, so the merge is made; the `post-merge` hook
+    names it with the code `tessr check --tree HEAD` gives at that line."""
+    repo = fixture(world)
+    branch(world, repo, "side", {"docs/dec/DEC-3.md": f"{DEC_DOC}\nSee SPEC-1.9.9 on the side.\n"})
+    commit(world, repo, {"docs/plan.md": plan_with("Main")}, "main moves")
+    merged, lines = merged_cleanly(world, repo, tmp_path, "--no-ff", "side")
+    assert merged.returncode == 0, "\n".join(lines)
+    committed = world.tessr(repo, "check", "--tree", "HEAD")
+    at_line = [found for found in verdict(committed)[1] if found[1] == "docs/dec/DEC-3.md:16:5"]
+    assert committed.code != 0 and at_line, committed.err
+    assert said(lines) == verdict(committed)[1], (
+        f"the post-merge hook is not CI's verdict:\nhook: {lines}\ncommitted: {committed.err}")
+    assert lines[-2:] == [CI_REFUSES, UNDO_NEXT], "\n".join(lines)
+
+
+def test_ac243_a_clean_merge_of_case_a_and_a_fast_forward_print_nothing_from_the_post_merge_hook(world, tmp_path):
+    """Case (a), made the same way: the merge commit holds no finding, and the `post-merge` hook prints nothing. A
+    fast-forward makes no merge commit: the hook runs and prints nothing, a finding in the tree it reaches included,
+    and so does a fast-forward to a merge commit made elsewhere, whose first parent is not `ORIG_HEAD`."""
+    repo = fixture(world)
+    branch(world, repo, "side", {"docs/dec/DEC-3.md": f"{DEC_DOC}\n{SIDE_LINE}\n"})
+    commit(world, repo, {"docs/plan.md": plan_with("Main")}, "main moves")
+    merged, lines = merged_cleanly(world, repo, tmp_path, "--no-ff", "side")
+    assert merged.returncode == 0 and not [line for line in lines if line.startswith(("tessr", "next:"))], \
+        "\n".join(lines)
+    assert world.tessr(repo, "check", "--tree", "HEAD").code == 0
+    world.git(repo, "checkout", "-q", "-b", "ahead", "main")
+    write(repo, {"docs/dec/DEC-3.md": f"{DEC_DOC}\n{SIDE_LINE}\nSee SPEC-1.9.9 too.\n"})
+    world.git(repo, "commit", "-q", "--no-verify", "-am", "ahead cites a section no node holds")
+    world.git(repo, "checkout", "-q", "-b", "aside", "main")
+    write(repo, {"docs/plan.md": plan_with("Aside")})
+    world.git(repo, "commit", "-q", "--no-verify", "-am", "aside retitles the plan")
+    world.git(repo, "checkout", "-q", "ahead")
+    world.git(repo, "merge", "-q", "--no-ff", "--no-edit", "--no-verify", "aside")
+    world.git(repo, "checkout", "-q", "main")
+    forward, lines = merged_cleanly(world, repo, tmp_path, "--ff-only", "ahead")
+    assert forward.returncode == 0 and not [line for line in lines if line.startswith(("tessr", "next:"))], \
+        "\n".join(lines)
+    assert world.tessr(repo, "check", "--tree", "HEAD").code != 0, "the fast-forward reached no finding"
+    assert len(world.git(repo, "rev-list", "--parents", "-n", "1", "HEAD").split()) == 3, "not a merge commit"
+    assert world.git(repo, "rev-parse", "HEAD^1") != world.git(repo, "rev-parse", "ORIG_HEAD"), "ORIG_HEAD is its parent"
+
+
+def test_ac243_the_merge_hook_runs_no_landing_step_that_would_read_the_merge_as_a_squash(world, tmp_path):
+    """The fixture of the branch told to sync only for what `main` does not hold, merged through the hooks: git runs
+    `pre-merge-commit` before it writes `MERGE_HEAD`, so a landing step there would start at the fork point and name a
+    line for the rename and `main`'s edit in one step. The hook runs none, and the merge prints no landing notice."""
+    repo = fixture(world)
+    world.git(repo, "checkout", "-q", "-b", "feature", "main")
+    renamed = SPEC_DOC.replace("### 4.1 Registry form", "### 4.1 Register form")
+    commit(world, repo, {"docs/spec/SPEC-1.md": renamed}, "rename 4.1 in place")
+    world.git(repo, "checkout", "-q", "main")
+    commit(world, repo, {"docs/spec/SPEC-1.md": SPEC_DOC.replace("It has two lines.", "It has two lines, and a clause.")},
+           "edit 4.1")
+    world.git(repo, "checkout", "-q", "feature")
+    merged, lines = merged_cleanly(world, repo, tmp_path, "--no-ff", "main")
+    assert merged.returncode == 0, "\n".join(lines)
+    assert not [line for line in lines if "notice[move]" in line], "\n".join(lines)

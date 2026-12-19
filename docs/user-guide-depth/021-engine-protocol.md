@@ -516,12 +516,16 @@ With `"list"`, the answer holds one list (section 17).
 
 ### 13.10. `POST /v1/check`
 
-The request is `{"tree", "changed", "index_file", "fetched", "lazy_fetch"?, "files"?, "first"?, "hook"?}`, and the
-further fields of section 16. The commit hook sends `{"tree": "staged", "changed": true, "first": true, "hook": true,
-"index_file", "lazy_fetch": true, "files": true}`.
+The request is `{"tree", "changed", "index_file", "fetched", "lazy_fetch"?, "files"?, "first"?, "hook"?,
+"history"?}`, and the further fields of section 16. The commit hook sends `{"tree": "staged", "changed": true, "first":
+true, "hook": true, "index_file", "lazy_fetch": true, "files": true}`, and the merge hook the same with `"history":
+false`.
 
 - `"hook": true` reads the Desired state as the commit hook does. A remote that does not answer, and that this clone
   holds no ref of, is read as empty when the branch's upstream names it.
+- `"history": false`, which the merge hook sends, gives no verdict that reads the commit that wrote a line: neither the
+  identity of a cited section nor the landing step (UGD-7.3). A Citation naming no node of the tree gets no verdict
+  either.
 - `"first": true`, which the CLI client and the commit hook send, judges a tree that declares the first configuration,
   while the Default branch holds none, by its own (UGD-7.3). Without it, as the editor's diagnostics ask, that tree is
   refused `E-CONFIG-SOURCE`.
@@ -847,13 +851,16 @@ The request is `{"rebuild": true}`. The answer is `{"rebuilt": true}`.
 ### 15.6. `POST /v1/hooks`
 
 The request is `{}`. The answer is `{"hooks": [{"path", "changed"}, …], "foreign"?}`: the `pre-commit` hook, then the
-`pre-merge-commit` hook. A hook Tessera did not write that runs the gate is listed `"changed": false`.
+`pre-merge-commit` hook, then the `post-merge` hook. A hook Tessera did not write that runs its own command is listed
+`"changed": false`.
 
 Three more fields are each present only when there is one such hook (UGD-7.3):
 
-- `"foreign"`, the paths of the hooks it kept and does not recognise as running the gate;
-- `"lost"`, `[{"path", "line"}]`, those of them holding a line that runs the gate but is not the hook's first command in
-  one of the two exact forms;
+- `"foreign"`, the paths of the hooks it kept and does not recognise as running their own command;
+- `"lost"`, `[{"path", "line", "runs"}]`, those of them holding a line that runs the hook's command, or in a
+  `pre-merge-commit` hook `tessr system pre-commit`, but is not the hook's first command in one of the two exact
+  forms: `line` its 1-based number and `runs` the command it runs. The door prints the notice from these fields and
+  never reads the hook again;
 - `"crlf"`, those whose lines end in CR LF.
 
 ### 15.7. `POST /v1/draft` and `POST /v1/draft/stop`

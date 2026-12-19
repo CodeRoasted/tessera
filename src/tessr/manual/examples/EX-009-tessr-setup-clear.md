@@ -26,6 +26,7 @@ reads 203da6d458121c4b13463394e4a18b736099b8cf on the default branch main
 delete .tessera/registries.toml
 delete .git/hooks/pre-commit, which tessr setup hooks wrote
 delete .git/hooks/pre-merge-commit, which tessr setup hooks wrote
-digest 23a8d9239ff21791
+delete .git/hooks/post-merge, which tessr setup hooks wrote
+digest dfe6dcb7bf392b73
 after main declares no registry: delete refs/tessera/alloc/decisions at 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e on origin
 ```
