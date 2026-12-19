@@ -50,7 +50,8 @@ def _answer(started: float, session: bool, slow: bool) -> bytes:
         return _session(Path.cwd(), started)
     found = survey(Path.cwd())
     located = chosen(found, Path.cwd())
-    client = Client(located.worktree, {DOOR_HEADER: HINT_DOOR, **clone_header(located.clone)}, located.kb)
+    client = Client(located.worktree, {DOOR_HEADER: HINT_DOOR, **clone_header(located.clone)}, located.kb,
+                    located.git_dir)
     hook = json.loads(sys.stdin.buffer.read())
     prompt = hook.get("prompt") if isinstance(hook, dict) else None
     if not isinstance(prompt, str):
@@ -109,9 +110,9 @@ def _session(folder: Path, started: float) -> bytes:
         return _in_time(notes.session_output(found.clones), started)
     if not isinstance(found, Located):
         if found.top is not None:
-            Client(found.top, {DOOR_HEADER: HINT_DOOR}).request_start()
+            Client(found.top, {DOOR_HEADER: HINT_DOOR}, git_dir=found.git_dir).request_start()
         return b""
-    client = Client(found.worktree, {DOOR_HEADER: HINT_DOOR, **clone_header(found.clone)})
+    client = Client(found.worktree, {DOOR_HEADER: HINT_DOOR, **clone_header(found.clone)}, git_dir=found.git_dir)
     if time.monotonic() >= started + DEADLINE_SECONDS:
         client.request_start(session=True)
         return b""

@@ -345,10 +345,10 @@ class _EngineProcess:
 def find_worktree(cwd: Path) -> Path:
     """The git working tree `cwd` lies in, the one `tessr init`, `tessr setup` and the language server act on; refused
     `E-GIT` outside any."""
-    top = _toplevel(cwd)
-    if top is None:
+    found = _toplevel(cwd)
+    if found is None:
         raise _no_repository(cwd)
-    return top
+    return found[0]
 
 
 @dataclass(frozen=True)
@@ -360,6 +360,10 @@ class Located:
     clone: str | None = None
     kb: Path | None = None
     """The knowledge folder the door reads in place of a clone (ADR-30.2.7), `worktree` then naming it too."""
+    git_dir: Path | None = None
+    """The clone's git directory, when the `git rev-parse` that found the working tree answered it too (`_toplevel`):
+    the door's client reads it there and starts no second process for it (ADR-22.2). None for a clone found below
+    the folder, whose client asks git."""
 
 
 @dataclass(frozen=True)
@@ -369,6 +373,8 @@ class Below:
 
     clones: list[str] | None
     top: Path | None
+    git_dir: Path | None = None
+    """`top`'s git directory, which the `git rev-parse` that found it answered."""
 
 
 def survey(cwd: Path, kb: str | None = None) -> Located | Below:
@@ -382,9 +388,10 @@ def survey(cwd: Path, kb: str | None = None) -> Located | Below:
     nearest ancestor that holds one. Inside a clone `TESSR_KB_DIR` is not read."""
     if kb:
         return _knowledge(cwd / kb)
-    top = _toplevel(cwd)
+    found = _toplevel(cwd)
+    top, git_dir = found if found is not None else (None, None)
     if top is not None and (_declares(top) or _committed(top)):
-        return Located(top)
+        return Located(top, git_dir=git_dir)
     named = folders.named(dict(os.environ))
     if named is not None:
         return _knowledge(cwd / named)
@@ -394,7 +401,7 @@ def survey(cwd: Path, kb: str | None = None) -> Located | Below:
     folder = None if below else folders.held(cwd)
     if folder is not None:
         return _knowledge(folder)
-    return Below(below, top)
+    return Below(below, top, git_dir)
 
 
 def _knowledge(folder: Path) -> Located:
@@ -429,7 +436,7 @@ def chosen(found: Located | Below, cwd: Path) -> Located:
                    f"run the command inside the clone it is about, one of: {names}")
     if found.top is None:
         raise _no_repository(cwd)
-    return Located(found.top)
+    return Located(found.top, git_dir=found.git_dir)
 
 
 def clone_header(clone: str | None) -> dict[str, str]:
@@ -438,9 +445,12 @@ def clone_header(clone: str | None) -> dict[str, str]:
     return {} if clone is None else {CLONE_HEADER: clone_value(clone)}
 
 
-def _toplevel(cwd: Path) -> Path | None:
-    result = Git(cwd).run("rev-parse", "--show-toplevel")
-    return Path(result.text.strip()) if result.returncode == 0 else None
+def _toplevel(cwd: Path) -> tuple[Path, Path] | None:
+    """The git working tree `cwd` lies in and its git directory, both from one `git rev-parse` (ADR-22.2); None
+    outside any working tree."""
+    result = Git(cwd).run("rev-parse", "--show-toplevel", "--absolute-git-dir")
+    lines = result.text.splitlines() if result.returncode == 0 else []
+    return (Path(lines[0]), Path(lines[1])) if len(lines) == 2 else None
 
 
 def _no_repository(cwd: Path) -> TesseraError:
@@ -527,13 +537,16 @@ def _is_clone(directory: Path) -> bool:
 class Client:
     """`headers` are sent on every request: a door's name and its client's, none for the CLI."""
 
-    def __init__(self, worktree: Path, headers: dict[str, str] | None = None, kb: Path | None = None):
+    def __init__(self, worktree: Path, headers: dict[str, str] | None = None, kb: Path | None = None,
+                 git_dir: Path | None = None):
         """`kb`: the knowledge folder whose engine this client reaches in place of a clone's (ADR-30.2.7), its
-        `engine.json` under the user's cache directory (`kbfolder.cache_dir`); `worktree` then names it too."""
+        `engine.json` under the user's cache directory (`kbfolder.cache_dir`); `worktree` then names it too.
+        `git_dir`: the clone's git directory when the door has already read it (`Located.git_dir`), else asked of
+        git."""
         self.worktree = worktree
         self.kb = kb
         self.headers = dict(headers or {})
-        self.runtime = (Runtime(Git(worktree).git_dir()) if kb is None
+        self.runtime = (Runtime(git_dir if git_dir is not None else Git(worktree).git_dir()) if kb is None
                         else Runtime.at(folders.cache_dir(kb, dict(os.environ)), folders.resolved(kb)))
         # The engines this client started (`_start`), and the pid of the engine whose answer it last returned
         # (`request`): what a door's log reads to say which engine serves it (UGD-5, the log's `engine` line).

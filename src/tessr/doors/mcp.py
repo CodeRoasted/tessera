@@ -654,7 +654,7 @@ class Server:
         try:
             located = chosen(self.found, self.cwd)
             client = Client(located.worktree, {DOOR_HEADER: MCP_DOOR, CLIENT_HEADER: self.name,
-                                               **clone_header(located.clone)}, located.kb)
+                                               **clone_header(located.clone)}, located.kb, located.git_dir)
             status, payload = client.request("POST", "/v1/door/admit", {"door": MCP_DOOR, "client": self.name})
         except TesseraError as exc:
             status, payload = 0, {"error": exc.to_json(), "exit": exc.exit_code}

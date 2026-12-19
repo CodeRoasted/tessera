@@ -139,6 +139,20 @@ def test_ac555_worktrees_of_one_repository_are_several_clones(world):
     assert (error["code"], error["found"]) == ("E-ROOT-CLONES", "widget, widget-wt"), error
 
 
+def test_the_one_rev_parse_that_finds_a_working_tree_names_its_git_directory_in_a_linked_worktree_too(world):
+    """ADR-22.2: the `git rev-parse` that finds the working tree answers its git directory too, which a door's client
+    reads in place of asking git again: a linked worktree's own, never `<worktree>/.git`, and the main one's for it."""
+    folder = world.root / "linked"
+    widget = bare_clone(world, folder / "widget", "widget")
+    linked = folder / "widget-wt"
+    world.git(widget, "worktree", "add", "-q", "-b", "side", str(linked))
+    for tree in (widget, linked):
+        found = client.survey(tree)
+        own = Path(world.git(tree, "rev-parse", "--absolute-git-dir"))
+        assert isinstance(found, client.Located) and found.git_dir == own, (tree, found, own)
+        assert client.Client(found.worktree, git_dir=found.git_dir).runtime.git_dir == own.resolve().as_posix(), tree
+
+
 def test_root_a_clone_whose_configuration_is_not_committed_yet_is_read(world):
     """A working tree whose configuration file is written and not committed, as `tessr init` leaves it, is its own
     clone: the clones below it are not searched."""

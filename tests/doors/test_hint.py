@@ -19,7 +19,7 @@ from support.hint import unhurried_hint
 from support.world import SRC, local_repo_with, path_first, write_lf, write_sitecustomize
 from tessr.doors.client import LATE, START_TIMEOUT_SECONDS, STARTING, UNREACHABLE, Client
 from tessr.foundation.wire import DOOR_HEADER, ENDPOINTS, HINT_DOOR
-from tessr.registries.agents import PLUGIN_HOOKS_PATH
+from tessr.registries.agents import HINT_TIMEOUT_SECONDS, PLUGIN_HOOKS_PATH
 
 REGISTRIES = """\
 schema = 14
@@ -131,42 +131,83 @@ def test_ac203_ac559_no_engine_serving_by_the_deadline_is_said(world, tmp_path):
     assert answered.stderr == b"", answered.stderr
 
 
-HELD_DOOR = """import sys, time
+HELD_DOOR = """import json, subprocess, sys, time
 if "hint" in sys.orig_argv and "tessr.engine.engine" not in sys.orig_argv:
     time.sleep({seconds!r})
     import tessr.doors.hint as _hint
-    _hook = _hint.hook
+    from tessr.doors.client import Client
+    from tessr.foundation.created import created
+    _hook, _send, _popen = _hint.hook, Client._send, subprocess.Popen.__init__
+    _seen = {{"started": [], "requests": []}}
+
+    def _started(self, args, *rest, **options):
+        _seen["started"].append([str(arg) for arg in args])
+        return _popen(self, args, *rest, **options)
+
+    def _sent(self, endpoint, method, path, *rest, **options):
+        _seen["requests"].append([method, path])
+        return _send(self, endpoint, method, path, *rest, **options)
 
     def _timed(argv, first_line):
-        with open({first!r}, "w", encoding="utf-8") as out:
-            out.write(repr(first_line))
-        return _hook(argv, first_line)
+        subprocess.Popen.__init__, Client._send = _started, _sent
+        try:
+            return _hook(argv, first_line)
+        finally:
+            with open({record!r}, "w", encoding="utf-8") as out:
+                json.dump({{"created": created(), "first_line": first_line, **_seen}}, out)
 
     _hint.hook = _timed
 """
 """A `sitecustomize` holding the hook door's process `seconds` before its first line, as a loaded machine does to an
-interpreter's start, and writing that first line's `time.monotonic()` instant to the file `first`."""
+interpreter's start, and writing to the file `record` its creation and first line as `time.monotonic()` instants,
+the argv of each process it started after its first line, and each request it sent its engine."""
 
 
-def test_ac205_a_door_that_starts_past_its_deadline_says_slow_start_and_requests_a_start(world, tmp_path):
-    """AC-205, amended on 2026-12-19: the deadline counts from the process's creation, so a door held 1 100 ms before
-    its first line is past it on arrival: it prints the slow-start line with its ending, requests an engine start since
-    none runs, and exits within 100 ms of its first line."""
+def held_door(world, repo: Path, folder: Path) -> tuple[subprocess.CompletedProcess, float, dict]:
+    """The hook door held 1 100 ms before its first line (`HELD_DOOR`), with its record kept in `folder`: what it
+    printed, the `time.monotonic()` instant it exited, and its record."""
+    record = folder / "held-door.json"
+    shim = folder / "held-door"
+    shim.mkdir()
+    write_sitecustomize(shim, HELD_DOOR.format(seconds=1.1, record=str(record)))
+    proc, _ = hook(world, repo, prompt_json(PROMPT), env={"PYTHONPATH": path_first(shim, str(SRC))})
+    exited = time.monotonic()
+    return proc, exited, json.loads(record.read_text("utf-8"))
+
+
+def started_after_first_line(seen: dict) -> list[str]:
+    """Each process the held door started after its first line: a git by its command, `git rev-parse`; an interpreter,
+    whatever its name, by the module it runs."""
+    return [" ".join(["git", *[arg for arg in argv[1:] if arg == "rev-parse"]]) if Path(argv[0]).stem == "git"
+            else next((arg for arg in argv[1:] if arg.startswith("tessr.")), argv[0]) for argv in seen["started"]]
+
+
+def test_ac205_a_door_that_starts_past_its_deadline_runs_its_work_alone_and_exits_within_the_timeout(world, tmp_path):
+    """AC-205: the deadline counts from the process's creation, so a door held 1 100 ms before its first line is past
+    it on arrival. It prints the slow-start line with its ending; between its first line and its exit it starts one
+    `git rev-parse` and, when no engine runs, the engine's start, which it does not wait for, and it sends the engine
+    no request, not even one that runs; it exits within the hook's 3 s `timeout` counted from its process's creation.
+    What bounds the path is that work, never a number of milliseconds (ADR-22.2)."""
     repo = door_repo(world)
     world.tessr(repo, "system", "engine", "stop")
     assert not engine_running(repo)
-    first = tmp_path / "first-line"
-    shim = tmp_path / "held-door"
-    shim.mkdir()
-    write_sitecustomize(shim, HELD_DOOR.format(seconds=1.1, first=str(first)))
-    proc, took = hook(world, repo, prompt_json(PROMPT), env={"PYTHONPATH": path_first(shim, str(SRC))})
-    exited = time.monotonic()
-    assert_printed(proc, absent("tessr took more than 1 000 ms to start on this machine.", "tessr: no hint, slow start"),
-                   "a door past its deadline at its first line")
-    after_first = exited - float(first.read_text("utf-8"))
-    assert after_first < 0.1, f"the door exited {after_first * 1000:.0f} ms after its first line, over 100 ms"
-    waited = wait_for_engine(repo)
-    assert engine_running(repo), f"no engine runs {waited:.2f} s after the door requested its start"
+    slow = absent("tessr took more than 1 000 ms to start on this machine.", "tessr: no hint, slow start")
+    for case, expected in (("no engine running", ["git rev-parse", "tessr.engine.engine"]),
+                           ("its engine running", ["git rev-parse"])):
+        folder = tmp_path / case.replace(" ", "-")
+        folder.mkdir()
+        proc, exited, seen = held_door(world, repo, folder)
+        assert_printed(proc, slow, f"a door past its deadline at its first line, {case}")
+        started = started_after_first_line(seen)
+        assert started == expected, (
+            f"{case}: after its first line the door started {started}, where {expected} is expected")
+        assert seen["requests"] == [], f"{case}: the door sent its engine {seen['requests']}, where none is expected"
+        assert seen["created"] is not None, f"{sys.platform} reports no creation time for the hook's process"
+        assert exited - seen["created"] < HINT_TIMEOUT_SECONDS, (
+            f"{case}: the door exited {exited - seen['created']:.2f} s after its process's creation, past the hook's "
+            f"{HINT_TIMEOUT_SECONDS} s timeout")
+        waited = wait_for_engine(repo)
+        assert engine_running(repo), f"{case}: no engine runs {waited:.2f} s after the door"
 
 
 def test_ac205_the_deadline_counts_from_the_process_s_creation():
