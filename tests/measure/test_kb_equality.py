@@ -137,6 +137,26 @@ def test_the_fields_ac333_and_ac574_set_aside_differ_freely_and_any_other_is_nam
 
 
 @pytest.mark.reads_repository
+def test_every_address_field_of_a_find_hit_is_scoped_in_the_clones_answer_and_a_bare_one_at_the_door_differs():
+    """AC-576 step 4, amended on 2026-12-19: a hit's `entry` and `superseded_by` are Address fields, scoped in the
+    clone's answer as `address` is, so the door's hit equals the clone's only when it scopes them too."""
+    part = kb_equality.Part("alpha", KINDS)
+    section, entry, successor = f"{ADDRESS}.1", ADDRESS, address("ADR", "2")
+    clone = {"refused": False, "value": {"registry": "adr", "hits": [
+        {"address": section, "entry": entry, "superseded_by": successor},
+        {"address": successor, "entry": successor, "superseded_by": None}]}}
+    door = {"refused": False, "value": {"registry": "adr", "hits": [
+        {"address": f"alpha{SEP}{section}", "entry": f"alpha{SEP}{entry}", "superseded_by": f"alpha{SEP}{successor}"},
+        {"address": f"alpha{SEP}{successor}", "entry": f"alpha{SEP}{successor}", "superseded_by": None}]}}
+    assert kb_equality.difference("find", f"alpha{SEP}adr", clone, door, part) == []
+    door["value"]["hits"][0] |= {"entry": entry, "superseded_by": successor}
+    assert kb_equality.difference("find", f"alpha{SEP}adr", clone, door, part) == [
+        f"find alpha{SEP}adr: 2 fields differ",
+        f'  hits[0].entry\n    clone: "alpha{SEP}{entry}"\n    door:  "{entry}"',
+        f'  hits[0].superseded_by\n    clone: "alpha{SEP}{successor}"\n    door:  "{successor}"']
+
+
+@pytest.mark.reads_repository
 def test_a_foreign_citations_cited_node_fields_differ_freely_and_its_verdict_is_compared():
     """AC-333's third stated difference: in an item of `cites` for a foreign Citation, the one carrying its `scope`,
     the cited node's `path`, `line`, `title`, `state` and `registry`, which the import answers `null`, and the

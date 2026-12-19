@@ -31,9 +31,8 @@ Two answers are equal when, set aside the fields AC-333 and AC-574 state differ 
 `knowledge_base`, `across`, a Global entry's `coverage.case_variants` and `coverage.excluded.mentioning`, a
 Truncation record naming one of these two, the cited node's `path`, `line`, `title`, `state` and `registry` in an
 item of `cites` for a foreign Citation, and the clone's Truncation record of the items it could not fill, ADR-12.2's
-`cites.cited`), the clone's answer, each of its Addresses under `address` or `id`
-scoped, the argument of `resolved` and each hint `span` written as asked, is the door's, byte for byte as canonical
-JSON. In a hint, AC-333's one stated difference is set aside: a span naming an Address of the part that no node
+`cites.cited`), the clone's answer, each of its Addresses under an Address field (`ADDRESS_FIELDS`) scoped, the
+argument of `resolved` and each hint `span` written as asked, is the door's, byte for byte as canonical JSON. In a hint, AC-333's one stated difference is set aside: a span naming an Address of the part that no node
 names, which the clone answers with near items or its counter and the door with one `unresolved` item saying it is
 not in this knowledge base. A refusal is compared by its text as written: the door's refusal of a scoped argument
 writes the part's Address as the part's own file does, unscoped, as AC-574's test of part-locality compares it. Each
@@ -78,6 +77,9 @@ COLD_BUDGET = 2.0
 CACHED_BUDGET = 0.5
 AMBIGUOUS = "E-KB-AMBIGUOUS"
 RATE = "E-MCP-RATE"
+ADDRESS_FIELDS = ("address", "id", "entry", "superseded_by")
+"""The fields whose value, when it is a string, is an Address, which the door scopes over a merged folder: a node's or
+an item's, and a `find` hit's `entry` and `superseded_by` (AC-576 step 4, amended on 2026-12-19)."""
 FILTERS = {"n": str, "title": str, "heading": str, "depth": str, "section": list, "where": list, "kind": list,
            "regex": str, "order": str, "offset": int, "max_results": int}
 """The `find` filters an item writes as a backticked name and a backticked value, each with its argument's type."""
@@ -328,12 +330,12 @@ class Part:
         return f"{self.reads[found.group(1).upper()]}-{found.group(2)}{found.group(3)}"
 
     def scoped(self, value: Any, spans: bool = False) -> Any:
-        """A clone's answer as the door writes it: each Address under `address` or `id` scoped, and each `find` hit's
+        """A clone's answer as the door writes it: each Address under `ADDRESS_FIELDS` scoped, and each `find` hit's
         `registry`; with `spans`, each hint `span` the text wrote in the part's prefixes."""
         if isinstance(value, dict):
             out = {}
             for key, item in value.items():
-                if key in ("address", "id") and isinstance(item, str) and self.owns(item):
+                if key in ADDRESS_FIELDS and isinstance(item, str) and self.owns(item):
                     out[key] = f"{self.scope}::{item}"
                 elif key == "hits" and isinstance(item, list):
                     out[key] = [{**self.scoped(hit, spans), "registry": f"{self.scope}::{hit['registry']}"}

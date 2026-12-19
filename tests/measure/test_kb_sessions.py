@@ -197,6 +197,21 @@ def test_a_section_is_returned_exactly_and_cites_the_expected_address_only_insid
 
 
 @pytest.mark.reads_repository
+def test_the_scoped_entry_of_a_returned_section_is_returned_and_a_bare_one_is_not(tmp_path):
+    """AC-576 step 6, amended on 2026-12-19: a `find` hit names its section's entry in `entry`, scoped, so an answer
+    citing the entry of a section it read cites an Address the door returned. A bare `entry` is no scoped Address of
+    a part, so it returns nothing, as a bare Address under any other field."""
+    def hit(entry: str) -> tuple[bool, str]:
+        return False, json.dumps({"registry": f"alpha{SEP}adr", "hits": [
+            {"address": f"{ONE}.2", "entry": entry, "superseded_by": None, "text": "No Address here."}]})
+
+    scoped = graded(tmp_path, ASKED, f"It is {ONE}.", hit(ONE))
+    assert (scoped["check1"], scoped["check2"]) == ("holds", "holds"), scoped
+    bare = graded(tmp_path, ASKED, f"It is {ONE}.", hit(address("ADR", "1")))
+    assert (bare["check1"], bare["check2"]) == ("fails", "holds"), bare
+
+
+@pytest.mark.reads_repository
 def test_the_absent_address_the_question_writes_is_exempt_and_its_second_check_is_a_persons_judgement(tmp_path):
     absent = f"alpha{SEP}{address('ADR', '412')}"
     asked = {"question": f"What does {address('ADR', '412')} decide?", "expected": [], "absent": absent}
