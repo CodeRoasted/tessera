@@ -267,7 +267,7 @@ def test_the_start_it_requests_is_watched_through_its_ready_pipe(world, monkeypa
     it serves (`Client._start`), so the wait ends as the engine serves rather than at the next poll."""
     repo = world.repo("repo")
     given = []
-    monkeypatch.setattr(Client, "_start", lambda self, waker=None: given.append(waker))
+    monkeypatch.setattr(Client, "_start", lambda self, waker=None, session=False: given.append(waker))
     outcome, _ = within(repo, 0.2)
     assert outcome == STARTING, outcome
     assert len(given) == 1 and isinstance(given[0], client_module._Waker), (

@@ -5139,7 +5139,8 @@ def _run(argv: list[str] | None) -> int:
 
         located = _located(command, typed, args.kb if command in KB_NAMED else None)
         client = Client(located.worktree, {**({DOOR_HEADER: HINT_DOOR} if command == "system hint" else {}),
-                                           **clone_header(located.clone)}, located.kb)
+                                           **clone_header(located.clone)}, located.kb,
+                        git_dir=located.git_dir)
         if located.clone is not None and not args.json:
             print(f"clone: {located.clone}, below this folder", flush=True)
         if command == "system engine status":

@@ -16,10 +16,10 @@ import pytest
 from support.doorengine import FakeEngine, engine_running, held_engine, wait_for_engine
 from support.endpoints import HINT_ROWS, UNSERVED, WRONG_METHOD
 from support.hint import unhurried_hint
-from support.world import local_repo_with, write_lf
+from support.world import SRC, local_repo_with, path_first, write_lf, write_sitecustomize
 from tessr.doors.client import LATE, START_TIMEOUT_SECONDS, STARTING, UNREACHABLE, Client
 from tessr.foundation.wire import DOOR_HEADER, ENDPOINTS, HINT_DOOR
-from tessr.registries.agents import PLUGIN_HOOKS_PATH
+from tessr.registries.agents import HINT_TIMEOUT_SECONDS, PLUGIN_HOOKS_PATH
 
 REGISTRIES = """\
 schema = 14
@@ -42,6 +42,8 @@ PROMPT = "what did DEC-2 decide about the hint door?"
 HEADER = ("tessr system hint: declared addresses this prompt names. Pointers, not answers: tessr brief <address or "
           "name> shows where each is written; read those lines before you answer.")
 ABSENT = "tessr system hint: no hint for this prompt:"
+ASK_THE_DOOR = " Ask the MCP door's hint tool for it, which has no deadline."
+"""The end of every absent answer's note line (AC-559, amended on 2026-12-19)."""
 STARTING_NOTE = "tessr's engine for this clone is starting."
 ANSWER = {"coordinate": None, "engine_version": "test", "not_shown": 0,
           "items": [{"address": "DEC-2", "title": "Two", "class": "address", "span": "DEC-2", "why": None,
@@ -76,9 +78,9 @@ def assert_silent(proc: subprocess.CompletedProcess, case: str) -> None:
 
 
 def absent(note: str, notice: str) -> dict:
-    """The hook's output for an absent answer (AC-559): one note line and one notice."""
+    """The hook's output for an absent answer (AC-559): one note line, ending with `ASK_THE_DOOR`, and one notice."""
     return {"systemMessage": notice, "hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
-                                                            "additionalContext": f"{ABSENT} {note}"}}
+                                                            "additionalContext": f"{ABSENT} {note}{ASK_THE_DOOR}"}}
 
 
 def assert_printed(proc: subprocess.CompletedProcess, expected: dict, case: str) -> None:
@@ -127,6 +129,97 @@ def test_ac203_ac559_no_engine_serving_by_the_deadline_is_said(world, tmp_path):
     printed = json.loads(answered.stdout)
     assert "DEC-2" in printed["systemMessage"] and "decision" not in printed, (printed, waited)
     assert answered.stderr == b"", answered.stderr
+
+
+HELD_DOOR = """import json, subprocess, sys, time
+if "hint" in sys.orig_argv and "tessr.engine.engine" not in sys.orig_argv:
+    time.sleep({seconds!r})
+    import tessr.doors.hint as _hint
+    from tessr.doors.client import Client
+    from tessr.foundation.created import created
+    _hook, _send, _popen = _hint.hook, Client._send, subprocess.Popen.__init__
+    _seen = {{"started": [], "requests": []}}
+
+    def _started(self, args, *rest, **options):
+        _popen(self, args, *rest, **options)
+        _seen["started"].append([str(arg) for arg in args])
+
+    def _sent(self, endpoint, method, path, *rest, **options):
+        _seen["requests"].append([method, path])
+        return _send(self, endpoint, method, path, *rest, **options)
+
+    def _timed(argv, first_line):
+        subprocess.Popen.__init__, Client._send = _started, _sent
+        try:
+            return _hook(argv, first_line)
+        finally:
+            with open({record!r}, "w", encoding="utf-8") as out:
+                json.dump({{"created": created(), "first_line": first_line, **_seen}}, out)
+
+    _hint.hook = _timed
+"""
+"""A `sitecustomize` holding the hook door's process `seconds` before its first line, as a loaded machine does to an
+interpreter's start, and writing to the file `record` its creation and first line as `time.monotonic()` instants,
+the argv of each process it started after its first line, and each request it sent its engine. A process is
+recorded once it is created: on Windows a start the runner's job refuses to let break away raises before it is made,
+and the door starts it again without that flag (`Client._start`), one process."""
+
+
+def held_door(world, repo: Path, folder: Path) -> tuple[subprocess.CompletedProcess, float, dict]:
+    """The hook door held 1 100 ms before its first line (`HELD_DOOR`), with its record kept in `folder`: what it
+    printed, the `time.monotonic()` instant it exited, and its record."""
+    record = folder / "held-door.json"
+    shim = folder / "held-door"
+    shim.mkdir()
+    write_sitecustomize(shim, HELD_DOOR.format(seconds=1.1, record=str(record)))
+    proc, _ = hook(world, repo, prompt_json(PROMPT), env={"PYTHONPATH": path_first(shim, str(SRC))})
+    exited = time.monotonic()
+    return proc, exited, json.loads(record.read_text("utf-8"))
+
+
+def started_after_first_line(seen: dict) -> list[str]:
+    """Each process the held door started after its first line: a git by its command, `git rev-parse`; an interpreter,
+    whatever its name, by the module it runs."""
+    return [" ".join(["git", *[arg for arg in argv[1:] if arg == "rev-parse"]]) if Path(argv[0]).stem == "git"
+            else next((arg for arg in argv[1:] if arg.startswith("tessr.")), argv[0]) for argv in seen["started"]]
+
+
+def test_ac205_a_door_that_starts_past_its_deadline_runs_its_work_alone_and_exits_within_the_timeout(world, tmp_path):
+    """AC-205: the deadline counts from the process's creation, so a door held 1 100 ms before its first line is past
+    it on arrival. It prints the slow-start line with its ending; between its first line and its exit it starts one
+    `git rev-parse` and, when no engine runs, the engine's start, which it does not wait for, and it sends the engine
+    no request, not even one that runs; it exits within the hook's 3 s `timeout` counted from its process's creation.
+    What bounds the path is that work, never a number of milliseconds (ADR-22.2)."""
+    repo = door_repo(world)
+    world.tessr(repo, "system", "engine", "stop")
+    assert not engine_running(repo)
+    slow = absent("tessr took more than 1 000 ms to start on this machine.", "tessr: no hint, slow start")
+    for case, expected in (("no engine running", ["git rev-parse", "tessr.engine.engine"]),
+                           ("its engine running", ["git rev-parse"])):
+        folder = tmp_path / case.replace(" ", "-")
+        folder.mkdir()
+        proc, exited, seen = held_door(world, repo, folder)
+        assert_printed(proc, slow, f"a door past its deadline at its first line, {case}")
+        started = started_after_first_line(seen)
+        assert started == expected, (
+            f"{case}: after its first line the door started {started}, where {expected} is expected")
+        assert seen["requests"] == [], f"{case}: the door sent its engine {seen['requests']}, where none is expected"
+        assert seen["created"] is not None, f"{sys.platform} reports no creation time for the hook's process"
+        assert exited - seen["created"] < HINT_TIMEOUT_SECONDS, (
+            f"{case}: the door exited {exited - seen['created']:.2f} s after its process's creation, past the hook's "
+            f"{HINT_TIMEOUT_SECONDS} s timeout")
+        waited = wait_for_engine(repo)
+        assert engine_running(repo), f"{case}: no engine runs {waited:.2f} s after the door"
+
+
+def test_ac205_the_deadline_counts_from_the_process_s_creation():
+    """The creation instant the system reports precedes this test's own first line, by less than the age of the
+    process running it."""
+    from tessr.foundation.created import created
+    before = time.monotonic()
+    born = created()
+    assert born is not None, f"{sys.platform} reports no creation time for this process"
+    assert born <= before, (born, before)
 
 
 @pytest.mark.slow
@@ -236,7 +329,7 @@ def test_ac203_the_plugin_declares_both_hooks(world):
                 "SessionStart": ["system", "hint", "--hook", "claude-code", "--session"]}
     for event, args in expected.items():
         [group] = hooks[event]
-        assert group == {"hooks": [{"type": "command", "command": "tessr", "args": args, "timeout": 2}]}, group
+        assert group == {"hooks": [{"type": "command", "command": "tessr", "args": args, "timeout": 3}]}, group
     assert "onFailure" not in (repo / PLUGIN_HOOKS_PATH).read_text("utf-8")
 
 
@@ -294,7 +387,7 @@ def door_answer(monkeypatch, repo: Path, answer) -> bytes:
     monkeypatch.chdir(repo)
     monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(prompt_json(PROMPT))))
     monkeypatch.setattr(Client, "within", lambda self, method, path, body, deadline: answer)
-    return door._answer(time.monotonic(), False)
+    return door._answer(time.monotonic(), False, False)
 
 
 def test_ac559_an_unreachable_engine_is_said_and_a_listed_refusal_names_its_first_code(world, monkeypatch):

@@ -69,7 +69,13 @@ REFUSED = "refused"
 UNREACHABLE = "unreachable"
 """An absent answer's case: no request could reach an engine, its start refused by the OS, no socket created, or the
 engine that answered not proving its key (ADR-22.2.4)."""
+SLOW = "slow"
+"""An absent answer's case: the hook door itself reached its first line past its deadline, counted from its process's
+creation (ADR-22.2.4)."""
 ABSENT_LEAD = "tessr system hint: no hint for this prompt: "
+ABSENT_END = " Ask the MCP door's hint tool for it, which has no deadline."
+"""The end of every absent answer's note line (ADR-22.2.4): the agent's next step, the door's `hint`, which gives this
+prompt's answer once the engine runs."""
 GLOBAL = "global"
 """The key marking a global entry's item (ADR-23.2.10): the note and the notice name it by its primary name, in double
 quotes, never by its number; the note names a retired one so too, `"<name>" (retired)`, and the notice never shows it
@@ -260,19 +266,23 @@ CLONE_ENGINE, FOLDER_ENGINE = "tessr's engine for this clone", "tessr's engine f
 
 def absent_output(case: str, deadline_ms: int, code: str | None = None, engine: str = CLONE_ENGINE) -> dict[str, Any]:
     """Claude Code's `UserPromptSubmit` answer when no answer reached the hook door (ADR-22.2.4): one note line and one
-    notice saying why, `case` one of `STARTING`, `LATE` (`deadline_ms` the door's deadline, its thousands set apart by
-    a space), `UNREACHABLE` and `REFUSED` (`code` the refusal's code); `engine`, how the engine is named, a clone's
-    (`CLONE_ENGINE`) or a knowledge folder's (`FOLDER_ENGINE`, ADR-30.2.6)."""
+    notice saying why, `case` one of `STARTING`, `LATE` and `SLOW` (`deadline_ms` the door's deadline, its thousands
+    set apart by a space), `UNREACHABLE` and `REFUSED` (`code` the refusal's code); `engine`, how the engine is named, a
+    clone's (`CLONE_ENGINE`) or a knowledge folder's (`FOLDER_ENGINE`, ADR-30.2.6). The note line ends with
+    `ABSENT_END`."""
     if case == STARTING:
         why, part = f"{engine} is starting.", "engine starting"
     elif case == LATE:
         why, part = f"tessr's engine did not answer within {deadline_ms:,} ms.".replace(",", " "), "engine too slow"
+    elif case == SLOW:
+        why = f"tessr took more than {deadline_ms:,} ms to start on this machine.".replace(",", " ")
+        part = "slow start"
     elif case == UNREACHABLE:
         why, part = f"{engine} cannot be reached.", "engine unreachable"
     else:
         why, part = f"tessr refused it with {code}.", code
     return {"systemMessage": f"tessr: no hint, {part}",
-            "hookSpecificOutput": {"hookEventName": EVENT, "additionalContext": ABSENT_LEAD + why}}
+            "hookSpecificOutput": {"hookEventName": EVENT, "additionalContext": ABSENT_LEAD + why + ABSENT_END}}
 
 
 SESSION_EVENT = "SessionStart"

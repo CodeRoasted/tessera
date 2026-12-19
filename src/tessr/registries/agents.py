@@ -88,7 +88,7 @@ def plugin_manifest() -> str:
     }).decode("utf-8") + "\n"
 
 
-HINT_TIMEOUT_SECONDS = 2
+HINT_TIMEOUT_SECONDS = 3
 PLUGIN_HOOKS = canonical_json({"hooks": {
     "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "tessr", "args": ["system", "hint", "--hook", PLUGIN_CLIENT],
                                      "timeout": HINT_TIMEOUT_SECONDS}]}],

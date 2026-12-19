@@ -2086,7 +2086,8 @@ def test_ac321_a_refused_hint_names_the_code_the_hook_names(world, monkeypatch):
     assert result.get("isError") is True, result
     assert result["content"][0]["text"] == rendered(engine.refusal.to_json()), result
     assert hooked["hookSpecificOutput"]["additionalContext"] == (
-        "tessr system hint: no hint for this prompt: tessr refused it with E-RESOLVE-UNKNOWN."), hooked
+        "tessr system hint: no hint for this prompt: tessr refused it with E-RESOLVE-UNKNOWN. Ask the MCP door's hint "
+        "tool for it, which has no deadline."), hooked
 
 
 # -- AC-322: the pointer-first habit, in the door's two carriers (ADR-12.2) -------------------------------------------

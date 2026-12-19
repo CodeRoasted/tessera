@@ -345,10 +345,10 @@ class _EngineProcess:
 def find_worktree(cwd: Path) -> Path:
     """The git working tree `cwd` lies in, the one `tessr init`, `tessr setup` and the language server act on; refused
     `E-GIT` outside any."""
-    top = _toplevel(cwd)
-    if top is None:
+    found = _toplevel(cwd)
+    if found is None:
         raise _no_repository(cwd)
-    return top
+    return found[0]
 
 
 @dataclass(frozen=True)
@@ -360,6 +360,10 @@ class Located:
     clone: str | None = None
     kb: Path | None = None
     """The knowledge folder the door reads in place of a clone (ADR-30.2.7), `worktree` then naming it too."""
+    git_dir: Path | None = None
+    """The clone's git directory, when the `git rev-parse` that found the working tree answered it too (`_toplevel`):
+    the door's client reads it there and starts no second process for it (ADR-22.2). None for a clone found below
+    the folder, whose client asks git."""
 
 
 @dataclass(frozen=True)
@@ -369,6 +373,8 @@ class Below:
 
     clones: list[str] | None
     top: Path | None
+    git_dir: Path | None = None
+    """`top`'s git directory, which the `git rev-parse` that found it answered."""
 
 
 def survey(cwd: Path, kb: str | None = None) -> Located | Below:
@@ -382,9 +388,10 @@ def survey(cwd: Path, kb: str | None = None) -> Located | Below:
     nearest ancestor that holds one. Inside a clone `TESSR_KB_DIR` is not read."""
     if kb:
         return _knowledge(cwd / kb)
-    top = _toplevel(cwd)
+    found = _toplevel(cwd)
+    top, git_dir = found if found is not None else (None, None)
     if top is not None and (_declares(top) or _committed(top)):
-        return Located(top)
+        return Located(top, git_dir=git_dir)
     named = folders.named(dict(os.environ))
     if named is not None:
         return _knowledge(cwd / named)
@@ -394,7 +401,7 @@ def survey(cwd: Path, kb: str | None = None) -> Located | Below:
     folder = None if below else folders.held(cwd)
     if folder is not None:
         return _knowledge(folder)
-    return Below(below, top)
+    return Below(below, top, git_dir)
 
 
 def _knowledge(folder: Path) -> Located:
@@ -429,7 +436,7 @@ def chosen(found: Located | Below, cwd: Path) -> Located:
                    f"run the command inside the clone it is about, one of: {names}")
     if found.top is None:
         raise _no_repository(cwd)
-    return Located(found.top)
+    return Located(found.top, git_dir=found.git_dir)
 
 
 def clone_header(clone: str | None) -> dict[str, str]:
@@ -438,9 +445,12 @@ def clone_header(clone: str | None) -> dict[str, str]:
     return {} if clone is None else {CLONE_HEADER: clone_value(clone)}
 
 
-def _toplevel(cwd: Path) -> Path | None:
-    result = Git(cwd).run("rev-parse", "--show-toplevel")
-    return Path(result.text.strip()) if result.returncode == 0 else None
+def _toplevel(cwd: Path) -> tuple[Path, Path] | None:
+    """The git working tree `cwd` lies in and its git directory, both from one `git rev-parse` (ADR-22.2); None
+    outside any working tree."""
+    result = Git(cwd).run("rev-parse", "--show-toplevel", "--absolute-git-dir")
+    lines = result.text.splitlines() if result.returncode == 0 else []
+    return (Path(lines[0]), Path(lines[1])) if len(lines) == 2 else None
 
 
 def _no_repository(cwd: Path) -> TesseraError:
@@ -527,13 +537,16 @@ def _is_clone(directory: Path) -> bool:
 class Client:
     """`headers` are sent on every request: a door's name and its client's, none for the CLI."""
 
-    def __init__(self, worktree: Path, headers: dict[str, str] | None = None, kb: Path | None = None):
+    def __init__(self, worktree: Path, headers: dict[str, str] | None = None, kb: Path | None = None,
+                 git_dir: Path | None = None):
         """`kb`: the knowledge folder whose engine this client reaches in place of a clone's (ADR-30.2.7), its
-        `engine.json` under the user's cache directory (`kbfolder.cache_dir`); `worktree` then names it too."""
+        `engine.json` under the user's cache directory (`kbfolder.cache_dir`); `worktree` then names it too.
+        `git_dir`: the clone's git directory when the door has already read it (`Located.git_dir`), else asked of
+        git."""
         self.worktree = worktree
         self.kb = kb
         self.headers = dict(headers or {})
-        self.runtime = (Runtime(Git(worktree).git_dir()) if kb is None
+        self.runtime = (Runtime(git_dir if git_dir is not None else Git(worktree).git_dir()) if kb is None
                         else Runtime.at(folders.cache_dir(kb, dict(os.environ)), folders.resolved(kb)))
         # The engines this client started (`_start`), and the pid of the engine whose answer it last returned
         # (`request`): what a door's log reads to say which engine serves it (UGD-5, the log's `engine` line).
@@ -690,7 +703,7 @@ class Client:
         return self._send(endpoint, "POST", SHUTDOWN_PATH, None, door=False, timeout=timeout, ending=ending,
                           deadline=deadline)
 
-    def _start(self, waker: _Waker | None = None) -> None:
+    def _start(self, waker: _Waker | None = None, session: bool = False) -> None:
         """Start the clone's engine, without the `GIT_INDEX_FILE` a pre-commit hook may have set: the engine
         outlives the hook, and a request names the index it judges (`index_file`). Detached from the client: in a
         session of its own on POSIX; on Windows, where a new session does not exist (`start_new_session` is ignored
@@ -705,12 +718,15 @@ class Client:
 
         `waker`, when given, on POSIX: the engine is given the write end of a pipe (`--ready`), which it writes one byte
         to and closes once it serves, and which closes with its process; `waker` watches the read end. On Windows, where
-        a pipe cannot be waited on beside a socket, the wait looks every `POLL_SECONDS`."""
+        a pipe cannot be waited on beside a socket, the wait looks every `POLL_SECONDS`.
+
+        `session`: the engine is started with `--session`, the session start's request, and queues the session's fetch
+        of a clone that never fetched its ledgers once it serves, by the rule the session's request follows (ADR-22.2.5)."""
         self._current()
         engine_settings(os.environ)
         env = {key: value for key, value in os.environ.items() if key != INDEX_FILE_ENV}
         argv = [_engine_interpreter(env), *ENGINE_FLAGS, "-m", "tessr.engine.engine",
-                "--repo" if self.kb is None else "--kb", str(self.worktree)]
+                "--repo" if self.kb is None else "--kb", str(self.worktree), *(["--session"] if session else [])]
         ready: tuple[int, int] | None = None
         try:
             with _appending(self.runtime.log_path) as log:
@@ -825,11 +841,12 @@ class Client:
                        "seconds later", log_holder_step(self.runtime.log_path))
         return answer if answer is not None else (200, {"engine": "stopped"})
 
-    def request_start(self) -> None:
+    def request_start(self, session: bool = False) -> None:
         """Start an engine when none serves this clone, without waiting for it to answer (ADR-22); none where this
-        process cannot create the socket it would reach it with (`Uncreated`, ADR-3.2)."""
+        process cannot create the socket it would reach it with (`Uncreated`, ADR-3.2). `session`: the start carries the
+        session start's request, so the engine queues the session's fetch once it serves (`_start`, ADR-22.2.5)."""
         if not self.engine_running() and self._can_reach():
-            self._start()
+            self._start(session=session)
 
     @staticmethod
     def _can_reach() -> bool:
@@ -870,7 +887,7 @@ class Client:
             return None
         return status, payload
 
-    def within(self, method: str, path: str, body: dict[str, Any] | None, deadline: float
+    def within(self, method: str, path: str, body: dict[str, Any] | None, deadline: float, session: bool = False
                ) -> tuple[int, dict[str, Any]] | str:
         """One request answered by `deadline`, a `time.monotonic()` instant, or not at all (ADR-22.2.4): the engine's
         answer, or why none came, `STARTING`, `LATE` or `UNREACHABLE`. Unlike `glance`, it waits for an engine within
@@ -883,7 +900,8 @@ class Client:
         stopping` read after it included, since neither was served by an engine of this build. `UNREACHABLE` when no
         request can reach an engine: no socket can be created, the OS refuses the start (`E-ENGINE-UNREACHABLE`), or,
         at the deadline, the engine `engine.json` names did not prove its key at the last look, by its answer
-        (`Unproven`) or by a record that names no key (`keyed`)."""
+        (`Unproven`) or by a record that names no key (`keyed`). `session`: the start it requests carries the session
+        start's request (`_start`)."""
         if not self._can_reach():
             return UNREACHABLE
         waker = _Waker()
@@ -895,7 +913,7 @@ class Client:
                 if not self.engine_running():
                     if not started:
                         started = True
-                        if not self._started(waker):
+                        if not self._started(waker, session):
                             return UNREACHABLE
                     waker.pause()
                     continue
@@ -942,11 +960,11 @@ class Client:
         finally:
             waker.close()
 
-    def _started(self, waker: _Waker) -> bool:
+    def _started(self, waker: _Waker, session: bool = False) -> bool:
         """The engine start `within` requests, the engine given `waker`'s pipe (`_start`): False when the OS refuses it
         (`E-ENGINE-UNREACHABLE`); any other refusal propagates."""
         try:
-            self._start(waker)
+            self._start(waker, session)
         except TesseraError as error:
             if [diagnostic.code for diagnostic in error.diagnostics] == ["E-ENGINE-UNREACHABLE"]:
                 return False

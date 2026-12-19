@@ -1647,13 +1647,16 @@ def answer_seconds(retry_seconds: float) -> float:
     return 2 * (retry_seconds + ANSWER_MARGIN_SECONDS)
 
 
-def serve(worktree: Path, ready: int | None = None, serving: Callable[[], None] | None = None) -> int:
+def serve(worktree: Path, ready: int | None = None, serving: Callable[[], None] | None = None,
+          session: bool = False) -> int:
     """The engine of the clone at `worktree`: its settings checked before it takes its lock (ADR-3.2), a
     refusal written to its log as one line; then the lock, `engine.json`, and the requests until it stops. Once it
     serves, one byte is written to the descriptor `ready`, when given, which is then closed: the client that started
     the engine waits on it rather than polling (`Client.request`); a client gone meanwhile changes nothing. Once the
     lock is released, the connections the stop was answered on are closed (`_Server.let_go`). `serving`, when given, is
-    called once the line that says the engine serves is written (`_ServingLog`)."""
+    called once the line that says the engine serves is written (`_ServingLog`). `session`, a start a session's start
+    requested: once the engine serves, the session's fetch is queued beside the first requests, as `POST /v1/session`
+    queues it (`_session_started`, ADR-22.2.5), whether or not the door that requested it still waits."""
     settings = _settings()
     if settings is None:
         return 1
@@ -1664,7 +1667,7 @@ def serve(worktree: Path, ready: int | None = None, serving: Callable[[], None] 
         service.index.sweep_temporaries()
         service.index.prune(started)
 
-    return _serve(service, settings, "clone", prepared, ready, serving)
+    return _serve(service, settings, "clone", prepared, ready, serving, session=session)
 
 
 def serve_knowledge(folder: Path, ready: int | None = None, serving: Callable[[], None] | None = None) -> int:
@@ -1691,10 +1694,12 @@ def _settings() -> Settings | None:
 
 
 def _serve(service: Service | KnowledgeService, settings: Settings, serves: str, prepared: Callable[[], None],
-           ready: int | None, serving: Callable[[], None] | None, begun: Callable[[], None] = lambda: None) -> int:
+           ready: int | None, serving: Callable[[], None] | None, begun: Callable[[], None] = lambda: None,
+           session: bool = False) -> int:
     """What `serve` says, for `service`: `serves` names what a second engine is told is already served, `prepared`
     runs once the lock is held, before the engine is built, and `begun` once the engine has told its client it is
-    ready, before it serves its first request."""
+    ready, before it serves its first request; with `session`, the session's fetch is then asked for on a thread beside
+    the requests (`_session_started`)."""
     retry_seconds = settings.retry_seconds
     runtime = service.runtime
     lock_fd = open_lock(runtime.lock_path)
@@ -1725,6 +1730,8 @@ def _serve(service: Service | KnowledgeService, settings: Settings, serves: str,
         if ready is not None:
             _tell_ready(ready)
         begun()
+        if session:
+            engine.beside(_session_started)
         server.serve_forever()
         server.server_close()
         engine.end()
@@ -1802,13 +1809,15 @@ def main() -> int:
     served.add_argument("--repo", help="the clone to serve")
     served.add_argument("--kb", help="the knowledge folder to serve (ADR-30.2.7)")
     parser.add_argument("--ready", type=int, help="a descriptor written one byte and closed once the engine serves")
+    parser.add_argument("--session", action="store_true",
+                        help="started by a session's start: queue its fetch once the engine serves (ADR-22.2.5)")
     args = parser.parse_args()
     log = _ServingLog()
     gitio.report_late_readers(LateReaders().ended)
     if args.kb is not None:
         return serve_knowledge(Path(args.kb).resolve(), args.ready, log.serving)
     gitio.look_behind_launcher(log.write)
-    return serve(Path(args.repo).resolve(), args.ready, log.serving)
+    return serve(Path(args.repo).resolve(), args.ready, log.serving, args.session)
 
 
 if __name__ == "__main__":
