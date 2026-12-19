@@ -455,6 +455,7 @@ def test_ac203_at_a_clone_the_hook_door_says_a_dripped_answer_did_not_come_in_ti
     assert json.loads(result.out) == {
         "systemMessage": "tessr: no hint, engine too slow",
         "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": (
-            "tessr system hint: no hint for this prompt: tessr's engine did not answer within 1 000 ms.")}}, result.out
+            "tessr system hint: no hint for this prompt: tessr's engine did not answer within 1 000 ms. Ask the MCP "
+            "door's hint tool for it, which has no deadline.")}}, result.out
     assert engine.paths == ["/v1/hint"] and engine.expects == [True], (engine.paths, engine.expects)
     assert still > 2 * DRIP_GAP, f"the door ended with {still:.3f} s of bytes to come"

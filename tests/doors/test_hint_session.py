@@ -25,7 +25,7 @@ from support.mcp import Mcp, engine_post
 from support.world import WAIT_SECONDS, local_repo_with, write_lf
 from tessr.config.config import SCHEMA_VERSION
 from tessr.doors import hint
-from tessr.doors.client import STARTING, Client
+from tessr.doors.client import START_TIMEOUT_SECONDS, STARTING, Client
 from tessr.foundation import notes
 from tessr.foundation.wire import CLONE_HEADER, DOOR_HEADER, ENDPOINTS, HINT_DOOR, READ
 
@@ -197,6 +197,29 @@ def test_ac560_the_fetch_is_queued_once_and_never_waited_on(world):
     assert fetches(log) == 1, f"{fetches(log)} fetches"
     assert answer(world, clone).get("partial_reason") != "unfetched"
     assert ("DOC-1", "address") in [(item["address"], item["class"]) for item in whole(world, clone)["items"]]
+
+
+def test_ac560_a_start_the_session_requested_fetches_anyway(world, tmp_path):
+    """AC-560, amended on 2026-12-19: with no engine running and the engine the session's hook starts held until the
+    hook has exited, so it serves only after the hook's 1 000 ms deadline whatever the machine's load, the hook exits 0
+    printing nothing; once the engine serves, it queues the fetch from `origin` itself, and the clone then holds the
+    remote's ledger refs. A prompt sent before then prints the `starting` line or the `unfetched` one."""
+    clone, log = fresh(world, session_remote(world))
+    released = tmp_path / "released"
+    try:
+        proc, took = session(world, clone, env=held_engine(tmp_path / "held-engine", released))
+        ran = Client(clone).engine_running()
+        before = ledger_refs(world, clone)
+    finally:
+        released.touch()
+    assert printed(proc, "a session start whose engine serves after its deadline") is None, proc.stdout
+    assert not ran, "an engine ran when the hook exited: its start was not held, so the case proves nothing"
+    assert before == "", "the clone held ledger refs before the engine served"
+    assert took < START_TIMEOUT_SECONDS, f"the hook took {took:.2f} s while its engine was held: it waited past its deadline"
+    took_fetching = fetched(world, clone)
+    assert fetches(log) == 1, f"{fetches(log)} fetches"
+    ended(clone)
+    assert answer(world, clone).get("partial_reason") != "unfetched", (took, took_fetching)
 
 
 def test_ac560_only_the_ledgers_only_from_the_clones_own_remote(world):
@@ -430,21 +453,25 @@ def test_ac560_a_pause_started_while_the_fetch_is_queued_answers_queued(world):
 
 
 def test_the_session_door_names_its_clone_and_waits_on_no_engine_past_its_deadline(world, monkeypatch):
-    """From the folder above, the door asks with the clone's path (`X-Tessera-Clone`); a door whose search ended past
-    its deadline asks no engine and prints nothing, above the clone or in it."""
+    """From the folder above, the door asks with the clone's path (`X-Tessera-Clone`), its start carrying the session's
+    request; a door whose search ended past its deadline asks no engine and prints nothing, above the clone or in it,
+    and requests a start of the clone's engine carrying the session's request, never waited for (ADR-22.2.5, amended
+    on 2026-12-19)."""
     clone, _ = fresh(world, session_remote(world), "ws/widget")
-    asked = []
+    asked, starts = [], []
 
-    def within(self, method, path, body, deadline):
-        asked.append((path, self.headers.get(CLONE_HEADER)))
+    def within(self, method, path, body, deadline, session=False):
+        asked.append((path, self.headers.get(CLONE_HEADER), session))
         return STARTING
 
     monkeypatch.setattr(Client, "within", within)
+    monkeypatch.setattr(Client, "request_start", lambda self, session=False: starts.append((self.worktree, session)))
     assert json.loads(hint._session(world.root / "ws", time.monotonic())) == notes.session_output(["widget"])
-    assert asked == [("/v1/session", "widget")], asked
+    assert asked == [("/v1/session", "widget", True)], asked
     late = time.monotonic() - DEADLINE_SECONDS
     assert (hint._session(world.root / "ws", late), hint._session(clone, late)) == (b"", b"")
-    assert asked == [("/v1/session", "widget")], asked
+    assert asked == [("/v1/session", "widget", True)], asked
+    assert starts == [(clone, True), (clone, True)], f"above the clone and in it, each a start for the clone: {starts}"
 
 
 def test_ac560_no_prompt_mcp_or_language_server_fetches(world):

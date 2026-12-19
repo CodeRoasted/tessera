@@ -21,9 +21,9 @@ import tessr.doors.client as _client
 _within = _client.Client.within
 
 
-def _late(self, method, path, body, deadline):
+def _late(self, method, path, body, deadline, session=False):
     _time.sleep({seconds!r})
-    return _within(self, method, path, body, deadline)
+    return _within(self, method, path, body, deadline, session)
 
 
 _client.Client.within = _late
