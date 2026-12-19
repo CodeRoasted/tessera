@@ -55,7 +55,7 @@ its Address, or says that it found none. It has three parts:
    prints the result (section 2.5).
 
 Two callers use the same three parts. A reusable workflow runs them on a pull request and posts one comment and one
-check (section 2.6). An agent runs them at a desk before a text is drafted (section 2.7). Neither holds a second copy
+check (section 2.6). An agent runs them at a desk on a text it drafted (section 2.7). Neither holds a second copy
 of any part.
 
 The phrase is no declared name: the Lexicon declares it when the review is built, since a declared name enters the
@@ -78,7 +78,7 @@ words `tessr` ships.
   passage cites in common with the change, a function of the Knowledge graph.
 - **The review is opt-in, and it is the one thing that sends text elsewhere.** The workflow sends the packet's text
   to the model provider the user configures; `tessr` itself still sends nothing. The README's sentence gains that
-  exception when the workflow ships (RUL-196, point 7).
+  exception when the workflow ships (RUL-196, point 5).
 - **What breaks if this is wrong.** A model inside `tessr check` makes a verdict differ between two runs on one
   tree, and the sentence "no model in the gate" false. A finding written into a Registry makes the Knowledge base
   serve bytes a model wrote.
@@ -306,16 +306,17 @@ one job, pinned by commit as the README asks of the check.
 - **The comment and the check.** The comment is found by its first line and by its author, the Actions bot, and
   rewritten in place. The check is named `consistency-review (advisory)`.
 
-### 2.7. At a desk: the review before an act
+### 2.7. At a desk: the review of a draft
 
-An agent that drafts Tessera's acts for other agents runs the three parts on the text before it drafts it, through
-the proposal form. **A finding holds the act**: nothing is drafted until the person who validates the draft has
-answered (RUL-196, point 5). An act with no text, an adoption, a relink or a retirement, has nothing to
-contradict, and whether a retirement leaves citations on a retired Entry is a finding of `tessr check`.
+An agent runs the three parts on a text it drafted, or hands the draft to a role its desk keeps for that, through
+the proposal form. **A finding holds no act.** Every agent drafts the acts of the Registries it writes, and the
+role that reviews drafts nothing: one that wrote an Entry and judged it would evaluate its own work (RUL-196,
+point 6). An act with no text, an adoption, a relink or a retirement, has nothing to contradict, and whether a
+retirement leaves citations on a retired Entry is a finding of `tessr check`.
 
-Such a role, its skill and the guard that binds them belong to the desk that runs them, and `tessr` ships none of
-them. What `tessr setup agents` writes still tells every agent to draft (RUL-189), and a draft reaches the Ledger
-only through its owner's validation (RUL-186), whatever reviewed it.
+Such a role and its skill belong to the desk that runs them, and `tessr` ships neither. What `tessr setup agents`
+writes still tells every agent to draft (RUL-189), and a draft reaches the Ledger only through its owner's
+validation (RUL-186), whatever reviewed it. The person who validates reads the findings with the draft.
 
 ### 2.8. What it is not
 
@@ -343,9 +344,9 @@ only through its owner's validation (RUL-186), whatever reviewed it.
 - **A derived trigger.** A `paths:` list in the workflow would be a third copy of what the configuration declares,
   beside the code owners' file, and a Registry that moved would lose its review with nothing red. Deriving it costs
   about half a minute of runner on a pull request that changes code alone (inferred).
-- **A finding holds the act, at a desk.** A false pair costs one round trip through a person for a draft that had
-  reached nothing shared. A text drafted and only flagged is cited by code within minutes when it contradicts
-  another, and unwinding citations costs more than waiting.
+- **A finding holds no act, at a desk.** A draft reaches nothing shared, so a text drafted over a finding costs
+  nothing until it is validated, and the person who validates it reads the finding first. Holding every act on one
+  reviewing role would make each agent wait on it, and would make that role the judge of Entries it wrote.
 - **Neutral on every path.** A check that a model can turn red blocks a merge wherever that check is required,
   which puts a model in the gate.
 
@@ -376,7 +377,8 @@ only through its owner's validation (RUL-186), whatever reviewed it.
 - **A list of paths as the trigger**: a third copy of the configuration, which goes stale unseen.
 - **Claude Opus 5.5 by default**: about twice the bill for a precision not yet shown to differ.
 - **A score or a severity on a finding**: a number a reader would sort by and no criterion pins.
-- **Drafting the act and flagging the finding**, at a desk: the contradicting text is cited before anyone answers.
+- **One role that alone drafts every act, and holds it on a finding**, at a desk: every agent waits on that role,
+  and it judges the Entries it wrote.
 - **A similarity search by embeddings** for the neighbours: an index a model built, which differs by model and
   version, where the Knowledge graph's own edges rank the same way on every machine.
 - **A review that fails the check on a finding**: a model in the gate.
