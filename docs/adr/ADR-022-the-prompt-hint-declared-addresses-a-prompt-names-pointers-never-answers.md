@@ -1006,6 +1006,15 @@ most; a credential that needs the user fails it silently, as the session's fetch
   *Amended* on 2026-12-12: a quoted or code span is read by the same rule, the span being the name's words and its word
   of 5 code points at least, and no longer by "did you mean" (section 2.3).
 - **Matching section titles.** Repeated across entries, so a match names no node.
+  *Amended* on 2026-12-19: measured again, with the unique-slug condition, which drops a heading that several
+  entries share. A throwaway build added the heading sections a merged Knowledge base serves to the title class,
+  under the class's rules unchanged. On the nine questions of AC-576's two-repository run of 2026-12-19, it added
+  8 items. One was a section of the expected Entry, and one a use case whose heading repeats the question. The
+  other six were off the question: short headings such as "The knowledge base" and "An agent's branch", named on
+  two or three common words. It reached none of the three expected sections that the hint had missed. It named those
+  sections only when the prompt wrote their titles almost whole. A wrong pointer costs more than silence (section
+  2.1), and `find` with words reaches a section without one. The run rule, a contiguous run of max(2, ⌈n/2⌉)
+  tokens holding the anchor, stays as it is: a shorter run on a long title fits a constant to one sample.
 - **Waiting for the engine to start past the deadline.** A first prompt would wait up to the start timeout, 15 s.
   The door waits for the start it requests within its 1 000 ms deadline only (section 2.4).
 - **Serving the matched node's text or lead paragraph.** An answer presented without its source.
