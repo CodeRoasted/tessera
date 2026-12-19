@@ -3427,6 +3427,15 @@ once before any fetch of the ledgers and once after `tessr system fetch`. Every 
 2 s and prints either the whole answer or a partial or absent answer that says so (AC-559); the measurement
 publishes each run's milliseconds and which of the three it printed.
 
+*Amended* (decided on 2026-12-19, not built): **on a loaded Windows machine, and after an idle exit.** The runs above
+are repeated on a Windows runner while the suite runs on it. Each run is timed from the hook process's creation to its
+exit. Each run exits within the hook's `timeout` of 3 s and prints the whole answer, a partial one, or one of the
+absent lines with its reason, `slow start` among them. None prints nothing. On each clone, one more run comes after the
+engine's idle exit, `TESSR_ENGINE_IDLE_SECONDS` set to 5 and 6 s waited: it prints the answer or the `starting` line,
+whose note ends `Ask the MCP door's hint tool for it, which has no deadline.`, and the next prompt prints the answer.
+The measurement publishes each run's milliseconds, its process creation to its first line, and which answer it
+printed.
+
 ## AC-210 — Supersession recorded on retire, and corrected by a later retire --by
 
 `tessr retire DEC-4 --by DEC-9` writes one Ledger commit holding the tombstone, `DEC-4` and `DEC-9` in the
@@ -13634,6 +13643,11 @@ hint --hook claude-code`. Its whole answer is `DOC-1`, class `address`; `LEX-1`,
     starting`;
   - against a test engine that answers after the deadline: the note `tessr system hint: no hint for this prompt:
     tessr's engine did not answer within 1 000 ms.` and the notice `tessr: no hint, engine too slow`;
+  - (amended on 2026-12-19; decided, not built) each note line below ends with ` Ask the MCP door's hint tool for it,
+    which has no deadline.`; and with the hook process started by a test that holds it 1 100 ms before its first
+    line, the note `tessr system hint: no hint for this prompt: tessr took more than 1 000 ms to start on this
+    machine.` with that ending, the notice `tessr: no hint, slow start`, an engine start requested when none runs,
+    and the hook's exit within 100 ms of its first line;
   - against an engine that refuses the prompt with a code: the note `tessr system hint: no hint for this prompt:
     tessr refused it with <code>.` and the notice `tessr: no hint, <code>`;
   - with no engine running and a start the OS refuses, and against an engine record whose engine does not prove its
@@ -13663,6 +13677,11 @@ hook with "see DOC-1".
   `t1`, and its branches, index, working tree and git configuration are byte-unchanged. With `[allocator] remote`
   naming `upstream`, a remote the clone does not have, nothing is fetched and the session prints nothing. With a
   declared scope whose URL is `mirror`'s, no fetch reaches `mirror`.
+- (amended on 2026-12-19; decided, not built) **A start the session requested fetches anyway.** With no engine running
+  and a test engine that serves only after the session hook's 1 000 ms deadline, the session hook exits 0 within its
+  deadline, printing nothing. Once the engine serves, it queues the fetch from `origin`, and once that ends the
+  clone holds the remote's ledger refs. The first prompt sent before then prints the `starting` line, or the
+  `unfetched` one.
 - **Never twice, never in Local mode.** A second session start after a successful fetch prints nothing and runs no
   git fetch; so does a session start in a clone in Local mode.
 - **Silent failure, stated by the hint.** With the remote unreachable, the session hook prints its note and notice,
