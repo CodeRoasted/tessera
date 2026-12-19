@@ -141,8 +141,8 @@ if "hint" in sys.orig_argv and "tessr.engine.engine" not in sys.orig_argv:
     _seen = {{"started": [], "requests": []}}
 
     def _started(self, args, *rest, **options):
+        _popen(self, args, *rest, **options)
         _seen["started"].append([str(arg) for arg in args])
-        return _popen(self, args, *rest, **options)
 
     def _sent(self, endpoint, method, path, *rest, **options):
         _seen["requests"].append([method, path])
@@ -160,7 +160,9 @@ if "hint" in sys.orig_argv and "tessr.engine.engine" not in sys.orig_argv:
 """
 """A `sitecustomize` holding the hook door's process `seconds` before its first line, as a loaded machine does to an
 interpreter's start, and writing to the file `record` its creation and first line as `time.monotonic()` instants,
-the argv of each process it started after its first line, and each request it sent its engine."""
+the argv of each process it started after its first line, and each request it sent its engine. A process is
+recorded once it is created: on Windows a start the runner's job refuses to let break away raises before it is made,
+and the door starts it again without that flag (`Client._start`), one process."""
 
 
 def held_door(world, repo: Path, folder: Path) -> tuple[subprocess.CompletedProcess, float, dict]:
