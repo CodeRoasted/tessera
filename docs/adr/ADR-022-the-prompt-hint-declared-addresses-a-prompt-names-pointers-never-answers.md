@@ -166,31 +166,35 @@ are indicative only, taken under load; the budget below is judged by its own mea
   search before it briefs, the first move the hint exists for is lost; the header keeps `tessr brief` as its one
   command and the pointers first. It is 29 bytes longer, inside the note's 1 024 bytes.
 - **It never blocks a prompt.** The door exits 0 in every case and writes nothing to standard error. It gives
-  up at a deadline of 1 000 ms counted from its own start. When no engine runs it requests a start (ADR-3) and
-  waits for it no later than that deadline. *Amended* on 2026-12-13: it printed nothing at the
-  deadline, on a refusal and when no engine answered, and did not wait for the start it requested; at a Tessera
-  clone it now prints one line saying why no hint came (section 2.4). The plugin's hook declares `timeout` 2 (seconds)
-  as a backstop,
-  never `onFailure: "block"`, and the door never prints a `decision`.
-  *Amended* (decided on 2026-12-19; not built): **the deadline counts from the process's creation, and the backstop
-  is 3 s.**
+  up at a deadline of 1 000 ms counted from its process's creation. When no engine runs it requests a start (ADR-3)
+  and waits for it no later than that deadline. At a Tessera clone, a prompt that gets no hint gets one line saying
+  why (section 2.4). The plugin's hook declares `timeout` 3 (seconds) as a backstop, never `onFailure: "block"`, and
+  the door never prints a `decision`.
   - **What the user waits for is the hook process, spawn to exit.** On a loaded Windows machine, starting the
-    interpreter alone can take most of a second. A deadline counted from the door's first line then ends past the
-    plugin's 2 s `timeout`, and the client kills the hook. That is the one way a prompt gets no line at all. So the
-    1 000 ms deadline counts from the process's creation time as the system reports it (`GetProcessTimes` on
-    Windows, `/proc/self/stat` and the boot time on Linux, `sysctl` on macOS), and from the door's first line only
-    where the system reports none.
-  - **A door that starts past its deadline says so at once.** It requests an engine start without waiting for it,
-    when none runs, and prints the line below, `slow start`. The next prompt then meets an engine that is starting
-    or running.
-  - **The backstop is 3 s.** It now fires only when the interpreter itself takes more than 3 s to reach the door's
-    first line, and the door answers within about 50 ms of reaching it. It was 2 s, and a loaded runner took up to
-    2.4 s to start a program (hosted windows-2025, 2026-12-18). **What it costs:** on such a machine a prompt may wait up to 1 s
-    more before the client gives up. In return it gets a line instead of nothing.
+    interpreter alone can take most of a second. A deadline counted from the door's first line would end past the
+    client's `timeout`, and the client would kill the hook: the one way a prompt gets no line at all. So the
+    deadline counts from the process's creation time as the system reports it (`GetProcessTimes` on Windows,
+    `/proc/self/stat` and the boot time on Linux, `sysctl` on macOS), and from the door's first line only where the
+    system reports none.
+  - **A door that starts past its deadline says so at once.** It reads stdin, runs one `git rev-parse`, requests an
+    engine start without waiting for it when none runs, sends the engine no request, prints the line below, `slow
+    start`, and exits. The next prompt then meets an engine that is starting or running. The one `git rev-parse`
+    answers both the working tree and its git directory, and every prompt's door reads the two from that one
+    process; in a folder whose clone lies below it, the clone's git directory takes a second.
+  - **What bounds that path is its work, never a number of milliseconds.** After its first line, the path costs
+    two process starts and the interpreter's exit, and on a loaded machine no constant bounds them: on an idle Linux
+    desk it took 10 to 24 ms, on loaded hosted runners 110 and 157 ms on Windows and 116 ms on macOS, with a second
+    git process then still on the path. The criterion holds the path to what it runs, and the whole hook, from its
+    process's creation, to the client's `timeout`. **Not chosen: a bound of 100 ms, or one fitted above the
+    samples.** A bound below what a loaded runner takes fails the suite on load and not on a defect; a bound fitted
+    to three samples passes the next slower runner by luck or fails it for nothing.
+  - **The backstop is 3 s.** A loaded hosted Windows runner took up to 2.4 s to start a program. With 3 s, the
+    backstop fires only when the interpreter itself nearly fills it. **What it costs:** on such a machine a prompt may
+    wait up to 3 s before the client gives up. In return it gets a line instead of nothing.
   - **Every absent answer names where to ask.** Each note line of the table in section 2.4 ends with `Ask the MCP
     door's hint tool for it, which has no deadline.` The agent then has a next step: the door's `hint` gives this
-    prompt's answer once the engine runs, as section 2.4 already says of a partial answer. The notice the user sees
-    is unchanged.
+    prompt's answer once the engine runs, as section 2.4 says of a partial answer. The notice the user sees has no
+    such ending.
   - **A cold engine after its idle exit** is the case `starting`. On Linux the wait within the deadline turns it into
     an answer. On a loaded Windows machine it may not: the prompt gets the `starting` line, the agent gets the door's
     `hint` as its next step, and the next prompt meets a running engine. No silence is left. Keeping the engine
@@ -744,7 +748,7 @@ clones per case, the first prompt meets three such answers:
   | no request could reach an engine: its start was refused by the OS, no socket could be created, or the engine that answered did not prove its key | `tessr system hint: no hint for this prompt: tessr's engine for this clone cannot be reached.` | `tessr: no hint, engine unreachable` |
   | over a knowledge folder, no engine served before the deadline | `tessr system hint: no hint for this prompt: tessr's engine for this knowledge folder is starting.` | `tessr: no hint, engine starting` |
   | over a knowledge folder, no request could reach an engine | `tessr system hint: no hint for this prompt: tessr's engine for this knowledge folder cannot be reached.` | `tessr: no hint, engine unreachable` |
-  | (decided on 2026-12-19, not built) the door itself reached its first line past the deadline | `tessr system hint: no hint for this prompt: tessr took more than 1 000 ms to start on this machine.` | `tessr: no hint, slow start` |
+  | the door itself reached its first line past the deadline | `tessr system hint: no hint for this prompt: tessr took more than 1 000 ms to start on this machine.` | `tessr: no hint, slow start` |
 
   The door still exits 0, writes nothing to standard error and never prints a `decision`. It still prints nothing
   for standard input that is not the hook's JSON, a prompt that is not a string, and a folder that is no Tessera
@@ -820,15 +824,15 @@ with addresses and names instead of the `unfetched` line.
   fetched once, it queues nothing: a success ends the case for that clone for good.
 - **How it is asked.** The door waits for an engine it starts within its 1 000 ms deadline, as the prompt's door does
   (section 2.4), then sends `POST /v1/session` and reads the engine's answer, which is given before the fetch runs:
-  `{"fetch": "queued", "remote": "<name>"}`, or `{"fetch": null}` when nothing is queued. An engine that does not answer
-  by the deadline queues nothing for this session.
-  *Amended* (decided on 2026-12-19; not built): **a start the session start requested queues the session's fetch
-  itself.** The engine start that the session start requests carries the session's request, and the engine queues
-  the fetch when it is ready, by the rule above, whether or not the door is still waiting. Before this, a loaded
-  machine's session start passed its deadline, queued nothing, and left a clone that never fetched unfetched for the
-  whole session. Past its deadline the session start prints nothing, as before: it has no question to answer, and the
-  first prompt's hint carries the state, `starting`, or `unfetched` with its `tessr system fetch` line, or the
-  queued fetch's partial answer. The deadline counts from the process's creation, as the prompt's does.
+  `{"fetch": "queued", "remote": "<name>"}`, or `{"fetch": null}` when nothing is queued. The deadline counts from the
+  process's creation, as the prompt's does.
+- **A start the session start requested queues the session's fetch itself.** The engine start that the session
+  start requests carries the session's request, and the engine queues the fetch when it is ready, by the rule above,
+  whether or not the door is still waiting. An engine already running that does not answer by the deadline queues
+  nothing for this session. Without this, a loaded machine's session start would pass its deadline, queue nothing,
+  and leave a clone that never fetched unfetched for the whole session. Past its deadline the session start prints
+  nothing: it has no question to answer, and the first prompt's hint carries the state, `starting`, or `unfetched`
+  with its `tessr system fetch` line, or the queued fetch's partial answer.
 - **A read row, opened to the hint's door.** `POST /v1/session` is a read of the endpoint table: its one write is the
   clone's view of the remote's ledgers, which a read may move, as the lazy fetch of a `check` does (ADR-26.2.8), and it
   writes no file of the tree, no index, no Ledger and no branch. So the table's rule that a door calls read rows alone
@@ -1005,11 +1009,10 @@ most; a credential that needs the user fails it silently, as the session's fetch
   writes, one edit from a name, of 6 code points at least and with the name's first code point (section 2.2).
   *Amended* on 2026-12-12: a quoted or code span is read by the same rule, the span being the name's words and its word
   of 5 code points at least, and no longer by "did you mean" (section 2.3).
-- **Matching section titles.** Repeated across entries, so a match names no node.
-  *Amended* on 2026-12-19: measured again, with the unique-slug condition, which drops a heading that several
-  entries share. A throwaway build added the heading sections a merged Knowledge base serves to the title class,
-  under the class's rules unchanged. On the nine questions of AC-576's two-repository run of 2026-12-19, it added
-  8 items. One was a section of the expected Entry, and one a use case whose heading repeats the question. The
+- **Matching section titles.** Repeated across entries, so a match names no node. The unique-slug condition drops
+  a heading that several entries share, and what is left still misleads. A throwaway build added the heading
+  sections a merged Knowledge base serves to the title class, under the class's rules unchanged. On the nine
+  questions of a two-repository run of AC-576, it added 8 items. One was a section of the expected Entry, and one a use case whose heading repeats the question. The
   other six were off the question: short headings such as "The knowledge base" and "An agent's branch", named on
   two or three common words. It reached none of the three expected sections that the hint had missed. It named those
   sections only when the prompt wrote their titles almost whole. A wrong pointer costs more than silence (section
