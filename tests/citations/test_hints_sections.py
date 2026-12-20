@@ -15,8 +15,6 @@ from tessr.citations import hints
 from tessr.engine.imported import Imported, Part
 from tessr.foundation.slug import slug
 
-from engine.test_kbservice_hint import _root, part
-
 SEED = 354
 DRAWS = 400
 WORDS = ["key", "keys", "policy", "policies", "box", "boxes", "vault", "rotate", "export", "sign", "the", "a",
@@ -34,6 +32,22 @@ def _plurals(token: str) -> set[str]:
     return forms
 
 
+def _root(address: str, title: str, **more: Any) -> dict[str, Any]:
+    """A bound node of `dec` with no text, as an imported part's node line holds it."""
+    return {"address": address, "parent": None, "registry": "dec", "state": "bound", "title": title, "kind": "root",
+            "line": None, "path": None, "resolve": None, **more}
+
+
+def _part(nodes: list[dict[str, Any]]) -> Part:
+    """A part of one Registry `dec` holding `nodes`, under the slug policy `ascii`."""
+    registry = {"registry": "dec", "prefix": "DEC", "title": "dec", "storage": "directory",
+                "declared": {"cite_policy": "strict", "former": []}}
+    manifest = {"registries": [registry],
+                "stamp": {"scope": "app", "slugs": "ascii", "project": "app", "commit": "c" * 40,
+                          "view": {"name": "v", "dangling": "allow", "history": True, "open": [], "withholds": True}}}
+    return Part(manifest, nodes, [], b"", "identity")
+
+
 def _title(rng: random.Random) -> str:
     return " ".join(rng.choice(WORDS) for _ in range(rng.randint(1, 5))).capitalize()
 
@@ -41,13 +55,12 @@ def _title(rng: random.Random) -> str:
 def _draw(rng: random.Random) -> tuple[Part, list[tuple[str, str]], list[tuple[str, str]]]:
     """Some sections take the token set of an earlier root's or section's title, reordered, so a shared set is often
     drawn."""
-    held = part()
-    held.nodes[:] = [node for node in held.nodes if node["registry"] != "dec"]
+    nodes: list[dict[str, Any]] = []
     roots, sections = [], []
     for number in range(1, rng.randint(2, 5) + 1):
         address, title = f"DEC-{number}", _title(rng)
         roots.append((address, title))
-        held.nodes.append(_root(address, "dec", "bound", title, resolve=None))
+        nodes.append(_root(address, title))
         for child in range(1, rng.randint(0, 4) + 1):
             section, heading = f"{address}.{child}", _title(rng)
             if rng.random() < 0.25:
@@ -55,9 +68,8 @@ def _draw(rng: random.Random) -> tuple[Part, list[tuple[str, str]], list[tuple[s
                 rng.shuffle(words)
                 heading = " ".join(words).capitalize()
             sections.append((section, heading))
-            held.nodes.append({**_root(section, "dec", "bound", heading, resolve=None), "parent": address,
-                               "kind": "section"})
-    return held, roots, sections
+            nodes.append(_root(section, heading, parent=address, kind="section"))
+    return _part(nodes), roots, sections
 
 
 def _expected(prompt: str, roots: list[tuple[str, str]], sections: list[tuple[str, str]]) -> set[str]:
@@ -98,7 +110,6 @@ def test_adr22_2_section_items_equal_the_contracts_oracle_on_seeded_draws():
         checked += 1
         matched += bool(want)
     assert checked == DRAWS and matched >= DRAWS // 5, (checked, matched)
-    print("matched", matched)
 
 
 def test_adr22_2_a_whole_title_comes_before_a_run_that_leaves_a_token_out_on_seeded_draws():
@@ -121,4 +132,3 @@ def test_adr22_2_a_whole_title_comes_before_a_run_that_leaves_a_token_out_on_see
         assert whole == sorted(whole, reverse=True), (draw, prompt, [(i["address"], i["why"]) for i in items])
         pairs += len(set(whole)) == 2
     assert pairs >= DRAWS // 20, pairs
-    print("pairs", pairs)
