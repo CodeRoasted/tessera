@@ -221,9 +221,13 @@ are indicative only, taken under load; the budget below is judged by its own mea
   response, every item with its Address, title, class, the matched span and the cut.
 - **Measured before it is built**: the whole hook process, against a running engine, on an idle desk,
   over this repository's tree and the largest adopted public repository, 20 prompts each, recorded with their
-  bytes: the budget is a 95th percentile under 500 ms, half the deadline. A miss is met by removing work, never
-  by a faster language (RUL-119): the engine keeps the hint's token tables per Judged tree, as it keeps decoded
-  records (AC-197).
+  bytes: the budget is a 95th percentile under 500 ms, half the deadline. With no engine running and the Derived
+  index built, the same prompts' 95th percentile is under the deadline, 1 000 ms: that is the first prompt of a
+  session after the engine's idle exit, and past the deadline it prints the `starting` line and no item, so a
+  slower start turns the hint off where it is read most, with no refusal to show it. A fresh clone's first prompt,
+  with no Derived index, is held to the hook's `timeout` alone (AC-205). A miss is met by removing work, never by a
+  faster language (RUL-119): the engine keeps the hint's token tables per Judged tree, as it keeps decoded records
+  (AC-197).
 
 ### 2.1. A title run holds the title's least-used word
 
