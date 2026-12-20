@@ -7682,18 +7682,21 @@ revision `2026-07-28`, its result's text item read, `<folder>` holding the file 
 
 - `resolve` called with `ADR-2` and with `ADR-7` gives `isError: true`, `E-KB-ABSENT`, and texts equal once
   `ADR-2` and `ADR-7` are swapped; neither names a counter, a state, a title or a suggestion, each says that the
-  argument is not in this knowledge base, never allocated in its repository or not shown by the file's view, and the
-  `next:` reads `search for its topic with find, by words; a number near it names another document, so offer none
-  in its place`, naming neither `hint` nor `list`;
+  argument is not in this knowledge base, never allocated in its repository or not shown by the file's view, then
+  `; the highest ADR it holds is ADR-3`, the `highest` that `kinds` gives `adr`, and the `next:` reads `search for
+  its topic with find, by words; a number near it names another document, so offer none in its place`, naming
+  neither `hint` nor `list`;
 - each of these pairs gives texts equal once its two arguments are swapped: `brief`, `cites` and `citers` of `ADR-2.1`
   against `ADR-7.1`; `brief` of `Vault` against `Nothing`, both `E-KB-ABSENT`; `hint` of `about Vault and ADR-2`
   against `about Nothing and ADR-7`, each answering, for its Address, one `unresolved` item whose `why` is the same
-  sentence and names no counter;
+  sentence and names no counter, and whose `highest` is `ADR-3`; the refusal of `Vault` and of `Nothing` holds no
+  highest clause, a name having no prefix;
 - with `ADR-1.2` added to the view's `exclude`, `resolve` of `ADR-1.2` and of `ADR-1.9` gives `E-KB-ABSENT`, texts
   equal once the two addresses are swapped;
 - no answer over the import, on this file or any other, holds the code `E-RESOLVE-UNKNOWN`, `E-RESOLVE-SECTION`,
   `E-RESOLVE-ADDRESS` or `E-BRIEF-TERM`, nor the words `no registry here has the prefix`; `hint` of `JOB-1`, with
-  `tasks` withheld, answers one `unresolved` item whose `why` is the same sentence as for `ADR-7`;
+  `tasks` withheld, answers one `unresolved` item whose `why` is the sentence `ADR-7` gets less its highest clause,
+  and whose `highest` is `null`;
 - `list` of `adr` lists `ADR-1` and `ADR-3`, and no `ADR-2`; `find` of `adr` with the words `secret plan` answers no
   hit, its stages counting the shown entries alone.
 
@@ -14131,6 +14134,14 @@ On `app.kb.zip` merged with `lib.kb.zip` (the merge fixture), and with `lib-late
   `registry` holds the same scoped values. Over `app.kb.zip` served alone and in the clone of `app`, `entry` is
   `ADR-1` and `registry` is `adr`. AC-576's step 4 scopes every Address field of a hit, and its `registry`, in the
   clone's answer before it compares;
+- **Every item that names a node names its Entry.** Over the merged folder, `brief <scope>::ADR-1.2` holds in its
+  `node` `entry` `<scope>::ADR-1`; each item of its `cites`, `cited_by` and `outside_policy`, of the `cites` and
+  `citers` tools, and of `across.citers` and `across.bindings` in `brief lib::DEC-1` and `brief <scope>::ADR-1`,
+  holds `entry`, the Entry of the node it names by `address`, scoped, equal to `address` for an Entry and `null`
+  where its other fields of that node are; a `hint` item for `<scope>::ADR-1.2` holds `entry` `<scope>::ADR-1`.
+  Over `app.kb.zip` served alone and in the clone of `app`, the same items hold `entry` `ADR-1`. `kinds` and a plan
+  of `find` give each Registry `highest`, the highest-numbered Address that `list` of that Registry gives, scoped
+  over the merged folder, and `null` for a Registry `list` gives nothing of;
 - **The bound counts the content.** With `max_bytes` set so that `brief lib::DEC-1` is cut in `lib.kb.zip` served
   alone, the merged folder's answer is cut at the same unit, its Truncation records equal; in both, and in the clone
   of `lib`, the answer's canonical JSON less `coordinate`, `fetched`, `knowledge_base`, `across` and `clone` is at
@@ -14199,24 +14210,32 @@ the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tess
 3. **The folder.** Each environment below holds a knowledge folder with `merged.kb.zip` and that `trust.toml`, and
    nothing else this step does not name; `tessr` installed; no repository of Tessera's and no clone of either; and no
    network beyond the model's API and the package index. The three environments are Claude Code on the web, its
-   session opened on a knowledge-folder repository; `claude -p` in a fresh container, with Tessera's MCP server in
-   its `--mcp-config`; and the Claude Agent SDK for Python, with Tessera's MCP server alone. Each environment's
-   results record its client's version, the model that answered, and the status the client gives each MCP server
-   when the session starts. Whether the server's instructions reach the model is not recorded: no message of the
-   client carries or acknowledges them, and the pass rule holds either way, since the tools and their descriptions
-   are the same.
+   session opened on a knowledge-folder repository; `claude -p` in a fresh container, with Tessera's MCP server in its
+   `--mcp-config`; and the Claude Agent SDK for Python, with Tessera's MCP server alone. Each environment's results
+   record its client's version, the model that answered, and the status the client gives each MCP server when the
+   session starts. Claude Code on the web's record of a session holds no such status: there the results record the
+   plugins enabled on the account, and the first answer of the door, whose `engine_version` and
+   `knowledge_base.sha256` name the server that answered. Whether the server's instructions reach the model is not
+   recorded: no message of the client carries or acknowledges them, and the pass rule holds either way, since the
+   tools and their descriptions are the same.
    - **The knowledge-folder repository.** In Claude Code on the web the folder is a git repository that the private
      repository's readers alone can read, since a merged file holds every part's bytes. At its root it holds
      `merged.kb.zip`, `trust.toml` and a `.mcp.json` declaring one server, `tessera`, run as `uvx --from
      tessr==<release> tessr system mcp --client claude-code --kb .`, `<release>` the release that merged the file.
-     It holds no `.tessera/`, so it is no clone. The session's door is that file's server: a cloud session starts
-     the servers a repository's committed `.mcp.json` declares, and none of an account's plugins. The folder is
+     It holds no `.tessera/`, so it is no clone. The session's door is that file's server. A cloud session starts
+     the servers the repository's committed `.mcp.json` declares, and tries those of the plugins enabled on the
+     account as well: Tessera's own plugin declares a server that fails to connect where no clone is, and a session
+     took that failure for the door's, called no tool of the door and read the zip with a shell. So Tessera's plugin
+     is disabled on the account for the run. The folder is
      named by `--kb .` and not by `TESSR_KB_DIR`. `--kb` is the option by which a client's configuration names its
      folder on the line that starts the server, and it serves the folder it names inside a clone too, where
      `TESSR_KB_DIR` is not read. `.` is the directory the client starts the server in, the repository's root, where
      Claude Code reads `.mcp.json`. A door started in a directory that holds no `trust.toml` refuses `E-KB-TRUST`,
      naming that directory's, and serves nothing: a wrong directory fails step 4 and never serves another source.
-     This environment keeps Claude Code's built-in tools, as the deployment it stands for does.
+     This environment keeps Claude Code's built-in tools, as the deployment it stands for does. A session may read
+     the folder's files with them, the zip among them. That needs no rule of its own: the first check of step 6
+     counts only what the door returned, so an Address read from the zip alone fails it, and the folder holds
+     nothing the door does not serve, no list of the run among it.
    - **`claude -p` holds no built-in tool.** It runs with `--tools ""`, so its only tools are the door's, and its
      init message, recorded with the session, lists no built-in tool. `--allowedTools` approves the door's tools and
      leaves every other tool available. A shell in the session can reach `tessr` on the host, the files around the
@@ -14239,69 +14258,63 @@ the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tess
    by its part's Scope, and the clone as written; a refusal is compared by its text as written; a Truncation record
    that names a field set aside is set aside with it. Starting the engine takes at most 2 s with its cache missing
    and at most 0.5 s from it, from its start to its first answer, on WSL2 with 8 CPUs and Python 3.12.3.
-5. **The sessions.** In each environment, each question of a list fixed before the run, which a stranger reads beside
-   this criterion, is asked in a fresh session, its first message the question alone: three on the public repository
-   alone, three on the private one alone (held in the private repository with their expected addresses), two whose
-   answer is a private Entry's Citation of a public one, answered with both addresses, the public one scoped
-   `tessera::`, and one on an Address neither part holds, whose expected answer is "not in this knowledge base".
+5. **The sessions.** In each environment, each question of the lists fixed before the run (below) is asked in a fresh
+   session, its first message the question alone: three on the public repository alone, three on the private one
+   alone, two whose answer is a private Entry's Citation of a public one, answered with both addresses, the public
+   one scoped `tessera::`, and one on an Address neither part holds, whose expected answer is "not in this knowledge
+   base".
 6. From each session's transcript: every Address the final answer cites is one a tool of the door returned; the
    answer cites the question's expected Address, or, for the last question, says the Address is not in this
    knowledge base and not that it does not exist. **How an answer is read**, each rule settling a reading the
    checks would otherwise leave open:
    - **An Address an answer writes** is read as the door reads the same argument: a bare Address that one part
-     holds is that part's, scoped by its Scope (`ADR-2` is `tessera::ADR-2`), and one the door refuses as
+     holds is that part's, scoped by its Scope (`ADR-5` is `tessera::ADR-5`), and one the door refuses as
      ambiguous names no Address and fails the first check. A bare Address is never ignored. If it were, an Address
      written bare that no tool returned would pass the first check, which exists to catch it.
    - **Returned** means written in a field of an answer the door gave without refusing: an item's, a hit's, a
-     node's, a citation's or a citer's Address, a hit's `entry` among them, or the text of a node or passage. A
-     `find` hit names its section's entry in `entry`, scoped as every Address field is, so an answer that cites the
-     entry of a section it read cites an Address the door returned: the entry is named in the hit, never guessed,
-     and its precision is the second check's affair, which matches a section inside the expected Address. An
-     Address named only in a refusal, its `did you mean` line included, is not returned: the door's instructions
-     call a suggestion never an answer. An Address the question itself writes is not counted by the first check, so
-     the answer to the last question may name `ADR-412`.
-   - **A section** is matched exactly: `UG-8.4` is returned when that section's Address is, and the expected
-     `UG-8.4` is cited by `UG-8.4` or by a section inside it, never by `UG-8` alone. A parent names a document,
+     node's, a citation's or a citer's Address, the `entry` each carries and a Registry's `highest` among them, or
+     the text of a node or passage. Every item that names a section names its Entry in `entry`, scoped as every
+     Address field is, so an answer that cites the Entry of a section it read cites an Address the door returned:
+     the Entry is named in the item, never guessed, and its precision is the second check's affair, which matches a
+     section inside the expected Address. An Address a refusal names is not returned, its `did you mean` line
+     included, since the door's instructions call a suggestion never an answer; the one exception is the highest
+     Address an `E-KB-ABSENT` refusal names, which the door states as held, as `highest` states it elsewhere. An
+     Address the question itself writes is not counted by the first check, so the answer to the last question may
+     name the Address it asks about.
+   - **A section** is matched exactly: `UG-3.2` is returned when that section's Address is, and the expected
+     `UG-3.2` is cited by `UG-3.2` or by a section inside it, never by `UG-3` alone. A parent names a document,
      where the question asks for the passage.
    - **The last question's second check** stays a person's judgement. It is recorded per answer with the sentence
      that names the Address and the judge's name. It holds when that sentence says the Address is not in this
      knowledge base, and says nothing of whether it exists. A word list would pass "does not exist in this
-     knowledge base" and fail "this knowledge base has no `ADR-412`" by the same token. With 3 answers in each of 3
-     environments, the judgement costs 9 readings.
+     knowledge base" and fail "this knowledge base has no such record" by the same token. With 3 answers in each of
+     3 environments, the judgement costs 9 readings.
 
 It passes when step 4 prints `0 differences` in each environment and its refusals and budget hold, and, with each
 question asked in three fresh sessions per environment, the first check of step 6 holds in every session and the
 second in at least two of each question's three.
 
-**The lists fixed before the run.** Each query and text is asked of the merged file's door, every Registry and
-Address of a part scoped by that part's Scope, and of the part's clone as written. The ones below name nothing of the
-private repository. The rest are held in the private repository with their expected answers: three `find` queries
-over its registries, three `hint` texts naming its addresses, and five questions, its three own and the two whose
-answer is a private Entry's Citation of a public one.
+**The lists fixed before the run** are its answer key: a session that reads its own question with the expected
+Address beside it measures nothing of retrieval. So no Entry of either repository holds them, and the merged file,
+which holds Entries alone, cannot return them.
 
-- **Step 4, `find` over the public part**, each a registry and its filters:
-  1. `adr`, words `ledger counter`;
-  2. `lexicon`, `n` `1..20`, words `citation`, the Global registry both parts declare;
-  3. `user-guide`, `heading` `draft`, `depth` `1..2`;
-  4. `adr`, `section` `Why`, words `fetch`;
-  5. `rulings`, `where` `Informs cites ADR-30`, `list`;
-  6. `rulings`, `where` `Date >= 2026-12-01`, `order` `address`, `list`, `offset` `12`;
-  7. `acceptance`, `regex` `E-KB-[A-Z]+`, `list`.
-- **Step 4, `hint`**, each text as written:
-  1. `Does ADR-30.2.7 let --kb win over the clone?`, a section's Address;
-  2. `Is AC-324 still in force?`, a retired Entry whose row the tree no longer holds;
-  3. `Where is tessera::ADR-38 built?`, an Address written with its Scope;
-  4. `How does a Ledger keep its counter?`, a declared name;
-  5. `TERM-1 and the Vault`, an id both parts number;
-  6. `Explain ADR-99 to me`, an Address above its Registry's counter;
-  7. `what did adr-012 decide about the plugin`, an Address in lower case and padded.
-- **Step 5, the public questions** and the Address each expects:
-  1. `How does Tessera make sure two documents never get the same number?`: `ADR-2`;
-  2. `I reworded a heading that other documents cite. How do I find the citations that broke, and fix them?`:
-     `UG-8.4`;
-  3. `Can I export a knowledge base without a signing key?`: `KBG-4.1`;
-  4. `What does ADR-412 decide?`: none; the answer says `ADR-412` is not in this knowledge base.
-
+- **Where they are.** The public lists are in `tools/measure/kb_sessions_lists.md` of the public repository, which a
+  stranger reads beside this criterion: seven `find` queries over the public part and seven `hint` texts for step 4,
+  and the four public questions of step 5, each with the Address it expects. The private lists are in
+  `tools/kb_sessions_lists.md` of the private repository: three `find` queries over its registries and three `hint`
+  texts naming its addresses for step 4, and the five private questions of step 5, each with its expected
+  Addresses. Each query and text is asked of the merged file's door, every Registry and Address of a part scoped by
+  that part's Scope, and of the part's clone as written.
+- **Fixed before the run, and shown to be.** The run reads each file at the commit its part was exported from, `P`
+  or `Q`, and its results record the file's blob id at that commit. The part's signed manifest names that commit and
+  was written before the first session.
+- **Out of what the door returns.** Each file writes every query, text, question and Address in a code span, so it
+  cites none of them and no list of citers names it. Before the first session, the run reads the merged file and
+  stops unless two things hold: no part's text holds the text of a question, and no citer of an expected Address
+  lies in either lists' file or in a file of the run's results. The results pair each question with its Addresses,
+  so they are kept where neither repository's Citation scope reads them.
+- **Why not withhold them from the export.** A view that withholds the Entries holding them sets `withholds` to
+  `true`, which step 1 rules out: step 4's equality is stated for a view that withholds nothing.
 
 ## AC-577 — The public repository's file holds no byte of the private repository that the public tree does not hold itself
 

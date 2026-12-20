@@ -262,6 +262,9 @@ it keeps its export's verdict.
     table names them, and `title`, the title of its `target`, `null` where `target` is `null` or the node has none;
   - `across.also`: the other parts that declare a bare argument resolved through the home scope.
 
+  Each item of `across.citers` and `across.bindings` carries `entry`, the Entry of the node it names by `address`, as
+  every item naming a node does (ADR-12.2).
+
   **Why an item of `across` carries a title.** A bare Address in a list gives a reader no reason to open it. In a
   two-repository run of AC-576, in two sessions the Entry whose title restates the question stood in `across.citers`
   as a bare Address beside the one the model was reading, and neither model briefed it. The title counts toward the
