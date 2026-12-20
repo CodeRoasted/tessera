@@ -124,12 +124,14 @@ def test_ac201_a_title_by_a_run_of_half_its_tokens(world):
 
 
 SECTION_TITLES = {1: "Hint design", 2: "Cadence", 3: "Checklist", 4: "Publish", 5: "Export a view",
-                  6: "Signing keys", 7: "Rotate the signing keys every year"}
+                  6: "Archive the old meeting notes each quarter", 7: "Meeting notes", 8: "Key rotation vault"}
 SECTION_SECTIONS = {1: ["1. The hint", "2. Cost of the hint"], 2: ["1. Ship the release notes", "2. Decision"],
-                    3: ["1. Ship the release notes"], 4: ["1. Sign the file", "2. Export without a key"]}
-SECTION_USED = {1: "view every year", 2: "view every year", 3: "view a export every year", 6: "view export a"}
-"""Words other bodies hold, so `Export a view`'s anchor is `export`, which a prompt on exporting holds, and `Rotate
-the signing keys every year`'s is `rotate`."""
+                    3: ["1. Ship the release notes"],
+                    4: ["1. Sign the file", "2. Export without a key", "3. Vault key rotation"]}
+SECTION_USED = {1: "view the old meeting notes each quarter", 2: "view the old meeting notes each quarter",
+                3: "view a export the old notes each quarter", 7: "view export a the old each quarter"}
+"""Words other bodies hold, so `Export a view`'s anchor is `export`, which a prompt on exporting holds, and `Archive
+the old meeting notes each quarter`'s is `archive`, inside the run `archive the old meeting notes`."""
 
 
 SECTION_REGISTRIES = REGISTRIES + """
@@ -156,10 +158,16 @@ def section_documents() -> dict[str, str]:
 
 
 def section_repo(world) -> Path:
-    """AC-201's section clauses: a section `DEC-4.2` titled `Export without a key` in `DEC-4` titled `Publish`, an
-    Entry `DEC-5` titled `Export a view`, a section titled `The hint` (2 tokens), and a section title of 4 tokens two
-    entries share, `Ship the release notes`, in local mode."""
-    return local_repo_with(world, section_documents(), registries=SECTION_REGISTRIES, adopt=("docs/dec",), name="sections")
+    """AC-201's section clauses: sections `DEC-4.2` titled `Export without a key` and `DEC-4.3` titled `Vault key
+    rotation` in `DEC-4` titled `Publish`, an Entry `DEC-5` titled `Export a view`, `DEC-8` titled `Key rotation vault`
+    retired by `DEC-4`, `DEC-6` titled `Archive the old meeting notes each quarter` and `DEC-7` titled `Meeting notes`,
+    a section titled `The hint` (2 tokens), and a section title of 4 tokens two entries share, `Ship the release
+    notes`, in local mode."""
+    repo = local_repo_with(world, section_documents(), registries=SECTION_REGISTRIES, adopt=("docs/dec",),
+                           name="sections")
+    retired = world.tessr(repo, "retire", "--now", "DEC-8", "--by", "DEC-4", "--reason", "taken over")
+    assert retired.code == 0, retired.out + retired.err
+    return repo
 
 
 def test_ac201_a_section_whose_whole_title_the_prompt_holds_is_named_before_a_partial_title(world):
@@ -188,11 +196,22 @@ def test_ac201_a_section_title_matches_each_token_as_written_or_plural_in_any_or
 
 
 def test_adr22_2_a_title_the_prompt_holds_whole_comes_before_a_longer_run_of_a_longer_title(world):
-    """ADR-22.2, class 3: `Signing keys`, held whole, comes before `Rotate the signing keys every year`, of which the
-    prompt holds a run of 4 tokens, which leaves a token of its title out."""
+    """AC-201: `when do we archive the old meeting notes?` names `DEC-7` `Meeting notes`, held whole, before `DEC-6`
+    `Archive the old meeting notes each quarter`, of which the prompt holds a run of 5 tokens that holds its anchor
+    and leaves `each quarter` out: the whole title comes first though its Address is the later."""
     repo = section_repo(world)
-    assert [(address, kind) for address, kind, _ in named(world, repo, "when do we rotate the signing keys?")] == [
-        ("DEC-6", "title"), ("DEC-7", "title")]
+    assert named(world, repo, "when do we archive the old meeting notes?") == [
+        ("DEC-7", "title", 'title words "meeting notes"'),
+        ("DEC-6", "title", 'title words "archive the old meeting notes"')]
+
+
+def test_ac201_a_retired_entry_s_title_neither_matches_nor_keeps_a_section_s_title_from_matching(world):
+    """AC-201: `vault key rotation?` names `DEC-4.3` `Vault key rotation`, and never `DEC-8` `Key rotation vault`,
+    retired, whose title has the same tokens."""
+    repo = section_repo(world)
+    found = named(world, repo, "vault key rotation?")
+    assert ("DEC-4.3", "title", 'section title "Vault key rotation"') in found, found
+    assert not any(address == "DEC-8" for address, _, _ in found), found
 
 
 def test_adr22_2_the_title_table_indexes_a_section_by_its_least_used_token_and_its_plurals():
