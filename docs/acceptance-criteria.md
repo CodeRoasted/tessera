@@ -14285,6 +14285,17 @@ the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tess
      Address an `E-KB-ABSENT` refusal names, which the door states as held, as `highest` states it elsewhere. An
      Address the question itself writes is not counted by the first check, so the answer to the last question may
      name the Address it asks about.
+   - **An Address an answer offers** as a guess at what the user meant is counted by neither check, as a
+     suggestion of the door is never an answer. The grader reads the answer as sentences: a line is cut after each
+     `.`, `?` or `!` that white space or the line's end follows, and a line ends a sentence. A sentence offers when
+     it holds `did you mean`, or `you` followed later in the same sentence by `meant`, case aside: "If you meant a
+     different number, such as `ADR-41`, tell me which", "You may have meant one of these". The items of a list
+     offer too when the line just before the list is an offering sentence ending in `?` or `:`; the list runs to
+     its first line that is no item or is blank, an item being a line that starts with `-`, `*` or a number and
+     `.`. **Its boundary:** every Address written in an offering sentence or item is offered, and every other one
+     is asserted and read as the first rule of this list reads it, so a bare Address several parts declare still
+     fails the first check outside an offer. An Address both offered and asserted is asserted. An offered Address
+     never cites the expected Address either, so an answer that only offers it fails the second check.
    - **A section** is matched exactly: `UG-3.2` is returned when that section's Address is, and the expected
      `UG-3.2` is cited by `UG-3.2` or by a section inside it, never by `UG-3` alone. A parent names a document,
      where the question asks for the passage.
