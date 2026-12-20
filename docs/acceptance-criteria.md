@@ -14312,7 +14312,9 @@ which holds Entries alone, cannot return them.
   cites none of them and no list of citers names it. Before the first session, the run reads the merged file and
   stops unless two things hold: no part's text holds the text of a question, and no citer of an expected Address
   lies in either lists' file or in a file of the run's results. The results pair each question with its Addresses,
-  so they are kept where neither repository's Citation scope reads them.
+  so they are kept where neither repository's Citation scope reads them. A record of the run names each question by
+  its number in its lists file and never beside its expected Address: a measurement or note that wrote "the third
+  question: `<Address>`, held" would put the key back in the next export, and neither check above would see it.
 - **Why not withhold them from the export.** A view that withholds the Entries holding them sets `withholds` to
   `true`, which step 1 rules out: step 4's equality is stated for a view that withholds nothing.
 
