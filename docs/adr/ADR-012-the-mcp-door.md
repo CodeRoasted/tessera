@@ -56,6 +56,29 @@ must never change shared state, and must be closable at once without stopping th
   - **Why "cite or offer".** A number offered as a suggestion is not a citation, and a sentence about citing alone
     does not reach it. In a two-repository run of AC-576, two answers about an Address never allocated offered the
     reader a number that no tool had returned. The skill's "never invent an id" covers both.
+- **An answer writes every Address a reader may need to cite.** A reader told never to guess an id cites only what
+  an answer wrote, so an answer writes the Addresses an honest reply to it needs, each scoped as every Address field
+  is (ADR-38.2.4) and measured as one under the bounds below:
+  - **A node's Entry stands beside it.** Every item, hit and node that names a node by `address` carries `entry`,
+    the Address of that node's Entry, equal to `address` when the node is an Entry: `brief`'s `node`; the items of
+    its `cites`, `cited_by` and `outside_policy`, and of `across.citers` and `across.bindings` (ADR-38.2.5); the
+    items of the `cites` and `citers` tools; every item of `hint`; and every hit of `find` (ADR-36.2.6). `entry` is
+    `null` where the item's other fields of the node are, as for a foreign Citation whose node no served part holds.
+    `resolve` names it as `id`, and an item of `list` is an Entry.
+  - **A count of numbers stands beside the Address it ends at.** Each Registry `kinds` lists, and each Registry a
+    plan of `find` lists, carries `highest`: the Address of the highest-numbered Entry that `list` of that Registry
+    gives in that source, `null` where it gives none. An Address the source does not hold names it as well
+    (ADR-30.2.6).
+  - **Why.** In a two-repository run of AC-576, five answers cited an Address no tool had returned, each true. Three
+    cited the Entry of a section the door had returned as a citer, which had carried the section alone. Two wrote
+    the Address a Registry's counter numbers ("the ADR registry stops at `ADR-38`"), the door having given the number
+    and not the Address. A reader who derives an Address from another, by cutting a section's labels or by writing a
+    counter beside a prefix, guesses, which the door's own sentence forbids. The guesses were right in that run; a
+    counter's is not in general, since it numbers the last Address the Ledger granted, which the tree may not hold.
+  - **What it costs.** Each item of a citer list grows by its `entry`, about 30 bytes, so a bound cuts a long list at
+    fewer items, and `kinds` grows by about 30 bytes a Registry. **What breaks if this is wrong:** if an `entry`
+    named another Entry than the node's, every answer citing it would cite a document that does not hold the passage
+    read, and the error would pass every check that an Address was returned.
 - **A brief is where to read, not what to answer** (decided and built on 2026-12-11). The door's instructions, the
   `brief` tool's description and its `short` property, and the plugin's skill said to ask for the short brief first
   "then only what it does not answer". An agent read a declared name's row as answering, and answered from it without

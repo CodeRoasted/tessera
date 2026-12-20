@@ -799,14 +799,28 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
 - **What is not in the file is answered as what the file does not hold** (AC-332). An Address, a section or a name the
   file holds no node or name for, whether its view withholds it or its repository never allocated it, is refused
   `E-KB-ABSENT` with the same bytes but the argument: "<argument> is not in this knowledge base: its repository never
-  allocated it, or this file's view does not show it", its `next:` "search for its topic with find, by words; a
-  number near it names another document, so offer none in its place". No counter, no suggestion and no state
-  reaches the answer. The hint's `unresolved` item for such an Address gives that sentence's reason as its `why`,
-  never a counter.
+  allocated it, or this file's view does not show it", then, when the argument's prefix is that of a Registry the file
+  shows an Entry of, "; the highest <prefix> it holds is <Address>", the `highest` of that Registry as `kinds` gives
+  it (ADR-12.2), one clause for each part the argument may name whose Registry has that prefix, in the order of their
+  scopes. Its `next:` is "search for its topic with find, by words; a number near it names another document, so offer
+  none in its place". No counter, no suggestion and no state reaches the answer. The hint's `unresolved` item for such
+  an Address gives that sentence's reason as its `why`, the clause included, never a counter. Every `unresolved` item,
+  in a clone as over an import, carries `highest`, the same Address, `null` where the span's prefix names no Registry
+  the source shows an Entry of.
   - **Why the `next:` names `find` alone.** In a two-repository run of AC-576, two of the six sessions asked about an
     Address never allocated offered a number of their own: one a digit rearrangement, one the same number in
     another Registry. Each had just read the counters that `kinds` or a plan of `find` shows. `hint` adds nothing
     over an Address it has just named as absent, and `list` shows the numbers such a guess is made from.
+  - **Why the refusal names the highest Address.** In a later run, an answer told of an Address never allocated
+    offered two numbers of its own, and another wrote the Address the Registry's counter numbers. With nothing true to
+    say beyond "not here", a model says something of its own. The highest Address is true, an Address the reader may
+    cite, and the same for every absent argument of its Registry, so the refusals of a withheld number and of a number
+    never allocated still differ by their argument alone. It reveals nothing `list` does not show.
+  - **The nearest Addresses are not named.** Naming the shown Addresses below and above an absent number would make
+    the refusal's bytes depend on where the number falls. A withheld number below the highest would get two
+    neighbours, a number never allocated one, and the two refusals would differ beyond their argument, which this
+    section rules out. The failures observed asked of numbers above the highest, where the nearest Address is the
+    highest itself.
 - **The hint over an import is the engine's, whole for what the file holds.** Its title table and its token sets are
   computed by the engine's code from the roots the file shows, so the title, near and unresolved classes are served,
   and over a view that withholds nothing the answer equals the clone's. A withheld node or name is never an item, and
