@@ -1289,6 +1289,31 @@ def test_ac547_a_file_registrys_table_row_lists_its_cites_and_a_heading_row_coun
         f"a heading row is outlined and counts its cites: {heading['node']}, {heading['cites']}"
 
 
+def test_adr12_2_each_cited_by_group_and_citer_names_its_entry(world):
+    """ADR-12.2: in a clone's brief, each `cited_by` group names the Entry of the node it is cited as, a section's
+    group its Entry, and each of its citers the Entry of the node that holds the citation, `null` outside every
+    Entry; each `cites` item names the Entry of the node it cites."""
+    keyed = keyed_repo(world)
+    answer = brief(world, keyed, "DEC-2", "--json").json()
+    groups = {group["address"]: group for group in answer["cited_by"]}
+    assert groups["DEC-2.d4"]["entry"] == "DEC-2", answer["cited_by"]
+    assert all(group["entry"] == entry_written(group["address"]) for group in answer["cited_by"]), answer["cited_by"]
+    citers = [citer for group in answer["cited_by"] for citer in group["citers"]]
+    assert citers and all(citer["entry"] == (entry_written(citer["address"]) if citer["address"] else None)
+                          for citer in citers), citers
+    cites = brief(world, keyed, "LEX-3", "--json").json()["cites"]
+    assert [(item["address"], item["entry"]) for item in cites if item["address"] != "LEX-3"] == [
+        ("DEC-2.d4", "DEC-2"), ("DEC-1", "DEC-1")], cites
+    declare_mcp(world, keyed, max_results=100)
+    session = Mcp(world, keyed)
+    try:
+        listed = session.data("citers", {"address": "DEC-2"})["citers"]
+    finally:
+        assert session.close() == 0
+    assert ("DEC-2.d4", "DEC-2") in [(item["address"], item["entry"]) for item in listed] and all(
+        item["entry"] == entry_written(item["address"]) for item in listed), listed
+
+
 def test_ac547_a_row_that_cites_nothing(world):
     """AC-547, a row that cites nothing: `tessr brief LEX-2 --short` prints `== cites (0) ==` and no line under it, and
     its JSON `cites` is `[]`."""

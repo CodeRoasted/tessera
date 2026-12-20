@@ -462,6 +462,29 @@ def test_ac578_with_home_team_a_bare_argument_team_declares_is_teams_alone(fx, t
     assert item["address"] == f"{TEAM}::ADR-1" and item["also"] == [f"{SCOPE}::ADR-1"], item
 
 
+def test_adr30_2_6_an_absent_address_names_the_highest_of_the_one_part_it_may_name_scoped(fx, tmp_path):
+    """ADR-30.2.6 over the merged folder: `E-KB-ABSENT`'s sentence ends with one clause for the part the argument
+    names, its highest Address scoped as `kinds` gives it; a bare argument the home part takes names the home part's
+    alone; and the hint's `unresolved` item gives the same sentence as its `why` and the same Address as `highest`."""
+    def highest(served: Served, scope: str, key: str) -> str:
+        return next(row["highest"] for row in served.kinds()["registries"]
+                    if (row["scope"], row["registry"]) == (scope, key))
+
+    merged = Served(fx, tmp_path / "merged", ("app", "lib"))
+    above = "-".join(("ADR", "9"))
+    clause = f"; the highest ADR it holds is {highest(merged, SCOPE, 'adr')}"
+    assert clause.endswith(f" {SCOPE}::ADR-3"), clause
+    refused = refusal(lambda: merged.resolve(f"{SCOPE}::{above}", None))
+    assert refused["code"] == "E-KB-ABSENT" and refused["message"].count("; the highest") == 1 \
+        and refused["message"].endswith(clause), refused
+    [item] = [item for item in merged.hint(f"see {SCOPE}::{above}")["items"] if item["class"] == "unresolved"]
+    assert item["why"].endswith(clause) and item["highest"] == f"{SCOPE}::ADR-3", item
+    home = Served(fx, tmp_path / "home", ("app", "team"), fx.trust('home = "team"'))
+    absent = refusal(lambda: home.brief(above))
+    team = f"; the highest ADR it holds is {highest(home, TEAM, 'adr')}"
+    assert absent["message"].count("; the highest") == 1 and absent["message"].endswith(team), absent
+
+
 def test_ac578_a_home_whose_part_was_left_out_serves_nothing(fx, tmp_path):
     served = Served(fx, tmp_path / "home-broken", ("app", "team"), fx.trust('home = "team"'))
     signature = served.folder / "team.kb.manifest.json.sig"
