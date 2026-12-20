@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      TESSR_VERSION: "0.1.0.dev4"
+      TESSR_VERSION: "0.1.0.dev5"
       KB_VIEW: "public"
     steps:
       # The export needs the whole history: a shallow clone is refused.
