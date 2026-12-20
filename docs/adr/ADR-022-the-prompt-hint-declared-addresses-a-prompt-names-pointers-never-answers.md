@@ -49,9 +49,11 @@ are indicative only, taken under load; the budget below is judged by its own mea
      its plural (section 2.2);
   3. **title**: an Entry's title (a document's root title or a row's title) of at least 2 tokens, whose slug no
      other bound Entry shares, when the prompt holds a contiguous run of at least max(2, ⌈n/2⌉) of its n tokens,
-     contiguous in the title too, that also holds every token of the title's anchor (ADR-22.2.1); and a section's
-     title of at least 3 tokens, whose set of tokens no other node's title has, when the prompt holds every one of
-     its tokens, each as written or plural (section 2.2), in any order. The item names the section and carries its
+     contiguous in the title too, that also holds every token of the title's anchor (ADR-22.2.1); and the title of a
+     bound Entry's section, of at least 3 tokens, whose set of tokens no other title of a bound Entry or of its
+     sections has, when the prompt holds every one of its tokens, each as written or plural (section 2.2), in any
+     order. A retired Entry's titles, its sections' included, neither match nor keep a title from matching. The
+     item names the section and carries its
      Entry in `entry` (ADR-12.2), its `why` `section title "<title>"`. In the class, an item whose title the prompt
      holds whole comes before one matched by a run that leaves a token of its title out. The title table indexes
      each section's title by its token of least use, so a prompt reads only the titles whose rarest token it holds;
@@ -107,7 +109,8 @@ are indicative only, taken under load; the budget below is judged by its own mea
   wrong:** the hint dropped a removed `DN-18`, an unknown `ADR-77` and an undeclared `CR-5` in silence, and an agent
   given the note took the silence for "nothing to read" and answered from memory.
 - **One item per Address**, its first class. Within a class: addresses in prompt order; names longer name first,
-  then by first position; titles longer run first, then by first position; near items in "did you mean"'s order.
+  then by first position; titles held whole first, then longer run first, then by first position; near items in
+  "did you mean"'s order.
   Ties by Address in UTF-8 byte order.
 - **Bounds**: at most 5 items, and at most 1 024 bytes of UTF-8 for the agent's note, header included. Items are
   added in order while the note fits; a title over 96 bytes is cut at a code-point boundary and ends with `…`; an
@@ -221,9 +224,13 @@ are indicative only, taken under load; the budget below is judged by its own mea
   response, every item with its Address, title, class, the matched span and the cut.
 - **Measured before it is built**: the whole hook process, against a running engine, on an idle desk,
   over this repository's tree and the largest adopted public repository, 20 prompts each, recorded with their
-  bytes: the budget is a 95th percentile under 500 ms, half the deadline. A miss is met by removing work, never
-  by a faster language (RUL-119): the engine keeps the hint's token tables per Judged tree, as it keeps decoded
-  records (AC-197).
+  bytes: the budget is a 95th percentile under 500 ms, half the deadline. With no engine running and the Derived
+  index built, the same prompts' 95th percentile is under the deadline, 1 000 ms: that is the first prompt of a
+  session after the engine's idle exit, and past the deadline it prints the `starting` line and no item, so a
+  slower start turns the hint off where it is read most, with no refusal to show it. A fresh clone's first prompt,
+  with no Derived index, is held to the hook's `timeout` alone (AC-205). A miss is met by removing work, never by a
+  faster language (RUL-119): the engine keeps the hint's token tables per Judged tree, as it keeps decoded records
+  (AC-197).
 
 ### 2.1. A title run holds the title's least-used word
 
@@ -248,7 +255,8 @@ must hold in every language a repository's titles are written in, French at leas
 - **The run judged** is the longest run of at least max(2, ⌈n/2⌉) tokens that holds every anchor token, then the
   earliest in the prompt. A longer run that lacks the anchor neither names the Entry nor hides a shorter run that
   holds it, so adding words to a prompt never removes a match the anchor earned. The item's span, its `why` and
-  the class's order (longer run first, then the earlier position) all come from the run judged.
+  the class's order (held whole first, then longer run first, then the earlier position) all come from the run
+  judged.
 - **Explained.** The `--json` item carries `anchor`, a list with one item per anchor token, each
   `{"token", "documents", "titles"}`: the token, the number of resolving entries whose document holds it, and the
   number of titles in the title table that hold it. The items are in the title's token order, a token that occurs
@@ -979,7 +987,11 @@ most; a credential that needs the user fails it silently, as the session's fetch
 - Precision over recall: a pointer that is wrong costs the agent a read and the user's trust in every later note,
   so prose words reach exact matches only, near matches need an Address shape or a quoted span, and a title
   shared by two entries matches neither. Section titles repeat across entries (every decision record has a
-  *Decision*), so a section's title matches only when no other node's title has its tokens, and only held whole.
+  *Decision*), so a section's title matches only when no other bound node's title has its tokens, and only held
+  whole.
+- Only bound entries' titles count, as matches and as rivals: the hint points at what the repository holds now. A
+  retired Entry is reached by its Address, which names its successor (class 1). Counted as a rival, its title would
+  keep the section that took its subject over from matching, and the titles of retired entries only grow.
 - A pointer is never an answer (ADR-10.3): the note carries addresses and titles, which the repository's
   reviewed commits wrote, and never a node's text; the agent reads the source through `brief`.
 - Silence on no match keeps the hint free when it has nothing to say, and a hook that can block or delay a prompt
