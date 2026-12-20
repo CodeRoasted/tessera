@@ -110,10 +110,27 @@ def test_a_retired_entry_is_an_item_with_its_chain():
          [{"address": "DEC-1", "state": "bound", "title": "Shared rule"}])], found
 
 
+HIGHEST = {"DEC": "DEC-5", "NAME": "NAME-2"}
+"""The highest Address the fixture's file shows of each Registry, by its prefix: what `kinds` gives as `highest`."""
+
+
+def absent_why(written: str) -> str:
+    """`E-KB-ABSENT`'s reason for `written`, with the highest clause when its prefix, padded or not, is a Registry's the
+    file shows an Entry of (ADR-30.2.6)."""
+    prefix = written.split("-", 1)[0]
+    return NOT_HERE + (f"; the highest {prefix} it holds is {HIGHEST[prefix]}" if prefix in HIGHEST else "")
+
+
+def unresolved(written: str, why: str) -> dict:
+    """The item of an address-shaped span the file holds no node for: no Entry, and the highest Address of its
+    prefix's Registry, None where the file shows none."""
+    return {"address": written, "entry": None, "title": None, "class": "unresolved", "span": written, "why": why,
+            "superseded_by": [], "cut": False, "anchor": [], "highest": HIGHEST.get(written.split("-", 1)[0])}
+
+
 def test_a_removed_entry_is_named_unresolved_by_the_commit_its_line_records():
     found = answer("DEC-4 is gone")
-    assert found["items"] == [{"address": "DEC-4", "title": None, "class": "unresolved", "span": "DEC-4",
-                               "why": "removed by 0123456789ab", "superseded_by": [], "cut": False, "anchor": []}], found
+    assert found["items"] == [unresolved("DEC-4", "removed by 0123456789ab")], found
 
 
 def test_a_refusal_the_file_stores_is_named_by_its_words_released_by_its_state():
@@ -125,8 +142,7 @@ def test_a_refusal_the_file_stores_is_named_by_its_words_released_by_its_state()
 def test_adr30_2_6_an_address_the_file_holds_no_node_for_is_named_by_the_sentence_never_a_counter():
     for written in ("DEC-7", "DEC-1.4", "NAME-5", "DEC-07", "OLD-7", "OLD-1.4"):
         found = answer(f"about {written}")
-        assert found["items"] == [{"address": written, "title": None, "class": "unresolved", "span": written,
-                                   "why": NOT_HERE, "superseded_by": [], "cut": False, "anchor": []}], (written, found)
+        assert found["items"] == [unresolved(written, absent_why(written))], (written, found)
         assert found["partial"] is False and found["not_shown"] == 0, found
 
 
@@ -151,8 +167,7 @@ def test_a_near_candidate_is_an_entry_that_resolves_or_is_retired_and_its_sectio
 def test_adr30_2_6_a_prefix_the_file_knows_neither_as_declared_nor_as_former_is_named_as_an_absent_address():
     for written in ("XYZ-1", "Q-7", "nam-1.2"):
         found = answer(f"about {written}")
-        assert found["items"] == [{"address": written, "title": None, "class": "unresolved", "span": written,
-                                   "why": NOT_HERE, "superseded_by": [], "cut": False, "anchor": []}], found
+        assert found["items"] == [unresolved(written, absent_why(written))], found
         assert "no registry here" not in json.dumps(found), found
 
 
@@ -169,7 +184,7 @@ def test_the_name_class_reads_the_names_bound_active_to_a_bound_entry_whose_shap
     assert items("the Strongbox") == [("NAME-1", "name", "Strongbox", 'name "Strongbox"')]
     assert items("the Old strongbox") == [("NAME-1", "name", "Strongbox", 'name "strongbox"')]
     assert items("the dormant one") == []
-    assert items("see DEC-9") == [("DEC-9", "unresolved", None, NOT_HERE)]
+    assert items("see DEC-9") == [("DEC-9", "unresolved", None, absent_why("DEC-9"))]
 
 
 def test_a_title_of_two_words_is_matched_from_the_titles_the_file_holds_a_cards_too():
@@ -194,7 +209,7 @@ def test_the_project_s_own_entry_is_the_global_entry_named_as_the_project():
 def test_a_foreign_address_is_an_item_when_a_shown_roots_citation_of_it_is_verified_its_digest_unread():
     cited = foreign(LIB, "DEC-1")
     assert answer(f"see {cited}")["items"] == [
-        {"address": cited, "title": None, "class": "address", "span": cited, "why": None,
+        {"address": cited, "entry": cited, "title": None, "class": "address", "span": cited, "why": None,
          "superseded_by": [], "cut": False, "anchor": []}], answer(f"see {cited}")
     for unverified in (foreign(LIB, "DEC-2"), foreign(LIB, "DEC-3"), foreign(LIB, "DEC-4"), foreign("app", "DEC-1"),
                        foreign("other", "DEC-1")):
@@ -231,8 +246,8 @@ def test_a_padded_address_under_strict_is_the_clones_reading_when_the_file_holds
     assert items("DEC-04 and DEC-05") == [("DEC-04", "unresolved", None, "reads as DEC-4, removed by 0123456789ab"),
                                           ("DEC-05", "unresolved", None, "reads as DEC-5, released")]
     assert items("DEC-001.1 and DEC-009 and NAME-01") == [
-        ("NAME-1", "near", "Strongbox", why.format("NAME-01")), ("DEC-001.1", "unresolved", None, NOT_HERE),
-        ("DEC-009", "unresolved", None, NOT_HERE)]
+        ("NAME-1", "near", "Strongbox", why.format("NAME-01")),
+        ("DEC-001.1", "unresolved", None, absent_why("DEC-001.1")), ("DEC-009", "unresolved", None, absent_why("DEC-009"))]
 
 
 def test_the_title_table_is_computed_once():

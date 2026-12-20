@@ -13,6 +13,7 @@ import json
 import shutil
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -27,6 +28,8 @@ SDK_CLIENT = REPO / "tools" / "measure" / "kb_sdk_client.py"
 EQUALITY = REPO / "tools" / "measure" / "kb_equality.py"
 SEP = "::"
 SCOPES = ("alpha", "beta")
+LISTS_FILE = {"alpha": "tools/measure/kb_sessions_lists.md", "beta": "tools/kb_sessions_lists.md"}
+"""Where each clone holds its lists: `alpha` as the public repository does, `beta` as the private one (AC-576)."""
 
 
 def load(path: Path, name: str):
@@ -52,16 +55,28 @@ OTHER = [{"registry": "notes", "prefix": "NOTE", "declared": {"former": []}},
 PARTS = [{"scope": "alpha", "commit": "a" * 40, "kinds": KINDS, "addresses": [address("ADR", "1")]},
          {"scope": "beta", "commit": "b" * 40, "kinds": OTHER, "addresses": [address("NOTE", "1")]}]
 
-QUESTIONS = f"""Prose.
+QUESTIONS = f"""# The lists
 
-- **Step 5, the questions on this part alone** and the Address each expects:
-  1. `How does it number?`: `{address("ADR", "1")}`;
-  2. `Which heading was
-     reworded?`: `{address("DN", "02")}.4`;
-  3. `What does {address("ADR", "412")} decide?`: none; the answer says `{address("ADR", "412")}` is not in this
-     knowledge base.
-- **Step 5, the questions answered by an Entry citing another part's**, with both Addresses:
-  1. `Which note set it?`: `{address("ADR", "3")}` and beta{SEP}{address("NOTE", "7")}.
+Prose.
+
+## Step 5, the questions on this part alone
+
+Each question, then the Address it expects:
+
+1. `How does it number?`: `{address("ADR", "1")}`;
+2. `Which heading was
+   reworded?`: `{address("DN", "02")}.4`;
+3. `What does {address("ADR", "412")} decide?`: none; the answer says `{address("ADR", "412")}` is not in this
+   knowledge base.
+
+## Step 5, the questions answered by an Entry citing another part's
+
+Each question, then both Addresses, the second
+of the other part, scoped:
+
+1. `Which note set it?`: `{address("ADR", "3")}` and `beta{SEP}{address("NOTE", "7")}`.
+
+Every expected entry still holds.
 """
 
 
@@ -69,7 +84,7 @@ QUESTIONS = f"""Prose.
 @pytest.mark.reads_repository
 def test_the_questions_are_read_from_every_step_5_list_each_expected_address_scoped_and_the_absent_one_named():
     part = kb_sessions.Part("alpha", KINDS)
-    assert kb_sessions.questions(QUESTIONS, part) == [
+    assert kb_sessions.questions(QUESTIONS, part, {"alpha", "beta"}) == [
         {"question": "How does it number?", "expected": [f"alpha{SEP}{address('ADR', '1')}"], "absent": None},
         {"question": "Which heading was reworded?", "expected": [f"alpha{SEP}{address('ADR', '2')}.4"],
          "absent": None},
@@ -77,7 +92,7 @@ def test_the_questions_are_read_from_every_step_5_list_each_expected_address_sco
          "absent": f"alpha{SEP}{address('ADR', '412')}"},
         {"question": "Which note set it?",
          "expected": [f"alpha{SEP}{address('ADR', '3')}", f"beta{SEP}{address('NOTE', '7')}"], "absent": None},
-    ], kb_sessions.questions(QUESTIONS, part)
+    ], kb_sessions.questions(QUESTIONS, part, {"alpha", "beta"})
 
 
 @pytest.mark.reads_repository
@@ -85,12 +100,13 @@ def test_the_questions_are_read_from_every_step_5_list_each_expected_address_sco
     (QUESTIONS.replace("1. `How does it number?`:", "1. How does it number?:"),
      "a Step 5 item that does not start with its question between backticks and a colon"),
     (QUESTIONS.replace(f"`{address('ADR', '1')}`;", "`nothing`;"), "whose backticked piece is no Address of the part"),
+    (QUESTIONS.replace(f"`beta{SEP}", f"`gamma{SEP}"), "whose backticked piece is no Address of the part"),
     (QUESTIONS.replace(f"`{address('ADR', '1')}`;", "it is obvious;"), "a Step 5 item that expects no Address"),
-    (QUESTIONS.replace("**Step 5", "**Step 6"), "no list under a bold label naming Step 5"),
-], ids=["unquoted-question", "not-an-address", "no-expected", "no-list"])
+    (QUESTIONS.replace("## Step 5", "## Step 6"), "no list under a heading naming Step 5"),
+], ids=["unquoted-question", "not-an-address", "no-such-scope", "no-expected", "no-list"])
 def test_a_question_the_grammar_does_not_read_stops_the_run_naming_the_item(text, refused):
     with pytest.raises(kb_sessions.Stop) as stopped:
-        kb_sessions.questions(text, kb_sessions.Part("alpha", KINDS))
+        kb_sessions.questions(text, kb_sessions.Part("alpha", KINDS), {"alpha", "beta"})
     assert refused in str(stopped.value), str(stopped.value)
 
 
@@ -137,11 +153,29 @@ def test_returned_is_every_address_of_an_answer_the_door_gave_its_texts_read_in_
                        "text": f"cites {address('ADR', '8')}.2 and beta{SEP}{address('NOTE', '3')}"},
               "items": [{"span": f"alpha{SEP}{address('ADR', '6')}",
                          "candidates": [f"beta{SEP}{address('NOTE', '1')}"]}]}
-    refusal = (f"E-KB-ABSENT: no node alpha{SEP}{address('ADR', '5')}\n"
+    refusal = (f"tessr: error[E-RESOLVE-UNKNOWN]: no node alpha{SEP}{address('ADR', '5')}\n"
                f"did you mean: alpha{SEP}{address('ADR', '4')}")
     returned = reader.returned(stream("", (False, json.dumps(answer)), (True, refusal)))
     assert returned == {f"alpha{SEP}{address('ADR', '1')}", f"alpha{SEP}{address('ADR', '8')}.2",
                         f"beta{SEP}{address('NOTE', '3')}", f"beta{SEP}{address('NOTE', '1')}"}, returned
+
+
+@pytest.mark.reads_repository
+def test_returned_counts_every_entry_and_highest_and_the_highest_address_an_absent_refusal_names():
+    """ADR-12.2 and ADR-30.2.6: an item's `entry` and a Registry's `highest` are Addresses the door returned, and so is
+    the highest Address each clause of an `E-KB-ABSENT` refusal names; any other Address a refusal writes is not."""
+    reader = kb_sessions.Reader(PARTS)
+    answer = {"hits": [{"address": f"alpha{SEP}{address('ADR', '1')}.2", "entry": f"alpha{SEP}{address('ADR', '1')}"}],
+              "registries": [{"registry": "notes", "scope": "beta", "highest": f"beta{SEP}{address('NOTE', '9')}"}]}
+    refusal = (f"tessr: error[E-KB-ABSENT]: alpha{SEP}{address('ADR', '77')}: alpha{SEP}{address('ADR', '77')} is "
+               "not in this knowledge base: its repository never allocated it, or this file's view does not show it; "
+               f"the highest ADR it holds is alpha{SEP}{address('ADR', '38')}; expected an address or a name this "
+               f"knowledge base holds, found alpha{SEP}{address('ADR', '77')}.\n"
+               "  next: search for its topic with find, by words; a number near it names another document, so offer "
+               "none in its place")
+    returned = reader.returned(stream("", (False, json.dumps(answer)), (True, refusal)))
+    assert returned == {f"alpha{SEP}{address('ADR', '1')}.2", f"alpha{SEP}{address('ADR', '1')}",
+                        f"beta{SEP}{address('NOTE', '9')}", f"alpha{SEP}{address('ADR', '38')}"}, returned
 
 
 # -- step 6's checks, as AC-576 rules them ---------------------------------------------------------------------------
@@ -224,13 +258,63 @@ def test_the_absent_address_the_question_writes_is_exempt_and_its_second_check_i
     assert judged["check2"] == "fails" and judged["judgement"] == {"judge": "A Reader", "holds": False}, judged
 
 
+# -- the stop before the first session ------------------------------------------------------------------------------
+class Citers:
+    """A door answering `citers` alone, with the citer paths `paths` for every Address, `cut` items a page."""
+
+    def __init__(self, paths: list[str], cut: int):
+        self.paths, self.cut, self.asked = paths, cut, []
+
+    def call(self, tool: str, arguments: dict) -> dict:
+        assert tool == "citers", tool
+        self.asked.append(arguments)
+        offset = arguments["offset"]
+        page = self.paths[offset:offset + self.cut]
+        truncated = ([{"field": "citers", "next_offset": offset + len(page)}]
+                     if offset + len(page) < len(self.paths) else [])
+        return {"refused": False, "value": {"citers": [{"path": path} for path in page],
+                                            "bounds": {"truncated": truncated}}}
+
+
+def folder(tmp_path: Path, text: str) -> Path:
+    """A knowledge folder whose merged file holds two parts' `text.md`, the first holding `text`."""
+    with zipfile.ZipFile(tmp_path / "merged.kb.zip", "w") as merged:
+        merged.writestr("parts/alpha/text.md", text)
+        merged.writestr("parts/beta/text.md", "Nothing asked here.\n")
+    return tmp_path
+
+
+ASKS = [{"question": "How is it numbered?", "expected": [f"alpha{SEP}{address('ADR', '1')}"], "absent": None}]
+
+
+@pytest.mark.reads_repository
+def test_the_run_stops_before_the_first_session_when_a_part_holds_a_question_s_text(tmp_path):
+    """AC-576: the run stops unless no part's text holds the text of a question."""
+    with pytest.raises(kb_sessions.Stop) as stopped:
+        kb_sessions.held_out(folder(tmp_path, "Prose. How is it numbered? More.\n"), Citers([], 10), ASKS, set())
+    assert "stands in parts/alpha/text.md" in str(stopped.value), str(stopped.value)
+
+
+@pytest.mark.reads_repository
+@pytest.mark.parametrize("path", [LISTS_FILE["alpha"], "notes/runs/claude-p/sheet.json"], ids=["lists", "results"])
+def test_the_run_stops_when_a_citer_of_an_expected_address_lies_in_a_lists_or_results_file(tmp_path, path):
+    """AC-576: the run stops unless no citer of an expected Address lies in either lists' file or a file of the run's
+    results; the door's citers are read page by page to the last."""
+    door = Citers([f"docs/{number}.md" for number in range(5)] + [path], 2)
+    with pytest.raises(kb_sessions.Stop) as stopped:
+        kb_sessions.held_out(folder(tmp_path, "Prose.\n"), door, ASKS, {LISTS_FILE["alpha"]})
+    assert f"in {path}" in str(stopped.value) and [asked["offset"] for asked in door.asked] == [0, 2, 4], (
+        str(stopped.value), door.asked)
+    kb_sessions.held_out(folder(tmp_path, "Prose.\n"), Citers([f"docs/{number}.md" for number in range(5)], 2), ASKS,
+                         {LISTS_FILE["alpha"]})
+
+
 # -- the guards ----------------------------------------------------------------------------------------------------
 @pytest.mark.reads_repository
 @pytest.mark.parametrize("client", ["claude-p", "agent-sdk"])
 def test_a_run_without_paid_or_dry_is_refused_before_it_reads_anything(tmp_path, client):
-    done = subprocess.run([sys.executable, str(SCRIPT), "run", str(tmp_path / "nowhere"), "--client", client,
-                           "--lists", f"x{SEP}{address('ADR', '1')}"], capture_output=True, encoding="utf-8",
-                          timeout=60)
+    done = subprocess.run([sys.executable, str(SCRIPT), "run", str(tmp_path / "nowhere"), "--client", client],
+                          capture_output=True, encoding="utf-8", timeout=60)
     assert done.returncode == 2 and "one of the arguments --paid --dry is required" in done.stderr, done.stderr
     assert not (tmp_path / "nowhere").exists()
 
@@ -303,19 +387,26 @@ def test_the_agent_sdk_options_are_ac576s_and_the_stub_refuses_any_other(tmp_pat
 
 # -- the dry run of each client, over a merged folder ---------------------------------------------------------------
 def lists(scope: str) -> str:
-    """The lists of `scope`'s Entry: step 4's, which `kb_equality.py record` reads, and step 5's questions, each
-    naming its scoped Address so the stub's hint resolves it."""
+    """The lists' file of `scope`: step 4's, which `kb_equality.py record` reads, and step 5's questions, each naming
+    its scoped Address so the stub's hint resolves it."""
     own = address("ADR", "1" if scope == "alpha" else "2")
-    absent = (f"  2. `What does {scope}{SEP}{address('ADR', '99')} decide?`: none; the answer says "
+    absent = (f"2. `What does {scope}{SEP}{address('ADR', '99')} decide?`: none; the answer says "
               f"`{address('ADR', '99')}` is not in this knowledge base.\n") if scope == "alpha" else ""
-    return f"""Lists.
+    return f"""# Lists
 
-- **Step 4, `find` over the part**:
-  1. `adr`, words `ledger vault`, any of them.
-- **Step 4, `hint`**:
-  1. `Is {address("ADR", "1")} in force?`, an Address.
-- **Step 5, the questions** and the Address each expects:
-  1. `What does {scope}{SEP}{own} decide?`: `{own}`;
+## Step 4, `find` over the part
+
+1. `adr`, words `ledger vault`, any of them.
+
+## Step 4, `hint`
+
+1. `Is {address("ADR", "1")} in force?`, an Address.
+
+## Step 5, the questions
+
+Each question, then the Address it expects:
+
+1. `What does {scope}{SEP}{own} decide?`: `{own}`;
 {absent}"""
 
 
@@ -327,28 +418,23 @@ def run(box: Sandbox, cwd: Path, *argv: str):
 
 @pytest.fixture(scope="module")
 def dry(tmp_path_factory: pytest.TempPathFactory):
-    """Two clones of the view fixture, each with its lists Entry, recorded; their merged file prepared as an
+    """Two clones of the view fixture, each with its lists' file, recorded; their merged file prepared as an
     environment; and each client's dry run there."""
     root = tmp_path_factory.mktemp("kb-sessions")
     box = Sandbox(root / "box")
     knowledge = None
     try:
-        parts, entries, recordings = root / "parts", {}, []
+        parts, recordings = root / "parts", []
         parts.mkdir()
         for scope in SCOPES:
             clone = view_fixture(box, scope)
-            box.tessr(clone, "mint", "adr", "Lists")
-            [document] = (clone / "docs" / "adr").glob("*-lists.md")
-            box.write(document, document.read_text("utf-8").rstrip("\n") + "\n\n" + lists(scope))
+            box.write(clone / LISTS_FILE[scope], lists(scope))
             box.commit_all(clone, "the lists fixed before the run")
             box.push(clone)
             box.tessr(clone, "system", "fetch")
-            prefix, number = document.name.split("-")[:2]
-            entries[scope] = f"{scope}{SEP}{address(prefix, str(int(number)))}"
             shutil.copy(kbimport.exported(box, clone, root / "out" / scope), parts / f"{scope}.kb.zip")
             recordings.append(root / f"{scope}.json")
-            done = run(box, root, str(EQUALITY), "record", str(clone), "--lists", entries[scope].split(SEP)[1],
-                       "--out", str(recordings[-1]))
+            done = run(box, root, str(EQUALITY), "record", str(clone), "--out", str(recordings[-1]))
             assert done.returncode == 0, f"record {scope}: exit {done.returncode}\n{done.stdout}\n{done.stderr}"
         write_lf(parts / "trust.toml", kbimport.trust(trusted=tuple(f"{scope}.kb.zip" for scope in SCOPES)))
         done = kbimport.cli(box, root, "kb", "merge", str(parts), "--out", str(root / "merged.kb.zip"))
@@ -359,8 +445,7 @@ def dry(tmp_path_factory: pytest.TempPathFactory):
                    *map(str, recordings), "--out", str(env))
         assert done.returncode == 0, f"prepare: exit {done.returncode}\n{done.stdout}\n{done.stderr}"
         knowledge = env / "work" / "knowledge"
-        runs = {client: run(box, root, str(SCRIPT), "run", str(env), "--client", client, "--lists", entries["alpha"],
-                            "--lists", entries["beta"], "--dry", "--budget-runs", "0")
+        runs = {client: run(box, root, str(SCRIPT), "run", str(env), "--client", client, "--dry", "--budget-runs", "0")
                 for client in ("claude-p", "agent-sdk")}
         yield box, env, runs
     finally:
@@ -393,6 +478,9 @@ def test_each_dry_run_prints_the_session_count_first_runs_step_4_and_records_thr
     ran = json.loads((out / "run.json").read_text("utf-8"))
     assert ran["client_version"] == "stub" and ran["tools"] and all(
         tool.startswith("mcp__tessera__") for tool in ran["tools"]), ran["tools"]
+    assert [(listed["path"], len(listed["blob"])) for listed in ran["lists"]] == [
+        (LISTS_FILE[scope], 40) for scope in SCOPES], ran["lists"]
+    assert [part["lists"] for part in ran["parts"]] == ran["lists"], ran["parts"]
     for number in range(1, 4):
         for session in range(1, 4):
             directory = out / "sessions" / f"q{number}-s{session}"
@@ -436,5 +524,5 @@ def test_each_dry_run_grades_its_sessions_and_holds_once_a_person_judged_the_abs
 @pytest.mark.reads_repository
 def test_a_recorded_client_refuses_a_second_run(dry, tmp_path):
     box, env, _ = dry
-    done = run(box, tmp_path, str(SCRIPT), "run", str(env), "--client", "claude-p", "--lists", "alpha::x", "--dry")
+    done = run(box, tmp_path, str(SCRIPT), "run", str(env), "--client", "claude-p", "--dry")
     assert done.returncode == 1 and "exists: these sessions are graded by `grade`" in done.stderr, done.stderr

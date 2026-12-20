@@ -814,7 +814,8 @@ def _named(graph: Graph, argument: str) -> dict[str, Any] | None:
 
 
 def describe(graph: Graph, address: str, place: str | None, ranged: bool = False) -> dict[str, Any]:
-    """A cited address: title, registry, path and first line of its node, and state; a dangling one, its code. A
+    """A cited address: the Address of its node's Entry (`entry`, ADR-12.2), title, registry, path and first line of its
+    node, and state; a dangling one, its code, and `entry` null. A
     removed entry cited from `place`, the place the citing node lies in (`entries.places`), resolves where its
     registry's cite-from policy admits that place, as `check` judges it, with no title, path or line. With
     `ranged`, a node `tessr resolve` gives a range also carries it, `lines` and `bytes` (`row_cites`, ADR-10.2)."""
@@ -824,19 +825,20 @@ def describe(graph: Graph, address: str, place: str | None, ranged: bool = False
         held = graph.entry_of(address)
         if held is not None and held[1].state == REMOVED and removal_admitted(held[0], place,
                                                                               graph.state.registries):
-            return {"address": address, "code": None, "title": None, "registry": held[0].key, "path": None,
-                    "line": None, "state": REMOVED}
-        return {"address": address, "code": exc.diagnostics[0].code, "title": None, "registry": None, "path": None,
-                "line": None, "state": None}
+            return {"address": address, "entry": grammar.entry_of(address), "code": None, "title": None,
+                    "registry": held[0].key, "path": None, "line": None, "state": REMOVED}
+        return {"address": address, "entry": None, "code": exc.diagnostics[0].code, "title": None, "registry": None,
+                "path": None, "line": None, "state": None}
     ranges = {"lines": found["lines"], "bytes": found["bytes"]} if ranged and "lines" in found else {}
     if graph.is_global(found["address"]):
         row = global_row(graph.tree, graph.names, grammar.parse(found["address"]).number)
         shown = row is not None and found["state"] != RETIRED
-        return {"address": found["address"], "code": None, "title": row["name"] if shown else None,
-                "registry": found["registry"], "path": found.get("path"), "line": row["line"] if shown else None,
-                "state": found["state"], **ranges}
+        return {"address": found["address"], "entry": grammar.entry_of(found["address"]), "code": None,
+                "title": row["name"] if shown else None, "registry": found["registry"], "path": found.get("path"),
+                "line": row["line"] if shown else None, "state": found["state"], **ranges}
     span = graph.span_of(found["address"])
-    return {"address": found["address"], "code": None, "title": span.title if span is not None else None,
+    return {"address": found["address"], "entry": grammar.entry_of(found["address"]), "code": None,
+            "title": span.title if span is not None else None,
             "registry": found["registry"], "path": found.get("path"),
             "line": span.line if span is not None and found["state"] != RETIRED else None, "state": found["state"],
             **ranges}
@@ -951,7 +953,7 @@ def row_node(state: DesiredState, key: str) -> bool:
     return registry.is_file and registry.rows is not None and registry.rows.on == TABLE
 
 
-ROW_CITE = ("address", "title", "registry", "state", "path", "lines", "bytes")
+ROW_CITE = ("address", "entry", "title", "registry", "state", "path", "lines", "bytes")
 """The fields of an item of a row's short brief's `cites` (ADR-10.2), `lines` and `bytes` only where `tessr resolve`
 gives a range; an item that does not resolve keeps its `code` in their place, a foreign one its `scope`."""
 
@@ -1118,6 +1120,20 @@ def outline(graph: Any, address: str, node: dict[str, Any]) -> list[dict[str, An
     return lines
 
 
+def highest_entry(graph: Graph, key: str) -> str | None:
+    """The Address of the highest-numbered Entry `list` gives of the Registry `key` in the clone's judged tree
+    (`highest`, ADR-12.2): its last allocated number; None for a Registry that gives none, or that the configuration
+    judging the tree does not declare, which `list` refuses."""
+    state = graph.state
+    if state.names is not None and key == state.names.key:
+        numbers = graph.names.entries
+        return state.names.entry_id(max(numbers)) if numbers else None
+    if key not in state.registries:
+        return None
+    entries = graph.judgements[key].entries
+    return entries[max(entries)].entry_id if entries else None
+
+
 def build(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree,
           heads: dict[str, ledger.LedgerHead | None], argument: str, fetched: bool = False,
           short: bool = False, beyond_citers: Callable[[str, list[Span]], int] | None = None) -> dict[str, Any]:
@@ -1141,6 +1157,7 @@ def compose(graph: Any, argument: str, short: bool = False,
         raise graph.suggested(argument, refusal) from None
     address = resolved["address"]
     node, registry, own = graph.node_of(address)
+    node = {**node, "entry": grammar.entry_of(address)}
     cites = graph.cites_on(own, short and graph.row_node(node["registry"]))
     cited_by = citers_of(graph, address, registry)
     neighbours = neighbour_spans(graph, cites, cited_by)
@@ -1196,7 +1213,8 @@ def citers_of(graph: Any, address: str, registry: Any) -> list[dict[str, Any]]:
     citers grouped by the Address they cite, the node's own first, then its descendants in document order, each
     group's items by path, line, citer, kind and span. Composed over either source (`compose`): the order of the
     node's descendants (`order_under`), each citation's citer (`citer`), whether it stands in history (`historic`)
-    or outside the cited Registry's cite-from policy (`outside`), and a citer's Registry (`owner`) are the source's."""
+    or outside the cited Registry's cite-from policy (`outside`), and a citer's Registry (`owner`) are the source's.
+    Each group and each citer carries `entry`, the Entry of the node it names by `address` (ADR-12.2)."""
     order = graph.order_under(address, registry)
     groups: dict[str, dict[tuple, dict[str, Any]]] = {}
     for citation in graph.citations_of(address):
@@ -1204,6 +1222,7 @@ def citers_of(graph: Any, address: str, registry: Any) -> list[dict[str, Any]]:
         historic = graph.historic(citation)
         outside = graph.outside(registry, citation, historic)
         item = {"path": citation.path, "line": citation.line, "address": holder.address if holder else None,
+                "entry": grammar.entry_of(holder.address) if holder else None,
                 "title": holder.title if holder else None, "registry": graph.owner(holder.address) if holder else None,
                 "kind": citation.kind, "outside_policy": outside, "history": historic}
         if citation.kind == NAMED:
@@ -1215,7 +1234,7 @@ def citers_of(graph: Any, address: str, registry: Any) -> list[dict[str, Any]]:
         items = sorted(groups[cited].values(), key=lambda item: (_by_bytes(item["path"]), item["line"],
                                                                  _by_bytes(item["address"] or ""), item["kind"],
                                                                  item.get("span", "")))
-        cited_by.append({"address": cited, "citers": items})
+        cited_by.append({"address": cited, "entry": grammar.entry_of(cited), "citers": items})
     return cited_by
 
 

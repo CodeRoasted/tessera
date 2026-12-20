@@ -1,6 +1,6 @@
 """AC-576's step 4, mechanical: a merged knowledge folder's door answers as each part's clone answers.
 
-usage: python3 tools/measure/kb_equality.py record CLONE --lists ADDRESS --out RECORDING
+usage: python3 tools/measure/kb_equality.py record CLONE --out RECORDING
        python3 tools/measure/kb_equality.py check FOLDER RECORDING [RECORDING ...] [--budget-runs 5]
 
 Run with the interpreter of the `tessr` measured, its package importable (`PYTHONPATH=<tree>/src` for a source tree):
@@ -9,8 +9,11 @@ each side asks `python -m tessr system mcp --client claude-code`, the MCP door, 
 `record` asks a clone, at its checked-out commit, what step 4 compares, and writes it to RECORDING, a JSON file the
 environments carry, since they hold no clone: the brief of every Address of the clone's graph at that commit (`tessr
 system graph`), with `tree` the commit; `kinds`; and the answers to the `find` queries and the `hint` texts of the
-lists fixed before the run, read from the text of the Entry ADDRESS as the clone's brief gives it. A list is a
-bullet whose bold label names `Step 4` and the tool, `find` or `hint`, its items numbered under it:
+lists fixed before the run. AC-576 keeps them out of every Entry, in one file of each repository (`LISTS`): the
+public one's `tools/measure/kb_sessions_lists.md`, the private one's `tools/kb_sessions_lists.md`. The clone's commit
+must hold exactly one of them; it is read at that commit, and the recording keeps its path, its blob id there and
+its text (`lists`), from which `kb_sessions.py` reads step 5's questions. A list is the numbered items under a `##`
+heading that names `Step 4` and the tool, `find` or `hint`, between backticks, a continuation line indented:
 
 - a `find` item is its Registry's key between backticks, then filters separated by commas: `words` and a backticked
   string; a backticked filter name and its backticked value (`n`, `title`, `heading`, `depth`, `section`, `where`,
@@ -29,8 +32,8 @@ The door's rate limit is its process's: a call it refuses `E-MCP-RATE` is asked 
 
 Two answers are equal when, set aside the fields AC-333 and AC-574 state differ (`coordinate`, `fetched`,
 `knowledge_base`, `across`, a Global entry's `coverage.case_variants` and `coverage.excluded.mentioning`, a
-Truncation record naming one of these two, the cited node's `path`, `line`, `title`, `state` and `registry` in an
-item of `cites` for a foreign Citation, and the clone's Truncation record of the items it could not fill, ADR-12.2's
+Truncation record naming one of these two, the cited node's `path`, `line`, `title`, `state`, `registry` and `entry`
+in an item of `cites` for a foreign Citation, and the clone's Truncation record of the items it could not fill, ADR-12.2's
 `cites.cited`), the clone's answer, each of its Addresses under an Address field (`ADDRESS_FIELDS`) scoped, the
 argument of `resolved` and each hint `span` written as asked, is the door's, byte for byte as canonical JSON. In a hint, AC-333's one stated difference is set aside: a span naming an Address of the part that no node
 names, which the clone answers with near items or its counter and the door with one `unresolved` item saying it is
@@ -62,14 +65,17 @@ import time
 from pathlib import Path
 from typing import Any, Iterator
 
-FORMAT = 1
+FORMAT = 2
+LISTS = ("tools/measure/kb_sessions_lists.md", "tools/kb_sessions_lists.md")
+"""The file of AC-576's lists each repository holds: the public one's, the private one's (AC-576, the lists fixed
+before the run)."""
 HANDSHAKE = "2025-11-25"
 OUTSIDE = ("coordinate", "fetched", "knowledge_base", "across")
 """The top-level fields AC-333 and AC-574 set aside."""
 SET_ASIDE_LISTS = ("coverage.case_variants", "coverage.excluded.mentioning", "cites.cited")
 """The fields inside a brief AC-333 sets aside, as a Truncation record names them: the two lists, and the cited-node
 fields of the foreign items of `cites` a clone could not fill within 50 000 bytes (ADR-12.2)."""
-CITED_NODE = ("path", "line", "title", "state", "registry")
+CITED_NODE = ("path", "line", "title", "state", "registry", "entry")
 """The fields of an item of `cites` for a foreign Citation, one that carries its `scope`, that AC-333 sets aside: the
 cited node's, which the import answers `null`."""
 HINT_WAIT = 120.0
@@ -186,26 +192,27 @@ def hinted(door: Door, text: str) -> dict[str, Any]:
 
 # -- the lists ------------------------------------------------------------------------------------------------------
 def numbered(text: str, tool: str | None, step: str = "Step 4") -> list[str]:
-    """The items of every bullet whose bold label names `step` and, unless None, `tool`, each its continuation lines
-    joined."""
+    """The items numbered under every `##` heading that names `step` and, unless None, `tool` between backticks, each
+    its continuation lines, indented, joined by one space."""
     items: list[str] = []
-    inside = False
+    inside, listed = False, 0
     for line in text.splitlines():
-        if re.match(r"^- \*\*", line):
-            label = line.split("**")[1] if line.count("**") >= 2 else ""
-            inside = step in label and (tool is None or f"`{tool}`" in label)
+        if line.startswith("#"):
+            inside = line.startswith("## ") and step in line and (tool is None or f"`{tool}`" in line)
+            listed = 0
             continue
         if not inside:
             continue
-        item = re.match(r"^\s+\d+\.\s+(.*)$", line)
+        item = re.match(r"^\d+\.\s+(.*)$", line)
         if item:
             items.append(item.group(1).strip())
-        elif line.strip() and items and line.startswith("   "):
+            listed += 1
+        elif line.strip() and listed and line.startswith(" "):
             items[-1] += " " + line.strip()
-        elif line.strip():
+        elif line.strip() and listed:
             inside = False
     if not items:
-        raise Stop(f"no list{f' of `{tool}`' if tool else ''} under a bold label naming {step}")
+        raise Stop(f"no list{f' of `{tool}`' if tool else ''} under a heading naming {step}")
     return items
 
 
@@ -260,27 +267,41 @@ def lists(text: str) -> tuple[list[dict[str, Any]], list[str]]:
 
 
 # -- record ---------------------------------------------------------------------------------------------------------
-def record(clone: Path, lists_address: str, out: Path) -> None:
+def lists_file(clone: Path, commit: str) -> dict[str, str]:
+    """The lists' file `commit` holds, the one of `LISTS`: its path, its blob id at that commit and its text."""
+    held = subprocess.run(["git", "ls-tree", commit, "--", *LISTS], cwd=clone, capture_output=True, encoding="utf-8")
+    if held.returncode != 0:
+        raise Stop(f"git ls-tree {commit} in {clone} exited {held.returncode}: {held.stderr.strip()}")
+    found = [line.split("\t", 1) for line in held.stdout.splitlines()]
+    if len(found) != 1:
+        raise Stop(f"{commit} in {clone} holds {len(found)} of the lists' files {', '.join(LISTS)}, not one")
+    (meta, path), = found
+    blob = meta.split()[2]
+    text = subprocess.run(["git", "cat-file", "blob", blob], cwd=clone, capture_output=True, encoding="utf-8")
+    if text.returncode != 0:
+        raise Stop(f"git cat-file blob {blob} in {clone} exited {text.returncode}: {text.stderr.strip()}")
+    return {"path": path, "blob": blob, "text": text.stdout}
+
+
+def record(clone: Path, out: Path) -> None:
     clone = clone.resolve()
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=clone, capture_output=True, encoding="utf-8")
     if head.returncode != 0:
         raise Stop(f"{clone} is no git clone: {head.stderr.strip()}")
     commit = head.stdout.strip()
+    held = lists_file(clone, commit)
+    finds, texts = lists(held["text"])
     graph = tessr(clone, "system", "graph", "--tree", commit, "--json")
     if graph.returncode != 0:
         raise Stop(f"tessr system graph at {commit} exited {graph.returncode}:\n{graph.stderr}")
     addresses = [node["address"] for node in json.loads(graph.stdout)["nodes"]]
     door = Door(clone)
     try:
-        listed = door.call("brief", {"address": lists_address, "tree": commit})
-        if listed["refused"]:
-            raise Stop(f"the lists' Entry {lists_address} is refused in {clone}: {listed['value']}")
-        finds, texts = lists(listed["value"]["node"]["text"])
         kinds = door.call("kinds", {})
         if kinds["refused"]:
             raise Stop(f"kinds is refused in {clone}: {kinds['value']}")
         recording = {
-            "format": FORMAT, "commit": commit, "lists": lists_address, "kinds": kinds["value"]["registries"],
+            "format": FORMAT, "commit": commit, "lists": held, "kinds": kinds["value"]["registries"],
             "addresses": addresses,
             "brief": [door.call("brief", {"address": address, "tree": commit}) for address in addresses],
             "find": [{"query": query, "answer": door.call("find", {**query, "tree": commit})} for query in finds],
@@ -290,7 +311,7 @@ def record(clone: Path, lists_address: str, out: Path) -> None:
         tessr(clone, "system", "engine", "stop")
     out.write_bytes((json.dumps(recording, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8"))
     print(f"recorded {clone} at {commit}: {len(addresses)} briefs, {len(finds)} find queries, {len(texts)} hint "
-          f"texts, from {lists_address}; {out}")
+          f"texts, from {held['path']} (blob {held['blob']}); {out}")
 
 
 # -- compare --------------------------------------------------------------------------------------------------------
@@ -569,7 +590,6 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     recorder = commands.add_parser("record", help="record a clone's answers")
     recorder.add_argument("clone", type=Path)
-    recorder.add_argument("--lists", required=True, help="the Entry whose text holds the lists fixed before the run")
     recorder.add_argument("--out", type=Path, required=True)
     checker = commands.add_parser("check", help="ask the door over a folder and compare")
     checker.add_argument("folder", type=Path)
@@ -578,7 +598,7 @@ def main() -> None:
     options = parser.parse_args()
     try:
         if options.command == "record":
-            record(options.clone, options.lists, options.out)
+            record(options.clone, options.out)
         else:
             raise SystemExit(checked(options.folder, options.recordings, options.budget_runs))
     except Stop as stopped:

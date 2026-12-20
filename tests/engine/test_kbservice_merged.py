@@ -20,6 +20,7 @@ import datetime
 import hashlib
 import json
 import os
+import re
 import shlex
 import shutil
 import time
@@ -432,7 +433,7 @@ def test_ac578_the_hint_gives_one_ambiguous_item_with_both_candidates_and_stays_
     served = Served(fx, tmp_path / "team", ("app", "team"))
     answer = served.hint("see ADR-1 and JOB-1")
     first, second = answer["items"][:2]
-    assert first == {"address": None, "title": None, "class": "ambiguous", "span": "ADR-1", "why": None,
+    assert first == {"address": None, "entry": None, "title": None, "class": "ambiguous", "span": "ADR-1", "why": None,
                      "superseded_by": [], "cut": False, "anchor": [],
                      "candidates": [f"{SCOPE}::ADR-1", f"{TEAM}::ADR-1"]}, answer
     assert second["address"] == f"{SCOPE}::JOB-1" and second["class"] == "address", answer
@@ -600,6 +601,122 @@ def test_ac574_every_address_field_of_a_find_hit_is_scoped_over_the_merged_folde
     assert _hit(clone, "ADR-1.1")["entry"] == "ADR-1", clone
 
 
+ENTRY_ID = re.compile(r"[A-Z][A-Z0-9]*-[0-9]+")
+
+
+def entry_written(address: str) -> str:
+    """The Entry of the node at `address`, its scope kept, read here by the Address grammar apart from the engine."""
+    scope, separator, bare = address.rpartition("::")
+    return f"{scope}{separator}{ENTRY_ID.match(bare).group(0)}"
+
+
+def named_items(answer: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
+    """Each item an answer of `brief`, `cites` or `citers` holds that names a node by `address` (ADR-12.2), with the
+    field it stands in: the brief's `node`; the items of `cites`, the groups of `cited_by` and their citers, and the
+    items of `across.citers` and `across.bindings`; the tool `citers`' items."""
+    out = [("node", answer["node"])] if isinstance(answer.get("node"), dict) else []
+    out += [("cites", item) for item in answer.get("cites") or []]
+    for group in answer.get("cited_by") or []:
+        out += [("cited_by", group), *(("cited_by.citers", item) for item in group["citers"])]
+    if "declaration" in answer:
+        out += [("citers", item) for item in answer.get("citers") or []]
+    across = answer.get("across") or {}
+    out += [(f"across.{field}", item) for field in ("citers", "bindings") for item in across.get(field) or []]
+    return out
+
+
+def entries_held(answer: dict[str, Any], where: str) -> dict[str, list[Any]]:
+    """Each named item's `entry` beside the Entry its `address` names, by field, where they differ: an item naming a
+    node whose fields `null` names none, `entry` `null`; an `across.bindings` item names its `target`."""
+    wrong: dict[str, list[Any]] = {}
+    for field, item in named_items(answer):
+        named = item["target"] if field == "across.bindings" else item["address"]
+        empty = named is None or (field == "cites" and item["registry"] is None)
+        expected = None if empty else entry_written(named)
+        if "entry" not in item or item["entry"] != expected:
+            wrong.setdefault(field, []).append({"address": item.get("address"), "entry": item.get("entry", "<none>"),
+                                                "expected": expected})
+    return {f"{where} {field}": items for field, items in wrong.items()}
+
+
+def test_ac574_every_item_that_names_a_node_names_its_entry_scoped_over_the_merged_folder(fx, tmp_path):
+    """AC-574: over the merged folder, `brief <scope>::ADR-1.2` holds in its `node` `entry` `<scope>::ADR-1`; each item
+    of `cites` and `cited_by`, of the tools `cites` and `citers`, and of `across.citers` and `across.bindings` in
+    the briefs of `DEC-1` in `lib` and of `<scope>::ADR-1` holds `entry`, the Entry of the node it names, scoped,
+    `null` where its other fields of that node are; a `hint` item for `<scope>::ADR-1.2` holds `entry` `<scope>::ADR-1`. Over
+    `app.kb.zip` served alone and in the clone of `app`, the same items hold `entry` bare."""
+    merged = Served(fx, tmp_path / "merged", ("app", "lib"))
+    inner = merged.brief(f"{SCOPE}::ADR-1.2")
+    assert inner["node"]["entry"] == f"{SCOPE}::ADR-1", inner["node"]
+    answers = {f"brief {argument}": merged.brief(argument) for argument in (f"{SCOPE}::ADR-1.2", f"{SCOPE}::ADR-1",
+                                                                            f"{LIB}::DEC-1", f"{SCOPE}::ADR-2")}
+    answers |= {f"cites {SCOPE}::ADR-1": merged.cites(f"{SCOPE}::ADR-1"),
+                f"citers {SCOPE}::ADR-1": merged.citers(f"{SCOPE}::ADR-1"),
+                f"citers {LIB}::DEC-1": merged.citers(f"{LIB}::DEC-1")}
+    fields = {field for answer in answers.values() for field, _ in named_items(answer)}
+    assert fields >= {"node", "cites", "cited_by", "cited_by.citers", "citers", "across.citers", "across.bindings"}, \
+        f"the fixture names no item of a field the criterion asks of: {sorted(fields)}"
+    wrong = {}
+    for where, answer in answers.items():
+        wrong |= entries_held(answer, where)
+    assert not wrong, f"items whose entry is not the Entry their address names: {json.dumps(wrong, indent=1)}"
+    outside = merged.brief(f"{SCOPE}::ADR-1", listed="outside_policy")
+    assert all(item["entry"] == entry_written(item["address"]) for item in outside["outside_policy"]
+               if item["address"] is not None), outside["outside_policy"]
+    item = next(item for item in merged.hint(f"see {SCOPE}::ADR-1.2")["items"] if item["class"] == "address")
+    assert (item["address"], item["entry"]) == (f"{SCOPE}::ADR-1.2", f"{SCOPE}::ADR-1"), item
+    alone = Served(fx, tmp_path / "alone", ("app",))
+    clone_answers = _clone(fx, [("brief", {"address": "ADR-1.2"}), ("brief", {"address": "ADR-1"}),
+                                ("cites", {"address": "ADR-1"}), ("citers", {"address": "ADR-1"}),
+                                ("hint", {"text": "see ADR-1.2"})])
+    for where, (served_alone, clone) in {
+            "brief ADR-1.2": (alone.brief("ADR-1.2"), clone_answers[0]), "brief ADR-1": (alone.brief("ADR-1"),
+                                                                                         clone_answers[1]),
+            "cites ADR-1": (alone.cites("ADR-1"), clone_answers[2]),
+            "citers ADR-1": (alone.citers("ADR-1"), clone_answers[3])}.items():
+        wrong |= entries_held(served_alone, f"alone {where}") | entries_held(clone, f"clone {where}")
+    assert not wrong, f"bare items whose entry is not their Entry: {json.dumps(wrong, indent=1)}"
+    assert alone.brief("ADR-1.2")["node"]["entry"] == clone_answers[0]["node"]["entry"] == "ADR-1"
+    for hinted in (alone.hint("see ADR-1.2"), clone_answers[4]):
+        item = next(item for item in hinted["items"] if item["class"] == "address")
+        assert (item["address"], item["entry"]) == ("ADR-1.2", "ADR-1"), item
+
+
+def highest_listed(listed: dict[str, Any]) -> str | None:
+    numbers = {int(entry["address"].rpartition("-")[2]): entry["address"] for entry in listed["entries"]}
+    return numbers[max(numbers)] if numbers else None
+
+
+def test_ac574_kinds_and_the_find_plan_give_each_registry_the_highest_address_list_gives(fx, tmp_path):
+    """AC-574: `kinds` and a plan of `find` give each Registry `highest`, the highest-numbered Address that `list` of
+    that Registry gives, scoped over the merged folder, and `null` for a Registry `list` gives nothing of; over
+    `app.kb.zip` served alone and in the clone of `app`, the same Address bare."""
+    merged = Served(fx, tmp_path / "merged", ("app", "lib"))
+    rows = merged.kinds()["registries"]
+    expected = {f"{row['scope']}::{row['registry']}": highest_listed(merged.list(f"{row['scope']}::{row['registry']}"))
+                for row in rows}
+    assert {None} != set(expected.values()) and None in expected.values(), \
+        f"the fixture lists no Registry empty or none with an Entry: {expected}"
+    assert {f"{row['scope']}::{row['registry']}": row["highest"] for row in rows} == expected, rows
+    plan = merged.find({"plan": True})["registries"]
+    assert {row["registry"]: row["highest"] for row in plan} == expected, plan
+    one = merged.find({"plan": True, "registry": f"{SCOPE}::adr"})
+    assert one["kind"]["highest"] == expected[f"{SCOPE}::adr"], one["kind"]
+    alone = Served(fx, tmp_path / "alone", ("app",))
+    bare = {row["registry"]: highest_listed(alone.list(row["registry"])) for row in alone.kinds()["registries"]}
+    assert bare == {key.partition("::")[2]: value.partition("::")[2] if value else None
+                    for key, value in expected.items() if key.startswith(f"{SCOPE}::")}, (bare, expected)
+    assert {row["registry"]: row["highest"] for row in alone.kinds()["registries"]} == bare
+    assert {row["registry"]: row["highest"] for row in alone.find({"plan": True})["registries"]} == bare
+    kinds, plan_in_clone, *listed = _clone(fx, [("kinds", {}), ("find", {"plan": True}),
+                                                *(("list", {"registry": key}) for key in sorted(bare))])
+    in_clone = dict(zip(sorted(bare), map(highest_listed, listed)))
+    assert {row["registry"]: row["highest"] for row in kinds["registries"] if row["registry"] in bare} == in_clone, \
+        kinds["registries"]
+    assert {row["registry"]: row["highest"] for row in plan_in_clone["registries"]
+            if row["registry"] in bare} == in_clone, plan_in_clone["registries"]
+
+
 def test_ac574_libs_brief_lists_the_view_fixtures_citations_in_across_and_its_own_citers_alone(fx, tmp_path):
     merged = Served(fx, tmp_path / "merged", ("app", "lib"))
     brief = merged.brief(f"{LIB}::DEC-1")
@@ -692,8 +809,9 @@ def test_ac567_ac574_an_engine_started_under_two_clocks_a_year_apart_answers_the
 ABOVE, UNDECLARED = "-".join(("ADR", "9")), "-".join(("XYZ", "1"))
 """An Address above the view fixture's counter of `adr`, and one of a prefix it does not declare: each hint span
 unresolved, built so this file cites neither."""
-NODE_FIELDS = ("path", "line", "title", "state", "registry")
-"""The cited node's fields of a foreign Citation's item of `cites`, which the file does not hold (AC-333)."""
+NODE_FIELDS = ("path", "line", "title", "state", "registry", "entry")
+"""The cited node's fields of a foreign Citation's item of `cites`, which the file does not hold (AC-333), its Entry's
+Address among them (ADR-12.2)."""
 
 
 def _clone(fx: MergeFixture, calls: list[tuple[str, dict[str, Any]]]) -> list[dict[str, Any]]:

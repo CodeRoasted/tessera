@@ -83,6 +83,18 @@ def test_ac380_the_note_names_each_unresolved_span_with_what_it_is(world):
         f"removed by {removing[:12]}", "never granted in dn, counter 41", "no registry here has the prefix CR"], items
 
 
+def test_adr30_2_6_every_unresolved_item_of_a_clone_carries_highest_and_every_item_its_entry(world):
+    """ADR-30.2.6 and ADR-12.2, in a clone as over an import: each `unresolved` item names no Entry and carries
+    `highest`, the last Address `list` gives of the Registry of its prefix, `null` for a prefix no Registry has; any
+    other item names the Entry of its node."""
+    repo, _ = fixture(world)
+    items = hinted(world, repo, PROMPT)["items"]
+    assert [(item["address"], item["class"], item["entry"], item.get("highest", "absent")) for item in items] == [
+        ("DN-2", "address", "DN-2", "absent"), ("DN-3", "near", "DN-3", "absent"),
+        ("DN-1", "unresolved", None, "DN-41"), ("DN-50", "unresolved", None, "DN-41"),
+        ("CR-5", "unresolved", None, None)], items
+
+
 def test_ac380_the_hook_holds_the_line_and_the_notice_names_the_declared_spans(world):
     repo, removing = fixture(world)
     answer = hook_answer(world, repo, PROMPT)

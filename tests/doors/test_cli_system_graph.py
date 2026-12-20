@@ -497,7 +497,7 @@ def test_ac323_a_node_lists_its_citers_outside_every_entrys_document(world, fixt
     assert all(citation["root"] in nodes for citation in answer["citations"]), "a citation whose root is no node"
     for address in ("ADR-1", "ADR-1.2", LEDGER_NAME):
         brief = answered(world, clone, "brief", address, "--tree", commit)
-        outside = [{key: value for key, value in citer.items() if key not in ("address", "title", "registry")}
+        outside = [{key: value for key, value in citer.items() if key not in ("address", "entry", "title", "registry")}
                    for group in brief["cited_by"] if group["address"] == address
                    for citer in group["citers"] if citer["address"] is None]
         assert [{key: value for key, value in item.items() if key != "ranges"}

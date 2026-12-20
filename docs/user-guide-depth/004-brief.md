@@ -375,11 +375,11 @@ bound on a table row's `node.text` and `node.table_header` (UGD-6).
 ```
 {"coordinate", "configuration", "ledger_digest", "fetched", "engine_version",
  "resolved": {"argument", "by", "address", "row", "name"?, "name_state"?},
- "node": {"address", "title", "registry", "registry_title", "path", "lines", "state", "table_header", "text",
-          "text_from"?, "removed_by"?, "superseded_by"?},
- "cites": [{"address", "title", "registry", "path", "line", "state", "code"}],
- "cited_by": [{"address", "citers": [{"path", "line", "address", "title", "registry", "kind", "span"?,
-                                      "outside_policy", "history"}]}],
+ "node": {"address", "entry", "title", "registry", "registry_title", "path", "lines", "state", "table_header",
+          "text", "text_from"?, "removed_by"?, "superseded_by"?},
+ "cites": [{"address", "entry", "title", "registry", "path", "line", "state", "code"}],
+ "cited_by": [{"address", "entry", "citers": [{"path", "line", "address", "entry", "title", "registry", "kind",
+                                               "span"?, "outside_policy", "history"}]}],
  "coverage": {"beyond": {"addresses", "citers"}, "case_variants", "equal_titles",
               "excluded": {"files", "mentioning"}}}
 ```
@@ -392,6 +392,7 @@ bound on a table row's `node.text` and `node.table_header` (UGD-6).
 | `fetched` | `"run"` when this run fetched the ledgers, else `null` |
 | `engine_version` | the engine's version (UGD-21) |
 | `resolved.by` | `address`, or `name` (with `name`, the name matched) |
+| `entry` | in `node`, in each item of `cites` and in each group of `cited_by` and each of its citers: the Address of the Entry of the node the item names by `address`, equal to `address` when that node is an Entry, `null` where the item names no node, as a dangling Citation's item or a citer outside every Entry. A reader cites it as it cites an Address the brief returned, never one it derived by cutting a section's labels |
 | `resolved.name_state` | for a name the tree does not read active, `{"state", "successor", "restored_from"}`: the state the names record holds, its successor, `null` when none is recorded, and for a name whose restore is not in effect in the tree, the state the tree reads it in, else `null` (UG-9.6); absent for an active name |
 | `node.lines` | `[first, last]`, 1-based; `null` for a retired node |
 | `node.text` | the bytes of the node's range; for a table row, its line. For a retired or removed node, the bytes of its range where it last stood: in the Judged tree, else in the newest state of that tree's history that holds its Locator (the index, then the first-parent commits; for a removed node, the first parent of the removing commit); `null` past a shallow boundary; `""` when no state of that history holds the node's own range. Its cites are listed only for a text read from the tree; its citers always |
@@ -594,5 +595,6 @@ left out until the answer fits its bytes.
   `{"field": "hits", "total", "offset", "returned", "next_offset"}`, and passages left out by the cap of 3 an Entry add
   `{"field": "hits", "cap": "entry", "left_out", "next"}`.
 - Under `--plan`, the answer holds no `hits`, and adds `"kind"`, the Registry's row as `tessr find --plan` prints it,
-  and `"declared"`. Without a Registry, it is `{"registries": [...]}`, one such row per Registry; with
+  with `"highest"`, the Address of the highest-numbered Entry `tessr list` gives of that Registry, `null` where it
+  gives none, and `"declared"`. Without a Registry, it is `{"registries": [...]}`, one such row per Registry; with
   `--every-registry` and words, it adds `registry` `null`, `stages` and `total`.

@@ -37,6 +37,7 @@ from typing import Any, Callable
 from ..citations import brief as briefing, find as finder, hints, navigation
 from ..citations.citations import foreign_line
 from ..config.config import McpPolicy
+from ..documents import address as grammar
 from ..foundation import notes
 from ..foundation.errors import TesseraError, fail, operand, sent
 from ..foundation.runtime import Runtime, read_bytes, write_atomic
@@ -121,6 +122,9 @@ class Served:
             graph = Imported(held)
             self.parts.append(Serving(file, publisher, scope, exported_as, graph, Found(graph)))
         self.by_scope = {serving.scope: serving for serving in self.parts}
+        if len(self.parts) > 1:
+            for serving in self.parts:
+                serving.graph.scope_written = serving.scope
         self.refused = refused
         self.merge = merge
         self.bindings = bindings
@@ -560,7 +564,8 @@ class KnowledgeService:
         foreign citations bound to it, `verified` or `verified-identical`, the latter with both commits, each with the
         citing Entry's `title`; `bindings`, each of its own foreign citations' verdict at the merge, with both commits
         and its target's `title`, None with no target; `also`, the other parts that declare the argument the home part
-        answered. Each `title` is the one a brief of its node gives."""
+        answered. Each `title` is the one a brief of its node gives, and each item names the Entry of the node it
+        names, `entry` (ADR-12.2): a binding's, its target's, None with no target."""
         served = self.served()
         out: dict[str, Any] = {}
         if citers:
@@ -578,6 +583,7 @@ class KnowledgeService:
                 continue
             for line in lines:
                 item = {"scope": line["part"], "address": f"{line['part']}::{line['root']}",
+                        "entry": f"{line['part']}::{grammar.entry_of(line['root'])}",
                         "title": served.by_scope[line["part"]].graph.brief_title(line["root"]),
                         "cites": serving.scoped(to), "verdict": line["verdict"]}
                 if line["verdict"] == merging.IDENTICAL:
@@ -598,9 +604,10 @@ class KnowledgeService:
             if line["root"] != root or not first <= line["within"][0] < last:
                 continue
             span = written[tuple(line["within"])]
+            target = f"{line['target']}::{line['to']}" if line["target"] is not None else None
             out.append({"address": span if "::" in span else f"{line['scope']}::{span}", "scope": line["scope"],
-                        "verdict": line["verdict"], "reason": line["reason"],
-                        "target": f"{line['target']}::{line['to']}" if line["target"] is not None else None,
+                        "entry": grammar.entry_of(target) if target is not None else None,
+                        "verdict": line["verdict"], "reason": line["reason"], "target": target,
                         "title": (served.by_scope[line["target"]].graph.brief_title(line["to"])
                                   if line["target"] is not None else None),
                         "cited_commit": line["cited_commit"], "target_commit": line["target_commit"]})
@@ -682,7 +689,10 @@ class KnowledgeService:
 
     @staticmethod
     def _kind_rows(serving: Serving) -> list[dict[str, Any]]:
-        return [{key: value for key, value in row.items() if key != "ledger"}
+        """Each Registry the part's manifest lists, as `kinds` gives it: less its Ledger, with `highest`, the last
+        Address `list` gives of it, `null` where it gives none (ADR-12.2)."""
+        return [{**{key: value for key, value in row.items() if key != "ledger"},
+                 "highest": serving.graph.highest.get(row["registry"])}
                 for row in serving.graph.part.manifest["registries"]]
 
     def kinds(self) -> dict[str, Any]:
@@ -695,7 +705,8 @@ class KnowledgeService:
                     **self._stamp(serving)}
         parts = [{**self._part(serving), "exported_as": serving.exported_as,
                   "configuration": serving.graph.stamp["configuration"]} for serving in served.parts]
-        rows = [{**row, "scope": serving.scope} for serving in served.parts for row in self._kind_rows(serving)]
+        rows = [{**row, "scope": serving.scope, "highest": serving.scoped(row["highest"]) if row["highest"] else None}
+                for serving in served.parts for row in self._kind_rows(serving)]
         return {"parts": parts, "registries": rows, **self._merged_at(served)}
 
     def _entries(self, serving: Serving, key: str, offset: int) -> dict[str, Any]:
@@ -816,16 +827,17 @@ class KnowledgeService:
         for span, held in spans.items():
             if home is None or home not in held:
                 found.append((judged.find(span), "", {
-                    "address": None, "title": None, "class": notes.AMBIGUOUS, "span": span, "why": None,
+                    "address": None, "entry": None, "title": None, "class": notes.AMBIGUOUS, "span": span, "why": None,
                     "superseded_by": [], "cut": False, "anchor": [],
                     "candidates": [serving.scoped(span) for serving in held]}))
         scopes = ", ".join(serving.scope for serving in served.parts)
         for start, end, scope, address in foreign_line(judged, []):
             if scope not in served.by_scope:
                 span = judged[start:end]
-                found.append((start, scope, {"address": span, "title": None, "class": notes.UNRESOLVED, "span": span,
-                                             "why": f"no part of this knowledge base has the scope {scope}: its parts "
-                                             f"are {scopes}", "superseded_by": [], "cut": False, "anchor": []}))
+                found.append((start, scope, {"address": span, "entry": None, "title": None, "class": notes.UNRESOLVED,
+                                             "span": span, "why": f"no part of this knowledge base has the scope "
+                                             f"{scope}: its parts are {scopes}", "superseded_by": [], "cut": False,
+                                             "anchor": [], "highest": None}))
         items: dict[Any, dict[str, Any]] = {}
         for _, _, item in sorted(found, key=lambda held: (held[0], _by_bytes(held[1]))):
             items.setdefault(item["address"] if item["address"] is not None else ("span", item["span"]), item)
@@ -850,6 +862,7 @@ class KnowledgeService:
                                          for row in serving.graph.part.manifest["registries"]],
                                   first.graph.slugs, first.source)
             rows = [{**row, "registry": serving.scoped(row["registry"]), "scope": serving.scope,
+                     "highest": serving.scoped(row["highest"]) if row["highest"] else None,
                      "entries": serving.source.count(row["registry"])}
                     for serving in served.parts for row in self._kind_rows(serving)]
             if not query.every:

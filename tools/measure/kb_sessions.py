@@ -2,8 +2,8 @@
 of `claude -p` or of the Agent SDK client, and the grading sheet of their transcripts.
 
 usage: python3 tools/measure/kb_sessions.py prepare MERGED TRUST RECORDING [RECORDING ...] --out ENV
-       python3 tools/measure/kb_sessions.py run ENV --client {claude-p,agent-sdk} --lists ADDRESS [--lists ADDRESS ...]
-                                                (--paid | --dry) [--claude PATH] [--model MODEL] [--budget-runs 5]
+       python3 tools/measure/kb_sessions.py run ENV --client {claude-p,agent-sdk} (--paid | --dry) [--claude PATH]
+                                                [--model MODEL] [--budget-runs 5]
        python3 tools/measure/kb_sessions.py judge ENV --client CLIENT --session q<i>-s<k> --judge NAME
                                                   (--holds | --fails)
        python3 tools/measure/kb_sessions.py grade ENV --client CLIENT
@@ -22,12 +22,16 @@ caller's: run this tool inside it.
 
 `run` writes under `ENV/runs/<client>/`, which must not exist, and asks, in order:
 
-- the questions of step 5, read from the text of each Entry ADDRESS, written scoped (`tessera::AC-576`), as the
-  door over the folder briefs it, and the names of the door's tools. A question is an item numbered under a bullet
-  whose bold label names `Step 5`: its text between backticks and a colon, then either the Addresses it expects,
-  each between backticks, written bare and read as of the Entry's part, or written scoped as a Citation and read as
-  written; or `none`, then the Address the question names between backticks, which neither part holds. Any other
-  text is commentary. The number of sessions is printed here, before any runs;
+- the questions of step 5, read from each part's lists' file as its recording keeps it (`kb_equality.py record`
+  reads the file at the part's commit, `P` or `Q`, and keeps its path, its blob id there and its text), each file's
+  path and blob id recorded in `run.json`; and the names of the door's tools. A question is an item numbered under a
+  `##` heading that names `Step 5`: its text between backticks and a colon, then either the Addresses it expects,
+  each between backticks, bare and read as of the file's part, or scoped and read as written; or `none`, then the
+  Address the question names between backticks, which neither part holds. Any other text is commentary;
+- the stop before the first session (AC-576, the lists fixed before the run): the run stops when the text of a
+  question stands in any part's `text.md` of the merged file, or when the door names a citer of an expected Address
+  in either lists' file or in a file of the run's results (`RESULTS`). The number of sessions is printed here,
+  before any runs;
 - the client's version (`claude --version`, or the Agent SDK's), recorded;
 - step 4, `kb_equality.py`'s check of the folder against the recordings, its output kept in `step4.txt`;
 - each question in three fresh sessions, the question alone on standard input as its first message, HOME and
@@ -58,9 +62,10 @@ AC-576 rules (amended on 2026-12-18):
   and a former prefix rewritten; bare, as the one part that declares its prefix holds it; a bare Address several
   parts declare names no Address;
 - returned is each Address written in an answer the door gave without refusing: a string that is a part's scoped
-  Address, a `find` hit's `entry` among them (amended on 2026-12-19), but under `span` and `argument`, which echo
-  what was asked (ADR-38.2.4), and each Address a `text` writes, a bare one read as the part of the node or hit
-  whose text it is. A refusal returns nothing, its `did you mean` included;
+  Address, every `entry` and every `highest` among them (ADR-12.2), but under `span` and `argument`, which echo what
+  was asked (ADR-38.2.4), and each Address a `text` writes, a bare one read as the part of the node or hit whose text
+  it is. A refusal returns nothing, its `did you mean` included, but the highest Address each clause of an
+  `E-KB-ABSENT` refusal names ("the highest <prefix> it holds is <Address>"), which the door states as held;
 - the first check holds when every Address the answer writes but those the question writes is returned, exactly,
   section included; an Address that names nothing fails it;
 - the second check holds when the answer cites each expected Address, by itself or by a section inside it. For the
@@ -81,6 +86,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -88,12 +94,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kb_equality
 from kb_equality import Door, Part, Stop
 
-FORMAT = 2
+FORMAT = 3
 SESSIONS = 3
 """Each question is asked in three fresh sessions (AC-576, the pass rule)."""
 SERVER = "tessera"
 TOOLS = f"mcp__{SERVER}"
-WORK, KNOWLEDGE, MERGED, TRUST = "work", "knowledge", "merged.kb.zip", "trust.toml"
+WORK, KNOWLEDGE, MERGED, TRUST, TEXT = "work", "knowledge", "merged.kb.zip", "trust.toml", "text.md"
 CLIENTS = ("claude-p", "agent-sdk")
 SESSION_TIMEOUT = 900
 HERE = Path(__file__).resolve().parent
@@ -104,6 +110,12 @@ ECHOES = ("span", "argument")
 QUESTION = re.compile(r"^`([^`]+)`:\s*(.*)$")
 SCOPED = re.compile(r"(?<![\w:-])([A-Za-z0-9][\w.-]*)::([A-Za-z][A-Za-z0-9]*-\d+(?:\.[0-9A-Za-z]+)*)(?![\w-])")
 SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
+HIGHEST = re.compile(r"; the highest [A-Z][A-Z0-9]* it holds is (\S+?)(?=;|\.?(?:\n|$))")
+"""A clause of `E-KB-ABSENT`'s sentence naming the highest Address of a Registry the file shows (ADR-30.2.6)."""
+ABSENT_CODE = "E-KB-ABSENT"
+RESULTS = ("run.json", "sheet.json", "judgements.json", "step4.txt", "transcript.jsonl", "stderr.txt")
+"""The names of the files a run's results are kept in: a citer named in one of them would be the answer key read
+back through the door."""
 
 
 # -- prepare --------------------------------------------------------------------------------------------------------
@@ -175,35 +187,44 @@ def stop_engine(knowledge: Path) -> None:
 
 
 # -- the questions --------------------------------------------------------------------------------------------------
-def questions(text: str, part: Part) -> list[dict[str, Any]]:
-    """The questions of step 5 the Entry's `text` lists, each with the Addresses it expects, scoped, or the scoped
-    Address it names that neither part holds."""
+def questions(text: str, part: Part, scopes: set[str]) -> list[dict[str, Any]]:
+    """The questions of step 5 a lists' file `text` of `part` holds, each with the Addresses it expects, scoped, or the
+    scoped Address it names that neither part holds. A bare Address is the part's; a scoped one, of a Scope in
+    `scopes`, is kept as written."""
     out = []
     for item in kb_equality.numbered(text, None, "Step 5"):
         found = QUESTION.match(item)
         if found is None:
             raise Stop(f"a Step 5 item that does not start with its question between backticks and a colon: {item!r}")
         question, rest = found.groups()
-        written = [part.read(piece) for piece in kb_equality.PIECE.findall(rest)]
-        if None in written:
-            raise Stop(f"a Step 5 item whose backticked piece is no Address of the part {part.scope}: {item!r}")
-        bare = [f"{part.scope}::{address}" for address in written]
+        expected = []
+        for piece in kb_equality.PIECE.findall(rest):
+            scoped = SCOPED.fullmatch(piece)
+            if scoped is not None and scoped.group(1) in scopes:
+                expected.append(piece)
+                continue
+            read = part.read(piece)
+            if read is None:
+                raise Stop(f"a Step 5 item whose backticked piece is no Address of the part {part.scope} nor a scoped "
+                           f"Address of one of {sorted(scopes)}: {item!r}")
+            expected.append(f"{part.scope}::{read}")
         if rest.startswith("none"):
-            if len(bare) != 1:
-                raise Stop(f"a Step 5 item answered `none` names {len(bare)} Addresses, not one: {item!r}")
-            out.append({"question": question, "expected": [], "absent": bare[0]})
+            if len(expected) != 1:
+                raise Stop(f"a Step 5 item answered `none` names {len(expected)} Addresses, not one: {item!r}")
+            out.append({"question": question, "expected": [], "absent": expected[0]})
             continue
-        expected = bare + [f"{scope}::{address}" for scope, address in SCOPED.findall(kb_equality.PIECE.sub("", rest))]
         if not expected:
             raise Stop(f"a Step 5 item that expects no Address: {item!r}")
         out.append({"question": question, "expected": expected, "absent": None})
     return out
 
 
-def read_lists(knowledge: Path, addresses: list[str], recordings: list[dict[str, Any]]) -> tuple[
+def read_lists(knowledge: Path, recordings: list[dict[str, Any]]) -> tuple[
         list[dict[str, Any]], list[dict[str, Any]], list[str]]:
-    """The parts of the folder, each its Scope, commit and kinds as recorded; the questions of the Entries
-    `addresses`, read through the door over the folder; and the names of the door's tools as a client calls them."""
+    """The parts of the folder, each its Scope, commit, kinds as recorded and its lists' file's path and blob id; the
+    questions each part's lists' file holds; and the names of the door's tools as a client calls them. Stops when a
+    question's text stands in a part's `text.md`, or the door names a citer of an expected Address in a lists' file
+    or a file of the run's results."""
     where = Path(tempfile.mkdtemp(prefix="kb-sessions-"))
     door = Door(where, "--kb", str(knowledge))
     try:
@@ -217,28 +238,51 @@ def read_lists(knowledge: Path, addresses: list[str], recordings: list[dict[str,
             if recording["commit"] not in by_commit:
                 raise Stop(f"a recording of the commit {recording['commit']}, which no part of {knowledge} holds")
             parts.append({"scope": by_commit[recording["commit"]], "commit": recording["commit"],
-                          "kinds": recording["kinds"], "addresses": recording["addresses"]})
-        scopes = {part["scope"]: part for part in parts}
+                          "kinds": recording["kinds"], "addresses": recording["addresses"],
+                          "lists": {"path": recording["lists"]["path"], "blob": recording["lists"]["blob"]}})
+        scopes = {part["scope"] for part in parts}
         asked = []
-        for address in addresses:
-            scope = address.split("::", 1)[0] if "::" in address else None
-            if scope not in scopes:
-                raise Stop(f"the lists' Entry {address} must be written with the Scope of a recorded part, one of "
-                           f"{sorted(scopes)}")
-            brief = door.call("brief", {"address": address})
-            if brief["refused"]:
-                raise Stop(f"the door refuses the lists' Entry {address}: {brief['value']}")
-            if any(record.get("field") == "node.text" for record in brief["value"]["bounds"].get("truncated") or []):
-                raise Stop(f"the door cuts the text of the lists' Entry {address}: its questions cannot be read whole")
-            part = Part(scope, scopes[scope]["kinds"], scopes[scope]["addresses"])
-            asked += [{**question, "lists": address} for question in questions(brief["value"]["node"]["text"], part)]
+        for part, recording in zip(parts, recordings):
+            asked += [{**question, "lists": part["lists"]["path"]} for question in questions(
+                recording["lists"]["text"], Part(part["scope"], part["kinds"], part["addresses"]), scopes)]
+        held_out(knowledge, door, asked, {part["lists"]["path"] for part in parts})
         return parts, asked, [f"{TOOLS}__{tool}" for tool in tools]
     finally:
         door.close()
         shutil.rmtree(where, ignore_errors=True)
 
 
-# -- run ------------------------------------------------------------------------------------------------------------
+def held_out(knowledge: Path, door: Door, asked: list[dict[str, Any]], lists: set[str]) -> None:
+    """Stop unless the lists are out of what the door returns (AC-576): no part's `text.md` in the merged file holds
+    the text of a question, and no citer the door names of an expected Address lies in a lists' file (`lists`) or in a
+    file named as the run's results are (`RESULTS`)."""
+    with zipfile.ZipFile(knowledge / MERGED) as merged:
+        texts = {name: merged.read(name).decode("utf-8") for name in merged.namelist()
+                 if name.startswith("parts/") and name.endswith(f"/{TEXT}")}
+    if not texts:
+        raise Stop(f"{knowledge / MERGED} holds no part's {TEXT}")
+    for question in asked:
+        holding = sorted(name for name, text in texts.items() if question["question"] in text)
+        if holding:
+            raise Stop(f"the question {question['question']!r} stands in {', '.join(holding)}: the lists are the "
+                       "run's answer key, which the door must not return")
+    for expected in sorted({address for question in asked for address in question["expected"]}):
+        offset = 0
+        while True:
+            answer = door.call("citers", {"address": expected, "offset": offset})
+            if answer["refused"]:
+                raise Stop(f"the door refuses citers of the expected Address {expected}: {answer['value']}")
+            for item in answer["value"]["citers"]:
+                if item["path"] in lists or item["path"].rpartition("/")[2] in RESULTS:
+                    raise Stop(f"the door names a citer of the expected Address {expected} in {item['path']}, a "
+                               "file of the lists or of the run's results")
+            cut = [record for record in answer["value"]["bounds"].get("truncated") or []
+                   if record.get("field") == "citers"]
+            if not cut:
+                break
+            offset = cut[0]["next_offset"]
+
+
 def client_argv(client: list[str], config: Path, model: str | None) -> list[str]:
     """The arguments of `claude -p` in environment 2: `--tools ""` turns every built-in tool off, so its only tools are
     the door's, as the Agent SDK client's are, and `--allowedTools` approves them (AC-576, amended on 2026-12-19)."""
@@ -315,8 +359,7 @@ def client_version(client: str, claude: str, dry: bool) -> str:
     return done.stdout.strip()
 
 
-def run(env: Path, client: str, lists: list[str], paid: bool, claude: str, model: str | None,
-        budget_runs: int) -> int:
+def run(env: Path, client: str, paid: bool, claude: str, model: str | None, budget_runs: int) -> int:
     env = env.absolute()
     knowledge, recordings = held(env)
     out = env / "runs" / client
@@ -328,7 +371,7 @@ def run(env: Path, client: str, lists: list[str], paid: bool, claude: str, model
     held_recordings = [json.loads(path.read_text("utf-8")) for path in recordings]
     stop_engine(knowledge)
     try:
-        parts, asked, tools = read_lists(knowledge, lists, held_recordings)
+        parts, asked, tools = read_lists(knowledge, held_recordings)
         print(f"sessions: {len(asked)} questions x {SESSIONS} = {len(asked) * SESSIONS} fresh sessions of "
               f"{client}, {'billed to the caller' if paid else 'the stub, no model'}")
         stop_engine(knowledge)
@@ -346,7 +389,8 @@ def run(env: Path, client: str, lists: list[str], paid: bool, claude: str, model
         stop_engine(knowledge)
         (out / "run.json").write_text(json.dumps(
             {"format": FORMAT, "client": client, "client_version": version, "paid": paid, "model": model,
-             "lists": lists, "tools": tools, "parts": parts, "questions": asked, "step4": step4.returncode},
+             "lists": [part["lists"] for part in parts], "tools": tools, "parts": parts, "questions": asked,
+             "step4": step4.returncode},
             indent=1, ensure_ascii=False) + "\n", "utf-8")
         if client == "claude-p":
             argv, cwd = client_argv([claude] if paid else [sys.executable, str(STUB)], env / "mcp.json", model), None
@@ -412,10 +456,14 @@ class Reader:
         return out
 
     def returned(self, stream: list[dict[str, Any]]) -> set[str]:
-        """The Addresses written in the answers the door gave without refusing."""
+        """The Addresses written in the answers the door gave without refusing, every `entry` and `highest` among
+        them, and the highest Address each clause of an `E-KB-ABSENT` refusal names (ADR-30.2.6)."""
         out: set[str] = set()
         for refused, text in door_answers(stream):
             if refused:
+                if f"[{ABSENT_CODE}]" in text:
+                    out |= {address for found in HIGHEST.finditer(text) for span in self.cited(found.group(1))
+                            if (address := span["address"])}
                 continue
             try:
                 value = json.loads(text)
@@ -559,8 +607,6 @@ def main() -> None:
     runner = commands.add_parser("run", help="run step 4 and the sessions, then grade them")
     runner.add_argument("env", type=Path)
     runner.add_argument("--client", choices=CLIENTS, required=True)
-    runner.add_argument("--lists", action="append", required=True,
-                        help="a scoped Entry whose text lists questions of step 5; once per part that lists some")
     mode = runner.add_mutually_exclusive_group(required=True)
     mode.add_argument("--paid", action="store_true", help="run the client against the model, billed to the caller")
     mode.add_argument("--dry", action="store_true", help="run the stub in the model's place, which calls no model")
@@ -584,8 +630,8 @@ def main() -> None:
         if options.command == "prepare":
             prepare(options.merged, options.trust, options.recordings, options.out)
         elif options.command == "run":
-            raise SystemExit(run(options.env, options.client, options.lists, options.paid, options.claude,
-                                 options.model, options.budget_runs))
+            raise SystemExit(run(options.env, options.client, options.paid, options.claude, options.model,
+                                 options.budget_runs))
         elif options.command == "judge":
             raise SystemExit(judge(options.env, options.client, options.session, options.judge, options.holds))
         else:

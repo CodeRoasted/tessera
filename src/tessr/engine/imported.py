@@ -41,6 +41,8 @@ TABLE = "table"
 UTF32 = "utf-32"
 NAME_NUMBER = "E-CITE-NAME-NUMBER"
 _PADDED = re.compile(r"([A-Z][A-Z0-9]{0,7})-0+([1-9][0-9]*)((?:\..*)?)\Z", re.DOTALL)
+_SHAPED = re.compile(r"([A-Z][A-Z0-9]{0,7})-[0-9]")
+"""The start of an Address, padded or not: its prefix is the first group."""
 ABSENT = "E-KB-ABSENT"
 NOT_HERE = "is not in this knowledge base: its repository never allocated it, or this file's view does not show it"
 """ADR-30.2.6's sentence for what a file does not hold, after the argument."""
@@ -62,13 +64,20 @@ def stored_resolve(node: dict[str, Any]) -> dict[str, Any]:
             "path": None}
 
 
-def absent(argument: str) -> TesseraError:
-    """`E-KB-ABSENT` for `argument`: the same bytes for every argument but the argument itself (AC-332). `found`
-    writes it as the clone's refusal of the same argument does, by its shape alone, which tells nothing of what the
-    file holds: an Address bare, as `E-RESOLVE-UNKNOWN` writes it; any other text between double quotes, as
-    `E-BRIEF-TERM` writes a name. The `next:` sends to `find` by words and names neither `hint`, which has just named
-    the argument absent, nor `list`, whose numbers a guess is made from (ADR-30, amended on 2026-12-19)."""
-    return fail(ABSENT, argument, f"{argument} {NOT_HERE}", "an address or a name this knowledge base holds",
+def highest_clause(prefix: str, highest: str) -> str:
+    """The clause `E-KB-ABSENT`'s sentence ends with for an argument of `prefix` (ADR-30.2.6): the highest Address the
+    source holds of the Registry of that prefix, as `kinds` gives it."""
+    return f"; the highest {prefix} it holds is {highest}"
+
+
+def absent(argument: str, clause: str = "") -> TesseraError:
+    """`E-KB-ABSENT` for `argument`: the same bytes for every argument of one prefix but the argument itself (AC-332),
+    `clause` the one `highest_clause` writes when its prefix is that of a Registry the file shows an Entry of, empty
+    otherwise. `found` writes it as the clone's refusal of the same argument does, by its shape alone, which tells
+    nothing of what the file holds: an Address bare, as `E-RESOLVE-UNKNOWN` writes it; any other text between double
+    quotes, as `E-BRIEF-TERM` writes a name. The `next:` sends to `find` by words and names neither `hint`, which has
+    just named the argument absent, nor `list`, whose numbers a guess is made from (ADR-30.2.6)."""
+    return fail(ABSENT, argument, f"{argument} {NOT_HERE}{clause}", "an address or a name this knowledge base holds",
                 argument if grammar.parse(argument) is not None else sent(argument),
                 "search for its topic with find, by words; a number near it names another document, so offer none "
                 "in its place")
@@ -145,11 +154,20 @@ class Imported:
         self.nodes: dict[str, dict[str, Any]] = {}
         self.roots: dict[str, str] = {}
         self.under: dict[str, list[str]] = {}
+        self.highest: dict[str, str] = {}
+        """Each Registry's highest-numbered Entry the file shows, by its key: the last Address `list` gives of it."""
+        self.scope_written: str | None = None
+        """The Scope the merge serves this part under, which an Address a refusal's sentence writes carries; None for
+        a file served alone, whose Addresses are bare."""
         for node in held.nodes:
             address = node["address"]
             self.nodes[address] = node
             self.roots[address] = address if node["parent"] is None else self.roots[node["parent"]]
             self.under.setdefault(self.roots[address], []).append(address)
+            if node["parent"] is None:
+                shown = self.highest.get(node["registry"])
+                if shown is None or grammar.parse(shown).number < grammar.parse(address).number:
+                    self.highest[node["registry"]] = address
         self.names: dict[str, str] = {}
         self.ended: dict[str, dict[str, Any]] = {}
         for node in held.nodes:
@@ -215,11 +233,28 @@ class Imported:
         return bool(row.get("global")) or (row["storage"] == "file"
                                            and ((row.get("declared") or {}).get("rows") or {}).get("on") == TABLE)
 
+    def highest_of(self, prefix: str) -> str | None:
+        """The highest Address the file shows of the Registry of `prefix` (`highest`), None for a prefix of no Registry
+        the file shows an Entry of."""
+        row = self.by_prefix.get(prefix)
+        return self.highest.get(row["registry"]) if row is not None else None
+
+    def clause(self, argument: str) -> str:
+        """The highest clause of `E-KB-ABSENT`'s sentence for `argument` (`highest_clause`), its Address scoped as the
+        merge serves the part (`scope_written`); empty for an argument of no prefix, its number padded or not, or of
+        one no shown Entry has."""
+        shaped = _SHAPED.match(argument)
+        highest = self.highest_of(shaped.group(1)) if shaped is not None else None
+        if highest is None:
+            return ""
+        return highest_clause(shaped.group(1), highest if self.scope_written is None
+                              else f"{self.scope_written}::{highest}")
+
     def node(self, address: str) -> dict[str, Any]:
         """The line of the node at `address`, refused `E-KB-ABSENT` when the file holds none."""
         found = self.nodes.get(address)
         if found is None:
-            raise absent(address)
+            raise absent(address, self.clause(address))
         return found
 
     # -- resolve ---------------------------------------------------------------------------------------------------
@@ -262,7 +297,7 @@ class Imported:
             wanted = slug(argument, self.stamp["slugs"])
             name = next((held for held in self.names if wanted and slug(held, self.stamp["slugs"]) == wanted), None)
         if name is None:
-            raise absent(argument)
+            raise absent(argument, self.clause(address))
         found = self.resolve(self.names[name])
         named = {"argument": argument, "by": NAMED, "address": found["address"], "row": found.get("row"),
                  "name": name}
@@ -469,22 +504,24 @@ class Imported:
         for an Address the file holds no node for."""
         node = self.nodes.get(to if to is not None else address)
         if node is None:
-            return {"address": address, "code": ABSENT, "title": None, "registry": None, "path": None,
+            return {"address": address, "entry": None, "code": ABSENT, "title": None, "registry": None, "path": None,
                     "line": None, "state": None}
         stored = stored_resolve(node)
         if "error" in stored:
             if to is not None:
-                return {"address": address, "code": None, "title": None, "registry": node["registry"], "path": None,
-                        "line": None, "state": REMOVED}
-            return {"address": address, "code": stored["error"]["code"], "title": None, "registry": None,
-                    "path": None, "line": None, "state": None}
+                return {"address": address, "entry": grammar.entry_of(to), "code": None, "title": None,
+                        "registry": node["registry"], "path": None, "line": None, "state": REMOVED}
+            return {"address": address, "entry": None, "code": stored["error"]["code"], "title": None,
+                    "registry": None, "path": None, "line": None, "state": None}
         ranges = {"lines": stored["lines"], "bytes": stored["bytes"]} if ranged and "lines" in stored else {}
         shown = stored["state"] != RETIRED
         if self.is_global(stored["address"]):
-            return {"address": stored["address"], "code": None, "title": node["title"] if shown else None,
-                    "registry": stored["registry"], "path": stored.get("path"),
-                    "line": node["line"] if shown else None, "state": stored["state"], **ranges}
-        return {"address": stored["address"], "code": None, "title": node["title"], "registry": stored["registry"],
+            return {"address": stored["address"], "entry": grammar.entry_of(stored["address"]), "code": None,
+                    "title": node["title"] if shown else None, "registry": stored["registry"],
+                    "path": stored.get("path"), "line": node["line"] if shown else None, "state": stored["state"],
+                    **ranges}
+        return {"address": stored["address"], "entry": grammar.entry_of(stored["address"]), "code": None,
+                "title": node["title"], "registry": stored["registry"],
                 "path": stored.get("path"), "line": node["line"] if shown else None, "state": stored["state"],
                 **ranges}
 
@@ -492,8 +529,8 @@ class Imported:
         """A foreign Citation as a brief's cites list it (`scopes.cited`), from its line: the Address it writes with
         its scope, and its stored verdict's code; its target is in another repository's file, never in this one."""
         written = line["span"] if "::" in line["span"] else f"{line['scope']}::{line['span']}"
-        return {"address": written, "code": line.get("code"), "title": None, "registry": None, "path": None,
-                "line": None, "state": None, "scope": line["scope"], "verdict": line.get("verdict")}
+        return {"address": written, "entry": None, "code": line.get("code"), "title": None, "registry": None,
+                "path": None, "line": None, "state": None, "scope": line["scope"], "verdict": line.get("verdict")}
 
     def cites_on(self, own: str | None, ranged: bool = False) -> list[dict[str, Any]]:
         """What the node `own` cites, one hop out, in first-occurrence order (`brief.cites_on`)."""
@@ -599,12 +636,13 @@ class Imported:
 
     def unresolved_why(self, token: str, refusal: TesseraError) -> str:
         """What an address-shaped span is when the file refuses it: for an Address it holds no node for, the reason
-        of `E-KB-ABSENT`'s sentence (`NOT_HERE`), never a counter or a suggestion (ADR-30.2.6); for a span the file's
+        of `E-KB-ABSENT`'s sentence (`NOT_HERE`), its highest clause included, never a counter or a suggestion
+        (ADR-30.2.6); for a span the file's
         grammar reads as another Address, padded or in a former prefix, what it reads as and what that Address is, as
         the clone says it (`hints._refused`); for one it holds a refusal for, what that refusal says
         (`hints.refusal_words`)."""
         if not refusal.is_list and refusal.diagnostics[0].code == ABSENT:
-            return NOT_HERE
+            return NOT_HERE + self.clause(token)
         reading = self.unpadded(token) or self.rewrite(token)
         if reading is None:
             return hints.refusal_words(refusal)

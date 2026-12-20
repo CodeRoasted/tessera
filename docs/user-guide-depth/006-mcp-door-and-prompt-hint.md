@@ -762,9 +762,11 @@ cache directory, in `tessera/kb/`.
 - `tree` may be omitted, `"default"`, the part's commit or its content identity. Any other value is refused
   `E-KB-TREE`, which names the commit.
 - An Address or a name the file does not hold is refused `E-KB-ABSENT`, with the same words whether its repository
-  never allocated it or the file's view does not show it. Its `next:` sends the agent to search for the topic with
-  `find`, by words, and to offer no number near it in its place. `hint` names such an Address as an `unresolved` item
-  whose `why` is that refusal's reason.
+  never allocated it or the file's view does not show it. For an Address, the reason adds `; the highest <prefix> it
+  holds is <Address>` once for each part the argument may name that shows an Entry of the Registry of its prefix,
+  the Address `kinds` gives as `highest`; a name gets no such clause. Its `next:` sends the agent to search for the
+  topic with `find`, by words, and to offer no number near it in its place. `hint` names such an Address as an
+  `unresolved` item whose `why` is that refusal's reason and whose `highest` is the Address the clause names.
 - A Registry the file shows nothing of, named to `list` or `find`, is refused `E-KB-ABSENT` too, with the same words
   whether its repository never declared it or the view withholds all of it; the `next:` names the registries the
   file shows. A word that is no path the file shows is no path: `find` refuses it this way, where a clone says that

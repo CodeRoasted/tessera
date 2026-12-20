@@ -1171,8 +1171,15 @@ def listed_cite(world, repo: Path, address: str, title: str, registry: str, path
     """A row's cited item, the line its short brief prints and its JSON item, each range read from `tessr resolve`."""
     lines, spans = resolved_range(world, repo, address)
     line = f"  {address} · {title} · {registry} · {path} · lines {lines[0]}-{lines[1]} · {spans[1] - spans[0]} bytes"
-    return line, {"address": address, "title": title, "registry": registry, "state": "bound", "path": path,
-                  "lines": lines, "bytes": spans}
+    return line, {"address": address, "entry": entry_written(address), "title": title, "registry": registry,
+                  "state": "bound", "path": path, "lines": lines, "bytes": spans}
+
+
+def entry_written(address: str) -> str:
+    """The Entry of the node at `address` (ADR-12.2), its scope kept: the address less its section labels, read here
+    apart from the engine."""
+    scope, separator, bare = address.rpartition("::")
+    return f"{scope}{separator}{bare.split('.', 1)[0]}"
 
 
 def block(lines: list[str], heading: str) -> list[str]:
@@ -1199,7 +1206,7 @@ def test_ac547_a_rows_short_brief_lists_what_the_row_cites(world):
     long_json = brief(world, repo, "LEX-1", "--json").json()
     assert [item["address"] for item in long_json["cites"]] == ["LEX-1", "LEX-2", "DOC-2.1"], \
         f"the long brief's cites, which the short one lists from: {long_json['cites']}"
-    assert all(set(item) == {"address", "code", "title", "registry", "path", "line", "state"}
+    assert all(set(item) == {"address", "entry", "code", "title", "registry", "path", "line", "state"}
                for item in long_json["cites"]), f"the long brief's items gained a field: {long_json['cites']}"
     within, outside = split_citers(long_json)
     expected_cited_by = by_registry(within)
@@ -1244,7 +1251,8 @@ def test_ac547_a_rows_cited_item_given_no_range_shows_its_state(world):
     assert block(short.out.rstrip("\n").split("\n"), "== cites (") == [
         "== cites (2) ==", gadget_line, "  DOC-2.1 · Setup · doc · retired"], short.out
     items = brief(world, repo, "LEX-1", "--short", "--json").json()["cites"]
-    assert items == [gadget, {"address": "DOC-2.1", "title": "Setup", "registry": "doc", "state": "retired",
+    assert items == [gadget, {"address": "DOC-2.1", "entry": "DOC-2", "title": "Setup", "registry": "doc",
+                              "state": "retired",
                               "path": "docs/doc/DOC-2.md"}], items
 
 
@@ -1316,13 +1324,13 @@ def test_ac547_a_cite_that_does_not_resolve_and_a_node_with_no_title(world):
     assert block(short.out.rstrip("\n").split("\n"), "== cites (") == [
         "== cites (3) ==", gadget_line, setup_line, f"  DOC-9 · {code}"], short.out
     items = brief(world, repo, "LEX-1", "--short", "--json").json()["cites"]
-    assert items == [gadget, setup, {"address": "DOC-9", "code": code, "title": None, "registry": None,
+    assert items == [gadget, setup, {"address": "DOC-9", "entry": None, "code": code, "title": None, "registry": None,
                                      "state": None, "path": None}], items
     retired = world.tessr(repo, "retire", "--now", "LEX-2", "--force", "--reason", "withdrawn")
     assert retired.code == 0, retired.err
     untitled = next(item for item in brief(world, repo, "LEX-1", "--short", "--json").json()["cites"]
                     if item["address"] == "LEX-2")
-    assert untitled == {"address": "LEX-2", "title": None, "registry": "lexicon", "state": "retired",
+    assert untitled == {"address": "LEX-2", "entry": "LEX-2", "title": None, "registry": "lexicon", "state": "retired",
                         "path": "docs/lexicon.md"}, untitled
     lines = brief(world, repo, "LEX-1", "--short").out.rstrip("\n").split("\n")
     assert block(lines, "== cites (") == ["== cites (3) ==", "  LEX-2 · lexicon · retired", setup_line,
@@ -1356,8 +1364,8 @@ def test_ac547_a_foreign_cite_and_the_scopes_own_row(world):
         assert found.code == 0 and found.json()["scope"] == "pub", found.out + found.err
         lines, spans = found.json()["lines"], found.json()["bytes"]
         return (f"  {address} · {title} · {registry} · {path} · lines {lines[0]}-{lines[1]} · {spans[1] - spans[0]} "
-                f"bytes", {"address": address, "title": title, "registry": registry, "state": "bound", "path": path,
-                           "lines": lines, "bytes": spans, "scope": "pub"})
+                f"bytes", {"address": address, "entry": entry_written(address), "title": title, "registry": registry,
+                           "state": "bound", "path": path, "lines": lines, "bytes": spans, "scope": "pub"})
 
     gadget_line, gadget = listed_cite(world, repo, "LEX-2", "Gadget", "lexicon", "docs/lexicon.md")
     setup_line, setup = listed_cite(world, repo, "DOC-2.1", "Setup", "doc", "docs/doc/DOC-2.md")

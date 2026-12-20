@@ -202,9 +202,12 @@ def _quoted(text: str) -> str:
 
 def _item(address: str, title: str | None, kind: str, span: str, why: str | None,
           chain: list[dict[str, Any]] | None = None, anchor: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """An item of the note: the node it names by `address` and the Address of that node's Entry, `entry`, null for an
+    unresolved span, which names no node (ADR-12.2)."""
     cut, was_cut = notes.cut_title(title) if title is not None else (None, False)
-    return {"address": address, "title": cut, "class": kind, "span": _quoted(span), "why": why,
-            "superseded_by": chain or [], "cut": was_cut, "anchor": anchor or []}
+    return {"address": address, "entry": None if kind == UNRESOLVED else grammar.entry_of(address), "title": cut,
+            "class": kind, "span": _quoted(span), "why": why, "superseded_by": chain or [], "cut": was_cut,
+            "anchor": anchor or []}
 
 
 def _successor_why(chain: list[dict[str, Any]], named: bool = False) -> str:
@@ -397,8 +400,11 @@ class _Matcher:
 
     def unnamed(self) -> list[dict[str, Any]]:
         """The class `unresolved` (ADR-22.2, RUL-167.9): each address-shaped span no class gave an item, in prompt
-        order, with what it is."""
-        return [_item(token, None, UNRESOLVED, span, why) for _, (token, span, why) in sorted(self.unresolved.items())]
+        order, with what it is and `highest`, the highest Address the source holds of the Registry its prefix names,
+        None where that prefix names no Registry the source shows an Entry of (ADR-30.2.6)."""
+        return [{**_item(token, None, UNRESOLVED, span, why),
+                 "highest": self.graph.highest_of(self.graph.read(token).split("-", 1)[0])}
+                for _, (token, span, why) in sorted(self.unresolved.items())]
 
     def titles(self, table: Titles) -> list[dict[str, Any]]:
         prompt = [token for token, _, _ in self.tokens]
@@ -682,6 +688,17 @@ class Clone:
     def declares(self, prefix: str) -> bool:
         state = self.graph.state
         return prefix in self.graph.prefixes or prefix == (state.names.prefix if state.names else None)
+
+    def highest_of(self, prefix: str) -> str | None:
+        """The highest Address `list` gives of the Registry of `prefix` (`brief.highest_entry`), None for a prefix no
+        Registry declares."""
+        from .brief import highest_entry
+
+        state = self.graph.state
+        if state.names is not None and prefix == state.names.prefix:
+            return highest_entry(self.graph, state.names.key)
+        key = next((key for key, registry in state.registries.items() if registry.prefix == prefix), None)
+        return highest_entry(self.graph, key) if key is not None else None
 
     def is_global(self, address: str) -> bool:
         return self.graph.is_global(address)

@@ -411,8 +411,10 @@ The request has no body. The answer holds:
 The request is `{"bounds"?}` or has no body. The answer is `{"registries": [...], "configuration"}`.
 
 `registries` holds every declared Registry in key order: `{"registry", "prefix", "title", "lifetime", "storage", "path",
-"counter", "counts": {"active", "retired", "released", "removed"}, "forms", "declared"}`. The counter and the counts
-are read from its Ledger as last fetched, and `counter` is `null` without one.
+"counter", "counts": {"active", "retired", "released", "removed"}, "highest", "forms", "declared"}`. The counter and the
+counts are read from its Ledger as last fetched, and `counter` is `null` without one. `highest` is the Address of the
+highest-numbered Entry `/v1/list` gives of the Registry in the default tree, `null` when it gives none: the Address a
+reader cites as the Registry's last, where the counter only counts.
 
 `declared` holds what the Registry declares: `{"file_name", "rows", "headings", "sections", "fields", "cite_policy",
 "former"}`. `file_name` is its file-name template, `null` for a Registry whose entries are rows; `rows` is then its Row
@@ -483,15 +485,17 @@ The answer is `{"address", "id", "registry", "tree", "state", "path", "kind", "l
 The request is `{"address", "bounds"?, "offset"?}`. The answer is `{"address", "cites": [...]}`: the brief's cites of
 the node (UGD-4), in first-occurrence order.
 
-Each item is `{"address", "code", "title", "registry", "path", "line", "state"}`, exactly as the brief's items. `code`
-is the refusal code of a cite that does not resolve, else `null`.
+Each item is `{"address", "entry", "code", "title", "registry", "path", "line", "state"}`, exactly as the brief's
+items. `code` is the refusal code of a cite that does not resolve, else `null`. `entry` is the Address of the Entry of
+the node the item names, `null` for a cite that names no node (UGD-4).
 
 ### 13.8. `POST /v1/citers`
 
 The request is a position, or `{"address"}`, with `"include_declaration"`. The answer is `{"address", "declaration",
-"citers": [{"path", "address", "kind", "span"?, "range"}]}`.
+"citers": [{"path", "address", "entry", "kind", "span"?, "range"}]}`.
 
-`kind` is `address`, `name` or `link` (a link edge, UGD-4: its range is the whole link). `span` is a name Citation's
+`kind` is `address`, `name` or `link` (a link edge, UGD-4: its range is the whole link). `entry` is the Address of
+the Entry of the node the citer cites, which a reader cites as written. `span` is a name Citation's
 text as written. A range that ends on a later line, as a name or a link crossing a line ending does, carries
 `end_line`.
 
@@ -593,8 +597,11 @@ The text output is one line of counts, `format 3: <n> nodes, <n> citations, <n> 
 The request is `{"text", "tree"?}`. `tree` may be left out: an engine over a clone then reads the working tree, and an
 engine over an imported knowledge base reads its one commit. The MCP door's `hint` sends `{"text"}` alone; the Prompt
 hint's hook (`tessr system hint --hook`) sends `tree`, `worktree` in a clone and `default` outside one. The answer is
-`{"coordinate", "items": [{"address", "title", "class", "span", "why", "superseded_by", "cut", "anchor", "global"?}],
-"not_shown", "partial", "partial_reason", "missing"}` (`tessr help system hint`, UGD-6.8.4).
+`{"coordinate", "items": [{"address", "entry", "title", "class", "span", "why", "superseded_by", "cut", "anchor",
+"global"?, "highest"?}], "not_shown", "partial", "partial_reason", "missing"}` (`tessr help system hint`, UGD-6.8.4).
+`entry` is the Address of the Entry of the node an item names, `null` for an `unresolved` item, which names none.
+Every `unresolved` item adds `highest`, the Address `/v1/kinds` gives as `highest` for the Registry of its prefix,
+`null` when no Registry has that prefix or `/v1/list` gives none of it.
 
 `POST /v1/session`, the session's start asking for the fetch of a clone that never fetched its ledgers (UGD-6.8.5), has
 the request `{}`. The answer, given before the fetch runs, is `{"coordinate", "fetch": "queued", "remote"}` while the
