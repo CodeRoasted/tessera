@@ -164,8 +164,20 @@ def slug_character(char: str, policy: str) -> bool:
     return category_class(ord(char)) in _KEPT_CLASSES and casefold(char) == char
 
 
+_ASCII_RUN = re.compile(r"[a-z0-9]+")
+
+
 def _runs(text: str, policy: str) -> list[str]:
-    """The maximal runs of the characters a slug under `policy` keeps, after its normalisation and case folding."""
+    """The maximal runs of the characters a slug under `policy` keeps, after its normalisation and case folding; of
+    an ASCII text, which both normalisations leave alone, holding no mark and folding as `str.lower` folds, under
+    either policy the runs of ASCII letters and digits it lowers to (`_ASCII_RUN`)."""
+    if text.isascii():
+        return _ASCII_RUN.findall(text.lower())
+    return _folded_runs(text, policy)
+
+
+def _folded_runs(text: str, policy: str) -> list[str]:
+    """`_runs` of any text, through the Unicode 15.0.0 tables."""
     if policy == "ascii":
         folded = casefold(_drop_marks(nfkd(text), policy))
     else:

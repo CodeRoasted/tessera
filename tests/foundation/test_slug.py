@@ -143,3 +143,15 @@ def test_token_set_equals_the_slugs_runs_on_ascii_mixed_and_non_ascii_text(polic
                  "Le plan de la prochaine étape, c'est la fin d'un run.\r\n" * 50,
                  "日本語のテキスト　と ﬁn dé ligne\n" * 50):
         assert token_set(text, policy) == frozenset(slug_module._runs(text, policy)), (policy, text[:60])
+
+
+@pytest.mark.parametrize("policy", ["ascii", "unicode"])
+def test_an_ascii_text_has_the_runs_the_unicode_tables_give(policy):
+    """`_runs` reads an ASCII text without the Unicode tables: every pair of ASCII characters, and every title and
+    heading-shaped line below, has the runs the tables give."""
+    characters = [chr(code) for code in range(128)]
+    texts = [first + second for first in characters for second in characters]
+    texts += ["Export without a key", "ADR-22.2 class 3: the hint's title", "  Rotate_the  SIGNING keys, 2026!\t",
+              "", "---", "Ünicode is no ASCII"[1:], "x" * 300]
+    for text in texts:
+        assert slug_module._runs(text, policy) == slug_module._folded_runs(text, policy), (policy, text)
