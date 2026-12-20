@@ -583,10 +583,13 @@ Four classes match, in this order:
 |---|---|---|
 | address | the prompt holds an Address of a declared prefix, the Global registry's included (UG-12), markdown code included | `DEC-3 "One engine per clone, thin doors"`; a retired one with its successor (UG-9.3) |
 | name | a name or an alias of a bound Entry of the Global registry (UG-12), its tokens contiguous and in order in the prompt, each as written or in its plural | `"Ledger" (name "ledger")`: a Global entry is shown by its primary name, with no Address |
-| title | an Entry's title of at least 2 tokens that no other Entry shares, when the prompt holds a run of at least max(2, ⌈n/2⌉) of its n tokens, contiguous in both, that holds the title's least-used tokens (its key tokens: the tokens fewest documents hold, then fewest titles) | `DEC-3 "One engine per clone, thin doors" (title words "one engine per clone, thin doors")` |
+| title | an Entry's title of at least 2 tokens that no other Entry shares, when the prompt holds a run of at least max(2, ⌈n/2⌉) of its n tokens, contiguous in both, that holds the title's least-used tokens (its key tokens: the tokens fewest documents hold, then fewest titles); or the title of a bound Entry's section, of at least 3 tokens, whose set of tokens no other bound title has, when the prompt holds every one of its tokens, each as written or in its plural, in any order. A title the prompt holds whole comes first | `DEC-3 "One engine per clone, thin doors" (title words "one engine per clone, thin doors")`; `DEC-4.2 "Export without a key" (section title "Export without a key")`, its `entry` `DEC-4` |
 | near | "did you mean" (UGD-4) for an address-shaped span that does not resolve; a span between backticks or double quotes of at most 64 bytes that misspells a name (section 8.1) and matched nothing above; then a name the prompt misspells in prose (section 8.1) | `DEC-2 "Keep a file per record" (did you mean, for "DEC-22")` |
 
-Section titles never match, since entries repeat them (*Decision*, *Why*): a section is reached by its Address.
+A section's title matches only held whole, and only when no other bound title has its tokens: entries repeat short
+headings (*Decision*, *Why*), which never match, and a section of 2 tokens never matches either. A retired Entry's
+titles, its sections' included, neither match nor keep another title from matching: a retired Entry is reached by
+its Address, which names its successor.
 A word is matched by distance only as a misspelling of a declared name (section 8.1), never of a title.
 
 ### 8.1. How a name matches

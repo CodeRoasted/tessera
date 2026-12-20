@@ -103,6 +103,20 @@ def test_a_cards_text_reaches_no_item_and_no_table():
     assert "vault" in graph.titles().written, "the served text of DEC-1 was not read into the table"
 
 
+def test_adr22_2_a_section_whose_whole_title_the_prompt_holds_is_named_over_the_import():
+    """ADR-22.2, class 3, over an import as in a clone: a section of a shown root whose title of 3 tokens the prompt
+    holds whole, in any order, a token plural, is an item naming the section, its `entry` its root; one token left out
+    names nothing."""
+    held = part()
+    held.nodes.append({**_root("DEC-1.1", "dec", "bound", "Vault key rotation", resolve=None), "parent": "DEC-1",
+                       "kind": "section"})
+    [item] = [item for item in answer("how do rotations of the key of a vault work?", held)["items"]
+              if item["class"] == "title"]
+    assert (item["address"], item["entry"], item["title"], item["why"]) == (
+        "DEC-1.1", "DEC-1", "Vault key rotation", 'section title "Vault key rotation"'), item
+    assert not [item for item in answer("how do rotations of a vault work?", held)["items"] if item["class"] == "title"]
+
+
 def test_a_retired_entry_is_an_item_with_its_chain():
     found = answer("DEC-3 was retired")["items"]
     assert [(item["address"], item["why"], item["superseded_by"]) for item in found] == [

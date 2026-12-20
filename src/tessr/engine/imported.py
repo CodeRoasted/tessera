@@ -708,12 +708,16 @@ class Imported:
 
     def titles(self) -> hints.Titles:
         """The hint's title table (`hints.Titles`), computed once from the roots the file shows: each resolving root's
-        title, a card's included, and the token sets of each served root text; never a byte the view withholds, and
+        title, a card's included, each title of a section under one of them, and the token sets of each served root
+        text; never a byte the view withholds, and
         never incomplete, since the whole file is in memory (ADR-30.2.6)."""
         if self._titles is None:
             roots = [node for node in self.part.nodes if node["parent"] is None and node["state"] in RESOLVING
                      and not self.is_global(node["address"])]
+            shown = {node["address"] for node in roots}
             self._titles = hints.Titles(
                 self.slugs, [(node["address"], node["title"]) for node in roots if node["title"]],
-                [hints.sets_of(self.served(node), self.slugs) for node in roots if node.get("text_at") is not None])
+                [hints.sets_of(self.served(node), self.slugs) for node in roots if node.get("text_at") is not None],
+                [(node["address"], node["title"]) for node in self.part.nodes
+                 if node["parent"] is not None and node["title"] and self.roots[node["address"]] in shown])
         return self._titles
