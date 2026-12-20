@@ -782,6 +782,18 @@ def test_ac574_a_citation_of_a_section_of_libs_node_is_among_that_nodes_citers_i
         (f"{SCOPE}::ADR-2", f"{LIB}::DEC-1.1-scope", "verified")], brief["across"]
 
 
+def test_ac574_a_binding_of_a_citation_of_a_section_names_the_entry_of_its_target(fx, tmp_path):
+    """AC-574, "every item that names a node names its Entry": `app-section`'s `ADR-2` cites `DEC-1.1-scope`, a section
+    inside `lib`'s `DEC-1`, so its item of `across.bindings` names as `target` the section and as `entry` its Entry,
+    `<lib>::DEC-1`, the two apart where a citation of a whole Entry makes them one."""
+    brief = Served(fx, tmp_path / "merged", ("app-section", "lib")).brief(f"{SCOPE}::ADR-2")
+    bindings = brief["across"]["bindings"]
+    assert [(item["target"], item["entry"]) for item in bindings
+            if item["target"] == f"{LIB}::DEC-1.1-scope"] == [(f"{LIB}::DEC-1.1-scope", f"{LIB}::DEC-1")], bindings
+    wrong = entries_held(brief, f"brief {SCOPE}::ADR-2")
+    assert not wrong, f"items whose entry is not the Entry their address names: {json.dumps(wrong, indent=1)}"
+
+
 def test_ac574_ac582_coordinates_and_trees(fx, tmp_path):
     merged = Served(fx, tmp_path / "merged", ("app", "lib"))
     identity = merged.kinds()["knowledge_base"]["identity"]
