@@ -3284,15 +3284,20 @@ the previous engine.
 
 ## AC-201 — The Prompt hint's matches
 
-On a fixture repository with a Global registry, entries of distinct and of shared titles, a retired Entry with a
-recorded successor, sections titled alike in two entries, a section `DEC-4.2` titled `Export without a key` in an
-Entry `DEC-4` titled `Publish`, an Entry `DEC-5` titled `Export a view`, and a section titled `The hint`: a prompt
+On a fixture repository with a Global registry, entries of distinct and of shared titles, sections titled alike in
+two entries, a section `DEC-4.2` titled `Export without a key` and a section `DEC-4.3` titled `Vault key rotation` in
+an Entry `DEC-4` titled `Publish`, an Entry `DEC-5` titled `Export a view`, a retired Entry `DEC-8` titled `Key
+rotation vault` whose recorded successor is `DEC-4`, entries `DEC-6` titled `Archive the old meeting notes each
+quarter` and `DEC-7` titled `Meeting notes`, and a section titled `The hint`: a prompt
 holding a declared Address names it, inside backticks too; the retired one names its successor; a declared name in
 any case and spacing names its Entry; a run of at least half of a unique Entry title's tokens (and at least 2) names
 the Entry, and a shorter run or a shared title names nothing; `Can I export a knowledge base without a signing key?`
 names `DEC-4.2`, its `entry` `DEC-4`, before `DEC-5`, whose title the prompt holds in part; `export a key` names no
 section; a prompt holding every token of `The hint`, a section title of 2 tokens, or of a section title two entries
-share, names no section; an address-shaped span that does not resolve, quoted or not, names the suggestions
+share, names no section; `vault key rotation?` names `DEC-4.3` and not `DEC-8`, since a retired Entry's title
+neither matches nor keeps another title from matching; `when do we archive the old meeting notes?` names `DEC-7`,
+whose title it holds whole, before `DEC-6`, whose title it holds by a run of 5 tokens that holds its anchor and leaves
+`each quarter` out; an address-shaped span that does not resolve, quoted or not, names the suggestions
 "did you mean" gives for it (AC-293), and a quoted or backticked span is offered a name only as AC-558 says; a prose word one letter from a name names
 nothing when a resolving Entry's document holds that word, and one no such document holds is offered as a near item
 only as AC-551 says. One item per Address, its first class, in the order address, name, title, near, ties by Address bytes.
