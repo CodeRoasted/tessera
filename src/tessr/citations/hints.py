@@ -19,10 +19,13 @@
      prompt is then read from the left, and at each token position the longest remaining occurrence is taken and the
      scan resumes after it (N7), so a shorter name inside a longer one and a path name nothing. An entry's item spans
      its first occurrence taken; a longer name (more tokens) first, then the earlier first position;
-  3. *title*: a resolving entry's title (its root title or its row's, never a section's) of at least 2 tokens whose slug
-     no other resolving entry's title shares, when the prompt holds a contiguous run of at least max(2, ⌈n/2⌉) of its n
-     tokens, contiguous in the title too, that holds every token of the title's anchor (ADR-22.2.1); the longer run
-     first, then the earlier position;
+  3. *title*: a resolving entry's title (its root title or its row's) of at least 2 tokens whose slug no other
+     resolving entry's title shares, when the prompt holds a contiguous run of at least max(2, ⌈n/2⌉) of its n tokens,
+     contiguous in the title too, that holds every token of the title's anchor (ADR-22.2.1); and a section's title of
+     at least `SECTION_MIN_TOKENS` tokens whose set of tokens no other node's title has, when the prompt holds every one
+     of its tokens, each as written or plural, in any order, the item naming the section, its `why` `section title
+     "<title>"`, its span the prompt's text from the first of those tokens to the last. A title the prompt holds
+     whole first, then the longer run, then the earlier position;
   4. *near*: "did you mean" (`suggestions.candidates`, unchanged) for each address-shaped span that does not resolve,
      with the code its resolution is refused with; and for each span of at most `NEAR_SPAN_BYTES` bytes between
      backticks or double quotes on one line that overlaps no match of classes 1 to 3, the name it misspells, if any
@@ -98,6 +101,7 @@ WORDS = "words"
 PROSE = "prose"
 NEAR_SPAN_BYTES = 64
 TITLE_MIN_TOKENS = 2
+SECTION_MIN_TOKENS = 3
 ADDRESS = notes.ADDRESS
 NAME = notes.NAME
 TITLE = notes.TITLE
@@ -408,9 +412,9 @@ class _Matcher:
 
     def titles(self, table: Titles) -> list[dict[str, Any]]:
         prompt = [token for token, _, _ in self.tokens]
+        ranked = self._sections(table, prompt)
         candidates = sorted({index for position in range(len(prompt) - 1)
                              for index in table.by_pair.get((prompt[position], prompt[position + 1]), ())})
-        ranked = []
         for index in candidates:
             entry_id, title, tokens = table.entries[index]
             anchor = table.anchors[index]
@@ -419,11 +423,31 @@ class _Matcher:
                 continue
             text, start, end = self.span(position, position + run - 1)
             self.matched.append((start, end))
-            ranked.append(((-run, position, entry_id.encode("utf-8")),
+            ranked.append(((run < len(tokens), -run, position, entry_id.encode("utf-8")),
                            _item(entry_id, title, TITLE, text, f'title words "{_quoted(text)}"', anchor=[
                                {"token": token, "documents": documents, "titles": titles}
                                for token, documents, titles in anchor])))
         return [item for _, item in sorted(ranked, key=lambda pair: pair[0])]
+
+    def _sections(self, table: Titles, prompt: list[str]) -> list[tuple[tuple, dict[str, Any]]]:
+        """The sections whose whole title the prompt holds (ADR-22.2, class 3): read only those `table` indexes under a
+        token the prompt holds, each title token found as written or plural, with its sort key; whole, so first."""
+        held = set(prompt)
+        out = []
+        for index in sorted({index for token in held for index in table.by_least.get(token, ())}):
+            address, title, tokens = table.sections[index]
+            positions = []
+            for token in dict.fromkeys(tokens):
+                found = [at for written in (token, *plurals(token)) for at in self.starts.get(written, ())]
+                if not found:
+                    break
+                positions.append(min(found))
+            else:
+                text, start, end = self.span(min(positions), max(positions))
+                self.matched.append((start, end))
+                out.append(((False, -len(tokens), min(positions), address.encode("utf-8")),
+                             _item(address, title, TITLE, text, f'section title "{_quoted(title)}"')))
+        return out
 
     def _quoted_spans(self) -> list[tuple[str, int, int]]:
         """Each span of at most `NEAR_SPAN_BYTES` bytes between backticks or double quotes on one line, blank ones
@@ -795,15 +819,17 @@ class Corpus:
                         self.located.append((registry, entry))
                         self.documents.append((blobs[entry.path], contents[entry.path]))
 
-    def titled(self, between: Callable[[], None]) -> list[tuple[str, str]]:
-        """Each located entry's id and title, where it has one; `between` runs before each entry."""
-        out = []
+    def titled(self, between: Callable[[], None]) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+        """Each located entry's id and title, where it has one, and each of its sections' Address and title, where it
+        has one; `between` runs before each entry."""
+        entries, sections = [], []
         for registry, entry in self.located:
             between()
             spans = self.graph.spans(registry, entry)
             if spans and spans[0].title:
-                out.append((entry.entry_id, spans[0].title))
-        return out
+                entries.append((entry.entry_id, spans[0].title))
+            sections.extend((span.address, span.title) for span in spans[1:] if span.title)
+        return entries, sections
 
 
 class Sets(NamedTuple):
@@ -875,10 +901,12 @@ class Titles:
     """One judged tree's title table: every resolving entry's title of at least `TITLE_MIN_TOKENS` tokens whose slug no
     other resolving entry's title shares, with its tokens, its anchor (each token of least use with its two counts, in
     title order, each once, ADR-22.2.1), and the entries each pair of adjacent tokens occurs in, since a run of at least
-    2 tokens holds one; from a corpus's `titled` entries and its documents' token sets (`Sets`). A function of
+    2 tokens holds one; and every section title the class reads whole (`sections`, `by_least`); from a corpus's
+    `titled` entries and sections and its documents' token sets (`Sets`). A function of
     `title_key`'s inputs alone, so the engine keeps it per key (ADR-22: the hint's token tables kept per judged tree)."""
 
-    def __init__(self, policy: str, titled: list[tuple[str, str]], documents: list[Sets]):
+    def __init__(self, policy: str, titled: list[tuple[str, str]], documents: list[Sets],
+                 sections: list[tuple[str, str]] = ()):
         self.written: frozenset[str] = frozenset().union(*(document.prose for document in documents))
         """Every token some resolving Entry's document writes in prose (`prose`): a prompt word outside it is one this
         repository never writes, which a misspelling must be (ADR-22.2.2); a word the documents only quote or show as
@@ -907,6 +935,42 @@ class Titles:
                                  if (held[token], titled[token]) == least])
             for pair in sorted({(tokens[position], tokens[position + 1]) for position in range(len(tokens) - 1)}):
                 self.by_pair.setdefault(pair, []).append(index)
+        indexed = _section_index(policy, found, sections, sets)
+        self.sections: list[tuple[str, str, list[str]]] = indexed[0]
+        """Each section whose title has at least `SECTION_MIN_TOKENS` tokens and a set of tokens no other node's title
+        has (ADR-22.2, class 3): its Address, its title and its tokens."""
+        self.by_least: dict[str, list[int]] = indexed[1]
+        """Each section of `sections` by its token of least use, and by that token's plurals: a prompt reads only the
+        sections whose rarest token it holds."""
+
+
+def _section_index(policy: str, found: list[tuple[str, str, list[str]]], sections: list[tuple[str, str]],
+                   sets: list[frozenset[str]]) -> tuple[list[tuple[str, str, list[str]]], dict[str, list[int]]]:
+    """The title table's sections (`Titles.sections`) and their index by least-used token (`Titles.by_least`): a
+    token's use is how many documents hold it, then how many node titles, `found`'s and the sections', ties by
+    bytes."""
+    tokenised = [(address, title, slug(title, policy).split("-")) for address, title in sections]
+    shapes: dict[frozenset[str], int] = {}
+    for _, _, tokens in (*found, *tokenised):
+        shape = frozenset(tokens)
+        shapes[shape] = shapes.get(shape, 0) + 1
+    kept = [section for section in tokenised
+            if len(section[2]) >= SECTION_MIN_TOKENS and shapes[frozenset(section[2])] == 1]
+    vocabulary = {token for _, _, tokens in kept for token in tokens}
+    held: dict[str, int] = dict.fromkeys(vocabulary, 0)
+    for tokens in sets:
+        for token in tokens & vocabulary:
+            held[token] += 1
+    titled: dict[str, int] = dict.fromkeys(vocabulary, 0)
+    for _, _, tokens in (*found, *tokenised):
+        for token in set(tokens) & vocabulary:
+            titled[token] += 1
+    by_least: dict[str, list[int]] = {}
+    for index, (_, _, tokens) in enumerate(kept):
+        least = min(tokens, key=lambda token: (held[token], titled[token], token.encode("utf-8")))
+        for key in (least, *plurals(least)):
+            by_least.setdefault(key, []).append(index)
+    return kept, by_least
 
 
 def title_key(graph: Graph) -> str:

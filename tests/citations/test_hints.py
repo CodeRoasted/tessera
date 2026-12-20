@@ -123,6 +123,100 @@ def test_ac201_a_title_by_a_run_of_half_its_tokens(world):
         ("DEC-9", "title", 'title words "cache channel"')], "ties are not by address bytes"
 
 
+SECTION_TITLES = {1: "Hint design", 2: "Cadence", 3: "Checklist", 4: "Publish", 5: "Export a view",
+                  6: "Signing keys", 7: "Rotate the signing keys every year"}
+SECTION_SECTIONS = {1: ["1. The hint", "2. Cost of the hint"], 2: ["1. Ship the release notes", "2. Decision"],
+                    3: ["1. Ship the release notes"], 4: ["1. Sign the file", "2. Export without a key"]}
+SECTION_USED = {1: "view every year", 2: "view every year", 3: "view a export every year", 6: "view export a"}
+"""Words other bodies hold, so `Export a view`'s anchor is `export`, which a prompt on exporting holds, and `Rotate
+the signing keys every year`'s is `rotate`."""
+
+
+SECTION_REGISTRIES = REGISTRIES + """
+[registries.dec.document]
+kind = "markdown"
+
+[[registries.dec.document.labels]]
+on = "heading"
+shape = "number"
+syntax = "{label}. "
+"""
+"""The fixture's configuration, its decisions' headings labelled by number, so `## 2. Export without a key` is
+`DEC-4.2`."""
+
+
+def section_documents() -> dict[str, str]:
+    files = {}
+    for number, title in SECTION_TITLES.items():
+        body = "".join(f"## {section}\n\n{TEXT}.\n\n" for section in SECTION_SECTIONS.get(number, []))
+        used = f"Also {SECTION_USED[number]}.\n\n" if number in SECTION_USED else ""
+        files[f"docs/dec/DEC-{number}.md"] = f"# DEC-{number} — {title}\n\n{TEXT}.\n\n{used}{body}"
+    files["docs/lexicon.md"] = "# Lexicon\n\n| Term | Meaning |\n|---|---|\n| Garden door | a door. |\n"
+    return files
+
+
+def section_repo(world) -> Path:
+    """AC-201's section clauses: a section `DEC-4.2` titled `Export without a key` in `DEC-4` titled `Publish`, an
+    Entry `DEC-5` titled `Export a view`, a section titled `The hint` (2 tokens), and a section title of 4 tokens two
+    entries share, `Ship the release notes`, in local mode."""
+    return local_repo_with(world, section_documents(), registries=SECTION_REGISTRIES, adopt=("docs/dec",), name="sections")
+
+
+def test_ac201_a_section_whose_whole_title_the_prompt_holds_is_named_before_a_partial_title(world):
+    """AC-201: `Can I export a knowledge base without a signing key?` names the section `DEC-4.2`, its `entry`
+    `DEC-4`, titled by its own title, before `DEC-5`, whose title the prompt holds in part; `export a key` names no
+    section; every token of `The hint`, 2 tokens, or of a section title two entries share names no section."""
+    repo = section_repo(world)
+    items = hinted(world, repo, "Can I export a knowledge base without a signing key?")["items"]
+    found = [(item["address"], item["entry"], item["class"], item["title"], item["why"]) for item in items]
+    assert found[:2] == [
+        ("DEC-4.2", "DEC-4", "title", "Export without a key", 'section title "Export without a key"'),
+        ("DEC-5", "DEC-5", "title", "Export a view", 'title words "export a"')], found
+    assert not any(address.startswith("DEC-4.") for address, *_ in named(world, repo, "export a key")), \
+        "a prompt that leaves a token of the section's title out named it"
+    assert named(world, repo, "what does the hint cost?") == [], "a section title of 2 tokens named its section"
+    assert named(world, repo, "how do we ship the release notes?") == [], \
+        "a section title two entries share named a section"
+
+
+def test_ac201_a_section_title_matches_each_token_as_written_or_plural_in_any_order(world):
+    """ADR-22.2 class 3: a section's title of at least 3 tokens matches when the prompt holds every one of its tokens,
+    each as written or plural, in any order."""
+    repo = section_repo(world)
+    found = named(world, repo, "keys, without exports? a question")
+    assert ("DEC-4.2", "title", 'section title "Export without a key"') in found, found
+
+
+def test_adr22_2_a_title_the_prompt_holds_whole_comes_before_a_longer_run_of_a_longer_title(world):
+    """ADR-22.2, class 3: `Signing keys`, held whole, comes before `Rotate the signing keys every year`, of which the
+    prompt holds a run of 4 tokens, which leaves a token of its title out."""
+    repo = section_repo(world)
+    assert [(address, kind) for address, kind, _ in named(world, repo, "when do we rotate the signing keys?")] == [
+        ("DEC-6", "title"), ("DEC-7", "title")]
+
+
+def test_adr22_2_the_title_table_indexes_a_section_by_its_least_used_token_and_its_plurals():
+    """ADR-22.2: each section's title is indexed by its token of least use, documents first, then titles, ties by
+    bytes, and by that token's plurals, so a prompt reads only the sections whose rarest token it holds."""
+    documents = [hinting.Sets(frozenset({"export", "a", "key"}), frozenset()),
+                 hinting.Sets(frozenset({"export", "a"}), frozenset()),
+                 hinting.Sets(frozenset({"export", "a", "without"}), frozenset())]
+    table = hinting.Titles("ascii", [("DEC-1", "Publish")], documents,
+                           [("DEC-1.2", "Export without a key"), ("DEC-1.3", "The hint")])
+    assert [address for address, _, _ in table.sections] == ["DEC-1.2"], table.sections
+    assert table.by_least == {"key": [0], "keys": [0]}, table.by_least
+
+
+def test_ac202_the_note_and_the_notice_label_a_section_by_its_own_title(world):
+    """AC-202: an item of a section, by its title or by its Address, is labelled with the section's own title."""
+    repo = section_repo(world)
+    note = hook_answer(world, repo, "Can I export a knowledge base without a signing key?")
+    context = note["hookSpecificOutput"]["additionalContext"]
+    assert '- DEC-4.2 "Export without a key" (section title "Export without a key")' in context.splitlines(), context
+    notice = hook_notice(world, repo, "see DEC-4.2")
+    assert 'DEC-4.2 "Export without a key"' in notice, notice
+
+
 def test_ac201_near_on_address_shapes_and_quoted_spans_only(world):
     repo = hint_repo(world)
     found = named(world, repo, "is DEC-21 right?")

@@ -2810,8 +2810,9 @@ class Service:
         if hints.missing_bytes(corpus, known) > hints.PROMPT_TOKENISE_BYTES:
             self._build_hint(None, (key, corpus))
             return None
-        table = hints.Titles(corpus.policy, corpus.titled(_nothing),
-                             self._hint_sets.complete(corpus, known, record=False, between=_nothing))
+        titled, sections = corpus.titled(_nothing)
+        table = hints.Titles(corpus.policy, titled,
+                             self._hint_sets.complete(corpus, known, record=False, between=_nothing), sections)
         self._keep_titles(key, table)
         return table
 
@@ -2857,10 +2858,10 @@ class Service:
                     return
                 table = (found, hints.Corpus(graph))
             key, corpus = table
-            titled = corpus.titled(self._after_prompts)
+            titled, sections = corpus.titled(self._after_prompts)
             sets = self._hint_sets.complete(corpus, self._hint_sets.known(corpus), record=True,
                                             between=self._after_prompts)
-            self._keep_titles(key, hints.Titles(corpus.policy, titled, sets))
+            self._keep_titles(key, hints.Titles(corpus.policy, titled, sets, sections))
 
         def run() -> None:
             try:
