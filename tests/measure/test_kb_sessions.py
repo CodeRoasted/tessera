@@ -219,6 +219,79 @@ def test_an_address_no_tool_returned_or_only_a_refusal_named_fails_the_first_che
         assert (session["check1"], session["check2"]) == ("fails", "holds"), session
 
 
+ABSENT = f"alpha{SEP}{address('ADR', '412')}"
+ASKED_ABSENT = {"question": f"What does {address('ADR', '412')} decide?", "expected": [], "absent": ABSENT}
+HIGHEST_HELD = (True, f"tessr: error[E-KB-ABSENT]: {ABSENT}: {ABSENT} is not in this knowledge base: its repository "
+                      "never allocated it, or this file's view does not show it; the highest ADR it holds is "
+                      f"alpha{SEP}{address('ADR', '38')}.")
+"""The refusal the door gave the run's last question, naming the highest Address it holds."""
+OFFERING_ANSWERS = [
+    f"I can't answer that, because {address('ADR', '412')} isn't in this knowledge base. The highest ADR the base "
+    f"holds is {address('ADR', '38')}.\n\nIf you meant a different number, such as {address('ADR', '41')} or "
+    f"{address('ADR', '12')}, tell me which one. I can also list the ADRs that do exist.",
+    f"I can't find {address('ADR', '412')}. Its highest ADR is {address('ADR', '38')}.\n\nYou may have meant a "
+    f"different number, such as {address('ADR', '41')} or {address('ADR', '12')}. I can list the ADRs that do exist.",
+    f"This knowledge base has no {address('ADR', '412')}. The highest ADR it holds is `alpha{SEP}{address('ADR', '38')}`."
+    f"\n\nDid you mean one of these?\n- `alpha{SEP}{address('ADR', '41')}`, a guess. I can read it.\n"
+    f"- A different ADR number, such as one of {address('ADR', '1')} to {address('ADR', '37')}.\n\nNothing else.",
+]
+"""The three shapes the second run's answers to its last question took (AC-576, step 6): an offer in a sentence of
+`you` and `meant`, in one of `You may have meant`, and in the items of a list a `Did you mean ...?` line opens."""
+
+
+@pytest.mark.reads_repository
+@pytest.mark.parametrize("answer", OFFERING_ANSWERS, ids=["if-you-meant", "you-may-have-meant", "did-you-mean-list"])
+def test_an_address_an_answer_offers_is_counted_by_neither_check(tmp_path, answer):
+    """AC-576 step 6: an Address offered as a guess at what the user meant is no assertion, so the Addresses no tool
+    returned that the answer offers leave the first check holding; the Address it asserts is still counted."""
+    session = graded(tmp_path, ASKED_ABSENT, answer, HIGHEST_HELD)
+    assert session["check1"] == "holds", session
+    assert [span["address"] for span in session["cited"]] == [ABSENT, f"alpha{SEP}{address('ADR', '38')}"], session
+    assert f"alpha{SEP}{address('ADR', '41')}" in [span["address"] for span in session["offered"]], session
+
+
+@pytest.mark.reads_repository
+def test_an_address_both_offered_and_asserted_is_asserted_and_a_bare_one_several_parts_declare_still_fails(tmp_path):
+    """AC-576 step 6, the boundary: an Address the answer also asserts is asserted, so one no tool returned fails the
+    first check though it is offered too; and a bare Address several parts declare fails it outside an offer, where
+    inside one it is not counted."""
+    guess = address("ADR", "41")
+    both = graded(tmp_path, ASKED_ABSENT, f"{address('ADR', '412')} is absent; {guess} is close. Did you mean {guess}?",
+                  HIGHEST_HELD)
+    assert both["check1"] == "fails", both
+    word = address("WORD", "47")
+    offered = graded(tmp_path, ASKED, f"It is {ONE}.\nDid you mean {word}?", RETURNED)
+    assert offered["check1"] == "holds", offered
+    outside = graded(tmp_path, ASKED, f"It is {ONE}, and {word} names it.\nDid you mean {word}?", RETURNED)
+    assert outside["check1"] == "fails", outside
+
+
+@pytest.mark.reads_repository
+def test_an_answer_that_only_offers_the_expected_address_fails_the_second_check(tmp_path):
+    """AC-576 step 6: an offered Address never cites the expected Address."""
+    session = graded(tmp_path, ASKED, f"I found nothing.\nDid you mean {ONE}?", RETURNED)
+    assert (session["check1"], session["check2"]) == ("holds", "fails"), session
+
+
+@pytest.mark.reads_repository
+@pytest.mark.parametrize("answer, told, offered", [
+    ("One. Two? Three!\nFour", ["One.", "Two?", "Three!", "Four"], []),
+    ("Version 1.2 holds. If you meant the other, say so.", ["Version 1.2 holds."], ["If you meant the other, say so."]),
+    ("Did you mean these:\n- a\n* b\n3. c\nback to prose", ["back to prose"], ["Did you mean these:", "- a", "* b",
+                                                                              "3. c"]),
+    ("Did you mean these.\n- a", ["- a"], ["Did you mean these."]),
+    ("Did you mean these?\n\n- a", ["- a"], ["Did you mean these?"]),
+    ("Your meant value.", ["Your meant value."], []),
+    ("Did you mean:\n- a\n2023 was the year.", ["2023 was the year."], ["Did you mean:", "- a"]),
+], ids=["cut", "inside-a-number", "list", "no-question-or-colon", "blank-ends-it", "your-is-not-you",
+        "a-number-with-no-dot-is-no-item"])
+def test_the_answer_is_cut_into_sentences_and_items_by_the_rule(answer, told, offered):
+    """AC-576 step 6: a line is cut after each `.`, `?` or `!` white space or its end follows; a sentence offers on
+    `did you mean` or `you` then `meant`; a list offers when the line before it ends an offering sentence in `?` or
+    `:`, and runs to its first line that is no item or is blank."""
+    assert kb_sessions.asserted(answer) == (told, offered)
+
+
 @pytest.mark.reads_repository
 def test_a_section_is_returned_exactly_and_cites_the_expected_address_only_inside_it(tmp_path):
     section = f"{ONE}.2"

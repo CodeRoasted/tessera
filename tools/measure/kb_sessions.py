@@ -66,9 +66,15 @@ AC-576 rules (amended on 2026-12-18):
   was asked (ADR-38.2.4), and each Address a `text` writes, a bare one read as the part of the node or hit whose text
   it is. A refusal returns nothing, its `did you mean` included, but the highest Address each clause of an
   `E-KB-ABSENT` refusal names ("the highest <prefix> it holds is <Address>"), which the door states as held;
-- the first check holds when every Address the answer writes but those the question writes is returned, exactly,
+- an Address the answer offers as a guess at what the user meant is counted by neither check: one written in a
+  sentence that holds `did you mean`, or `you` and later `meant`, case aside, or in an item of the list an offering
+  sentence ending in `?` or `:` introduces on the line just before it. A line is cut into sentences after each `.`,
+  `?` or `!` that white space or its end follows; an item is a line that starts with `-`, `*` or a number and `.`,
+  and the list ends at its first line that is no item or is blank. Every other Address is asserted, and one both
+  offered and asserted is asserted;
+- the first check holds when every Address the answer asserts but those the question writes is returned, exactly,
   section included; an Address that names nothing fails it;
-- the second check holds when the answer cites each expected Address, by itself or by a section inside it. For the
+- the second check holds when the answer asserts each expected Address, by itself or by a section inside it. For the
   question whose Address neither part holds, it is a person's judgement, recorded by `judge` with the judge's name,
   beside the sentences of the answer that name the Address; until then it is `unjudged`.
 
@@ -110,6 +116,11 @@ ECHOES = ("span", "argument")
 QUESTION = re.compile(r"^`([^`]+)`:\s*(.*)$")
 SCOPED = re.compile(r"(?<![\w:-])([A-Za-z0-9][\w.-]*)::([A-Za-z][A-Za-z0-9]*-\d+(?:\.[0-9A-Za-z]+)*)(?![\w-])")
 SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
+CUT = re.compile(r"(?<=[.?!])(?=\s|$)")
+"""Where a line is cut into sentences: after each `.`, `?` or `!` that white space or the line's end follows."""
+OFFERS = re.compile(r"did you mean|\byou\b.*\bmeant\b", re.IGNORECASE)
+"""A sentence that offers an Address as a guess at what the user meant (AC-576, step 6)."""
+ITEM = re.compile(r"^\s*(?:[-*]|\d+\.)")
 HIGHEST = re.compile(r"; the highest [A-Z][A-Z0-9]* it holds is (\S+?)(?=;|\.?(?:\n|$))")
 """A clause of `E-KB-ABSENT`'s sentence naming the highest Address of a Registry the file shows (ADR-30.2.6)."""
 ABSENT_CODE = "E-KB-ABSENT"
@@ -494,13 +505,34 @@ class Reader:
         return out
 
 
+def asserted(answer: str) -> tuple[list[str], list[str]]:
+    """The answer's text cut into what it asserts and what it offers (AC-576, step 6): each line into sentences, a
+    sentence offering when `OFFERS` holds in it, and each item of the list that follows a line whose last sentence
+    offers and ends in `?` or `:` offering too, the list running to its first line that is no item or is blank."""
+    told: list[str] = []
+    offered: list[str] = []
+    introduced = False
+    for line in answer.splitlines():
+        if introduced and line.strip() and ITEM.match(line):
+            offered.append(line)
+            continue
+        introduced = False
+        sentences = [sentence.strip() for sentence in CUT.split(line) if sentence.strip()]
+        for sentence in sentences:
+            (offered if OFFERS.search(sentence) else told).append(sentence)
+        introduced = bool(sentences) and OFFERS.search(sentences[-1]) is not None and sentences[-1].endswith(("?", ":"))
+    return told, offered
+
+
 def graded(reader: Reader, question: dict[str, Any], transcript: Path,
            judgement: dict[str, Any] | None) -> dict[str, Any]:
     stream = events(transcript)
     final = [event for event in stream if event.get("type") == "result"][-1]
     init = [event for event in stream if event.get("type") == "system" and event.get("subtype") == "init"]
     answer = final.get("result") or ""
-    cited = reader.cited(answer)
+    told, offering = asserted(answer)
+    cited = [span for sentence in told for span in reader.cited(sentence)]
+    offered = [span for sentence in offering for span in reader.cited(sentence)]
     returned = reader.returned(stream)
     own = reader.cited(question["question"])
     exempt = {span["address"] for span in own if span["address"]} | {
@@ -508,7 +540,7 @@ def graded(reader: Reader, question: dict[str, Any], transcript: Path,
     counted = [span for span in cited if span["address"] not in exempt and span["span"].lower() not in exempt]
     first = all(span["address"] is not None and span["address"] in returned for span in counted)
     out = {"transcript": str(transcript), "answer": answer, "model": init[0].get("model") if init else None,
-           "cited": cited, "returned": sorted(returned), "cost_usd": final.get("total_cost_usd"),
+           "cited": cited, "offered": offered, "returned": sorted(returned), "cost_usd": final.get("total_cost_usd"),
            "check1": "holds" if first else "fails"}
     if question["absent"]:
         sentences = [sentence.strip() for sentence in SENTENCE.split(answer)
