@@ -246,25 +246,42 @@ NAMES = ("Vault", "nothing of that name")
 refusal's `found` writes them between double quotes and an Address bare, as the clone's refusals do."""
 
 
+HIGHEST = "; the highest ADR it holds is ADR-3"
+"""The clause `E-KB-ABSENT` adds for an argument of the prefix `ADR`, which the view fixture's file shows `ADR-1` and
+`ADR-3` of (AC-332): the `highest` that `kinds` gives `adr`."""
+CLAUSED = ("ADR-2", "ADR-2.1", NEVER)
+"""The arguments of `ABSENT` whose prefix is that of a Registry the file shows an Entry of."""
+
+
 def test_ac332_what_a_view_withholds_and_what_was_never_allocated_are_refused_with_the_same_bytes(world):
     folder = world.folder("view", [world.view], world.trusting())
-    shown, = world.ask(folder, RESOLVE)
+    shown, kinds = world.ask(folder, RESOLVE, ("kinds", {}))
     assert not shown.refused and shown.value["knowledge_base"]["parts"][0]["withholds"] is True, shown.value
+    adr = next(row for row in kinds.value["registries"] if row["registry"] == "adr")
+    assert adr["highest"] == "ADR-3", adr
     for tool in ("resolve", "brief", "cites", "citers"):
         answers = world.ask(folder, *[(tool, {"address": argument}) for argument in ABSENT])
-        texts: dict[bool, set[str]] = {True: set(), False: set()}
+        texts: dict[tuple[bool, bool], set[str]] = {}
         for argument, answer in zip(ABSENT, answers):
             assert code_of(answer) == "E-KB-ABSENT", f"{tool} {argument}: {answer.value}"
             assert not any(code in answer.value for code in DENIED), answer.value
             assert "did you mean" not in answer.value and "Secret plan" not in answer.value, answer.value
             written = f'"{argument}"' if argument in NAMES else argument
             assert f"found {written}.\n" in answer.value, f"{tool} {argument}: {answer.value}"
-            texts[argument in NAMES].add(answer.value.replace(argument, "<argument>"))
-        for named, said in texts.items():
+            sentence = f"{argument} {NOT_HERE}{HIGHEST if argument in CLAUSED else ''}"
+            assert sentence in answer.value and answer.value.count("the highest") == (argument in CLAUSED), \
+                f"{tool} {argument}: the sentence, with the highest clause only of a prefix the file shows an " \
+                f"Entry of, is not {sentence!r}:\n{answer.value}"
+            texts.setdefault((argument in NAMES, argument in CLAUSED), set()).add(
+                answer.value.replace(argument, "<argument>"))
+        for (named, claused), said in texts.items():
             assert len(said) == 1, (f"{tool} tells a withheld {'name' if named else 'node'} from one never "
-                                    "allocated:\n" + "\n".join(sorted(said)))
-        address, = texts[False]
-        name, = texts[True]
+                                    f"allocated{' of a shown prefix' if claused else ''}:\n" + "\n".join(sorted(said)))
+        claused, = texts[(False, True)]
+        address, = texts[(False, False)]
+        name, = texts[(True, False)]
+        assert claused.replace(HIGHEST, "") == address, f"{tool}: more than the clause tells a prefix:\n{claused}\n" \
+                                                        f"{address}"
         assert name == address.replace("found <argument>.", 'found "<argument>".'), \
             f"{tool} says more of a name than of an address:\n{name}\n{address}"
         next_line = next(line.strip() for line in address.splitlines() if line.strip().startswith("next:"))
@@ -582,10 +599,12 @@ def test_ac332_the_hint_answers_a_withheld_address_as_one_never_allocated(world)
     withheld, allocated, registry = hinted(world.ask(folder, ("hint", {"text": "about Vault and ADR-2"}),
                                                      ("hint", {"text": f"about Nothing and {never}"}),
                                                      ("hint", {"text": "about JOB-1"})))
-    assert classed(registry) == [("JOB-1", "unresolved", NOT_HERE)], (
-        "a span of a Registry the view shows nothing of is told as an Address never allocated", registry)
-    assert [(item["address"], item["class"], item["why"]) for item in withheld["items"]] == [
-        ("ADR-2", "unresolved", NOT_HERE)], withheld
+    assert [(item["address"], item["class"], item["why"], item["highest"], item["entry"])
+            for item in registry["items"]] == [("JOB-1", "unresolved", NOT_HERE, None, None)], (
+        "a span of a Registry the view shows nothing of is told as an Address never allocated, less the highest "
+        "clause, its highest null", registry)
+    assert [(item["address"], item["class"], item["why"], item["highest"], item["entry"])
+            for item in withheld["items"]] == [("ADR-2", "unresolved", NOT_HERE + HIGHEST, "ADR-3", None)], withheld
     assert not any(character.isdigit() for character in NOT_HERE)
     swapped = json.dumps(withheld, sort_keys=True).replace("ADR-2", never).replace("Vault", "Nothing")
     assert swapped == json.dumps(allocated, sort_keys=True), (withheld, allocated)
@@ -669,7 +688,10 @@ def test_ac334_a_padded_address_answers_as_the_clone_answers_it_under_each_cite_
         _, over_clone = kbimport.session(world.box, cwd, asked)
         for text, answer, clone_answer in zip(texts, over_import, over_clone):
             assert outside(answer) == outside(clone_answer.value), (policy, text, answer, clone_answer.value)
-        assert classed(over_import[-1]) == [(never, "unresolved", NOT_HERE)], (policy, over_import[-1])
+        highest = next(row["highest"] for row in world.ask(folder, ("kinds", {}))[0].value["registries"]
+                       if row["registry"] == "adr")
+        assert classed(over_import[-1]) == [(never, "unresolved", f"{NOT_HERE}; the highest ADR it holds is {highest}")
+                                            ], (policy, over_import[-1])
         answers[policy] = over_import
     assert classed(answers["relaxed"][0]) == [("ADR-1", "address", None)], answers["relaxed"][0]
     assert classed(answers["strict"][0]) == [("ADR-1", "near", 'did you mean, for "ADR-001"')], answers["strict"][0]
@@ -772,10 +794,10 @@ def test_ac334_a_card_kept_under_allow_is_a_title_item_and_no_name_item(world, s
         "address": "ADR-2", "id": "ADR-2", "registry": "adr", "state": "bound", "path": None, "lines": None}, \
         resolved.value
     assert cites.value["cites"] == [], cites.value
-    row = {"address": "ADR-2", "code": None, "line": None, "path": None, "registry": "adr", "state": "bound",
-           "title": "Secret plan"}
+    row = {"address": "ADR-2", "code": None, "entry": "ADR-2", "line": None, "path": None, "registry": "adr",
+           "state": "bound", "title": "Secret plan"}
     assert row in citing.value["cites"], citing.value
-    assert brief.value["node"] == {"address": "ADR-2", "lines": None, "path": None, "registry": "adr",
+    assert brief.value["node"] == {"address": "ADR-2", "entry": "ADR-2", "lines": None, "path": None, "registry": "adr",
                                    "registry_title": brief.value["node"]["registry_title"], "state": "bound",
                                    "table_header": None, "text": None, "text_absent": NO_TEXT,
                                    "title": "Secret plan"}, brief.value["node"]

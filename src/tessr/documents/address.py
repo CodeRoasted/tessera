@@ -53,6 +53,16 @@ def parse(text: str) -> Address | None:
     return Address(match.group(1), int(match.group(2)), segments)
 
 
+def entry_of(address: str) -> str:
+    """The Address of the Entry holding the node at `address`, written as `address` is, its scope kept: the id, final
+    or provisional, before the first `.` (ADR-12.2). `address` must name a node: its id is of the grammar."""
+    scope, separator, bare = address.rpartition("::")
+    head = bare.partition(".")[0]
+    if _ID.match(head) is None and _PROVISIONAL.match(head) is None:
+        raise ValueError(f"{address!r} is no address of a node")
+    return f"{scope}{separator}{head}"
+
+
 def provisional_prefix(text: str) -> str | None:
     """The prefix of a provisional id (`<PREFIX>-draft-<clone6>-<k>`), or None."""
     match = _PROVISIONAL.match(text)

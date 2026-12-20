@@ -1736,6 +1736,12 @@ def clone_measure(state: DesiredState) -> bounding.Measure:
     return bounding.Measure(state.scope, prefixes.__contains__)
 
 
+def _with_highest(rows: list[dict[str, Any]], graph: briefing.Graph) -> list[dict[str, Any]]:
+    """`kinds`' rows of a clone, each with `highest`, the last Address `list` gives of its Registry in the judged tree
+    `graph` reads (`brief.highest_entry`, ADR-12.2)."""
+    return [{**row, "highest": briefing.highest_entry(graph, row["registry"])} for row in rows]
+
+
 def find_answer(body: dict[str, Any], declarations: list[dict[str, Any]], slugs: str, source: finder.Source,
                 rows: Callable[[], list[dict[str, Any]]], stamp: Callable[[], dict[str, Any]],
                 scope: str | None, measure: bounding.Measure) -> dict[str, Any]:
@@ -2880,10 +2886,12 @@ class Service:
 
     def kinds(self) -> dict[str, Any]:
         """`GET /v1/kinds` (the MCP door's `kinds`): every declared registry in key order, with its counter
-        and row counts by state from its ledger as last fetched (or local), and the address forms it serves; reads
-        only."""
+        and row counts by state from its ledger as last fetched (or local), the address forms it serves, and
+        `highest`, the last Address `list` gives of it in the default tree (ADR-12.2); reads only."""
         state, configuration = self.read_desired()
-        return {"registries": self._kind_rows(state), "configuration": configuration}
+        tree, judging, _ = self.judged(self.default_tree, read=True)
+        graph = briefing.Graph(self.git, self.index, judging, tree, self._judged_view(judging, tree))
+        return {"registries": _with_highest(self._kind_rows(state), graph), "configuration": configuration}
 
     def _kind_rows(self, state: DesiredState) -> list[dict[str, Any]]:
         """Each Registry `state` declares, the Global registry last, as `kinds` lists it."""
@@ -2937,16 +2945,18 @@ class Service:
         if reach.unfetched:
             listed = self._entries(tree, state, configuration, key, offset, reach.projection.heads)
             kind = next(row for row in self._kind_rows_in(state, reach.projection.heads) if row["registry"] == key)
-            return {**listed, "entries": [], "kind": {**kind, "counter": None, "counts": None, "fetched": False},
+            return {**listed, "entries": [], "kind": {**kind, "counter": None, "counts": None, "fetched": False,
+                                                      "highest": None},
                     "next": f"{FETCH_NEXT} && {again}", **self._ledger_digest(state)}
         projection = reach.projection
         if projection.shallow is not None:
             raise TesseraError(projection.shallow)
         listed = self._entries(tree, state, configuration, key, offset, projection.heads)
-        kind = next(row for row in self._kind_rows_in(state, projection.heads) if row["registry"] == key)
+        kind = next(row for row in _with_highest(self._kind_rows_in(state, projection.heads), briefing.Graph(
+            self.git, self.index, state, tree, projection.heads)) if row["registry"] == key)
         if key in state.registries and key not in reach.ledgers.refs:
             if key in projection.undecided:
-                return {**listed, "entries": [], "kind": {**kind, "counter": None, "counts": None},
+                return {**listed, "entries": [], "kind": {**kind, "counter": None, "counts": None, "highest": None},
                         "next": reach.ledger_refusal(key, again).next, **self._ledger_digest(state)}
             kind = {**kind, "projected": True}
         return {**listed, "kind": kind, **self._ledger_digest(state)}
@@ -3010,7 +3020,7 @@ class Service:
         source = finder_parts.Cloned(state, tree, lambda: briefing.Graph(
             self.git, self.index, state, tree, self._judged_view(state, tree)))
         return find_answer(body, _declarations(state), state.slugs, source,
-                           lambda: self._kind_rows_in(state, source.graph.heads),
+                           lambda: _with_highest(self._kind_rows_in(state, source.graph.heads), source.graph),
                            lambda: {"coordinate": checking.stamp(self.git, tree, state), "configuration": configuration,
                                     **self._ledger_digest(state)}, state.scope, clone_measure(state))
 

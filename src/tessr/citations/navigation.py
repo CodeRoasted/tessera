@@ -618,7 +618,8 @@ def citations(graph: Graph, path: str, units: str, reach: check.Reach, definitio
 def citers(graph: Any, address: str, include_declaration: bool, units: str) -> dict[str, Any]:
     """References: every citation of the address or of an address inside it (the brief's citers, its link
     edges included), by path (UTF-8 bytes), line, column, each with its `kind`, `address`, `name` or `link`, a name's
-    with its `span` as written, at its token's range (`Lines.token`); with
+    with its `span` as written, at its token's range (`Lines.token`), and `entry`, the Entry of the node it cites
+    (ADR-12.2); with
     `include_declaration`, the node's own first line first, a global entry's its definition site, its declaring row's
     line (`opening`). Composed over either source of a Judged tree (ADR-30.2.6): a citer's token range
     (`token_range`) and the declaration's site (`declaration_of`) are the source's."""
@@ -626,8 +627,8 @@ def citers(graph: Any, address: str, include_declaration: bool, units: str) -> d
                                                                      citation.start or 0))
     out = []
     for citation in found:
-        item = {"path": citation.path, "address": citation.address, "kind": citation.kind,
-                "range": graph.token_range(citation, units)}
+        item = {"path": citation.path, "address": citation.address, "entry": grammar.entry_of(citation.address),
+                "kind": citation.kind, "range": graph.token_range(citation, units)}
         if citation.kind == NAMED:
             item["span"] = citation.span
         out.append(item)

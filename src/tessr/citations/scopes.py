@@ -1269,10 +1269,11 @@ def resolved(view: Foreign, written: str, fetched: bool) -> dict[str, Any]:
 
 
 def scoped(scope: str, item: dict[str, Any]) -> dict[str, Any]:
-    """A listed item of the scope (ADR-33.2.10: no answer presents a foreign Citation as a local one): its Address and
-    its Registry's key written with the scope, `<scope>::ADR-3` and `<scope>::adr`, and `scope`."""
-    registry = item.get("registry")
-    return {**item, "address": f"{scope}::{item['address']}",
+    """A listed item of the scope (ADR-33.2.10: no answer presents a foreign Citation as a local one): its Address, its
+    Entry's and its Registry's key written with the scope, `<scope>::ADR-3`, `<scope>::ADR-3` and `<scope>::adr`, and
+    `scope`."""
+    registry, entry = item.get("registry"), item.get("entry")
+    return {**item, "address": f"{scope}::{item['address']}", "entry": f"{scope}::{entry}" if entry else None,
             "registry": f"{scope}::{registry}" if registry is not None else None, "scope": scope}
 
 
@@ -1314,8 +1315,8 @@ def cited(local: Any, citations: list[ForeignCitation | ForeignName], verdicts: 
 
 
 def _unresolved(scope: str, written: str, code: str, verdict: str | None) -> dict[str, Any]:
-    return {"address": f"{scope}::{written}", "code": code, "title": None, "registry": None, "path": None,
-            "line": None, "state": None, "scope": scope, "verdict": verdict}
+    return {"address": f"{scope}::{written}", "entry": None, "code": code, "title": None, "registry": None,
+            "path": None, "line": None, "state": None, "scope": scope, "verdict": verdict}
 
 
 def local_citations(view: Foreign, local: Any, address: str) -> list[ForeignCitation | ForeignName]:
@@ -1351,6 +1352,7 @@ def briefed(view: Foreign, written: str, fetched: bool, short: bool, local: Any)
     def holding(item: ForeignCitation | ForeignName, kind: str) -> dict[str, Any]:
         holder = local.citer(item)
         return {"path": item.path, "line": item.line, "address": holder.address if holder else None,
+                "entry": grammar.entry_of(holder.address) if holder else None,
                 "title": holder.title if holder else None, "registry": owner(holder.address) if holder else None,
                 "kind": kind, "outside_policy": False, "history": False}
 
@@ -1377,12 +1379,16 @@ def briefed(view: Foreign, written: str, fetched: bool, short: bool, local: Any)
         raise _scoped(view.scope, view, refusal) from None
     address = payload["resolved"]["address"]
     groups: dict[str, list[dict[str, Any]]] = {}
+    entries: dict[str, str] = {}
     for item in local_citations(view, local, address):
         if isinstance(item, ForeignName):
             groups.setdefault(item.written, []).append({**holding(item, "name"), "span": item.span})
+            entries[item.written] = f"{view.scope}::{address}"
         else:
             groups.setdefault(item.written, []).append(holding(item, "address"))
-    cited_by = [{"address": key, "citers": sorted(groups[key], key=lambda item: (item["path"], item["line"]))}
+            entries[item.written] = f"{view.scope}::{grammar.entry_of(item.address)}"
+    cited_by = [{"address": key, "entry": entries[key],
+                 "citers": sorted(groups[key], key=lambda item: (item["path"], item["line"]))}
                 for key in sorted(groups, key=lambda key: (key != f"{view.scope}::{address}", key))]
     return {**payload, "cites": [scoped(view.scope, item) for item in payload["cites"] if "scope" not in item],
             "cited_by": cited_by,
@@ -1423,10 +1429,11 @@ def citers_of(view: Foreign, written: str, local: Any, units: str) -> dict[str, 
         if isinstance(item, ForeignName):
             token = NameCitation(item.path, item.line, item.start, "", item.span, False)
             cited = names.registry.entry_id(names.bindings()[item.name].number)
-            out.append({"path": item.path, "address": f"{view.scope}::{cited}", "kind": "name",
-                        "range": lines.token(token, units), "scope": view.scope, "span": item.span})
+            out.append({"path": item.path, "address": f"{view.scope}::{cited}", "entry": f"{view.scope}::{cited}",
+                        "kind": "name", "range": lines.token(token, units), "scope": view.scope, "span": item.span})
         else:
-            out.append({"path": item.path, "address": item.written, "kind": "address",
+            out.append({"path": item.path, "address": item.written,
+                        "entry": f"{view.scope}::{grammar.entry_of(item.address)}", "kind": "address",
                         "range": lines.token(item, units), "scope": view.scope})
     return {"address": f"{view.scope}::{address}", "declaration": None, "citers": out, "scope": view.scope,
             "scope_stamp": view.line}

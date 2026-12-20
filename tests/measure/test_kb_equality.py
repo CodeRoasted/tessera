@@ -10,6 +10,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -42,24 +43,38 @@ def address(prefix: str, number: str) -> str:
     return "-".join((prefix, number))
 
 
-LISTS = f"""Some prose before the lists.
+LISTS = f"""# The lists of the run
 
-- **Step 4, `find` over the part**, each a registry and its filters:
-  1. `adr`, words `ledger vault`, any of them;
-  2. `lexicon`, `n` `1..20`, words `ledger`, the Global registry
-     both parts declare;
-  3. `adr`, `regex` `{address("ADR", "[0-9]")}`, `list`, `offset` `1`.
-- **Step 4, `hint`**, each text as written:
-  1. `Is {address("ADR", "1")} in force?`, an Address;
-  2. `Read {address("ADR", "2")} and {address("JOB", "1")}`, two Addresses;
-  3. `Explain {address("ADR", "99")} to me`, an Address above its Registry's counter.
-- **Step 5, the questions**: none.
+Some prose before the lists.
+
+## Step 4, `find` over the part
+
+Each a registry and its filters:
+
+1. `adr`, words `ledger vault`, any of them;
+2. `lexicon`, `n` `1..20`, words `ledger`, the Global registry
+   both parts declare;
+3. `adr`, `regex` `{address("ADR", "[0-9]")}`, `list`, `offset` `1`.
+
+## Step 4, `hint`
+
+Each text as written:
+
+1. `Is {address("ADR", "1")} in force?`, an Address;
+2. `Read {address("ADR", "2")} and {address("JOB", "1")}`, two Addresses;
+3. `Explain {address("ADR", "99")} to me`, an Address above its Registry's counter.
+
+## Step 5, the questions
+
+None.
 """
+LISTS_FILE = {"alpha": "tools/measure/kb_sessions_lists.md", "beta": "tools/kb_sessions_lists.md"}
+"""Where each clone holds its lists: `alpha` as the public repository does, `beta` as the private one (AC-576)."""
 
 
 # -- the lists and the scoping, in this process ---------------------------------------------------------------------
 @pytest.mark.reads_repository
-def test_the_lists_are_read_from_the_entrys_text_each_filter_typed_and_the_commentary_left_out():
+def test_the_lists_are_read_from_the_files_text_each_filter_typed_and_the_commentary_left_out():
     finds, texts = kb_equality.lists(LISTS)
     assert finds == [
         {"registry": "adr", "words": "ledger vault", "any": True},
@@ -78,12 +93,36 @@ def test_the_lists_are_read_from_the_entrys_text_each_filter_typed_and_the_comme
 @pytest.mark.parametrize("text, refused", [
     (LISTS.replace("`n` `1..20`", "`near` `1..20`"), "a find filter the grammar does not read: '`near` `1..20`'"),
     (LISTS.replace("1. `adr`, words", "1. adr, words"), "a find item that does not start with its Registry"),
-    (LISTS.replace("**Step 4, `hint`**", "**Step 5, `hint`**"), "no list of `hint` under a bold label naming Step 4"),
+    (LISTS.replace("## Step 4, `hint`", "## Step 5, `hint`"), "no list of `hint` under a heading naming Step 4"),
 ], ids=["unknown-filter", "unquoted-registry", "no-hint-list"])
 def test_a_list_the_grammar_does_not_read_stops_the_instrument_naming_the_piece(text, refused):
     with pytest.raises(kb_equality.Stop) as stopped:
         kb_equality.lists(text)
     assert refused in str(stopped.value), str(stopped.value)
+
+
+def committed(root: Path, files: dict[str, str]) -> str:
+    """A repository at `root` whose one commit holds `files`; that commit."""
+    subprocess.run(["git", "init", "-q", str(root)], check=True, timeout=60)
+    for path, text in files.items():
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        write_lf(root / path, text)
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True, timeout=60)
+    subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q",
+                    "--allow-empty", "-m", "lists"], check=True, timeout=60)
+    return subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, encoding="utf-8",
+                          check=True, timeout=60).stdout.strip()
+
+
+@pytest.mark.reads_repository
+@pytest.mark.parametrize("files, held", [({}, 0), (dict.fromkeys(LISTS_FILE.values(), LISTS), 2)],
+                         ids=["none", "both"])
+def test_a_commit_holding_no_lists_file_or_both_stops_the_recording(tmp_path, files, held):
+    """AC-576: each part's lists are read from the one file its repository keeps them in, at the part's commit."""
+    commit = committed(tmp_path, {"README.md": "# x\n", **files})
+    with pytest.raises(kb_equality.Stop) as stopped:
+        kb_equality.lists_file(tmp_path, commit)
+    assert f"holds {held} of the lists' files" in str(stopped.value), str(stopped.value)
 
 
 KINDS = [{"registry": "adr", "prefix": "ADR", "declared": {"former": ["DN"]}},
@@ -218,16 +257,13 @@ def test_a_hint_span_naming_an_address_no_node_names_is_answered_not_here_by_the
 
 
 # -- the instrument, run over a merged folder ------------------------------------------------------------------------
-def _with_lists(box: Sandbox, clone: Path) -> str:
-    """`clone` with an Entry whose text holds the lists, committed, pushed and fetched; that Entry's Address."""
-    box.tessr(clone, "mint", "adr", "Lists")
-    [document] = (clone / "docs" / "adr").glob("*-lists.md")
-    box.write(document, document.read_text("utf-8").rstrip("\n") + "\n\n" + LISTS)
+def _with_lists(box: Sandbox, clone: Path, scope: str) -> None:
+    """`clone` holding the lists in the file its repository keeps them in (`LISTS_FILE`), committed, pushed and
+    fetched."""
+    box.write(clone / LISTS_FILE[scope], LISTS)
     box.commit_all(clone, "the lists fixed before the run")
     box.push(clone)
     box.tessr(clone, "system", "fetch")
-    prefix, number = document.name.split("-")[:2]
-    return address(prefix, str(int(number)))
 
 
 @pytest.fixture(scope="module")
@@ -236,12 +272,12 @@ def merged(tmp_path_factory: pytest.TempPathFactory):
     root = tmp_path_factory.mktemp("kb-equality")
     box = Sandbox(root / "box")
     try:
-        clones, lists = {}, {}
+        clones = {}
         parts = root / "parts"
         parts.mkdir()
         for scope in SCOPES:
             clone = view_fixture(box, scope)
-            lists[scope] = _with_lists(box, clone)
+            _with_lists(box, clone, scope)
             shutil.copy(kbimport.exported(box, clone, root / "out" / scope), parts / f"{scope}.kb.zip")
             clones[scope] = clone
         write_lf(parts / "trust.toml", kbimport.trust(trusted=tuple(f"{scope}.kb.zip" for scope in SCOPES)))
@@ -250,7 +286,7 @@ def merged(tmp_path_factory: pytest.TempPathFactory):
         done = kbimport.cli(box, root, "kb", "merge", str(parts), "--out", str(folder / "merged.kb.zip"))
         assert done.returncode == 0, f"tessr kb merge: exit {done.returncode}\n{done.stdout}{done.stderr}"
         write_lf(folder / "trust.toml", kbimport.trust(trusted=("merged.kb.zip",)))
-        yield box, clones, folder, lists
+        yield box, clones, folder
     finally:
         box.stop()
 
@@ -263,12 +299,12 @@ def run(box: Sandbox, cwd: Path, *argv: str):
 
 @pytest.fixture(scope="module")
 def recordings(merged, tmp_path_factory: pytest.TempPathFactory):
-    box, clones, _, lists = merged
+    box, clones, _ = merged
     where = tmp_path_factory.mktemp("recordings")
     out = {}
     for scope, clone in clones.items():
         out[scope] = where / f"{scope}.json"
-        done = run(box, where, "record", str(clone), "--lists", lists[scope], "--out", str(out[scope]))
+        done = run(box, where, "record", str(clone), "--out", str(out[scope]))
         assert done.returncode == 0, f"record {scope}: exit {done.returncode}\n{done.stdout}\n{done.stderr}"
     return out
 
@@ -282,12 +318,17 @@ def test_record_holds_every_address_of_the_graph_and_each_list_answered_by_the_c
     assert [asked["query"] for asked in recording["find"]] == kb_equality.lists(LISTS)[0]
     assert [asked["text"] for asked in recording["hint"]] == kb_equality.lists(LISTS)[1]
     assert not any(asked["answer"]["refused"] for asked in recording["find"] + recording["hint"]), recording["find"]
+    blob = subprocess.run(["git", "rev-parse", f"{recording['commit']}:{LISTS_FILE['alpha']}"], cwd=merged[1]["alpha"],
+                          capture_output=True, encoding="utf-8", check=True, timeout=60).stdout.strip()
+    assert recording["lists"] == {"path": LISTS_FILE["alpha"], "blob": blob, "text": LISTS}, recording["lists"]
+    beta = json.loads(recordings["beta"].read_text("utf-8"))["lists"]
+    assert (beta["path"], beta["text"]) == (LISTS_FILE["beta"], LISTS), beta
 
 
 @pytest.mark.reads_repository
 def test_check_prints_0_differences_and_the_refusals_of_the_global_registry_both_parts_declare(merged, recordings,
                                                                                                 tmp_path):
-    box, _, folder, _ = merged
+    box, _, folder = merged
     done = run(box, tmp_path, "check", str(folder), *map(str, recordings.values()), "--budget-runs", "1")
     lines = done.stdout.splitlines()
     assert done.returncode == 0 and lines[-1] == "0 differences", (
@@ -299,7 +340,7 @@ def test_check_prints_0_differences_and_the_refusals_of_the_global_registry_both
 
 @pytest.mark.reads_repository
 def test_a_changed_answer_is_one_difference_named_by_its_tool_argument_and_path(merged, recordings, tmp_path):
-    box, _, folder, _ = merged
+    box, _, folder = merged
     recording = json.loads(recordings["beta"].read_text("utf-8"))
     index = recording["addresses"].index(ADDRESS)
     title = recording["brief"][index]["value"]["node"]["title"]

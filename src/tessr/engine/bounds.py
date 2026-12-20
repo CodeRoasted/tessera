@@ -65,16 +65,16 @@ the same part merged, write differently (ADR-12.2), so every source cuts one ans
 CEILING = 50_000
 """The bytes of a whole answer while its stamp fits: the stamp's share is `CEILING - max_bytes`, which the lists of
 `across` are cut to fit, and the most a clone's answer reaches as it fills its foreign `cites` items (ADR-12.2)."""
-ADDRESS_KEYS = frozenset({"address", "id", "entry", "superseded_by"})
+ADDRESS_KEYS = frozenset({"address", "id", "entry", "superseded_by", "highest"})
 """The keys whose value, an Address of the part answering, a merged answer scopes (ADR-38.2.4): a node's or an
-item's, and a `find` hit's `entry` and `superseded_by`. A value that is not a string, as `superseded_by`'s chain of
+item's, its Entry's (`entry`, ADR-12.2), a `find` hit's `superseded_by`, and a Registry's `highest` (ADR-12.2). A value that is not a string, as `superseded_by`'s chain of
 hops in a brief, is read for the Addresses it holds."""
 MEASURED_KEYS = ADDRESS_KEYS | {"argument"}
 """The keys whose value the measured form counts as an Address of its part (ADR-12.2): `ADDRESS_KEYS`, and the
 argument `resolved` echoes as asked, which names the part's Address bare in a clone and scoped over a merge."""
 SHAPED = re.compile(r"([A-Z][A-Z0-9]{0,7})-[0-9]")
 """The start of an Address, padded or not: its prefix is the first group."""
-CITED = ("path", "line", "title", "state", "registry")
+CITED = ("path", "line", "title", "state", "registry", "entry")
 """The cited node's fields in a foreign Citation's item of `cites`, an item that carries its `scope`: an import holds
 them `null` (ADR-30.2.6), and the measured form counts them so (ADR-12.2)."""
 UNFILLED = "cites.cited"

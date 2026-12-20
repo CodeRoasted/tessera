@@ -326,14 +326,14 @@ def test_ac261_mcp_citers_lists_the_name_citers_brief_lists_with_kind_and_span(w
     try:
         ledger = session.data("citers", {"address": LEDGER})["citers"]
         assert ledger == [
-            {"path": A, "address": LEDGER, "kind": "name", "span": "Ledger",
+            {"path": A, "address": LEDGER, "entry": LEDGER, "kind": "name", "span": "Ledger",
              "range": {"line": NAME_LINE, "start": 4, "end": 10}}], ledger
         named = {(item["path"], item["range"]["line"], item["span"]) for item in ledger if item["kind"] == "name"}
         briefed = {(path, line, written_span) for path, line, kind, written_span
                    in citers_of(brief_json(world, repo, LEDGER)) if kind == "name"}
         assert named == briefed, (named, briefed)
         criteria = session.data("citers", {"address": CRITERIA})["citers"]
-        assert criteria == [{"path": A, "address": CRITERIA, "kind": "name", "span": SPLIT,
+        assert criteria == [{"path": A, "address": CRITERIA, "entry": CRITERIA, "kind": "name", "span": SPLIT,
                              "range": {"line": SPLIT_LINE, "start": 0, "end_line": SPLIT_LINE + 1, "end": 10}}], \
             criteria
     finally:

@@ -266,8 +266,11 @@ def hint_compared(clone: dict[str, Any], imported: dict[str, Any], absent: tuple
     ones, twos = list(one["items"]), list(two["items"])
     for span in absent:
         told = [item for item in twos if item["span"] == span]
+        highest = told[0].get("highest") if told else None
+        clause = f"; the highest {span.split('-')[0]} it holds is {highest}" if highest else ""
         assert [(item["class"], item["address"], item["title"], item["why"]) for item in told] == [
-            ("unresolved", span, None, NOT_HERE)], f"the import answers {told} for {span}, a span it holds no node for"
+            ("unresolved", span, None, NOT_HERE + clause)], \
+            f"the import answers {told} for {span}, a span it holds no node for"
         near = [item for item in ones if item["span"] == span and item["class"] == "near"]
         if near:
             ones = [item for item in ones if item not in near]
