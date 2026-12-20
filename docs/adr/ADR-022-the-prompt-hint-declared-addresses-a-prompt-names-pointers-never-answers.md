@@ -47,10 +47,14 @@ are indicative only, taken under load; the budget below is judged by its own mea
      or just after it is `/` or `\`, or where it is followed by `.` and a word character (ADR-23.2.3, N4). An
      Entry's item spans its first match that stands. Case-folding stays (ADR-23.2.1). A token of a name also matches
      its plural (section 2.2);
-  3. **title**: an Entry's title (a document's root title or a row's title, never a section's) of at least 2
-     tokens, whose slug no other bound Entry shares, when the prompt holds a contiguous run of at least
-     max(2, ⌈n/2⌉) of its n tokens, contiguous in the title too, that also holds every
-     token of the title's anchor (ADR-22.2.1);
+  3. **title**: an Entry's title (a document's root title or a row's title) of at least 2 tokens, whose slug no
+     other bound Entry shares, when the prompt holds a contiguous run of at least max(2, ⌈n/2⌉) of its n tokens,
+     contiguous in the title too, that also holds every token of the title's anchor (ADR-22.2.1); and a section's
+     title of at least 3 tokens, whose set of tokens no other node's title has, when the prompt holds every one of
+     its tokens, each as written or plural (section 2.2), in any order. The item names the section and carries its
+     Entry in `entry` (ADR-12.2), its `why` `section title "<title>"`. In the class, an item whose title the prompt
+     holds whole comes before one matched by a run that leaves a token of its title out. The title table indexes
+     each section's title by its token of least use, so a prompt reads only the titles whose rarest token it holds;
   4. **near**: "did you mean" (ADR-10.2), its candidate function unchanged, applied to each address-shaped
      span of the prompt (`<prefix>-<n>[.<sections>]`, any case, quoted or not) that does not resolve. A span of at
      most 64 bytes between backticks or double quotes that matched nothing above is offered a name only when it
@@ -975,7 +979,7 @@ most; a credential that needs the user fails it silently, as the session's fetch
 - Precision over recall: a pointer that is wrong costs the agent a read and the user's trust in every later note,
   so prose words reach exact matches only, near matches need an Address shape or a quoted span, and a title
   shared by two entries matches neither. Section titles repeat across entries (every decision record has a
-  *Decision*), so only entries' titles match.
+  *Decision*), so a section's title matches only when no other node's title has its tokens, and only held whole.
 - A pointer is never an answer (ADR-10.3): the note carries addresses and titles, which the repository's
   reviewed commits wrote, and never a node's text; the agent reads the source through `brief`.
 - Silence on no match keeps the hint free when it has nothing to say, and a hook that can block or delay a prompt
@@ -1009,15 +1013,24 @@ most; a credential that needs the user fails it silently, as the session's fetch
   writes, one edit from a name, of 6 code points at least and with the name's first code point (section 2.2).
   *Amended* on 2026-12-12: a quoted or code span is read by the same rule, the span being the name's words and its word
   of 5 code points at least, and no longer by "did you mean" (section 2.3).
-- **Matching section titles.** Repeated across entries, so a match names no node. The unique-slug condition drops
-  a heading that several entries share, and what is left still misleads. A throwaway build added the heading
-  sections a merged Knowledge base serves to the title class, under the class's rules unchanged. On the nine
-  questions of a two-repository run of AC-576, it added 8 items. One was a section of the expected Entry, and one a use case whose heading repeats the question. The
-  other six were off the question: short headings such as "The knowledge base" and "An agent's branch", named on
-  two or three common words. It reached none of the three expected sections that the hint had missed. It named those
-  sections only when the prompt wrote their titles almost whole. A wrong pointer costs more than silence (section
-  2.1), and `find` with words reaches a section without one. The run rule, a contiguous run of max(2, ⌈n/2⌉)
-  tokens holding the anchor, stays as it is: a shorter run on a long title fits a constant to one sample.
+- **Matching section titles by the run rule.** A throwaway build added the heading sections a merged Knowledge base
+  serves to the title class, under the run rule unchanged. On the nine questions of a two-repository run of AC-576,
+  it added 8 items. One was a section of the expected Entry, and one a use case whose heading repeats the question.
+  The other six were off the question: short headings such as "The knowledge base" and "An agent's branch", named on
+  two or three common words. The run rule, a contiguous run of max(2, ⌈n/2⌉) tokens holding the anchor, stays as it
+  is for an Entry's title: a shorter run on a long title fits a constant to one sample.
+- **Matching a section by its whole title**, the rule taken (section 2.1). On those nine questions and the thirteen
+  of an earlier briefing bench, it names 3 sections, each on its question: the expected section of the question on
+  exporting without a key, which the hint had answered with a decoy Entry whose title shares two words with it; a
+  use case whose heading repeats the question on a reworded heading, and which cites the expected section; and a
+  section of the glossary for a question on a provisional id. Asked of the 149 use-case headings of the public
+  repository, each as a prompt, it names 3 other sections, 2 of them on the question. At 2 tokens, "The hint" is
+  named on two questions about the hint's cost, off both, so the floor is 3.
+- **A passage of text, the best `find` gives for the prompt's words.** `find` over every registry with a question's
+  own words, stop words aside, put the expected Entry first on 4 of the nine questions and second on one. On three
+  the first hit was off the question, the export question's among them, so the item would have replaced one decoy
+  by another and added two. `find` with the words an agent chooses reaches the section, `export key` first: a
+  passage is the reader's to choose, never the hint's.
 - **Waiting for the engine to start past the deadline.** A first prompt would wait up to the start timeout, 15 s.
   The door waits for the start it requests within its 1 000 ms deadline only (section 2.4).
 - **Serving the matched node's text or lead paragraph.** An answer presented without its source.
