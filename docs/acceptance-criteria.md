@@ -14879,8 +14879,6 @@ With a build reading schema 15:
 
 ## AC-594 — A draft is held to its Registry's caps as a new Entry, never to a size at the baseline
 
-Decided, not built: the caps on a draft, proved by the tests of drafting.
-
 On a repository with `policy.draft = "all"` whose registry `notes` declares `enforce = "new"`, `max_bytes = 400`
 and `max_sections = 3` over a baseline whose tree holds `NOTE-1` of 600 bytes:
 
@@ -14895,8 +14893,6 @@ and `max_sections = 3` over a baseline whose tree holds `NOTE-1` of 600 bytes:
   size at the baseline is its size in that tree, so it passes.
 
 ## AC-595 — A configuration that declares no cap is judged as the build before the byte caps judged it, with the same git processes
-
-Decided, not built: no cost when no cap is declared, proved by a test against the build before the byte caps.
 
 The build before is the parent of the first commit that adds `max_bytes` to the configuration's schema file. The
 fixture declares no `max_bytes`, `section_max_bytes`, `max_sections` or `max_lines`: a directory registry of 40

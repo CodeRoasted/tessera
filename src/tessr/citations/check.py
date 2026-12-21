@@ -31,8 +31,9 @@ one verdict per citation, never a warning.
   the configuration C2-C4 use (`E-LINK-TARGET`, `E-LINK-ANCHOR`).
 - **C6 shapes**: every resolving entry of every registry declaring an entry shape, read through its form, and
   each such registry's entry count; refused in the staged tree and in a commit, allowed in the working tree
-  (unfinished), with the configuration C2-C4 use: sections, fields, the line caps and the entry count
-  (`E-SHAPE-SECTION`, `E-SHAPE-FIELD`, `E-SHAPE-LINES`, `E-SHAPE-COUNT`).
+  (unfinished), with the configuration C2-C4 use: sections, fields, the line, byte and section caps, an old entry's
+  raised to its size at the baseline under `enforce = "new"`, and the entry count (`E-SHAPE-SECTION`, `E-SHAPE-FIELD`,
+  `E-SHAPE-LINES`, `E-SHAPE-BYTES`, `E-SHAPE-SECTIONS`, `E-SHAPE-COUNT`).
 
 The ignore list (`ignore`): the default branch's list intersected with the judged tree's (the judged tree's
 own when the tree differs from the default branch's commit only at the list) removes the findings its entries name
@@ -70,8 +71,9 @@ from ..config import detect, wildmatch
 from ..config.template import DEFAULT_TEMPLATE, NUMBERED, REFUSED, Folded
 from ..documents import address as grammar
 from ..documents.forms import MIGRATED_PAIRS, MISSING_LABEL, outline, supported_pair
-from ..documents.rows import HEADING as HEADING_ROWS, LOCATOR_MARK, TABLE
-from ..documents.shapes import DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Shape, judge_entry, shape_of, tightens
+from ..documents.rows import HEADING as HEADING_ROWS, LOCATOR_MARK, TABLE, FileRow
+from ..documents.shapes import (DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Finding, Shape, Sizes, judge_caps, judge_entry,
+                                judge_row_bytes, shape_of, tightens)
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite,
                                  TesseraError, operand, quoted)
 from ..foundation.gitio import Git, failed, kept_property
@@ -106,7 +108,7 @@ from .resolution import (above_view, above_view_after, above_view_before, above_
 
 ARMS = ("C1", "C2", "C3", "C4", "C5", "C6")
 UNFINISHED_CODES = frozenset({"E-ENTRY-UNREGISTERED", "E-NAME-UNREGISTERED", "E-SHAPE-SECTION", "E-SHAPE-FIELD",
-                            "E-SHAPE-LINES", "E-SHAPE-COUNT", "E-CITE-FROM", "E-CITE-PROVISIONAL",
+                            "E-SHAPE-LINES", "E-SHAPE-BYTES", "E-SHAPE-SECTIONS", "E-SHAPE-COUNT", "E-CITE-FROM", "E-CITE-PROVISIONAL",
                             "E-CITE-NAME-RETIRED", "E-MOVES-DRAFTING"})
 """The findings the working tree allows while it drafts and a staged tree or a commit refuses (ADR-8.2): C3's, C6's,
 `E-CITE-FROM`, `E-CITE-PROVISIONAL`, `E-CITE-NAME-RETIRED` and `E-MOVES-DRAFTING` (ADR-34.2.9). The working tree judges
@@ -3115,21 +3117,30 @@ def _revived(location: str, path: str, message: str, expected: str, registry: Re
 
 # -- C6 ------------------------------------------------------------------------------------------------------
 
+def table_rows(registry: Registry) -> bool:
+    return registry.is_file and registry.rows.on == TABLE
+
+
 def judges_entries(registry: Registry) -> bool:
-    """Whether C6 judges the registry's entries one by one: it declares a shape with per-entry rules, and its entries
-    are not table rows."""
+    """Whether C6 judges the registry's entries one by one: it declares a shape with per-entry rules, or, for a
+    registry of table rows, `max_bytes`, the one rule a table row takes."""
     shape = registry.shape
-    return shape is not None and shape.judges_entries and not (registry.is_file and registry.rows.on == TABLE)
+    if shape is None:
+        return False
+    return shape.max_bytes is not None if table_rows(registry) else shape.judges_entries
 
 
 def shape_findings(state: DesiredState, registry: Registry, judgement: Judgement, tree: Tree,
-                   head: ledger.LedgerHead | None, numbers: Callable[[int], bool]) -> dict[int, list[Diagnostic]]:
+                   head: ledger.LedgerHead | None, numbers: Callable[[int], bool],
+                   old: Mapping[int, Sizes] | None = None) -> dict[int, list[Diagnostic]]:
     """C6's per-entry findings for one registry declaring a shape, by entry number: every
     resolving entry whose number `numbers` selects, read through its registry's form, a document holding form
-    errors included (a section written twice under a label rule is also two nodes reaching one address); a registry
-    of table rows has none. The caller decides by tree kind."""
+    errors included (a section written twice under a label rule is also two nodes reaching one address); a table row,
+    by its bytes alone. An entry `old` holds, an old Entry under the ratchet, is judged by its caps alone, each raised
+    to its size at the baseline that `old` gives (ADR-21.2). The caller decides by tree kind."""
     if not judges_entries(registry):
         return {}
+    old = old or {}
     entries = [judgement.entries[number] for number in sorted(judgement.entries)
                if judgement.entries[number].resolves and numbers(number)]
     contents = {} if registry.is_file else tree.read_many(sorted({entry.path for entry in entries}))
@@ -3138,50 +3149,80 @@ def shape_findings(state: DesiredState, registry: Registry, judgement: Judgement
     granted = dict(head.granted) if head is not None else {}
     out: dict[int, list[Diagnostic]] = {}
     for entry in entries:
+        number = entry.row.number
+        facts = EntryFacts(entry.entry_id, registry.key, granted.get(number), (), owners)
         shift = 0
         if registry.is_file:
             row = judgement.rows.find(entry.key)
             if row is None:
+                continue
+            if table_rows(registry):
+                found = row_document(registry, row, judgement.data, facts, old.get(number))
+                if found:
+                    out[number] = found
                 continue
             piece, shift = judgement.data[row.start:row.end], row.line - 1
         else:
             piece = contents.get(entry.path)
             if piece is None:
                 continue
-        found = shaped_document(registry, entry.path, piece, shift, EntryFacts(
-            entry.entry_id, registry.key, granted.get(entry.row.number), (), owners), pattern)
+        found = shaped_document(registry, entry.path, piece, shift, facts, pattern, old.get(number),
+                                number in old)
         if found:
-            out[entry.row.number] = found
+            out[number] = found
     return out
 
 
+def _diagnostic(path: str, finding: Finding) -> Diagnostic:
+    return Diagnostic(finding.code, f"{path}:{finding.line}:{finding.column}", finding.message, finding.expected,
+                      finding.found, finding.next,
+                      rewrites=() if finding.rewrite is None else (Rewrite(path, *finding.rewrite),), path=path)
+
+
 def shaped_document(registry: Registry, path: str, piece: bytes, shift: int, facts: EntryFacts,
-                    pattern: re.Pattern[str]) -> list[Diagnostic]:
+                    pattern: re.Pattern[str], baseline: Sizes | None = None, old: bool = False) -> list[Diagnostic]:
     """C6's findings of one document of `registry`: `piece`, the bytes of the file at `path` or
     of a row of it starting `shift` lines below its first, judged by the registry's shape through its form, `facts`
-    completed with the citations `pattern` scans in it."""
+    completed with the citations `pattern` scans in it. An `old` Entry is judged by its caps alone, against
+    `baseline`, its sizes at the baseline (`judge_caps`)."""
+    read = outline(piece, registry.form, row=registry.is_file)
+    if old:
+        return [_diagnostic(path, finding) for finding in judge_caps(registry.shape, read, facts, shift, baseline)]
     cited = tuple((citation.line, citation.start, citation.end, citation.address)
                   for citation in scan_bytes(path, piece, pattern))
-    return [Diagnostic(finding.code, f"{path}:{finding.line}:{finding.column}", finding.message, finding.expected,
-                       finding.found, finding.next,
-                       rewrites=() if finding.rewrite is None else (Rewrite(path, *finding.rewrite),), path=path)
-            for finding in judge_entry(registry.shape, outline(piece, registry.form, row=registry.is_file),
-                                       replace(facts, citations=cited), shift)]
+    return [_diagnostic(path, finding)
+            for finding in judge_entry(registry.shape, read, replace(facts, citations=cited), shift)]
+
+
+def row_document(registry: Registry, row: FileRow, data: bytes, facts: EntryFacts,
+                 baseline: Sizes | None = None) -> list[Diagnostic]:
+    """C6's findings of one table row of `registry`, the row `row` of the file's bytes `data`: its bytes against
+    `max_bytes`, raised to `baseline`'s under the ratchet (`judge_row_bytes`), located at its key."""
+    return [_diagnostic(registry.path, finding) for finding in judge_row_bytes(
+        registry.shape, data[row.start:row.end], facts, (row.key_line, row.key_column), baseline)]
 
 
 def judged_shapes(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry, judgement: Judgement,
                   tree: Tree, head: ledger.LedgerHead | None,
                   wanted: Callable[[EntryState], bool] = lambda entry: True) -> dict[int, list[Diagnostic]]:
     """C6's per-entry findings for one registry by entry number, of the resolving entries `wanted` selects (every one
-    by default; under `--changed`, those whose path the change set holds, ADR-8.2), its grandfathered entries left out
-    under `enforce = "new"`. The grandfathered entries, a judgement of the baseline's tree, are read only
-    when the registry declares a shape that judges entries and `wanted` selects one."""
+    by default; under `--changed`, those whose path the change set holds, ADR-8.2), its grandfathered entries judged
+    under `enforce = "new"` by their caps alone, each raised to the entry's size at the baseline (ADR-21.2), and left
+    out when the shape declares no cap. The grandfathered entries, a judgement of the baseline's tree, are read only
+    when the registry declares a shape that judges entries and `wanted` selects one; their sizes at the baseline only
+    when it declares a cap and the baseline is a commit, not the judged tree, whose entries are each their own
+    bound."""
     selected = {number for number, entry in judgement.entries.items() if entry.resolves and wanted(entry)}
     if not judges_entries(registry) or not selected:
         return {}
-    old = rollout.grandfathered_entries(git, index, registry, head, rollout.baseline(
-        git, state.coordinate, registry.key, state.horizon), judgement) if rollout.staged(registry) else set()
-    return shape_findings(state, registry, judgement, tree, head, (selected - old).__contains__)
+    if not rollout.staged(registry):
+        return shape_findings(state, registry, judgement, tree, head, selected.__contains__)
+    base = rollout.baseline(git, state.coordinate, registry.key, state.horizon)
+    held = rollout.grandfathered(git, index, registry, head, base, judgement)
+    capped = registry.shape.caps and base != rollout.JUDGED
+    sizes = rollout.baseline_sizes(git, index, registry, held, selected & held.numbers) if capped else {}
+    return shape_findings(state, registry, judgement, tree, head,
+                          lambda number: number in selected and (number not in held.numbers or number in sizes), sizes)
 
 
 def shape_errors(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry, judgement: Judgement,
@@ -3239,7 +3280,7 @@ def shape_notices(git: Git, index: DerivedIndex, state: DesiredState,
     for key in keys:
         registry = state.registries[key]
         base = rollout.baseline(git, state.coordinate, key, state.horizon)
-        old = rollout.grandfathered_entries(git, index, registry, heads[key], base, judgements[key])
+        old = rollout.grandfathered(git, index, registry, heads[key], base, judgements[key]).numbers
         entries = shape_findings(state, registry, judgements[key], tree, heads[key], lambda number: number in old)
         citations = [from_error(citation, registry, *outside[citation][1:])
                      for citation, owner in refused if owner.key == key and citation in kept]
@@ -3833,9 +3874,11 @@ def draft_facts(state: DesiredState, heads: dict[str, ledger.LedgerHead | None],
         data = tree.read(draft.path)
         if data is None:
             return []
-        piece, shift = (data, 0) if draft.row is None else (data[draft.row.start:draft.row.end], draft.row.line - 1)
         facts = EntryFacts(entry_id, registry.key, None, (), owner_keys(state),
                            DRAFT_FILLED if draft.member is None else DRAFT_ADOPTED)
+        if table_rows(registry):
+            return row_document(registry, draft.row, data, facts) if draft.row is not None else []
+        piece, shift = (data, 0) if draft.row is None else (data[draft.row.start:draft.row.end], draft.row.line - 1)
         return shaped_document(registry, draft.path, piece, shift, facts,
                                token_pattern(state.prefixes(), state.relaxed()))
 

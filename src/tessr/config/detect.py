@@ -26,7 +26,7 @@ from ..documents.forms import (PARAGRAPH, PARAGRAPH_SHAPE, PARAGRAPH_SYNTAX, UNL
                                node_table, outline, structure_nodes)
 from ..documents.shapes import (ADDRESS_SEPARATOR, ADDRESSES, DATE, ENFORCE_NEW, HEADINGS_CLOSED, HEADINGS_OPEN, TEXT,
                                 EntryFacts, FieldRule, Finding, SectionRule, Shape, cited_registry, field_names,
-                                fields_of, is_date, judge_entry, matches_section, section_name)
+                                fields_of, is_date, judge_entry, matches_section, measure, section_name)
 from ..foundation.errors import TesseraError, fail
 from . import wildmatch
 from .config import NEVER_ENTRIES, REGISTRIES_FILE, Registry, make_registry, rewrite_prefix, states_foreign
@@ -1335,11 +1335,14 @@ class ShapeProposal:
     withheld: str | None = None
     """Why no shape is proposed although the entries hold sections or fields: the part `setup validate --worktree`
     would refuse (ADR-26.2.21)."""
+    most: tuple[int, int, int] = (0, 0, 0)
+    """The observed maxima the byte and section caps would bound, never proposed (ADR-21.2): the most bytes of an
+    entry, the most bytes of a direct child section, and the most direct child sections."""
 
     def to_json(self) -> dict[str, Any]:
         return {"proposed": shape_toml(self.shape) if self.shape is not None else None, "not_proposed": self.withheld,
                 "entries": self.entries,
-                "longest": self.longest, "sections": [{"section": name, "longest": lines} for name, lines in self.sections],
+                "longest": self.longest, "most": dict(zip(("bytes", "section_bytes", "sections"), self.most)), "sections": [{"section": name, "longest": lines} for name, lines in self.sections],
                 "unordered": [{"section": name, "entries": list(ids)} for name, ids in self.unordered],
                 "refused": [{"entry": entry, "code": finding.code, "line": finding.line, "column": finding.column,
                              "message": finding.message} for entry, finding in self.refused],
@@ -1499,15 +1502,16 @@ def propose_shape(registry: Registry, entries: list[ShapeEntry], owners: dict[st
     if not entries:
         return None
     longest = max(_lines(entry.outline) for entry in entries)
+    most = _most(entries)
     if registry.shape is not None:
-        return _declared_report(registry, entries, owners, granted, longest)
+        return replace(_declared_report(registry, entries, owners, granted, longest), most=most)
     fields = _fields(entries, owners.get, names_key)
     sections, unordered = _sections(entries)
     if not fields and not sections:
-        return ShapeProposal(None, len(entries), longest, unordered=unordered)
+        return ShapeProposal(None, len(entries), longest, unordered=unordered, most=most)
     shared = _shared(entries, sections)
     if shared is not None:
-        return ShapeProposal(None, len(entries), longest, unordered=unordered, withheld=shared)
+        return ShapeProposal(None, len(entries), longest, unordered=unordered, withheld=shared, most=most)
     closed = all(matches_section(sections, heading) is not None
                  for entry in entries for heading in entry.outline.headings if heading.direct)
     shape = Shape(headings=HEADINGS_CLOSED if closed else HEADINGS_OPEN, sections=sections, fields=fields)
@@ -1523,7 +1527,15 @@ def propose_shape(registry: Registry, entries: list[ShapeEntry], owners: dict[st
         runs = [heading.last_line - heading.line + 1 for entry in entries for heading in entry.outline.headings
                 if heading.direct and matches_section((rule,), heading) is not None]
         spans.append((section_name(rule), max(runs, default=0)))
-    return ShapeProposal(shape, len(entries), longest, tuple(spans), unordered, tuple(refused))
+    return ShapeProposal(shape, len(entries), longest, tuple(spans), unordered, tuple(refused), most=most)
+
+
+def _most(entries: list[ShapeEntry]) -> tuple[int, int, int]:
+    """The most bytes of an entry, the most bytes of a direct child section and the most direct child sections, each
+    counted as the caps count them (`shapes.measure`)."""
+    sizes = [measure(entry.outline) for entry in entries]
+    return (max(size.bytes for size in sizes), max((held for size in sizes for _, held in size.by_section.values()),
+                                                   default=0), max(size.sections for size in sizes))
 
 
 def _declared_report(registry: Registry, entries: list[ShapeEntry], owners: dict[str, str], granted: dict[str, str],
@@ -1534,10 +1546,15 @@ def _declared_report(registry: Registry, entries: list[ShapeEntry], owners: dict
         rules.append(f"sections.{section_name(rule)}")
         if rule.max_lines is not None:
             rules.append(f"sections.{section_name(rule)}.max_lines")
+        if rule.max_bytes is not None:
+            rules.append(f"sections.{section_name(rule)}.max_bytes")
     if shape.headings == HEADINGS_CLOSED:
         rules.append("headings")
     if shape.max_lines is not None:
         rules.append("max_lines")
+    for key in ("max_bytes", "section_max_bytes", "max_sections"):
+        if getattr(shape, key) is not None:
+            rules.append(key)
     refused: dict[str, list[str]] = {rule: [] for rule in rules}
     for entry in entries:
         for finding in judge_entry(shape, entry.outline, _facts(registry, entry, owners, granted), entry.shift):

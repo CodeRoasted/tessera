@@ -64,7 +64,8 @@
         "title": {"$ref": "#/$defs/displayString"},
         "label": {"type": "string", "pattern": "^[0-9A-Za-z.-]{1,32}$"},
         "required": {"type": "boolean"},
-        "max_lines": {"type": "integer", "minimum": 1, "maximum": 10000}
+        "max_lines": {"type": "integer", "minimum": 1, "maximum": 10000},
+        "max_bytes": {"type": "integer", "minimum": 1, "maximum": 16777216}
       }
     },
     "shapeField": {
@@ -93,6 +94,9 @@
         "headings": {"type": "string", "pattern": "^(open|closed)$"},
         "max_lines": {"type": "integer", "minimum": 1, "maximum": 10000},
         "max_entries": {"type": "integer", "minimum": 1, "maximum": 1000},
+        "max_bytes": {"type": "integer", "minimum": 1, "maximum": 16777216},
+        "section_max_bytes": {"type": "integer", "minimum": 1, "maximum": 16777216},
+        "max_sections": {"type": "integer", "minimum": 1, "maximum": 1000},
         "cited_from": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/registryKey"}},
         "sections": {"type": "array", "maxItems": 32, "items": {"$ref": "#/$defs/shapeSection"}},
         "fields": {"type": "array", "maxItems": 16, "items": {"$ref": "#/$defs/shapeField"}}

@@ -1078,6 +1078,17 @@ CATALOG: dict[str, Code] = {
         (
          "A staged or committed Entry or section is longer than its shape's max_lines."),
         "docs/user-guide/014-entry-shapes.md#4-the-other-keys"),
+    "E-SHAPE-BYTES": Code(
+        EXIT_REFUSED,
+        (
+         "A staged or committed Entry, section or table row holds more bytes than its shape's max_bytes or "
+         "section_max_bytes, a line break counted as one byte."),
+        "docs/user-guide/014-entry-shapes.md#4-the-other-keys"),
+    "E-SHAPE-SECTIONS": Code(
+        EXIT_REFUSED,
+        (
+         "A staged or committed Entry holds more direct child sections than its shape's max_sections."),
+        "docs/user-guide/014-entry-shapes.md#4-the-other-keys"),
     "E-SHAPE-COUNT": Code(
         EXIT_REFUSED,
         (
