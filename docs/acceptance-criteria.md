@@ -31,7 +31,7 @@ registry `notes` whose `storage` table holds `kind = "file"` and `path`, and a `
 - `path` written directly under `[registries.notes]`, or a top-level `[storage]` table: `E-CONFIG-SCHEMA` at that
   key, an unknown key;
 - `files` removed from `[global]`: `E-CONFIG-SCHEMA` at `.tessera/registries.toml#global.files`;
-- `schema = 8`: `E-CONFIG-SCHEMA` at `.tessera/registries.toml#schema`, expecting 14, its `next:` `set schema = 14`, which holds no backtick, as no message, `expected`, `found` or `next:` of `E-CONFIG-SCHEMA` does: a key is written bare, a value that is not a key between double quotes.
+- `schema = 8`: `E-CONFIG-SCHEMA` at `.tessera/registries.toml#schema`, expecting the schema the build reads, its `next:` `set schema = <that number>`, which holds no backtick, as no message, `expected`, `found` or `next:` of `E-CONFIG-SCHEMA` does: a key is written bare, a value that is not a key between double quotes.
 
 ## AC-4 — Desired state is the default branch
 
@@ -1740,11 +1740,12 @@ its tip, reached from it by configuration-only commits (AC-125), so no Citation 
   []`, `citations.debt = []` and `links.untracked = []` written out pass, being the defaults, and so does a
   `links.untracked` that only removes patterns, a tightening, and so does a
   `max_age` on a Temporary registry, which changes no verdict of `check`.
-- With a tool reading schema 14 over a default branch at schema 13 whose configuration holds `citations.record =
-  ["CHANGELOG.md"]`, a staged tree at schema 14 holding `citations.history = ["CHANGELOG.md"]` in its place, and no
-  other change, is a bump alone and passes; the same tree with a pattern changed in the rename, or with a
+- A bump that renames a key, as schema 14 renamed `citations.record` to `citations.history`: the fixture's schema N
+  is the build's schema file with `citations.history` named `citations.record`, and the tool reads schema N + 1, the
+  build's own. Over a default branch at schema N whose configuration holds `citations.record = ["CHANGELOG.md"]`, a staged tree at schema N + 1 holding `citations.history = ["CHANGELOG.md"]` in its place, and
+  no other change, is a bump alone and passes; the same tree with a pattern changed in the rename, or with a
   `citations.debt` entry added, is refused `E-CHECK-BUMP`; and the same tree that still holds `citations.record` is
-  refused `E-CONFIG-SCHEMA` at `citations.record`, a key schema 14 does not know.
+  refused `E-CONFIG-SCHEMA` at `citations.record`, a key schema N + 1 does not know.
 - In that repository with `tessr setup hooks` run and the
   default branch's `policy.adopt_on_commit = true`, `git commit` of a staged tree holding only the bump exits
   0, the hook's adoption prints nothing on standard output or standard error, writes no
@@ -9175,8 +9176,8 @@ listed by `citations.debt = ["debt.md"]`, and `plain.md`, listed by none:
 
 ## AC-388 — Schema 14 renames citations.record to citations.history with no alias, and citations.debt holds files, each one path exactly, never a pattern or a folder
 
-With a build reading schema 14:
-- a configuration at schema 14 holding `citations.record = ["CHANGELOG.md"]` is refused `E-CONFIG-SCHEMA` at
+With a build of schema 14 or a later schema:
+- a configuration at the schema the build reads holding `citations.record = ["CHANGELOG.md"]` is refused `E-CONFIG-SCHEMA` at
   `citations.record` by `tessr setup validate --worktree` and by `tessr check`'s C1, and no command reads it as
   `citations.history`;
 - `citations.debt` entries `""`, `"/a.md"`, `"./a.md"`, `"docs/"` and `"docs/../a.md"` are each refused
@@ -12895,7 +12896,7 @@ scope, and where a markdown document of `app` writes `lib::E0277`, `lib::E0277.e
 
 ## AC-529 — A Document form whose heading rules are all marked required reads every heading under one of them, and refuses a heading that carries none of their labels once, naming every required syntax
 
-On a fixture of schema 14 whose Registry `specs` (prefix `SPEC`, template `{PREFIX}-{n}.md`) declares a Document
+On a fixture of the schema the build reads whose Registry `specs` (prefix `SPEC`, template `{PREFIX}-{n}.md`) declares a Document
 form of two heading rules, `section` `"{label}. "` and `section` `"{label} "`, each with `required = true`, and holds
 `SPEC-1.md`, whose title `# SPEC-1 — Wire format` is followed by the headings `## 1. Terms`, `### 1.1 Scope`, `### 1.2.
 Units` and `## Notes`:
@@ -12913,7 +12914,7 @@ Units` and `## Notes`:
 
 ## AC-530 — A Document form with a single heading rule marked required reads and refuses its documents as before
 
-On a fixture of schema 14 whose Registry `specs` (prefix `SPEC`, template `{PREFIX}-{n}.md`) declares a Document
+On a fixture of the schema the build reads whose Registry `specs` (prefix `SPEC`, template `{PREFIX}-{n}.md`) declares a Document
 form of one heading rule, `number` `"{label}. "` with `required = true`, and one item rule, `code` `"{label}. "` with
 `scope = "parent"`, and holds `SPEC-1.md`, whose title `# SPEC-1 — Wire format` is followed by `## 1. Terms`, the
 item `- D1. Frames are length-prefixed.` and `## Notes`:
@@ -12926,7 +12927,7 @@ item `- D1. Frames are length-prefixed.` and `## Notes`:
 
 ## AC-531 — A heading rule not marked required beside a heading rule marked required is refused when the configuration is read
 
-On a fixture of schema 14 whose Registry `specs` declares a Document form of two heading rules, `section` `"{label}.
+On a fixture of the schema the build reads whose Registry `specs` declares a Document form of two heading rules, `section` `"{label}.
 "` with `required = true` at index 0 and `section` `"{label} "` with no `required` at index 1, and holds `SPEC-1.md`,
 whose title is followed by `## 1. Terms` and `### 1.1 Scope`:
 - `tessr setup validate` exits 1 for one finding, `E-CONFIG-SCHEMA` located at
@@ -14653,8 +14654,9 @@ Decided, not built: the guide's schema placeholder and the replays' shape of com
   schema that the build reads as `<schema>`: in its hidden steps, its examples, the blocks it shows and its prose. The
   replay reads `<schema>` as the build's schema number before it runs a step or compares an output, and `tools/
   guide_replay.py --write` writes `<schema>` back where the run printed that number in `schema = <n>` or `schema <n>`.
-- **No number of its own.** No chapter holds `schema = <n>` or `schema <n>` with `<n>` a number, in any block or
-  line, shown or hidden.
+- **No number of its own.** No chapter states the configuration's schema as a number: no `schema = <n>` in a block
+  or step that writes or shows `.tessera/registries.toml`, and no `schema <n>` naming that schema, shown or hidden.
+  Another file's own format number, such as `ignore.toml`'s `schema = 1`, is not the configuration's and stays.
 - **No id the configuration's bytes decide.** The guide's replay and the manual's hold every commit id a command
   prints (after `commit`, `head`, `at` and in a stamp) and the digest of a tree that differs, `<n> paths differ
   (<digest>)` and `<n> paths differ (digest <digest>)` alike, to their shape, one value shown for one value of the
@@ -14662,7 +14664,7 @@ Decided, not built: the guide's schema placeholder and the replays' shape of com
   configuration, and so every such id.
 - **A bump changes no chapter.** With the build's schema constant and its schema file changed to the next number,
   and nothing else of the guide, every chapter of both folders replays with no difference.
-- **It fails on the code before it.** On the build before it, the guide states the number 54 times, and
+- **It fails on the code before it.** On the build before it, the guide states the configuration's schema as a number, and
   with the constant changed the replay of `docs/user-guide/004-brief.md` fails at its first step, `E-CONFIG-SCHEMA`.
 
 ## AC-587 — A judgement that derives records tells its client, and one that derives none is lost at the bound
@@ -14871,7 +14873,8 @@ With a build reading schema 15:
   `enforce = "new"`, the bump of AC-119, the `schema` line alone changed to 15, passes, and `tessr check --tree
   default --json` lists the same findings, by code and location, before and after it lands.
 - **The bump over an old Entry that grew.** On a default branch at schema 14 whose history is P and B of the ratchet's
-  criterion, then a commit C that grows `NOTE-1` from 600 to 650 bytes, which a build of schema 14 passes, the bump
+  criterion, then a commit C that grows `NOTE-1` from 600 to 650 bytes, which the build before the bump passes, since a build
+  of schema 14 grandfathers an old Entry whole (ADR-1.2) and the ratchet lands in the bump's own commit, the bump
   staged on C is judged by its own configuration and refused `E-SHAPE-BYTES` at `NOTE-1`, naming 400, 600 and 650,
   exit 1. Once a commit of schema 14 shrinking `NOTE-1` to 600 bytes lands, the same bump passes.
 - **No older build reads it.** The build before it, the parent of the commit that sets its schema constant to 15,
