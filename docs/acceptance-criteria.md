@@ -14788,9 +14788,6 @@ no `origin/main` and no record of `origin`'s `HEAD`, as a hosted agent session's
 
 ## AC-591 — An Entry is capped in bytes and in sections, a byte counted as UTF-8 with one for each line break
 
-Decided, not built: the shape keys `max_bytes`, `section_max_bytes` and `max_sections`, proved by the tests of the
-Entry shape.
-
 A count is the bytes of the range `max_lines` reads, from a heading to its last non-blank line: the UTF-8 bytes of
 each line without its line ending, plus one byte for each line break between two of its lines. On a fixture whose
 directory registry `notes` declares `[registries.notes.shape]` with `max_bytes = 400`, `section_max_bytes = 120`
@@ -14824,8 +14821,6 @@ below judging an Entry that meets every other cap:
   `E-SHAPE-BYTES`, each at its title.
 
 ## AC-592 — Under enforce new, a cap judges an old Entry against the larger of the cap and its size at the baseline
-
-Decided, not built: the ratchet under `enforce = "new"`, proved by the tests of the Entry shape.
 
 On a default branch whose history is commit P, where `NOTE-1` holds 600 bytes in 30 lines with two direct child
 sections, `## Context` of 300 bytes and `## Notes` of 250 bytes, and `NOTE-2` holds four direct child sections,
