@@ -14192,6 +14192,8 @@ On `app.kb.zip` and `lib.kb.zip` (the merge fixture), with a clone of the view f
 
 ## AC-576 — Tessera's two repositories, exported, signed and merged, answer Claude Code on the web, claude -p and an MCP-only client from the merged file alone, as their clones answer
 
+Decided, not built: the run on Tessera's two repositories, and the check of step 4 that counts its differences.
+
 Run by anyone with read access to both of Tessera's repositories, at a public commit `P` and a private commit `Q`,
 the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tessera.tip` of its file):
 
