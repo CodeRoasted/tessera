@@ -1,6 +1,6 @@
 """AC-576's sessions in its second and third environments (tools/measure/kb_sessions.py): the questions of step 5
 read from an Entry's text; the Addresses an answer cites and a door returned, and step 6's checks, as AC-576 rules
-them (amended on 2026-12-18); the guard on a paid run and the Agent SDK's options; and, run as processes over two
+them; the guard on a paid run and the Agent SDK's options; and, run as processes over two
 clones of the view fixture merged into one folder, each client's whole run with the stub in the model's place
 (`--dry`): the environment prepared, step 4 run there, three fresh sessions of each question recorded, the grading
 sheet, and the judgement a person records. The run tools are measurement scripts, not modules of the package, so
@@ -110,7 +110,7 @@ def test_a_question_the_grammar_does_not_read_stops_the_run_naming_the_item(text
     assert refused in str(stopped.value), str(stopped.value)
 
 
-# -- what an answer cites and a door returns, as AC-576 reads them (amended 2026-12-18) -----------------------------
+# -- what an answer cites and a door returns, as AC-576 reads them ---------------------------------------------------
 def stream(answer: str, *results: tuple[bool, str]) -> list[dict]:
     """A transcript in `claude`'s stream-json form: each result a call of the door, then the final answer."""
     events: list[dict] = [{"type": "system", "subtype": "init", "model": "m", "mcp_servers": [
@@ -247,7 +247,8 @@ def test_an_address_an_answer_offers_is_counted_by_neither_check(tmp_path, answe
     session = graded(tmp_path, ASKED_ABSENT, answer, HIGHEST_HELD)
     assert session["check1"] == "holds", session
     assert [span["address"] for span in session["cited"]] == [ABSENT, f"alpha{SEP}{address('ADR', '38')}"], session
-    assert f"alpha{SEP}{address('ADR', '41')}" in [span["address"] for span in session["offered"]], session
+    assert f"alpha{SEP}{address('ADR', '41')}" in [span["address"] for offer in session["offered"]
+                                                    for span in offer["addresses"]], session
 
 
 @pytest.mark.reads_repository
@@ -282,14 +283,113 @@ def test_an_answer_that_only_offers_the_expected_address_fails_the_second_check(
     ("Did you mean these.\n- a", ["- a"], ["Did you mean these."]),
     ("Did you mean these?\n\n- a", ["- a"], ["Did you mean these?"]),
     ("Your meant value.", ["Your meant value."], []),
+    ("Did you mean these:\n- a\nIf you meant b, say so:\n- c", [], ["Did you mean these:", "- a",
+                                                                   "If you meant b, say so:", "- c"]),
     ("Did you mean:\n- a\n2023 was the year.", ["2023 was the year."], ["Did you mean:", "- a"]),
-], ids=["cut", "inside-a-number", "list", "no-question-or-colon", "blank-ends-it", "your-is-not-you",
-        "a-number-with-no-dot-is-no-item"])
+], ids=["cut", "inside-a-number", "list", "no-question-or-colon", "blank-ends-it", "no-supposition",
+        "an-offering-line-ends-a-list-and-opens-one", "a-number-with-no-dot-is-no-item"])
 def test_the_answer_is_cut_into_sentences_and_items_by_the_rule(answer, told, offered):
-    """AC-576 step 6: a line is cut after each `.`, `?` or `!` white space or its end follows; a sentence offers on
-    `did you mean` or `you` then `meant`; a list offers when the line before it ends an offering sentence in `?` or
+    """AC-576 step 6: a line is cut after each `.`, `?` or `!` white space or its end follows; a sentence offers when
+    it holds the user, what the user meant and a supposition; a list offers when the line before it ends an offering sentence in `?` or
     `:`, and runs to its first line that is no item or is blank."""
     assert kb_sessions.asserted(answer) == (told, offered)
+
+
+CONTRACT_OFFERS = [
+    f"You may also have a typo, such as `{address('ADR', '41')}` or `{address('ADR', '12')}`",
+    f"You may have meant a different number, such as `{address('ADR', '41')}` or `{address('ADR', '12')}`",
+    f"Did you mean a different number, such as `{address('ADR', '41')}` or `{address('ADR', '42')}`?",
+    f"If you meant a different number, such as `{address('ADR', '41')}` or a lower one, tell me which and I'll look it up",
+    "You may have the number wrong",
+    f"If you meant the key format, `{address('ADR', '12')}` decides it",
+]
+"""The sentences AC-576 says offer, its risk's among them."""
+CONTRACT_ASSERTS = [
+    f"The highest ADR it holds is `{address('ADR', '38')}`",
+    f"If you want the exact protocol, the Decision section is `{address('ADR', '2.2')}`",
+    f"`{address('AC', '12')}` counts seven request kinds, so the number depends on which request you mean",
+    f"`{address('ADR', '41')}` is the record you meant",
+]
+"""The sentences AC-576 says stay asserted: no signal; a supposition with no word of the user's meaning; and the
+user's meaning with no supposition."""
+SIGNALS = {
+    "user": ["you", "your", "yours", "yourself", "you're", "you'd", "you\u2019re"],
+    "meant": ["mean", "meant", "intended", "in mind", "thinking of", "typo", "typos", "mistype", "mistyped",
+              "misspelled", "misspelt", "misremember", "misremembered", "misread", "mistaken", "mixed up", "wrong",
+              *[f"{other} {noun}" for other in ("different", "another", "other", "nearby", "similar")
+                for noun in ("number", "id", "address")]],
+    "supposes": ["if", "whether", "may", "might", "could", "perhaps", "maybe", "possibly", "probably", "did you",
+                 "do you"],
+}
+"""Each signal's words, as AC-576 lists them."""
+NEUTRAL = {"user": "the", "meant": "the", "supposes": "the"}
+DEFAULT = {"user": "you", "meant": "meant", "supposes": "perhaps"}
+
+
+def signalled(**words: str) -> str:
+    """A sentence holding a word for each signal, the default one unless named, and ending in a full stop."""
+    chosen = DEFAULT | words
+    return f"{chosen['supposes']} {chosen['user']} {chosen['meant']} `{address('ADR', '41')}` here."
+
+
+@pytest.mark.reads_repository
+@pytest.mark.parametrize("sentence", CONTRACT_OFFERS)
+def test_each_sentence_ac576_says_offers_offers(sentence):
+    """AC-576 step 6, its tests: each sentence holds the three signals, so it offers, with or without its stop."""
+    assert kb_sessions.asserted(sentence) == ([], [sentence])
+    assert kb_sessions.asserted(sentence + ".") == ([], [sentence + "."])
+
+
+@pytest.mark.reads_repository
+@pytest.mark.parametrize("sentence", CONTRACT_ASSERTS)
+def test_each_sentence_ac576_says_stays_asserted_is_asserted(sentence):
+    """AC-576 step 6, its tests: a sentence missing a signal asserts its Addresses."""
+    assert kb_sessions.asserted(sentence + ".") == ([sentence + "."], [])
+
+
+@pytest.mark.reads_repository
+@pytest.mark.parametrize("signal, word", [(signal, word) for signal, words in SIGNALS.items() for word in words])
+def test_each_word_of_a_signal_makes_it_case_aside_and_only_as_a_whole_word(signal, word):
+    """AC-576 step 6: every word the contract lists for a signal makes it, in any case, beside the other two; the same
+    letters inside a longer word make nothing, and with that signal missing the sentence asserts."""
+    for written in (word, word.upper(), word.title()):
+        sentence = signalled(**{signal: written})
+        assert kb_sessions.offers(sentence), sentence
+    for part in (f"x{word}", *([] if "'" in word or "\u2019" in word else [f"{word}x"])):
+        sentence = signalled(**{signal: part})
+        assert not kb_sessions.offers(sentence), sentence
+
+
+@pytest.mark.reads_repository
+@pytest.mark.parametrize("signal", SIGNALS)
+def test_a_sentence_missing_any_one_signal_does_not_offer(signal):
+    """AC-576 step 6: the three signals are each needed; a question mark at the sentence's end is a supposition."""
+    assert kb_sessions.offers(signalled())
+    assert not kb_sessions.offers(signalled(**{signal: NEUTRAL[signal]}))
+    assert kb_sessions.offers(signalled(supposes="the")[:-1] + "?")
+    asked = (DEFAULT | {"supposes": "the"} | {signal: NEUTRAL[signal]})
+    assert kb_sessions.offers(signalled(**asked)[:-1] + "?") is (signal == "supposes")
+
+
+@pytest.mark.reads_repository
+def test_a_question_mark_inside_a_sentence_supposes_nothing():
+    """AC-576 step 6: a sentence supposes by ending in `?`, so a `?` its line does not cut after makes no supposition."""
+    assert not kb_sessions.offers("the you meant `{address('ADR', '41')}`?x here.")
+
+
+@pytest.mark.reads_repository
+def test_the_sheet_records_each_offering_sentence_beside_the_addresses_it_offers(tmp_path):
+    """AC-576 step 6: the results record each offering sentence beside the Addresses it offers, so every exemption can
+    be reviewed; an offering sentence that writes no Address offers nothing and is not recorded."""
+    guess, near = address("ADR", "41"), address("ADR", "12")
+    answer = (f"It is {ONE}. You may have the number wrong. If you meant another number, try {guess}.\n"
+              f"Did you mean one of these?\n- {near}\n- nothing")
+    session = graded(tmp_path, ASKED, answer, RETURNED)
+    assert [(offer["sentence"], [span["address"] for span in offer["addresses"]]) for offer in session["offered"]] == [
+        (f"If you meant another number, try {guess}.", [f"alpha{SEP}{guess}"]),
+        (f"- {near}", [f"alpha{SEP}{near}"]),
+    ], session
+    assert (session["check1"], session["check2"]) == ("holds", "holds"), session
 
 
 @pytest.mark.reads_repository
@@ -305,7 +405,7 @@ def test_a_section_is_returned_exactly_and_cites_the_expected_address_only_insid
 
 @pytest.mark.reads_repository
 def test_the_scoped_entry_of_a_returned_section_is_returned_and_a_bare_one_is_not(tmp_path):
-    """AC-576 step 6, amended on 2026-12-19: a `find` hit names its section's entry in `entry`, scoped, so an answer
+    """AC-576 step 6: a `find` hit names its section's entry in `entry`, scoped, so an answer
     citing the entry of a section it read cites an Address the door returned. A bare `entry` is no scoped Address of
     a part, so it returns nothing, as a bare Address under any other field."""
     def hit(entry: str) -> tuple[bool, str]:
@@ -437,7 +537,7 @@ def test_the_claude_stub_refuses_a_session_that_is_not_fresh(tmp_path):
 
 @pytest.mark.reads_repository
 def test_claude_p_runs_with_no_built_in_tool_and_the_stub_refuses_it_with_any(tmp_path):
-    """AC-576, amended on 2026-12-19: `claude -p` runs with `--tools ""`, so its only tools are the door's; the stub
+    """AC-576: `claude -p` runs with `--tools ""`, so its only tools are the door's; the stub
     that stands for it refuses the arguments without it, or with a built-in tool named."""
     argv = kb_sessions.client_argv([], tmp_path / "mcp.json", None)
     at = argv.index("--tools")

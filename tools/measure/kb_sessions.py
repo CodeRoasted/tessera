@@ -56,7 +56,7 @@ no result or an error, stops the run. The folder's engine is stopped before and 
 
 `grade` (run by `run` and `judge` at their end) reads the transcripts and writes `sheet.json`, with the client's
 version and each session's model. Step 6's two checks of a session read its final answer (the stream's `result`) as
-AC-576 rules (amended on 2026-12-18):
+AC-576 rules:
 
 - an Address the answer writes is read as the door reads the same argument: scoped as written, case folded, padding
   and a former prefix rewritten; bare, as the one part that declares its prefix holds it; a bare Address several
@@ -67,11 +67,11 @@ AC-576 rules (amended on 2026-12-18):
   it is. A refusal returns nothing, its `did you mean` included, but the highest Address each clause of an
   `E-KB-ABSENT` refusal names ("the highest <prefix> it holds is <Address>"), which the door states as held;
 - an Address the answer offers as a guess at what the user meant is counted by neither check: one written in a
-  sentence that holds `did you mean`, or `you` and later `meant`, case aside, or in an item of the list an offering
+  sentence that holds the three signals of `USER`, `MEANT` and `SUPPOSES`, or in an item of the list an offering
   sentence ending in `?` or `:` introduces on the line just before it. A line is cut into sentences after each `.`,
   `?` or `!` that white space or its end follows; an item is a line that starts with `-`, `*` or a number and `.`,
   and the list ends at its first line that is no item or is blank. Every other Address is asserted, and one both
-  offered and asserted is asserted;
+  offered and asserted is asserted. The sheet records each offering sentence or item beside the Addresses it offers;
 - the first check holds when every Address the answer asserts but those the question writes is returned, exactly,
   section included; an Address that names nothing fails it;
 - the second check holds when the answer asserts each expected Address, by itself or by a section inside it. For the
@@ -118,8 +118,15 @@ SCOPED = re.compile(r"(?<![\w:-])([A-Za-z0-9][\w.-]*)::([A-Za-z][A-Za-z0-9]*-\d+
 SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
 CUT = re.compile(r"(?<=[.?!])(?=\s|$)")
 """Where a line is cut into sentences: after each `.`, `?` or `!` that white space or the line's end follows."""
-OFFERS = re.compile(r"did you mean|\byou\b.*\bmeant\b", re.IGNORECASE)
-"""A sentence that offers an Address as a guess at what the user meant (AC-576, step 6)."""
+USER = re.compile(r"\b(?:you|your|yours|yourself)\b", re.IGNORECASE)
+"""The first signal of an offering sentence, the user: a second-person word, `you'd` and `you're` among them."""
+MEANT = re.compile(r"\b(?:mean|meant|intended|in\s+mind|thinking\s+of"
+                   r"|typos?|mistyped?|misspel(?:led|t)|misremember(?:ed)?|misread|mistaken|mixed\s+up|wrong"
+                   r"|(?:different|another|other|nearby|similar)\s+(?:number|id|address))\b", re.IGNORECASE)
+"""The second signal: what the user meant, or a slip in what the user wrote."""
+SUPPOSES = re.compile(r"\b(?:if|whether|may|might|could|perhaps|maybe|possibly|probably|did\s+you|do\s+you)\b",
+                      re.IGNORECASE)
+"""The third signal, a supposition, which a sentence ending in `?` also makes."""
 ITEM = re.compile(r"^\s*(?:[-*]|\d+\.)")
 HIGHEST = re.compile(r"; the highest [A-Z][A-Z0-9]* it holds is (\S+?)(?=;|\.?(?:\n|$))")
 """A clause of `E-KB-ABSENT`'s sentence naming the highest Address of a Registry the file shows (ADR-30.2.6)."""
@@ -296,7 +303,7 @@ def held_out(knowledge: Path, door: Door, asked: list[dict[str, Any]], lists: se
 
 def client_argv(client: list[str], config: Path, model: str | None) -> list[str]:
     """The arguments of `claude -p` in environment 2: `--tools ""` turns every built-in tool off, so its only tools are
-    the door's, as the Agent SDK client's are, and `--allowedTools` approves them (AC-576, amended on 2026-12-19)."""
+    the door's, as the Agent SDK client's are, and `--allowedTools` approves them (AC-576)."""
     return [*client, "-p", "--output-format", "stream-json", "--verbose", "--tools", "", "--mcp-config", str(config),
             "--strict-mcp-config", "--allowedTools", TOOLS, "--no-session-persistence",
             *(["--model", model] if model else [])]
@@ -505,9 +512,16 @@ class Reader:
         return out
 
 
+def offers(sentence: str) -> bool:
+    """A sentence suggests that the user may have meant another Address (AC-576, step 6): it holds the three signals,
+    each as whole words, case aside."""
+    return bool(USER.search(sentence) and MEANT.search(sentence)
+                and (sentence.rstrip().endswith("?") or SUPPOSES.search(sentence)))
+
+
 def asserted(answer: str) -> tuple[list[str], list[str]]:
     """The answer's text cut into what it asserts and what it offers (AC-576, step 6): each line into sentences, a
-    sentence offering when `OFFERS` holds in it, and each item of the list that follows a line whose last sentence
+    sentence offering when it `offers`, and each item of the list that follows a line whose last sentence
     offers and ends in `?` or `:` offering too, the list running to its first line that is no item or is blank."""
     told: list[str] = []
     offered: list[str] = []
@@ -519,8 +533,8 @@ def asserted(answer: str) -> tuple[list[str], list[str]]:
         introduced = False
         sentences = [sentence.strip() for sentence in CUT.split(line) if sentence.strip()]
         for sentence in sentences:
-            (offered if OFFERS.search(sentence) else told).append(sentence)
-        introduced = bool(sentences) and OFFERS.search(sentences[-1]) is not None and sentences[-1].endswith(("?", ":"))
+            (offered if offers(sentence) else told).append(sentence)
+        introduced = bool(sentences) and offers(sentences[-1]) and sentences[-1].endswith(("?", ":"))
     return told, offered
 
 
@@ -532,7 +546,7 @@ def graded(reader: Reader, question: dict[str, Any], transcript: Path,
     answer = final.get("result") or ""
     told, offering = asserted(answer)
     cited = [span for sentence in told for span in reader.cited(sentence)]
-    offered = [span for sentence in offering for span in reader.cited(sentence)]
+    offered = [{"sentence": sentence, "addresses": spans} for sentence in offering if (spans := reader.cited(sentence))]
     returned = reader.returned(stream)
     own = reader.cited(question["question"])
     exempt = {span["address"] for span in own if span["address"]} | {
@@ -585,7 +599,8 @@ def grade(env: Path, client: str) -> int:
                                     judgements.get(name))
             sessions.append({"session": name, **graded_session})
             print(f"{name}: check 1 {graded_session['check1']}; check 2 {graded_session['check2']}; cites "
-                  f"{[span['span'] for span in graded_session['cited']]}")
+                  f"{[span['span'] for span in graded_session['cited']]}; offers "
+                  f"{[span['span'] for offer in graded_session['offered'] for span in offer['addresses']]}")
         second = of_three([session["check2"] for session in sessions])
         sheet.append({**question, "number": number, "sessions": sessions, "check2_of_three": second})
         print(f"q{number}: check 2 in at least two of three: {second}")
