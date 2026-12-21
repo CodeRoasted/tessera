@@ -291,9 +291,9 @@ reaches the agent after the bytes are written; the same rule applied before the 
 - AC-182 — check judges a proposed file before it is written
 - AC-439 — Under enforce new, the entries a Registry's first adoption adopts are old, so an adoption that sets the shape grandfathers them
 - AC-508 — A field declared inherit may open the lead of any heading section; the value of a part is that of its nearest enclosing node, then the declared default
-- AC-draft-fad60e-1 — An Entry is capped in bytes and in sections, a byte counted as UTF-8 with one for each line break
-- AC-draft-fad60e-2 — Under enforce new, a cap judges an old Entry against the larger of the cap and its size at the baseline
-- AC-draft-fad60e-3 — Schema 15 is schema 14 with the ratchet, and a repository at schema 14 bumps once no old Entry exceeds both bounds
-- AC-draft-fad60e-4 — A draft is held to its Registry's caps as a new Entry, never to a size at the baseline
-- AC-draft-fad60e-5 — A configuration that declares no cap is judged as the build before the byte caps judged it, with the same git processes
-- AC-draft-fad60e-6 — With no cap declared, each timed row of the build with the byte caps stays within 3 % of the build before them
+- AC-591 — An Entry is capped in bytes and in sections, a byte counted as UTF-8 with one for each line break
+- AC-592 — Under enforce new, a cap judges an old Entry against the larger of the cap and its size at the baseline
+- AC-593 — Schema 15 is schema 14 with the ratchet, and a repository at schema 14 bumps once no old Entry exceeds both bounds
+- AC-594 — A draft is held to its Registry's caps as a new Entry, never to a size at the baseline
+- AC-595 — A configuration that declares no cap is judged as the build before the byte caps judged it, with the same git processes
+- AC-596 — With no cap declared, each timed row of the build with the byte caps stays within 3 % of the build before them

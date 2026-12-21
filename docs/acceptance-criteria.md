@@ -14786,7 +14786,7 @@ no `origin/main` and no record of `origin`'s `HEAD`, as a hosted agent session's
   git fetch origin && git remote set-head origin --auto`, the same `brief` is stamped with `main`'s commit and the
   Desired state, and `tessr check` judges the tree as in any clone.
 
-## AC-draft-fad60e-1 — An Entry is capped in bytes and in sections, a byte counted as UTF-8 with one for each line break
+## AC-591 — An Entry is capped in bytes and in sections, a byte counted as UTF-8 with one for each line break
 
 Decided, not built: the shape keys `max_bytes`, `section_max_bytes` and `max_sections`, proved by the tests of the
 Entry shape.
@@ -14823,7 +14823,7 @@ below judging an Entry that meets every other cap:
 - **With the line caps.** An Entry over both its `max_lines` and its `max_bytes` is refused `E-SHAPE-LINES` and
   `E-SHAPE-BYTES`, each at its title.
 
-## AC-draft-fad60e-2 — Under enforce new, a cap judges an old Entry against the larger of the cap and its size at the baseline
+## AC-592 — Under enforce new, a cap judges an old Entry against the larger of the cap and its size at the baseline
 
 Decided, not built: the ratchet under `enforce = "new"`, proved by the tests of the Entry shape.
 
@@ -14857,7 +14857,7 @@ then commit B declaring `[registries.notes.shape]` with `enforce = "new"`, `max_
 - **It fails on the code before it.** On the build before it, the commit adding one byte to `NOTE-1` passes with no
   finding.
 
-## AC-draft-fad60e-3 — Schema 15 is schema 14 with the ratchet, and a repository at schema 14 bumps once no old Entry exceeds both bounds
+## AC-593 — Schema 15 is schema 14 with the ratchet, and a repository at schema 14 bumps once no old Entry exceeds both bounds
 
 Decided, not built: schema 15, proved by the tests of the configuration and of a schema bump.
 
@@ -14877,7 +14877,7 @@ With a build reading schema 15:
   refuses a configuration of schema 15 at its `schema` key, so no build judges a configuration of 15 with its old
   entries grandfathered whole.
 
-## AC-draft-fad60e-4 — A draft is held to its Registry's caps as a new Entry, never to a size at the baseline
+## AC-594 — A draft is held to its Registry's caps as a new Entry, never to a size at the baseline
 
 Decided, not built: the caps on a draft, proved by the tests of drafting.
 
@@ -14894,7 +14894,7 @@ and `max_sections = 3` over a baseline whose tree holds `NOTE-1` of 600 bytes:
   600 bytes, the tree stands for the adoption commit (AC-439): every Entry is old, the draft included, and its
   size at the baseline is its size in that tree, so it passes.
 
-## AC-draft-fad60e-5 — A configuration that declares no cap is judged as the build before the byte caps judged it, with the same git processes
+## AC-595 — A configuration that declares no cap is judged as the build before the byte caps judged it, with the same git processes
 
 Decided, not built: no cost when no cap is declared, proved by a test against the build before the byte caps.
 
@@ -14909,7 +14909,7 @@ staged. The build under test and the build before:
 - start the same git processes, by subcommand, for each request and each pass that `tools/measure/request_census.py`
   serves on the fixture, and its answers file holds the same bytes for both builds, the build's stamp aside.
 
-## AC-draft-fad60e-6 — With no cap declared, each timed row of the build with the byte caps stays within 3 % of the build before them
+## AC-596 — With no cap declared, each timed row of the build with the byte caps stays within 3 % of the build before them
 
 Decided, not built: the timings with no cap declared, a measurement published before the byte caps' first code and
 again with it.
