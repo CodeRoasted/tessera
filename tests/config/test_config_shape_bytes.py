@@ -34,7 +34,7 @@ required = false
 max_bytes = 200
 
 [registries.tasks]
-prefix = "TASK"
+prefix = "ROW"
 title = "Tasks"
 counter_start = 1
 
