@@ -382,6 +382,26 @@ def test_the_run_stops_when_a_citer_of_an_expected_address_lies_in_a_lists_or_re
                          {LISTS_FILE["alpha"]})
 
 
+@pytest.mark.reads_repository
+def test_no_document_of_this_repository_holds_a_question_of_its_lists():
+    """AC-576: the run stops when a part's text holds a question's text, so no file of `docs/` holds a question of
+    `tools/measure/kb_sessions_lists.md`, its spaces and line breaks read as one space."""
+    text = (REPO / LISTS_FILE["alpha"]).read_text(encoding="utf-8")
+    asked = [kb_sessions.QUESTION.match(item).group(1)
+             for item in kb_sessions.kb_equality.numbered(text, None, "Step 5")]
+    assert asked, "the lists hold no question of step 5"
+    holding = []
+    for path in sorted((REPO / "docs").rglob("*")):
+        if not path.is_file():
+            continue
+        try:
+            flat = " ".join(path.read_text(encoding="utf-8").split())
+        except UnicodeDecodeError:
+            continue
+        holding += [f"{path.relative_to(REPO).as_posix()}: {question!r}" for question in asked if question in flat]
+    assert not holding, holding
+
+
 # -- the guards ----------------------------------------------------------------------------------------------------
 @pytest.mark.reads_repository
 @pytest.mark.parametrize("client", ["claude-p", "agent-sdk"])

@@ -171,11 +171,11 @@ def section_repo(world) -> Path:
 
 
 def test_ac201_a_section_whose_whole_title_the_prompt_holds_is_named_before_a_partial_title(world):
-    """AC-201: `Can I export a knowledge base without a signing key?` names the section `DEC-4.2`, its `entry`
+    """AC-201: `Can the team export a bundle without a key?` names the section `DEC-4.2`, its `entry`
     `DEC-4`, titled by its own title, before `DEC-5`, whose title the prompt holds in part; `export a key` names no
     section; every token of `The hint`, 2 tokens, or of a section title two entries share names no section."""
     repo = section_repo(world)
-    items = hinted(world, repo, "Can I export a knowledge base without a signing key?")["items"]
+    items = hinted(world, repo, "Can the team export a bundle without a key?")["items"]
     found = [(item["address"], item["entry"], item["class"], item["title"], item["why"]) for item in items]
     assert found[:2] == [
         ("DEC-4.2", "DEC-4", "title", "Export without a key", 'section title "Export without a key"'),
@@ -229,7 +229,7 @@ def test_adr22_2_the_title_table_indexes_a_section_by_its_least_used_token_and_i
 def test_ac202_the_note_and_the_notice_label_a_section_by_its_own_title(world):
     """AC-202: an item of a section, by its title or by its Address, is labelled with the section's own title."""
     repo = section_repo(world)
-    note = hook_answer(world, repo, "Can I export a knowledge base without a signing key?")
+    note = hook_answer(world, repo, "Can the team export a bundle without a key?")
     context = note["hookSpecificOutput"]["additionalContext"]
     assert '- DEC-4.2 "Export without a key" (section title "Export without a key")' in context.splitlines(), context
     notice = hook_notice(world, repo, "see DEC-4.2")
