@@ -75,7 +75,7 @@ def at(result, code: str, location: str) -> dict:
     return found[0]
 
 
-def ratchet(world, name: str = "ratchet") -> tuple[Path, str, str]:
+def ratchet(world, name: str = "ratchet", two: str = TWO) -> tuple[Path, str, str]:
     """P, then B on it. Returns the repository, P and B."""
     sections = lines_of(ONE)
     notes_start = sections.index("## Notes")
@@ -83,7 +83,7 @@ def ratchet(world, name: str = "ratchet") -> tuple[Path, str, str]:
     assert count("\n".join(sections[sections.index("## Context"):notes_start])) == 300
     assert count("\n".join(sections[notes_start:])) == 250
     assert ONE.count("## ") == 2 and TWO.count("\n## ") == 4
-    repo = local_repo_with(world, {NOTE_1: ONE, NOTE_2: TWO}, registries=REGISTRIES, name=name)
+    repo = local_repo_with(world, {NOTE_1: ONE, NOTE_2: two}, registries=REGISTRIES, name=name)
     p = world.git(repo, "rev-parse", "HEAD").strip()
     world.write_config(repo, REGISTRIES + SHAPE.format(enforce="new"), remote="")
     b = world.commit_all(repo, "B: the notes shape and its caps, on new entries")
@@ -222,6 +222,17 @@ def test_ac592_a_fifth_direct_child_section_of_note_2_is_refused_naming_3_4_and_
     assert names(errors_of(refused)[0], "max_sections", 3, 4, 5), refused.out
 
 
+def test_ac592_an_old_entry_below_the_cap_at_the_baseline_grown_past_it_takes_the_plain_cap(world):
+    """NOTE-2 of 300 bytes at P, grown to 401 after B: its size at the baseline is below the cap, so the cap alone
+    bounds it, and the finding names 400 and 401 and no size at the baseline."""
+    two = entry("# NOTE-2 — Two", 300)
+    repo, _, _ = ratchet(world, two=two)
+    refused = staged(world, repo, NOTE_2, entry("# NOTE-2 — Two", 401))
+    assert (refused.code, located(refused)) == (1, [("E-SHAPE-BYTES", f"{NOTE_2}:1:{TITLE_COLUMN}")]), refused.out
+    error = errors_of(refused)[0]
+    assert names(error, "max_bytes", 400, 401) and names_no_baseline(error, 300), error
+
+
 # -- A new section takes the plain cap --------------------------------------------------------------------------------
 
 def test_ac592_a_section_note_1_did_not_hold_at_the_baseline_takes_the_plain_cap(world):
@@ -269,12 +280,18 @@ def test_ac592_a_new_entry_takes_the_plain_caps_naming_no_size_at_the_baseline(w
 # -- A move keeps the size --------------------------------------------------------------------------------------------
 
 def test_ac592_a_move_keeps_the_size_at_the_baseline(world):
+    """The commit moving NOTE-1's file, its bytes unchanged, passes; one byte added to it after the move is refused
+    naming 600, its size at the baseline. A move and an edit in one commit unbind the entry (AC-180's exact move), so
+    the byte lands in the commit after the move."""
     repo, _, _ = ratchet(world)
     moved = "docs/notes/NOTE-1-renamed.md"
     world.git(repo, "mv", NOTE_1, moved)
-    passed = world.tessr(repo, "check", "--tree", "staged", "--json")
+    sha = world.commit_all(repo, "NOTE-1 moved")
+    passed = world.tessr(repo, "check", "--tree", sha, "--json")
     assert (passed.code, errors_of(passed)) == (0, []), passed.out
-    refused = staged(world, repo, moved, grown(ONE, None))
+    write_lf(repo / moved, grown(ONE, None))
+    sha = world.commit_all(repo, "one byte more in the moved NOTE-1")
+    refused = world.tessr(repo, "check", "--tree", sha, "--json")
     assert (refused.code, located(refused)) == (1, [("E-SHAPE-BYTES", f"{moved}:1:{TITLE_COLUMN}")]), refused.out
     assert names(errors_of(refused)[0], 400, 600, 601), refused.out
 

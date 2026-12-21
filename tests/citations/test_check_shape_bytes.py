@@ -148,6 +148,23 @@ def test_ac591_a_declared_section_is_capped_by_its_own_max_bytes(world, size, re
     assert names(error, "max_bytes", 200, 201) and not names(error, "section_max_bytes"), error
 
 
+@pytest.mark.parametrize("size,refused", [(200, False), (201, True)])
+def test_ac591_a_second_context_heading_is_bound_by_the_declared_max_bytes_not_section_max_bytes(world, size, refused):
+    """A first `## Context` of 40 bytes, then a second `## Context` of `size` bytes: at 200 it holds no byte finding,
+    which `section_max_bytes = 120` would give it; at 201 it is refused at its own heading by the declared
+    `max_bytes`."""
+    repo = capped_repo(world)
+    text = entry(TITLE, 330, block("## Context", 40), block("## Context", size, lines=4))
+    line = [n for n, written in enumerate(text.split("\n"), 1) if written == "## Context"][1]
+    result = staged(world, repo, NOTE_1, text)
+    sized = [error for error in errors_of(result) if error["code"] == "E-SHAPE-BYTES"]
+    if not refused:
+        assert sized == [], result.out
+        return
+    assert [error["location"] for error in sized] == [f"{NOTE_1}:{line}:{HEADING_COLUMN}"], result.out
+    assert names(sized[0], "max_bytes", 200, 201) and not names(sized[0], "section_max_bytes", 120), sized[0]
+
+
 # -- The sections ----------------------------------------------------------------------------------------------------
 
 def sections(n: int) -> list[str]:
@@ -294,7 +311,7 @@ schema = {SCHEMA_VERSION}
 name = "table"
 
 [registries.tasks]
-prefix = "TASK"
+prefix = "ROW"
 title = "Tasks"
 counter_start = 1
 
@@ -315,7 +332,7 @@ TABLE_HEAD = "# Tasks\n\n| ID | Title |\n|---|---|\n"
 
 
 def table_row(size: int) -> str:
-    start = "| TASK-1 | "
+    start = "| ROW-1 | "
     row = start + "t" * (size - len(start) - 2) + " |"
     assert len(row.encode("utf-8")) == size
     return row
@@ -323,7 +340,7 @@ def table_row(size: int) -> str:
 
 @pytest.mark.parametrize("size,refused", [(80, False), (81, True)])
 def test_ac591_a_table_row_is_capped_by_max_bytes_its_line_ending_excluded(world, size, refused):
-    repo = local_repo_with(world, {TASKS: TABLE_HEAD + "| TASK-1 | One |\n"}, registries=TABLE, name="table")
+    repo = local_repo_with(world, {TASKS: TABLE_HEAD + "| ROW-1 | One |\n"}, registries=TABLE, name="table")
     result = staged(world, repo, TASKS, TABLE_HEAD + table_row(size) + "\n")
     if not refused:
         assert (result.code, errors_of(result)) == (0, []), result.out
@@ -372,13 +389,18 @@ def drawn_entry(draw: random.Random, number: int) -> str:
 
 
 def expected_findings(rel: str, text: str) -> list[tuple[str, str]]:
-    """The contract's findings on `text` under `LAW`: its title past 300 bytes, each `## ` section past 100."""
+    """The contract's findings on `text` under `LAW`: its title past 300 bytes, and each direct child section past 100.
+    A direct child section is a heading with no heading of a lower level above it below the title, a `###` before
+    any `##` among them; its range runs to the next heading of its level or lower."""
     lines = lines_of(text)
     out = [("E-SHAPE-BYTES", f"{rel}:1:{TITLE_COLUMN}")] if count(text) > 300 else []
-    starts = [n for n, line in enumerate(lines) if line.startswith("## ")]
-    for start, end in zip(starts, starts[1:] + [len(lines)]):
+    levels = {n: len(line) - len(line.lstrip("#")) for n, line in enumerate(lines) if n and line.startswith("#")}
+    for start, level in levels.items():
+        if any(other < level for n, other in levels.items() if n < start):
+            continue
+        end = next((n for n, other in levels.items() if n > start and other <= level), len(lines))
         if count("\n".join(lines[start:end])) > 100:
-            out.append(("E-SHAPE-BYTES", f"{rel}:{start + 1}:{HEADING_COLUMN}"))
+            out.append(("E-SHAPE-BYTES", f"{rel}:{start + 1}:{level + 2}"))
     return out
 
 
