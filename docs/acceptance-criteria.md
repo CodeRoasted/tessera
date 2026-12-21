@@ -14785,3 +14785,139 @@ no `origin/main` and no record of `origin`'s `HEAD`, as a hosted agent session's
 - **Once the default branch is held, nothing of this remains.** After `git remote set-branches --add origin '*' &&
   git fetch origin && git remote set-head origin --auto`, the same `brief` is stamped with `main`'s commit and the
   Desired state, and `tessr check` judges the tree as in any clone.
+
+## AC-draft-fad60e-1 — An Entry is capped in bytes and in sections, a byte counted as UTF-8 with one for each line break
+
+Decided, not built: the shape keys `max_bytes`, `section_max_bytes` and `max_sections`, proved by the tests of the
+Entry shape.
+
+A count is the bytes of the range `max_lines` reads, from a heading to its last non-blank line: the UTF-8 bytes of
+each line without its line ending, plus one byte for each line break between two of its lines. On a fixture whose
+directory registry `notes` declares `[registries.notes.shape]` with `max_bytes = 400`, `section_max_bytes = 120`
+and `max_sections = 3`, and a section `title = "Context"`, `required = false`, with `max_bytes = 200`, each clause
+below judging an Entry that meets every other cap:
+
+- **The Entry.** `NOTE-1` of 401 bytes is refused `E-SHAPE-BYTES` in a staged tree, located at its title, naming
+  `max_bytes`, 400 and 401. Of 400 bytes followed by blank lines, it passes. In the working tree the 401 bytes are
+  an unfinished finding, printed as `notice[unfinished]`, and `tessr check` exits 0.
+- **A section.** A section `## Notes` of 121 bytes, its subsections' bytes included, is refused `E-SHAPE-BYTES` at
+  its heading, naming `section_max_bytes`, 120 and 121, and one of 120 passes. A `## Context` section of 200 bytes
+  passes and one of 201 is refused at its heading, naming its own `max_bytes`, 200 and 201.
+- **The sections.** `NOTE-1` holding four direct child headings is refused `E-SHAPE-SECTIONS` at its title, naming
+  `max_sections`, 3 and 4. Three pass, whatever headings they hold below them.
+- **The unit.** A line holding `é` counts it as 2 bytes. `NOTE-1` of 400 bytes written with `\r\n` line endings in
+  the working tree counts 400, as its twin with `\n` does, and the working tree, the staged tree and the commit give
+  one verdict. A paragraph of 401 bytes written on one line is refused under `max_bytes = 400` where `max_lines = 1`
+  would pass it.
+- **A heading row.** On a heading-row registry `tasks` declaring the same three keys, the row is the Entry, rooted at
+  its heading, and a section is a child heading of the row: each count above is refused the same way.
+- **A table row.** On a table-row registry declaring `max_bytes = 80`, a row whose line holds 81 bytes, its line
+  ending excluded, is refused `E-SHAPE-BYTES` at the row, and one of 80 passes.
+- **The keys.** `max_bytes` and `section_max_bytes` take an integer from 1 to 16 777 216, and `max_sections` one from
+  1 to 1 000, each on the shape; a declared section takes `max_bytes` and no other of the three. Each of these is
+  refused `E-CONFIG-SCHEMA` at its key: a value of 0, a value past its bound, a string, `max_sections` or
+  `section_max_bytes` on a section, and `section_max_bytes` or `max_sections` on a Registry of table rows.
+- **Who reads them.** `tessr mint notes "<title>"` reads none of the three before it allocates, and allocates with
+  `NOTE-1` over every cap. `tessr setup detect --shape` proposes none of them and prints each observed maximum: the
+  most bytes of an Entry, the most bytes of a direct child section, and the most direct child sections.
+- **With the line caps.** An Entry over both its `max_lines` and its `max_bytes` is refused `E-SHAPE-LINES` and
+  `E-SHAPE-BYTES`, each at its title.
+
+## AC-draft-fad60e-2 — Under enforce new, a cap judges an old Entry against the larger of the cap and its size at the baseline
+
+Decided, not built: the ratchet under `enforce = "new"`, proved by the tests of the Entry shape.
+
+On a default branch whose history is commit P, where `NOTE-1` holds 600 bytes in 30 lines with two direct child
+sections, `## Context` of 300 bytes and `## Notes` of 250 bytes, and `NOTE-2` holds four direct child sections,
+then commit B declaring `[registries.notes.shape]` with `enforce = "new"`, `max_bytes = 400`, `section_max_bytes =
+200`, `max_sections = 3`, `max_lines = 20` and a required field `Owner` that neither Entry holds:
+
+- **Old entries stay as they were.** `tessr check --tree default` exits 0. P is the baseline, as AC-180 names it.
+- **An old Entry does not grow.** A commit adding one byte to the body of `NOTE-1`'s `## Notes` is refused
+  `E-SHAPE-BYTES` twice: at the title, naming `max_bytes`, 400, the size at the baseline, 600, and 601; and at `##
+  Notes`, naming `section_max_bytes`, 200, the size at the baseline, 250, and 251. A commit moving one byte from
+  `## Context` into `## Notes` is refused at `## Notes` alone.
+- **An old Entry may shrink.** A commit removing any count of bytes from `NOTE-1` passes, and a later commit growing
+  it back to 600 bytes, each section within its size at the baseline, passes too: the bound is the size at the
+  baseline.
+- **Every cap ratchets.** A space of `NOTE-1` replaced by a line break, its bytes unchanged and its lines 31, is
+  refused `E-SHAPE-LINES` naming 20, 30 and 31. `NOTE-2` given a fifth direct child section is refused
+  `E-SHAPE-SECTIONS` naming 3, 4 and 5.
+- **A new section takes the plain cap.** A section `## Appendix` of 201 bytes added to `NOTE-1`, which `NOTE-1` did
+  not hold at the baseline, is refused at `## Appendix`, naming 200 and 201 and no size at the baseline. `## Notes`
+  retitled `## Ideas`, the Entry's bytes unchanged, is refused at `## Ideas` the same way, naming 200 and 250.
+- **A new Entry takes the plain caps.** `NOTE-3`, added after B with 401 bytes, is refused at 400, naming no size at
+  the baseline.
+- **The rest stays grandfathered.** No commit above is refused for `Owner`, which neither old Entry holds.
+- **A move keeps the size.** A commit moving `NOTE-1`'s file, its bytes unchanged, passes; the same move adding one
+  byte is refused naming 600.
+- **Under `enforce = "all"`** landed after B, `NOTE-1` is refused at 400, naming no size at the baseline.
+- **One verdict.** Two clones at one coordinate print the same bytes for `tessr check --json`. `tessr status` prints
+  `notice[shape]` for `notes` counting `NOTE-1` and `NOTE-2` among the entries `enforce = "all"` would refuse.
+- **It fails on the code before it.** On the build before it, the commit adding one byte to `NOTE-1` passes with no
+  finding.
+
+## AC-draft-fad60e-3 — Schema 15 is schema 14 with the ratchet, and a repository at schema 14 bumps once no old Entry exceeds both bounds
+
+Decided, not built: schema 15, proved by the tests of the configuration and of a schema bump.
+
+With a build reading schema 15:
+
+- **A configuration of schema 14 is refused at one key.** `tessr setup validate --worktree` and `tessr check`'s C1
+  each report one error, `E-CONFIG-SCHEMA` at `.tessera/registries.toml#schema`, expecting 15, its `next:` `set
+  schema = 15`. The same configuration with `schema = 15` validates, and every key schema 14 accepts is accepted.
+- **The bump with no cap under `"new"`.** On a default branch at schema 14 whose shapes declare no cap under
+  `enforce = "new"`, the bump of AC-119, the `schema` line alone changed to 15, passes, and `tessr check --tree
+  default --json` lists the same findings, by code and location, before and after it lands.
+- **The bump over an old Entry that grew.** On a default branch at schema 14 whose history is P and B of the ratchet's
+  criterion, then a commit C that grows `NOTE-1` from 600 to 650 bytes, which a build of schema 14 passes, the bump
+  staged on C is judged by its own configuration and refused `E-SHAPE-BYTES` at `NOTE-1`, naming 400, 600 and 650,
+  exit 1. Once a commit of schema 14 shrinking `NOTE-1` to 600 bytes lands, the same bump passes.
+- **No older build reads it.** The build before it, the parent of the commit that sets its schema constant to 15,
+  refuses a configuration of schema 15 at its `schema` key, so no build judges a configuration of 15 with its old
+  entries grandfathered whole.
+
+## AC-draft-fad60e-4 — A draft is held to its Registry's caps as a new Entry, never to a size at the baseline
+
+Decided, not built: the caps on a draft, proved by the tests of drafting.
+
+On a repository with `policy.draft = "all"` whose registry `notes` declares `enforce = "new"`, `max_bytes = 400`
+and `max_sections = 3` over a baseline whose tree holds `NOTE-1` of 600 bytes:
+
+- `tessr mint notes "<title>"` writes a draft under a Provisional id. Filled to 401 bytes, it is refused by `tessr
+  check --tree staged`, `E-SHAPE-BYTES` at its title naming 400 and 401 and no size at the baseline, and `tessr
+  draft stop --plan` refuses `E-DRAFT-FINDINGS` and prints no digest. At 400 bytes and three sections, both pass and
+  the plan prints.
+- A draft holding a copy of `NOTE-1`'s 600 bytes is refused at 400: a draft is new, whatever it holds.
+- A drafted row of a heading-row registry declaring `max_bytes` is judged the same way.
+- In a repository whose root commit, staged and not landed, declares `notes` under those caps and holds a draft of
+  600 bytes, the tree stands for the adoption commit (AC-439): every Entry is old, the draft included, and its
+  size at the baseline is its size in that tree, so it passes.
+
+## AC-draft-fad60e-5 — A configuration that declares no cap is judged as the build before the byte caps judged it, with the same git processes
+
+Decided, not built: no cost when no cap is declared, proved by a test against the build before the byte caps.
+
+The build before is the parent of the first commit that adds `max_bytes` to the configuration's schema file. The
+fixture declares no `max_bytes`, `section_max_bytes`, `max_sections` or `max_lines`: a directory registry of 40
+entries whose shape declares sections and a field under `enforce = "new"` over a baseline, a heading-row registry
+whose shape declares a field under `enforce = "all"`, and a table-row registry, one Entry of each edited and
+staged. The build under test and the build before:
+
+- print the same bytes for `tessr check --json` with `--tree worktree`, `--tree staged`, `--tree staged --changed`
+  and `--tree default`, and for `tessr status --json`, the build's stamp aside;
+- start the same git processes, by subcommand, for each request and each pass that `tools/measure/request_census.py`
+  serves on the fixture, and its answers file holds the same bytes for both builds, the build's stamp aside.
+
+## AC-draft-fad60e-6 — With no cap declared, each timed row of the build with the byte caps stays within 3 % of the build before them
+
+Decided, not built: the timings with no cap declared, a measurement published before the byte caps' first code and
+again with it.
+
+The build before is the one of the criterion above. On one clone of this repository at a commit whose configuration
+declares no cap, both builds are timed through each instrument's `--src` in the order before, after,
+after, before, each row started with the one-minute load average below 2: the rows W, V, I, P, D and C of
+`tools/measure/perf_rows.py`, the row H of `tools/measure/edit_time_hook.py`, and `tessr status`, warm, timed as the
+row V is. A row passes when the median of the build after is at most 3 % above the median of the build before, or
+lies between the two medians of the build before. The measurement publishes every row with its samples, median and
+95th percentile, the commit, the two builds and the load at each row's start.

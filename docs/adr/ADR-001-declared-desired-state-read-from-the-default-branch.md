@@ -252,7 +252,13 @@ about which registries exist, and so about which numbers they own.
   14** is schema 13 with `citations.record` renamed `citations.history` and `citations.debt` added (ADR-7.2).
   Schema 14 also absorbs `registries.<key>.storage.candidates` (ADR-5.2), and `registries.<key>.cite_policy`
   with `global.cite_policy` (ADR-7.2), each optional with its default, since no release has carried schema 14
-  (RUL-182).
+  (RUL-182), and the Entry shape's `max_bytes`, `section_max_bytes` and `max_sections`, with a field's `default` and
+  `inherit` (ADR-21.2). **Schema 15** is schema 14 with the ratchet: under `enforce = "new"`, a cap judges an old
+  Entry against the larger of the cap and its size in the baseline's tree, where schema 14 does not judge it
+  (ADR-21.2). It changes no key. It is a bump although no release has carried schema 14, so that a build of 14,
+  which judges such an Entry as grandfathered whole, refuses a configuration of 15 at its `schema` key and never
+  misreads it. `"new"` keeps its spelling, so the guide's text on it changes once, after the bump lands, as a bump
+  carries no document.
   - **A new meaning of a value already accepted bumps a schema a release has carried** (RUL-204, as
     RUL-205 amends it). A released build of the same number would read the file without a refusal and
     judge its documents another way, so no unknown key protects it, and only a new number makes it refuse the file

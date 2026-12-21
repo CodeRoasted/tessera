@@ -16,6 +16,11 @@ codes: required row fields and two caps for temporary heading rows, and the Cite
 generalises rooting (RUL-113). They are one subject, the written contract of a Registry's entries, and
 three mechanisms for it would be three things to configure, roll out and gate.
 
+A cap must also bound an Entry that already exists. A Registry grows inside its old entries as much as by new
+ones, and this repository's decision records and criteria grew most where no Entry was added. A cap in lines counts a
+paragraph written on one line as one line, so it bounds nothing in a repository that writes a paragraph to a line,
+and a cap enforced on new entries alone never judges the old entries it is most needed on.
+
 The contract must reach the agent before the write (RUL-115): a plugin, mod or tool that, once installed,
 keeps an agent from writing a document the wrong way, or a Citation that rots. A rule that only `check` applies
 reaches the agent after the bytes are written; the same rule applied before the write refuses them.
@@ -28,7 +33,7 @@ reaches the agent after the bytes are written; the same rule applied before the 
   Entry and the cite-from default applies. A shape reads the Entry through its Registry's form: a
   directory Registry's Entry is its document, rooted at its title; a File registry's heading row is the
   row, rooted at its heading; a table row is one node, so a shape on a Registry of table rows may hold
-  only `cited_from`, `max_entries` and `enforce`.
+  only `cited_from`, `max_entries`, `max_bytes` and `enforce`.
 - **Sections** (`[[registries.<key>.shape.sections]]`): the direct child headings of the Entry's root,
   each declared by `title` (the heading's text, its label syntax removed when the form labels it), by
   `label` (a label the Document form's heading rules read), or by both. A declared section is
@@ -53,8 +58,7 @@ reaches the agent after the bytes are written; the same rule applied before the 
   A field's **Address type**, `cites` (a list of Registry keys), on `text` and `addresses`: every Citation
   in the value is an Address of one of those registries. A Citation in a field is still a Citation: C4
   judges whether it resolves; the shape judges only its Registry.
-  - *Amended* on 2026-12-06 (RUL-198; decided, not built): **a field takes two more keys, `default` and
-    `inherit`.**
+  - **A field takes two more keys, `default` and `inherit`.**
     - **`default`**, on an `enum` field declared `required = false`: one of its `values`. An Entry that writes no
       line of the field holds that value, for every reader of a value. `mint` writes no line for it.
     - **`inherit = true`**, on any field: the line may also open the lead of any heading section of the Entry, the
@@ -71,19 +75,29 @@ reaches the agent after the bytes are written; the same rule applied before the 
     - **What breaks without them.** A status that differs by section has no declared home and stays prose, which
       no read can list. A rule such as "built unless marked" stays a sentence, and a query for the unmarked value
       finds only the nodes that write it.
-- **Caps**, counted in lines from a heading to the last non-blank line of its range: `max_lines` on the
-  shape bounds an Entry, `max_lines` on a section bounds that section; `max_entries`, on a Temporary
-  registry only, bounds the entries present in a tree, and `mint` refuses before allocating when the
-  working tree already holds that many. A durable Registry never removes an Entry, so a cap on its
-  count would one day refuse every mint.
+- **Caps** count a range from a heading to the last non-blank line of the range: `max_lines` its lines, and
+  `max_bytes` its bytes, the UTF-8 bytes of each line without its line ending plus one byte for each line break
+  between two of its lines. A line ending of `\r\n` and one of `\n` count alike, so a working tree that checks a
+  file out with two-byte line endings and the commit that stores one give one verdict.
+  - **On the shape**, `max_lines` and `max_bytes` bound the Entry, `section_max_bytes` bounds every direct child
+    section, declared or not, and `max_sections` bounds how many direct child headings the Entry's root holds. **On a
+    declared section**, `max_lines` and `max_bytes` bound that section, its `max_bytes` in place of
+    `section_max_bytes`. A section's range holds its subsections, so the caps bound an Entry at any depth, and
+    headings below a section are still never judged.
+  - **A table row** is one node with no heading below it, so a Registry of table rows takes `max_bytes` alone of the
+    caps, the bytes of the row's line.
+  - **`max_entries`**, on a Temporary registry only, bounds the entries present in a tree, and `mint` refuses before
+    allocating when the working tree already holds that many. A durable Registry never removes an Entry, so a cap
+    on its count would one day refuse every mint. `mint` reads no other cap.
 - **Cite-from belongs to the shape**: `shape.cited_from`, the places this Registry's entries may be
   cited from (declared Registry keys and `"unregistered"`), its own entries always admitted. Absent, a
   durable Registry may be cited from anywhere and a temporary one from the entries of every Temporary
   registry: rooting exactly (ADR-16). It is judged by C4, as one verdict of the Citation (`E-CITE-FROM`);
   the citations of history are never judged by it (ADR-7).
 - **One arm, one finding family.** `check`'s arm C6 judges every Entry of every Registry declaring a
-  shape: `E-SHAPE-SECTION`, `E-SHAPE-FIELD`, `E-SHAPE-LINES`, `E-SHAPE-COUNT`, each located, each naming
-  the rule, what was expected and what was found. Like an unregistered candidate, a shape finding is
+  shape: `E-SHAPE-SECTION`, `E-SHAPE-FIELD`, `E-SHAPE-LINES`, `E-SHAPE-BYTES` (an Entry or a section over its byte
+  cap), `E-SHAPE-SECTIONS` (more direct child sections than `max_sections`), `E-SHAPE-COUNT`, each located, each
+  naming the rule, what was expected and what was found. Like an unregistered candidate, a shape finding is
   refused in a staged tree and a commit and allowed in the working tree, so a draft is never red; the
   shape is read with the configuration C2–C4 use, so a commit that declares or tightens a shape is judged
   by the one it replaces, and the shape lands in its own commit before the entries it governs.
@@ -112,18 +126,39 @@ reaches the agent after the bytes are written; the same rule applied before the 
   so the rollout takes two commits, the shape first; and an Entry added in the commit that set it is grandfathered,
   never judged by the shape that commit declared. This repository's one such commit, made on 2026-10-29 for its registry of tasks,
   touched the configuration alone, so its grandfathered entries are the same under either B. An Entry bound or followed in B's
-  tree is **grandfathered**: C6 does not judge it; a Citation of the Registry whose line `git blame` attributes to B
+  tree is **grandfathered**: C6 judges it by its caps alone, under the ratchet below, and by no section, field or
+  heading rule; a Citation of the Registry whose line `git blame` attributes to B
   or an ancestor of B is grandfathered from `cited_from`. Everything else is judged. B is a function of the default
   branch's history, so every clone at one coordinate grandfathers the same entries. `tessr status` prints one
   `notice[shape]` per Registry under `"new"`, with the count of grandfathered entries and citations the shape would
   refuse at the default branch's commit, until `enforce = "all"` lands: a staged rollout is a debt the state verb
   shows, never a silence (ADR-1).
+- **The ratchet: under `"new"`, an old Entry may shrink and never grow** (schema 15, ADR-1.2). Each cap judges a
+  grandfathered Entry against the larger of the cap and what that Entry measured in B's tree, and each section of
+  it against the larger of the section's cap and what the same section measured there. So the Entry may stay as large
+  as it was in B's tree, and shrink by any count, and a tree in which it is larger is refused, the finding naming the
+  cap, the size in B's tree and the size found.
+  - **The bound is the size in B's tree**, never the smallest size since: an Entry shortened and grown back to that
+    size passes. B is a function of the default branch's history (above), so every clone at one coordinate judges
+    against the same sizes, and an Entry's size in B's tree is read once, from the blob that holds it, and kept in
+    the Derived index by that blob.
+  - **A section is followed by its label, else its title**, as the shape reads sections, the k-th section of one
+    label or title matched to the k-th in B's tree. A section that B's tree does not hold under that label or title
+    is new and takes the plain cap, so a retitled section is judged as new and a rename escapes no cap.
+  - **What is new takes the plain caps**: an Entry bound after B, and a draft (ADR-34.2.11), which its grant makes
+    an Entry bound after B, whatever bytes it holds. In the tree that stands for a Registry's adoption commit, every
+    Entry is old and B's tree is that tree, so its sizes there are its sizes now.
+  - **Under `"all"` there is no ratchet**: every Entry is judged by the plain caps.
+  - **A shape that declares no cap pays nothing for the caps.** It reads no size in B's tree and counts no byte, so
+    a configuration that declares none is judged with the verdicts and the git processes it had before the byte
+    caps existed.
 - **`setup detect` proposes a shape** from the entries already there, as a diff to review: a field or section
   present in every Entry is proposed `required`, one present in at least two optional; a value kind is
   the narrowest that every observed value fits (`date`, then `addresses`, then `text`), and `cites` is
   proposed when every Citation in the values belongs to one Registry; sections in the order every Entry agrees on; and
   `headings = "closed"` when no Entry holds an undeclared heading. It never proposes a cap, `enum`,
-  `granted` or `cited_from`, which are policies, not observations; it prints each observed maximum.
+  `granted` or `cited_from`, which are policies, not observations; it prints each observed maximum, in lines, in
+  bytes and in sections.
   When the proposal would refuse an existing Entry, it proposes `enforce = "new"` with the count; a
   declared shape is never changed, only reported against. Shape
   detection reads a File registry's declared rows and does not propose row forms, which stay deferred
@@ -159,6 +194,14 @@ reaches the agent after the bytes are written; the same rule applied before the 
 - **Lines, not regular expressions.** A shape names sections, fields and a handful of value kinds, read
   by Tessera's own parser: every rule is deterministic on every runtime and explains its own finding,
   where a free pattern per field would explain nothing and vary with each regular-expression engine.
+- **Bytes, beside lines.** A count of bytes is exact at a coordinate and the same on every machine, a rewrap leaves
+  it unchanged, and it is the unit an agent's context is budgeted in. A person does not count bytes, so every
+  finding prints the count. A count in words would need a rule for a word that is the same on every runtime, and a
+  split on white space counts a paragraph of Japanese as one word.
+- **The ratchet bounds what exists without rewriting it.** Adoption in place never edits a document to fit the tool
+  (ADR-5), so an old Entry over a cap stays as it is. Grandfathered whole, it grew with no bound; under the ratchet
+  it keeps its size, for one size read per old Entry in B's tree. The bound is the size in B's tree, a tree every
+  clone holds, where the smallest size since B would be a walk of the history for every Entry.
 - **Allowed while drafting, refused at commit**, as an unregistered candidate is: an agent or a person
   writing an Entry passes through states that break its shape, and only the committed state must hold it.
 - **The staged rollout is how a shape lands on a corpus that violates it**: adoption in place (ADR-5)
@@ -202,10 +245,11 @@ reaches the agent after the bytes are written; the same rule applied before the 
   fix them in the commit that follows, or tighten with the fixes ready.
 - **A field label is bold markdown**: a renderer shows `**Done when:**` as the team wrote it, and a field
   written in another syntax (a table, a front-matter key) is not a field.
-- **The lead holds the fields**: a field written under a section heading does not count, so an Entry
-  whose convention puts metadata at its end declares no field for it.
-  *Amended* on 2026-12-06 (RUL-198; decided, not built): a field declared `inherit` also counts in the lead of
-  a heading section (section 2).
+- **The lead holds the fields**: a field written under a section heading counts only when the field is declared
+  `inherit` (section 2), so an Entry whose convention puts metadata at its end declares no field for it.
+- **An old Entry over its cap takes no new byte.** An author who must add a true sentence to it moves as much out
+  first, in the same commit or an earlier one. A repository that declared a cap under `"new"` before schema 15 meets
+  the ratchet at the bump (ADR-1.2), at each old Entry that grew past both its cap and its size in B's tree.
 - **`--propose` judges one file per call**; an edit that rewrites two files is two calls, and a
   finding caused only by their combination is caught by the commit hook, not before the write.
 - **A policy that names a Registry follows its key**: renaming a Registry's key rewrites every `cites`
@@ -225,6 +269,12 @@ reaches the agent after the bytes are written; the same rule applied before the 
   notice is the honest form.
 - **Grandfathering by grant date.** A day cannot order an Entry against the commit that landed the
   shape; a tree can.
+- **Debt for the old entries over a cap**, as for citations. Debt lists the files whose old text cites badly, a
+  shape's findings belong to an Entry (ADR-7.2), and the ratchet bounds the Entry where debt would only count it.
+- **Whole grandfathering under `"new"`**, as before schema 15. An old Entry was never judged, so the entries a cap
+  was declared for were the ones it never bounded.
+- **The smallest size since B as the bound.** Tighter, and a walk of the default branch's history for every old
+  Entry at every check, where B's tree is read once.
 - **Re-baselining at every tightening.** It would silently stop judging the entries the previous shape
   held.
 - **A write-time rule set of its own for agents.** Two rule sets drift; the seam judges with `check`'s.
@@ -241,3 +291,9 @@ reaches the agent after the bytes are written; the same rule applied before the 
 - AC-182 — check judges a proposed file before it is written
 - AC-439 — Under enforce new, the entries a Registry's first adoption adopts are old, so an adoption that sets the shape grandfathers them
 - AC-508 — A field declared inherit may open the lead of any heading section; the value of a part is that of its nearest enclosing node, then the declared default
+- AC-draft-fad60e-1 — An Entry is capped in bytes and in sections, a byte counted as UTF-8 with one for each line break
+- AC-draft-fad60e-2 — Under enforce new, a cap judges an old Entry against the larger of the cap and its size at the baseline
+- AC-draft-fad60e-3 — Schema 15 is schema 14 with the ratchet, and a repository at schema 14 bumps once no old Entry exceeds both bounds
+- AC-draft-fad60e-4 — A draft is held to its Registry's caps as a new Entry, never to a size at the baseline
+- AC-draft-fad60e-5 — A configuration that declares no cap is judged as the build before the byte caps judged it, with the same git processes
+- AC-draft-fad60e-6 — With no cap declared, each timed row of the build with the byte caps stays within 3 % of the build before them
