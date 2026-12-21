@@ -3291,7 +3291,7 @@ rotation vault` whose recorded successor is `DEC-4`, entries `DEC-6` titled `Arc
 quarter` and `DEC-7` titled `Meeting notes`, and a section titled `The hint`: a prompt
 holding a declared Address names it, inside backticks too; the retired one names its successor; a declared name in
 any case and spacing names its Entry; a run of at least half of a unique Entry title's tokens (and at least 2) names
-the Entry, and a shorter run or a shared title names nothing; `Can I export a knowledge base without a signing key?`
+the Entry, and a shorter run or a shared title names nothing; `Can the team export a bundle without a key?`
 names `DEC-4.2`, its `entry` `DEC-4`, before `DEC-5`, whose title the prompt holds in part; `export a key` names no
 section; a prompt holding every token of `The hint`, a section title of 2 tokens, or of a section title two entries
 share, names no section; `vault key rotation?` names `DEC-4.3` and not `DEC-8`, since a retired Entry's title
