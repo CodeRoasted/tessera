@@ -169,8 +169,11 @@ that knowledge. Whether the rule becomes hard is ruled when they exist.
 
 ### 2.6. Applying the rule
 
-- **A person applies the rule, never a tool.** A date, a commit id or the word "measured" also appear in
-  reference, in an example's output or a format, and only a reader tells which a sentence is.
+- **A tool applies a part of the rule that a machine decides, and a person judges meaning.** A check whose
+  verdict is a fact about the text is Tessera's work like any other check: a date where the Registry's rule allows
+  none, an appended amendment, "not built" outside a code span. Whether a sentence is reference or history is a
+  judgement of meaning: a date, a commit id or the word "measured" also appear in reference, in an example's output
+  or a format, and only a reader tells which a sentence is. A tool never rewrites prose on its own judgement.
 - **New text is written to the rule from the start.**
 - **The User guide is rewritten chapter by chapter.** UG-5.1 is the trial chapter, and the Founder reviews it in full. The
   other chapters follow in batches, and he reviews each batch from a sample.
@@ -191,6 +194,9 @@ that knowledge. Whether the rule becomes hard is ruled when they exist.
 - **Exact reference stays in the guide** because a user looks it up there, and because a test that reads it ties
   the guide to the tool.
 - **A decision record keeps a little history** because, until design notes exist, it has nowhere else to go.
+- **A tool applies what a machine decides** because a check runs on every change and misses no case it decides,
+  and deciding such a check is what Tessera does. A judgement of meaning stays with a reader, since a tool that
+  guessed it would refuse true text.
 - **One place for every rule**, cited by Address, is what a skill can point an agent to, as the house wording
   rule is (ADR-23.2.5.1).
 
@@ -207,10 +213,10 @@ that knowledge. Whether the rule becomes hard is ruled when they exist.
   would read criteria to learn an error code, and the tests' source of the help texts would move with it.
 - **Purging the decision records of history now.** With no Registry for decisions in flight, their history would
   be lost.
-- **Stating the rule in ADR-21, the Entry shape.** An Entry shape is a declared contract that `check` applies;
-  this rule is judged by a person. Stated there, it would read as checked.
-- **A check that flags a commit id or a dated number in a guide.** A tool cannot tell an example's output from
-  history (section 2.6). A writing rule a Registry declares would be a product feature, decided on its own.
+- **Stating the whole rule in ADR-21, the Entry shape.** An Entry shape is a declared contract that `check`
+  applies, and most of this rule is a judgement of meaning. Stated there whole, it would read as checked.
+- **A check that judges whether a sentence is history.** A commit id or a dated number is reference in an
+  example's output and history in a sentence about a build, and only a reader tells which (section 2.6).
 - **Citing the decisions and criteria inline, at each behaviour.** A chain of addresses interrupts the sentence the
   user reads, and serves the maintainer, who finds them in the closing sections.
 - **A glossary in each chapter.** It would restate the Lexicon, which hovering a declared name already reads.
@@ -221,4 +227,5 @@ that knowledge. Whether the rule becomes hard is ruled when they exist.
 
 ## 6. Acceptance criteria
 
-None. A person applies this rule (section 2.6), and no test proves it.
+None. A person judges the meaning this rule asks about (section 2.6), and a check that applies a part a machine
+decides carries its own criteria.
