@@ -150,8 +150,8 @@ class Grandfathered:
     judged: Judgement | None
 
 
-def grandfathered(git: Git, index: DerivedIndex, registry: Registry, head: LedgerHead | None,
-                  base: str, judgement: Judgement) -> Grandfathered:
+def grandfathered_entries(git: Git, index: DerivedIndex, registry: Registry, head: LedgerHead | None,
+                          base: str, judgement: Judgement) -> Grandfathered:
     """The registry's entries bound or followed in B's tree, judged under B's declaration of it; where B is the judged
     tree (`JUDGED`), every entry `judgement`, that tree's, resolves."""
     if base == JUDGED:

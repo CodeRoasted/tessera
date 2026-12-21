@@ -3218,7 +3218,7 @@ def judged_shapes(git: Git, index: DerivedIndex, state: DesiredState, registry: 
     if not rollout.staged(registry):
         return shape_findings(state, registry, judgement, tree, head, selected.__contains__)
     base = rollout.baseline(git, state.coordinate, registry.key, state.horizon)
-    held = rollout.grandfathered(git, index, registry, head, base, judgement)
+    held = rollout.grandfathered_entries(git, index, registry, head, base, judgement)
     capped = registry.shape.caps and base != rollout.JUDGED
     sizes = rollout.baseline_sizes(git, index, registry, held, selected & held.numbers) if capped else {}
     return shape_findings(state, registry, judgement, tree, head,
@@ -3280,7 +3280,7 @@ def shape_notices(git: Git, index: DerivedIndex, state: DesiredState,
     for key in keys:
         registry = state.registries[key]
         base = rollout.baseline(git, state.coordinate, key, state.horizon)
-        old = rollout.grandfathered(git, index, registry, heads[key], base, judgements[key]).numbers
+        old = rollout.grandfathered_entries(git, index, registry, heads[key], base, judgements[key]).numbers
         entries = shape_findings(state, registry, judgements[key], tree, heads[key], lambda number: number in old)
         citations = [from_error(citation, registry, *outside[citation][1:])
                      for citation, owner in refused if owner.key == key and citation in kept]
