@@ -350,6 +350,23 @@ def test_ac591_a_table_row_is_capped_by_max_bytes_its_line_ending_excluded(world
     assert names(errors_of(result)[0], "max_bytes", 80, 81), errors_of(result)[0]
 
 
+
+@pytest.mark.parametrize("size,refused", [(80, False), (81, True)])
+def test_ac591_a_table_row_counts_utf8_bytes_and_excludes_a_crlf_line_ending(world, size, refused):
+    """The unit on a table row: `é` counts 2 bytes, and a `\\r\\n` ending is a line ending, excluded like `\\n`."""
+    repo = local_repo_with(world, {TASKS: TABLE_HEAD + "| ROW-1 | One |\n"}, registries=TABLE, name="table")
+    start = "| ROW-1 | "
+    row = start + "é" * 10 + "t" * (size - len(start) - 20 - 2) + " |"
+    assert len(row.encode("utf-8")) == size and len(row) == size - 10
+    (repo / TASKS).write_bytes((TABLE_HEAD + row + "\n").replace("\n", "\r\n").encode("utf-8"))
+    world.git(repo, "add", "--", TASKS)
+    result = world.tessr(repo, "check", "--tree", "staged", "--json")
+    if not refused:
+        assert (result.code, errors_of(result)) == (0, []), result.out
+        return
+    assert (result.code, [code for code, _ in located(result)]) == (1, ["E-SHAPE-BYTES"]), result.out
+    assert names(errors_of(result)[0], "max_bytes", 80, 81), errors_of(result)[0]
+
 # -- With the line caps ----------------------------------------------------------------------------------------------
 
 def test_ac591_an_entry_over_both_max_lines_and_max_bytes_is_refused_by_each_at_its_title(world):
