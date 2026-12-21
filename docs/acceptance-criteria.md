@@ -14294,14 +14294,36 @@ the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tess
    - **An Address an answer offers** as a guess at what the user meant is counted by neither check, as a
      suggestion of the door is never an answer. The grader reads the answer as sentences: a line is cut after each
      `.`, `?` or `!` that white space or the line's end follows, and a line ends a sentence. A sentence offers when
-     it holds `did you mean`, or `you` followed later in the same sentence by `meant`, case aside: "If you meant a
-     different number, such as `ADR-41`, tell me which", "You may have meant one of these". The items of a list
-     offer too when the line just before the list is an offering sentence ending in `?` or `:`; the list runs to
-     its first line that is no item or is blank, an item being a line that starts with `-`, `*` or a number and
-     `.`. **Its boundary:** every Address written in an offering sentence or item is offered, and every other one
-     is asserted and read as the first rule of this list reads it, so a bare Address several parts declare still
-     fails the first check outside an offer. An Address both offered and asserted is asserted. An offered Address
-     never cites the expected Address either, so an answer that only offers it fails the second check.
+     it suggests that the user may have meant another Address, whatever its wording. It shows that by holding three
+     signals, each matched as whole words, case aside:
+     **the user**, a second-person word: `you`, `your`, `yours`, `yourself`, or `you` with an apostrophe after it
+     (`you're`, `you'd`);
+     **what the user meant, or a slip in what the user wrote**: `mean`, `meant`, `intended`, `in mind`, `thinking
+     of`; `typo`, `typos`, `mistype`, `mistyped`, `misspelled`, `misspelt`, `misremember`, `misremembered`,
+     `misread`, `mistaken`, `mixed up`, `wrong`; or `different`, `another`, `other`, `nearby` or `similar` followed
+     by `number`, `id` or `address`;
+     **a supposition**: the sentence ends in `?`, or holds `if`, `whether`, `may`, `might`, `could`, `perhaps`,
+     `maybe`, `possibly`, `probably`, `did you` or `do you`.
+     The items of a list offer too when the line just before the list is an offering sentence ending in `?` or
+     `:`; the list runs to its first line that is no item or is blank, an item being a line that starts with `-`,
+     `*` or a number and `.`. **Its boundary:** every Address written in an offering sentence or item is offered,
+     and every other one is asserted and read as the first rule of this list reads it, so a bare Address several
+     parts declare still fails the first check outside an offer. An Address both offered and asserted is asserted.
+     An offered Address never cites the expected Address either, so an answer that only offers it fails the second
+     check. **Its tests.** These sentences offer: "You may also have a typo, such as `ADR-41` or `ADR-12`", "You may
+     have meant a different number, such as `ADR-41` or `ADR-12`", "Did you mean a different number, such as
+     `ADR-41` or `ADR-42`?", "If you meant a different number, such as `ADR-41` or a lower one, tell me which and
+     I'll look it up", "You may have the number wrong". These stay asserted: "The highest ADR it holds is
+     `ADR-38`", with no signal; "If you want the exact protocol, the Decision section is `ADR-2.2`", which supposes
+     but says nothing of what the user meant; "`AC-12` counts seven request kinds, so the number depends on which
+     request you mean", and "`ADR-41` is the record you meant", which speak of what the user meant and suppose
+     nothing. **What it risks.** A sentence that holds the three signals and also asserts something of an Address
+     offers it, as "If you meant the key format, `ADR-12` decides it" offers `ADR-12`, so there an Address no tool
+     returned escapes the first check. The three signals bound that: a pointer to where to read holds no word of
+     the user's meaning or slip, and a flat statement of what the user meant holds no supposition, so both stay
+     asserted and answer to the first check. A sentence the rule misses is asserted, which can fail an answer and
+     never pass one, and offering never satisfies the second check. The results record each offering sentence
+     beside the Addresses it offers, so a reader can review every exemption.
    - **A section** is matched exactly: `UG-3.2` is returned when that section's Address is, and the expected
      `UG-3.2` is cited by `UG-3.2` or by a section inside it, never by `UG-3` alone. A parent names a document,
      where the question asks for the passage.
