@@ -11,8 +11,9 @@ the flow.
                                           # and `verdict` on each head it is asked about
     python3 -I ci/validator.py drafting   # tests.yml, from the Default branch's checkout: whether the head drafts acts
 
-Trust. Nothing here imports the repository's `src/`: an agent's pull request that changes code only lands without a
-review, so the Default branch's `src/` is not reviewed code, and no step that holds the App's token runs it. The
+Trust. Nothing here imports the repository's `src/`: whether a change to code needs a review is the owners' file's to
+say, not this module's, so the Default branch's `src/` is not trusted as reviewed code, and no step that holds the App's
+token runs it. The
 validation runs `tessr` from the commit `TESSR_COMMIT` that `validator.yml` pins, an owned file, checked to be in the
 Default branch's history; Python runs it with `-P` and `PYTHONSAFEPATH`, so the pull request's tree, its working
 directory, puts no module on its path. Nothing of the pull request's tree is executed. Every fact a decision rests on
@@ -209,8 +210,8 @@ class GraphqlError(RuntimeError):
 def owners_rules(text: str) -> list[tuple[str, tuple[str, ...]]]:
     """The rules of an owners' file, in order: each pattern and the logins it names, lowercased.
 
-    Only the forms Tessera's own file uses are read: a pattern rooted at `/`, with no wildcard, and owners that are
-    accounts. Any other rule refuses the whole file, since a rule misread here could leave a path unowned that the
+    Only the forms Tessera's own file uses are read: `*` alone, which owns every path, a pattern rooted at `/`, with no
+    wildcard, and owners that are accounts. Any other rule refuses the whole file, since a rule misread here could leave a path unowned that the
     host owns, and that path's change would then need no approval to land."""
     rules = []
     for number, line in enumerate(text.splitlines(), 1):
@@ -220,7 +221,8 @@ def owners_rules(text: str) -> list[tuple[str, tuple[str, ...]]]:
         if not fields:
             continue
         pattern, owners = fields[0], fields[1:]
-        if not pattern.startswith("/") or any(char in pattern for char in "*?[]\\!") or pattern == "/":
+        if pattern != "*" and (not pattern.startswith("/") or any(char in pattern for char in "*?[]\\!")
+                               or pattern == "/"):
             raise Refusal(f"the owners' file's line {number} has a pattern this check does not read: {pattern}")
         for owner in owners:
             if not owner.startswith("@") or "/" in owner or len(owner) < 2:
@@ -234,7 +236,9 @@ def owners_of(path: str, rules: list[tuple[str, tuple[str, ...]]]) -> tuple[str,
     found: tuple[str, ...] = ()
     for pattern, owners in rules:
         rooted = pattern[1:]
-        if rooted.endswith("/"):
+        if pattern == "*":
+            matched = True
+        elif rooted.endswith("/"):
             matched = path.startswith(rooted)
         else:
             matched = path == rooted or path.startswith(rooted + "/")

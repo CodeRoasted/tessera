@@ -1121,11 +1121,15 @@ def test_the_owners_file_reads_as_the_host_reads_it_and_refuses_a_rule_it_cannot
     assert module.owners_of("docs/adr/ADR-001-x.md", rules) == ("coderoast-dev",)
     assert module.owners_of(".github/workflows/verdict.yml", rules) == ("coderoast-dev",)
     assert module.owners_of("action.yml", rules) == ("coderoast-dev",)
-    assert module.owners_of("src/tessr/doors/cli.py", rules) == ()
-    assert module.owners_of("docs/adrx/a.md", rules) == ()
+    assert module.owners_of("src/tessr/doors/cli.py", rules) == ("coderoast-dev",)
+    assert module.owners_of("docs/adrx/a.md", rules) == ("coderoast-dev",)
+    assert rules[0] == ("*", ("coderoast-dev",)), "the owners' file's first rule owns every path"
     last = module.owners_rules("/docs/ @a\n/docs/x.md @B # a comment\n/docs/y.md\n")
     assert [module.owners_of(path, last) for path in ("docs/a.md", "docs/x.md", "docs/y.md")] == [("a",), ("b",), ()]
-    for line in ("*.md @a", "docs/ @a", "/docs/*.md @a", "/docs/ @org/team", "/docs/ a@b.c", "/ @a"):
+    assert module.owners_of("docs/adrx/a.md", module.owners_rules("/docs/adr/ @a\n")) == ()
+    every = module.owners_rules("* @a\n/docs/ @b\n/docs/y.md\n")
+    assert [module.owners_of(path, every) for path in ("src/x.py", "docs/a.md", "docs/y.md")] == [("a",), ("b",), ()]
+    for line in ("*.md @a", "** @a", "/* @a", "docs/ @a", "/docs/*.md @a", "/docs/ @org/team", "/docs/ a@b.c", "/ @a"):
         with pytest.raises(module.Refusal):
             module.owners_rules(line + "\n")
 
@@ -1133,10 +1137,10 @@ def test_the_owners_file_reads_as_the_host_reads_it_and_refuses_a_rule_it_cannot
 @pytest.mark.reads_repository
 def test_every_registrys_storage_is_owned_as_its_configuration_is():
     """The owners' file is derived from `.tessera/registries.toml`: each registry's storage, and each file of the
-    names, has the owner of the configuration, read as the validator reads the file. A path no rule owns is never
-    validated and merges without the owner's review."""
+    names, has the owner of the configuration by a line of its own, read as the validator reads the file. The
+    catch-all `*` is set aside, so a registry the file forgets fails here even while `*` would own it."""
     module = validator_module()
-    rules = module.owners_rules((REPO / ".github/CODEOWNERS").read_text("utf-8"))
+    rules = [rule for rule in module.owners_rules((REPO / ".github/CODEOWNERS").read_text("utf-8")) if rule[0] != "*"]
     configuration = tomllib.loads((REPO / ".tessera/registries.toml").read_text("utf-8"))
     owner = module.owners_of(".tessera/registries.toml", rules)
     assert owner, "the owners' file gives .tessera/registries.toml no owner"
