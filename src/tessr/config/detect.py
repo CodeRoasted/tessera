@@ -1534,8 +1534,8 @@ def _most(entries: list[ShapeEntry]) -> tuple[int, int, int]:
     """The most bytes of an entry, the most bytes of a direct child section and the most direct child sections, each
     counted as the caps count them (`shapes.measure`)."""
     sizes = [measure(entry.outline) for entry in entries]
-    return (max(size.bytes for size in sizes), max((held for size in sizes for _, held in size.by_section.values()),
-                                                   default=0), max(size.sections for size in sizes))
+    return (max(size.bytes for size in sizes), max((held for size in sizes for held in size.section_bytes), default=0),
+            max(size.sections for size in sizes))
 
 
 def _declared_report(registry: Registry, entries: list[ShapeEntry], owners: dict[str, str], granted: dict[str, str],
