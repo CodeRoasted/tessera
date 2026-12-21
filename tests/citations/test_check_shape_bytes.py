@@ -94,15 +94,17 @@ def test_ac591_an_entry_of_400_bytes_followed_by_blank_lines_passes(world):
 
 
 def test_ac591_an_entry_of_401_bytes_in_the_working_tree_is_an_unfinished_finding(world):
-    """The criterion says `tessr check` exits 0 here, where AC-298 and the user guide (007, 014) say an unfinished finding exits 1: the
-    exit code is left to the architect's ruling, and the test holds what both agree on."""
+    """The working tree allows the finding as unfinished, and `tessr check` exits 1, as AC-298 rules for every
+    finding a commit refuses."""
     repo = capped_repo(world)
     write_lf(repo / NOTE_1, entry(TITLE, 401))
     drafted = world.tessr(repo, "check", "--tree", "worktree", "--json")
     payload = drafted.json()
-    assert (payload["errors"], [(item["code"], item["location"]) for item in payload.get("unfinished", [])]) == \
-        ([], [("E-SHAPE-BYTES", AT_TITLE)]), drafted.out
+    assert (drafted.code, payload["errors"],
+            [(item["code"], item["location"]) for item in payload.get("unfinished", [])]) == \
+        (1, [], [("E-SHAPE-BYTES", AT_TITLE)]), drafted.out
     text = world.tessr(repo, "check", "--tree", "worktree")
+    assert text.code == 1, text.out + text.err
     assert f"tessr: notice[unfinished]: E-SHAPE-BYTES: {AT_TITLE}: " in text.err, text.err
 
 
@@ -212,8 +214,7 @@ LINE_CAPPED = NOTES + "\n[registries.notes.shape]\nmax_lines = 3\n"
 
 def test_ac591_a_paragraph_of_401_bytes_on_one_line_is_refused_by_max_bytes_where_a_line_cap_passes_it(world):
     """NOTE-1 is three lines, its title, a blank and one paragraph, 401 bytes in all: `max_lines = 3` passes it and
-    `max_bytes = 400` refuses it. (The criterion names `max_lines = 1`, which a title and a paragraph cannot meet:
-    the ruling is the architect's; the test holds the law, that the line cap cannot see the bytes of one line.)"""
+    `max_bytes = 400` refuses it."""
     text = entry(TITLE, 401)
     assert len(lines_of(text)) == 3
     by_lines = capped_repo(world, LINE_CAPPED, name="by-lines")

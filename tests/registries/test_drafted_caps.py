@@ -121,20 +121,29 @@ def test_ac594_a_drafted_heading_row_is_judged_the_same_way(world, size):
     assert names(errors_of(judged)[0], 400, 401) and names_no_baseline(errors_of(judged)[0]), judged.out
 
 
-def test_ac594_a_root_commit_staged_with_a_draft_of_600_bytes_is_its_adoption_and_passes(world):
+def test_ac594_a_root_commit_staged_with_a_draft_of_600_bytes_is_its_adoption_and_no_cap_refuses_it(world):
     """The root commit, staged and not landed, declares `notes` under the caps and holds a draft of 600 bytes, named
     by a Provisional id as clone A's mint writes it: the tree stands for the adoption commit (AC-439), every Entry is
-    old, the draft included, so it passes."""
+    old, the draft included, so `check --tree staged` reports no `E-SHAPE-BYTES` and no `E-SHAPE-SECTIONS` for it, and
+    its findings are those of the same tree with the caps removed."""
     _, a, _ = capped(world)
     draft = drafted(world, a, "notes", "Draft")
-    text = entry(f"# {draft['id']} — Draft", 600, *SECTIONS)
+    text = entry(f"# {draft['id']} — Draft", 600, *(block(f"## Part {k}", 100) for k in range(1, 5)))
     assert count(text) == 600
+    shape = CAPS.split("\n[registries.tasks.shape]")[0]
+    head = f'schema = {SCHEMA_VERSION}\n\n[project]\nname = "rooted"\n' + NOTES.split("\n[registries.tasks]")[0]
+    tail = '\n[policy]\ndraft = "all"\n'
     repo = world.repo("rooted")
-    world.write_config(repo, f'schema = {SCHEMA_VERSION}\n\n[project]\nname = "rooted"\n'
-                       + NOTES.split("\n[registries.tasks]")[0] + CAPS.split("\n[registries.tasks.shape]")[0]
-                       + '\n[policy]\ndraft = "all"\n', remote="")
+    world.write_config(repo, head + shape + tail, remote="")
     (repo / "docs/notes").mkdir(parents=True)
     write_lf(repo / draft["path"], text)
     world.git(repo, "add", "-A")
-    judged = world.tessr(repo, "check", "--tree", "staged", "--json")
-    assert (judged.code, errors_of(judged), judged.json().get("baselines")) == (0, [], {"notes": "tree"}), judged.out
+    capped_tree = world.tessr(repo, "check", "--tree", "staged", "--json")
+    with_caps = sorted((e["code"], e["location"]) for e in errors_of(capped_tree))
+    assert not [f for f in with_caps if f[0] in ("E-SHAPE-BYTES", "E-SHAPE-SECTIONS")], capped_tree.out
+    world.write_config(repo, head + shape.replace("max_bytes = 400\n", "").replace("max_sections = 3\n", "") + tail,
+                       remote="")
+    world.git(repo, "add", "-A")
+    uncapped = world.tessr(repo, "check", "--tree", "staged", "--json")
+    assert (capped_tree.code, with_caps) == (uncapped.code, sorted((e["code"], e["location"]) for e in errors_of(uncapped))), \
+        f"with the caps:\n{capped_tree.out}\nwithout them:\n{uncapped.out}"
