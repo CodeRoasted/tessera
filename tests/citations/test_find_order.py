@@ -3,6 +3,7 @@ at the command line (AC-503)."""
 
 from __future__ import annotations
 
+import gc
 import re
 import shutil
 import time
@@ -494,9 +495,12 @@ def test_ac580_a_query_over_its_budget_is_refused_in_under_50_ms():
     """The refusal's own work, read on the CPU clock of the thread that refuses: the time it waits for a CPU is the
     machine's load, never the refusal's. Measured on the 8-CPU desk (2026-12-16, 300 refusals each): on the elapsed
     clock, 1.46 ms at the median alone, and with 64 busy processes 26.7 ms at the median and 29 over 50 ms (the longest
-    117 ms); on the thread's CPU clock, 1.72 ms at the median and 9.5 ms at the longest under the same load."""
+    117 ms); on the thread's CPU clock, 1.72 ms at the median and 9.5 ms at the longest under the same load. A full
+    collection is run before the clock starts, the collector left on, since one that the suite's own heap triggers
+    inside the window cost 75 to 78 ms of that clock on Windows and macOS (runs 50756470938, 50756475187)."""
     source = Held(2000, 4096)
     query = held_query(source, regex=r"(\w{255}){16}")
+    gc.collect()
     started = time.thread_time_ns()
     with pytest.raises(TesseraError) as refused:
         finding.find(query, source, [ROW])
