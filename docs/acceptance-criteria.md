@@ -14799,7 +14799,8 @@ below judging an Entry that meets every other cap:
 
 - **The Entry.** `NOTE-1` of 401 bytes is refused `E-SHAPE-BYTES` in a staged tree, located at its title, naming
   `max_bytes`, 400 and 401. Of 400 bytes followed by blank lines, it passes. In the working tree the 401 bytes are
-  an unfinished finding, printed as `notice[unfinished]`, and `tessr check` exits 0.
+  an unfinished finding, printed as `notice[unfinished]`, and `tessr check` exits 1, as AC-298 rules for every
+  finding a commit refuses.
 - **A section.** A section `## Notes` of 121 bytes, its subsections' bytes included, is refused `E-SHAPE-BYTES` at
   its heading, naming `section_max_bytes`, 120 and 121, and one of 120 passes. A `## Context` section of 200 bytes
   passes and one of 201 is refused at its heading, naming its own `max_bytes`, 200 and 201.
@@ -14807,8 +14808,8 @@ below judging an Entry that meets every other cap:
   `max_sections`, 3 and 4. Three pass, whatever headings they hold below them.
 - **The unit.** A line holding `é` counts it as 2 bytes. `NOTE-1` of 400 bytes written with `\r\n` line endings in
   the working tree counts 400, as its twin with `\n` does, and the working tree, the staged tree and the commit give
-  one verdict. A paragraph of 401 bytes written on one line is refused under `max_bytes = 400` where `max_lines = 1`
-  would pass it.
+  one verdict. `NOTE-1` of three lines, its title, a blank line and a paragraph written on one line, 401 bytes in
+  all, is refused under `max_bytes = 400` where `max_lines = 3` passes it.
 - **A heading row.** On a heading-row registry `tasks` declaring the same three keys, the row is the Entry, rooted at
   its heading, and a section is a child heading of the row: each count above is refused the same way.
 - **A table row.** On a table-row registry declaring `max_bytes = 80`, a row whose line holds 81 bytes, its line
@@ -14892,7 +14893,8 @@ and `max_sections = 3` over a baseline whose tree holds `NOTE-1` of 600 bytes:
 - A drafted row of a heading-row registry declaring `max_bytes` is judged the same way.
 - In a repository whose root commit, staged and not landed, declares `notes` under those caps and holds a draft of
   600 bytes, the tree stands for the adoption commit (AC-439): every Entry is old, the draft included, and its
-  size at the baseline is its size in that tree, so it passes.
+  size at the baseline is its size in that tree. `tessr check --tree staged` reports no `E-SHAPE-BYTES` and no
+  `E-SHAPE-SECTIONS` for it, and its findings are those of the same tree with the caps removed.
 
 ## AC-595 — A configuration that declares no cap is judged as the build before the byte caps judged it, with the same git processes
 
