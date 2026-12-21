@@ -108,13 +108,28 @@ def chapter_sections(path: Path) -> dict[str, str]:
     return found
 
 
+def own_identity(config: dict, repo: Path) -> list[str]:
+    """AC-422 as amended on 2026-12-13: the cut's configuration holds no `[identity]` table of the private repository,
+    which names a private commit; an `[identity]` table it keeps names a commit of the repository's own Default branch,
+    a first-parent commit of the commit under test. What departs from that, one line each."""
+    table = config.get("identity")
+    if table is None:
+        return []
+    baseline = table.get("baseline")
+    first_parents = run_bounded(["git", "rev-list", "--first-parent", "HEAD"], cwd=repo, capture_output=True,
+                                encoding="utf-8").stdout.split()
+    return [] if baseline in first_parents else [f"[identity] baseline = {baseline!r} names no commit of the "
+                                                  "repository's own Default branch"]
+
+
 def test_ac422_the_cut_of_the_commit_under_test_holds_nothing_private(clone, public):
     out, summary, declared = public
     config = tomllib.loads((out / ".tessera/registries.toml").read_text("utf-8"))
     assert config["project"]["scope"] == "tessera", config["project"]
     prefixes = {registry["prefix"] for registry in config["registries"].values()}
     assert prefixes.isdisjoint(PRIVATE_PREFIXES), f"the cut declares a private registry: {sorted(prefixes)}"
-    assert "scopes" not in config and "identity" not in config, sorted(config)
+    assert "scopes" not in config, sorted(config)
+    assert own_identity(config, clone) == [], own_identity(config, clone)
     listed = [f"{path}: {prefix}" for path in AGENT_FILES for prefix in PRIVATE_PREFIXES
               if f"`{prefix}`" in (out / path).read_text("utf-8")]
     assert listed == [], f"agent files of the cut listing a private registry: {listed}"
@@ -432,3 +447,34 @@ def test_the_required_tessera_job_runs_the_guard_on_every_pull_request_event_an_
         kind.strip() for kind in trigger[1].split(",")}, "tessera.yml: a body edited after the commits is not judged"
     step = re.search(r"^      - name: private ids\n(?:        .*\n)*?        run: (.*)$", workflow, re.MULTILINE)
     assert step and step[1] == "python3 ci/private_ids.py", "the tessera job runs no ci/private_ids.py step"
+
+
+def test_ac422_the_public_repository_s_own_identity_baseline_is_kept(tmp_path, launcher_environment):
+    """RUL-213.6's step 1 on the public repository: its configuration declares `[identity] baseline` at its Default
+    branch's tip, in a configuration-only commit. The cut of that commit, which declares nothing private, keeps the
+    table, and the amended clause admits it: a commit of the repository's own Default branch."""
+    clone = tmp_path / "tessr"
+    clone_under_test(clone)
+    fetch_origin_ledgers(clone, launcher_environment)
+    try:
+        registries = clone / ".tessera/registries.toml"
+        text = registries.read_text("utf-8")
+        assert "\n[identity]\n" not in text, "the commit under test already declares an identity baseline"
+        tip = run_bounded(["git", "rev-parse", "HEAD"], cwd=clone, capture_output=True, encoding="utf-8").stdout.strip()
+        write_lf(registries, text + f'\n[identity]\nbaseline = "{tip}"\n')
+        for argv in (["git", "add", ".tessera/registries.toml"],
+                     ["git", "-c", "user.name=Ada", "-c", "user.email=ada@example.com", "commit", "-q", "--no-verify",
+                      "-m", "the identity baseline at the tip"]):
+            done = run_bounded(argv, cwd=clone, capture_output=True, encoding="utf-8")
+            assert done.returncode == 0, done.stderr
+        out = tmp_path / "public"
+        run = cut(clone, out)
+        assert run.returncode == 0, f"cut: exit {run.returncode}: {run.stderr}"
+        config = tomllib.loads((out / ".tessera/registries.toml").read_text("utf-8"))
+        assert config.get("identity") == {"baseline": tip}, config.get("identity")
+        assert own_identity(config, clone) == [], own_identity(config, clone)
+        assert own_identity({"identity": {"baseline": "0" * 40}}, clone) != [], \
+            "a baseline naming a commit of no history of this repository is refused"
+    finally:
+        run_bounded([sys.executable, "-m", "tessr", "system", "engine", "stop"], cwd=clone, capture_output=True,
+                    env=TESSR)
