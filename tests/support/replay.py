@@ -219,10 +219,14 @@ def shell(root: Path, script: str, *, strict: bool) -> list[str]:
 
 
 def lines(data: bytes, root: Path) -> tuple[str, ...]:
-    """`data` as the lines a block holds: `<root>`, `<build>` and `<version>` written in place of their values, the
+    """`data` as the lines a block holds: `<root>`, `<build>` and `<version>` written in place of their values, `root`
+    under the name given and under its resolved one, which the engine prints (a temporary folder has both), the
     build digest whole (a `--json` answer's) as its 12 digits are, and a running engine's pid and start time as
     `<pid>` and `<started>` (`marked`)."""
-    text = data.decode("utf-8").replace(str(root), "<root>").replace(root.as_posix(), "<root>")  # `/` on Windows too
+    text = data.decode("utf-8")
+    names = {name for path in (root, root.resolve()) for name in (str(path), path.as_posix())}  # `/` on Windows too
+    for name in sorted(names, key=len, reverse=True):  # the longest first: macOS's `/private/var/…` holds `/var/…`
+        text = text.replace(name, "<root>")
     if GIT_FOR_WINDOWS is not None:
         text = text.replace(GIT_FOR_WINDOWS, "")
     text = text.replace(build_digest(), "<build>")

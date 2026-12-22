@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 
 from support.guide_replay import chapters, differences, read_chapter, replay, tessera
-from support.world import REPO, run_bounded, write_lf
+from support.world import REPO, SYMLINKS, run_bounded, write_lf
 
 pytestmark = pytest.mark.reads_repository
 
@@ -177,6 +177,37 @@ def test_the_write_mode_writes_every_block_from_the_run_and_the_check_then_passe
 ])
 def test_a_command_line_is_tesseras_when_each_of_its_pipelines_runs_tessr(line: str, shown: bool) -> None:
     assert tessera(line) is shown, line
+
+
+ENGINE = """<!-- replay
+mkdir acme && cd acme && git init -q -b main
+mkdir -p docs/decisions
+printf '# DEC-1 — Use Postgres\\n' > docs/decisions/DEC-1.md
+tessr init --defaults > /dev/null
+git add . && git commit -q -m "Declare Tessera registries"
+tessr status > /dev/null
+-->
+<!-- replay: in acme -->
+
+```
+$ tessr system engine status
+```
+"""
+"""A chapter whose one example prints two paths under `<root>`, as the engine names them: its folder and its log."""
+
+
+@SYMLINKS
+def test_a_replay_whose_root_has_two_names_reads_each_as_root(tmp_path: Path) -> None:
+    """The engine prints its folder's resolved path, whatever name the replay was given for its root: a temporary
+    folder is named by a short name on Windows (`RUNNER~1`) and through a symbolic link on macOS (`/var`)."""
+    (tmp_path / "real").mkdir()
+    link = tmp_path / "link"
+    link.symlink_to(tmp_path / "real", target_is_directory=True)
+    replayed = replay(read_chapter("099-a-chapter.md", ENGINE), link)
+    assert replayed.failure == "", replayed.failure
+    (ran,), = replayed.ran.values()
+    assert ran.output[0] == "engine running for <root>/work/acme", ran.output
+    assert ran.output[-1].split() == ["log", "<root>/work/acme/.git/tessera/engine.log"], ran.output
 
 
 def test_only_what_a_command_of_tesseras_printed_is_held_to_the_page(tmp_path: Path) -> None:
