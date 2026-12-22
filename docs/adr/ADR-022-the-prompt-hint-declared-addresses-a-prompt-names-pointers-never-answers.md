@@ -185,8 +185,8 @@ are indicative only, taken under load; the budget below is judged by its own mea
     `/proc/self/stat` and the boot time on Linux, `sysctl` on macOS), and from the door's first line only where the
     system reports none.
   - **A door that starts past its deadline says so at once.** It reads stdin, runs one `git rev-parse`, requests an
-    engine start without waiting for it when none runs, sends the engine no request, prints the line below, `slow
-    start`, and exits. The next prompt then meets an engine that is starting or running. The one `git rev-parse`
+    engine start without waiting for it when none runs, sends the engine no request, prints section 2.4's `slow
+    start` line for a typed message, and exits. The next prompt then meets an engine that is starting or running. The one `git rev-parse`
     answers both the working tree and its git directory, and every prompt's door reads the two from that one
     process; in a folder whose clone lies below it, the clone's git directory takes a second.
   - **What bounds that path is its work, never a number of milliseconds.** After its first line, the path costs
