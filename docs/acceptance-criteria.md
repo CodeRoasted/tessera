@@ -9066,7 +9066,7 @@ conflict, the `=======` line following a body line:
   `tessr brief` of its Entry lists no section for it;
 - a line of seven `=` under a paragraph with no marker line around it is still read as a setext underline.
 
-## AC-380 — The Prompt hint names each address-shaped span it cannot resolve, with what it is, and never drops one
+## AC-380 — The Prompt hint names each id of a prefix declared here that it cannot resolve, with what it is
 
 Its fixtures declare `cite_policy = "strict"` on each Registry whose padded ids it judges.
 

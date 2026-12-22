@@ -1164,7 +1164,7 @@ The trial shows that a hint is followed, not that the work is better for it.
 - AC-203 — The Prompt hint never blocks a prompt
 - AC-204 — The Prompt hint is a deterministic read
 - AC-205 — The Prompt hint's latency is measured
-- AC-380 — The Prompt hint names each address-shaped span it cannot resolve, with what it is, and never drops one
+- AC-380 — The Prompt hint names each id of a prefix declared here that it cannot resolve, with what it is
 - AC-549 — The Prompt hint never names the project's own Global entry unless the prompt writes its Address
 - AC-550 — The Prompt hint's name class matches a declared name written in its plural
 - AC-551 — The Prompt hint offers a declared name for a prose word the repository never writes, one edit from it
