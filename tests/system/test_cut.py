@@ -1,9 +1,10 @@
 """AC-422: the public half is the cut `tools/cut.py` makes of a commit from its declaration `private/cut.toml`
 (ADR-33.2.10). On the commit under test, the cut exits 0 (in the public half, whose tree holds no declaration, the
 cut declares nothing private and is the tree itself), declares `scope = "tessera"` and no Measurements, Audits,
-Baselines, Design notes or Tasks registry, no `[scopes]` and no `[identity]`, keeps no path the declaration lists, no
-file of it holds a token of a private registry's prefix (`ci/private_ids.py`, every one the private repository
-declares), with or without a scope, a code span's included, nor the row of an entry the
+Baselines, Design notes or Tasks registry, no `[scopes]` and no `[identity]` but one naming a commit of the
+repository's own Default branch, keeps no path the declaration lists, no file of it holds a token of a private
+registry's prefix (`ci/private_ids.py`, every one the private repository declares), with or without a scope, a code
+span's included, nor the row of an entry the
 declaration leaves out, no line of it opens with the label of a field the declaration leaves out, its configuration
 declares no such field, and no agent file lists those registries. It carries the declared guide in place of the one
 the commit holds, byte for byte, its depth a registry of its own: every path of a guide chapter written in any file of
@@ -450,28 +451,31 @@ def test_the_required_tessera_job_runs_the_guard_on_every_pull_request_event_an_
 
 
 def test_ac422_the_public_repository_s_own_identity_baseline_is_kept(tmp_path, launcher_environment):
-    """RUL-213.6's step 1 on the public repository: its configuration declares `[identity] baseline` at its Default
-    branch's tip, in a configuration-only commit. The cut of that commit, which declares nothing private, keeps the
-    table, and the amended clause admits it: a commit of the repository's own Default branch."""
+    """RUL-213.6's step 1 on the public repository: its configuration declares `[identity] baseline`, a commit of its
+    own Default branch. The `[identity]` table judged is the one the commit under test declares; while it declares none,
+    one is declared at its tip, in a configuration-only commit. The cut, which declares nothing private, keeps the
+    table as declared, and the amended clause admits it."""
     clone = tmp_path / "tessr"
     clone_under_test(clone)
     fetch_origin_ledgers(clone, launcher_environment)
     try:
         registries = clone / ".tessera/registries.toml"
         text = registries.read_text("utf-8")
-        assert "\n[identity]\n" not in text, "the commit under test already declares an identity baseline"
-        tip = run_bounded(["git", "rev-parse", "HEAD"], cwd=clone, capture_output=True, encoding="utf-8").stdout.strip()
-        write_lf(registries, text + f'\n[identity]\nbaseline = "{tip}"\n')
-        for argv in (["git", "add", ".tessera/registries.toml"],
-                     ["git", "-c", "user.name=Ada", "-c", "user.email=ada@example.com", "commit", "-q", "--no-verify",
-                      "-m", "the identity baseline at the tip"]):
-            done = run_bounded(argv, cwd=clone, capture_output=True, encoding="utf-8")
-            assert done.returncode == 0, done.stderr
+        declared = tomllib.loads(text).get("identity")
+        if declared is None:
+            tip = run_bounded(["git", "rev-parse", "HEAD"], cwd=clone, capture_output=True, encoding="utf-8")
+            declared = {"baseline": tip.stdout.strip()}
+            write_lf(registries, text + f'\n[identity]\nbaseline = "{declared["baseline"]}"\n')
+            for argv in (["git", "add", ".tessera/registries.toml"],
+                         ["git", "-c", "user.name=Ada", "-c", "user.email=ada@example.com", "commit", "-q",
+                          "--no-verify", "-m", "the identity baseline at the tip"]):
+                done = run_bounded(argv, cwd=clone, capture_output=True, encoding="utf-8")
+                assert done.returncode == 0, done.stderr
         out = tmp_path / "public"
         run = cut(clone, out)
         assert run.returncode == 0, f"cut: exit {run.returncode}: {run.stderr}"
         config = tomllib.loads((out / ".tessera/registries.toml").read_text("utf-8"))
-        assert config.get("identity") == {"baseline": tip}, config.get("identity")
+        assert config.get("identity") == declared, config.get("identity")
         assert own_identity(config, clone) == [], own_identity(config, clone)
         assert own_identity({"identity": {"baseline": "0" * 40}}, clone) != [], \
             "a baseline naming a commit of no history of this repository is refused"
