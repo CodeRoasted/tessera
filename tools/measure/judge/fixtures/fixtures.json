@@ -1,0 +1,7 @@
+{
+  "tessera": {"mode": "remote", "commit": "eea690a6782744992a7707991891a66e10c8a7de", "ledgers": "ledgers.bundle"},
+  "rows": {"mode": "remote", "bundle": "rows.bundle"},
+  "decisions": {"mode": "local", "bundle": "decisions.bundle"},
+  "tessera-kb": {"mode": "knowledge", "from": "tessera", "view": "public",
+                 "sha256": "407f30006839be8f1ebde44b962b7a3d43ed17cc073ee7f35538ae660cb9faad"}
+}
