@@ -23,6 +23,8 @@ per (tip, file path, the same keys), every row key the file held on the
   parses no file it read;
 - `sizes`: per (document blob, or heading row bytes, and form key), an entry's sizes as its shape's caps count them,
   read for the ratchet from the baseline's tree (`rollout.baseline_sizes`, ADR-21.2);
+- `recorded-relocations`: per Ledger head, every change of a recorded locator on its first-parent chain
+  (`entries.recorded_relocations`);
 - the citation table's `citations` and the identity judge's records (`identity.py`, `citations.py`).
 
 Serialisation is canonical JSON (sorted keys, no insignificant whitespace) and one newline, so two clones

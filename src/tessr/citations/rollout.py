@@ -13,8 +13,9 @@
   stored: A_K is derived from the same steps.
 - **Grandfathered entries**: the entries bound or followed in B's tree, by number, judged where B's configuration
   places the registry (`placed_at`), whatever schema that configuration states, or where the judging state places it
-  when that declaration holds a defect; C6 judges them by their caps alone, and not at all when the shape declares
-  none. `E-SHAPE-COUNT` is never grandfathered.
+  when that declaration holds a defect, each at the locator the Ledger recorded for that tree
+  (`entries.recorded_then`), so a move recorded later makes no old entry new; C6 judges them by their caps alone, and
+  not at all when the shape declares none. `E-SHAPE-COUNT` is never grandfathered.
 - **The ratchet** (ADR-21.2): each cap holds a grandfathered entry to the larger of the cap and the entry's size in B's
   tree (`baseline_sizes`), measured once from the blob that holds it and kept in the derived index (`sizes` records).
   Where B is the judged tree, every entry is its own bound, and nothing is measured.
@@ -36,7 +37,7 @@ from ..documents.forms import form_key, outline
 from ..documents.rows import TABLE
 from ..documents.shapes import ENFORCE_NEW, Sizes, measure, row_sizes
 from ..foundation.gitio import Git, failed
-from ..registries.entries import Judgement, judge
+from ..registries.entries import Judgement, judge, recorded_then
 from ..registries.index import DerivedIndex
 from ..registries.ledger import LedgerHead
 from ..registries.trees import CommitTree, Tree
@@ -169,12 +170,14 @@ def placed_at(git: Git, registry: Registry, document: dict[str, Any]) -> Registr
 
 def grandfathered_entries(git: Git, index: DerivedIndex, registry: Registry, head: LedgerHead | None,
                           base: str, judgement: Judgement) -> Grandfathered:
-    """The registry's entries bound or followed in B's tree, judged where B places it (`placed_at`); where B is the
-    judged tree (`JUDGED`), every entry `judgement`, that tree's, resolves."""
+    """The registry's entries bound or followed in B's tree, judged where B places it (`placed_at`) and at the locators
+    the Ledger recorded for that tree (`recorded_then`); where B is the judged tree (`JUDGED`), every entry
+    `judgement`, that tree's, resolves."""
     if base == JUDGED:
         return Grandfathered(frozenset(number for number, entry in judgement.entries.items() if entry.resolves), None)
     at_base = placed_at(git, registry, plain(contents_at(git, base)[REGISTRIES_FILE]))
-    judged = judge(git, at_base, head, CommitTree(git, "baseline", base), index)
+    tree = CommitTree(git, "baseline", base)
+    judged = judge(git, at_base, recorded_then(git, at_base, head, tree, index), tree, index)
     return Grandfathered(frozenset(number for number, entry in judged.entries.items() if entry.resolves), judged)
 
 

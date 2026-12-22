@@ -1001,6 +1001,54 @@ def recorded_locators(git: Git, head: str, numbers: set[int]) -> dict[int, set[s
     return out
 
 
+@dataclass(frozen=True)
+class Relocation:
+    """One Entry's locator as one Ledger commit changed it, `source` to `target`; `taken`, whether the commit before it
+    recorded another Entry, in any state, at `target`."""
+
+    number: int
+    source: str
+    target: str
+    taken: bool
+
+
+KEEPS_LOCATORS = frozenset({"mint", "adopt", "retire", "supersede", "remove", "bind", "retire-name", "release-name",
+                            "restore", "restore-name", "confirm", "prefix"})
+"""The `op` verbs that leave every recorded locator as it was; a commit of any other verb has its rows compared."""
+
+
+def relocations(git: Git, chain: list[str], before: Iterable[Relocation] = ()) -> tuple[Relocation, ...]:
+    """Every change of a recorded locator the Ledger commits `chain` made, oldest first, after those of `before`, the
+    commits under them. `chain` is a first-parent run, newest first, whose last commit is only the parent the others are
+    compared with. A reset that gives a number the locator another number held renumbers its Entry (ADR-34.2.4): what
+    was recorded for that number before it is another Entry's, and is left out."""
+    out = list(before)
+    ops = git.read_paths([f"{commit}:op" for commit in chain[:-1]])
+    changed = []
+    for commit, parent in reversed(list(zip(chain, chain[1:]))):
+        verbs = {line.split(b" ", 1)[0].decode("utf-8", "replace")
+                 for line in (ops[f"{commit}:op"] or b"").splitlines()}
+        if not verbs or not verbs <= KEEPS_LOCATORS:
+            changed.append((commit, parent, "reset" in verbs))
+    found = git.read_paths(sorted({f"{commit}:entries" for pair in changed for commit in pair[:2]}))
+    for commit, parent, reset in changed:
+        now, then = (parse_entries(found[f"{at}:entries"] or b"") or () for at in (commit, parent))
+        former = {row.number: row.locator for row in then}
+        holders: dict[str, set[int]] = {}
+        for row in then:
+            holders.setdefault(row.locator, set()).add(row.number)
+        for row in now:
+            source = former.get(row.number)
+            if not source or not row.locator or source == row.locator:
+                continue
+            taken = bool(holders.get(row.locator, set()) - {row.number})
+            if reset and taken:
+                out = [relocation for relocation in out if relocation.number != row.number]
+            else:
+                out.append(Relocation(row.number, source, row.locator, taken))
+    return tuple(out)
+
+
 def require_head(git: Git, registry: str, commit: str) -> LedgerHead:
     """The ledger head of `registry` at `commit`; refused, naming the ref, when the ref holds something else."""
     return require_heads(git, {registry: commit})[registry]
