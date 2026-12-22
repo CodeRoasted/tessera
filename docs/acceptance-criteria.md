@@ -14620,8 +14620,6 @@ filled:
   credential, a URL of Tessera's or a listener.
 ## AC-585 — A schema bump carries the files no judged path holds, and the advance crosses it once it lands
 
-Decided, not built: the crossing of a bump that carries its build, and the read point it cannot read.
-
 In a repository with a remote whose Default branch's configuration is of schema N, declares `[identity] baseline` at
 its tip T and a directory registry `spec` holding `docs/spec/SPEC-1.md` with `## 1. Errors`, and whose
 `README.md` cites `SPEC-1.1`, with a tool that reads schema N + 1 only (the schema file of N with its `schema`
@@ -14646,8 +14644,6 @@ constant changed) and the commit hook installed:
   advances to; and the fifth clause reports neither code on the Citation.
 
 ## AC-586 — The guide names the schema this build reads by a placeholder the replay fills, and states no schema number of its own
-
-Decided, not built: the guide's schema placeholder and the replays' shape of commit ids and tree digests.
 
 - **The placeholder.** Every chapter of `docs/user-guide/` and `docs/user-guide-depth/` writes the configuration's
   schema that the build reads as `<schema>`: in its hidden steps, its examples, the blocks it shows and its prose. The
