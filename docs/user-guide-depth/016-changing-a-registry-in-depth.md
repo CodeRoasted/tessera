@@ -50,12 +50,12 @@ tessr setup converge > /dev/null
 SCRIPT
 mkdir -p acme/.tessera acme/docs/decisions
 cd acme
-printf '%s\n' 'schema = 14' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "dec-{n:03}-{title}.md"' 'candidates = "named"' > .tessera/registries.toml
+printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "dec-{n:03}-{title}.md"' 'candidates = "named"' > .tessera/registries.toml
 printf '# DEC-1 — Use Postgres\n' > docs/decisions/dec-001-use-postgres.md
 cd ..
 sh -e land.sh acme
 cd acme
-printf '%s\n' 'schema = 14' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{n}{title}.md"' 'candidates = "named"' > .tessera/registries.toml
+printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{n}{title}.md"' 'candidates = "named"' > .tessera/registries.toml
 -->
 <!-- replay: in acme -->
 
@@ -339,9 +339,9 @@ Here a mint in `wip` stops on `decisions`, which the configuration no longer dec
 <!-- replay
 cd ..
 mkdir -p rm/.tessera
-printf '%s\n' 'schema = 14' '' '[project]' 'name = "rm"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' '' '[registries.wip]' 'prefix = "WIP"' 'title = "Work in progress"' 'counter_start = 1' '' '[registries.wip.storage]' 'kind = "directory"' 'path = "docs/wip"' > rm-declared.toml
-printf '%s\n' 'schema = 14' '' '[project]' 'name = "rm"' '' '[allocator]' 'remote = "origin"' '' '[registries.wip]' 'prefix = "WIP"' 'title = "Work in progress"' 'counter_start = 1' '' '[registries.wip.storage]' 'kind = "directory"' 'path = "docs/wip"' > rm-removed.toml
-printf '%s\n' 'schema = 14' '' '[project]' 'name = "rm"' '' '[allocator]' 'remote = "origin"' '' '[registries.wip]' 'prefix = "WIP"' 'title = "Work in progress"' 'counter_start = 1' '' '[registries.wip.storage]' 'kind = "directory"' 'path = "docs/wip"' '' '[registries.records]' 'prefix = "DEC"' 'title = "Records"' 'counter_start = 1' '' '[registries.records.storage]' 'kind = "directory"' 'path = "docs/records"' > rm-records.toml
+printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "rm"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' '' '[registries.wip]' 'prefix = "WIP"' 'title = "Work in progress"' 'counter_start = 1' '' '[registries.wip.storage]' 'kind = "directory"' 'path = "docs/wip"' > rm-declared.toml
+printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "rm"' '' '[allocator]' 'remote = "origin"' '' '[registries.wip]' 'prefix = "WIP"' 'title = "Work in progress"' 'counter_start = 1' '' '[registries.wip.storage]' 'kind = "directory"' 'path = "docs/wip"' > rm-removed.toml
+printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "rm"' '' '[allocator]' 'remote = "origin"' '' '[registries.wip]' 'prefix = "WIP"' 'title = "Work in progress"' 'counter_start = 1' '' '[registries.wip.storage]' 'kind = "directory"' 'path = "docs/wip"' '' '[registries.records]' 'prefix = "DEC"' 'title = "Records"' 'counter_start = 1' '' '[registries.records.storage]' 'kind = "directory"' 'path = "docs/records"' > rm-records.toml
 cp rm-declared.toml rm/.tessera/registries.toml
 sh -e land.sh rm
 cd rm
@@ -446,7 +446,7 @@ refused `E-CITE-STALE` with one rewrite per owner for you to choose, and `tessr 
 <!-- replay
 cd ..
 mkdir -p old/.tessera two/.tessera
-printf '%s\n' 'schema = 14' '' '[project]' 'name = "old"' '' '[allocator]' 'remote = "origin"' '' '[registries.idle]' 'prefix = "IDL"' 'title = "Idle"' 'counter_start = 1' '' '[registries.idle.storage]' 'kind = "directory"' 'path = "docs/idle"' > old/.tessera/registries.toml
+printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "old"' '' '[allocator]' 'remote = "origin"' '' '[registries.idle]' 'prefix = "IDL"' 'title = "Idle"' 'counter_start = 1' '' '[registries.idle.storage]' 'kind = "directory"' 'path = "docs/idle"' > old/.tessera/registries.toml
 sh -e land.sh old
 cd old
 tessr mint idle "One" > /dev/null 2>&1
@@ -454,12 +454,12 @@ tessr mint idle "Two" > /dev/null 2>&1
 tessr retire IDL-1 --reason "gone" --force --now > /dev/null
 tessr retire IDL-2 --reason "gone" --force --now > /dev/null
 cd ..
-printf '%s\n' 'schema = 14' '' '[project]' 'name = "two"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "IDL"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' > two/.tessera/registries.toml
+printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "two"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "IDL"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' > two/.tessera/registries.toml
 sh -e land.sh two
 cd two
 tessr mint decisions "One" > /dev/null 2>&1
 git -C ../old.git push -q ../two.git refs/tessera/alloc/idle
-printf '%s\n' 'schema = 14' '' '[project]' 'name = "two"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "IDL"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' '' '[registries.idle]' 'prefix = "IDX"' 'title = "Idle"' 'counter_start = 1' '' '[registries.idle.storage]' 'kind = "directory"' 'path = "docs/idle"' > .tessera/registries.toml
+printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "two"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "IDL"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' '' '[registries.idle]' 'prefix = "IDX"' 'title = "Idle"' 'counter_start = 1' '' '[registries.idle.storage]' 'kind = "directory"' 'path = "docs/idle"' > .tessera/registries.toml
 git add . && git commit -q -m "Declare idle" && git push -q origin main
 -->
 <!-- replay: in two -->
@@ -597,13 +597,13 @@ section `## Steps`, and `SPEC-2.md`. `README.md` cites `SPEC-1.steps`.
    <!-- replay
    cd ..
    mkdir -p specs/.tessera specs/docs/specs
-   printf '%s\n' 'schema = 14' '' '[project]' 'name = "specs"' '' '[allocator]' 'remote = "origin"' '' '[registries.specs]' 'prefix = "SPEC"' 'title = "Specifications"' 'counter_start = 1' '' '[registries.specs.storage]' 'kind = "directory"' 'path = "docs/specs"' 'file_name = "{PREFIX}-{n}.md"' > specs/.tessera/registries.toml
+   printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "specs"' '' '[allocator]' 'remote = "origin"' '' '[registries.specs]' 'prefix = "SPEC"' 'title = "Specifications"' 'counter_start = 1' '' '[registries.specs.storage]' 'kind = "directory"' 'path = "docs/specs"' 'file_name = "{PREFIX}-{n}.md"' > specs/.tessera/registries.toml
    printf '# SPEC-1 — Mint is atomic\n\nTwo clones never get one number.\n\n## Steps\n\n1. Mint in two clones at once.\n' > specs/docs/specs/SPEC-1.md
    printf '# SPEC-2 — Check is fast\n\nUnder a second.\n' > specs/docs/specs/SPEC-2.md
    printf '# Specs\n\nSee SPEC-1.steps.\n' > specs/README.md
    sh -e land.sh specs
    cd specs
-   printf '%s\n' 'schema = 14' '' '[project]' 'name = "specs"' '' '[allocator]' 'remote = "origin"' '' '[registries.specs]' 'prefix = "SPEC"' 'title = "Specifications"' 'counter_start = 1' '' '[registries.specs.storage]' 'kind = "file"' 'path = "docs/specifications.md"' '' '[registries.specs.rows]' 'on = "heading"' 'level = 2' 'syntax = "{id} — {title}"' > .tessera/registries.toml
+   printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "specs"' '' '[allocator]' 'remote = "origin"' '' '[registries.specs]' 'prefix = "SPEC"' 'title = "Specifications"' 'counter_start = 1' '' '[registries.specs.storage]' 'kind = "file"' 'path = "docs/specifications.md"' '' '[registries.specs.rows]' 'on = "heading"' 'level = 2' 'syntax = "{id} — {title}"' > .tessera/registries.toml
    -->
    <!-- replay: in specs -->
 

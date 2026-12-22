@@ -20,7 +20,7 @@ tessr init --preset decisions --defaults > /dev/null
 
 ```toml
 $ cat .tessera/registries.toml
-schema = 14
+schema = <schema>
 
 [project]
 name = "acme"
@@ -63,8 +63,8 @@ registry of table rows, a Global registry, the Citation scope and the MCP door. 
 
 ```toml
 # .tessera/registries.toml
-# the shape of this file: this tool reads schema 14 only (UG-15.5)
-schema = 14
+# the shape of this file: this tool reads schema <schema> only (UG-15.5)
+schema = <schema>
 
 # the project; with a remote, its Default branch is the remote's HEAD (UG-10.3)
 [project]
@@ -164,7 +164,7 @@ rewrite a storage table, and each edits the three layouts in place (UG-16.2).
 
 ## 3. The keys every configuration holds
 
-The schema is a JSON Schema, `src/tessr/config/schema/tessera-config-14.json` in Tessera's source repository. It ships
+The schema is a JSON Schema, `src/tessr/config/schema/tessera-config-<schema>.json` in Tessera's source repository. It ships
 inside the `tessr` package. An unknown key is refused everywhere. A storage key written directly in a Registry's table
 is an unknown key, and so is a top-level `[storage]` table.
 
@@ -172,7 +172,7 @@ These are the keys every configuration holds, and the ones each Registry needs:
 
 | Key | Rule |
 |---|---|
-| `schema` | Required; must equal `14`. Another value is refused `E-CONFIG-SCHEMA`; UG-15.5 says how to move to a new one. |
+| `schema` | Required; must equal `<schema>`. Another value is refused `E-CONFIG-SCHEMA`; UG-15.5 says how to move to a new one. |
 | `project.name` | Required; `^[a-z][a-z0-9-]{0,63}$`. |
 | `project.default_branch` | In Local mode, required: the branch that holds the Desired state. It must be a valid git branch name. When it is missing, the file is refused `E-CONFIG-SCHEMA` at `project`. With a remote, the key is refused `E-CONFIG-SCHEMA` at `project.default_branch`, and its `next:` reads `remove project.default_branch from [project]: in remote mode the default branch is the branch refs/remotes/<remote>/HEAD names` (UG-10.3). |
 | `allocator.remote` | Required: a remote configured in the clone, or `""` for Local mode (UG-17.4). Its name must not begin with `-` and must be a valid ref component: no space, control character, `~^:?*[\`, `..` or `@{`, and no part that begins with `.` or ends with `.lock`. Any other name is refused at the key before any git process is given it: `E-CONFIG-SCHEMA` where `check` and the commit hook judge the configuration, `E-CONFIG-SOURCE` where a command locates the remote without judging it, as `tessr system fetch`, `mint` and `sync` do. A remote of the clone whose name fails this rule is read as if the clone did not have it. |
@@ -414,7 +414,7 @@ cd ..
 git init -q --bare -b main rows.git
 mkdir rows && cd rows && git init -q -b main
 mkdir -p .tessera docs
-printf '%s\n' 'schema = 14' '' '[project]' 'name = "rows"' '' '[allocator]' 'remote = "origin"' '' '[registries.lex]' 'prefix = "LEX"' 'title = "Glossary"' 'counter_start = 1' '' '[registries.lex.storage]' 'kind = "file"' 'path = "docs/glossary.md"' '' '[registries.lex.rows]' 'on = "table"' 'column = "Term"' 'key = "text"' '' '[registries.risk]' 'prefix = "RISK"' 'title = "Risks"' 'counter_start = 1' '' '[registries.risk.storage]' 'kind = "file"' 'path = "docs/risks.md"' '' '[registries.risk.rows]' 'on = "table"' 'column = "Risk"' 'key = "text"' '' '[registries.tasks]' 'prefix = "TK"' 'title = "Tasks"' 'counter_start = 1' 'lifetime = "temporary"' '' '[registries.tasks.storage]' 'kind = "file"' 'path = "docs/tasks.md"' '' '[registries.tasks.rows]' 'on = "heading"' 'level = 2' 'syntax = "{id} — {title}"' '' '[global]' 'key = "lexicon"' 'prefix = "TERM"' 'title = "Names"' 'files = ["docs/names.md"]' '' '[global.rows]' 'on = "table"' 'column = "Name"' > .tessera/registries.toml
+printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "rows"' '' '[allocator]' 'remote = "origin"' '' '[registries.lex]' 'prefix = "LEX"' 'title = "Glossary"' 'counter_start = 1' '' '[registries.lex.storage]' 'kind = "file"' 'path = "docs/glossary.md"' '' '[registries.lex.rows]' 'on = "table"' 'column = "Term"' 'key = "text"' '' '[registries.risk]' 'prefix = "RISK"' 'title = "Risks"' 'counter_start = 1' '' '[registries.risk.storage]' 'kind = "file"' 'path = "docs/risks.md"' '' '[registries.risk.rows]' 'on = "table"' 'column = "Risk"' 'key = "text"' '' '[registries.tasks]' 'prefix = "TK"' 'title = "Tasks"' 'counter_start = 1' 'lifetime = "temporary"' '' '[registries.tasks.storage]' 'kind = "file"' 'path = "docs/tasks.md"' '' '[registries.tasks.rows]' 'on = "heading"' 'level = 2' 'syntax = "{id} — {title}"' '' '[global]' 'key = "lexicon"' 'prefix = "TERM"' 'title = "Names"' 'files = ["docs/names.md"]' '' '[global.rows]' 'on = "table"' 'column = "Name"' > .tessera/registries.toml
 printf '# Glossary\n\n| Term | Meaning |\n|---|---|\n' > docs/glossary.md
 printf '# Risks\n\n| Risk | Owner |\n|---|---|\n' > docs/risks.md
 printf '# Tasks\n' > docs/tasks.md
@@ -494,7 +494,7 @@ names. In two cases it refuses with `E-CONFIG-SOURCE`, located at `refs/remotes/
   git init -q --bare -b main moved.git
   mkdir moved && cd moved && git init -q -b main
   mkdir -p .tessera
-  printf '%s\n' 'schema = 14' '' '[project]' 'name = "moved"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' > .tessera/registries.toml
+  printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "moved"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' > .tessera/registries.toml
   git add . && git commit -q -m "Declare Tessera registries"
   git remote add origin ../moved.git && git push -q origin main && git remote set-head origin --auto > /dev/null
   git push -q origin main:trunk

@@ -30,7 +30,7 @@ ways out:
 git init -q --bare -b main acme.git
 mkdir acme && cd acme && git init -q -b main
 mkdir -p .tessera docs
-printf '%s\n' 'schema = 14' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.tasks]' 'prefix = "TK"' 'title = "Tasks"' 'counter_start = 1' 'lifetime = "temporary"' '' '[registries.tasks.storage]' 'kind = "file"' 'path = "docs/tasks.md"' '' '[registries.tasks.rows]' 'on = "heading"' 'level = 2' 'syntax = "{id} — {title}"' > .tessera/registries.toml
+printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.tasks]' 'prefix = "TK"' 'title = "Tasks"' 'counter_start = 1' 'lifetime = "temporary"' '' '[registries.tasks.storage]' 'kind = "file"' 'path = "docs/tasks.md"' '' '[registries.tasks.rows]' 'on = "heading"' 'level = 2' 'syntax = "{id} — {title}"' > .tessera/registries.toml
 printf '# Tasks\n\nDelete a task once it is done.\n' > docs/tasks.md
 git add . && git commit -q -m "Declare Tessera registries"
 git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null

@@ -36,8 +36,9 @@ Every other example runs, in page order. The guide shows Tessera's output and no
 tool's own and changes with its version (`tessera`): under a command of Tessera's, each of its pipelines running
 `tessr`, the page shows what it printed; any other command, `git` or `cat`, runs and exits as the page states, and
 the page shows nothing under it, run or not. What a command of Tessera's printed is read with `<root>`, `<version>`
-and `<build>` written in place of their values, and `<pid>` and `<started>` in place of a running engine's pid and
-start time. A value a run draws afresh, a Ledger head after a mint and every value
+and `<build>` written in place of their values, `<pid>` and `<started>` in place of a running engine's pid and
+start time, and `<schema>` in place of the build's schema number where it states it in `schema = <n>` or `schema
+<n>`; a step or a command reads `<schema>` as that number (AC-586), so a chapter states no schema number of its own. A value a run draws afresh, a Ledger head after a mint and every value
 derived from it, a Provisional id's clone segment, a running engine's uptime, is held to its shape alone, as
 the manual's replay holds it (tests/support/replay.py's `slots`), and a page's line is kept when it matches; a chapter
 shows one value for one such value of its run, wherever the run prints it (tests/support/replay.py's `Shown`). A plan's
@@ -59,8 +60,9 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from support.replay import Digests, Shown, environment, ledger_commits, lines, shell
+from support.replay import Digests, Shown, drawn_commits, environment, lines, shell
 from support.world import COMMAND_SECONDS, REPO, SRC, run_bounded
+from tessr.config.config import SCHEMA_VERSION
 
 GUIDE = REPO / "docs/user-guide"
 OPEN = "<!-- replay"
@@ -71,6 +73,11 @@ TERMINAL = "<!-- replay: at a terminal -->"
 SHOWS = re.compile(r"^<!-- replay: shows (\S.*?) -->$")
 FENCE = re.compile(r"^( *)(`{3,}|~{3,})(.*)$")
 EXITS = re.compile(r"^(.*?) {2}# exits ([0-9]+)$")
+SCHEMA = "<schema>"
+"""The configuration's schema the build reads, as a chapter writes it (AC-586): the replay reads it as the build's
+number before it runs a step or a command, and writes it back where a run printed that number in `schema = <n>` or
+`schema <n>`, so a bump of the build changes no chapter."""
+PRINTED_SCHEMA = re.compile(rf"\bschema( =)? {SCHEMA_VERSION}\b")
 QUIET_SECONDS = 0.3
 """How long a command on a terminal prints nothing after a line it left open, ending in a space, before the replay
 takes that line for a question waiting for its answer."""
@@ -179,6 +186,17 @@ class Chapter:
     def unmarked(self) -> tuple[Quote, ...]:
         """Every block holding no command that neither a `shows` nor a `not run` marker accounts for."""
         return tuple(quote for quote in self.quotes if not quote.not_run)
+
+
+def typed_schema(text: str) -> str:
+    """`text`, a step or a command as a chapter writes it, with `<schema>` read as the build's schema number."""
+    return text.replace(SCHEMA, str(SCHEMA_VERSION))
+
+
+def printed_schema(printed: tuple[str, ...]) -> tuple[str, ...]:
+    """The lines a run printed, the build's schema number written `<schema>` where they state it in `schema = <n>` or
+    `schema <n>`."""
+    return tuple(PRINTED_SCHEMA.sub(rf"schema\1 {SCHEMA}", line) for line in printed)
 
 
 def _commands(body: list[str], where: str) -> tuple[tuple[Command, ...], list[str]]:
@@ -297,13 +315,13 @@ def chapters(directory: Path = GUIDE) -> list[Chapter]:
 
 @dataclass(frozen=True)
 class Ran:
-    """What one command did: its exit, what it printed line by line, and `ledgers`, the id of every Ledger commit the
+    """What one command did: its exit, what it printed line by line, and `commits`, the id of every commit the
     repositories of the run held once it exited."""
 
     text: str
     exits: int
     output: tuple[str, ...]
-    ledgers: frozenset[str]
+    commits: frozenset[str]
 
 
 @dataclass(frozen=True)
@@ -325,7 +343,7 @@ def departures(stated: Command, ran: Ran, shown: Shown) -> tuple[bool, tuple[str
     command the page shows nothing, whatever it printed."""
     if not stated.shown:
         return (stated.text, stated.exits, stated.output) == (ran.text, ran.exits, ()), ()
-    left, why = shown.lines(stated.output, ran.output, ran.ledgers)
+    left, why = shown.lines(stated.output, ran.output, ran.commits)
     return (stated.text, stated.exits, stated.output) == (ran.text, ran.exits, left), why
 
 
@@ -401,7 +419,7 @@ def replay(chapter: Chapter, root: Path) -> Replayed:
                 here = (work / item.folder).resolve()
                 here.mkdir(parents=True, exist_ok=True)
             elif isinstance(item, Steps):
-                done = run_bounded(shell(root, item.script, strict=True), cwd=here, env=env, capture_output=True,
+                done = run_bounded(shell(root, typed_schema(item.script), strict=True), cwd=here, env=env, capture_output=True,
                                    stdin=subprocess.DEVNULL)
                 if done.returncode != 0:
                     return Replayed(chapter, ran, f"{chapter.file}:{item.line}: the steps exited {done.returncode}: "
@@ -413,7 +431,7 @@ def replay(chapter: Chapter, root: Path) -> Replayed:
             else:
                 printed = []
                 for command in item.commands:
-                    typed, defects = digests.bound(command.text, f"{chapter.file}:{item.start + 1}")
+                    typed, defects = digests.bound(typed_schema(command.text), f"{chapter.file}:{item.start + 1}")
                     unbound += defects
                     if item.terminal:
                         exits, shown = at_terminal(Command(typed, command.exits, command.output, command.quoted),
@@ -422,7 +440,8 @@ def replay(chapter: Chapter, root: Path) -> Replayed:
                         done = run_bounded(shell(root, typed, strict=False), cwd=here, env=env, stdout=subprocess.PIPE,
                                            stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
                         exits, shown = done.returncode, done.stdout
-                    printed.append(Ran(command.text, exits, lines(shown, root), ledger_commits(work, env)))
+                    printed.append(Ran(command.text, exits, printed_schema(lines(shown, root)),
+                                       drawn_commits(work, env)))
                     if command.shown:
                         digests.saw(command.output, printed[-1].output)
                 ran[item.start] = tuple(printed)
@@ -462,7 +481,7 @@ def block(stated: tuple[Command, ...], ran: tuple[Ran, ...], shown: Shown) -> li
         out.append(f"$ {printed.text}" + (f"  # exits {printed.exits}" if printed.exits else ""))
         if not command.shown:
             continue
-        out += shown.lines(command.output, printed.output, printed.ledgers)[0]
+        out += shown.lines(command.output, printed.output, printed.commits)[0]
     return out
 
 

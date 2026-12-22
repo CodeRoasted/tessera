@@ -11,6 +11,8 @@ file changed."""
 from __future__ import annotations
 
 import os
+import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -18,7 +20,7 @@ from pathlib import Path
 import pytest
 
 from support.guide_replay import chapters, differences, read_chapter, replay, tessera
-from support.world import REPO, run_bounded, write_lf
+from support.world import REPO, SYMLINKS, run_bounded, write_lf
 
 pytestmark = pytest.mark.reads_repository
 
@@ -175,6 +177,37 @@ def test_the_write_mode_writes_every_block_from_the_run_and_the_check_then_passe
 ])
 def test_a_command_line_is_tesseras_when_each_of_its_pipelines_runs_tessr(line: str, shown: bool) -> None:
     assert tessera(line) is shown, line
+
+
+ENGINE = """<!-- replay
+mkdir acme && cd acme && git init -q -b main
+mkdir -p docs/decisions
+printf '# DEC-1 — Use Postgres\\n' > docs/decisions/DEC-1.md
+tessr init --defaults > /dev/null
+git add . && git commit -q -m "Declare Tessera registries"
+tessr status > /dev/null
+-->
+<!-- replay: in acme -->
+
+```
+$ tessr system engine status
+```
+"""
+"""A chapter whose one example prints two paths under `<root>`, as the engine names them: its folder and its log."""
+
+
+@SYMLINKS
+def test_a_replay_whose_root_has_two_names_reads_each_as_root(tmp_path: Path) -> None:
+    """The engine prints its folder's resolved path, whatever name the replay was given for its root: a temporary
+    folder is named by a short name on Windows (`RUNNER~1`) and through a symbolic link on macOS (`/var`)."""
+    (tmp_path / "real").mkdir()
+    link = tmp_path / "link"
+    link.symlink_to(tmp_path / "real", target_is_directory=True)
+    replayed = replay(read_chapter("099-a-chapter.md", ENGINE), link)
+    assert replayed.failure == "", replayed.failure
+    (ran,), = replayed.ran.values()
+    assert ran.output[0] == "engine running for <root>/work/acme", ran.output
+    assert ran.output[-1].split() == ["log", "<root>/work/acme/.git/tessera/engine.log"], ran.output
 
 
 def test_only_what_a_command_of_tesseras_printed_is_held_to_the_page(tmp_path: Path) -> None:
@@ -358,3 +391,156 @@ c\\\\d
     replayed = replay(read_chapter("099-a-chapter.md", text), tmp_path)
     assert differences(replayed) == [], replayed.ran
     assert [ran.output for ran in replayed.ran[next(iter(replayed.ran))]] == [(r"a\\\\b \"q\"",)], replayed.ran
+
+
+# -- AC-586: the guide names the schema this build reads by a placeholder ---------------------------------------------
+
+STATED_SCHEMA = re.compile(r"\bschema(?: =)? [0-9]+\b")
+"""`schema = <n>` or `schema <n>`, `<n>` a number: what no chapter says of the configuration (AC-586)."""
+OTHER_FORMAT = re.compile(r"\bschema = 1\b")
+OTHER_FILE = re.compile(r"\bignore\.toml\b|\btrust file\b")
+"""The files of the guide that carry a format number of their own, `schema = 1`, which is not the configuration's and
+stays (AC-586): the ignore list and a knowledge folder's trust file."""
+PLACEHOLDER = "schema = <schema>"
+
+
+def stated_schemas(text: str) -> list[int]:
+    """The numbers of the lines of `text` that state the configuration's schema as a number: every `schema = <n>` and
+    `schema <n>`, but a `schema = 1` whose own line, or a line above it with no blank line between, names a file of
+    `OTHER_FILE`."""
+    out, run = [], []
+    for number, line in enumerate(text.split("\n"), 1):
+        run = [*run, line] if line.strip() else []
+        own = any(OTHER_FILE.search(above) for above in run)
+        if STATED_SCHEMA.search(OTHER_FORMAT.sub("", line) if own else line):
+            out.append(number)
+    return out
+
+
+@pytest.mark.parametrize("text,stated", [
+    ("$ cat .tessera/ignore.toml\nschema = 1\n", []),
+    ("printf 'schema = 1' > .tessera/ignore.toml", []),
+    ("$ cat .tessera/registries.toml\nschema = 1\n", [2]),
+    ("$ cat .tessera/ignore.toml\nschema = 1\n\nschema = 1\n", [4]),
+    ("$ cat .tessera/ignore.toml\nschema = 14\n", [2]),
+    ("The list `ignore.toml` states `schema = 1`, the configuration schema 14.", [1]),
+], ids=["ignore-shown", "ignore-written", "configuration", "another-block", "another-number", "both-on-a-line"])
+def test_ac586_only_another_files_own_format_number_is_no_schema_of_the_configuration(text, stated) -> None:
+    assert stated_schemas(text) == stated
+
+
+def test_ac586_no_chapter_states_a_schema_number_of_its_own() -> None:
+    """No chapter of either folder states the configuration's schema as a number, in any block or line, shown or hidden
+    (`stated_schemas`); the guide writes it as `<schema>`, so the reading that finds none does read the lines a number
+    would stand in."""
+    stated = []
+    for folder in (REPO / "docs/user-guide", REPO / "docs/user-guide-depth"):
+        for path in sorted(folder.glob("[0-9][0-9][0-9]-*.md")):
+            text = path.read_text("utf-8")
+            held = text.split("\n")
+            stated += [f"{folder.name}/{path.name}:{number}: {held[number - 1]}" for number in stated_schemas(text)]
+    assert stated == [], f"{len(stated)} lines of the guide state a schema number:\n" + "\n".join(stated)
+    assert any(PLACEHOLDER in path.read_text("utf-8") for path in (REPO / "docs/user-guide").glob("*.md")), \
+        "no chapter writes the configuration's schema as <schema>"
+
+
+PLACED = """# A chapter
+
+<!-- replay
+git init -q -b main
+mkdir .tessera
+printf '%s\\n' 'schema = <schema>' '' '[project]' 'name = "acme"' 'default_branch = "main"' '' '[allocator]' \\
+  'remote = ""' > .tessera/registries.toml
+-->
+
+```
+$ tessr setup validate --worktree
+valid (worktree)
+```
+
+<!-- replay
+printf '%s\\n' 'schema = 8' '' '[project]' 'name = "acme"' 'default_branch = "main"' '' '[allocator]' \\
+  'remote = ""' > .tessera/registries.toml
+-->
+
+```
+$ tessr setup validate --worktree  # exits 1
+written by hand
+```
+"""
+"""A chapter whose hidden step writes the configuration's schema as `<schema>`, then one of schema 8, whose refusal
+names the schema the build reads in `set schema = <n>`."""
+
+
+def test_ac586_the_replay_reads_the_placeholder_and_the_write_mode_writes_it_back(tmp_path: Path) -> None:
+    """The replay reads `<schema>` as the build's schema number before it runs a step, so a configuration written
+    with it validates; run with `--write`, it writes `<schema>` back where the run printed that number in
+    `schema = <n>`, and a check run straight after passes."""
+    folder = tmp_path / "guide"
+    folder.mkdir()
+    page = folder / "099-a-chapter.md"
+    write_lf(page, PLACED)
+
+    def tool(*argv: str) -> subprocess.CompletedProcess:
+        return run_bounded([sys.executable, str(REPO / "tools/guide_replay.py"), "--directory", str(folder), *argv],
+                           capture_output=True, encoding="utf-8", stdin=subprocess.DEVNULL)
+
+    wrote = tool("--write")
+    assert wrote.returncode == 0, wrote
+    text = page.read_text("utf-8")
+    shown = text.rsplit("# exits 1\n", 1)[1]
+    assert "set schema = <schema>" in shown and not STATED_SCHEMA.search(shown), text
+    assert text.startswith(PLACED.split("```", 1)[0]), "the write mode rewrote a hidden step"
+    again = tool()
+    assert again.returncode == 0, again
+
+
+def bumped_tree(root: Path) -> Path:
+    """A copy of the tree under test, its guide's replay and both folders of the guide, whose build reads the schema
+    after this one: its schema constant and its schema file changed to the next number, and nothing else of the
+    guide: the number its constant, its schema file's name, that file's own statements of it and each configuration
+    template the build writes from (`schema = <n>` in a TOML file of the package) give, as the bump's build carries
+    them. The copied replay tool, which replays against the build beside it."""
+    from tessr.config.config import SCHEMA_VERSION
+
+    for rel in ("src/tessr", "tests/support", "tools", "docs/user-guide", "docs/user-guide-depth"):
+        shutil.copytree(REPO / rel, root / rel, ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copyfile(REPO / "pyproject.toml", root / "pyproject.toml")
+    config = root / "src/tessr/config/config.py"
+    line = f"SCHEMA_VERSION = {SCHEMA_VERSION}\n"
+    text = config.read_text("utf-8")
+    assert text.count(line) == 1, "the build states its schema constant once"
+    write_lf(config, text.replace(line, f"SCHEMA_VERSION = {SCHEMA_VERSION + 1}\n"))
+    schema = root / f"src/tessr/config/schema/tessera-config-{SCHEMA_VERSION}.json"
+    text = schema.read_text("utf-8")
+    stated = [f'"$id": "tessera-config-{SCHEMA_VERSION}.json"', f"Tessera configuration, schema {SCHEMA_VERSION}",
+              f'"schema": {{"type": "integer", "const": {SCHEMA_VERSION}}}']
+    assert all(text.count(line) == 1 for line in stated), "the schema file states its number in three places"
+    for line in stated:
+        text = text.replace(line, line.replace(str(SCHEMA_VERSION), str(SCHEMA_VERSION + 1)))
+    schema.unlink()
+    write_lf(schema.with_name(f"tessera-config-{SCHEMA_VERSION + 1}.json"), text)
+    for template in sorted((root / "src/tessr").rglob("*.toml")):
+        lines = template.read_text("utf-8").split("\n")
+        if f"schema = {SCHEMA_VERSION}" in lines:
+            write_lf(template, "\n".join(f"schema = {SCHEMA_VERSION + 1}" if line == f"schema = {SCHEMA_VERSION}" else line
+                                         for line in lines))
+    return root / "tools/guide_replay.py"
+
+
+@pytest.fixture(scope="module")
+def bumped(tmp_path_factory) -> Path:
+    return bumped_tree(tmp_path_factory.mktemp("bumped") / "tree")
+
+
+@pytest.mark.parametrize("chapter", [pytest.param(("docs/user-guide", chapter.file), id=chapter.file, marks=marks(chapter))
+                                     for chapter in CHAPTERS] +
+                         [pytest.param(("docs/user-guide-depth", chapter.file), id=f"depth/{chapter.file}",
+                                       marks=marks(chapter)) for chapter in DEPTH])
+def test_ac586_a_bump_changes_no_chapter(bumped: Path, chapter) -> None:
+    """With the build's schema constant and its schema file changed to the next number, and nothing else of the
+    guide, the chapter replays with no difference."""
+    folder, file = chapter
+    run = run_bounded([sys.executable, str(bumped), "--directory", str(bumped.parents[1] / folder), file],
+                      capture_output=True, encoding="utf-8", stdin=subprocess.DEVNULL)
+    assert run.returncode == 0, f"{folder}/{file} with the bumped build:\n{run.stdout}{run.stderr}"

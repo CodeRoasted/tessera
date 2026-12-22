@@ -209,7 +209,7 @@ tessr setup converge > /dev/null
 tessr setup hooks > /dev/null
 SCRIPT
 mkdir -p acme/.tessera
-printf '%s\n' 'schema = 14' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n}-{title}.md"' > acme/.tessera/registries.toml
+printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n}-{title}.md"' > acme/.tessera/registries.toml
 sh -e land.sh acme
 cd acme
 tessr mint decisions "Use Postgres" > /dev/null
@@ -310,7 +310,7 @@ lists the citations on your Default branch only. A branch's citations show up at
 <!-- replay
 cd ..
 mkdir -p rel/.tessera rel/docs/decisions
-printf '%s\n' 'schema = 14' '' '[project]' 'name = "rel"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' > rel/.tessera/registries.toml
+printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "rel"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' > rel/.tessera/registries.toml
 printf '# API versioning\n' > rel/docs/decisions/api-versioning.md
 printf '# Cache reads\n' > rel/docs/decisions/cache-reads.md
 sh -e land.sh rel
@@ -453,7 +453,7 @@ its reset ref to the remote first, then the first published:
 cd ..
 cat > local-reset.sh <<'SCRIPT'
 mkdir -p "$1/.tessera" "$1/docs/decisions" && cd "$1" && git init -q -b main
-printf '%s\n' 'schema = 14' '' '[project]' 'name = "acme"' 'default_branch = "main"' '' '[allocator]' 'remote = ""' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' > .tessera/registries.toml
+printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "acme"' 'default_branch = "main"' '' '[allocator]' 'remote = ""' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' > .tessera/registries.toml
 git add . && git commit -q -m "Declare Tessera registries"
 tessr setup converge > /dev/null
 printf '# First\n' > "docs/decisions/$2.md"
@@ -466,7 +466,7 @@ sh -e local-reset.sh one first-of-a
 sh -e local-reset.sh two first-of-b
 git -C two push -q ../shared.git refs/tessera/reset/decisions/1
 cd one
-printf '%s\n' 'schema = 14' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' > .tessera/registries.toml
+printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' > .tessera/registries.toml
 git commit -q -a -m "Declare the remote"
 git remote add origin ../shared.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 -->

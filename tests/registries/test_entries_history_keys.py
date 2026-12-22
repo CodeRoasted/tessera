@@ -3,17 +3,20 @@ numbers by the reading and the key function `read_rows` builds its rows from, ne
 every version of `docs/acceptance-criteria.md` on the first-parent history of `feae07a`: each version's keys and
 numbers equal its full row table's; the `row-history`, `row-removals` and `final-removals` records the walks write are
 byte-identical to those the same walks write reading each version's full table; and the walks write no `rows` record
-of a version they read."""
+of a version they read. The registry is the one `feae07a` declares, its configuration carried to the build's schema as
+a bump carries it, the `schema` line alone (RUL-213.1): a build reads its own schema and no other, and the criterion is
+about the file's history, never the schema of the commit it ends at."""
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
 
 from support.world import REPO
 
-from tessr.config.config import registries_at
+from tessr.config.config import REGISTRIES_FILE, SCHEMA_VERSION, declared_registries
 from tessr.documents import rows
 from tessr.foundation import gitio
 from tessr.foundation.gitio import Git
@@ -28,7 +31,12 @@ WALKS = ("row-history", "row-removals", "final-removals", "rows")
 
 
 def registry_at(git: Git, commit: str):
-    found = [registry for registry in (registries_at(git, commit) or {}).values() if registry.path == PATH]
+    held = git.check("show", f"{commit}:{REGISTRIES_FILE}").stdout
+    carried, lines = re.subn(rb"(?m)^schema = [0-9]+$", b"schema = %d" % SCHEMA_VERSION, held)
+    assert lines == 1, f"{COMMIT}'s configuration states its schema on {lines} lines"
+    declared = declared_registries(git, {REGISTRIES_FILE: carried})
+    assert declared is not None, f"{COMMIT}'s configuration, carried to schema {SCHEMA_VERSION}, is refused"
+    found = [registry for registry in declared.values() if registry.path == PATH]
     assert len(found) == 1, f"{COMMIT} declares {len(found)} registries at {PATH}"
     return found[0]
 
