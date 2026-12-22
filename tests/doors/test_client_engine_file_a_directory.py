@@ -1,5 +1,5 @@
-"""TASK-327, AC-183: a directory where `$GIT_DIR/tessera/engine.json` goes is refused at once by every door, and `next`
-names the way out (ADR-3.2).
+"""AC-183: a directory where `$GIT_DIR/tessera/engine.json` goes is refused at once by every door, and `next` names the
+way out (ADR-3.2).
 
 Two states are read: `stopped`, no engine running, and `running`, an engine holding its lock whose file was replaced.
 - A command, `tessr system engine status` (AC-269), a commit hook and a server refuse `REFUSAL` in both;
