@@ -2646,8 +2646,8 @@ of its own schema under its own gates.
      first migrates once.
    - **A value's meaning never changes under the same spelling** in Tessera's own schema: a new meaning is a new
      value, added, then the old value removed, the same two steps. A value that no configuration holds and no release
-     has carried may change its meaning as it stands (ADR-1.2). `enforce = "new"` gaining the ratchet at schema 15
-     is the one exception (RUL-214).
+     has carried may change its meaning as it stands (ADR-1.2). Among the other values, `enforce = "new"` gaining the
+     ratchet at schema 15 is the one exception (RUL-214).
    - The decision records and criteria lead the build as always, marked decided, not built; the removal of
      the marks decided, not built lands after the bump, as an ordinary change judged by its configuration.
    - **While a criterion is marked decided, not built, no test's name states its number.** The suite refuses such a
@@ -2796,33 +2796,31 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
 
 **Informs:** RUL-213; ADR-1.2; ADR-21.2; AC-586; AC-592; AC-593.
 
-## RUL-draft-ac36de-1 — The section cap counts each heading's own text, up to the next heading of any level, and an old text over it may be divided and never gains a word
+## RUL-draft-ac36de-1 — The section cap counts each heading's own text, up to the next heading of any level, and an old text over it passes only while it is unchanged
 
 **Date:** 2026-12-22.
 
-**Decision:** settles what `section_max_bytes` counts, and how it judges an old Entry under `enforce = "new"`. Decided,
-not built, and built before the first release that carries the key.
+**Decision:** settles what `section_max_bytes` counts, and how it judges an old Entry under `enforce = "new"`
+(ADR-21.2). Decided, not built, and built before the first release that carries the key.
 
-1. **`section_max_bytes` counts each heading's own text**, at every depth: from the heading's line to the last non-blank
-   line before the next heading of any level (ADR-21.2). The Entry's title is one of the headings.
-2. **No other cap changes**, for a new Entry or an old one. A declared section's `max_bytes` no longer replaces
-   `section_max_bytes`: both apply.
-3. **Under `"new"`, an old text over the cap may lose words or be divided, and never gains a word.** ADR-21.2 gives the
-   rule and an example. RUL-214.1 holds for every other cap.
-4. **The rule is coarse on purpose.** It touches only old texts over a cap that no configuration declares yet. It can
-   refuse a harmless edit, such as a corrected spelling, and dividing the text always passes.
-5. **The schema stays 15** (ADR-1.2). No release has carried schema 15 or the key: 0.1.0.dev6 reads schema 14 and
-   refuses the key as unknown. No version of `.tessera/registries.toml` on any branch of Tessera's repositories has
-   declared any cap in lines, bytes or sections, so no tree changes verdict. **The condition:** neither repository
-   declares `section_max_bytes` until its pins and its installed builds read this meaning, since an earlier build of
-   schema 15 would count the subsections and not refuse the file.
-6. **The refusal offers one action** and never proposes raising the cap (ADR-26.2.24.7): divide the text with headings,
-   after shortening what no heading can divide.
-7. **The guide, `tessr explain` and the Lexicon's row of Grandfathered change with the code**, in the change that
-   removes the marks.
-8. **What breaks if this is wrong.** An author who corrects one word of an old text over the cap has to divide it first.
-   A repository that wants to bound a section with its subsections declares that section's `max_bytes`, one section at a
-   time.
-9. **Not chosen:** ADR-21.5 gives each alternative and its reason.
+1. **It counts each heading's own text**, up to the next heading of any level. No other cap changes. A declared
+   section's `max_bytes` applies beside it, no longer in its place.
+2. **An old text over the cap passes only while it is unchanged.** Once touched, it is divided until every part is
+   within the cap. So for this key alone, it may not shrink and stay over. RUL-214.1 holds for every other cap.
+3. **The schema stays 15** (ADR-1.2). No release has carried schema 15 or the key. No version of
+   `.tessera/registries.toml` on any branch of Tessera's public and private repositories has declared a cap in lines,
+   bytes or sections, so no tree changes verdict. **The condition:** neither repository declares `section_max_bytes`
+   until its pins and its installed builds read this meaning, since an earlier build of schema 15 counts the subsections
+   and does not refuse the file.
+4. **What changes with the code**, in the change that removes the marks:
+   - **AC-592.** Its shape declares, in place of `section_max_bytes = 200`, the sections `Context` and `Notes`, each
+     `required = false` with `max_bytes = 200`. Its clauses on `## Context` and `## Notes` then stay, name that
+     `max_bytes`, and keep testing the ratchet of a declared section. The clause "A new section takes the plain cap"
+     leaves, though it names no key. In its place, a second `## Notes` of 201 bytes is refused, naming 200 and 201 and
+     no size at the baseline.
+   - **The guide, `tessr explain` and the Lexicon's row of Grandfathered.** UGD-14.5.3, which states that a move can
+     take an Entry past its limit, adds that any rewrite of an old text over `section_max_bytes` gets it refused.
+5. **What stays open:** a way for a command's own rewrite to pass (ADR-21.4). Its design covers this key too.
+6. **What breaks if this is wrong.** An author who corrects one word of a long old text divides it in the same commit.
 
-**Informs:** RUL-213; RUL-214; ADR-1.2; ADR-21.2; ADR-21.5; AC-591; AC-592; AC-draft-ac36de-2; AC-draft-ac36de-3.
+**Informs:** RUL-213; RUL-214; ADR-1.2; ADR-8.2; ADR-21.2; ADR-21.5; AC-592; AC-draft-ac36de-2; AC-draft-ac36de-3.

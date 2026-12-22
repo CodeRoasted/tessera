@@ -14922,112 +14922,66 @@ lies between the two medians of the build before. The measurement publishes ever
 
 ## AC-draft-ac36de-2 — section_max_bytes caps each heading's own text, from the heading to the next heading of any level, at every depth
 
-Decided, not built: the cap on a heading's own text, its refusal, and the maximum `tessr setup detect` prints.
+Decided, not built.
 
 A heading's own text runs from its line to the last non-blank line before the next heading of any level, or before the
-end of the Entry. Its bytes are counted as AC-591 counts a range. On a fixture whose directory registry `notes` declares
-`[registries.notes.shape]` with `section_max_bytes = 120` and nothing else, each clause below judging a staged tree in
-which every other heading holds 120 bytes or fewer:
+end of the Entry, its bytes counted as AC-591 counts a range. On a fixture whose directory registry `notes` declares
+`[registries.notes.shape]` with `section_max_bytes = 120` and nothing else, in a staged tree:
 
 - **Every depth.** `## Notes` with an own text of 121 bytes is refused `E-SHAPE-BYTES` at its heading, naming
-  `section_max_bytes`, 120 and 121, and one of 120 passes. The same holds for `### Detail` below it, and for a `####`
-  heading written directly below a `##` one.
-- **What stands under the next heading is not counted.** `## Notes` with an own text of 100 bytes and three `###`
-  subsections of 120 bytes each passes.
-- **The title.** `NOTE-1` with 121 bytes from its title to the last non-blank line before its first heading is refused
-  at its title, and with 120 it passes. `NOTE-1` of 121 bytes with no heading below its title is refused at its title
-  too. A document with no title heading is counted from its first line, and refused at line 1.
-- **What is a heading.** A line `## Aside` inside a fenced code block, a block quote, a list item or an HTML comment
-  ends no text and is counted as text. A heading underlined with `---` ends the text above it, and both its lines count
-  in its own text.
-- **What is counted.** The heading's line, the lines of a fenced code block with its fences, a table, list items at any
-  depth, a comment, a link definition and a declared field all count. So do the blank lines between two of them. The
-  blank lines before the next heading do not. `é` counts 2 bytes, and a text of 120 bytes written with `\r\n` line
-  endings counts 120.
-- **Each heading alone.** Two headings `### Why` below two different parents, each of 121 bytes, give two findings, one
-  at each.
-- **A heading row.** On a heading-row registry `tasks` declaring the same key, the row's own heading is judged as a
-  title is: a row of 121 bytes with no heading below it is refused at its heading, and each heading below it is judged
-  alone.
-- **Beside a declared section's caps.** The shape also declares a section `title = "Context"`, `required = false`,
-  `max_bytes = 200`. `## Context` with an own text of 100 bytes and one subsection of 100 bytes, 201 bytes in all, is
-  refused once, naming its `max_bytes`, 200 and 201. `## Context` of 121 bytes with no subsection is refused once,
-  naming `section_max_bytes`, 120 and 121. With an own text of 121 bytes and a subsection of 100, it is refused twice at
-  its heading, once by each key.
+  `section_max_bytes`, 120 and 121, and one of 120 passes, whatever stands under its subheadings. So it is for a `###`
+  heading, and for a `####` one directly below a `##`.
+- **The title** of `NOTE-1` is judged the same way, with or without a heading below it. A document with no title heading
+  is counted from its first line, and refused at line 1.
+- **What is a heading.** A line `## Aside` inside a fenced code block, a block quote, a list item or an HTML comment is
+  text. A heading underlined with `---` ends the text above it, and both its lines count in its own text.
+- **What is counted**: every line, code blocks with their fences, comments, link definitions and declared fields
+  included.
+- **A heading row**'s heading is judged as a title is, on a heading-row registry declaring the same key.
+- **Beside a declared section's cap.** The shape also declares a section `title = "Context"`, `required = false`,
+  `max_bytes = 200`. `## Context` with an own text of 121 bytes and a subsection that brings it to 201 is refused twice
+  at its heading, once by each key.
 - **The refusal.** For `## Notes` of 121 bytes at line 9 of `docs/notes/NOTE-1.md`, `tessr check --tree staged` prints:
 
   ```
   tessr: error[E-SHAPE-BYTES]: docs/notes/NOTE-1.md:9:4: the own text of "Notes" in NOTE-1 holds 121 bytes, over its shape's section_max_bytes; expected at most 120 bytes from the heading to the next heading of any level, found 121 bytes.
-    next: divide the text under "Notes" with headings, each part at most 120 bytes
+    next: divide the text under "Notes" with headings, then shorten each part still over 120 bytes
   ```
 
-  At a title, the line reads `the own text of the title of NOTE-1 holds…`, and the `next:` reads
-  `divide the text under the title of NOTE-1 with headings…`.
-- **What no heading can divide.** `## Notes` at line 9 holds, after a blank line, a fenced code block of 130 bytes at
-  line 11, 140 bytes in all. The `next:` reads
-  `shorten the code block at line 11, then divide the text under "Notes" with headings, each part at most 120 bytes`.
-  With a second code block of 130 bytes at line 20, it opens
-  `shorten the code block at line 11 and the code block at line 20, then divide…`. It names the same way `the table`,
-  `the HTML block`, `the list item`, `the quotation`, `the word` or `the heading` at its line, when it would be over the
-  cap standing alone under the refused heading: the heading, a blank line, then it. A line of any other text can be
-  broken at a space, and is not named.
-- **The way out it names works.** From a staged tree this cap refuses, doing what the `next:` says at each finding,
-  once, leaves a tree that this cap passes. The case holds two texts of several paragraphs, two code blocks too large
-  under one heading, a list item too large and a code block that fits.
+  At a title, it says `the own text of the title of NOTE-1` and `the text under the title of NOTE-1`.
+- **The way out works.** Doing what the `next:` says at each finding, once, leaves a tree that this cap passes. The
+  cases: several paragraphs; a code block, a table and a list item each over the cap alone; required fields over the cap
+  under the title; and a shape with `headings = "closed"`.
 - **`tessr setup detect --shape`** proposes no `section_max_bytes`, and prints `the largest own text of a heading <n>
   bytes` in place of `the largest direct child section <n> bytes`.
-- **No other key changes.** Two builds are compared: the first that refuses the title of 121 bytes above, and the build
-  of its parent commit. For a configuration of schema 15 that declares `max_lines`, `max_bytes`, `max_sections` and a
-  section's `max_lines` and `max_bytes`, and no `section_max_bytes`, both print the same bytes for `tessr check --json`
-  with `--tree worktree`, `--tree staged` and `--tree default`, the build's stamp aside, over entries within and over
-  each cap, under `enforce = "all"` and under `"new"`, old entries divided since the baseline included.
+- **No other key changes.** For a configuration of schema 15 that declares every other cap and no `section_max_bytes`,
+  the first build that refuses the 121 bytes above and the build of its parent commit print the same
+  `tessr check --json`, the build's stamp aside, in each tree and under each value of `enforce`.
 
-## AC-draft-ac36de-3 — Under enforce new, an old text over section_max_bytes may lose words or be divided, and never gains a word
+## AC-draft-ac36de-3 — Under enforce new, an old text over section_max_bytes passes only while it is unchanged
 
-Decided, not built. The change that builds it takes `section_max_bytes`, and each clause that names it, out of AC-592.
+Decided, not built.
 
-Commit P of a default branch holds `NOTE-1`. Commit B, after it, declares `[registries.notes.shape]` with
-`enforce = "new"`, `section_max_bytes = 100` and nothing else. `NOTE-1` is `docs/notes/NOTE-1.md`, 11 lines and 824
-bytes with no blank line, in which no word stands twice under the headings:
+Commit P of a default branch holds `NOTE-1`, whose headings are, in this order, `# NOTE-1 — One`, `## Alpha`,
+`### Why`, `## Beta` and `### Why`, with own texts of 47, 309, 158, 48 and 258 bytes. Alpha's text is two lines of 159
+and 140 bytes, each other text one line, and no two texts are alike. Commit B, after it, declares
+`[registries.notes.shape]` with `enforce = "new"`, `section_max_bytes = 100` and nothing else. Each clause starts from B,
+and names every finding it gives. Each finding is that of a new Entry (AC-draft-ac36de-2), with no size at the baseline.
 
-| Heading | Line | Its own text | The text under it |
-|---|---|---|---|
-| `# NOTE-1 — One` | 1 | 47 | 30, one line |
-| `## Alpha` | 3 | 309 | 300, two lines of 159 and 140 |
-| `### Why` | 6 | 158 | 150, one line |
-| `## Beta` | 8 | 48 | 40, one line |
-| `### Why` | 10 | 258 | 250, one line |
-
-A text is over the cap when its own text is over 100 bytes. It passes when all its words, its heading's aside, come from
-one text over the cap at P, each word used once: first by the texts left as they were, then by the others in document
-order. Each clause starts from B. Each finding is `E-SHAPE-BYTES` at the text's heading, naming `section_max_bytes`, 100
-and the size of its own text, as for a new Entry, with no size at the baseline and the `next:` of AC-draft-ac36de-2. A
-clause names every finding it gives.
-
-- **Untouched.** `tessr check --tree default` exits 0, with `section_max_bytes` at each value from 1 to 309.
-- **Words taken out pass**: a word, a clause with its comma, a line, a section with its heading. So does a later commit
-  that puts them back.
-- **A text divided passes, in one commit or several**: `### More` added between Alpha's two lines, with and without
-  blank lines around it; `### More` directly under Alpha's heading; Alpha divided into parts within 100.
-- **What adds no word passes**: Alpha wrapped at another width, its two lines swapped, a blank line added between them,
-  `## Alpha` retitled `## Omega chapter`, Beta's `### Why` made `####`, the two `##` sections swapped.
-- **A word added is refused where it stands.** Added to Alpha, one finding, at Alpha. Added to Alpha and to Beta's
-  `### Why`, one at each. Moved from Alpha to Beta's `### Why`, one, at Beta's. A letter taken out of a word of Alpha
-  makes a new word: one, at Alpha.
-- **A new text takes the cap.** `## Gamma` with an own text of 109 is refused, also with Alpha shortened to 150. With an
-  own text of 100, it passes. Alpha replaced by 200 texts of new words, each with an own text of 101, gives 200
-  findings.
-- **A copy is refused at the copy.** Alpha's text copied under `## Gamma` is refused at `## Gamma`, placed before Alpha
-  or after it. A second `## Alpha` with the same text is refused at the second. Once Alpha is divided within the cap,
-  its text under `## Gamma` passes.
-- **A heading removed joins two texts.** Alpha's `### Why` line deleted and its text kept is one finding, at Alpha, 460.
-- **A heading is free up to 300 bytes.** Alpha's heading lengthened with new words to 300 bytes passes, and to 301 is
-  refused. So it is for a new `## ` heading with nothing under it.
-- **The way out works.** After each refused edit above, doing what the `next:` says at each finding, once, leaves a tree
-  that passes.
-- **The other caps count the headings added.** With `max_bytes = 400` declared at B too, `### More` between Alpha's two
-  lines is refused at the title, naming 400, 824 and 833, and passes once 9 bytes are taken out. With `max_sections = 1`
-  instead, `## More` there is refused `E-SHAPE-SECTIONS`, naming 1, 2 and 3, and `### More` passes.
+- **Unchanged passes**: `NOTE-1` as it is, with the cap at each value from 1 to 309; with Beta's text edited within the
+  cap; with `\r\n` line endings; with the two `##` sections swapped, `## Alpha` retitled or Beta's `### Why` made
+  `####`; with a new heading put between `## Alpha` and its text.
+- **Touched is refused**, at Alpha alone: a letter added to its text, a letter taken out, its two lines swapped, a blank
+  line added between them, its second line deleted. A later commit that puts the text back passes.
+- **Divided part of the way is refused.** `### More` between Alpha's two lines gives a finding at `## Alpha`, 168, and
+  one at `### More`, 149. Alpha divided in one commit into parts within 100 passes.
+- **A copy is refused.** Alpha's text under a new `## Gamma` is refused at `## Gamma`, before Alpha or after it. A
+  second `## Alpha` with the same text is refused at the second.
+- **A heading removed joins two texts.** Alpha's `### Why` line deleted is one finding, at Alpha, 460.
+- **The heading is free up to 300 bytes.** Alpha's heading made 300 bytes long passes, and so does Beta's made
+  long enough for an own text of 120. Alpha's made 301 bytes long is refused at Alpha. An Entry that holds a heading of
+  301 bytes at P passes untouched.
+- **A new text takes the cap.** `## Gamma` with an own text of 101 is refused, and of 100 passes.
+- **A larger cap refuses nothing more.** Each tree above that passes also passes with the cap at each value up to 309.
 - **New entries, drafts and `"all"`.** `NOTE-2`, added after B with the text of `NOTE-1`, and a draft holding it, are
-  each refused at Alpha and at the two `### Why`. So is `NOTE-1` once `enforce = "all"` lands. Before it does,
-  `tessr status` counts `NOTE-1` in its `notice[shape]` for `notes`.
+  each refused at Alpha and at the two `### Why`. So is `NOTE-1` under `enforce = "all"`.

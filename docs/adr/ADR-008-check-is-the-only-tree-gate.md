@@ -115,7 +115,8 @@ with, including on the commits that change the configuration itself.
     parsed values, each default written out (`enforce` `"all"`, `headings` `"open"`, `required` `true`), strings
     byte for byte, lists as sets, and the tree's tightens when at least one key differs and each key is:
     - `enforce`: equal, or `"new"` raised to `"all"`; `headings`: equal, or `"open"` made `"closed"`;
-    - `max_lines`, `max_entries`, and each section's `max_lines`: equal, added, or lowered;
+    - `max_lines`, `max_entries`, `max_bytes`, `section_max_bytes`, `max_sections`, and each section's `max_lines` and
+      `max_bytes`: equal, added, or lowered;
     - `cited_from`: equal, a subset of the Desired state's, or, for a durable Registry, added where none was (absent,
       a durable Registry is cited from anywhere; a temporary one's default is no list to compare, so it stays
       absent);
