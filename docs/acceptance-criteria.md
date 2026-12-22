@@ -14941,7 +14941,7 @@ row V is. A row passes when the median of the build after is at most 3 % above t
 lies between the two medians of the build before. The measurement publishes every row with its samples, median and
 95th percentile, the commit, the two builds and the load at each row's start.
 
-## AC-draft-dfc1fc-1 — The Prompt hint answers whatever address-shaped span a message holds, and the span changes no other item
+## AC-draft-dfc1fc-1 — No address-shaped span makes the Prompt hint fail or changes its other items
 
 Decided, not built: every clause of this criterion.
 
@@ -14961,7 +14961,8 @@ hint for every `<span>` of the form `<letters>-<digits>[.<sections>]`, whatever 
 
 A generated test draws at least 150 spans with a recorded seed: declared, undeclared and recased prefixes, up to 5
 leading zeros, up to 3 sections that are empty, long, of another script or outside the grammar, bare, in code, in
-quotes, in a path and after a scope. Every one is answered.
+quotes, in a path and after a scope. For each, the hint returns without an error and `DEC-2` is an item. A span whose
+prefix no Registry declares may have no item of its own.
 
 ## AC-draft-dfc1fc-2 — What a longer message adds to the Prompt hint's work does not depend on how many titles, sections or quoted spans it holds
 
@@ -14970,8 +14971,9 @@ Decided, not built: every clause of this criterion.
 Work is counted, never timed: the steps the interpreter runs, the characters read by patterns, and the runs of a
 pattern. On a fixture whose title table is already built:
 
-- **Titles.** 200 more words cost at most 1.2 times as much in a message that holds a run of each of 40 titles as over
-  a repository none of whose titles it holds. The added words are ones no title holds, then one every title holds.
+- **Titles.** Add 200 words to a message that holds a run of each of 40 titles, and to the same message over a
+  repository that has none of those titles. The first addition costs at most 1.2 times the second. Test it with words
+  no title holds, then with a word every title holds.
 - **Sections.** The same bound holds between a message that holds every word of 40 section titles and one over 5, the
   most items a note shows.
 - **Spans.** For a message of n, 2n and 4n quoted spans, and one of as many addresses, absent addresses, names or

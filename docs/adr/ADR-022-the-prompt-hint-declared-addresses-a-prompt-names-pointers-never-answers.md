@@ -1074,7 +1074,6 @@ most; a credential that needs the user fails it silently, as the session's fetch
 - AC-558 — The Prompt hint offers a declared name for a quoted or code span only when the span misspells it
 - AC-559 — A Prompt hint that is not the whole answer says so, and why
 - AC-560 — The session start fetches a clone's ledgers from its own remote, once, when it never fetched them, and says so
-- AC-draft-dfc1fc-1 — The Prompt hint answers whatever address-shaped span a message holds, and the span changes no
-  other item
+- AC-draft-dfc1fc-1 — No address-shaped span makes the Prompt hint fail or changes its other items
 - AC-draft-dfc1fc-2 — What a longer message adds to the Prompt hint's work does not depend on how many titles, sections
   or quoted spans it holds
