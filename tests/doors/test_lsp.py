@@ -1025,7 +1025,7 @@ def test_ac228_a_malformed_terminal_links_request_is_refused_invalid_request(tmp
 
 
 DEFINITION_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "definitions"

@@ -192,7 +192,7 @@ def test_ac347_a_registry_with_a_ledger_is_proposed_no_change_of_candidates(worl
     line for a Registry whose Ledger exists, and keeps the hint."""
     clone = clone_of(world, COUNCIL, "council-ledger")
     world.write_config(clone, remote="origin", registries=(
-        'schema = 14\n\n[project]\nname = "ledger"\n\n[registries.text]\nprefix = "RFC"\ntitle = "Text"\ncounter_start = 1\n\n[registries.text.storage]\n'
+        'schema = 15\n\n[project]\nname = "ledger"\n\n[registries.text]\nprefix = "RFC"\ntitle = "Text"\ncounter_start = 1\n\n[registries.text.storage]\n'
         'kind = "directory"\npath = "text"\nfile_name = "{n:04}-{title}.md"\n'))
     world.commit_all(clone, "Declare text")
     world.git(clone, "push", "-q", "origin", "main")
@@ -235,7 +235,7 @@ def test_ac347_a_redirect_is_marked_on_the_duplicate_line_and_chooses_nothing(wo
         {"id": "RFC-2071", "paths": ["text/2071-a.md", "text/2071-b.md"],
          "redirects": [{"path": "text/2071-b.md", "to": "text/2071-a.md"}]}]
     world.write_config(clone, registries=(
-        'schema = 14\n\n[project]\nname = "redirect"\n\n[registries.text]\nprefix = "RFC"\ntitle = "Text"\n'
+        'schema = 15\n\n[project]\nname = "redirect"\n\n[registries.text]\nprefix = "RFC"\ntitle = "Text"\n'
         'counter_start = 1\n\n[registries.text.storage]\nkind = "directory"\npath = "text"\n'))
     detected = world.tessr(clone, "setup", "detect", "--plan")
     assert detected.code == 0 and MARKED in detected.out.splitlines(), detected.out + detected.err

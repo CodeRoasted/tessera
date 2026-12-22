@@ -10,7 +10,7 @@ from support.routes import run_route
 from support.world import TESSR_SHIM, command_shim, git_shell, path_first, run_bounded, write_lf
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "viewed"

@@ -201,7 +201,7 @@ def test_detect_withholds_a_target_whose_file_name_is_over_255_bytes(world):
 
 
 LEDGERED_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "renames"

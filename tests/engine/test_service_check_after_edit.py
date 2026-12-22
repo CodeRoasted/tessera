@@ -26,7 +26,7 @@ from tessr.engine.service import Service
 from tessr.foundation.gitio import SCRATCH_PREFIX, Git
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "edit"

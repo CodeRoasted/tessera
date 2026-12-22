@@ -1040,7 +1040,7 @@ def test_ac174_detect_labels_the_file(world):
 # -- AC-215: a name padded where its candidate is not states its number ---------------------------------------------
 
 SPEC_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "padded"

@@ -240,7 +240,7 @@ def test_ac422_the_cut_carries_none_of_the_left_out_fields_words(public):
 
 
 SMALL = """\
-schema = 14
+schema = 15
 
 [project]
 name = "small"

@@ -390,7 +390,7 @@ def test_ac88_judges_a_document_followed_across_an_unrecorded_move(world):
 
 
 FOLDER_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "folders"
@@ -599,7 +599,7 @@ def test_the_committed_agent_files_are_what_setup_agents_generates(clone):
 
 
 WORK_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "dogfood-rows"

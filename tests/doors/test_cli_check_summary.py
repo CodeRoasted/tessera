@@ -17,7 +17,7 @@ from support.world import World, local_repo_with, write_lf
 from tessr.doors import cli
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "summary"

@@ -25,7 +25,7 @@ from tessr.citations import check as checking
 from tessr.foundation.errors import Diagnostic
 
 NOTES_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "notes"
@@ -207,7 +207,7 @@ def test_ac263_entry_points_from_one_walk_and_introduced_states_from_one_read(wo
 
 
 SCHEMA_10_SPECS = """\
-schema = 14
+schema = 15
 
 [project]
 name = "unread"
@@ -221,7 +221,7 @@ counter_start = 1
 kind = "directory"
 path = "docs/specs"
 """
-SCHEMA_8_SPECS = SCHEMA_10_SPECS.replace("schema = 14\n", "schema = 8\n", 1) + '\n[allocator]\nremote = ""\n'
+SCHEMA_8_SPECS = SCHEMA_10_SPECS.replace("schema = 15\n", "schema = 8\n", 1) + '\n[allocator]\nremote = ""\n'
 """`SCHEMA_10_SPECS` at schema 8, a schema this build does not read: the commit holding it lies before the readable
 boundary (ADR-6.2)."""
 
@@ -300,7 +300,7 @@ def test_ancestry_after_the_readable_boundary_is_read_from_one_listing_not_per_c
 
 
 SPECS_10 = configured(SCHEMA_10_SPECS, "")
-SPECS_8 = SPECS_10.replace("schema = 14\n", "schema = 8\n", 1)
+SPECS_8 = SPECS_10.replace("schema = 15\n", "schema = 8\n", 1)
 """`SCHEMA_10_SPECS` in Local mode, and the same file at schema 8, a schema this build does not read, so a commit
 holding it lies before the readable boundary and the node keys of the two are equal (ADR-6.2, carried over a bump)."""
 SPEC_1 = "docs/specs/SPEC-1.md"

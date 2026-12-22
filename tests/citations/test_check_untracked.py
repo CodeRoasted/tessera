@@ -18,7 +18,7 @@ from support.lsp import Session
 from support.world import padded_storage, run_bounded, strict_policy, write_lf
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "untracked"

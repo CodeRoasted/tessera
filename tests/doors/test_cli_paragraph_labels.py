@@ -11,7 +11,7 @@ import pytest
 from support.world import local_repo_with, write_lf
 from tessr.documents.forms import DocumentForm, FormError, LabelRule, node_table
 
-HEAD = 'schema = 14\n\n[project]\nname = "slots"\n'
+HEAD = 'schema = 15\n\n[project]\nname = "slots"\n'
 STORAGE = ('\n[registries.dn]\nprefix = "DN"\ntitle = "Design notes"\ncounter_start = 1\n\n[registries.dn.storage]\n'
            'kind = "directory"\npath = "docs/dn"\n')
 HEADING = '\n[[registries.dn.document.labels]]\non = "heading"\nshape = "number"\nsyntax = "{label} "\nrequired = true\n'

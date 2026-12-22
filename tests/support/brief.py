@@ -136,7 +136,7 @@ def remote_pair(world) -> tuple[Path, Path]:
 
 
 ROW_TABLE_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "rows"

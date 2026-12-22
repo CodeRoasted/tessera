@@ -19,7 +19,7 @@ from tessr.citations.directives import IGNORE
 
 PREFIX = "ADR"
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "fixtures"

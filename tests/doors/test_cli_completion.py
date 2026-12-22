@@ -35,7 +35,7 @@ number of Tessera's own Lexicon, which is cited by its names alone."""
 """The fixture's ids whose sections and files the tests name, held whole here so that a section of the fixture's `ADR-6`
 or a file named after an id is never read as a Citation of Tessera's own records."""
 IDS_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "completion"
@@ -298,7 +298,7 @@ def test_ac358_an_unreadable_configuration_and_a_title_with_a_tab(world: World) 
     repo = ids_world(world)
     shown = completion.Answer("words", None, (("adr", "word", "Architecture\tdecision\nrecords"),)).text()
     assert shown == "words\nadr\tword\tArchitecture decision records\n", shown
-    write_lf(repo / CONFIG, "schema = 14\n[project\n")
+    write_lf(repo / CONFIG, "schema = 15\n[project\n")
     world.commit_all(repo, "an unreadable configuration")
     first, _ = answered(world, repo, "brief", "")
     assert first.split(" ")[0] in ("words", "unanswered"), first
@@ -578,7 +578,7 @@ def test_ac361_one_request_per_tab(monkeypatch, tmp_path: Path) -> None:
 
 
 BIG = """\
-schema = 14
+schema = 15
 
 [project]
 name = "continuations"

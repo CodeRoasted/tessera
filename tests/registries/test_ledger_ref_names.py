@@ -13,7 +13,7 @@ from support.world import World, local_repo_with, write_lf
 
 CONFIG = ".tessera/registries.toml"
 THREE = """\
-schema = 14
+schema = 15
 
 [project]
 name = "refs"

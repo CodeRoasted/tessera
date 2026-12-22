@@ -20,7 +20,7 @@ from tessr.citations import suggestions as suggesting
 from tessr.foundation.spelling import distance
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "suggestions"

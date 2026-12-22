@@ -29,7 +29,7 @@ KEYS = {"adr": ADR, "glossary": GLO, "notes": NOTE, "rulings": RULE}
 """The four registries, each key with its prefix, in the order of their keys."""
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "finding"

@@ -13,7 +13,7 @@ from tessr.foundation.gitio import Git
 from tessr.registries import ledger
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "horizon"
@@ -348,7 +348,7 @@ def test_ac352_two_clones_at_one_stamp_print_the_same_bytes(world):
 
 
 SPECS = """\
-schema = 14
+schema = 15
 
 [project]
 name = "unread"
@@ -378,7 +378,7 @@ def test_ac352_a_citation_line_older_than_the_horizon_is_introduced_at_it(world)
     horizon is the root; with the horizon past that commit, its line is introduced at the horizon and resolves."""
     repo = world.repo("unread")
     (repo / ".tessera").mkdir()
-    write_lf(repo / ".tessera/registries.toml", SPECS.replace("schema = 14\n", "schema = 8\n", 1)
+    write_lf(repo / ".tessera/registries.toml", SPECS.replace("schema = 15\n", "schema = 8\n", 1)
                                                    + '\n[allocator]\nremote = ""\n')
     (repo / "docs/specs").mkdir(parents=True)
     write_lf(repo / "docs/specs/SPEC-1.md", "# SPEC-1 — Spec\n\n## 1. Intro\n\nThe intro.\n\n## 2. Errors\n\n"

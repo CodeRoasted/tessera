@@ -9,7 +9,7 @@ from support.world import FIXTURES, local_repo_with
 
 
 FILE_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "files"

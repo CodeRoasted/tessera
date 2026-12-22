@@ -11,7 +11,7 @@ from support.check import stamp_block
 from support.world import TESSR_SHIM, command_shim, git_shell, path_first, run_bounded, write_lf
 
 HEAD = """\
-schema = 14
+schema = 15
 
 [project]
 name = "restart"

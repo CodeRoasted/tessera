@@ -16,7 +16,7 @@ from support.check import shim, stamp_block
 from support.world import run_bounded, write_lf
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "ercs"

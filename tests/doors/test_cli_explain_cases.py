@@ -288,7 +288,7 @@ def test_ac459_explain_alone_ends_with_each_case(world: World, tmp_path: Path) -
 
 def test_ac459_a_repository_declaring_uc_of_its_own_changes_no_answer(world: World, tmp_path: Path) -> None:
     registries = """\
-schema = 14
+schema = 15
 
 [project]
 name = "own-uc"

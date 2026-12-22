@@ -6,7 +6,7 @@ and use-case tests share it."""
 from __future__ import annotations
 
 DRAFTS_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "drafts"

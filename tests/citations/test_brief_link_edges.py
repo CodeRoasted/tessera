@@ -14,7 +14,7 @@ from support.mcp import CLIENT, Mcp, engine_post
 from support.world import local_repo_with
 
 REGISTRIES = f"""\
-schema = 14
+schema = 15
 
 [project]
 name = "edges"

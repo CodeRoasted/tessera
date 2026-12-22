@@ -60,7 +60,7 @@ def configuration(remote: bool) -> str:
     """The default branch's configuration: `adr` alone, as `tessr init` drafts it over `docs/adr`."""
     pointers = '\n[allocator]\nremote = "origin"\n' if remote else '\n[allocator]\nremote = ""\n'
     branch = "" if remote else 'default_branch = "main"\n'
-    return f'schema = 14\n\n[project]\nname = "acme"\n{branch}{pointers}\n{ADR_TABLE}'
+    return f'schema = 15\n\n[project]\nname = "acme"\n{branch}{pointers}\n{ADR_TABLE}'
 
 
 def project(world, tmp_path: Path, remote: bool = True, files: dict[str, str] | None = None,
@@ -504,7 +504,7 @@ def test_ac318_with_no_configuration_the_declaration_writes_the_drafts_project_a
     assert result.code == 0, shown(result)
     pointers = '[allocator]\nremote = "origin"\n' if remote else '[allocator]\nremote = ""\n'
     branch = "" if remote else 'default_branch = "main"\n'
-    assert (repo / CONFIG).read_text("utf-8") == (f'schema = 14\n\n[project]\nname = "acme"\n{branch}\n{pointers}'
+    assert (repo / CONFIG).read_text("utf-8") == (f'schema = 15\n\n[project]\nname = "acme"\n{branch}\n{pointers}'
                                                   + SPECS_TABLE), (repo / CONFIG).read_text("utf-8")
     first = last_line(result).removeprefix("next: ")
     assert first.endswith(" && tessr init") and "tessr adopt" not in first, shown(result)

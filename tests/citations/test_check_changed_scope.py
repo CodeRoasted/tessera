@@ -19,7 +19,7 @@ from tessr.engine.service import Service
 from tessr.foundation.errors import NOWHERE, Diagnostic
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "scope"

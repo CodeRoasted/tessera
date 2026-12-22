@@ -16,7 +16,7 @@ from support.world import run_bounded
 from support.world import write_lf as _write_lf
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "acme"

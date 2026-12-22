@@ -233,7 +233,7 @@ def fresh(doors: Callable[[Path], Door], clone: Path, batch: list[tuple[str, dic
 CLIENT = "claude-code"
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "warm"

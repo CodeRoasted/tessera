@@ -290,7 +290,7 @@ def test_ac69_a_number_the_counter_skipped_is_said_skipped_never_given_a_range_t
 
 
 LATE_START = """\
-schema = 14
+schema = 15
 
 [project]
 name = "late"
@@ -669,7 +669,7 @@ def test_ac71_a_run_stopped_after_c1_stamps_no_configuration_and_no_ledger(world
     with no `configuration:` line, after the `not run:` line that says why."""
     repo = arms_main(world)
     world.git(repo, "checkout", "-q", "-b", "broken")
-    write_lf(repo / ".tessera/registries.toml", "schema = 14\n[project\n")
+    write_lf(repo / ".tessera/registries.toml", "schema = 15\n[project\n")
     broken = world.commit_all(repo, "a configuration syntax error")
     stopped = check(world, repo, "--tree", broken, "--json")
     assert stopped.code == 1 and stopped.json()["arms_run"] == ["C1"], stopped.out
@@ -1138,7 +1138,7 @@ def test_ac76_no_ledger_no_verdict(world):
 # -- an absent ledger with nothing to judge (RUL-99) ------------------------------------------------------
 
 ABSENT_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "absent"

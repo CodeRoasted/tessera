@@ -23,7 +23,7 @@ from support.check import located, offline
 from support.world import COMMAND_SECONDS, WAIT_SECONDS, World, local_repo_with, run_bounded, write_lf
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "verdict"

@@ -15,7 +15,7 @@ from tessr.citations.check import redeclarable, redeclared_keys, tightened_keys
 from tessr.registries.adoption import storage_changes
 
 ADR_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "adopter"

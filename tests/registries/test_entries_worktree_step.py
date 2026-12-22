@@ -13,7 +13,7 @@ from support.check import shim
 from support.world import local_repo_with, run_bounded, write_lf
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "moving"

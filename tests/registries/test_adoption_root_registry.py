@@ -315,7 +315,7 @@ def test_ac465_setup_declare_dot_writes_the_root_s_table(world, tmp_path):
         configuration(empty)
 
 
-STORAGE = ('schema = 14\n\n[project]\nname = "shared"\n\n[allocator]\nremote = "origin"\n\n'
+STORAGE = ('schema = 15\n\n[project]\nname = "shared"\n\n[allocator]\nremote = "origin"\n\n'
            '[registries.adr]\nprefix = "ADR"\ntitle = "Decisions"\ncounter_start = 1\n\n'
            '[registries.adr.storage]\nkind = "directory"\npath = "."\n{candidates}file_name = "{template}"\n\n'
            '[registries.rulings]\nprefix = "RUL"\ntitle = "Rulings"\ncounter_start = 1\n\n'
@@ -372,7 +372,7 @@ def test_ac465_a_root_of_several_prefixes_keeps_the_move_of_each(world):
         "setup declare docs/rfc --key rfc --prefix RFC"], shown(result)
 
 
-DETECTED = ('schema = 14\n\n[project]\nname = "detect"\n\n[allocator]\nremote = "origin"\n\n'
+DETECTED = ('schema = 15\n\n[project]\nname = "detect"\n\n[allocator]\nremote = "origin"\n\n'
             '[registries.notes]\nprefix = "DEC"\ntitle = "Notes"\ncounter_start = 1\n\n'
             '[registries.notes.storage]\nkind = "directory"\npath = "notes"\ncandidates = "named"\n'
             'file_name = "dec-{n:03}-{title}.md"\n')
@@ -401,7 +401,7 @@ def test_ac465_detect_judges_a_named_folder_s_template_and_lists_the_files_it_do
     assert not any(line.startswith("  hint: ") for line in printed), shown(detected)
 
 
-NUMBERED = ('schema = 14\n\n[project]\nname = "numbering"\n\n[allocator]\nremote = "origin"\n\n[registries.dec]\n'
+NUMBERED = ('schema = 15\n\n[project]\nname = "numbering"\n\n[allocator]\nremote = "origin"\n\n[registries.dec]\n'
             'prefix = "DEC"\ntitle = "Decisions"\ncounter_start = 1\n\n[registries.dec.storage]\nkind = "directory"\n'
             'path = "docs/dec"\n')
 ROUTE = ('number those records in dec, each under the number its name states: tessr registry move dec --path . && tessr '
@@ -424,7 +424,7 @@ def test_ac465_the_first_grant_beside_records_at_the_root_moves_the_registry_the
         assert (resolved.code, resolved.json()["path"]) == (0, name), shown(resolved)
 
 
-MOVED = ('schema = 14\n\n[project]\nname = "moved"\n\n[allocator]\nremote = "origin"\n\n[registries.dec]\n'
+MOVED = ('schema = 15\n\n[project]\nname = "moved"\n\n[allocator]\nremote = "origin"\n\n[registries.dec]\n'
          'prefix = "DEC"\ntitle = "Decisions"\ncounter_start = 1\n\n[registries.dec.storage]\nkind = "directory"\n'
          'path = "docs/dec"\nfile_name = "dec-{n:03}-{title}.md"\n')
 

@@ -14,7 +14,7 @@ from support.world import write_lf
 from tessr.registries.agents import BEGIN, END, MAP_SKILL, SKILL_PATH
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "atlas"
@@ -299,7 +299,7 @@ def test_ac291_a_block_an_earlier_build_wrote_is_replaced_never_duplicated(world
 
 
 DECISIONS = """\
-schema = 14
+schema = 15
 
 [project]
 name = "atlas"

@@ -15,7 +15,7 @@ from support.hint import hook_answer, hook_printed
 from support.world import World, local_repo_with
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "widget"

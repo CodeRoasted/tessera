@@ -23,7 +23,7 @@ from support.view import ok
 from support.world import git_shell, run_bounded, write_lf
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "stamp"

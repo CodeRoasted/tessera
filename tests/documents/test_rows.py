@@ -114,7 +114,7 @@ Body B.
 Green.
 """
 HEADING_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "headings"

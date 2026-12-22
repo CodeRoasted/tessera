@@ -14,7 +14,7 @@ from support.check import located, shim
 from support.world import SYMLINKS, local_repo_with, run_bounded, write_lf
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "temporary"

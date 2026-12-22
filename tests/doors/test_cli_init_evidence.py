@@ -199,7 +199,7 @@ def test_ac541_setup_declare_of_one_file_writes_the_drafts_declaration(world):
 
 
 def include_config(include: str, exclude: str = "") -> str:
-    return ('schema = 14\n\n[project]\nname = "corpus"\n\n[allocator]\nremote = "origin"\n\n[registries.roadmap]\n'
+    return ('schema = 15\n\n[project]\nname = "corpus"\n\n[allocator]\nremote = "origin"\n\n[registries.roadmap]\n'
             'prefix = "RM"\ntitle = "Roadmap"\ncounter_start = 1\n\n[registries.roadmap.storage]\nkind = "directory"\n'
             f'path = "docs"\ncandidates = "named"\n{include}{exclude}')
 
@@ -256,7 +256,7 @@ def test_ac542_a_readme_the_template_numbers_is_a_record_and_no_file_of_the_four
     files = {f"docs/rfcs/{n:04}-r{n}/README.md": f"# R{n}\n\n## 1 One\n\nText.\n\n## 2 Two\n\nText.\n"
              for n in range(1, 4)}
     files["docs/guide.md"] = "# Guide\n\nSee [r2 §2](rfcs/0002-r2/README.md#2-two).\n"
-    registries = ('schema = 14\n\n[project]\nname = "readmes"\n\n[registries.rfc]\nprefix = "RFC"\ntitle = "RFCs"\n'
+    registries = ('schema = 15\n\n[project]\nname = "readmes"\n\n[registries.rfc]\nprefix = "RFC"\ntitle = "RFCs"\n'
                   'counter_start = 1\n\n[registries.rfc.storage]\nkind = "directory"\npath = "docs/rfcs"\n'
                   'file_name = "{n:04}-{title}/README.md"\n')
     repo = local_repo_with(world, files, registries=registries, name="readmes")
@@ -266,7 +266,7 @@ def test_ac542_a_readme_the_template_numbers_is_a_record_and_no_file_of_the_four
 
 
 def test_ac542_setup_detect_proposes_the_include_with_its_evidence_line(world):
-    registries = ('schema = 14\n\n[project]\nname = "design"\n\n[registries.design-notes]\nprefix = "DN"\n'
+    registries = ('schema = 15\n\n[project]\nname = "design"\n\n[registries.design-notes]\nprefix = "DN"\n'
                   'title = "Design notes"\ncounter_start = 1\n\n[registries.design-notes.storage]\nkind = "directory"\n'
                   'path = "docs/design"\n')
     repo = local_repo_with(world, design(True, True), registries=registries, name="design")
