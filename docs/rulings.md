@@ -877,8 +877,8 @@ declared when this repository declares its entry shapes; RUL-47's scope.
    - **The target**, when nothing changed since the last question: 1 ms in the engine, 10 ms for the whole command.
      Just after a write, the time to read what changed is added.
    - **No gate relies on it.** `tessr check` and every command that writes read the files afresh.
-     This reopens for a check only when a measurement shows that it needs that speed and that no alternative gives
-     better results.
+     A check may come to rely on the watch only when a measurement shows that it needs that speed and that no
+     alternative gives better results.
    - **Linux first**, WSL's own disk included. macOS and Windows give the same answers without a watch, until one is
      measured there.
    - A watcher that fills the Derived index stays withdrawn (ADR-15.5).
@@ -887,7 +887,8 @@ declared when this repository declares its entry shapes; RUL-47's scope.
    - The engine, the doors and the rules stay in Python. A native program does one measured routine and nothing else.
    - Where no native build exists, Python gives the same answer, slower.
    - The program that starts `tessr` may be native. It hands every other command to Python unchanged.
-   - The rest of every other command has no native code. The question reopens on the evidence thresholds of ADR-3.
+   - Beyond that start, every other command runs in Python alone. The question reopens on the evidence thresholds of
+     ADR-3.
 3. **The four fixes come next**: index records written without `fsync`, Entry reads in one batch, one history
    pass for every timeline, and a record cache in the engine. They are the next work after the two
    correctness defects the Windows survey found on Linux (the start deadline, AC-183, and the bytes git would
