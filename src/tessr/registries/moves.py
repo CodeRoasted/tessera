@@ -80,6 +80,10 @@ REQUIRED = {SECTION: (0, 2, 4), CONFIRM: (0, 3), DRAFT: (0, 1), ADOPT: (0,), REL
 """The fields after the kind that a line of each kind must not leave empty, where the line has them."""
 _GENERATION = re.compile(r"0|[1-9][0-9]*")
 MOVES_NEXT = f"edit or delete the line in {MOVES_FILE}"
+_KIND = re.compile(r"[a-z]+(-[a-z]+)*")
+UPGRADE_NEXT = "upgrade tessr: the line may come from a later version"
+"""The `next:` of a line of a kind this version does not know (`Line.unknown`): a record a later version may have
+written, which an edit would destroy."""
 
 
 def escape(title: str) -> str:
@@ -153,6 +157,12 @@ class Line:
     number: int
     kind: str
     fields: tuple[str, ...] | None
+
+    @property
+    def unknown(self) -> bool:
+        """Whether the line's first field is spelled as a kind is, in lower-case words joined by `-`, and is none this
+        version knows; a git conflict marker is no kind."""
+        return self.kind not in FIELDS and _KIND.fullmatch(self.kind) is not None
 
 
 @dataclass(frozen=True)
@@ -332,7 +342,8 @@ class Moves:
                 found = (f"a {line.kind} line of another count of fields" if line.kind in FIELDS
                          else "a line that is not UTF-8" if line.kind == "" else f"a line of kind {literal(line.kind)}")
                 out.append(Diagnostic("E-MOVES-LINE", located(line.number), "the moves file holds a line it cannot read",
-                                      f"a line of a known kind: {expected}", found, MOVES_NEXT, path=MOVES_FILE))
+                                      f"a line of a known kind: {expected}", found,
+                                      UPGRADE_NEXT if line.unknown else MOVES_NEXT, path=MOVES_FILE))
         for line, move, others in self.conflicts():
             numbers = ", ".join(str(other.number) for other in others)
             source, title, _, (target, _) = _keyed(move)
