@@ -2649,6 +2649,12 @@ of its own schema under its own gates.
      is the one exception (RUL-214).
    - The decision records and criteria lead the build as always, marked decided, not built; the marks that say
      built land after the bump, as ordinary changes judged by its configuration.
+   - **The bump's tests name no criterion that is still marked.** A test's name that states a criterion's number
+     says the criterion is built, and the suite refuses that name while the mark stands. So the bump carries and runs
+     the tests under names without the number, and the change that clears the mark writes the number into them. The
+     suite refuses either half alone: the number under a standing mark, or a cleared mark that no test names. **Not
+     chosen:** an exception in the suite, by a list or by reading the history for a bump, which would let a stale
+     mark pass; and the tests after the bump, which would land its build unproven.
 4. **The dogfood test needs nothing new** (point (b) of RUL-208.9). `clone_under_test` makes the commit under
    test the clone's Default branch, so its `check --tree default` reads the bump's own configuration, with no bump
    in flight in that clone, and with point 2 the advance crosses the bump and reads the identity baseline at it.

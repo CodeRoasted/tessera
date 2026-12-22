@@ -14823,8 +14823,6 @@ below judging an Entry that meets every other cap:
 
 ## AC-592 — Under enforce new, a cap judges an old Entry against the larger of the cap and its size at the baseline
 
-Decided, not built: the ratchet under `enforce = "new"`, proved by the tests of the Entry shape.
-
 On a default branch whose history is commit P, where `NOTE-1` holds 600 bytes in 30 lines with two direct child
 sections, `## Context` of 300 bytes and `## Notes` of 250 bytes, and `NOTE-2` holds four direct child sections,
 then commit B declaring `[registries.notes.shape]` with `enforce = "new"`, `max_bytes = 400`, `section_max_bytes =
@@ -14862,8 +14860,6 @@ then commit B declaring `[registries.notes.shape]` with `enforce = "new"`, `max_
   finding.
 
 ## AC-593 — Schema 15 is schema 14 with the ratchet, and a repository at schema 14 bumps once no old Entry exceeds both bounds
-
-Decided, not built: schema 15, proved by the tests of the configuration and of a schema bump.
 
 With a build reading schema 15:
 
