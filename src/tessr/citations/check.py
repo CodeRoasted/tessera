@@ -31,8 +31,8 @@ one verdict per citation, never a warning.
   the configuration C2-C4 use (`E-LINK-TARGET`, `E-LINK-ANCHOR`).
 - **C6 shapes**: every resolving entry of every registry declaring an entry shape, read through its form, and
   each such registry's entry count; refused in the staged tree and in a commit, allowed in the working tree
-  (unfinished), with the configuration C2-C4 use: sections, fields, the line caps and the entry count
-  (`E-SHAPE-SECTION`, `E-SHAPE-FIELD`, `E-SHAPE-LINES`, `E-SHAPE-COUNT`).
+  (unfinished), with the configuration C2-C4 use: sections, fields, the line, byte and section caps, and the entry
+  count (`E-SHAPE-SECTION`, `E-SHAPE-FIELD`, `E-SHAPE-LINES`, `E-SHAPE-BYTES`, `E-SHAPE-SECTIONS`, `E-SHAPE-COUNT`).
 
 The ignore list (`ignore`): the default branch's list intersected with the judged tree's (the judged tree's
 own when the tree differs from the default branch's commit only at the list) removes the findings its entries name
@@ -70,8 +70,9 @@ from ..config import detect, wildmatch
 from ..config.template import DEFAULT_TEMPLATE, NUMBERED, REFUSED, Folded
 from ..documents import address as grammar
 from ..documents.forms import MIGRATED_PAIRS, MISSING_LABEL, outline, supported_pair
-from ..documents.rows import HEADING as HEADING_ROWS, LOCATOR_MARK, TABLE
-from ..documents.shapes import DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Shape, judge_entry, shape_of, tightens
+from ..documents.rows import HEADING as HEADING_ROWS, LOCATOR_MARK, TABLE, FileRow
+from ..documents.shapes import (DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Finding, Shape, judge_entry, judge_row_bytes,
+                                shape_of, tightens)
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite,
                                  TesseraError, operand, quoted)
 from ..foundation.gitio import Git, failed, kept_property
@@ -106,7 +107,7 @@ from .resolution import (above_view, above_view_after, above_view_before, above_
 
 ARMS = ("C1", "C2", "C3", "C4", "C5", "C6")
 UNFINISHED_CODES = frozenset({"E-ENTRY-UNREGISTERED", "E-NAME-UNREGISTERED", "E-SHAPE-SECTION", "E-SHAPE-FIELD",
-                            "E-SHAPE-LINES", "E-SHAPE-COUNT", "E-CITE-FROM", "E-CITE-PROVISIONAL",
+                            "E-SHAPE-LINES", "E-SHAPE-BYTES", "E-SHAPE-SECTIONS", "E-SHAPE-COUNT", "E-CITE-FROM", "E-CITE-PROVISIONAL",
                             "E-CITE-NAME-RETIRED", "E-MOVES-DRAFTING"})
 """The findings the working tree allows while it drafts and a staged tree or a commit refuses (ADR-8.2): C3's, C6's,
 `E-CITE-FROM`, `E-CITE-PROVISIONAL`, `E-CITE-NAME-RETIRED` and `E-MOVES-DRAFTING` (ADR-34.2.9). The working tree judges
@@ -3115,19 +3116,25 @@ def _revived(location: str, path: str, message: str, expected: str, registry: Re
 
 # -- C6 ------------------------------------------------------------------------------------------------------
 
+def table_rows(registry: Registry) -> bool:
+    return registry.is_file and registry.rows.on == TABLE
+
+
 def judges_entries(registry: Registry) -> bool:
-    """Whether C6 judges the registry's entries one by one: it declares a shape with per-entry rules, and its entries
-    are not table rows."""
+    """Whether C6 judges the registry's entries one by one: it declares a shape with per-entry rules, or, for a
+    registry of table rows, `max_bytes`, the one rule a table row takes."""
     shape = registry.shape
-    return shape is not None and shape.judges_entries and not (registry.is_file and registry.rows.on == TABLE)
+    if shape is None:
+        return False
+    return shape.max_bytes is not None if table_rows(registry) else shape.judges_entries
 
 
 def shape_findings(state: DesiredState, registry: Registry, judgement: Judgement, tree: Tree,
                    head: ledger.LedgerHead | None, numbers: Callable[[int], bool]) -> dict[int, list[Diagnostic]]:
     """C6's per-entry findings for one registry declaring a shape, by entry number: every
     resolving entry whose number `numbers` selects, read through its registry's form, a document holding form
-    errors included (a section written twice under a label rule is also two nodes reaching one address); a registry
-    of table rows has none. The caller decides by tree kind."""
+    errors included (a section written twice under a label rule is also two nodes reaching one address); a table row,
+    by its bytes alone. The caller decides by tree kind."""
     if not judges_entries(registry):
         return {}
     entries = [judgement.entries[number] for number in sorted(judgement.entries)
@@ -3138,21 +3145,33 @@ def shape_findings(state: DesiredState, registry: Registry, judgement: Judgement
     granted = dict(head.granted) if head is not None else {}
     out: dict[int, list[Diagnostic]] = {}
     for entry in entries:
+        number = entry.row.number
+        facts = EntryFacts(entry.entry_id, registry.key, granted.get(number), (), owners)
         shift = 0
         if registry.is_file:
             row = judgement.rows.find(entry.key)
             if row is None:
+                continue
+            if table_rows(registry):
+                found = row_document(registry, row, judgement.data, facts)
+                if found:
+                    out[number] = found
                 continue
             piece, shift = judgement.data[row.start:row.end], row.line - 1
         else:
             piece = contents.get(entry.path)
             if piece is None:
                 continue
-        found = shaped_document(registry, entry.path, piece, shift, EntryFacts(
-            entry.entry_id, registry.key, granted.get(entry.row.number), (), owners), pattern)
+        found = shaped_document(registry, entry.path, piece, shift, facts, pattern)
         if found:
-            out[entry.row.number] = found
+            out[number] = found
     return out
+
+
+def _diagnostic(path: str, finding: Finding) -> Diagnostic:
+    return Diagnostic(finding.code, f"{path}:{finding.line}:{finding.column}", finding.message, finding.expected,
+                      finding.found, finding.next,
+                      rewrites=() if finding.rewrite is None else (Rewrite(path, *finding.rewrite),), path=path)
 
 
 def shaped_document(registry: Registry, path: str, piece: bytes, shift: int, facts: EntryFacts,
@@ -3160,13 +3179,18 @@ def shaped_document(registry: Registry, path: str, piece: bytes, shift: int, fac
     """C6's findings of one document of `registry`: `piece`, the bytes of the file at `path` or
     of a row of it starting `shift` lines below its first, judged by the registry's shape through its form, `facts`
     completed with the citations `pattern` scans in it."""
+    read = outline(piece, registry.form, row=registry.is_file)
     cited = tuple((citation.line, citation.start, citation.end, citation.address)
                   for citation in scan_bytes(path, piece, pattern))
-    return [Diagnostic(finding.code, f"{path}:{finding.line}:{finding.column}", finding.message, finding.expected,
-                       finding.found, finding.next,
-                       rewrites=() if finding.rewrite is None else (Rewrite(path, *finding.rewrite),), path=path)
-            for finding in judge_entry(registry.shape, outline(piece, registry.form, row=registry.is_file),
-                                       replace(facts, citations=cited), shift)]
+    return [_diagnostic(path, finding)
+            for finding in judge_entry(registry.shape, read, replace(facts, citations=cited), shift)]
+
+
+def row_document(registry: Registry, row: FileRow, data: bytes, facts: EntryFacts) -> list[Diagnostic]:
+    """C6's findings of one table row of `registry`, the row `row` of the file's bytes `data`: its bytes against
+    `max_bytes` (`judge_row_bytes`), located at its key."""
+    return [_diagnostic(registry.path, finding) for finding in judge_row_bytes(
+        registry.shape, data[row.start:row.end], facts, (row.key_line, row.key_column))]
 
 
 def judged_shapes(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry, judgement: Judgement,
@@ -3833,9 +3857,11 @@ def draft_facts(state: DesiredState, heads: dict[str, ledger.LedgerHead | None],
         data = tree.read(draft.path)
         if data is None:
             return []
-        piece, shift = (data, 0) if draft.row is None else (data[draft.row.start:draft.row.end], draft.row.line - 1)
         facts = EntryFacts(entry_id, registry.key, None, (), owner_keys(state),
                            DRAFT_FILLED if draft.member is None else DRAFT_ADOPTED)
+        if table_rows(registry):
+            return row_document(registry, draft.row, data, facts) if draft.row is not None else []
+        piece, shift = (data, 0) if draft.row is None else (data[draft.row.start:draft.row.end], draft.row.line - 1)
         return shaped_document(registry, draft.path, piece, shift, facts,
                                token_pattern(state.prefixes(), state.relaxed()))
 

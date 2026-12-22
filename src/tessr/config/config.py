@@ -877,14 +877,18 @@ def _file_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnosti
 
 
 UNREGISTERED = "unregistered"
-TABLE_ROW_SHAPE_KEYS = ("cited_from", "enforce", "max_entries")
+TABLE_ROW_SHAPE_KEYS = ("cited_from", "enforce", "max_bytes", "max_entries")
+SECTION_CAP_KEYS = ("max_sections", "section_max_bytes")
+"""The caps on an Entry's sections, which the schema admits on every shape and a shape of table rows refuses
+`E-CONFIG-SCHEMA` (AC-591): a table row holds no section."""
 CITING_VALUES = ("text", "addresses")
 ENUM_VALUE = "enum"
 
 
 def _shape_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnostic]:
     """The entry shape's rules after the schema: a section names a `title`, a `label` or both
-    (`E-CONFIG-SCHEMA`, rule `required`, a rule the subset cannot express), and S10-S13 (`E-CONFIG-SEMANTIC`),
+    (`E-CONFIG-SCHEMA`, rule `required`, a rule the subset cannot express), a shape of table rows declares no cap on
+    sections (`E-CONFIG-SCHEMA`, rule `additionalProperties`, `SECTION_CAP_KEYS`), and S10-S13 (`E-CONFIG-SEMANTIC`),
     with `max_age`, which S11 also governs. A field's `cites` names declared registries and never the global registry's
     key (`E-CONFIG-SCHEMA`, S10): a name is cited by writing it, and `cites` judges addresses alone."""
     out: list[Diagnostic] = []
@@ -924,9 +928,11 @@ def _shape_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnost
                 "remove `max_entries`: a durable registry never removes an entry, so it declares no count cap")
         if table_rows:
             for name in sorted(set(shape) - set(TABLE_ROW_SHAPE_KEYS)):
-                sem(base + (name,), "S12", f"`{name}` is set on the shape of a registry of table rows",
-                    "one of " + ", ".join(f"`{allowed}`" for allowed in TABLE_ROW_SHAPE_KEYS), f"key `{name}`",
-                    f"remove `{name}`: a table row is one node with no inside")
+                report("E-CONFIG-SCHEMA" if name in SECTION_CAP_KEYS else "E-CONFIG-SEMANTIC", base + (name,),
+                       "additionalProperties" if name in SECTION_CAP_KEYS else "S12",
+                       f"`{name}` is set on the shape of a registry of table rows",
+                       "one of " + ", ".join(f"`{allowed}`" for allowed in TABLE_ROW_SHAPE_KEYS), f"key `{name}`",
+                       f"remove `{name}`: a table row is one node with no inside")
         cited_from = shape.get("cited_from")
         if isinstance(cited_from, list):
             for index, name in enumerate(cited_from):

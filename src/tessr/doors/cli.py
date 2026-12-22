@@ -2685,13 +2685,18 @@ def _detected_lines(report: dict[str, Any], paint: _Paint, verbose: bool = False
 
 
 def _shape_lines(shape: dict[str, Any] | None) -> list[str]:
-    """`detect`'s coverage of an entry shape: the observed maxima, the sections with no agreed place, the
-    entries a proposal refuses, or each rule of a declared shape with the entries it refuses."""
+    """`detect`'s coverage of an entry shape: the observed maxima, in lines, in bytes and in sections, the sections
+    with no agreed place, the entries a proposal refuses, or each rule of a declared shape with the entries it
+    refuses."""
     if shape is None:
         return ["  shape: no entry to read"]
     count = shape["entries"]
     lines = [f"  shape: {quantity(count, 'entry', 'entries')}, "
              f"the longest {quantity(shape['longest'], 'line', 'lines')}"]
+    most = shape["most"]
+    lines.append(f"  shape: the largest entry {quantity(most['bytes'], 'byte', 'bytes')}, the largest direct child "
+                 f"section {quantity(most['section_bytes'], 'byte', 'bytes')}, the most direct child sections "
+                 f"{most['sections']}")
     lines += [f"  shape: section {item['section']}, the longest {quantity(item['longest'], 'line', 'lines')}"
               for item in shape["sections"]]
     lines += [f"  shape: section {item['section']} has no agreed place: {', '.join(item['entries'])} disagree"

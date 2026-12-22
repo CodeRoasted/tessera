@@ -14788,9 +14788,6 @@ no `origin/main` and no record of `origin`'s `HEAD`, as a hosted agent session's
 
 ## AC-591 — An Entry is capped in bytes and in sections, a byte counted as UTF-8 with one for each line break
 
-Decided, not built: the shape keys `max_bytes`, `section_max_bytes` and `max_sections`, proved by the tests of the
-Entry shape.
-
 A count is the bytes of the range `max_lines` reads, from a heading to its last non-blank line: the UTF-8 bytes of
 each line without its line ending, plus one byte for each line break between two of its lines. On a fixture whose
 directory registry `notes` declares `[registries.notes.shape]` with `max_bytes = 400`, `section_max_bytes = 120`
@@ -14883,8 +14880,6 @@ With a build reading schema 15:
 
 ## AC-594 — A draft is held to its Registry's caps as a new Entry, never to a size at the baseline
 
-Decided, not built: the caps on a draft, proved by the tests of drafting.
-
 On a repository with `policy.draft = "all"` whose registry `notes` declares `enforce = "new"`, `max_bytes = 400`
 and `max_sections = 3` over a baseline whose tree holds `NOTE-1` of 600 bytes:
 
@@ -14900,8 +14895,6 @@ and `max_sections = 3` over a baseline whose tree holds `NOTE-1` of 600 bytes:
   `E-SHAPE-SECTIONS` for it, and its findings are those of the same tree with the caps removed.
 
 ## AC-595 — A configuration that declares no cap is judged as the build before the byte caps judged it, with the same git processes
-
-Decided, not built: no cost when no cap is declared, proved by a test against the build before the byte caps.
 
 The build before is the parent of the first commit that adds `max_bytes` to the configuration's schema file. The
 fixture declares no `max_bytes`, `section_max_bytes`, `max_sections` or `max_lines`: a directory registry of 40
