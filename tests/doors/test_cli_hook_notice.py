@@ -19,7 +19,7 @@ from support.world import World, local_repo_with, run_bounded, write_lf
 pytestmark = POSIX_ONLY
 
 ADR_REGISTRY = """\
-schema = 14
+schema = 15
 
 [project]
 name = "hooked"
@@ -156,7 +156,7 @@ def test_ac320_a_pre_commit_hook_without_the_merge_hook_prints_no_notice(world):
 # -- ADR-26.2.24.5: a command that writes what a commit carries names it with standard error a pipe ------------------
 
 SPECS_CONFIG = """\
-schema = 14
+schema = 15
 
 [project]
 name = "unhooked"

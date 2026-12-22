@@ -18,7 +18,7 @@ from support.world import World, write_lf
 from tessr.citations.directives import IGNORE, NEXT_LINE, NUMBERING_CLAUSE, REASON_NEXT, UNUSED_NEXT
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "directives"

@@ -12,7 +12,7 @@ from tessr.documents.forms import DocumentForm, LabelRule
 from tessr.documents.shapes import shape_of
 from tessr.foundation.errors import TesseraError
 
-HEAD = 'schema = 14\n\n[registries.dec]\nprefix = "DEC"\ntitle = "Decisions"\ncounter_start = 1\n'
+HEAD = 'schema = 15\n\n[registries.dec]\nprefix = "DEC"\ntitle = "Decisions"\ncounter_start = 1\n'
 ARRAY = 'exclude = [\n  "drafts/**",  # not yet entries\n  "x/**",\n]\n'
 
 
@@ -45,10 +45,10 @@ STORAGE_CASES = [
                  HEAD + 'storage.kind = "directory"\nstorage.path = "docs/dec"\n'
                  + ARRAY.replace("exclude", "storage.exclude") + 'storage.file_name = "{n:04}-{title}.md"\n',
                  id="dotted keys: file_name added after the multi-line array that ends the storage table"),
-    pytest.param('schema = 14\nregistries.dec.storage.kind = "directory"\nregistries.dec.storage.path = "docs/dec"\n'
+    pytest.param('schema = 15\nregistries.dec.storage.kind = "directory"\nregistries.dec.storage.path = "docs/dec"\n'
                  'registries.dec.storage.exclude = ["""a\n[registries.x.storage]\n"""]\n',
                  "file_name", "{n}.md",
-                 'schema = 14\nregistries.dec.storage.kind = "directory"\nregistries.dec.storage.path = "docs/dec"\n'
+                 'schema = 15\nregistries.dec.storage.kind = "directory"\nregistries.dec.storage.path = "docs/dec"\n'
                  'registries.dec.storage.exclude = ["""a\n[registries.x.storage]\n"""]\n'
                  'registries.dec.storage.file_name = "{n}.md"\n',
                  id="a header spelled inside a multi-line string is no header"),
@@ -66,10 +66,10 @@ def test_set_storage_key_keeps_every_other_byte(text, name, value, expected):
 
 
 DOTTED_FLAG_CASES = [
-    pytest.param('schema = 14\n\n[registries]\ndec.prefix = "DEC"\ndec.title = "Decisions"\ndec.counter_start = 1\n'
+    pytest.param('schema = 15\n\n[registries]\ndec.prefix = "DEC"\ndec.title = "Decisions"\ndec.counter_start = 1\n'
                  'dec.storage.kind = "directory"\ndec.storage.path = "docs/dec"\n\n[allocator]\nremote = ""\n',
                  'dec.storage.path = "docs/dec"\n', 'dec.check_links = false\n', id="dotted keys in [registries]"),
-    pytest.param('schema = 14\nregistries.dec.prefix = "DEC"\nregistries.dec.title = "Decisions"\n'
+    pytest.param('schema = 15\nregistries.dec.prefix = "DEC"\nregistries.dec.title = "Decisions"\n'
                  'registries.dec.storage.path = "docs/dec"\n\n[allocator]\nremote = ""\n',
                  'registries.dec.storage.path = "docs/dec"\n', 'registries.dec.check_links = false\n',
                  id="dotted keys at the root"),
@@ -83,7 +83,7 @@ def test_ac248_a_flag_on_a_registry_of_dotted_keys_is_a_dotted_key_after_its_las
     assert written == expected, f"expected:\n{expected}\nwritten:\n{written}"
 
 
-INLINE = ('schema = 14\n\n[registries]\ndec = { prefix = "DEC", title = "Decisions", counter_start = 1, '
+INLINE = ('schema = 15\n\n[registries]\ndec = { prefix = "DEC", title = "Decisions", counter_start = 1, '
           'storage = { kind = "directory", path = "docs/dec" } }\n\n[allocator]\nremote = ""\n')
 INLINE_EDITS = [
     pytest.param(lambda: set_storage_key(INLINE, "dec", "file_name", "{n}.md"), id="file_name"),
@@ -107,7 +107,7 @@ def test_ac248_a_registry_declared_inline_is_refused_at_its_key_whichever_key_ch
 
 
 def test_a_flag_goes_after_the_last_key_of_its_table_not_inside_a_multi_line_value():
-    text = ('schema = 14\n\n[registries.dec]\nprefix = "DEC"\ntitle = """Decisions\n[registries.other]\n"""\n\n'
+    text = ('schema = 15\n\n[registries.dec]\nprefix = "DEC"\ntitle = """Decisions\n[registries.other]\n"""\n\n'
             '[registries.dec.document]\nkind = "markdown"\n')
     written = set_registry_key(text, "dec", "check_links", False)
     assert written == text.replace('"""\n\n', '"""\ncheck_links = false\n\n'), written
@@ -132,11 +132,11 @@ EXCLUDE_CASES = [
 @pytest.mark.parametrize("name", ["exclude", "history"])
 @pytest.mark.parametrize(("declared", "expected"), EXCLUDE_CASES)
 def test_rewrite_patterns_rewrites_each_changed_pattern_alone(declared, expected, name):
-    text = "schema = 14\n" + declared.replace("exclude", name) + '\n[project]\nname = "x"\n'
+    text = "schema = 15\n" + declared.replace("exclude", name) + '\n[project]\nname = "x"\n'
     written = rewrite_patterns(text, name, "docs/dec", "docs/decisions")
-    assert written == "schema = 14\n" + expected.replace("exclude", name) + '\n[project]\nname = "x"\n', written
+    assert written == "schema = 15\n" + expected.replace("exclude", name) + '\n[project]\nname = "x"\n', written
 
 
 def test_rewrite_patterns_leaves_a_list_with_nothing_under_the_old_path_untouched():
-    text = 'schema = 14\n[citations]\nexclude = [ "elsewhere/**" ]  # untouched\nhistory = ["docs/dec/x.md"]\n'
+    text = 'schema = 15\n[citations]\nexclude = [ "elsewhere/**" ]  # untouched\nhistory = ["docs/dec/x.md"]\n'
     assert rewrite_patterns(text, "exclude", "docs/dec", "docs/decisions") == text

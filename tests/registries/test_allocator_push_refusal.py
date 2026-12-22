@@ -23,7 +23,7 @@ SILENT_HOOK = "#!/bin/sh\nexit 1\n"
 DECLINED = "[remote rejected] (pre-receive hook declined)"
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "refused"

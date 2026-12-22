@@ -1,0 +1,74 @@
+"""AC-593, the bump's clauses: a build reading schema 15 judges the bump of a default branch at schema 14 (AC-119's
+bump, the `schema` line alone changed to 15, staged on a default branch that declares its identity baseline at its tip)
+by its own configuration, under the ratchet of AC-592.
+
+- With no cap under `enforce = "new"`, the bump passes, and `tessr check --tree default --json` lists the same findings,
+  by code and location, before it lands (judged by the build before, the parent of the commit that sets the schema
+  constant to 15, the one build that reads the default branch then) and after it lands (judged by this build).
+- Over AC-592's history P and B, then C growing `NOTE-1` from 600 to 650 bytes, the bump is refused `E-SHAPE-BYTES` at
+  `NOTE-1`, naming 400, 600 and 650, exit 1; once a commit of schema 14 shrinking `NOTE-1` back to 600 bytes lands, the
+  same bump passes.
+
+The numbers are the criterion's, written out. Each commit of the default branch at 14 is made by git alone: this build
+reads 15 only. Every size is `support.capped.count`, the contract's."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from support.before import build_before, package_at
+from support.capped import TITLE_COLUMN, count, lines_of, names
+from support.ratchetbump import (CAPS, NEW, NOTE_1, NOTE_2, NO_CAPS, ONE, TWO, at_identity, commit, errors_of, history,
+                                 located, staged_bump)
+
+AT_TITLE = f"{NOTE_1}:1:{TITLE_COLUMN}"
+GROWN = ONE.replace("p p", "p p" + "g" * 50, 1)
+"""NOTE-1 at C: 50 bytes more in its preamble's one line, no section and no line count changed."""
+
+
+# -- The bump with no cap under "new" ---------------------------------------------------------------------------------
+
+@pytest.mark.reads_repository
+def test_with_no_cap_under_new_the_bump_passes_and_the_default_tree_lists_the_same_findings(world, tmp_path):
+    before = {"PYTHONPATH": str(package_at(build_before(NEW), tmp_path / "before"))}
+    repo = history(world, "uncapped", NO_CAPS, {NOTE_1: "# NOTE-1 — One\n\nOld.\n", NOTE_2: TWO})
+    at_identity(world, repo, NO_CAPS)
+    judged = world.tessr(repo, "check", "--tree", "default", "--json", env=before)
+    world.tessr(repo, "system", "engine", "stop", env=before)
+    assert judged.code in (0, 1) and "errors" in judged.json(), f"the build before judges schema 14: {judged.out}"
+    old = located(judged)
+
+    bumped = staged_bump(world, repo)
+    assert (bumped.code, errors_of(bumped)) == (0, []), f"the bump with no cap under new passes: {bumped.out}"
+    world.git(repo, "commit", "-q", "--no-verify", "-m", "the schema bump")
+    landed = world.tessr(repo, "check", "--tree", "default", "--json")
+    assert located(landed) == old, f"before the bump {old}, after it {landed.out}"
+
+
+# -- The bump over an old Entry that grew -----------------------------------------------------------------------------
+
+def grown_history(world, name: str) -> Path:
+    """AC-592's P and B at schema 14, then C growing NOTE-1 from 600 to 650 bytes, then the identity baseline at C."""
+    assert (count(ONE), len(lines_of(ONE)), count(GROWN), len(lines_of(GROWN))) == (600, 30, 650, 30)
+    repo = history(world, name, CAPS, {NOTE_1: ONE, NOTE_2: TWO})
+    commit(world, repo, {NOTE_1: GROWN}, "C: NOTE-1 grown from 600 to 650 bytes")
+    at_identity(world, repo, CAPS)
+    return repo
+
+
+def test_the_bump_over_an_old_entry_that_grew_is_refused_at_its_title_naming_400_600_and_650(world):
+    repo = grown_history(world, "grown")
+    refused = staged_bump(world, repo)
+    assert (refused.code, located(refused)) == (1, [("E-SHAPE-BYTES", AT_TITLE)]), refused.out
+    error = errors_of(refused)[0]
+    assert names(error, "max_bytes", 400, 600, 650), error
+
+
+def test_once_a_commit_of_schema_14_shrinks_the_entry_back_to_600_bytes_the_same_bump_passes(world):
+    repo = grown_history(world, "shrunk")
+    commit(world, repo, {NOTE_1: ONE}, "NOTE-1 shrunk back to 600 bytes, at schema 14")
+    at_identity(world, repo, CAPS)
+    passed = staged_bump(world, repo)
+    assert (passed.code, errors_of(passed)) == (0, []), passed.out

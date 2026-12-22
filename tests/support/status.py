@@ -13,7 +13,7 @@ from pathlib import Path
 from support.world import TEMPLATE_LEFT_BEHIND, World, configured, remove_tree, write_lf
 
 HEAD = """\
-schema = 14
+schema = 15
 
 [project]
 name = "status"

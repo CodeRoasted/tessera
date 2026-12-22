@@ -17,7 +17,7 @@ from support.check import shim
 from support.world import run_bounded, write_lf
 
 CONFIG = ".tessera/registries.toml"
-REGISTRY = ('schema = 14\n\n[project]\nname = "numbering"\n\n[registries.dec]\nprefix = "DEC"\ntitle = "Decisions"\ncounter_start = 1\n'
+REGISTRY = ('schema = 15\n\n[project]\nname = "numbering"\n\n[registries.dec]\nprefix = "DEC"\ntitle = "Decisions"\ncounter_start = 1\n'
             'cite_policy = "strict"\n\n'
             '[registries.dec.storage]\nkind = "directory"\npath = "docs/dec"\n')
 RECORDS = {"dec-001-use-git.md": "# 1. Use git\n", "dec-002-use-markdown.md": "# 2. Use markdown\n\nAfter DEC-001.\n",

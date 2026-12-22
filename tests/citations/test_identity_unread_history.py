@@ -17,7 +17,7 @@ from pathlib import Path
 from support.world import configured, write_lf as _write_lf
 
 SCHEMA_14 = """\
-schema = 14
+schema = 15
 
 [project]
 name = "unread"
@@ -40,7 +40,7 @@ shape = "number"
 syntax = "{label}. "
 required = true
 """
-SCHEMA_8_REGISTRIES = configured(SCHEMA_14, "").replace("schema = 14\n", "schema = 8\n", 1)
+SCHEMA_8_REGISTRIES = configured(SCHEMA_14, "").replace("schema = 15\n", "schema = 8\n", 1)
 """`SCHEMA_14` at schema 8, a schema this build does not read, in one file as schema 14 holds it in Local mode
 (`configured`): its `[allocator]` and `[project]` tables are the bump's own, which a bump never changes (RUL-208)."""
 SPEC = "docs/specs/SPEC-1.md"

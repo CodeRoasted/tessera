@@ -26,7 +26,7 @@ from support.mcp import Mcp, declare_mcp
 from support.world import run_bounded, write_lf
 
 DECLARED = """\
-schema = 14
+schema = 15
 
 [project]
 name = "heads"

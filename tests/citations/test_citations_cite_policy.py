@@ -19,7 +19,7 @@ from support.mcp import Mcp, declare_mcp
 from support.world import local_repo_with, write_lf
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "policy"
@@ -207,7 +207,7 @@ def test_ac466_a_padded_number_of_the_global_registry_reads_as_its_number(world)
 
 
 MINT = """\
-schema = 14
+schema = 15
 
 [project]
 name = "first"

@@ -14,7 +14,7 @@ import pytest
 from support.world import local_repo_with, remove_tree, write_lf
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "drafted"

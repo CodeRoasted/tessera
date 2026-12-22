@@ -179,7 +179,7 @@ reader's own plain fetch would: deliberately not the fetch tessr runs, whose `ne
 (AC-216)."""
 
 EXAMPLE_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "tessera"
@@ -1317,7 +1317,7 @@ scope = "parent"
 
 
 FORMS_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "forms"

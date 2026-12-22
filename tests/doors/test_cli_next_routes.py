@@ -19,7 +19,7 @@ from support.world import run_bounded, write_lf
 from tessr.foundation.wire import INSTALL_LINE
 
 TWO = """\
-schema = 14
+schema = 15
 
 [project]
 name = "two"

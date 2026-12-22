@@ -10,7 +10,7 @@ from support.world import SPEC_FORM, local_repo_with, write_lf
 
 
 REFUSED_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "refused"

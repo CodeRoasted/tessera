@@ -20,7 +20,7 @@ REMOVED_CODE = "E-CHECK-" + "CONVERT"
 CONFIG = ".tessera/registries.toml"
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "names-only"
@@ -75,13 +75,13 @@ def test_ac292_a_lexicon_key_is_an_unknown_key(world):
 
 def test_ac292_a_schema_9_file_gets_one_error_at_its_schema_key(world):
     repo = names_repo(world)
-    edit_config(repo, "schema = 14\n", "schema = 9\n")
+    edit_config(repo, "schema = 15\n", "schema = 9\n")
     result = world.tessr(repo, "setup", "validate", "--worktree", "--json")
     assert result.code == 1, result.out
     errors = result.error()
     [error] = errors if isinstance(errors, list) else [errors]
     assert (error["code"], error["location"]) == ("E-CONFIG-SCHEMA", f"{CONFIG}#schema"), error
-    assert "schema = 14" in error["next"], error
+    assert "schema = 15" in error["next"], error
 
 
 def test_ac292_brief_resolves_an_address_or_a_name(world):

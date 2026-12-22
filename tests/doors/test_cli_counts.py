@@ -11,7 +11,7 @@ from support.names import NAMES_REGISTRIES, names_configuration, names_fixture
 from support.world import local_repo_with, write_lf
 
 HEAD = """\
-schema = 14
+schema = 15
 
 [project]
 name = "counts"

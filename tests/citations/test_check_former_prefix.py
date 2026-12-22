@@ -17,7 +17,7 @@ from support.check import NEXT_FETCH, located, stamp_block
 from support.world import write_lf
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "prefixes"

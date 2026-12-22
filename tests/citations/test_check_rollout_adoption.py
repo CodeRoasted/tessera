@@ -10,7 +10,7 @@ from pathlib import Path
 from support.world import write_lf
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "adoption"

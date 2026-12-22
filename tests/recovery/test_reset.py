@@ -37,7 +37,7 @@ REF = "refs/tessera/alloc/dec"
 GOLDENS = FIXTURES / "reset"
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "reset"

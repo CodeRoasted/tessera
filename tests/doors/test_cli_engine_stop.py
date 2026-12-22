@@ -35,7 +35,7 @@ from tessr.foundation.lock import held, open_lock, try_lock, unlock
 from tessr.foundation.wire import build_digest
 
 ONE_REGISTRY = """\
-schema = 14
+schema = 15
 
 [project]
 name = "engine-stop"

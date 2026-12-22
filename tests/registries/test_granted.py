@@ -20,7 +20,7 @@ from tessr.engine.service import Service
 from tessr.registries.allocator import Allocator
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "granted"

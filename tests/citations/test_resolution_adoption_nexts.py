@@ -14,7 +14,7 @@ from support.mcp import declare_mcp, engine_post
 from support.world import local_repo_with
 
 ADR_ONLY = """\
-schema = 14
+schema = 15
 
 [project]
 name = "adopter"

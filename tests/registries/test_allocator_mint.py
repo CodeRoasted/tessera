@@ -605,7 +605,7 @@ def test_ac273_local_mode_never_sets_a_ledger_back_over_another_history(world):
 # -- AC-302: a prefix, or a key in another case, given as a registry ----------------------------------------------------
 
 PREFIXED_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "prefixed"

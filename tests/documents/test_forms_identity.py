@@ -16,7 +16,7 @@ from tessr.documents.forms import (DocumentForm, LabelRule, SyntaxField, claimed
 from tessr.foundation.slug import DEFAULT_POLICY
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "labels"

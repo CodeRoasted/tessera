@@ -18,7 +18,7 @@ from support.names import GLOBAL_REGISTRIES, NAMES_HEADER
 from support.world import World, write_lf
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "guard"

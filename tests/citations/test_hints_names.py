@@ -24,7 +24,7 @@ from support.world import World, write_lf
 from tessr.foundation import notes
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "hint-names"

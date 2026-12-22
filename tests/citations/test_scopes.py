@@ -739,7 +739,7 @@ def test_ac428_a_transfer_that_pauses_thirty_seconds_fails_as_a_failed_fetch(wor
     assert stamp_tip(world, scopes.priv) is None, "a failed fetch leaves the store as it was"
 
 
-SCHEMA_LINE = "schema = 14\n"
+SCHEMA_LINE = "schema = 15\n"
 
 
 def unread_tip(world, scopes) -> str:

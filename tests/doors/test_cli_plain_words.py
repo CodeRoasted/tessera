@@ -64,7 +64,7 @@ def project(world: World, tmp_path: Path, remote: bool, extra: str = "", files: 
     seed = world.repo("seed" if remote else "local")
     project_table = '[project]\nname = "plain"\n' + ("" if remote else 'default_branch = "main"\n')
     allocator = '\n[allocator]\nremote = "origin"\n' if remote else '\n[allocator]\nremote = ""\n'
-    for rel, text in {CONFIG: f"schema = 14\n\n{project_table}{allocator}{ADR}{extra}",
+    for rel, text in {CONFIG: f"schema = 15\n\n{project_table}{allocator}{ADR}{extra}",
                       "docs/adr/0001-first.md": "# First\n", **(files or {})}.items():
         (seed / rel).parent.mkdir(parents=True, exist_ok=True)
         write_lf(seed / rel, text)
@@ -173,7 +173,7 @@ def test_ac420_check_names_the_arms_it_skips_by_label_and_word(world: World, tmp
     citations, C5 links, C6 shapes`, then its reason in parentheses."""
     repo = project(world, tmp_path, False, hooked=False)
     world.git(repo, "checkout", "-q", "-b", "broken")
-    write_lf(repo / CONFIG, "schema = 14\n[project\n")
+    write_lf(repo / CONFIG, "schema = 15\n[project\n")
     broken = world.commit_all(repo, "a configuration syntax error")
     checked = world.tessr(repo, "check", "--tree", broken)
     assert checked.out.splitlines()[1] == ("not run: C2 entries, C3 unregistered, C4 citations, C5 links, C6 shapes "

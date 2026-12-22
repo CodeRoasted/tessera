@@ -29,7 +29,7 @@ IDENTITY = {"GIT_AUTHOR_NAME": "Ada", "GIT_AUTHOR_EMAIL": "ada@example.com", "GI
 """Every commit's author, committer and date, so a build's commits, and the digests `tessr` prints of them, are the
 same on every run."""
 
-CONFIGURATION = """schema = 14
+CONFIGURATION = """schema = 15
 
 [project]
 name = "acme"

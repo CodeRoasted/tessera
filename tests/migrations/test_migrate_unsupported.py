@@ -10,7 +10,7 @@ from support.names import NAMES, names_fixture
 from support.world import configured, local_repo_with, write_lf
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "unsupported"

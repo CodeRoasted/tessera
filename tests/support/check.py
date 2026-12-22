@@ -80,7 +80,7 @@ def located(result) -> list[tuple[str, str]]:
 
 
 TOKENS_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "tokens"

@@ -225,7 +225,7 @@ def test_ac265_a_shape_notice_is_two_more_lines_last(world, lacking, finding):
 # -- every kind of notice in one run -----------------------------------------------------------------------------
 
 EVERY_KIND = """\
-schema = 14
+schema = 15
 
 [project]
 name = "viewed"

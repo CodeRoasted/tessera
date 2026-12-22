@@ -13,7 +13,7 @@ import pytest
 from support.world import configured, local_repo_with, write_lf
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 {citations}
 [project]
 name = "patterns"
@@ -115,7 +115,7 @@ def test_a_pattern_not_under_the_old_path_that_stops_matching_is_listed_not_rewr
 
 
 ADR_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [citations]
 history = ["docs/adr/0003-notes.md"]

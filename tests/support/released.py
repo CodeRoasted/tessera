@@ -14,7 +14,7 @@ from support.world import write_lf
 
 REF = "refs/tessera/alloc/adr"
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "released"
@@ -34,7 +34,7 @@ DECISION = "\n## Decision\n\nWe cache.\n"
 
 TASKS_REF = "refs/tessera/alloc/tasks"
 TASKS = """\
-schema = 14
+schema = 15
 
 [project]
 name = "released-rows"

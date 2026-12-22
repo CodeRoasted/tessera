@@ -15,7 +15,7 @@ from pathlib import Path
 from support.world import World, padded_storage, write_lf
 
 NAMES_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "names"
