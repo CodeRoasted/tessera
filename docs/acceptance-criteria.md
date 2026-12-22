@@ -14879,7 +14879,7 @@ With a build reading schema 15:
   default --json` lists the same findings, by code and location, before and after it lands.
 - **The bump over an old Entry that grew.** On a default branch at schema 14 whose history is P and B of the ratchet's
   criterion, then a commit C that grows `NOTE-1` from 600 to 650 bytes, which the build before the bump passes, since a build
-  of schema 14 grandfathers an old Entry whole (ADR-1.2) and the ratchet lands in the bump's own commit, the bump
+  of schema 14 grandfathers an old Entry whole and the ratchet lands in the bump's own commit, the bump
   staged on C is judged by its own configuration and refused `E-SHAPE-BYTES` at `NOTE-1`, naming 400, 600 and 650,
   exit 1. Once a commit of schema 14 shrinking `NOTE-1` to 600 bytes lands, the same bump passes.
 - **No older build reads it.** The build before it, the parent of the commit that sets its schema constant to 15,
