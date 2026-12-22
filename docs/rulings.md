@@ -873,9 +873,15 @@ declared when this repository declares its entry shapes; RUL-47's scope.
    to the `fsync` of every index record, not to the work a watcher would move earlier. Nothing of it is built, and
    its criterion is retired. It comes back only as a new decision, on a row re-measured after the fixes
    that still needs a warm index (the audit's evidence thresholds).
-2. **Python stays the language**: no Rust port and no native extension. The measured gaps are counts (git
-   processes per Entry, history logs per Entry, `fsync`s per record), which no language changes. The
-   question reopens only on the performance audit's evidence thresholds, recorded in ADR-3.
+2. **Python stays the language, with small native programs where speed is required.** Agents wait on `tessr find`,
+   `tessr brief` and the prompt hint all day, so these three use native code wherever a measurement shows that Python
+   cannot meet the time asked of them.
+   - **No rewrite.** The engine, the doors and the rules stay in Python. A native program does one measured routine,
+     and is as small as that routine allows.
+   - **The same answers everywhere.** Where no native build exists, the Python path gives the same answer, slower.
+   - **For every other command**, no native code: most of the measured gaps are counts (git processes per Entry,
+     history logs per Entry, `fsync`s per record), which no language changes. The question reopens on the
+     evidence thresholds recorded in ADR-3.
 3. **The four fixes come next**: index records written without `fsync`, Entry reads in one batch, one history
    pass for every timeline, and a record cache in the engine. They are the next work after the two
    correctness defects the Windows survey found on Linux (the start deadline, AC-183, and the bytes git would
@@ -884,7 +890,7 @@ declared when this repository declares its entry shapes; RUL-47's scope.
 4. **Fewer, bigger pushes.** A contributor commits locally as often as needed and pushes once, at the end of the
    work, because every push to the remote runs this repository's workflows and bills their minutes.
 
-**Informs:** ADR-15 (withdrawn); ADR-3 (the language).
+**Informs:** ADR-15 (withdrawn); ADR-3 (the language); ADR-22 (the prompt hint).
 
 ## RUL-125 — tessr move rewrites exact markdown links to the files it moves; prose mentions stay listed
 
