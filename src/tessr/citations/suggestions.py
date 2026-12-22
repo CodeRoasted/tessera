@@ -60,7 +60,7 @@ TITLE = (1, 0)
 DISTANCE = 2
 DIGITS = "0123456789"
 LONG_NUMBER = 20
-"""The digits from which a number is first held against the longest one a Registry holds (`one_edit`)."""
+"""The digits from which a number is first held against the longest one a Registry holds (`held_near`)."""
 TOKENS = (3, 0)
 REFUSALS = frozenset({"E-RESOLVE-UNKNOWN", "E-RESOLVE-SECTION", "E-RESOLVE-ADDRESS", "E-BRIEF-TERM"})
 CONDITIONED = frozenset({"E-BRIEF-TERM"})
@@ -159,28 +159,33 @@ def _title(graph: Graph, registry: Registry, entry: EntryState) -> str | None:
     return spans[0].title if spans else None
 
 
-def one_edit(number: int, held: Collection[int]) -> set[int]:
-    """The numbers of `held` whose digit string is at Damerau–Levenshtein distance 1 from `number`'s (`distance`): one
-    digit inserted, deleted or replaced, or two adjacent digits swapped. A string that opens on a zero, or is empty,
-    writes no number, since `str` never writes one so. Spelled out rather than measured against every number held, so a
-    lookup of each costs the same whatever the Registry's size; none is spelled for a number of `LONG_NUMBER` digits or
-    more that no number held is long enough to be near."""
+def one_edit(number: int) -> set[int]:
+    """The numbers whose digit string is at Damerau–Levenshtein distance 1 from `number`'s (`distance`): one digit
+    inserted, deleted or replaced, or two adjacent digits swapped. A string that opens on a zero, or is empty, writes no
+    number, since `str` never writes one so; nor does one of more than `grammar.MAX_DIGITS` digits. Spelled out rather
+    than measured against every number held, so a lookup of each costs the same whatever the Registry's size."""
     digits = str(number)
-    if len(digits) >= LONG_NUMBER and len(digits) > len(str(max(held, default=0))) + 1:
-        return set()
     spelled = {digits[:at] + digits[at + 1:] for at in range(len(digits))}
     spelled |= {digits[:at] + digit + digits[at:] for at in range(len(digits) + 1) for digit in DIGITS}
     spelled |= {digits[:at] + digit + digits[at + 1:] for at in range(len(digits)) for digit in DIGITS}
     spelled |= {digits[:at] + digits[at + 1] + digits[at] + digits[at + 2:] for at in range(len(digits) - 1)}
-    return {found for text in spelled if text != digits and 0 < len(text) <= grammar.MAX_DIGITS and text[0] != "0"
-            and (found := int(text)) in held}
+    return {int(text) for text in spelled if text != digits and 0 < len(text) <= grammar.MAX_DIGITS and text[0] != "0"}
+
+
+def held_near(held: Collection[int], number: int) -> list[int]:
+    """The numbers of `held` one edit from `number` (`one_edit`), none spelled for a number of `LONG_NUMBER` digits or
+    more that no number of `held` is long enough to be near."""
+    digits = len(str(number))
+    if digits >= LONG_NUMBER and digits > len(str(max(held, default=0))) + 1:
+        return []
+    return [near for near in one_edit(number) if near in held]
 
 
 def near_entries(entries: Mapping[int, EntryState], number: int) -> list[tuple[int, EntryState]]:
     """The entries of one Registry, by number, that resolve or are retired, at Damerau–Levenshtein distance 1 from
-    `number` as a digit string (`one_edit`), nearest number first, then the smaller, at most `LIMIT`: the candidates
+    `number` as a digit string (`held_near`), nearest number first, then the smaller, at most `LIMIT`: the candidates
     of `E-RESOLVE-UNKNOWN` and of `E-CITE-UNKNOWN`, whose `did you mean:` names the id a typo most likely meant."""
-    found = sorted((abs(held - number), held) for held in one_edit(number, entries)
+    found = sorted((abs(held - number), held) for held in held_near(entries, number)
                    if entries[held].resolves or entries[held].state == RETIRED)
     return [(held, entries[held]) for _, held in found[:LIMIT]]
 
@@ -204,7 +209,7 @@ def _unknown_global(graph: Graph, parsed: grammar.Address) -> list[tuple[Any, st
     """The global registry's numbers at distance 1 from an unknown one, bound or retired, each titled by its row's
     primary name."""
     found = []
-    for number in one_edit(parsed.number, graph.names.entries):
+    for number in held_near(graph.names.entries, parsed.number):
         state = graph.names.entries[number]
         if state not in (BOUND, RETIRED):
             continue
