@@ -227,7 +227,7 @@ def test_ac368_fix_defers_to_check_for_why_an_arm_did_not_run(world):
     `check` names the reason from its findings; here a configuration syntax error in the working tree stops both after
     C1."""
     repo = fixture(world, "broken")
-    write_lf(repo / ".tessera/registries.toml", "schema = 14\n[project\n")
+    write_lf(repo / ".tessera/registries.toml", "schema = 15\n[project\n")
     checked = world.tessr(repo, "check")
     planned = world.tessr(repo, "fix", "--plan")
     assert "not run: C2 entries, C3 unregistered, C4 citations, C5 links, C6 shapes (the configuration cannot be read, or a ledger is absent)" in \

@@ -197,7 +197,7 @@ def test_ac514_s3_keeps_its_line_where_named_candidates_would_not_validate(world
     """Two storages at one path, and a folder inside a `"named"` storage whose template names it, are refused S3 with
     the line that names no `candidates`: neither configuration validates with it."""
     repo = world.clone(remote_with(world, PROPOSALS, "s3"), "s3")
-    table = ('schema = 14\n\n[project]\nname = "s3"\n\n[allocator]\nremote = "origin"\n\n'
+    table = ('schema = 15\n\n[project]\nname = "s3"\n\n[allocator]\nremote = "origin"\n\n'
              '[registries.proposals]\nprefix = "SE"\ntitle = "Proposals"\ncounter_start = 1\n\n'
              '[registries.proposals.storage]\nkind = "directory"\npath = "proposals"\n{extra}\n'
              '[registries.testing]\nprefix = "ST"\ntitle = "Testing"\ncounter_start = 1\n\n'

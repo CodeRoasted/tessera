@@ -46,7 +46,7 @@ required = false
 """
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "shapes"
@@ -253,7 +253,7 @@ def test_ac164_a_draft_in_the_tree_standing_for_the_adoption_commit_is_grandfath
     repo = world.repo("first")
     found = {}
     for enforce in ("new", "all"):
-        write(repo, ".tessera/registries.toml", "schema = 14\n\n[allocator]\nremote = \"\"\n\n[project]\nname = \"first\"\n"
+        write(repo, ".tessera/registries.toml", "schema = 15\n\n[allocator]\nremote = \"\"\n\n[project]\nname = \"first\"\n"
               "default_branch = \"main\"\n\n[registries.adr]\nprefix = \"DEC\"\ntitle = \"Decisions\"\n"
               "counter_start = 1\n\n[registries.adr.storage]\nkind = \"directory\"\npath = \"docs/adr\"\n\n"
               f"[registries.adr.shape]\nmax_lines = 2\nenforce = \"{enforce}\"\n")
@@ -432,7 +432,7 @@ def test_ac162_a_field_line_outside_the_lead_paragraphs_does_not_count(world, pl
 # -- AC-163: the entry cap --------------------------------------------------------------------------------------
 
 CAPPED_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "capped"
@@ -570,7 +570,7 @@ def test_ac164_a_row_longer_than_max_lines_is_refused_at_its_heading(world):
 # -- AC-179: required sections, their order and closed headings ---------------------------------------------------
 
 SECTIONS_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "sections"

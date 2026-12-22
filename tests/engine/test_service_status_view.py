@@ -30,7 +30,7 @@ TOLD = [pytest.param("chores", "docs/chores.md", ["Second", "Third"], "CHORE-3",
         pytest.param("notes", "docs/notes", ["Second"], "NOTE-2", id="directory-registry")]
 
 NOT_IN_KEY_ORDER = """\
-schema = 14
+schema = 15
 
 [project]
 name = "viewed"

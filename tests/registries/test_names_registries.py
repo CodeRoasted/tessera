@@ -568,7 +568,7 @@ def test_two_clones_declaring_one_name_the_second_is_refused_and_the_merge_is_a_
 # -- the global registry declared in a project that has registries -------------------------------------------------
 
 TWO = """\
-schema = 14
+schema = 15
 
 [project]
 name = "two"

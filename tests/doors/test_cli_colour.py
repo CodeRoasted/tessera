@@ -47,7 +47,7 @@ FILES = itertools.count()
 POSIX_ONLY = pytest.mark.skipif(os.name == "nt", reason="Windows has no pseudo-terminal")
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "colour"

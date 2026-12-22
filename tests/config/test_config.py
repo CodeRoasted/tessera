@@ -28,7 +28,7 @@ SINGLE_DEFECTS = [
                  ("E-CONFIG-SYNTAX", ".tessera/registries.toml:17:"), id="syntax"),
     pytest.param(EXAMPLE_REGISTRIES.replace('prefix = "DEC"', 'prefix = "dec"'),
                  ("E-CONFIG-SCHEMA", ".tessera/registries.toml#registries.dec.prefix"), id="schema-pattern"),
-    pytest.param(EXAMPLE_REGISTRIES.replace("schema = 14", "schema = 9"),
+    pytest.param(EXAMPLE_REGISTRIES.replace("schema = 15", "schema = 9"),
                  ("E-CONFIG-SCHEMA", ".tessera/registries.toml#schema"), id="schema-version"),
     pytest.param(EXAMPLE_REGISTRIES.replace('title = "Rulings"\n', ""),
                  ("E-CONFIG-SCHEMA", ".tessera/registries.toml#registries.rulings.title"), id="schema-missing"),
@@ -118,7 +118,7 @@ def test_ac3_storage_key_in_declaration_refused(world, key, value):
 
 
 AC3_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "one-file"
@@ -186,9 +186,9 @@ def test_ac3_a_top_level_storage_table_is_an_unknown_key(world):
 
 
 def test_ac3_schema_8_is_refused_at_its_schema_key_as_any_other_schema(world):
-    error = ac3_refusal(world, AC3_REGISTRIES.replace("schema = 14\n", "schema = 8\n", 1))
+    error = ac3_refusal(world, AC3_REGISTRIES.replace("schema = 15\n", "schema = 8\n", 1))
     assert (error["code"], error["location"], error["expected"], error["found"], error["next"]) == (
-        "E-CONFIG-SCHEMA", ".tessera/registries.toml#schema", "14", "8", "set schema = 14"), error
+        "E-CONFIG-SCHEMA", ".tessera/registries.toml#schema", "15", "8", "set schema = 15"), error
 
 
 def test_adr26_2_24_11_an_unknown_key_is_written_bare_in_its_message_expected_and_found(world):
@@ -206,7 +206,7 @@ def test_adr26_2_24_11_an_unknown_key_is_written_bare_in_its_message_expected_an
     pytest.param(lambda text: text.replace('default_branch = "main"\n', ""), id="local-mode-default-branch"),
     pytest.param(lambda text: text.replace('path = "docs/wip"', 'path = "docs/../wip"'), id="dot-dot-component"),
     pytest.param(lambda text: text.replace('prefix = "RUL"', "prefix = 1"), id="wrong-type"),
-    pytest.param(lambda text: text.replace("schema = 14", "schema = 9"), id="const"),
+    pytest.param(lambda text: text.replace("schema = 15", "schema = 9"), id="const"),
     pytest.param(lambda text: text.replace('title = "Rulings"\n', ""), id="missing-key"),
 ])
 def test_adr26_2_24_11_no_schema_refusal_holds_a_backtick(world, edit):
@@ -241,7 +241,7 @@ AC42_BROKEN = {
 
 
 def seven_registries(templates: dict[str, str]) -> str:
-    registries = 'schema = 14\n\n[project]\nname = "grammar"\n'
+    registries = 'schema = 15\n\n[project]\nname = "grammar"\n'
     for key, template in templates.items():
         registries += (f'\n[registries.{key}]\nprefix = "{key.upper()}"\ntitle = "{key}"\ncounter_start = 1\n'
                        f'\n[registries.{key}.storage]\nkind = "directory"\npath = "docs/{key}"\nfile_name = \'{template}\'\n')

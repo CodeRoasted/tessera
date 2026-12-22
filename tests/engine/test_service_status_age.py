@@ -12,7 +12,7 @@ from support.world import TESSR_SHIM, command_shim, path_first, run_bounded, wri
 from tessr.engine.service import Service
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "aged"

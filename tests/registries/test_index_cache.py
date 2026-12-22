@@ -74,7 +74,7 @@ service.Service.begin_operation = _begin_logged
 
 
 CORPUS_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "corpus"
@@ -250,7 +250,7 @@ def test_ac197_answers_identical_without_and_with_the_cache(world, tmp_path):
 
 
 NOTES_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "notes"

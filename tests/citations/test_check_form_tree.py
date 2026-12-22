@@ -15,7 +15,7 @@ from support.tense import assert_plan_then_write
 from support.world import local_repo_with, write_lf
 
 LEGACY = """\
-schema = 14
+schema = 15
 
 [project]
 name = "legacy"
@@ -94,7 +94,7 @@ def test_ac280_a_form_step_that_cannot_be_proved_breaks_there_unless_a_confirmat
 # -- AC-160: a tightening read from the staged tree ------------------------------------------------------------------
 
 TIGHT = """\
-schema = 14
+schema = 15
 
 [project]
 name = "tight"
@@ -227,7 +227,7 @@ def test_ac280_migrate_plans_and_appends_each_section_line_and_the_staged_tree_p
 
 
 KEPT = """\
-schema = 14
+schema = 15
 
 [project]
 name = "kept"
@@ -434,7 +434,7 @@ def test_ac280_a_label_written_by_hand_is_proven(world, frames):
 # -- AC-280: a heading row whose Row form changes --------------------------------------------------------------------
 
 GLOSSARY = """\
-schema = 14
+schema = 15
 
 [project]
 name = "hrows"

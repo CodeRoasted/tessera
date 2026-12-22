@@ -24,7 +24,7 @@ from tessr.registries.index import RECENT_DIGESTS, DerivedIndex
 ROWS = 40
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "jobs"

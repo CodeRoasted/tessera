@@ -38,7 +38,7 @@ from pathlib import Path
 WORDS = ("cache", "queue", "retry", "schema", "auth", "ledger", "index", "shard", "replay", "window", "budget",
          "tenant", "export", "ingest", "rollout", "flag", "quota", "mirror", "cursor", "lease", "epoch", "digest",
          "witness", "floor", "projection", "rooting", "seal", "frame", "channel", "packet")
-REGISTRIES = """schema = 14
+REGISTRIES = """schema = 15
 
 [project]
 name = "perf-corpus"

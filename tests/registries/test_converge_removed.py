@@ -14,7 +14,7 @@ from support.world import run_bounded, write_lf
 from tessr.foundation.gitio import Git
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "removed"

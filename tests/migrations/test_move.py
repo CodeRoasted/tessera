@@ -222,7 +222,7 @@ def test_gate_a_relocation_keeps_every_identity_verdict(world):
 
 
 AC_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "criteria"
@@ -911,7 +911,7 @@ def test_ac178_a_tracked_draft_and_an_unbound_entry_still_refuse(world):
 # -- AC-214: the name title, and a move with no title refused --------------------------------------------------
 
 TITLE_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "titles"

@@ -12,7 +12,7 @@ from pathlib import Path
 from support.world import local_repo_with
 
 ROWS_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "detected"

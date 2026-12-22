@@ -11,7 +11,7 @@ from support.mcp import declare_mcp
 from support.world import COMMAND_SECONDS, World, local_repo_with, write_lf
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "{name}"

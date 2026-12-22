@@ -22,7 +22,7 @@ from tessr.foundation.wire import DOOR_HEADER, ENDPOINTS, HINT_DOOR
 from tessr.registries.agents import HINT_TIMEOUT_SECONDS, PLUGIN_HOOKS_PATH
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "hint-door"

@@ -51,7 +51,7 @@ def test_converge_plan_matches_applied_and_changes_nothing(world):
 
 
 PLANNED_HEAD = """\
-schema = 14
+schema = 15
 
 [project]
 name = "planned"
@@ -279,7 +279,7 @@ def test_default_template_numbers_by_prefix_only(world):
 # -- AC-140: the first ledger is read from the default branch ---------------------------------------
 
 NOTES_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "first"

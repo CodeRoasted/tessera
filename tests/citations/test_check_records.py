@@ -11,7 +11,7 @@ from support.fixing import offered
 from support.world import local_repo_with, write_lf
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "records"

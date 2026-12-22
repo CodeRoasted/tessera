@@ -17,7 +17,7 @@ from support.world import run_bounded, write_lf
 CONFIG = ".tessera/registries.toml"
 IGNORE = ".tessera/ignore.toml"
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "repaired"

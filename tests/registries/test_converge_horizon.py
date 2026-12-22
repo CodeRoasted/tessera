@@ -12,7 +12,7 @@ from support.world import utc_day
 from tessr.foundation.gitio import Git
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "numbers"

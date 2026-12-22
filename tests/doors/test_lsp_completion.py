@@ -90,7 +90,7 @@ def names_repo(world, name: str, rows: list[list[str]], registries: list[tuple[s
     aliases, meaning `A <primary>.`, beside the directory registries `registries`, each `(key, prefix, title)`;
     `docs/notes.md` holds `BODY`. Its adoption writes one Ledger commit per row (ADR-23.2.2), each of several git
     processes, so a fixture that needs many names binds them in few rows."""
-    config = (f"schema = 14\n\n[project]\nname = \"{name}\"\n\n"
+    config = (f"schema = 15\n\n[project]\nname = \"{name}\"\n\n"
               + "".join(DIRECTORY_REGISTRY.format(key=key, prefix=prefix, title=title)
                         for key, prefix, title in registries)
               + "[global]\nkey = \"names\"\nfiles = [\"docs/names.md\"]\nprefix = \"NAME\"\ntitle = \"Names\"\n\n"

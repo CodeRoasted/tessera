@@ -220,7 +220,7 @@ def test_ac82_brief_of_a_commit(world):
 # -- AC-78.a (ruled after item 3: a declaration is not a citation, UGD-8.2) ------------------------------
 
 DECLARING_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "declarations"
@@ -308,7 +308,7 @@ def test_ac78a_a_declaration_is_not_a_citation(world):
 
 
 PADDED_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "padded"
@@ -834,7 +834,7 @@ def test_ac199_no_location_no_list_line(world):
 # -- AC-199: the short brief counts its neighbours per Registry, and its list: lines page them (ADR-10.2) ----------
 
 NEIGHBOURS_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "neighbours"
@@ -1103,7 +1103,7 @@ def test_ac199_the_mcp_brief_tool_pages_the_same_citers(world):
 # -- AC-547: the short brief of a row lists what the row cites (ADR-10.2) -----------------------------
 
 ROW_CITES_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "rowcites"

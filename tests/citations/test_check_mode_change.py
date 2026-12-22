@@ -13,7 +13,7 @@ from support.world import run_bounded, write_lf
 
 CONFIG = ".tessera/registries.toml"
 LOCAL = """\
-schema = 14
+schema = 15
 
 [project]
 name = "moving"

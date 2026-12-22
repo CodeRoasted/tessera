@@ -12,7 +12,7 @@ from support.check import shim
 from support.world import World, run_bounded, write_lf
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "union"

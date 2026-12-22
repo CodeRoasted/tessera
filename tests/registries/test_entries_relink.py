@@ -20,7 +20,7 @@ from support.scratch import VIEW
 from support.world import TEMPLATE_LEFT_BEHIND, local_repo_with, run_bounded, write_lf
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "relink"
@@ -502,7 +502,7 @@ def test_ac28_the_hook_withholds_a_pending_entrys_earlier_file_and_names_relink_
 
 
 TASKS_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "tasks"

@@ -1768,7 +1768,7 @@ def test_ac548_the_door_says_a_brief_is_where_to_read(world):
 # -- AC-321: the hint tool answers the Prompt hint's JSON (ADR-12.2, ADR-22.2) -----------------------------------------
 
 HINT_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "hint-tool"

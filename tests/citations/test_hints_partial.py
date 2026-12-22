@@ -13,7 +13,7 @@ from support.world import index_root, local_repo_with
 from tessr.citations import hints
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "partial"

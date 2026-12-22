@@ -16,7 +16,7 @@ from support.appending import APPEND
 from support.world import command_shim, path_first
 
 ONE_REGISTRY = """\
-schema = 14
+schema = 15
 
 [project]
 name = "version"

@@ -24,7 +24,7 @@ ref, without `--force`."""
 AFAR = "while converging registry tasks (not among your arguments): "
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "regression"

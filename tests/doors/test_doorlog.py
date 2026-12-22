@@ -52,7 +52,7 @@ LINE = re.compile(rf"(?P<stamp>{STAMP}) tessr (?P<door>lsp|mcp) (?P<pid>[0-9]+):
 """One log line: the UTC time to the millisecond, a space, `tessr <door> `, the pid, `: `, the event, LF."""
 DURATION = re.compile(r", (?P<ms>[0-9]+) ms$")
 ONE_REGISTRY = """\
-schema = 14
+schema = 15
 
 [project]
 name = "doors"
