@@ -30,8 +30,15 @@ RULES = {
 }
 """Shapes of one rule each, all broken by NOTE-1 at P: 600 bytes, 30 lines, two direct child sections of 300 and 250
 bytes, no `Owner` and no `Decision`."""
+ROWS = "docs/notes.md"
+KEYED_BY_TEXT = f'kind = "file"\npath = "{ROWS}"\n\n[registries.notes.rows]\non = "table"\ncolumn = "Name"\nkey = "text"\n'
 RENAMED = "docs/notes/NOTE-1-renamed.md"
 TEMPLATED = "docs/notes/NOTE-001-one.md"
+
+
+def rows_file(key: str) -> str:
+    """A table whose first row, over the cap, is keyed `key`."""
+    return f"# Notes\n\n| Name | Body |\n|---|---|\n| {key} | {'o' * 600} |\n| Beta | short |\n"
 
 
 def landed(world, shape: str = MAX_BYTES, registries: str = REGISTRIES, files: dict[str, str] | None = None,
@@ -148,6 +155,7 @@ def test_ac592_an_old_entry_renamed_twice_each_rename_recorded_stays_old(world):
     """The place NOTE-1 had in the baseline's tree is then two records back in the Ledger."""
     repo = landed(world)
     moved_and_recorded(world, repo)
+    clean(world, repo, "the first move recorded")
     last = "docs/notes/NOTE-1-again.md"
     world.git(repo, "mv", RENAMED, last)
     world.commit_all(repo, "NOTE-1 renamed again")
@@ -183,13 +191,9 @@ def test_an_old_entry_moved_and_edited_in_one_commit_then_relinked_and_recorded_
 
 def test_an_old_row_given_another_key_then_relinked_and_recorded_stays_old(world):
     """A Registry kept in one file, its rows keyed by their text: the Ledger records a row's key as it does a path."""
-    file = "docs/notes.md"
-    storage = 'kind = "file"\npath = "docs/notes.md"\n\n[registries.notes.rows]\non = "table"\ncolumn = "Name"\n' \
-              'key = "text"\n'
-    table = f"# Notes\n\n| Name | Body |\n|---|---|\n| Alpha | {'o' * 600} |\n| Beta | short |\n"
-    repo = landed(world, registries=HEADER + storage, files={file: table}, adopt=(file,))
-    write_lf(repo / file, table.replace("Alpha", "Omega"))
-    ok(world.tessr(repo, "relink", "NOTE-1", f"{file}#omega"), "relink")
+    repo = landed(world, registries=HEADER + KEYED_BY_TEXT, files={ROWS: rows_file("Alpha")}, adopt=(ROWS,))
+    write_lf(repo / ROWS, rows_file("Omega"))
+    ok(world.tessr(repo, "relink", "NOTE-1", f"{ROWS}#omega"), "relink")
     world.commit_all(repo, "Alpha renamed Omega")
     clean(world, repo, "the relink line landed, not yet recorded")
     record(world, repo)
@@ -208,6 +212,204 @@ def test_an_old_entry_moved_from_one_file_to_a_directory_and_recorded_stays_old(
     clean(world, repo, "the new storage landed, not yet recorded")
     record(world, repo)
     clean(world, repo, "the new storage recorded")
+
+
+# -- Places that several entries held ----------------------------------------------------------------------------------
+
+UNNUMBERED = HEADER + 'kind = "directory"\npath = "docs/notes"\n'
+"""A Registry whose files are adopted under names that state no number, so another Entry can take a name one leaves."""
+BIG = entry("# Big", 600)
+SMALL = entry("# Small", 500)
+
+
+def at_place(name: str) -> str:
+    return f"docs/notes/{name}.md"
+
+
+def unnumbered(world, **files: str) -> Path:
+    """P, before its shape: `files` by name, adopted in the order of their names."""
+    return local_repo_with(world, {at_place(name): text for name, text in files.items()}, registries=UNNUMBERED,
+                           name="places", adopt=("docs/notes",))
+
+
+def shape_lands(world, repo: Path) -> None:
+    world.write_config(repo, UNNUMBERED + MAX_BYTES, remote="")
+    world.commit_all(repo, "B: the notes shape, on new entries")
+    clean(world, repo, "every Entry is old at B")
+
+
+def renamed(world, repo: Path, *moves: tuple[str, str]) -> None:
+    """Each move landed and recorded before the next."""
+    for source, target in moves:
+        world.git(repo, "mv", at_place(source), at_place(target))
+        world.commit_all(repo, f"{source} renamed {target}")
+        assert f"-> {at_place(target)}" in ok(world.tessr(repo, "sync"), "sync").out
+
+
+def adopted(world, repo: Path, name: str, text: str) -> None:
+    write_lf(repo / at_place(name), text)
+    world.commit_all(repo, f"a new file at {name}")
+    ok(world.tessr(repo, "adopt", at_place(name)), "adopt")
+    if world.git(repo, "status", "--porcelain"):
+        world.commit_all(repo, "what adopt wrote")
+        ok(world.tessr(repo, "sync"), "sync")
+
+
+def refused_as_new(world, repo: Path, name: str, size: int) -> None:
+    """The default branch refuses the Entry at `name` alone, by the plain cap."""
+    refused = world.tessr(repo, "check", "--tree", "default", "--json")
+    assert (refused.code, located(refused)) == (1, [("E-SHAPE-BYTES", f"{at_place(name)}:1:{TITLE_COLUMN}")]), \
+        told(refused)
+    assert names(errors_of(refused)[0], 400, size) and names_no_baseline(errors_of(refused)[0]), refused.out
+
+
+def swapped(world, repo: Path) -> None:
+    """`big` and `small`, both over the cap, swap their names through `spare`; each then grows by one byte."""
+    renamed(world, repo, ("big", "spare"), ("small", "big"), ("spare", "small"))
+    clean(world, repo, "two old entries swapped their names")
+    write_lf(repo / at_place("big"), entry("# Small", 501))
+    refused = staged(world, repo, at_place("small"), entry("# Big", 601))
+    assert {error["location"]: (names(error, 400, 500, 501), names(error, 400, 600, 601))
+            for error in errors_of(refused)} == {f"{at_place('big')}:1:{TITLE_COLUMN}": (True, False),
+                                                 f"{at_place('small')}:1:{TITLE_COLUMN}": (False, True)}, told(refused)
+
+
+def test_two_old_entries_that_swap_their_names_each_keep_their_own_size_at_the_baseline(world):
+    repo = unnumbered(world, big=BIG, small=SMALL)
+    shape_lands(world, repo)
+    swapped(world, repo)
+
+
+def test_two_old_entries_that_swap_names_through_one_used_before_the_baseline_keep_their_sizes(world):
+    repo = unnumbered(world, big=BIG, small=SMALL)
+    renamed(world, repo, ("big", "spare"), ("spare", "big"))
+    shape_lands(world, repo)
+    swapped(world, repo)
+
+
+def test_a_new_entry_at_the_place_an_old_one_left_is_new_and_the_old_one_stays_old(world):
+    repo = unnumbered(world, first=BIG)
+    shape_lands(world, repo)
+    renamed(world, repo, ("first", "second"))
+    adopted(world, repo, "first", entry("# Another", 700))
+    refused_as_new(world, repo, "first", 700)
+
+
+def test_a_new_entry_at_the_place_an_old_one_left_for_its_former_name_is_new_and_the_old_one_stays_old(world):
+    """The old Entry was renamed before the baseline and takes its former name back after it."""
+    repo = unnumbered(world, first=BIG)
+    renamed(world, repo, ("first", "second"))
+    shape_lands(world, repo)
+    renamed(world, repo, ("second", "first"))
+    clean(world, repo, "the old Entry back at its former name")
+    adopted(world, repo, "second", entry("# Another", 700))
+    refused_as_new(world, repo, "second", 700)
+
+
+def test_an_old_entry_renamed_before_and_after_the_baseline_keeps_its_size_there(world):
+    repo = unnumbered(world, first=BIG)
+    renamed(world, repo, ("first", "second"), ("second", "third"))
+    shape_lands(world, repo)
+    renamed(world, repo, ("third", "second"), ("second", "fourth"))
+    clean(world, repo, "every rename recorded")
+    refused = staged(world, repo, at_place("fourth"), entry("# Big", 601))
+    assert [names(error, 400, 600, 601) for error in errors_of(refused)] == [True], refused.out
+
+
+def test_two_entries_that_held_one_place_before_the_baseline_are_both_old(world):
+    repo = unnumbered(world, first=BIG)
+    renamed(world, repo, ("first", "second"))
+    adopted(world, repo, "first", entry("# Another", 700))
+    renamed(world, repo, ("second", "third"))
+    shape_lands(world, repo)
+
+
+def test_an_old_entry_renamed_and_edited_twice_before_the_baseline_is_old(world):
+    """Each commit renames and edits, so git proves no move and only the Ledger ties the file to its number."""
+    repo = unnumbered(world, first=BIG)
+    for source, target, fill in (("first", "second", "q"), ("second", "third", "r")):
+        world.git(repo, "mv", at_place(source), at_place(target))
+        write_lf(repo / at_place(target), BIG.replace("p", fill))
+        ok(world.tessr(repo, "relink", "NOTE-1", at_place(target)), "relink")
+        world.commit_all(repo, f"{source} renamed {target} and edited")
+        record(world, repo)
+    shape_lands(world, repo)
+
+
+def test_an_old_row_given_two_other_keys_before_the_baseline_is_old(world):
+    repo = local_repo_with(world, {ROWS: rows_file("Alpha")}, registries=HEADER + KEYED_BY_TEXT, name="rows",
+                           adopt=(ROWS,))
+    for key in ("Omega", "Gamma"):
+        write_lf(repo / ROWS, rows_file(key))
+        ok(world.tessr(repo, "relink", "NOTE-1", f"{ROWS}#{key.lower()}"), "relink")
+        world.commit_all(repo, f"the row renamed {key}")
+        record(world, repo)
+    world.write_config(repo, HEADER + KEYED_BY_TEXT + MAX_BYTES, remote="")
+    world.commit_all(repo, "B: the notes shape, on new entries")
+    clean(world, repo, "NOTE-1 is old at B")
+
+
+# -- One verdict in every clone ---------------------------------------------------------------------------------------
+
+def remote_history(world, horizon: bool = False) -> tuple[Path, Path, str]:
+    """A remote and its clone `a`: a file of 600 bytes renamed twice, each rename recorded, then B. With `horizon`, the
+    configuration sets it at the commit after the second rename. Returns the commit that horizon names too."""
+    registries = UNNUMBERED
+    remote = world.seeded_remote(registries, {at_place("first"): BIG})
+    a = world.clone(remote, "a")
+    ok(world.tessr(a, "setup", "converge"), "converge")
+    ok(world.tessr(a, "adopt", "docs/notes"), "adopt")
+
+    def push(message: str) -> None:
+        if world.git(a, "status", "--porcelain"):
+            world.commit_all(a, message)
+        world.git(a, "push", "-q", "origin", "main")
+
+    push("what adopt wrote")
+    ok(world.tessr(a, "sync"), "sync")
+    push("what sync wrote")
+    for source, target in (("first", "second"), ("second", "third")):
+        world.git(a, "mv", at_place(source), at_place(target))
+        push(f"{source} renamed {target}")
+        assert "recorded move NOTE-1 " in ok(world.tessr(a, "sync"), "sync").out
+    start = world.git(a, "rev-parse", "HEAD")
+    if horizon:
+        registries = registries.replace("[registries.notes]\n", f'[horizon]\nstart = "{start}"\n\n[registries.notes]\n', 1)
+        world.write_config(a, registries)
+        push("the horizon")
+        ok(world.tessr(a, "sync"), "sync")
+    world.write_config(a, registries + MAX_BYTES)
+    push("B: the notes shape, on new entries")
+    return remote, a, start
+
+
+def test_a_clone_fetched_down_to_the_horizon_keeps_old_an_entry_renamed_twice_behind_it(world):
+    """UG-18.5: no read looks behind the horizon, so a shallow clone that holds it judges as a full one."""
+    remote, a, start = remote_history(world, horizon=True)
+    clean(world, a, "the full clone")
+    depth = int(world.git(a, "rev-list", "--count", f"{start}..origin/main")) + 1
+    shallow = world.root / "shallow"
+    world.git(world.root, "clone", "-q", "--depth", str(depth), remote.as_uri(), str(shallow))
+    world.clones.append(shallow)
+    assert world.git(shallow, "rev-parse", "--is-shallow-repository") == "true"
+    ok(world.tessr(shallow, "setup", "converge"), "converge")
+    clean(world, shallow, "the clone fetched down to the horizon")
+
+
+def test_ac592_a_clone_that_has_not_synced_and_one_that_has_give_one_verdict_of_a_moved_old_entry(world):
+    remote, a, _ = remote_history(world)
+    b = world.clone(remote, "b")
+    ok(world.tessr(b, "setup", "converge"), "converge")
+    world.git(a, "mv", at_place("third"), at_place("fourth"))
+    world.commit_all(a, "third renamed fourth")
+    world.git(a, "push", "-q", "origin", "main")
+    world.git(b, "pull", "-q", "origin", "main")
+    assert "recorded move NOTE-1 " in ok(world.tessr(a, "sync"), "sync").out
+    for clone in (a, b):
+        clean(world, clone, f"clone {clone.name}, the move landed")
+        refused = staged(world, clone, at_place("fourth"), entry("# Big", 601))
+        assert [(error["location"], names(error, 400, 600, 601)) for error in errors_of(refused)] == [
+            (f"{at_place('fourth')}:1:{TITLE_COLUMN}", True)], f"clone {clone.name}: {refused.out}"
 
 
 # -- The control ------------------------------------------------------------------------------------------------------
