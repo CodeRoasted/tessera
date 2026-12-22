@@ -132,11 +132,18 @@ def unresolved_line(unresolved: list[dict[str, Any]], not_shown: int = 0, clone:
     ` (+<k> more)`; None with none. A partial answer has none (ADR-22.2.4), so no partial line stands beside it."""
     if not unresolved:
         return None
-    parts = [f"{item['span']} ({item['why']})" for item in unresolved]
     beside = [header(clone), *([_not_shown(not_shown)] if not_shown else [])]
     room = MAX_BYTES - sum(len(line.encode("utf-8")) + 1 for line in beside)
+    parts: list[str] = []
+    size = len(UNRESOLVED_LEAD.encode("utf-8"))
+    for item in unresolved:
+        part = f"{item['span']} ({item['why']})"
+        size += len(part.encode("utf-8")) + (2 if parts else 0)
+        if size > room:
+            break
+        parts.append(part)
     for kept in range(len(parts), -1, -1):
-        more = len(parts) - kept
+        more = len(unresolved) - kept
         line = UNRESOLVED_LEAD.rstrip() + (" " + ", ".join(parts[:kept]) if kept else "") + (
             f" (+{more} more)" if more else "")
         if len(line.encode("utf-8")) <= room:
@@ -160,19 +167,20 @@ def note(items: list[dict[str, Any]], not_shown: int, clone: str | None = None, 
 
 
 def fitted(items: list[dict[str, Any]], unresolved: list[dict[str, Any]] = (), clone: str | None = None,
-           partial: str | None = None) -> tuple[list[dict[str, Any]], int]:
+           partial: str | None = None, beyond: int = 0) -> tuple[list[dict[str, Any]], int]:
     """The items the note shows, a prefix of `items` (added in order while the note fits, at most `MAX_ITEMS`), and
     how many it leaves out; the line naming the `unresolved` spans takes its room first, and a partial answer's line,
     `partial` its reason, too, the items giving way to them (ADR-22.2, ADR-22.2.4); the header is `clone`'s when the
-    note is read from the folder above it."""
+    note is read from the folder above it. `beyond` counts the items after `items`, the first `MAX_ITEMS`, which no note
+    shows and which are therefore not given."""
     shown = 0
     while shown < min(MAX_ITEMS, len(items)):
         candidate = shown + 1
-        if len(note([*items[:candidate], *unresolved], len(items) - candidate, clone, partial).encode("utf-8")) \
+        if len(note([*items[:candidate], *unresolved], len(items) - candidate + beyond, clone, partial).encode("utf-8")) \
                 > MAX_BYTES:
             break
         shown = candidate
-    return items[:shown], len(items) - shown
+    return items[:shown], len(items) - shown + beyond
 
 
 def _label(item: dict[str, Any]) -> str | None:

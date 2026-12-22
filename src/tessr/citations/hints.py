@@ -74,7 +74,10 @@ from __future__ import annotations
 
 import hashlib
 import re
-from typing import TYPE_CHECKING, Any, Callable, NamedTuple
+from bisect import bisect_left, bisect_right
+from functools import partial
+from itertools import islice
+from typing import TYPE_CHECKING, Any, Callable, Iterable, NamedTuple
 
 from ..documents.forms import form_key
 from ..documents.rows import row_slice
@@ -83,7 +86,7 @@ from ..documents import address as grammar
 from ..foundation.errors import CLONE, RETIRED_SUGGESTION, STATE_SUGGESTIONS, TesseraError
 from ..foundation.gitio import failed
 from ..foundation.slug import slug, token_set, words
-from ..foundation.spelling import distance
+from ..foundation.spelling import one_apart
 from ..documents.markdown import Block, parse
 from ..registries.entries import BOUND, REMOVED, RETIRED
 from ..registries.ledger import ACTIVE
@@ -135,9 +138,16 @@ def plurals(token: str) -> tuple[str, ...]:
     return tuple(forms)
 
 
-def _written_as(written: str, token: str) -> bool:
-    """Whether the prompt's token `written` is a name's `token`, or one of its `plurals`."""
-    return written == token or written in plurals(token)
+def singulars(word: str) -> tuple[str, ...]:
+    """The tokens `word` is one of the `plurals` of."""
+    if len(word) < 2 or word[-1] != "s":
+        return ()
+    tokens = [word[:-1]]
+    if word.endswith("es") and len(word) - 2 >= PLURAL_MIN:
+        tokens.append(word[:-2])
+        if word.endswith("ies"):
+            tokens.append(word[:-3] + "y")
+    return tuple(tokens)
 
 
 def _code_ranges(text: str) -> list[tuple[int, int]]:
@@ -239,7 +249,46 @@ def _own_shaped(scope: str) -> re.Pattern[str]:
     return re.compile(rf"(?<![A-Za-z0-9_-]){re.escape(scope)}::{_SHAPE}")
 
 
+class _Pointer(NamedTuple):
+    """An item a class found, by the Address that tells it from the others, written only when the note may show it."""
+
+    address: str
+    item: Callable[[], dict[str, Any]]
+
+
+class _Reading(NamedTuple):
+    """What an address-shaped span reads as (`_Matcher.addresses`): its class 1 item; or the code its near items are
+    asked with, None when none is, and what it is when it has none (`unresolved`), None when it has one."""
+
+    token: str
+    pointer: _Pointer | None = None
+    code: str | None = None
+    unresolved: str | None = None
+
+
+class _Ranges:
+    """Character ranges of the prompt, joined where they overlap or touch, in order: whether another meets one is a
+    search in them, never a pass over them."""
+
+    def __init__(self, ranges: Iterable[tuple[int, int]]):
+        self.starts: list[int] = []
+        self.ends: list[int] = []
+        for start, end in sorted(ranges):
+            if self.ends and start <= self.ends[-1]:
+                self.ends[-1] = max(self.ends[-1], end)
+            else:
+                self.starts.append(start)
+                self.ends.append(end)
+
+    def meet(self, start: int, end: int) -> bool:
+        before = bisect_left(self.starts, end)
+        return before > 0 and self.ends[before - 1] > start
+
+
 class _Matcher:
+    """The prompt read once into its tokens and the places of each (`starts`), in which every class looks its words up:
+    no class reads the prompt again for a title, a name or a span."""
+
     def __init__(self, graph: Any, text: str, scope: str | None):
         self.graph = graph
         self.text = text
@@ -251,28 +300,52 @@ class _Matcher:
         """Each name the name class reads (`names`): its Entry's Address, the Entry's primary name and its tokens."""
         self._index: dict[tuple[str, int], list[tuple[str, int, int]]] | None = None
         self.tokens = words(text, graph.slugs)
+        self.prompt = [token for token, _, _ in self.tokens]
         self.starts: dict[str, list[int]] = {}
-        for position, (token, _, _) in enumerate(self.tokens):
+        for position, token in enumerate(self.prompt):
             self.starts.setdefault(token, []).append(position)
+        self.held: dict[str, int] = {}
+        """Every token the prompt writes, as itself or as one of its `plurals`, with the first position it does at."""
+        for word, places in self.starts.items():
+            self.held.setdefault(word, places[0])
+            if word[-1] == "s":
+                for token in singulars(word):
+                    self.held.setdefault(token, places[0])
+        self._written: dict[str, tuple[frozenset[str], list[int]]] = {}
         self.matched: list[tuple[int, int]] = []
         self.unresolved: dict[int, tuple[str, str, str]] = {}
         """Each address-shaped span with no item yet, by its start: the span as read, as written and what it is
         (ADR-22.2)."""
 
-    def span(self, first: int, last: int) -> tuple[str, int, int]:
-        """The prompt's text from token `first`'s word to token `last`'s."""
-        start, end = self.tokens[first][1], self.tokens[last][2]
-        return self.text[start:end], start, end
+    def bounds(self, first: int, last: int) -> tuple[int, int]:
+        """The character range from token `first`'s word to token `last`'s."""
+        return self.tokens[first][1], self.tokens[last][2]
 
-    def foreign(self) -> list[dict[str, Any]]:
+    def written(self, token: str) -> tuple[frozenset[str], list[int]]:
+        """A name's or a title's `token` as a prompt may write it, itself or one of its `plurals`, and every position
+        at which the prompt does, in order."""
+        found = self._written.get(token)
+        if found is None:
+            forms = (token, *plurals(token))
+            held = [self.starts[form] for form in forms if form in self.starts]
+            places = held[0] if len(held) == 1 else sorted(place for places in held for place in places)
+            found = self._written[token] = frozenset(forms), places
+        return found
+
+    def foreign(self) -> list[_Pointer]:
         """Class 1's foreign Addresses (ADR-33.2.9), in prompt order: each `<scope>::<Address>` of a declared scope
         that resolves in its fetched store; an id written after `::` is never read as a local one."""
         found = []
-        for start, end, scope, address in foreign_line(self.text, []):
-            if scope == self.scope or not self.graph.foreign_resolves(scope, address):
-                continue
-            self.matched.append((start, end))
-            found.append(_item(f"{scope}::{address}", None, ADDRESS, self.text[start:end], None))
+        resolved: dict[tuple[str, str], bool] = {}
+        for start, end, scope, address in foreign_line(self.text, []) if "::" in self.text else ():
+            named = scope, address
+            if named not in resolved:
+                resolved[named] = scope != self.scope and self.graph.foreign_resolves(scope, address)
+                if resolved[named]:
+                    foreign = f"{scope}::{address}"
+                    found.append(_Pointer(foreign, partial(_item, foreign, None, ADDRESS, self.text[start:end], None)))
+            if resolved[named]:
+                self.matched.append((start, end))
         return found
 
     def shaped(self) -> list[tuple[int, int, str, str]]:
@@ -285,72 +358,81 @@ class _Matcher:
                       for start, end, written in scan_line(self.text, _own_shaped(self.scope), [])]
         return sorted(found)
 
-    def addresses(self) -> tuple[list[dict[str, Any]], list[tuple[int, str, str, str]]]:
-        """Class 1's items in prompt order, and the address-shaped spans that do not resolve, each as read, with its
-        refusal code and as written, for class 4; each span that resolves neither is kept with what it is
-        (`unresolved`, ADR-22.2). A span is read as `shaped` reads it, and its item names it as written."""
-        graph = self.graph
+    def addresses(self) -> tuple[list[_Pointer], list[tuple[int, str, str, str, str]]]:
+        """Class 1's items in prompt order, and the address-shaped spans that do not resolve, each as written less its
+        scope, as the Address it reads as, with its refusal code and as written, for class 4; each span that resolves
+        neither is kept with what it is (`unresolved`, ADR-22.2). A span is read as `shaped` reads it, once however
+        often the prompt writes it, and its item names it as written."""
         found, misses = self.foreign(), []
+        readings: dict[str, _Reading] = {}
         for start, end, written, span in self.shaped():
             self.matched.append((start, end))
-            token = graph.read(written)
-            prefix = token.split("-", 1)[0]
-            declared = graph.declares(prefix)
-            try:
-                removal = graph.removed(token) if declared and not graph.is_global(token) else None
-                if removal is not None:
-                    self.unresolved[start] = (written, span, removal_words(removal))
-                    continue
-                answer = graph.resolve_span(token) if declared else None
-            except TesseraError as refusal:
-                code = refusal.diagnostics[0].code if not refusal.is_list else ""
-                if code in suggestions.REFUSALS:
-                    misses.append((start, written, code, span))
-                self.unresolved[start] = (written, span, graph.unresolved_why(token, refusal))
-                continue
-            if answer is None:
-                rewritten = graph.rewrite(token)
-                if rewritten is None:
-                    misses.append((start, written, UNDECLARED, span))
-                    self.unresolved[start] = (written, span, graph.undeclared_why(prefix))
-                    continue
-                try:
-                    graph.resolve(rewritten)
-                except TesseraError as refusal:
-                    self.unresolved[start] = (written, span, graph.unresolved_why(token, refusal))
-                    continue
-                misses.append((start, written, FORMER, span))
-                continue
-            if graph.is_global(token):
-                retired = answer["state"] == RETIRED
-                chain = answer.get("superseded_by", [])
-                found.append(_item(answer["id"], graph.title_of(answer["id"]), ADDRESS, span,
-                                   _successor_why(chain, True) if retired else None, chain))
-                continue
-            if answer["state"] == RETIRED:
-                chain = answer.get("superseded_by", [])
-                found.append(_item(answer["id"], graph.title_of(answer["id"]), ADDRESS, span,
-                                   _successor_why(chain), chain))
-                continue
-            found.append(_item(token, graph.title_of(token), ADDRESS, span, None))
+            reading = readings.get(written)
+            if reading is None:
+                reading = readings[written] = self._read(written, span)
+                if reading.pointer is not None:
+                    found.append(reading.pointer)
+            if reading.code is not None:
+                misses.append((start, written, reading.token, reading.code, span))
+            if reading.unresolved is not None:
+                self.unresolved[start] = (written, span, reading.unresolved)
         return found, misses
+
+    def _read(self, written: str, span: str) -> _Reading:
+        """What the address-shaped span `written`, its first occurrence written `span`, reads as."""
+        graph = self.graph
+        token = graph.read(written)
+        prefix = token.split("-", 1)[0]
+        declared = graph.declares(prefix)
+        try:
+            removal = graph.removed(token) if declared and not graph.is_global(token) else None
+            if removal is not None:
+                return _Reading(token, unresolved=removal_words(removal))
+            answer = graph.resolve_span(token) if declared else None
+        except TesseraError as refusal:
+            code = refusal.diagnostics[0].code if not refusal.is_list else ""
+            return _Reading(token, code=code if code in suggestions.REFUSALS else None,
+                            unresolved=graph.unresolved_why(token, refusal))
+        if answer is None:
+            rewritten = graph.rewrite(token)
+            if rewritten is None:
+                return _Reading(token, code=UNDECLARED, unresolved=graph.undeclared_why(prefix))
+            try:
+                graph.resolve(rewritten)
+            except TesseraError as refusal:
+                return _Reading(token, unresolved=graph.unresolved_why(token, refusal))
+            return _Reading(token, code=FORMER)
+        if answer["state"] == RETIRED:
+            chain = answer.get("superseded_by", [])
+            return _Reading(token, self._titled(answer["id"], ADDRESS, span,
+                                                _successor_why(chain, graph.is_global(token)), chain))
+        return _Reading(token, self._titled(answer["id"] if graph.is_global(token) else token, ADDRESS, span, None))
+
+    def _titled(self, address: str, kind: str, span: str, why: str | None,
+                chain: list[dict[str, Any]] | None = None) -> _Pointer:
+        """The item of class `kind` naming the node at `address`, titled as the source titles it."""
+        return _Pointer(address, lambda: _item(address, self.graph.title_of(address), kind, span, why, chain))
 
     def _occurrences(self, wanted: list[str]) -> list[int]:
         """Every position at which `wanted` occurs contiguous in the prompt's tokens, each token as written or in one of
         its `plurals` (ADR-22.2.2), and N4 does not refuse its text (`naming.in_path`): no `/` or `\\` just before or
-        after it, no `.` and a word character just after it."""
-        width = len(wanted)
+        after it, no `.` and a word character just after it. Read from the places of its token the prompt writes
+        least."""
+        if not all(map(self.held.__contains__, wanted)):
+            return []
+        written = [self.written(token) for token in wanted]
+        rarest = min(range(len(wanted)), key=lambda at: len(written[at][1]))
         found = []
-        for position in sorted({position for form in (wanted[0], *plurals(wanted[0]))
-                                for position in self.starts.get(form, ())}):
-            if position + width <= len(self.tokens) and all(
-                    _written_as(self.tokens[position + offset][0], wanted[offset]) for offset in range(1, width)):
-                _, start, end = self.span(position, position + width - 1)
-                if not naming.in_path(self.text, start, end):
-                    found.append(position)
+        for place in written[rarest][1]:
+            first, last = place - rarest, place - rarest + len(wanted) - 1
+            if first < 0 or last >= len(self.prompt) or not all(
+                    self.prompt[first + at] in forms for at, (forms, _) in enumerate(written)):
+                continue
+            if not naming.in_path(self.text, *self.bounds(first, last)):
+                found.append(first)
         return found
 
-    def names(self) -> list[dict[str, Any]]:
+    def names(self) -> list[_Pointer]:
         """Class 2: every bound global entry by each name and alias its row declares and the ledger binds `active`,
         matched by slug tokens (ADR-22, ADR-23.2.1). Every occurrence
         N4 does not refuse is read from the left, and at each token position the longest (in tokens) is taken and
@@ -368,130 +450,173 @@ class _Matcher:
             for position in self._occurrences(key):
                 at.setdefault(position, []).append((len(key), entry_id, title))
         first: dict[str, tuple[int, int, str | None]] = {}
-        position = 0
-        while position < len(self.tokens):
-            here = at.get(position)
-            if not here:
-                position += 1
+        reached = 0
+        for position, here in sorted(at.items()):
+            if position < reached:
                 continue
             width = max(length for length, _, _ in here)
             for length, entry_id, title in here:
                 if length == width and entry_id not in first:
                     first[entry_id] = (position, width, title)
-            position += width
+            reached = position + width
         ranked: list = []
         for entry_id, (position, width, title) in first.items():
-            text, start, end = self.span(position, position + width - 1)
+            start, end = self.bounds(position, position + width - 1)
             self.matched.append((start, end))
-            if entry_id in self.own:
-                continue
-            ranked.append(((-width, position, entry_id.encode("utf-8")),
-                           _item(entry_id, title, NAME, text, f'name "{_quoted(text)}"')))
-        return [item for _, item in sorted(ranked, key=lambda pair: pair[0])]
+            if entry_id not in self.own:
+                ranked.append(((-width, position, entry_id.encode("utf-8")),
+                               _Pointer(entry_id, partial(self._worded, entry_id, title, NAME, start, end, "name"))))
+        return [pointer for _, pointer in sorted(ranked, key=lambda pair: pair[0])]
 
-    def _read_through(self, argument: str, span: str) -> dict[str, Any]:
+    def _worded(self, address: str, title: str | None, kind: str, start: int, end: int, what: str,
+                anchor: list[tuple[str, int, int]] = ()) -> dict[str, Any]:
+        """The item whose why is `what` and the prompt's words it matched, `text[start:end]`."""
+        text = self.text[start:end]
+        return _item(address, title, kind, text, f'{what} "{_quoted(text)}"', anchor=[
+            {"token": token, "documents": documents, "titles": titles} for token, documents, titles in anchor])
+
+    def _read_through(self, argument: str, token: str, span: str) -> _Pointer:
         """The near item of a span in a former prefix whose one rewrite resolves (ADR-22.2): that Address, titled, `did
         you mean, for "<argument>"`, a retired one marked with its chain; its span `span`, as written."""
         graph = self.graph
-        rewritten = graph.rewrite(argument)
+        rewritten = graph.rewrite(token)
         answer = graph.resolve(rewritten)
         why = f'did you mean, for "{_quoted(argument)}"'
         if answer.get("state") == RETIRED:
             chain = answer.get("superseded_by", [])
-            return _item(answer["id"], graph.title_of(answer["id"]), NEAR, span,
-                         f"{why}; {_successor_why(chain)}", chain)
-        return _item(rewritten, graph.title_of(rewritten), NEAR, span, why)
+            return self._titled(answer["id"], NEAR, span, f"{why}; {_successor_why(chain)}", chain)
+        return self._titled(rewritten, NEAR, span, why)
 
     def unnamed(self) -> list[dict[str, Any]]:
         """The class `unresolved` (ADR-22.2, RUL-167.9): each address-shaped span no class gave an item, in prompt
         order, with what it is and `highest`, the highest Address the source holds of the Registry its prefix names,
         None where that prefix names no Registry the source shows an Entry of (ADR-30.2.6)."""
-        return [{**_item(token, None, UNRESOLVED, span, why),
-                 "highest": self.graph.highest_of(self.graph.read(token).split("-", 1)[0])}
+        highest = {prefix: self.graph.highest_of(prefix)
+                   for prefix in {token.split("-", 1)[0] for token, _, _ in self.unresolved.values()}}
+        return [{**_item(token, None, UNRESOLVED, span, why), "highest": highest[token.split("-", 1)[0]]}
                 for _, (token, span, why) in sorted(self.unresolved.items())]
 
-    def titles(self, table: Titles) -> list[dict[str, Any]]:
-        prompt = [token for token, _, _ in self.tokens]
-        ranked = self._sections(table, prompt)
-        candidates = sorted({index for position in range(len(prompt) - 1)
-                             for index in table.by_pair.get((prompt[position], prompt[position + 1]), ())})
-        for index in candidates:
+    def titles(self, table: Titles) -> list[_Pointer]:
+        """Class 3: the sections whose whole title the prompt holds, and the titles it holds a run of, which holds the
+        title's anchor: read only those `table` indexes under an anchor token the prompt holds."""
+        ranked = self._sections(table)
+        for index in [index for token in self.starts.keys() & table.by_anchor.keys()
+                      for index in table.by_anchor[token]]:
             entry_id, title, tokens = table.entries[index]
             anchor = table.anchors[index]
-            run, position = _anchored_run(prompt, tokens, {token for token, _, _ in anchor})
+            if not all(token in self.starts for token, _, _ in anchor):
+                continue
+            run, position = self._anchored_run(tokens, {token for token, _, _ in anchor})
             if run < max(TITLE_MIN_TOKENS, -(-len(tokens) // 2)):
                 continue
-            text, start, end = self.span(position, position + run - 1)
+            start, end = self.bounds(position, position + run - 1)
             self.matched.append((start, end))
-            ranked.append(((run < len(tokens), -run, position, entry_id.encode("utf-8")),
-                           _item(entry_id, title, TITLE, text, f'title words "{_quoted(text)}"', anchor=[
-                               {"token": token, "documents": documents, "titles": titles}
-                               for token, documents, titles in anchor])))
-        return [item for _, item in sorted(ranked, key=lambda pair: pair[0])]
+            ranked.append(((run < len(tokens), -run, position, entry_id.encode("utf-8")), _Pointer(
+                entry_id, partial(self._worded, entry_id, title, TITLE, start, end, "title words", anchor))))
+        return [pointer for _, pointer in sorted(ranked, key=lambda pair: pair[0])]
 
-    def _sections(self, table: Titles, prompt: list[str]) -> list[tuple[tuple, dict[str, Any]]]:
+    def _anchored_run(self, title: list[str], anchor: set[str]) -> tuple[int, int]:
+        """The longest run of tokens contiguous in both the prompt and `title` that holds every token of `anchor`, and
+        its earliest position in the prompt; (0, 0) when none does. The prompt holds each token of `anchor`: every such
+        run writes the one the prompt writes least, so each is read from the places of that token, both ways."""
+        prompt = self.prompt
+        rarest = min(anchor, key=lambda token: len(self.starts[token]))
+        columns = [column for column, token in enumerate(title) if token == rarest]
+        best, where = 0, 0
+        for place in self.starts[rarest]:
+            for column in columns:
+                before = 0
+                while before < min(place, column) and prompt[place - before - 1] == title[column - before - 1]:
+                    before += 1
+                after = 1
+                while (place + after < len(prompt) and column + after < len(title)
+                       and prompt[place + after] == title[column + after]):
+                    after += 1
+                length, first = before + after, place - before
+                if (length > best or length == best and first < where) and anchor.issubset(
+                        title[column - before:column + after]):
+                    best, where = length, first
+        return best, where
+
+    def _sections(self, table: Titles) -> list[tuple[tuple, _Pointer]]:
         """The sections whose whole title the prompt holds (ADR-22.2, class 3): read only those `table` indexes under a
         token the prompt holds, each title token found as written or plural, with its sort key; whole, so first."""
-        held = set(prompt)
         out = []
-        for index in sorted({index for token in held for index in table.by_least.get(token, ())}):
+        for index in {index for token in self.starts.keys() & table.by_least.keys()
+                      for index in table.by_least[token]}:
             address, title, tokens = table.sections[index]
-            positions = []
-            for token in dict.fromkeys(tokens):
-                found = [at for written in (token, *plurals(token)) for at in self.starts.get(written, ())]
-                if not found:
-                    break
-                positions.append(min(found))
-            else:
-                text, start, end = self.span(min(positions), max(positions))
-                self.matched.append((start, end))
-                out.append(((False, -len(tokens), min(positions), address.encode("utf-8")),
-                             _item(address, title, TITLE, text, f'section title "{_quoted(title)}"')))
+            if not all(map(self.held.__contains__, tokens)):
+                continue
+            firsts = [self.held[token] for token in tokens]
+            start, end = self.bounds(min(firsts), max(firsts))
+            self.matched.append((start, end))
+            out.append(((False, -len(tokens), min(firsts), address.encode("utf-8")),
+                        _Pointer(address, partial(self._section_item, address, title, start, end))))
         return out
+
+    def _section_item(self, address: str, title: str, start: int, end: int) -> dict[str, Any]:
+        return _item(address, title, TITLE, self.text[start:end], f'section title "{_quoted(title)}"')
 
     def _quoted_spans(self) -> list[tuple[str, int, int]]:
         """Each span of at most `NEAR_SPAN_BYTES` bytes between backticks or double quotes on one line, blank ones
         aside, that overlaps no match taken so far: its text and its character range."""
         out = []
+        matched = _Ranges(self.matched)
         for match in _QUOTED.finditer(self.text):
             group = 1 if match.group(1) is not None else 2
             inner, start, end = match.group(group), match.start(group), match.end(group)
             if len(inner.encode("utf-8")) > NEAR_SPAN_BYTES or _SPACE.fullmatch(inner):
                 continue
-            if any(low < end and start < high for low, high in self.matched):
+            if matched.meet(start, end):
                 continue
             out.append((inner, start, end))
         return out
 
-    def near(self, misses: list[tuple[int, str, str, str]], table: Titles | None) -> list[dict[str, Any]]:
-        """Class 4: "did you mean" for each address-shaped span that does not resolve, and the name each quoted span
-        misspells (`_quoted_misspelling`), in prompt order; then the prompt's misspellings of a name (`misspelt`). The
-        title table's words, `table`, guard both misspellings: with no table, none is read."""
-        spans = list(misses)
-        read: list[tuple[int, int]] = []
-        for inner, start, end in self._quoted_spans():
-            spans.append((start, inner, QUOTED, inner))
-            read.append((start, end))
-        out = []
-        for start, argument, code, span in sorted(spans, key=lambda item: item[0]):
-            if code == QUOTED:
-                out.extend(self._quoted_misspelling(argument, start, table) if table is not None else [])
-                continue
-            if code == FORMER:
-                out.append(self._read_through(argument, span))
-                continue
-            found = (self.graph.addressed(argument, self.own) if code == UNDECLARED
-                     else self.graph.candidates(argument, code, self.own))
-            for suggestion in found:
-                if suggestion["why"].endswith(UNRESOLVING):
-                    continue
+    def near(self, misses: list[tuple[int, str, str, str, str]], table: Titles | None) -> list[_Pointer]:
+        """Class 4: "did you mean" for each address-shaped span that does not resolve, asked of the Address it reads as,
+        and the name each quoted span misspells (`_quoted_misspelling`), in prompt order; then the prompt's misspellings
+        of a name (`misspelt`). The title table's words, `table`, guard both misspellings: with no table, none is
+        read; and with no word that may be one, no quoted span is."""
+        close = self._close(table) if table is not None else {}
+        quoted = self._quoted_spans() if close else []
+        found: list[tuple[int, list[_Pointer]]] = []
+        suggested: dict[str, bool] = {}
+        for start, argument, token, code, span in misses:
+            if argument not in suggested:
+                pointers = ([self._read_through(argument, token, span)] if code == FORMER
+                            else self._suggested(argument, token, code, span))
+                suggested[argument] = code != FORMER and bool(pointers)
+                found.append((start, pointers))
+            if suggested[argument]:
                 self.unresolved.pop(start, None)
-                retired = suggestion["why"].endswith(RETIRED_SUGGESTION)
-                chain = suggestion.get("superseded_by", [])
-                named = self.graph.is_global(suggestion["address"])
-                why = f'did you mean, for "{_quoted(argument)}"' + (f"; {_successor_why(chain, named)}" if retired else "")
-                out.append(_item(suggestion["address"], suggestion["title"], NEAR, span, why, chain))
-        return out + (self.misspelt(table, read) if table is not None else [])
+        if quoted:
+            lows, highs = [low for _, low, _ in self.tokens], [high for _, _, high in self.tokens]
+            found += [(start, self._quoted_misspelling(inner, self.prompt[bisect_left(lows, start):
+                                                                         bisect_right(highs, end)], close))
+                      for inner, start, end in quoted]
+        out = [pointer for _, pointers in sorted(found, key=lambda pair: pair[0]) for pointer in pointers]
+        return out + (self.misspelt(close, [(start, end) for _, start, end in quoted]) if close else [])
+
+    def _suggested(self, argument: str, token: str, code: str, span: str) -> list[_Pointer]:
+        """The near items of an address-shaped span written `argument` that reads as `token`, refused `code`."""
+        out = []
+        for suggestion in (self.graph.addressed(token, self.own) if code == UNDECLARED
+                           else self.graph.candidates(token, code, self.own)):
+            if suggestion["why"].endswith(UNRESOLVING):
+                continue
+            address, chain = suggestion["address"], suggestion.get("superseded_by", [])
+            why = f'did you mean, for "{_quoted(argument)}"'
+            if suggestion["why"].endswith(RETIRED_SUGGESTION):
+                why += f"; {_successor_why(chain, self.graph.is_global(address))}"
+            out.append(_Pointer(address, partial(_item, address, suggestion["title"], NEAR, span, why, chain)))
+        return out
+
+    def _close(self, table: Titles) -> dict[str, list[tuple[int, int]]]:
+        """Each word of the prompt that may misspell a name, of at least `QUOTED_MIN` code points and written in prose by
+        no resolving Entry's document (`Titles.written`), with the names' tokens it is near (`_near_tokens`)."""
+        index = self._spellings()
+        return {word: near for word in self.starts if len(word) >= QUOTED_MIN and word not in table.written
+                and (near := self._near_tokens(index, word, QUOTED_MIN))}
 
     def _spellings(self) -> dict[tuple[str, int], list[tuple[str, int, int]]]:
         """Each token of at least `MISSPELT_MIN` code points of a name the name class reads, the project's own Entry's
@@ -509,27 +634,23 @@ class _Matcher:
         self._index = index
         return index
 
-    def _quoted_misspelling(self, argument: str, start: int, table: Titles) -> list[dict[str, Any]]:
-        """The names the quoted span `argument`, at `start`, misspells (ADR-22.2.3): those whose tokens are the span's
-        tokens, as many and in order, each as written or plural (`_written_as`) but one word, at distance 1 from the
-        name's token with its first code point, of at least `QUOTED_MIN` code points, the token of at least
-        `MISSPELT_MIN` (`_near_tokens`), and written in prose by no resolving Entry's document (`Titles.written`).
-        Ties by Address; the project's own Entry is no candidate (`_spellings`)."""
-        end = start + len(argument)
-        inside = [token for token, low, high in self.tokens if start <= low and high <= end]
-        index = self._spellings()
-        found: dict[str, dict[str, Any]] = {}
+    def _quoted_misspelling(self, argument: str, inside: list[str],
+                            close: dict[str, list[tuple[int, int]]]) -> list[_Pointer]:
+        """The names the quoted span `argument`, of the tokens `inside`, misspells (ADR-22.2.3): those whose tokens are
+        the span's tokens, as many and in order, each as written or plural but one word, one of `close`, at distance 1
+        from the name's token with its first code point, of at least `QUOTED_MIN` code points, the token of at least
+        `MISSPELT_MIN`. Ties by Address; the project's own Entry is no candidate (`_spellings`)."""
+        found: dict[str, str | None] = {}
         for position, word in enumerate(inside):
-            if word in table.written:
-                continue
-            for place, at in self._near_tokens(index, word, QUOTED_MIN):
+            for place, at in close.get(word, ()):
                 entry_id, title, tokens = self.keys[place]
-                if at != position or len(tokens) != len(inside) or not all(
-                        offset == at or _written_as(inside[offset], tokens[offset]) for offset in range(len(tokens))):
-                    continue
-                found.setdefault(entry_id, _item(entry_id, title, NEAR, argument,
-                                                 f'did you mean, for "{_quoted(argument)}"'))
-        return [found[entry_id] for entry_id in sorted(found, key=lambda entry_id: entry_id.encode("utf-8"))]
+                if at == position and len(tokens) == len(inside) and all(
+                        offset == at or inside[offset] in self.written(tokens[offset])[0]
+                        for offset in range(len(tokens))):
+                    found.setdefault(entry_id, title)
+        why = f'did you mean, for "{_quoted(argument)}"'
+        return [_Pointer(entry_id, partial(_item, entry_id, found[entry_id], NEAR, argument, why))
+                for entry_id in sorted(found, key=lambda entry_id: entry_id.encode("utf-8"))]
 
     def may_misspell_quoted(self) -> bool:
         """Whether a quoted span holds a word that misspells a name's token as `_quoted_misspelling` reads one: the
@@ -548,49 +669,44 @@ class _Matcher:
         if len(word) < least:
             return []
         return [(place, at) for length in (len(word) - 1, len(word), len(word) + 1)
-                for token, place, at in index.get((word[0], length), ()) if distance(word, token) == 1]
+                for token, place, at in index.get((word[0], length), ()) if one_apart(word, token)]
 
     def may_misspell(self) -> bool:
         """Whether a prompt word outside the matches taken so far misspells a name's token (`_near_tokens`): a prompt of
         one word then reads the title table, whose words the misspellings need."""
-        index = self._spellings()
-        return any(self._near_tokens(index, token) and not any(low < end and start < high
-                                                                for low, high in self.matched)
+        index, matched = self._spellings(), _Ranges(self.matched)
+        return any(self._near_tokens(index, token) and not matched.meet(start, end)
                    for token, start, end in self.tokens)
 
-    def misspelt(self, table: Titles, read: list[tuple[int, int]]) -> list[dict[str, Any]]:
+    def misspelt(self, close: dict[str, list[tuple[int, int]]], read: list[tuple[int, int]]) -> list[_Pointer]:
         """Class 4's misspellings, after its spans (ADR-22.2.2): each name whose tokens occur contiguous in the prompt,
-        each as written or plural (`_written_as`), but one prompt word at distance 1 from the name's token, with its
-        first code point, both of at least `MISSPELT_MIN` code points (`_near_tokens`); that word in no match of classes
-        1 to 3 and no span `read` (the quoted spans this class read), outside markdown code (`_code_ranges`), and
-        written in prose by no resolving Entry's document (`Titles.written`). One item per name and span, its span the
-        name's words in the prompt, `did you mean, for "<span>"`, in prompt order, ties by Address. The project's own
-        Entry is no candidate (`_spellings`)."""
-        index = self._spellings()
-        taken = [*self.matched, *read]
-        code: list[tuple[int, int]] | None = None
+        each as written or plural, but one prompt word of `close` at distance 1 from the name's token, with its
+        first code point, both of at least `MISSPELT_MIN` code points; that word in no match of classes
+        1 to 3 and no span `read` (the quoted spans this class read), and outside markdown code (`_code_ranges`), read
+        only for a word nothing else refuses. One item per name and span, its span the name's words in the prompt, `did
+        you mean, for "<span>"`, in prompt order, ties by Address. The project's own Entry is no candidate
+        (`_spellings`)."""
+        taken = _Ranges([*self.matched, *read])
+        code: _Ranges | None = None
         found = []
-        for position, (word, start, end) in enumerate(self.tokens):
-            near = self._near_tokens(index, word)
-            if not near or word in table.written:
-                continue
-            if code is None:
-                code = _code_ranges(self.text)
-            if any(low < end and start < high for low, high in code):
-                continue
-            for place, at in near:
+        for position, word in sorted((position, word) for word in close if len(word) >= MISSPELT_MIN
+                                     for position in self.starts[word]):
+            for place, at in close[word]:
                 entry_id, title, tokens = self.keys[place]
                 first, last = position - at, position - at + len(tokens) - 1
-                if first < 0 or last >= len(self.tokens) or not all(
-                        offset == at or _written_as(self.tokens[first + offset][0], tokens[offset])
+                if first < 0 or last >= len(self.prompt) or not all(
+                        offset == at or self.prompt[first + offset] in self.written(tokens[offset])[0]
                         for offset in range(len(tokens))):
                     continue
-                text, low, high = self.span(first, last)
-                if any(other_low < high and low < other_high for other_low, other_high in taken):
+                low, high = self.bounds(first, last)
+                if taken.meet(low, high):
                     continue
-                found.append(((low, entry_id.encode("utf-8")),
-                              _item(entry_id, title, NEAR, text, f'did you mean, for "{_quoted(text)}"')))
-        return [item for _, item in sorted(found, key=lambda pair: pair[0])]
+                if code is None:
+                    code = _Ranges(_code_ranges(self.text))
+                if not code.meet(*self.bounds(position, position)):
+                    found.append(((low, entry_id.encode("utf-8")), _Pointer(entry_id, partial(
+                        self._worded, entry_id, title, NEAR, low, high, "did you mean, for"))))
+        return [pointer for _, pointer in sorted(found, key=lambda pair: pair[0])]
 
 
 UNRESOLVING = (STATE_SUGGESTIONS["removed"], STATE_SUGGESTIONS["released"])
@@ -900,8 +1016,8 @@ def missing_bytes(corpus: Corpus, known: list[Sets | None]) -> int:
 class Titles:
     """One judged tree's title table: every resolving entry's title of at least `TITLE_MIN_TOKENS` tokens whose slug no
     other resolving entry's title shares, with its tokens, its anchor (each token of least use with its two counts, in
-    title order, each once, ADR-22.2.1), and the entries each pair of adjacent tokens occurs in, since a run of at least
-    2 tokens holds one; and every section title the class reads whole (`sections`, `by_least`); from a corpus's
+    title order, each once, ADR-22.2.1), and the entries under a token of each one's anchor, since a run that names a
+    title holds its anchor; and every section title the class reads whole (`sections`, `by_least`); from a corpus's
     `titled` entries and sections and its documents' token sets (`Sets`). A function of
     `title_key`'s inputs alone, so the engine keeps it per key (ADR-22: the hint's token tables kept per judged tree)."""
 
@@ -928,13 +1044,13 @@ class Titles:
             for token in set(tokens):
                 titled[token] += 1
         self.anchors: list[list[tuple[str, int, int]]] = []
-        self.by_pair: dict[tuple[str, str], list[int]] = {}
+        self.by_anchor: dict[str, list[int]] = {}
+        """Each title of `entries` by one token of its anchor: a prompt reads only the titles whose it holds."""
         for index, (_, _, tokens) in enumerate(self.entries):
             least = min((held[token], titled[token]) for token in tokens)
             self.anchors.append([(token, *least) for token in dict.fromkeys(tokens)
                                  if (held[token], titled[token]) == least])
-            for pair in sorted({(tokens[position], tokens[position + 1]) for position in range(len(tokens) - 1)}):
-                self.by_pair.setdefault(pair, []).append(index)
+            self.by_anchor.setdefault(self.anchors[-1][0][0], []).append(index)
         indexed = _section_index(policy, found, sections, sets)
         self.sections: list[tuple[str, str, list[str]]] = indexed[0]
         """Each section whose title has at least `SECTION_MIN_TOKENS` tokens and a set of tokens no other node's title
@@ -992,24 +1108,6 @@ def title_key(graph: Graph) -> str:
     return hashlib.sha256("\n".join(lines).encode("utf-8", "surrogateescape")).hexdigest()
 
 
-def _anchored_run(prompt: list[str], title: list[str], anchor: set[str]) -> tuple[int, int]:
-    """The longest run of tokens contiguous in both that holds every token of `anchor`, and its earliest position in
-    the prompt; (0, 0) when none does. Only maximal runs are read: a run holding the anchor lies in a maximal one,
-    which holds it too and is at least as long."""
-    best, where = 0, 0
-    for start, token in enumerate(prompt):
-        for column, other in enumerate(title):
-            if token != other or (start and column and prompt[start - 1] == title[column - 1]):
-                continue
-            length = 1
-            while (start + length < len(prompt) and column + length < len(title)
-                   and prompt[start + length] == title[column + length]):
-                length += 1
-            if length > best and anchor <= set(title[column:column + length]):
-                best, where = length, start
-    return best, where
-
-
 def unfetched(text: str) -> dict[str, Any]:
     """The answer in a clone that shows no fetch of the ledgers (ADR-22.2.4), read before any projection: partial,
     `unfetched`, every class missing and no item, since no Address can be told granted there; a text that is not UTF-8
@@ -1057,14 +1155,15 @@ def hint(graph: Any, text: str, titles: Callable[[], Titles | None], named: bool
         else:
             classes.append(matcher.titles(table) if table is not None else [])
             classes.append(matcher.near(misses, table))
-    items: dict[str, dict[str, Any]] = {}
+    pointers: dict[str, _Pointer] = {}
     for found in classes:
-        for item in found:
-            items.setdefault(item["address"], item)
-    for item in items.values():
+        for pointer in found:
+            pointers.setdefault(pointer.address, pointer)
+    items = [pointer.item() for pointer in islice(pointers.values(), notes.MAX_ITEMS)]
+    for item in items:
         if graph.is_global(item["address"]):
             item[notes.GLOBAL] = True
     reason = notes.READING if missing else None
     unnamed = [] if missing else matcher.unnamed()
-    shown, not_shown = notes.fitted(list(items.values()), unnamed, CLONE.get(), reason)
+    shown, not_shown = notes.fitted(items, unnamed, CLONE.get(), reason, len(pointers) - len(items))
     return _answer(shown + unnamed, not_shown, reason, missing)
