@@ -9993,7 +9993,7 @@ commit under test from its declaration `private/cut.toml`:
 - `.tessera/registries.toml` declares `scope = "tessera"` under `[project]`, no Registry of prefix `MEAS`, `AUD`,
   `BASE`, `DNOTE` or `TASK`, and no `[scopes]` table. It holds no `[identity]` table of the private repository, which
   names a private commit and which the declaration lists under `tables`; the public repository's own identity
-  baseline, a commit of its own Default branch, is kept (amended on 2026-12-13; decided, not built);
+  baseline, a commit of its own Default branch, is kept;
 - no tracked file holds a token `MEAS-<n>`, `AUD-<n>`, `BASE-<n>`, `DNOTE-<n>` or `TASK-<n>`, with or without a
   scope, markdown code included;
 - no ruling holds the field of the Founder's own words, which the declaration names under `fields`: no line of a
@@ -14851,10 +14851,10 @@ then commit B declaring `[registries.notes.shape]` with `enforce = "new"`, `max_
   the baseline. An old Entry of 300 bytes at the baseline grown to 401 is refused the same way: its size at the
   baseline is below the cap, so the cap alone bounds it.
 - **The rest stays grandfathered.** No commit above is refused for `Owner`, which neither old Entry holds.
-- **A move keeps the size.** A commit moving `NOTE-1`'s file inside `docs/notes`, its bytes unchanged, passes. One
-  byte added in a later commit is refused `E-SHAPE-BYTES` at the new path, naming 400, 600 and 601. One byte added in
-  the commit of the move is refused `E-ENTRY-UNBOUND` at the old path and `E-ENTRY-UNREGISTERED` at the new one, with
-  no `E-SHAPE-BYTES`: `NOTE-1` is bound to no file there, so no size is judged.
+- **A move keeps the size.** A commit moving `NOTE-1`'s file inside its Registry's folder, its bytes unchanged,
+  passes. One byte added in a later commit is refused `E-SHAPE-BYTES` at the new path, naming 400, 600 and 601. One
+  byte added in the commit of the move is refused `E-ENTRY-UNBOUND` at the old path and `E-ENTRY-UNREGISTERED` at the
+  new one, with no `E-SHAPE-BYTES`: `NOTE-1` is bound to no file there, so no size is judged.
 - **Under `enforce = "all"`** landed after B, `NOTE-1` is refused at 400, naming no size at the baseline.
 - **One verdict.** Two clones at one coordinate print the same bytes for `tessr check --json`. `tessr status` prints
   `notice[shape]` for `notes` counting `NOTE-1` and `NOTE-2` among the entries `enforce = "all"` would refuse.

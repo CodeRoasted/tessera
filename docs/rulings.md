@@ -2647,8 +2647,8 @@ of its own schema under its own gates.
    - **A value's meaning never changes under the same spelling** in Tessera's own schema: a new meaning is a new
      value, added, then the old value removed, the same two steps. `enforce = "new"` gaining the ratchet at schema 15
      is the one exception (RUL-214).
-   - The decision records and criteria lead the build as always, marked decided, not built; the marks that say
-     built land after the bump, as ordinary changes judged by its configuration.
+   - The decision records and criteria lead the build as always, marked decided, not built; the removal of
+     the marks decided, not built lands after the bump, as an ordinary change judged by its configuration.
    - **While a criterion is marked decided, not built, no test's name states its number.** The suite refuses such a
      name, and it refuses a criterion without the mark that no test names. So the bump runs its tests under names
      without the number, and the change that removes the mark adds the number to them. **Not chosen:** an exception in
@@ -2673,10 +2673,10 @@ of its own schema under its own gates.
      tests run in full and `verdict` waits only for the required checks and the owner's approval of `.tessera/` and
      `.github/`.
 6. **The order** (point (d)):
-   0. **Before:** once, point 2, AC-586 and AC-422's amendment built on the Default branch, the last so
-      that step 1's `[identity]` table, the public repository's own, passes the cut's test, which without
-      that amendment refuses every `[identity]` table, since the private repository's names a private commit; and,
-      once per change of shape, the addition of point 3 landed and the guide moved to it.
+   0. **Before.** Once: point 2, AC-586 and AC-422's amendment are built on the Default branch. Without that
+      amendment, the cut's test refuses every `[identity]` table, since the private repository's names a private
+      commit, so it would refuse the public one of step 1. Once per change of shape: the addition of point 3 lands and
+      the guide moves to it.
    1. **The identity baseline at the tip.** A change that declares `[identity] baseline = <the Default branch's
       tip>`, alone, judged by the old build (`E-CHECK-BASELINE` verifies it), lands.
    2. **No judged path lands between 1 and 3.** A change of a document stops the advance before the bump's base, and
@@ -2780,8 +2780,9 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
    - **The bump is still the `schema` line alone** (RUL-213.1, AC-593): no configuration rewrites `"new"`.
    - **The guide replay is unchanged, and AC-586 holds.** No chapter shows an old Entry growing under a cap, so every
      chapter replays with the build of schema 15 and no difference.
-   - **The guide's prose on `"new"` is rewritten once, after the bump lands** (ADR-1.2), with the marks that say
-     built (RUL-213.3): UG-14.3, UGD-14.5 and the C6 row of UGD-7.1.1. Prose is not replayed, so no gate sees it.
+   - **The guide's prose on `"new"` is rewritten once, after the bump lands** (ADR-1.2), with the removal
+     of the marks decided, not built (RUL-213.3): UG-14.3, UGD-14.5 and the C6 row of UGD-7.1.1. Prose is not
+     replayed, so no gate sees it.
 5. **What breaks if this is wrong.** A reader who holds the meaning of schema 14 expects an old Entry to grow under
    `"new"`. The commit that grows it past its cap is refused, `E-SHAPE-BYTES`, `E-SHAPE-LINES` or `E-SHAPE-SECTIONS`,
    naming the cap and the size at the baseline, and the bump over such an Entry is refused at the bump (AC-593). The
