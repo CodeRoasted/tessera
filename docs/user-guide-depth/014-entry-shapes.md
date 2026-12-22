@@ -203,12 +203,12 @@ to choose.
 
 ## 5. A shape over existing entries: `enforce = "new"`
 
-`enforce = "new"` judges only the entries its baseline does not hold, so you can declare a shape over records that do
-not fit it. It never edits a document.
+`enforce = "new"` judges by the whole shape only the entries its baseline does not hold, so you can declare a shape
+over records that do not fit it. It never edits a document.
 
 | | Judged |
 |---|---|
-| an Entry bound or followed in the baseline, the commit before the one that set `enforce = "new"`, or that commit when it declares the Registry | no: grandfathered, by its number, so an edit, a move or a relocation keeps it so |
+| an Entry bound or followed in the baseline, the commit before the one that set `enforce = "new"`, or that commit when it declares the Registry | by the shape's caps alone (section 5.3): grandfathered, by its number, so an edit, a move or a relocation keeps it so |
 | a Citation of the Registry whose line was written in the baseline or before, when the Registry declares `cited_from` | no: grandfathered |
 | every other Entry and Citation | yes, against the shape your Default branch declares |
 | the Registry's Entry count, `E-SHAPE-COUNT` | always: it counts a tree, not an Entry |
@@ -247,6 +247,26 @@ when no Registry declares `"new"`. `tessr status --json` names the baseline in i
 |---|---|
 | some grandfathered entries or citations would be refused | `notice[shape]: <key>: <n> grandfathered entries and <m> citations would be refused`, a count of 0 left out, a count of 1 in the singular; `next: list them: tessr status --json; fix each, then set enforce = "all" in [registries.<key>.shape]` |
 | none would be | `notice[shape]: <key>: no grandfathered entry or citation would be refused`; `next: set enforce = "all" in [registries.<key>.shape]: every entry fits` |
+
+### 5.3. The caps of a grandfathered Entry
+
+Each cap judges a grandfathered Entry against the larger of two numbers, its limit: the cap, and the size the Entry had
+in the baseline. A section directly below the root is judged the same way, against the size it had there. The Entry is
+never refused for a missing, misplaced or undeclared section, nor for a field.
+
+| Case | Result |
+|---|---|
+| the Entry shrinks, or grows back to its limit | passes |
+| the Entry or a section grows past its limit | refused `E-SHAPE-LINES`, `E-SHAPE-BYTES` or `E-SHAPE-SECTIONS`, naming the cap and the size in the baseline when that size is the limit |
+| a section is added, or retitled when it has no label | the section is new: the plain cap judges it |
+| a cap is declared after the baseline | the limit is still the larger of the cap and the size in the baseline, so an Entry that grew past it since is refused |
+| a move lengthens the Entry past its limit | refused, though nobody edited the Entry |
+
+`tessr registry move` lengthens an Entry when it rewrites a relative link to a longer path. `tessr registry migrate`
+lengthens it when it writes a heading one level deeper, adds a label, writes a title or a label in a longer syntax, or
+rewrites a Citation to a longer Address. Each command can also lengthen an Entry of another Registry, which links to or
+cites what changes. If a move would take an Entry past its limit, first land a commit that shortens the Entry or raises
+the cap.
 
 ## 6. Judging a file before it is written: `check --propose`
 

@@ -12,10 +12,10 @@ from pathlib import Path
 
 import pytest
 
-from support.capped import HEADING_COLUMN, block, count, entry, names
+from support.capped import HEADING_COLUMN, TITLE_COLUMN, block, count, entry, names
 from support.ratchet import (NOTE_1, NOTE_2, ONE, REGISTRIES, SHAPE, TITLE, TWO, errors_of, grown, located, ratchet,
                              staged)
-from support.world import local_repo_with
+from support.world import local_repo_with, write_lf
 
 NEW = SHAPE.format(enforce="new")
 LABELS = """
@@ -124,3 +124,33 @@ def test_a_form_declared_after_the_sizes_were_kept_reads_the_baseline_again_thro
     world.commit_all(repo, "the notes' headings carry a label")
     landed = world.tessr(repo, "check", "--tree", "default", "--json")
     assert (landed.code, errors_of(landed)) == (0, []), landed.out
+
+
+LATE = """
+[registries.notes.shape]
+enforce = "new"
+{cap}
+[[registries.notes.shape.fields]]
+name = "Owner"
+"""
+
+
+@pytest.mark.parametrize("size", [600, 650])
+def test_a_cap_declared_after_the_baseline_holds_an_old_entry_to_its_size_at_the_baseline(world, size):
+    """UG-14.3 and UGD-14.5.3: B declares no cap, NOTE-1 is then edited, at its 600 bytes or grown to 650, and
+    `max_bytes = 400` comes last. The limit is the 600 bytes of the baseline, never the size when the cap came."""
+    repo = shaped(world, ONE, LATE.format(cap=""))
+    text = ONE.replace("p p", "q p" + "g" * (size - 600), 1)
+    assert count(text) == size
+    write_lf(repo / NOTE_1, text)
+    world.commit_all(repo, "NOTE-1 edited while no cap is declared")
+    free = world.tessr(repo, "check", "--tree", "default", "--json")
+    assert (free.code, errors_of(free)) == (0, []), free.out
+    world.write_config(repo, REGISTRIES + LATE.format(cap="max_bytes = 400\n"), remote="")
+    world.commit_all(repo, "a cap, declared later")
+    landed = world.tessr(repo, "check", "--tree", "default", "--json")
+    if size == 600:
+        assert (landed.code, errors_of(landed)) == (0, []), landed.out
+        return
+    assert (landed.code, located(landed)) == (1, [("E-SHAPE-BYTES", f"{NOTE_1}:1:{TITLE_COLUMN}")]), landed.out
+    assert names(errors_of(landed)[0], "max_bytes", 400, 600, 650), landed.out

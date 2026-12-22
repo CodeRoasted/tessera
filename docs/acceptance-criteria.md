@@ -10012,7 +10012,7 @@ commit under test from its declaration `private/cut.toml`:
 - `.tessera/registries.toml` declares `scope = "tessera"` under `[project]`, no Registry of prefix `MEAS`, `AUD`,
   `BASE`, `DNOTE` or `TASK`, and no `[scopes]` table. It holds no `[identity]` table of the private repository, which
   names a private commit and which the declaration lists under `tables`; the public repository's own identity
-  baseline, a commit of its own Default branch, is kept (amended on 2026-12-13; decided, not built);
+  baseline, a commit of its own Default branch, is kept;
 - no tracked file holds a token `MEAS-<n>`, `AUD-<n>`, `BASE-<n>`, `DNOTE-<n>` or `TASK-<n>`, with or without a
   scope, markdown code included;
 - no ruling holds the field of the Founder's own words, which the declaration names under `fields`: no line of a
@@ -14842,8 +14842,6 @@ below judging an Entry that meets every other cap:
 
 ## AC-592 — Under enforce new, a cap judges an old Entry against the larger of the cap and its size at the baseline
 
-Decided, not built: the ratchet under `enforce = "new"`, proved by the tests of the Entry shape.
-
 On a default branch whose history is commit P, where `NOTE-1` holds 600 bytes in 30 lines with two direct child
 sections, `## Context` of 300 bytes and `## Notes` of 250 bytes, and `NOTE-2` holds four direct child sections,
 then commit B declaring `[registries.notes.shape]` with `enforce = "new"`, `max_bytes = 400`, `section_max_bytes =
@@ -14872,8 +14870,10 @@ then commit B declaring `[registries.notes.shape]` with `enforce = "new"`, `max_
   the baseline. An old Entry of 300 bytes at the baseline grown to 401 is refused the same way: its size at the
   baseline is below the cap, so the cap alone bounds it.
 - **The rest stays grandfathered.** No commit above is refused for `Owner`, which neither old Entry holds.
-- **A move keeps the size.** A commit moving `NOTE-1`'s file, its bytes unchanged, passes; the same move adding one
-  byte is refused naming 600.
+- **A move keeps the size.** A commit moving `NOTE-1`'s file inside its Registry's folder, its bytes unchanged,
+  passes. One byte added in a later commit is refused `E-SHAPE-BYTES` at the new path, naming 400, 600 and 601. One
+  byte added in the commit of the move is refused `E-ENTRY-UNBOUND` at the old path and `E-ENTRY-UNREGISTERED` at the
+  new one, with no `E-SHAPE-BYTES`: `NOTE-1` is bound to no file there, so no size is judged.
 - **Under `enforce = "all"`** landed after B, `NOTE-1` is refused at 400, naming no size at the baseline.
 - **One verdict.** Two clones at one coordinate print the same bytes for `tessr check --json`. `tessr status` prints
   `notice[shape]` for `notes` counting `NOTE-1` and `NOTE-2` among the entries `enforce = "all"` would refuse.
@@ -14881,8 +14881,6 @@ then commit B declaring `[registries.notes.shape]` with `enforce = "new"`, `max_
   finding.
 
 ## AC-593 — Schema 15 is schema 14 with the ratchet, and a repository at schema 14 bumps once no old Entry exceeds both bounds
-
-Decided, not built: schema 15, proved by the tests of the configuration and of a schema bump.
 
 With a build reading schema 15:
 
@@ -14892,8 +14890,8 @@ With a build reading schema 15:
 - **The bump with no cap under `"new"`.** On a default branch at schema 14 whose shapes declare no cap under
   `enforce = "new"`, the bump of AC-119, the `schema` line alone changed to 15, passes, and `tessr check --tree
   default --json` lists the same findings, by code and location, before and after it lands.
-- **The bump over an old Entry that grew.** On a default branch at schema 14 whose history is P and B of the ratchet's
-  criterion, then a commit C that grows `NOTE-1` from 600 to 650 bytes, which the build before the bump passes, since a build
+- **The bump over an old Entry that grew.** On a default branch at schema 14 whose history is P and B of AC-592,
+  then a commit C that grows `NOTE-1` from 600 to 650 bytes, which the build before the bump passes, since a build
   of schema 14 grandfathers an old Entry whole and the ratchet lands in the bump's own commit, the bump
   staged on C is judged by its own configuration and refused `E-SHAPE-BYTES` at `NOTE-1`, naming 400, 600 and 650,
   exit 1. Once a commit of schema 14 shrinking `NOTE-1` to 600 bytes lands, the same bump passes.

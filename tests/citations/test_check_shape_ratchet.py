@@ -38,7 +38,7 @@ def shrunk(text: str, heading: str | None, at_line: int = 0, size: int = 1) -> s
 
 # -- Old entries stay as they were ------------------------------------------------------------------------------------
 
-def test_old_entries_over_every_cap_stay_as_they_were_and_p_is_the_baseline(world):
+def test_ac592_old_entries_over_every_cap_stay_as_they_were_and_p_is_the_baseline(world):
     repo, p, _ = ratchet(world)
     landed = world.tessr(repo, "check", "--tree", "default", "--json")
     assert (landed.code, errors_of(landed), landed.json().get("baselines")) == (0, [], {"notes": p}), landed.out
@@ -46,7 +46,7 @@ def test_old_entries_over_every_cap_stay_as_they_were_and_p_is_the_baseline(worl
 
 # -- An old Entry does not grow ---------------------------------------------------------------------------------------
 
-def test_one_byte_added_to_notes_is_refused_at_the_title_and_at_notes_each_naming_its_baseline(world):
+def test_ac592_one_byte_added_to_notes_is_refused_at_the_title_and_at_notes_each_naming_its_baseline(world):
     repo, _, _ = ratchet(world)
     refused = staged(world, repo, NOTE_1, grown(ONE, "## Notes"))
     assert (refused.code, located(refused)) == (1, [("E-SHAPE-BYTES", AT_NOTES), ("E-SHAPE-BYTES", AT_TITLE)]), \
@@ -55,7 +55,7 @@ def test_one_byte_added_to_notes_is_refused_at_the_title_and_at_notes_each_namin
     assert names(at(refused, "E-SHAPE-BYTES", AT_NOTES), "section_max_bytes", 200, 250, 251), refused.out
 
 
-def test_one_byte_moved_from_context_into_notes_is_refused_at_notes_alone(world):
+def test_ac592_one_byte_moved_from_context_into_notes_is_refused_at_notes_alone(world):
     repo, _, _ = ratchet(world)
     moved = grown(shrunk(ONE, "## Context"), "## Notes")
     assert count(moved) == 600
@@ -66,7 +66,7 @@ def test_one_byte_moved_from_context_into_notes_is_refused_at_notes_alone(world)
 
 # -- An old Entry may shrink ------------------------------------------------------------------------------------------
 
-def test_a_shrunk_old_entry_may_grow_back_to_its_size_at_the_baseline(world):
+def test_ac592_a_shrunk_old_entry_may_grow_back_to_its_size_at_the_baseline(world):
     repo, _, _ = ratchet(world)
     smaller = shrunk(ONE, "## Context", size=10)
     assert count(smaller) == 590
@@ -83,7 +83,7 @@ def test_a_shrunk_old_entry_may_grow_back_to_its_size_at_the_baseline(world):
 DRAWS = 12
 
 
-def test_over_seeded_edits_any_shrink_passes_and_any_one_byte_growth_fails(world):
+def test_ac592_over_seeded_edits_any_shrink_passes_and_any_one_byte_growth_fails(world):
     """Seed 592: twelve shrinks, each removing bytes from one to three body lines, pass; twelve growths, one byte
     written into a body line of the preamble, `## Context` or `## Notes`, are refused at the title naming 601, and
     at the section they grew naming its size at the baseline plus one."""
@@ -116,7 +116,7 @@ def test_over_seeded_edits_any_shrink_passes_and_any_one_byte_growth_fails(world
 
 # -- Every cap ratchets ------------------------------------------------------------------------------------------------
 
-def test_a_space_made_a_line_break_is_refused_by_max_lines_naming_20_30_and_31(world):
+def test_ac592_a_space_made_a_line_break_is_refused_by_max_lines_naming_20_30_and_31(world):
     repo, _, _ = ratchet(world)
     broken = ONE.replace("p p", "p\np", 1)
     assert (count(broken), len(lines_of(broken))) == (600, 31)
@@ -125,14 +125,14 @@ def test_a_space_made_a_line_break_is_refused_by_max_lines_naming_20_30_and_31(w
     assert names(errors_of(refused)[0], 20, 30, 31), refused.out
 
 
-def test_a_fifth_direct_child_section_of_note_2_is_refused_naming_3_4_and_5(world):
+def test_ac592_a_fifth_direct_child_section_of_note_2_is_refused_naming_3_4_and_5(world):
     repo, _, _ = ratchet(world)
     refused = staged(world, repo, NOTE_2, TWO + "## E\ne\n")
     assert (refused.code, located(refused)) == (1, [("E-SHAPE-SECTIONS", f"{NOTE_2}:1:{TITLE_COLUMN}")]), refused.out
     assert names(errors_of(refused)[0], "max_sections", 3, 4, 5), refused.out
 
 
-def test_an_old_entry_below_the_cap_at_the_baseline_grown_past_it_takes_the_plain_cap(world):
+def test_ac592_an_old_entry_below_the_cap_at_the_baseline_grown_past_it_takes_the_plain_cap(world):
     """NOTE-2 of 300 bytes at P, grown to 401 after B: its size at the baseline is below the cap, so the cap alone
     bounds it, and the finding names 400 and 401 and no size at the baseline."""
     two = entry("# NOTE-2 — Two", 300)
@@ -145,7 +145,7 @@ def test_an_old_entry_below_the_cap_at_the_baseline_grown_past_it_takes_the_plai
 
 # -- A new section takes the plain cap --------------------------------------------------------------------------------
 
-def test_a_section_note_1_did_not_hold_at_the_baseline_takes_the_plain_cap(world):
+def test_ac592_a_section_note_1_did_not_hold_at_the_baseline_takes_the_plain_cap(world):
     """`## Appendix` of 201 bytes, room made for it in `## Context`, so NOTE-1 keeps its 600 bytes and its 30 lines."""
     repo, _, _ = ratchet(world)
     preamble = ONE.split("\n")[PREAMBLE_LINE - 1]
@@ -159,7 +159,7 @@ def test_a_section_note_1_did_not_hold_at_the_baseline_takes_the_plain_cap(world
     assert names(error, 200, 201) and names_no_baseline(error, 250, 300), error
 
 
-def test_notes_retitled_ideas_is_a_new_section_naming_200_and_250(world):
+def test_ac592_notes_retitled_ideas_is_a_new_section_naming_200_and_250(world):
     repo, _, _ = ratchet(world)
     retitled = ONE.replace("## Notes", "## Ideas")
     assert count(retitled) == 600
@@ -172,7 +172,7 @@ def test_notes_retitled_ideas_is_a_new_section_naming_200_and_250(world):
 # -- A new Entry takes the plain caps ---------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("size", [400, 401, 600])
-def test_a_new_entry_takes_the_plain_caps_naming_no_size_at_the_baseline(world, size):
+def test_ac592_a_new_entry_takes_the_plain_caps_naming_no_size_at_the_baseline(world, size):
     repo, _, _ = ratchet(world)
     minted = world.tessr(repo, "mint", "notes", "Three", "--json")
     assert minted.code == 0, minted.out
@@ -189,7 +189,7 @@ def test_a_new_entry_takes_the_plain_caps_naming_no_size_at_the_baseline(world, 
 
 # -- A move keeps the size --------------------------------------------------------------------------------------------
 
-def test_a_move_keeps_the_size_at_the_baseline(world):
+def test_ac592_a_move_keeps_the_size_at_the_baseline(world):
     """The commit moving NOTE-1's file, its bytes unchanged, passes; one byte added to it after the move is refused
     naming 600, its size at the baseline. A move and an edit in one commit unbind the entry (AC-180's exact move), so
     the byte lands in the commit after the move."""
@@ -206,9 +206,34 @@ def test_a_move_keeps_the_size_at_the_baseline(world):
     assert names(errors_of(refused)[0], 400, 600, 601), refused.out
 
 
+def test_ac592_a_byte_added_in_the_commit_of_the_move_unbinds_the_entry_and_no_size_is_judged(world):
+    """The move and the byte in one commit: NOTE-1 is bound to no file there, so the commit is refused for the binding,
+    at the old path and at the new one, and by no cap."""
+    repo, _, _ = ratchet(world)
+    moved = "docs/notes/NOTE-1-renamed.md"
+    world.git(repo, "mv", NOTE_1, moved)
+    write_lf(repo / moved, grown(ONE, None))
+    sha = world.commit_all(repo, "NOTE-1 moved and one byte longer")
+    refused = world.tessr(repo, "check", "--tree", sha, "--json")
+    assert (refused.code, located(refused)) == (1, [("E-ENTRY-UNBOUND", NOTE_1), ("E-ENTRY-UNREGISTERED", moved)]), \
+        refused.out
+
+
 # -- The rest stays grandfathered, and enforce = "all" -----------------------------------------------------------------
 
-def test_under_enforce_all_landed_after_b_note_1_is_refused_at_400_naming_no_size_at_the_baseline(world):
+def test_ac592_owner_is_asked_of_a_new_entry_and_never_of_an_old_one_edited_beside_it(world):
+    repo, _, _ = ratchet(world)
+    minted = world.tessr(repo, "mint", "notes", "Three", "--json")
+    assert minted.code == 0, minted.out
+    path = minted.json()["path"]
+    write_lf(repo / path, entry("# NOTE-3 — Three", 400))
+    edited = ONE.replace("p p", "q p", 1)
+    assert edited != ONE and count(edited) == 600
+    refused = staged(world, repo, NOTE_1, edited)
+    assert (refused.code, located(refused)) == (1, [("E-SHAPE-FIELD", f"{path}:1:{TITLE_COLUMN}")]), refused.out
+
+
+def test_ac592_under_enforce_all_landed_after_b_note_1_is_refused_at_400_naming_no_size_at_the_baseline(world):
     repo, _, _ = ratchet(world)
     world.write_config(repo, REGISTRIES + SHAPE.format(enforce="all"), remote="")
     world.commit_all(repo, "enforce = all")
@@ -219,7 +244,7 @@ def test_under_enforce_all_landed_after_b_note_1_is_refused_at_400_naming_no_siz
 
 # -- One verdict, and the notice ----------------------------------------------------------------------------------------
 
-def test_two_clones_at_one_coordinate_print_the_same_bytes(world):
+def test_ac592_two_clones_at_one_coordinate_print_the_same_bytes(world):
     repo, _, _ = ratchet(world)
     write_lf(repo / NOTE_1, grown(ONE, "## Notes"))
     sha = world.commit_all(repo, "NOTE-1 grows")
@@ -232,7 +257,7 @@ def test_two_clones_at_one_coordinate_print_the_same_bytes(world):
     assert first.out == second.out, f"{first.out}\n!=\n{second.out}"
 
 
-def test_status_counts_note_1_and_note_2_among_what_enforce_all_would_refuse_for_their_caps(world):
+def test_ac592_status_counts_note_1_and_note_2_among_what_enforce_all_would_refuse_for_their_caps(world):
     repo, p, _ = ratchet(world)
     status = world.tessr(repo, "status", "--json")
     assert status.code == 0, status.out
