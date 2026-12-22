@@ -8,9 +8,9 @@ from __future__ import annotations
 import pytest
 
 from support.capped import names, said
+from support.ratchetbump import CONFIG, commit, errors_of, located
+from support.storagekinds import CAP, HEADER, SHAPE, STORAGES, held
 from support.world import configured, local_repo_with
-from test_check_bump_ratchet import CONFIG, commit, errors_of, located
-from test_check_shape_ratchet_storage import CAP, HEADER, SHAPE, STORAGES, held
 
 DEFECTS = {
     "exclude": ("directory", 'kind = "directory"', 'kind = "directory"\nexclude = 5'),

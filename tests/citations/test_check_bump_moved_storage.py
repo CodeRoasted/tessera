@@ -3,7 +3,7 @@ own configuration, so a Registry whose storage moved after B keeps its old entri
 storage moves after the bump keeps them too. No Entry is edited in either history: each file is moved, its bytes
 unchanged (AC-592, "A move keeps the size").
 
-The history is the bump's (test_check_bump_ratchet): P, the notes at schema 14, then B declaring their shape under
+The history is the bump's (support.ratchetbump): P, the notes at schema 14, then B declaring their shape under
 `enforce = "new"`, with the caps of AC-592 and with no cap."""
 
 from __future__ import annotations
@@ -13,8 +13,8 @@ from pathlib import Path
 import pytest
 
 from support.before import build_before, package_at
-from test_check_bump_ratchet import (CAPS, CONFIG, NEW, NO_CAPS, NOTE_1, NOTE_2, ONE, TWO, at_identity, commit,
-                                     errors_of, history, staged_bump)
+from support.ratchetbump import (CAPS, CONFIG, NEW, NOTE_1, NOTE_2, NO_CAPS, ONE, TWO, at_identity, commit, errors_of,
+                                 history, staged_bump)
 
 NOTES = {NOTE_1: ONE, NOTE_2: TWO}
 SHAPES = pytest.mark.parametrize("shape", [CAPS, NO_CAPS], ids=["caps", "no-cap"])

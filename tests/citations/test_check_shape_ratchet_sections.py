@@ -2,7 +2,7 @@
 by its label, else its title, the k-th of one label or title matched to the k-th in B's tree, and each is judged against
 the larger of its own cap and its size there. And the size kept in the Derived index gives the verdict the blob gave.
 
-The history is AC-592's (test_check_shape_ratchet): P, then B, the shape under `enforce = "new"`; every size is
+The history is AC-592's (support.ratchet): P, then B, the shape under `enforce = "new"`; every size is
 `support.capped.count`, the contract's."""
 
 from __future__ import annotations
@@ -13,9 +13,9 @@ from pathlib import Path
 import pytest
 
 from support.capped import HEADING_COLUMN, block, count, entry, names
+from support.ratchet import (NOTE_1, NOTE_2, ONE, REGISTRIES, SHAPE, TITLE, TWO, errors_of, grown, located, ratchet,
+                             staged)
 from support.world import local_repo_with
-from test_check_shape_ratchet import (NOTE_1, NOTE_2, ONE, REGISTRIES, SHAPE, TITLE, TWO, errors_of, grown, located,
-                                      ratchet, staged)
 
 NEW = SHAPE.format(enforce="new")
 LABELS = """
