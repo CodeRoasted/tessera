@@ -1064,6 +1064,30 @@ def validate_documents(contents: dict[str, bytes | None], ctx: FormatContext
     return documents, diagnostics
 
 
+PLACEMENT_KEYS = ("prefix", "storage", "rows")
+"""The keys of a registry's declaration that say where its entries stand and how each is found there."""
+
+
+def placement_of(git: Git, document: dict[str, Any], key: str) -> dict[str, Any] | None:
+    """The `PLACEMENT_KEYS` of `[registries.<key>]` in `document`, a configuration read as plain TOML; None when it
+    declares no such registry, or when one of those keys is missing or breaks a rule this tool holds it to. No other key
+    is read, the `schema` number included, so a defect elsewhere in the file hides no placement. The formats of these
+    keys ask git and its remotes nothing."""
+    registries = document.get("registries")
+    declaration = registries.get(key) if isinstance(registries, dict) else None
+    if not isinstance(declaration, dict) or "prefix" not in declaration or "storage" not in declaration:
+        return None
+    placement = {name: declaration[name] for name in PLACEMENT_KEYS if name in declaration}
+    schema = load_schema()
+    rules = schema["$defs"]["registries"]["properties"]["registries"]["additionalProperties"]["properties"]
+    validator = SchemaValidator(schema, REGISTRIES_FILE, FormatContext(git, ()))
+    if [defect for name, value in placement.items()
+            for defect in validator.validate(rules[name], value, ("registries", key, name))]:
+        return None
+    placed = {"registries": {key: placement}}
+    return None if _semantic(placed, []) or _file_rules(placed, set()) else placement
+
+
 # -- the desired state ------------------------------------------------------------------
 
 CANDIDATE_SUFFIX = ".md"

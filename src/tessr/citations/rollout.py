@@ -12,8 +12,9 @@
   default branch that has none, stands for it: B is the judged tree (`JUDGED`), every entry it holds old. Nothing is
   stored: A_K is derived from the same steps.
 - **Grandfathered entries**: the entries bound or followed in B's tree, by number, judged where B's configuration
-  places the registry (`placed_at`), whatever schema that configuration states; C6 judges them by their
-  caps alone, and not at all when the shape declares none. `E-SHAPE-COUNT` is never grandfathered.
+  places the registry (`placed_at`), whatever schema that configuration states, or where the judging state places it
+  when that declaration holds a defect; C6 judges them by their caps alone, and not at all when the shape declares
+  none. `E-SHAPE-COUNT` is never grandfathered.
 - **The ratchet** (ADR-21.2): each cap holds a grandfathered entry to the larger of the cap and the entry's size in B's
   tree (`baseline_sizes`), measured once from the blob that holds it and kept in the derived index (`sizes` records).
   Where B is the judged tree, every entry is its own bound, and nothing is measured.
@@ -29,8 +30,8 @@ import tomllib
 from dataclasses import dataclass, replace
 from typing import Any, Callable
 
-from ..config.config import CANDIDATES_ALL, DIRECTORY, FILE, REGISTRIES_FILE, DesiredState, Registry, row_form
-from ..config.template import DEFAULT_TEMPLATE, TemplateError, parse_template
+from ..config.config import CANDIDATES_ALL, REGISTRIES_FILE, DesiredState, Registry, placement_of, row_form
+from ..config.template import DEFAULT_TEMPLATE, parse_template
 from ..documents.forms import form_key, outline
 from ..documents.rows import TABLE
 from ..documents.shapes import ENFORCE_NEW, Sizes, measure, row_sizes
@@ -40,7 +41,7 @@ from ..registries.index import DerivedIndex
 from ..registries.ledger import LedgerHead
 from ..registries.trees import CommitTree, Tree
 from . import identity
-from .baseline import contents_at, plain, storages
+from .baseline import contents_at, plain
 from .citations import Citation, CitationTable
 
 BASELINES_KEPT = 64
@@ -168,26 +169,17 @@ def _configuration(git: Git, commit: str) -> dict[str, Any]:
     return document
 
 
-def placed_at(registry: Registry, document: dict[str, Any]) -> Registry:
+def placed_at(git: Git, registry: Registry, document: dict[str, Any]) -> Registry:
     """`registry` where the configuration `document` places its entries: its storage, its Row form and its prefix there,
-    read as plain TOML as the identity baseline reads the judged paths of an older commit (ADR-6.2,
-    `baseline.storages`), so that no schema number is read and none is needed. `registry` itself when `document` places
-    no registry of its key, or not in a storage this build names."""
-    where = storages(document).get(registry.key)
-    if not isinstance(where, dict) or where.get("kind") not in (DIRECTORY, FILE) \
-            or not isinstance(where.get("path"), str):
+    read as plain TOML (`placement_of`), so that no schema number is read and none is needed. `registry` itself when
+    `document` places no registry of its key, or places it with a defect."""
+    placement = placement_of(git, document, registry.key)
+    if placement is None:
         return registry
-    declaration = document["registries"][registry.key]
-    prefix = declaration.get("prefix", registry.prefix)
-    try:
-        template = parse_template(where.get("file_name", DEFAULT_TEMPLATE)).bind(prefix)
-        rows = row_form(declaration.get("rows"))
-    except (KeyError, TypeError, TemplateError):
-        return registry
-    if (where["kind"] == FILE) != (rows is not None):
-        return registry
-    return replace(registry.reading(()), prefix=prefix, path=where["path"], kind=where["kind"], template=template,
-                   rows=rows, exclude=tuple(where.get("exclude", ())),
+    where, prefix = placement["storage"], placement["prefix"]
+    return replace(registry.reading(()), prefix=prefix, path=where["path"], kind=where["kind"],
+                   template=parse_template(where.get("file_name", DEFAULT_TEMPLATE)).bind(prefix),
+                   rows=row_form(placement.get("rows")), exclude=tuple(where.get("exclude", ())),
                    candidates=where.get("candidates", CANDIDATES_ALL), include=tuple(where.get("include", ())))
 
 
@@ -197,7 +189,8 @@ def grandfathered_entries(git: Git, index: DerivedIndex, registry: Registry, hea
     judged tree (`JUDGED`), every entry `judgement`, that tree's, resolves."""
     if base == JUDGED:
         return Grandfathered(frozenset(number for number, entry in judgement.entries.items() if entry.resolves), None)
-    judged = judge(git, placed_at(registry, _configuration(git, base)), head, CommitTree(git, "baseline", base), index)
+    at_base = placed_at(git, registry, _configuration(git, base))
+    judged = judge(git, at_base, head, CommitTree(git, "baseline", base), index)
     return Grandfathered(frozenset(number for number, entry in judged.entries.items() if entry.resolves), judged)
 
 
