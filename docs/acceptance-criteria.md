@@ -14788,26 +14788,24 @@ no `origin/main` and no record of `origin`'s `HEAD`, as a hosted agent session's
 
 A count is the bytes of the range `max_lines` reads, from a heading to its last non-blank line: the UTF-8 bytes of
 each line without its line ending, plus one byte for each line break between two of its lines. On a fixture whose
-directory registry `notes` declares `[registries.notes.shape]` with `max_bytes = 400`, `section_max_bytes = 120`
-and `max_sections = 3`, and a section `title = "Context"`, `required = false`, with `max_bytes = 200`, each clause
-below judging an Entry that meets every other cap:
+directory registry `notes` declares `[registries.notes.shape]` with `max_bytes = 400` and `max_sections = 3`, and a
+section `title = "Context"`, `required = false`, with `max_bytes = 200`, each clause below judging an Entry that meets
+every other cap:
 
 - **The Entry.** `NOTE-1` of 401 bytes is refused `E-SHAPE-BYTES` in a staged tree, located at its title, naming
   `max_bytes`, 400 and 401. Of 400 bytes followed by blank lines, it passes. In the working tree the 401 bytes are
   an unfinished finding, printed as `notice[unfinished]`, and `tessr check` exits 1, as AC-298 rules for every
   finding a commit refuses.
-- **A section.** A section `## Notes` of 121 bytes, its subsections' bytes included, is refused `E-SHAPE-BYTES` at
-  its heading, naming `section_max_bytes`, 120 and 121, and one of 120 passes. A `## Context` section of 200 bytes
-  passes and one of 201 is refused at its heading, naming its own `max_bytes`, 200 and 201; a second `## Context`
-  heading of 201 bytes is refused at its own heading the same way, by the declared `max_bytes`, not by
-  `section_max_bytes`.
+- **A declared section.** A `## Context` section of 200 bytes, its subsections' bytes included, passes, and one of 201
+  is refused `E-SHAPE-BYTES` at its heading, naming its own `max_bytes`, 200 and 201. A second `## Context` heading of
+  201 bytes is refused at its own heading the same way.
 - **The sections.** `NOTE-1` holding four direct child headings is refused `E-SHAPE-SECTIONS` at its title, naming
   `max_sections`, 3 and 4. Three pass, whatever headings they hold below them.
 - **The unit.** A line holding `é` counts it as 2 bytes. `NOTE-1` of 400 bytes written with `\r\n` line endings in
   the working tree counts 400, as its twin with `\n` does, and the working tree, the staged tree and the commit give
   one verdict. `NOTE-1` of three lines, its title, a blank line and a paragraph written on one line, 401 bytes in
   all, is refused under `max_bytes = 400` where `max_lines = 3` passes it.
-- **A heading row.** On a heading-row registry `tasks` declaring the same three keys, the row is the Entry, rooted at
+- **A heading row.** On a heading-row registry `tasks` declaring the same keys, the row is the Entry, rooted at
   its heading, and a section is a child heading of the row: each count above is refused the same way.
 - **A table row.** On a table-row registry declaring `max_bytes = 80`, a row whose line holds 81 bytes, its line
   ending excluded, is refused `E-SHAPE-BYTES` at the row, and one of 80 passes.
@@ -14816,8 +14814,8 @@ below judging an Entry that meets every other cap:
   refused `E-CONFIG-SCHEMA` at its key: a value of 0, a value past its bound, a string, `max_sections` or
   `section_max_bytes` on a section, and `section_max_bytes` or `max_sections` on a Registry of table rows.
 - **Who reads them.** `tessr mint notes "<title>"` reads none of the three before it allocates, and allocates with
-  `NOTE-1` over every cap. `tessr setup detect --shape` proposes none of them and prints each observed maximum: the
-  most bytes of an Entry, the most bytes of a direct child section, and the most direct child sections.
+  `NOTE-1` over every cap. `tessr setup detect --shape` proposes none of them and prints the observed maxima, among
+  them the most bytes of an Entry and the most direct child sections.
 - **With the line caps.** An Entry over both its `max_lines` and its `max_bytes` is refused `E-SHAPE-LINES` and
   `E-SHAPE-BYTES`, each at its title.
 
@@ -14832,7 +14830,7 @@ then commit B declaring `[registries.notes.shape]` with `enforce = "new"`, `max_
 - **An old Entry does not grow.** A commit adding one byte to the body of `NOTE-1`'s `## Notes` is refused
   `E-SHAPE-BYTES` twice: at the title, naming `max_bytes`, 400, the size at the baseline, 600, and 601; and at `##
   Notes`, naming `section_max_bytes`, 200, the size at the baseline, 250, and 251. A commit moving one byte from
-  `## Context` into `## Notes` is refused at `## Notes` alone.
+  `## Notes` into `## Context` is refused at `## Context` alone, naming 200, 300 and 301.
 - **An old Entry may shrink.** A commit removing any count of bytes from `NOTE-1` passes, and a later commit growing
   it back to 600 bytes, each section within its size at the baseline, passes too: the bound is the size at the
   baseline.
@@ -14840,8 +14838,7 @@ then commit B declaring `[registries.notes.shape]` with `enforce = "new"`, `max_
   refused `E-SHAPE-LINES` naming 20, 30 and 31. `NOTE-2` given a fifth direct child section is refused
   `E-SHAPE-SECTIONS` naming 3, 4 and 5.
 - **A new section takes the plain cap.** A section `## Appendix` of 201 bytes added to `NOTE-1`, which `NOTE-1` did
-  not hold at the baseline, is refused at `## Appendix`, naming 200 and 201 and no size at the baseline. `## Notes`
-  retitled `## Ideas`, the Entry's bytes unchanged, is refused at `## Ideas` the same way, naming 200 and 250.
+  not hold at the baseline, is refused at `## Appendix`, naming 200 and 201 and no size at the baseline.
 - **A table row ratchets on its line.** On a table-row registry where `ROW-1` holds 100 bytes and `ROW-2` 60 at P, its
   shape declared at B with `enforce = "new"` and `max_bytes = 80`, `tessr check --tree default` exits 0. `ROW-1` grown
   to 101 bytes is refused `E-SHAPE-BYTES` at the row, naming `max_bytes`, 80, the size at the baseline, 100, and 101.
@@ -14921,3 +14918,116 @@ after, before, each row started with the one-minute load average below 2: the ro
 row V is. A row passes when the median of the build after is at most 3 % above the median of the build before, or
 lies between the two medians of the build before. The measurement publishes every row with its samples, median and
 95th percentile, the commit, the two builds and the load at each row's start.
+
+## AC-draft-ac36de-2 — section_max_bytes caps each heading's own text, from the heading to the next heading of any level, at every depth
+
+Decided, not built: the cap on a heading's own text, its refusal, and the maximum `tessr setup detect` prints.
+
+A heading's own text runs from its line to the last non-blank line before the next heading of any level, or before the
+end of the Entry. Its bytes are counted as AC-591 counts a range. On a fixture whose directory registry `notes` declares
+`[registries.notes.shape]` with `section_max_bytes = 120` and nothing else, each clause below judging a staged tree in
+which every other heading holds 120 bytes or fewer:
+
+- **Every depth.** `## Notes` with an own text of 121 bytes is refused `E-SHAPE-BYTES` at its heading, naming
+  `section_max_bytes`, 120 and 121, and one of 120 passes. The same holds for `### Detail` below it, and for a `####`
+  heading written directly below a `##` one.
+- **What stands under the next heading is not counted.** `## Notes` with an own text of 100 bytes and three `###`
+  subsections of 120 bytes each passes.
+- **The title.** `NOTE-1` with 121 bytes from its title to the last non-blank line before its first heading is refused
+  at its title, and with 120 it passes. `NOTE-1` of 121 bytes with no heading below its title is refused at its title
+  too. A document with no title heading is counted from its first line, and refused at line 1.
+- **What is a heading.** A line `## Aside` inside a fenced code block, a block quote, a list item or an HTML comment
+  ends no text and is counted as text. A heading underlined with `---` ends the text above it, and its two lines count
+  in its own text.
+- **What is counted.** The heading's line, the lines of a fenced code block with its fences, a table, list items at any
+  depth, a comment, a link definition and a declared field all count. So do the blank lines between two of them. The
+  blank lines before the next heading do not. `é` counts 2 bytes, and a text of 120 bytes written with `\r\n` line
+  endings counts 120.
+- **Each heading alone.** Two headings `### Why` below two different parents, each of 121 bytes, give two findings, one
+  at each.
+- **A heading row.** On a heading-row registry `tasks` declaring the same key, the row's own heading is judged as a
+  title is: a row of 121 bytes with no heading below it is refused at its heading, and each heading below it is judged
+  alone.
+- **Beside a declared section's caps.** The shape also declares a section `title = "Context"`, `required = false`,
+  `max_bytes = 200`. `## Context` with an own text of 100 bytes and one subsection of 100 bytes, 201 bytes in all, is
+  refused once, naming its `max_bytes`, 200 and 201. `## Context` of 121 bytes with no subsection is refused once,
+  naming `section_max_bytes`, 120 and 121. With an own text of 121 bytes and a subsection of 100, it is refused twice at
+  its heading, once by each key.
+- **The refusal.** For `## Notes` of 121 bytes at line 9 of `docs/notes/NOTE-1.md`, `tessr check --tree staged` prints:
+
+  ```
+  tessr: error[E-SHAPE-BYTES]: docs/notes/NOTE-1.md:9:4: the own text of "Notes" in NOTE-1 holds 121 bytes, over its shape's section_max_bytes; expected at most 120 bytes from the heading to the next heading of any level, found 121 bytes.
+    next: divide the text under "Notes" with headings, each part at most 120 bytes
+  ```
+
+  At a title, `"Notes" in NOTE-1` reads `the title of NOTE-1`, and `"Notes"` in the `next:` reads the same.
+- **The way out it names works.** From any staged tree this cap refuses and whose lines are of 60 bytes or fewer, the
+  text of each refused heading divided at its line ends into parts of at most 120 bytes, each under a heading of its
+  own, passes in one step.
+- **`tessr setup detect --shape`** proposes no `section_max_bytes`, and prints `the largest own text of a heading <n>
+  bytes` in place of `the largest direct child section <n> bytes`.
+- **No other key changes.** The build before is the parent of the first commit whose build refuses the 121 bytes of the
+  title above. For a configuration of schema 15 that declares `max_lines`, `max_bytes`, `max_sections` and a section's
+  `max_lines` and `max_bytes`, and no `section_max_bytes`, both builds print the same bytes for `tessr check --json`
+  with `--tree worktree`, `--tree staged` and `--tree default`, the build's stamp aside, over entries within and over
+  each cap, under `enforce = "all"` and under `"new"`.
+
+## AC-draft-ac36de-3 — Under enforce new, the headings of an old Entry are judged largest first against the sizes the baseline holds, so a division passes and a growth does not
+
+Decided, not built: the ratchet on the own texts of an old Entry's headings.
+
+On a default branch whose commit P holds `NOTE-1`, and whose commit B then declares `[registries.notes.shape]` with
+`enforce = "new"` and `section_max_bytes = 100` and nothing else. At P, the own texts of `NOTE-1`, in the order of the
+document, are:
+
+| Heading | Bytes |
+|---|---|
+| the title | 50 |
+| `## Alpha` | 300 |
+| `### Why`, below Alpha | 150 |
+| `## Beta` | 50 |
+| `### Why`, below Beta | 250 |
+
+The own texts are taken largest first, the first in the document before another of the same size. Each may hold the
+larger of 100 and the size at its rank at P, plus the bytes that the texts before it left unused. A text over that limit
+is refused `E-SHAPE-BYTES` at its heading and takes no size: the next is judged against the same limit. Each clause
+below starts from B and names the changed sizes:
+
+- **Untouched.** `tessr check --tree default` exits 0.
+- **A growth is refused where it was made.** Each of these gives one finding, naming `section_max_bytes`, 100, the limit
+  and the size: Alpha at 301, limit 300; Beta's `### Why` at 251, limit 250; Alpha's `### Why` at 151, limit 150;
+  Alpha's `### Why` at 270, limit 250, with no finding at Beta's. Alpha at 301 and Beta's `### Why` at 251 in one commit
+  give one finding, at Alpha, since the size of 300 that Alpha did not take holds the 251.
+- **A shrink passes**, by any count of bytes in any heading, and so does a later commit that grows the heading back to
+  its size at P.
+- **Bytes move down, never up.** One byte moved from Alpha to Beta's `### Why`, 299 and 251, passes. One byte moved from
+  Beta's `### Why` to Alpha, 249 and 301, is refused at Alpha alone, limit 300.
+- **A heading added in the middle of an old text passes.** `### More` added inside Alpha, so that Alpha holds 160 and
+  More 149, passes with both over 100. Added directly under Alpha's heading, so that Alpha holds 8 and More 301, it is
+  refused at More, limit 300: the text grew by the heading added, and nothing was divided.
+- **A text divided within the cap passes.** Alpha in four texts of 80, 80, 80 and 84 bytes passes, wherever its headings
+  fall and whatever their levels.
+- **A new text takes the plain cap.** `## Gamma` of 101 bytes added at the end is refused, naming 100 and 101 and no
+  size at the baseline. With Alpha cut to 299 in the same commit, Gamma of 101 passes, and Gamma of 102 is refused,
+  limit 101.
+- **Names, places and levels do not count.** In one commit, the two `##` sections swap places, `## Alpha` becomes
+  `## Omega`, Beta's `### Why` becomes `#### Why` with one letter less in its text, and Alpha's `### Why` becomes
+  `### How`: it passes.
+- **A heading removed joins two texts.** The line `### Why` below Alpha deleted and its text kept, so that Alpha holds
+  443 bytes, is refused at Alpha, limit 300.
+- **Another cap, over every edit above that passes.** With `section_max_bytes` raised to any larger value, it still
+  passes.
+- **The refusal.** For Beta's `### Why` of 251 bytes, `NOTE-1`'s line 13, `tessr check --tree staged` prints:
+
+  ```
+  tessr: error[E-SHAPE-BYTES]: docs/notes/NOTE-1.md:13:5: the own text of "Why" in NOTE-1 holds 251 bytes, over the 250 bytes its baseline leaves it, which its shape's section_max_bytes, 100, grandfathers; expected at most 250 bytes from the heading to the next heading of any level, found 251 bytes.
+    next: divide the text under "Why" with headings, each part at most 100 bytes
+  ```
+
+  When the limit is the cap itself, the lines are those of AC-draft-ac36de-2.
+- **Beside the Entry's cap.** With `max_bytes = 400` declared too, `NOTE-1` is held to its size at P. `### More` added
+  inside Alpha with no other byte removed is refused once, at the title, naming `max_bytes`. With as many bytes removed
+  from the Entry as the heading added, it passes.
+- **New entries, drafts and `"all"`.** `NOTE-2`, added after B with the text of `NOTE-1`, and a draft holding it, are
+  each refused at Alpha and at the two `### Why`, naming 100 and no size at the baseline. So is `NOTE-1` once
+  `enforce = "all"` lands. Before it does, `tessr status` counts `NOTE-1` in its `notice[shape]` for `notes`.

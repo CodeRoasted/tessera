@@ -258,7 +258,9 @@ about which registries exist, and so about which numbers they own.
   (ADR-21.2). It changes no key. It is a bump although no release has carried schema 14, so that a build of 14,
   which judges such an Entry as grandfathered whole, refuses a configuration of 15 at its `schema` key and never
   misreads it. `"new"` keeps its spelling, so the guide's text on it changes once, after the bump lands, as a bump
-  carries no document.
+  carries no document. Schema 15 also absorbs `section_max_bytes` counting each heading's own text in place of a
+  direct child section with its subsections (ADR-21.2; decided, not built): no release has carried schema 15 or the key,
+  and no configuration holds it (RUL-draft-ac36de-1).
   - **A new meaning of a value already accepted bumps a schema a release has carried** (RUL-204, as
     RUL-205 amends it). A released build of the same number would read the file without a refusal and
     judge its documents another way, so no unknown key protects it, and only a new number makes it refuse the file
