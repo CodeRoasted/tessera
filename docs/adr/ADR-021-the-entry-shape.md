@@ -86,12 +86,13 @@ reaches the agent after the bytes are written; the same rule applied before the 
     headings the Entry's root holds. **On a declared section**, `max_lines` and `max_bytes` bound every direct child
     heading the declaration reads as that section, a second heading of its title or label included, with all that
     stands under it.
-  - **`section_max_bytes` bounds each heading's own text**, at every depth and declared or not (decided, not built;
-    RUL-draft-ac36de-1): from the heading's line to the last non-blank line before the next heading of any level.
-    - The Entry's title is one of the headings. A document with no title heading is counted from its first line.
-    - Every line counts: the heading, a code block, a table, a list, a comment, a declared field. A line that looks like
-      a heading inside a code block, a quotation, a list item or an HTML comment is text.
-    - A declared section's `max_bytes` applies too, to the section with all that stands under it.
+  - **`section_max_bytes` bounds each heading's own text**, at every depth, and beside a declared section's
+    `max_bytes` (decided, not built; RUL-draft-ac36de-1): from the heading's first line to the last non-blank line
+    before the next heading of any level.
+    - The Entry's title is one of the headings. With no title heading, the opening text, from the document's first line
+      to its first heading, is bounded too.
+    - Every line of the Entry counts, code, comments and declared fields included. An Entry starts at its title, so no
+      cap counts what stands above it.
   - **A table row** is one node with no heading below it, so a Registry of table rows takes `max_bytes` alone of the
     caps, the bytes of the row's line.
   - **`max_entries`**, on a Temporary registry only, bounds the entries present in a tree, and `mint` refuses before
@@ -141,26 +142,28 @@ reaches the agent after the bytes are written; the same rule applied before the 
   `notice[shape]` per Registry under `"new"`, with the count of grandfathered entries and citations the shape would
   refuse at the default branch's commit, until `enforce = "all"` lands: a staged rollout is a debt the state verb
   shows, never a silence (ADR-1).
-- **The ratchet: under `"new"`, an old Entry may shrink and never grow** (schema 15, ADR-1.2). Each cap judges a
-  grandfathered Entry against the larger of the cap and what that Entry measured in B's tree, and each declared section
-  of it against the larger of the section's cap and what the same section measured there. `section_max_bytes` has its
-  own rule, below. So the Entry may stay as large as it was in B's tree, and shrink by any count, and a tree in which it
-  is larger is refused, the finding naming the cap, the size in B's tree and the size found. When the size in B's tree
-  is not above the cap, the cap alone is the bound, and the finding is the plain cap's, naming no size in B's tree.
+- **The ratchet: under `"new"`, an old Entry may shrink and never grow** (schema 15, ADR-1.2). Each cap but
+  `section_max_bytes`, whose rule is below, judges a grandfathered Entry against the larger of the cap and what that
+  Entry measured in B's tree, and each declared section of it against the larger of the section's cap and what the same
+  section measured there. So under those caps the Entry may stay as large as it was in B's tree, and shrink by any
+  count, and a tree in which it is larger is refused, the finding naming the cap, the size in B's tree and the size
+  found. When the size in B's tree is not above the cap, the cap alone is the bound, and the finding is the plain cap's,
+  naming no size in B's tree.
   - **The bound is the size in B's tree**, never the smallest size since: an Entry shortened and grown back to that
     size passes. B is a function of the default branch's history (above), so every clone at one coordinate judges
     against the same sizes, and an Entry's size in B's tree is read once, from the blob that holds it, and kept in
     the Derived index by that blob.
   - **A declared section is followed by its label, else its title**, as the shape reads sections, the k-th section of
     one label or title matched to the k-th in B's tree. A section that B's tree does not hold under that label or title
-    is new and takes the plain cap, so a rename escapes no cap.
+    is new and takes the plain cap.
   - **Under `section_max_bytes`, an old text over the cap passes only while it is unchanged** (decided, not built;
-    RUL-draft-ac36de-1). Once touched, it is divided until every part is within the cap, as in a new Entry.
+    RUL-draft-ac36de-1). Once changed, it must meet the cap as new text does.
     - **Unchanged**: the lines under its heading are, byte for byte apart from line endings, the lines under one heading
-      of the Entry in B's tree, whatever that heading's title, level and place. The heading itself is not compared up to
-      300 bytes. A longer one is compared too.
-    - **Each text in B's tree excuses one text**: first the one that kept its heading, then the others in document
-      order. So a copy is refused, and of two that both kept the heading, the last.
+      of the Entry in B's tree, whatever that heading's title, level and place. An opening text is compared from its
+      first line. The heading may change while its lines, a Setext underline included, hold at most 300 bytes. A longer
+      one must be unchanged too.
+    - **Each text in B's tree, over the cap or not, excuses one text over the cap** that is the same, in
+      document order: first those under the same heading, level included, then the others. What is left is refused.
   - **What is new takes the plain caps**: an Entry bound after B, and a draft (ADR-34.2.11), which its grant makes
     an Entry bound after B, whatever bytes it holds. In the tree that stands for a Registry's adoption commit, every
     Entry is old and B's tree is that tree, so its sizes there are its sizes now.
@@ -210,13 +213,11 @@ reaches the agent after the bytes are written; the same rule applied before the 
 - **Lines, not regular expressions.** A shape names sections, fields and a handful of value kinds, read
   by Tessera's own parser: every rule is deterministic on every runtime and explains its own finding,
   where a free pattern per field would explain nothing and vary with each regular-expression engine.
-- **Own text names the text to divide.** On 2026-12-22, at 8 000 bytes, 30 of the 204 direct child sections of this
-  repository's decision records are over with all that stands under them, and 52 of their 461 headings, titles included,
-  by their own text.
-- **An old text is unchanged or it is not.** A rule that lets an old text shrink, or be divided in steps, must say which
-  new text comes from which old one (section 5). The price is small. Up to 2026-12-22, 200 changes to a decision record
-  on the default branch touched a text over 8 000 bytes, and 168 of them added bytes to such texts, which a limit on
-  size would refuse too.
+- **Own text names the text to divide**: the finding stands at the heading whose text is too long. At a cap of 8 000
+  bytes, 52 of the 461 headings of this repository's decision records are over it on 2026-12-22.
+- **An old text is unchanged or it is not.** Every way to match a changed text to its old one fails somewhere (section
+  5). The price: up to 2026-12-22, 200 changes to a decision record on the default branch touched a text over 8 000
+  bytes. A limit on size would refuse 168 of them too, since they added bytes.
 - **300 bytes for a heading** is above the longest of this repository's, 262 bytes on 2026-12-22.
 - **Bytes, beside lines.** A count of bytes is exact at a coordinate and the same on every machine, a rewrap leaves
   it unchanged, and it is the unit an agent's context is budgeted in. A person does not count bytes, so every
@@ -271,17 +272,18 @@ reaches the agent after the bytes are written; the same rule applied before the 
   written in another syntax (a table, a front-matter key) is not a field.
 - **The lead holds the fields**: a field written under a section heading counts only when the field is declared
   `inherit` (section 2), so an Entry whose convention puts metadata at its end declares no field for it.
-- **An old Entry over its cap takes no new byte.** An author who must add a true sentence to it moves as much out
-  first, in the same commit or an earlier one. A repository that declared a cap under `"new"` before schema 15 meets
-  the ratchet at the bump (ADR-1.2), at each old Entry that grew past both its cap and its size in B's tree.
+- **An old Entry over its `max_bytes` takes no new byte.** An author who must add a true sentence to it moves as much
+  out first, in the same commit or an earlier one. A repository that declared that cap under `"new"` before schema 15
+  meets the ratchet at the bump (ADR-1.2), at each old Entry that grew past both its cap and its size in B's tree.
 - **`max_bytes` and `max_lines` count the headings a division adds.** An old Entry already at its limit loses as much
   elsewhere.
-- **`max_sections` can refuse a division** whose headings stand directly under the title.
-- **An old text over `section_max_bytes` is divided in one commit.** A commit that corrects a word, shortens the text or
-  divides it part of the way is refused while a part is over the cap. One that puts the text back passes.
-- **A command's rewrite touches a text too.** When `tessr registry move`, `tessr registry migrate` or `tessr fix`
-  rewrites a link or a Citation inside an old text over `section_max_bytes`, the text is refused, though nobody edited
-  it.
+- **`max_sections` and `headings = "closed"` can refuse a division** whose headings stand directly under the title.
+- **An old text over `section_max_bytes` is brought within the cap in one commit.** A commit that corrects a word, or
+  shortens or divides the text part of the way, is refused.
+- **A declared section's caps follow its label or title.** Retitled to one that no declaration reads, a section
+  leaves them behind.
+- **A command's rewrite changes a text too.** An old text over `section_max_bytes` is refused once `tessr registry
+  move`, `tessr registry migrate` or `tessr fix` rewrites a link or a Citation in it.
 - **`--propose` judges one file per call**; an edit that rewrites two files is two calls, and a
   finding caused only by their combination is caught by the commit hook, not before the write.
 - **A policy that names a Registry follows its key**: renaming a Registry's key rewrites every `cites`
@@ -307,15 +309,12 @@ reaches the agent after the bytes are written; the same rule applied before the 
   was declared for were the ones it never bounded.
 - **The smallest size since B as the bound.** Tighter, and a walk of the default branch's history for every old
   Entry at every check, where B's tree is read once.
-- **A section counted with its subsections by `section_max_bytes`.** Section 1 gives the reason.
-- **Own text for a declared section's `max_lines` and `max_bytes` too.** A release has carried `max_lines` with the
-  whole section as its count, and two keys of one table would then count two ways.
-- **A new Entry's own text counted without the heading's line.** Every other cap starts at the heading, and an agent
-  reads that line too.
-- **Old headings with no limit on their own text.** The simplest rule, and an old section grows with no bound.
-- **An old text that may shrink, or be divided in steps**, matched to its old text by its heading, its size, its lines
-  or its words. A heading is retitled. By size, new text passes on the bytes another text gave up. By lines or words,
-  two old texts that share them are confused, and a second rule must place the finding.
+- **Own text for a declared section's `max_lines` and `max_bytes` too.** A release has carried `max_lines` counting the
+  whole section, so its count stays, and `max_bytes` beside it must count the same range.
+- **Own text without the heading's line.** Every other cap starts at the heading, and an agent reads it too.
+- **An old text that may shrink, or be divided in steps.** Matching it by heading fails when a heading is retitled.
+  Matching by size lets new text use the bytes another text gave up. Matching by lines or words confuses two old texts
+  that share them.
 - **Re-baselining at every tightening.** It would silently stop judging the entries the previous shape
   held.
 - **A write-time rule set of its own for agents.** Two rule sets drift; the seam judges with `check`'s.
@@ -338,5 +337,5 @@ reaches the agent after the bytes are written; the same rule applied before the 
 - AC-594 — A draft is held to its Registry's caps as a new Entry, never to a size at the baseline
 - AC-595 — A configuration that declares no cap is judged as the build before the byte caps judged it, with the same git processes
 - AC-596 — With no cap declared, each timed row of the build with the byte caps stays within 3 % of the build before them
-- AC-draft-ac36de-2 — section_max_bytes caps each heading's own text, from the heading to the next heading of any level, at every depth
+- AC-draft-ac36de-2 — section_max_bytes caps each heading's own text, up to the next heading of any level
 - AC-draft-ac36de-3 — Under enforce new, an old text over section_max_bytes passes only while it is unchanged
