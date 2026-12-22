@@ -349,6 +349,80 @@ def test_an_old_row_given_two_other_keys_before_the_baseline_is_old(world):
     clean(world, repo, "NOTE-1 is old at B")
 
 
+# -- An old Entry's file deleted, then restored -------------------------------------------------------------------------
+
+def committed(world, repo: Path, message: str, **files: str | None) -> None:
+    """One commit that writes `files` by name; None deletes one."""
+    for name, text in files.items():
+        (repo / at_place(name)).unlink() if text is None else write_lf(repo / at_place(name), text)
+    world.commit_all(repo, message)
+
+
+def test_an_old_entry_restored_keeps_its_size_though_another_file_took_its_former_name(world):
+    """`small` held the name `former` before the baseline; `big` takes that name while the file of `small` is gone."""
+    repo = unnumbered(world, big=BIG, former=SMALL)
+    renamed(world, repo, ("former", "small"))
+    shape_lands(world, repo)
+    committed(world, repo, "small deleted", small=None)
+    world.git(repo, "mv", at_place("big"), at_place("former"))
+    world.commit_all(repo, "big renamed former")
+    committed(world, repo, "small restored", small=SMALL)
+    clean(world, repo, "every Entry is as it was at B")
+    refused = staged(world, repo, at_place("small"), entry("# Small", 501))
+    assert [(error["location"], names(error, 400, 500, 501)) for error in errors_of(refused)] == [
+        (f"{at_place('small')}:1:{TITLE_COLUMN}", True)], told(refused)
+
+
+def test_an_entry_absent_at_the_baseline_and_restored_after_it_is_new_whatever_holds_its_former_name(world):
+    """At the baseline the file of `second` is gone, and a file with no number stands at `first`, its former name."""
+    repo = unnumbered(world, first=BIG, other=SMALL)
+    renamed(world, repo, ("first", "second"))
+    committed(world, repo, "a file with no number at first", first=entry("# Another", 700))
+    committed(world, repo, "second deleted", second=None)
+    world.write_config(repo, UNNUMBERED + MAX_BYTES, remote="")
+    world.commit_all(repo, "B: the notes shape, on new entries")
+    committed(world, repo, "second restored", second=BIG)
+    judged = world.tessr(repo, "check", "--tree", "default", "--json")
+    capped = [error for error in errors_of(judged) if error["code"] == "E-SHAPE-BYTES"]
+    assert [(error["location"], names(error, 400, 600), names_no_baseline(error)) for error in capped] == [
+        (f"{at_place('second')}:1:{TITLE_COLUMN}", True, True)], told(judged)
+
+
+def test_an_old_entry_at_the_place_of_a_released_number_stays_old_once_deleted_and_restored(world):
+    """`tessr ledger reset` releases both numbers, and both files, `first` back after its deletion, are adopted under
+    others before the baseline. `other` was renamed, so the Ledger records a move."""
+    repo = unnumbered(world, first=BIG, other=SMALL)
+    renamed(world, repo, ("other", "another"))
+    committed(world, repo, "first deleted", first=None)
+    plan = ok(world.tessr(repo, "ledger", "reset", "notes", "--plan", "--json"), "reset --plan").json()
+    ok(world.tessr(repo, "ledger", "reset", "notes", "--confirm", "notes", "--digest", plan["digest"]), "reset")
+    committed(world, repo, "first restored", first=BIG)
+    ok(world.tessr(repo, "adopt", "docs/notes"), "adopt")
+    shape_lands(world, repo)
+    committed(world, repo, "first deleted again", first=None)
+    committed(world, repo, "first restored", first=BIG)
+    clean(world, repo, "every Entry is as it was at B")
+
+
+@pytest.mark.parametrize("deleted", ["before the baseline", "after the baseline"])
+def test_an_old_entry_that_took_the_name_of_a_deleted_one_and_gave_it_back_is_old(world, deleted):
+    """`gone` came back to its first name, each rename recorded. Once its file is deleted, `kept` takes the name `gone`
+    after the baseline, then its own again. `sync` records none of the later moves."""
+    repo = unnumbered(world, gone=SMALL, kept=BIG)
+    renamed(world, repo, ("gone", "spare"), ("spare", "gone"))
+    if deleted == "before the baseline":
+        committed(world, repo, "gone deleted", gone=None)
+    world.write_config(repo, UNNUMBERED + MAX_BYTES, remote="")
+    world.commit_all(repo, "B: the notes shape, on new entries")
+    if deleted == "after the baseline":
+        committed(world, repo, "gone deleted", gone=None)
+    for source, target in (("kept", "gone"), ("gone", "kept")):
+        world.git(repo, "mv", at_place(source), at_place(target))
+        world.commit_all(repo, f"{source} renamed {target}")
+    judged = world.tessr(repo, "check", "--tree", "default", "--json")
+    assert not [error for error in errors_of(judged) if error["code"] == "E-SHAPE-BYTES"], told(judged)
+
+
 # -- One verdict in every clone ---------------------------------------------------------------------------------------
 
 def remote_history(world, horizon: bool = False) -> tuple[Path, Path, str]:
