@@ -1489,13 +1489,13 @@ section "Two towers".
 
 1. **No `next:` creates an error or damages a file.** A rewrite `tessr fix` would plan onto a removed or retired Entry is a choice, never applied by itself, and its finding says the target is removed.
 2. **Every `next:` does what it says**, run as printed, from the state the finding describes.
-3. **No finding is hidden behind another**, and a read such as `tessr system hint` names what it cannot resolve rather than dropping it.
+3. **No finding is hidden behind another**, and a read names what it cannot resolve rather than dropping it. Point 9 says what the prompt hint names.
 4. **A `--plan` changes nothing and refuses nothing it would not refuse for real.**
 5. **`tessr setup agents` asks before it edits a file the project already holds**, as `tessr init` asks (RUL-164), and every answer has a written form.
 6. **The command line explains itself**: each command's help says what it does, with an example, and a link to fuller examples held in a registry of Tessera's own repository, at the version of the build. Every word the output uses is defined where a newcomer can find it.
 7. **Whether findings older than an adoption stop a commit is decided apart**, in a later ruling.
 8. **A plan reads, it never moves the clone's view**: `tessr sync --plan` fetches nothing, and a `next:` that only refreshes the view names `tessr system fetch`. `tessr sync` itself still fetches before it numbers drafts.
-9. **The prompt hint names the ids it cannot resolve**, an undeclared prefix included.
+9. **In a message a person typed, the prompt hint names the ids it cannot resolve whose prefix a registry here declares.** An id with any other prefix belongs to another tool, and an agent's message gets new pointers only (ADR-22).
 10. **A commit whose own configuration is valid is judged by it** while the default branch's configuration is broken, so that the repair can land; what loosens judging comes from the newest configuration that was valid.
 
 **Informs:** RUL-164; RUL-166.
