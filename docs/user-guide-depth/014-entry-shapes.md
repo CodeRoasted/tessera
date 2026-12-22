@@ -251,8 +251,8 @@ when no Registry declares `"new"`. `tessr status --json` names the baseline in i
 ### 5.3. The caps of a grandfathered Entry
 
 Each cap judges a grandfathered Entry against the larger of two numbers, its limit: the cap, and the size the Entry had
-in the baseline. A section directly below the root is judged the same way, against the size it had there. No rule on
-sections, fields or headings judges the Entry.
+in the baseline. A section directly below the root is judged the same way, against the size it had there. The Entry is
+never refused for a missing, misplaced or undeclared section, nor for a field.
 
 | Case | Result |
 |---|---|
