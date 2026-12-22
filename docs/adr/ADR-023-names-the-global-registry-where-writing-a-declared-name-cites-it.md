@@ -1400,7 +1400,8 @@ cites, after a clear or on a fresh repository, another name, and passes. Writing
   - **the rescan**: a declaration change on this repository and on the largest public repository the adoption work
     pins. The rescan of every in-scope markdown file runs at 2 MB of markdown per second or faster.
 
-  A miss redesigns the scan before it lands, by removing work, never by a faster language (RUL-119).
+  A miss redesigns the scan before it lands, by removing work. The scan is `check`'s, so native code is open to it
+  only on the evidence thresholds of ADR-3.2 (RUL-119).
 - **The descriptive evaluation on a second corpus** (section 2.9), after the build: a report, not a gate.
 - **The tests of the converged contract**: the criteria below.
 

@@ -246,9 +246,10 @@ working tree), and each read must answer the same question the same way whicheve
 - **Platforms** (RUL-116): Linux, macOS and Windows as a Python package, Windows by its own
   track ahead of the signed binaries, which add signing and distribution on all three. A minimal VS Code extension is built with the language server and published
   with distribution (RUL-48).
-- **The language is Python** (2026-10-28, RUL-119): the engine, the doors and the CLI are one Python package,
-  with no Rust port and no native extension (a PyO3 module, a C parser, a compiled JSON codec). Performance is
-  met by removing work, never by a faster language: the Derived index's records are written without `fsync`
+- **The language is Python** (RUL-119): the engine, the doors, the CLI and every rule are one Python package. Three
+  reads, `tessr find`, `tessr brief` and the Prompt hint, may use the native parts below; every other command has no
+  native code (a PyO3 module, a C parser, a compiled JSON codec), and its performance is met by removing work: the
+  Derived index's records are written without `fsync`
   (AC-194), the entries of a Judged tree are read in one batch (AC-195), every Entry's timeline comes from one
   history pass per storage path and tip (AC-196), and the engine keeps decoded records in a bounded cache
   (AC-197). The cache resists a scan (built on 2026-11-17; from the second dry run on a private documentation repository, where a 96 MiB identity
@@ -259,13 +260,13 @@ working tree), and each read must answer the same question the same way whicheve
   whatever order it asks in, since its own misses can no longer evict what the request before it kept, and a record
   no request asks for twice in a row leaves at the next miss that needs its room: the cache follows a changed working
   set within two requests. The budget stays 64 MiB by default: sized from the working set, the engine's memory would follow the
-  repository with no bound. The question reopens only on one of the evidence thresholds of the performance audit of
-  2026-10-28, measured after those four fixes with the audit's generator and rows:
+  repository with no bound. For those other commands the question reopens only on one of the evidence thresholds of the
+  performance audit of 2026-10-28, measured after those four fixes with the audit's generator and rows:
   - **a native extension, for one routine**: a re-measured row that misses its budget and spends more than half
     of the engine's time in one pure-Python routine (the candidates the audit names: the CommonMark parse of the
     Citation scan, and the decoding of index records);
-  - **a rewrite**: a product requirement for one-shot CLI calls under 50 ms, or a row that misses its budget
-    with a Python-bound share above half of the engine's time after the audit's items 1 to 7 and a
+  - **a rewrite**: a product requirement for one-shot calls under 50 ms of a command other than the three, or a row that
+    misses its budget with a Python-bound share above half of the engine's time after the audit's items 1 to 7 and a
     commit-graph.
 - **The edit-time budget** (AC-77): `check --tree staged --changed` after a one-file change, warm Derived index,
   under 2 s at the 95th percentile on this repository, on the reference machine. **At scale it is a target,
@@ -286,8 +287,37 @@ working tree), and each read must answer the same question the same way whicheve
 - **The editor's budget at scale** (AC-225): under 25 ms at the median and 50 ms at the 95th percentile is stated
   on this repository only. At scale the editor's reads are published as measured, with no budget: a hit pays the
   warm graph's key, whose listing of the working tree (ADR-25.2.10) walks every tracked file and directory, and no
-  input leaves that key to save time. A budget at scale would need the key told of changes instead of reading them,
-  which the withdrawal of the watcher (ADR-15) leaves undecided.
+  input leaves that key to save time. A budget at scale would need the key told of changes instead of reading them, as
+  the kept state of ADR-15 is, on Linux and for three other reads.
+- **Native parts, for three reads** (RUL-119). Agents wait on `tessr find`, `tessr brief` and the Prompt hint all day.
+  Each is held to **1 ms in the engine and 10 ms for the whole command**, warm, on the machine and by the method of
+  AC-draft-feeced-6. Just after an edit, what is left of the refresh comes on top (ADR-15.2.6).
+  - **Three parts, each one routine a measurement singled out.**
+
+    | Part | What it does | What stays in Python |
+    |---|---|---|
+    | `command` | is the `tessr` on `PATH`: finds the clone, proves the engine's key, sends the command line of one of the three reads and prints the bytes it receives | the options, the refusals, the texts, and every other command |
+    | `search` | matches and scores passages for `find`, in the engine | what a query means, the limits, and the answer's text |
+    | `hint` | matches a prompt against the tables, in the engine | the rules, the tables and the note |
+
+  - **Python defines each rule, and a native part repeats it.** For every state and question, the native part gives the
+    Python path's bytes. No rule lives in native code alone, and a part's tables and constants are generated from
+    Python.
+  - **In doubt, Python.** The native command prints only an answer the engine gave whole. For any other command, a
+    fetch, an engine to start or replace, an unproven peer, or a folder where it finds no clone by reading `.git`, a
+    linked worktree's file included, it starts the Python command before it writes a byte. A part that is missing, built
+    for another `tessr`, or running when an engine died is not used, and Python answers. `tessr system engine status`
+    names each part that runs in Python, and why.
+  - **Off by one setting.** `TESSR_NATIVE=0` runs every part in Python, which is also how a test compares the two.
+  - **Each part names the build it was made for.** The parts lie outside the package directory, since the build digest
+    covers every file in it, and a part that holds the digest cannot also be under it.
+  - **C, with the platform's C library alone.** A wheel for a platform carries its parts. An install from source
+    compiles nothing and runs in Python, so the package still needs no compiler and no dependency.
+  - **The engine says what an answer cost**, in the `Server-Timing` header of each of the three reads: its own time, and
+    the time the question waited for a refresh.
+  - **What breaks if this is wrong.** A native part that differs from Python gives two machines two answers. A defect of
+    memory in `search` or `hint` ends the engine for every door of the clone. The criteria compare the two paths on
+    random questions, run the parts under the sanitizers, and stop an engine from running again a part that ended one.
 - **The first answer in a fresh clone** (*amended* on 2026-12-16; AC-589). Every cloud
   session starts in a fresh clone, so its first question pays the cold build. On a repository of Tessera's size, on
   8 CPUs, the MCP door's first `brief` answers within 4 s of the door's start and the same `brief` warm within 1 s,
@@ -493,7 +523,11 @@ working tree), and each read must answer the same question the same way whicheve
   where batching the reads cuts it by 39 % to 90 %; what only a native binary buys, a one-shot call without an
   interpreter (about 40 ms instead of 100 for `resolve`), the MCP and LSP doors already avoid by keeping one process (19
   to 30 ms per `resolve`). Python keeps the package dependency-free and the code one implementation that every door,
-  test and measurement reads.
+  test and measurement reads. A native part adds no dependency, and its absence changes no answer.
+- **Native, where Python cannot reach the time** (2026-12-22, a trial on the same processor, under load). An interpreter
+  that loads only what the key's proof needs starts in 21.7 ms at the median, twice the whole command's 10 ms; the
+  trial's native command took 1.8 to 3.6 ms for a `find`. Over the kept state, the search for ten words took 8.4 ms in
+  Python and 0.93 ms in C. The same search through SQLite's FTS5 took 8.4 ms too, with another ranking.
 - **The scale budget as a target**: after the four fixes the audit infers the 5 000-document staged row at
   about 2 s and the row after a commit at about 2.5 s, so a gate there would be set on an inference; the
   measurement each fix publishes is what turns a target into a gate or restates it.
@@ -865,9 +899,10 @@ client's build, its own and the package's. `shutdown` is served as before.
   when the engine is idle would change nothing: an idle engine answers no one.
 - **The definition is the digest; the cost is a stat.** The verdict is the build digest taken again from disk, which
   costs 3.75 ms at the median for the 145 files of the installed package (measured on 2026-12-08, Python 3.12, WSL2,
-  page cache warm, median of 31). The engine may skip it while a witness shows no file changed: each file's path,
-  size, modification and change times and file id, and the metadata file's, taken once with the digest, read
-  again at each request (0.55 ms at the median, same run). A witness that differs takes the digest again; an equal
+  page cache warm, median of 31). The engine may skip it while a witness shows no file changed: each file's path, size,
+  modification and change times and file id, and the metadata file's, taken once with the digest, read again at each
+  request (0.55 ms at the median, same run). Where the engine watches the package's files and directories (ADR-15.2.2),
+  no event since the last reading stands for an equal witness. A witness that differs takes the digest again; an equal
   digest keeps the engine serving and the new witness, so a file touched or rewritten with its own bytes changes
   nothing.
 - **Why a request is refused, not served with a notice.** An engine whose package changed on disk may run a mix of
@@ -955,9 +990,12 @@ client's build, its own and the package's. `shutdown` is served as before.
 - **A Rust rewrite of the engine** (profiled on 2026-10-28). It leaves the process spawns, blame, `fsync` and
   the network as they are, which are most of every measured gap, and an engine that embedded a git implementation
   instead of running git would re-open every attribution pinned against git's own blame (UG-19.2).
-- **A native extension now** (PyO3, `cmarkgfm`, `orjson`). The available gains (4.2x on the parse, 14x on
-  canonical JSON) fall on routines that are not dominant in any measured row once the four fixes land, and
-  each adds a compiled dependency to every platform the package runs on.
+- **A native extension for any other routine** (PyO3, `cmarkgfm`, `orjson`). The available gains (4.2x on the parse, 14x
+  on canonical JSON) fall on routines that are not dominant in any measured row once the four fixes land, and each adds
+  a compiled dependency to every platform the package runs on.
+- **The three reads in Python alone**, over the kept state: the engine would answer most questions in time, and no
+  command could. **A native parser** for the refresh: a refresh that reads one piece of a document parses it in 0.2 ms
+  in Python (ADR-15.2.5).
 - **The alternatives to each reason of sections 3.1 to 3.13** are stated beside it, under *Not chosen*.
 - **A stale engine found by each door, or by the engine when idle, or serving with a notice** (section 3.15): a
   door's check covers only the doors that carry it, an idle engine answers no one, and a notice still answers
@@ -997,6 +1035,8 @@ client's build, its own and the package's. `shutdown` is served as before.
 - AC-241 — A client sends no body to and takes no answer from a peer that does not prove its engine's key
 - AC-242 — No refusal names a pid; an engine that keeps its lock is reported by the step that finds the lock's holder
 - AC-244 — An engine out of descriptors, threads or processes pauses its accepts, refuses with the limit, and logs a vanished peer in one line
+- AC-draft-feeced-5 — The native parts give the Python path's bytes, and a part that runs in Python is named
+- AC-draft-feeced-6 — find, brief and the Prompt hint take 1 ms in the engine and 10 ms for the whole command, warm
 - AC-245 — An unproven connection neither holds the engine's stop nor denies its doors: one head deadline, one head size, a bounded count that evicts the oldest unproven
 - AC-249 — An engine's attribution workers keep N's floor: capped by the descriptor budget, one pool for every request
 - AC-250 — The attribution pool shares its workers among the requests waiting: a hook-sized request is not queued behind a full build
