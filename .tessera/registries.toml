@@ -216,3 +216,6 @@ on = "heading"
 shape = "number"
 syntax = "{label}. "
 required = true
+
+[identity]
+baseline = "aa9637e5b54f671421ca06dd14983c068972f60d"
