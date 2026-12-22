@@ -21,3 +21,5 @@ def test_detect_prints_the_largest_own_text_of_a_heading_and_no_direct_child_sec
     assert printed.code == 0, printed.err
     assert f"the largest own text of a heading {LARGEST} bytes" in printed.out, printed.out
     assert "the largest direct child section" not in printed.out, printed.out
+    answered = world.tessr(repo, "setup", "detect", "notes", "--shape", "--plan", "--json")
+    assert answered.code == 0 and f'"own_text_bytes":{LARGEST}' in answered.out, answered.out

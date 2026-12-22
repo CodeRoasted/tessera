@@ -105,6 +105,8 @@ CHANGED = {
     "a-letter-taken-out": (lambda: edited(FIRST, FIRST[:20] + FIRST[21:]), 308),
     "its-two-lines-swapped": (lambda: edited(TEXT, f"{SECOND}\n{FIRST}"), 309),
     "a-blank-line-added-between-them": (lambda: edited(TEXT, f"{FIRST}\n\n{SECOND}"), 310),
+    "a-letter-made-a-capital": (lambda: edited(FIRST, FIRST[0].upper() + FIRST[1:]), 309),
+    "a-blank-line-added-below-its-heading": (lambda: edited("## Alpha\n", "## Alpha\n\n"), 310),
     "its-second-line-deleted": (lambda: edited(f"{SECOND}\n", ""), 168),
     "the-heading-below-it-deleted": (lambda: edited(f"### Why\n{WHY_ALPHA}", WHY_ALPHA), 460),
 }
@@ -142,6 +144,15 @@ def test_the_refusal_of_a_changed_old_text_is_the_one_a_new_entry_gets(world):
                                 for key in ("code", "message", "expected", "found", "next")})
     assert found[note(1)] == found[minted["path"]] != [], found
     assert found[note(1)][0]["next"] == 'shorten "Alpha" and the text under it to at most 100 bytes', found
+
+
+def test_old_texts_kept_in_the_index_excuse_the_same_ones_in_a_new_engine(world):
+    """The first engine measures the baseline and keeps it; the second reads what was kept, under each way to excuse."""
+    repo = notes_at_p(world)
+    assert read(staged(world, repo, {1: edited(BETA, words("hen", 60))}), CAP) == {}
+    ok(world.tessr(repo, "system", "engine", "stop"), "engine stop")
+    assert read(staged(world, repo, {1: edited("## Alpha", "## Omega")}), CAP) == {}
+    assert read(staged(world, repo, {1: CHANGED["a-letter-added"][0]()}), CAP) == {1: [(AT_ALPHA, 4, 310)]}
 
 
 # -- Divided part of the way ------------------------------------------------------------------------------------------------------------
