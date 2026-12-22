@@ -1495,7 +1495,7 @@ section "Two towers".
 6. **The command line explains itself**: each command's help says what it does, with an example, and a link to fuller examples held in a registry of Tessera's own repository, at the version of the build. Every word the output uses is defined where a newcomer can find it.
 7. **Whether findings older than an adoption stop a commit is decided apart**, in a later ruling.
 8. **A plan reads, it never moves the clone's view**: `tessr sync --plan` fetches nothing, and a `next:` that only refreshes the view names `tessr system fetch`. `tessr sync` itself still fetches before it numbers drafts.
-9. **In a message a person typed, the prompt hint names the ids it cannot resolve whose prefix a registry here declares.** An id with any other prefix belongs to another tool, and an agent's message gets new pointers only (ADR-22).
+9. **In a message a person typed, the prompt hint names the ids it cannot resolve whose prefix a registry here or a declared scope declares.** An id with any other prefix belongs to another tool, and an agent's message gets new pointers only (ADR-22).
 10. **A commit whose own configuration is valid is judged by it** while the default branch's configuration is broken, so that the repair can land; what loosens judging comes from the newest configuration that was valid.
 
 **Informs:** RUL-164; RUL-166.

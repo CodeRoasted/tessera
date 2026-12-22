@@ -84,7 +84,8 @@ are indicative only, taken under load; the budget below is judged by its own mea
   configuration already declares the project's name. **What breaks if this is wrong:** a prompt about the product
   itself ("What is Tessera?") loses its pointer to the product's definition, and the agent finds the README by
   search; a project named like a term of its own lexicon (a project called `ledger`) loses that term's hint.
-- **What it cannot resolve, it names** (built on 2026-11-18; RUL-167.9). In a typed message, an address-shaped span
+- **What it cannot resolve, it names** (built on 2026-11-18; decided, not built: typed messages alone, and a Scope's
+  prefixes; RUL-167.9). In a typed message, an address-shaped span
   whose prefix a Registry here or a declared Scope declares is never dropped when the four classes leave it with no
   item. A span whose "did you mean" offers no candidate, and a padded span, `DN-003`, whose unpadded reading resolves
   (that reading is then its near item, `did you mean, for "DN-003"`), are read as `brief` would read them, and every
@@ -184,7 +185,7 @@ are indicative only, taken under load; the budget below is judged by its own mea
     system reports none.
   - **A door that starts past its deadline says so at once.** It reads stdin, runs one `git rev-parse`, requests an
     engine start without waiting for it when none runs, sends the engine no request, prints section 2.4's `slow
-    start` line for a typed message, and exits. The next prompt then meets an engine that is starting or running. The one `git rev-parse`
+    start` line, and exits. The next prompt then meets an engine that is starting or running. The one `git rev-parse`
     answers both the working tree and its git directory, and every prompt's door reads the two from that one
     process; in a folder whose clone lies below it, the clone's git directory takes a second.
   - **What bounds that path is its work, never a number of milliseconds.** After its first line, the path costs
@@ -994,7 +995,7 @@ most; a credential that needs the user fails it silently, as the session's fetch
 
 *Decided, not built.*
 
-**The problem.** Claude Code runs the prompt hook on messages nobody typed too. There, an earlier hint had already given
+**The problem.** Claude Code runs the prompt hook on messages nobody typed too. There, an earlier hint had given
 82 % of the pointers on notices and 56 % on agents' messages (2026-12-22).
 
 **The message's first tag gives its source**, since the hook's JSON has no field for it:
@@ -1016,13 +1017,13 @@ note given before names the same node, or the same candidates. The others leave 
 holds nothing else, no line on a missing or partial answer, and with no new pointer the hook prints nothing.
 
 **The session's transcript tells what was given**, and tessr stores nothing. Claude Code writes each note there, and the
-hook's JSON names the file. From the last row that has a `uuid`, since rows with none may follow it, the door follows
+hook's JSON names the file. From the last row that has a `uuid`, as rows with none may follow it, the door follows
 `parentUuid` back to the last compaction's summary (`isCompactSummary`) or to a row with no parent, and sends the item
 lines of the hint's notes on that path as `given`, in `POST /v1/hint`. A note counts when the `cwd` of its row leads to
 the clone asked: another clone's `ADR-22` is another document. A rewind writes no row (Claude Code 2.1.356): the branch
 leaves the path at the user's next message, and an agent's message before it may miss a pointer. Two messages that
-arrive together do not see each other's note, so a pointer may be given twice. The read took 18 ms (median) and 233 ms
-at most, at 128 recorded places.
+arrive together do not see each other's note, so a pointer may be given twice. The read took 18 ms (median), 233 ms
+at most, at 128 places.
 
 **What breaks if this is wrong.** Claude Code calls the rows' format internal. A note no longer found is given again. A
 compaction no longer seen would withhold a pointer the session lost: each of 37 recorded ones left two signs, its
@@ -1040,8 +1041,7 @@ The MCP door's `hint` tool and `tessr system hint <text>` know no source, and an
 In a clone that declares the Scope `pub`, messages write `ADR-22` for `pub::ADR-22`, which the hint calls unresolved or
 takes for a prefix one letter away. The hint looks for a bare id in the fetched store of each declared Scope, before
 "did you mean", in two cases: no Registry here declares its prefix, now or formerly, or its number was never granted in
-the clone's Ledger view. A number released here was granted, so it is answered here. An import looks in no Scope
-(ADR-30.2.6).
+the clone's Ledger view. A released number was granted. An import looks in no Scope (ADR-30.2.6).
 
 - **One Scope holds it**: an item of the address class, `pub::DEC-9`, with its title there.
 - **Several hold it**: one item of class `ambiguous`, with its candidates (ADR-38.2.4).
