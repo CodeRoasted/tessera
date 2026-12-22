@@ -1,62 +1,104 @@
 ---------------------------- MODULE KeptAnswer ----------------------------
-(* An answer from memory is never stale.                                    *)
+(* CAN AN ANSWER FROM MEMORY BE OUT OF DATE?                                *)
 (*                                                                          *)
-(* WHAT IT MODELS. The engine answers three reads from a state it keeps in  *)
-(* memory, while anyone writes to the disk at any moment. The kernel        *)
-(* queues an event for each write. This module is the protocol by which     *)
-(* the engine proves the state at each question, or refreshes it first      *)
-(* (ADR-15.2.1 and ADR-15.2.3). Each property, at the end of the file,      *)
-(* names the entry that states it. AC-draft-feeced-1 tests the code for     *)
-(* the same.                                                                *)
+(* tessr has a program that stays in the background, the engine. To answer  *)
+(* at once, the engine keeps in memory what it read of a repository. People *)
+(* and programs go on changing the files. The kernel, the core of the       *)
+(* operating system, can watch files and folders for the engine and tell it *)
+(* of each change. Such a notice is an event, and events wait in a queue    *)
+(* until the engine reads them. ADR-15 says how the engine uses them so     *)
+(* that it never answers from an old memory.                                *)
 (*                                                                          *)
-(* WHAT IT ASSUMES.                                                         *)
-(* - The kernel queues a watched write's event after its bytes can be read  *)
-(*   and before the writer's call returns. It says when it drops events.    *)
-(* - A proof is one step. In the engine the queue is read first and the     *)
-(*   unwatched files next, both after the question came, which is all that  *)
-(*   Fresh needs.                                                           *)
-(* - A step that stays possible is taken in the end (WF, at Spec). The      *)
-(*   engine needs no more than that to end every question.                  *)
+(* This file describes that method as a small machine: a few facts, and the *)
+(* steps that change them. A step is a program that writes a file, or the   *)
+(* engine that reads one. A checker, TLC, then takes the steps in every     *)
+(* possible order and looks for an order that breaks a promise. If there is *)
+(* one, TLC prints it step by step.                                         *)
 (*                                                                          *)
-(* WHAT IT LEAVES OUT. The parser and the narrow refresh. The content of an *)
-(* answer. The proof by the digest, the audit, and the bounds of time and   *)
-(* memory. When an early refresh starts: here, at any moment after an event.*)
-(* A write through a shared memory mapping, a mount, and a directory renamed*)
-(* with its watch, which a refresh must watch again under its new name.     *)
+(* WHAT IT PROMISES, in every order that TLC tries:                         *)
+(* - Fresh. A change that was finished before the question was sent is in   *)
+(*   the answer.                                                            *)
+(* - Real. An answer holds nothing that was never on the disk.              *)
+(* - Coherent. An answer uses the same memory from its start to its end,    *)
+(*   even if the engine reads the disk again meanwhile.                     *)
+(* - OneInstant. When the engine accepts its memory, that memory is what    *)
+(*   the disk holds at that moment. Only a write that is not finished may   *)
+(*   be missing from it.                                                    *)
+(* - Bounded. A question waits for two readings of the disk at most.        *)
+(* - Answered. Every question ends, with an answer or with an error.        *)
+(* It does not promise that an answer shows all files as they were at one   *)
+(* single moment: a file may change while the engine reads the next one.    *)
 (*                                                                          *)
-(* HOW TO READ IT. x' is x after the step. /\ is and, \/ is or, ~ is not,   *)
-(* => is implies. [f EXCEPT ![k] = v] is f with k set to v, and @ is the old*)
-(* value. P ~> Q means that Q always follows P. UNCHANGED lists what a step *)
-(* leaves alone. TLC tries every order of the steps, within the bounds of   *)
-(* the configuration file. The disk's steps come first, then the proof, a   *)
-(* question, a refresh, and the properties.                                 *)
+(* WHAT IT TAKES FOR GRANTED. If one of these is false, a promise may fail. *)
+(* - The event of a write is in the queue once the new bytes can be read,   *)
+(*   and before the writing program goes on. ADR-15 measured it on Linux.   *)
+(* - When the queue is full, the kernel drops events and says so.           *)
+(* - The engine knows every file that can change an answer. Tests look for  *)
+(*   a forgotten one. This model cannot.                                    *)
+(* - The engine checks its memory in one step. The real one takes several,  *)
+(*   all after the question came, and Fresh needs no more than that.        *)
+(* - A step that stays possible is taken in the end. Answered needs it.     *)
 (*                                                                          *)
-(* HOW TO RUN IT. With Java, and tla2tools.jar from the release v1.7.4 of   *)
-(* tlaplus/tlaplus on GitHub, in this folder:                               *)
+(* WHAT IT DOES NOT CHECK.                                                  *)
+(* - The code of the engine. Tests do that.                                 *)
+(* - Anything larger than the limits of the .cfg files: four inputs, two    *)
+(*   programs that ask, four writes. A fault that needs more is not seen.   *)
+(* - Whether an answer is right. It checks only whether it is old.          *)
+(* - How long a step takes, and how much memory the engine uses.            *)
+(* - The slower ways of ADR-15, for a computer where no event can be had.   *)
+(* - How the engine reads only a part of a document again, and the          *)
+(*   comparison it makes before it stops.                                   *)
+(* - Some rare changes: a write through a shared memory mapping, a disk     *)
+(*   mounted over a folder, a watched folder that is renamed, and two       *)
+(*   programs that write one file at the same moment.                       *)
+(* - An upgrade of tessr. The engine sees it as it sees a change of "a" or  *)
+(*   of "c" below, but then it stops.                                       *)
+(*                                                                          *)
+(* THE FOUR INPUTS. Each stands for all the files of its kind (ADR-15.2.2). *)
+(*   "a"  a file in the folder R. R always exists and is always watched.    *)
+(*        The file has a watch of its own too: a program can write to it    *)
+(*        through a second name in another folder (a hard link), and R's    *)
+(*        watch does not see that.                                          *)
+(*   "D"  the list of the files in a folder inside R, which comes and goes  *)
+(*   "b"  a file in D                                                       *)
+(*   "c"  what is not watched, and is read again at each question           *)
+(* The value of an input is the number of times it changed, so an old value *)
+(* is a smaller number.                                                     *)
+(*                                                                          *)
+(* HOW TO RUN IT. Take Java, and tla2tools.jar from the release v1.7.4 of   *)
+(* tlaplus/tlaplus on GitHub. In this folder:                               *)
 (*   java -jar tla2tools.jar -config pass-live-one.cfg KeptAnswer.tla       *)
-(* Each pass-*.cfg must end with no error. Each broken-*.cfg takes out one  *)
-(* rule of the engine, or one promise of the kernel, and must end in a      *)
-(* violation. The first line of each file says what to expect. "Safety"     *)
-(* means that no bad state is reached, "liveness" that every question ends. *)
-(* TLC 1.7.4 can miss a violation (tlaplus/tlaplus issue 1515), so run a    *)
+(* The first two lines of each .cfg file say what to expect and what it     *)
+(* tries. A pass-*.cfg must end with "No error has been found". Only the    *)
+(* two pass-live files check Answered. A broken-*.cfg takes away one rule   *)
+(* of the engine, or one promise of the kernel, and must end in an error    *)
+(* that says "violated": this shows that TLC sees the fault.                *)
+(* On a busy computer, with "-workers 2", the longest runs took 21 minutes  *)
+(* (pass-safe-two) and 15 (pass-safe-writes). Most take under a minute.     *)
+(* TLC 1.7.4 can miss a fault (tlaplus/tlaplus issue 1515), so run a        *)
 (* changed model on a 1.8.0 build too. The two must agree.                  *)
 (*                                                                          *)
-(* THE INPUTS, one of each kind that ADR-15.2.2 tells apart:                *)
-(*   "a"  a file in the root directory "R", which always exists             *)
-(*   "D"  the listing of a directory in R: it is made, filled, removed      *)
-(*   "b"  a file in D: absent while D is                                    *)
-(*   "c"  a file that is not watched, whose bytes are read at each question *)
-(* The value of an input is the number of writes made to it, so an old      *)
-(* value is recognised as old.                                              *)
-EXTENDS Naturals, FiniteSets
+(* HOW TO READ THE REST. Each block below is one step: first the lines that *)
+(* say when it can happen, then what it changes. x' is x after the step.    *)
+(*   /\ and      \/ or      ~ not      => implies      # is not equal to    *)
+(*   \A for all      \E there is      \in is in      \notin is not in       *)
+(*   \cup both sets together     \cap what two sets share                   *)
+(*   S \ T is S without what is in T      {} is the empty set               *)
+(*   [k |-> v] is a record whose field k holds v                            *)
+(*   [f EXCEPT ![k] = v] is f with k set to v, and @ is the old value       *)
+(*   UNCHANGED lists what a step leaves alone                               *)
+(*   P ~> Q means that after P, Q always comes                              *)
+(*   [][Next]_vars means that every step is one of Next, or changes nothing *)
+(*   WF_vars(S) means that S, if it stays possible, is taken in the end     *)
+EXTENDS Naturals, FiniteSets, TLC
 
-CONSTANTS Clients,      \* the clients that ask
-          MaxWrites,    \* writes in one behaviour, of all inputs
+CONSTANTS Clients,      \* the programs that ask
+          MaxWrites,    \* writes in one possible history, of all inputs
           MaxAsks,      \* questions one client sends
           QueueCap,     \* events the kernel holds before it drops them
           MaxCrashes,   \* engine restarts
-          MayFail,      \* whether a refresh, or a fresh read, may end in an error, any number of times
-          Broken        \* "none", or the one rule or promise taken out
+          MayFail,      \* whether reading the disk may end in an error, any number of times
+          Broken        \* "none", or the one rule or promise taken away
 
 Inputs == {"a", "D", "b", "c"}
 ByEvent == {"a", "D", "b"}         \* the watched inputs
@@ -64,31 +106,34 @@ ByEvent == {"a", "D", "b"}         \* the watched inputs
 VARIABLES
   disk,      \* the value of each input
   exists,    \* whether D exists
-  inflight,  \* inputs whose new bytes can be read and whose writer's call has not returned
-  returned,  \* the value of each input as of the last write that returned
+  inflight,  \* writes whose new bytes can be read and whose program does not go on yet
+  returned,  \* the value of each input as of the last write that finished
   writes,    \* writes made so far
   queue,     \* changed inputs the kernel has queued
   lost,      \* the kernel dropped events and says so
-  watching,  \* directories the kernel watches for this engine
-  epoch,     \* readings of the queue that found events since the engine started
+  watching,  \* what the kernel watches for this engine: "R", "D", and "a" for the file's own watch
+  epoch,     \* how many times the engine found events in the queue
   moved,     \* for each input, the epoch of its last event
-  kept,      \* the kept state: ok (there is one), epoch, val (its values), dir (whether D exists in it)
-  run,       \* the one refresh under way: on, early, epoch, val, dir, todo (inputs to read), serves (see Begin)
+  kept,      \* the memory: ok (there is one), val (its values), epoch (when its reading began)
+  run,       \* the one reading under way, a refresh: on, early, epoch, val, todo (steps left), serves (see Begin)
   ask,       \* each client's question, see below
   crashes
 
-(* A question's fields. pc is where it stands: idle, prove, then first,     *)
-(* second, answered when the state is proved. Otherwise wait, and then      *)
-(* first, or prove again, or alone, lists, first or refused after an error. *)
-(* floor is the value each input had when the question was sent, held the   *)
-(* state it took, got what the answer read, n the questions sent so far,    *)
-(* waits the refreshes this question waited for.                            *)
+(* A question's fields.                                                     *)
+(*   pc      where it stands. idle, then prove. If the memory is accepted:  *)
+(*           first, second, answered. If not: wait, and then first, or      *)
+(*           prove again. After an error: alone, lists, and first or refused*)
+(*   floor   the value each input had when the question was sent            *)
+(*   held    the memory it took                                             *)
+(*   got     what its answer read                                           *)
+(*   n       the questions this client has sent                             *)
+(*   waits   the refreshes this question waited for                         *)
 
 vars == <<disk, exists, inflight, returned, writes, queue, lost, watching, epoch, moved, kept, run, ask, crashes>>
 
 Zero == [i \in Inputs |-> 0]
-NoState == [ok |-> FALSE, epoch |-> 0, val |-> Zero, dir |-> FALSE]
-NoRun == [on |-> FALSE, early |-> FALSE, epoch |-> 0, val |-> Zero, dir |-> FALSE, todo |-> {}, serves |-> {}]
+NoState == [ok |-> FALSE, epoch |-> 0, val |-> Zero]
+NoRun == [on |-> FALSE, early |-> FALSE, epoch |-> 0, val |-> Zero, todo |-> {}, serves |-> {}]
 Quiet == [pc |-> "idle", floor |-> Zero, held |-> Zero, got |-> Zero, n |-> 0, waits |-> 0]
 Ended == {"idle", "answered", "refused"}
 OneMore(waits) == IF waits = 3 THEN 3 ELSE waits + 1     \* three is already too many, and TLC needs an end
@@ -99,89 +144,103 @@ Init ==
   /\ kept = NoState /\ run = NoRun /\ ask = [c \in Clients |-> Quiet] /\ crashes = 0
 
 ---------------------------------------------------------------------------
-(* The disk. A write has two instants: its bytes can be read, then its      *)
-(* event is queued and the writer's call returns.                           *)
+(* THE DISK. A write has two moments: its bytes can be read, then its event *)
+(* is queued and the writing program goes on. "link" is a write to "a"      *)
+(* through its second name.                                                 *)
 
-Covered(i) == CASE i = "a" -> "R" \in watching /\ Broken # "a write no event tells"
-                [] i = "D" -> "R" \in watching
-                [] i = "b" -> "D" \in watching
-                [] OTHER   -> FALSE
+Target(w) == IF w = "link" THEN "a" ELSE w
+BeingWritten(i) == \E w \in inflight : Target(w) = i
 
-Notify(S) ==   \* the events of the inputs S reach the queue, or are dropped
-  LET told == {i \in S : Covered(i)} IN
+Covered(w) == CASE w \in {"a", "D"} -> "R" \in watching
+                [] w = "b"          -> "D" \in watching
+                [] w = "link"       -> "a" \in watching
+                [] OTHER            -> FALSE
+
+Notify(w) ==
+  LET told == IF Covered(w) THEN {Target(w)} ELSE {} IN
   IF Cardinality(queue \cup told) <= QueueCap
   THEN queue' = queue \cup told /\ lost' = lost
   ELSE queue' = queue /\ lost' = TRUE
 
 EarlyEvent == Broken = "event before the bytes"
 
-WriteFile(i) ==
-  /\ writes < MaxWrites /\ i \in {"a", "b", "c"} /\ i \notin inflight
-  /\ i = "b" => exists
-  /\ disk' = [disk EXCEPT ![i] = @ + 1]
-  /\ inflight' = inflight \cup {i} /\ writes' = writes + 1
+Write(w) ==
+  /\ writes < MaxWrites /\ ~BeingWritten(Target(w))
+  /\ w = "b" => exists
+  /\ disk' = [disk EXCEPT ![Target(w)] = @ + 1]
+  /\ inflight' = inflight \cup {w} /\ writes' = writes + 1
   /\ UNCHANGED <<exists, returned, queue, lost, watching, epoch, moved, kept, run, ask, crashes>>
 
-Return(i) ==
-  /\ i \in inflight
-  /\ inflight' = inflight \ {i} /\ returned' = [returned EXCEPT ![i] = disk[i]]
-  /\ Notify({i})
+Return(w) ==
+  /\ w \in inflight
+  /\ inflight' = inflight \ {w} /\ returned' = [returned EXCEPT ![Target(w)] = disk[Target(w)]]
+  /\ Notify(w)
   /\ UNCHANGED <<disk, exists, writes, watching, epoch, moved, kept, run, ask, crashes>>
 
-(* A platform whose event comes first: the event, then the bytes.           *)
-EventFirst(i) ==
-  /\ EarlyEvent /\ writes < MaxWrites /\ i \in {"a"} /\ i \notin inflight
-  /\ inflight' = inflight \cup {i} /\ writes' = writes + 1 /\ Notify({i})
+(* Another file takes the place and the name of "a". The watch of the old   *)
+(* file does not pass to the new one.                                       *)
+Replace ==
+  /\ writes < MaxWrites /\ ~BeingWritten("a")
+  /\ disk' = [disk EXCEPT !["a"] = @ + 1] /\ returned' = [returned EXCEPT !["a"] = disk["a"] + 1]
+  /\ writes' = writes + 1 /\ Notify("a") /\ watching' = watching \ {"a"}
+  /\ UNCHANGED <<exists, inflight, epoch, moved, kept, run, ask, crashes>>
+
+(* Only for broken-event-first.cfg: the event, then the bytes.              *)
+EventFirst ==
+  /\ writes < MaxWrites /\ ~BeingWritten("a")
+  /\ inflight' = inflight \cup {"a"} /\ writes' = writes + 1 /\ Notify("a")
   /\ UNCHANGED <<disk, exists, returned, watching, epoch, moved, kept, run, ask, crashes>>
-BytesLast(i) ==
-  /\ EarlyEvent /\ i \in inflight
-  /\ disk' = [disk EXCEPT ![i] = @ + 1] /\ inflight' = inflight \ {i}
-  /\ returned' = [returned EXCEPT ![i] = disk[i] + 1]
+BytesLast ==
+  /\ "a" \in inflight
+  /\ disk' = [disk EXCEPT !["a"] = @ + 1] /\ inflight' = inflight \ {"a"}
+  /\ returned' = [returned EXCEPT !["a"] = disk["a"] + 1]
   /\ UNCHANGED <<exists, writes, queue, lost, watching, epoch, moved, kept, run, ask, crashes>>
 
-(* D is made empty, moved in already holding b, or removed with b. The      *)
-(* kernel's watch on D ends with D.                                         *)
+(* D arrives, empty or with b in it.                                        *)
 MakeDir(filled) ==
-  /\ writes < MaxWrites /\ ~exists /\ inflight \cap {"b"} = {}
+  /\ writes < MaxWrites /\ ~exists /\ ~BeingWritten("b")
   /\ exists' = TRUE /\ writes' = writes + 1
   /\ disk' = [disk EXCEPT !["D"] = @ + 1, !["b"] = IF filled THEN @ + 1 ELSE @]
   /\ returned' = [returned EXCEPT !["D"] = disk["D"] + 1, !["b"] = IF filled THEN disk["b"] + 1 ELSE @]
-  /\ Notify({"D"})
+  /\ Notify("D")
   /\ UNCHANGED <<inflight, watching, epoch, moved, kept, run, ask, crashes>>
 
+(* D goes with b in it, and the kernel's watch on D ends.                   *)
 RemoveDir ==
-  /\ writes < MaxWrites /\ exists /\ inflight \cap {"b"} = {}
+  /\ writes < MaxWrites /\ exists /\ ~BeingWritten("b")
   /\ exists' = FALSE /\ writes' = writes + 1
   /\ disk' = [disk EXCEPT !["D"] = @ + 1, !["b"] = @ + 1]
   /\ returned' = [returned EXCEPT !["D"] = disk["D"] + 1, !["b"] = disk["b"] + 1]
-  /\ Notify({"D"}) /\ watching' = watching \ {"D"}
+  /\ Notify("D") /\ watching' = watching \ {"D"}
   /\ UNCHANGED <<inflight, epoch, moved, kept, run, ask, crashes>>
 
 ---------------------------------------------------------------------------
-(* The proof. The engine reads every queued event under its short lock. An  *)
-(* event is recorded against the epoch it was read in and is never cleared. *)
-(* Lost events mark every watched input.                                    *)
+(* THE PROOF, by which the engine accepts its memory. It empties the queue  *)
+(* and notes, for each input named there, the epoch. It never erases such a *)
+(* note. When events were dropped, any input may have changed.              *)
 
 News == queue \cup (IF lost /\ Broken # "overflow ignored" THEN ByEvent ELSE {})
 EpochAfter == IF News = {} THEN epoch ELSE epoch + 1
 MovedAfter == [i \in Inputs |-> IF i \in News THEN epoch + 1 ELSE moved[i]]
 Drained == queue' = {} /\ lost' = FALSE /\ epoch' = EpochAfter /\ moved' = MovedAfter
 
-(* Accepted when no input has an event later than the epoch the kept        *)
-(* state's reading began at, and the unwatched file still holds its bytes.  *)
+(* Nothing moved since the reading of this memory began, and what is not    *)
+(* watched is still the same.                                               *)
 Proven ==
   /\ kept.ok
   /\ Broken # "no proof" => \A i \in ByEvent : MovedAfter[i] <= kept.epoch
   /\ Broken # "unwatched file not read" => kept.val["c"] = disk["c"]
 
 ---------------------------------------------------------------------------
+(* A QUESTION.                                                              *)
+
 Ask(c) ==
   /\ ask[c].pc = "idle" /\ ask[c].n < MaxAsks
   /\ ask' = [ask EXCEPT ![c] = [Quiet EXCEPT !.pc = "prove", !.floor = returned, !.n = ask[c].n + 1]]
   /\ UNCHANGED <<disk, exists, inflight, returned, writes, queue, lost, watching, epoch, moved, kept, run, crashes>>
 
-(* With no proof the question waits: for the refresh under way, or for the  *)
-(* next one, which its waiting starts.                                      *)
+(* A question that must wait takes the refresh under way or, if there is    *)
+(* none, starts one (Begin).                                                *)
 Prove(c) ==
   /\ ask[c].pc = "prove" /\ Drained
   /\ ask' = [ask EXCEPT ![c].pc = IF Proven THEN "first" ELSE "wait",
@@ -189,8 +248,7 @@ Prove(c) ==
                         ![c].waits = IF ~Proven /\ run.on THEN OneMore(@) ELSE @]
   /\ UNCHANGED <<disk, exists, inflight, returned, writes, watching, kept, run, crashes>>
 
-(* An answer reads its state in more than one step, while refreshes go on.  *)
-(* It reads the state it took; a published state never changes.             *)
+(* The answer is made in two steps, so that a refresh can end between them. *)
 Source(c) == IF Broken = "state changed in place" THEN kept.val ELSE ask[c].held
 ReadFirst(c) ==
   /\ ask[c].pc = "first"
@@ -201,9 +259,8 @@ ReadSecond(c) ==
   /\ ask' = [ask EXCEPT ![c].pc = "answered", ![c].got = [i \in Inputs |-> IF i \in {"a", "c"} THEN @[i] ELSE Source(c)[i]]]
   /\ UNCHANGED <<disk, exists, inflight, returned, writes, queue, lost, watching, epoch, moved, kept, run, crashes>>
 
-(* After an error in the refresh it waited for, a question reads the disk   *)
-(* for itself, as an engine that keeps no state, and ends with its answer   *)
-(* or its refusal.                                                          *)
+(* The refresh it waited for ended in an error. The question reads the disk *)
+(* for itself, in two steps, and ends with its answer or its own error.     *)
 Alone(c) ==
   /\ \/ /\ ask[c].pc = "alone"
         /\ ask' = [ask EXCEPT ![c].pc = "lists", ![c].held = [@ EXCEPT !["a"] = disk["a"], !["c"] = disk["c"]]]
@@ -213,61 +270,69 @@ Alone(c) ==
         /\ ask' = [ask EXCEPT ![c].pc = "refused"]
   /\ UNCHANGED <<disk, exists, inflight, returned, writes, queue, lost, watching, epoch, moved, kept, run, crashes>>
 
-Reset(c) ==   \* the client reads its answer or its refusal and may ask again
+Reset(c) ==   \* the client has its answer and may ask again
   /\ ask[c].pc \in {"answered", "refused"}
   /\ ask' = [ask EXCEPT ![c] = [Quiet EXCEPT !.n = ask[c].n]]
   /\ UNCHANGED <<disk, exists, inflight, returned, writes, queue, lost, watching, epoch, moved, kept, run, crashes>>
 
 ---------------------------------------------------------------------------
-(* A refresh, one at a time: read the queue, read what moved since the kept *)
-(* state, publish under the epoch its reading began at. A question that     *)
-(* waits starts it, or an event does, early. It serves every question that  *)
-(* came before it began: each input is read, or proved unchanged, after     *)
-(* that question was sent.                                                  *)
+(* A REFRESH: the engine reads again what moved, and keeps the result. One  *)
+(* runs at a time. A waiting question starts it, or an event does, early.   *)
+(* It serves the questions that came before it began: whatever it reads, or *)
+(* finds unchanged, it does so after they were sent.                        *)
 
 Waiting == {c \in Clients : ask[c].pc = "wait"}
 
+(* The steps left in todo are the inputs to read, and two watches to set:   *)
+(* "own", the file a's own watch, and "in", the watch on D.                 *)
 Begin ==
   /\ ~run.on
   /\ Waiting # {} \/ (kept.ok /\ (queue # {} \/ lost))
   /\ Drained
   /\ LET stale == IF kept.ok THEN {i \in ByEvent : MovedAfter[i] > kept.epoch} ELSE ByEvent
-         again == IF "D" \in stale THEN stale \cup {"b"} ELSE stale
-     IN run' = [on |-> TRUE, early |-> Waiting = {}, epoch |-> EpochAfter, val |-> kept.val, dir |-> kept.dir,
-                todo |-> again \cup {"c"}, serves |-> {c \in Clients : ask[c].pc \in {"prove", "wait"}}]
+         more  == (IF "a" \in stale THEN {"own"} ELSE {}) \cup (IF "D" \in stale THEN {"b"} ELSE {})
+     IN run' = [on |-> TRUE, early |-> Waiting = {}, epoch |-> EpochAfter, val |-> kept.val,
+                todo |-> stale \cup more \cup {"c"}, serves |-> {c \in Clients : ask[c].pc \in {"prove", "wait"}}]
   /\ kept' = IF Broken = "events forgotten by a failed refresh" THEN [kept EXCEPT !.epoch = EpochAfter] ELSE kept
   /\ ask' = [c \in Clients |-> IF c \in Waiting THEN [ask[c] EXCEPT !.waits = OneMore(@)] ELSE ask[c]]
   /\ UNCHANGED <<disk, exists, inflight, returned, writes, watching, crashes>>
 
-ReadFile(i) ==
-  /\ run.on /\ i \in run.todo /\ i \in {"a", "c"}
+(* A file or a folder is watched before it is read, so that no change falls *)
+(* between the two. The second line of each watch step turns that around,   *)
+(* for broken-listed-first.cfg.                                             *)
+ReadFirstThenWatch == Broken = "listed before it is watched"
+
+WatchA ==
+  /\ run.on /\ "own" \in run.todo
+  /\ ReadFirstThenWatch => "a" \notin run.todo
+  /\ run' = [run EXCEPT !.todo = @ \ {"own"}]
+  /\ watching' = IF Broken = "only folders are watched" THEN watching ELSE watching \cup {"a"}
+  /\ UNCHANGED <<disk, exists, inflight, returned, writes, queue, lost, epoch, moved, kept, ask, crashes>>
+WatchD ==
+  /\ run.on /\ "in" \in run.todo
+  /\ ReadFirstThenWatch => "b" \notin run.todo
+  /\ run' = [run EXCEPT !.todo = @ \ {"in"}]
+  /\ watching' = IF exists /\ (Broken = "empty directory not watched" => disk["b"] # 0) THEN watching \cup {"D"} ELSE watching
+  /\ UNCHANGED <<disk, exists, inflight, returned, writes, queue, lost, epoch, moved, kept, ask, crashes>>
+
+ListD ==
+  /\ run.on /\ "D" \in run.todo
+  /\ run' = [run EXCEPT !.todo = (@ \ {"D"}) \cup (IF exists THEN {"in"} ELSE {}), !.val["D"] = disk["D"]]
+  /\ UNCHANGED <<disk, exists, inflight, returned, writes, queue, lost, watching, epoch, moved, kept, ask, crashes>>
+
+Read(i) ==
+  /\ run.on /\ i \in run.todo
+  /\ i = "a" => ("own" \notin run.todo \/ ReadFirstThenWatch)
+  /\ i = "b" => ("D" \notin run.todo /\ ("in" \notin run.todo \/ ReadFirstThenWatch))
   /\ run' = [run EXCEPT !.todo = @ \ {i}, !.val[i] = disk[i]]
   /\ UNCHANGED <<disk, exists, inflight, returned, writes, queue, lost, watching, epoch, moved, kept, ask, crashes>>
 
-(* A directory, in order: list R, watch D, then read what D holds.          *)
-ListD ==
-  /\ run.on /\ "D" \in run.todo
-  /\ run' = [run EXCEPT !.todo = @ \ {"D"}, !.val["D"] = disk["D"], !.dir = exists]
-  /\ UNCHANGED <<disk, exists, inflight, returned, writes, queue, lost, watching, epoch, moved, kept, ask, crashes>>
-WatchD ==
-  /\ run.on /\ "D" \notin run.todo /\ run.dir /\ exists /\ "D" \notin watching
-  /\ Broken # "empty directory not watched" \/ disk["b"] # 0
-  /\ Broken = "listed before it is watched" => "b" \notin run.todo
-  /\ watching' = watching \cup {"D"}
-  /\ UNCHANGED <<disk, exists, inflight, returned, writes, queue, lost, epoch, moved, kept, run, ask, crashes>>
-ReadB ==
-  /\ run.on /\ "b" \in run.todo /\ "D" \notin run.todo
-  /\ Broken \notin {"listed before it is watched", "empty directory not watched"} => (run.dir /\ exists => "D" \in watching)
-  /\ run' = [run EXCEPT !.todo = @ \ {"b"}, !.val["b"] = disk["b"]]
-  /\ UNCHANGED <<disk, exists, inflight, returned, writes, queue, lost, watching, epoch, moved, kept, ask, crashes>>
-
-(* The refresh ends. Its state is kept, proven or not: a later event makes  *)
-(* it unproven by itself. The questions it serves take it. One that came    *)
-(* after it began proves again.                                             *)
+(* The result is kept even if something moved meanwhile: that event is      *)
+(* later than the reading, so the next proof refuses it. A question that    *)
+(* came after the refresh began proves again.                               *)
 Publish ==
   /\ run.on /\ run.todo = {}
-  /\ Broken = "listed before it is watched" => (run.dir /\ exists => "D" \in watching)
-  /\ kept' = [ok |-> TRUE, val |-> run.val, dir |-> run.dir,
+  /\ kept' = [ok |-> TRUE, val |-> run.val,
               epoch |-> IF Broken = "stamped when the reading ends" THEN epoch ELSE run.epoch]
   /\ LET takes == CASE Broken = "a late question takes the result" -> Waiting
                     [] Broken = "every question proves again" -> {}
@@ -277,14 +342,14 @@ Publish ==
   /\ run' = NoRun
   /\ UNCHANGED <<disk, exists, inflight, returned, writes, queue, lost, watching, epoch, moved, crashes>>
 
-Fail ==   \* an error inside the refresh: nothing is kept, and each question waiting for it reads alone
+Fail ==   \* the refresh ends in an error and keeps nothing
   /\ run.on /\ MayFail /\ run' = NoRun
   /\ ask' = [c \in Clients |-> IF c \notin Waiting THEN ask[c]
                ELSE [ask[c] EXCEPT !.pc = IF Broken = "a failed refresh is tried again" THEN "prove" ELSE "alone"]]
   /\ UNCHANGED <<disk, exists, inflight, returned, writes, queue, lost, watching, epoch, moved, kept, crashes>>
 
-(* The engine dies. Memory and watches are gone, and a question under way is*)
-(* sent again to the next engine (ADR-3.3), which counts its waits anew.    *)
+(* The engine dies, with its memory and its watches. The client sends its   *)
+(* question again to the next engine, which counts the waits anew.          *)
 Crash ==
   /\ crashes < MaxCrashes /\ crashes' = crashes + 1
   /\ queue' = {} /\ lost' = FALSE /\ watching' = {"R"} /\ epoch' = 0 /\ moved' = Zero /\ run' = NoRun
@@ -293,15 +358,17 @@ Crash ==
   /\ UNCHANGED <<disk, exists, inflight, returned, writes>>
 
 ---------------------------------------------------------------------------
-Disk == \/ \E i \in Inputs : (IF EarlyEvent /\ i = "a" THEN EventFirst(i) \/ BytesLast(i) ELSE WriteFile(i) \/ Return(i))
-        \/ \E f \in BOOLEAN : MakeDir(f)
-        \/ RemoveDir
-Refresh == (\E i \in Inputs : ReadFile(i)) \/ ListD \/ WatchD \/ ReadB \/ Publish
+(* ALL THE STEPS TOGETHER.                                                  *)
+
+Disk == \/ \E w \in {"a", "link", "b", "c"} : ~(EarlyEvent /\ w = "a") /\ (Write(w) \/ Return(w))
+        \/ EarlyEvent /\ (EventFirst \/ BytesLast)
+        \/ Replace \/ RemoveDir \/ \E filled \in BOOLEAN : MakeDir(filled)
+Refresh == WatchA \/ ListD \/ WatchD \/ Publish \/ \E i \in {"a", "b", "c"} : Read(i)
 Question(c) == Prove(c) \/ ReadFirst(c) \/ ReadSecond(c) \/ Alone(c)
 Next == Disk \/ Begin \/ Refresh \/ Fail \/ Crash \/ \E c \in Clients : Ask(c) \/ Question(c) \/ Reset(c)
 
-(* An early refresh gives way to questions until one waits for it. While it *)
-(* gives way it may still take a step, but nothing promises that it does.   *)
+(* An early refresh lets questions go first, until one waits for it. While  *)
+(* it does, it may still take a step, but nothing says that it must.        *)
 GivesWay ==
   /\ run.early /\ \E c \in Clients : ask[c].pc \notin Ended
   /\ Broken # "gives way to its own waiter" => Waiting = {}
@@ -310,25 +377,23 @@ Spec == Init /\ [][Next]_vars /\ WF_vars(Begin) /\ WF_vars(~GivesWay /\ Refresh)
              /\ \A c \in Clients : WF_vars(Question(c))
 
 ---------------------------------------------------------------------------
-(* FRESH (ADR-15.2.1): every input an answer used is at least as new as the *)
-(* last write of it that had returned when the question was sent.           *)
+(* THE PROMISES of the first page, as TLC checks them. ADR-15.2.1 states    *)
+(* the first three, ADR-15.2.3 the others.                                  *)
+
 Fresh == \A c \in Clients : ask[c].pc = "answered" => \A i \in Inputs : ask[c].got[i] >= ask[c].floor[i]
 
-(* REAL (ADR-15.2.1): an answer uses no value the disk has not held.        *)
 Real == \A c \in Clients : \A i \in Inputs : ask[c].got[i] <= disk[i]
 
-(* COHERENT (ADR-15.2.1): an answer reads one state from its first step to  *)
-(* its last. Its inputs need not have held their values at one instant.     *)
 Coherent == \A c \in Clients : ask[c].pc = "answered" => ask[c].got = ask[c].held
 
-(* ONE INSTANT (ADR-15.2.3): a state the proof accepts is the disk as it    *)
-(* stands, save writes whose call has not returned.                         *)
 OneInstant == Proven => \A i \in Inputs :
-                kept.val[i] = disk[i] \/ (i \in inflight /\ kept.val[i] + 1 = disk[i])
+                kept.val[i] = disk[i] \/ (BeingWritten(i) /\ kept.val[i] + 1 = disk[i])
 
-(* BOUNDED (ADR-15.2.3): a question waits for two refreshes at most.        *)
 Bounded == \A c \in Clients : ask[c].waits <= 2
 
-(* ANSWERED (ADR-15.2.3): every question ends, in an answer or a refusal.   *)
 Answered == \A c \in Clients : ask[c].pc = "prove" ~> ask[c].pc \in {"answered", "refused"}
+
+(* Two clients differ by their name alone. So the largest runs try only one *)
+(* of two orders that are the same once the names are exchanged.            *)
+Alike == Permutations(Clients)
 ===========================================================================

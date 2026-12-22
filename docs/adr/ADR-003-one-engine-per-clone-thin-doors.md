@@ -392,7 +392,7 @@ working tree), and each read must answer the same question the same way whicheve
 
 Decided, not built (RUL-119): this whole section. `tessr find`, `tessr brief` and the Prompt hint are held to **1 ms in
 the engine and 10 ms for the whole command**, warm, on the machine and by the method of AC-draft-feeced-6. Just after an
-edit, what is left of the refresh comes on top (ADR-15.2.6). Each part is one routine that a measurement singled out:
+edit, what is left of the refresh comes on top (ADR-15.2.6). Each part is one measured routine:
 
 | Part | What it does | What stays in Python |
 |---|---|---|
@@ -409,10 +409,10 @@ edit, what is left of the refresh comes on top (ADR-15.2.6). Each part is one ro
 - **Python answers for a part** that is missing, does not load, was built for another `tessr`, was running when an
   engine died, or is not in `TESSR_NATIVE`, the list of the parts that may run native, all by default. `tessr system
   engine status` names each such part, and why.
-- **A part that exists and does not load is a fault to repair, never a stop**: a stop would turn a slow read into none.
+- **A part that exists and does not load is a fault to repair, never a stop**.
   `tessr status` prints one `notice[native]` with the part, the system's error and the repair. A platform with no build
-  is no fault, and gets no notice. `command` is statically linked.
-- **A part stays for what it gains.** One that fails the test of AC-draft-feeced-6 is removed, and Python does its work.
+  gets no notice.
+- **A part stays for what it gains.** One that fails the test of AC-draft-feeced-6 is removed.
 - **The parts lie outside the package directory**, since each holds the build digest, which covers every file there.
 - **C, with no library but the platform's own.** A wheel carries its platform's parts. An install from source compiles
   nothing and runs in Python.
@@ -907,8 +907,10 @@ client's build, its own and the package's. `shutdown` is served as before.
   digest keeps the engine serving and the new witness, so a file touched or rewritten with its own bytes changes
   nothing.
 - **The watch stands for the witness in three reads alone** (decided, not built): `find`, `brief` and the Prompt hint,
-  while ADR-15's watch proves their state, since the witness would take half of their 1 ms. Every other request, `check`
-  and every write among them, reads the witness, which is under 0.2 % of a warm `check --tree staged --changed`.
+  where ADR-15.2.2 watches the package. The witness of its 184 files would take 0.8 of their 1 ms (2026-12-22, under
+  load). An event there has the digest taken again. A wheel, an editable checkout, and a wheel `uv` hard-links from its
+  cache (its ext4 default) are watched alike. Every other request, `check` and every write among them, reads the
+  witness, and so do these three where nothing watches the package.
 - **Why a request is refused, not served with a notice.** An engine whose package changed on disk may run a mix of
   builds: a module it imports after the change is the new one's. A notice would still answer with that code.
 - **What breaks if this is wrong.** A door and an engine both started before an upgrade keep answering from the old
@@ -997,7 +999,7 @@ client's build, its own and the package's. `shutdown` is served as before.
 - **A native extension elsewhere** (PyO3, `cmarkgfm`, `orjson`). The available gains (4.2x on the parse, 14x on
   canonical JSON) fall on routines that are not dominant in any measured row once the four fixes land, and
   each adds a compiled dependency to every platform the package runs on.
-- **The three reads in Python alone**, over the kept state: the engine would answer most questions in time, and no
+- **The three reads in Python alone**: the engine would answer most questions in time, and no
   command could.
 - **The alternatives to each reason of sections 3.1 to 3.13** are stated beside it, under *Not chosen*.
 - **A stale engine found by each door, or by the engine when idle, or serving with a notice** (section 3.15): a
