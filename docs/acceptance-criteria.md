@@ -15090,8 +15090,9 @@ On Linux, on this repository, the engine started by the test:
 Decided, not built: the native parts, proved by running each question through both paths.
 
 There are three native parts: `command`, which runs the three reads of the command line and of the hook; `search`,
-which matches and scores for `find`; and `hint`, which matches a prompt. `TESSR_NATIVE=0`, read by the command and by
-the engine at its start, makes every part run in Python. **Equal** is as in AC-draft-feeced-1.
+which matches and scores for `find`; and `hint`, which matches a prompt. `TESSR_NATIVE`, read by the command and by the
+engine at its start, holds the parts that may run native, joined by commas, all three by default; `0` makes every part
+run in Python. **Equal** is as in AC-draft-feeced-1.
 
 - **The search and the hint.** 2 000 `find` queries drawn from this repository's own words, phrases, prefixes, filters
   and misspellings, and 500 prompts of 10 to 32 768 bytes, some with emoji, combining marks, NUL and invalid UTF-8, the
@@ -15106,7 +15107,13 @@ the engine at its start, makes every part run in Python. **Equal** is as in AC-d
 - **Named, not silent.** `tessr system engine status` prints after `kept` the line `native`: the parts that run native,
   in the order above, or `none`. When a part runs in Python, the line goes on with `; in Python: <part> (<why>)`, the
   parts joined by `, `. With `--json`, `"in_python"` holds one key for each such part, its value the reason. The reasons
-  are `no native build for this platform`, `built for another tessr`, `TESSR_NATIVE=0` and `it ended an engine`.
+  are `no native build for this platform`, `built for another tessr`, `it does not load: <the system's error>`,
+  `TESSR_NATIVE=<value>` and `it ended an engine`.
+- **A part that does not load.** With the `search` part cut to its first 100 bytes, and again with one that needs a
+  library the machine lacks, `find` exits 0 and its answer is equal. `tessr status` then prints one `notice[native]:
+  search runs in Python: it does not load: <the system's error>`, whose `next:` installs `tessr` again, and the engine's
+  log gains one line. No output of `find` mentions it. With no build for the platform, `tessr status` prints no such
+  notice.
 - **No build, no difference.** Installed from source on a machine with no C compiler, `tessr` works, all three parts
   are `in Python: … (no native build for this platform)`, and the answers are equal.
 - **A part of another build is not loaded.** A native part taken from another build's package and put in place of this
@@ -15114,7 +15121,8 @@ the engine at its start, makes every part run in Python. **Equal** is as in AC-d
 - **A part that ends an engine is not run again.** With a `search` part made to abort, the command that met it is sent
   again and answered by the next engine, exit 0, which runs `search` in Python and names it `it ended an engine`. A
   later build runs its own part.
-- **No dependency.** Each part links to the platform's C library alone, and the package declares no new requirement.
+- **No dependency.** `search` and `hint` link to the platform's C library alone, `command` on Linux to no shared library
+  at all, and the package declares no new requirement.
 
 ## AC-draft-feeced-6 — find, brief and the Prompt hint take 1 ms in the engine and 10 ms for the whole command, warm
 
@@ -15145,5 +15153,33 @@ percentile command time at most 10 ms, in the clone and in a linked worktree of 
 file. The command time less its `refresh` time is at most 10 ms at the 95th percentile. The refresh times are published
 for each edit, with no bound.
 
+**What each part gains.** For each native part, the warm rows are run with that part alone turned off by `TESSR_NATIVE`,
+taking turns with all three on. The part passes when, for at least one row, the time without it misses the bound above
+and the time with it is at most half the time without it: the median engine time for `search` and `hint`, the 95th
+percentile command time for `command`. A part that does not pass is removed from the package.
+
 **Elsewhere.** The warm rows are published, with no bound, for: the same machine with `TESSR_NATIVE=0`, with
 `TESSR_WATCH=0`, and with both; one macOS and one Windows machine; and the largest public repository adopted.
+
+## AC-draft-feeced-7 — The model of the kept state is checked by CI when it or its record changes, and one broken variant must fail
+
+Decided, not built: the job that checks the model, proved by a test of the workflow and by its runs.
+
+The model is the folder `models/kept-answer`: `KeptAnswer.tla`, and one configuration file a run. The first line of a
+file `pass-<name>.cfg` states the distinct states the run finds, and that of a file `broken-<name>.cfg` the property it
+violates.
+
+- **When it runs.** A pull request that changes a file of `models/kept-answer`, `docs/adr/ADR-015-the-watcher.md` or the
+  job's own workflow runs the job. One that changes none of them does not.
+- **What must pass.** Every `pass-live-*.cfg` ends with exit code 0, no error, and the count of distinct states its
+  first line states. A run that finds another count fails the job, so a model that explores nothing is not read as
+  correct.
+- **What must fail.** `broken-no-proof.cfg` ends with a violation of the property its first line names. A run that ends
+  with no error, with another violation or with an error of the checker fails the job.
+- **The larger runs**, `pass-safe-*.cfg` and every other `broken-*.cfg`, run when the job is started by hand, under the
+  same rules.
+- **The checker is pinned.** The job downloads TLC 1.7.4, the last release whose file does not change, and a Java by
+  version. It refuses either when its SHA-256 is not the one the workflow holds, and logs the version it ran.
+- **It reads only.** The job has `contents: read`, no secret, and writes nothing to the repository.
+- **It fails on a broken model.** On a branch where `Proven` in `KeptAnswer.tla` is replaced by `kept.ok`, the job
+  fails.

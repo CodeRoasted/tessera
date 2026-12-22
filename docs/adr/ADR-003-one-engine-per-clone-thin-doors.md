@@ -305,13 +305,23 @@ working tree), and each read must answer the same question the same way whicheve
     Python.
   - **In doubt, Python.** The native command prints only an answer the engine gave whole. For any other command, a
     fetch, an engine to start or replace, an unproven peer, or a folder where it finds no clone by reading `.git`, a
-    linked worktree's file included, it starts the Python command before it writes a byte. A part that is missing, built
-    for another `tessr`, or running when an engine died is not used, and Python answers. `tessr system engine status`
-    names each part that runs in Python, and why.
-  - **Off by one setting.** `TESSR_NATIVE=0` runs every part in Python, which is also how a test compares the two.
+    linked worktree's file included, it starts the Python command before it writes a byte. A part that is missing, does
+    not load, was built for another `tessr`, or was running when an engine died is not used, and Python answers. `tessr
+    system engine status` names each part that runs in Python, and why.
+  - **A part stays for what it gains.** With that part alone turned off, one row of AC-draft-feeced-6 at least misses
+    its time, and with the part on that row takes at most half as long. The row's median engine time counts for `search`
+    and `hint`, its 95th percentile command time for `command`. Both are measured when the part lands and when its
+    Python path changes. A part that fails either test is removed, and Python does its work.
+  - **A part that exists and does not load is a fault to repair, never a stop.** Python answers, since the answer is the
+    same and a stop would turn a slow read into none. The user is told where a person looks: `tessr status` prints one
+    `notice[native]` with the part, the system's error and the command that installs `tessr` again, and the engine's log
+    has one line. The answers themselves say nothing. A platform with no build is no fault, and gets no notice.
+    `command` is linked whole, so that it has nothing left to load.
+  - **Off by one setting.** `TESSR_NATIVE` names the parts that may run native, all by default. `0` runs every part in
+    Python, which is how a test compares the two.
   - **Each part names the build it was made for.** The parts lie outside the package directory, since the build digest
     covers every file in it, and a part that holds the digest cannot also be under it.
-  - **C, with the platform's C library alone.** A wheel for a platform carries its parts. An install from source
+  - **C, with no library but the platform's own.** A wheel for a platform carries its parts. An install from source
     compiles nothing and runs in Python, so the package still needs no compiler and no dependency.
   - **The engine says what an answer cost**, in the `Server-Timing` header of each of the three reads: its own time, and
     the time the question waited for a refresh.

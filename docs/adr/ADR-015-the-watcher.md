@@ -151,11 +151,17 @@ costs one build per engine life, on a machine nobody is waiting on.
   least 90 ms for 68 000 paths. It also misses a second write inside one tick of a coarse clock.
 - **A proof at each question, not a flag.** A flag set by an event and cleared by a refresh is wrong as soon as a
   refresh fails or an event comes during it. An epoch that is only compared has no such moment.
-- **The design was checked by a model.** A TLA+ model holds writes whose bytes appear before their event, a queue that
-  overflows, directories made empty or moved in full, failed refreshes, engine restarts and several clients. Every
-  answer was fresh and read one state in up to 21 million states (two clients with three writes, or one with four).
-  Every question was answered, in the smaller runs that check it. Each of 13 variants with one rule taken out fails. The
-  model does not hold the parser, the key, the audit or the bounds.
+- **The design is checked by a model**, `models/kept-answer/KeptAnswer.tla`, in TLA+. It holds sections 2.1 and 2.3 and
+  the early refresh of section 2.6. A change to one of these changes the model in the same commit.
+  - **What it proves**: every answer is fresh and reads one state, a question runs one refresh of its own, and every
+    question ends. Beside it, each `pass-*.cfg` is a run that must pass, and each `broken-*.cfg` takes one rule out and
+    must fail.
+  - **Its bounds**: four inputs, one of each kind that section 2.2 tells apart; two clients with three writes, or one
+    with four; a queue of one or two events; one engine restart and one failed refresh. That every question ends is
+    checked with two writes. Nothing is proved beyond these bounds.
+  - **The checker**: TLC 1.7.4 and a build of 1.8.0 give the same verdict on every run, and the same number of states on
+    each that passes.
+  - **What it leaves out**: the parser and the narrow refresh, the key, the audit, and the bounds of time and memory.
 - **The kernel was measured** (2026-12-22, Linux 6.18 under WSL2): 20 000 writes and renames by another process on each
   of ext4, tmpfs and overlayfs, none without its event when the call returned.
 - **The rule of the narrow refresh was checked** with the product's own parser on every document of up to three lines
@@ -201,3 +207,4 @@ costs one build per engine life, on a machine nobody is waiting on.
 - AC-draft-feeced-2 — Where no watch proves the kept state, find, brief and the Prompt hint give the same bytes more slowly, and the engine's status names the proof
 - AC-draft-feeced-3 — A narrow refresh of the kept state equals a full one, and is taken only where its conditions hold
 - AC-draft-feeced-4 — The kept state is bounded in memory, processor time, watches and files
+- AC-draft-feeced-7 — The model of the kept state is checked by CI when it or its record changes, and one broken variant must fail
