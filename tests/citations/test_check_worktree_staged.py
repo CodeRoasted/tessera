@@ -21,7 +21,7 @@ UNFINISHED = frozenset({"E-ENTRY-UNREGISTERED", "E-NAME-UNREGISTERED", "E-SHAPE-
 """The codes the working tree allows while it drafts, and the staged tree refuses (the criteria the module names)."""
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "wtstaged"
@@ -186,7 +186,7 @@ def test_the_working_tree_gives_the_staged_findings_less_the_drafting_ones(world
 
 
 RULINGS_DATED = """\
-schema = 14
+schema = 15
 
 [project]
 name = "unfinished"
@@ -295,7 +295,7 @@ def test_ac350_a_bare_verdict_means_a_commit_of_those_bytes_passes(world):
 
 
 NOTES_CITED_FROM_NOTES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "behind"

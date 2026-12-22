@@ -360,7 +360,7 @@ def test_ac295_a_record_read_from_disk_has_its_time_set_to_the_read(world, tmp_p
 
 def test_ac295_a_view_that_writes_nothing_changes_no_modification_time(world, tmp_path):
     registries = """\
-schema = 14
+schema = 15
 
 [project]
 name = "view"

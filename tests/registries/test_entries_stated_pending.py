@@ -14,7 +14,7 @@ from support.paste import printed_nexts
 from support.world import git_shell, local_repo_with, run_bounded, write_lf
 
 DECISIONS = """\
-schema = 14
+schema = 15
 
 [project]
 name = "pending"

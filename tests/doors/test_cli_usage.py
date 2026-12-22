@@ -150,7 +150,7 @@ def test_a_refused_abbreviated_color_colours_the_refusal_as_written(capsys):
 
 
 ADR_ONLY = """\
-schema = 14
+schema = 15
 
 [project]
 name = "usage"

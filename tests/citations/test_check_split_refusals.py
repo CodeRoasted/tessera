@@ -12,7 +12,7 @@ from pathlib import Path
 from support.world import local_repo_with, run_bounded, write_lf
 
 ADR = """\
-schema = 14
+schema = 15
 
 [project]
 name = "split"

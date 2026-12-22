@@ -30,7 +30,7 @@ RESET = "refs/tessera/reset/plan/1"
 FLOOR = "refs/tessera/floor/PLN"
 
 HEAD = """\
-schema = 14
+schema = 15
 
 [project]
 name = "purge"

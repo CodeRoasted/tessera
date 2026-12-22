@@ -1224,7 +1224,7 @@ def drafts_two_owners(world) -> tuple[Path, Path, str]:
 
 
 IDLE_HEAD = """\
-schema = 14
+schema = 15
 
 [project]
 name = "owners"

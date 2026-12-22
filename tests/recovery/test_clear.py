@@ -23,7 +23,7 @@ from tessr.foundation.gitio import Git
 
 CLEARED = "refs/tessera/cleared"
 CONFIG = """\
-schema = 14
+schema = 15
 
 [project]
 name = "acme"

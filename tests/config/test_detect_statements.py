@@ -15,7 +15,7 @@ import pytest
 from support.world import allocator, local_project, local_repo_with, write_lf
 
 HEAD = """\
-schema = 14
+schema = 15
 
 [project]
 name = "statements"

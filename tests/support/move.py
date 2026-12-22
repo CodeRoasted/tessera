@@ -15,7 +15,7 @@ from tessr.registries import history
 
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "relocate"
@@ -87,7 +87,7 @@ def relocation_repo(world, name: str = "repo") -> Path:
 
 
 GUIDE_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "guide"
@@ -146,7 +146,7 @@ def guide_repo(world, name: str) -> Path:
 
 
 LINKED_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "linked-guide"

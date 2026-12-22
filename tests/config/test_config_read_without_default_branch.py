@@ -19,7 +19,7 @@ from support.mcp import Mcp
 from support.world import WAIT_SECONDS, run_bounded, write_lf
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "fixture"

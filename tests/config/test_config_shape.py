@@ -10,7 +10,7 @@ import pytest
 from support.world import local_repo_with
 
 SHAPED_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "shapes"

@@ -14,7 +14,7 @@ from tessr.config.config import Registry
 from tessr.engine.service import Service
 
 SPEC = """\
-schema = 14
+schema = 15
 
 [project]
 name = "never"

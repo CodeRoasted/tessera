@@ -12,7 +12,7 @@ from support.world import local_repo_with
 from tessr.foundation import notes
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "anchors"

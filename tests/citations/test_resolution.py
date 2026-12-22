@@ -12,7 +12,7 @@ from support.paste import printed_nexts
 from support.world import FORMS_REGISTRIES, local_repo_with
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "supersession"

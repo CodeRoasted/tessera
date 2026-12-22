@@ -179,7 +179,7 @@ def test_a_configuration_only_commit_before_a_relocation_is_read_under_the_forme
                          "the address SPEC-1.4-forms.4-1-registry-form")], result.out
 
 
-SCHEMA_8 = FORMS_REGISTRIES.replace("schema = 14\n", "schema = 8\n", 1) + '\n[allocator]\nremote = ""\n'
+SCHEMA_8 = FORMS_REGISTRIES.replace("schema = 15\n", "schema = 8\n", 1) + '\n[allocator]\nremote = ""\n'
 """`FORMS_REGISTRIES` at schema 8, a schema this build does not read: a commit declaring it is before the readable
 boundary."""
 
@@ -506,7 +506,7 @@ def test_a_merge_that_relocates_the_registry_reads_its_merged_citation_in_the_in
 
 
 ROWS = """\
-schema = 14
+schema = 15
 
 [project]
 name = "rows"
@@ -558,7 +558,7 @@ def test_a_merge_that_relocates_a_file_registry_reads_its_merged_citation_in_the
 
 
 ADR = """\
-schema = 14
+schema = 15
 
 [project]
 name = "prefixed"
@@ -682,7 +682,7 @@ def test_a_citation_before_a_prefix_change_and_a_relocation_on_the_chain_keeps_i
 
 
 LEDGERED = """\
-schema = 14
+schema = 15
 
 [project]
 name = "prefixed"
@@ -836,7 +836,7 @@ def test_a_break_names_only_what_changed(world):
 
 def learned(prefix: str, path: str) -> str:
     """A File registry `a` of heading rows under `prefix`, stored in `path`."""
-    return ('schema = 14\n\n[project]\nname = "learned"\n\n[registries.a]\nprefix = "' + prefix + '"\ntitle = "A"\n'
+    return ('schema = 15\n\n[project]\nname = "learned"\n\n[registries.a]\nprefix = "' + prefix + '"\ntitle = "A"\n'
             'counter_start = 1\n\n[registries.a.storage]\nkind = "file"\npath = "' + path + '"\n\n'
             '[registries.a.rows]\non = "heading"\nlevel = 2\nsyntax = "{id} — {title}"\n')
 

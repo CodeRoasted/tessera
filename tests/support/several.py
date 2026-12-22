@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 SEVERAL = """\
-schema = 14
+schema = 15
 
 [project]
 name = "several"

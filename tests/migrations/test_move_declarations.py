@@ -12,7 +12,7 @@ import pytest
 from support.world import allocator, local_project, local_repo_with, write_lf
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 {citations}
 [project]
 name = "declarations"

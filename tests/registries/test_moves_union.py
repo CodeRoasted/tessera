@@ -17,7 +17,7 @@ from support.world import local_repo_with, write_lf
 from tessr.registries import moves as movesfile
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "acme"

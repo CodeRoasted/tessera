@@ -14,7 +14,7 @@ from tessr.citations.citations import padded_pattern, scan, token_pattern
 TREES = ("worktree", "staged", "HEAD", "default")
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "links"
@@ -197,7 +197,7 @@ def test_ac168_changing_a_target_s_anchors_is_found_by_changed(world):
 # -- AC-171: a registry's links may be left unjudged -------------------------------------------------------------
 
 UNJUDGED_REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "unjudged"

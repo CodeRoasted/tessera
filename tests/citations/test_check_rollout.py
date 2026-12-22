@@ -11,7 +11,7 @@ from pathlib import Path
 from support.world import local_repo_with, write_lf
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "rollout"
@@ -159,7 +159,7 @@ def test_ac180_enforce_takes_all_or_new_only(world):
 
 
 COUNTED = """\
-schema = 14
+schema = 15
 
 [project]
 name = "counted"

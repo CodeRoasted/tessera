@@ -10,7 +10,7 @@ from support.names import names_fixture
 from support.world import configured, write_lf
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "lines"

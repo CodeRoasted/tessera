@@ -28,7 +28,7 @@ from .template import (DEFAULT_TEMPLATE, NOT_NUMBERED, NUMBERED, BoundTemplate, 
                        parse_template, unportable)
 
 STORAGE_KEYS = ("kind", "path", "file_name", "exclude", "candidates", "include")
-SCHEMA_VERSION = 14
+SCHEMA_VERSION = 15
 SCHEMA_FILE = f"schema/tessera-config-{SCHEMA_VERSION}.json"
 
 _SUPPORTED_KEYWORDS = {

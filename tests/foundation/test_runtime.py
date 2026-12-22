@@ -135,7 +135,7 @@ def test_a_link_made_for_a_file_leads_to_a_file_only_while_its_target_is_one(tmp
     a directory, then nothing. On Windows the stat of such a link is refused while its target is a directory
     (`PermissionError [WinError 5]`, which made `Path.is_file()` raise and the warm key fail); it leads to no file."""
     target = tmp_path / "registries.toml"
-    target.write_bytes(b"schema = 14\n")
+    target.write_bytes(b"schema = 15\n")
     link = tmp_path / "link.toml"
     link.symlink_to(target.name)
     assert runtime.leads_to_file(link)

@@ -14,7 +14,7 @@ from support.move import LINKED_NEW, LINKED_TEMPLATE, linked_guide_repo, plant_p
 from support.world import local_repo_with, write_lf
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "linked"

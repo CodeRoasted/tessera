@@ -35,7 +35,7 @@ from tessr.doors.cli import duration
 from tessr.foundation.lock import held
 
 ONE_REGISTRY = """\
-schema = 14
+schema = 15
 
 [project]
 name = "engine-status"

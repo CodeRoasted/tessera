@@ -17,7 +17,7 @@ from tessr.foundation.gitio import Git
 from tessr.registries.trees import IndexTree
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "declarations"

@@ -16,7 +16,7 @@ CREATABLE_HERE = pytest.mark.skipif(os.name == "nt", reason="Windows cannot crea
 def declaration(template: str | None = None, path: str = "docs/dec", extra: str = "") -> str:
     """The configuration, without its `[allocator]` table: `dec` at `path` under `template`, and `notes` at `extra`."""
     file_name = "" if template is None else f"file_name = '{template}'\n"
-    registries = ('schema = 14\n\n[project]\nname = "portable"\n\n'
+    registries = ('schema = 15\n\n[project]\nname = "portable"\n\n'
                   '[registries.dec]\nprefix = "DEC"\ntitle = "Decisions"\ncounter_start = 1\n\n'
                   f'[registries.dec.storage]\nkind = "directory"\npath = "{path}"\n{file_name}')
     if extra:

@@ -12,7 +12,7 @@ from pathlib import Path
 from support.world import SRC, index_root, local_repo_with, path_first, write_lf, write_sitecustomize
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "notes"

@@ -16,7 +16,7 @@ from typing import Callable
 from support.world import configured as configured_for, write_lf as _write_lf
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "baseline"
@@ -39,7 +39,7 @@ shape = "number"
 syntax = "{label}. "
 required = true
 """
-SCHEMA_8_REGISTRIES = configured_for(REGISTRIES, "").replace("schema = 14\n", "schema = 8\n", 1)
+SCHEMA_8_REGISTRIES = configured_for(REGISTRIES, "").replace("schema = 15\n", "schema = 8\n", 1)
 """`REGISTRIES` at schema 8, a schema this build does not read, in one file as schema 14 holds it."""
 RULINGS = """
 [registries.rul]

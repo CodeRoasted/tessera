@@ -144,7 +144,7 @@ def test_ac456_a_restore_of_an_active_entry_and_the_retirement_of_a_last_name_ar
 
 
 TASKS_REGISTRY = """\
-schema = 14
+schema = 15
 
 [project]
 name = "tasks"

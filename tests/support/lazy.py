@@ -13,7 +13,7 @@ from support.view import ok
 from support.world import write_lf
 
 REGISTRIES = """\
-schema = 14
+schema = 15
 
 [project]
 name = "lazy"
