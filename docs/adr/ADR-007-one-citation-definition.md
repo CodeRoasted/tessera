@@ -510,10 +510,10 @@ be missing from the brief.
   with it. Prefixes are checked against `tests/`, its fixtures included, before they are declared.
 - **File names in prose** are likely the commonest first-day refusal.
 - **A team that writes real citations in backticks** gets no checking for them.
-- **In a tree, a former-prefix token is read by `check` and its rewriters alone.** The language server shows it
-  through `check`'s diagnostic; its semantic tokens and `brief` do not read it, since no tree `check` passes holds
-  one. The Prompt hint reads a message, which is no tree. For RUL-167.9, a former prefix
-  counts there as a declared one, and such a token is read through its one rewrite (ADR-22.2; built on 2026-11-18).
+- **In a tree, a former-prefix token is read by `check` and its rewriters alone.** The language server shows it through
+  `check`'s diagnostic; its semantic tokens and `brief` do not read it, since no tree `check` passes holds one. The
+  Prompt hint reads a message, which is no tree. A former prefix counts there as a declared one, and such a token is
+  read through its one rewrite (ADR-22.2; built on 2026-11-18).
 - **Source code, YAML and plain text are read whole**, so a criterion named in a test is traced to it.
 
 ## 5. Alternatives rejected

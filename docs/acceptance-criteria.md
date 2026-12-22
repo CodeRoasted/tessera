@@ -7767,9 +7767,11 @@ entry's brief, `coverage.case_variants` and `coverage.excluded.mentioning`, whic
 Address the graph's nodes do not name, which the import answers as AC-332 does, where the clone answers
 `E-RESOLVE-UNKNOWN` or names its counter (amended on 2026-12-14; decided, not built); and in `hint`, for an
 address-shaped span naming such an Address, the clone's near items, which the import never gives, and a foreign Address
-no served part holds and no shown root's Citation verifies, which the import gives no item, every other span's items
-compared (amended on 2026-12-14); and, in an item of `cites` for a foreign Citation, the cited node's `path`,
-`line`, `title`, `state` and `registry`, which the import answers `null` (amended on 2026-12-18):
+no served part holds and no shown root's Citation verifies, which the import gives no item, and a bare id that the clone
+looks for in its declared scopes (ADR-22.2.7), which the import answers as a clone that fetched no Scope does (decided,
+not built), every other span's items compared (amended on 2026-12-14); and, in an item of `cites` for a foreign
+Citation, the cited node's `path`, `line`, `title`, `state` and `registry`, which the import answers `null` (amended on
+2026-12-18):
 
 - for every Address the graph's nodes name, every section included, `resolve`, `brief`, `brief` with `short`, `cites`
   and `citers` give equal answers, the citers that stand outside every Entry's document listed in both; with
@@ -9076,7 +9078,7 @@ On a fixture in Local mode, its registry `dn` granting `DN-2`, titled `Second`, 
   "Third" (did you mean, for "DN-003")`, and the line `- not resolved here: DN-1 (removed by <c12>), DN-50 (never
   granted in dn, counter 41), DN-5 (released)`, the spans in prompt order;
   `--json` lists `DN-1`, `DN-50` and `DN-5` as items of class `unresolved`, each with its `why`; neither names `CR-5`,
-  whose prefix nothing here declares (decided, not built: the silence on `CR-5`);
+  whose prefix neither a Registry nor a declared Scope declares (decided, not built: the silence on `CR-5`);
 - `--hook claude-code` on the same prompt holds that line in `additionalContext`, and its `systemMessage` ends `; not
   resolved: DN-1, DN-50, DN-5`;
 - `--hook claude-code` on `read DN-50`, typed, prints that line alone after the header, with its notice;
@@ -15000,7 +15002,7 @@ pattern. On a fixture whose title table is already built:
 - **Numbers.** 300 more digits in one address-shaped span cost at most twice what 300 more letters in one word cost.
 - No pattern is run over the message once for each title.
 
-## AC-draft-dfc1fc-3 — The Prompt hint gives an agent's message only new pointers, and a task's change of state nothing
+## AC-draft-dfc1fc-3 — The Prompt hint gives only new pointers on an agent's message, and nothing on a task's change of state
 
 Decided, not built: every clause of this criterion.
 
@@ -15010,9 +15012,10 @@ message as the `prompt` of its JSON on standard input:
 - `<task-notification>` followed by a text that names `DEC-1`, with no line that begins with `<result>`, prints nothing,
   exits 0, and the engine receives no request. With no engine running, none is started. A `<result>` inside a line, as
   in a command's name, changes nothing;
-- an agent's message is `<task-notification>` with a line that begins with `<result>`, `<agent-message from="helper">`
-  or `<cross-session-message from="x">`, each followed by a text that names `DEC-1` and `DEC-90`. Each prints a note
-  whose one item is `DEC-1`, with its notice and no `not resolved here` line;
+- an agent's message begins with `<agent-message from="helper">` or `<cross-session-message from="x">`. Followed by a
+  text that names `DEC-1` and `DEC-90`, each prints a note whose one item is `DEC-1`, with its notice and no `not
+  resolved here` line;
+- `<task-notification>` with a line that begins with `<result>` is an agent's message in every clause here;
 - an agent's message that names `DEC-90` alone prints nothing;
 - in each state of AC-559 where a typed message gets a `partial` line or a no-answer line, an agent's message prints no
   such line, and nothing at all when it has no item;
@@ -15023,32 +15026,35 @@ message as the `prompt` of its JSON on standard input:
 
 At the validated Claude Code version, a real session records the `prompt` its hook received for five messages. A
 background command's end begins with `<task-notification>` and holds no line that begins with `<result>`. A subagent's
-report, a message a running subagent sends and another session's message are each an agent's message as above. A typed
-message begins with none of the tags.
+report begins with the same tag and holds such a line. A message a running subagent sends begins with `<agent-message `,
+and another session's message with `<cross-session-message `. A typed message begins with none of the tags.
 
-## AC-draft-dfc1fc-4 — A pointer is new when no note since the last compaction gave it
+## AC-draft-dfc1fc-4 — On an agent's message, the Prompt hint leaves out each pointer a note gave since the last compaction
 
 Decided, not built: every clause of this criterion.
 
-The fixture grants `DEC-1` to `DEC-9` and binds the name `Ledger`. The hook's JSON names a transcript,
-`transcript_path`, written by the test in the rows a recorded session of the validated Claude Code version holds, each
-with its `uuid`, `parentUuid` and `cwd`. The message is an agent's:
+The fixture grants `DEC-1` to `DEC-9`, binds the name `Ledger` and declares two scopes, `alt` and `pub`, whose fetched
+stores both grant `RUL-3`. The hook's JSON names a transcript, `transcript_path`, written by the test in the rows a
+recorded session of the validated Claude Code version holds. The rows of the conversation hold `uuid`, `parentUuid` and
+`cwd`. Rows with neither `uuid` nor `parentUuid`, of type `last-prompt`, `queue-operation` and `cost-state`, stand
+between them and end each transcript, but where a clause says otherwise. The message is an agent's:
 
 - with an earlier note of the hint naming `DEC-1` and `Ledger`, a message naming `DEC-1`, `DEC-2` and `the ledger`
   prints a note whose one item is `DEC-2`, and a message naming `DEC-1` alone prints nothing;
 - the earlier note counts whichever message it was given on, a typed one included, and whichever class named the node;
 - a message naming `DEC-1` to `DEC-9` after a note that held `DEC-1` to `DEC-5` prints `DEC-6` to `DEC-9` and no
   `not shown` line;
-- an `ambiguous` item is printed, and not printed again after a note that holds the same candidates;
-- a compaction after the note makes `DEC-1` new again, shown by its `isCompactSummary` row alone or by a row with no
-  parent alone;
-- a note on a branch the user rewound, off the path from the last row by `parentUuid`, does not count: `DEC-1` is
-  printed;
+- a message naming `RUL-3` prints one `ambiguous` item, its candidates `alt::RUL-3` and `pub::RUL-3`, and prints nothing
+  after a note that holds that item;
+- a compaction after the note makes `DEC-1` new again, shown by either sign without the other: its `isCompactSummary`
+  row, or a row whose `parentUuid` is null;
+- a note on a branch the user rewound, off the path by `parentUuid` from the last row that has a `uuid`, does not
+  count: `DEC-1` is printed;
 - a note whose row's `cwd` leads to another clone that also grants `DEC-1` does not count;
 - a note's text quoted in a message, in a tool's result or in another hook's note does not count: `DEC-1` is printed;
-- a transcript whose last row is cut in its middle is read from the row before it. One that is absent, unreadable, empty
-  or made of rows of an unknown form withholds no pointer: the hook prints every one, exits 0 and leaves standard error
-  empty;
+- a transcript whose last row is cut in its middle is read from the rows before it. One that is absent, unreadable,
+  empty or made of rows of an unknown form withholds no pointer: the hook prints every one, exits 0 and leaves standard
+  error empty;
 - a typed message prints `DEC-1` again;
 - the request to the engine holds the item lines of the notes and no other text of the transcript, a marker planted in
   its other rows being absent from it. After the hook no file under the git directory or beside the transcript has
@@ -15062,21 +15068,21 @@ compaction, then a third. The hook names `DEC-1` on the first and the third, and
 Decided, not built: every clause of this criterion.
 
 On a clone that declares the Registry `dec`, prefix `DEC`, and `prul`, prefix `PRUL`, granting `DEC-1` to `DEC-5`, of
-which `DEC-4` is removed, and `PRUL-3`, each message being typed:
+which `DEC-4` is removed and `DEC-5` released, and `PRUL-3`, each message being typed:
 
 - a message holding `/tmp/claude-1000/x`, `UTF-8`, `SHA-256`, `layer-3`, `PR-375` or `CR-5`, alone or together, prints
   nothing, and `--json` answers no item;
 - the same message with `DEC-1` prints, byte for byte, what a message holding only `DEC-1` prints;
 - `see RUL-3` offers `PRUL-3` as `did you mean`, and `see RUL-90` prints nothing.
 
-With a declared Scope `pub` whose fetched store grants `RUL-3`, titled `Third`, and `DEC-1`, `DEC-4` and `DEC-9`, and
-neither `RUL-90` nor `DEC-90`:
+With a declared Scope `pub` whose fetched store grants `RUL-3`, titled `Third`, and `DEC-1`, `DEC-4`, `DEC-5` and
+`DEC-9`, and neither `RUL-90` nor `DEC-90`:
 
 - `see RUL-3` prints `- pub::RUL-3 "Third"`, of class `address`, its span `RUL-3`, and offers no `PRUL-3`; `see
   pub::RUL-3` prints the same line;
 - `see DEC-9` prints `pub::DEC-9` with its title there, no near item and no `never granted`;
 - `see DEC-1` names the clone's own `DEC-1`, and no item or line names `pub::DEC-1`. `see DEC-4` says `DEC-4` was
-  removed here, and does not name `pub::DEC-4`;
+  removed here and `see DEC-5` that `DEC-5` is released, and neither names the one of `pub`;
 - `see RUL-90` prints the line `- not resolved here: RUL-90 (not in the scope pub)` and no near item, and
   `see pub::RUL-90` prints `- not resolved here: pub::RUL-90 (not in the scope pub)`;
 - `see DEC-90` prints what it prints with no Scope declared;

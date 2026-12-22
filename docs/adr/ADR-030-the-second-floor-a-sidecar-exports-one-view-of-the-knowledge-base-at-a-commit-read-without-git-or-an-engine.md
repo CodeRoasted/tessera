@@ -853,10 +853,11 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     answers differ by their argument.
   - **A foreign Address**, `<scope>::<Address>`, is an item of class `address` when a served part of that scope holds
     its node (a merge, ADR-38), or when a shown root's Citation of it carries `verdict` `verified`, which says that it
-    resolved at the scope's tip the export read, the tip a clone's hint reads. Any other foreign Address is no item,
-    as in a clone that never fetched the scope. The `cited` digest gives no item: it is a hash, and holds no title.
-    A clone that fetched the scope can name a foreign Address no shown root cites, for a bare id too (ADR-22.2.7);
-    the file does not hold it, and that is a second stated difference.
+    resolved at the scope's tip the export read, the tip a clone's hint reads. Any other foreign Address is no item, as
+    in a clone that never fetched the scope. The `cited` digest gives no item: it is a hash, and holds no title. A clone
+    that fetched the scope can name a foreign Address no shown root cites; the file does not hold it, and that is a
+    second stated difference. A bare id that such a clone looks for in a Scope (ADR-22.2.7) is part of it: over an
+    import it gets what a clone that fetched no Scope gives.
   *Amended* (decided on 2026-12-18; built on 2026-12-18, AC-333 and AC-574): **what a scoped argument reads, and the
   third stated difference.**
   - **A foreign Citation's cited node is not in the file.** In a clone, an item of `cites` for a foreign Citation
