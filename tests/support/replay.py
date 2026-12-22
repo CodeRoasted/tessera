@@ -7,7 +7,9 @@ running engine's pid and start time.
 A value a run draws afresh is held to its shape alone (`slots`), here and in the User guide's replay
 (tests/support/guide_replay.py), and every other byte exactly. A Ledger commit holds its minter's random nonce and
 clone id, so after a mint a Ledger head, the digest of the Ledger heads an answer read, and the digest of a plan that
-reads Ledger commits differ from run to run: each is held to the same number of hex digits. A Provisional id's clone
+reads Ledger commits differ from run to run: each is held to the same number of hex digits. So is every commit id a
+command prints and the digest of a tree that differs (`N paths differ (<digest>)`), which the bytes of the
+configuration decide: a schema bump changes every fixture's configuration, and so every such id (AC-586). A Provisional id's clone
 segment is the clone's random id: it is held to 6 hex digits, its prefix and its sequence exactly. A running engine's
 pid and start time are the process's: each is read as its marker, `<pid>` and `<started>`. Its pid space and its
 uptime are the host's and the clock's: each is held to its form. A page's line is
@@ -63,6 +65,9 @@ PLAN_DIGEST = re.compile(r"(?:\bdigest |\bfound |\"digest\": ?\")([0-9a-f]{16})(
 """The digest of a plan, that of a reset, a purge, a clear, a restore, a sync or a draft stop, which hashes what the
 plan reads, drawn afresh on each run: on its `digest` line, in a `next:` line that types it after `--digest`, in a
 refusal's `found`, and in a JSON answer (AC-400)."""
+TREE_DIGEST = re.compile(r"\b[0-9]+ paths? differs? \((?:digest )?([0-9a-f]{12})\)")
+"""The digest of a tree that differs from its commit, in a stamp: `<n> paths differ (<digest>)` or `<n> paths differ
+(digest <digest>)`, which the bytes of every differing file decide, the configuration's included (AC-586)."""
 PROVISIONAL = re.compile(r"(?<![A-Za-z0-9_-])[A-Z][A-Z0-9]{0,7}-draft-([0-9a-f]{6})-[1-9][0-9]*(?![0-9])")
 """A Provisional id, `<PREFIX>-draft-<clone6>-<k>`: its group, the first 6 hex digits of the clone id."""
 STAMP = r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z"
@@ -103,13 +108,13 @@ after no ref holds it."""
 @dataclass(frozen=True)
 class Ran:
     """What one example's command did: its exit and its standard output and error, line by line, placeholders
-    written, and the Ledger commits it left."""
+    written, and the commits it left."""
 
     exits: int
     stdout: tuple[str, ...]
     stderr: tuple[str, ...]
-    ledgers: frozenset[str] = frozenset()
-    """The id of every Ledger commit the repositories under `<root>` held once it exited (`ledger_commits`)."""
+    commits: frozenset[str] = frozenset()
+    """The id of every commit the repositories under `<root>` held once it exited (`drawn_commits`)."""
 
 
 @dataclass(frozen=True)
@@ -245,19 +250,17 @@ def repositories(work: Path) -> list[Path]:
     return sorted(found)
 
 
-def ledger_commits(work: Path, env: dict[str, str]) -> frozenset[str]:
-    """The id of every commit reachable from a ref under `refs/tessera/` in a repository under `work`, of every
-    high-water mark a clone there records (`HIGH_WATER`), and of every Ledger head a floor's `purged` lines record
-    (ADR-34.2.6): every Ledger commit, granted, fetched, reset, last seen or purged, the run holds."""
+def drawn_commits(work: Path, env: dict[str, str]) -> frozenset[str]:
+    """The id of every commit a repository under `work` holds, reachable from a ref or its reflog, `refs/tessera/`
+    included, of every high-water mark a clone there records (`HIGH_WATER`), and of every Ledger head a floor's
+    `purged` lines record (ADR-34.2.6): every Ledger commit, granted, fetched, reset, last seen or purged, and every
+    commit of a branch, each of which the run draws afresh or derives from the configuration's bytes."""
     commits: set[str] = set()
     for repository in repositories(work):
         if (repository / HIGH_WATER).is_file():
             commits.update(re.findall(r"[0-9a-f]{40}", (repository / HIGH_WATER).read_text("utf-8")))
-        refs = run_bounded(["git", "for-each-ref", "--format=%(objectname)", "refs/tessera/"], cwd=repository,
-                           env=env, capture_output=True, encoding="utf-8").stdout.split()
-        if refs:
-            commits.update(run_bounded(["git", "rev-list", *refs], cwd=repository, env=env, capture_output=True,
-                                       encoding="utf-8").stdout.split())
+        commits.update(run_bounded(["git", "rev-list", "--all", "--reflog"], cwd=repository, env=env,
+                                   capture_output=True, encoding="utf-8").stdout.split())
         floors = run_bounded(["git", "for-each-ref", "--format=%(objectname)", "refs/tessera/floor/",
                               "refs/tessera/fetched-floor/"], cwd=repository, env=env, capture_output=True,
                              encoding="utf-8").stdout.split()
@@ -268,19 +271,19 @@ def ledger_commits(work: Path, env: dict[str, str]) -> frozenset[str]:
     return frozenset(commits)
 
 
-def slots(line: str, ledgers: frozenset[str]) -> list[tuple[int, int, str]]:
+def slots(line: str, commits: frozenset[str]) -> list[tuple[int, int, str]]:
     """Where `line`, as a run printed it, holds a value the run drew afresh, each with the pattern a page's value there
-    matches, in line order: a Ledger heads digest, a plan's digest, a hex run that starts a Ledger commit's id
-    (`ledgers`), or a commit id on a line naming a ref under `refs/tessera/`, such as the commit a plan would write
+    matches, in line order: a Ledger heads digest, a plan's digest, a differing tree's digest, a hex run that starts
+    the id of a commit the run holds (`commits`), or a commit id on a line naming a ref under `refs/tessera/`, such as the commit a plan would write
     there, each any hex of its length; a Provisional id's clone segment, any 6 hex digits; a running engine's pid
     space and uptime, each any value of its form. A span inside one already found is not read
     twice."""
     found = {(hit.start(1), hit.end(1), f"[0-9a-f]{{{len(hit.group(1))}}}")
-             for pattern in (LEDGER_DIGEST, PLAN_DIGEST, PROVISIONAL) for hit in pattern.finditer(line)}
+             for pattern in (LEDGER_DIGEST, PLAN_DIGEST, TREE_DIGEST, PROVISIONAL) for hit in pattern.finditer(line)}
     hex_runs = list(HEX.finditer(line))
     found |= {(hit.start(), hit.end(), f"[0-9a-f]{{{len(hit.group())}}}") for hit in hex_runs
               if (len(hit.group()) == 40 and "refs/tessera/" in line)
-              or any(commit.startswith(hit.group()) for commit in ledgers)}
+              or any(commit.startswith(hit.group()) for commit in commits)}
     engine = ENGINE_TEXT + (ENGINE_JSON if RUNNING.search(line) else ())
     found |= {(hit.start(group), hit.end(group), form) for pattern, forms in engine for hit in pattern.finditer(line)
               for group, form in enumerate(forms, 1)}
@@ -291,11 +294,11 @@ def slots(line: str, ledgers: frozenset[str]) -> list[tuple[int, int, str]]:
     return spans
 
 
-def shape(line: str, ledgers: frozenset[str]) -> re.Pattern[str]:
+def shape(line: str, commits: frozenset[str]) -> re.Pattern[str]:
     """The lines a page may hold for `line` as a run printed it: `line` itself, each value of a slot (`slots`)
     replaced by its pattern, a group, in line order."""
     parts, at = [], 0
-    for start, end, form in slots(line, ledgers):
+    for start, end, form in slots(line, commits):
         parts += [re.escape(line[at:start]), f"({form})"]
         at = end
     return re.compile("".join(parts) + re.escape(line[at:]))
@@ -323,7 +326,7 @@ class Shown:
         self.run_of: dict[str, str] = {}
 
     def lines(self, stated: tuple[str, ...], printed: tuple[str, ...],
-              ledgers: frozenset[str]) -> tuple[tuple[str, ...], tuple[str, ...]]:
+              commits: frozenset[str]) -> tuple[tuple[str, ...], tuple[str, ...]]:
         """The lines a write run leaves for what a run `printed` where the page holds `stated`, and how `stated`
         departs from one value per value of the run, one sentence per place: each line of `stated` that matches its
         line's shape when the page holds as many lines, else the run's line, every drawn value written as the page
@@ -332,9 +335,9 @@ class Shown:
         out: list[str] = []
         departs: list[str] = []
         for page, line in zip(aligned, printed):
-            hit = shape(line, ledgers).fullmatch(page) if page is not None else None
+            hit = shape(line, commits).fullmatch(page) if page is not None else None
             parts, at = [], 0
-            for group, (start, end, form) in enumerate(slots(line, ledgers), 1):
+            for group, (start, end, form) in enumerate(slots(line, commits), 1):
                 drawn = line[start:end]
                 value = hit.group(group) if hit is not None else drawn
                 if form.startswith(HEX_FORM):
@@ -397,7 +400,7 @@ def replay(entry: Entry, root: Path) -> Replayed:
                 unbound.extend(defects)
                 done = run(command, strict=False)
                 ran.append(Ran(done.returncode, lines(done.stdout, root), lines(done.stderr, root),
-                               ledger_commits(root, env)))
+                               drawn_commits(root, env)))
                 digests.saw(example.stdout, ran[-1].stdout)
         return ""
 
@@ -440,8 +443,8 @@ def differences(replayed: Replayed) -> list[str]:
     found = []
     shown = Shown()
     for example, ran in zip(replayed.entry.examples, replayed.ran):
-        stdout, first = shown.lines(example.stdout, ran.stdout, ran.ledgers)
-        stderr, second = shown.lines(example.stderr, ran.stderr, ran.ledgers)
+        stdout, first = shown.lines(example.stdout, ran.stdout, ran.commits)
+        stderr, second = shown.lines(example.stderr, ran.stderr, ran.commits)
         if ran.exits != example.exits or stdout != example.stdout or stderr != example.stderr:
             found.append(f"{replayed.entry.file}: {example.title}: exit {ran.exits} (stated {example.exits})\n"
                          f"stdout {list(ran.stdout)}\nexpected {list(example.stdout)}\n"
@@ -475,8 +478,8 @@ def written(text: str, replayed: Replayed) -> str:
             section += 1
             if section > 1:
                 example, ran = next(runs)
-                current = Ran(ran.exits, shown.lines(example.stdout, ran.stdout, ran.ledgers)[0],
-                              shown.lines(example.stderr, ran.stderr, ran.ledgers)[0])
+                current = Ran(ran.exits, shown.lines(example.stdout, ran.stdout, ran.commits)[0],
+                              shown.lines(example.stderr, ran.stderr, ran.commits)[0])
         if current is not None and line == "```console":
             command = source[at + 1][2:]
             stated = EXITS.match(command)

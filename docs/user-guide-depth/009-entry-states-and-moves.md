@@ -18,7 +18,7 @@ at the file its Ledger row records, whatever its name, or retired:
 git init -q --bare -b main states.git
 mkdir states && cd states && git init -q -b main
 mkdir -p .tessera docs/decisions
-printf '%s\n' 'schema = 14' '' '[project]' 'name = "states"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n}-{title}.md"' > .tessera/registries.toml
+printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "states"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n}-{title}.md"' > .tessera/registries.toml
 git add . && git commit -q -m "Declare Tessera registries"
 git remote add origin ../states.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 git branch -q --set-upstream-to=origin/main
@@ -165,7 +165,7 @@ cd ..
 git init -q --bare -b main acme.git
 mkdir acme && cd acme && git init -q -b main
 mkdir -p .tessera docs/decisions
-printf '%s\n' 'schema = 14' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n}-{title}.md"' > .tessera/registries.toml
+printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n}-{title}.md"' > .tessera/registries.toml
 git add . && git commit -q -m "Declare Tessera registries"
 git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 git branch -q --set-upstream-to=origin/main
@@ -336,7 +336,7 @@ cd ..
 git init -q --bare -b main risks.git
 mkdir risks && cd risks && git init -q -b main
 mkdir -p .tessera docs/decisions
-printf '%s\n' 'schema = 14' '' '[project]' 'name = "risks"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n}-{title}.md"' '' '[registries.risks]' 'prefix = "RISK"' 'title = "Risks"' 'counter_start = 1' '' '[registries.risks.storage]' 'kind = "file"' 'path = "docs/risks.md"' '' '[registries.risks.rows]' 'on = "table"' 'column = "Risk"' 'key = "text"' > .tessera/registries.toml
+printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "risks"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n}-{title}.md"' '' '[registries.risks]' 'prefix = "RISK"' 'title = "Risks"' 'counter_start = 1' '' '[registries.risks.storage]' 'kind = "file"' 'path = "docs/risks.md"' '' '[registries.risks.rows]' 'on = "table"' 'column = "Risk"' 'key = "text"' > .tessera/registries.toml
 git add . && git commit -q -m "Declare Tessera registries"
 git remote add origin ../risks.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 git branch -q --set-upstream-to=origin/main

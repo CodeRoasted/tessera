@@ -1716,6 +1716,9 @@ class CitationJudge:
         (ADR-6.2)."""
         self._at_commit: dict[str, tuple[str, bytes] | None] = {}
         self._located: dict[tuple[str, str | None], baselines.Baseline | None] = {}
+        self._uncovered = False
+        """Whether the judged tree's read point is a commit whose configuration this build does not read (RUL-213.8):
+        a line the identity baseline holds is then read as any other, never verified unread."""
         self._earlier: list[list[str]] = []
         self._floors: dict[tuple[str, str | None, str], str | None] = {}
         self._adoptions: dict[str, str | None] = {}
@@ -1968,6 +1971,7 @@ class CitationJudge:
         if merging is None:
             merging = merge_heads(self.git) if tree.kind in ("index", "worktree") else ()
         self._merging = merging
+        self._uncovered = self._unread_point(tree)
         floors = {citation: self._floor_of(tree, citation) for citation in cited}
         attributions: dict[str | None, dict[str, dict[int, str]]] = {}
         moved = self.moved(tree)
@@ -2000,6 +2004,15 @@ class CitationJudge:
                               if origin.diff is not None and introducing(introduced) not in self._configured})))
         return Report([self._verdict(citation, attribution, entry, origins.get((entry.entry_id, attribution)),
                                      moved) for citation, attribution, entry in attributed], [])
+
+    def _unread_point(self, tree: Tree) -> bool:
+        """Whether `tree`'s read point (`baseline.read_point`) is a commit whose configuration this build does not read,
+        one of another schema the advance carries to no tree this build reads (RUL-213.8, ADR-6.2)."""
+        located = self.baseline(tree)
+        if located is None or located.read_at in (baselines.STAGED, baselines.WORKTREE) \
+                or located.read_at == tree.commit:
+            return False
+        return readable_at(self.git, [located.read_at])[located.read_at] is False
 
     def _floored(self, tree: Tree, floor: str | None, citation: Citation) -> bool:
         """Whether `citation` has segments and is attributed under `floor` (`_floor_of`): the lines one floor's
@@ -2296,8 +2309,8 @@ class CitationJudge:
         if attribution == TREE:
             return Verdict(citation, RESOLVES if now is not None else OUTSIDE, now.title if now else None,
                            now.title if now else None, uncommitted=now is None)
-        verified = attribution.startswith(BASELINE_MARK)
-        if verified or attribution.startswith(ADOPTED_MARK):
+        verified = attribution.startswith(BASELINE_MARK) and not self._uncovered
+        if attribution.startswith(BASELINE_MARK) or attribution.startswith(ADOPTED_MARK):
             if self.state.in_history(citation.path):
                 return Verdict(citation, OUTSIDE)
             attribution = introducing(attribution)

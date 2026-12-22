@@ -46,7 +46,7 @@ the naming, the exclusions and the shape that fit the files already there. Each 
 <!-- replay: not run: a file the reader writes -->
 
 ```toml
-schema = 14
+schema = <schema>
 
 [project]
 name = "notes"
@@ -69,7 +69,7 @@ file_name = "{PREFIX}-{n:03}-{title}.md"
 
 | Key | What it holds |
 |---|---|
-| `schema` | the configuration's schema, `14` |
+| `schema` | the configuration's schema, `<schema>` |
 | `project.name` | the project's name, lowercase |
 | `project.scope` | the name another repository cites yours under (UG-8) |
 | `project.default_branch` | in Local mode only, the branch whose configuration judges, since no remote names one (UG-17) |
@@ -100,7 +100,7 @@ file_name = "{PREFIX}-{n:03}-{title}.md"
 for itself.
 
 An unknown key is refused everywhere. The full rule of each key is the JSON Schema that ships inside the `tessr`
-package, `tessera-config-14.json`, and each refusal names the key, what was expected and what was found.
+package, `tessera-config-<schema>.json`, and each refusal names the key, what was expected and what was found.
 
 ## 4. Which files a Registry holds
 

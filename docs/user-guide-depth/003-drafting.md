@@ -13,7 +13,7 @@ Offline, you must draft. When the declared remote is unreachable, `tessr mint` r
 git init -q --bare -b main acme.git
 mkdir acme && cd acme && git init -q -b main
 mkdir -p .tessera docs/decisions docs/tasks
-printf '%s\n' 'schema = 14' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n:03}-{title}.md"' '' '[registries.tasks]' 'prefix = "TK"' 'title = "Tasks"' 'counter_start = 1' '' '[registries.tasks.storage]' 'kind = "directory"' 'path = "docs/tasks"' > .tessera/registries.toml
+printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n:03}-{title}.md"' '' '[registries.tasks]' 'prefix = "TK"' 'title = "Tasks"' 'counter_start = 1' '' '[registries.tasks.storage]' 'kind = "directory"' 'path = "docs/tasks"' > .tessera/registries.toml
 git add . && git commit -q -m "Declare Tessera registries"
 git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr setup converge > /dev/null
@@ -177,7 +177,7 @@ cd ..
 git init -q --bare -b main fresh.git
 mkdir fresh && cd fresh && git init -q -b main
 mkdir -p .tessera docs/decisions docs/tasks
-printf '%s\n' 'schema = 14' '' '[project]' 'name = "fresh"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n:03}-{title}.md"' '' '[registries.tasks]' 'prefix = "TK"' 'title = "Tasks"' 'counter_start = 1' '' '[registries.tasks.storage]' 'kind = "directory"' 'path = "docs/tasks"' > .tessera/registries.toml
+printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "fresh"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n:03}-{title}.md"' '' '[registries.tasks]' 'prefix = "TK"' 'title = "Tasks"' 'counter_start = 1' '' '[registries.tasks.storage]' 'kind = "directory"' 'path = "docs/tasks"' > .tessera/registries.toml
 git add . && git commit -q -m "Declare Tessera registries"
 git remote add origin ../fresh.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr setup converge > /dev/null

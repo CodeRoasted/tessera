@@ -79,7 +79,7 @@ git remote add origin "../$1.git" && git push -q origin main && git remote set-h
 tessr setup converge > /dev/null
 SCRIPT
 mkdir -p alice/.tessera alice/docs/decisions
-printf '%s\n' 'schema = 14' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' '' '[registries.tasks]' 'prefix = "TK"' 'title = "Tasks"' 'counter_start = 1' '' '[registries.tasks.storage]' 'kind = "file"' 'path = "docs/tasks.md"' '' '[registries.tasks.rows]' 'on = "heading"' 'level = 2' 'syntax = "{id} — {title}"' > alice/.tessera/registries.toml
+printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' '' '[registries.tasks]' 'prefix = "TK"' 'title = "Tasks"' 'counter_start = 1' '' '[registries.tasks.storage]' 'kind = "file"' 'path = "docs/tasks.md"' '' '[registries.tasks.rows]' 'on = "heading"' 'level = 2' 'syntax = "{id} — {title}"' > alice/.tessera/registries.toml
 printf '# Tasks\n' > alice/docs/tasks.md
 sh -e land.sh alice
 cd alice
@@ -144,7 +144,7 @@ cd ..
 mkdir -p notes/.tessera notes/docs/notes
 cd notes
 git init -q -b main
-printf '%s\n' 'schema = 14' '' '[project]' 'name = "notes"' 'default_branch = "main"' '' '[allocator]' 'remote = ""' '' '[registries.notes]' 'prefix = "NOTE"' 'title = "Notes"' 'counter_start = 1' '' '[registries.notes.storage]' 'kind = "directory"' 'path = "docs/notes"' > .tessera/registries.toml
+printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "notes"' 'default_branch = "main"' '' '[allocator]' 'remote = ""' '' '[registries.notes]' 'prefix = "NOTE"' 'title = "Notes"' 'counter_start = 1' '' '[registries.notes.storage]' 'kind = "directory"' 'path = "docs/notes"' > .tessera/registries.toml
 printf '# NOTE-1 — First\n' > docs/notes/NOTE-1.md
 printf '# Journal\n\nSee NOTE-7 and NOTE-8.\n' > journal.md
 git add . && git commit -q -m "Declare Tessera registries"
@@ -262,7 +262,7 @@ With a counter at 2:
 <!-- replay
 cd ..
 mkdir -p jump/.tessera
-printf '%s\n' 'schema = 14' '' '[project]' 'name = "jump"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n:03}-{title}.md"' > jump/.tessera/registries.toml
+printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "jump"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n:03}-{title}.md"' > jump/.tessera/registries.toml
 sh -e land.sh jump
 cd jump
 tessr setup hooks > /dev/null

@@ -41,7 +41,7 @@ tessr setup converge > /dev/null
 if [ -n "$(git status --porcelain)" ]; then git add . && git commit -q -m "Converge" && git push -q origin main; fi
 SCRIPT
 cat > acme.toml <<'TOML'
-schema = 14
+schema = <schema>
 
 [project]
 name = "acme"
@@ -1349,7 +1349,7 @@ So `✓ 0 findings` and exit 0 mean a commit of those bytes passes:
 <!-- replay
 cd ..
 cat > rulings.toml <<'TOML'
-schema = 14
+schema = <schema>
 
 [project]
 name = "rulings"
@@ -1515,7 +1515,7 @@ cites `NOTE-9`, never allocated, and links `plan.md`, which no commit holds:
 cd ..
 mkdir journal && cd journal && git init -q -b main
 mkdir -p .tessera docs/notes
-printf '%s\n' 'schema = 14' '' '[project]' 'name = "journal"' 'default_branch = "main"' '' '[allocator]' 'remote = ""' '' '[registries.notes]' 'prefix = "NOTE"' 'title = "Notes"' 'counter_start = 1' '' '[registries.notes.storage]' 'kind = "directory"' 'path = "docs/notes"' 'file_name = "{PREFIX}-{n}.md"' '' '[citations]' 'debt = ["journal.md"]' > .tessera/registries.toml
+printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "journal"' 'default_branch = "main"' '' '[allocator]' 'remote = ""' '' '[registries.notes]' 'prefix = "NOTE"' 'title = "Notes"' 'counter_start = 1' '' '[registries.notes.storage]' 'kind = "directory"' 'path = "docs/notes"' 'file_name = "{PREFIX}-{n}.md"' '' '[citations]' 'debt = ["journal.md"]' > .tessera/registries.toml
 printf '# NOTE-1 — Kickoff\n\nWhat we start with.\n' > docs/notes/NOTE-1.md
 printf '# Journal\n\nThe kickoff of NOTE-9 set the scope.\nSee [the plan](plan.md).\n' > journal.md
 git add . && git commit -q -m "Declare Tessera registries"
@@ -1762,7 +1762,7 @@ cat > build-brief.sh <<'SCRIPT'
 git init -q --bare -b main "$1.git"
 mkdir "$1" && cd "$1" && git init -q -b main
 mkdir -p .tessera docs
-printf '%s\n' 'schema = 14' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n}-{title}.md"' '' '[global]' 'key = "lexicon"' 'prefix = "TERM"' 'title = "Lexicon"' 'files = ["docs/glossary.md"]' '' '[global.rows]' 'on = "table"' 'column = "Name"' 'aliases = "Aliases"' > .tessera/registries.toml
+printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n}-{title}.md"' '' '[global]' 'key = "lexicon"' 'prefix = "TERM"' 'title = "Lexicon"' 'files = ["docs/glossary.md"]' '' '[global.rows]' 'on = "table"' 'column = "Name"' 'aliases = "Aliases"' > .tessera/registries.toml
 printf '# Glossary\n\n| Name | Aliases | Meaning |\n|---|---|---|\n' > docs/glossary.md
 git add . && git commit -q -m "Declare Tessera registries"
 git remote add origin "../$1.git" && git push -q origin main && git remote set-head origin --auto > /dev/null
@@ -2279,7 +2279,7 @@ the merge keeps both rows:
 git checkout -q main
 cd ..
 cat > risks.toml <<'TOML'
-schema = 14
+schema = <schema>
 
 [project]
 name = "risks"

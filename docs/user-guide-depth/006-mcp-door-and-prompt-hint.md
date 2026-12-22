@@ -62,7 +62,7 @@ Any program can speak MCP to the door, one JSON line per message.
 git init -q --bare -b main notes.git
 mkdir notes && cd notes && git init -q -b main
 mkdir -p .tessera docs/decisions
-printf '%s\n' 'schema = 14' '' '[project]' 'name = "notes"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n:03}-{title}.md"' '' '[global]' 'key = "lexicon"' 'prefix = "TERM"' 'title = "Lexicon"' 'files = ["docs/glossary.md"]' '' '[global.rows]' 'on = "table"' 'column = "Name"' 'aliases = "Aliases"' '' '[mcp]' 'clients = ["claude-code"]' > .tessera/registries.toml
+printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "notes"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n:03}-{title}.md"' '' '[global]' 'key = "lexicon"' 'prefix = "TERM"' 'title = "Lexicon"' 'files = ["docs/glossary.md"]' '' '[global.rows]' 'on = "table"' 'column = "Name"' 'aliases = "Aliases"' '' '[mcp]' 'clients = ["claude-code"]' > .tessera/registries.toml
 printf '# Glossary\n\n| Name | Aliases | Meaning |\n|---|---|---|\n| Runbook |  | The steps an operator follows. |\n' > docs/glossary.md
 printf '# DEC-1 — Use Postgres\n\nStore jobs in Postgres, as the Runbook says.\n' > docs/decisions/DEC-001-use-postgres.md
 printf '# DEC-2 — Queue jobs\n\nQueue jobs; the Runbook restarts them.\n' > docs/decisions/DEC-002-queue-jobs.md

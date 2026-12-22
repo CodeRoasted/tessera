@@ -5,9 +5,9 @@ history.
   verified by `check` when a change declares it (`E-CHECK-BASELINE`).
 - **Effective** (`effective`): D advanced along the default branch's first-parent history, toward the Desired state's
   commit, while every commit it brings, a merge's branches included, descends from D and, against every parent,
-  changes no judged path (`judged_paths`) or no file but the configuration file with every node key equal
-  (`crossed`, `node_keys` compared as plain TOML); to the newest such commit that is an ancestor of the Judged tree's
-  commit.
+  changes no judged path (`judged_paths`) or, of the judged paths, the configuration file alone with every node key
+  equal, any file outside the judged paths beside it (`crossed`, `node_keys` compared as plain TOML, RUL-213.2); to the
+  newest such commit that is an ancestor of the Judged tree's commit.
 - **Read point** (`read_point`): the effective identity baseline C itself, or the staged or working tree of a `HEAD`
   that is C when that tree's own change is crossed: the configuration a covered line is read in.
 
@@ -28,6 +28,9 @@ LOCATION = f"{REGISTRIES_FILE}#identity.baseline"
 TESSERA_DIR = ".tessera"
 ATTRIBUTES = ":(top,glob)**/.gitattributes"
 LITERAL = ":(top,literal)"
+STAGED = "staged"
+WORKTREE = "worktree"
+"""The read point of a staged or a working tree whose own change the advance crosses (`read_point`)."""
 
 
 @dataclass(frozen=True)
@@ -125,17 +128,22 @@ def _chain_after(git: Git, start: str, tip: str) -> list[str] | None:
     return chain if len(parents) > 1 and parents[1] == start else None
 
 
-def configuration_only(changed: set[str]) -> bool:
-    return changed == {REGISTRIES_FILE}
+def configuration_only(changed: set[str], specs: tuple[str, ...]) -> bool:
+    """Whether the judged paths among `changed` are the configuration file alone, the files beside it outside every
+    judged path `specs` names (RUL-213.2): a file outside the judged paths holds a Citation's line, never its
+    meaning."""
+    return {path for path in changed if _judged(path, specs)} == {REGISTRIES_FILE}
 
 
-def crossed(git: Git, commit: str, parent: str) -> bool:
-    """Whether a step from `parent` to `commit` that changes a judged path is crossed all the same (ADR-6.2): it changes
-    no file but the configuration file, and leaves the node keys equal (`node_keys`): the commit that declares an
-    identity baseline, a bump, or a policy change."""
+def crossed(git: Git, commit: str, parent: str, specs: tuple[str, ...]) -> bool:
+    """Whether a step from `parent` to `commit` that changes a judged path is crossed all the same (ADR-6.2, RUL-213.2):
+    of the judged paths `specs` names, it changes the configuration file alone, and leaves the node keys equal
+    (`node_keys`): the commit that declares an identity baseline, a bump, or a policy change, each with any file
+    outside the judged paths beside it."""
     out = git.check("diff-tree", "--no-commit-id", "--name-only", "--no-renames", "-r", "-z", parent, commit).stdout
     changed = {raw.decode("utf-8", "surrogateescape") for raw in out.split(b"\0") if raw}
-    return configuration_only(changed) and node_keys(contents_at(git, commit)) == node_keys(contents_at(git, parent))
+    return (configuration_only(changed, specs)
+            and node_keys(contents_at(git, commit)) == node_keys(contents_at(git, parent)))
 
 
 @dataclass(frozen=True)
@@ -198,11 +206,11 @@ class Advance:
             return True
         above = self.parents[commit]
         if len(above) == 1:
-            return commit in self.touching and not crossed(self.git, commit, above[0])
+            return commit in self.touching and not crossed(self.git, commit, above[0], self.paths)
         for parent in above:
             changed = self.git.check("diff-tree", "--no-commit-id", "--name-only", "-r", "-z", parent, commit, "--",
                                      *self.paths).stdout
-            if changed.strip(b"\0") and not crossed(self.git, commit, parent):
+            if changed.strip(b"\0") and not crossed(self.git, commit, parent, self.paths):
                 return True
         return False
 
@@ -279,8 +287,9 @@ def _reached(git: Git, start: str, tip: str) -> tuple[bool, Descent | None]:
 def read_point(git: Git, start: str, tree: Tree) -> str:
     """The read point of the effective identity baseline `start` in `tree` (ADR-6.2, carried over a bump): the judged
     tree itself whenever steps the advance crosses reach it from `start` (`reaches`), a commit by its id, a staged or
-    working tree by its kind, its own change against `HEAD` touching no judged path or being a configuration-only
-    change that leaves the node keys equal; else `start`."""
+    working tree by its kind, its own change against `HEAD` touching no judged path or, of the judged paths, the
+    configuration file alone with the node keys equal (`configuration_only`); else `start`. A read point whose
+    configuration this build does not read covers nothing (RUL-213.8)."""
     return _read_point(git, start, tree)[0]
 
 
@@ -304,10 +313,10 @@ def _point(git: Git, start: str, tree: Tree) -> str:
         changed |= set(tree.overlay)
     specs = judged_paths(git, start)
     if any(_judged(path, specs) for path in changed) and not (
-            configuration_only(changed)
+            configuration_only(changed, specs)
             and node_keys(tree.read_many([REGISTRIES_FILE])) == node_keys(contents_at(git, tree.commit))):
         return start
-    return {"index": "staged"}.get(tree.kind, tree.kind)
+    return STAGED if tree.kind == "index" else WORKTREE
 
 
 def locate(git: Git, state: DesiredState, tree: Tree) -> Baseline | None:

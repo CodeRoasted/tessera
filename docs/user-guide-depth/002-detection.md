@@ -318,7 +318,7 @@ Here are the lines of three registries: `decisions` under the default template `
 git init -q --bare -b main three.git
 mkdir three && cd three && git init -q -b main
 mkdir -p .tessera docs/decisions docs/notes docs/rfc/RFC-1 docs/rfc/RFC-2
-printf '%s\n' 'schema = 14' '' '[project]' 'name = "three"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' '' '[registries.notes]' 'prefix = "NOTE"' 'title = "Notes"' 'counter_start = 1' '' '[registries.notes.storage]' 'kind = "directory"' 'path = "docs/notes"' 'file_name = "{n:04}-{title}.md"' '' '[registries.rfc]' 'prefix = "RFC"' 'title = "Requests for comments"' 'counter_start = 1' '' '[registries.rfc.storage]' 'kind = "directory"' 'path = "docs/rfc"' 'file_name = "{PREFIX}-{n}/README.md"' > .tessera/registries.toml
+printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "three"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' '' '[registries.notes]' 'prefix = "NOTE"' 'title = "Notes"' 'counter_start = 1' '' '[registries.notes.storage]' 'kind = "directory"' 'path = "docs/notes"' 'file_name = "{n:04}-{title}.md"' '' '[registries.rfc]' 'prefix = "RFC"' 'title = "Requests for comments"' 'counter_start = 1' '' '[registries.rfc.storage]' 'kind = "directory"' 'path = "docs/rfc"' 'file_name = "{PREFIX}-{n}/README.md"' > .tessera/registries.toml
 for n in 1 2 3 4 5; do printf '# DEC-%s — Decision %s\n' $n $n > docs/decisions/DEC-$n.md; done
 printf '# First note\n' > docs/notes/0001-first.md
 printf '# Second note\n' > docs/notes/0002-second.md
@@ -443,7 +443,7 @@ cd ..
 git init -q --bare -b main inline.git
 mkdir inline && cd inline && git init -q -b main
 mkdir -p .tessera docs/decisions
-printf '%s\n' 'schema = 14' '' '[project]' 'name = "inline"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' 'storage = { kind = "directory", file_name = "{n:04}-{title}.md", path = "docs/decisions" }' > .tessera/registries.toml
+printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "inline"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' 'storage = { kind = "directory", file_name = "{n:04}-{title}.md", path = "docs/decisions" }' > .tessera/registries.toml
 printf '# Decisions\n' > docs/decisions/README.md
 printf '# Use Postgres\n' > docs/decisions/01-use-postgres.md
 printf '# Cache reads\n' > docs/decisions/02-cache-reads.md
@@ -504,7 +504,7 @@ Three refusals stop the creation, and nothing is written:
   git init -q --bare -b main rfcs.git
   mkdir rfcs && cd rfcs && git init -q -b main
   mkdir -p .tessera docs/rfc
-  printf '%s\n' 'schema = 14' '' '[project]' 'name = "rfcs"' '' '[allocator]' 'remote = "origin"' '' '[registries.rfc]' 'prefix = "RFC"' 'title = "Requests for comments"' 'counter_start = 1' '' '[registries.rfc.storage]' 'kind = "directory"' 'path = "docs/rfc"' 'file_name = "{PREFIX}-{n}-{title}.md"' > .tessera/registries.toml
+  printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "rfcs"' '' '[allocator]' 'remote = "origin"' '' '[registries.rfc]' 'prefix = "RFC"' 'title = "Requests for comments"' 'counter_start = 1' '' '[registries.rfc.storage]' 'kind = "directory"' 'path = "docs/rfc"' 'file_name = "{PREFIX}-{n}-{title}.md"' > .tessera/registries.toml
   printf '# RFC-1 — A\n' > docs/rfc/RFC-1-a.md
   printf '# RFC-1 — B\n' > docs/rfc/RFC-1-b.md
   git add . && git commit -q -m "Declare Tessera registries"
