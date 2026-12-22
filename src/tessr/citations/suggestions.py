@@ -161,15 +161,17 @@ def _title(graph: Graph, registry: Registry, entry: EntryState) -> str | None:
 
 def one_edit(number: int) -> set[int]:
     """The numbers whose digit string is at Damerau–Levenshtein distance 1 from `number`'s (`distance`): one digit
-    inserted, deleted or replaced, or two adjacent digits swapped. A string that opens on a zero, or is empty, writes no
-    number, since `str` never writes one so; nor does one of more than `grammar.MAX_DIGITS` digits. Spelled out rather
-    than measured against every number held, so a lookup of each costs the same whatever the Registry's size."""
+    inserted, deleted or replaced, or two adjacent digits swapped. An empty string, or a longer one that opens on a
+    zero, writes no number, since `str` never writes one so; nor does one of more than `grammar.MAX_DIGITS` digits.
+    Spelled out rather than measured against every number held, so a lookup of each costs the same whatever the
+    Registry's size."""
     digits = str(number)
     spelled = {digits[:at] + digits[at + 1:] for at in range(len(digits))}
     spelled |= {digits[:at] + digit + digits[at:] for at in range(len(digits) + 1) for digit in DIGITS}
     spelled |= {digits[:at] + digit + digits[at + 1:] for at in range(len(digits)) for digit in DIGITS}
     spelled |= {digits[:at] + digits[at + 1] + digits[at] + digits[at + 2:] for at in range(len(digits) - 1)}
-    return {int(text) for text in spelled if text != digits and 0 < len(text) <= grammar.MAX_DIGITS and text[0] != "0"}
+    return {int(text) for text in spelled if text != digits and 0 < len(text) <= grammar.MAX_DIGITS
+            and (text[0] != "0" or text == "0")}
 
 
 def held_near(held: Collection[int], number: int) -> list[int]:
