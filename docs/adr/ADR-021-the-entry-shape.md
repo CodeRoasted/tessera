@@ -162,8 +162,9 @@ reaches the agent after the bytes are written; the same rule applied before the 
       of the Entry in B's tree, whatever that heading's title, level and place. An opening text is compared from its
       first line. The heading may change while its lines, a Setext underline included, hold at most 300 bytes. A longer
       one must be unchanged too.
-    - **Each text in B's tree, over the cap or not, excuses one text over the cap** that is the same, in
-      document order: first those under the same heading, level included, then the others. What is left is refused.
+    - **Each text in B's tree, over the cap or not, excuses one text over the cap** that is the same.
+      Those under the same heading, level included, are excused first, then the others, each group in document order.
+      What is left is refused.
   - **What is new takes the plain caps**: an Entry bound after B, and a draft (ADR-34.2.11), which its grant makes
     an Entry bound after B, whatever bytes it holds. In the tree that stands for a Registry's adoption commit, every
     Entry is old and B's tree is that tree, so its sizes there are its sizes now.
@@ -273,11 +274,14 @@ reaches the agent after the bytes are written; the same rule applied before the 
 - **The lead holds the fields**: a field written under a section heading counts only when the field is declared
   `inherit` (section 2), so an Entry whose convention puts metadata at its end declares no field for it.
 - **An old Entry over its `max_bytes` takes no new byte.** An author who must add a true sentence to it moves as much
-  out first, in the same commit or an earlier one. A repository that declared that cap under `"new"` before schema 15
+  out first, in the same commit or an earlier one. A repository that declared a cap under `"new"` before schema 15
   meets the ratchet at the bump (ADR-1.2), at each old Entry that grew past both its cap and its size in B's tree.
 - **`max_bytes` and `max_lines` count the headings a division adds.** An old Entry already at its limit loses as much
   elsewhere.
 - **`max_sections` and `headings = "closed"` can refuse a division** whose headings stand directly under the title.
+- **The `next:` of an own text over the cap says to shorten it**, its one action (ADR-26.2.24.7; decided, not
+  built). `tessr explain E-SHAPE-BYTES` names dividing first, which loses no text, then raising the cap, the way out when
+  a title or a required line alone is longer than it.
 - **An old text over `section_max_bytes` is brought within the cap in one commit.** A commit that corrects a word, or
   shortens or divides the text part of the way, is refused.
 - **A declared section's caps follow its label or title.** Retitled to one that no declaration reads, a section

@@ -14943,17 +14943,20 @@ Entry's end, its bytes counted as AC-591 counts a range. On a fixture whose dire
 
   ```
   tessr: error[E-SHAPE-BYTES]: docs/notes/NOTE-1.md:9:4: the own text of "Notes" in NOTE-1 holds 121 bytes, over its shape's section_max_bytes; expected at most 120 bytes up to the next heading of any level, found 121 bytes.
-    next: shorten "Notes" or the text under it, or divide that text with headings, until each part holds at most 120 bytes
+    next: shorten "Notes" and the text under it to at most 120 bytes
   ```
 
   At a title, `"Notes" in NOTE-1` and `"Notes"` read `the title of NOTE-1`. An opening text is `the opening text of
-  NOTE-1`, and its `next:` begins `shorten the opening text of NOTE-1, or divide it with headings`.
-- **The way out.** Each edit follows the finding's `next:`, and this cap then passes the tree:
-  - `## Notes` over two lines of 80 bytes, 170 in all: `### One` put above the first and `### Two` above the second,
-    also under `headings = "closed"` with a section `Notes` declared.
-  - An own text of 121 bytes, one byte taken out: of a code block, a table or a list item under `## Notes`; of a `##`
-    heading with nothing under it; of a paragraph under the title, under `headings = "closed"`; of a required field's
-    value.
+  NOTE-1`, and its `next:` is `shorten the opening text of NOTE-1 to at most 120 bytes`.
+- **The way out.** This cap passes the tree after each edit:
+  - Shortened, as the `next:` says, an own text of 121 bytes, one byte taken out: of a code block, a table or a list
+    item under `## Notes`; of a `##` heading with nothing under it; of a paragraph under the title, under `headings =
+    "closed"`; of a required field's value.
+  - Divided, `## Notes` over two lines of 80 bytes, 170 in all: `### One` put above the first and `### Two` above the
+    second, also under `headings = "closed"` with a section `Notes` declared.
+- **A line longer than the cap.** Under `# NOTE-1 — One`, a required `enum` field whose one value makes its line 121
+  bytes is refused, 138 in all, and stays refused however short the title is made. A cap of 138 passes it.
+- **`tessr explain E-SHAPE-BYTES`** names dividing the text with headings, then raising the cap.
 - **`tessr setup detect --shape`** prints `the largest own text of a heading <n> bytes`, and no `the largest direct
   child section`.
 - **No other key changes.** Under schema 15 with every other cap and no `section_max_bytes`, the first build that passes
@@ -14980,12 +14983,13 @@ and names every finding it gives, each a new Entry's (AC-draft-ac36de-2), with n
   one at `### More`, 149. Alpha divided in one commit into parts within 100 passes.
 - **A copy is refused.** Alpha's text also put under a new `## Gamma`, before Alpha or after it, is refused at `##
   Gamma`, and under a new `### Alpha` before `## Alpha`, at `### Alpha`. Of two `## Alpha` with that text, the second is
-  refused. With `## Alpha` retitled `## Omega` and two copies after it, both copies are refused.
+  refused. With `## Alpha` retitled `## Omega` and copies under `## Gamma` and `## Delta`
+  after it, both copies are refused.
 - **A text within the cap uses up no excuse.** Beta's text also put under a new heading of 100 bytes, 141 in all,
   passes.
-- **The heading is free up to 300 bytes.** Alpha's heading made 300 bytes long passes, and 301 is refused at Alpha. So
-  it is for `Alpha`, a blank line above it, underlined with 294 dashes and with 295. An Entry that holds a heading of
-  301 bytes, or one text twice, at P passes untouched.
+- **The heading is free up to 300 bytes.** Alpha's heading made 300 bytes long passes, and 301 is refused at Alpha. With
+  `Alpha` underlined, a blank line above it, 294 dashes pass and 295 are refused. An Entry that holds a heading of 301
+  bytes, or one text twice, at P passes untouched.
 - **A new text takes the cap.** `## Gamma` with an own text of 101 is refused, and of 100 passes.
 - **A larger cap refuses nothing more.** Each tree above that passes also passes at each cap from 100 to 309.
 - **New entries, drafts and `"all"`.** `NOTE-3`, added after B with the text of `NOTE-1`, and a draft holding it, are

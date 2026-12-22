@@ -2814,12 +2814,12 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
 4. **What changes with the code**, in the change that removes the marks:
    - **ADR-8.2** compares each cap in bytes or sections as it compares `max_lines`.
    - **AC-592** tests a section's ratchet through `max_bytes` on two declared sections, `Context` and `Notes`. Its
-     clause on an undeclared new section leaves, since no cap then bounds one whole. A second `## Notes` of 201 bytes
-     replaces it.
+     clause on an undeclared new section leaves, since no cap then bounds an undeclared section whole. A second
+     `## Notes` of 201 bytes replaces it.
    - **An exception for this key** enters the titles of AC-592 and AC-593, there and in ADR-21.6; UG-14.3 and UGD-14.1;
-     UGD-14.5.3, which adds that a command's rewrite in an old text over it is refused; the Lexicon's row of
-     Grandfathered, and its copy in ADR-32.2.8.
-   - **These name the own text:** UGD-20.3.9, `tessr explain E-SHAPE-BYTES` and EX-3.
+     UGD-14.5.3; the Lexicon's row of Grandfathered, and its copy in ADR-32.2.8.
+   - **These name the own text:** UGD-20.3.9, EX-3 and `tessr explain E-SHAPE-BYTES`, which gains the ways out of
+     ADR-21.4.
 5. **What it costs:** ADR-21.4. **What stays open:** a way for a command's own rewrite to pass, this key included.
 
 **Informs:** RUL-213; RUL-214; ADR-1.2; ADR-8.2; ADR-21.2; ADR-21.5; AC-592; AC-draft-ac36de-2; AC-draft-ac36de-3.
