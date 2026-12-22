@@ -195,6 +195,37 @@ def test_an_old_entry_that_holds_a_long_heading_or_one_text_twice_passes_untouch
     assert read(staged(world, repo, {1: beta}), CAP) == {}, "nor once a text beside it is edited within the cap"
 
 
+# -- An empty text is a text ----------------------------------------------------------------------------------------------
+
+EMPTY = ONE + "## Void\n"
+"""NOTE-1 at P with one heading more, which has nothing under it."""
+FIRST_LONG, SECOND_LONG = "## " + "F" * 197, "## " + "S" * 197
+"""Two headings of 200 bytes, over the cap alone."""
+
+
+def test_an_old_heading_of_200_bytes_with_nothing_under_it_passes_untouched(world):
+    one = ONE + f"{FIRST_LONG}\n"
+    repo = notes_at_p(world, one=one)
+    assert read(default(world, repo), CAP) == {}
+    assert read(staged(world, repo, {1: edited(BETA, words("hen", 60), one)}), CAP) == {}
+
+
+@pytest.mark.parametrize("void", ["kept", "retitled"])
+def test_one_old_heading_with_nothing_under_it_excuses_one_such_heading_over_the_cap(world, void):
+    text = EMPTY + f"{FIRST_LONG}\n" if void == "kept" else edited("## Void", FIRST_LONG, EMPTY)
+    assert read(staged(world, notes_at_p(world, one=EMPTY), {1: text}), CAP) == {}
+
+
+@pytest.mark.parametrize("held", ["one-at-p", "none-at-p"])
+def test_a_heading_over_the_cap_with_nothing_under_it_and_no_old_one_left_is_refused(world, held):
+    """With one empty text at P, the second in the document is refused; with none, the first is too."""
+    text = ONE + f"{FIRST_LONG}\n{SECOND_LONG}\n"
+    first, second = line_of(text, FIRST_LONG), line_of(text, SECOND_LONG)
+    places = [(second, 4, 200)] if held == "one-at-p" else [(first, 4, 200), (second, 4, 200)]
+    repo = notes_at_p(world, one=EMPTY if held == "one-at-p" else ONE)
+    assert read(staged(world, repo, {1: text}), CAP) == {1: places}
+
+
 # -- A new text takes the cap ------------------------------------------------------------------------------------------------------------------
 
 def test_a_new_text_of_101_bytes_in_an_old_entry_is_refused(world):
