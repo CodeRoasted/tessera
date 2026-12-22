@@ -3228,8 +3228,8 @@ def judged_shapes(git: Git, index: DerivedIndex, state: DesiredState, registry: 
 def shape_errors(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry, judgement: Judgement,
                  tree: Tree, head: ledger.LedgerHead | None,
                  wanted: Callable[[EntryState], bool] = lambda entry: True) -> list[Diagnostic]:
-    """C6's per-entry findings for one registry, of the entries `wanted` selects (`judged_shapes`), its grandfathered
-    entries left out under `enforce = "new"`."""
+    """C6's per-entry findings for one registry, of the entries `wanted` selects (`judged_shapes`), in number
+    order: under `enforce = "new"` a grandfathered entry gives those of its caps alone."""
     found = judged_shapes(git, index, state, registry, judgement, tree, head, wanted)
     return [error for number in sorted(found) for error in found[number]]
 
