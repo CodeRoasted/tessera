@@ -111,8 +111,13 @@ tessr: error[E-SHAPE-SECTION]: docs/decisions/DEC-3.md:1:3: DEC-3 lacks the requ
 
 ## 3. Requiring more than old documents hold
 
-`enforce = "new"` in the shape judges only the documents written after it. The ones your Default branch already held
-are left as they are, and stay so when you edit or move them. No document is edited for you.
+`enforce = "new"` in the shape judges by all its rules only the documents written after it. A document your Default
+branch already held is judged by the shape's caps alone, and never for a missing section or field. Each cap rises to
+the size the document had then, when that is larger: you can shorten an old document, and never grow it past that
+limit. No document is edited for you.
+
+A move can lengthen an old document, with a longer relative link for example. When the document is already at its
+limit, that move is refused: shorten the document in a commit before it.
 
 ## 4. The other keys
 

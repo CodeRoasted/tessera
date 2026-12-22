@@ -416,7 +416,7 @@ stopped for editing a section nobody cites.
     every Document form and every storage declaration, compared as plain TOML as `E-CHECK-BUMP` compares them
     (UGD-7.1). The second kind is the commit that declares D, a bump, or a policy change: it changes no citing line
     and no node, so it is crossed as an untouched commit is, and the advance passes the declaration itself.
-    - *Amended* on 2026-12-13 (RUL-213, point 2; decided, not built): **the files outside the judged paths
+    - *Amended* on 2026-12-13 (RUL-213, point 2; built on 2026-12-22): **the files outside the judged paths
       ride with the configuration.** The second kind reads the judged paths a step changes, never every file: a step
       that changes `.tessera/registries.toml` with the node keys equal and, beside it, only files outside every
       judged path is crossed. Each half is crossed alone for its own reason, a file outside the judged paths holding a
@@ -459,7 +459,7 @@ stopped for editing a section nobody cites.
     `next:` to declare the identity baseline at the default branch's tip, land that alone, and stage the bump on it; and a
     bump that changes the identity baseline is refused too, since it lands alone. Before the first release, a bump so
     staged meets no `E-CITE-HISTORY`; from the first release on, the reader of every released schema is kept as well.
-    - *Amended* on 2026-12-13 (RUL-213, points 3 and 8; decided, not built): **the refusal guards a read
+    - *Amended* on 2026-12-13 (RUL-213, points 3 and 8; built on 2026-12-22): **the refusal guards a read
       point this build reads, and a read point it cannot read is refused.** A bump that also changes a judged path
       beside its configuration stops the advance, so once it lands C stays on a commit of the schema before it. A
       Citation with segments that C holds is then `E-CITE-HISTORY`, as a line older than its readable boundary is,
