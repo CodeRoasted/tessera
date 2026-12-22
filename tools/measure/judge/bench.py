@@ -35,7 +35,8 @@ The verdict, every line of which must hold:
 
 It waits for an idle machine: a one-minute load below 1 and other processes below 5 % of one processor; after 15
 minutes it gives up, unless `--noisy`, which measures anyway and marks the record. Exit 0: held, or the baseline
-measured. 1: a target missed. 2: no verdict. `--record` writes the baseline's record to `baseline.json`. Linux only."""
+measured. 1: a target missed. 2: no verdict. `--record` writes the baseline's record to `baseline.json`; its `before.quiet` says whether the machine was idle. The
+one-minute load stands beside every row. Linux only."""
 
 from __future__ import annotations
 
@@ -226,16 +227,22 @@ class Bench:
         self.first: dict[str, dict[str, dict[str, list[float | None]]]] = {side.name: {} for side in sides}
         self.costs: dict[str, dict[str, list[float]]] = {side.name: {} for side in sides}
         self.loads: list[tuple[str, float]] = []
+        self.beside: dict[str, list[float]] = {}
 
     def phase(self, name: str) -> None:
         self.loads.append((name, round(os.getloadavg()[0], 2)))
         print(f"{time.strftime('%H:%M:%S')} {name}, load {self.loads[-1][1]}", file=sys.stderr, flush=True)
+
+    def loaded(self, row: str) -> None:
+        """The one-minute load as a sample of `row` is taken: the table prints its range beside the row's times."""
+        self.beside.setdefault(row, []).append(os.getloadavg()[0])
 
     def turn(self, count: int) -> list[Side]:
         return self.sides if count % 2 == 0 else self.sides[::-1]
 
     def cost(self, side: Side, name: str, value: float) -> None:
         self.costs[side.name].setdefault(name, []).append(value)
+        self.loaded(name)
 
     def groups(self) -> list[tuple[str, int, list[list[str]]]]:
         """Every warm row's queries: the row, the query's place in it, its commands."""
@@ -254,7 +261,7 @@ class Bench:
         side.write("README.md", f"\nJudged {round_}.\n")
         side.git("commit", "-q", "--no-verify", "-am", f"round {round_}")
         side.ask(["find", "--every-registry", "warming"])
-        side.ask(["brief", "ADR-1" if self.queries["repo"] == "tessera" else self.queries["brief"]["short"][0][0]])
+        side.ask(["brief", "--short", self.queries["change"][0][1]])
         side.rested(side.engine())
 
     def warm_rows(self) -> None:
@@ -268,6 +275,7 @@ class Bench:
             groups = self.groups()
             self.draw.shuffle(groups)
             for count, (row, index, commands) in enumerate(groups):
+                self.loaded(row)
                 for side in sides if count % 2 == 0 else sides[::-1]:
                     times = [side.ask(argv, probe, f"warm/{round_}/{row}/{index}/{at}")
                              for at, argv in enumerate(commands)]
@@ -299,7 +307,7 @@ class Bench:
                 asked = ["find", "--every-registry", word] if verb == "find" else ["brief", entry]
                 beside = (["find", "--every-registry", *self.queries["find"]["one"][count % len(
                     self.queries["find"]["one"])]] if verb == "find" else ["brief", *self.queries["brief"]["short"][
-                        count % len(self.queries["brief"]["short"])]])
+                        (count + 1) % len(self.queries["brief"]["short"])]])
                 for side in self.turn(count):
                     side.git("checkout", "-q", "main")
                     if kind == "edit on a dirty tree":
@@ -312,7 +320,7 @@ class Bench:
                         side.git("commit", "-q", "--no-verify", "-am", word)
                         side.git("checkout", "-q", "main")
                     side.ask(["find", "--every-registry", "warming"])
-                    side.ask(["brief", "ADR-1" if self.queries["repo"] == "tessera" else beside[1]])
+                    side.ask(["brief", "--short", self.queries["change"][0][1]])
                     side.rested(side.engine())
                     pid = side.engine() if kind == "edit" and not probe else None
                     before = spent(pid) if pid else 0.0
@@ -322,6 +330,7 @@ class Bench:
                         side.write(path, f"\nJudged {word}.\n")
                         if kind == "commit":
                             side.git("commit", "-q", "--no-verify", "-am", word)
+                    self.loaded(f"{verb}, {kind}")
                     rows = self.first[side.name].setdefault(f"{verb}, {kind}", {})
                     unit = "engine" if probe else "command"
                     rows.setdefault(unit, []).append(side.ask(asked, probe, f"first/{kind}/{count}", word))
@@ -391,6 +400,8 @@ class Bench:
             self.phase(f"sweep of {len(asked)} commands, {unit}")
             self.tree(side, 100 + probe)
             failed = len(side.failures)
+            self.loaded("find.sweep")
+            self.loaded("brief.sweep")
             times = {tuple(argv): [side.ask(argv, probe)] for argv in asked}
             # An address the text names and the tree does not declare is refused, by either build: no row is its.
             refused = {line.split(": exit ")[0] for line in side.failures[failed:]}
@@ -423,19 +434,23 @@ def shown(value: tuple[float, float] | None) -> str:
 
 
 def tables(bench: Bench) -> None:
+    def load(row: str) -> str:
+        held = bench.beside[row]
+        return f"load {min(held):.1f} to {max(held):.1f}"
+
     for side in bench.sides:
         name = side.name
         print(f"\n{name}: ms, the median query and the worst\n{'warm':26}{'command':>21} {'engine':>21}  queries")
         for row in bench.warm[name].get("command", {}):
             command, engine = (per_query(bench.warm[name].get(unit, {}).get(row, [])) for unit in ("command", "engine"))
-            print(f"{row:26}{shown(told(command))} {shown(told(engine))}  {len(command)}")
+            print(f"{row:26}{shown(told(command))} {shown(told(engine))}  {len(command):7}  {load(row)}")
         print(f"{'first answer after':26}{'command':>21} {'engine':>21}  then warm: command, engine")
         for row, units in bench.first[name].items():
             print(f"{row:26}" + " ".join(shown(told(units.get(unit, []))) for unit in
-                                         ("command", "engine", "command beside", "engine beside")))
+                                         ("command", "engine", "command beside", "engine beside")) + f"  {load(row)}")
         print(f"{'cost':44}{'median':>14}{'least':>14}{'most':>14}  runs")
         for row, values in bench.costs[name].items():
-            print(f"{row:44}{statistics.median(values):14.1f}{min(values):14.1f}{max(values):14.1f}  {len(values)}")
+            print(f"{row:44}{statistics.median(values):14.1f}{min(values):14.1f}{max(values):14.1f}  {len(values):4}  {load(row)}")
 
 
 def judged(bench: Bench) -> bool:
@@ -503,8 +518,8 @@ def main() -> int:
     parser.add_argument("--seal", type=Path)
     parser.add_argument("--sha256", default="")
     args = parser.parse_args()
-    if args.record and (args.candidate or args.noisy or args.seal):
-        parser.error("--record takes the baseline alone, on an idle machine")
+    if args.record and (args.candidate or args.seal):
+        parser.error("--record takes the baseline alone")
     where = lab(args.lab)
     private = Path(tempfile.mkdtemp(prefix="opened-", dir=where)) if args.seal else None
     root = Path(tempfile.mkdtemp(prefix="bench-", dir=where))
@@ -535,7 +550,7 @@ def main() -> int:
         for failure in failures[:1 if private else 20]:
             print(f"FAILED {'an answer of the seal' if private else failure}")
         record = {"baseline": BASELINE, "candidate": args.candidate, "machine": machine(), "before": before,
-                  "after": after, "loads": bench.loads, "floor_ms": floor, "pairs": args.pairs, "changes": args.changes,
+                  "after": after, "loads": bench.loads, "row_loads": bench.beside, "floor_ms": floor, "pairs": args.pairs, "changes": args.changes,
                   "warm": bench.warm, "first": bench.first, "costs": bench.costs, "failures": len(failures)}
         out = HERE / "baseline.json" if args.record else args.out
         if out is not None and not failures:

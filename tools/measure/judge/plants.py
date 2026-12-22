@@ -4,7 +4,7 @@
     python3 tools/measure/judge/plants.py [--only NAME] [--sets rows,decisions] [--lab DIR] [--jobs 4]
 
 A fault is a wrong answer or a stale one: a cache of answers whose key leaves out one thing the answer depends on.
-`unplanted`, the same build with a comment planted, must stay green, or no red below it counts. One line a fault:
+`unplanted`, the same build with a comment planted, must stay green, or no red below it counts, and a planted build that crashes stops the run. One line a fault:
 `caught` or `MISSED`, with the answers that differ. Exit 0 when every fault is caught and `unplanted` is green."""
 
 from __future__ import annotations
@@ -49,7 +49,7 @@ def _planted(kept):
         return repr(sorted(out)).encode()
 
     def _key(service, name, args, options):
-        root = service.git.cwd if hasattr(service.git, "cwd") else service.root
+        root = service.git.worktree
         parts = {"head": lambda: _asked(root, "rev-parse", "HEAD"), "refs": lambda: _asked(root, "for-each-ref"),
                  "index": lambda: _asked(root, "ls-files", "-s"), "names": lambda: _files(root),
                  "stat": lambda: _files(root, "size", "mtime"), "bytes": lambda: _files(root, "bytes")}
@@ -59,7 +59,7 @@ def _planted(kept):
     for name in kept["verbs"]:
         def wrapped(service, *args, _real=getattr(Service, name), _name=name, **options):
             told = {word: value for word, value in options.items() if not callable(value)}
-            key = _key(service, _name, args, told)
+            key = _key(service, _name, [value for value in args if not callable(value)], told)
             file = _Path(_os.environ["HOME"], "planted-" + _hashlib.sha256(key.encode()).hexdigest())
             if kept.get("disk") and file.exists():
                 return _pickle.loads(file.read_bytes())
@@ -132,10 +132,14 @@ def main() -> int:
             if old is not None and text.count(old) != 1:
                 sys.exit(f"{fault}: its place stands {text.count(old)} times in {path}")
             (tree / path).write_text(text + new if old is None else text.replace(old, new), "utf-8")
+            shutil.rmtree(where / "differ", ignore_errors=True)
             ran = subprocess.run([sys.executable, str(HERE / "oracle.py"), "--source", str(source), "--candidate",
                                   str(tree), "--lab", str(where), "--jobs", str(args.jobs)], capture_output=True,
                                  text=True)
             verdict = re.search(r"^(HOLDS|DIFFERS): .*", ran.stdout, re.M)
+            crashed = sum(b"E-ENGINE-INTERNAL" in file.read_bytes() for file in (where / "differ").rglob("candidate/*"))
+            if crashed:
+                sys.exit(f"{fault}: the planted build crashes in {crashed} answers, so its red says nothing")
             expected = 0 if fault == "unplanted" else 1
             fine = ran.returncode == expected and verdict is not None
             good &= fine
