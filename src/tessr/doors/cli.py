@@ -4323,7 +4323,8 @@ BUILD_HEX = 12
 def _engine_status(client: Client, as_json: bool, colour: _Colour) -> int:
     """`tessr system engine status` (its three answers; AC-269): this clone's engine, never started to be reported on
     and never stopped.
-    The engine lock first, as every client reads it: free, no engine runs. Held, `engine.json` naming a key and another
+    A directory in place of `engine.json` is refused first (`Client.refuse_directory`), then the engine lock is read, as
+    every client reads it: free, no engine runs. Held, `engine.json` naming a key and another
     build: the file's build, and no request, since that engine refuses every request of this build but `shutdown`.
     Otherwise `GET /v1/engine`, a read that starts and replaces no engine (`Client.request`); its None means the lock
     was released or the file came to name another build meanwhile, so the state is read again."""
@@ -4331,6 +4332,7 @@ def _engine_status(client: Client, as_json: bool, colour: _Colour) -> int:
 
     worktree = client.worktree.as_posix()
     while True:
+        client.refuse_directory()
         if not client.engine_running():
             if as_json:
                 print(canonical_json({"engine": "not running", "worktree": worktree}).decode("utf-8"))

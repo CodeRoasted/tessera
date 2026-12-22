@@ -43,7 +43,7 @@ STARTING = "starting"
 LATE = "late"
 """Why `Client.within` got no answer: the engine it sent the request to did not answer by its deadline (ADR-22.2.4)."""
 UNREACHABLE = "unreachable"
-"""Why `Client.within` got no answer: this process cannot create the socket it would reach an engine with (ADR-3.2)."""
+"""Why `Client.within` got no answer: no request can reach an engine (ADR-3.2, ADR-22.2.4)."""
 MAX_LINE = 65536
 """The longest status or header line the client reads a byte at a time before an answer's headers, as
 `http.client` bounds its own."""
@@ -104,6 +104,15 @@ def uncreated(endpoint_path: Path, refusal: OSError) -> TesseraError:
                 f"{type(refusal).__name__}: {refusal}" + (", with no SYSTEMROOT in this command's environment"
                                                           if unset else ""),
                 SYSTEMROOT_NEXT if unset else SOCKET_NEXT)
+
+
+def is_directory(path: Path) -> bool:
+    """Whether a directory stands at `path`, a symbolic link to one being none (ADR-3.2). The file system is asked, never
+    a failed read: on Windows, reading a directory fails as reading a file without the right to does."""
+    try:
+        return stat.S_ISDIR(os.lstat(path).st_mode)
+    except OSError:
+        return False
 
 
 _SIO_TCP_INITIAL_RTO = 0x98000011
@@ -590,10 +599,11 @@ class Client:
         return (endpoint if isinstance(endpoint, dict) else None), data
 
     def _endpoint_bytes(self) -> bytes | None:
-        """The bytes of `engine.json` now; None when there is none, or it cannot be read."""
+        """The bytes of `engine.json` now; None when there is none, or it cannot be read, a directory or a link to one
+        included."""
         try:
             return self.runtime.endpoint_path.read_bytes()
-        except (FileNotFoundError, PermissionError):
+        except (FileNotFoundError, PermissionError, IsADirectoryError):
             return None
 
     def _send(self, endpoint: dict[str, Any], method: str, path: str, body: dict[str, Any] | None,
@@ -776,6 +786,20 @@ class Client:
         """The engine lock is the liveness truth: held means an engine serves this clone."""
         return held(self.runtime.lock_path)
 
+    def refuse_directory(self) -> None:
+        """`E-ENGINE-UNREACHABLE` at `engine.json` when a directory stands there, which no engine start and no later look
+        changes (ADR-3.2). `next` names its removal and, with the engine lock held, the step that finds the lock's
+        holder: the directory replaced the port and the key that engine is reached and stopped with."""
+        path = self.runtime.endpoint_path
+        if not is_directory(path):
+            return
+        remove = f"remove the directory {path.as_posix()}, then "
+        raise fail("E-ENGINE-UNREACHABLE", path.as_posix(),
+                   "a directory stands where tessr's engine, its background process, writes its state file",
+                   "the file tessr's engine writes, or nothing at this path", "a directory",
+                   remove + (f"end this clone's engine, which is still running: {lock_holder_step(self.runtime.lock_path)}"
+                             if self.engine_running() else "run this command again"))
+
     def _replace(self, endpoint: dict[str, Any], before: bytes | None) -> None:
         """Stop an engine of another build (amended): send it `shutdown` once, which every build accepts,
         whatever its answer, and wait for its lock; an engine that does not stop is the one refusal left. A stale client
@@ -842,15 +866,17 @@ class Client:
         return answer if answer is not None else (200, {"engine": "stopped"})
 
     def request_start(self, session: bool = False) -> None:
-        """Start an engine when none serves this clone, without waiting for it to answer (ADR-22); none where this
-        process cannot create the socket it would reach it with (`Uncreated`, ADR-3.2). `session`: the start carries the
+        """Start an engine when none serves this clone, without waiting for it to answer (ADR-22); none where no
+        request could reach it (`_can_reach`, ADR-3.2). `session`: the start carries the
         session start's request, so the engine queues the session's fetch once it serves (`_start`, ADR-22.2.5)."""
-        if not self.engine_running() and self._can_reach():
+        if self._can_reach() and not self.engine_running():
             self._start(session=session)
 
-    @staticmethod
-    def _can_reach() -> bool:
-        """Whether this process can create the socket it reaches its engine with (`new_socket`, ADR-3.2)."""
+    def _can_reach(self) -> bool:
+        """Whether a request can reach an engine (ADR-3.2): no directory stands in place of `engine.json`, and this
+        process can create the socket it reaches its engine with (`new_socket`)."""
+        if is_directory(self.runtime.endpoint_path):
+            return False
         try:
             new_socket().close()
         except Uncreated:
@@ -864,9 +890,10 @@ class Client:
         runs, one is started and not waited for; an engine of another build is sent `shutdown` and not waited for, so a
         later request starts one of this build. An answer read after the deadline, or saying the engine is stopping or
         of another build, is None too, and so is an answer that does not prove the key."""
+        if not self._can_reach():
+            return None
         if not self.engine_running():
-            if self._can_reach():
-                self._start()
+            self._start()
             return None
         endpoint = self.endpoint()
         remaining = deadline - time.monotonic()
@@ -898,7 +925,8 @@ class Client:
         No socket operation waits past the deadline (ADR-31.2.7); an answer the engine served read after it, or one
         lost, is `LATE`; no engine of this build served by it, `STARTING`, an answer `E-ENGINE-VERSION` or `the engine is
         stopping` read after it included, since neither was served by an engine of this build. `UNREACHABLE` when no
-        request can reach an engine: no socket can be created, the OS refuses the start (`E-ENGINE-UNREACHABLE`), or,
+        request can reach an engine: no socket can be created, a directory stands in place of
+        `engine.json`, the OS refuses the start (`E-ENGINE-UNREACHABLE`), or,
         at the deadline, the engine `engine.json` names did not prove its key at the last look, by its answer
         (`Unproven`) or by a record that names no key (`keyed`). `session`: the start it requests carries the session
         start's request (`_start`)."""
@@ -909,6 +937,8 @@ class Client:
         absent = STARTING
         try:
             while time.monotonic() < deadline:
+                if is_directory(self.runtime.endpoint_path):
+                    return UNREACHABLE
                 absent = STARTING
                 if not self.engine_running():
                     if not started:
@@ -1001,7 +1031,8 @@ class Client:
         engine is started while the lock is held; past the deadline, `found` names how many such answers came from
         which port. A `shutdown` sent and answered by the engine, or whose answer is lost, is not sent again, and the
         engine lock is then waited for (`_stopped`). An `engine.json` that is not `keyed` is treated as such a peer, sent
-        nothing (ADR-3.2).
+        nothing (ADR-3.2). A directory in place of `engine.json` is refused at once (`refuse_directory`), before the
+        lock is read; a `shutdown` reads the lock first, since with it free no engine runs.
 
         The start deadline is the request's beginning, then its first engine start, plus
         `START_TIMEOUT_SECONDS`; within it at most one engine starts every `START_INTERVAL_SECONDS`, and a later start
@@ -1028,6 +1059,8 @@ class Client:
         starts = 0
         unproven: dict[int, int] = {}
         while True:
+            if path != SHUTDOWN_PATH or self.engine_running():
+                self.refuse_directory()
             running = self.engine_running()
             endpoint, before = self._endpoint_read()
             live = endpoint is not None and running

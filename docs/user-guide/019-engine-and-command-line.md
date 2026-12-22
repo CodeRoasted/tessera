@@ -36,9 +36,10 @@ engine running for <root>/work/acme
 Each working tree has its own engine, lock and log. After an upgrade, the first command stops the engine of the old
 build and starts one of the new.
 
-When a code starts with `E-ENGINE-`, your files are not at fault. Run `tessr system engine status`, then `tessr system
-engine stop`: the next command starts a new one. After an answer lost during a write, read `tessr status` before you
-send the command again. `E-ENGINE-INTERNAL` is a defect of `tessr`: report it with the engine's log.
+When a code starts with `E-ENGINE-`, your files are not at fault. Do what its `next:` line says. If the code comes
+back, run `tessr system engine status`, then `tessr system engine stop`: the next command starts a new one. After an
+answer lost during a write, read `tessr status` before you send the command again. `E-ENGINE-INTERNAL` is a defect of
+`tessr`: report it with the engine's log.
 
 Three environment variables, set per user and read when the engine starts:
 
