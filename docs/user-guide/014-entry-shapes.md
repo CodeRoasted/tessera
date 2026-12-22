@@ -4,7 +4,7 @@ An Entry shape says what every document of a Registry must hold: the sections un
 its top, how long it may be, and where it may be cited from. `tessr check` refuses a document that does not fit, and
 `tessr mint` writes a new document with every required part, to fill in. A Registry with no shape requires nothing.
 
-In depth: UGD-14 (sections, fields, the baseline, `check --propose`).
+In depth: UGD-14 (sections, what the caps count, fields, the baseline, `check --propose`).
 
 ## 1. A shape that fits what you have
 
@@ -112,21 +112,86 @@ tessr: error[E-SHAPE-SECTION]: docs/decisions/DEC-3.md:1:3: DEC-3 lacks the requ
 ## 3. Requiring more than old documents hold
 
 `enforce = "new"` in the shape judges new documents by all its rules. A document your Default branch already held when
-you set it is judged by the shape's caps alone. Its limit is the cap, or the size it had when you set `enforce = "new"`
-if that is larger, even for a cap you add later: you can shorten it, and never grow it past that limit. No document is
-edited for you.
+you set it is judged by the shape's caps alone (section 4), even by a cap you add later. No document is edited for you.
 
-A move can lengthen an old document, for example by writing a longer relative link. A move that takes it past its limit
-is refused: shorten the document first, in its own commit.
+- **Under `section_max_bytes`**, an old text over the cap passes only while it is unchanged. Once you change it, it must
+  meet the cap, as new text does. With `section_max_bytes = 8000`, an old text of 9,000 bytes passes as it is, and still
+  passes when you move it or retitle its heading. If you correct one word in it, the commit is refused until the text
+  holds at most 8,000 bytes: shorten it or divide it in that commit.
+- **Under every other cap**, the limit is the cap, or the size the document had when you set `enforce = "new"` if that
+  is larger. You can shorten the document, and never grow it past its limit. With `max_bytes = 8000`, an old document of
+  9,000 bytes passes at 8,500 bytes, passes at 9,000 again, and is refused at 9,001.
+
+A move can change an old document, for example by writing a longer relative link. A move that takes the document past
+its limit, or that changes an old text over `section_max_bytes`, is refused: shorten the document or the text first, in
+its own commit.
 
 ## 4. The other keys
 
 | Key | What it does |
 |---|---|
-| `max_lines` | caps a document's length, or a section's |
+| `max_lines` | caps the lines of a document, or of a declared section with its subsections |
+| `max_bytes` | caps the bytes of the same lines |
+| `section_max_bytes` | caps the bytes of each heading's own text: the heading and the lines under it, up to the next heading of any level |
+| `max_sections` | caps how many headings stand directly under the title |
 | `max_entries` | caps how many documents the Registry holds |
 | `cited_from` | lists the registries whose documents may cite this one, with `"unregistered"` for files outside every Registry |
 | a field's `value` | `"text"`, `"date"`, `"granted"`, `"enum"` or `"addresses"` |
+
+A byte count is the text's size in UTF-8, each line break counted as one byte: `é` is 2 bytes.
+
+The document's title is a heading too, so `section_max_bytes` also caps the text between the title and the next heading.
+Here the shape declares `section_max_bytes = 120`, and `DEC-1` gains a second paragraph under `## Decision`:
+
+<!-- replay
+python3 - <<'PY'
+p = ".tessera/registries.toml"
+t = open(p).read()
+t = t.replace('[registries.decisions.shape]\n', '[registries.decisions.shape]\nsection_max_bytes = 120\n')
+open(p, "w").write(t)
+PY
+printf '\n## Decision\n\nRun jobs from a queue.\n' >> docs/decisions/DEC-3.md
+git add . && git commit -q -m "Cap each heading's own text" && git push -q origin main
+-->
+<!-- replay
+printf '\nA job that fails three times moves to the table dead_jobs, and a person reads it there.\n' >> docs/decisions/DEC-1.md
+git add docs/decisions/DEC-1.md
+-->
+<!-- replay: shows tessr check --tree staged 2>&1 | grep -A1 E-SHAPE-BYTES -->
+
+```
+$ tessr check --tree staged 2>&1 | grep -A1 E-SHAPE-BYTES
+tessr: error[E-SHAPE-BYTES]: docs/decisions/DEC-1.md:9:4: the own text of "Decision" in DEC-1 holds 125 bytes, over its shape's section_max_bytes; expected at most 120 bytes up to the next heading of any level, found 125 bytes.
+  next: shorten "Decision" and the text under it to at most 120 bytes
+```
+
+Shorten the text, as the `next:` line says, or divide it with headings, which loses no text:
+
+<!-- replay: not run: an excerpt of the document the reader edits; the steps below make the same edit -->
+
+```markdown
+## Decision
+
+Store jobs in Postgres.
+
+### Failed jobs
+
+A job that fails three times moves to the table dead_jobs, and a person reads it there.
+```
+
+`Decision` now holds 36 bytes and `Failed jobs` 104, so `check` passes the document. Raise the cap when neither
+can be enough, because a title or a line that a field requires is longer than the cap on its own.
+
+<!-- replay
+python3 - <<'PY'
+p = "docs/decisions/DEC-1.md"
+t = open(p).read()
+t = t.replace("\nA job that fails", "\n### Failed jobs\n\nA job that fails")
+open(p, "w").write(t)
+PY
+git add docs/decisions/DEC-1.md
+tessr check --tree staged > /dev/null
+-->
 
 `tessr check --propose` judges a file's bytes as a commit would, before the file is written.
 

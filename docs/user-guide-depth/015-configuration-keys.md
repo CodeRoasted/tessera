@@ -223,9 +223,9 @@ MCP door (UG-6.4) and the commit hook's policy.
 |---|---|
 | `registries.<key>.names` | Optional array of distinct display strings (section 7): the names of the Registry's Entry in the Global registry, the first its primary name (UGD-12). Without it, the Registry is no Entry there. |
 | `registries.<key>.description` | Optional non-empty string: the meaning of the Registry's Entry in the Global registry, which `brief` prints as the node's text (UGD-12). |
-| `registries.<key>.shape` | Optional table, the Entry shape (UG-14): `enforce` (`"all"` or `"new"`, default `"all"`, UGD-14), `headings` (`"open"` or `"closed"`, default `"open"`), `max_lines` (1 to 10,000), `max_entries` (1 to 1,000), `cited_from`, `sections`, `fields`. |
+| `registries.<key>.shape` | Optional table, the Entry shape (UG-14): `enforce` (`"all"` or `"new"`, default `"all"`, UGD-14), `headings` (`"open"` or `"closed"`, default `"open"`), `max_lines` (1 to 10,000), `max_bytes` and `section_max_bytes` (1 to 16,777,216), `max_sections` (1 to 1,000), `max_entries` (1 to 1,000), what each caps being in UG-14.4, `cited_from`, `sections`, `fields`. |
 | `registries.<key>.shape.cited_from` | Optional list of unique values, each a declared Registry key or `"unregistered"`: where this Registry's entries may be cited from (UG-14.4). Without it, a Durable registry's entries may be cited from anywhere, and a temporary one's from the entries of every Temporary registry. `check` refuses a Citation from anywhere else, `E-CITE-FROM` (UGD-7.1). |
-| `registries.<key>.shape.sections[]` | 0 to 32 tables: `title` (a display string, section 7) and `label` (1 to 32 characters of `[0-9A-Za-z.-]`), at least one of them; `required` (boolean, default `true`); `max_lines` (1 to 10,000) (UGD-14). |
+| `registries.<key>.shape.sections[]` | 0 to 32 tables: `title` (a display string, section 7) and `label` (1 to 32 characters of `[0-9A-Za-z.-]`), at least one of them; `required` (boolean, default `true`); `max_lines` (1 to 10,000); `max_bytes` (1 to 16,777,216) (UGD-14). |
 | `registries.<key>.shape.fields[]` | 0 to 16 tables: `name` (`^[A-Z][A-Za-z0-9 '-]{0,31}$`, required); `value` (`"text"`, `"date"`, `"granted"`, `"enum"` or `"addresses"`, default `"text"`); `values` (1 to 64 unique strings of 1 to 64 characters with no comma or line break); `cites` (1 to 32 unique Registry keys); `required` (boolean, default `true`) (UGD-14). |
 | `global` | Optional table: the project's one Global registry (UG-12). Without it, the project has none, and `tessr init` writes none. |
 | `global.key` | Optional, default `"global"`; `^[a-z][a-z0-9-]{0,31}$`: the key of its Ledger, `refs/tessera/alloc/<key>`, which no Registry may hold (S14). |
@@ -304,7 +304,8 @@ These rules are checked after the schema. Each break is refused with `E-CONFIG-S
 - S10. Every key a `shape.cited_from` or a field's `cites` names is declared (`cited_from` also takes
   `"unregistered"`).
 - S11. `max_age` and `shape.max_entries` are allowed only on a Temporary registry.
-- S12. On a Registry of table rows, `shape` holds only `cited_from`, `max_entries` and `enforce`.
+- S12. On a Registry of table rows, `shape` holds only `cited_from`, `max_entries`, `max_bytes` and `enforce`. There,
+  `max_sections` and `section_max_bytes` are refused `E-CONFIG-SCHEMA`.
 - S13. In one shape, section titles (compared after NFC), section labels and field names are each unique. `values` is
   present exactly when `value = "enum"`. `cites` comes only with `value` `"text"` or `"addresses"`. A section has a
   `label` only when the Registry's Document form declares a heading label rule whose shape admits it.

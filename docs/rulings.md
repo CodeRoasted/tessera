@@ -2770,8 +2770,8 @@ file renamed, 159 test files rewritten to the new number):
 spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
 
 1. **`"new"` keeps its spelling at schema 15 and gains the ratchet.** A cap judges an old Entry against the larger of
-   the cap and its size at the baseline (ADR-21.2). `enforce` accepts `"all"` and `"new"`, as at schema 14: no value
-   is added and none is removed.
+   the cap and its size at the baseline (ADR-21.2), except `section_max_bytes` (RUL-draft-ac36de-1). `enforce` accepts
+   `"all"` and `"new"`, as at schema 14: no value is added and none is removed.
 2. **Why: the value means what it meant.** `"new"` still judges by the whole shape what its baseline does not hold,
    and still grandfathers the debt of what it holds: an old Entry is never edited and never has to change to pass.
    The ratchet only stops that debt from growing. A value that let it grow with no bound would go unused.
@@ -2801,7 +2801,7 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
 **Date:** 2026-12-22.
 
 **Decision:** settles what `section_max_bytes` counts, and how it judges an old Entry under `enforce = "new"`
-(ADR-21.2). Decided, not built, and built before the first release that carries the key.
+(ADR-21.2).
 
 1. **It counts each heading's own text**, up to the next heading of any level. No other cap changes. A declared
    section's `max_bytes` applies beside it, no longer in its place.
@@ -2811,15 +2811,6 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
    and private repositories has ever declared a cap in lines, bytes or sections, so no tree changes verdict. **The
    condition:** neither repository declares `section_max_bytes` until its pins and its installed builds read this
    meaning, since an earlier build of schema 15 counts the subsections and does not refuse the file.
-4. **What changes with the code**, in the change that removes the marks:
-   - **ADR-8.2** compares each cap in bytes or sections as it compares `max_lines`.
-   - **AC-592** tests a section's ratchet through `max_bytes` on two declared sections, `Context` and `Notes`. Its
-     clause on an undeclared new section leaves, since no cap then bounds an undeclared section whole. A second
-     `## Notes` of 201 bytes replaces it.
-   - **An exception for this key** enters the titles of AC-592 and AC-593, there and in ADR-21.6; UG-14.3 and UGD-14.1;
-     UGD-14.5.3; the Lexicon's row of Grandfathered, and its copy in ADR-32.2.8.
-   - **These name the own text:** UGD-20.3.9, EX-3 and `tessr explain E-SHAPE-BYTES`, which gains the ways out of
-     ADR-21.4.
-5. **What it costs:** ADR-21.4. **What stays open:** a way for a command's own rewrite to pass, this key included.
+4. **What it costs:** ADR-21.4. **What stays open:** a way for a command's own rewrite to pass, this key included.
 
 **Informs:** RUL-213; RUL-214; ADR-1.2; ADR-8.2; ADR-21.2; ADR-21.5; AC-592; AC-draft-ac36de-2; AC-draft-ac36de-3.

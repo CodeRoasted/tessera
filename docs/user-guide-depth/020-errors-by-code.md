@@ -256,7 +256,7 @@ A shallow boundary is fixed by fetching the full history, never by a partial dee
 | `E-SHAPE-SECTION` | a staged or committed Entry missing a required section, holding one twice, out of the declared order, empty, or holding an undeclared heading under `headings = "closed"` (UGD-14) | 1 |
 | `E-SHAPE-FIELD` | a staged or committed Entry missing a required field, holding one twice, or holding a value that does not fit its kind or its `cites` (UGD-14) | 1 |
 | `E-SHAPE-LINES` | a staged or committed Entry or section longer than its `max_lines` (UGD-14, UG-14.4) | 1 |
-| `E-SHAPE-BYTES` | a staged or committed Entry, section or table row holding more bytes than its `max_bytes` or `section_max_bytes`, a line break counted as one byte (UGD-14, UG-14.4) | 1 |
+| `E-SHAPE-BYTES` | a staged or committed Entry, declared section or table row holding more bytes than its `max_bytes`, or a heading's own text, up to the next heading of any level, holding more than `section_max_bytes`; a line break counts as one byte (UGD-14.1.1, UG-14.4) | 1 |
 | `E-SHAPE-SECTIONS` | a staged or committed Entry holding more direct child sections than its `max_sections` (UGD-14, UG-14.4) | 1 |
 | `E-SHAPE-COUNT` | a staged or committed tree holding more entries than `shape.max_entries` (UG-14.4) | 1 |
 | `E-MINT-COUNT` | a mint into a Registry whose working tree already holds `shape.max_entries` entries; nothing is allocated (UG-14.4) | 1 |
