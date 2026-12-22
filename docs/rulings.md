@@ -862,17 +862,22 @@ and distribution, Windows among their platforms.
 **Informs:** ADR-21 (shape detection over a File registry's declared rows); the Tasks registry's shape,
 declared when this repository declares its entry shapes; RUL-47's scope.
 
-## RUL-119 — The watcher is withdrawn, Python stays the language, and the performance fixes come next
+## RUL-119 — The engine watches its inputs for three reads only, Python stays the language, and the performance fixes come next
 
 **Date:** 2026-10-28.
 
 **Decision:**
 
-1. **The watcher is withdrawn.** Its trigger was the cold rebuild (`check --tree worktree --changed` with the
-   Derived index deleted, 2 237 ms at the 95th percentile against 2 s), and the performance audit attributes that cost
-   to the `fsync` of every index record, not to the work a watcher would move earlier. Nothing of it is built, and
-   its criterion is retired. It comes back only as a new decision, on a row re-measured after the fixes
-   that still needs a warm index (the audit's evidence thresholds).
+1. **The engine may watch the files its answers depend on, for `tessr find`, `tessr brief` and the prompt hint
+   only.** The watch proves that nothing changed since the engine last read them, so these three answer from memory.
+   Agents wait on them all day, and no other exact method measured is fast enough.
+   - **Never a stale answer.** A write that returned before the question is in the answer. Where the watch proves
+     nothing, the engine reads again: the same answer, slower.
+   - **A gate never relies on it.** `tessr check` and every command that writes read their inputs afresh.
+   - **Linux first**, WSL's own disk included. macOS and Windows give the same answers without a watch until one is
+     measured there.
+   - **No watcher that fills the Derived index**, the design withdrawn here first: the cost it was meant for, the
+     cold rebuild, came from the `fsync` of every index record.
 2. **Python stays the language, with small native programs where speed is required.** Agents wait on `tessr find`,
    `tessr brief` and the prompt hint all day, so these three use native code wherever a measurement shows that Python
    cannot meet the time asked of them.
@@ -890,7 +895,7 @@ declared when this repository declares its entry shapes; RUL-47's scope.
 4. **Fewer, bigger pushes.** A contributor commits locally as often as needed and pushes once, at the end of the
    work, because every push to the remote runs this repository's workflows and bills their minutes.
 
-**Informs:** ADR-15 (withdrawn); ADR-3 (the language); ADR-22 (the prompt hint).
+**Informs:** ADR-15 (the watch); ADR-3 (the language); ADR-22 (the prompt hint); ADR-25.2.10 (the kept state).
 
 ## RUL-125 — tessr move rewrites exact markdown links to the files it moves; prose mentions stay listed
 
