@@ -223,12 +223,12 @@ working tree), and each read must answer the same question the same way whicheve
     which is sound, as the fault. With it, a refusal that would have passed within the request, a descriptor freed in a
     long-lived door, fails one request that the next one serves.
 - **A directory in place of `engine.json` is refused at once**. An engine cannot write its file over a directory, and
-  no process of Tessera makes or removes one there, so no start and no later look changes it. Every `tessr` client
-  looks for it before it reads the lock: one that finds it fails `E-ENGINE-UNREACHABLE`, exit 2, located at
-  `engine.json`, with no wait, and starts no engine. `tessr system engine status` fails so too, since its answer with
-  no engine running, that the next command starts one, would be false. One client reads the lock first: `tessr system
-  engine stop` with the lock free answers that no engine runs, which is true. The hook door and the completion callback
-  answer as they do where no socket can be created.
+  no process of Tessera makes or removes one there, so no start and no later look changes it. Every client in the
+  `tessr` package but `tessr system engine stop` looks for it before it reads the lock: one that finds it fails
+  `E-ENGINE-UNREACHABLE`, exit 2, located at `engine.json`, with no wait, and starts no engine. `tessr system engine
+  status` fails the same way, since its answer with no engine running, that the next command starts one, would be
+  false. `tessr system engine stop` reads the lock first: with the lock free it answers that no engine runs, which is
+  true. The hook door and the completion callback answer as they do where no socket can be created.
   - **What `next` names.** With the lock free, the removal of the directory. With the lock held, that removal, then the
     step that finds the lock's holder (section 3.6). The holder's port and key were in the file the directory replaced,
     so no client can reach that engine or stop it. Removing the directory alone would leave every client waiting out

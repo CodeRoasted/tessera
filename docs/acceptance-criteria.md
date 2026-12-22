@@ -3012,7 +3012,7 @@ this path`, `found` is `a directory`. No door starts an engine, and `engine.log`
   `tessr status` does.
 - Once what `next` says is done, `tessr status` exits 0.
 - The MCP door refuses its start with that refusal, and answers a tool call of an open session with it; the language
-  server answers a read `null` and shows it once.
+  server answers a read `null` and shows the refusal once.
 - The hook door exits 0 and prints, on a prompt, the absent answer's line for an engine that cannot be reached
   (AC-559), and nothing at a session's start in the clone; a completion that needs the engine exits 0 and prints
   `unanswered`.
@@ -5468,7 +5468,8 @@ fields where they vary:
   and `  the next command that needs one starts it; nothing needs starting by hand`, the working tree absolute and
   written with `/`; afterwards no engine runs and no `engine.json` exists; with `--json` it prints
   `{"engine":"not running","worktree":"<working tree>"}`;
-- with a directory at `.git/tessera/engine.json`, it is refused as AC-183 says, whether or not an engine runs;
+- with a directory at `.git/tessera/engine.json`, `tessr system engine status` is refused as AC-183 says, whether or not
+  an engine runs;
 - after `tessr status`, `tessr system engine status` exits 0 and prints `engine running for <working tree>`, then the lines
   `pid`, `version`, `started`, `stops` and `log`, labels padded to 10 characters after two spaces: `pid` the number
   the engine log's lines from that engine carry; `version` the product's version, the `version` of the package's
