@@ -254,12 +254,13 @@ about which registries exist, and so about which numbers they own.
   with `global.cite_policy` (ADR-7.2), each optional with its default, since no release had carried schema 14 then
   (RUL-182). Schema 14 took the Entry shape's `max_bytes`, `section_max_bytes` and `max_sections`, with a field's
   `default` and `inherit` (ADR-21.2), after 0.1.0.dev6, which reads schema 14 and refuses each as an unknown key.
-  **Schema 15** is schema 14 with the ratchet: under `enforce = "new"`, a cap judges an old Entry against the larger of
-  the cap and its size in the baseline's tree, where schema 14 does not judge it (ADR-21.2). It changes no key. It is a
+  **Schema 15** is schema 14 with the ratchet: under `enforce = "new"`, each cap but `section_max_bytes`
+  judges an old Entry against the larger of the cap and its size in the baseline's tree, where schema 14 does not
+  judge it (ADR-21.2). It changes no key. It is a
   bump so that a build of 14, 0.1.0.dev6 included, which judges such an Entry as grandfathered whole, refuses a
   configuration of 15 at its `schema` key and never misreads it. `"new"` keeps its spelling, so the guide's text on it
   changes once, after the bump lands, as a bump carries no document. Schema 15 also absorbs a new meaning of
-  `section_max_bytes`: what it counts, and how it judges an old text (ADR-21.2, RUL-draft-ac36de-1; decided, not built).
+  `section_max_bytes`: what it counts, and how it judges an old text (ADR-21.2, RUL-draft-ac36de-1).
   - **A new meaning of a value already accepted bumps a schema a release has carried** (RUL-204, as
     RUL-205 amends it). A released build of the same number would read the file without a refusal and
     judge its documents another way, so no unknown key protects it, and only a new number makes it refuse the file
