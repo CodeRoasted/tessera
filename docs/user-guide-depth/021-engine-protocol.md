@@ -53,7 +53,8 @@ there the client looks for the engine every 50 ms.
 ### 3.1. How the engine proves it serves this clone
 
 A client trusts `engine.json` only while the lock on its own `$GIT_DIR/tessera/engine.lock` is held. With the lock free,
-it starts an engine, whatever `engine.json` names.
+it starts an engine, whatever `engine.json` names. A directory in place of `engine.json` is refused at once instead,
+whether the lock is free or held. Only `tessr system engine stop` with the lock free still answers that no engine runs.
 
 Both proofs carry, after the nonce, the clone id and the client's `$GIT_DIR` as `X-Tessera-Git-Dir` names it. The engine
 admits a request only when that directory and its own are the directory it started in, by device and inode. So a request
