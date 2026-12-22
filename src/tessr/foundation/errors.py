@@ -1081,8 +1081,10 @@ CATALOG: dict[str, Code] = {
     "E-SHAPE-BYTES": Code(
         EXIT_REFUSED,
         (
-         "A staged or committed Entry, section or table row holds more bytes than its shape's max_bytes or "
-         "section_max_bytes, a line break counted as one byte."),
+         "A staged or committed Entry, section or table row holds more bytes than its max_bytes, or a heading's own "
+         "text, up to the next heading of any level, more than its shape's section_max_bytes, a line break counted "
+         "as one byte. Divide an own text with headings, which loses no text; when a title or a required line alone "
+         "is longer than section_max_bytes, raise the cap."),
         "docs/user-guide/014-entry-shapes.md#4-the-other-keys"),
     "E-SHAPE-SECTIONS": Code(
         EXIT_REFUSED,
