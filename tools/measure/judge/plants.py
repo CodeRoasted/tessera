@@ -103,6 +103,8 @@ class Fault:
     crashes: bool = False
     reason: str = ""
     """What the verdict must hold for the red to be this fault's."""
+    variant: str = "all"
+    """The one variant of the build that shows the fault, where only one can."""
 
 
 def one(path: str, old: str | None, new: str, sets: tuple[str, ...] = TWO) -> Fault:
@@ -225,7 +227,7 @@ USED = ((PASSAGES, None, TERMS), (HINTS, None, CUT))
 
 
 def compiled(size: str = "", reason: str = "", edits: tuple = USED) -> Fault:
-    return Fault(edits, NATIVE_SETS, part(size), reason=reason)
+    return Fault(edits, NATIVE_SETS, part(size), reason=reason, variant="installed" if reason else "all")
 
 
 FAULTS: dict[str, Fault] = {
@@ -263,7 +265,7 @@ FAULTS: dict[str, Fault] = {
     "hint-wrong-end-of-a-long-prompt-dropped": one(
         HINTS, "    judged = judged_text(text)\n", "    judged = judged_text(text)\n    judged = judged and judged[:9900]\n",
         HINT_SETS),
-    "hint-wrong-first-match-alone": one(HINTS, "found = [at for written in (token, *plurals(token)) for at in self.starts.get(written, ())]",
+    "hint-wrong-plural-in-a-section-title-dropped": one(HINTS, "found = [at for written in (token, *plurals(token)) for at in self.starts.get(written, ())]",
                                         "found = [at for written in (token,) for at in self.starts.get(written, ())]", HINT_SETS),
     "hint-wrong-two-edits-for-one": one(HINTS, "if distance(word, token) == 1]", "if distance(word, token) <= 2]", HINT_SETS),
     "hint-wrong-order-of-names": one(HINTS, "ranked.append(((-width, position,", "ranked.append(((width, position,", HINT_SETS),
@@ -285,13 +287,13 @@ FAULTS: dict[str, Fault] = {
     "native-wrong-past-a-buffer": compiled("if (size > 30000) size = 30000;", "(installed; "),
     "native-wrong-python-path": Fault((*USED, (PASSAGES, "    return frozenset(_TERM.findall(raw.lower()))",
                                                "    return frozenset(_TERM.findall(raw.lower())[:40])")),
-                                      NATIVE_SETS, part(), reason="(python; "),
+                                      NATIVE_SETS, part(), reason="(python; ", variant="python"),
     "native-no-python-path": Fault(tuple((path, None, re.sub(r"return _python_\w+\(\w+\)", "raise OSError", text))
-                                         for path, _, text in USED), NATIVE_SETS, part(), crashes=True, reason="(cut; "),
+                                         for path, _, text in USED), NATIVE_SETS, part(), crashes=True, reason="(cut; ", variant="cut"),
     "native-shipped-and-never-used": compiled(edits=((HINTS, None, "\n# the compiled part stands beside\n"),),
                                               reason="FELL BACK"),
     "native-client-that-starts-python": Fault(((HINTS, None, "\n# the client is compiled\n"),), NATIVE_SETS, client,
-                                              reason="FELL BACK"),
+                                              reason="FELL BACK", variant="installed"),
 }
 CONTROLS = ("unplanted", "hint-unplanted", "native-unplanted")
 
@@ -337,7 +339,7 @@ def main() -> int:
             planted(fault, archive, tree)
             shutil.rmtree(where / "differ", ignore_errors=True)
             ran = subprocess.run([sys.executable, str(HERE / "oracle.py"), "--candidate", str(tree), "--lab", str(where),
-                                  "--sets", ",".join(fault.sets), "--untimed", "--jobs", str(args.jobs)],
+                                  "--sets", ",".join(fault.sets), "--untimed", "--variants", fault.variant, "--jobs", str(args.jobs)],
                                  capture_output=True, text=True)
             verdicts = re.findall(r"^(?:HOLDS|DIFFERS|FELL BACK).*", ran.stdout, re.M)
             count = crashed(where)

@@ -109,8 +109,15 @@ def corpus(name: str, fixtures: Path = HERE / "fixtures") -> Corpus:
         folders = [Path(scratch, "docs"), Path(scratch, "src/tessr/manual")]
         if not any(folder.is_dir() for folder in folders):
             folders = [Path(scratch)]
-        return Corpus({str(path.relative_to(scratch)): path.read_text("utf-8", "replace")
+        held = Corpus({str(path.relative_to(scratch)): path.read_text("utf-8", "replace")
                        for folder in folders for path in sorted(folder.rglob("*.md"))})
+    # A repository whose files do not show their ids to this reader says how many entries each prefix has.
+    for prefix, count in spec.get("entries", {}).items():
+        held.ids.setdefault(prefix, [f"{prefix}-{number}" for number in range(1, count + 1)])
+    held.sections = held.sections or [(1, f"{entry}.1") for ids in held.ids.values() for entry in ids]
+    held.sentences = held.sentences or [line for text in held.texts.values() for line in text.split("\n")
+                                        if len(line) > 40 and line[0] not in "#|*"]
+    return held
 
 
 def find(*argv: str) -> dict[str, Any]:
@@ -358,7 +365,10 @@ def hinted(tag: str, repo: str, held: Corpus, names: Iterable[str], count: int, 
     spans = [span.format(id=one, padded=one.replace("-", "-0"), prefix=one.split("-")[0]) for span in CRASHED]
     out.append({"name": f"{tag}-hint-edges", "repo": repo, "steps": [
         *(hint(times(letter, (32768 - len(f" {one}")) // len(letter.encode()), f" {one}")) for letter in ("x", "é", "x\n")),
-        *(hint(f"what does {span} say about {two}?") for span in spans)]})
+        *(hint(f"what does {span} say about {two}?") for span in spans),
+        # Several names in one message, long and short, in both orders: the one place where their rank shows.
+        hint(f"the {', the '.join(names)} and {one}"), hint(f"{two}, the {', the '.join(reversed(names))}"),
+        hint(f"the {names[-1]} before the {names[0]}")]})
     cold = []
     for characters in (100, 32_000, 300_000):
         cold += [{"engine": "stop"}, hint(long("typed", characters, "cold", source, names))]
@@ -558,7 +568,7 @@ def fuzzed(tag: str, repo: str, held: Corpus, path: str, entry: str, count: int)
         raw("brief", "--help", tty=True)]
     for number in range(count):
         size = draw.choice((1, 2, 3, 4, 8, 20, 60, 300))
-        given = [{"hex": noise(draw, words, size).replace(b"\0", b"").hex() or "20"} for _ in range(draw.choice((1, 1, 2, 5)))]
+        given = [{"hex": noise(draw, words, size).replace(b"\0", b"").decode("utf-8", "ignore").encode().hex() or "20"} for _ in range(draw.choice((1, 1, 2, 5)))]
         steps.append(raw("brief", *given[:1]) if number % 4 == 3 else
                      raw("find", "--every-registry", *(["--any"] if number % 2 else []), "--", *given))
     out = split(f"{tag}-native", repo, steps, 25)

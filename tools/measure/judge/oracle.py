@@ -46,8 +46,8 @@ the instrument's; both builds' answers are kept in `<lab>/differ/` and the first
 printed.
 
 A build that ships compiled files is judged in its `native.variants`: as installed and without those files, on every
-set; and with each one alone taken out, cut short or unable to load, on the sets that hold `native` in their name. A
-compiled file that no command uses is a failure (`native.unused`), so a silent fall back to Python shows.
+set; and with each one alone taken out, cut short or unable to load, on the sets that hold `native` in their name. Where the
+reference has no answer to equal, the variants must still equal each other. A compiled file that no command uses is a failure (`native.unused`), so a silent fall back to Python shows.
 
 Exit 0: every answer holds. 1: an answer differs. 2: the instrument could not judge."""
 
@@ -80,6 +80,8 @@ LATE = (b"tessr: no hint, engine starting", b"tessr: no hint, engine too slow", 
 """The hook's notices when time alone kept its answer."""
 READING = b"partial, still reading"
 CRASH = b"E-ENGINE-INTERNAL"
+FAILED = (CRASH, b"E-ENGINE-UNREACHABLE")
+"""The codes of a build that failed inside: an answer that holds one is no answer to equal."""
 JUDGED, OVER, CRASHED = "judged", "over", "crashed"
 PRINTER = ("import json, sys; from tessr.doors.hint import hook_bytes; "
            "sys.stdout.buffer.write(hook_bytes(json.load(sys.stdin)))")
@@ -404,7 +406,7 @@ class Judge:
                     if of_hint(name):
                         self.printed(binaries, answers, digests)
                     for key, ran in answers.items():
-                        counts = CRASHED if CRASH in ran.out + ran.err else \
+                        counts = CRASHED if any(code in ran.out + ran.err for code in FAILED) else \
                             OVER if judged_bytes is not None and ran.size > judged_bytes else JUDGED
                         count[counts] += 1
                         lines[key] = f"{key}\t{ran.exit}\t{len(ran.out)}\t{digests[key]}" + (
@@ -448,6 +450,7 @@ class Judge:
 
     def verdict(self, wanted: str) -> int:
         """Each variant of the build asked for, and whether its compiled files are used."""
+        self.installed: dict[str, str] = {}
         try:
             if self.candidate is None:
                 return self.judged("the reference builds", None, list(self.sets))
@@ -494,7 +497,7 @@ class Judge:
         return 1 if faults else 0
 
     def judged(self, title: str, binaries: Path | None, sets: list[str]) -> int:
-        total = differing = late = unjudged = 0
+        total = differing = late = unjudged = apart = 0
         begun = time.monotonic()
         for name in sets:
             chosen = [sequence for sequence in self.sets[name] if self.only is None or self.only in sequence["name"]]
@@ -517,6 +520,10 @@ class Judge:
                             print(f"NO ANSWER in {HOOK_SECONDS} s: {key}")
                     elif counts != JUDGED:
                         unjudged += 1
+                        if self.installed.setdefault(key, digest) != digest:
+                            apart += 1
+                            if not self.quiet:
+                                print(f"APART from the installed build: {key}")
                         continue
                     total += 1
                     if digest != right:
@@ -527,10 +534,10 @@ class Judge:
                     self.explain(name, sequence, unlike, answers, expected)
         if total == 0:
             raise Instrument("no case ran")
-        print(f"{'DIFFERS' if differing else 'HOLDS'}: {total - differing} of {total} answers are the reference's, "
+        print(f"{'DIFFERS' if differing or apart else 'HOLDS'}: {total - differing} of {total} answers are the reference's, "
               f"in {time.monotonic() - begun:.0f} s ({title}; {late} hooks past their deadline, {unjudged} answers not "
-              "judged)", flush=True)
-        return 1 if differing else 0
+              f"judged{f', {apart} of them unlike the installed build' if apart else ''})", flush=True)
+        return 1 if differing or apart else 0
 
 
 def unsealed(archive: Path, digest: str, into: Path) -> Path:

@@ -271,7 +271,7 @@ tessera-hint-edges/005/text	2	0	731e688d876780096bb056094995e399bc7692eb35aea4dc
 tessera-hint-edges/006/hook	0	554	9624fca94d3610ca54df16d008951615a25211474a3b0fad60d6b729bfbc130f	judged
 tessera-hint-edges/006/json	0	673	2103fb9497fff457215c1906f0e0e3522c591058ca6f91b25a50353a50f36fc8	judged
 tessera-hint-edges/006/text	0	372	93345b19cb616bb83e404139bc2c2d61ee1b1c9264f5760dddb44480184760fa	judged
-tessera-hint-edges/007/hook	0	17	c11f591c19ec0c2bc58730ca456b923feb01806f9b503dc00558d8c4940c8f60	crashed
+tessera-hint-edges/007/hook	0	279	4824bbae5d4b8f9feea7ae7e429b8a46727394ff0c2f9633f4b4bda274fde637	crashed
 tessera-hint-edges/007/json	2	2987	f09a5d9ce5a937d293ef657869bfe70d915ce29a1c074fe80538c87bbb3bb676	crashed
 tessera-hint-edges/007/text	2	0	5d485924cc725f6b96b3884775df35f92eb9be2e178c845450a4f83e0986768f	crashed
 tessera-hint-edges/008/hook	0	279	4824bbae5d4b8f9feea7ae7e429b8a46727394ff0c2f9633f4b4bda274fde637	crashed
@@ -280,6 +280,15 @@ tessera-hint-edges/008/text	2	0	b7c8bf0c007fb4292ab2a061ee88dcd14e713158f63c4768
 tessera-hint-edges/009/hook	0	279	4824bbae5d4b8f9feea7ae7e429b8a46727394ff0c2f9633f4b4bda274fde637	crashed
 tessera-hint-edges/009/json	2	2987	f09a5d9ce5a937d293ef657869bfe70d915ce29a1c074fe80538c87bbb3bb676	crashed
 tessera-hint-edges/009/text	2	0	5d485924cc725f6b96b3884775df35f92eb9be2e178c845450a4f83e0986768f	crashed
+tessera-hint-edges/010/hook	0	553	ffedb814fcce6616f0d94c0a74b324d05feccdf381c7d0a754365471499c5eca	judged
+tessera-hint-edges/010/json	0	1066	1dcb5e3da7cc37c169344203207b7f8b6aa2d2d753de685c921fb150080664f2	judged
+tessera-hint-edges/010/text	0	333	44863f10915513ea0512d4ed5953aa5c2a4a1974d81964a9a140b9c9e190ee64	judged
+tessera-hint-edges/011/hook	0	667	29442b1cd1423432d64a354759f8506c2d08c27b42ced389650d4045b3404039	judged
+tessera-hint-edges/011/json	0	1207	53227746aa423dbe644921053540cf096daa7ca0e9d64a56abe5b3f40cb47d82	judged
+tessera-hint-edges/011/text	0	448	5906084adb8a247a40c3b0b46d6ac1f182bda4672659a433c1a1f5f971cf0e81	judged
+tessera-hint-edges/012/hook	0	442	40a6a22e941fc5a9aa6173fc1bfd4d1ca3da5b05ab7dde98f3c199a5a37288ed	judged
+tessera-hint-edges/012/json	0	641	22e9656dbec60f1922080e4817bea7da3d7ffa0e5447a3f5525f19d71f52b1a1	judged
+tessera-hint-edges/012/text	0	270	b4eafe39403726f271411f00d98ca6fa5e6d524aacbb42ce21fff641050c6e20	judged
 tessera-hint-edges/end/state	0	101188	d2719a782febd1a15736fbfbaa02285cd43036f82f8b62c96e9d9e242b20ce38	judged
 tessera-hint-edits/000/hook	0	383	ed1df7841782a5ede07f5f81a1cefc6ca47f903950d9f8f5e20c08d36c07b99f	judged
 tessera-hint-edits/000/json	0	392	f07c1678486c0f7f05e7288661a000a8456ffecb067f85ca78c9eeee236d5663	judged
