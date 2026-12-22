@@ -228,9 +228,9 @@ are indicative only, taken under load; the budget below is judged by its own mea
   index built, the same prompts' 95th percentile is under the deadline, 1 000 ms: that is the first prompt of a
   session after the engine's idle exit, and past the deadline it prints the `starting` line and no item, so a
   slower start turns the hint off where it is read most, with no refusal to show it. A fresh clone's first prompt,
-  with no Derived index, is held to the hook's `timeout` alone (AC-205). The hint is one of the three reads
-  held to 1 ms in the engine and 10 ms for the whole command, warm (ADR-3.2): the engine keeps its token tables in the
-  state it proves at each question (ADR-15), and matches a prompt in native code where a build exists (RUL-119).
+  with no Derived index, is held to the hook's `timeout` alone (AC-205). The engine keeps the
+  hint's token tables per Judged tree, as it keeps decoded records (AC-197). Decided, not built: it keeps them in the
+  kept state of ADR-15, a native part matches the prompt, and the hint is held to the times of ADR-3.2.1.
 
 ### 2.1. A title run holds the title's least-used word
 
@@ -351,10 +351,9 @@ The complete answer is the function ADR-22.2 names (*Deterministic*). Whether a 
 its prefix depends on the index and the clock, as whether it gets any answer depends on the deadline. Deleting
 the index changes answers into their prefix for a time, and never into a different answer.
 
-The complete table is part of the state the engine keeps (ADR-15): it is used only while that state is proved, and a
-refresh brings it up to date after an edit. The counts are whole-number sums over documents, so replacing one
-document's tokens gives the full table's counts. The 256 KiB bound holds for a prompt that finds no complete table to
-start from. The build's pause while a hint is answered has one exception: a hint that waits for that build.
+Decided, not built: the complete table is part of the kept state of ADR-15, and a refresh brings it up to date after an
+edit. The counts are whole-number sums over documents, so replacing one document's tokens gives the full table's
+counts. A prompt that finds no complete table still gets the prefix, and waits for no build of it.
 
 **The first-ever start of a large repository** tokenises its whole corpus once, in the background, from its first
 prompt. Measured on 2026-11-04, on AC-225's reference machine, that window took 3 307 ms on this

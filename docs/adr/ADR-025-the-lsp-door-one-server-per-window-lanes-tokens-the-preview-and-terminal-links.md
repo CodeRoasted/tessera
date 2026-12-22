@@ -210,19 +210,19 @@ record states why the door is built as it is, where a choice was made between de
   is a `didOpen`, `didChange`, `didSave` or `didClose` of a document of that clone, or a change of the workspace
   folders; a change of the working tree is a `workspace/didChangeWatchedFiles` event for a path of that clone's
   working tree, a `git pull` with the citing file open, a checkout or a `tessr` verb in a terminal among them.
-- **The editor's own watcher drives the diagnostics.** The engine's watch proves its kept state for three reads and
-  tells no door of a change (ADR-15), and the door adds no watcher of its own: after `initialized`, the server registers
-  `workspace/didChangeWatchedFiles` with the client (`client/registerCapability`), one watcher of `**/*`, every kind, so
-  the editor that already watches its folders reports each change. The door holds no platform code (inotify, polling,
-  `ReadDirectoryChangesW`), and follows the working tree on every platform its editor does. In a clone's git directory,
-  an event counts only for the refs a judgement reads and only a fetch or a write of a Ledger moves: `refs/tessera/` and
-  `packed-refs`, which hold the Ledger view, and `tessera/scopes/`, which holds each Scope's store. Every other path
-  there is ignored: the engine and the door write there (`engine.json`, the logs, the Derived index) at every request,
-  and judging on those writes would judge forever. An event for any path of the working tree outside the git directory
-  counts, a file `.gitignore` excludes included, since the door judges no ignore rule (ADR-3.2); a build that writes
-  many such files costs one judgement per quiet period. A client that declares no
-  `workspace.didChangeWatchedFiles.dynamicRegistration` gets no registration, and its log's `client` line says the
-  working tree is not watched: there, a change made outside the editor is judged at the next change of a buffer.
+- **The editor's own watcher drives the diagnostics.** The engine tells no door of a change (ADR-15), and the door adds
+  no watcher of its own: after `initialized`, the server registers `workspace/didChangeWatchedFiles` with the client
+  (`client/registerCapability`), one watcher of `**/*`, every kind, so the editor that already watches its folders
+  reports each change. The door holds no platform code (inotify, polling, `ReadDirectoryChangesW`), which is the cost
+  ADR-15 takes for Linux alone. In a clone's git directory, an event counts only for the refs a judgement reads and only a
+  fetch or a write of a Ledger moves: `refs/tessera/` and `packed-refs`, which hold the Ledger view, and `tessera/scopes/`, which holds each
+  Scope's store. Every other path there is ignored: the engine and the door write there (`engine.json`, the logs, the
+  Derived index) at every request, and judging on those writes would judge forever. An event for any path of the
+  working tree outside the git directory counts, a file `.gitignore` excludes included, since the door
+  judges no ignore rule (ADR-3.2); a build that writes many such files costs one judgement per quiet period. A client
+  that declares no `workspace.didChangeWatchedFiles.dynamicRegistration` gets no registration, and its log's `client`
+  line says the working tree is not watched: there, a change made outside the editor is judged at the next change of
+  a buffer.
 - **The door never fetches, and follows a fetch made elsewhere.** A diagnostic is judged at the Ledger view and at
   each Scope's store as they stand, and no request of the door fetches (ADR-33.2.3). A `tessr system fetch`, a
   `tessr sync`, a mint or a command-line `check`'s lazy fetch, run in a terminal, moves those refs; the editor reports
@@ -269,7 +269,7 @@ record states why the door is built as it is, where a choice was made between de
   with no squiggle, no Problems entry and no hover: the editor flags a problem and refuses to say what it is, after
   every pull that stales a Citation the reader did not touch. Publishing for the whole tree instead would cost a full
   check at every keystroke in a large repository, for files no one is reading. Watching no file, a pull made while
-  the citing file is open would keep its old verdict until the reader touched a buffer. Driven by the engine's watch
+  the citing file is open would keep its old verdict until the reader touched a buffer. Driven by a watch in the engine
   instead, the diagnostics would follow the disk on Linux alone (ADR-15.2.4); counting the git directory's writes
   would judge in a loop.
 
@@ -407,14 +407,13 @@ debris in the clone instead of where the system cleans.
   the same copy, 4 348 citations); the engine holds at most one graph more than its requests in flight, so no byte
   budget applies. **What breaks if this is wrong:** if two editors on one clone are common, each alternation pays a
   full build, and the answer is a second slot, measured first.
-- **The slot answers the editor's five reads alone.** `check`, the diagnostics, rename, `resolve`, `list`, every plan
-  and every command that writes build their graph or their judgement afresh. `tessr find`, `brief` and the Prompt hint,
-  the MCP door's included, answer from another state, the one ADR-15 keeps and proves at each question, never from
-  this slot; the editor's own `brief`, asked over its buffers, builds afresh.
+- **`check` never reads the slot, nor does any read whose answer is acted on.** Diagnostics, rename, `brief`,
+  `resolve`, `list`, the Prompt hint and every read of the MCP door build their graph or their judgement afresh.
+  Decided, not built: `find`, `brief` and the hint of the working tree answer from the kept state of ADR-15 instead.
   `check` is the tree gate (ADR-8), and its verdict must not depend on the completeness of a list of inputs. It is
   also the second producer: a token whose colour contradicts the diagnostics of an unchanged buffer is the mark of an
   input the key misses, and a gate that read the slot would contradict nothing. Rename's edits are applied by the
-  editor, one request at a time, where a build delays no gesture. **What breaks
+  editor and the MCP door's answers by agents, one request at a time, where a build delays no gesture. **What breaks
   if this is wrong:** a missed input would make the gate's verdict stale along with the colours, and nothing would
   show the miss. As built, a missed input lags the five reads (a title, a line, a list of citers, a colour) while
   the diagnostics stay current, until the next change of any input; no verb drops the slot alone, since a missed
@@ -447,9 +446,8 @@ debris in the clone instead of where the system cleans.
   clone setting set, and the audit admits a git process in the clone or in one of its stores alone, each with its
   declared subcommands. **What breaks if this is wrong:** without the fence, a new read joins the build silently, and
   the first sign is a colour that lags its diagnostic in someone's editor.
-- **The slot is no watcher.** Nothing refreshes it between requests, and each request reads its key's inputs itself,
-  even where the engine watches them for its kept state (ADR-15). Like the record cache, it is filled on demand by the
-  request that needs it.
+- **It is no watcher**: nothing refreshes it between requests, not even the watch of ADR-15, and each request reads
+  its key's inputs itself. Like the record cache, it is filled on demand by the request that needs it.
 
 
 ### 2.11. A completion item's detail says each fact once
