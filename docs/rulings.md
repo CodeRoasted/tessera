@@ -870,9 +870,13 @@ declared when this repository declares its entry shapes; RUL-47's scope.
 
 1. **The engine may watch the files its answers depend on, for `tessr find`, `tessr brief` and the prompt hint
    only.** The watch proves that nothing changed since the engine last read them, so these three answer from memory.
-   Agents wait on them all day, and no other exact method measured is fast enough.
-   - **Never a stale answer.** A write that returned before the question is in the answer. Where the watch proves
-     nothing, the engine reads again: the same answer, slower.
+   Agents wait on them all day, and no other exact method measured is fast enough. The MCP door's three reads of the
+   same names are included.
+   - **Never a stale answer.** A write that returned before the question is in the answer. One limit: a program that
+     writes through a shared memory mapping is seen when it closes the file. Where the watch proves nothing, the engine
+     reads again: the same answer, slower.
+   - **The target**, when nothing changed since the last question: 1 ms in the engine and 10 ms for the whole command.
+     Right after a write, the time to read what changed is added.
    - **A gate never relies on it.** `tessr check` and every command that writes read their inputs afresh.
    - **Linux first**, WSL's own disk included. macOS and Windows give the same answers without a watch until one is
      measured there.
