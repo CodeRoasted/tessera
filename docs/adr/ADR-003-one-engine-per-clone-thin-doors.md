@@ -222,6 +222,22 @@ working tree), and each read must answer the same question the same way whicheve
   - **What breaks if this is wrong.** Without it, every command in such an environment waits 15 s and names the engine,
     which is sound, as the fault. With it, a refusal that would have passed within the request, a descriptor freed in a
     long-lived door, fails one request that the next one serves.
+- **A directory in place of `engine.json` is refused at once**. An engine cannot write its file over a directory, and
+  no process of Tessera makes or removes one there, so no start and no later look changes it. A client that finds one
+  fails `E-ENGINE-UNREACHABLE`, exit 2, located at `engine.json`, with no wait, and starts no engine. The lock still
+  decides first: while it is free, `tessr system engine status` and `stop` answer that no engine runs. The hook door and
+  the completion callback answer as they do where no socket can be created.
+  - **What `next` names.** With the lock free, the removal of the directory. With the lock held, that removal, then the
+    step that finds the lock's holder (section 3.6): the holder's port and key went with its file, so no client can
+    reach it or stop it, and with the directory gone every client would still wait out the start deadline until the
+    engine's idle exit.
+  - **A directory, not a link to one.** A symbolic link there that leads to a directory is a file the client cannot
+    read: an engine's write replaces the link.
+  - **Not chosen.** Taking the directory for a file that cannot be read: 15 s of wait, then a `next` that names an
+    engine log, which never says to remove it. An engine that writes its file again when it is gone: a mechanism every
+    engine would carry for a fault this rare.
+  - **What breaks if this is wrong.** A directory that would have gone within the start deadline fails one command,
+    which the next run serves.
 - **An internal failure says what completed.** An unexpected defect answers `E-ENGINE-INTERNAL`
   naming the phase that failed and whether the side effect had completed, so no reader retries a
   non-idempotent mint blind.
