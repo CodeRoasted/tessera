@@ -2645,7 +2645,8 @@ of its own schema under its own gates.
      bump of its own, since a released schema absorbs nothing: two bumps for one move, and a user who skips the
      first migrates once.
    - **A value's meaning never changes under the same spelling** in Tessera's own schema: a new meaning is a new
-     value, added, then the old value removed, the same two steps.
+     value, added, then the old value removed, the same two steps. `enforce = "new"` gaining the ratchet at schema 15
+     is the one exception (RUL-214).
    - The decision records and criteria lead the build as always, marked decided, not built; the marks that say
      built land after the bump, as ordinary changes judged by its configuration.
 4. **The dogfood test needs nothing new** (point (b) of RUL-208.9). `clone_under_test` makes the commit under
@@ -2758,3 +2759,36 @@ Every point is decided and not built.
 
 **Informs:** RUL-208; RUL-205; ADR-1.2; ADR-6.2; ADR-8.2; AC-119; AC-422; AC-440; AC-585; AC-586.
 
+## RUL-214 — Under schema 15, enforce = "new" keeps its spelling and gains the ratchet: the one value whose meaning changes under the same spelling
+
+**Date:** 2026-12-22.
+
+**Decision:** settles whether `enforce = "new"` may carry the ratchet of schema 15 (AC-592, AC-593) under its own
+spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
+
+1. **`"new"` keeps its spelling at schema 15 and gains the ratchet.** A cap judges an old Entry against the larger of
+   the cap and its size at the baseline (ADR-21.2). `enforce` accepts `"all"` and `"new"`, as at schema 14: no value
+   is added and none is removed.
+2. **Why: the value means what it meant.** `"new"` still judges by the whole shape what its baseline does not hold,
+   and still grandfathers the debt of what it holds: an old Entry is never edited and never has to change to pass.
+   The ratchet only stops that debt from growing. A value that let it grow with no bound would go unused.
+3. **This case only.** RUL-213.3.3 stands for every other value: a new meaning is a new value, added, then the old
+   value removed.
+4. **What it does to the bump.**
+   - **The bump is still the `schema` line alone** (RUL-213.1, AC-593): no configuration rewrites `"new"`.
+   - **The guide replay is unchanged, and AC-586 holds.** No chapter shows an old Entry growing under a cap, so every
+     chapter replays with the build of schema 15 and no difference.
+   - **The guide's prose on `"new"` is rewritten once, after the bump lands** (ADR-1.2), with the marks that say
+     built (RUL-213.3). Until then UG-14.3, UGD-14.5 and the C6 row of UGD-7.1.1 state the meaning of schema 14,
+     that an edit keeps an old Entry grandfathered whole. Prose is not replayed, so no gate sees it.
+5. **What breaks if this is wrong.** A reader who holds the meaning of schema 14 expects an old Entry to grow under
+   `"new"`. The commit that grows it past its cap is refused, `E-SHAPE-BYTES`, `E-SHAPE-LINES` or `E-SHAPE-SECTIONS`,
+   naming the cap and the size at the baseline, and the bump over such an Entry is refused at the bump (AC-593). The
+   misreading costs a refusal, never a document judged another way in silence. A repository that needs old entries
+   to grow past their caps gets a value of its own, added as point 3 says.
+6. **Not chosen:**
+   - **A new value, with `"new"` removed in the bump.** Every configuration under `"new"` would rewrite the value
+     in its bump, for a meaning its readers already give the word.
+   - **A third value, `"frozen"`, beside `"new"` and `"all"`.** It would go unused.
+
+**Informs:** RUL-213; ADR-1.2; ADR-21.2; AC-586; AC-592; AC-593.
