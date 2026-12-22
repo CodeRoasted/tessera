@@ -223,21 +223,23 @@ working tree), and each read must answer the same question the same way whicheve
     which is sound, as the fault. With it, a refusal that would have passed within the request, a descriptor freed in a
     long-lived door, fails one request that the next one serves.
 - **A directory in place of `engine.json` is refused at once**. An engine cannot write its file over a directory, and
-  no process of Tessera makes or removes one there, so no start and no later look changes it. A client that finds one
-  fails `E-ENGINE-UNREACHABLE`, exit 2, located at `engine.json`, with no wait, and starts no engine. The lock still
-  decides first: while it is free, `tessr system engine status` and `stop` answer that no engine runs. The hook door and
-  the completion callback answer as they do where no socket can be created.
+  no process of Tessera makes or removes one there, so no start and no later look changes it. Every `tessr` client
+  looks for it before it reads the lock: one that finds it fails `E-ENGINE-UNREACHABLE`, exit 2, located at
+  `engine.json`, with no wait, and starts no engine. `tessr system engine status` fails so too, since its answer with
+  no engine running, that the next command starts one, would be false. One client reads the lock first: `tessr system
+  engine stop` with the lock free answers that no engine runs, which is true. The hook door and the completion callback
+  answer as they do where no socket can be created.
   - **What `next` names.** With the lock free, the removal of the directory. With the lock held, that removal, then the
-    step that finds the lock's holder (section 3.6): the holder's port and key went with its file, so no client can
-    reach it or stop it, and with the directory gone every client would still wait out the start deadline until the
-    engine's idle exit.
-  - **A directory, not a link to one.** A symbolic link there that leads to a directory is a file the client cannot
-    read: an engine's write replaces the link.
+    step that finds the lock's holder (section 3.6). The holder's port and key were in the file the directory replaced,
+    so no client can reach that engine or stop it. Removing the directory alone would leave every client waiting out
+    the start deadline until the engine exits idle.
+  - **A link is not a directory.** A symbolic link to a directory is treated as a file the client cannot read, since an
+    engine's write replaces the link.
   - **Not chosen.** Taking the directory for a file that cannot be read: 15 s of wait, then a `next` that names an
     engine log, which never says to remove it. An engine that writes its file again when it is gone: a mechanism every
     engine would carry for a fault this rare.
-  - **What breaks if this is wrong.** A directory that would have gone within the start deadline fails one command,
-    which the next run serves.
+  - **What breaks if this is wrong.** A directory that would have gone within the start deadline fails one command, and
+    the next run of it succeeds.
 - **An internal failure says what completed.** An unexpected defect answers `E-ENGINE-INTERNAL`
   naming the phase that failed and whether the side effect had completed, so no reader retries a
   non-idempotent mint blind.
@@ -679,8 +681,9 @@ finds the engine log's holder, the same search for `engine.log`, never a pid eit
   only processes that hold the clone's lock file, in the pid space where it runs, so it finds the right process in
   each of these cases, and the one who ends the process sees it first. A `next:` is run by a person or an agent,
   often verbatim, so it must be right every time.
-- **What it costs.** One reading step in a refusal that comes only after a 15 s wait on a stop, and on Windows a step
-  only a person takes, Windows having no command that names a file's holder.
+- **What it costs.** One reading step in a refusal that comes after a 15 s wait on a stop, or at once where a directory
+  stands in place of `engine.json` (section 2), and on Windows a step only a person takes, Windows having no command
+  that names a file's holder.
 - **Not closed.** Between the reading and the end, the listed process can exit and the OS give its pid to another,
   the gap of every pid a person types; the step puts the reading at the moment of the act, by the one who acts.
 - **Not chosen.** Naming the pid once a fresh `GET /v1/door` has proved the engine's key and an `engine.json` field

@@ -3001,19 +3001,21 @@ ending `, with no SYSTEMROOT in this command's environment`, its `next` `set SYS
 (C:\Windows on most machines) in the environment that runs this command, then run it again`.
 
 A directory in place of the engine's file fails at once. With a directory at `.git/tessera/engine.json`, `tessr status`
-exits 2 with `E-ENGINE-UNREACHABLE` located there, sooner than the 15 s start deadline after its spawn: the message is
-`a directory stands in place of the engine's file`, `expected` is `a file the engine writes, or none`, `found` is `a
-directory`. It starts no engine, and `engine.log` gains no line.
-- With no engine running, `next` is `remove the directory <path>`, `<path>` the refusal's location; `tessr system engine
-  status` and `tessr system engine stop` answer as they do with no engine running (AC-269, AC-270); once the directory
-  is removed, `tessr status` exits 0.
-- With an engine running whose file the directory replaced, `next` is `remove the directory <path>, then ` and the step
-  that finds the lock's holder on the client's OS, as AC-242 words it; `tessr system engine status` and `tessr system
-  engine stop` fail as `tessr status` does; once the directory is removed and that process ended, `tessr status`
-  exits 0.
-- In both states the hook door exits 0 and prints, on a prompt, the absent answer's line for an engine that cannot be
-  reached (AC-559), and nothing at a session's start in the clone; the completion callback exits 0 and prints
-  `unanswered`; neither starts an engine.
+and `tessr system engine status`, with an engine of the clone running, its file replaced, and with none, exit 2 with
+`E-ENGINE-UNREACHABLE` located there, less than 15 s after their spawn: the message is `a directory stands where tessr's
+engine, its background process, writes its state file`, `expected` is `the file tessr's engine writes, or nothing at
+this path`, `found` is `a directory`. No door starts an engine, and `engine.log` gains no line.
+- With no engine running, `next` is `remove the directory <path>, then run this command again`, `<path>` the refusal's
+  location; `tessr system engine stop` answers as it does without the directory (AC-270).
+- With one running, `next` is `remove the directory <path>, then end this clone's engine, which is still running: ` and
+  the step that finds the lock's holder on the client's OS, as AC-242 words it; `tessr system engine stop` fails as
+  `tessr status` does.
+- Once what `next` says is done, `tessr status` exits 0.
+- The MCP door refuses its start with that refusal, and answers a tool call of an open session with it; the language
+  server answers a read `null` and shows it once.
+- The hook door exits 0 and prints, on a prompt, the absent answer's line for an engine that cannot be reached
+  (AC-559), and nothing at a session's start in the clone; a completion that needs the engine exits 0 and prints
+  `unanswered`.
 
 ## AC-184 — One commit, one verdict, whatever the clone judged before
 
@@ -5466,6 +5468,7 @@ fields where they vary:
   and `  the next command that needs one starts it; nothing needs starting by hand`, the working tree absolute and
   written with `/`; afterwards no engine runs and no `engine.json` exists; with `--json` it prints
   `{"engine":"not running","worktree":"<working tree>"}`;
+- with a directory at `.git/tessera/engine.json`, it is refused as AC-183 says, whether or not an engine runs;
 - after `tessr status`, `tessr system engine status` exits 0 and prints `engine running for <working tree>`, then the lines
   `pid`, `version`, `started`, `stops` and `log`, labels padded to 10 characters after two spaces: `pid` the number
   the engine log's lines from that engine carry; `version` the product's version, the `version` of the package's
