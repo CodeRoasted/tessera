@@ -204,7 +204,6 @@ that knowledge. Whether the rule becomes hard is ruled when they exist.
 
 - **The User guide gets shorter**, and a number that only the guide held gains a MEAS Entry.
 - **A decision record's section** is written as state the next time it is rewritten, not in a batch.
-- **A skill points every writing agent to ADR-24.2**, as the house wording skill points to ADR-23.2.5.1.
 - **When design notes and graduation exist**, section 2.3 is ruled again.
 
 ## 5. Alternatives rejected
