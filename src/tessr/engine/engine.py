@@ -1719,7 +1719,8 @@ def _serve(service: Service | KnowledgeService, settings: Settings, serves: str,
         endpoint = {"pid": os.getpid(), "port": engine.port, "key": engine.key,
                     "api": API_VERSION, "engine_version": product_version(), "build": engine.build,
                     "answer_seconds": answer_seconds(retry_seconds)}
-        write_private(runtime.endpoint_path, canonical_json(endpoint) + b"\n")
+        written = canonical_json(endpoint) + b"\n"
+        write_private(runtime.endpoint_path, written)
         limit = engine.connections.limit
         print(f"tessr engine {os.getpid()}: serving at most {quantity(limit.connections, 'connection', 'connections')} "
               f"(descriptor budget {limit.budget}, {quantity(limit.workers, 'worker', 'workers')} for "
@@ -1735,8 +1736,7 @@ def _serve(service: Service | KnowledgeService, settings: Settings, serves: str,
         server.serve_forever()
         server.server_close()
         engine.end()
-        current = runtime.endpoint_path.read_bytes() if runtime.endpoint_path.exists() else b""
-        if json.loads(current or b"{}").get("pid") == os.getpid():
+        if _reads(runtime.endpoint_path, written):
             remove(runtime.endpoint_path)
         return 0
     finally:
@@ -1744,6 +1744,16 @@ def _serve(service: Service | KnowledgeService, settings: Settings, serves: str,
         os.close(lock_fd)
         if server is not None:
             server.let_go()
+
+
+def _reads(path: Path, written: bytes) -> bool:
+    """Whether `path` reads as `written`, the bytes this engine wrote there: an engine removes its own `engine.json`
+    alone at its exit and leaves whatever else stands in its place, a directory or a file it cannot read included
+    (ADR-3.2, ADR-3.3)."""
+    try:
+        return path.read_bytes() == written
+    except OSError:
+        return False
 
 
 def _tell_ready(ready: int) -> None:

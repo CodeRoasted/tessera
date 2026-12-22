@@ -786,19 +786,22 @@ class Client:
         """The engine lock is the liveness truth: held means an engine serves this clone."""
         return held(self.runtime.lock_path)
 
-    def refuse_directory(self) -> None:
+    def refuse_directory(self, running: bool | None = None) -> None:
         """`E-ENGINE-UNREACHABLE` at `engine.json` when a directory stands there, which no engine start and no later look
         changes (ADR-3.2). `next` names its removal and, with the engine lock held, the step that finds the lock's
-        holder: the directory replaced the port and the key that engine is reached and stopped with."""
+        holder: the directory replaced the port and the key that engine is reached and stopped with. `running`: the
+        engine lock as the caller has read it, else it is read here."""
         path = self.runtime.endpoint_path
         if not is_directory(path):
             return
+        if running is None:
+            running = self.engine_running()
         remove = f"remove the directory {path.as_posix()}, then "
         raise fail("E-ENGINE-UNREACHABLE", path.as_posix(),
                    "a directory stands where tessr's engine, its background process, writes its state file",
                    "the file tessr's engine writes, or nothing at this path", "a directory",
                    remove + (f"end this clone's engine, which is still running: {lock_holder_step(self.runtime.lock_path)}"
-                             if self.engine_running() else "run this command again"))
+                             if running else "run this command again"))
 
     def _replace(self, endpoint: dict[str, Any], before: bytes | None) -> None:
         """Stop an engine of another build (amended): send it `shutdown` once, which every build accepts,
@@ -1059,9 +1062,11 @@ class Client:
         starts = 0
         unproven: dict[int, int] = {}
         while True:
-            if path != SHUTDOWN_PATH or self.engine_running():
+            if path != SHUTDOWN_PATH:
                 self.refuse_directory()
             running = self.engine_running()
+            if running:
+                self.refuse_directory(running)
             endpoint, before = self._endpoint_read()
             live = endpoint is not None and running
             proven = live and keyed(endpoint)
