@@ -36,6 +36,8 @@
 # Split six ways (run 45585992480, 2026-11-25): the slices' pytest times 766 s to 1023 s, the slow part's 522 s, the
 # run 18 min 48 s from dispatch to verdict, and 110 billed minutes (each job rounded up to the minute) against 91 for
 # the unsplit run 45410669426. The public repository's runners have 4 vCPUs.
+# Each part's `timeout-minutes` is 45, the longest job measured, 27 min 7 s (run 50836456767, part 1, 2026-12-21), and a
+# half again (40 min 41 s), rounded up to 5 min.
 # The Windows and macOS legs are workflows of their own, since they run on other events.
 # No self-hosted runner, ever: this repository goes public, and a fork's pull request would run on the box.
 # A pull request's head that drafts acts runs no test (CONTRIBUTING.md, "The owner's approval validates"): the job
@@ -212,14 +214,24 @@ jobs:
       # apt reads that archive's sources file alone: the image also lists third-party repositories (Microsoft's,
       # among others) these packages do not need, and a plain `apt-get update` fails the job when one of them refuses
       # its index (packages.microsoft.com answered 403 on 2026-12-11 and twice on 2026-12-13).
+      # The archive is sometimes slow: the step's median is 27 s, its longest success 203 s (188 successes, 2026-12-17
+      # to 22), and in run 51067931925 it hung for 44 min, until its part's limit. So each attempt has 5 min, the
+      # longest and about a half again, and one retry, which reuses what the first downloaded; the step's own limit
+      # holds both.
       - name: install fish and zsh
+        timeout-minutes: 11
         shell: bash
         run: |
           sources=/etc/apt/sources.list.d/ubuntu.sources
           test -s "$sources" || { echo "::error::$sources is missing or empty on this runner image"; exit 1; }
           ubuntu_only=(-o "Dir::Etc::SourceList=$sources" -o "Dir::Etc::SourceParts=-")
-          sudo apt-get "${ubuntu_only[@]}" update -qq
-          sudo DEBIAN_FRONTEND=noninteractive apt-get "${ubuntu_only[@]}" install -y -qq --no-install-recommends fish zsh
+          for attempt in 1 2; do
+            if sudo DEBIAN_FRONTEND=noninteractive timeout --kill-after=10 300 bash -ec '
+              apt-get "$@" update -qq
+              apt-get "$@" install -y -qq --no-install-recommends fish zsh' apt "${ubuntu_only[@]}"; then exit 0; fi
+            echo "::warning title=fish and zsh::attempt $attempt of 2 failed or passed its 5 min limit"
+          done
+          exit 1
       # AC-269 runs `tessr system engine status` in a pid namespace of its own (`unshare --user --pid`), which Ubuntu
       # 24.04's AppArmor refuses an unprivileged user by default; this throwaway runner allows it.
       - name: allow unprivileged user namespaces
@@ -263,16 +275,17 @@ jobs:
             set -- -n auto --dist worksteal -m "not slow" --shard "$PART/$SHARDS"
           fi
           python -m pytest -p no:cacheprovider -rfEs --durations=25 --junitxml="$RUNNER_TEMP/junit.xml" "$@"
-      # A failed part's engine logs, for a failure no run reproduces (ci/engine_logs.py): bounded, read for a
-      # credential first, and uploaded only if none was found.
+      # The engine logs of a part that failed or was cancelled, for a failure no run reproduces (ci/engine_logs.py):
+      # bounded, read for a credential first, and uploaded only if none was found. A part that reaches its
+      # `timeout-minutes` is cancelled, not failed, and GitHub then gives these steps 5 min before it ends the job.
       - name: gather the engine logs
         id: engine-logs
-        if: failure()
+        if: failure() || cancelled()
         shell: bash
         env:
           JOB_TOKEN: ${{ github.token }}
         run: python ci/engine_logs.py "$RUNNER_TEMP/engine-logs"
-      - if: failure() && steps.engine-logs.outcome == 'success'
+      - if: (failure() || cancelled()) && steps.engine-logs.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: engine-logs-part-${{ matrix.part }}
