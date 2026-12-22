@@ -197,9 +197,12 @@ class Places:
             box.git(origin, "fetch", "-q", str(self.fixtures / spec["ledgers"]), "+refs/pins/*:refs/tessera/*")
         box.git(origin, "symbolic-ref", "HEAD", "refs/heads/main")
         box.git(made, "clone", "-q", str(origin), str(clone))
-        for argv in (("system", "fetch"), ("system", "identity")):
+        # A repository with no fingerprint is given none: `system identity` would write a new one in every lab, and the
+        # refs that end a sequence would then differ from the record.
+        held = box.git(origin, "for-each-ref", "refs/tessera/identity").strip()
+        for argv in (("system", "fetch"), *([("system", "identity")] if held else [])):
             ran = box.tessr(clone, *argv)
-            if ran.exit != 0 and argv[1] == "fetch":
+            if ran.exit != 0:
                 raise Instrument(f"tessr {' '.join(argv)}: {ran.err.decode('utf-8', 'replace')}")
         box.stop(clone)
         self._stripped(clone)
