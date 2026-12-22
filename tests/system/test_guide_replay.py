@@ -365,18 +365,49 @@ c\\\\d
 # -- AC-586: the guide names the schema this build reads by a placeholder ---------------------------------------------
 
 STATED_SCHEMA = re.compile(r"\bschema(?: =)? [0-9]+\b")
-"""`schema = <n>` or `schema <n>`, `<n>` a number: what no chapter holds (AC-586)."""
+"""`schema = <n>` or `schema <n>`, `<n>` a number: what no chapter says of the configuration (AC-586)."""
+OTHER_FORMAT = re.compile(r"\bschema = 1\b")
+OTHER_FILE = re.compile(r"\bignore\.toml\b|\btrust file\b")
+"""The files of the guide that carry a format number of their own, `schema = 1`, which is not the configuration's and
+stays (AC-586): the ignore list and a knowledge folder's trust file."""
 PLACEHOLDER = "schema = <schema>"
 
 
+def stated_schemas(text: str) -> list[int]:
+    """The numbers of the lines of `text` that state the configuration's schema as a number: every `schema = <n>` and
+    `schema <n>`, but a `schema = 1` whose own line, or a line above it with no blank line between, names a file of
+    `OTHER_FILE`."""
+    out, run = [], []
+    for number, line in enumerate(text.split("\n"), 1):
+        run = [*run, line] if line.strip() else []
+        own = any(OTHER_FILE.search(above) for above in run)
+        if STATED_SCHEMA.search(OTHER_FORMAT.sub("", line) if own else line):
+            out.append(number)
+    return out
+
+
+@pytest.mark.parametrize("text,stated", [
+    ("$ cat .tessera/ignore.toml\nschema = 1\n", []),
+    ("printf 'schema = 1' > .tessera/ignore.toml", []),
+    ("$ cat .tessera/registries.toml\nschema = 1\n", [2]),
+    ("$ cat .tessera/ignore.toml\nschema = 1\n\nschema = 1\n", [4]),
+    ("$ cat .tessera/ignore.toml\nschema = 14\n", [2]),
+    ("The list `ignore.toml` states `schema = 1`, the configuration schema 14.", [1]),
+], ids=["ignore-shown", "ignore-written", "configuration", "another-block", "another-number", "both-on-a-line"])
+def test_ac586_only_another_files_own_format_number_is_no_schema_of_the_configuration(text, stated) -> None:
+    assert stated_schemas(text) == stated
+
+
 def test_ac586_no_chapter_states_a_schema_number_of_its_own() -> None:
-    """No chapter of either folder holds `schema = <n>` or `schema <n>` with `<n>` a number, in any block or line, shown
-    or hidden; the guide writes the configuration's schema as `<schema>`, so the reading that finds none does read
-    the lines a number would stand in."""
-    stated = [f"{folder.name}/{path.name}:{number}: {line}"
-              for folder in (REPO / "docs/user-guide", REPO / "docs/user-guide-depth")
-              for path in sorted(folder.glob("[0-9][0-9][0-9]-*.md"))
-              for number, line in enumerate(path.read_text("utf-8").split("\n"), 1) if STATED_SCHEMA.search(line)]
+    """No chapter of either folder states the configuration's schema as a number, in any block or line, shown or hidden
+    (`stated_schemas`); the guide writes it as `<schema>`, so the reading that finds none does read the lines a number
+    would stand in."""
+    stated = []
+    for folder in (REPO / "docs/user-guide", REPO / "docs/user-guide-depth"):
+        for path in sorted(folder.glob("[0-9][0-9][0-9]-*.md")):
+            text = path.read_text("utf-8")
+            held = text.split("\n")
+            stated += [f"{folder.name}/{path.name}:{number}: {held[number - 1]}" for number in stated_schemas(text)]
     assert stated == [], f"{len(stated)} lines of the guide state a schema number:\n" + "\n".join(stated)
     assert any(PLACEHOLDER in path.read_text("utf-8") for path in (REPO / "docs/user-guide").glob("*.md")), \
         "no chapter writes the configuration's schema as <schema>"
