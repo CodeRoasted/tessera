@@ -14943,7 +14943,7 @@ lies between the two medians of the build before. The measurement publishes ever
 
 ## AC-draft-feeced-1 — find, brief and the Prompt hint answer from the kept state what a fresh engine answers, a write that returned before the question included
 
-Decided, not built: the kept state, proved by tests that change one input at a time.
+Decided, not built: the kept state.
 
 The **three reads** are `tessr find`, `tessr brief` and the Prompt hint, asked through the command line, the hook door
 and the MCP door. A **fresh answer** is the one an engine started with `TESSR_KEPT_STATE_BYTES=0`, after the change,
@@ -14966,9 +14966,10 @@ makes its change, asks as soon as the change's last system call returns, and com
   6. a Ledger ref moved, `git pack-refs --all`, a replace ref, and `git remote set-head`; the first again in a clone
      made with `git init --ref-format=reftable` (*differs*, both times the Ledger ref moves);
   7. in the git directory: a pattern that ignores an untracked document written to `info/exclude`, once with `info/`
-     absent before; `core.excludesFile` set, in `config` and in `config.worktree`, to a file that ignores it (*differs*,
-     each); `*.md text eol=crlf` in `info/attributes`; the id of `HEAD` in `shallow` and in `info/grafts`; and another
-     repository's object directory in `objects/info/alternates`;
+     absent before, and once through a hard link that lies elsewhere; `core.excludesFile` set, in `config` and in
+     `config.worktree`, to a file that ignores it (*differs*, each); `*.md text eol=crlf` in `info/attributes`; the id
+     of `HEAD` in `shallow` and in `info/grafts`; and another repository's object directory in
+     `objects/info/alternates`;
   8. a file that git's configuration names, made to ignore the untracked document, or to name a file that does: the
      user's configuration; an `include.path` that did not exist; `$XDG_CONFIG_HOME/git/ignore`, which no configuration
      names; and an excludes file in `.git/`, in a new directory under `.git/`, and in an ignored directory of the
@@ -14981,7 +14982,12 @@ makes its change, asks as soon as the change's last system call returns, and com
   12. a Scope's store fetched for the first time, then its tip moved, then its Ledger ref moved (*differs*, each);
   13. a mark raised above the Ledger's tip in the clone's `high-water.json`;
   14. a file system mounted over a storage folder, where the test may use `sudo` (*differs*).
-- **The same tests in a linked worktree**, with both git directories changed.
+- **The same tests in a linked worktree**, with both git directories changed. Then the folder above it is renamed, and a
+  copy with one document changed put in its place (*differs*).
+- **The package**, from a wheel, from one that `uv` hard-links and from an editable checkout. A module is changed in
+  place, through a hard link elsewhere, and by a rename; the version alone changes; the folder above is renamed and
+  another build put in its place. Each time, a door started before is refused the three reads as AC-522 states. So it is
+  with the package on a disk that is not watched, where the test may use `sudo`.
 - **A session.** 1 000 random steps, each one change of the list, the seed printed: every step's three answers are
   equal to the fresh ones.
 - **The watch's one limit.** A document changed through a shared memory mapping is in the answer to any question asked
@@ -14990,22 +14996,22 @@ makes its change, asks as soon as the change's last system call returns, and com
   the next title, 20 times a second for ten minutes, and records when each write starts and returns. Eight threads run
   `tessr find` on a word the ten titles share. Each title an answer shows holds a number that was there between the
   question's sending and its answer, by the recorded instants.
-- **Two refreshes at most.** In that run, and in one where the writer never pauses, no answer's `Server-Timing` states
-  more than two refreshes (AC-draft-feeced-6), and every question ends.
-- **After an error.** With every refresh made to raise, each question waits for one, then gets the fresh answer, exit
-  code included. With `git` made to fail, it gets the fresh refusal. The errors ended, the next answer is equal and the
-  state is kept again. The same holds after a queue of events overflows (20 000 files written while a signal stops the
-  engine), and after an engine is killed.
-- **The gate is apart.** With a false state kept, put there by the test, `tessr check`, `tessr status`, `tessr
-  resolve`, `tessr mint --plan` and `tessr fix --plan` answer as an engine that keeps none. With the package's files
-  changed under an engine whose watch the test silences, `check` is refused `E-ENGINE-VERSION`.
-- **The trace.** `strace` records every file that the engine, and each git it starts, opens or looks for while the state
-  is built for each of the three reads. Each lies under a path the test declares, beside the item above that changes it
-  or the reason why it cannot change an answer.
+- **Two refreshes at most.** In that run, and in one where the writer never pauses, the test also asks the engine over
+  HTTP. No answer's `Server-Timing` header states more than two refreshes (AC-draft-feeced-6), and every question ends.
+- **After an error.** With every refresh made to raise, each question waits for one, then gets the fresh answer. With
+  `git` made to fail, it gets the fresh refusal. The errors ended, the next answer is equal and the state is kept again.
+  The same holds after a queue of events overflows (20 000 files written while a signal stops the engine), and after an
+  engine is killed.
+- **The gate is apart.** With a false state put there by the test, `tessr check`, `tessr status`, `tessr resolve`,
+  `tessr mint --plan` and `tessr fix --plan` answer as an engine that keeps none. With the package's files changed under
+  an engine whose watch the test silences, `check` is refused `E-ENGINE-VERSION`.
+- **The trace.** `strace` records every file that the engine, and each git it starts, opens or looks for while each of
+  the three reads is answered. Each lies under a path the test declares, beside the item above that changes it or the
+  reason why it cannot change an answer.
 
 ## AC-draft-feeced-2 — Where no watch proves the kept state, find, brief and the Prompt hint give the same bytes more slowly, and the engine's status names the proof
 
-Decided, not built: the proofs of the kept state, proved by tests that take the watch away.
+Decided, not built: the proofs of the kept state.
 
 The **digest** is taken over every input of the three reads, read again at each question. `tessr system engine status`,
 on a running engine, prints after its line `log` the line `kept`, which AC-269's list then gains. With `--json` the
@@ -15013,8 +15019,7 @@ answer holds `"kept"`, an object of `proof` (`watch`, `digest`, `none`, or null 
 null or the reason. The three reads and the fresh answer are those of AC-draft-feeced-1.
 
 - **The line's texts.** `proved by the watch`; `proved by the digest: <why>`; `not kept: <why>`; and `nothing asked
-  yet`. The Linux tests meet every reason but the first, with `sudo` where the table says so. The macOS and Windows
-  tests meet the first:
+  yet`. A test meets each reason:
 
   | Reason | Made by |
   |---|---|
@@ -15031,19 +15036,21 @@ null or the reason. The three reads and the fresh answer are those of AC-draft-f
   | `TESSR_KEPT_STATE_BYTES=0` | that variable |
   | `git could not list the clone's inputs: <first line>` | a `git` on `PATH` whose `config --list` fails |
 
+  The last three reasons follow `not kept:`, the others `proved by the digest:`.
 - **The same bytes.** Under each reason, the tests of AC-draft-feeced-1 pass, those of the watch's limit and of the
-  trace aside. On macOS and Windows its items 6 and 14 run where the platform has them.
+  trace aside. Where the line reads `not kept`, the clauses that need a kept state do not apply. On macOS and Windows
+  its items 6 and 14 run where the platform has them.
 - **No noise.** No output of the three reads mentions the watch, the digest or the kept state. The engine's log gains
   one line each time the proof changes, with its reason. A submodule removed, the next question is `proved by the
   watch` again.
 - **The audit**, run by an engine that stops because it was idle, compares its state with a fresh one and logs one line.
-  With a false state kept, put there by the test, the line says so, and the next engine of that build in that clone
-  answers under the digest, with the reason above. A request that comes during the audit ends it and is answered by the
-  same engine. `tessr system engine stop` runs none.
+  With a false state put there by the test, the line says so, and the next engine of that build in that clone answers
+  under the digest, with the reason above. A request that comes during the audit ends it and is answered by the same
+  engine. `tessr system engine stop` runs none.
 
 ## AC-draft-feeced-3 — A narrow refresh of the kept state equals a full one, and is taken only where its conditions hold
 
-Decided, not built: the narrow refresh, proved by comparing it with the full one.
+Decided, not built: the narrow refresh.
 
 A **full** refresh judges the tree again and reuses what did not change. A **narrow** one reads one piece of one
 document again. `GET /v1/engine` counts both since the engine's start, under `"refreshes"`: `narrow` and `full`.
@@ -15073,35 +15080,35 @@ document again. `GET /v1/engine` counts both since the engine's start, under `"r
 
 ## AC-draft-feeced-4 — The kept state is bounded in memory, processor time, watches and files
 
-Decided, not built: the bounds of the kept state, proved by tests that read `/proc`.
+Decided, not built: the bounds of the kept state.
 
 On the machine of AC-draft-feeced-6, on this repository, the engine started by the test. A **save** rewrites one
 document whole and closes it.
 
 - **Memory.** One `find`, one `brief` and one hint are asked, then 200 times a save adds a word to the next file of
-  `docs/adr`, in name order, and one of the three is asked. The engine at rest, its resident memory (`VmRSS`) is at most
-  256 MiB above that of an engine started with `TESSR_KEPT_STATE_BYTES=0` and given the same run, and its highest
-  (`VmHWM`) at most 512 MiB above: the state kept and the one being built. `TESSR_KEPT_STATE_BYTES`, read when the
-  engine starts, bounds one kept state, 268 435 456 by default. A state over it is not kept.
+  `docs/adr`, in name order and starting again at the first, and one of the three is asked. The engine at rest, its
+  resident memory (`VmRSS`) is at most 256 MiB above that of an engine started with `TESSR_KEPT_STATE_BYTES=0` and given
+  the same run, and its highest (`VmHWM`) at most 512 MiB above. `TESSR_KEPT_STATE_BYTES`, read when the engine starts,
+  bounds one kept state, 268 435 456 by default.
 - **Processor time.** After one question, a writer saves a document of 90 KB every 50 ms for 9 minutes and nobody asks.
   The engine's processor time (`utime` and `stime` of `/proc/<pid>/stat`, its children's included) is at most 60 s in
   the first minute, and at most 12 % of one core over the 8 minutes after it.
   A question asked 10 s after the last save waits for no refresh, and the engine stops for idleness 10 minutes after the
   last question, the audit's time aside.
-- **Early refreshes** run one at a time, and none starts before the writer has closed the file or renamed it into
-  place: a writer that holds a file open and writes to it for 30 s starts none.
+- **Early refreshes** run one at a time, and start only once the writer has closed the file or renamed it into place: a
+  writer that holds a file open and writes to it for 30 s starts none.
 - **Files.** Early refreshes write no file but lines of the engine's log: the files under the git directory and the
-  working tree are the same bytes before and after 1 000 saves of unchanged text with no question. No `refs/tessera/*`
-  ref moves.
+  working tree are the same bytes before and after 1 000 saves of unchanged text with no question.
 - **Watches.** The engine holds one inotify instance, and at most a quarter of `fs.inotify.max_user_watches`, counted
   in `/proc/<pid>/fdinfo`.
 - **Idle cost.** With no write and no question for 5 minutes, the engine uses less than 0.5 s of processor time.
 
 ## AC-draft-feeced-5 — The native parts give the Python path's bytes, and a part that runs in Python is named
 
-Decided, not built: the native parts, proved by running each question through both paths.
+Decided, not built: the native parts.
 
-The native parts are `command`, `search` and `hint`, less any that AC-draft-feeced-6 removes. `TESSR_NATIVE`, read by
+The native parts are `command`, which runs the three reads of the command line and the hook, `search`, which matches and
+scores for `find`, and `hint`, which matches a prompt, less any that AC-draft-feeced-6 removes. `TESSR_NATIVE`, read by
 the command and by the engine at its start, holds the parts that may run native, joined by commas, all by default; `0`
 makes every part run in Python. **Equal** is as in AC-draft-feeced-1.
 
@@ -15113,21 +15120,20 @@ makes every part run in Python. **Equal** is as in AC-draft-feeced-1.
   the three reads with every option they have, `--json` and `--color` included; `--help` and an unknown option; a
   refused Address; an Address that makes `brief` fetch; no engine running; an engine of another build; a peer that does
   not prove the engine's key; a folder that is no clone, one above a clone and one in a linked worktree; a closed
-  standard output; an argument that is not UTF-8; and every other command of `tessr`, which Python answers. Where the
-  native command hands over to Python, it has written no byte before.
+  standard output; an argument that is not UTF-8; and every other command of `tessr`. Where the native command hands
+  over to Python, it has written no byte before.
 - **Named, not silent.** `tessr system engine status` prints after `kept` the line `native`, which AC-269's list then
   gains, the parts in the order above, or `none`. For example: `native    search, hint; in Python: command (no native
-  build for this platform)`. Parts are joined by `, `. With `--json`, `"in_python"` holds one key for each
-  such part, its value the reason. The reasons are `no native build for this platform`, `built for another tessr`, `it
-  does not load: <the system's error>`, `TESSR_NATIVE=<value>` and `it ended an engine`.
+  build for this platform)`. With `--json`, `"in_python"` holds one key for each such part, its value the reason. The
+  reasons are `no native build for this platform`, `built for another tessr`, `it does not load: <the system's error>`,
+  `TESSR_NATIVE=<value>` and `it ended an engine`.
 - **A part that does not load.** With the `search` part cut to its first 100 bytes, and again with one that needs a
   library the machine lacks, `find` exits 0 and its answer is equal, with no word of the part. `tessr status` then
   prints `notice[native]: search runs in Python: it does not load: <the system's error>`, once, with `next: install this
-  version of tessr again, with the installer that put it here`, and the engine's log gains one line. With no build for
-  the platform, `tessr status` prints no such notice.
+  version of tessr again, with the installer that put it here`, and the engine's log gains one line.
 - **No part, or another build's.** Installed from source on a machine with no C compiler, `tessr` works and names every
-  part `no native build for this platform`. A part taken from another build's package is named `built for another
-  tessr`. The answers are equal in both cases.
+  part `no native build for this platform`, with no notice. A part taken from another build's package is named `built
+  for another tessr`. The answers are equal in both cases.
 - **A part that ends an engine is not run again.** With a `search` part made to abort, the command that met it is sent
   again and answered by the next engine, exit 0, which runs `search` in Python and names it `it ended an engine`.
 - **No dependency.** `search` and `hint` link to the platform's C library alone, `command` on Linux to no shared library
@@ -15169,28 +15175,26 @@ and the time with it is at most half the time without it: the median engine time
 percentile command time for `command`. A part that does not pass is removed from the package.
 
 **Elsewhere.** The warm rows are published, with no bound, for: the same machine with `TESSR_NATIVE=0`, with
-`TESSR_WATCH=0`, and with both; one macOS and one Windows machine; and rust-lang/rust, at a commit the measurement
-names.
+`TESSR_WATCH=0`, and with both; one macOS and one Windows machine; and rust-lang/rust.
 
 ## AC-draft-feeced-7 — The model of the kept state is checked by CI when it or its record changes, and one broken variant must fail
 
-Decided, not built: the job that checks the model, proved by a test of the workflow and by its runs.
+Decided, not built: the job that checks the model.
 
 The model is the folder `models/kept-answer`: `KeptAnswer.tla`, and one configuration file a run. The first line of a
 file `pass-<name>.cfg` states the distinct states the run finds, and that of a file `broken-<name>.cfg` the property it
 violates.
 
 - **When it runs.** A pull request that changes a file of `models/kept-answer`, ADR-15's file or the job's own workflow
-  runs the job, and no other does.
+  alone runs the job.
 - **What must pass.** Every `pass-live-*.cfg` ends with exit code 0, no error, and the count of distinct states its
-  first line states, so a model that explores nothing fails.
+  first line states.
 - **What must fail.** `broken-no-proof.cfg` ends with a violation of the property its first line names. A run that ends
   in any other way fails the job.
 - **Started by hand**, the job runs every configuration under the same rules.
-- **The checker is pinned.** The job downloads TLC 1.7.4 and a Java by version, refuses either when its SHA-256 is not
-  the one the workflow holds, and logs the version it ran.
-- **What it does not prove.** TLC 1.7.4 can miss a violation (tlaplus/tlaplus issue 1515), and 1.8.0, which finds it,
-  is published at no fixed address. The job's last line says so. A pull request that changes the model states the result
-  of every configuration on both.
-- **It reads only.** The job has `contents: read`, no secret, and writes nothing to the repository.
+- **The checker is pinned.** The job downloads TLC 1.7.4 and a Java by version and refuses either when its SHA-256 is
+  not the one the workflow holds.
+- **What it does not prove.** The job's last line is `TLC 1.7.4 can miss a violation (tlaplus/tlaplus issue 1515): run a
+  changed model on 1.8.0 too`. A pull request that changes the model states every configuration's result on both.
+- **It reads only.** The job has `contents: read`, and no secret.
 - **It fails on a broken model**: on a branch where `Proven` in `KeptAnswer.tla` is replaced by `kept.ok`.
