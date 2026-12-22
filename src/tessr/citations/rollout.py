@@ -153,22 +153,6 @@ class Grandfathered:
     judged: Judgement | None
 
 
-_configured: dict[tuple[str, str], dict[str, Any]] = {}
-
-
-def _configuration(git: Git, commit: str) -> dict[str, Any]:
-    """The configuration file committed at `commit`, read as plain TOML, kept per clone and commit."""
-    slot = (str(git.worktree), commit)
-    if slot in _configured:
-        return _configured[slot]
-    document = plain(contents_at(git, commit)[REGISTRIES_FILE])
-    if not failed():
-        if len(_configured) >= BASELINES_KEPT:
-            _configured.pop(next(iter(_configured)))
-        _configured[slot] = document
-    return document
-
-
 def placed_at(git: Git, registry: Registry, document: dict[str, Any]) -> Registry:
     """`registry` where the configuration `document` places its entries: its storage, its Row form and its prefix there,
     read as plain TOML (`placement_of`), so that no schema number is read and none is needed. `registry` itself when
@@ -189,7 +173,7 @@ def grandfathered_entries(git: Git, index: DerivedIndex, registry: Registry, hea
     judged tree (`JUDGED`), every entry `judgement`, that tree's, resolves."""
     if base == JUDGED:
         return Grandfathered(frozenset(number for number, entry in judgement.entries.items() if entry.resolves), None)
-    at_base = placed_at(git, registry, _configuration(git, base))
+    at_base = placed_at(git, registry, plain(contents_at(git, base)[REGISTRIES_FILE]))
     judged = judge(git, at_base, head, CommitTree(git, "baseline", base), index)
     return Grandfathered(frozenset(number for number, entry in judged.entries.items() if entry.resolves), judged)
 
