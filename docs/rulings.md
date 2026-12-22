@@ -2646,7 +2646,7 @@ of its own schema under its own gates.
      first migrates once.
    - **A value's meaning never changes under the same spelling** in Tessera's own schema: a new meaning is a new
      value, added, then the old value removed, the same two steps. `enforce = "new"` gaining the ratchet at schema 15
-     is the one exception (RUL-draft-f258b7-1).
+     is the one exception (RUL-214).
    - The decision records and criteria lead the build as always, marked decided, not built; the marks that say
      built land after the bump, as ordinary changes judged by its configuration.
 4. **The dogfood test needs nothing new** (point (b) of RUL-208.9). `clone_under_test` makes the commit under
@@ -2759,7 +2759,7 @@ Every point is decided and not built.
 
 **Informs:** RUL-208; RUL-205; ADR-1.2; ADR-6.2; ADR-8.2; AC-119; AC-422; AC-440; AC-585; AC-586.
 
-## RUL-draft-f258b7-1 — Under schema 15, enforce = "new" keeps its spelling and gains the ratchet: the one value whose meaning changes under the same spelling
+## RUL-214 — Under schema 15, enforce = "new" keeps its spelling and gains the ratchet: the one value whose meaning changes under the same spelling
 
 **Date:** 2026-12-22.
 
