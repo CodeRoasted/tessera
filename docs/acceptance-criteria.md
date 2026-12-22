@@ -14853,6 +14853,22 @@ then commit B declaring `[registries.notes.shape]` with `enforce = "new"`, `max_
 - **The rest stays grandfathered.** No commit above is refused for `Owner`, which neither old Entry holds.
 - **A move keeps the size.** A commit moving `NOTE-1`'s file, its bytes unchanged, passes; the same move adding one
   byte is refused naming 600.
+- **What a storage move writes is not growth** (decided, not built). In a repository of its own, the directory
+  registry `notes` at `docs/notes` holds three entries of 600 bytes at P, each with the child sections `## A` and
+  `## B`: `NOTE-1`, headed `# NOTE-1 — T`; `NOTE-2`, headed `# NOTE-2: T`; and `NOTE-3`, headed `# NOTE-3 — T`, its
+  preamble the one link `[l](../x/t.md)`. B declares `enforce = "new"` and `max_bytes = 400`:
+  - **To heading rows.** The change of kind to `docs/notes.md`, level 2, syntax `{id} — {title}`, written by `tessr
+    registry migrate notes` and staged, gives no `E-SHAPE-BYTES`: `NOTE-1` holds 603 bytes and `NOTE-2` 606. One byte
+    added to the body of `NOTE-1` in that same change is refused naming 400, 603 and 604. Once the change lands,
+    `NOTE-1` cut to 602 bytes passes, and so does `NOTE-1` grown back to 603.
+  - **To a deeper path.** `tessr registry move notes --path docs/deep/er/notes`, staged, passes: `NOTE-3` holds 606
+    bytes, its destination now `../../../x/t.md`. One byte added to its body in that same change is refused naming
+    400, 600 and 607.
+  - **A section.** With `section_max_bytes = 200` also declared at B, a section of 250 bytes at P that holds a
+    subsection, and one of 250 bytes titled `## [T](../x/t.md)`, each pass under both moves, that link's destination
+    corrected by hand after the change of kind.
+  - **It fails on the code before it.** On the build before it, the first move is refused `E-SHAPE-BYTES` at each of
+    the three entries, and the second at `NOTE-3`.
 - **Under `enforce = "all"`** landed after B, `NOTE-1` is refused at 400, naming no size at the baseline.
 - **One verdict.** Two clones at one coordinate print the same bytes for `tessr check --json`. `tessr status` prints
   `notice[shape]` for `notes` counting `NOTE-1` and `NOTE-2` among the entries `enforce = "all"` would refuse.

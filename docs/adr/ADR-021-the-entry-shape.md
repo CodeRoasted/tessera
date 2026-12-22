@@ -147,6 +147,21 @@ reaches the agent after the bytes are written; the same rule applied before the 
   - **A section is followed by its label, else its title**, as the shape reads sections, the k-th section of one
     label or title matched to the k-th in B's tree. A section that B's tree does not hold under that label or title
     is new and takes the plain cap, so a retitled section is judged as new and a rename escapes no cap.
+  - **What a storage move writes is not growth** (decided, not built). An old Entry that a move of its Registry alone
+    rewrites passes, since the ratchet never asks an old Entry to change (RUL-214). Its size, and each section's,
+    is read as identity follows a moved Entry (ADR-6.2):
+    - **Headings.** The size in B's tree is the larger of two: B's text as written, and B's text as the judged
+      storage writes it. The second has the `#` run of each top-level ATX heading at its depth below the judged
+      Entry's root and, from a directory to heading rows, the title line in the row's syntax.
+    - **Link destinations.** A range over its bound in bytes is refused only if it is also larger than in B's tree
+      with every link destination of both counted as one byte, the masked form a move is proven under (ADR-5.2). Two
+      section titles that differ only in their destinations are one title.
+    - **The cost:** a link destination lengthened by hand in an old Entry passes too, since one tree does not show
+      who rewrote it. A destination holds no prose, and any other byte added is still refused.
+    - **What breaks without it:** `tessr registry migrate` and `tessr registry move` write a tree that the commit
+      refuses, at every old Entry over its cap that they rewrite, and the user shortens a record to move it.
+    - **Not chosen:** counting every Entry's bytes without its `#` runs and destinations, which would change what a
+      cap counts for new entries too.
   - **What is new takes the plain caps**: an Entry bound after B, and a draft (ADR-34.2.11), which its grant makes
     an Entry bound after B, whatever bytes it holds. In the tree that stands for a Registry's adoption commit, every
     Entry is old and B's tree is that tree, so its sizes there are its sizes now.
