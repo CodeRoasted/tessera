@@ -276,7 +276,7 @@ field.
 |---|---|
 | the Entry shrinks, or grows back to its limit | passes |
 | the Entry or a declared section grows past its limit | refused `E-SHAPE-LINES`, `E-SHAPE-BYTES` or `E-SHAPE-SECTIONS`, naming the cap and the size in the baseline when that size is the limit |
-| the baseline holds no section with a declared section's label, or with its title when it has no label | the section is new: the plain cap judges it |
+| the baseline holds no section to match it, by label, else title, in order | the section is new: the plain cap judges it |
 | a section is retitled, and no declaration matches it any more | the caps of its declaration no longer judge it |
 | a cap is declared after the baseline | the limit is still the larger of the cap and the size in the baseline, so an Entry that grew past it since is refused |
 | a move lengthens the Entry past its limit | refused, though nobody edited the Entry |
