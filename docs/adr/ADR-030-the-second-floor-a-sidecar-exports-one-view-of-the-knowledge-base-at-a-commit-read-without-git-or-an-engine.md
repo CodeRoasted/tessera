@@ -835,16 +835,18 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     it, an import says "no registry here has the prefix DN" of a prefix its Registry had, which is false.
     *Amended* (decided on 2026-12-14; built on 2026-12-14, tests `test_adr30_2_6_*`): a span whose prefix the file
     knows neither as declared nor as former, a
-    Registry never declared or one the view shows nothing of, gets `E-KB-ABSENT`'s reason too, and no answer over an
-    import says that no Registry has a prefix. The file carries no former prefix of a Registry it does not show:
-    that would say the Registry exists. One reason for the two keeps a withheld Registry from being told apart.
+    Registry never declared or one the view shows nothing of, gets its near items or nothing (ADR-22.2; decided, not
+    built: the build gives it `E-KB-ABSENT`'s reason), and no answer over an import says that no Registry has a prefix.
+    The file carries no former prefix of a Registry it does not show: that would say the Registry exists. One silence
+    for the two keeps a withheld Registry from being told apart.
   - **An Address the file holds no node for gets no near item.** "No suggestion reaches the answer" (below) holds in
     the hint as in a refusal: the span's one item is the `unresolved` one, and the clone's near items for that span
     are the stated difference. The items of every other span stay inside the equality.
     *Amended* (decided on 2026-12-14; built on 2026-12-14, tests `test_adr30_2_6_*`): **which spans that is.** It is a span whose reading, case folded, padding and
     former prefix rewritten, names an Address of a Registry the file shows, and that Address has no node in the file.
     Any other address-shaped span keeps the clone's near items, computed from the nodes the file shows, and gets
-    `E-KB-ABSENT`'s reason only when no candidate remains: `dec-1` reads as `DEC-1`, and `DEX-3`, a prefix no shown
+    `E-KB-ABSENT`'s reason only when no candidate remains and the file knows its prefix: `dec-1` reads as `DEC-1`, and
+    `DEX-3`, a prefix no shown
     Registry has, is offered `DEC-3`. A candidate list drawn from shown nodes says nothing of what is withheld, and
     for a prefix the file does not know it is the same whether that prefix is withheld or was never declared. The
     exception covers the one case where it would not be: a list for an absent number would make two "not here"
@@ -853,8 +855,8 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     its node (a merge, ADR-38), or when a shown root's Citation of it carries `verdict` `verified`, which says that it
     resolved at the scope's tip the export read, the tip a clone's hint reads. Any other foreign Address is no item,
     as in a clone that never fetched the scope. The `cited` digest gives no item: it is a hash, and holds no title.
-    A clone that fetched the scope can name a foreign Address no shown root cites; the file does not hold it, and
-    that is a second stated difference.
+    A clone that fetched the scope can name a foreign Address no shown root cites, for a bare id too (ADR-22.2.7);
+    the file does not hold it, and that is a second stated difference.
   *Amended* (decided on 2026-12-18; built on 2026-12-18, AC-333 and AC-574): **what a scoped argument reads, and the
   third stated difference.**
   - **A foreign Citation's cited node is not in the file.** In a clone, an item of `cites` for a foreign Citation

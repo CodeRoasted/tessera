@@ -27,23 +27,21 @@ are indicative only, taken under load; the budget below is judged by its own mea
   the one this section defines, a function of the same inputs; the tool has no deadline, since an agent called it and
   waits for it, and it prints no notice, since the agent reads the items itself.
 - **A read and nothing else.** The door sends `X-Tessera-Door: hint`, and the engine refuses that door every
-  side-effecting endpoint with `E-HINT-READONLY` before it is queued. *Amended* on 2026-12-13:
-  the door calls two read rows, `POST /v1/hint` and `POST /v1/session`, the second of which queues the session's fetch
+  side-effecting endpoint with `E-HINT-READONLY` before it is queued.
+  The door calls two read rows, `POST /v1/hint` and `POST /v1/session`, the second of which queues the session's fetch
   of a clone that never fetched its ledgers, a write of the clone's view of the remote alone (section 2.5). The
   prompt's text is not written anywhere:
   not to the engine log, the Derived index or any ref.
-- **The input is the whole message.** Claude Code gives the hook all of it: on 2026-12-22 a message of 325 011
-  characters reached a hook whole (Claude Code 2.1.355). An answer never stands for a message's first part alone. A
-  message the engine cannot answer whole by the deadline gets the line that says so (section 2.4). Text that is not
-  UTF-8 gives no note. Who wrote the message decides what its hint may say (section 2.6).
+- **The input is the whole message** (decided, not built: the build reads its first 32 768 bytes). Claude Code
+  2.1.355 gave a hook all of 325 011 characters. A message too long to answer by the deadline gets the line that says so
+  (section 2.4). Text that is not UTF-8 gives no note.
 - **The tokenisation is the suggestions' own** (ADR-10.2): a text's tokens are the hyphen-separated parts of its
   slug under the project's slug policy, made by the pinned slug and case-folding functions, so `Engine per
   clone`, `engine-per-clone` and `ENGINE PER CLONE` are one token sequence on every Python release.
 - **Four classes of match, in this order**, none of them a guess:
   1. **address**: every token of the Citation grammar for a declared prefix in the raw text, markdown code
      included; a bound node is an item; a retired one is an item carrying its successor when one is recorded
-     (ADR-5.2); one that does not resolve goes to class 4. A bare id whose prefix no Registry here declares, and a
-     declared Scope does, is read there (section 2.7);
+     (ADR-5.2); one that does not resolve goes to class 4;
   2. **name**: an Entry of the Global registry one of whose names or aliases has tokens that occur,
      contiguous and in order, in the prompt's tokens (ADR-23). The prompt is read from the left, and at each position the longest declared name that matches there
      is taken, so no match overlaps another (ADR-23.2.3, N7). No name matches where the code point just before
@@ -52,12 +50,12 @@ are indicative only, taken under load; the budget below is judged by its own mea
      its plural (section 2.2);
   3. **title**: an Entry's title (a document's root title or a row's title) of at least 2 tokens, whose slug no
      other bound Entry shares, when the prompt holds a contiguous run of at least max(2, ⌈n/2⌉) of its n tokens,
-     contiguous in the title too, that also holds every token of the title's anchor and, when it leaves a token of the
-     title out, two words that are not common (ADR-22.2.1); and the title of a
-     bound Entry's section, of at least 3 tokens, two of them not common, whose set of tokens no other title of a bound
-     Entry or of its sections has, when 2n consecutive tokens of the prompt hold every one of its n tokens, each as
-     written or plural (section 2.2), in any order. The item spans the shortest such stretch, the earliest of equals.
-     A retired Entry's titles, its sections' included, neither match nor keep a title from matching. The
+     contiguous in the title too, that also holds every token of the title's anchor (ADR-22.2.1); and the title of a
+     bound Entry's section, of at least 3 tokens, whose set of tokens no other title of a bound Entry or of its
+     sections has, when the prompt holds every one of its tokens, each as written or plural (section 2.2), in any
+     order within 2n consecutive tokens (the stretch: decided, not built), its item spanning the shortest,
+     then the earliest. A match also passes the common-word rule of ADR-22.2.1. A retired
+     Entry's titles, its sections' included, neither match nor keep a title from matching. The
      item names the section and carries its
      Entry in `entry` (ADR-12.2), its `why` `section title "<title>"`. In the class, an item whose title the prompt
      holds whole comes before one matched by a run that leaves a token of its title out. The title table indexes
@@ -86,16 +84,15 @@ are indicative only, taken under load; the budget below is judged by its own mea
   configuration already declares the project's name. **What breaks if this is wrong:** a prompt about the product
   itself ("What is Tessera?") loses its pointer to the product's definition, and the agent finds the README by
   search; a project named like a term of its own lexicon (a project called `ledger`) loses that term's hint.
-- **What it cannot resolve, it names, when the prefix is declared here** (RUL-167.3). An address-shaped span the four
-  classes leave with no item is never dropped when a Registry here declares its prefix. A span whose "did you mean"
-  offers no candidate, and a padded span, `DN-003`, whose unpadded reading resolves (that reading is then its near
-  item, `did you mean, for "DN-003"`), are read as `brief` would read them, and every span still without an item is
-  named on one line of the note, after the items, in prompt order, each with what it is. A span in a former prefix
-  (ADR-1.2), `DN-2` once `dn`'s prefix is `NOTE`, is read the same way, through its one rewrite: `NOTE-2` is its near
-  item, `did you mean, for "DN-2"`, when `NOTE-2` resolves, and otherwise the span is named with what its rewrite is,
-  `DN-1 (reads as NOTE-1, removed by b0e0ed8d6882)`, as a padded span is; a former prefix counts as declared. A prompt
-  is no tree, so the reason the other readers read no former-prefix token (ADR-7, section 4), that no tree `check`
-  passes holds one, does not reach it, and a person writes the prefix they remember:
+- **What it cannot resolve, it names** (built on 2026-11-18;
+  RUL-167.9). An address-shaped span of a prefix declared here that the four classes leave
+  with no item is never dropped. A span whose "did you mean" offers no candidate, and a padded
+  span, `DN-003`, whose unpadded reading resolves (that reading is then its near item, `did you mean, for "DN-003"`),
+  are read as `brief` would read them, and every span still without an item is named on one line of the note, after
+  the items, in prompt order, each with what it is. A span in a former prefix (ADR-1.2), `DN-2` once `dn`'s prefix is
+  `NOTE`, is read the same way, through its one rewrite: `NOTE-2` is its near item, `did you mean, for "DN-2"`, when
+  `NOTE-2` resolves, and otherwise the span is named with what its rewrite is, `DN-1 (reads as NOTE-1, removed by
+  b0e0ed8d6882)`, as a padded span is; a former prefix counts as declared (ADR-7.2):
 
   ```
   - not resolved here: DN-1 (removed by b0e0ed8d6882), ADR-77 (never granted in adr, counter 41), ADR-5 (released)
@@ -108,24 +105,21 @@ are indicative only, taken under load; the budget below is judged by its own mea
   `; not resolved: <span>, …` after its near-miss groups, never cut. `--json` lists each as an item of class
   `unresolved`, its `why` the words above. **What breaks if this is wrong:** an agent that asks about a removed `DN-18`
   or an unknown `ADR-77` takes silence for "nothing to read" and answers from memory.
-- **A prefix nobody here declares is another tool's, and the hint is silent about it.** A folder of a path
-  (`/tmp/claude-1000/`), a standard (`UTF-8`), a model, a pull request and another tracker's id share one property with
-  every token that is no Address: no Registry here declares its prefix. Such a span that gets no item, from the near
-  class or from a declared Scope (section 2.7), is named nowhere, `--json` included. Over an imported Knowledge base,
-  where a withheld Registry must not be told apart from one never declared, ADR-30.2.6 decides. **Why:** on 1 134
-  recorded hints on background notices, 870 named the scratch folder's `claude-1000` as unresolved, and 399 said nothing
-  else (2026-12-22). **Not chosen:** leaving out spans inside a path, which keeps `UTF-8` and drops
-  `docs/adr/ADR-022-…`, a path that names an Entry; a list of known prefixes, which is never complete. **What breaks if
-  this is wrong:** an id in a prefix the repository never declared, `CR-5`, gets no word, and an agent may answer about
-  it from memory. `tessr brief CR-5` still refuses it and names the declared prefixes.
+- **An id with any other prefix is another tool's, and the hint does not name it** (RUL-167.9; decided, not built). A
+  prefix is declared here by a Registry or by a declared Scope (section 2.7). `/tmp/claude-1000/` and `UTF-8` have a
+  prefix that neither declares. Such a span gets its near items or nothing, over an imported Knowledge base too
+  (ADR-30.2.6). Of 1 134 hints on background tasks' notices, 399 named the scratch folder's `claude-1000` and nothing
+  else (2026-12-22). **Not chosen:** leaving out spans inside a path, which keeps `UTF-8` and loses
+  `docs/adr/ADR-022-…`. **What breaks if this is wrong:** an agent asked about `CR-5` gets no word and may answer from
+  memory.
 - **One item per Address**, its first class. Within a class: addresses in prompt order; names longer name first,
   then by first position; titles held whole first, then longer run first, then by first position; near items in
   "did you mean"'s order.
   Ties by Address in UTF-8 byte order.
 - **Bounds**: at most 5 items, and at most 1 024 bytes of UTF-8 for the agent's note, header included. Items are
   added in order while the note fits; a title over 96 bytes is cut at a code-point boundary and ends with `…`; an
-  item that does not fit is left out, and the note's last line is `(+<k> not shown)`. **No match, no output**:
-  nothing on standard output, no "no match" line, no user notice.
+  item that does not fit is left out, and the note's last line is `(+<k> not shown)`. **No item and no
+  unresolved span, no output**: nothing on standard output, no user notice.
 - **Two texts, one for each reader.** For Claude Code the door prints one JSON object. Its `systemMessage` is the
   one-line notice the user sees (RUL-152):
   - **The matches** read `tessr: <N> relevant: <item>; <item>… (+<k> more)`, the items shown in the note's order.
@@ -175,18 +169,15 @@ are indicative only, taken under load; the budget below is judged by its own mea
 
   Each item is an Address, its title in double quotes, and in parentheses why it matched, quoting the prompt's
   span, never the node's text. The header is fixed text: it names the note as pointers, the command that shows where
-  each is written, and the read the answer comes from. *Amended* on 2026-12-11 (built that day): it said "read one
-  with tessr brief <address or name> before relying on it", which an agent given a declared name's row took as leave
-  to answer from the brief; it now says that the brief shows where each is written and that the answer comes from
-  those lines (ADR-10.2, the short brief of a row). The header's text is fixed by AC-548, which ADR-12 lists, since
-  the same amendment rewords the MCP door and the skill. **What breaks if this is wrong:** if the new header makes the agent
-  search before it briefs, the first move the hint exists for is lost; the header keeps `tessr brief` as its one
-  command and the pointers first. It is 29 bytes longer, inside the note's 1 024 bytes.
+  each is written, and the read the answer comes from. Told to read the brief, an agent answered from it, so the header
+  sends it to the lines (ADR-10.2, the short brief of a row). AC-548 fixes its text. **What breaks if this is wrong:**
+  if the header makes the agent search before it briefs, the first move the hint exists for is lost; the header keeps
+  `tessr brief` as its one command and the pointers first.
 - **It never blocks a prompt.** The door exits 0 in every case and writes nothing to standard error. It gives
   up at a deadline of 1 000 ms counted from its process's creation. When no engine runs it requests a start (ADR-3)
-  and waits for it no later than that deadline. At a Tessera clone, a prompt that gets no hint gets one line saying
-  why (section 2.4). The plugin's hook declares `timeout` 3 (seconds) as a backstop, never `onFailure: "block"`, and
-  the door never prints a `decision`.
+  and waits for it no later than that deadline. At a Tessera clone, a typed message that gets no hint gets one line
+  saying why (section 2.4). The plugin's hook declares `timeout` 3 (seconds) as a backstop, never `onFailure:
+  "block"`, and the door never prints a `decision`.
   - **What the user waits for is the hook process, spawn to exit.** On a loaded Windows machine, starting the
     interpreter alone can take most of a second. A deadline counted from the door's first line would end past the
     client's `timeout`, and the client would kill the hook: the one way a prompt gets no line at all. So the
@@ -218,17 +209,16 @@ are indicative only, taken under load; the budget below is judged by its own mea
     running longer is not chosen: it would hold a process and its memory for every idle clone to save one prompt's
     line.
 - **Session start.** The plugin also declares a `SessionStart` hook, `tessr system hint --hook claude-code --session`,
-  which requests an engine start without waiting and prints nothing, so a session's first prompt meets a warm
-  engine. *Amended* on 2026-12-13: it waits for the start within its deadline and asks for the
-  session's fetch, which it reports when one is queued (section 2.5).
+  which waits for the engine's start within its deadline, so a session's first prompt meets a warm engine, and asks for
+  the session's fetch, which it reports when one is queued (section 2.5).
 - **A session above its clone** (decided on 2026-12-11, built on 2026-12-12). Started in a folder that is no Tessera clone, the
   door reads the one Tessera clone 1 or 2 levels below it, its note's header naming that clone, and prints nothing
   where there are several, as it prints nothing today at such a folder (ADR-37.2.3, ADR-37.2.4). At such a folder
   the session start warms that clone's engine and prints, once, a note and a notice saying what lies below the
   folder: the clone it reads, the clones it does not choose between, or a folder too wide to search
   (ADR-37.2.5). The latency budget below is measured at such a folder too.
-- **Deterministic.** The note and the notice are a function of the prompt's bytes, the pointers already given that the
-  door sends with them (section 2.6), the Judged tree (the working
+- **Deterministic.** The note and the notice are a function of the prompt's bytes, the pointers already given (section
+  2.6), the Judged tree (the working
   tree), the Ledger heads, the configuration, the fetched scopes and the tool's build. The deadline is the one clock it
   reads, as the MCP door's rate limit is (ADR-12.2).
 - **For humans and tests**, `tessr system hint [--json] (<text> | -)` prints the same note; `--json` the engine's
@@ -245,7 +235,7 @@ are indicative only, taken under load; the budget below is judged by its own mea
 
 ### 2.1. A title run holds the title's least-used word
 
-*Decided, built and measured on 2026-11-04 (AC-201). The rules below are written as built.*
+*Decided, built and measured on 2026-11-04 (AC-201). The rules below are built, but for the ones marked.*
 
 **The problem.** The title class accepts a run made only of function words. On 2026-11-01, "what is the plan and
 the next step" named RUL-38 "check is the gate" on "is the" and UG-1.2 "Minting and the ledger" on "and the", and
@@ -268,14 +258,13 @@ must hold in every language a repository's titles are written in, French at leas
   holds it, so adding words to a prompt never removes a match the anchor earned. The item's span, its `why` and
   the class's order (held whole first, then longer run first, then the earlier position) all come from the run
   judged.
-- **A partial run also holds two words that are not common.** A token is common when more than half of the documents of
-  the first count hold it. A run that leaves a token of its title out names the Entry only when at least two distinct
-  tokens of the run are not common, so an article beside one word is no match: "the gate" does not name RUL-38 "check
-  is the gate". A title held whole is not asked this. The run judged is the longest that meets both conditions. In a
-  repository of one document every word is common, so its titles match whole or not at all.
-- **A section's title is matched within one stretch of the prompt** (ADR-22.2, class 3). Its n tokens stand within 2n
-  consecutive tokens of the prompt, and at least two of them are not common. Read anywhere in a long message, the title
-  "What it is not" matches almost any English text, since each of its words is somewhere in it.
+- **A match that is not the whole title also needs two words that are not common** (decided, not built): a run that
+  leaves a token of an Entry's title out, or a section's title whose words stand apart. A word is common when more than
+  half of the documents of the first count hold it, so "the gate" does not name RUL-38 "check is the gate". The run
+  judged is the longest that meets both conditions. An Entry's title held whole needs none, a section's title held in
+  sequence needs one. In a repository of one document every word is common: Entry titles match only whole, section
+  titles never. A section's title needs its stretch (class 3) since in a long message each word of "What it is not" is
+  somewhere.
 - **Explained.** The `--json` item carries `anchor`, a list with one item per anchor token, each
   `{"token", "documents", "titles"}`: the token, the number of resolving entries whose document holds it, and the
   number of titles in the title table that hold it. The items are in the title's token order, a token that occurs
@@ -328,17 +317,8 @@ as the judge.
   names UG-1.2: "ledger" is in 126 of 461 entries, and several titles hold it, so picking UG-1.2 out of them was
   arbitrary. The name class names Ledger for it.
 
-**Measured on recorded messages** on 2026-12-22, over the 844 Entry titles and 4 548 section titles of this repository,
-on 1 392 typed messages and 700 messages between agents drawn at random:
-
-| Items | Typed, before | Typed, with the two rules | Agents, before | Agents, with the two rules |
-|---|---|---|---|---|
-| Section titles | 4 268 | 188 | 33 789 | 902 |
-| Entry titles | 361 | 321 | 2 793 | 2 264 |
-
-No Entry title can be named by function words alone under the anchor. The function words came back through the
-sections, whose rule asked for no anchor and no distance: a long message holds every word of a hundred short headings
-somewhere. Of the 156 headings of the use cases, sent alone, the 148 that are indexed still name themselves.
+On 1 398 typed messages (2026-12-22), the common-word and stretch rules take the section items from 4 275 to 189 and the
+Entry items from 361 to 321. On 700 agents' messages, they take them from 33 828 to 940 and from 2 793 to 2 264.
 
 **Cost.** Per prompt, the rule adds one set inclusion per candidate title to today's lookups. The counts form a
 table per Judged tree, summed from each document's token set. A table built at every engine start misses the
@@ -428,8 +408,7 @@ configuration and no language data.
   maintain. On this repository the counts do as well (0 exposed) with no list.
 - **One global corpus threshold** (a word in under half the documents counts as content). The constant is tuned:
   at 50%, RUL-44 "not a" and RUL-53 "what a" still fire. In a bilingual repository, the minority language's
-  function words fall below any global threshold. The bound of half the documents serves here only beside the anchor,
-  where a word it misjudges drops or keeps one partial run.
+  function words fall below any global threshold. Beside the anchor, a wrong call costs one partial match.
 - **A weighted score** (the run carries at least half the title's IDF weight). It has the better recall, 83.8% of
   runs kept, and 0 exposed. But it uses logarithms and a threshold on a floating-point sum, which can flip in the
   last place across platforms, and its reason ("3.12 of 4.42") explains nothing. When every count is equal, as in
@@ -451,8 +430,7 @@ configuration and no language data.
   - The name class already points at the Global entry.
   - Where a score is sound, the rule is its limit: the score is a word's rarity, and the bar is the
     title's own highest score, so it needs no tuned constant.
-- **Matching title words anywhere in the prompt.** A pasted log holds every common word, so an Entry's title keeps
-  contiguity, and a section's title its stretch.
+- **Matching title words anywhere in the prompt.** Pasted logs hold every common word, so contiguity stays.
 
 **Decided on 2026-11-04**: the three choices below, precision first.
 
@@ -781,9 +759,8 @@ clones per case, the first prompt meets three such answers:
   at that state is not the knowledge the remote holds.
 - **The door waits for an engine it starts, within its deadline.** With no engine running, the door requests a start
   and waits for it until the 1 000 ms deadline, then sends the prompt with what remains. Past the deadline, at a
-  Tessera clone, the hook prints one note line and one notice instead of nothing, for a message the user typed alone
-  (section 2.6). *Amended* on 2026-12-14: over a
-  knowledge folder too (ADR-30.2.6), its engine named as the folder's:
+  Tessera clone, the hook prints one note line and one notice for a typed message. It does the same over a knowledge
+  folder (ADR-30.2.6), and names the engine as the folder's:
 
   | Case | Note | Notice |
   |---|---|---|
@@ -1015,136 +992,94 @@ most; a credential that needs the user fails it silently, as the session's fetch
 
 ### 2.6. Who wrote the message decides what its hint says
 
-**The problem.** Claude Code runs the `UserPromptSubmit` hook on more than what the user types: also on another agent's
-message and on the notice that a background task ended. Over 2 466 recorded hints (2026-12-22), 2 % of the pointers
-given on a notice were new to the session, and none of 30 drawn at random was useful. On another agent's message 56 %
-had already been given by an earlier hint.
+*Decided, not built.*
 
-**The source is what the message begins with.** The hook's JSON has no field for it. Claude Code writes a tag around
-each message nobody typed, and the door reads that tag:
+**The problem.** Claude Code runs the prompt hook on messages nobody typed too. There, an earlier hint had already given
+82 % of the pointers on notices and 56 % on agents' messages (2026-12-22).
+
+**The message's first tag gives its source**, since the hook's JSON has no field for it:
 
 | The message begins with | Source | Its hint |
 |---|---|---|
-| `<task-notification>` | a background task | none: the door exits with no request to the engine |
-| `<agent-message ` or `<cross-session-message ` | another agent | new pointers alone |
-| anything else | the user | the whole answer of section 2 |
+| `<task-notification>`, no line beginning with `<result>` | a task that changed state | none, and no request |
+| `<task-notification>`, such a line in it; `<agent-message `; `<cross-session-message ` | an agent | only new pointers |
+| anything else, an unknown tag included | the user | the whole answer |
 
-A tag the table does not hold reads as typed, which gives today's hint. A user whose text begins with one of these tags
-gets that source's hint: none of 1 392 recorded typed messages did, and all 7 905 others are told apart by their tag.
+Of 5 547 recorded notices, the 5 067 that carry an agent's report hold that line, and no other does.
 
-**New pointers alone.** On another agent's message:
+**Only new pointers.** A pointer is any item but an `unresolved` one, an `ambiguous` one included. It is new when no
+note given before names the same node, or the same candidates. The others leave before the note is fitted. The note
+holds nothing else, no line on a missing or partial answer, and with no new pointer the hook prints nothing.
 
-- **A pointer** is an item of the address, name, title or near class. It is new when no note of this hint, given in
-  this session since its last compaction, on any message, holds an item that names the same node.
-- **An item already given is left out before the note is fitted**, so the next one takes its room, and
-  `(+<k> not shown)` counts new pointers only.
-- **The note holds pointers and nothing else**: no `not resolved here` line, no `partial` line, and no line that says
-  why no answer came. With no new pointer the hook prints nothing, no note and no notice.
+**The session's transcript tells what was given**, and tessr stores nothing. Claude Code writes each note there, and the
+hook's JSON names the file. From the last row, the door follows `parentUuid` back to the last compaction's summary
+(`isCompactSummary`) or to a row with no parent, and sends the item lines of the hint's notes on that path as `given`,
+in `POST /v1/hint`. A note counts when the `cwd` of its row leads to the clone asked: another clone's `ADR-22` is
+another document. A rewound branch leaves the path at the user's next message: a rewind writes no row (Claude Code
+2.1.356). The read took 18 ms (median) and 233 ms at most, at 128 recorded places.
 
-A typed message keeps every pointer, given before or not, and its `not resolved here` line even alone: that line tells
-the user that an id of this repository leads nowhere, which only the user can correct. An agent that follows such an id
-meets the refusal of `tessr brief`.
+**What breaks if this is wrong.** Claude Code calls the rows' format internal. A note no longer found is given again. A
+compaction no longer seen would withhold a pointer the session lost: each of 37 recorded ones left two signs, its
+summary and a new path, and the criterion replays one at each validated version.
 
-**What was already given is read, never kept.** Claude Code writes each note it receives into the session's transcript,
-whose path the hook's JSON holds. The door reads that file from its end back to the last compaction, or to its start,
-and sends the item lines of the hint's own notes as `given`, a list of `POST /v1/hint`. The engine leaves out the items
-they name. The compaction is a row whose `subtype` is `compact_boundary` or whose `isCompactSummary` is true. Nothing
-else of the transcript leaves the door, and tessr writes nothing.
+**Rejected:** a set for each session, in the engine's memory (lost when it stops) or in a file (to be cleaned). Neither
+learns of a rewind.
 
-- **Seen on Claude Code 2.1.355** on 2026-12-22, in a throwaway project: each of 9 messages in turn found every earlier
-  note in the transcript, and a compaction left both rows. The 37 compactions recorded since 2.1.316 left both too.
-- **Cost.** At 65 places drawn in recorded sessions, one of them of 293 MB, the read took 10 ms (median) and 56 ms at
-  most, over 4.2 MB (median).
-- **It follows the session** through a resume and a fork, whose transcript holds the notes, and through a compaction.
+The MCP door's `hint` tool and `tessr system hint <text>` know no source, and answer as for a typed message.
 
-**What breaks if this is wrong.**
+### 2.7. An id is read here first, then in the declared scopes
 
-- **The transcript's rows change.** Claude Code calls their format internal. Notes the door no longer finds are given
-  again, as a missing or unreadable transcript's are. A compaction it no longer sees is the harmful case: a pointer the
-  session lost stays withheld. The criterion replays a real compaction at each validated version.
-- **Two messages arrive together.** Neither finds the other's note, and a pointer may be given twice.
-- **A new tag.** A message in it gets the typed message's hint until the table holds it.
+*Decided, not built.*
 
-**Alternatives rejected.**
+In a clone that declares the Scope `pub`, messages write `ADR-22` for `pub::ADR-22`, which the hint calls unresolved or
+takes for a prefix one letter away. When no document here ever had a bare id, its prefix undeclared here or its number
+never granted in the clone's Ledger view, the hint looks for it in the fetched store of each declared Scope, before "did
+you mean":
 
-- **The engine keeps each session's pointers in memory**, cleared by the `SessionStart` hook, whose `source` is
-  `compact`. It reads documented fields alone. It forgets when the engine stops, after an idle period or for a new
-  build, keeps a set for each session with no event that surely ends it, and knows nothing of a resumed session.
-- **A file for each session** under the git directory: the same set, with files to clean and concurrent hooks to order.
-- **The message's own row in the transcript**, which names its source in `origin`. It is not written yet when the hook
-  runs.
+- **One Scope holds it**: an item of the address class, `pub::DEC-9`, with its title there.
+- **Several hold it**: one item of class `ambiguous`, with its candidates (ADR-38.2.4).
+- **None holds it.** Section 2 decides where a Registry here declares the prefix. Where only a Scope does, the `not
+  resolved here` line names the id, `RUL-90 (not in the scope pub)`, with no near item. It names `pub::RUL-90` in the
+  same way.
 
-**Other clients.** Only Claude Code runs the hook. The MCP door's `hint` tool and `tessr system hint <text>` know
-neither a source nor a session, and answer as for a typed message.
-
-### 2.7. A bare id of a declared scope is read there
-
-**The problem.** A repository whose configuration declares the Scope `pub` often works beside that repository's clone,
-and its messages write `ADR-22` where a file would write `pub::ADR-22`. No Registry here declares the prefix `ADR`, so
-the hint called it unresolved, or took it for a misspelt prefix of its own and offered another document.
-
-**The rule.** In a clone, a bare address-shaped span whose prefix no Registry here declares, now or formerly, is looked
-up in the fetched store of each declared Scope before "did you mean" reads it:
-
-- **one Scope declares the prefix**: when the id resolves there, it is an item of the address class, `pub::ADR-22` with
-  its title. When it does not, it is named nowhere;
-- **several declare it**: one item of class `ambiguous`, its span and its candidates, as over a merged file
-  (ADR-38.2.4);
-- **none does**, or the Scope was never fetched: the span is another tool's (section 2).
-
-An id a Registry here declares is always this repository's. A foreign item, written with its Scope or bare, carries the
-title its store gives it. The prompt's path fetches nothing.
-
-**Why.** It is the rule a merged Knowledge base already applies to a bare argument: the one part that declares the
-prefix answers, the home part first. The lookup is exact, so the item is a match and no guess, and its form is the one
-`tessr brief` and a Citation take.
-
-**What breaks if this is wrong.** Another tool's id with a prefix the Scope declares, `ADR-3` of a third project, names
-the Scope's document. The same confusion exists here for each declared prefix.
+**A number both hold names the document here**, and the hint does not mention the other. **What breaks if this is
+wrong:** a message that means the Scope's `DEC-1` gets the wrong document, and only the title tells.
 
 ### 2.8. A trial: the hint on half of the briefs subagents receive
 
-**The problem.** The prompt hook does not run in a subagent, so its brief gets no hint: none of 1 078 briefed subagents
-received one, and they read about half of the documents their briefs name. Whether a hint would change that is not
-known, so it is tried on half of them.
+*Decided, not built.*
 
-**How the hint reaches a subagent.** `SubagentStart` is the event that adds text to a subagent's context. Its JSON names
-the subagent, `agent_id`, and not the brief. Claude Code writes the brief to the parent's transcript, in the row whose
-`toolUseResult.agentId` is that id: 62 ms after the hook starts, in the two launches timed on 2.1.355. The door `tessr
-system hint --hook claude-code --subagent` waits for that row within its 1 000 ms deadline, asks for the hint of the
-brief as another agent's message with nothing given before, and prints its note and notice for `SubagentStart`. Without
-the row in time it prints nothing. A subagent its parent waits for has its row written when it ends, so it gets none: 1
-of 873 recorded launches.
+**The problem.** The prompt hook does not run in a subagent: 1 078 briefed subagents got no hint, and read about half of
+the documents their briefs name.
 
-**Not chosen: adding the note to the brief** with a `PreToolUse` hook on the `Agent` tool. In auto mode Claude Code
-2.1.355 refused the call twice because a hook had changed it, and the subagent never started. Answering `allow` beside
-the change would approve the launch in the user's place.
+**The door.** `tessr system hint --hook claude-code --subagent` runs on `SubagentStart`, whose JSON holds `agent_id` and
+not the brief. Claude Code writes the brief to the parent's transcript, in the row whose `toolUseResult.agentId` is that
+id, 62 ms later in two launches timed on 2.1.355. The door waits for that row within its 1 000 ms deadline and prints
+the brief's hint as for an agent's message with nothing given before. Without the row it prints nothing, as for a
+subagent its parent waits for: 1 of 873 recorded launches. Only the settings of the machine that runs the trial declare
+the hook.
 
-**The trial.**
+**Not chosen:** a `PreToolUse` hook that adds the note to the brief. Auto mode refused both calls it changed, and
+answering `allow` would approve a launch for the user.
 
-- **Where.** The hook is declared in the settings of the machine that runs the trial, never in the plugin. No adopter
-  takes part.
-- **A unit** is a subagent started in the background, not a fork, whose brief names at least one Address that resolves
-  in the clone or in a declared Scope. A subagent resumed later is the same unit.
-- **The half is drawn by the subagent's id.** The first byte of the SHA-256 of `agent_id` is even: the hint is given. It
-  is odd: the door prints nothing. Nothing is recorded, and both halves are found again from the transcripts.
-- **What is counted.** For each unit, the share of the first five distinct Addresses of its brief that the subagent
-  opened before it ended: a `tessr brief`, `find`, `resolve`, `cites` or `citers` that names it, the same through the
-  MCP door, or a read of its file or row. A unit counts in the half it was drawn into, whether or not its note arrived.
-  The script that counts is committed before the first draw.
-- **How many.** 420 units, about 210 in each half. On 941 recorded briefs the share is 0.55 on average with a standard
-  deviation of 0.36, so 202 in each half show a difference of 10 points with 80 % power at the 5 % level.
-- **When it stops.** At 420 ended units or 45 days after the first draw, whichever comes first. At 16 such briefs a day
-  the count takes about four weeks. The result is computed once, at the stop. The one reason to stop earlier is a
-  subagent that fails to start because of the hook.
-- **What keeps it.** The hint is kept when the 95 % interval of the difference, hinted less not hinted, lies whole above
-  0 (bootstrap over units, 10 000 draws, a recorded seed). At this size that asks for about 7 points. Kept, the hook
-  joins the plugin without the draw. Otherwise the `--subagent` door leaves the code.
-- **Reported beside, deciding nothing**: the share of units that opened none of the five, 0.18 on the recorded briefs,
-  and the tool calls and tokens of each half.
+**The protocol.**
 
-**What breaks if this is wrong.** A subagent that opens more documents does not always work better: the trial shows that
-the hint is followed, not that it is worth its bytes. Below 7 points of difference it is dropped though it may help.
+- **A unit** is a subagent started in the background, not a fork, whose brief names an Address that resolves, by section
+  2.7, at the default branch's last commit before the start.
+- **The draw.** The hint is given when the first byte of the SHA-256 of `agent_id` is even. The transcripts give both
+  halves again, so nothing is recorded. A unit counts in its half even when no note arrived.
+- **What is counted**: of the first five distinct Addresses of the brief that resolve so, the share the subagent opened
+  before its first report, and not after a resume. Opened means a `tessr` read that names the Address, in a shell or
+  through the MCP door, or a read of its file or row. The script that counts is committed before the first draw.
+- **Size and stop.** 420 ended units, or 45 days after the first draw if that is sooner. 202 units in each half show a
+  difference of 10 points (80 % power, 5 % level; 941 recorded briefs, unresolved Addresses included: mean 0.55,
+  standard deviation 0.36). The result is computed once, at the stop. Only a subagent that fails to start because of the
+  hook stops it earlier.
+- **What keeps it.** The 95 % interval of the difference, by bootstrap over units with a recorded seed, lies whole above
+  0, which asks for about 7 points. Kept, the hook joins the plugin without the draw. Otherwise `--subagent` leaves the
+  code.
+
+The trial shows that a hint is followed, not that the work is better for it.
 
 ## 3. Why
 
@@ -1161,7 +1096,8 @@ the hint is followed, not that it is worth its bytes. Below 7 points of differen
 - A pointer is never an answer (ADR-10.3): the note carries addresses and titles, which the repository's
   reviewed commits wrote, and never a node's text; the agent reads the source through `brief`.
 - Silence on no match keeps the hint free when it has nothing to say, and a hook that can block or delay a prompt
-  past its deadline would make the tool the user's problem. A partial or missing hint says so in one line, since
+  past its deadline would make the tool the user's problem. On a typed message, a partial or missing hint says so in one
+  line, since
   silence there reads as a prompt that names nothing (section 2.4).
 - The user sees the one-line notice, so an injected context is never invisible to the person whose prompt it
   rides. Credit: the user-visible hook notice comes from Glitch Cat Club, graph-memory-starter
@@ -1170,15 +1106,12 @@ the hint is followed, not that it is worth its bytes. Below 7 points of differen
 
 ## 4. Consequences
 
-- **Best effort, by design**: a prompt that names nothing the repository declares gets no note, and a prompt the
-  engine cannot answer whole in time gets a note that says so (section 2.4).
 - **Common terms fire often**: a Global registry of everyday words (`entry`, `registry`) matches many prompts. That is the
   declared vocabulary, correct by construction; the 5-item bound caps the cost.
 - **The hint depends on Claude Code's hook contract** (its JSON fields and exit codes), recorded at the validated
-  Claude Code version as the plugin's other files are (UG-6.2); the user notice's display is verified there. On another
-  agent's message it also depends on the first line Claude Code writes around it and on two kinds of rows of the
-  session's transcript, whose format Claude Code calls internal (section 2.6). Both are verified at the same version.
-- **Every prompt reaches the local engine**, over `127.0.0.1` and the engine's token (ADR-3); nothing leaves the
+  Claude Code version as the plugin's other files are (UG-6.2); the user notice's display is verified there. On an
+  agent's message it also depends on section 2.6's tags and transcript rows.
+- **A message goes to the local engine alone**, over `127.0.0.1` and the engine's token (ADR-3); nothing leaves the
   machine and nothing is stored.
 - **No allowlist**: installing the plugin is the project's opt-in, as it is for the language server; disabling
   the plugin or Claude Code's hooks turns the hint off.
@@ -1189,10 +1122,8 @@ the hint is followed, not that it is worth its bytes. Below 7 points of differen
 - **Embeddings or a model call to extract meaning.** A model has a version, so two clones would hint two lists,
   and every prompt would pay a call (ADR-10.5).
 - **"Did you mean" over every word of the prompt.** Ordinary words sit at distance 1 from terms (`ledge` and
-  `ledger`): a stream of false pointers. *Amended* on 2026-12-11: the near class now reads a prompt word the repository never
-  writes, one edit from a name, of 6 code points at least and with the name's first code point (section 2.2).
-  *Amended* on 2026-12-12: a quoted or code span is read by the same rule, the span being the name's words and its word
-  of 5 code points at least, and no longer by "did you mean" (section 2.3).
+  `ledger`): a stream of false pointers. The near class reads only a word the repository never writes that misspells a
+  name (section 2.2), and a quoted or code span that does (section 2.3).
 - **Matching section titles by the run rule.** A throwaway build added the heading sections a merged Knowledge base
   serves to the title class, under the run rule unchanged. On the nine questions of a two-repository run of AC-576,
   it added 8 items. One was a section of the expected Entry, and one a use case whose heading repeats the question.
@@ -1200,13 +1131,10 @@ the hint is followed, not that it is worth its bytes. Below 7 points of differen
   two or three common words. The run rule, a contiguous run of max(2, ⌈n/2⌉) tokens holding the anchor, stays as it
   is for an Entry's title: a shorter run on a long title fits a constant to one sample.
 - **Matching a section by its whole title**, the rule taken (section 2.1). On those nine questions and the thirteen
-  of an earlier briefing bench, it names 3 sections, each on its question: the expected section of the question on
-  exporting without a key, which the hint had answered with a decoy Entry whose title shares two words with it; a
-  use case whose heading repeats the question on a reworded heading, and which cites the expected section; and a
-  section of the glossary for a question on a provisional id. Asked of the 149 use-case headings of the public
-  repository, each as a prompt, it names 3 other sections, 2 of them on the question. At 2 tokens, "The hint" is
-  named on two questions about the hint's cost, off both, so the floor is 3. Those prompts are one line each. On a
-  long message the words must also stand close together (section 2.1).
+  of an earlier briefing bench, it names 3 sections, each on its question. One is the expected section of the question
+  on exporting without a key, which the hint had answered with a decoy Entry whose title shares two words with it. Asked
+  of 149 use-case headings, each as a prompt, it names 3 other sections, 2 of them on the question. At 2 tokens, "The
+  hint" is named on two questions about the hint's cost, off both, so the floor is 3.
 - **A passage of text, the best `find` gives for the prompt's words.** `find` over every registry with a question's
   own words, stop words aside, put the expected Entry first on 4 of the nine questions and second on one. On three
   the first hit was off the question, the export question's among them, so the item would have replaced one decoy
@@ -1246,10 +1174,7 @@ the hint is followed, not that it is worth its bytes. Below 7 points of differen
 - AC-draft-dfc1fc-1 — No address-shaped span makes the Prompt hint fail or changes its other items
 - AC-draft-dfc1fc-2 — What a longer message adds to the Prompt hint's work does not depend on how many titles, sections
   or quoted spans it holds
-- AC-draft-dfc1fc-3 — The Prompt hint gives nothing on a background task's notice, new pointers alone on another agent's
-  message, and the whole answer on a typed one
-- AC-draft-dfc1fc-4 — On another agent's message, the hint leaves out each pointer the session was given since its last
-  compaction, and keeps no record of its own
-- AC-draft-dfc1fc-5 — The Prompt hint is silent about a prefix nobody here declares, and reads a bare id of a declared
-  Scope in that Scope
-- AC-draft-dfc1fc-6 — In the trial, half of the briefed subagents, drawn by their id, receive the hint of their brief
+- AC-draft-dfc1fc-3 — The Prompt hint gives an agent's message only new pointers, and a task's change of state nothing
+- AC-draft-dfc1fc-4 — A pointer is new when no note since the last compaction gave it
+- AC-draft-dfc1fc-5 — The Prompt hint reads an id here first, then in the declared scopes, and names no other tool's id
+- AC-draft-dfc1fc-6 — In the trial, a subagent gets the hint of its brief when its id draws it

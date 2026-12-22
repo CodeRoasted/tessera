@@ -3309,8 +3309,7 @@ rotation vault` whose recorded successor is `DEC-4`, entries `DEC-6` titled `Arc
 quarter` and `DEC-7` titled `Meeting notes`, and a section titled `The hint`: a prompt
 holding a declared Address names it, inside backticks too; the retired one names its successor; a declared name in
 any case and spacing names its Entry; a run of at least half of a unique Entry title's tokens (and at least 2) names
-the Entry, and a shorter run or a shared title names nothing; `Can the team export a bundle without a key?`
-names `DEC-4.2`, its `entry` `DEC-4`; `export a key` names no
+the Entry, and a shorter run or a shared title names nothing; `export a key` names no
 section; a prompt holding every token of `The hint`, a section title of 2 tokens, or of a section title two entries
 share, names no section; `vault key rotation?` names `DEC-4.3` and not `DEC-8`, since a retired Entry's title
 neither matches nor keeps another title from matching; `when do we archive the old meeting notes?` names `DEC-7`,
@@ -3331,16 +3330,18 @@ and the note does not name the anchor.
 Common words (decided, not built: each clause of this paragraph). A token is common when more than half of the
 documents of the resolving entries hold it. On a fixture of at least 9 entries where `a`, `the`, `what`, `it`, `is` and
 `not` are common and no other word of a title is:
-- `the gate is open` does not name the Entry titled `check is the gate`, a partial run with one word that is not common,
-  and names the Entry titled `The gate`, held whole; `run the brief measurement` names the Entry titled `Run the brief
-  measurement twice`;
-- a section titled `What it is not` is named by no prompt, and `what is it, and why not?` names nothing;
-- `Can the team export a bundle without a key?` names the section titled `Export without a key`, whose 4 tokens stand
-  within 8 consecutive tokens of the prompt, and names no Entry titled `Export a view`. With 3 more words between
-  `export` and `without` they stand within 9, and the section is not named;
+- `the gate is open` does not name the Entry titled `check is the gate`, whose anchor is `gate`: the run is partial,
+  with one word that is not common. It names the Entry titled `The gate`, held whole. `run the brief measurement` names
+  the Entry titled `Run the brief measurement twice`;
+- a section titled `What it is not` is not named by a prompt that holds it whole, nor by `what is it, and why not?`;
+- a section titled `What the stamp is`, with one word that is not common, is named by `say what the stamp is here` and
+  not by `what is the stamp`;
+- `Can the team export a bundle without a key?` names the section titled `Export without a key`, its `entry` the Entry
+  that holds it, and no Entry titled `Export a view`: the section's 4 tokens stand within 8 consecutive tokens of the
+  prompt. With 3 more words between `export` and `without` they stand within 9, and the section is not named;
 - a message of 2 000 words that holds `export` in its first line, `without` in its middle and `key` in its last names no
-  such section, and a message that holds them both apart and within 8 tokens names the section, its item spanning the 8
-  or fewer.
+  such section. A message that holds the three words both ways, far apart and once within 8 tokens, names the section,
+  and its item spans that stretch.
 
 On a fixture whose Global registry binds the names `Tasks`, `Registry`, `Global registry` and `Ledger`, each to an
 Entry of its own:
@@ -3360,8 +3361,8 @@ that reads one, at most 5 items, each an Address, its title in quotes (cut at 96
 then `(+3 not shown)`, all at most 1 024 bytes; whose `hookSpecificOutput.hookEventName` is `UserPromptSubmit`; and
 whose `systemMessage` is one line that counts every match of the note and names every near miss of the note once, in the
 note's order. No node text appears in either. For a prompt that matches nothing and holds no address-shaped span, in a
-whole answer, standard output is empty: zero bytes, no notice. (Decided, not built: a span whose prefix no Registry
-declares leaves it empty too.)
+whole answer, standard output is empty: zero bytes, no notice. (Decided, not built: a span whose prefix neither a
+Registry nor a declared Scope declares leaves it empty too.)
 
 The notice:
 - **Its form.** The matches, the items of the address, name and title classes, read `tessr: <N> relevant: <item>;
@@ -7744,8 +7745,8 @@ revision `2026-07-28`, its result's text item read, `<folder>` holding the file 
   equal once the two addresses are swapped;
 - no answer over the import, on this file or any other, holds the code `E-RESOLVE-UNKNOWN`, `E-RESOLVE-SECTION`,
   `E-RESOLVE-ADDRESS` or `E-BRIEF-TERM`, nor the words `no registry here has the prefix`; `hint` of `JOB-1`, with
-  `tasks` withheld, answers one `unresolved` item whose `why` is the sentence `ADR-7` gets less its highest clause,
-  and whose `highest` is `null`;
+  `tasks` withheld, and of `CR-5`, whose prefix no Registry of the repository has, answers no item (decided, not
+  built);
 - `list` of `adr` lists `ADR-1` and `ADR-3`, and no `ADR-2`; `find` of `adr` with the words `secret plan` answers no
   hit, its stages counting the shown entries alone.
 
@@ -9075,7 +9076,7 @@ On a fixture in Local mode, its registry `dn` granting `DN-2`, titled `Second`, 
   "Third" (did you mean, for "DN-003")`, and the line `- not resolved here: DN-1 (removed by <c12>), DN-50 (never
   granted in dn, counter 41), DN-5 (released)`, the spans in prompt order;
   `--json` lists `DN-1`, `DN-50` and `DN-5` as items of class `unresolved`, each with its `why`; neither names `CR-5`,
-  whose prefix no Registry declares (decided, not built: the silence on `CR-5`);
+  whose prefix nothing here declares (decided, not built: the silence on `CR-5`);
 - `--hook claude-code` on the same prompt holds that line in `additionalContext`, and its `systemMessage` ends `; not
   resolved: DN-1, DN-50, DN-5`;
 - `--hook claude-code` on `read DN-50`, typed, prints that line alone after the header, with its notice;
@@ -14999,47 +15000,55 @@ pattern. On a fixture whose title table is already built:
 - **Numbers.** 300 more digits in one address-shaped span cost at most twice what 300 more letters in one word cost.
 - No pattern is run over the message once for each title.
 
-## AC-draft-dfc1fc-3 — The Prompt hint gives nothing on a background task's notice, new pointers alone on another agent's message, and the whole answer on a typed one
+## AC-draft-dfc1fc-3 — The Prompt hint gives an agent's message only new pointers, and a task's change of state nothing
 
 Decided, not built: every clause of this criterion.
 
 On a fixture that grants `DEC-1` and `DEC-2` and no `DEC-90`, the hook `tessr system hint --hook claude-code` reads each
 message as the `prompt` of its JSON on standard input:
 
-- `<task-notification>` followed by a text that names `DEC-1` prints nothing, exits 0, and the engine receives no
-  request; with no engine running, none is started;
-- `<agent-message from="helper">` and `<cross-session-message from="x">`, each followed by a text that names `DEC-1` and
-  `DEC-90`, print a note whose one item is `DEC-1`, with its notice. The note holds no `not resolved here` line;
-- each of the two followed by a text that names `DEC-90` alone prints nothing;
-- in the states where a typed message gets a `partial` line or a line saying why no answer came, such a message prints
-  no such line, and nothing at all when it has no item;
+- `<task-notification>` followed by a text that names `DEC-1`, with no line that begins with `<result>`, prints nothing,
+  exits 0, and the engine receives no request. With no engine running, none is started. A `<result>` inside a line, as
+  in a command's name, changes nothing;
+- an agent's message is `<task-notification>` with a line that begins with `<result>`, `<agent-message from="helper">`
+  or `<cross-session-message from="x">`, each followed by a text that names `DEC-1` and `DEC-90`. Each prints a note
+  whose one item is `DEC-1`, with its notice and no `not resolved here` line;
+- an agent's message that names `DEC-90` alone prints nothing;
+- in each state of AC-559 where a typed message gets a `partial` line or a no-answer line, an agent's message prints no
+  such line, and nothing at all when it has no item;
 - `read DEC-1 and DEC-90`, with no tag, prints the whole answer, `DEC-90` on its `not resolved here` line. So do the
   same text with `<agent-message from="x">` on its second line, and a text that begins with `<other-tag>`;
-- the MCP door's `hint` tool and `tessr system hint --json` answer a text that begins with each tag as they answer it
-  with no tag.
+- the MCP door's `hint` tool and `tessr system hint --json` answer a text that begins with each tag as they answer the
+  text without it.
 
-At the validated Claude Code version, a recorded session gives the first bytes of the `prompt` its hook received for a
-typed message, a subagent's report, a message a running subagent sends, another session's message and a background
-command's end. Each begins as the table of tags says.
+At the validated Claude Code version, a real session records the `prompt` its hook received for five messages. A
+background command's end begins with `<task-notification>` and holds no line that begins with `<result>`. A subagent's
+report, a message a running subagent sends and another session's message are each an agent's message as above. A typed
+message begins with none of the tags.
 
-## AC-draft-dfc1fc-4 — On another agent's message, the hint leaves out each pointer the session was given since its last compaction, and keeps no record of its own
+## AC-draft-dfc1fc-4 — A pointer is new when no note since the last compaction gave it
 
 Decided, not built: every clause of this criterion.
 
 The fixture grants `DEC-1` to `DEC-9` and binds the name `Ledger`. The hook's JSON names a transcript,
-`transcript_path`, written by the test in the rows a recorded session of the validated Claude Code version holds. The
-message is another agent's:
+`transcript_path`, written by the test in the rows a recorded session of the validated Claude Code version holds, each
+with its `uuid`, `parentUuid` and `cwd`. The message is an agent's:
 
 - with an earlier note of the hint naming `DEC-1` and `Ledger`, a message naming `DEC-1`, `DEC-2` and `the ledger`
-  prints a note whose one item is `DEC-2`; a message naming `DEC-1` alone prints nothing;
+  prints a note whose one item is `DEC-2`, and a message naming `DEC-1` alone prints nothing;
 - the earlier note counts whichever message it was given on, a typed one included, and whichever class named the node;
 - a message naming `DEC-1` to `DEC-9` after a note that held `DEC-1` to `DEC-5` prints `DEC-6` to `DEC-9` and no
   `not shown` line;
-- a compaction row after the note, by its `subtype` `compact_boundary` alone or its `isCompactSummary` alone, makes
-  `DEC-1` new again;
-- the text of a note quoted in a message, in a tool's result or in another hook's note gives nothing;
-- a transcript that is absent, unreadable, empty, cut in the middle of its last row, or made of rows of an unknown form
-  gives every pointer, exit 0 and an empty standard error;
+- an `ambiguous` item is printed, and not printed again after a note that holds the same candidates;
+- a compaction after the note makes `DEC-1` new again, shown by its `isCompactSummary` row alone or by a row with no
+  parent alone;
+- a note on a branch the user rewound, off the path from the last row by `parentUuid`, does not count: `DEC-1` is
+  printed;
+- a note whose row's `cwd` leads to another clone that also grants `DEC-1` does not count;
+- a note's text quoted in a message, in a tool's result or in another hook's note does not count: `DEC-1` is printed;
+- a transcript whose last row is cut in its middle is read from the row before it. One that is absent, unreadable, empty
+  or made of rows of an unknown form withholds no pointer: the hook prints every one, exits 0 and leaves standard error
+  empty;
 - a typed message prints `DEC-1` again;
 - the request to the engine holds the item lines of the notes and no other text of the transcript, a marker planted in
   its other rows being absent from it. After the hook no file under the git directory or beside the transcript has
@@ -15048,45 +15057,53 @@ message is another agent's:
 At the validated Claude Code version, a real session is recorded: two messages of a subagent naming `DEC-1`, a
 compaction, then a third. The hook names `DEC-1` on the first and the third, and nothing on the second.
 
-## AC-draft-dfc1fc-5 — The Prompt hint is silent about a prefix nobody here declares, and reads a bare id of a declared Scope in that Scope
+## AC-draft-dfc1fc-5 — The Prompt hint reads an id here first, then in the declared scopes, and names no other tool's id
 
 Decided, not built: every clause of this criterion.
 
-On a clone that declares the Registry `dec`, prefix `DEC`, and `prul`, prefix `PRUL`, granting `PRUL-3`:
+On a clone that declares the Registry `dec`, prefix `DEC`, and `prul`, prefix `PRUL`, granting `DEC-1` to `DEC-5`, of
+which `DEC-4` is removed, and `PRUL-3`, each message being typed:
 
-- a typed message holding `/tmp/claude-1000/x`, `UTF-8`, `SHA-256`, `layer-3`, `PR-375` or `CR-5`, alone or together,
-  prints nothing, and `--json` answers no item;
-- the same message with `DEC-1` prints the note of `DEC-1` alone, byte for byte.
+- a message holding `/tmp/claude-1000/x`, `UTF-8`, `SHA-256`, `layer-3`, `PR-375` or `CR-5`, alone or together, prints
+  nothing, and `--json` answers no item;
+- the same message with `DEC-1` prints, byte for byte, what a message holding only `DEC-1` prints;
+- `see RUL-3` offers `PRUL-3` as `did you mean`, and `see RUL-90` prints nothing.
 
-With a declared Scope `pub` whose fetched store declares `RUL` and grants `RUL-3`, titled `Third`, and no `RUL-90`:
+With a declared Scope `pub` whose fetched store grants `RUL-3`, titled `Third`, and `DEC-1`, `DEC-4` and `DEC-9`, and
+neither `RUL-90` nor `DEC-90`:
 
 - `see RUL-3` prints `- pub::RUL-3 "Third"`, of class `address`, its span `RUL-3`, and offers no `PRUL-3`; `see
   pub::RUL-3` prints the same line;
-- `see RUL-90` prints nothing;
-- `see DEC-1` names the clone's own `DEC-1`, though `pub` declares `DEC` too;
-- with a second Scope `alt` whose store declares `RUL`, `see RUL-3` answers one item of class `ambiguous` whose
-  `candidates` are `alt::RUL-3` and `pub::RUL-3`;
-- with the store of `pub` never fetched, `see RUL-3` is read as if no Scope were declared, and no process reaches the
-  network.
+- `see DEC-9` prints `pub::DEC-9` with its title there, no near item and no `never granted`;
+- `see DEC-1` names the clone's own `DEC-1`, and no item or line names `pub::DEC-1`. `see DEC-4` says `DEC-4` was
+  removed here, and does not name `pub::DEC-4`;
+- `see RUL-90` prints the line `- not resolved here: RUL-90 (not in the scope pub)` and no near item, and
+  `see pub::RUL-90` prints `- not resolved here: pub::RUL-90 (not in the scope pub)`;
+- `see DEC-90` prints what it prints with no Scope declared;
+- with a second Scope `alt` whose store declares `RUL` and does not grant `RUL-3`, `see RUL-3` still prints
+  `pub::RUL-3`, and `see RUL-90` says `(not in the scopes alt, pub)`. Once `alt` grants `RUL-3`, `see RUL-3` answers one
+  item of class `ambiguous` whose `candidates` are `alt::RUL-3` and `pub::RUL-3`;
+- with the store of `pub` never fetched and no `alt`, `see RUL-3` offers `PRUL-3` as `did you mean`, and no process
+  reaches the network.
 
-## AC-draft-dfc1fc-6 — In the trial, half of the briefed subagents, drawn by their id, receive the hint of their brief
+## AC-draft-dfc1fc-6 — In the trial, a subagent gets the hint of its brief when its id draws it
 
 Decided, not built: every clause of this criterion.
 
-On a fixture that grants `DEC-1`, the hook `tessr system hint --hook claude-code --subagent` reads a `SubagentStart`
-JSON whose `agent_id` is one of 64 recorded ids. The parent's transcript holds, for each id, a row whose
-`toolUseResult.agentId` is that id and whose `prompt` names `DEC-1` and `DEC-90`, which is not granted:
+On a fixture that grants `DEC-1` to `DEC-64` and no `DEC-90`, the hook `tessr system hint --hook claude-code --subagent`
+reads a `SubagentStart` JSON whose `agent_id` is one of 64 recorded ids. The parent's transcript holds, for the k-th id,
+a row whose `toolUseResult.agentId` is that id and whose `prompt` names `DEC-<k>` and `DEC-90`:
 
 - an id whose SHA-256 has an even first byte gets a JSON object whose `hookSpecificOutput` holds `hookEventName`
-  `SubagentStart` and a note whose one item is `DEC-1`. An odd one gets nothing. The same id gives the same bytes at
-  every run;
-- each id gets the note of its own brief, with 5 subagents started at once, whose rows are in another order than their
-  ids;
+  `SubagentStart` and a note whose one item is its own `DEC-<k>`. An odd one gets nothing. The same id gives the same
+  bytes at every run;
+- the same holds with 5 subagents started at once, their rows in another order than their starts;
 - a row written 300 ms after the hook starts is read. With no such row the hook prints nothing and exits 0 by its
   1 000 ms deadline;
 - a message the parent sent to the subagent later is not its brief;
 - the files `tessr setup agents` writes declare no `SubagentStart` hook, and no file under the git directory changes,
   the Derived index aside.
 
-At the validated Claude Code version, a real session starts 3 subagents in one message, and each whose id draws the
-hint quotes the note of its own brief.
+At the validated Claude Code version, a real session starts 3 subagents in one message, their briefs naming three
+different ids. It is repeated until at least one subagent drew the hint and one did not. Each that drew it quotes the
+note of its own brief, and the others quote no note.
