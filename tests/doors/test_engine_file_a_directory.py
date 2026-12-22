@@ -28,9 +28,10 @@ import pytest
 from support.brief import brief_repo
 from support.lsp import Session, citations_of
 from support.mcp import Mcp, declare_mcp
-from support.world import (INTERPRETER, INTERPRETER_ENV, SRC, WAIT_SECONDS, Result, alive, path_first, run_bounded,
-                           write_lf, write_sitecustomize)
+from support.world import (INTERPRETER, INTERPRETER_ENV, SRC, SYMLINKS, WAIT_SECONDS, Result, alive, path_first,
+                           run_bounded, write_lf, write_sitecustomize)
 from tessr.doors.client import Client
+from tessr.foundation.errors import TesseraError
 from tessr.foundation.lock import held
 
 STOPPED, RUNNING = "stopped", "running"
@@ -221,6 +222,21 @@ def test_ac183_engine_stop_refuses_while_the_engine_runs(clone):
     clone.settled()
 
 
+def test_ac183_ac270_a_stop_whose_engine_ends_meanwhile_answers_one_state(clone, monkeypatch):
+    """The lock is read held, then free, as when the engine ends between two reads: the stop says that no engine runs or
+    names the engine to end, never the directory's removal alone, which is the refusal of a command that needs one."""
+    clone.block(STOPPED)
+    reads = iter([True])
+    monkeypatch.setattr(Client, "engine_running", lambda self: next(reads, False))
+    try:
+        answer = Client(clone.repo).request("POST", "/v1/shutdown", None, start=False)
+    except TesseraError as refused:
+        clone.state = RUNNING
+        clone.assert_refusal(refused.to_json())
+    else:
+        assert answer is None, answer
+
+
 def test_ac183_ac270_engine_stop_says_no_engine_runs_while_the_lock_is_free(clone):
     clone.block(STOPPED)
     result = clone.run("system", "engine", "stop")
@@ -333,11 +349,21 @@ def test_a_link_to_a_directory_is_replaced_by_the_engines_file(clone):
     assert clone.file.is_file() and not clone.file.is_symlink() and named.is_dir()
 
 
-def test_an_engine_that_ends_leaves_the_directory_and_logs_no_traceback(clone):
+@pytest.mark.parametrize("stands", ["directory", pytest.param("link", marks=SYMLINKS), "no-json", "json-array"])
+def test_an_engine_that_ends_leaves_what_is_not_its_file_and_logs_no_traceback(clone, stands):
     """The engine is sent its stop with the port and key of its own file, moved aside, as a stop sent before the
     directory stood there was; its log is read once its process has ended, since Python writes an uncaught error after
     the lock is released."""
     clone.block(RUNNING)
+    if stands != "directory":
+        clone.file.rmdir()
+    if stands == "link":
+        named = clone.repo.parent / "named"
+        named.mkdir()
+        clone.file.symlink_to(named, target_is_directory=True)
+    elif stands != "directory":
+        write_lf(clone.file, {"no-json": "{", "json-array": "[]"}[stands])
+    before = os.lstat(clone.file)
     endpoint = json.loads(clone.kept.read_bytes())
     status, answer = Client(clone.repo)._shutdown(endpoint)
     assert status == 200, answer
@@ -347,6 +373,7 @@ def test_an_engine_that_ends_leaves_the_directory_and_logs_no_traceback(clone):
         time.sleep(0.05)
     clone.kept.unlink()
     assert not held(clone.lock), "the engine lock is held"
-    assert clone.file.is_dir(), "the engine removed a directory it did not make"
+    assert os.path.lexists(clone.file) and os.path.samestat(os.lstat(clone.file), before), (
+        f"the engine removed or replaced what stood in place of its file: {stands}")
     logged = clone.log.read_bytes().removeprefix(clone.logged).decode("utf-8")
     assert "Traceback" not in logged and "Error" not in logged, logged
