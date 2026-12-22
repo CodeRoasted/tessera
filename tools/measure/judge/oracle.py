@@ -59,6 +59,7 @@ import hashlib
 import json
 import os
 import pty
+import re
 import shutil
 import subprocess
 import sys
@@ -80,8 +81,8 @@ LATE = (b"tessr: no hint, engine starting", b"tessr: no hint, engine too slow", 
 """The hook's notices when time alone kept its answer."""
 READING = b"partial, still reading"
 CRASH = b"E-ENGINE-INTERNAL"
-FAILED = (CRASH, b"E-ENGINE-UNREACHABLE")
-"""The codes of a build that failed inside: an answer that holds one is no answer to equal."""
+FAILED = re.compile(rb'(?:"code\\?": ?\\?"|error\[|refused it with )E-ENGINE-(?:INTERNAL|UNREACHABLE)\b')
+"""An answer that says its build failed inside, in each form, and not a document that quotes the code."""
 JUDGED, OVER, CRASHED = "judged", "over", "crashed"
 PRINTER = ("import json, sys; from tessr.doors.hint import hook_bytes; "
            "sys.stdout.buffer.write(hook_bytes(json.load(sys.stdin)))")
@@ -118,7 +119,8 @@ class Edits:
 
     def write(self, path: Path, step: dict[str, Any]) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(bytes.fromhex(step["hex"]) if "hex" in step else step["text"].encode() * step.get("times", 1))
+        path.write_bytes(bytes.fromhex(step["hex"]) if "hex" in step else step["text"].encode() * step.get("times", 1)
+                         + step.get("then", "").encode())
 
     def mkdir(self, path: Path, step: dict[str, Any]) -> None:
         path.mkdir(parents=True)
@@ -406,7 +408,7 @@ class Judge:
                     if of_hint(name):
                         self.printed(binaries, answers, digests)
                     for key, ran in answers.items():
-                        counts = CRASHED if any(code in ran.out + ran.err for code in FAILED) else \
+                        counts = CRASHED if FAILED.search(ran.out + ran.err) else \
                             OVER if judged_bytes is not None and ran.size > judged_bytes else JUDGED
                         count[counts] += 1
                         lines[key] = f"{key}\t{ran.exit}\t{len(ran.out)}\t{digests[key]}" + (

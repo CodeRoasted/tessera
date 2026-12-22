@@ -580,7 +580,13 @@ def fuzzed(tag: str, repo: str, held: Corpus, path: str, entry: str, count: int)
                     edit("write", path, text=f"# {entry} — Long\n\n" + "zyxglow", times=size // 7),
                     everywhere("zyxglow"), brief(entry), everywhere("--any", draw.choice(words), draw.choice(words)),
                     everywhere("--any", "é", "ß", "東京")]
-    return [*out, {"name": f"{tag}-native-documents", "repo": repo, "steps": written}]
+    ends = []
+    for size in (4_000, 33_000, 66_000, 300_000):
+        ends += [edit("write", path, text=f"{words[0]} é ", times=size // len(f"{words[0]} é ".encode()), then=f"zyxlast\n\n{entry}\n"),
+                 everywhere("zyxlast"), everywhere("--any", "zyxlast", words[0]),
+                 raw("find", "--every-registry", "--any", *["zyxnone"] * (size // 80), "zyxlast")]
+    return [*out, {"name": f"{tag}-native-documents", "repo": repo, "steps": written},
+            {"name": f"{tag}-native-ends", "repo": repo, "steps": ends}]
 
 
 def hint_fuzzed(tag: str, repo: str, held: Corpus, entry: str, count: int) -> list[dict[str, Any]]:
@@ -600,7 +606,9 @@ def hint_fuzzed(tag: str, repo: str, held: Corpus, entry: str, count: int) -> li
         data = noise(draw, words, draw.choice((5, 40, 200, 1_000, 5_000)))
         text = data.decode("utf-8", draw.choice(("replace", "ignore")))
         steps += [hint(text), raw(*plain_, given={"hex": data.hex()})]
-    return split(f"{tag}-hint-native", repo, steps, 25)
+    ends = [hint(times(text, (size - 40) // len(text.encode()), f" {entry}")) for size in (4_096, 16_384, 32_768, 65_536, 300_000)
+            for text in ("word ", "東京 ")]
+    return [*split(f"{tag}-hint-native", repo, steps, 25), {"name": f"{tag}-hint-native-ends", "repo": repo, "steps": ends}]
 
 
 def ranked(tag: str, repo: str, held: Corpus, count: int = 24) -> dict[str, Any]:

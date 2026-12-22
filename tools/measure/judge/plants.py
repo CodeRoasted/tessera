@@ -27,7 +27,7 @@ from typing import Callable
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from oracle import references
+from oracle import FAILED, references
 from side import ROOT, lab
 
 SERVICE, FIND, PASSAGES, HINTS, KNOWLEDGE = (
@@ -315,8 +315,8 @@ def crashed(where: Path) -> int:
     """The answers in which the planted build failed inside and the reference did not."""
     count = 0
     for file in (where / "differ/candidate").glob("*"):
-        count += b"E-ENGINE-INTERNAL" in file.read_bytes() and b"E-ENGINE-INTERNAL" not in (
-            where / "differ/baseline" / file.name).read_bytes()
+        count += bool(FAILED.search(file.read_bytes())) and not FAILED.search(
+            (where / "differ/baseline" / file.name).read_bytes())
     return count
 
 
