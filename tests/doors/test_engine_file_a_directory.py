@@ -9,6 +9,9 @@ Two states are read: `stopped`, no engine running, and `running`, an engine hold
 No door starts an engine, adds a line to the engine log, or comes near the 15 s start deadline, which stays the
 product's here: a door that waited it out would fail `Clone.settled`.
 
+An engine that ends while the directory stands leaves it, releases its lock and logs no traceback: the directory is not
+its file, and an engine removes its own alone (ADR-3.2, ADR-3.3).
+
 On Windows, reading a directory as a file raises `PermissionError`, elsewhere `IsADirectoryError`: no test names
 either."""
 
@@ -25,8 +28,9 @@ import pytest
 from support.brief import brief_repo
 from support.lsp import Session, citations_of
 from support.mcp import Mcp, declare_mcp
-from support.world import (INTERPRETER, INTERPRETER_ENV, SRC, WAIT_SECONDS, Result, path_first, run_bounded,
+from support.world import (INTERPRETER, INTERPRETER_ENV, SRC, WAIT_SECONDS, Result, alive, path_first, run_bounded,
                            write_lf, write_sitecustomize)
+from tessr.doors.client import Client
 from tessr.foundation.lock import held
 
 STOPPED, RUNNING = "stopped", "running"
@@ -55,10 +59,10 @@ UNREACHABLE = {
 AT_ONCE_SECONDS = 15.0
 """AC-183's bound on the refusal: the start deadline, which no door may wait out."""
 HOOK_DEADLINE = """import tessr.doors.hint
-tessr.doors.hint.DEADLINE_SECONDS = 20.0
+tessr.doors.hint.DEADLINE_SECONDS = {seconds!r}
 """
 """The hook's deadline, past `AT_ONCE_SECONDS`: a loaded machine never makes its first line late (`slow start`), and a
-hook that waits its deadline out instead of answering at once is seen."""
+hook that waits its deadline out instead of answering at once is seen. At 0, every hook is past it at its first line."""
 
 PROMPT = json.dumps({"hook_event_name": "UserPromptSubmit", "prompt": "see LEX-3"}).encode("utf-8")
 SESSION = json.dumps({"hook_event_name": "SessionStart"}).encode("utf-8")
@@ -77,8 +81,11 @@ class Clone:
         self.kept = self.file.with_name("engine.json.kept")
         self.lock = self.file.with_name("engine.lock")
         self.log = self.file.with_name("engine.log")
-        directory = world.root / "hook-deadline"
-        write_sitecustomize(directory, HOOK_DEADLINE)
+        self.hook_deadline(20.0)
+
+    def hook_deadline(self, seconds: float) -> None:
+        directory = self.world.root / f"hook-deadline-{seconds:g}"
+        write_sitecustomize(directory, HOOK_DEADLINE.format(seconds=seconds))
         self.env = {"PYTHONPATH": path_first(directory, str(SRC))}
 
     def block(self, state: str) -> None:
@@ -251,6 +258,19 @@ def test_ac183_the_session_hook_prints_nothing(clone, state):
     clone.settled()
 
 
+@pytest.mark.parametrize("flags, stdin, notice", [((), PROMPT, "tessr: no hint, slow start"),
+                                                  (("--session",), SESSION, None)], ids=["prompt", "session"])
+def test_ac183_a_hook_past_its_deadline_starts_no_engine(clone, flags, stdin, notice):
+    """The path that asks for an engine start and waits for none (ADR-22.2.4): its line stays the one of a slow start,
+    and the start is not made."""
+    clone.hook_deadline(0.0)
+    clone.block(STOPPED)
+    result = clone.run(*HOOK, *flags, stdin=stdin)
+    assert (result.code, result.err) == (0, ""), result
+    assert (result.json()["systemMessage"] if result.out else None) == notice, result
+    clone.settled()
+
+
 @both_states
 def test_ac183_a_completion_that_needs_the_engine_is_unanswered(clone, state):
     clone.block(state)
@@ -311,3 +331,22 @@ def test_a_link_to_a_directory_is_replaced_by_the_engines_file(clone):
     result = clone.run("status")
     assert result.code == 0, result
     assert clone.file.is_file() and not clone.file.is_symlink() and named.is_dir()
+
+
+def test_an_engine_that_ends_leaves_the_directory_and_logs_no_traceback(clone):
+    """The engine is sent its stop with the port and key of its own file, moved aside, as a stop sent before the
+    directory stood there was; its log is read once its process has ended, since Python writes an uncaught error after
+    the lock is released."""
+    clone.block(RUNNING)
+    endpoint = json.loads(clone.kept.read_bytes())
+    status, answer = Client(clone.repo)._shutdown(endpoint)
+    assert status == 200, answer
+    deadline = time.monotonic() + WAIT_SECONDS
+    while alive(endpoint["pid"]):
+        assert time.monotonic() < deadline, "the stopped engine still runs"
+        time.sleep(0.05)
+    clone.kept.unlink()
+    assert not held(clone.lock), "the engine lock is held"
+    assert clone.file.is_dir(), "the engine removed a directory it did not make"
+    logged = clone.log.read_bytes().removeprefix(clone.logged).decode("utf-8")
+    assert "Traceback" not in logged and "Error" not in logged, logged
