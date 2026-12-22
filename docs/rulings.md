@@ -2768,8 +2768,8 @@ file renamed, 159 test files rewritten to the new number):
 **Decision:** settles whether `enforce = "new"` may carry the ratchet of schema 15 (AC-592, AC-593) under its own
 spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
 
-1. **`"new"` keeps its spelling at schema 15 and gains the ratchet.** A cap judges an old Entry against the larger of
-   the cap and its size at the baseline (ADR-21.2). `enforce` accepts `"all"` and `"new"`, as at schema 14: no value
+1. **`"new"` keeps its spelling at schema 15 and gains the ratchet.** An old Entry over a cap keeps the size it had at
+   the baseline and never grows past it (ADR-21.2). `enforce` accepts `"all"` and `"new"`, as at schema 14: no value
    is added and none is removed.
 2. **Why: the value means what it meant.** `"new"` still judges by the whole shape what its baseline does not hold,
    and still grandfathers the debt of what it holds: an old Entry is never edited and never has to change to pass.
@@ -2803,44 +2803,33 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
 not built, and built before the first release that carries the key.
 
 1. **`section_max_bytes` counts each heading's own text**, at every depth: from the heading's line to the last non-blank
-   line before the next heading of any level (ADR-21.2). The Entry's title is one of the headings. The cap serves an
-   agent that reads one section at a time. Counted with its subsections, a long section was refused however well it was
-   divided.
-2. **No other cap changes.** `max_lines` and `max_bytes`, on the shape and on a declared section, count all that stands
+   line before the next heading of any level (ADR-21.2). The Entry's title is one of the headings.
+2. **No other cap changes what it counts.** `max_lines` and `max_bytes`, on the shape and on a declared section, count all that stands
    under what they are written on, and `max_sections` counts the headings directly under the root. A declared section's
-   `max_bytes` no longer replaces `section_max_bytes`: each judges what it counts. The guide says so where it introduces
-   the keys.
-3. **Under `"new"`, sizes are compared, and no heading is followed.** The own texts of an old Entry are taken largest
-   first, each against the larger of the cap and the size of its rank at the baseline, plus the bytes that the larger
-   ones left unused.
-   - **Dividing an old text passes**, at once or one heading at a time. One case is refused: a single heading added so
-     near the top that the text above it is shorter than the heading, which divides nothing.
-   - **A growth is refused**, and so is a new text over the cap in an Entry whose old texts gave up no bytes.
-   - **Titles, parents and order do not matter**, so two headings of one title need no rule.
+   `max_bytes` no longer replaces `section_max_bytes`: each judges what it counts.
+3. **Under `"new"`, dividing an old text costs nothing, and long text never grows.** ADR-21.2 gives the rule and an
+   example.
+   - **An old Entry that nobody edited passes**, and so does one whose texts were divided or shortened, under each cap
+     in bytes or lines, declared before or later.
+   - **The texts over the cap never hold more bytes than at the baseline**, heading lines aside. No text over the cap
+     grows and no new one appears, but on bytes that others gave up.
+   - **The verdict compares sizes, and no heading is followed.** Titles, parents and order do not matter.
+   - **A finding never lands on a text left as it was.**
 4. **The schema stays 15** (ADR-1.2). No release has carried schema 15 or the key: 0.1.0.dev6 reads schema 14 and
    refuses the key as unknown. No version of `.tessera/registries.toml` on any branch of Tessera's repositories has
    declared any cap in lines, bytes or sections, so no tree changes verdict. RUL-213.3.3 forbids a new meaning under the
    same spelling for a value a configuration holds, and none holds this one. **The condition:** neither repository
    declares `section_max_bytes` until its pins and its installed builds read this meaning, since an earlier build of
    schema 15 would count the subsections and not refuse the file.
-5. **The refusal offers one action**: `divide the text under "<heading>" with headings, each part at most <cap> bytes`.
-   It follows ADR-26.2.24.7, which keeps a raised limit out of a `next:`. Done at each heading refused, it clears every
-   finding of this cap in one step.
-6. **The guide changes with the code**, in the change that removes the marks:
-   - UG-14.3: an old document's limit, stated for the document, and the new rule for the text under a heading;
-   - UG-14.4: the keys' table gains `max_bytes`, `section_max_bytes` and `max_sections`, with what each counts;
-   - UGD-14.1: the section's keys gain `max_bytes`, and "Headings below a section are never judged" excepts this cap;
-   - UGD-14.5.3: a section "judged the same way", and the row of a section added or retitled;
-   - UGD-15.5: the rows of `shape` and of `shape.sections[]`, which name none of the byte caps;
-   - UGD-7.1.1: the row of the shapes' arm, for the caps of a grandfathered Entry;
-   - UGD-20.3.9: the row of `E-SHAPE-BYTES`;
-   - outside the guide, the meaning of `E-SHAPE-BYTES` that `tessr explain` prints, which also names raising the cap,
-     and the Lexicon's row of Grandfathered, whose "each raised to the Entry's size" does not describe this cap.
-7. **What breaks if this is wrong.** An old Entry whose long text was divided may take a new long text of as many bytes,
-   and `check` does not refuse it. The Entry never holds more long text than at the baseline, and `enforce = "all"` ends
-   the allowance. A repository that wants to bound a section with its subsections declares that section's `max_bytes`,
-   one section at a time.
-8. **Not chosen:** old headings with no limit on their own text, headings followed by title, sizes compared rank by rank
-   alone, and one sum past the cap for the Entry. ADR-21.5 gives the reason of each.
+5. **The refusal offers one action**, and names no raised limit (ADR-26.2.24.7): divide the text with headings, or, for
+   an old text that grew, shorten it by the bytes it gained. Where the text holds a code block, a table, an HTML block
+   or a line that no heading can divide, the action opens with shortening that.
+6. **The guide, `tessr explain` and the Lexicon's row of Grandfathered change with the code**, in the change that
+   removes the marks.
+7. **What breaks if this is wrong.** Sizes cannot tell whether a new long text was divided from an old one that shrank,
+   so such a text passes (ADR-21.4 gives the bound). `enforce = "all"` ends the allowance. A repository that wants to
+   bound a section with its subsections declares that section's `max_bytes`, one section at a time.
+8. **Not chosen**, each with its reason in ADR-21.5: headings followed by title, sizes compared rank by rank, bytes left
+   unused passed on, one sum past the cap, an exact search for a division, and a verdict by words.
 
 **Informs:** RUL-213; RUL-214; ADR-1.2; ADR-21.2; ADR-21.5; AC-591; AC-592; AC-draft-ac36de-2; AC-draft-ac36de-3.

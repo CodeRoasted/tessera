@@ -14819,18 +14819,18 @@ every other cap:
 - **With the line caps.** An Entry over both its `max_lines` and its `max_bytes` is refused `E-SHAPE-LINES` and
   `E-SHAPE-BYTES`, each at its title.
 
-## AC-592 — Under enforce new, a cap judges an old Entry against the larger of the cap and its size at the baseline
+## AC-592 — Under enforce new, an old Entry over a cap keeps the size it had at the baseline and never grows past it
 
 On a default branch whose history is commit P, where `NOTE-1` holds 600 bytes in 30 lines with two direct child
-sections, `## Context` of 300 bytes and `## Notes` of 250 bytes, and `NOTE-2` holds four direct child sections,
-then commit B declaring `[registries.notes.shape]` with `enforce = "new"`, `max_bytes = 400`, `section_max_bytes =
-200`, `max_sections = 3`, `max_lines = 20` and a required field `Owner` that neither Entry holds:
+sections, `## Context` of 300 bytes and `## Notes` of 250 bytes, no word standing in both, and `NOTE-2` holds four
+direct child sections, then commit B declaring `[registries.notes.shape]` with `enforce = "new"`, `max_bytes = 400`,
+`section_max_bytes = 200`, `max_sections = 3`, `max_lines = 20` and a required field `Owner` that neither Entry holds:
 
 - **Old entries stay as they were.** `tessr check --tree default` exits 0. P is the baseline, as AC-180 names it.
 - **An old Entry does not grow.** A commit adding one byte to the body of `NOTE-1`'s `## Notes` is refused
   `E-SHAPE-BYTES` twice: at the title, naming `max_bytes`, 400, the size at the baseline, 600, and 601; and at `##
   Notes`, naming `section_max_bytes`, 200, the size at the baseline, 250, and 251. A commit moving one byte from
-  `## Notes` into `## Context` is refused at `## Context` alone, naming 200, 300 and 301.
+  `## Context` into `## Notes` is refused at `## Notes` alone.
 - **An old Entry may shrink.** A commit removing any count of bytes from `NOTE-1` passes, and a later commit growing
   it back to 600 bytes, each section within its size at the baseline, passes too: the bound is the size at the
   baseline.
@@ -14960,74 +14960,90 @@ which every other heading holds 120 bytes or fewer:
     next: divide the text under "Notes" with headings, each part at most 120 bytes
   ```
 
-  At a title, `"Notes" in NOTE-1` reads `the title of NOTE-1`, and `"Notes"` in the `next:` reads the same.
-- **The way out it names works.** From any staged tree this cap refuses and whose lines are of 60 bytes or fewer, the
-  text of each refused heading divided at its line ends into parts of at most 120 bytes, each under a heading of its
-  own, passes in one step.
+  At a title, the line reads `the own text of the title of NOTE-1 holds…`, and the `next:` reads
+  `divide the text under the title of NOTE-1 with headings…`.
+- **A text no heading can divide.** `## Notes` at line 9 holds, after a blank line, a fenced code block of 130 bytes at
+  line 11, 140 bytes in all. The `next:` reads
+  `shorten the code block at line 11, then divide the text under "Notes" with headings, each part at most 120 bytes`. It
+  opens the same way with `the table at line <n>`, `the HTML block at line <n>`, or `line <n>` for a line of any other
+  text, when that block or line would be over the cap standing alone under the refused heading: the heading's line, a
+  blank line, then it. When several would, it names the first.
+- **The way out it names works.** From a staged tree this cap refuses, doing what the `next:` says at each finding,
+  once, leaves a tree that this cap passes. The case holds two texts of several paragraphs, a code block too large and
+  one that fits.
 - **`tessr setup detect --shape`** proposes no `section_max_bytes`, and prints `the largest own text of a heading <n>
   bytes` in place of `the largest direct child section <n> bytes`.
 - **No other key changes.** The build before is the parent of the first commit whose build refuses the 121 bytes of the
   title above. For a configuration of schema 15 that declares `max_lines`, `max_bytes`, `max_sections` and a section's
   `max_lines` and `max_bytes`, and no `section_max_bytes`, both builds print the same bytes for `tessr check --json`
   with `--tree worktree`, `--tree staged` and `--tree default`, the build's stamp aside, over entries within and over
-  each cap, under `enforce = "all"` and under `"new"`.
+  each cap, under `enforce = "all"`, and under `"new"` where no Entry has a heading that the baseline lacks.
 
-## AC-draft-ac36de-3 — Under enforce new, the headings of an old Entry are judged largest first against the sizes the baseline holds, so a division passes and a growth does not
+## AC-draft-ac36de-3 — Under enforce new, the texts over the cap in an old Entry never hold more than at the baseline, and dividing one passes
 
-Decided, not built: the ratchet on the own texts of an old Entry's headings.
+Decided, not built: the ratchet on the texts of an old Entry, and heading lines left out of its size.
 
-On a default branch whose commit P holds `NOTE-1`, and whose commit B then declares `[registries.notes.shape]` with
-`enforce = "new"` and `section_max_bytes = 100` and nothing else. At P, the own texts of `NOTE-1`, in the order of the
-document, are:
+Commit P of a default branch holds `NOTE-1`. Commit B, after it, declares `[registries.notes.shape]` with
+`enforce = "new"`, `section_max_bytes = 100` and nothing else. `NOTE-1` is `docs/notes/NOTE-1.md`, 11 lines and 824
+bytes with no blank line:
 
-| Heading | Bytes |
-|---|---|
-| the title | 50 |
-| `## Alpha` | 300 |
-| `### Why`, below Alpha | 150 |
-| `## Beta` | 50 |
-| `### Why`, below Beta | 250 |
+| Heading | Line | Its own text | The text under it |
+|---|---|---|---|
+| `# NOTE-1 — One` | 1 | 47 | 30, one line |
+| `## Alpha` | 3 | 309 | 300, two lines of 159 and 140 |
+| `### Why` | 6 | 158 | 150, one line |
+| `## Beta` | 8 | 48 | 40, one line |
+| `### Why` | 10 | 258 | 250, one line |
 
-The own texts are taken largest first, the first in the document before another of the same size. Each may hold the
-larger of 100 and the size at its rank at P, plus the bytes that the texts before it left unused. A text over that limit
-is refused `E-SHAPE-BYTES` at its heading and takes no size: the next is judged against the same limit. Each clause
-below starts from B and names the changed sizes:
+No word stands under two headings. The text under a heading is its own text less the heading's line and the blank lines
+after it. The own text is held to the cap, and the texts are compared with P's: for each text over the cap, the texts
+over the cap at least as long as it hold together no more bytes than the texts at least as long held at P. Every finding
+below is `E-SHAPE-BYTES`, names `section_max_bytes` and 100, and is the only one of its clause unless the clause says
+so. Each clause starts from B, and its sizes are those of the texts under the headings:
 
-- **Untouched.** `tessr check --tree default` exits 0.
-- **A growth is refused where it was made.** Each of these gives one finding, naming `section_max_bytes`, 100, the limit
-  and the size: Alpha at 301, limit 300; Beta's `### Why` at 251, limit 250; Alpha's `### Why` at 151, limit 150;
-  Alpha's `### Why` at 270, limit 250, with no finding at Beta's. Alpha at 301 and Beta's `### Why` at 251 in one commit
-  give one finding, at Alpha, since the size of 300 that Alpha did not take holds the 251.
-- **A shrink passes**, by any count of bytes in any heading, and so does a later commit that grows the heading back to
-  its size at P.
-- **Bytes move down, never up.** One byte moved from Alpha to Beta's `### Why`, 299 and 251, passes. One byte moved from
-  Beta's `### Why` to Alpha, 249 and 301, is refused at Alpha alone, limit 300.
-- **A heading added in the middle of an old text passes.** `### More` added inside Alpha, so that Alpha holds 160 and
-  More 149, passes with both over 100. Added directly under Alpha's heading, so that Alpha holds 8 and More 301, it is
-  refused at More, limit 300: the text grew by the heading added, and nothing was divided.
-- **A text divided within the cap passes.** Alpha in four texts of 80, 80, 80 and 84 bytes passes, wherever its headings
-  fall and whatever their levels.
-- **A new text takes the plain cap.** `## Gamma` of 101 bytes added at the end is refused, naming 100 and 101 and no
-  size at the baseline. With Alpha cut to 299 in the same commit, Gamma of 101 passes, and Gamma of 102 is refused,
-  limit 101.
+- **Untouched.** `tessr check --tree default` exits 0, with `section_max_bytes` at 100 and at each value from 1 to 309.
+- **A growth is refused where it was made**, naming the own text's limit and size: one byte added to Alpha, 309 and 310;
+  to Beta's `### Why`, 258 and 259; to Alpha's `### Why`, 158 and 159; 120 bytes added to Alpha's `### Why`, 158 and
+  278.
+- **Two growths, two findings.** One byte added to Alpha and one to Beta's `### Why` give one finding at each.
+- **An untouched heading has no finding.** The text under the title grown from 30 to 300 is refused at the title, naming
+  100 and 317, and Alpha has none. Alpha's `### Why` grown from 150 to 250 is refused there, naming 158 and 258, and
+  Beta's has none.
+- **A byte moved is a byte gained.** Moved from Alpha to Beta's `### Why`, it is refused at Beta's `### Why`. Moved the
+  other way, it is refused at Alpha.
+- **A text shortened passes**, by any count, and so does a later commit that grows it back to its size at P.
+- **A text divided passes, in steps or at once.** Each of these passes: `### More` added between Alpha's two lines, with
+  and without a blank line on each side; `### More` added directly under Alpha's heading; Alpha divided into two texts
+  of 150 or fewer; Alpha divided into texts whose own text is within 100.
+- **One long text never becomes more long text.** Alpha divided into two texts of 150 or fewer, with two texts of 150
+  new bytes added under `### M3` and `### M4`, is refused at M3 and M4, each naming 100 and no limit above it. Alpha
+  replaced by 200 texts of new words, each with an own text of 101, is refused.
+- **A new text takes the cap.** `## Gamma`, whose own text is 109, is refused, naming 100 and 109, and so it is with one
+  byte taken out of Alpha. With an own text of 100 it passes. A second copy of `## Alpha` at the end is refused at the
+  copy, naming 100 and 309.
+- **What sizes cannot tell passes.** With Alpha shortened to 199, `## Gamma` with a text of 100 passes. With Alpha
+  divided within the cap, Alpha's `### Why` grown to 200 passes.
 - **Names, places and levels do not count.** In one commit, the two `##` sections swap places, `## Alpha` becomes
-  `## Omega`, Beta's `### Why` becomes `#### Why` with one letter less in its text, and Alpha's `### Why` becomes
-  `### How`: it passes.
-- **A heading removed joins two texts.** The line `### Why` below Alpha deleted and its text kept, so that Alpha holds
-  443 bytes, is refused at Alpha, limit 300.
-- **Another cap, over every edit above that passes.** With `section_max_bytes` raised to any larger value, it still
-  passes.
-- **The refusal.** For Beta's `### Why` of 251 bytes, `NOTE-1`'s line 13, `tessr check --tree staged` prints:
+  `## Omega chapter`, Beta's `### Why` becomes `#### Why`, and Alpha's `### Why` becomes `### How`: it passes.
+- **A heading removed joins two texts.** The line `### Why` below Alpha deleted and its text kept is refused at Alpha,
+  naming 309 and 460.
+- **A raised cap refuses nothing more.** Every edit above that passes still passes with `section_max_bytes` at each
+  value from 101 to 309.
+- **A cap declared later refuses no division.** Once `### More` is added between Alpha's two lines and landed, the Entry
+  holds 12 lines and 833 bytes. Later commits that declare `max_bytes = 400`, `max_lines = 5`, a section
+  `title = "Alpha"`, `required = false`, with `max_bytes = 100` and `max_lines = 1`, and `section_max_bytes = 60` pass,
+  one by one and together. With `max_bytes = 400` alone, two bytes then added to Beta's text are refused at the title,
+  naming 400, 834 and 835, since the heading removed one line break from the text.
+- **The refusal of a growth.** For one byte added to Beta's `### Why`, `tessr check --tree staged` prints:
 
   ```
-  tessr: error[E-SHAPE-BYTES]: docs/notes/NOTE-1.md:13:5: the own text of "Why" in NOTE-1 holds 251 bytes, over the 250 bytes its baseline leaves it, which its shape's section_max_bytes, 100, grandfathers; expected at most 250 bytes from the heading to the next heading of any level, found 251 bytes.
-    next: divide the text under "Why" with headings, each part at most 100 bytes
+  tessr: error[E-SHAPE-BYTES]: docs/notes/NOTE-1.md:10:5: the own text of "Why" in NOTE-1 holds 259 bytes, over its shape's section_max_bytes, 100, and the 258 bytes its baseline allows; expected at most 258 bytes from the heading to the next heading of any level, found 259 bytes.
+    next: shorten the text under "Why" by 1 byte
   ```
 
   When the limit is the cap itself, the lines are those of AC-draft-ac36de-2.
-- **Beside the Entry's cap.** With `max_bytes = 400` declared too, `NOTE-1` is held to its size at P. `### More` added
-  inside Alpha with no other byte removed is refused once, at the title, naming `max_bytes`. With as many bytes removed
-  from the Entry as the heading added, it passes.
+- **The way out it names works.** For each refused edit above, doing what the `next:` says at each finding, once, leaves
+  a tree that passes.
 - **New entries, drafts and `"all"`.** `NOTE-2`, added after B with the text of `NOTE-1`, and a draft holding it, are
   each refused at Alpha and at the two `### Why`, naming 100 and no size at the baseline. So is `NOTE-1` once
   `enforce = "all"` lands. Before it does, `tessr status` counts `NOTE-1` in its `notice[shape]` for `notes`.
