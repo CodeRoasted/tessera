@@ -14849,6 +14849,11 @@ then commit B declaring `[registries.notes.shape]` with `enforce = "new"`, `max_
 - **A new section takes the plain cap.** A section `## Appendix` of 201 bytes added to `NOTE-1`, which `NOTE-1` did
   not hold at the baseline, is refused at `## Appendix`, naming 200 and 201 and no size at the baseline. `## Notes`
   retitled `## Ideas`, the Entry's bytes unchanged, is refused at `## Ideas` the same way, naming 200 and 250.
+- **A table row ratchets on its line.** On a table-row registry where `ROW-1` holds 100 bytes and `ROW-2` 60 at P, its
+  shape declared at B with `enforce = "new"` and `max_bytes = 80`, `tessr check --tree default` exits 0. `ROW-1` grown
+  to 101 bytes is refused `E-SHAPE-BYTES` at the row, naming `max_bytes`, 80, the size at the baseline, 100, and 101.
+  Edited to 100, 99 or 81 bytes, it passes. `ROW-2` grown to 81 bytes, and a `ROW-3` of 81 bytes added after B, are
+  each refused at the row, naming 80 and 81 and no size at the baseline.
 - **A new Entry takes the plain caps.** `NOTE-3`, added after B with 401 bytes, is refused at 400, naming no size at
   the baseline.
 - **The rest stays grandfathered.** No commit above is refused for `Owner`, which neither old Entry holds.
