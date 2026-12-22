@@ -122,7 +122,7 @@ def at(world, schema: int, name: str) -> Path:
     return repo
 
 
-def test_a_configuration_of_schema_14_is_refused_at_its_schema_key_alone_expecting_15(world):
+def test_ac593_a_configuration_of_schema_14_is_refused_at_its_schema_key_alone_expecting_15(world):
     repo = at(world, OLD, "fourteen")
     expected = [("E-CONFIG-SCHEMA", SCHEMA_AT, str(NEW), f"set schema = {NEW}")]
     validated = world.tessr(repo, "setup", "validate", "--worktree", "--json")
@@ -131,7 +131,7 @@ def test_a_configuration_of_schema_14_is_refused_at_its_schema_key_alone_expecti
     assert (checked.code, refusals(checked), checked.json()["arms_run"]) == (1, expected, ["C1"]), checked.out
 
 
-def test_the_same_configuration_at_schema_15_validates(world):
+def test_ac593_the_same_configuration_at_schema_15_validates(world):
     repo = at(world, NEW, "fifteen")
     validated = world.tessr(repo, "setup", "validate", "--worktree")
     assert (validated.code, validated.out, validated.err) == (0, "valid (worktree)\n", ""), validated.err
@@ -155,7 +155,7 @@ def declared(node, path: tuple[str, ...] = ()) -> set[tuple[str, ...]]:
 
 
 @pytest.mark.reads_repository
-def test_every_key_schema_14_accepts_is_accepted_at_15(world):
+def test_ac593_every_key_schema_14_accepts_is_accepted_at_15(world):
     """Schema 15 is schema 14 with the ratchet: each key the schema file of 14, as the build before shipped it,
     declares, the schema file this build reads declares at the same place, and `enforce` takes the same two values."""
     from tessr.config.config import load_schema
@@ -169,7 +169,7 @@ def test_every_key_schema_14_accepts_is_accepted_at_15(world):
 
 
 @pytest.mark.reads_repository
-def test_the_build_before_refuses_a_configuration_of_schema_15_at_its_schema_key(world, tmp_path):
+def test_ac593_the_build_before_refuses_a_configuration_of_schema_15_at_its_schema_key(world, tmp_path):
     before = package_at(build_before(NEW), tmp_path / "before")
     repo = at(world, NEW, "read-by-the-build-before")
     env = {"PYTHONPATH": os.pathsep.join([str(before)])}

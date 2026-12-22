@@ -80,7 +80,7 @@ def refused_at(errors: list[dict], number: int) -> bool:
         errors[0]["location"].startswith(f"{TASKS}:{FIRST_ROW_LINE + number - 1}:")
 
 
-def test_an_old_table_row_over_the_cap_grown_by_one_byte_is_refused_naming_80_100_and_101(world):
+def test_ac592_an_old_table_row_over_the_cap_grown_by_one_byte_is_refused_naming_80_100_and_101(world):
     repo = ratchet(world)
     landed = world.tessr(repo, "check", "--tree", "default", "--json")
     assert (landed.code, landed.json()["errors"]) == (0, []), landed.out
@@ -90,7 +90,7 @@ def test_an_old_table_row_over_the_cap_grown_by_one_byte_is_refused_naming_80_10
 
 
 @pytest.mark.parametrize("size", [100, 99, 81], ids=["rewritten", "shrunk", "shrunk-to-81"])
-def test_an_old_table_row_within_its_size_at_the_baseline_passes_over_the_cap(world, size):
+def test_ac592_an_old_table_row_within_its_size_at_the_baseline_passes_over_the_cap(world, size):
     """The row's bytes change in each case, so each is judged: at its size at the baseline, and shrunk by 1 and 19."""
     repo = ratchet(world)
     text = table(size, 60).replace("t |", "u |", 1)
@@ -99,14 +99,14 @@ def test_an_old_table_row_within_its_size_at_the_baseline_passes_over_the_cap(wo
     assert (code, errors) == (0, []), out
 
 
-def test_an_old_table_row_below_the_cap_at_the_baseline_takes_the_plain_cap(world):
+def test_ac592_an_old_table_row_below_the_cap_at_the_baseline_takes_the_plain_cap(world):
     repo = ratchet(world)
     code, errors, out = staged(world, repo, table(100, 81))
     assert code == 1 and refused_at(errors, 2), out
     assert names(errors[0], "max_bytes", 80, 81) and names_no_baseline(errors[0], 60, 100), out
 
 
-def test_a_new_table_row_takes_the_plain_cap_naming_no_size_at_the_baseline(world):
+def test_ac592_a_new_table_row_takes_the_plain_cap_naming_no_size_at_the_baseline(world):
     repo = ratchet(world)
     minted = world.tessr(repo, "mint", "tasks", "Three", "--json")
     assert minted.code == 0, minted.out
