@@ -862,35 +862,30 @@ and distribution, Windows among their platforms.
 **Informs:** ADR-21 (shape detection over a File registry's declared rows); the Tasks registry's shape,
 declared when this repository declares its entry shapes; RUL-47's scope.
 
-## RUL-119 — The engine watches its inputs for three reads only, Python stays the language, and the performance fixes come next
+## RUL-119 — Three reads answer from memory, with small native programs where speed needs them; Python stays the language
 
 **Date:** 2026-10-28.
 
 **Decision:**
 
-1. **The engine may watch the files its answers depend on, for `tessr find`, `tessr brief` and the prompt hint
-   only.** The watch proves that nothing changed since the engine last read them, so these three answer from memory.
-   Agents wait on them all day, and no other exact method measured is fast enough. The MCP door's three reads of the
-   same names are included.
-   - **Never a stale answer.** A write that returned before the question is in the answer. One limit: a program that
-     writes through a shared memory mapping is seen when it closes the file. Where the watch proves nothing, the engine
-     reads again: the same answer, slower.
-   - **The target**, when nothing changed since the last question: 1 ms in the engine and 10 ms for the whole command.
-     Right after a write, the time to read what changed is added.
-   - **A gate never relies on it.** `tessr check` and every command that writes read their inputs afresh.
-   - **Linux first**, WSL's own disk included. macOS and Windows give the same answers without a watch until one is
+1. **The engine may watch files for `tessr find`, `tessr brief` and the prompt hint only**, asked from the command
+   line, the hook or the MCP door. Agents wait on these three all day. When the watch proves that nothing changed
+   since the engine last read the files, the engine answers from memory.
+   - **Never a stale answer.** A write that finished before the question is in the answer. When the watch proves
+     nothing, the engine reads the files again: the same answer, slower. One limit is the watch's own: a program that
+     writes through a shared memory mapping is seen once it has unmapped and closed the file.
+   - **The target**, when nothing changed since the last question: 1 ms in the engine, 10 ms for the whole command.
+     Just after a write, the time to read what changed is added.
+   - **No gate relies on it.** `tessr check` and every command that writes read the files afresh.
+   - **Linux first**, WSL's own disk included. macOS and Windows give the same answers without a watch, until one is
      measured there.
-   - **No watcher that fills the Derived index**, the design withdrawn here first: the cost it was meant for, the
-     cold rebuild, came from the `fsync` of every index record.
-2. **Python stays the language, with small native programs where speed is required.** Agents wait on `tessr find`,
-   `tessr brief` and the prompt hint all day, so these three use native code wherever a measurement shows that Python
-   cannot meet the time asked of them.
-   - **No rewrite.** The engine, the doors and the rules stay in Python. A native program does one measured routine,
-     and is as small as that routine allows.
-   - **The same answers everywhere.** Where no native build exists, the Python path gives the same answer, slower.
-   - **For every other command**, no native code: most of the measured gaps are counts (git processes per Entry,
-     history logs per Entry, `fsync`s per record), which no language changes. The question reopens on the
-     evidence thresholds recorded in ADR-3.
+   - A watcher that fills the Derived index stays withdrawn (ADR-15.5).
+2. **Python stays the language, with small native programs for these three reads**, wherever a measurement shows that
+   Python misses the target.
+   - The engine, the doors and the rules stay in Python. A native program does one measured routine and nothing else.
+   - Where no native build exists, Python gives the same answer, slower.
+   - The program that starts `tessr` may be native. It hands every other command to Python unchanged.
+   - The rest of every other command has no native code. The question reopens on the evidence thresholds of ADR-3.
 3. **The four fixes come next**: index records written without `fsync`, Entry reads in one batch, one history
    pass for every timeline, and a record cache in the engine. They are the next work after the two
    correctness defects the Windows survey found on Linux (the start deadline, AC-183, and the bytes git would
