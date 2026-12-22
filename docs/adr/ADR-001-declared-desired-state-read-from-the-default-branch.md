@@ -253,14 +253,13 @@ about which registries exist, and so about which numbers they own.
   Schema 14 also absorbs `registries.<key>.storage.candidates` (ADR-5.2), and `registries.<key>.cite_policy`
   with `global.cite_policy` (ADR-7.2), each optional with its default, since no release has carried schema 14
   (RUL-182), and the Entry shape's `max_bytes`, `section_max_bytes` and `max_sections`, with a field's `default` and
-  `inherit` (ADR-21.2). **Schema 15** is schema 14 with the ratchet: under `enforce = "new"`, an old
-  Entry over a cap keeps its size in the baseline's tree and never grows past it, where schema 14 does not judge it
+  `inherit` (ADR-21.2). **Schema 15** is schema 14 with the ratchet: under `enforce = "new"`, a cap judges an old
+  Entry against the larger of the cap and its size in the baseline's tree, where schema 14 does not judge it
   (ADR-21.2). It changes no key. It is a bump although no release has carried schema 14, so that a build of 14,
   which judges such an Entry as grandfathered whole, refuses a configuration of 15 at its `schema` key and never
   misreads it. `"new"` keeps its spelling, so the guide's text on it changes once, after the bump lands, as a bump
-  carries no document. Schema 15 also absorbs `section_max_bytes` counting each heading's own text in place of a
-  direct child section with its subsections, and an old Entry's size leaving out the headings added to it (ADR-21.2,
-  RUL-draft-ac36de-1; decided, not built).
+  carries no document. Schema 15 also absorbs `section_max_bytes` counting each heading's own text, and judging an old
+  Entry by its words (ADR-21.2, RUL-draft-ac36de-1; decided, not built).
   - **A new meaning of a value already accepted bumps a schema a release has carried** (RUL-204, as
     RUL-205 amends it). A released build of the same number would read the file without a refusal and
     judge its documents another way, so no unknown key protects it, and only a new number makes it refuse the file

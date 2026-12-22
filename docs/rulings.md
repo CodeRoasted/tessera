@@ -2645,7 +2645,8 @@ of its own schema under its own gates.
      bump of its own, since a released schema absorbs nothing: two bumps for one move, and a user who skips the
      first migrates once.
    - **A value's meaning never changes under the same spelling** in Tessera's own schema: a new meaning is a new
-     value, added, then the old value removed, the same two steps. `enforce = "new"` gaining the ratchet at schema 15
+     value, added, then the old value removed, the same two steps. A value that no configuration holds and no release
+     has carried may change its meaning as it stands (ADR-1.2). `enforce = "new"` gaining the ratchet at schema 15
      is the one exception (RUL-214).
    - The decision records and criteria lead the build as always, marked decided, not built; the removal of
      the marks decided, not built lands after the bump, as an ordinary change judged by its configuration.
@@ -2768,8 +2769,8 @@ file renamed, 159 test files rewritten to the new number):
 **Decision:** settles whether `enforce = "new"` may carry the ratchet of schema 15 (AC-592, AC-593) under its own
 spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
 
-1. **`"new"` keeps its spelling at schema 15 and gains the ratchet.** An old Entry over a cap keeps the size it had at
-   the baseline and never grows past it (ADR-21.2). `enforce` accepts `"all"` and `"new"`, as at schema 14: no value
+1. **`"new"` keeps its spelling at schema 15 and gains the ratchet.** A cap judges an old Entry against the larger of
+   the cap and its size at the baseline (ADR-21.2). `enforce` accepts `"all"` and `"new"`, as at schema 14: no value
    is added and none is removed.
 2. **Why: the value means what it meant.** `"new"` still judges by the whole shape what its baseline does not hold,
    and still grandfathers the debt of what it holds: an old Entry is never edited and never has to change to pass.
@@ -2795,7 +2796,7 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
 
 **Informs:** RUL-213; ADR-1.2; ADR-21.2; AC-586; AC-592; AC-593.
 
-## RUL-draft-ac36de-1 — The section cap counts each heading's own text, up to the next heading of any level, and a heading added to an old text passes
+## RUL-draft-ac36de-1 — The section cap counts each heading's own text, up to the next heading of any level, and an old text over it may be divided and never gains a word
 
 **Date:** 2026-12-22.
 
@@ -2804,32 +2805,24 @@ not built, and built before the first release that carries the key.
 
 1. **`section_max_bytes` counts each heading's own text**, at every depth: from the heading's line to the last non-blank
    line before the next heading of any level (ADR-21.2). The Entry's title is one of the headings.
-2. **No other cap changes what it counts.** `max_lines` and `max_bytes`, on the shape and on a declared section, count all that stands
-   under what they are written on, and `max_sections` counts the headings directly under the root. A declared section's
-   `max_bytes` no longer replaces `section_max_bytes`: each judges what it counts.
-3. **Under `"new"`, dividing an old text costs nothing, and long text never grows.** ADR-21.2 gives the rule and an
-   example.
-   - **An old Entry that nobody edited passes**, and so does one whose texts were divided or shortened, under each cap
-     in bytes or lines, declared before or later.
-   - **The texts over the cap never hold more bytes than at the baseline**, heading lines aside. No text over the cap
-     grows and no new one appears, but on bytes that others gave up.
-   - **The verdict compares sizes, and no heading is followed.** Titles, parents and order do not matter.
-   - **A finding never lands on a text left as it was.**
-4. **The schema stays 15** (ADR-1.2). No release has carried schema 15 or the key: 0.1.0.dev6 reads schema 14 and
+2. **No other cap changes**, for a new Entry or an old one. A declared section's `max_bytes` no longer replaces
+   `section_max_bytes`: both apply.
+3. **Under `"new"`, an old text over the cap may lose words or be divided, and never gains a word.** ADR-21.2 gives the
+   rule and an example. RUL-214.1 holds for every other cap.
+4. **The rule is coarse on purpose.** It touches only old texts over a cap that no configuration declares yet. It can
+   refuse a harmless edit, such as a corrected spelling, and dividing the text always passes.
+5. **The schema stays 15** (ADR-1.2). No release has carried schema 15 or the key: 0.1.0.dev6 reads schema 14 and
    refuses the key as unknown. No version of `.tessera/registries.toml` on any branch of Tessera's repositories has
-   declared any cap in lines, bytes or sections, so no tree changes verdict. RUL-213.3.3 forbids a new meaning under the
-   same spelling for a value a configuration holds, and none holds this one. **The condition:** neither repository
+   declared any cap in lines, bytes or sections, so no tree changes verdict. **The condition:** neither repository
    declares `section_max_bytes` until its pins and its installed builds read this meaning, since an earlier build of
    schema 15 would count the subsections and not refuse the file.
-5. **The refusal offers one action**, and names no raised limit (ADR-26.2.24.7): divide the text with headings, or, for
-   an old text that grew, shorten it by the bytes it gained. Where the text holds a code block, a table, an HTML block
-   or a line that no heading can divide, the action opens with shortening that.
-6. **The guide, `tessr explain` and the Lexicon's row of Grandfathered change with the code**, in the change that
+6. **The refusal offers one action** and never proposes raising the cap (ADR-26.2.24.7): divide the text with headings,
+   after shortening what no heading can divide.
+7. **The guide, `tessr explain` and the Lexicon's row of Grandfathered change with the code**, in the change that
    removes the marks.
-7. **What breaks if this is wrong.** Sizes cannot tell whether a new long text was divided from an old one that shrank,
-   so such a text passes (ADR-21.4 gives the bound). `enforce = "all"` ends the allowance. A repository that wants to
-   bound a section with its subsections declares that section's `max_bytes`, one section at a time.
-8. **Not chosen**, each with its reason in ADR-21.5: headings followed by title, sizes compared rank by rank, bytes left
-   unused passed on, one sum past the cap, an exact search for a division, and a verdict by words.
+8. **What breaks if this is wrong.** An author who corrects one word of an old text over the cap has to divide it first.
+   A repository that wants to bound a section with its subsections declares that section's `max_bytes`, one section at a
+   time.
+9. **Not chosen:** ADR-21.5 gives each alternative and its reason.
 
 **Informs:** RUL-213; RUL-214; ADR-1.2; ADR-21.2; ADR-21.5; AC-591; AC-592; AC-draft-ac36de-2; AC-draft-ac36de-3.
