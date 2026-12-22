@@ -174,7 +174,8 @@ def test_a_copy_of_an_old_text_over_the_cap_is_refused_at_the_copy(world, copy):
 
 # -- The heading is free up to 300 bytes ----------------------------------------------------------------------------------------------------
 
-LONG = {"on-one-line": ("## " + "A" * 298 + "\n", AT_ALPHA, 4), "underlined": (f"\nAlpha\n{'-' * 295}\n", AT_ALPHA + 1, 1)}
+LONG = {"on-one-line": ("## " + "A" * 298 + "\n", AT_ALPHA, 4), "underlined": (f"\nAlpha\n{'-' * 295}\n", AT_ALPHA + 1, 1),
+        "of-152-characters": ("## " + "é" * 149 + "\n", AT_ALPHA, 4)}
 
 
 @pytest.mark.parametrize("written", LONG)
