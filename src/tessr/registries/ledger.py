@@ -1003,13 +1003,11 @@ def recorded_locators(git: Git, head: str, numbers: set[int]) -> dict[int, set[s
 
 @dataclass(frozen=True)
 class Relocation:
-    """One Entry's locator as one Ledger commit changed it, `source` to `target`; `taken`, whether the commit before it
-    recorded another Entry, in any state, at `target`."""
+    """One Entry's locator as one Ledger commit changed it, `source` to `target`."""
 
     number: int
     source: str
     target: str
-    taken: bool
 
 
 KEEPS_LOCATORS = frozenset({"mint", "adopt", "retire", "supersede", "remove", "bind", "retire-name", "release-name",
@@ -1041,11 +1039,10 @@ def relocations(git: Git, chain: list[str], before: Iterable[Relocation] = ()) -
             source = former.get(row.number)
             if not source or not row.locator or source == row.locator:
                 continue
-            taken = bool(holders.get(row.locator, set()) - {row.number})
-            if reset and taken:
+            if reset and holders.get(row.locator, set()) - {row.number}:
                 out = [relocation for relocation in out if relocation.number != row.number]
             else:
-                out.append(Relocation(row.number, source, row.locator, taken))
+                out.append(Relocation(row.number, source, row.locator))
     return tuple(out)
 
 

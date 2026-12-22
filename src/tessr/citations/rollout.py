@@ -13,9 +13,9 @@
   stored: A_K is derived from the same steps.
 - **Grandfathered entries**: the entries bound or followed in B's tree, by number, judged where B's configuration
   places the registry (`placed_at`), whatever schema that configuration states, or where the judging state places it
-  when that declaration holds a defect, each at the locator the Ledger recorded for that tree
-  (`entries.recorded_then`), so a move recorded later makes no old entry new; C6 judges them by their caps alone, and
-  not at all when the shape declares none. `E-SHAPE-COUNT` is never grandfathered.
+  when that declaration holds a defect, each at the place that tree held it (`origins.recorded_at_baseline`),
+  so a move recorded later makes no old entry new; C6 judges them by their caps alone, and not at all when the shape
+  declares none. `E-SHAPE-COUNT` is never grandfathered.
 - **The ratchet** (ADR-21.2): each cap holds a grandfathered entry to the larger of the cap and the entry's size in B's
   tree (`baseline_sizes`), measured once from the blob that holds it and kept in the derived index (`sizes` records).
   Where B is the judged tree, every entry is its own bound, and nothing is measured.
@@ -37,13 +37,14 @@ from ..documents.forms import form_key, outline
 from ..documents.rows import TABLE
 from ..documents.shapes import ENFORCE_NEW, Sizes, measure, row_sizes
 from ..foundation.gitio import Git, failed
-from ..registries.entries import Judgement, judge, recorded_then
+from ..registries.entries import Judgement, judge
 from ..registries.index import DerivedIndex
 from ..registries.ledger import LedgerHead
 from ..registries.trees import CommitTree, Tree
 from . import identity
 from .baseline import contents_at, plain
 from .citations import Citation, CitationTable
+from .origins import recorded_at_baseline
 
 BASELINES_KEPT = 64
 _baselines: dict[tuple[str, str, str], str] = {}
@@ -168,16 +169,28 @@ def placed_at(git: Git, registry: Registry, document: dict[str, Any]) -> Registr
                    candidates=where.get("candidates", CANDIDATES_ALL), include=tuple(where.get("include", ())))
 
 
+def _placed_in(git: Git, registry: Registry, commit: str) -> Registry:
+    return placed_at(git, registry, plain(contents_at(git, commit)[REGISTRIES_FILE]))
+
+
+def head_at(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry, head: LedgerHead | None,
+            base: str) -> LedgerHead | None:
+    """`head` with each row at the place B's tree held its Entry (`recorded_at_baseline`); `head` itself where B is the
+    judged tree (`JUDGED`)."""
+    if base == JUDGED or state.coordinate is None:
+        return head
+    return recorded_at_baseline(git, index, registry, head, base, state.coordinate,
+                                lambda commit: _placed_in(git, registry, commit))
+
+
 def grandfathered_entries(git: Git, index: DerivedIndex, registry: Registry, head: LedgerHead | None,
                           base: str, judgement: Judgement) -> Grandfathered:
-    """The registry's entries bound or followed in B's tree, judged where B places it (`placed_at`) and at the locators
-    the Ledger recorded for that tree (`recorded_then`); where B is the judged tree (`JUDGED`), every entry
-    `judgement`, that tree's, resolves."""
+    """The registry's entries bound or followed in B's tree, judged where B places it (`placed_at`) with `head`, its
+    ledger head at B (`head_at`); where B is the judged tree (`JUDGED`), every entry `judgement`, that tree's,
+    resolves."""
     if base == JUDGED:
         return Grandfathered(frozenset(number for number, entry in judgement.entries.items() if entry.resolves), None)
-    at_base = placed_at(git, registry, plain(contents_at(git, base)[REGISTRIES_FILE]))
-    tree = CommitTree(git, "baseline", base)
-    judged = judge(git, at_base, recorded_then(git, at_base, head, tree, index), tree, index)
+    judged = judge(git, _placed_in(git, registry, base), head, CommitTree(git, "baseline", base), index)
     return Grandfathered(frozenset(number for number, entry in judged.entries.items() if entry.resolves), judged)
 
 

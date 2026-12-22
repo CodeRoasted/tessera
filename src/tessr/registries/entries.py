@@ -453,87 +453,8 @@ def recorded_relocations(git: Git, head: str, index: DerivedIndex) -> tuple[Relo
             break
     found = relocations(git, chain, before)
     index.put(RECORDED_RELOCATIONS, {"head": head},
-              [[move.number, move.source, move.target, move.taken] for move in found], found)
+              [[move.number, move.source, move.target] for move in found], found)
     return found
-
-
-def recorded_then(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree,
-                  index: DerivedIndex) -> LedgerHead | None:
-    """`head` with each row at the locator the Ledger recorded for `tree`, a commit of the Default branch's history, so
-    that no locator recorded for a later tree changes which entries `tree` holds (ADR-21.2). No Ledger commit names the
-    commit it read, so each change of a locator is dated by what `tree` holds (`later`): a row stands at the source of
-    its first later change, else where `head` records it. A row recorded at a locator only since another left it that
-    way is no Entry of `tree` there, and is left out."""
-    if head is None or head.projected:
-        return head
-    moves = recorded_relocations(git, head.commit, index)
-    if not moves:
-        return head
-    registry = registry.reading(former_of(registry.prefix, head.prefixes, registry.inert))
-    present = _present(registry, tree, index)
-    standing = {row.locator: row.number for row in head.rows if row.state not in VACATED}
-    reused = {move for move in moves if standing.get(move.source, move.number) != move.number}
-    unsure = [move for move in moves
-              if not present(move.target) and (move in reused or not present(move.source))]
-    held = _held(git, registry, tree, index, {move.target for move in unsure}) if unsure else frozenset()
-
-    first: dict[int, str] = {}
-    left: dict[str, int] = {}
-
-    def later(move: Relocation) -> bool:
-        """Whether `move` landed after `tree`: another Entry left its target after `tree`; or `tree` holds both ends,
-        the target another Entry's; or it holds the source alone; or never held the target."""
-        if move.target in left:
-            return True
-        if present(move.target):
-            return move.taken and present(move.source)
-        return move not in unsure or move.target not in held
-
-    for move in moves:
-        if move.number not in first and later(move):
-            first[move.number] = move.source
-            left.setdefault(move.source, move.number)
-    if not first:
-        return head
-    rows = (replace(row, locator=first.get(row.number, row.locator)) for row in head.rows)
-    return replace(head, rows=tuple(row for row in rows if left.get(row.locator, row.number) == row.number))
-
-
-def _present(registry: Registry, tree: Tree, index: DerivedIndex) -> Callable[[str], bool]:
-    """Whether `tree` holds a file or row at a locator of `registry`; a locator of the other storage kind names none."""
-    files = tree.files(registry.path)
-    if not registry.is_file:
-        return lambda locator: not locator.startswith(LOCATOR_MARK) and registry.repo_path(locator) in files
-    data = tree.read(registry.path) if registry.path in files else None
-    keys = _row_keys(registry, table_keys(index.rows(data, registry)))
-    return lambda locator: locator.startswith(LOCATOR_MARK) and locator[len(LOCATOR_MARK):] in keys
-
-
-def _held(git: Git, registry: Registry, tree: Tree, index: DerivedIndex, locators: set[str]) -> frozenset[str]:
-    """Those of `locators` that `tree` or its history held a file or row at; one of the other storage kind counts as
-    held where a former declaration of the Registry was of that kind, and every one does where the clone lacks the
-    history that says."""
-    if history_gap(git, tree.commit, registry.horizon) is not None:
-        return frozenset(locators)
-    formers = former_declarations(git, registry, tree)
-    marked = {locator for locator in locators if locator.startswith(LOCATOR_MARK)}
-    own, other = (marked, locators - marked) if registry.is_file else (locators - marked, marked)
-    out = set(other) if any(former.is_file != registry.is_file for former in formers) else set()
-    if own and registry.is_file:
-        seen = _row_keys_seen(git, registry, tree, index)
-        for former in formers:
-            if former.is_file:
-                seen |= _row_keys_seen(git, former, tree, index)
-        for locator in own:
-            key = locator[len(LOCATOR_MARK):]
-            if key in seen or any(alias in seen for alias in _id_forms(registry, key)):
-                out.add(locator)
-    elif own:
-        rows = [Row(0, ACTIVE, locator, "") for locator in sorted(own)]
-        declarations, tracks = _tracks(git, registry, tuple(rows), rows, tree, index)
-        out.update(locator for locator in own
-                   if any(tracks[declaration.repo_path(locator)].seen for declaration in declarations))
-    return frozenset(out)
 
 
 def _shielded(row: Row, entry_id: str) -> EntryState:
@@ -663,7 +584,7 @@ def _judge_file(git: Git, registry: Registry, head: LedgerHead | None, tree: Tre
     judgement = Judgement(registry, head, tree)
     judgement.data = tree.read(registry.path) if registry.path in files else None
     judgement.rows = index.rows(judgement.data, registry)
-    keys = _row_keys(registry, table_keys(judgement.rows))
+    keys = keys_recorded(registry, table_keys(judgement.rows))
     judgement.candidates = [registry.repo_path(row.locator) for row in judgement.rows.rows
                             if row_draft(registry, row) is None]
     rows = tuple(row for row in head.rows if row.state not in VACATED) if head is not None else ()
@@ -741,7 +662,7 @@ def _id_forms(registry: Registry, key: str) -> list[str]:
     return [] if number is None else [f"{prefix}-{number}" for prefix in registry.prefixes]
 
 
-def _row_keys(registry: Registry, keys: Iterable[tuple[str, int | None]]) -> dict[str, str]:
+def keys_recorded(registry: Registry, keys: Iterable[tuple[str, int | None]]) -> dict[str, str]:
     """Each key a ledger locator may record, with the key of the row of the file it names, of the rows `keys` gives
     (each row's key and the number it states): every row's own key, and, for a row keyed by its id, that id written in
     each other prefix of the registry (ADR-1.2), so a row recorded as `#RUL-9` is the row `RL-9` once its prefix
@@ -1086,7 +1007,7 @@ def _fold_rows(git: Git, registry: Registry, revisions: str, state: dict[str, An
     present = set(state["present"])
     removed = state["removed"]
     for commit, blob in versions:
-        now = set(_row_keys(registry, keys[blob])) if blob in keys else set()
+        now = set(keys_recorded(registry, keys[blob])) if blob in keys else set()
         for gone in sorted(present - now):
             removed.setdefault(gone, commit)
         present = now
@@ -1226,7 +1147,7 @@ def landed_pending(git: Git, index: DerivedIndex, registry: Registry, row: Row, 
     tree = CommitTree(git, DEFAULT, coordinate)
     if registry.is_file:
         data = tree.read(registry.path)
-        return data is not None and row.locator[len(LOCATOR_MARK):] in _row_keys(registry, table_keys(index.rows(data, registry)))
+        return data is not None and row.locator[len(LOCATOR_MARK):] in keys_recorded(registry, table_keys(index.rows(data, registry)))
     return registry.repo_path(row.locator) in tree.files(registry.path)
 
 
