@@ -37,20 +37,8 @@ cases:
 `section_max_bytes` caps the own text of every heading of an Entry, at every depth. A heading's own text runs from the
 heading's first line to the last non-blank line before the next heading of any level, or before the Entry's end.
 
-<!-- replay: not run: an excerpt of a document -->
-
-```markdown
-## Decision
-
-Store jobs in Postgres.
-
-### Failed jobs
-
-A person reads them.
-```
-
-The own text of `Decision` is 36 bytes, and that of `Failed jobs` is 37. A `max_bytes` on the declared section
-`Decision` counts both and the blank line between them, 75 bytes.
+In the divided document of UG-14.4, a `max_bytes` on the declared section `Decision` counts both headings' texts and the
+blank line between them, 142 bytes.
 
 - The Entry's title, or the heading of a heading row, is one of the headings. When a document has no title heading, its
   opening text, from its first line to its first heading, is capped too, and refused at line 1.
@@ -288,8 +276,8 @@ field.
 |---|---|
 | the Entry shrinks, or grows back to its limit | passes |
 | the Entry or a declared section grows past its limit | refused `E-SHAPE-LINES`, `E-SHAPE-BYTES` or `E-SHAPE-SECTIONS`, naming the cap and the size in the baseline when that size is the limit |
-| a declared section is one the baseline does not hold under its label, or under its title when it has no label | the section is new: the plain cap judges it |
-| a section is retitled, and no declaration reads it any more | the caps of its declaration no longer judge it |
+| the baseline holds no section with a declared section's label, or with its title when it has no label | the section is new: the plain cap judges it |
+| a section is retitled, and no declaration matches it any more | the caps of its declaration no longer judge it |
 | a cap is declared after the baseline | the limit is still the larger of the cap and the size in the baseline, so an Entry that grew past it since is refused |
 | a move lengthens the Entry past its limit | refused, though nobody edited the Entry |
 
@@ -301,13 +289,12 @@ the cap.
 
 ### 5.4. An old text over `section_max_bytes`
 
-In a grandfathered Entry, an own text over `section_max_bytes` passes only while it is unchanged. Once changed, it is
-judged as new text is: it must hold at most the cap, whatever its size in the baseline, and the refusal names no size in
-the baseline.
+In a grandfathered Entry, an own text over `section_max_bytes` passes only while it is unchanged. Once changed, it
+must meet the cap, and the refusal names no size in the baseline.
 
-A text is unchanged when the lines under its heading are, byte for byte apart from line endings, the lines under one
-heading of the same Entry in the baseline. The heading itself may change while its lines hold at most 300 bytes. A
-longer heading must be unchanged too. An opening text is compared from its first line.
+A text is unchanged when the lines under its heading equal the lines under one heading of the same Entry in the baseline,
+byte for byte apart from line endings. The heading itself may change, up to 300 bytes. A longer heading must be
+unchanged too. An opening text is compared from its first line.
 
 For example, under `section_max_bytes = 8000`, an old text of 9,000 bytes under `## Context`:
 
@@ -319,7 +306,7 @@ For example, under `section_max_bytes = 8000`, an old text of 9,000 bytes under 
 | the text is shortened to 8,000 bytes, or divided by headings into parts of at most 8,000 bytes each | passes |
 | the text is divided, and one part still holds more than 8,000 bytes | refused at that part |
 | the text is changed, then put back as it was in a later commit | passes |
-| the text is copied under a second heading | refused at the copy: each text of the baseline excuses one text |
+| the text is copied under a second heading | refused at the copy: one text in the baseline lets one text pass |
 
 `tessr registry move`, `tessr registry migrate` and `tessr fix` change a text when they rewrite a link or a Citation in
 it. If one of them would change an old text over the cap, first land a commit that brings that text within the cap.

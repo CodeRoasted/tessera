@@ -177,8 +177,8 @@ reaches the agent after the bytes are written; the same rule applied before the 
   the narrowest that every observed value fits (`date`, then `addresses`, then `text`), and `cites` is
   proposed when every Citation in the values belongs to one Registry; sections in the order every Entry agrees on; and
   `headings = "closed"` when no Entry holds an undeclared heading. It never proposes a cap, `enum`,
-  `granted` or `cited_from`, which are policies, not observations; it prints the observed maxima, in lines, in
-  bytes, a heading's largest own text among them, and in sections.
+  `granted` or `cited_from`, which are policies, not observations; it prints the observed maximum in lines,
+  bytes and sections, and the largest own text of a heading.
   When the proposal would refuse an existing Entry, it proposes `enforce = "new"` with the count; a
   declared shape is never changed, only reported against. Shape
   detection reads a File registry's declared rows and does not propose row forms, which stay deferred

@@ -2762,7 +2762,7 @@ file renamed, 159 test files rewritten to the new number):
 
 **Informs:** RUL-208; RUL-205; ADR-1.2; ADR-6.2; ADR-8.2; AC-119; AC-422; AC-440; AC-585; AC-586.
 
-## RUL-214 — Under schema 15, enforce = "new" keeps its spelling and gains the ratchet: the one value whose meaning changes under the same spelling
+## RUL-214 — Under schema 15, enforce = "new" keeps its spelling and gains the ratchet: the one value in use whose meaning changes under the same spelling
 
 **Date:** 2026-12-22.
 
@@ -2786,8 +2786,8 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
      replayed, so no gate sees it.
 5. **What breaks if this is wrong.** A reader who holds the meaning of schema 14 expects an old Entry to grow under
    `"new"`. The commit that grows it past its cap is refused, `E-SHAPE-BYTES`, `E-SHAPE-LINES` or `E-SHAPE-SECTIONS`,
-   naming the cap and the size at the baseline, and the bump over such an Entry is refused at the bump (AC-593). The
-   misreading costs a refusal, never a document judged another way in silence. A repository that needs old entries
+   naming the cap and, except under `section_max_bytes`, the size at the baseline, and the bump over such an
+   Entry is refused at the bump (AC-593). The misreading costs a refusal, never a document judged another way in silence. A repository that needs old entries
    to grow past their caps gets a value of its own, added as point 3 says.
 6. **Not chosen:**
    - **A new value, with `"new"` removed in the bump.** Every configuration under `"new"` would rewrite the value

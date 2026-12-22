@@ -14835,8 +14835,8 @@ then commit B declaring `[registries.notes.shape]` with `enforce = "new"`, `max_
 - **An old Entry may shrink.** A commit removing any count of bytes from `NOTE-1` passes, and a later commit growing
   it back to 600 bytes, each section within its size at the baseline, passes too: the bound is the size at the
   baseline.
-- **Every cap ratchets.** A space of `NOTE-1` replaced by a line break, its bytes unchanged and its lines 31, is
-  refused `E-SHAPE-LINES` naming 20, 30 and 31. `NOTE-2` given a fifth direct child section is refused
+- **The caps on lines and sections ratchet too.** A space of `NOTE-1` replaced by a line break, its bytes
+  unchanged and its lines 31, is refused `E-SHAPE-LINES` naming 20, 30 and 31. `NOTE-2` given a fifth direct child section is refused
   `E-SHAPE-SECTIONS` naming 3, 4 and 5.
 - **A new section takes the plain cap.** A second `## Notes` of 201 bytes, which `NOTE-1` did not hold at the
   baseline, added with the Entry's 600 bytes unchanged and its lines within 30, is refused at its own heading alone,

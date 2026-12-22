@@ -114,17 +114,17 @@ tessr: error[E-SHAPE-SECTION]: docs/decisions/DEC-3.md:1:3: DEC-3 lacks the requ
 `enforce = "new"` in the shape judges new documents by all its rules. A document your Default branch already held when
 you set it is judged by the shape's caps alone (section 4), even by a cap you add later. No document is edited for you.
 
-- **Under `section_max_bytes`**, an old text over the cap passes only while it is unchanged. Once you change it, it must
-  meet the cap, as new text does. With `section_max_bytes = 8000`, an old text of 9,000 bytes passes as it is, and still
-  passes when you move it or retitle its heading. If you correct one word in it, the commit is refused until the text
-  holds at most 8,000 bytes: shorten it or divide it in that commit.
+- **Under `section_max_bytes`**, the cap applies to each heading's own text, up to the next heading. An old text over
+  the cap passes only while it is unchanged. Once you change it, it must meet the cap. With `section_max_bytes = 8000`,
+  an old text of 9,000 bytes passes as it is, in another place, or under a new heading of at most 300 bytes. If you
+  correct one word in it, the commit is refused until the text holds at most 8,000 bytes: shorten or divide it.
 - **Under every other cap**, the limit is the cap, or the size the document had when you set `enforce = "new"` if that
   is larger. You can shorten the document, and never grow it past its limit. With `max_bytes = 8000`, an old document of
   9,000 bytes passes at 8,500 bytes, passes at 9,000 again, and is refused at 9,001.
 
-A move can change an old document, for example by writing a longer relative link. A move that takes the document past
-its limit, or that changes an old text over `section_max_bytes`, is refused: shorten the document or the text first, in
-its own commit.
+`tessr registry move`, `tessr registry migrate` and `tessr fix` can change an old document, for example by writing a
+longer relative link. A change that takes the document past its limit, or that changes an old text and leaves it over
+`section_max_bytes`, is refused. First shorten the document, or bring the text within the cap, in its own commit.
 
 ## 4. The other keys
 
@@ -165,6 +165,8 @@ tessr: error[E-SHAPE-BYTES]: docs/decisions/DEC-1.md:9:4: the own text of "Decis
   next: shorten "Decision" and the text under it to at most 120 bytes
 ```
 
+Under `enforce = "new"`, an old text that stays over the cap is refused as soon as you change one word of it (section 3).
+
 Shorten the text, as the `next:` line says, or divide it with headings, which loses no text:
 
 <!-- replay: not run: an excerpt of the document the reader edits; the steps below make the same edit -->
@@ -179,8 +181,9 @@ Store jobs in Postgres.
 A job that fails three times moves to the table dead_jobs, and a person reads it there.
 ```
 
-`Decision` now holds 36 bytes and `Failed jobs` 104, so `check` passes the document. Raise the cap when neither
-can be enough, because a title or a line that a field requires is longer than the cap on its own.
+`Decision` now holds 36 bytes and `Failed jobs` 104, so `check` passes the document. If a title or a required
+field's line is longer than the cap on its own, raise the cap. `tessr setup detect <registry> --shape --plan` prints the
+largest own text your documents hold.
 
 <!-- replay
 python3 - <<'PY'
