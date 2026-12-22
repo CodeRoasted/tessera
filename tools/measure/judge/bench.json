@@ -1,4 +1,802 @@
 {
+ "hint": {
+  "prompt": [
+   [
+    "Rewrite EX§13.5."
+   ],
+   [
+    "Why does AC§381 say what it says, and does AC§567 agree?"
+   ],
+   [
+    "Compare RUL§14, AC§439, AC§1, AC§311, RUL§199, AC§254, RUL§182, RUL§25, RUL§207."
+   ],
+   [
+    "does the derived index matter, or derived inde?"
+   ],
+   [
+    "tell me about What a"
+   ],
+   [
+    "Why does AC§310 say what it says, and does EX§34 agree?"
+   ],
+   [
+    "does the ledger matter, or Ledge?"
+   ],
+   [
+    "Rewrite EX§9.2."
+   ],
+   [
+    "I read AC§0135 and AC§13599 yesterday"
+   ],
+   [
+    "where is The list and kindsreads written"
+   ],
+   [
+    "ONLY THE TASKS REGISTRY ORDERS THE PLAN!"
+   ],
+   [
+    "I read AC§011 and AC§1199 yesterday"
+   ],
+   [
+    "Rewrite ADR§38.1."
+   ],
+   [
+    "tell me about Pending citations"
+   ],
+   [
+    "What was decided about brief, long first, deterministic?"
+   ],
+   [
+    "own never whose git AC§135 racy"
+   ],
+   [
+    "Tesseras and Tessera"
+   ],
+   [
+    "does the retrieval-augmented generation matter, or Retrieval-Augmented Generatio?"
+   ],
+   [
+    "where is What a rese releases written"
+   ],
+   [
+    "Why does AC§135 say what it says, and does AC§34 agree?"
+   ]
+  ],
+  "nothing": [
+   [
+    "hello there"
+   ],
+   [
+    "fix the typo please"
+   ]
+  ],
+  "100": [
+   [
+    {
+     "kind": "typed",
+     "characters": 100,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "typed",
+     "characters": 100,
+     "seed": "bench 1",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "typed",
+     "characters": 100,
+     "seed": "bench 2",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "none",
+     "characters": 100,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "end",
+     "characters": 100,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "pasted",
+     "characters": 100,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "log",
+     "characters": 100,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ]
+  ],
+  "2000": [
+   [
+    {
+     "kind": "typed",
+     "characters": 2000,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "typed",
+     "characters": 2000,
+     "seed": "bench 1",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "typed",
+     "characters": 2000,
+     "seed": "bench 2",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "none",
+     "characters": 2000,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "end",
+     "characters": 2000,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "pasted",
+     "characters": 2000,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "log",
+     "characters": 2000,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ]
+  ],
+  "10000": [
+   [
+    {
+     "kind": "typed",
+     "characters": 10000,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "typed",
+     "characters": 10000,
+     "seed": "bench 1",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "typed",
+     "characters": 10000,
+     "seed": "bench 2",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "none",
+     "characters": 10000,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "end",
+     "characters": 10000,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "pasted",
+     "characters": 10000,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "log",
+     "characters": 10000,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ]
+  ],
+  "32000": [
+   [
+    {
+     "kind": "typed",
+     "characters": 32000,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "typed",
+     "characters": 32000,
+     "seed": "bench 1",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "typed",
+     "characters": 32000,
+     "seed": "bench 2",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "none",
+     "characters": 32000,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "end",
+     "characters": 32000,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "pasted",
+     "characters": 32000,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "log",
+     "characters": 32000,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ]
+  ],
+  "100000": [
+   [
+    {
+     "kind": "typed",
+     "characters": 100000,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "typed",
+     "characters": 100000,
+     "seed": "bench 1",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "typed",
+     "characters": 100000,
+     "seed": "bench 2",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "none",
+     "characters": 100000,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "end",
+     "characters": 100000,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "pasted",
+     "characters": 100000,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "log",
+     "characters": 100000,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ]
+  ],
+  "300000": [
+   [
+    {
+     "kind": "typed",
+     "characters": 300000,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "typed",
+     "characters": 300000,
+     "seed": "bench 1",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "typed",
+     "characters": 300000,
+     "seed": "bench 2",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "none",
+     "characters": 300000,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "end",
+     "characters": 300000,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "pasted",
+     "characters": 300000,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ],
+   [
+    {
+     "kind": "log",
+     "characters": 300000,
+     "seed": "bench 0",
+     "corpus": "tessera",
+     "names": [
+      "Derived index",
+      "derived index",
+      "RAG",
+      "Retrieval-Augmented Generation",
+      "Citation",
+      "Ledger",
+      "Tessera"
+     ]
+    }
+   ]
+  ]
+ },
  "repo": "tessera",
  "find": {
   "one": [

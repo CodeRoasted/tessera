@@ -1,6 +1,7 @@
 /* The client's exchanges with its engine, seen from the C library: loaded by LD_PRELOAD into the command measured, it
    logs the time of each connect, send and receive on a socket the process connected, whatever language the client is
-   written in. The log is a shared mapping of `$JUDGE_PROBE.<pid>`, so a process that ends by _exit leaves it whole.
+   written in. The log is a shared mapping of `$JUDGE_PROBE.<pid>`, so a process that ends by _exit leaves it whole, and
+   one that a shell becomes by exec goes on with the shell's.
    A client that is statically linked, or that calls the kernel itself, leaves no log: its engine's time is unread. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -26,7 +27,7 @@ __attribute__((constructor)) static void opened(void) {
     char path[4096];
     if (!base) return;
     snprintf(path, sizeof path, "%s.%d", base, (int)getpid());
-    int fd = open(path, O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+    int fd = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
     if (fd < 0) return;
     if (ftruncate(fd, sizeof(struct log)) == 0) {
         book = mmap(NULL, sizeof(struct log), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);

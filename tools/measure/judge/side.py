@@ -79,6 +79,10 @@ class Ran:
     err: bytes
     seconds: float
     pid: int
+    late: bool = False
+    """Whether time alone kept the answer back, a hint's or its hook's."""
+    size: int = 0
+    """The bytes of the message a hint was asked of."""
 
     def digest(self, root: Path) -> str:
         """The digest of the exit code and both streams, the sandbox's own path out of them."""

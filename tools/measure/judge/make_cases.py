@@ -14,9 +14,13 @@ import json
 import random
 import re
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from typing import Any, Iterable
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from prompts import KINDS, LENGTHS
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
@@ -46,6 +50,7 @@ class Corpus:
         self.sentences: list[str] = []
         self.ids: dict[str, list[str]] = {}
         self.sections: list[tuple[int, str]] = []
+        self.titles: list[str] = []
         for path in sorted(texts):
             text = texts[path]
             for line in text.split("\n"):
@@ -71,6 +76,9 @@ class Corpus:
             heading = re.match(r"(#+) (.*)", line)
             if heading:
                 depth, title = len(heading[1]), heading[2]
+                named = re.match(r"[A-Z]+-\d+ ?(?:—|:) ([^{`]{8,80})$", title)
+                if named:
+                    self.titles.append(named[1].strip())
                 while opened and opened[-1][0] >= depth:
                     _, address, start = opened.pop()
                     self.sections.append((at - start, address))
@@ -99,6 +107,8 @@ def corpus(name: str, fixtures: Path = HERE / "fixtures") -> Corpus:
                                      check=True).stdout
             subprocess.run(["tar", "-x", "-C", scratch], input=archive, check=True)
         folders = [Path(scratch, "docs"), Path(scratch, "src/tessr/manual")]
+        if not any(folder.is_dir() for folder in folders):
+            folders = [Path(scratch)]
         return Corpus({str(path.relative_to(scratch)): path.read_text("utf-8", "replace")
                        for folder in folders for path in sorted(folder.rglob("*.md"))})
 
@@ -284,6 +294,305 @@ def edited(repo: str, tag: str, document: str, entry: str, row_file: str, row: s
     return [{"name": f"{tag}-{name}", "repo": repo, "steps": steps} for name, steps in long]
 
 
+def hint(prompt: str) -> dict[str, Any]:
+    return {"hint": prompt}
+
+
+ODD_PROMPTS = (
+    "", " ", "hello", "What is this repository about?", "Fix the bug in E-CHECK-LEDGER, please.", "🙂 東京 façade",
+    "Look at `ledger` and at ```\nthe Derived index\n``` in the log.", "the the the the", "ISO-8601 and UTF-8 and SHA-256",
+    "see\tthe\nledger\r\nnow", "\"quoted words\" and 'the Ledger'", "word " * 400, "HTTP-404 is no entry; neither is XX-12.",
+    "Run tessr brief on it.\n\n1. first\n2. second", "ledger", "LEDGER", "\\ | * ( [ {")
+
+
+def prompts(draw: random.Random, held: Corpus, names: Iterable[str], count: int) -> list[str]:
+    """What a person writes to an agent: ids, sections, names, titles whole, cut and misspelled, and none of them."""
+    ids = sorted({entry for each in held.ids.values() for entry in each})
+    sections = [address for _, address in held.sections]
+    out = []
+    for _ in range(count):
+        one, two = draw.sample(ids, 2)
+        out += [f"Why does {one} say what it says, and does {two} agree?", f"Rewrite {draw.choice(sections)}.",
+                f"compare {one.lower()} with {one.split('-')[0]} {one.split('-')[1]} and {two}, {one}",
+                f"I read {re.sub('-', '-0', one)} and {one}99 yesterday"]
+        if held.titles:
+            title = draw.choice(held.titles)
+            words = title.split()
+            at = draw.randrange(len(title) - 1)
+            out += [f"What was decided about {title}?", f"tell me about {' '.join(words[:max(2, len(words) // 2)])}",
+                    f"where is {title[:at] + title[at + 1:]} written", f"{title.upper()}!"]
+        if held.sentences:
+            out.append(draw.choice(held.sentences))
+        out.append(f"{' '.join(draw.sample(held.common, 4))} {one} {draw.choice(held.rare or held.common)}")
+    out.append("Compare " + ", ".join(draw.sample(ids, min(9, len(ids)))) + ".")
+    for name in names:
+        out += [f"What is {name}?", f"does the {name.lower()} matter, or {name[:-1]}?", f"{name}s and {name}"]
+    return [*out, *ODD_PROMPTS]
+
+
+CRASHED = ("{id}.nowhere", "{padded}.nowhere", "{prefix}-0777", "{prefix}-022", "{prefix}-" + "9" * 4300,
+           "{prefix}-0" + "9" * 4301, "UTF-" + "9" * 4301)
+"""The spans of the baseline's three crash families, and beside them ones it answers: a crash is no expected answer, so
+the oracle judges these once a build that answers them is the hint's reference."""
+
+
+def long(kind: str, characters: int, seed: str, corpus_name: str, names: Iterable[str], **around: str) -> dict[str, Any]:
+    """The recipe of a long message (`prompts.py`), between `lead` and `last`."""
+    return {"kind": kind, "characters": characters, "seed": seed, "corpus": corpus_name, "names": list(names), **around}
+
+
+def hinted(tag: str, repo: str, held: Corpus, names: Iterable[str], count: int, source: str, document: str | None = None,
+           entry: str = "", row_file: str = "") -> list[dict[str, Any]]:
+    """The hint's cases of one repository: short prompts, the six lengths in each kind, the longest again from a
+    stopped engine, and, where the repository can be edited, answers across the edits a hint depends on."""
+    draw = random.Random(f"{tag} hint")
+    names = list(names)
+    steps = [hint(prompt) for prompt in prompts(draw, held, names, count)]
+    steps.append({"mcp": [["hint", {"text": step["hint"]}] for step in draw.sample(steps[:-len(ODD_PROMPTS)], 6)]})
+    out = split(f"{tag}-hint", repo, steps, 25)
+    for kind in KINDS:
+        out.append({"name": f"{tag}-hint-long-{kind}", "repo": repo, "steps": [
+            hint(long(kind, characters, "public", source, names)) for characters in LENGTHS]})
+    ids = sorted({each for found in held.ids.values() for each in found})
+    one, two = draw.sample(ids, 2)
+    spans = [span.format(id=one, padded=one.replace("-", "-0"), prefix=one.split("-")[0]) for span in CRASHED]
+    out.append({"name": f"{tag}-hint-edges", "repo": repo, "steps": [
+        *(hint(times(letter, (32768 - len(f" {one}")) // len(letter.encode()), f" {one}")) for letter in ("x", "é", "x\n")),
+        *(hint(f"what does {span} say about {two}?") for span in spans)]})
+    cold = []
+    for characters in (100, 32_000, 300_000):
+        cold += [{"engine": "stop"}, hint(long("typed", characters, "cold", source, names))]
+    out.append({"name": f"{tag}-hint-cold", "repo": repo, "steps": cold})
+    if document is None:
+        return out
+    name = names[0]
+    ask = [hint(f"Is {entry} still true?"), hint("the zyxglow valve opens once"), hint(f"what is {name}")]
+    title = f"# {entry} — The zyxglow valve opens once\n"
+    row = f"\n## {entry.split('-')[0]}-9999 — The zyxglow valve opens once\n"
+    short = [*ask, edit("write", document, text=title + "\nText.\n"), *ask, git("commit", "-qam", "title"), *ask,
+             git("checkout", "-q", "-b", "side", "HEAD~1"), *ask, git("checkout", "-q", "main"), *ask,
+             edit("replace", document, old="zyxglow", new="vexhume", stat="kept"), *ask,
+             hint("the vexhume valve opens once"), {"engine": "stop"}, git("reset", "-q", "--hard", "HEAD~1"), *ask,
+             edit("delete", document), *ask, git("checkout", "--", document), *ask, edit("append", row_file, text=row),
+             *ask, edit("replace", ".tessera/registries.toml", old='title = "', new='title = "Zyxglow '), *ask]
+    out.append({"name": f"{tag}-hint-edits", "repo": repo, "steps": short})
+    far = [hint(long("typed", characters, "edited", source, names, last=f" The zyxglow valve opens once in {entry}."))
+           for characters in (2_000, 32_000)]
+    out.append({"name": f"{tag}-hint-long-edits", "repo": repo, "steps": [
+        *far, edit("write", document, text=title + "\nText.\n"), *far,
+        edit("replace", document, old="zyxglow", new="vexhume", stat="kept"), *far, git("commit", "-qam", "title"),
+        edit("swap", document, old="vexhume", new="zyxglow"), *far, git("stash", "-q"), *far,
+        git("reset", "-q", "--hard", "HEAD~1"), *far]})
+    return out
+
+
+def scripts(repo: str, documents: list[tuple[str, str]], folder: str, asked: Any) -> list[tuple[str, list[dict[str, Any]]]]:
+    """Changes of a clone that a reader of part of it can miss, each a script that ends where it began. `documents` are
+    files and their entries, `folder` the directory that holds them, `asked` the questions about a word and an entry.
+
+    What the scripts do is taken from the design's own model of which changes its watch sees; here each is judged by the
+    answers that follow it, whatever a build watches."""
+    home = "../../../home"
+    out: list[tuple[str, list[dict[str, Any]]]] = []
+
+    def script(name: str, build: Any) -> None:
+        number = len(out)
+        path, entry = documents[number % len(documents)]
+        word = f"zyx{chr(97 + number // 26)}{chr(97 + number % 26)}w"
+        out.append((name, [*build(path, entry, word, f"\nThe {word} opens.\n", asked(word, entry)),
+                           git("reset", "-q", "--hard"), git("clean", "-qfdx"), *asked(word, entry)]))
+
+    script("same-times", lambda path, entry, word, line, ask: [
+        edit("append", path, text=line.replace(word, "qqqqq")), *ask,
+        edit("replace", path, old="qqqqq", new=word, stat="kept"), *ask])
+    script("renamed-over", lambda path, entry, word, line, ask: [
+        edit("append", path, text=line.replace(word, "qqqqq")), *ask, edit("swap", path, old="qqqqq", new=word), *ask])
+    script("hard-link", lambda path, entry, word, line, ask: [
+        edit("hardlink", path, to="../outside.md"), *ask, edit("append", "../outside.md", text=line), *ask,
+        edit("delete", "../outside.md")])
+    script("folder-moved-in", lambda path, entry, word, line, ask: [
+        edit("write", "../loaded/deep/loose.md", text=f"# Loose\n\n{entry} {word}\n"), *ask,
+        edit("move", "../loaded", to="docs/made"), *ask, edit("append", "docs/made/deep/loose.md", text=f"\n{entry}\n"), *ask,
+        edit("move", "docs/made/deep", to="docs/shallow"), *ask])
+    script("empty-folder-filled", lambda path, entry, word, line, ask: [
+        edit("mkdir", "docs/empty/inner"), *ask, edit("write", "docs/empty/inner/a.md", text=f"{entry} {word}\n"), *ask])
+    script("folder-gone", lambda path, entry, word, line, ask: [
+        edit("move", folder, to=folder + "-away"), *ask, edit("move", folder + "-away", to=folder), *ask,
+        edit("delete", folder), *ask, git("checkout", "--", folder), *ask])
+    script("excluded-in-clone", lambda path, entry, word, line, ask: [
+        edit("write", "docs/new.md", text=f"{entry} {word}\n"), *ask,
+        edit("append", ".git/info/exclude", text="docs/new.md\n"), *ask,
+        edit("write", ".git/info/exclude", text="\n"), *ask])
+    script("ignored-in-tree", lambda path, entry, word, line, ask: [
+        edit("write", "docs/new.md", text=f"{entry} {word}\n"), *ask, edit("write", ".gitignore", text="*.md\n"), *ask,
+        edit("write", "docs/.gitignore", text="!new.md\n"), *ask, edit("delete", ".gitignore"), *ask])
+    script("ignored-at-home", lambda path, entry, word, line, ask: [
+        edit("write", "docs/new.md", text=f"{entry} {word}\n"), *ask,
+        edit("write", f"{home}/.config/git/ignore", text="new.md\n"), *ask,
+        edit("write", f"{home}/.config/git/ignore", text="\n"), *ask])
+    script("included-configuration", lambda path, entry, word, line, ask: [
+        edit("write", "docs/new.md", text=f"{entry} {word}\n"), edit("write", f"{home}/hidden", text="new.md\n"),
+        git("config", "include.path", "../../../../home/more"), *ask,
+        edit("write", f"{home}/more", text="[core]\n\texcludesFile = ~/hidden\n"), *ask, edit("delete", f"{home}/more"),
+        *ask, git("config", "--unset", "include.path")])
+    script("nested-clone", lambda path, entry, word, line, ask: [
+        edit("write", "docs/nested/a.md", text=f"{entry} {word}\n"), *ask, git("init", "-q", "docs/nested"), *ask,
+        edit("delete", "docs/nested"), *ask])
+    script("linked-document", lambda path, entry, word, line, ask: [
+        edit("write", "../target.md", text=f"# {entry} — Linked\n\n{word}\n"), edit("link", path, to="../../../target.md"),
+        *ask, edit("append", "../target.md", text=f"\n{word} {word}\n"), *ask, git("checkout", "--", path), *ask])
+    script("index-alone", lambda path, entry, word, line, ask: [
+        edit("append", path, text=line), git("add", path), *ask, git("rm", "-q", "--cached", path), *ask,
+        git("reset", "-q"), *ask])
+    script("assumed-unchanged", lambda path, entry, word, line, ask: [
+        *ask, git("update-index", "--assume-unchanged", path), edit("append", path, text=line), *ask,
+        git("update-index", "--no-assume-unchanged", path), *ask])
+    script("stashed", lambda path, entry, word, line, ask: [
+        edit("append", path, text=line), edit("write", "docs/new.md", text=f"{entry} {word}\n"), *ask,
+        git("stash", "-q", "-u"), *ask, git("stash", "pop", "-q"), *ask])
+    script("replaced-commit", lambda path, entry, word, line, ask: [
+        edit("append", path, text=line), git("commit", "-qam", word), *ask, git("replace", "HEAD", "HEAD~1"), *ask,
+        git("replace", "-d", "HEAD"), *ask, git("reset", "-q", "--hard", "HEAD~1")])
+    script("packed", lambda path, entry, word, line, ask: [
+        git("branch", "deep/er"), git("pack-refs", "--all"), *ask, git("gc", "-q"), *ask,
+        git("branch", "-D", "deep/er"), *ask])
+    script("head-moved-alone", lambda path, entry, word, line, ask: [
+        edit("append", path, text=line), git("commit", "-qam", word), *ask, git("update-ref", "HEAD", "HEAD~1"), *ask,
+        git("symbolic-ref", "HEAD", "refs/heads/none"), *ask, git("symbolic-ref", "HEAD", "refs/heads/main")])
+    script("attributes", lambda path, entry, word, line, ask: [
+        edit("write", ".git/info/attributes", text="*.md eol=crlf\n"), *ask, edit("append", path, text=line), *ask,
+        edit("write", ".git/info/attributes", text="\n"), *ask])
+    script("file-for-folder", lambda path, entry, word, line, ask: [
+        edit("delete", path), edit("write", path + "/inner.md", text=f"{entry} {word}\n"), *ask, edit("delete", path),
+        edit("write", path, text=f"# {entry} — Back\n\n{word}\n"), *ask])
+    script("no-permission", lambda path, entry, word, line, ask: [
+        edit("append", path, text=line), edit("mode", path, mode=0), *ask, edit("mode", path, mode=0o644), *ask])
+    return out
+
+
+PIECES = ("para", "", "- item", "  held", "```", "~~~", "<div>", "<pre>", "<!--", "---", "===", "    code", "1. one",
+          "> quote", "|---|", "[ref]: x", "# top", "## 7. More", "\\")
+"""One line each, chosen because the lines after it can change their meaning with it."""
+
+
+def cuts(tag: str, path: str, entry: str, asked: Any, count: int) -> list[dict[str, Any]]:
+    """Edits of one line that change how the lines after it are read: a fence opened, a comment left open, an underline
+    that makes a heading. The kinds of line are those the design's model of a narrow parse tries; a build that reads
+    again only the piece edited answers these wrong."""
+    draw = random.Random(f"{tag} cuts")
+    steps: list[dict[str, Any]] = []
+    for number in range(count):
+        first, then = draw.sample(PIECES, 2)
+        around = draw.choice(PIECES)
+        word = f"zyxc{chr(97 + number // 26)}{chr(97 + number % 26)}"
+
+        def text(piece: str) -> str:
+            head = "" if number % 5 else piece + "\n"
+            return (f"{head}# {entry} — Cut {word}\n\n{around}\n{piece}\n## 1. Part\n\n{word} {entry}\n\n"
+                    f"### 1.1. Below\n\n- D1. {word}\n{piece}\n\n## 2. Rest\n\n{word} [ref]\n")
+        steps += [edit("write", path, text=text(first)), *asked(word, entry)[:1],
+                  edit("write", path, text=text(then)), *asked(word, entry), *asked(word, f"{entry}.1")[1:]]
+    return steps
+
+
+def churned(tag: str, repo: str, documents: list[tuple[str, str]], folder: str, cut_count: int,
+            hints: bool) -> list[dict[str, Any]]:
+    """`scripts` in two orders and `cuts`, asked of `find` and `brief`, or of the hint."""
+    def asked(word: str, entry: str) -> list[dict[str, Any]]:
+        if hints:
+            return [hint(f"what of {entry} and the {word}?")]
+        return [everywhere(word), brief(entry)]
+
+    label = f"{tag}-hint" if hints else tag
+    draw = random.Random(f"{label} churn")
+    held = scripts(repo, documents, folder, asked)
+    out = []
+    for order in range(1 if hints else 2):
+        draw.shuffle(held)
+        for index in range(0, len(held), 7):
+            out.append({"name": f"{label}-churn-{order + 1}-{index // 7 + 1}", "repo": repo,
+                        "steps": [step for _, steps in held[index:index + 7] for step in steps]})
+    path, entry = documents[0]
+    return out + split(f"{label}-cuts", repo, cuts(label, path, entry, asked, cut_count), 40)
+
+
+def times(text: str, count: int, then: str = "") -> dict[str, Any]:
+    return {"text": text, "times": count, "then": then}
+
+
+def raw(*argv: Any, given: Any = None, tty: bool = False) -> dict[str, Any]:
+    return {"raw": list(argv), **({"given": given} if given is not None else {}), **({"tty": True} if tty else {})}
+
+
+def event(prompt: Any) -> dict[str, str]:
+    return {"hex": json.dumps({"session_id": "judge", "cwd": "/", "hook_event_name": "UserPromptSubmit",
+                               "prompt": prompt}).encode().hex()}
+
+
+def noise(draw: random.Random, words: list[str], size: int) -> bytes:
+    """Bytes a compiled reader and Python can read differently: words, NUL, invalid and overlong UTF-8, combining marks,
+    letters whose lower case has another length, and each line end."""
+    pieces = [b"\0", b"\xff", b"\xc3", b"\xc0\xaf", b"\xed\xa0\x80", b"\xf4\x90\x80\x80", b"\xe2\x80\xa8", "é".encode(),
+              "é".encode(), "İ".encode(), "ß".encode(), "K".encode(), "東".encode(), "🙂".encode(), b"\r", b"\n", b"\t",
+              b"\x0b", b"\x85", b"\x7f", b"-", b"_", b"'", b'"', b"`", b".", b"\\"]
+    out = b""
+    while len(out) < size:
+        out += draw.choice(words).encode() if draw.random() < 0.5 else draw.choice(pieces)
+        out += b" " if draw.random() < 0.4 else b""
+    return out[:size]
+
+
+def fuzzed(tag: str, repo: str, held: Corpus, path: str, entry: str, count: int) -> list[dict[str, Any]]:
+    """`find` and `brief` on the inputs where a compiled part and Python part ways: bytes that are no UTF-8, nothing,
+    and very long words, in the command and in the documents, on a pipe and on a terminal."""
+    draw = random.Random(f"{tag} native")
+    words = held.common + held.middle + held.rare[:200] + [entry]
+    steps: list[dict[str, Any]] = [
+        raw("find", "--every-registry", ""), raw("brief", ""), raw("find", "--every-registry", "", ""),
+        raw("find", "--every-registry", {"hex": "ff"}), raw("brief", {"hex": "41ff2d31"}), raw("find", {"hex": "ff"}, "a"),
+        raw("find", "--every-registry", times("a", 100_000)), raw("brief", times("a", 100_000)), raw("brief", times("0", 5_000, entry)),
+        raw("find", "--every-registry", *draw.choices(words, k=1_500)), raw("find", "--every-registry", "--any", *draw.choices(words, k=1_500)),
+        raw("find", "--every-registry", words[0], tty=True), raw("brief", entry, tty=True), raw("brief", "--json", entry, tty=True),
+        raw("brief", "no such name", tty=True), raw("find", "--color", "never", "--every-registry", words[1], tty=True),
+        raw("find", "--color", "always", "--every-registry", words[1]), raw("brief", "--nonsense", entry), raw("find", "--help"),
+        raw("brief", "--help", tty=True)]
+    for number in range(count):
+        size = draw.choice((1, 2, 3, 4, 8, 20, 60, 300))
+        given = [{"hex": noise(draw, words, size).replace(b"\0", b"").hex() or "20"} for _ in range(draw.choice((1, 1, 2, 5)))]
+        steps.append(raw("brief", *given[:1]) if number % 4 == 3 else
+                     raw("find", "--every-registry", *(["--any"] if number % 2 else []), "--", *given))
+    out = split(f"{tag}-native", repo, steps, 25)
+    head = f"# {entry} — Bytes\n\n".encode()
+    written = []
+    for size in (0, 1, 50, 400, 3_999, 4_001, 70_000, 300_000):
+        data = b"" if size == 0 else head + noise(draw, words, size) + b"\n\nzyxglow\n"
+        written += [edit("write", path, hex=data.hex()) if size < 5_000 else
+                    edit("write", path, text=f"# {entry} — Long\n\n" + "zyxglow", times=size // 7),
+                    everywhere("zyxglow"), brief(entry), everywhere("--any", draw.choice(words), draw.choice(words)),
+                    everywhere("--any", "é", "ß", "東京")]
+    return [*out, {"name": f"{tag}-native-documents", "repo": repo, "steps": written}]
+
+
+def hint_fuzzed(tag: str, repo: str, held: Corpus, entry: str, count: int) -> list[dict[str, Any]]:
+    """The hint on the same bytes: its text on standard input, and the hook's event broken in each way."""
+    draw = random.Random(f"{tag} hint native")
+    words = held.common + held.middle + held.titles + [entry, entry.lower()]
+    plain_, hook = ("system", "hint", "--json", "-"), ("system", "hint", "--hook", "claude-code")
+    steps = [raw(*plain_, given={"hex": ""}), raw(*plain_, given={"hex": "00"}), raw(*plain_, given={"hex": "ff"}),
+             raw(*plain_, given={"hex": (f"{entry} \0 {entry}".encode() + b"\xc3").hex()}), raw("system", "hint", ""),
+             raw("system", "hint", entry, tty=True), raw("system", "hint", {"hex": "ff"}),
+             *(raw(*hook, given=given) for given in (
+                 {"hex": ""}, {"hex": "ff"}, {"hex": b"{}".hex()}, {"hex": b"[]".hex()}, {"hex": b'{"prompt": 3}'.hex()},
+                 {"hex": b'{"prompt": "\xff"}'.hex()}, {"hex": b'{"prompt": "a"'.hex()}, event(""), event(f"{entry}\0{entry}"),
+                 event(f"\ud800 {entry}"), event(f"\ufeff{entry}"), {"hex": "efbbbf" + event(entry)["hex"]},
+                 {"hex": json.dumps({"prompt": f"é {entry}"}, ensure_ascii=False).encode("utf-16").hex()}))]
+    for _ in range(count):
+        data = noise(draw, words, draw.choice((5, 40, 200, 1_000, 5_000)))
+        text = data.decode("utf-8", draw.choice(("replace", "ignore")))
+        steps += [hint(text), raw(*plain_, given={"hex": data.hex()})]
+    return split(f"{tag}-hint-native", repo, steps, 25)
+
+
 def ranked(tag: str, repo: str, held: Corpus, count: int = 24) -> dict[str, Any]:
     """The order of a hundred hits, where a score off by the least unit shows: the deepest list `find` gives."""
     draw = random.Random(f"{tag} ranked")
@@ -319,7 +628,14 @@ def bench(draw: random.Random, held: Corpus) -> dict[str, Any]:
     named = [("adr", "ledger"), ("AC", "budget"), ("rulings", "--where", "Date > 2026-12-01", "ledger"), ("adr",),
              ("adr", "--section", "Decision", "cache"), ("--plan",), ("user-guide", "--plan"),
              ("acceptance", "--where", "state = retired", "--list")]
+    lead = random.Random("bench hint")
+    asked_hints = [prompt for prompt in prompts(lead, held, TESSERA_NAMES, 6)[:-len(ODD_PROMPTS)] if len(prompt) < 400]
+    lead.shuffle(asked_hints)
+    by_length = {str(size): [[long(kind, size, f"bench {number}", "tessera", TESSERA_NAMES)] for kind, times in (
+        ("typed", 3), ("none", 1), ("end", 1), ("pasted", 1), ("log", 1)) for number in range(times)] for size in LENGTHS}
     return {
+        "hint": {"prompt": [[prompt] for prompt in asked_hints[:20]], "nothing": [["hello there"], ["fix the typo please"]],
+                 **by_length},
         "repo": "tessera",
         "find": {"one": [[word] for word in draw.sample(held.common, 10) + draw.sample(held.middle, 10)
                          + draw.sample(held.rare, 10)],
@@ -352,6 +668,7 @@ TESSERA_FILTERS = (
     ("adr", "--where", "state = active"), ("acceptance", "--where", "state = retired", "--list"),
     ("adr", "--where", "superseded-by"), ("AC", "budget"), ("acceptance", "--n", "77..80,500..", "budget"),
     ("--n", "3", "ledger"), ("--every-registry", "--section", "Decision", "ledger"), ("adr", "--section", "Nope"))
+ROWS_NAMES = ("Heat pump", "the book", "Façade", "Cold start", "Shard")
 TESSERA_NAMES = ("Derived index", "derived index", "RAG", "Retrieval-Augmented Generation", "Citation", "Ledger", "Tessera")
 
 
@@ -396,6 +713,26 @@ def main() -> None:
                                   ("decisions", "decisions", "decisions", decisions),
                                   ("knowledge", "kb", "tessera-kb", tessera)):
         sets[name].append(ranked(tag, repo, held))
+    specs = [(f"docs/specs/SPEC-{number:03}-specification-{number}.md", f"SPEC-{number}") for number in range(1, 7)]
+    records = [(f"docs/adr/ADR-{number}.md", f"ADR-{number}") for number in range(1, 13)]
+    sets |= {
+        "churn-rows": churned("rows", "rows", specs, "docs/specs", 24, False),
+        "churn-decisions": churned("decisions", "decisions", records, "docs/adr", 24, False),
+        "native-rows": fuzzed("rows", "rows", rows, *specs[1], 60),
+        "native-decisions": fuzzed("decisions", "decisions", decisions, *records[1], 60),
+        "hint-tessera": hinted("tessera", "tessera", tessera, TESSERA_NAMES, 4, "tessera", adr, "ADR-3", "docs/rulings.md"),
+        "hint-rows": hinted("rows", "rows", rows, ROWS_NAMES, 6, "rows", *specs[0], "docs/tasks.md"),
+        "hint-decisions": hinted("decisions", "decisions", decisions, ("Ledger", "Cache"), 6, "decisions", *records[0],
+                                 "docs/rulings.md"),
+        "hint-knowledge": hinted("kb", "tessera-kb", tessera, TESSERA_NAMES, 3, "tessera"),
+        "hint-churn-rows": churned("rows", "rows", specs, "docs/specs", 12, True),
+        "hint-native-rows": hint_fuzzed("rows", "rows", rows, "SPEC-2", 40),
+        "hint-native-decisions": hint_fuzzed("decisions", "decisions", decisions, "ADR-2", 40),
+    }
+    folder = [hint("Is ADR-3 still true, and what is the Ledger?")]
+    sets["hint-knowledge"].append({"name": "kb-hint-folder", "repo": "tessera-kb", "steps": [
+        *folder, edit("move", ".tessera/kb/public.kb.zip", to=".tessera/kb/kept"), *folder, {"engine": "stop"}, *folder,
+        edit("move", ".tessera/kb/kept", to=".tessera/kb/public.kb.zip"), {"engine": "stop"}, *folder]})
     for name, sequences in sets.items():
         text = ",\n".join(json.dumps(coded(sequence), ensure_ascii=False) for sequence in sequences)
         (args.out / "cases" / f"{name}.json").write_text(f"[\n{text}\n]\n", "utf-8")
