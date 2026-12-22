@@ -461,7 +461,7 @@ whatever part of it stays true, and its row leaves this file (RUL-139).
 
 **Decision:** AC-31's watching clause (no Ledger ref moves while the engine watches) moves to the surface that could first need a warm index; the criterion tests the index writer that exists, a query after each edit.
 
-**Informs:** AC-31; ADR-15 (the watcher, withdrawn by RUL-119, so no surface needs a warm index today).
+**Informs:** AC-31; ADR-15 (the kept state, whose watch fills no index).
 
 ## RUL-67 — adopt across registries is all-or-none per Registry
 
