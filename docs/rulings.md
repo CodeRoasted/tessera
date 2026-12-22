@@ -2630,7 +2630,7 @@ of its own schema under its own gates.
    else under `.tessera/` and no `.gitattributes`. This is the commit a user makes: the configuration and the tool
    that reads it, together, so that no commit of the Default branch holds a configuration its own build cannot read.
    Point (a) of RUL-208.9 is settled: the bump carries its build, and it carries no document.
-2. **A bump's crossing reads the judged paths it changes, not every file** (ADR-6.2, amended; decided, not built).
+2. **A bump's crossing reads the judged paths it changes, not every file** (ADR-6.2).
    The advance and the read point cross a step that changes `.tessera/registries.toml` with the node keys equal and,
    beside it, only files outside every judged path. Each half is crossed alone, a file outside the judged paths
    holding a Citation's line and never its meaning, so the union is crossed too. The same crossing applies outside a
@@ -2653,8 +2653,13 @@ of its own schema under its own gates.
    - **A value's meaning never changes under the same spelling** in Tessera's own schema: a new meaning is a new
      value, added, then the old value removed, the same two steps. `enforce = "new"` gaining the ratchet at schema 15
      is the one exception (RUL-214).
-   - The decision records and criteria lead the build as always, marked decided, not built; the marks that say
-     built land after the bump, as ordinary changes judged by its configuration.
+   - The decision records and criteria lead the build as always, marked decided, not built; the removal of
+     the marks decided, not built lands after the bump, as an ordinary change judged by its configuration.
+   - **While a criterion is marked decided, not built, no test's name states its number.** The suite refuses such a
+     name, and it refuses a criterion without the mark that no test names. So the bump runs its tests under names
+     without the number, and the change that removes the mark adds the number to them. **Not chosen:** an exception in
+     the suite for a bump, read from a list or from the history, which would let a stale mark pass; and tests that
+     land after the bump, which would land its build unproven.
 4. **The dogfood test needs nothing new** (point (b) of RUL-208.9). `clone_under_test` makes the commit under
    test the clone's Default branch, so its `check --tree default` reads the bump's own configuration, with no bump
    in flight in that clone, and with point 2 the advance crosses the bump and reads the identity baseline at it.
@@ -2674,13 +2679,12 @@ of its own schema under its own gates.
      tests run in full and `verdict` waits only for the required checks and the owner's approval of `.tessera/` and
      `.github/`.
 6. **The order** (point (d)):
-   0. **Before:** once, point 2, AC-586 and AC-422's amendment built on the Default branch, the last so
-      that step 1's `[identity]` table, the public repository's own, passes the cut's test, which refuses every
-      `[identity]` table today since the private repository's names a private commit; and, once per change of shape,
-      the addition of point 3 landed and the guide moved to it.
+   0. **Before.** Once: point 2, AC-586 and AC-422's amendment are built on the Default branch. Without that
+      amendment, the cut's test refuses every `[identity]` table, since the private repository's names a private
+      commit, so it would refuse the public one of step 1. Once per change of shape: the addition of point 3 lands and
+      the guide moves to it.
    1. **The identity baseline at the tip.** A change that declares `[identity] baseline = <the Default branch's
-      tip>`, alone, judged by the old build (`E-CHECK-BASELINE` verifies it), lands. Tessera's repository declares
-      none today.
+      tip>`, alone, judged by the old build (`E-CHECK-BASELINE` verifies it), lands.
    2. **No judged path lands between 1 and 3.** A change of a document stops the advance before the bump's base, and
       the bump is refused `E-CHECK-BUMP` until step 1 is made again at the new tip. A change outside the judged
       paths may land: the advance crosses it. A change of the configuration that changes the node keys, a Registry
@@ -2709,11 +2713,11 @@ of its own schema under its own gates.
      writer waits.
    - **The build first, or the configuration first, in two pull requests:** the Default branch holds a commit whose
      own build cannot read its configuration, and its own Action refuses it, `E-CONFIG-SCHEMA`.
-8. **A read point whose configuration this build cannot read covers nothing** (ADR-6.2, amended; decided, not
-   built). When the effective identity baseline C is a commit whose configuration is of another schema and is not
-   carried to a read point this build reads, every Citation with segments that C holds is `E-CITE-HISTORY`, as a
-   line older than its readable boundary is, and is never resolved unread. AC-585 states it. Today such
-   a C gives those citations no lineage verdict at all.
+8. **A read point whose configuration this build cannot read covers nothing** (ADR-6.2). When the effective
+   identity baseline C is a commit whose configuration is of another schema and is not carried to a read point this
+   build reads, every Citation with segments that C holds is `E-CITE-HISTORY`, as a line older than its readable
+   boundary is, and is never resolved unread. AC-585 states it. Without this rule, such a C gives those citations no
+   lineage verdict at all.
 9. **Not chosen:**
    - **Reading C with the bump's configuration**, so that a bump could carry its documents and be judged from C
      overlaid with its configuration. It would be the one engine path that only Tessera's repository takes, and a
@@ -2761,8 +2765,6 @@ file renamed, 159 test files rewritten to the new number):
   `tessr mint` into the Registry was refused `E-MINT-REGISTRY` until the declaration landed, `tessr setup converge`
   was refused `E-DRAFT-SHARED`, and the validation's plan of the first draft read `would create ledger` for it.
 
-Every point is decided and not built.
-
 **Informs:** RUL-208; RUL-205; ADR-1.2; ADR-6.2; ADR-8.2; AC-119; AC-422; AC-440; AC-585; AC-586.
 
 ## RUL-214 — Under schema 15, enforce = "new" keeps its spelling and gains the ratchet: the one value whose meaning changes under the same spelling
@@ -2784,9 +2786,9 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
    - **The bump is still the `schema` line alone** (RUL-213.1, AC-593): no configuration rewrites `"new"`.
    - **The guide replay is unchanged, and AC-586 holds.** No chapter shows an old Entry growing under a cap, so every
      chapter replays with the build of schema 15 and no difference.
-   - **The guide's prose on `"new"` is rewritten once, after the bump lands** (ADR-1.2), with the marks that say
-     built (RUL-213.3). Until then UG-14.3, UGD-14.5 and the C6 row of UGD-7.1.1 state the meaning of schema 14,
-     that an edit keeps an old Entry grandfathered whole. Prose is not replayed, so no gate sees it.
+   - **The guide's prose on `"new"` is rewritten once, after the bump lands** (ADR-1.2), with the removal
+     of the marks decided, not built (RUL-213.3): UG-14.3, UGD-14.5 and the C6 row of UGD-7.1.1. Prose is not
+     replayed, so no gate sees it.
 5. **What breaks if this is wrong.** A reader who holds the meaning of schema 14 expects an old Entry to grow under
    `"new"`. The commit that grows it past its cap is refused, `E-SHAPE-BYTES`, `E-SHAPE-LINES` or `E-SHAPE-SECTIONS`,
    naming the cap and the size at the baseline, and the bump over such an Entry is refused at the bump (AC-593). The

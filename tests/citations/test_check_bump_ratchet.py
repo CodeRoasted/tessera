@@ -31,7 +31,7 @@ GROWN = ONE.replace("p p", "p p" + "g" * 50, 1)
 # -- The bump with no cap under "new" ---------------------------------------------------------------------------------
 
 @pytest.mark.reads_repository
-def test_with_no_cap_under_new_the_bump_passes_and_the_default_tree_lists_the_same_findings(world, tmp_path):
+def test_ac593_with_no_cap_under_new_the_bump_passes_and_the_default_tree_lists_the_same_findings(world, tmp_path):
     before = {"PYTHONPATH": str(package_at(build_before(NEW), tmp_path / "before"))}
     repo = history(world, "uncapped", NO_CAPS, {NOTE_1: "# NOTE-1 — One\n\nOld.\n", NOTE_2: TWO})
     at_identity(world, repo, NO_CAPS)
@@ -47,6 +47,38 @@ def test_with_no_cap_under_new_the_bump_passes_and_the_default_tree_lists_the_sa
     assert located(landed) == old, f"before the bump {old}, after it {landed.out}"
 
 
+README = "README.md"
+DEBT = NO_CAPS + f"""
+[citations]
+debt = ["{README}"]
+"""
+OWED = [("E-CITE-UNKNOWN", f"{README}:3:5"), ("E-LINK-TARGET", f"{README}:3:17")]
+"""The findings of the debt file: a number no Entry has, then a link to a file that does not exist."""
+
+
+def listed(result) -> dict[str, list[tuple[str, str]]]:
+    """Every finding of a check, by code and location: those that refuse, and those of its debt files."""
+    return {"errors": located(result),
+            "debt": sorted((item["code"], item["location"]) for item in result.json()["debt"])}
+
+
+@pytest.mark.reads_repository
+def test_ac593_a_default_branch_that_holds_debt_lists_the_same_findings_before_and_after_the_bump(world, tmp_path):
+    before = {"PYTHONPATH": str(package_at(build_before(NEW), tmp_path / "before"))}
+    repo = history(world, "owing", DEBT, {NOTE_1: "# NOTE-1 — One\n\nOld.\n", NOTE_2: TWO,
+                                          README: "# Readme\n\nSee NOTE-99 and [it](missing.md).\n"})
+    at_identity(world, repo, DEBT)
+    judged = world.tessr(repo, "check", "--tree", "default", "--json", env=before)
+    world.tessr(repo, "system", "engine", "stop", env=before)
+    assert listed(judged) == {"errors": [], "debt": OWED}, judged.out
+
+    bumped = staged_bump(world, repo)
+    assert (bumped.code, errors_of(bumped)) == (0, []), bumped.out
+    world.git(repo, "commit", "-q", "--no-verify", "-m", "the schema bump")
+    landed = world.tessr(repo, "check", "--tree", "default", "--json")
+    assert listed(landed) == listed(judged), landed.out
+
+
 # -- The bump over an old Entry that grew -----------------------------------------------------------------------------
 
 def grown_history(world, name: str) -> Path:
@@ -58,7 +90,7 @@ def grown_history(world, name: str) -> Path:
     return repo
 
 
-def test_the_bump_over_an_old_entry_that_grew_is_refused_at_its_title_naming_400_600_and_650(world):
+def test_ac593_the_bump_over_an_old_entry_that_grew_is_refused_at_its_title_naming_400_600_and_650(world):
     repo = grown_history(world, "grown")
     refused = staged_bump(world, repo)
     assert (refused.code, located(refused)) == (1, [("E-SHAPE-BYTES", AT_TITLE)]), refused.out
@@ -66,9 +98,23 @@ def test_the_bump_over_an_old_entry_that_grew_is_refused_at_its_title_naming_400
     assert names(error, "max_bytes", 400, 600, 650), error
 
 
-def test_once_a_commit_of_schema_14_shrinks_the_entry_back_to_600_bytes_the_same_bump_passes(world):
+def test_ac593_once_a_commit_of_schema_14_shrinks_the_entry_back_to_600_bytes_the_same_bump_passes(world):
     repo = grown_history(world, "shrunk")
     commit(world, repo, {NOTE_1: ONE}, "NOTE-1 shrunk back to 600 bytes, at schema 14")
     at_identity(world, repo, CAPS)
     passed = staged_bump(world, repo)
     assert (passed.code, errors_of(passed)) == (0, []), passed.out
+
+
+@pytest.mark.reads_repository
+@pytest.mark.parametrize("size", [601, 650])
+def test_ac592_ac593_the_build_before_passes_the_commit_that_grows_an_old_entry_over_the_cap(world, tmp_path, size):
+    """NOTE-1 grown from 600 bytes at schema 14: by one byte, which this build refuses under schema 15, and to C's 650."""
+    grown = ONE.replace("p p", "p p" + "g" * (size - 600), 1)
+    assert count(grown) == size
+    before = {"PYTHONPATH": str(package_at(build_before(NEW), tmp_path / "before"))}
+    repo = history(world, "grown-before", CAPS, {NOTE_1: ONE, NOTE_2: TWO})
+    sha = commit(world, repo, {NOTE_1: grown}, f"NOTE-1 grown to {size} bytes")
+    judged = world.tessr(repo, "check", "--tree", sha, "--json", env=before)
+    world.tessr(repo, "system", "engine", "stop", env=before)
+    assert (judged.code, errors_of(judged)) == (0, []), judged.out
