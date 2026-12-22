@@ -47,6 +47,38 @@ def test_ac593_with_no_cap_under_new_the_bump_passes_and_the_default_tree_lists_
     assert located(landed) == old, f"before the bump {old}, after it {landed.out}"
 
 
+README = "README.md"
+DEBT = NO_CAPS + f"""
+[citations]
+debt = ["{README}"]
+"""
+OWED = [("E-CITE-UNKNOWN", f"{README}:3:5"), ("E-LINK-TARGET", f"{README}:3:17")]
+"""The findings of the debt file: a number no Entry has, then a link to a file that does not exist."""
+
+
+def listed(result) -> dict[str, list[tuple[str, str]]]:
+    """Every finding of a check, by code and location: those that refuse, and those of its debt files."""
+    return {"errors": located(result),
+            "debt": sorted((item["code"], item["location"]) for item in result.json()["debt"])}
+
+
+@pytest.mark.reads_repository
+def test_ac593_a_default_branch_that_holds_debt_lists_the_same_findings_before_and_after_the_bump(world, tmp_path):
+    before = {"PYTHONPATH": str(package_at(build_before(NEW), tmp_path / "before"))}
+    repo = history(world, "owing", DEBT, {NOTE_1: "# NOTE-1 — One\n\nOld.\n", NOTE_2: TWO,
+                                          README: "# Readme\n\nSee NOTE-99 and [it](missing.md).\n"})
+    at_identity(world, repo, DEBT)
+    judged = world.tessr(repo, "check", "--tree", "default", "--json", env=before)
+    world.tessr(repo, "system", "engine", "stop", env=before)
+    assert listed(judged) == {"errors": [], "debt": OWED}, judged.out
+
+    bumped = staged_bump(world, repo)
+    assert (bumped.code, errors_of(bumped)) == (0, []), bumped.out
+    world.git(repo, "commit", "-q", "--no-verify", "-m", "the schema bump")
+    landed = world.tessr(repo, "check", "--tree", "default", "--json")
+    assert listed(landed) == listed(judged), landed.out
+
+
 # -- The bump over an old Entry that grew -----------------------------------------------------------------------------
 
 def grown_history(world, name: str) -> Path:
