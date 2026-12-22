@@ -14803,7 +14803,9 @@ below judging an Entry that meets every other cap:
   finding a commit refuses.
 - **A section.** A section `## Notes` of 121 bytes, its subsections' bytes included, is refused `E-SHAPE-BYTES` at
   its heading, naming `section_max_bytes`, 120 and 121, and one of 120 passes. A `## Context` section of 200 bytes
-  passes and one of 201 is refused at its heading, naming its own `max_bytes`, 200 and 201.
+  passes and one of 201 is refused at its heading, naming its own `max_bytes`, 200 and 201; a second `## Context`
+  heading of 201 bytes is refused at its own heading the same way, by the declared `max_bytes`, not by
+  `section_max_bytes`.
 - **The sections.** `NOTE-1` holding four direct child headings is refused `E-SHAPE-SECTIONS` at its title, naming
   `max_sections`, 3 and 4. Three pass, whatever headings they hold below them.
 - **The unit.** A line holding `é` counts it as 2 bytes. `NOTE-1` of 400 bytes written with `\r\n` line endings in
@@ -14848,7 +14850,8 @@ then commit B declaring `[registries.notes.shape]` with `enforce = "new"`, `max_
   not hold at the baseline, is refused at `## Appendix`, naming 200 and 201 and no size at the baseline. `## Notes`
   retitled `## Ideas`, the Entry's bytes unchanged, is refused at `## Ideas` the same way, naming 200 and 250.
 - **A new Entry takes the plain caps.** `NOTE-3`, added after B with 401 bytes, is refused at 400, naming no size at
-  the baseline.
+  the baseline. An old Entry of 300 bytes at the baseline grown to 401 is refused the same way: its size at the
+  baseline is below the cap, so the cap alone bounds it.
 - **The rest stays grandfathered.** No commit above is refused for `Owner`, which neither old Entry holds.
 - **A move keeps the size.** A commit moving `NOTE-1`'s file, its bytes unchanged, passes; the same move adding one
   byte is refused naming 600.

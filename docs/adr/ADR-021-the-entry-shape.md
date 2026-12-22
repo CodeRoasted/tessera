@@ -81,7 +81,8 @@ reaches the agent after the bytes are written; the same rule applied before the 
   file out with two-byte line endings and the commit that stores one give one verdict.
   - **On the shape**, `max_lines` and `max_bytes` bound the Entry, `section_max_bytes` bounds every direct child
     section, declared or not, and `max_sections` bounds how many direct child headings the Entry's root holds. **On a
-    declared section**, `max_lines` and `max_bytes` bound that section, its `max_bytes` in place of
+    declared section**, `max_lines` and `max_bytes` bound every direct child heading the declaration reads as
+    that section, a second heading of its title or label included, its `max_bytes` in place of
     `section_max_bytes`. A section's range holds its subsections, so the caps bound an Entry at any depth, and
     headings below a section are still never judged.
   - **A table row** is one node with no heading below it, so a Registry of table rows takes `max_bytes` alone of the
@@ -137,7 +138,8 @@ reaches the agent after the bytes are written; the same rule applied before the 
   grandfathered Entry against the larger of the cap and what that Entry measured in B's tree, and each section of
   it against the larger of the section's cap and what the same section measured there. So the Entry may stay as large
   as it was in B's tree, and shrink by any count, and a tree in which it is larger is refused, the finding naming the
-  cap, the size in B's tree and the size found.
+  cap, the size in B's tree and the size found. When the size in B's tree is not above the cap, the cap alone is the
+  bound, and the finding is the plain cap's, naming no size in B's tree.
   - **The bound is the size in B's tree**, never the smallest size since: an Entry shortened and grown back to that
     size passes. B is a function of the default branch's history (above), so every clone at one coordinate judges
     against the same sizes, and an Entry's size in B's tree is read once, from the blob that holds it, and kept in
