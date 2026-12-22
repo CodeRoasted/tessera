@@ -14942,6 +14942,8 @@ lies between the two medians of the build before. The measurement publishes ever
 
 ## AC-draft-ac36de-2 — section_max_bytes caps each heading's own text, up to the next heading of any level
 
+Decided, not built: the count of `section_max_bytes`, proved by the tests of the own-text cap.
+
 A heading's own text runs from its first line to the last non-blank line before the next heading of any level or the
 Entry's end, its bytes counted as AC-591 counts a range. On a fixture whose directory registry `notes` declares
 `[registries.notes.shape]` with `section_max_bytes = 120` and nothing else, in a staged tree:
@@ -14983,6 +14985,8 @@ Entry's end, its bytes counted as AC-591 counts a range. On a fixture whose dire
   same `tessr check --json`, the build's stamp aside, in each tree and under each value of `enforce`.
 
 ## AC-draft-ac36de-3 — Under enforce new, an old text over section_max_bytes passes only while it is unchanged
+
+Decided, not built: the ratchet of `section_max_bytes`, proved by the tests of the own-text cap.
 
 Commit P of a default branch holds `NOTE-1`, its headings in order `# NOTE-1 — One`, `## Alpha`, `### Why`, `## Beta`
 and `### Why`, with own texts of 47, 309, 158, 48 and 258 bytes. Alpha's text is two lines of 159 and 140 bytes, and no
