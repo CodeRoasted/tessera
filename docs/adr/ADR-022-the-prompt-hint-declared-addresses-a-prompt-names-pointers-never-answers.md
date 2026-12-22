@@ -1243,8 +1243,7 @@ the hint is followed, not that it is worth its bytes. Below 7 points of differen
 - AC-558 — The Prompt hint offers a declared name for a quoted or code span only when the span misspells it
 - AC-559 — A Prompt hint that is not the whole answer says so, and why
 - AC-560 — The session start fetches a clone's ledgers from its own remote, once, when it never fetched them, and says so
-- AC-draft-dfc1fc-1 — The Prompt hint answers whatever address-shaped span a message holds, and the span changes no
-  other item
+- AC-draft-dfc1fc-1 — No address-shaped span makes the Prompt hint fail or changes its other items
 - AC-draft-dfc1fc-2 — What a longer message adds to the Prompt hint's work does not depend on how many titles, sections
   or quoted spans it holds
 - AC-draft-dfc1fc-3 — The Prompt hint gives nothing on a background task's notice, new pointers alone on another agent's
