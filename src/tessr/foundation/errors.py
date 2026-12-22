@@ -341,8 +341,9 @@ CATALOG: dict[str, Code] = {
     "E-ENGINE-UNREACHABLE": Code(
         EXIT_ENVIRONMENT,
         (
-         "No engine answered within 15 s of being started, or this process cannot create the socket it reaches its"
-         " engine with. The engine log, or the OS's refusal, says why."),
+         "No engine answered within 15 s of being started, this process cannot create the socket it reaches its"
+         " engine with, or a directory stands where the engine writes its state file. The refusal's next: line says"
+         " what to do."),
         "docs/user-guide/019-engine-and-command-line.md#1-the-engine"),
     "E-ENGINE-VERSION": Code(
         EXIT_ENVIRONMENT,
