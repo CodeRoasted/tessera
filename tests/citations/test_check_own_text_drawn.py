@@ -1,4 +1,4 @@
-"""The rule of `section_max_bytes` over drawn entries (ADR-21.2, decided, not built): what the build refuses is what
+"""The rule of `section_max_bytes` over drawn entries (ADR-21.2): what the build refuses is what
 `support.owntext.refused`, the contract's judge, refuses, at each cap, for new entries and for old ones edited; and the
 three laws the rule keeps: an old Entry nobody edited passes at any cap, a larger cap refuses nothing more, and a text
 divided within the cap passes this cap. Every draw is seeded, and one check judges every note of a tree."""

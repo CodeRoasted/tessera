@@ -1,5 +1,5 @@
 """A configuration that declares every cap but `section_max_bytes` is judged as it was before the key counted a
-heading's own text (ADR-21.2, decided, not built): `tessr check --json` prints the same bytes, the build's stamp aside,
+heading's own text (ADR-21.2): `tessr check --json` prints the same bytes, the build's stamp aside,
 in each tree and under each value of `enforce`. A control: green before the rule and after it."""
 
 from __future__ import annotations

@@ -1,6 +1,5 @@
-"""`section_max_bytes` caps each heading's own text, up to the next heading of any level (ADR-21.2, decided, not built:
-RUL-213.3 keeps its criterion's number out of these names until the mark leaves): what the cap counts, where it refuses,
-what the refusal says, and the edits that bring a text within it. Every size is `support.capped.count`, the contract's,
+"""`section_max_bytes` caps each heading's own text, up to the next heading of any level (ADR-21.2): what the cap counts,
+where it refuses, what the refusal says, and the edits that bring a text within it. Every size is `support.capped.count`, the contract's,
 and each fixture is built to its size before the build reads it."""
 
 from __future__ import annotations
@@ -180,6 +179,13 @@ def refusal(at: str, what: str, following: str) -> str:
 REFUSALS = {
     "a-heading": (TITLE + "\n\nOne.\n\nTwo.\n\nThree.\n\n" + block("## Notes", OVER) + "\n",
                   refusal("9:4", 'the own text of "Notes" in NOTE-1', 'shorten "Notes" and the text under it')),
+    "a-heading-underlined-below-three-lines": (
+        LEAD + filled("Notes on\n  three\nlines\n---\n\n@", OVER) + "\n",
+        refusal("5:1", 'the own text of "Notes on three lines" in NOTE-1',
+                'shorten "Notes on three lines" and the text under it')),
+    "a-title-underlined-below-two-lines": (
+        filled("NOTE-1 — One\nand more\n===\n\n@", OVER) + "\n",
+        refusal("1:1", "the own text of the title of NOTE-1", "shorten the title of NOTE-1 and the text under it")),
     "a-title": (block(TITLE, OVER) + "\n",
                 refusal("1:3", "the own text of the title of NOTE-1",
                         "shorten the title of NOTE-1 and the text under it")),

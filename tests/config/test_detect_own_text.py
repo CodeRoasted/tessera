@@ -1,5 +1,5 @@
 """`tessr setup detect --shape` prints the largest own text of a heading, and no longer the largest direct child section
-(ADR-21.2, decided, not built: RUL-213.3 keeps its criterion's number out of this name until the mark leaves)."""
+(ADR-21.2)."""
 
 from __future__ import annotations
 

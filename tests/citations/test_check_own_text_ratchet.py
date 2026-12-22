@@ -1,6 +1,5 @@
 """Under `enforce = "new"`, an old text over `section_max_bytes` passes only while it is unchanged; once changed, it meets
-the cap as new text does (ADR-21.2, decided, not built: RUL-213.3 keeps its criterion's number out of these names until
-the mark leaves).
+the cap as new text does (ADR-21.2).
 
 Every clause starts from the criterion's history (`support.owntext`): P, where NOTE-1 holds own texts of 47, 309, 158, 48
 and 258 bytes and NOTE-2 one line of 150 bytes; then B, `section_max_bytes = 100` under `enforce = "new"` and nothing
