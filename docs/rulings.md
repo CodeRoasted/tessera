@@ -2772,8 +2772,9 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
    the cap and its size at the baseline (ADR-21.2). `enforce` accepts `"all"` and `"new"`, as at schema 14: no value
    is added and none is removed.
 2. **Why: the value means what it meant.** `"new"` still judges by the whole shape what its baseline does not hold,
-   and still grandfathers the debt of what it holds: an old Entry is never edited and never has to change to pass.
-   The ratchet only stops that debt from growing. A value that let it grow with no bound would go unused.
+   and still grandfathers the debt of what it holds: an old Entry that nobody edited never has to change to pass,
+   since the bytes a `tessr` command adds to it raise its limit (RUL-draft-15cfcd-1). The ratchet only stops people
+   from growing that debt. A value that let it grow with no bound would go unused.
 3. **This case only.** RUL-213.3.3 stands for every other value: a new meaning is a new value, added, then the old
    value removed.
 4. **What it does to the bump.**
@@ -2793,4 +2794,29 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
      in its bump, for a meaning its readers already give the word.
    - **A third value, `"frozen"`, beside `"new"` and `"all"`.** It would go unused.
 
-**Informs:** RUL-213; ADR-1.2; ADR-21.2; AC-586; AC-592; AC-593.
+**Informs:** RUL-213; RUL-draft-15cfcd-1; ADR-1.2; ADR-21.2; AC-586; AC-592; AC-593.
+
+## RUL-draft-15cfcd-1 — The bytes a tessr command adds to an old Entry raise its limit by a line of the Moves file that the diff shows and nothing proves
+
+**Date:** 2026-12-22.
+
+**Decision:** settles whether a line that a command writes in the Moves file may raise a limit in the commit that
+adds it, when `check` cannot prove that a command wrote it.
+
+1. **It may.** When a `tessr` command lengthens an old Entry, it records the bytes it added as a `grown` line of
+   `.tessera/moves`, and a byte cap judges that Entry against the larger of the cap and its size at the baseline plus
+   the recorded bytes (ADR-21.2).
+2. **Why.** `enforce = "new"` promises that an old Entry nobody edited never has to change to pass (RUL-214.2). Under
+   the ratchet alone, `tessr registry move` broke that promise: a longer relative link took an Entry of 600 bytes to
+   606, and the commit was refused.
+3. **The line can be forged, and that is accepted.** A person can write one by hand, and it raises the limit. The
+   diff shows the line, which names the Entry and the bytes, so a reviewer sees it. `confirm` and `relink` lines rest
+   on the same trust.
+4. **The size refusal never suggests the line.** `E-SHAPE-BYTES` says to shorten the Entry or to raise the cap. It
+   names neither the `grown` line nor the Moves file.
+5. **What breaks if this is wrong.** Whoever forges lines grows old entries past their caps with `check` green, and
+   only review stops it. Raising `max_bytes` is stricter, because the new cap must land before the growth.
+6. **Not chosen:** keeping the refusal and naming a way out. Raising the cap first keeps the higher cap for good, and
+   dropping the shape during the move takes three landings and lets any growth through. ADR-21.5 holds the other designs.
+
+**Informs:** RUL-214; ADR-4.2; ADR-6.2; ADR-21.2; AC-draft-15cfcd-2; AC-draft-15cfcd-3; AC-draft-15cfcd-4; AC-draft-15cfcd-5.

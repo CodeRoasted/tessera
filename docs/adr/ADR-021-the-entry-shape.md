@@ -136,7 +136,8 @@ reaches the agent after the bytes are written; the same rule applied before the 
   shows, never a silence (ADR-1).
 - **The ratchet: under `"new"`, an old Entry may shrink and never grow** (schema 15, ADR-1.2). Each cap judges a
   grandfathered Entry against the larger of the cap and what that Entry measured in B's tree, and each section of
-  it against the larger of the section's cap and what the same section measured there. So the Entry may stay as large
+  it against the larger of the section's cap and what the same section measured there. The bytes that a command added
+  raise that measure (recorded growth, below). So the Entry may stay as large
   as it was in B's tree, and shrink by any count, and a tree in which it is larger is refused, the finding naming the
   cap, the size in B's tree and the size found. When the size in B's tree is not above the cap, the cap alone is the
   bound, and the finding is the plain cap's, naming no size in B's tree.
@@ -146,7 +147,9 @@ reaches the agent after the bytes are written; the same rule applied before the 
     the Derived index by that blob.
   - **A section is followed by its label, else its title**, as the shape reads sections, the k-th section of one
     label or title matched to the k-th in B's tree. A section that B's tree does not hold under that label or title
-    is new and takes the plain cap, so a retitled section is judged as new and a rename escapes no cap.
+    is new and takes the plain cap, so a section that a person retitles is judged as new and a rename escapes no cap.
+  - **An Entry is old whatever Locator its Ledger records now.** When `tessr sync` records a move or a rename of its
+    file, the Entry stays grandfathered and keeps its size in B's tree.
   - **What is new takes the plain caps**: an Entry bound after B, and a draft (ADR-34.2.11), which its grant makes
     an Entry bound after B, whatever bytes it holds. In the tree that stands for a Registry's adoption commit, every
     Entry is old and B's tree is that tree, so its sizes there are its sizes now.
@@ -154,6 +157,56 @@ reaches the agent after the bytes are written; the same rule applied before the 
   - **A shape that declares no cap pays nothing for the caps.** It reads no size in B's tree and counts no byte, so
     a configuration that declares none is judged with the verdicts and the git processes it had before the byte
     caps existed.
+- **Recorded growth: the bytes a `tessr` command adds to an old Entry are added to its size in B's tree**
+  (RUL-draft-15cfcd-1).
+  - **What a command records.** A command that rewrites documents measures each old Entry, and each direct child
+    section of it, before and after. It appends one line to `.tessera/moves` for each range that grew and for each
+    section whose heading it changed:
+
+    | Range | Line |
+    |---|---|
+    | the Entry, or the line of its table row | `grown\t<id>\t<bytes>\t<digest>` |
+    | a section | `grown\t<id>\t<bytes>\t<digest>\t<k>:<heading>\t<k>:<heading before>` |
+
+    `<bytes>` is the count added, in decimal, and 0 for a section that did not grow. `<k>:<heading>` is the k-th
+    direct child section with that heading text, escaped as the titles of a `section` line are (ADR-6.2). The command
+    asks neither what it rewrote nor whether a cap is declared: it records for every Registry under
+    `enforce = "new"` in the configuration that judges the working tree.
+  - **The limit.** `max_bytes` and `section_max_bytes` judge an old range against the larger of the cap and the sum of
+    its size in B's tree and the bytes of its `grown` lines. Identical lines count once, and a line that B's own Moves
+    file holds does not count, since B's tree already holds its bytes. An Entry of 600 bytes in B's tree that a move
+    took to 606 passes, and is refused at 607. An Entry of 300 bytes in B's tree under a cap of 400 has the limit 400
+    after a move that added 6, since 306 is below the cap.
+  - **A section is followed back through its headings.** When B's tree does not hold a section under its label or
+    title, `check` goes from its heading to each `<heading before>`, until it reaches one that B's tree holds. The
+    size, in bytes and in lines, is always read in B's tree, never in a `grown` line, so a section that a person
+    retitled finds no size there and takes the plain cap.
+  - **What ignores the lines**: an Entry bound after B, a draft, every Entry under `"all"`, and the caps in lines and
+    in sections, since no command adds a line or a heading to an old Entry.
+  - **One place writes documents.** Every command writes the documents of the tree through one function, which
+    measures, appends the lines, then writes. A command that writes a document elsewhere fails a test
+    (AC-draft-15cfcd-4), so no list of the kinds of rewrite has to be kept complete. The lines come first, so a
+    command that stops part way leaves a line without its bytes, never bytes without their line.
+  - **`<digest>`** is a hash of the range's text after the rewrite and of the Entry's `grown` lines in `HEAD`'s Moves
+    file. The text of a table row is its line without the line ending. Two branches that make the same rewrite write
+    the same line, which counts once. Two different rewrites that add the same count write two lines. A rewrite undone,
+    then made again after a later baseline, writes a new line. `check` does not verify the digest: the text it was
+    taken from may have been edited since.
+  - **The verdict depends on the Judged tree and B alone.** A merge, a squash and a rebase of one change give one
+    verdict, since no line names a commit. When B moves, by a rollout declared again or by the horizon (ADR-6.2), the
+    lines and the bytes B's tree holds leave the count together.
+  - **The finding** names the cap, the size in B's tree, the recorded bytes and the size found, and its `next:` says
+    to shorten the Entry or to raise the cap (RUL-draft-15cfcd-1).
+  - **A build that reads schema 15 and predates the line** refuses the whole tree at each `grown` line, `E-MOVES-LINE`,
+    exit 1. It never judges the tree another way in silence, so the line needs no new schema number (ADR-1.2). Its
+    `next:` says to edit or delete the line, which is wrong here: the newer build then refuses the Entry. The way on is
+    to upgrade that build, and a repository upgrades every reader before its first `grown` line lands.
+  - **What it costs.** One line for each lengthened Entry and section, never removed by a command, and one measure of
+    the old entries before and after each rewrite.
+  - **What breaks without it.** On a scratch repository of 2026-12-22, one old Entry of 600 bytes under a cap of 400
+    was refused after each of twelve rewrites that nobody typed into it, made by `registry move`, `registry migrate`,
+    `fix`, `fix renumber`, `fix name`, `sync` and `draft stop`. One of them shortened it: a shorter link in a heading
+    made its section new.
 - **`setup detect` proposes a shape** from the entries already there, as a diff to review: a field or section
   present in every Entry is proposed `required`, one present in at least two optional; a value kind is
   the narrowest that every observed value fits (`date`, then `addresses`, then `text`), and `cites` is
@@ -204,6 +257,9 @@ reaches the agent after the bytes are written; the same rule applied before the 
   (ADR-5), so an old Entry over a cap stays as it is. Grandfathered whole, it grew with no bound; under the ratchet
   it keeps its size, for one size read per old Entry in B's tree. The bound is the size in B's tree, a tree every
   clone holds, where the smallest size since B would be a walk of the history for every Entry.
+- **A command's bytes are measured, never explained.** A rule that names what a command may rewrite (links, labels,
+  citations, prefixes, names) needs a new clause for each new rewrite, and refuses an Entry for each one it misses.
+  Two sizes, taken around the write, need none.
 - **Allowed while drafting, refused at commit**, as an unregistered candidate is: an agent or a person
   writing an Entry passes through states that break its shape, and only the committed state must hold it.
 - **The staged rollout is how a shape lands on a corpus that violates it**: adoption in place (ADR-5)
@@ -252,6 +308,20 @@ reaches the agent after the bytes are written; the same rule applied before the 
 - **An old Entry over its cap takes no new byte.** An author who must add a true sentence to it moves as much out
   first, in the same commit or an earlier one. A repository that declared a cap under `"new"` before schema 15 meets
   the ratchet at the bump (ADR-1.2), at each old Entry that grew past both its cap and its size in B's tree.
+- **Recorded growth has limits, each stated here:**
+  - A person can write a `grown` line by hand, and it raises the limit. Only review sees it.
+  - A command that shortens an Entry takes no recorded byte back. A move that adds 3 bytes, undone, then a move that
+    adds 6, leave a limit 3 bytes above the text.
+  - A rewrite that an editor applies, such as the rename that the language server plans, writes no line and counts as
+    a hand edit. Where the editor's rename is refused, undo it, retitle the heading by hand, and let `tessr fix` or
+    `tessr fix renumber` rewrite its citations.
+  - A conflict that a person resolves in a merge is a hand edit too.
+  - A line counts for its bytes only while both land together. A baseline between the two holds one without the other.
+  - A rewrite made before `enforce = "new"` governs the tree, or by a build that predates the line, has no line. Land
+    the rewrite before the shape, or undo it and run the command again.
+  - A branch forked before B that repeats a rewrite made and undone before B writes the line B holds, and its landing
+    is refused. Run the command again after merging the default branch.
+  - An old Entry that a person grew up to its cap is refused when a move takes it past the cap, as a new Entry is.
 - **`--propose` judges one file per call**; an edit that rewrites two files is two calls, and a
   finding caused only by their combination is caught by the commit hook, not before the write.
 - **A policy that names a Registry follows its key**: renaming a Registry's key rewrites every `cites`
@@ -277,6 +347,19 @@ reaches the agent after the bytes are written; the same rule applied before the 
   was declared for were the ones it never bounded.
 - **The smallest size since B as the bound.** Tighter, and a walk of the default branch's history for every old
   Entry at every check, where B's tree is read once.
+- **A named way out in place of recorded growth.** The cap raised in the commit of the move is refused
+  `E-CHECK-RELOCATE`. Raised before it, the cap cannot be lowered again while the Entry is that long. The shape
+  dropped, the move made and the shape declared again take three landings, and let 5 000 bytes written by hand through
+  on a scratch repository.
+- **Two texts compared with their links, headings and labels masked.** It needs a list of every kind of rewrite, and
+  growth by hand inside a masked part is free: a link destination has no length limit.
+- **A new baseline at each move.** It needs no line, and any growth by hand in the commit of the move passes unseen.
+- **The size in B's tree written in the line.** It makes a section found by its new heading simple, and it lets a
+  line state a size that B's tree never held.
+- **Signed counts, with a negative line for a command that shortens.** The limit would follow the text exactly, and an
+  Entry shortened by a command could no longer be grown back to its size in B's tree, which the ratchet allows.
+- **A new schema number for the line.** An older build would then name the schema, a better `next:`, at the price of a
+  bump in every repository, those that declare no cap included.
 - **Re-baselining at every tightening.** It would silently stop judging the entries the previous shape
   held.
 - **A write-time rule set of its own for agents.** Two rule sets drift; the seam judges with `check`'s.
@@ -299,3 +382,6 @@ reaches the agent after the bytes are written; the same rule applied before the 
 - AC-594 — A draft is held to its Registry's caps as a new Entry, never to a size at the baseline
 - AC-595 — A configuration that declares no cap is judged as the build before the byte caps judged it, with the same git processes
 - AC-596 — With no cap declared, each timed row of the build with the byte caps stays within 3 % of the build before them
+- AC-draft-15cfcd-2 — Every command that rewrites documents leaves an old Entry that nobody edited passing its caps
+- AC-draft-15cfcd-3 — A grown line raises an old Entry's limit by the bytes it records, never above the larger of the cap and the size at the baseline plus those bytes
+- AC-draft-15cfcd-4 — No command writes a document outside the one point that records growth

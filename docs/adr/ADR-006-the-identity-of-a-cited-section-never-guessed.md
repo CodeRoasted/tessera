@@ -217,8 +217,9 @@ stopped for editing a section nobody cites.
     step: CI refuses it, and the branch, once it takes in the Default branch, gets the notice again.
 - **The moves file merges by union.** `.tessera/.gitattributes` holds the line `moves merge=union`, written with
   the moves file by the first command that creates it (`fix renumber`, `fix confirm`, `relink`, `adopt
-  --provisional`, `mint --provisional`, `sync`, `registry migrate`), and never rewritten once it exists. Two branches that each append
-  lines then merge with no conflict marker: git keeps both sides' lines. A line both sides wrote counts once,
+  --provisional`, `mint --provisional`, `sync`, `registry migrate`, and each command that records growth, ADR-21.2), and
+  never rewritten once it exists. Two branches that each append lines then merge with no conflict marker: git keeps
+  both sides' lines. A line both sides wrote counts once,
   at its first occurrence. What a union can produce that the engine refuses is exactly what two people decided
   differently: two `section` or `confirm` lines for one Address, title and body with different targets, two
   `relink` lines for one id with different paths, each `E-MOVES-CONFLICT` at both lines, for a person to choose.
@@ -231,6 +232,10 @@ stopped for editing a section nobody cites.
   will ever merge the step, so no time comes when it is safe to drop it; a line deleted makes its citations
   `E-CITE-IDENTITY` again, never another verdict. A `relink` line is different: once `sync` records it on the
   Ledger it is inert, and `sync` deletes it from the working tree when it records it, a deletion the user commits.
+- **A `grown` line moves nothing.** It records the bytes a command added to an old Entry, and ADR-21.2 gives its fields
+  and its reading. No Citation verdict reads it. Its id is read through the former prefixes, as every Address of the
+  file. Two identical lines count once, and no two conflict. A line of an id the tree holds no old Entry for is inert.
+  Deleting one lowers the Entry's limit, unless the baseline's Moves file holds it too: then it counts for nothing.
 - **A section move is recorded in the tree, in its moves file** (RUL-153). `tessr fix renumber <from>=<to>`
   names where a broken section went: another Address, the Entry itself, or `-` for a section dropped on
   purpose.

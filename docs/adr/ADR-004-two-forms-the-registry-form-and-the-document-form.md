@@ -423,6 +423,13 @@ Tessera must work on their documents as they are, without guessing.
 - **Form migrations** (RUL-16): `tessr registry migrate <registry> [--plan]` moves a Registry from
   one Document form to another and rewrites every Citation whose Address changes; `--plan` writes
   nothing; both are idempotent.
+  - **The migration to heading rows rewrites links as `tessr registry move` does** (ADR-8.2), since it moves every
+    Entry to another file. Each relative link of an Entry, and each link of another document to an Entry's file, is
+    rewritten in its own form to the place it reached: a file, or the anchor of the heading in the rows file, where a
+    heading text that two entries share has two anchors. What `registry move` lists and never rewrites, this
+    migration lists too. **What breaks without it:** links refused `E-LINK-TARGET`, that a person corrects inside old
+    entries, by hand and past their limit; and `#alpha`, written in one Entry, that reaches the `Alpha` of another
+    with no finding.
 
 ## 3. Why
 
@@ -532,3 +539,4 @@ Tessera must work on their documents as they are, without guessing.
 - AC-529 — A Document form whose heading rules are all marked required reads every heading under one of them, and refuses a heading that carries none of their labels once, naming every required syntax
 - AC-530 — A Document form with a single heading rule marked required reads and refuses its documents as before
 - AC-531 — A heading rule not marked required beside a heading rule marked required is refused when the configuration is read
+- AC-draft-15cfcd-5 — registry migrate to heading rows rewrites links as registry move does, each to the place it reached

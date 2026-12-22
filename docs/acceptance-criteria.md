@@ -14921,3 +14921,179 @@ after, before, each row started with the one-minute load average below 2: the ro
 row V is. A row passes when the median of the build after is at most 3 % above the median of the build before, or
 lies between the two medians of the build before. The measurement publishes every row with its samples, median and
 95th percentile, the commit, the two builds and the load at each row's start.
+
+## AC-draft-15cfcd-2 — Every command that rewrites documents leaves an old Entry that nobody edited passing its caps
+
+Decided, not built: recorded growth and its `grown` lines, proved by the tests of the Entry shape.
+
+**The fixture.** On the default branch at commit P, whose shapes declare nothing:
+
+- `notes` (prefix `NOTE`, folder `docs/notes`, `file_name = "{PREFIX}-{n}.md"`) holds `NOTE-1`, 600 bytes in 11 lines.
+  Its title is `# NOTE-1 — T`. Its section `## Alpha`, 250 bytes, opens with the line `[t](../x/t.md), REC-1.why`. Its
+  section `## Gate of [R](../far/recs/REC-1-reason.md)` is 332 bytes. Letters `s` fill both.
+- `recs` (prefix `REC`, folder `docs/far/recs`, `file_name = "{PREFIX}-{n}-{title}.md"`) holds `REC-1-reason.md`, titled
+  `# REC-1 — Reason`, with the sections `## Why` and `## How`.
+- The Global registry declares `Entry barrier`, with the alias `Gate`. `docs/x/t.md` exists.
+
+Commit B then declares `[registries.notes.shape]` with `enforce = "new"`, `max_bytes = 400`, `section_max_bytes = 200`,
+`max_lines = 5`, `max_sections = 1`, and a section titled `Alpha` that is not required and has `max_lines = 1`.
+`tessr check --tree default` exits 0.
+
+**Each row starts from B, in its own clone, and nobody edits `NOTE-1`.** After the command, with every change staged,
+`tessr check --tree staged` exits 0, and so does `tessr check --tree default` once the change lands. The sizes are those
+of `NOTE-1` and of its two sections after the command.
+
+| Command | Entry | Alpha | Gate |
+|---|---|---|---|
+| `tessr registry move notes --path docs/deep/er/notes` | 612 | 256 | 338 |
+| `tessr registry move recs --path docs/recs`, which shortens the link in the heading | 596 | 250 | 328 |
+| `tessr registry move recs --path docs/far/off/recs` | 604 | 250 | 336 |
+| `tessr registry move recs --template "{PREFIX}-{n:05}-{title}.md"` | 604 | 250 | 336 |
+| `tessr registry migrate notes`, the tree declaring for `notes` a required heading label `{#<label>}` at the end | 622 | 259 | 345 |
+| `tessr registry migrate notes`, the tree declaring `notes` as heading rows of level 2 in `docs/notes.md` | 597 | 248 | 330 |
+| `tessr fix`, the prefix `REC` changed to `RECORD` | 603 | 253 | 332 |
+| `tessr sync`, the same prefix change landed alone, without the hook | 603 | 253 | 332 |
+| `tessr fix`, `## Why` retitled `## Why it holds`, its body unchanged | 609 | 259 | 332 |
+| `tessr fix renumber REC-1.why=REC-1.why-it-holds`, `## Why` retitled so and its body rewritten | 609 | 259 | 332 |
+| `tessr fix name`, `Gate` retired by `Entry barrier` and removed from its row | 609 | 250 | 341 |
+
+- **A validation too.** On a branch from B, a draft of `recs` titled `A title much longer than a provisional name` is
+  minted, and `NOTE-1` is edited to link it from `## Alpha`, with as many letters `s` removed, so that it still holds 600
+  bytes and the section 250. After `tessr draft stop`, `NOTE-1` is over 600 bytes, `## Alpha` is over 250, and
+  `tessr check --tree staged` exits 0.
+- **Rewrites add up.** The rows of `fix name`, of `docs/recs`, of `docs/far/off/recs` and of the heading label, run in
+  that order in one clone with a commit after each, leave `tessr check --tree staged` at exit 0 each time.
+- **A table row.** `ROW-1`, a row of `docs/rows.md` that holds the link `[l](x/t.md)` and 84 bytes at P, is under
+  `enforce = "new"` and `max_bytes = 40`. After `tessr registry move rows --path docs/a/b/rows.md` it holds 90 bytes and
+  passes. At 91 bytes it is refused `E-SHAPE-BYTES`.
+- **A recorded move keeps the Entry old.** `NOTE-1`'s file is renamed inside its folder with `git mv`, its bytes
+  unchanged, and the rename lands. `tessr check --tree default` exits 0 before `tessr sync` records the new Locator and
+  after it. The same holds after `tessr registry move notes --template "{PREFIX}-{n:03}.md"`.
+- **It fails on the code before it.** On the build before it, each row of the table and the validation is refused
+  `E-SHAPE-BYTES`, and the recorded move is refused `E-SHAPE-BYTES` after `tessr sync`, naming 400 and 600.
+
+## AC-draft-15cfcd-3 — A grown line raises an old Entry's limit by the bytes it records, never above the larger of the cap and the size at the baseline plus those bytes
+
+Decided, not built: recorded growth and its `grown` lines, proved by the tests of the Entry shape.
+
+On a default branch whose commit P holds `NOTE-1`, 600 bytes, and `NOTE-2`, 300 bytes, each with the link
+`[l](../x/t.md)` and no section, in `docs/notes`, and whose commit B declares `[registries.notes.shape]` with
+`enforce = "new"` and `max_bytes = 400`. "The move" is `tessr registry move notes --path docs/deep/er/notes`, which adds
+6 bytes to each. Every refusal below is `E-SHAPE-BYTES` at the Entry's title, unless it names another code.
+
+- **The exact limit.** The move appends to `.tessera/moves` the line `grown\tNOTE-1\t6\t<digest>` and one line for
+  `NOTE-2`. `NOTE-1` passes at 606 bytes and at 605. With one byte more, 607, added in the commit of the move or in a
+  later one, it is refused, naming 400, 600, 6 and 607.
+- **The refusal never suggests a line.** Its `next:` says to shorten `NOTE-1` back to 606 bytes or fewer, or to raise
+  `max_bytes`. No field of the finding, in text or with `--json`, holds `grown` or `.tessera/moves`.
+- **Below the cap, the cap is the limit.** `NOTE-2`, grown by hand to 400 bytes in a commit that lands, then moved,
+  holds 406 bytes and is refused, naming 400 and 406 and no size at the baseline: 306 is below 400. Had `NOTE-2` held 398
+  bytes at P, the move would leave it at 404, which passes, and 405 would be refused, naming 400, 398, 6 and 405.
+- **A hand edit raises nothing.** The link of `NOTE-1` lengthened by hand by one byte is refused at 601. `NOTE-1` grown
+  by hand to 650 bytes in a commit made without the hook, then moved, is refused, naming 400, 600, 6 and 656.
+- **What is new ignores the lines.** `NOTE-3`, bound after B with 401 bytes, is refused naming 400 and 401, with the line
+  `grown\tNOTE-3\t100\t0` present. Under `enforce = "all"`, `NOTE-1` is refused after the move, naming no size at the
+  baseline. With `section_max_bytes = 200` also declared at B and `NOTE-1` holding at P a section `## Notes` of 250 bytes
+  with the link, `## Notes` retitled `## Ideas` by hand and then moved is refused at `## Ideas`, naming 200 and 256 and
+  no size at the baseline.
+- **A heading that a command changed is followed.** On the fixture of AC-draft-15cfcd-2, after
+  `tessr registry move recs --path docs/recs`, the file holds one line for `NOTE-1`, whose fields are `grown`, `NOTE-1`, `0`, the digest,
+  `1:Gate of [R](../recs/REC-1-reason.md)` and `1:Gate of [R](../far/recs/REC-1-reason.md)`. The section passes at 332
+  bytes and is refused at 333.
+- **A section with no Address is recorded.** With `notes` declaring a heading label that is not required, and `NOTE-1`
+  holding at P a section of 250 bytes with the link and no label, under `section_max_bytes = 200`, the move leaves that
+  section at 256 bytes and it passes.
+- **One rewrite counts once, two count twice.** Two branches that each make the move from B merge into a tree that holds
+  one line for `NOTE-1`, whose limit is 606. Two branches that each move another Registry `NOTE-1` links to, each adding
+  4 bytes, merge into a tree that holds two lines: `NOTE-1` passes at 608 and is refused at 609.
+- **A rewrite undone gives nothing back.** Moves to `docs/a/notes`, to `docs/notes` and to `docs/a/b/notes`, each
+  committed, leave `NOTE-1` at 606 bytes with the limit 609.
+- **How it lands changes nothing.** A branch of three commits, the move, 3 bytes removed, and 3 bytes added, gives the
+  same `tessr check --tree default --json` findings landed by a merge commit, by a squash and by a rebase. A byte more is
+  refused at 607 after each.
+- **A cap declared later.** With no cap at B, the move lands, then `max_bytes = 400` lands: `NOTE-1` passes at 606 and is
+  refused at 607.
+- **A baseline declared again.** After the move lands, one commit removes the shape and the next declares it again.
+  `NOTE-1` is refused at 607, naming 606 as its size at the baseline and no recorded byte. When the move, a move back to
+  `docs/notes` and that new baseline have landed, in that order, the same move again leaves `NOTE-1` at 606 bytes. It
+  passes, and the new line of `NOTE-1` differs from the one that the baseline holds.
+- **A horizon moved.** With `[horizon] start` declared at the commit that landed the move, `NOTE-1` passes at 606 and is
+  refused at 607, naming 606. A further move that adds 3 bytes leaves it at 609, which passes.
+- **A line written by hand counts.** `NOTE-1` grown by hand to 650 bytes beside the line `grown\tNOTE-1\t50\t0`, typed
+  in the same commit, passes. At 651 bytes it is refused. The line of the Entry raises no section: a section over its
+  own limit is refused until a line names it.
+- **A line that does not read.** `grown\tNOTE-1\t-5\t0`, `grown\tNOTE-1\t050\t0`, `grown\tNOTE-1\t6` and
+  `grown\tNOTE-1\t6\t0\t1:Notes` are each refused `E-MOVES-LINE` at `.tessera/moves:<line>:1`. The line
+  `grown\tNOTE-99\t6\t0`, `NOTE-99` never granted, changes no verdict and is no finding.
+- **A Former prefix.** After the move lands, `NOTE` becomes `NOTES` and `tessr fix` rewrites the titles: `NOTES-1` holds
+  607 bytes and passes.
+- **One verdict.** Two clones at one coordinate, one of them fresh, print the same bytes for `tessr check --json`. The
+  `notice[moves]` of AC-265 counts no `grown` line.
+- **The build before it never misreads the line.** It refuses the tree that holds one, `E-MOVES-LINE` at the line, exit 1.
+
+## AC-draft-15cfcd-4 — No command writes a document outside the one point that records growth
+
+Decided, not built: the one point that writes documents, proved by the tests of the engine.
+
+A document is a file that the working tree held before the command and that a Registry declares, or that holds a Citation
+or a link that the command rewrites. The fixture is that of AC-draft-15cfcd-2.
+
+- **Every command is classed.** The tests hold a list that classes each command and subcommand of `tessr help --all` as
+  one that writes documents or one that does not. A command that the parser knows and the list lacks fails the test, and
+  so does a listed command that the parser lacks. The list classes as writing at least `fix`, `fix renumber`, `fix name`,
+  `sync`, `draft stop`, `registry move`, `registry migrate`, and `mint` in a File registry.
+- **One function writes them.** With that function replaced by one that raises, each command classed as writing, run on a
+  tree where it has a document to rewrite, leaves the bytes of every document as they were.
+- **A command classed as not writing writes none.** Each one, run on the fixture with arguments it accepts, leaves the
+  bytes of every document as they were.
+- **The lines come first.** With the write of the first document made to fail inside that function, `tessr registry move
+  notes --path docs/deep/er/notes` leaves the `grown` lines of `NOTE-1` in `.tessera/moves`. With the documents and the
+  configuration then restored from `HEAD` and the Moves file kept, the same command exits 0, adds no line, and
+  `tessr check --tree staged` exits 0.
+- **The output names the file.** Under `--plan`, a command that would record growth prints `would append to
+  .tessera/moves: <line>` for each line and writes nothing. The write prints `appended to .tessera/moves: <line>`, and
+  every list of written files that it prints, its `next:` included, names `.tessera/moves`. `registry move` stages the
+  Moves file with the documents it stages.
+- **No line without a cause.** A command that rewrites documents while no old Entry grows and no heading of one changes
+  writes no `grown` line. Neither does a command over a Registry whose shape does not declare `enforce = "new"`.
+- **The guard covers the Moves file.** When a run would record growth and `.tessera/moves` holds an uncommitted line of
+  another kind, `registry move` and `registry migrate` refuse `E-REWRITE-DIRTY` naming it and write nothing. When its
+  uncommitted lines are all `grown` lines, they run.
+
+## AC-draft-15cfcd-5 — registry migrate to heading rows rewrites links as registry move does, each to the place it reached
+
+Decided, not built: the links of the migration to heading rows, proved by the tests of the migrations.
+
+On a default branch whose directory registry `notes`, in `docs/notes`, holds two entries, and whose `docs/x/t.md` links to
+them:
+
+| File | Text |
+|---|---|
+| `docs/notes/NOTE-1.md` | `# NOTE-1 — T`, then `## Alpha`, then `[out](../x/t.md) [two](NOTE-2.md) [two a](NOTE-2.md#alpha) [own](#alpha)` |
+| `docs/notes/NOTE-2.md` | `# NOTE-2 — U`, then `## Alpha`, then `[own](#alpha) [abs](/docs/x/t.md) [web](https://example.org/a)` |
+| `docs/x/t.md` | `# X`, then `[one](../notes/NOTE-1.md) [one a](../notes/NOTE-1.md#alpha)` |
+
+The working tree declares `notes` as heading rows of level 2 in `docs/notes.md`, with the syntax `{id} — {title}`.
+`tessr registry migrate notes` leaves these lines:
+
+| Where | Line |
+|---|---|
+| `docs/notes.md`, under `## NOTE-1 — T` | `[out](x/t.md) [two](#note-2--u) [two a](#alpha-1) [own](#alpha)` |
+| `docs/notes.md`, under `## NOTE-2 — U` | `[own](#alpha-1) [abs](/docs/x/t.md) [web](https://example.org/a)` |
+| `docs/x/t.md` | `[one](../notes.md#note-1--t) [one a](../notes.md#alpha)` |
+
+- **The commit passes.** With the configuration, the rows file, the deletions and `docs/x/t.md` staged,
+  `tessr check --tree staged` exits 0, with no `E-LINK-TARGET` and no `E-LINK-ANCHOR`.
+- **Old entries pass without a hand edit.** With `enforce = "new"` and `max_bytes = 40` declared for `notes` and landed
+  before the migration, the same commit reports no `E-SHAPE-BYTES`. `NOTE-2` holds 92 bytes, for 90 at the baseline.
+- **Every form of a link follows.** A reference definition, an image and a destination in angle brackets are rewritten
+  the same way, each keeping its form. A link to a file beside the entries that stays, `[f](fig.png)`, becomes
+  `[f](notes/fig.png)`. A link whose target resolved to nothing before the migration keeps its bytes.
+- **What is only listed.** A link to an Entry's file in a history file, or in a file outside the Citation scope, is
+  listed and keeps its bytes, as `tessr registry move` leaves it.
+- **The plan says it.** `tessr registry migrate notes --plan` prints `would rewrite link` for each link above that
+  changes, and writes nothing. An uncommitted change in `docs/x/t.md` refuses the run, `E-REWRITE-DIRTY`, before any
+  write.
+- **It fails on the code before it.** On the build before it, the migrated tree is refused `E-LINK-TARGET` at five links:
+  three in `docs/notes.md` and two in `docs/x/t.md`. `[own](#alpha)` of `NOTE-2` is no finding there and reaches the
+  `Alpha` of `NOTE-1`.

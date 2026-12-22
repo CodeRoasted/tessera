@@ -610,6 +610,8 @@ may filter on and what each filter leaves, with no text.
   would write, move or stage differs from `HEAD` in the index or the working tree, so `git restore` undoes any run of
   them. `fix`, `fix renumber` and `fix name` take no such guard: they are run mid-edit by design, and each rewrites
   Citation tokens only, which `git diff` shows one by one.
+  - **The Moves file is such a file when the run records growth** (ADR-21.2). It passes the guard when it differs from
+    `HEAD` by `grown` lines alone, as the configuration does when it differs by an earlier move alone.
 - **`registry migrate` never writes a file that holds an uncommitted change, a file that only lacks labels
   included.** Decided on 2026-11-26. Under a change of Document form, a document edited and not committed met two
   refusals that named each other: the commit hook refused its new heading `E-FORM-LABEL`, and `tessr registry migrate`
