@@ -877,6 +877,8 @@ declared when this repository declares its entry shapes; RUL-47's scope.
    - **The target**, when nothing changed since the last question: 1 ms in the engine, 10 ms for the whole command.
      Just after a write, the time to read what changed is added.
    - **No gate relies on it.** `tessr check` and every command that writes read the files afresh.
+     This reopens for a check only when a measurement shows that it needs that speed and that no alternative gives
+     better results.
    - **Linux first**, WSL's own disk included. macOS and Windows give the same answers without a watch, until one is
      measured there.
    - A watcher that fills the Derived index stays withdrawn (ADR-15.5).
