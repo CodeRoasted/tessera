@@ -36,12 +36,12 @@ from __future__ import annotations
 
 import re
 from dataclasses import replace
-from typing import TYPE_CHECKING, Any, Mapping, NamedTuple
+from typing import TYPE_CHECKING, Any, Collection, Mapping, NamedTuple
 
 from ..documents import address as grammar
 from ..foundation.errors import RETIRED_SUGGESTION, STATE_SUGGESTIONS, TesseraError, operand
 from ..foundation.slug import casefold, slug
-from ..foundation.spelling import distance
+from ..foundation.spelling import distance, one_apart
 from ..config.config import Registry
 from ..registries.entries import BOUND, RETIRED, EntryState
 from .naming import name_set
@@ -59,6 +59,8 @@ LABEL = (0,)
 TITLE = (1, 0)
 DISTANCE = 2
 DIGITS = "0123456789"
+LONG_NUMBER = 20
+"""The digits from which a number is first held against the longest one a Registry holds (`one_edit`)."""
 TOKENS = (3, 0)
 REFUSALS = frozenset({"E-RESOLVE-UNKNOWN", "E-RESOLVE-SECTION", "E-RESOLVE-ADDRESS", "E-BRIEF-TERM"})
 CONDITIONED = frozenset({"E-BRIEF-TERM"})
@@ -157,25 +159,29 @@ def _title(graph: Graph, registry: Registry, entry: EntryState) -> str | None:
     return spans[0].title if spans else None
 
 
-def one_edit(number: int) -> set[int]:
-    """The numbers whose digit string is at Damerau–Levenshtein distance 1 from `number`'s (`distance`): one digit
-    inserted, deleted or replaced, or two adjacent digits swapped. A string that opens on a zero, or is empty, writes no
-    number, since `str` never writes one so. Spelled out rather than measured against every number held, so a lookup
-    of each costs the same whatever the Registry's size."""
+def one_edit(number: int, held: Collection[int]) -> set[int]:
+    """The numbers of `held` whose digit string is at Damerau–Levenshtein distance 1 from `number`'s (`distance`): one
+    digit inserted, deleted or replaced, or two adjacent digits swapped. A string that opens on a zero, or is empty,
+    writes no number, since `str` never writes one so. Spelled out rather than measured against every number held, so a
+    lookup of each costs the same whatever the Registry's size; none is spelled for a number of `LONG_NUMBER` digits or
+    more that no number held is long enough to be near."""
     digits = str(number)
+    if len(digits) >= LONG_NUMBER and len(digits) > len(str(max(held, default=0))) + 1:
+        return set()
     spelled = {digits[:at] + digits[at + 1:] for at in range(len(digits))}
     spelled |= {digits[:at] + digit + digits[at:] for at in range(len(digits) + 1) for digit in DIGITS}
     spelled |= {digits[:at] + digit + digits[at + 1:] for at in range(len(digits)) for digit in DIGITS}
     spelled |= {digits[:at] + digits[at + 1] + digits[at] + digits[at + 2:] for at in range(len(digits) - 1)}
-    return {int(text) for text in spelled if text != digits and text and text == str(int(text))}
+    return {found for text in spelled if text != digits and 0 < len(text) <= grammar.MAX_DIGITS and text[0] != "0"
+            and (found := int(text)) in held}
 
 
 def near_entries(entries: Mapping[int, EntryState], number: int) -> list[tuple[int, EntryState]]:
     """The entries of one Registry, by number, that resolve or are retired, at Damerau–Levenshtein distance 1 from
     `number` as a digit string (`one_edit`), nearest number first, then the smaller, at most `LIMIT`: the candidates
     of `E-RESOLVE-UNKNOWN` and of `E-CITE-UNKNOWN`, whose `did you mean:` names the id a typo most likely meant."""
-    found = sorted((abs(held - number), held) for held in one_edit(number)
-                   if held in entries and (entries[held].resolves or entries[held].state == RETIRED))
+    found = sorted((abs(held - number), held) for held in one_edit(number, entries)
+                   if entries[held].resolves or entries[held].state == RETIRED)
     return [(held, entries[held]) for _, held in found[:LIMIT]]
 
 
@@ -198,8 +204,8 @@ def _unknown_global(graph: Graph, parsed: grammar.Address) -> list[tuple[Any, st
     """The global registry's numbers at distance 1 from an unknown one, bound or retired, each titled by its row's
     primary name."""
     found = []
-    for number in one_edit(parsed.number):
-        state = graph.names.entries.get(number)
+    for number in one_edit(parsed.number, graph.names.entries):
+        state = graph.names.entries[number]
         if state not in (BOUND, RETIRED):
             continue
         row = global_row(graph.tree, graph.names, number) if state == BOUND else None
@@ -247,7 +253,7 @@ def _section(graph: Graph, argument: str) -> list[tuple[Any, str, str | None, st
             found.append((LABEL + (len(unled(title_slug, entry_id)),), node.address, node.title, "label"))
         elif title_slug and title_slug == wanted_slug:
             found.append((TITLE, node.address, node.title, "title"))
-        elif not (lettered and last.isdigit()) and distance(last, wanted) == 1:
+        elif not (lettered and last.isdigit()) and one_apart(last, wanted):
             found.append(((DISTANCE, 1), node.address, node.title, "distance 1"))
     if found:
         return _ordered(found)
@@ -294,13 +300,16 @@ def _address_candidates(graph: Any, argument: str) -> list[tuple[Any, str, str |
     match = _LOOSE_ID.match(argument)
     if match is None:
         return []
-    prefix, number, rest = match.group(1), int(match.group(2)), match.group(3)
+    prefix, number, rest = match.group(1), grammar.number_of(match.group(2)), match.group(3)
+    if number is None:
+        return []
     folded = casefold(prefix)
     found = []
     for declared in graph.registry_prefixes():
-        apart = distance(casefold(declared), folded)
-        if apart > 1:
+        near = casefold(declared)
+        if near != folded and not one_apart(near, folded):
             continue
+        apart = int(near != folded)
         held = graph.suggestable(f"{declared}-{number}")
         if held is None:
             continue
@@ -352,7 +361,7 @@ def _near_names(graph: Graph, wanted: str) -> list[tuple[Any, str, str | None, s
         held = slug(name, state.slugs)
         if entry_state not in (BOUND, RETIRED) or not held:
             continue
-        apart = distance(held, wanted)
+        apart = distance(held, wanted) if abs(len(held) - len(wanted)) <= near else near + 1
         keys = set(held.split("-"))
         retired = RETIRED_SUGGESTION if entry_state == RETIRED else ""
         row = global_row(graph.tree, graph.names, number)

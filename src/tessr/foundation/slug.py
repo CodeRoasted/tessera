@@ -106,7 +106,10 @@ def _compose_pair(first: int, second: int) -> int | None:
 
 
 def nfc(text: str) -> str:
-    """Canonical decomposition, canonical ordering, then the canonical composition algorithm (UAX #15)."""
+    """Canonical decomposition, canonical ordering, then the canonical composition algorithm (UAX #15), which leave an
+    ASCII text as it is."""
+    if text.isascii():
+        return text
     codes = _decomposed(text, compatibility=False)
     out: list[int] = []
     starter: int | None = None
@@ -126,7 +129,10 @@ def nfc(text: str) -> str:
 
 
 def casefold(text: str) -> str:
-    """Full case folding (CaseFolding.txt statuses C and F), code point by code point."""
+    """Full case folding (CaseFolding.txt statuses C and F), code point by code point; of an ASCII text, its
+    lower-casing."""
+    if text.isascii():
+        return text.lower()
     folded: list[str] = []
     for char in text:
         mapping = unicode15.CASE_FOLDING.get(ord(char))
@@ -165,6 +171,8 @@ def slug_character(char: str, policy: str) -> bool:
 
 
 _ASCII_RUN = re.compile(r"[a-z0-9]+")
+_UNPARTED = re.compile(r"[A-Za-z0-9\x80-\U0010ffff]+")
+"""What no ASCII character that ends a word under either policy parts: one such is any but a letter or a digit."""
 
 
 def _runs(text: str, policy: str) -> list[str]:
@@ -248,19 +256,38 @@ def _separates(char: str, policy: str) -> bool:
 def words(text: str, policy: str = DEFAULT_POLICY) -> list[tuple[str, int, int]]:
     """The slug's tokens of `text`, each with the code-point range of the word it comes from: a word is a maximal run
     of characters none of which `_separates`, and its tokens are its own kept runs, so the tokens of a text are its
-    slug's hyphen-separated parts, less the empty and all-digit rules, which apply to a whole slug only."""
+    slug's hyphen-separated parts, less the empty and all-digit rules, which apply to a whole slug only. An ASCII word
+    is its own one token, lowered; any other is read once however often `text` writes it."""
     if policy not in POLICIES:
         raise ValueError(f"unknown slug policy {policy!r}")
+    if text.isascii():
+        return [(found.group(), *found.span()) for found in _ASCII_RUN.finditer(text.lower())]
+    out: list[tuple[str, int, int]] = []
+    held: dict[str, list[tuple[str, int, int]]] = {}
+    for found in _UNPARTED.finditer(text):
+        written, at = found.group(), found.start()
+        if written.isascii():
+            out.append((written.lower(), at, found.end()))
+            continue
+        if written not in held:
+            held[written] = _words(written, policy)
+        out.extend((token, at + start, at + end) for token, start, end in held[written])
+    return out
+
+
+def _words(text: str, policy: str) -> list[tuple[str, int, int]]:
+    """`words` of any text, character by character."""
     out: list[tuple[str, int, int]] = []
     start: int | None = None
-    for position, char in enumerate(text + " "):
-        if position < len(text) and not _separates(char, policy):
+    for position, char in enumerate(text):
+        if not _separates(char, policy):
             if start is None:
                 start = position
-            continue
-        if start is not None:
+        elif start is not None:
             out.extend((token, start, position) for token in _runs(text[start:position], policy))
             start = None
+    if start is not None:
+        out.extend((token, start, len(text)) for token in _runs(text[start:], policy))
     return out
 
 
