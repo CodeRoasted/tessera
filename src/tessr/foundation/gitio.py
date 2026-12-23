@@ -24,7 +24,7 @@ from . import environment as environments
 from . import opened
 from .environment import Environment
 from .errors import Diagnostic, TesseraError, fail, literal, operand
-from .runtime import Runtime, read_bytes, remove, remove_tree, write_atomic
+from .runtime import Runtime, read_bytes, remove, remove_tree, unseal, write_atomic
 from .wire import FETCHED_IDENTITY_PREFIX, LEDGER_PREFIX, REGISTRIES_FILE, VIEW_PREFIXES
 
 if TYPE_CHECKING:
@@ -856,6 +856,8 @@ class Git:
     def _ended(self, args: tuple[str, ...]) -> None:
         if _subcommand(args) in CUTTING:
             forget(self._view_key())
+        if opened.is_root():
+            unseal()
 
     def run_within(self, seconds: float, *args: str) -> Completed | None:
         """Run git under a deadline: its answer, or None when it has not exited `seconds` after its start, every process

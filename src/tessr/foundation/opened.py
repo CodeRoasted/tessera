@@ -61,6 +61,8 @@ class Clone:
         self.folders: dict[str, Folder] = {}
         self.owner = ROOT
         self.umask: int | None = None
+        self.unsealed: dict[str, int] = {}
+        """When the packs of each open git directory last changed, as `runtime.unseal` read it."""
 
 
 CLONE = Clone()

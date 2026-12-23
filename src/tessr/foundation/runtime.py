@@ -5,6 +5,7 @@ from __future__ import annotations
 import errno
 import json
 import os
+import re
 import stat
 import sys
 import threading
@@ -272,6 +273,43 @@ def rewrite_text(path: Path, before: str, after: str) -> None:
     raw = read_bytes(path)
     same = raw.decode("utf-8", "surrogateescape").replace("\r\n", "\n").replace("\r", "\n") == before
     write_atomic(path, after.encode("utf-8"), before=raw if same else before.encode("utf-8"))
+
+
+_PROMISED = re.compile(rb"(?:[0-9a-f]{40,64} [^\n]+\n)*")
+"""What git writes in the mark of a pack that it fetched from a promisor remote: the ids and the refs it asked for."""
+
+
+def unseal() -> None:
+    """In another account's clone, each mark of a pack that root's git fetched from a promisor remote (`.promisor`) made
+    readable: git gives it the mode 0600 whatever the umask, and a copy of the clone that lacks it is read as damaged.
+
+    A new file takes its place, and only where it holds what git writes there: the account can give this name to a
+    secret of root's, such as `engine.json`, whose mode must then not change, nor its text be copied."""
+    clone = opened.CLONE
+    if clone.owner == opened.ROOT:
+        return
+    for folder in clone.folders.values():
+        if folder.gives:
+            continue
+        packs = f"{folder.path}/objects/pack"
+        try:
+            with opened.spot(f"{packs}/any") as at:
+                assert at.folder is not None
+                changed = os.fstat(at.folder).st_mtime_ns
+                if clone.unsealed.get(packs) == changed:
+                    continue
+                for name in os.listdir(at.folder):
+                    if name.endswith(".promisor"):
+                        _unsealed(Path(packs, name))
+                clone.unsealed[packs] = os.fstat(at.folder).st_mtime_ns
+        except (OSError, TesseraError):
+            continue
+
+
+def _unsealed(mark: Path) -> None:
+    data, found = opened.read(mark)
+    if found.st_uid == opened.ROOT and not found.st_mode & 0o044 and _PROMISED.fullmatch(data):
+        write_atomic(mark, data, mode=0o444, sync=False)
 
 
 def _created_new(path: Path, mode: int) -> int:
