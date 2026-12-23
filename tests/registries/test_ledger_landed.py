@@ -646,16 +646,29 @@ def gits(world, repo: Path, *argv: str) -> int:
     return len(log.read_text("utf-8").splitlines())
 
 
+@pytest.mark.parametrize("act", ["mint", "adoption", "validation"])
 @pytest.mark.parametrize("end, record", [("a purge", "refs/tessera/floor/DOC"), ("a clear", "refs/tessera/cleared")])
-def test_a_counter_on_record_costs_a_mint_no_git_process(world, end, record):
+def test_a_counter_on_record_costs_no_act_a_git_process(world, end, record, act):
     # refs: AC-draft-32b49e-1
     remote, _ = recorded_above(world, end)
     plain = world.root / "plain.git"
     shutil.copytree(remote, plain)
     assert record in world.remote_refs(plain), world.remote_refs(plain)
     world.git(plain, "update-ref", "-d", record)
-    counted = {name: gits(world, world.clone(place, name), "mint", "adr", "x")
-               for name, place in (("beside-it", remote), ("without-it", plain))}
+    counted = {}
+    for name, place in (("beside-it", remote), ("without-it", plain)):
+        clone, argv = world.clone(place, name), ("mint", "adr", "x")
+        if act == "adoption":
+            write_lf(clone / LOOSE, "# Loose\n")
+            argv = ("adopt", LOOSE)
+        elif act == "validation":
+            world.git(clone, "switch", "-qc", "work")
+            ok(world.tessr(clone, "draft", "start"), "draft start")
+            ok(world.tessr(clone, "mint", "adr", "Drafted"), "a draft")
+            world.commit_all(clone, "a draft")
+            planned = ok(world.tessr(clone, "draft", "stop", "--plan"), "the plan")
+            argv = ("draft", "stop", "--digest", re.search(r"^digest:? ([0-9a-f]{16})$", planned.out, re.M)[1])
+        counted[name] = gits(world, clone, *argv)
     assert 0 < counted["beside-it"] <= counted["without-it"], counted
 
 

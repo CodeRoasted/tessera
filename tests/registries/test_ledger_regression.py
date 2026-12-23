@@ -75,7 +75,10 @@ def saw_both(world, registries: str = REGISTRIES, stray: str | None = None) -> t
     """The remote, C, and the two heads C saw: C minted DEC-1 in `adr` and TSK-1 in `tasks`, after `stray`, when
     given, was planted on the remote."""
     remote = world.seeded_remote(registries)
-    if stray is not None:
+    if stray is not None:  # every Ledger is started first: a convergence refuses beside a stray ref, whatever the word
+        started = world.tessr(world.clone(remote, "starter"), "setup", "converge")
+        assert started.code == 0, started.out + started.err
+        world.git(remote, "update-ref", "-d", stray)
         plant_stray(world, remote, stray)
     clone = world.clone(remote, "c")
     assert minted(world, clone, "adr", "First decision")["id"] == "DEC-1"
