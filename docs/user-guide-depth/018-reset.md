@@ -19,8 +19,7 @@ The Ledger's head may be no Tessera Ledger commit, such as a commit pushed to th
 parent, so the reset commit is its child and its push a fast-forward. No row is read from it. Its rows are read from
 its nearest ancestors that are Ledger commits of the Registry, beside the other parents. The floor also counts the
 `counter` it states when that file is a number. With no Ledger commit among its ancestors it gives no row, and the
-other parents and the witnesses decide. A head that is another Registry's Ledger, pushed to the wrong ref, is read the
-same way, and the floor leaves its `counter` out.
+other parents and the witnesses decide.
 
 The commit's counter is the floor (section 9). Its epoch is one more than the greatest epoch any parent or reset ref of
 the Registry holds.
@@ -152,7 +151,7 @@ one, and nothing in it reads the order of its parents.
 |---|---|
 | `reset <registry> (remote <name>): epoch <k>` | the Registry, the mode, and the epoch the reset will write; `(local mode)` in Local mode |
 | `parent <sha> counter <n> (<source>)` | each parent and its counter; the source is `remote head`, `last seen`, `--include`, or `ledger head` in Local mode |
-| `parent <sha> not a ledger commit (<source>): rows read from <sha>, …` | a parent that is not a Ledger commit of this Registry, and the Ledger commits its rows are read from; `no row: no ledger commit among its ancestors` when there is none (section 1). Its `--json` item adds `"ledger": false` and `"rows_from"` |
+| `parent <sha> not a ledger commit (<source>): rows read from <sha>, …` | a parent that is not a Tessera Ledger commit, and the Ledger commits its rows are read from; `no row: no ledger commit among its ancestors` when there is none (section 1). Its `--json` item adds `"ledger": false` and `"rows_from"` |
 | `witnesses:` and `W1` to `W5` | each witness, its value and where it was read (section 9) |
 | `floor <n> (set by <witness>)` | the floor, and the witness that set it |
 | `kept`, `retired`, `released` | the rows: the kept ids, the retired ids, and each released id with its last file and its reason |

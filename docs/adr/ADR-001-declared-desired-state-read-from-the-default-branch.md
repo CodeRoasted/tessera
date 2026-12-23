@@ -68,16 +68,18 @@ about which registries exist, and so about which numbers they own.
   `E-CONVERGE-PREFIX`, its message saying that the key is permanent, before any Ledger is required. A Registry's
   prefix, title, storage and forms may change under its key, and so may the Global registry's prefix.
   - **A key keeps its kind** (AC-draft-63bdd2-3). A Ledger that holds a row, in any state, numbers documents or binds
-    names, and its key resumes it for that kind alone. A Ledger that binds a name is the Global registry's, whatever
-    other rows it holds; any other is a Registry's. Where `[global]` takes the key of a Registry's Ledger, or
-    `[registries.<key>]` that of the Global registry's, `check` and convergence refuse `E-CONVERGE-REMOVED`, whether or
-    not a row is active, and write nothing. The `next:` is another key for the new table; while a row is active, it
-    first restores the declaration. Where that Ledger already records the new table's prefix, another key alone is
-    refused `E-CONVERGE-PREFIX`: the table takes another prefix too, or the Ledger is purged. A directory Registry and a
-    File registry are one kind. A purge frees the key, and its floor keeps the numbers taken (ADR-13.2). **What breaks
-    if this is wrong:** a Registry `dec` is withdrawn with every Entry retired, and `[global]` takes its key under the
-    prefix `TERM`. `tessr resolve DEC-1` then gives `TERM-1` as its rewrite, a name nobody declared. The other way
-    round, `tessr check` finds nothing, and the retired name `TERM-1` reads as `DEC-1`.
+    names, and its key resumes it for that kind alone. A number released as unknown names no document and no name
+    (ADR-13.2), so a Ledger whose rows are all such says no kind, as one with no row. A Ledger that binds a name is the
+    Global registry's, whatever other rows it holds; any other is a Registry's. Where `[global]` takes the key of a
+    Registry's Ledger, or `[registries.<key>]` that of the Global registry's, `check` and convergence refuse
+    `E-CONVERGE-REMOVED`, whether or not a row is active, and write nothing. The `next:` is another key for the new
+    table; while a row is active, it first restores the declaration. Where that Ledger already records the new table's
+    prefix, another key alone is refused `E-CONVERGE-PREFIX`: the table takes another prefix too, or the Ledger is
+    purged. A directory Registry and a File registry are one kind. A purge frees the key, and its floor keeps the
+    numbers taken (ADR-13.2). **What breaks if this is wrong:** a Registry `dec` is withdrawn with every Entry retired,
+    and `[global]` takes its key under the prefix `TERM`. `tessr resolve DEC-1` then gives `TERM-1` as its rewrite, a
+    name nobody declared. The other way round, `tessr check` finds nothing, and the retired name `TERM-1` reads as
+    `DEC-1`.
 - **A former prefix reads as the Registry's and is refused as written.** A prefix a Registry's Ledger records,
   in its `prefixes` record and owns, and that the configuration judging the tree no longer declares for it, is a
   **former prefix** of that Registry: on the default branch once a prefix change has landed, and in the tree that changes
