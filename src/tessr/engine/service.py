@@ -7934,7 +7934,8 @@ class Service:
         any declared registry, the global registry's included (judged in that tree against its head in `heads`),
         neither the entry nor an address inside it; otherwise E-RETIRE-BY. Since a retired entry is never bound, no
         chain of successors can close on itself: the retirements that tree's own Moves file drafts count, landed and
-        not recorded in a Ledger yet (`checking.drafted_acts`, ADR-34.2.9)."""
+        not recorded in a Ledger yet, and those the working tree's drafts (`checking.drafted_acts`, ADR-34.2.9): the
+        `next:` for one is the successor's own successor, or its line deleted (AC-210)."""
         entry_id = registry.entry_id(number)
         expected = f"an address bound in the default branch's tree, other than {entry_id} and its sections"
 
@@ -7945,8 +7946,17 @@ class Service:
         if parsed is not None and parsed.prefix == registry.prefix and parsed.number == number:
             raise refused(f"{by}, the entry itself" if not parsed.segments else f"{by}, an address inside {entry_id}",
                           "name another entry as the successor")
+        def retired(held: dict[str, ledger.LedgerHead | None], address: str) -> str | None:
+            """The id of the entry of `address` where `held` reads it retired."""
+            named = parse_address(address)
+            owner = next((reg for reg in (*state.registries.values(), *([state.names] if state.names else []))
+                          if named is not None and reg.prefix == named.prefix), None)
+            head = held.get(owner.key) if owner is not None else None
+            row = head.row(named.number) if head is not None else None
+            return named.entry_id if row is not None and row.state == ledger.RETIRED else None
+
         tree = CommitTree(self.git, DEFAULT, state.coordinate)
-        heads = checking.drafted_acts(self.git, self.index, state, tree, heads).heads
+        recorded, heads = heads, checking.drafted_acts(self.git, self.index, state, tree, heads).heads
         try:
             found = resolve_address(
                 state, tree, by, self.index,
@@ -7959,6 +7969,13 @@ class Service:
         except TesseraError as refusal:
             raise refused(f"{by} refused {refusal.diagnostics[0].code} in the default branch's tree",
                           "land the successor on the default branch first, or correct its address") from None
+        ended = None if retired(recorded, found["address"]) else retired(heads, found["address"]) or retired(
+            checking.drafted_acts(self.git, self.index, state, WorktreeTree(self.git, "worktree", head_commit(self.git)),
+                                  recorded).heads, found["address"])
+        if ended is not None:
+            raise refused(f"{found['address']}, which a retire line of {movesfile.MOVES_FILE} ends",
+                          f"if {ended} was replaced: name the entry that replaced it; if {ended} stays: delete its "
+                          f"retire line from {movesfile.MOVES_FILE}")
         if found["state"] == ledger.RETIRED:
             raise refused(f"{found['address']}, retired", "name the entry that replaced it")
         return found["address"]
