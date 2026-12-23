@@ -396,9 +396,12 @@ PLANTS = {
 def sweep(scratch):
     """End every process a trial under `scratch` left, and remove the scratch."""
     want = str(scratch).encode()
-    for d in Path("/proc").iterdir():
-        if d.name.isdigit() and int(d.name) != os.getpid():
-            try:
-                if b"TRIAL_FAULT=" + want in (d / "environ").read_bytes() and b"resource_tracker" not in (d / "cmdline").read_bytes(): os.kill(int(d.name), signal.SIGKILL)
-            except OSError: pass
-    shutil.rmtree(scratch, ignore_errors=True)
+    for _ in range(20):                                              # an engine that is ending can still write: until nothing is left
+        for d in Path("/proc").iterdir():
+            if d.name.isdigit() and int(d.name) != os.getpid():
+                try:
+                    if b"TRIAL_FAULT=" + want in (d / "environ").read_bytes() and b"resource_tracker" not in (d / "cmdline").read_bytes(): os.kill(int(d.name), signal.SIGKILL)
+                except OSError: pass
+        shutil.rmtree(scratch, ignore_errors=True)
+        if not Path(scratch).exists(): return
+        time.sleep(.1)
