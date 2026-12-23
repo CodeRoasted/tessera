@@ -133,6 +133,16 @@ if mode == "die-once":
         mode = "die"
     except FileExistsError:
         mode = None
+only, turn = case.get("only"), 0
+while only is not None:
+    turn += 1
+    try:
+        os.close(os.open(os.path.join(LOG, f"turn-{turn}"), os.O_WRONLY | os.O_CREAT | os.O_EXCL))
+        break
+    except FileExistsError:
+        pass
+if turn and turn != only:
+    mode = None
 child = subprocess.Popen([REAL, *argv], stdin=subprocess.PIPE, stdout=subprocess.PIPE, **inherit)
 asked = open(os.path.join(LOG, f"batch-{pid}.in"), "ab")
 
@@ -241,14 +251,17 @@ class GitLog:
         self.env = {"PATH": path_first(self.bin, os.environ["PATH"]), "TESSR_TEST_GIT_LOG": str(self.log),
                     "TESSR_TEST_REAL_GIT": real, "PYTHONPATH": str(SRC)}
 
-    def case(self, mode: str | None, k: int = 0) -> None:
-        """What every `git cat-file --batch` started from now on does (None: relay unaltered)."""
+    def case(self, mode: str | None, k: int = 0, only: int | None = None) -> None:
+        """What every `git cat-file --batch` started from now on does (None: relay unaltered), or the one that starts
+        `only`-th alone, the others relayed unaltered."""
         path = self.log / "case.json"
         (self.log / "claimed").unlink(missing_ok=True)
+        for turn in self.log.glob("turn-*"):
+            turn.unlink()
         if mode is None:
             path.unlink(missing_ok=True)
         else:
-            write_lf(path, json.dumps({"mode": mode, "k": k}))
+            write_lf(path, json.dumps({"mode": mode, "k": k, "only": only}))
 
     def clear(self) -> None:
         """The logs emptied: each deletion retried as the product's own (`runtime.remove`), since on Windows a relay
