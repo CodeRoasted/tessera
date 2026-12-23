@@ -52,9 +52,11 @@ PROSE = frozenset({"a", "again", "an", "and", "as", "before", "by", "each", "for
                    "on", "once", "or", "so", "that", "the", "then", "this", "to", "when", "which", "with"})
 """Words of English no operand of a command is: one among a command's words is prose after the command, though the
 command line takes any word where it takes a list of operands (`tessr fix renumber <from>=<to>…`)."""
-HEAD = re.compile(r"(?<![\w/.<{-])(tessr|git) (?=[a-z-])")
-"""Where a command may start: the program, then a space and a word, not inside a path or a placeholder; it starts
-there only when that word is one of the program's commands (`_command_at`), so "git refuses it" is prose."""
+FILES = ("cd", "mkdir", "mv")
+"""The programs of a repair line that take any word: a folder or a file."""
+HEAD = re.compile(r"(?<![\w/.<{-])(?:(tessr|git) (?=[a-z-])|(cd|mkdir|mv) (?=\S))")
+"""Where a command may start: the program, then a space and a word, not inside a path or a placeholder; `tessr` and
+`git` start one only when that word is one of their commands (`_command_at`), so "git refuses it" is prose."""
 CLAUSE_END = re.compile(r", |; |: | then | or | && |\.$|\. ")
 """What ends a command named in prose: a clause separator, a sequence word, `&&`, or the sentence's end."""
 PLACEHOLDER = re.compile(r"<[^<>]+>|\{\}")
@@ -245,7 +247,12 @@ def _verbs() -> dict[str, frozenset[str]]:
 
 
 def _command_at(text: str, head: re.Match) -> bool:
-    word = text[head.end():].split(" ", 1)[0].rstrip(",;:.")
+    if head.group(1) is None:
+        return True
+    words = text[head.end():].split(" ")
+    while head.group(1) == "git" and len(words) > 1 and words[0].startswith("-"):  # git's own options come first
+        words = words[2 if words[0] in ("-c", "-C") else 1:]
+    word = words[0].rstrip(",;:.") if words else ""
     return word in _verbs()[head.group(1)]
 
 
@@ -505,9 +512,9 @@ def test_each_named_choice_is_two_clauses_and_each_ends_with_its_command():
 
 # -- ADR-26.2.24.7, re-ruled: a clause carries a command or carries none, and its text says which ---------------------
 
-COMMAND_WORDS = ("tessr", "git", "mv", "mkdir", "pip", "lsof", "uv")
+COMMAND_WORDS = ("tessr", "git", "cd", "mv", "mkdir", "pip", "lsof", "uv")
 """The programs a clause may start a command with, a closed list: a program enters it through the section."""
-NAMED = re.compile(r"(?<![\w/.<{-])(tessr|git|mv|mkdir|pip|lsof|uv) (?=\S)")
+NAMED = re.compile(r"(?<![\w/.<{-])(tessr|git|cd|mv|mkdir|pip|lsof|uv) (?=\S)")
 QUOTED = re.compile(r'"[^"]*"')
 
 
@@ -527,13 +534,15 @@ def clauses(text: str) -> list[str]:
 
 
 def starts_a_command(text: str) -> bool:
-    return text.startswith(tuple(f"{word} " for word in COMMAND_WORDS))
+    """Whether `text` starts with a command word, the variables that a shell gives that command alone aside, and the
+    commands before it that are filled at run time with their ` && ` (`{}git fsck`)."""
+    return re.sub(r"^(?:\{\})?(?:GIT_[A-Z_]+=\S+ )*", "", text).startswith(tuple(f"{word} " for word in COMMAND_WORDS))
 
 
 def names_a_command(text: str) -> bool:
     """Whether prose names a command: a command word followed by a word its program takes as a command, outside
-    quotes. `git cannot prove` names none, `inside a git clone` names one; `mv`, `mkdir` and `lsof` take any word,
-    `pip` takes `install`, and `uv` takes `tool`."""
+    quotes. `git cannot prove` names none, `inside a git clone` names one; `cd`, `mv`, `mkdir` and `lsof` take any
+    word, `pip` takes `install`, and `uv` takes `tool`."""
     plain = unquoted(text)
     for found in NAMED.finditer(plain):
         word = plain[found.end():].split(" ", 1)[0].rstrip(",;:.")
@@ -633,6 +642,27 @@ def test_the_reader_of_a_clause_names_each_shape_of_defect(text, defect):
     (tests/doors/test_cli_hook_notice.py)."""
     found = line_defects(text)
     assert (found[0].split(":", 1)[0] if found else None) == defect, (text, found)
+
+
+REPAIR = ("cd /home/ana/shop && git init -q --bare .git/repair && git --git-dir=.git/repair -c "
+          "include.path=/home/ana/shop/.git/config fetch -q origin '+refs/*:refs/all/*' && "
+          "GIT_OBJECT_DIRECTORY=.git/repair/objects GIT_ALTERNATE_OBJECT_DIRECTORIES=.git/objects git repack -a && "
+          "mv .git/objects/pack .git/repair/ && mv .git/repair/objects/pack .git/objects/")
+"""The commands of ADR-29.2.5 for a damaged pack."""
+
+
+@pytest.mark.parametrize("command, defect", [
+    (REPAIR, None),
+    (REPAIR.replace("'+refs/*:refs/all/*'", "+refs/*:refs/all/*"), "zsh reads a character of it as a glob"),
+    ("mkdir -p .git/repair && GIT_OBJECT_DIRECTORY=.git/repair git index-pack a.pack", None),
+    ("mv .git/repair/objects/pack .git/objects/ to put the packs back", "prose after the command"),
+])
+def test_the_judge_reads_a_repair_line_whole_or_after_its_reason(command, defect):
+    # refs: AC-draft-5017b5-1
+    for text in (command, f"take again what is damaged: {command}"):
+        found = paste_defects(Template("a repair line", text)) + line_defects(text)
+        assert bool(found) is (defect is not None), (text, found)
+        assert defect is None or any(defect in one for one in found), (text, found)
 
 
 @pytest.mark.parametrize("text", [

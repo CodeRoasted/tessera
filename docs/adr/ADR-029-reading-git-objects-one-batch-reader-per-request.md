@@ -597,8 +597,9 @@ no part of the index and stays.
   be kept right on every shell and git. A fetch into the clone itself stops where git compares an object with the
   damaged one. A `git clone` of the remote's URL leaves the clone's login and settings behind, and the URL can hold a
   token. To move the new packs in first is unsafe: a new pack can have the damaged one's name. The line was run on each
-  damage of AC-draft-5017b5-1 with git 2.34.1 and 2.56.1, in SHA-1 and SHA-256 clones. It was then killed 420 times at
-  a random moment, and 600 times around its two moves (2026-12-23). Each time, the next line repaired the clone.
+  damage of AC-draft-5017b5-1 with git 2.34.1 and 2.56.1, in SHA-1 and SHA-256 clones. It was also
+  killed about 1,000 times, at random moments, and the next line then run (2026-12-23). The clone was repaired each time
+  but one: in an early run, `git fsck` failed after it. That failure was not reproduced, and its cause is not known.
 - **A commit for the text not yet committed, not `blame --contents`.** That option needs `HEAD`, `MERGE_HEAD`, the index
   and a working tree, and converts the text again by the attributes it finds. The commit needs objects alone. It gave
   the same commit for each line in 7 664 blames of random edits, renames and merges, some with unresolved files (git
