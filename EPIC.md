@@ -16,7 +16,7 @@ Status: running
 | 3. What falsifies a citation | contract written (`epic/check--falsified`, 81279967), with its reviewer; a builder on findings 4, 31, 38 (`epic/check--falsified-build-a`); then the missing tests, then 1, 3 and 6 | `epic/check--falsified` | 81279967 |
 | 3b. A rename that exchanges two numbers in silence | written upstream, `contract/dated-places-2` 84c2e292; reviewed here: **four blocking points, see `REVIEW-names-change-hands.md` on this branch**. For its author; this epic writes nothing on that contract | | |
 | 4. The hook's one verdict | red tests being written from `contract/hook-one-verdict` | `epic/check--hook-tests` | c6888580 |
-| 5. The rest of the audits | contract corrected after its review, being reread; a tester on ten findings; the key classes (r2675g 14, 15) to be tested next | `epic/check--audits`, `epic/check--audits-tests` | 4d27b791 |
+| 5. The rest of the audits | contract accepted by its reviewer, with five last corrections in hand; a tester on ten findings; then a tester on the key classes (r2675g 14, 15), then the build | `epic/check--audits`, `epic/check--audits-tests` | 4d27b791 |
 | 5b. The line of `setup declare` | contract written on `contract/ledger-trust-2`, its line not run yet; not for dev7 | `epic/check--declaration` | 8ffb30a7 |
 | 6. Many registries | red tests written: 28 of 44 fail today, all 44 pass with the older patch d and the shallow boundary in its key; the build waits for the verdict on piece 2 | `epic/check--many-tests` | 7cdf61c4 |
 | 7. Search for a tree judged two ways | waits for 3 and 4 | | |
