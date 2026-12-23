@@ -1,0 +1,11 @@
+$ tessr status
+exit 0
+-- stdout
+mode: local
+configuration: default branch at <short>
+drafting: off
+registries:
+  KEY    PREFIX  COUNTER  PATH        TITLE
+  notes  NOTE         11  docs/notes  Notes
+  plans  PLAN          7  plans       Plans
+-- stderr

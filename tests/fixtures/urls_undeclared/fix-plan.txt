@@ -1,0 +1,10 @@
+$ tessr fix --plan
+exit 1
+-- stdout
+fix: 0 planned, 13 not planned (each offers a choice or no rewrite: tessr check lists them)
+coordinate: worktree at <commit>, 0 paths differ
+configuration: default branch at <short>
+ledgers:
+  notes <commit>
+  plans <commit>
+-- stderr

@@ -1,0 +1,28 @@
+$ tessr brief NOTE-1
+exit 0
+-- stdout
+stamp: worktree <short> · default branch <short> · ledgers <short>
+resolved: address NOTE-1
+node: NOTE-1 "Wire" · notes (Notes) · docs/notes/0001-wire.md:1-7 · bound
+
+== text ==
+# NOTE-1 — Wire
+
+[this one](https://git.example/acme/docs/pull/1)
+
+## Scope
+
+What it covers.
+
+== cites (0) ==
+
+== cited by (2) ==
+NOTE-1
+  NOTE-7 "Named" · docs/notes/0007-named.md:3
+  refused.md:19 · not in a numbered document
+
+== coverage ==
+beyond one hop: 0 addresses cited by neighbours, 0 citers of neighbours
+equal titles: none
+excluded from citation scope: 0 files
+-- stderr

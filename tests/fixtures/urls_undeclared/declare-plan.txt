@@ -1,0 +1,39 @@
+$ tessr setup declare docs/notes --prefix NOTE --plan
+exit 0
+-- stdout
+would declare notes at docs/notes: prefix NOTE, title "Notes"
+--- a/.tessera/registries.toml
++++ b/.tessera/registries.toml
+@@ -0,0 +1,24 @@
++schema = 15
++
++[project]
++name = "unconfigured"
++default_branch = "main"
++
++[allocator]
++remote = ""
++
++[registries.notes]
++prefix = "NOTE"
++title = "Notes"
++counter_start = 1
++
++[registries.notes.storage]
++kind = "directory"
++path = "docs/notes"
++file_name = "{n:04}-{title}.md"
++
++[citations]
++debt = [
++  "elsewhere.md",
++  "refused.md",
++]
+debt: declaring notes gives 13 findings in 2 files, in 2 files at the repository root. For each one asked below: debt (judged and counted, never blocks a commit), history (read, never judged), exclude (not read), or fix (judged, blocks a commit until fixed).
+elsewhere.md: 7 findings (E-CITE-UNKNOWN 7). Keep it as debt, record it as history, exclude it, or fix it? [debt]
+refused.md: 6 findings (E-CITE-UNKNOWN 6). Keep it as debt, record it as history, exclude it, or fix it? [debt]
+notes: file_name {n:04}-{title}.md (unchanged)
+  11 numbered, NOTE-1 to NOTE-11
+  document form: the default (no document table)
+configuration: working tree (detect proposes against it); declared set from default branch at <short>
+-- stderr

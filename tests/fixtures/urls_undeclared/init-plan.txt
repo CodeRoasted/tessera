@@ -1,0 +1,21 @@
+$ tessr init --plan
+exit 0
+-- stdout
+init would ask, and this plan takes each default in brackets:
+  Project name [unconfigured]
+  docs/notes: 11 numbered documents. Declare it, exclude it, or judge it as it stands? [judge]
+not declared: docs/notes holds 11 numbered documents: tessr setup declare docs/notes --key notes --prefix <PREFIX>
+would write .tessera/registries.toml:
+schema = 15
+
+[project]
+name = "unconfigured"
+default_branch = "main"
+
+[allocator]
+remote = ""
+
+# docs/notes: 11 numbered documents. Declare it, exclude it, or judge it as it stands? [judge]
+# To declare it, choose its key and prefix: tessr setup declare docs/notes --key notes --prefix <PREFIX>
+# To exclude it, add "docs/notes/**" to exclude under [citations] instead.
+-- stderr

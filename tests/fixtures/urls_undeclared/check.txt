@@ -1,0 +1,86 @@
+$ tessr check
+exit 1
+-- stdout
+13 findings in 2 files
+by code:
+  13  E-CITE-UNKNOWN
+by folder:
+  13  .
+stamp: worktree <short> · default branch <short> · ledgers <short>
+-- stderr
+tessr: error[E-CITE-UNKNOWN]: elsewhere.md:3:2: NOTE-40 was never allocated in registry notes; expected an id up to NOTE-11, found NOTE-40.
+  did you mean: tessr brief NOTE-10
+                "Lines"
+  did you mean: tessr brief NOTE-4
+                "Defined"
+  next: correct the id
+tessr: error[E-CITE-UNKNOWN]: elsewhere.md:5:2: NOTE-41 was never allocated in registry notes; expected an id up to NOTE-11, found NOTE-41.
+  did you mean: tessr brief NOTE-11
+                "Prose"
+  did you mean: tessr brief NOTE-4
+                "Defined"
+  did you mean: tessr brief NOTE-1
+                "Wire"
+  next: correct the id
+tessr: error[E-CITE-UNKNOWN]: elsewhere.md:7:2: NOTE-42 was never allocated in registry notes; expected an id up to NOTE-11, found NOTE-42.
+  did you mean: tessr brief NOTE-4
+                "Defined"
+  did you mean: tessr brief NOTE-2
+                "Retry"
+  next: correct the id
+tessr: error[E-CITE-UNKNOWN]: elsewhere.md:9:2: NOTE-42 was never allocated in registry notes; expected an id up to NOTE-11, found NOTE-42.
+  did you mean: tessr brief NOTE-4
+                "Defined"
+  did you mean: tessr brief NOTE-2
+                "Retry"
+  next: correct the id
+tessr: error[E-CITE-UNKNOWN]: elsewhere.md:11:2: NOTE-0043 reads as NOTE-43: NOTE-43 was never allocated in registry notes; expected an id up to NOTE-11, found NOTE-43.
+  did you mean: tessr brief NOTE-4
+                "Defined"
+  did you mean: tessr brief NOTE-3
+                "Scoped"
+  next: correct the id
+tessr: error[E-CITE-UNKNOWN]: elsewhere.md:13:2: NOTE-44 was never allocated in registry notes; expected an id up to NOTE-11, found NOTE-44.
+  did you mean: tessr brief NOTE-4
+                "Defined"
+  next: correct the id
+tessr: error[E-CITE-UNKNOWN]: elsewhere.md:15:4: NOTE-45 was never allocated in registry notes; expected an id up to NOTE-11, found NOTE-45.
+  did you mean: tessr brief NOTE-5
+                "Bare"
+  did you mean: tessr brief NOTE-4
+                "Defined"
+  next: correct the id
+tessr: error[E-CITE-UNKNOWN]: refused.md:5:2: NOTE-50 was never allocated in registry notes; expected an id up to NOTE-11, found NOTE-50.
+  did you mean: tessr brief NOTE-10
+                "Lines"
+  did you mean: tessr brief NOTE-5
+                "Bare"
+  next: correct the id
+tessr: error[E-CITE-UNKNOWN]: refused.md:7:2: NOTE-52 was never allocated in registry notes; expected an id up to NOTE-11, found NOTE-52.
+  did you mean: tessr brief NOTE-5
+                "Bare"
+  did you mean: tessr brief NOTE-2
+                "Retry"
+  next: correct the id
+tessr: error[E-CITE-UNKNOWN]: refused.md:9:2: NOTE-53 was never allocated in registry notes; expected an id up to NOTE-11, found NOTE-53.
+  did you mean: tessr brief NOTE-5
+                "Bare"
+  did you mean: tessr brief NOTE-3
+                "Scoped"
+  next: correct the id
+tessr: error[E-CITE-UNKNOWN]: refused.md:11:2: NOTE-54 was never allocated in registry notes; expected an id up to NOTE-11, found NOTE-54.
+  did you mean: tessr brief NOTE-5
+                "Bare"
+  did you mean: tessr brief NOTE-4
+                "Defined"
+  next: correct the id
+tessr: error[E-CITE-UNKNOWN]: refused.md:13:1: NOTE-55 was never allocated in registry notes; expected an id up to NOTE-11, found NOTE-55.
+  did you mean: tessr brief NOTE-5
+                "Bare"
+  next: correct the id
+tessr: error[E-CITE-UNKNOWN]: refused.md:15:3: NOTE-56 was never allocated in registry notes; expected an id up to NOTE-11, found NOTE-56.
+  did you mean: tessr brief NOTE-6
+                "Page"
+  did you mean: tessr brief NOTE-5
+                "Bare"
+  next: correct the id
