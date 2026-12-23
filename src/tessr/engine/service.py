@@ -1212,16 +1212,13 @@ class _Layout:
             return grant.candidate.path
         return grant.registry.entry_path(number, grant.title)
 
-    def gaps(self, heads: dict[str, ledger.LedgerHead]) -> list[dict[str, Any]]:
-        """Each run of numbers above a registry's counter and below the counter the sync leaves that no grant takes, a
+    def gaps(self, counters: dict[str, int]) -> list[dict[str, Any]]:
+        """Each run of numbers above a registry's counter on record and below the counter the sync leaves that no grant takes, a
         stated number having skipped them: `{"registry", "prefix", "from", "to"}`, the prefix the desired state
         the grants were numbered in declares, registries in key order, each one's runs ascending."""
-        out: list[dict[str, Any]] = []
-        for key, finals in self.finals.items():
-            granted = (number for _, number, fresh in finals if fresh)
-            out += [{"registry": key, "prefix": self.grants[key][0].registry.prefix, "from": first, "to": last}
-                    for first, last in converge.skipped_runs(heads[key].counter, granted)]
-        return out
+        return [{"registry": key, "prefix": self.grants[key][0].registry.prefix, "from": first, "to": last}
+                for key, finals in self.finals.items()
+                for first, last in converge.skipped_runs(counters[key], (number for _, number, fresh in finals if fresh))]
 
     def drafted(self) -> list[tuple[_Grant, str, str]]:
         """Each draft grant, its final id and its final path."""
@@ -6293,7 +6290,7 @@ class Service:
         above = self._stated_above(state, heads)
         endings = self._endings(state, heads, {item["line"] for item in inert}) if movesfile.VALIDATING.get() else []
         plan = {**({"ledgers": created} if created else {}), **({"endings": endings} if endings else {}),
-                "grants": grants, "gaps": layout.gaps(judged), "relinks": self._branch_relinks(state, judged),
+                "grants": grants, "gaps": layout.gaps({key: judged[key].counter for key in layout.grants}), "relinks": self._branch_relinks(state, judged),
                 "landing": self._branch_landing(state, judged),
                 "acts": acts, "refused": refused, "moves": moves, "removed": removed, "deleted_lines": deleted + inert,
                 "rewrites": _rewrites_json(layout.edits.citations),
