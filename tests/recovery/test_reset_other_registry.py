@@ -56,3 +56,12 @@ def test_the_command_named_for_a_ref_holding_another_registrys_ledger_runs(world
     ran = run_bounded(["sh", "-c", commands[0]], cwd=clone, env={**world.env, **shim(tmp_path)}, capture_output=True,
                       encoding="utf-8")
     assert ran.returncode == 0, f"next: {line}\nexit {ran.returncode}\n{ran.stdout}{ran.stderr}"
+
+
+@pytest.mark.parametrize("key", ["notes", "lexicon"], ids=["a numbered registry", "the global registry"])
+def test_a_clone_that_never_saw_the_ledger_mints_in_every_other_registry(world, key):
+    # refs: AC-449, ADR-34.2.5
+    mistyped(world, key)
+    fresh = world.clone(world.root / "project.git", "fresh")
+    minted = world.tessr(fresh, "mint", "adr", "Second")
+    assert minted.code == 0, minted.out + minted.err

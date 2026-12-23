@@ -261,11 +261,12 @@ def test_ac504_no_hit_passes_1500_bytes_and_a_longer_passage_is_cut_around_its_f
     assert "    […]" in text.splitlines(), f"the text form marks a cut hit: {text}"
 
 
-def test_ac504_a_line_over_1500_bytes_is_cut_at_a_character(world):
+def test_ac504_a_line_over_1500_bytes_is_cut_at_a_character_around_its_match(world):
     repo = finding_repo(world)
     write_lf(repo / NOTE_PATHS[2], "é" * 1000 + " needle\n")
     hit = answer(world, repo, "notes", "--n", "2", "--regex", "needle")["hits"][0]
-    assert hit["cut"] and hit["lines"] == [1, 1] and hit["text"] == "é" * 750, len(hit["text"])
+    assert hit["cut"] and hit["lines"] == [1, 1] and hit["text"] in "é" * 1000 + " needle", hit["text"][:80]
+    assert "needle" in hit["text"] and len(hit["text"].encode("utf-8")) <= 1500, hit["text"][-80:]
 
 
 def test_ac504_the_text_of_one_answer_passes_neither_12000_bytes_nor_max_bytes(world):

@@ -88,9 +88,7 @@ def test_the_next_of_two_files_that_disagree_about_one_commit_leads_to_a_merge(b
     lib, app = citing(box)
     box.tessr(lib, "retire", "--now", "ADR-1", "--by", "ADR-2")
     refused = merged(box, both(box, lib, app, tmp_path / "one"), tmp_path / "first-kb")
-    if refused.returncode == 0:
-        return
-    assert "E-KB-MERGE" in refused.stderr, refused.stdout + refused.stderr
+    assert refused.returncode == 1 and "E-KB-MERGE" in refused.stderr, refused.stdout + refused.stderr
     line = refused.stderr[refused.stderr.index("next: "):]
     if "tessr system fetch" in line:
         box.tessr(app, "system", "fetch")
@@ -117,3 +115,17 @@ def test_the_text_of_brief_names_both_commits_of_a_citation_that_changed(box, tm
     assert "foreign-changed" in said and cited in said and target in said, said
     assert text.returncode == 0, text.stderr
     assert cited[:7] in text.stdout and target[:7] in text.stdout, text.stdout
+
+
+def test_the_text_of_brief_lists_the_citers_of_the_other_parts(box, tmp_path):
+    # refs: ADR-38.2.5
+    lib, app = citing(box)
+    files = both(box, lib, app, tmp_path / "out")
+    served = folder(tmp_path / "served" / ".tessera" / "kb", files,
+                    trust(trusted=tuple(file.name for file in files))).parents[1]
+    asked, citer = foreign("lib", "ADR-1"), foreign("app", "ADR-1")
+    said = cli(box, served, "brief", asked, "--json")
+    text = cli(box, served, "brief", asked)
+    stop(box, served / ".tessera" / "kb")
+    assert citer in str(json.loads(said.stdout)["across"]["citers"]), said.stdout
+    assert text.returncode == 0 and citer in text.stdout, text.stdout + text.stderr

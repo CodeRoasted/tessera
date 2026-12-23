@@ -124,3 +124,38 @@ def test_a_global_registry_declared_and_not_landed_is_told_to_land(world, tmp_pa
         ran = pasted(world, clone, line, tmp_path)
         assert ran.returncode == 0 and "TERM-" in ran.stdout, f"next: {line}\n{ran.stdout}{ran.stderr}"
     assert PREFIX in config.read_text("utf-8")
+
+
+def test_the_next_printed_above_a_clone_runs_for_a_path_typed_from_there(world, tmp_path):
+    # refs: ADR-26.2.24.2, ADR-37.2.3
+    ws = world.root / "ws"
+    clone = local_repo_with(world, {"docs/notes/NOTE-001.md": "# NOTE-1 — One\n", "sub/more.md": PADDED},
+                            registries=NOTES, name="ws/widget", adopt=("docs/notes",))
+    line = said(world.tessr(ws, "fix", "widget/sub/more.md"))
+    assert (clone / "sub/more.md").read_text("utf-8") == PADDED, "nothing is written from above"
+    ran = pasted(world, ws, line, tmp_path)
+    assert ran.returncode == 0, f"in ws, next: {line}\n{ran.stderr}"
+    assert (clone / "sub/more.md").read_text("utf-8") == "See NOTE-1.\n"
+
+
+def test_the_commands_the_commit_hook_and_fix_name_end_on_a_commit(world, tmp_path):
+    # refs: ADR-26.2.5, ADR-26.2.24.2
+    repo = local_repo_with(world, {"docs/notes/NOTE-001.md": "# NOTE-1 — One\n"}, registries=NOTES,
+                           adopt=("docs/notes",))
+    ok(world.tessr(repo, "setup", "hooks"), "the hooks")
+    write_lf(repo / "more.md", PADDED)
+    world.git(repo, "add", "-A")
+    ok(world.tessr(repo, "fix"), "a first fix, whose git add is missed")
+    commit = 'git commit -q -m "a note"'
+    refused = pasted(world, repo, commit, tmp_path)
+    assert refused.returncode == 1 and "E-CITE-PADDED" in refused.stderr, refused.stderr
+    [line] = printed_nexts(refused.stderr)
+    followed = [line]
+    if line.startswith("tessr fix"):
+        again = pasted(world, repo, line, tmp_path)
+        followed += [text.strip()[len("next: "):] for text in again.stdout.splitlines()
+                     if text.strip().startswith("next: ")]
+        assert len(followed) == 2, f"next: {line}, which prints no next:\n{again.stdout}"
+    pasted(world, repo, followed[-1], tmp_path)
+    done = pasted(world, repo, commit, tmp_path)
+    assert done.returncode == 0, f"followed {followed}\n{done.stderr}"
