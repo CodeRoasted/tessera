@@ -4,13 +4,12 @@ default branch declares is never gone once the command has answered."""
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 
 import pytest
 
 from support.installed import CONFIGURATION, before_push, configured, decision, edit, installed, land, ok
-from support.world import command_shim, path_first, write_lf
+from support.world import command_shim, path_first, run_bounded, write_lf
 
 ALLOC = "refs/tessera/alloc/adr"
 JOBS = """
@@ -134,8 +133,8 @@ def test_a_configuration_committed_before_a_local_mode_transaction_keeps_its_led
     plan, before = planned(world, repo, button), world.remote_refs(repo)
     assert ALLOC in before, before
     ok(world, repo, "system", "engine", "stop")
-    real = str(Path(subprocess.run(["git", "--exec-path"], capture_output=True, encoding="utf-8",
-                                   check=True).stdout.strip()) / "git")
+    real = str(Path(run_bounded(["git", "--exec-path"], capture_output=True, encoding="utf-8",
+                                check=True).stdout.strip()) / "git")
     done = world.root / "reverted"
     shim = command_shim(world.root / "racing", "git", f"""import os, subprocess, sys
 argv = sys.argv[1:]

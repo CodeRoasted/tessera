@@ -11,7 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from support.world import World, command_shim, path_first, write_lf
+from support.world import World, command_shim, path_first, run_bounded, write_lf
 
 CONFIGURATION = ".tessera/registries.toml"
 LEXICON = "docs/lexicon.md"
@@ -110,7 +110,7 @@ def before_push(world: World, name: str, source: str) -> dict[str, str]:
     """An environment whose `git` runs the Python `source`, once, just before the first `git push` that deletes a ref
     under `refs/tessera/alloc/`, with `git(*args)` bound to the real one: what another clone does between a red button's
     last read and its push, made exact. The engine must start in it."""
-    real = subprocess.run(["git", "--exec-path"], capture_output=True, encoding="utf-8", check=True).stdout.strip()
+    real = run_bounded(["git", "--exec-path"], capture_output=True, encoding="utf-8", check=True).stdout.strip()
     program = str(Path(real) / "git")
     done = world.root / f"{name}-done"
     shim = command_shim(world.root / name, "git", f"""import os, subprocess, sys
