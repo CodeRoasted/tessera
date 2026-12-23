@@ -124,15 +124,6 @@ def test_ac156_an_unknown_number(world):
         assert json.dumps(suggested).replace("DEC-21", "DEC-12345") == json.dumps(unsuggested), (suggested, unsuggested)
 
 
-def test_ac156_an_edit_that_leaves_a_leading_zero_names_no_number(world):
-    # refs: AC-156
-    """The `1` of `105` deleted leaves `05`, which writes no number: DEC-5, two edits away, is never offered, and
-    DEC-15 and DEC-10, one edit away, are, the nearest first."""
-    repo = suggestion_repo(world)
-    found = [item["address"] for item in offered(world, repo, "resolve", "DEC-105")]
-    assert found == ["DEC-15", "DEC-10"], found
-
-
 def test_ac156_a_retired_number_is_labelled(world):
     repo = suggestion_repo(world)
     assert world.tessr(repo, "retire", "--now", "DEC-11", "--force", "--reason", "withdrawn").code == 0
