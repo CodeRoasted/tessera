@@ -148,7 +148,7 @@ def read_back(git: Git, state: DesiredState, names: list[str], what: str) -> dic
         raise remote_error(state.remote, f"reading {what}'s refs back failed: whether it landed is unknown; "
                            "git ls-remote shows it", listed)
     found = {}
-    for line in listed.text.splitlines():
+    for line in listed.lines:
         oid, _, name = line.partition("\t")
         found[name] = oid
     return {name: found.get(name) for name in names}
@@ -192,7 +192,7 @@ class Reset:
         if listed.returncode != 0:
             raise remote_error(remote, "listing the ledger and reset refs failed", listed)
         refs: dict[str, str] = {}
-        for line in listed.text.splitlines():
+        for line in listed.lines:
             oid, _, name = line.partition("\t")
             if name == alloc or ref_epoch(prefix, name) is not None:
                 refs[name] = oid

@@ -1415,7 +1415,7 @@ class Diagnostic:
         when the ledger names its successor, `<last>` the chain's last hop. The first line is one
         line ending in one period, whatever `found` quotes: a `found` of several lines, as git's own words often are, is
         folded by `one_line`, and no period is added after one that already ends in one."""
-        found = escaped(one_line(self._found()))
+        found = disarmed(one_line(self._found()))
         end = "" if found.endswith(".") else "."
         lines = [f"tessr: error[{self.code}]: {self.location}: {self.message}; "
                  f"expected {self.expected}, found {found}{end}"]
@@ -1518,7 +1518,7 @@ def _between_quotes(word: str) -> str:
     return "".join(f"\\{part}" if part in ("'", "\\") else "'" + part + "'" for part in _NOT_SINGLE.split(word) if part)
 
 
-def escaped(text: str) -> str:
+def disarmed(text: str) -> str:
     """`text` with each character that acts on a terminal written as its escape."""
     return TERMINAL_ACTS.sub(lambda acting: acting[0].encode("unicode_escape", "backslashreplace").decode("ascii"), text)
 
@@ -1526,18 +1526,22 @@ def escaped(text: str) -> str:
 def runnable(line: str) -> str:
     """A `next:`, an undo or an apply line as it is printed, one line (ADR-26.2.24.14): one that starts with its command
     and holds a value `operand` could not write says first what to do, so that nobody pastes it as it is."""
-    line = escaped(line)
+    line = disarmed(line)
     said = [words for placeholder, words in _UNWRITTEN_SAID.items() if placeholder in line]
     return f"{' and '.join(said)}, then run: {line}" if said and _COMMAND_FIRST.match(line) else line
+
+
+def escaped(text: str) -> str:
+    """`text` with each character that is not printable written as its escape, a byte of a name that is no UTF-8
+    included."""
+    return "".join(char if char.isprintable() else char.encode("unicode_escape").decode("ascii") for char in text)
 
 
 def literal(text: str) -> str:
     """`text` between double quotes, as a message quotes a value it read and does not vouch for: a line of
     a file, a character, a path component. A backslash and a double quote are written after a backslash, and every
     character that is not printable as its escape, so the value never breaks the message's line."""
-    return '"' + "".join(char if char.isprintable() and char not in '\\"' else
-                         "\\" + char if char in '\\"' else char.encode("unicode_escape").decode("ascii")
-                         for char in text) + '"'
+    return '"' + "".join("\\" + char if char in '\\"' else escaped(char) for char in text) + '"'
 
 
 def sent(value: object) -> str:

@@ -1856,8 +1856,8 @@ def no_record(git: Git, remote: str) -> tuple[str, str]:
     remote HEAD, as on a remote `git init --bare` left naming a branch it does not hold: the one branch the clone holds
     of `remote`, and `<branch>`, the user's choice, when it holds several."""
     prefix = f"refs/remotes/{remote}/"
-    held = [ref.removeprefix(prefix) for ref in git.check("for-each-ref", "--format=%(refname)", prefix).text
-            .splitlines() if ref and ref != head_ref(remote)]
+    held = [ref.removeprefix(prefix) for ref in git.check("for-each-ref", "--format=%(refname)", prefix).lines
+            if ref and ref != head_ref(remote)]
     if not held:
         checked_out = git.run("symbolic-ref", "--quiet", "--short", "HEAD")
         own = operand(checked_out.text.strip()) if checked_out.returncode == 0 else "<branch>"
@@ -1878,7 +1878,7 @@ remote's first answer to check's fetch (ADR-33.2.3), the whole answer being a fe
 def unfetched(git: Git, remote: str) -> bool:
     """Whether the clone holds no ref under `refs/remotes/<remote>/` (ADR-26.2.3): a remote added and never fetched,
     or cloned empty."""
-    return remote != "" and not git.check("for-each-ref", "--format=%(refname)", f"refs/remotes/{remote}/").text
+    return remote != "" and not git.check("for-each-ref", "--format=%(refname)", f"refs/remotes/{remote}/").stdout
 
 
 NOT_LISTED = "this clone lists no remote of that name"
@@ -1911,7 +1911,7 @@ def ask_remote(git: Git, remote: str) -> Answer | str:
         if done.returncode != 0:
             said = [line for line in done.stderr.decode("utf-8", "replace").splitlines() if line.strip()]
             return said[0].strip() if said else f"git ls-remote exited {done.returncode}"
-        lines = done.stdout.decode("utf-8", "replace").splitlines()
+        lines = done.stdout.decode("utf-8", "replace").split("\n")
         branches = tuple(sorted(line.split("\t", 1)[1][len("refs/heads/"):] for line in lines
                                 if "\trefs/heads/" in line and not line.startswith("ref:")))
         named = [line[len("ref: refs/heads/"):-len("\tHEAD")] for line in lines
@@ -2027,18 +2027,18 @@ def fetch_and_record_next(git: Git, remote: str) -> str:
     return then if covered else f"git remote set-branches --add {operand(remote)} '*' && {then}"
 
 
-_KEPT: Memo[tuple[str, str], tuple[tuple[str, str], str]] = Memo()
+_KEPT: Memo[tuple[str, str], tuple[tuple[bytes, bytes], str]] = Memo()
 """The kept answers (ADR-1.2): for a clone's worktree and a remote it records no HEAD for, the branch the remote's
 `HEAD` named when asked, a branch the clone held, with what it was asked over (`_asked_over`). It outlives the request,
 so a request whose reader failed keeps nothing in it (ADR-29.2.2); each slot is replaced, never piled up."""
 
 
-def _asked_over(git: Git, remote: str) -> tuple[str, str]:
+def _asked_over(git: Git, remote: str) -> tuple[bytes, bytes]:
     """What a kept answer holds for (ADR-1.2): the clone's refs under `refs/remotes/<remote>/`, each with its object,
     which a fetch that moves, adds or prunes one changes, and the URLs the clone configures for `remote`, so that a
     remote pointed elsewhere is asked afresh."""
-    return (git.check("for-each-ref", "--format=%(refname) %(objectname)", f"refs/remotes/{remote}/").text,
-            git.run("config", "--get-all", f"remote.{remote}.url").text)
+    return (git.check("for-each-ref", "--format=%(refname) %(objectname)", f"refs/remotes/{remote}/").stdout,
+            git.run("config", "--get-all", f"remote.{remote}.url").stdout)
 
 
 def asked_head(git: Git, remote: str) -> str | None:

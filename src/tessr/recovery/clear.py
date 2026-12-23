@@ -354,7 +354,7 @@ class Clear:
             raise remote_error(state.remote, "listing the refs under refs/tessera/ failed", listed)
         refs: dict[str, str] = {}
         witness = None
-        for line in listed.text.splitlines():
+        for line in listed.lines:
             oid, _, name = line.partition("\t")
             if name == ledger.CLEARED_REF:
                 witness = oid

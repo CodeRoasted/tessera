@@ -222,8 +222,8 @@ class Settled:
 
 
 def in_key_order(keys: Iterable[str]) -> list[str]:
-    """`keys` in key order, by their UTF-8 bytes."""
-    return sorted(keys, key=lambda key: key.encode("utf-8"))
+    """`keys` in key order, by their bytes."""
+    return sorted(keys, key=lambda key: key.encode("utf-8", "surrogateescape"))
 
 
 def nobody_landed(*_: object) -> None:
@@ -495,7 +495,7 @@ class Allocator:
         listed = self.git.run("ls-remote", "--symref", self.remote, "HEAD")
         if listed.returncode != 0:
             raise self._remote_error("asking the remote for its HEAD failed", listed.stderr)
-        records = [line.split("\t") for line in listed.text.splitlines()]
+        records = [line.split("\t") for line in listed.lines]
         target = next((fields[0].removeprefix("ref: ") for fields in records
                        if len(fields) == 2 and fields[1] == "HEAD" and fields[0].startswith("ref: ")), None)
         resolved = any(len(fields) == 2 and fields[1] == "HEAD" and not fields[0].startswith("ref: ")

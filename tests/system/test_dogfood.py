@@ -18,8 +18,8 @@ needs the network, as the allocator does. The default branch is the one the comm
 (`landed_default_branch`): a drafting branch lands only once its draft is validated, so the clone validates it first,
 and a commit the origin's default branch already holds landed as it is. AC-551 on this repository's own tree: the
 Founder's long prompt that misspells "address" as "adress", which the documents only quote or show as code, is
-offered Address as a near item, once the title table is complete. The validation of three drafts in a fresh clone of
-this repository answers within the engine's answer bound, timed."""
+offered Address as a near item, once the title table is complete. The validation of three drafts, beside those the
+commit under test holds, in a fresh clone of this repository answers within the engine's answer bound, timed."""
 
 from __future__ import annotations
 
@@ -58,6 +58,7 @@ FOLDER_ROWS = (r"docs/audit/[^/]+/README[.]md",)
 DOCUMENT_ROWS = (r"docs/adr/[^/]+[.]md", r"docs/user-guide/[^/]+[.]md", r"docs/user-guide-depth/[^/]+[.]md")
 CRITERION_ROW = re.compile(r"## (AC-[1-9][0-9]*) — ")
 LIST_ITEM = re.compile(r"- (AC-[1-9][0-9]*(?:[.][0-9a-z]+)?) — ")
+DRAFTED_ROW = re.compile(r"^## (AC-draft-[0-9a-f]+-[1-9][0-9]*) — ", re.MULTILINE)
 SUB_CRITERION = re.compile(r"### [^ ]+ — .*[{]#([0-9a-z]+)[}]$")
 SPECIFIED_IN = re.compile(r"[\s*_>]*Specified in\b")
 LIST_MARKER = re.compile(r"(?:[-*+]|[0-9]+[.)])(?: |$)")
@@ -691,22 +692,29 @@ def test_the_validation_of_three_drafts_answers_within_the_engines_answer_bound(
     committed on its default branch as the dogfood fixture lands a drafting branch (`landed_default_branch`): `tessr
     draft stop`, the validation the validator bot runs on every approved pull request, answers before the answer bound
     the engine names in `engine.json` passes, timed from the command's start, the engine's own start included. Past
-    the bound the client stops waiting and reports `E-ENGINE-LOST`, as it did for three drafts on 2026-12-13."""
+    the bound the client stops waiting and reports `E-ENGINE-LOST`, as it did for three drafts on 2026-12-13. A commit
+    under test that drafts criteria of its own has them validated with the three: the validation grants each drafted
+    row of the criteria file once, and no other."""
     clone = tmp_path / "tessr"
     try:
         clone_under_test(clone)
         fetch_origin_ledgers(clone, launcher_environment, ORIGIN_TIP)
         started = tessr(clone, "draft", "start")
         assert started.returncode == 0, f"tessr draft start: exit {started.returncode}:\n{started.stdout}{started.stderr}"
+        three = []
         for title in THREE_DRAFTS:
             minted = tessr(clone, "mint", "acceptance", title)
             assert minted.returncode == 0 and "(provisional)" in minted.stdout, \
                 f"tessr mint acceptance {title!r}: exit {minted.returncode}, a provisional id expected:\n" \
                 f"{minted.stdout}{minted.stderr}"
+            three.append(minted.stdout.split("\t")[0])
         git("add", "-A", cwd=clone)
         git("-c", "user.name=Drafted", "-c", "user.email=drafted@example.invalid", "commit", "-q", "-m",
             "Three drafted criteria", cwd=clone)
         as_default_branch(clone)
+        drafted = DRAFTED_ROW.findall(git("show", f"HEAD:{CRITERIA}", cwd=clone))
+        assert len(set(three)) == len(THREE_DRAFTS) and set(three) <= set(drafted), \
+            f"the drafted rows {drafted} do not hold the three minted, {three}"
         tessr(clone, "system", "engine", "stop")
         began = time.monotonic()
         stopped = tessr(clone, "draft", "stop")
@@ -715,9 +723,9 @@ def test_the_validation_of_three_drafts_answers_within_the_engines_answer_bound(
         assert stopped.returncode == 0, \
             f"the validation of three drafts: exit {stopped.returncode} after {elapsed:.1f} s, the engine's answer " \
             f"bound {bound} s:\n{stopped.stdout}{stopped.stderr}"
-        granted = re.findall(r"^granted AC-draft-[0-9a-f]+-[0-9]+ -> AC-[1-9][0-9]*", stopped.stdout, re.MULTILINE)
-        assert len(granted) == len(THREE_DRAFTS), \
-            f"the validation granted {granted}, one grant per draft of {THREE_DRAFTS} expected:\n{stopped.stdout}"
+        granted = re.findall(r"^granted (AC-draft-[0-9a-f]+-[0-9]+) -> AC-[1-9][0-9]*", stopped.stdout, re.MULTILINE)
+        assert sorted(granted) == sorted(drafted), \
+            f"the validation granted {granted}, one grant per drafted row of {drafted} expected:\n{stopped.stdout}"
         assert elapsed < bound, \
             f"the validation of three drafts answered in {elapsed:.1f} s, past the engine's answer bound of {bound} s, " \
             f"after which the client reports E-ENGINE-LOST"
