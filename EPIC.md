@@ -11,13 +11,14 @@ Status: running
 
 | Piece | State | Branch | Commit |
 |---|---|---|---|
-| 0. Which test reaches which line, whole suite | 9,530 of 9,651 tests recorded at 20:35 UTC, the rest running | none, in the container (`/opt/proof/cov`) | |
+| 0. Which test reaches which line, whole suite | done 20:49 UTC: all 9,651 parallel tests of `1c8aa0b`; the slow ones are being added | none, in the container (`/opt/proof/cov`) | |
 | 1a. Map of the promises, AC-1 to AC-102 | running | `epic/proof--map-ac-1` | |
 | 1b. AC-103 to AC-221 | running | `epic/proof--map-ac-2` | |
 | 1c. AC-222 to AC-321 | running | `epic/proof--map-ac-3` | |
 | 1d. README, user guide, cases: 250 promises, 11 new tests, 12 false sentences | done by its author, being judged | `epic/proof--map-guide` | `7c6b8bce` |
 | 1e. AC-322 to AC-418 | running | `epic/proof--map-ac-4` | |
-| 1f. AC-419 to AC-609, guide in depth, knowledge base guide | to start when a worker ends | | |
+| 1f. AC-419 to AC-514 | running | `epic/proof--map-ac-5` | |
+| 1g. AC-515 to AC-609, guide in depth, knowledge base guide | to start when a worker ends | | |
 | 2. Mutation of every file: the campaign | first pass over 36,220 mutants of `1c8aa0b`; 1,813 lines of results at 20:35 UTC; its runner is being made faster, results in the container (`/opt/proof/mutation`) | `epic/proof--mutation-tool` | |
 | 2b. Judging the survivors, by domain | waits for 2 | | |
 | 3a. Generated search over clones, git and faults | 45 minutes of finished search by 19:22 UTC, 31 cases; no new defect; purge, clear and slow remotes have never really happened in it, and its assertion on `next:` lines is not proved able to fail | `epic/proof--search-team` | `30581e8a` |
@@ -27,6 +28,7 @@ Status: running
 | 4c. Models: the kept answer against today's engine; the engine that ends or is replaced, 26 configurations, both releases of TLC agree | done by its author, being judged | `epic/proof--model-kept` | `65899f65` |
 | 5. The suite itself: audit, then repairs | running | `epic/proof--suite-audit` | |
 | 6. Judges for each piece | the guide's map is being judged | | |
+| 6b. Red tests of answers 5 and 6 | running | `epic/proof--answers-red` | |
 | 7. A rule for a citation of a draft's section (answer 6) | being designed | `epic/proof--draft-sections` | |
 
 ## Decisions
@@ -39,13 +41,12 @@ Status: running
 
 - `origin/main` at `0e2b496` was merged at 18:30 UTC. It holds the tests of the three earlier campaigns and changes `documents/markdown.py` and `citations/citations.py`. The campaign goes on from `1c8aa0b`: a survivor is tried again with main's tests before anyone judges it.
 
-## Failures of the suite in this container, not explained yet
+## Failures of the suite in this container
 
-Seen in the coverage run, on a machine loaded about five times over. None is called a defect before it was run again alone.
-
-- By time, probably the load: `test_ac245_a_flood_of_2000_trickling_connections…`, `test_ac244_a_churning_flood…`, `test_ac287_offline_gives_up_within_the_deadline`.
-- `test_doorlog.py`, 4 cases with an unwritable directory: probably because the container runs as root.
-- `test_install.py`, 4 cases (`uv`, the README's install steps): not read yet.
+11 of the last 4,120 tests failed in the coverage run. None shows a defect of `tessr`:
+- 3 by time, on a machine loaded four times over (AC-244, AC-245, AC-287's 5 s bound, which took 10.4 s): being run again with less load.
+- 4 of `test_doorlog.py` (AC-271): the container runs as root, for whom no directory is unwritable. The test should not depend on it: with the suite's audit.
+- 4 of `test_install.py`: `uv` refuses the certificate of this container's proxy, and `npm ci` crashes here. Not a verdict on the install steps: only GitHub's runners say.
 
 ## Defects found
 
