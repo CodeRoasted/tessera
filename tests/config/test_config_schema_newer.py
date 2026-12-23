@@ -60,7 +60,7 @@ def test_a_newer_file_asks_for_a_newer_tessr_at_the_tree_alone(world, mode, defa
 READERS = {
     "check": ("check",), "status": ("status",), "brief": ("brief", "SPEC-1.1"), "resolve": ("resolve", "SPEC-1.1"),
     "find": ("find", "Errors"), "mint": ("mint", "spec", "Another"), "adopt": ("adopt", "docs/spec"),
-    "sync": ("sync",), "converge": ("setup", "converge"), "fetch": ("system", "fetch"),
+    "sync": ("sync",), "draft-stop-plan": ("draft", "stop", "--plan"), "converge": ("setup", "converge"), "fetch": ("system", "fetch"),
 }
 
 
