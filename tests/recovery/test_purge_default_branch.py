@@ -200,7 +200,7 @@ def test_the_button_answers_as_before_where_the_clone_and_the_remote_name_one_br
 
 
 @every_button
-def test_in_local_mode_no_remote_is_asked(world, button):
+def test_in_local_mode_the_button_works_beside_a_remote_that_does_not_answer(world, button):
     # refs: AC-draft-63bdd2-1, ADR-13.2
     repo = world.repo("alone")
     write_lf(repo / "README.md", "# The project\n")
@@ -228,12 +228,14 @@ def test_in_local_mode_no_remote_is_asked(world, button):
     if button == "clear":
         world.git(repo, "rm", "-q", CONFIGURATION)
         landed("Clear Tessera")
+    alone = ok(world, repo, *BUTTONS[button], "--plan", "--json").json()
     world.git(repo, "remote", "add", "origin", str(world.root / "missing.git"))
     ok(world, repo, "system", "engine", "stop")
     environment, log = recording(world)
     plan = ok(world, repo, *BUTTONS[button], "--plan", "--json", env=environment).json()
+    assert plan == alone, "the plan is the one of the repository with no remote"
     ok(world, repo, *confirming(button, plan), env=environment)
     asked = [argv for argv in recorded(log) if {"ls-remote", "fetch", "push"} & set(argv)]
-    if button == "clear":  # with no configuration left, the reader asks which mode the repository is in
-        asked = [argv for argv in asked if "refs/heads/*" not in argv]
+    if button == "clear":  # with no configuration left, the reader may list the remote's branches, no more
+        asked = [argv for argv in asked if not ("ls-remote" in argv and "refs/heads/*" in argv)]
     assert recorded(log) and not asked, asked
