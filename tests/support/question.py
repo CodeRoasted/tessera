@@ -12,9 +12,11 @@ import re
 import subprocess
 import sys
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
-from support.world import COMMAND_SECONDS, SRC, Result, path_first, run_bounded, write_sitecustomize
+from support.world import (COMMAND_SECONDS, SRC, WAIT_SECONDS, Result, path_first, run_bounded, within,
+                           write_sitecustomize)
 
 CONSOLE = """
 import os as _os, sys as _sys
@@ -54,7 +56,7 @@ def meanwhile(world, cwd: Path, *argv: str, act: Callable[[], None], typed: str)
     asked = b""
     try:
         while b"[y/N]" not in asked:
-            char = process.stderr.read(1)
+            char = within(partial(process.stderr.read, 1), "question", COMMAND_SECONDS)
             assert char, f"{' '.join(argv)} ended with no question: {asked.decode('utf-8', 'replace')}"
             asked += char
         act()
@@ -62,7 +64,7 @@ def meanwhile(world, cwd: Path, *argv: str, act: Callable[[], None], typed: str)
     finally:
         if process.poll() is None:
             process.kill()
-            process.wait()
+            process.wait(timeout=WAIT_SECONDS)
     return Result(process.returncode, out.decode("utf-8"), (asked + err).decode("utf-8"))
 
 

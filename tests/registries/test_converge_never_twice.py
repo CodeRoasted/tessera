@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -190,7 +191,7 @@ path = "docs/notes"
 def judged(world, repo: Path, *argv: str) -> tuple[int, str]:
     """`tessr <argv>` as nobody's harness runs it: the commit hook's own command prints its refusal on its output."""
     done = run_bounded([sys.executable, "-m", "tessr", *argv], cwd=repo, env=world.env, capture_output=True,
-                       encoding="utf-8", input="")
+                       encoding="utf-8", stdin=subprocess.DEVNULL)
     return done.returncode, done.stdout + done.stderr
 
 
