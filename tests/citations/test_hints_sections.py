@@ -108,6 +108,9 @@ def test_adr22_2_section_items_equal_the_contracts_oracle_on_seeded_draws():
         tokens = [token + "s" if rng.random() < 0.3 else token for token in tokens]
         if rng.random() < 0.3 and tokens:
             tokens.pop(rng.randrange(len(tokens)))
+        if rng.random() < 0.3:  # words no title holds, which put a title's own words apart
+            at = rng.randrange(len(tokens) + 1)
+            tokens[at:at] = ["about"] * rng.randint(1, 8)
         prompt = "how about " + " ".join(tokens) + " " + " ".join(rng.choice(WORDS) for _ in range(rng.randint(0, 3)))
         graph = Imported(held)
         found = hints.hint(graph, prompt, graph.titles)
