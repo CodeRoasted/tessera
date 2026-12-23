@@ -519,9 +519,10 @@ class Unread:
         newer schema the upgrade of this build, whose own `check` names this project's bump, then fetches the scope; for
         an older one no release carried, the scope's own move."""
         if self.schema > SCHEMA_VERSION:
-            return (f"upgrade tessr to a build that reads schema {self.schema}, then run tessr check: it names this "
-                    "project's own schema bump, if one is due")
-        return f"move {scope}'s configuration to schema {SCHEMA_VERSION} in its own repository, then {FETCH_NEXT}"
+            return (f"upgrade tessr to a build that reads schema {self.schema}; then see whether this project needs a "
+                    "schema bump too: tessr check")
+        return (f"move {scope}'s configuration to schema {SCHEMA_VERSION} in its own repository, then fetch it: "
+                f"{FETCH_NEXT}")
 
     def to_json(self, scope: str) -> dict[str, Any]:
         return {"tip": self.tip, "schema": self.schema, "next": self.next(scope)}
