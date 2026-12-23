@@ -2770,7 +2770,7 @@ file renamed, 159 test files rewritten to the new number):
 spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
 
 1. **`"new"` keeps its spelling at schema 15 and gains the ratchet.** A cap judges an old Entry against the larger of
-   the cap and its size at the baseline (ADR-21.2), except `section_max_bytes` (RUL-draft-ac36de-1). `enforce` accepts
+   the cap and its size at the baseline (ADR-21.2), except `section_max_bytes` (RUL-215). `enforce` accepts
    `"all"` and `"new"`, as at schema 14: no value is added and none is removed.
 2. **Why: the value means what it meant.** `"new"` still judges by the whole shape what its baseline does not hold,
    and still grandfathers the debt of what it holds: an old Entry is never edited and never has to change to pass.
@@ -2796,7 +2796,7 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
 
 **Informs:** RUL-213; ADR-1.2; ADR-21.2; AC-586; AC-592; AC-593.
 
-## RUL-draft-ac36de-1 — section_max_bytes counts each heading's own text, and an old text over it passes only while it is unchanged
+## RUL-215 — section_max_bytes counts each heading's own text, and an old text over it passes only while it is unchanged
 
 **Date:** 2026-12-22.
 
@@ -2813,4 +2813,4 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
    meaning, since an earlier build of schema 15 counts the subsections and does not refuse the file.
 4. **What it costs:** ADR-21.4. **What stays open:** a way for a command's own rewrite to pass, this key included.
 
-**Informs:** RUL-213; RUL-214; ADR-1.2; ADR-8.2; ADR-21.2; ADR-21.5; AC-592; AC-draft-ac36de-2; AC-draft-ac36de-3.
+**Informs:** RUL-213; RUL-214; ADR-1.2; ADR-8.2; ADR-21.2; ADR-21.5; AC-592; AC-597; AC-598.

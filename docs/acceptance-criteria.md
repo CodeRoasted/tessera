@@ -14940,7 +14940,7 @@ row V is. A row passes when the median of the build after is at most 3 % above t
 lies between the two medians of the build before. The measurement publishes every row with its samples, median and
 95th percentile, the commit, the two builds and the load at each row's start.
 
-## AC-draft-ac36de-2 — section_max_bytes caps each heading's own text, up to the next heading of any level
+## AC-597 — section_max_bytes caps each heading's own text, up to the next heading of any level
 
 Decided, not built: the count of `section_max_bytes`, proved by the tests of the own-text cap.
 
@@ -14984,7 +14984,7 @@ Entry's end, its bytes counted as AC-591 counts a range. On a fixture whose dire
   a `## Notes` with an own text of 120 bytes and a subsection below it, and the build of its parent commit, print the
   same `tessr check --json`, the build's stamp aside, in each tree and under each value of `enforce`.
 
-## AC-draft-ac36de-3 — Under enforce new, an old text over section_max_bytes passes only while it is unchanged
+## AC-598 — Under enforce new, an old text over section_max_bytes passes only while it is unchanged
 
 Decided, not built: the ratchet of `section_max_bytes`, proved by the tests of the own-text cap.
 
@@ -14992,7 +14992,7 @@ Commit P of a default branch holds `NOTE-1`, its headings in order `# NOTE-1 —
 and `### Why`, with own texts of 47, 309, 158, 48 and 258 bytes. Alpha's text is two lines of 159 and 140 bytes, and no
 two texts are alike. P also holds `NOTE-2`, one line of 150 bytes and no heading. Commit B, after it, declares
 `[registries.notes.shape]` with `enforce = "new"`, `section_max_bytes = 100` and nothing else. Each clause starts from B
-and names every finding it gives, each a new Entry's (AC-draft-ac36de-2), with no size at the baseline.
+and names every finding it gives, each a new Entry's (AC-597), with no size at the baseline.
 
 - **What passes**: both as they are, with the cap at each value from 1 to 309; `NOTE-1` with Beta's text edited within
   the cap, with `\r\n` line endings, with the two `##` sections swapped, with `## Alpha` retitled, with Beta's `### Why`

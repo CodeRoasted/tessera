@@ -87,7 +87,7 @@ reaches the agent after the bytes are written; the same rule applied before the 
     heading the declaration reads as that section, a second heading of its title or label included, with all that
     stands under it.
   - **`section_max_bytes` bounds each heading's own text**, at every depth, and beside a declared section's
-    `max_bytes` (RUL-draft-ac36de-1): from the heading's first line to the last non-blank line
+    `max_bytes` (RUL-215): from the heading's first line to the last non-blank line
     before the next heading of any level.
     - The Entry's title is one of the headings. With no title heading, the opening text, from the document's first line
       to its first heading, is bounded too.
@@ -157,7 +157,7 @@ reaches the agent after the bytes are written; the same rule applied before the 
     one label or title matched to the k-th in B's tree. A section that B's tree does not hold under that label or title
     is new and takes the plain cap.
   - **Under `section_max_bytes`, an old text over the cap passes only while it is unchanged**
-    (RUL-draft-ac36de-1). Once changed, it must meet the cap as new text does.
+    (RUL-215). Once changed, it must meet the cap as new text does.
     - **Unchanged**: the lines under its heading are, byte for byte apart from line endings, the lines under one heading
       of the Entry in B's tree, whatever that heading's title, level and place. An opening text is compared from its
       first line. The heading may change while its lines, a Setext underline included, hold at most 300 bytes. A longer
@@ -343,5 +343,5 @@ reaches the agent after the bytes are written; the same rule applied before the 
 - AC-594 — A draft is held to its Registry's caps as a new Entry, never to a size at the baseline
 - AC-595 — A configuration that declares no cap is judged as the build before the byte caps judged it, with the same git processes
 - AC-596 — With no cap declared, each timed row of the build with the byte caps stays within 3 % of the build before them
-- AC-draft-ac36de-2 — section_max_bytes caps each heading's own text, up to the next heading of any level
-- AC-draft-ac36de-3 — Under enforce new, an old text over section_max_bytes passes only while it is unchanged
+- AC-597 — section_max_bytes caps each heading's own text, up to the next heading of any level
+- AC-598 — Under enforce new, an old text over section_max_bytes passes only while it is unchanged

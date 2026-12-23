@@ -260,7 +260,7 @@ about which registries exist, and so about which numbers they own.
   bump so that a build of 14, 0.1.0.dev6 included, which judges such an Entry as grandfathered whole, refuses a
   configuration of 15 at its `schema` key and never misreads it. `"new"` keeps its spelling, so the guide's text on it
   changes once, after the bump lands, as a bump carries no document. Schema 15 also absorbs a new meaning of
-  `section_max_bytes`: what it counts, and how it judges an old text (ADR-21.2, RUL-draft-ac36de-1).
+  `section_max_bytes`: what it counts, and how it judges an old text (ADR-21.2, RUL-215).
   - **A new meaning of a value already accepted bumps a schema a release has carried** (RUL-204, as
     RUL-205 amends it). A released build of the same number would read the file without a refusal and
     judge its documents another way, so no unknown key protects it, and only a new number makes it refuse the file
