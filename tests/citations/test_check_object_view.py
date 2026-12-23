@@ -1,5 +1,4 @@
-"""`tessr check` refuses what it must whatever stands in the clone: a view of its objects that something else wrote, a
-clone that lacks objects, settings and replace refs in the clone and in a Scope's store. Through the command line."""
+"""`tessr check` refuses what it must whatever stands in the clone: a view of its objects that something else wrote, settings and replace refs in the clone and in a Scope's store. Through the command line."""
 
 from __future__ import annotations
 
@@ -7,9 +6,7 @@ import shutil
 from collections.abc import Callable
 from pathlib import Path
 
-import pytest
-
-from support.hiding import NAME_GONE, NO_SECTION, NOTHING_CITED, UNKNOWN, hiding_fixture, whole_clone
+from support.hiding import NAME_GONE, NO_SECTION, NOTHING_CITED, UNKNOWN, hiding_fixture
 from support.scopes import CITING, landed, scopes_fixture
 from support.view import ok
 from support.world import World, index_root, removed, run_bounded, write_lf
@@ -85,68 +82,6 @@ def test_a_view_changed_while_no_engine_ran_is_not_trusted(world):
     assert left == [], left
     cut.unlink()
     as_expected(answers(world, repo), wanted, "once the clone is whole")
-
-
-# -- a clone that lacks objects ----------------------------------------------------------------------------------
-
-
-FILTERS = ("blob:none", "tree:0")
-
-
-def partial_clone(world: World, source: Path, name: str, filtered: str) -> Path:
-    world.git(source, "config", "uploadpack.allowFilter", "true")
-    world.git(source, "config", "uploadpack.allowAnySHA1InWant", "true")
-    path = world.root / name
-    world.git(world.root, "clone", "-q", f"--filter={filtered}", "--no-single-branch", source.as_uri(), str(path))
-    world.git(path, "fetch", "-q", "origin", "+refs/tessera/*:refs/tessera/*")
-    world.clones.append(path)
-    return path
-
-
-def lacked(world: World, repo: Path, revision: str) -> bool:
-    """Whether `repo` lacks the object, asked with no fetch."""
-    env = {**world.env, "GIT_NO_LAZY_FETCH": "1"}
-    return run_bounded(["git", "--no-replace-objects", "cat-file", "-e", revision], cwd=repo, env=env,
-                       capture_output=True).returncode != 0
-
-
-@pytest.mark.parametrize("filtered", FILTERS)
-@pytest.mark.parametrize("misled", [False, True], ids=["alone", "with settings and replace refs"])
-def test_a_partial_clone_answers_as_a_whole_one(world, filtered, misled):
-    # refs: AC-draft-81b0f7-1
-    source = hiding_fixture(world)
-    wanted = answers(world, whole_clone(world, source, "whole"))
-    assert {UNKNOWN, NO_SECTION, NAME_GONE} <= refused(wanted["check"])
-    repo = partial_clone(world, source, "partial", filtered)
-    if misled:
-        def held(revision: str) -> str:
-            return world.git(source, "rev-parse", revision)
-
-        introduced = world.git(source, "log", "--format=%H", "--diff-filter=A", "--", "docs/plan.md")
-        another = world.git(repo, "commit-tree", held("HEAD^{tree}"), "-p", held(f"{introduced}~1"), "-m", "another text")
-        replaced = {held("HEAD~2:docs/names.md"): held("HEAD:docs/names.md"), held("HEAD~2^{tree}"): held("HEAD^{tree}"),
-                    introduced: another}
-        assert lacked(world, repo, held("HEAD~2:docs/names.md")), "the clone holds every object"
-        assert lacked(world, repo, held("HEAD~2^{tree}")) is (filtered == "tree:0")
-        for old, new in replaced.items():
-            world.git(repo, "update-ref", f"refs/replace/{old}", new)
-        world.git(repo, "config", "log.follow", "true")
-        world.git(repo, "config", "log.showRoot", "false")
-    as_expected(answers(world, repo), wanted, f"in a clone made with --filter={filtered}")
-
-
-@pytest.mark.parametrize("filtered", FILTERS)
-def test_a_partial_clone_whose_remote_is_gone_refuses_and_remembers_nothing(world, filtered):
-    # refs: AC-draft-81b0f7-1
-    source = hiding_fixture(world)
-    wanted = answers(world, whole_clone(world, source, "whole"))
-    repo = partial_clone(world, source, "partial", filtered)
-    source.rename(world.root / "gone")
-    stopped = world.tessr(repo, *COMMANDS[0], "--json")
-    assert stopped.code == 2 and '"E-GIT"' in stopped.out, stopped
-    end_engine(world, repo)
-    (world.root / "gone").rename(source)
-    as_expected(answers(world, repo), wanted, "once its remote is back")
 
 
 # -- two clones, one with everything that misleads git -------------------------------------------------------------

@@ -142,6 +142,22 @@ def whole_clone(world: World, source: Path, name: str, depth: int | None = None)
     return path
 
 
+def partial_clone(world: World, source: Path, name: str, filtered: str) -> Path:
+    world.git(source, "config", "uploadpack.allowFilter", "true")
+    world.git(source, "config", "uploadpack.allowAnySHA1InWant", "true")
+    path = world.root / name
+    world.git(world.root, "clone", "-q", f"--filter={filtered}", "--no-single-branch", source.as_uri(), str(path))
+    world.git(path, "fetch", "-q", "origin", "+refs/tessera/*:refs/tessera/*")
+    world.clones.append(path)
+    return path
+
+
+def lacks_objects(world: World, repo: Path) -> bool:
+    """Whether the history of `repo` names an object that it does not hold, asked with no fetch."""
+    listed = world.git(repo, "rev-list", "--objects", "--missing=print", "--all")
+    return any(line.startswith("?") for line in listed.splitlines())
+
+
 REPLACED = ("citing document", "cited document", "configuration", "tree", "commit", "parents", "introduction",
             "older names")
 """What `hidden` hides by a replace ref."""
