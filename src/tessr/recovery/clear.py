@@ -477,7 +477,8 @@ class Clear:
         out = []
         for bound in head.names:
             if bound.state in (ledger.RETIRED, ledger.RELEASED):
-                by = f"; its successor {quoted(bound.successor)} is forgotten" if bound.successor else ""
+                successor = quoted(bound.successor) if bound.successor else head.successor(bound.number)
+                by = f"; its successor {successor} is forgotten" if successor else ""
                 out.append({"id": f"{prefix}-{bound.number}", "state": bound.state,
                             "after": f"its name {quoted(bound.name)} can be granted again{by}"})
         named = {bound.number for bound in head.names if bound.state in (ledger.RETIRED, ledger.RELEASED)}
