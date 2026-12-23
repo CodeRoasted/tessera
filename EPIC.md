@@ -56,6 +56,12 @@ The texts are on `epic/numbers--ledger-docs`; the builder's questions 1, 3 and 4
 
 Rule given to the builder: a number is released only on proof that the record holds it for another. Held so far: a run killed at four points between a wrong grant and its release, with a third clone in between; the way back of piece 1a as printed; the bounds on git processes.
 
+23:25 UTC, second round, all with the builder:
+
+- The first defect above was found by both judges, each alone; a fresh clone is enough.
+- **Publishing what Local mode recorded** (added in this repair; main has the hole it closes) brought three defects: a clone's own record deleted though the remote does not hold it; a floor left out because of a record that a Horizon had freed, so DEC-1 is given again; a dead end where two histories meet. One simpler rule is asked. **If the next round finds one more there, this part is taken out and stated as a limit**: the rest of the contract does not need it.
+- Held: today's `tessr` reads the new records rightly and gives the next free number; a renamed document keeps its number; two clones that publish at once.
+
 ## Order of the Founder, 2026-12-23, night: start nothing new
 
 Finish what is open, push often, then stop. So:
