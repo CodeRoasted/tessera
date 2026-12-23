@@ -181,6 +181,7 @@ def test_a_bare_id_over_an_import_is_answered_as_in_a_clone_that_fetched_no_scop
     unfetched = answer(repo, {})
     folder = world.root / "elsewhere" / "kb"
     folder.mkdir(parents=True)
+    ok(world.tessr(repo, "system", "identity"), "give the repository its fingerprint")
     write_lf(world.root / "views.toml", EVERYTHING)
     ok(world.tessr(repo, "kb", "export", "all", "--policy", str(world.root / "views.toml"), "--out",
                    str(folder / "all.kb.zip")), "export")

@@ -116,7 +116,7 @@ def test_a_section_title_is_named_within_twice_its_words_and_no_farther(world):
     repo = common_repo(world)
     [item] = items(world, repo, EXPORT)
     assert (item["address"], item["entry"], item["title"], item["span"]) == (
-        "DEC-4.1", "DEC-4", "Export without a key", STRETCH), item
+        "DEC-4.export-without-a-key", "DEC-4", "Export without a key", STRETCH), item
     farther = {more: named(world, repo, EXPORT.replace("bundle", f"bundle {more}")) for more in (
         "or two", "or two more")}
     assert farther == {"or two": [("Export without a key", STRETCH.replace("bundle", "bundle or two"))],
@@ -139,5 +139,6 @@ def test_a_long_message_that_holds_a_section_titles_words_far_apart_names_it_onc
 def test_the_shortest_stretch_is_the_one_the_item_spans_then_the_earliest(world):
     # refs: AC-201
     repo = common_repo(world)
-    prompt = "export it now without a key; export soon without a key; export then without a key"
+    between = "said one of them at the end of the day;"
+    prompt = f"export it now without a key, {between} export soon without a key, {between} export then without a key"
     assert named(world, repo, prompt) == [("Export without a key", "export soon without a key")]

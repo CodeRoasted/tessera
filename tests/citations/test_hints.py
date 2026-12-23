@@ -127,7 +127,9 @@ def test_ac201_a_title_by_a_run_of_half_its_tokens(world):
 
 
 SECTION_TITLES = {1: "Hint design", 2: "Cadence", 3: "Checklist", 4: "Publish", 5: "Export a view",
-                  6: "Archive the old meeting notes each quarter", 7: "Meeting notes", 8: "Key rotation vault"}
+                  6: "Archive the old meeting notes each quarter", 7: "Meeting notes", 8: "Key rotation vault",
+                  9: "Leftovers", 10: "Margins", 11: "Corners"}
+"""The last three hold no word of another title, so each word of a title but `a` is in less than half of the documents."""
 SECTION_SECTIONS = {1: ["1. The hint", "2. Cost of the hint"], 2: ["1. Ship the release notes", "2. Decision"],
                     3: ["1. Ship the release notes"],
                     4: ["1. Sign the file", "2. Export without a key", "3. Vault key rotation"]}
