@@ -1,0 +1,184 @@
+{
+ "id": "future-standards",
+ "fit": "poor",
+ "fit_reason": "Nine long guides known by name, cited by heading links; the project has no numbers and no use for them. Only the link check serves it, and that can be had only with a registry.",
+ "documents": 0,
+ "adopted": 9,
+ "init": {
+  "declared": [],
+  "right_by_enter": true,
+  "said": "4 folders of documents, none numbered or recognised. Create docs/adr as a registry of decision records? [y/N]; Enter ends in E-INIT-EMPTY and writes nothing",
+  "seconds": 1.8
+ },
+ "minutes_to_config": null,
+ "decisions": [
+  {
+   "question": "Is any folder here a registry?",
+   "guide_answers": false,
+   "settled_how": "No chapter says when a set of documents does not suit Tessera. Declared documents/ as the nearest thing"
+  },
+  {
+   "question": "Can the link check run with no registry?",
+   "guide_answers": false,
+   "settled_how": "Tried: E-CONFIG-SCHEMA, missing required key registries"
+  },
+  {
+   "question": "One registry or one per subject?",
+   "guide_answers": true,
+   "settled_how": "UG\u002d15.4, candidates at any depth: one over documents/"
+  },
+  {
+   "question": "Which prefix?",
+   "guide_answers": true,
+   "settled_how": "UG\u002d2.1 asks the owner to name one; STD, invented"
+  },
+  {
+   "question": "Give numbers to documents that state none?",
+   "guide_answers": true,
+   "settled_how": "UG\u002d2.1, tessr adopt documents; nothing in the files shows the number"
+  }
+ ],
+ "findings": {
+  "total": 0,
+  "true": 0,
+  "false": 0,
+  "noise": 0,
+  "undecided": 0,
+  "hidden": 0,
+  "by_code": {}
+ },
+ "false_causes": [
+  {
+   "cause": "heading anchors judged by GitHub's rule; the VitePress site decomposes voiced kana (NFKD). Seen at the start of the window, not at the tip",
+   "count": 1,
+   "example": "documents/forGitBranch/git_branch_standards.md:444 at 65cf788"
+  }
+ ],
+ "citations": [
+  {
+   "form": "relative link to a document",
+   "example": "](./Javaコーディング規約_for_17.md)",
+   "where": "documents/forJava/index.md:25",
+   "occurrences": 10,
+   "read": 10
+  },
+  {
+   "form": "link to a heading of the same document",
+   "example": "](#文字列連結)",
+   "where": "documents/forJava/Javaコーディング規約.md:1243",
+   "occurrences": 17,
+   "read": 17
+  },
+  {
+   "form": "link to a folder",
+   "example": "](./documents/forJava/)",
+   "where": "README.md:26",
+   "occurrences": 4,
+   "read": 0
+  },
+  {
+   "form": "absolute URL of the published page",
+   "example": "https://future-architect.github.io/coding-standards/resources/Javaコーディング規約.html",
+   "where": "documents/forJava/index.md:36",
+   "occurrences": 7,
+   "read": 0
+  },
+  {
+   "form": "absolute URL of a file of the repository on GitHub",
+   "example": "https://github.com/future-architect/coding-standards/blob/master/documents/forJava/Javaコーディング規約.md",
+   "where": "documents/forJava/index.md:35",
+   "occurrences": 19,
+   "read": 0
+  },
+  {
+   "form": "site path in the VitePress configuration",
+   "example": "link: \"/documents/forJava/Javaコーディング規約_for_17.html\"",
+   "where": ".vitepress/config.mjs",
+   "occurrences": 26,
+   "read": 0
+  }
+ ],
+ "replay": {
+  "commits": 6,
+  "replayed": 6,
+  "passed": 1,
+  "refused": 1,
+  "not_judged": 0,
+  "refused_rightly": 1,
+  "refused_wrongly": 0,
+  "caught": [
+   "da43334 left README.md:30 linking the deleted documents/forGitBranch/; the project removed the line in 1b780b1, 2025-09-12, seven months later",
+   "baseline, not a refusal: OpenAPI_Specification_3.0.3.md:733 linked a heading that does not exist; the project removed the link in a2b6a5d, 2025-08-26"
+  ],
+  "unseen": [
+   "5 links of the tip whose anchor GitHub makes and the VitePress site does not (from VitePress 1.6.4's source, not a build)"
+  ],
+  "new_documents": 0,
+  "renames": 0
+ },
+ "needs": [
+  {
+   "code": "named",
+   "blocks_adoption": 9,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "9 of 9 documents have a name and no number",
+   "workaround": "tessr adopt gives numbers no file shows"
+  },
+  {
+   "code": "no-fit",
+   "blocks_adoption": 9,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "init says none is numbered or recognised, never that the set may not suit; its next: declares a registry",
+   "workaround": "none"
+  },
+  {
+   "code": "house-form",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "mint writes documents/STD-10.md opening # STD-10 — Pythonコーディング規約; the project has a subject folder, front matter and <page-title/>",
+   "workaround": "write the file by hand, then tessr adopt"
+  },
+  {
+   "code": "citation-form",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 52,
+   "evidence": "26 site paths, 7 site URLs, 19 GitHub URLs",
+   "workaround": "none"
+  },
+  {
+   "code": "other:section-slug",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "313 of 507 section addresses end in section or section-<n>: a Japanese heading leaves no letter in the slug, and a new chapter shifts those after it",
+   "workaround": "an Anchor on each heading"
+  },
+  {
+   "code": "other:site-anchor",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "6 links judged against the site's own rule: 5 passed at the tip, 1 refused at the window's start",
+   "workaround": "none; an HTML id satisfies both"
+  }
+ ],
+ "defects": [
+  {
+   "what": "a title in Japanese gives the file-name slug section",
+   "command": "tessr mint documents 命名規約 --plan (file_name {title}-{n}.md)",
+   "output": "would mint STD-11 documents/section-11.md"
+  },
+  {
+   "what": "no configuration without a registry, so the link check cannot be used alone",
+   "command": "tessr setup validate --worktree",
+   "output": "E-CONFIG-SCHEMA: missing required key registries"
+  }
+ ],
+ "first_check_s": 8.3,
+ "warm_check_s": 0.79,
+ "engine_mb": 163
+}

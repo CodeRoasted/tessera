@@ -1,0 +1,23 @@
+# Tried by hand: the coin types as a registry of rows. Not landable beside registries.toml: the file of rows would lie
+# inside the documents' folder. Its adoption is refused until one of the two rows 1019 changes.
+schema = 15
+
+[project]
+name = "slips"
+
+[allocator]
+remote = "origin"
+
+[registries.coin]
+prefix = "COIN"
+title = "Coin types"
+counter_start = 1
+
+[registries.coin.storage]
+kind = "file"
+path = "slip-0044.md"
+
+[registries.coin.rows]
+on = "table"
+column = "Coin type"
+key = "text"

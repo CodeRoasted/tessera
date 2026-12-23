@@ -1,0 +1,6 @@
+[{"name":"@MASTG-X-nnnn in prose (site macro)","kind":"token","pattern":"@MASTG-(?!BEST)[A-Z]+-0*(?P<n>\\d+)\\b"},
+{"name":"@MASTG-BEST-nnnn in prose (registered series)","kind":"token","prefix":"BEST","pattern":"@MASTG-BEST-0*(?P<n>\\d+)\\b"},
+{"name":"MASTG-X-nnnn bare: front matter lists, prose, paths","kind":"token","pattern":"(?<!@)(?<!id: )MASTG-(?!BEST)[A-Z]+-0*(?P<n>\\d{3,})\\b(?!x)"},
+{"name":"MASTG-BEST-nnnn bare (registered series)","kind":"token","prefix":"BEST","pattern":"(?<!@)(?<!id: )MASTG-BEST-0*(?P<n>\\d+)\\b(?!x)"},
+{"name":"MASWE-nnnn (weakness, another repository)","kind":"foreign","pattern":"\\bMASWE-0*(?P<n>\\d+)\\b"},
+{"name":"MASVS-GROUP-n (standard, another repository)","kind":"foreign","pattern":"\\bMASVS-[A-Z]+-(?P<n>\\d+)\\b"}]

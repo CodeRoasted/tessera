@@ -1,0 +1,50 @@
+{
+ "id": "slips",
+ "fit": "usable",
+ "fit_reason": "The 23 proposals are declared by Enter alone and well protected, but a mint gives the wrong number and the 1,505 numbered coin types, the daily work, cannot be managed.",
+ "documents": 24,
+ "adopted": 23,
+ "init": {"declared": ["slip"], "right_by_enter": true, "said": "drafted: slip at the repository root: 23 numbered documents named by slip-{n:04}.md; the root's other markdown files are not candidates, links not judged", "seconds": 68.4},
+ "minutes_to_config": null,
+ "decisions": [
+  {"question": "Which folder, prefix and file name?", "guide_answers": true, "settled_how": "kept init's draft"},
+  {"question": "Why are links not judged, and should they be?", "guide_answers": false, "settled_how": "removed check_links = false and checked: no finding"},
+  {"question": "What to do with the placeholder SLIP-9999 in test data?", "guide_answers": true, "settled_how": "citations.exclude for two files"},
+  {"question": "What to do with the placeholder in a Final document?", "guide_answers": true, "settled_how": "debt, since a directive or a code span edits the document"},
+  {"question": "How to say that a number is reserved and has no document?", "guide_answers": false, "settled_how": "README.md as debt"},
+  {"question": "Can the coin type table of slip-0044.md be a registry too?", "guide_answers": false, "settled_how": "tried; refused beside the proposals, left out"}
+ ],
+ "findings": {"total": 160, "true": 0, "false": 160, "noise": 0, "undecided": 0, "hidden": 155, "by_code": {"E-CITE-UNKNOWN": {"true": 0, "false": 160, "noise": 0, "undecided": 0}}},
+ "false_causes": [
+  {"cause": "placeholder id in test data", "count": 155, "example": "slip-0027/vectors.json:5 SLIP-9999"},
+  {"cause": "placeholder id in prose", "count": 3, "example": "slip-0021.md:50 SLIP-9999"},
+  {"cause": "number reserved, with no document on purpose", "count": 2, "example": "README.md:23 SLIP-0018"}
+ ],
+ "citations": [
+  {"form": "token with a dash", "example": "SLIP-0010", "where": "documents, README, scripts", "occurrences": 85, "read": 82},
+  {"form": "token with a space", "example": "SLIP 21", "where": "slip-0025.md, slip-0027.md and its test script", "occurrences": 43, "read": 0},
+  {"form": "GitHub URL", "example": "https://github.com/satoshilabs/slips/blob/master/slip-0010.md", "where": "documents", "occurrences": 41, "read": 0},
+  {"form": "relative link", "example": "](slip-0011.md)", "where": "README.md and documents", "occurrences": 28, "read": 4},
+  {"form": "file name in code or CI", "example": "/slip-0019.md", "where": ".github", "occurrences": 14, "read": 0}
+ ],
+ "replay": {"commits": 31, "replayed": 31, "passed": 30, "refused": 1, "not_judged": 0, "refused_rightly": 1, "refused_wrongly": 0, "caught": [], "unseen": ["coin type 1019 has two rows since 2026-04-13, before the window, still there at its end"], "new_documents": 1, "renames": 0},
+ "needs": [
+  {"code": "outside-number", "blocks_adoption": 0, "blocks_mint": true, "citations_unread": 0, "evidence": "mint gives SLIP-174; the project issued 21 to 25 and 27 after 173 existed. Coin types are chosen by applicants.", "workaround": "write the file with its number, then tessr adopt"},
+  {"code": "own-row-number", "blocks_adoption": 1505, "blocks_mint": true, "citations_unread": 50, "evidence": "as rows, coin type 0 becomes COIN-1 and 59 becomes COIN-60; 50 BIP-44 paths hold a coin type", "workaround": "none"},
+  {"code": "other:file-and-rows", "blocks_adoption": 1505, "blocks_mint": true, "citations_unread": 0, "evidence": "slip-0044.md is a proposal and a table of numbers; E-CONFIG-SEMANTIC refuses both", "workaround": "none"},
+  {"code": "existing-duplicate", "blocks_adoption": 1505, "blocks_mint": true, "citations_unread": 0, "evidence": "two rows 1019 give E-ADOPT-DUPLICATE and stop the adoption of every row", "workaround": "change one row, which the project's rules forbid without its owner"},
+  {"code": "citation-form", "blocks_adoption": 0, "blocks_mint": false, "citations_unread": 125, "evidence": "43 with a space, 41 URLs, 24 README links whose text is read, 14 file names, 3 tokens of number 0", "workaround": "rewrite as SLIP-nnnn"},
+  {"code": "false-alarm", "blocks_adoption": 0, "blocks_mint": false, "citations_unread": 0, "evidence": "160 of 160 findings", "workaround": "exclude, debt"},
+  {"code": "other:reserved", "blocks_adoption": 0, "blocks_mint": false, "citations_unread": 0, "evidence": "SLIP-0018 and SLIP-0026 are listed as reserved", "workaround": "debt on README.md, or a stub file"},
+  {"code": "house-form", "blocks_adoption": 0, "blocks_mint": true, "citations_unread": 0, "evidence": "'# SLIP-174 — Title' for '# SLIP-0174 : Title' and a header block of six fields", "workaround": "copy slip-0000.md by hand, then adopt"},
+  {"code": "fork-contributor", "blocks_adoption": 0, "blocks_mint": false, "citations_unread": 0, "evidence": "22 of 31 window commits come from outside contributors", "workaround": "a maintainer adopts at the merge"}
+ ],
+ "defects": [
+  {"what": "init's debt question speaks of 'the registries declared above' before it has named any", "command": "tessr init", "output": "debt: the registries declared above give 160 findings in 4 files"},
+  {"what": "init turns link checking off at the repository root with no broken link there", "command": "tessr init --plan", "output": "check_links = false"},
+  {"what": "a renamed debt file loses its debt, so its old findings block the commit", "command": "git mv slip-0021.md slip-0029.md && git commit", "output": "E-DEBT-STALE, E-ENTRY-NAME, 3 E-CITE-UNKNOWN"}
+ ],
+ "first_check_s": 8.968,
+ "warm_check_s": 1.133,
+ "engine_mb": 148
+}

@@ -1,0 +1,11 @@
+[
+ {"name": "book table of contents, SUMMARY.md", "kind": "link", "prefix": "PROP", "pattern": "\\]\\((en|ru)/[^)]*\\.md\\)"},
+ {"name": "relative link to a document", "kind": "link", "prefix": "PROP", "pattern": "\\]\\((?!https?:|/|en/|ru/)[^)#:]+\\.md(#[^)]*)?\\)"},
+ {"name": "root-relative link to the source, /src/en/x.md", "kind": "link", "prefix": "PROP", "pattern": "\\]\\(/src/[^)]*\\)"},
+ {"name": "site path, /en/x.html", "kind": "link", "prefix": "PROP", "pattern": "\\]\\(/en/[^)]*\\)"},
+ {"name": "absolute URL of the published page", "kind": "url", "prefix": "PROP", "pattern": "https?://docs\\.spacestation14\\.(com|io)/[^ )>\"]+"},
+ {"name": "absolute URL of a file of this repository on GitHub", "kind": "url", "prefix": "PROP", "pattern": "https://github\\.com/space-wizards/docs/(blob|tree|edit)/[^ )>\"]+"},
+ {"name": "pull request of this repository", "kind": "url", "prefix": "PROP", "pattern": "https://github\\.com/space-wizards/docs/pull/\\d+"},
+ {"name": "link to a heading of the same document", "kind": "anchor", "prefix": "PROP", "pattern": "\\]\\(#[^)]+\\)"},
+ {"name": "redirect in book.toml", "kind": "path", "prefix": "PROP", "pattern": "= \"/en/[^\"]+\\.html\""}
+]

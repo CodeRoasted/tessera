@@ -1,0 +1,18 @@
+schema = 15
+
+[project]
+name = "rgaa"
+
+[allocator]
+remote = "origin"
+
+[registries.theme-10]
+prefix = "C10"
+title = "Critères, thème 10"
+counter_start = 1
+
+[registries.theme-10.storage]
+kind = "directory"
+path = "src/rgaa/criteres"
+file_name = "10.{n}/index.md"
+candidates = "named"

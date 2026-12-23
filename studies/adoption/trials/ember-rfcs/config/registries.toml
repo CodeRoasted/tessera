@@ -1,0 +1,25 @@
+schema = 15
+
+[project]
+name = "rfcs"
+scope = "rfcs"
+
+[allocator]
+remote = "origin"
+
+[registries.rfcs]
+prefix = "RFC"
+title = "Ember RFCs"
+counter_start = 1
+
+[registries.rfcs.storage]
+kind = "directory"
+path = "text"
+file_name = "{n:04}-{title}.md"
+# Six imported ember-cli RFCs whose numbers emberjs/rfcs also gave.
+exclude = ["0003-cli-ember-doctor.md", "0046-cli-improved-release-process.md", "0050-cli-production-code-stripping.md", "0091-cli-addon-instrumentation-experimental-hooks.md", "0095-cli-standardise-targets.md", "0120-cli-guides.md"]
+
+# Numbers history gave to an earlier document, each read from the commit that deleted it.
+[registries.rfcs.reused]
+1 = "2367ffeda69074fbcb2063c8e75cba38aec861b5"
+1234 = "83960c80c80568b05bfb6570ff1ce09a64fe8d0e"

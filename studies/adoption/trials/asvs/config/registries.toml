@@ -1,0 +1,25 @@
+schema = 15
+
+[project]
+name = "asvs"
+
+[allocator]
+remote = "origin"
+
+[registries.chapters]
+prefix = "V"
+title = "ASVS 5.0 chapters"
+counter_start = 1
+
+[registries.chapters.storage]
+kind = "directory"
+path = "5.0/en"
+exclude = ["0x0*.md", "0x9*.md"]
+
+[registries.chapters.document]
+kind = "markdown"
+
+[[registries.chapters.document.labels]]
+on = "heading"
+shape = "number"
+syntax = "V{n}.{label} "

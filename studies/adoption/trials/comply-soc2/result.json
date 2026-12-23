@@ -1,0 +1,183 @@
+{
+ "id": "comply-soc2",
+ "fit": "poor",
+ "fit_reason": "The 61 criteria the documents cite are keys of a YAML file with the AICPA's numbers, and the policies are named, not numbered. Only a glossary of the policies' names gives tessr something to read, and it is a file the project does not have.",
+ "documents": 61,
+ "adopted": 0,
+ "init": {
+  "declared": [],
+  "right_by_enter": true,
+  "said": "58 folders of documents, none numbered or recognised. Create docs/adr as a registry of decision records? [y/N] ... error[E-INIT-EMPTY]",
+  "seconds": 3.909
+ },
+ "minutes_to_config": null,
+ "decisions": [
+  {
+   "question": "Can the criteria in standards/TSC-2017.yml be a Registry?",
+   "guide_answers": "In part: UG\u002d15.4 says candidates are .md files.",
+   "settled_how": "Refused: E-DECLARE-PATH. The criteria are left out."
+  },
+  {
+   "question": "Should documents that have a name and no number get one?",
+   "guide_answers": "UG\u002d2.1 says how (tessr adopt <folder>), not when it is worth it.",
+   "settled_how": "The 27 policies were adopted as POL-1 to POL-27, so that the rest could run. Nobody would cite these numbers."
+  },
+  {
+   "question": "Can the names be declared instead?",
+   "guide_answers": "Yes, UG\u002d12, for a table in one Markdown file.",
+   "settled_how": "Tried by hand with a glossary of the 32 policy and narrative names."
+  },
+  {
+   "question": "What to do with the vendored packages?",
+   "guide_answers": "Yes, UG\u002d2.2: exclude is for generated text; it does not name vendored files, and the default offered is debt.",
+   "settled_how": "Kept as debt so that the trial counts them; a maintainer would exclude vendor/."
+  }
+ ],
+ "findings": {
+  "total": 16,
+  "true": 0,
+  "false": 0,
+  "noise": 16,
+  "undecided": 0,
+  "hidden": 0,
+  "by_code": {
+   "E-LINK-TARGET": {
+    "true": 0,
+    "false": 0,
+    "noise": 16,
+    "undecided": 0
+   }
+  }
+ },
+ "false_causes": [],
+ "citations": [
+  {
+   "form": "criterion in front matter",
+   "example": "    - CC5.3",
+   "where": "themes/comply-soc2, example, fixtures",
+   "occurrences": 169,
+   "read": 0
+  },
+  {
+   "form": "criterion as a YAML key, its definition",
+   "example": "CC5.3:",
+   "where": "standards/*.yml, three copies",
+   "occurrences": 183,
+   "read": 0
+  },
+  {
+   "form": "policy or narrative by its exact name, own name left out",
+   "example": "the Risk Assessment Policy (reference (a))",
+   "where": "themes/comply-soc2 only, counted by script",
+   "occurrences": 58,
+   "read": 0
+  },
+  {
+   "form": "document by its file name",
+   "example": "policies/encryption.md",
+   "where": "internal/theme/themes_bindata.go (generated), internal/model/fs_test.go",
+   "occurrences": 142,
+   "read": 0
+  }
+ ],
+ "replay": {
+  "commits": 11,
+  "replayed": 11,
+  "passed": 11,
+  "refused": 0,
+  "not_judged": 0,
+  "refused_rightly": 0,
+  "refused_wrongly": 0,
+  "caught": [],
+  "unseen": [
+   "All through the window, and still at the tip: 5 policies satisfy CC9.9, which the standard does not define, in themes/ and again in example/. It may be a placeholder.",
+   "24ff9dd, an automatic copy from example/ to themes/, undid the correction 2cef618 had made to one copy of access.md; the project reverted it in 3ebccc2 the same day."
+  ],
+  "new_documents": 0,
+  "renames": 0
+ },
+ "needs": [
+  {
+   "code": "outside-number",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 169,
+   "evidence": "61 criteria numbered by the AICPA, such as CC5.3.",
+   "workaround": "none"
+  },
+  {
+   "code": "other-format",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "The criteria are keys of TSC-2017.yml. Deleting CC5.3 there, which a narrative cites, passes the hook.",
+   "workaround": "none"
+  },
+  {
+   "code": "citation-form",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 169,
+   "evidence": "- CC5.3 in front matter: a prefix, no separator, a dotted number.",
+   "workaround": "none"
+  },
+  {
+   "code": "named",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 58,
+   "evidence": "36 documents keyed by a file name, a name and an acronym. The trial numbered 27 of them to run at all.",
+   "workaround": "a glossary of names: 42 of the 58 mentions are then read"
+  },
+  {
+   "code": "house-form",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "A mint writes POL-28.md with one line, '# POL-28 — Acceptable Use Policy', and no front matter. The project's own loader refuses such a file as 'Malformed metadata markdown' (read in internal/model/fs.go, not run).",
+   "workaround": "write the front matter by hand after the mint"
+  },
+  {
+   "code": "copies",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "themes/comply-soc2 and example hold the same documents; 7 Markdown files and the standard differ between them.",
+   "workaround": "declare one copy"
+  },
+  {
+   "code": "no-fit",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "No document of the project is numbered; init offers decision records and does not say that there is nothing to manage.",
+   "workaround": "none"
+  },
+  {
+   "code": "other:vendored",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "All 16 findings are in vendor/, third-party packages; init counts their folders among its 58.",
+   "workaround": "citations.exclude for vendor/"
+  },
+  {
+   "code": "other:indented-list",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 16,
+   "evidence": "The policies write 'a.' and, indented by four spaces, 'i.' items. tessr reads those lines as code: 16 of the 58 mentions. The project renders with pandoc, format markdown, which reads them as nested lists (inferred from its documentation, not run).",
+   "workaround": "none"
+  }
+ ],
+ "defects": [
+  {
+   "what": "the title of a document whose name is in unopened front matter is empty",
+   "command": "tessr brief POL-1",
+   "output": "node: POL-1 \"\" · policies (Policies) · themes/comply-soc2/policies/onboarding.md:1-57 · followed"
+  }
+ ],
+ "first_check_s": 15.49,
+ "warm_check_s": 1.052,
+ "engine_mb": 191
+}

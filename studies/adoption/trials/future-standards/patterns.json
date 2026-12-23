@@ -1,0 +1,8 @@
+[
+ {"name": "relative link to a document", "kind": "link", "prefix": "STD", "pattern": "\\]\\(\\.?/?[^)#:]*\\.md(#[^)]*)?\\)"},
+ {"name": "link to a heading of the same document", "kind": "anchor", "prefix": "STD", "pattern": "\\]\\(#[^)]+\\)"},
+ {"name": "absolute URL of the published page", "kind": "url", "prefix": "STD", "pattern": "https://future-architect\\.github\\.io/coding-standards/[^ )>]+"},
+ {"name": "absolute URL of a file in this repository", "kind": "url", "prefix": "STD", "pattern": "https://github\\.com/future-architect/coding-standards/(blob|tree|raw)/[^ )>]+"},
+ {"name": "site path without base, .html (VitePress config)", "kind": "path", "prefix": "STD", "pattern": "link: \"/documents/[^\"]+\""},
+ {"name": "folder link", "kind": "link", "prefix": "STD", "pattern": "\\]\\(\\./documents/[^)]*/\\)"}
+]

@@ -1,0 +1,179 @@
+{
+ "id": "stylecop",
+ "fit": "poor",
+ "fit_reason": "207 English rule pages adopt cleanly by a hand-written template and the check is right and quiet, but no plain citation (SA1000) is read, a mint never gives the number the project wants, and the SX pages and 633 translated copies stay out.",
+ "documents": 210,
+ "adopted": 207,
+ "init": {
+  "declared": [],
+  "right_by_enter": false,
+  "said": "7 folders of documents, none numbered or recognised. Create docs/adr as a registry of decision records? [y/N]; then E-INIT-EMPTY",
+  "seconds": 5.856
+ },
+ "minutes_to_config": null,
+ "decisions": [
+  {
+   "question": "Which template reads SA1000.md?",
+   "guide_answers": "partly: UGD\u002d16.1.1 grammar, no example without a separator; setup declare proposes the wrong default",
+   "settled_how": "wrote {PREFIX}{n:04}.md by hand"
+  },
+  {
+   "question": "How to leave out the other pages of the folder?",
+   "guide_answers": "yes, UG\u002d15.4",
+   "settled_how": "candidates = \"named\""
+  },
+  {
+   "question": "Where do the SX pages of the same folder go?",
+   "guide_answers": "yes, as a refusal: UGD\u002d15.8 rule S3",
+   "settled_how": "left out"
+  },
+  {
+   "question": "What of the three translated copies of each page?",
+   "guide_answers": "no",
+   "settled_how": "left out; one registry per language tried by hand and works under made-up prefixes"
+  },
+  {
+   "question": "How does a new rule take the next number of its category?",
+   "guide_answers": "no setting; UG\u002d17.2 says a mint always gives the next",
+   "settled_how": "write the file by hand, then tessr adopt"
+  }
+ ],
+ "findings": {
+  "total": 0,
+  "true": 0,
+  "false": 0,
+  "noise": 0,
+  "undecided": 0,
+  "hidden": 0,
+  "by_code": {}
+ },
+ "false_causes": [],
+ "citations": [
+  {
+   "form": "bare code, no separator",
+   "example": "SA1008",
+   "where": "prose, #pragma lines, C#, .resx, rule sets",
+   "occurrences": 13047,
+   "read": 0
+  },
+  {
+   "form": "bare code after ( [ or /",
+   "example": "(SA1124)",
+   "where": "prose, code",
+   "occurrences": 785,
+   "read": 19
+  },
+  {
+   "form": "link whose text is the code",
+   "example": "[SA1201](SA1201.md)",
+   "where": "documentation; 687 of the unread are translations linking their own copies",
+   "occurrences": 917,
+   "read": 229
+  },
+  {
+   "form": "file name outside a Markdown link",
+   "example": "href: SA1000.md",
+   "where": "documentation/**/toc.yml",
+   "occurrences": 1034,
+   "read": 0
+  },
+  {
+   "form": "inside an identifier",
+   "example": "SA1601UnitTests",
+   "where": "C#, skills",
+   "occurrences": 184,
+   "read": 0
+  }
+ ],
+ "replay": {
+  "commits": 23,
+  "replayed": 23,
+  "passed": 19,
+  "refused": 4,
+  "not_judged": 0,
+  "refused_rightly": 4,
+  "refused_wrongly": 0,
+  "caught": [],
+  "unseen": [],
+  "new_documents": 16,
+  "renames": 0
+ },
+ "needs": [
+  {
+   "code": "citation-form",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 13813,
+   "evidence": "13047 + 766 bare codes unread; SA-1000 is written nowhere",
+   "workaround": "none in this build (id_separator is decided, not built)"
+  },
+  {
+   "code": "copies",
+   "blocks_adoption": 633,
+   "blocks_mint": false,
+   "citations_unread": 687,
+   "evidence": "cs-cz, ru-ru and zh-cn each repeat all 211 pages",
+   "workaround": "one registry per language with a made-up prefix and the literal template SA{n:04}.md; run, works, four adoptions per rule"
+  },
+  {
+   "code": "other:number-blocks",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "mint offers SA-1656; the 4 new rules of the window took 1655, 1521, 1522 and 1146, each next in its category",
+   "workaround": "write the file, then tessr adopt it"
+  },
+  {
+   "code": "other:two-prefixes-one-folder",
+   "blocks_adoption": 4,
+   "blocks_mint": false,
+   "citations_unread": null,
+   "evidence": "E-CONFIG-SEMANTIC storage paths overlap for SX beside SA in documentation/; SX1309S also ends in a letter",
+   "workaround": "none without moving files"
+  },
+  {
+   "code": "house-form",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "minted '# SA-1656 — title'; CONTRIBUTING.md asks '# SA1000: title'",
+   "workaround": "edit after each mint, or adopt a hand-written file"
+  },
+  {
+   "code": "first-minutes",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "init says 'none numbered'; the next: it prints leads to a draft with 892 files not numbered",
+   "workaround": "write the template by hand from UGD\u002d16.1"
+  },
+  {
+   "code": "other:byte-order-mark",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "168 of 207 titles are empty",
+   "workaround": "remove the mark from each file"
+  }
+ ],
+ "defects": [
+  {
+   "what": "A UTF-8 byte-order mark before the first heading hides the title of 168 of 207 entries",
+   "command": "tessr status rules",
+   "output": "SA-1019 \"\" · bound · documentation/SA1019.md:1"
+  },
+  {
+   "what": "init calls 844 files named SA1000.md and the like not numbered",
+   "command": "tessr init --plan",
+   "output": "7 folders of documents, none numbered or recognised."
+  },
+  {
+   "what": "setup declare proposes a template that numbers no file and does not say that another can be written",
+   "command": "tessr setup declare documentation --prefix SA --plan",
+   "output": "892 not numbered (unregistered until adopted): documentation/AlternativeRules.md …"
+  }
+ ],
+ "first_check_s": 27.147,
+ "warm_check_s": 1.718,
+ "engine_mb": 202
+}

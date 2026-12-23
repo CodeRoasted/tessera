@@ -1,0 +1,164 @@
+{
+ "id": "prom-runbooks",
+ "fit": "none",
+ "fit_reason": "The key of a runbook is the name of its alert. tessr can only give it a number, which nobody cites, and does not read the seven links between runbooks.",
+ "documents": 0,
+ "adopted": 108,
+ "init": {
+  "declared": [],
+  "right_by_enter": true,
+  "said": "12 folders of documents, none numbered or recognised. Create docs/adr as a registry of decision records? [y/N] ... error[E-INIT-EMPTY]",
+  "seconds": 2.353
+ },
+ "minutes_to_config": null,
+ "decisions": [
+  {
+   "question": "Can a runbook be keyed by its file name?",
+   "guide_answers": "Yes, as a refusal: UG\u002d16.1 says a template has exactly one number field.",
+   "settled_how": "file_name = \"{title}.md\" is refused, rule T1."
+  },
+  {
+   "question": "Should the runbooks get numbers?",
+   "guide_answers": "UG\u002d2.1 says how, not when it is worth it.",
+   "settled_how": "108 were adopted as ALERT-1 to ALERT-108, so that the rest could run."
+  },
+  {
+   "question": "Are the Hugo section pages, _index.md, documents?",
+   "guide_answers": "UG\u002d15.4 lists the names left out: README.md, index.md, template.md, _template.md. Not _index.md.",
+   "settled_how": "Excluded by hand; setup declare had counted all 9."
+  },
+  {
+   "question": "Can the alert names be declared as names?",
+   "guide_answers": "Yes, UG\u002d12, for a table in one file.",
+   "settled_how": "Tried by hand: a glossary of 108 rows. The headings of the runbooks cannot be the rows: the Global registry takes tables only, in at most 64 files."
+  },
+  {
+   "question": "What to do with a link to a route of the site?",
+   "guide_answers": "UG\u002d15.3, links.untracked: targets that only your build writes.",
+   "settled_how": "Debt in the trial; links.untracked also clears it, tried by hand: only once it has landed on the default branch. Before that, check still reports the link, and only its stamp line says why."
+  }
+ ],
+ "findings": {
+  "total": 1,
+  "true": 0,
+  "false": 1,
+  "noise": 0,
+  "undecided": 0,
+  "hidden": 0,
+  "by_code": {
+   "E-LINK-TARGET": {
+    "true": 0,
+    "false": 1,
+    "noise": 0,
+    "undecided": 0
+   }
+  }
+ },
+ "false_causes": [
+  {
+   "cause": "a root-relative link that the Hugo site serves from content/",
+   "count": 1,
+   "example": "content/_index.md:26 [add runbook](/docs/add-runbook)"
+  }
+ ],
+ "citations": [
+  {
+   "form": "Hugo ref shortcode",
+   "example": "{{< ref \"./NodeRAIDDegraded.md\" >}}",
+   "where": "content/runbooks/node, content/runbooks/prometheus",
+   "occurrences": 7,
+   "read": 0
+  },
+  {
+   "form": "alert name in prose, headings and code, own name included",
+   "example": "# NodeRAIDDegraded",
+   "where": "content",
+   "occurrences": 128,
+   "read": 0
+  },
+  {
+   "form": "site route",
+   "example": "[add runbook](/docs/add-runbook)",
+   "where": "content/_index.md",
+   "occurrences": 1,
+   "read": 1
+  }
+ ],
+ "replay": {
+  "commits": 17,
+  "replayed": 17,
+  "passed": 7,
+  "refused": 10,
+  "not_judged": 0,
+  "refused_rightly": 0,
+  "refused_wrongly": 10,
+  "caught": [],
+  "unseen": [
+   "ce0a5fb: PrometheusRemoteWriteBehind.md is headed with the name of another alert, PrometheusRemoteStorageFailures; still so at the tip.",
+   "ea632f2: NodeFilesystemFilesFillingUp.md:58 sends the reader to itself for additional steps; still so at the tip.",
+   "ab9d183: a second PrometheusOperatorSyncFailed was added without the .md extension, with another text, beside the first; still so at the tip."
+  ],
+  "new_documents": 72,
+  "renames": 0
+ },
+ "needs": [
+  {
+   "code": "named",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 7,
+   "evidence": "108 runbooks keyed by an alert name. 10 of 17 commits are refused because 72 complete files have no number.",
+   "workaround": "candidates = \"named\" would leave them unread; a glossary of 108 rows reads 7 mentions between pages"
+  },
+  {
+   "code": "citation-form",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 7,
+   "evidence": "{{< ref \"./X.md\" >}}: all 7 links between runbooks. Renaming a file they name passes in silence.",
+   "workaround": "none"
+  },
+  {
+   "code": "house-form",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "A mint writes content/runbooks/ALERT-109.md, '# ALERT-109 — KubeNodePressure': not the alert's name, not the component's folder, no front matter.",
+   "workaround": "none"
+  },
+  {
+   "code": "no-fit",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "No runbook has a number; init offers decision records and does not say that there is nothing to manage.",
+   "workaround": "none"
+  },
+  {
+   "code": "false-alarm",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "The one finding is a correct link to a route of the site.",
+   "workaround": "links.untracked = [\"docs/*\"], effective once landed"
+  },
+  {
+   "code": "first-minutes",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "The next: of init leads to setup declare, which counts the 9 _index.md section pages as documents to number.",
+   "workaround": "exclude"
+  }
+ ],
+ "defects": [
+  {
+   "what": "a Hugo section page is taken for a document",
+   "command": "tessr setup declare content/runbooks --prefix ALERT --plan",
+   "output": "117 not numbered (unregistered until adopted): content/runbooks/_index.md …"
+  }
+ ],
+ "first_check_s": 5.511,
+ "warm_check_s": 0.813,
+ "engine_mb": 142
+}

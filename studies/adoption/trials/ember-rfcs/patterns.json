@@ -1,0 +1,12 @@
+[
+ {"name": "RFC #n", "kind": "token", "prefix": "RFC", "pattern": "\\bRFCs? ?#0*(?P<n>\\d+)\\b"},
+ {"name": "RFC n", "kind": "token", "prefix": "RFC", "pattern": "\\bRFC\\s0*(?P<n>\\d+)\\b"},
+ {"name": "RFCn", "kind": "token", "prefix": "RFC", "pattern": "\\bRFC0*(?P<n>\\d+)\\b"},
+ {"name": "RFC-n", "kind": "token", "prefix": "RFC", "pattern": "\\bRFC-0*(?P<n>\\d+)\\b"},
+ {"name": "rfc-n and the like in lower case", "kind": "token", "prefix": "RFC", "pattern": "\\b[Rr]fc[- #]*0*(?P<n>\\d+)\\b"},
+ {"name": "emberjs/rfcs#n", "kind": "tracker", "prefix": "RFC", "pattern": "\\bemberjs/rfcs#0*(?P<n>\\d+)\\b"},
+ {"name": "URL of the pull request", "kind": "url", "prefix": "RFC", "pattern": "emberjs/rfcs/(?:pull|issues)/0*(?P<n>\\d+)\\b"},
+ {"name": "URL of the file on GitHub", "kind": "url", "prefix": "RFC", "pattern": "emberjs/rfcs/(?:blob|tree)/[^ )>\\]]*?text/0*(?P<n>\\d+)-"},
+ {"name": "URL of the published site", "kind": "url", "prefix": "RFC", "pattern": "(?:emberjs\\.github\\.io/rfcs|rfcs\\.emberjs\\.com/id)/0*(?P<n>\\d+)-"},
+ {"name": "relative link to the file", "kind": "path", "prefix": "RFC", "pattern": "(?:\\]\\(<?|\\]:\\s*<?)(?:\\./|\\.\\./text/|/?text/)?0*(?P<n>\\d{4})-[^/)\\s]*\\.md"}
+]

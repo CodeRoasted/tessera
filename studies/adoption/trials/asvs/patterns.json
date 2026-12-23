@@ -1,0 +1,8 @@
+[{"name":"bare requirement number in prose","kind":"token","prefix":"V","pattern":"(?<![\\w.*/-])(?:requirement |\\()(?P<n>\\d{1,2})\\.\\d{1,2}\\.\\d{1,2}(?![\\w.])"},
+ {"name":"requirement number in backticks","kind":"token","prefix":"V","pattern":"`(?P<n>\\d{1,2})\\.\\d{1,2}\\.(?:\\d{1,2}|#)`"},
+ {"name":"versioned requirement id v5.0.0-n.n.n","kind":"token","prefix":"V","pattern":"\\bv5\\.0\\.0-(?P<n>\\d{1,2})\\.\\d{1,2}\\.\\d{1,2}\\b"},
+ {"name":"requirement id of another edition","kind":"token","prefix":"V","pattern":"\\bv(?:4\\.0\\.\\d|5\\.0\\.be)-(?P<n>\\d{1,2})\\.\\d{1,2}\\.\\d{1,2}\\b"},
+ {"name":"requirement row, its own number","kind":"definition","prefix":"V","pattern":"^\\| \\*\\*(?P<n>\\d{1,2})\\.\\d{1,2}\\.\\d{1,2}\\*\\* \\|"},
+ {"name":"chapter or section token Vn, Vn.n","kind":"token","prefix":"V","pattern":"(?<![\\w./#-])V(?P<n>\\d{1,2})(?:\\.\\d{1,2})?(?![\\w.-])"},
+ {"name":"link or URL to a chapter file","kind":"path","prefix":"V","pattern":"5\\.0/en/0x\\d\\d-V(?P<n>\\d{1,2})-"},
+ {"name":"file name","kind":"path","prefix":"V","pattern":"@filenames"}]

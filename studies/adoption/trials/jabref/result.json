@@ -1,0 +1,235 @@
+{
+ "id": "jabref",
+ "fit": "usable",
+ "fit_reason": "The project gave five numbers twice on main in three years, and once configured the check is quiet and reads 118 of 161 citations. But init's own draft is refused at its next step, contributors work from forks, and a minted record lacks the front matter its site uses.",
+ "documents": 87,
+ "adopted": 86,
+ "init": {
+  "declared": true,
+  "right_by_enter": false,
+  "said": "docs/decisions: 87 files, prefix ADR (72 links, 98 tokens), 86 numbered, record 0000 excluded; then the commit it prints is refused: E-CHECK-LEDGER, E-HISTORY-NUMBER at ADR\u002d40",
+  "seconds": 51.5
+ },
+ "minutes_to_config": null,
+ "decisions": [
+  {
+   "question": "Number 40 was given to two documents in history: move the horizon, or declare it reused?",
+   "guide_answers": true,
+   "settled_how": "--reused ADR\u002d40, UG 18.5; init's refusal names only the horizon, setup declare names --reused"
+  },
+  {
+   "question": "What of record 0000, cited in RULES.md?",
+   "guide_answers": false,
+   "settled_how": "left out, as init drafted; its citation is unread"
+  },
+  {
+   "question": "adr-template.md is a candidate and cites the placeholder ADR\u002d0123",
+   "guide_answers": true,
+   "settled_how": "added to storage.exclude and citations.exclude, UG 15.4 and UG 2.2"
+  },
+  {
+   "question": "Dead links outside the folder?",
+   "guide_answers": true,
+   "settled_how": "debt, 3 files, UG 2.2"
+  },
+  {
+   "question": "Seven numbered pages in the workspace guide: declare, exclude or judge?",
+   "guide_answers": true,
+   "settled_how": "judged as they stand, UG 1.2"
+  },
+  {
+   "question": "Which sections must a new record hold?",
+   "guide_answers": true,
+   "settled_how": "no shape: the proposal of UG 14 makes every section optional, so mint would write none"
+  }
+ ],
+ "findings": {
+  "total": 4,
+  "true": 3,
+  "false": 1,
+  "noise": 0,
+  "undecided": 0,
+  "hidden": 0,
+  "by_code": {
+   "E-LINK-TARGET": {
+    "true": 3,
+    "false": 0,
+    "noise": 0,
+    "undecided": 0
+   },
+   "E-LINK-ANCHOR": {
+    "true": 0,
+    "false": 1,
+    "noise": 0,
+    "undecided": 0
+   }
+  }
+ },
+ "false_causes": [
+  {
+   "cause": "the alternative text of an image in a heading is put in its anchor; GitHub leaves it out (inferred)",
+   "count": 1,
+   "example": "CONTRIBUTING.md:17 #choosing-a-task-"
+  }
+ ],
+ "citations": [
+  {
+   "form": "ADR-n, a dash, padded",
+   "example": "// ADR\u002d0038",
+   "where": "docs, Java and skills",
+   "occurrences": 99,
+   "read": 97
+  },
+  {
+   "form": "ADR n, a space",
+   "example": "ADR 57, which superseded the `--input`-only ADR 45",
+   "where": "docs (as link text) and Java",
+   "occurrences": 26,
+   "read": 19
+  },
+  {
+   "form": "relative link to the file",
+   "example": "[Share bundled LTWA data](../decisions/0083-share-bundled-ltwa-data.md)",
+   "where": "docs; 28 of the 30 unread links have their id read in the link text",
+   "occurrences": 76,
+   "read": 46
+  },
+  {
+   "form": "URL of the published site",
+   "example": "https://devdocs.jabref.org/decisions/0084-canonical-writer-citations.html",
+   "where": "Java package documentation, a workflow file",
+   "occurrences": 6,
+   "read": 0
+  },
+  {
+   "form": "absolute URL on GitHub",
+   "example": "https://github.com/JabRef/jabref/blob/main/docs/decisions/0064-use-citation-js-mapping.md",
+   "where": "record 0068; the id in its text is read",
+   "occurrences": 1,
+   "read": 0
+  },
+  {
+   "form": "OpenFastTrace tag",
+   "example": "// [impl->adr~hardcode-fieldnames~1]",
+   "where": "Java, workflows, records",
+   "occurrences": 31,
+   "read": 0
+  }
+ ],
+ "replay": {
+  "commits": 221,
+  "replayed": 221,
+  "passed": 218,
+  "refused": 3,
+  "not_judged": 0,
+  "refused_rightly": 1,
+  "refused_wrongly": 2,
+  "caught": [
+   "three records whose number was chosen by hand (0084, 0085, 0086), adopted by the printed command"
+  ],
+  "unseen": [
+   "2 citations of another project's ADR\u002d0009 and ADR\u002d0010 bound to this project's records (before the window)"
+  ],
+  "new_documents": 3,
+  "renames": 0
+ },
+ "needs": [
+  {
+   "code": "fork-contributor",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "CONTRIBUTING.md and the workspace guide tell contributors to fork; 29 records added in a year by 12 authors",
+   "workaround": "tessr mint --provisional, and a maintainer runs tessr sync on the branch (UG 10.2)"
+  },
+  {
+   "code": "first-minutes",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "the commit init prints is refused by init's own hook for ADR\u002d40; 8 held lines offer DE, EPL, GPL, M, MPL, S11219, UTF, BSD as prefixes",
+   "workaround": "tessr setup declare docs/decisions --reused ADR\u002d40 in place of init"
+  },
+  {
+   "code": "other:reused-number",
+   "blocks_adoption": 86,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "0040 named two records within hours in 2024; no record is adopted until this is declared",
+   "workaround": "--reused ADR\u002d40"
+  },
+  {
+   "code": "house-form",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "mint writes one line `# ADR\u002d87 — title`; all 87 records hold front matter with nav_order equal to the number, and none states a number in its title",
+   "workaround": "copy the template by hand, then tessr adopt"
+  },
+  {
+   "code": "named",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 31,
+   "evidence": "18 records declare an adr~name~1, cited at 31 places; 400 req~ and feat~ items in docs",
+   "workaround": "none"
+  },
+  {
+   "code": "citation-form",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 10,
+   "evidence": "5 places with a URL of the published site, 5 with only `ADR n`",
+   "workaround": "write ADR\u002d57"
+  },
+  {
+   "code": "false-alarm",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "1 finding on a correct anchor; 12 refusals of citations of a record that the same commit adds, in 2 commits",
+   "workaround": "debt; adopt the record first"
+  },
+  {
+   "code": "other:zero",
+   "blocks_adoption": 1,
+   "blocks_mint": false,
+   "citations_unread": 1,
+   "evidence": "record 0000, cited as ADR\u002d0000 in RULES.md",
+   "workaround": "rename it, which breaks its published address"
+  },
+  {
+   "code": "other:foreign-id",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "0020:59 and 60, \"Winery's ADR\u002d0009\" and \"ADR\u002d0010\", bound to JabRef's own 9 and 10",
+   "workaround": "tessr:ignore on each line"
+  }
+ ],
+ "defects": [
+  {
+   "what": "init drafts and prints a next step that its own hook refuses, for a number that history gave twice; the refusal offers only the horizon, not --reused",
+   "command": "git commit -m 'Declare Tessera registries'",
+   "output": "error[E-CHECK-LEDGER] ... found E-HISTORY-NUMBER at ADR\u002d40 ... next: move the horizon past the deletion: tessr setup horizon a66bc6c6fffe53174a70c7c68dafa9fb76f666fa"
+  },
+  {
+   "what": "citations of a record added by hand in the same commit are refused as above the clone's view, with a next: that cannot help",
+   "command": "tessr check --tree staged",
+   "output": "E-CITE-UNKNOWN ... ADR\u002d84 is above this clone's view of the decisions ledger ... next: tessr system fetch && tessr check --tree staged --fetched"
+  },
+  {
+   "what": "an image's alternative text enters the heading's anchor",
+   "command": "tessr check --debt",
+   "output": "CONTRIBUTING.md holds no anchor #choosing-a-task-"
+  },
+  {
+   "what": "held: lines propose words such as UTF and GPL as prefixes",
+   "command": "tessr init",
+   "output": "held: prefix UTF for docs/decisions: 452 tokens UTF-<n> name 2 numbers the folder holds"
+  }
+ ],
+ "first_check_s": 48.5,
+ "warm_check_s": 1.43,
+ "engine_mb": 352
+}

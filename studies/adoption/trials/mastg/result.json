@@ -1,0 +1,194 @@
+{
+ "id": "mastg",
+ "fit": "poor",
+ "fit_reason": "One series of seven (75 of 1005 documents) can be declared, because the other six number across platform and category folders; and the project cites every document as MASTG-TYPE-nnnn, which tessr never reads, since a prefix holds no dash.",
+ "documents": 1005,
+ "adopted": 75,
+ "init": {
+  "declared": 0,
+  "right_by_enter": false,
+  "said": "227 folders of documents, none numbered or recognised. Create docs/adr as a registry of decision records? [y/N]; Enter ends in E-INIT-EMPTY and writes nothing",
+  "seconds": 9.565
+ },
+ "minutes_to_config": null,
+ "decisions": [
+  {
+   "question": "Which prefix, when the ids read MASTG-TECH-0032?",
+   "guide_answers": "partly (UG\u002d15.3 says uppercase and unique, not that a dash is refused; the refusal shows the pattern)",
+   "settled_how": "MASTG-BEST is refused E-CONFIG-SCHEMA; took BEST, which nobody writes"
+  },
+  {
+   "question": "How to keep the numbers the files state?",
+   "guide_answers": "yes (UG\u002d16.1), but setup declare proposes {PREFIX}-{n}.md and calls all 75 files not numbered",
+   "settled_how": "wrote file_name = \"MASTG-BEST-{n:04}.md\" by hand"
+  },
+  {
+   "question": "How to declare a series over android/, ios/, generic/ and MASVS folders?",
+   "guide_answers": "no (UG\u002d16.1 gives one fixed folder; nothing says that several cannot be done)",
+   "settled_how": "cannot be declared: six series left out, 930 documents"
+  },
+  {
+   "question": "Keep 38 broken anchors as debt?",
+   "guide_answers": "yes (UG\u002d2.2)",
+   "settled_how": "debt, 29 files"
+  },
+  {
+   "question": "Leave check_links on, which declare turned off for the folder?",
+   "guide_answers": "partly (UG\u002d15.3 gives the key, not when to refuse the draft)",
+   "settled_how": "on: one finding in the folder, listed as debt"
+  }
+ ],
+ "findings": {
+  "total": 38,
+  "true": 38,
+  "false": 0,
+  "noise": 0,
+  "undecided": 0,
+  "hidden": 0,
+  "by_code": {
+   "E-LINK-ANCHOR": {
+    "true": 38,
+    "false": 0,
+    "noise": 0,
+    "undecided": 0
+   }
+  }
+ },
+ "false_causes": [],
+ "citations": [
+  {
+   "form": "@MASTG-X-nnnn in prose (site macro)",
+   "example": "@MASTG-TEST-0001",
+   "where": "prose of every series",
+   "occurrences": 2293,
+   "read": 0
+  },
+  {
+   "form": "@MASTG-BEST-nnnn in prose (registered series)",
+   "example": "@MASTG-BEST-0001",
+   "where": "prose",
+   "occurrences": 43,
+   "read": 0
+  },
+  {
+   "form": "MASTG-X-nnnn bare: front matter lists, prose, paths",
+   "example": "MASTG-TEST-0001",
+   "where": "front matter, prose, run scripts, file paths",
+   "occurrences": 953,
+   "read": 0
+  },
+  {
+   "form": "MASTG-BEST-nnnn bare (registered series)",
+   "example": "MASTG-BEST-0010",
+   "where": "front matter best-practices: lists",
+   "occurrences": 161,
+   "read": 0
+  },
+  {
+   "form": "MASWE-nnnn (weakness, another repository)",
+   "example": "MASWE-0023",
+   "where": "front matter maswe:",
+   "occurrences": 229,
+   "read": 0
+  },
+  {
+   "form": "MASVS-GROUP-n (standard, another repository)",
+   "example": "MASVS-PLATFORM-2",
+   "where": "front matter masvs_v2_id:",
+   "occurrences": 193,
+   "read": 0
+  }
+ ],
+ "replay": {
+  "commits": 8,
+  "replayed": 8,
+  "passed": 7,
+  "refused": 1,
+  "not_judged": 0,
+  "refused_rightly": 1,
+  "refused_wrongly": 0,
+  "caught": [
+   "5d4ff8cc: MASTG-BEST-0075 is a new document that nobody registered; tessr adopt takes it at 75, the number the project gave"
+  ],
+  "unseen": [
+   "5d4ff8cc also added 9 numbered documents of the other six series (KNOW, TECH, TEST, TOOL, DEMO): not judged"
+  ],
+  "new_documents": 1,
+  "renames": 0
+ },
+ "needs": [
+  {
+   "code": "several-folders",
+   "blocks_adoption": 771,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "TECH, TOOL, KNOW, TEST and APP each number over android/, ios/, generic/ and MASVS category folders; TEST also over tests/ and tests-beta/. The 159 DEMO documents meet it too",
+   "workaround": "none; one registry per folder would hand out numbers that a sibling folder holds"
+  },
+  {
+   "code": "citation-form",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 3450,
+   "evidence": "@MASTG-TECH-0032 in prose, [MASTG-KNOW-0018] in front matter: the prefix holds a dash (refused), and BEST-5 is not read inside MASTG-BEST-0005",
+   "workaround": "none"
+  },
+  {
+   "code": "house-form",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "mint writes one line, \"# BEST-76 — Rotate Signing Keys\"; the project wants front matter with title, id: MASTG-BEST-0076 and platform, and no level-1 heading",
+   "workaround": "rewrite the file by hand after each mint"
+  },
+  {
+   "code": "first-minutes",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "init calls 1005 files named MASTG-X-nnnn.md \"none numbered\"; setup declare proposes a template that renumbers them",
+   "workaround": "write file_name by hand"
+  },
+  {
+   "code": "other:number-twice",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "159 demos are MASTG-DEMO-0149/MASTG-DEMO-0149.md: the number stands in the folder and in the file, and rule T1 allows one number field",
+   "workaround": "none; these 159 also need several-folders, so neither need alone keeps them out"
+  },
+  {
+   "code": "fork-contributor",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "contributors write MASTG-BEST-0x01, a placeholder, and the team gives the number before the merge (.github/instructions, skill mastg-assign-ids)",
+   "workaround": "tessr draft start gives provisional ids of the same nature, in another spelling"
+  }
+ ],
+ "defects": [
+  {
+   "what": "adopting a series with setup declare's own draft renumbers it without a warning: 124 of 169 files get a number other than the one their name states",
+   "command": "tessr adopt techniques --plan",
+   "output": "would adopt TECH-100\ttechniques/ios/MASTG-TECH-0058.md"
+  },
+  {
+   "what": "setup declare says that 75 files named MASTG-BEST-nnnn.md are not numbered, and proposes no template",
+   "command": "tessr setup declare best-practices --prefix BEST --plan",
+   "output": "file_name {PREFIX}-{n}.md (unchanged) / 75 not numbered (unregistered until adopted)"
+  },
+  {
+   "what": "init says none numbered over 1005 numbered files",
+   "command": "tessr init --plan",
+   "output": "227 folders of documents, none numbered or recognised"
+  },
+  {
+   "what": "a citation of a document that does not exist passes the hook when written as the project writes it",
+   "command": "git commit (adds \"See @MASTG-BEST-0999\")",
+   "output": "exit 0, no finding"
+  }
+ ],
+ "first_check_s": 13.225,
+ "warm_check_s": 1.616,
+ "engine_mb": 326
+}

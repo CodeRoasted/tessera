@@ -1,0 +1,33 @@
+# The nearest configuration, not an honest one: the project numbers no document of its own. The policies are named by
+# their file and by an acronym in their front matter; the numbers here are Tessera's alone. The 61 criteria people do
+# cite are keys of a YAML file, which no Registry can hold.
+schema = 15
+
+[project]
+name = "comply"
+scope = "comply"
+
+[allocator]
+remote = "origin"
+
+[registries.policies]
+prefix = "POL"
+title = "Policies"
+counter_start = 1
+
+[registries.policies.storage]
+kind = "directory"
+path = "themes/comply-soc2/policies"
+exclude = ["README.md"]
+
+# The vendored Go packages, which a maintainer would exclude ("vendor/**"); debt here, so that the trial counts them.
+[citations]
+debt = [
+  "vendor/github.com/andygrunwald/go-jira/README.md",
+  "vendor/github.com/chzyer/readline/README.md",
+  "vendor/github.com/manifoldco/promptui/README.md",
+  "vendor/github.com/sirupsen/logrus/README.md",
+  "vendor/github.com/urfave/cli/README.md",
+  "vendor/github.com/yosssi/ace/README.md",
+  "vendor/gopkg.in/blang/semver.v1/README.md",
+]

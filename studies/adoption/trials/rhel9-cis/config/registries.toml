@@ -1,0 +1,20 @@
+# No Registry of this project's own documents is possible: the controls are Ansible tasks in YAML, keyed by the
+# numbers of the CIS benchmark. A configuration must declare at least one Registry, so this one declares an empty
+# folder, the one `tessr init` offers. It adopts nothing; only the links of the Markdown files are judged.
+schema = 15
+
+[project]
+name = "rhel9-cis"
+scope = "rhel9-cis"
+
+[allocator]
+remote = "origin"
+
+[registries.adr]
+prefix = "ADR"
+title = "Architecture decision records"
+counter_start = 1
+
+[registries.adr.storage]
+kind = "directory"
+path = "docs/adr"

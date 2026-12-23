@@ -1,0 +1,9 @@
+[
+ {"name": "SLIP-nnnn", "kind": "token", "prefix": "SLIP", "pattern": "\\bSLIP-(?!9999)0*(?P<n>\\d+)\\b"},
+ {"name": "SLIP nn (space)", "kind": "token", "prefix": "SLIP", "pattern": "\\bSLIP 0*(?P<n>\\d+)\\b"},
+ {"name": "relative link to the file", "kind": "path", "prefix": "SLIP", "pattern": "(?<=\\]\\()slip-0*(?P<n>\\d+)\\.md"},
+ {"name": "GitHub URL of the file", "kind": "url", "prefix": "SLIP", "pattern": "satoshilabs/slips/(?:blob|tree)/\\w+/slip-0*(?P<n>\\d+)\\.md"},
+ {"name": "file name in code or CI", "kind": "path", "prefix": "SLIP", "pattern": "(?:(?<=^/)|(?<=\\s/)|(?<=\\s)|(?<=:))slip-0*(?P<n>\\d+)\\.md"},
+ {"name": "placeholder SLIP-9999", "kind": "not a citation", "pattern": "\\bSLIP-9999\\b"},
+ {"name": "coin type in a BIP-44 path", "kind": "row", "pattern": "\\bm/(?:44|49|84|10025)'/(?P<n>\\d+)'"}
+]

@@ -1,0 +1,30 @@
+schema = 15
+
+[project]
+name = "docs"
+
+[allocator]
+remote = "origin"
+
+[registries.proposals]
+prefix = "PROP"
+title = "Design proposals"
+counter_start = 1
+
+[registries.proposals.storage]
+kind = "directory"
+path = "src/en/space-station-14"
+exclude = [
+  "**/[!p]*/*.md", "player-interaction/*.md",
+  "accessibility.md", "admin-tools.md", "art.md", "characters-species.md", "combat.md", "core-design.md",
+  "departments.md", "mapping.md", "player-interaction.md", "roleplay-lore.md", "round-flow.md", "user-interface.md",
+]
+
+[citations]
+debt = [
+  "src/en/general-development/setup/server-hosting-tutorial.md",
+  "src/en/robust-toolbox/serialization.md",
+  "src/en/robust-toolbox/toolshed/toolshed-examples.md",
+  "src/en/space-station-14/round-flow/antagonists/Xenoborgs.md",
+  "src/en/wizden-staff/maintainer/adding-new-maintainers.md",
+]

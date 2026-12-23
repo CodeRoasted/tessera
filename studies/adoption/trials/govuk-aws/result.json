@@ -1,0 +1,163 @@
+{
+ "id": "govuk-aws",
+ "fit": "good",
+ "fit_reason": "Enter at every question adopts all 38 records at their own numbers; every finding is a real dead link. The minted file is not in the house form, and 5 of 13 references are unread.",
+ "documents": 38,
+ "adopted": 38,
+ "init": {
+  "declared": true,
+  "right_by_enter": true,
+  "said": "docs/architecture/decisions: 38 files, prefix ADR (2 links name a file as ADR <n>), {n:04}-{title}.md, links not judged; 4 findings in 3 files proposed as debt",
+  "seconds": 7.8
+ },
+ "minutes_to_config": null,
+ "decisions": [
+  {
+   "question": "Prefix DEC or ADR?",
+   "guide_answers": true,
+   "settled_how": "kept init's ADR, UG 2.1"
+  },
+  {
+   "question": "Keep check_links = false, which init drafted for one dead link?",
+   "guide_answers": false,
+   "settled_how": "removed it and listed 0035 as debt; UG 15.3 defines the key, no chapter says init drafts it or why"
+  },
+  {
+   "question": "Dead links in guides and terraform: debt, history, exclude or fix?",
+   "guide_answers": true,
+   "settled_how": "debt, UG 2.2"
+  },
+  {
+   "question": "Must a new record hold the project's sections?",
+   "guide_answers": true,
+   "settled_how": "shape proposed by tessr setup detect decisions --shape, UG 14; it passes on all 38"
+  },
+  {
+   "question": "Is `ADR 10`, with a space, read?",
+   "guide_answers": true,
+   "settled_how": "no; nothing to set, UG 2.1"
+  }
+ ],
+ "findings": {
+  "total": 5,
+  "true": 5,
+  "false": 0,
+  "noise": 0,
+  "undecided": 0,
+  "hidden": 1,
+  "by_code": {
+   "E-LINK-TARGET": {
+    "true": 3,
+    "false": 0,
+    "noise": 0,
+    "undecided": 0
+   },
+   "E-LINK-ANCHOR": {
+    "true": 2,
+    "false": 0,
+    "noise": 0,
+    "undecided": 0
+   }
+  }
+ },
+ "false_causes": [],
+ "citations": [
+  {
+   "form": "relative link to the file",
+   "example": "[ADR 10](0010-terraform-directory-structure.md)",
+   "where": "records",
+   "occurrences": 7,
+   "read": 7
+  },
+  {
+   "form": "link from the repository root",
+   "example": "(/docs/architecture/decisions/0009-environment-bootstrapping-process.md)",
+   "where": "docs/guides",
+   "occurrences": 1,
+   "read": 1
+  },
+  {
+   "form": "absolute URL on GitHub",
+   "example": "https://github.com/alphagov/govuk-aws/blob/master/docs/architecture/decisions/0017-terraform-data-structure.md",
+   "where": "docs/guides",
+   "occurrences": 3,
+   "read": 0
+  },
+  {
+   "form": "ADR n in plain text",
+   "example": "The data portion of ADR 0010",
+   "where": "record 0017, line 19",
+   "occurrences": 1,
+   "read": 0
+  },
+  {
+   "form": "RFC n, a slip for a record",
+   "example": "[RFC 0015][]",
+   "where": "docs/guides/environment-provisioning.md:251 and 256; line 256 is also the URL of a row above",
+   "occurrences": 2,
+   "read": 0
+  }
+ ],
+ "replay": {
+  "commits": 15,
+  "replayed": 15,
+  "passed": 15,
+  "refused": 0,
+  "not_judged": 0,
+  "refused_rightly": 0,
+  "refused_wrongly": 0,
+  "caught": [
+   "at the window's start, as debt: two dead links in environment-provisioning.md that the window's first commit repaired",
+   "commit 13: dead anchor #cloning-the-repositories, counted as debt growth, still dead at the tip"
+  ],
+  "unseen": [
+   "records 0033 and 0035 are titled `# 3.` (before the window)"
+  ],
+  "new_documents": 0,
+  "renames": 0
+ },
+ "needs": [
+  {
+   "code": "house-form",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "mint writes one line `# ADR\u002d40 — Use Mountebank for tests`; all 38 records open `# n. Title`, Date, and 37 or 38 hold each of the four sections. A shape makes mint write Status, Context and Consequences; not Decision, which one record lacks; never Date nor `# 40.`",
+   "workaround": "declare a shape for three sections; or write the file with adr new, then tessr adopt it (UG 10.5)"
+  },
+  {
+   "code": "citation-form",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 5,
+   "evidence": "3 absolute URLs, 1 `ADR 0010`, 1 `RFC 0015`",
+   "workaround": "write ADR\u002d10, or a relative link"
+  },
+  {
+   "code": "other:links-off",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "init drafts check_links = false for the folder over 1 dead link, where records cite each other only by links; it says only `links not judged`",
+   "workaround": "delete the key, list the file as debt"
+  },
+  {
+   "code": "other:title-number",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "files 0033 and 0035 are titled 3; tessr brief prints the title and no finding says it",
+   "workaround": "none"
+  }
+ ],
+ "defects": [
+  {
+   "what": "init turns off link judging for a whole registry over one dead link, without its count or reason",
+   "command": "tessr init",
+   "output": "drafted decisions at docs/architecture/decisions: 38 files, {n:04}-{title}.md, links not judged"
+  }
+ ],
+ "first_check_s": 11.5,
+ "warm_check_s": 1.16,
+ "engine_mb": 154
+}

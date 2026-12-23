@@ -1,0 +1,5 @@
+[{"name":"SA1000 (bare code)","kind":"token","prefix":"SA","pattern":"(?<![A-Za-z0-9_/\\[(])SA(?P<n>\\d{4})(?![0-9]|\\.md)"},
+ {"name":"[SA1000](SA1000.md) (link text)","kind":"link","prefix":"SA","pattern":"\\[SA(?P<n>\\d{4})\\]\\([^)]*\\)"},
+ {"name":"(SA1000) or /SA1000 (after a bracket or slash)","kind":"token","prefix":"SA","pattern":"(?<=[/\\[(])SA(?P<n>\\d{4})(?![0-9]|\\.md|\\]\\()"},
+ {"name":"SA1000.md (file name outside a markdown link)","kind":"path","prefix":"SA","pattern":"(?<!\\]\\()(?<![A-Za-z0-9_])SA(?P<n>\\d{4})\\.md"},
+ {"name":"SA1000Suffix / XSA1000 (inside an identifier)","kind":"identifier","prefix":"SA","pattern":"(?<=[A-Za-z0-9_])SA(?P<n>\\d{4})(?!\\.md)"}]

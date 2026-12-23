@@ -1,0 +1,41 @@
+schema = 15
+
+[project]
+name = "govuk-aws"
+scope = "govuk-aws"
+
+[allocator]
+remote = "origin"
+
+[registries.decisions]
+prefix = "ADR"
+title = "Decisions"
+counter_start = 1
+
+[registries.decisions.storage]
+kind = "directory"
+path = "docs/architecture/decisions"
+file_name = "{n:04}-{title}.md"
+
+[registries.decisions.shape]
+
+[[registries.decisions.shape.sections]]
+title = "Status"
+
+[[registries.decisions.shape.sections]]
+title = "Context"
+
+[[registries.decisions.shape.sections]]
+title = "Decision"
+required = false
+
+[[registries.decisions.shape.sections]]
+title = "Consequences"
+
+[citations]
+debt = [
+  "docs/architecture/decisions/0035-bouncer-load-balancer-on-port-80-and-443.md",
+  "docs/guides/environment-provisioning.md",
+  "docs/guides/getting-started.md",
+  "terraform/README.md",
+]

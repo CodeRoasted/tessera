@@ -1,0 +1,25 @@
+# The nearest configuration, not an honest one: a runbook is named by its alert and has no number. The numbers here are
+# Tessera's alone, and nobody would cite them.
+schema = 15
+
+[project]
+name = "runbooks"
+scope = "runbooks"
+
+[allocator]
+remote = "origin"
+
+[registries.runbooks]
+prefix = "ALERT"
+title = "Runbooks"
+counter_start = 1
+
+# `_index.md` is a Hugo section page, no runbook.
+[registries.runbooks.storage]
+kind = "directory"
+path = "content/runbooks"
+exclude = ["_index.md", "*/_index.md"]
+
+# One link to a route of the site, `/docs/add-runbook`, which the Hugo build resolves.
+[citations]
+debt = ["content/_index.md"]

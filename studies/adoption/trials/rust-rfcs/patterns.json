@@ -1,0 +1,12 @@
+[
+ {"name": "RFC n", "kind": "token", "prefix": "RFC", "pattern": "\\bRFC\\s0*(?P<n>\\d+)\\b"},
+ {"name": "RFC #n", "kind": "token", "prefix": "RFC", "pattern": "\\bRFC ?#0*(?P<n>\\d+)\\b"},
+ {"name": "RFCn", "kind": "token", "prefix": "RFC", "pattern": "\\bRFC0*(?P<n>\\d+)\\b"},
+ {"name": "RFC-n", "kind": "token", "prefix": "RFC", "pattern": "\\bRFC-0*(?P<n>\\d+)\\b"},
+ {"name": "rfc n, rfc-n, rfcn, rfc#n in lower case", "kind": "token", "prefix": "RFC", "pattern": "\\b[Rr]fc[- #]*0*(?P<n>\\d+)\\b"},
+ {"name": "rust-lang/rfcs#n", "kind": "tracker", "prefix": "RFC", "pattern": "\\brfcs#0*(?P<n>\\d+)\\b"},
+ {"name": "URL of the pull request", "kind": "url", "prefix": "RFC", "pattern": "rust-lang/rfcs/(?:pull|issues)/0*(?P<n>\\d+)\\b"},
+ {"name": "URL of the file on GitHub", "kind": "url", "prefix": "RFC", "pattern": "rust-lang/rfcs/(?:blob|tree)/[^ )>\\]]*?text/0*(?P<n>\\d+)-"},
+ {"name": "URL of the published book", "kind": "url", "prefix": "RFC", "pattern": "rust-lang\\.github\\.io/rfcs/0*(?P<n>\\d+)-"},
+ {"name": "relative link to the file", "kind": "path", "prefix": "RFC", "pattern": "(?:\\]\\(<?|\\]:\\s*<?)(?:\\./|\\.\\./text/|/?text/)?0*(?P<n>\\d{4})-[^/)\\s]*\\.md"}
+]

@@ -1,0 +1,17 @@
+schema = 15
+
+[project]
+name = "coding-standards"
+
+[allocator]
+remote = "origin"
+
+[registries.documents]
+prefix = "STD"
+title = "Documents"
+counter_start = 1
+
+[registries.documents.storage]
+kind = "directory"
+path = "documents"
+exclude = ["forAWSResource/index.md", "forJava/index.md", "forOpenAPISpecification/index.md", "forSQL/index.md"]

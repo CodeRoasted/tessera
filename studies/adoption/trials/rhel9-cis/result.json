@@ -1,0 +1,171 @@
+{
+ "id": "rhel9-cis",
+ "fit": "none",
+ "fit_reason": "The numbered things are 352 Ansible tasks in YAML, numbered by the CIS benchmark and renumbered at each edition. tessr reads Markdown documents, gives its own numbers and never reuses one.",
+ "documents": 352,
+ "adopted": 0,
+ "init": {
+  "declared": [],
+  "right_by_enter": true,
+  "said": "1 folder of documents, none numbered or recognised. Create docs/adr as a registry of decision records? [y/N] ... error[E-INIT-EMPTY] ... next: if your documents are in a folder: tessr setup declare <folder> --prefix <PREFIX>; if you have none yet: mkdir -p docs/adr && tessr setup declare docs/adr",
+  "seconds": 1.5
+ },
+ "minutes_to_config": null,
+ "decisions": [
+  {
+   "question": "Can the controls in tasks/section_*/*.yml be a Registry?",
+   "guide_answers": "In part. UG\u002d15.4 says candidates are .md files; no chapter says what to do with numbered things in another format, or that the tool is then not for you.",
+   "settled_how": "By trying: declaring the folder succeeds and adopts nothing; naming one YAML file is refused E-DECLARE-PATH."
+  },
+  {
+   "question": "Can I keep only the link check, with no Registry?",
+   "guide_answers": "No. No chapter says that at least one Registry is needed.",
+   "settled_how": "By the refusal: 'table has too few entries; expected at least 1 entry'. A Registry over an empty docs/adr was declared."
+  }
+ ],
+ "findings": {
+  "total": 0,
+  "true": 0,
+  "false": 0,
+  "noise": 0,
+  "undecided": 0,
+  "hidden": 0,
+  "by_code": {}
+ },
+ "false_causes": [],
+ "citations": [
+  {
+   "form": "toggle variable (352 of them are the definitions in defaults/)",
+   "example": "rhel9cis_rule_1_5_3",
+   "where": "defaults, tasks, templates, vars, molecule, Changelog.md",
+   "occurrences": 1670,
+   "read": 0
+  },
+  {
+   "form": "task tag",
+   "example": "rule_1.5.1",
+   "where": "tasks, Changelog.md",
+   "occurrences": 380,
+   "read": 0
+  },
+  {
+   "form": "number in a task name (the control's own statement and its sub-tasks)",
+   "example": "1.5.1 | PATCH | Ensure ...",
+   "where": "tasks/section_*",
+   "occurrences": 1028,
+   "read": 0
+  },
+  {
+   "form": "bare number opening a changelog line",
+   "example": "- 2.3.3: OPTIONS keeps ...",
+   "where": "Changelog.md",
+   "occurrences": 112,
+   "read": 0
+  },
+  {
+   "form": "file of a subsection",
+   "example": "cis_1.5.x.yml",
+   "where": "tasks/section_*/main.yml, Changelog.md",
+   "occurrences": 49,
+   "read": 0
+  }
+ ],
+ "replay": {
+  "commits": 11,
+  "replayed": 11,
+  "passed": 10,
+  "refused": 1,
+  "not_judged": 0,
+  "refused_rightly": 1,
+  "refused_wrongly": 0,
+  "caught": [
+   "724a09f: README.md:92 links ./ChangeLog.md, the file is Changelog.md. The project repaired it four months later, in 11becb3; the same link had been broken from 4a40fac (2023-04-10) to b368d8b (2024-08-22)."
+  ],
+  "unseen": [
+   "Already there at the start of the window and all through it: vars/is_container.yml switches off 34 control numbers that the benchmark edition in use did not have, and others whose number had moved to another control (its '# cron' block sets rhel9cis_rule_5_1_1, by then an sshd control). Rewritten in b9571cf (2026-07-06)."
+  ],
+  "new_documents": 0,
+  "renames": 0
+ },
+ "needs": [
+  {
+   "code": "no-fit",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "No Markdown file of the project is numbered. init says none of its folders is recognised, then offers decision records; it does not say that the tool has nothing to manage here.",
+   "workaround": "none"
+  },
+  {
+   "code": "other-format",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "352 controls in 46 YAML files. 'tessr setup declare tasks --prefix CIS' succeeds without a word on the folder holding no Markdown; the mint then offers CIS-1 at tasks/CIS-1.md.",
+   "workaround": "none"
+  },
+  {
+   "code": "outside-number",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "The number is a position in the CIS benchmark, such as 1.5.3, with 3 to 5 parts.",
+   "workaround": "none"
+  },
+  {
+   "code": "own-heading-number",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "The control, one of several in a file, is the unit cited.",
+   "workaround": "none"
+  },
+  {
+   "code": "several-folders",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "One numbering over tasks/section_1 to tasks/section_7.",
+   "workaround": "none"
+  },
+  {
+   "code": "citation-form",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 3239,
+   "evidence": "rhel9cis_rule_1_5_3, rule_1.5.3, a bare 1.5.3, cis_1.5.x.yml: 3239 occurrences, definitions included, none read.",
+   "workaround": "none"
+  },
+  {
+   "code": "other:renumbered",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "Of 230 numbers present both at 4cd3d8b (v2.0.0) and at the tip (v3.0.0), 124 have another title. The README says that a toggle 'may now point at a different control'. tessr promises that a number is never given again.",
+   "workaround": "none"
+  },
+  {
+   "code": "other:registry-required",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "The link check, the one part of use here, needs a Registry: an empty [registries] is refused E-CONFIG-SCHEMA.",
+   "workaround": "declare docs/adr, empty"
+  }
+ ],
+ "defects": [
+  {
+   "what": "setup declare accepts a folder that holds no Markdown file and does not say so",
+   "command": "tessr setup declare tasks --prefix CIS --plan",
+   "output": "would declare tasks at tasks: prefix CIS, title \"Tasks\" ... tasks: file_name {PREFIX}-{n}.md (unchanged)"
+  },
+  {
+   "what": "brief on a dotted number of an empty Registry advises moving the Registry",
+   "command": "tessr brief CIS-1.5.3",
+   "output": "error[E-RESOLVE-UNKNOWN]: CIS-1: the id was never allocated in registry tasks ... next: registry tasks holds no entry at tasks: if CIS documents live in another folder, move the registry there: tessr registry move tasks --path <folder>"
+  }
+ ],
+ "first_check_s": 6.923,
+ "warm_check_s": 0.717,
+ "engine_mb": 143
+}

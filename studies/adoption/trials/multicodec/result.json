@@ -1,0 +1,37 @@
+{
+ "id": "multicodec",
+ "fit": "none",
+ "fit_reason": "One CSV table of 670 hexadecimal codes chosen by proposers: every way to declare it is refused, and nothing else here is numbered.",
+ "documents": 670,
+ "adopted": 0,
+ "init": {"declared": ["adr"], "right_by_enter": false, "said": "No folder of documents. Create docs/adr as a registry of decision records? [Y/n]", "seconds": 34.1},
+ "minutes_to_config": null,
+ "decisions": [
+  {"question": "Can a CSV table be a registry?", "guide_answers": false, "settled_how": "tried; E-DECLARE-PATH and E-CONFIG-SEMANTIC refuse it"},
+  {"question": "Can tessr run for links alone, with no registry?", "guide_answers": false, "settled_how": "no: an empty registries table is refused; declared an empty folder"},
+  {"question": "Accept the docs/adr that init offers?", "guide_answers": false, "settled_how": "accepted only to let the rest run"}
+ ],
+ "findings": {"total": 0, "true": 0, "false": 0, "noise": 0, "undecided": 0, "hidden": 0, "by_code": {}},
+ "false_causes": [],
+ "citations": [
+  {"form": "a code of the table outside its own cell", "example": "0x2679", "where": "table.csv:275, naming its own row", "occurrences": 1, "read": 0},
+  {"form": "link to the table", "example": "](/table.csv)", "where": "README.md", "occurrences": 2, "read": 0},
+  {"form": "document of another body", "example": "FIPS 205", "where": "table.csv", "occurrences": 73, "read": 0},
+  {"form": "specification by URL", "example": "https://github.com/filecoin-project/FIPs/blob/master/FRCs/frc-0066.md", "where": "table.csv", "occurrences": 2, "read": 0}
+ ],
+ "replay": {"commits": 6, "replayed": 6, "passed": 6, "refused": 0, "not_judged": 0, "refused_rightly": 0, "refused_wrongly": 0, "caught": [], "unseen": [], "new_documents": 0, "renames": 0},
+ "needs": [
+  {"code": "no-fit", "blocks_adoption": 0, "blocks_mint": true, "citations_unread": 0, "evidence": "init names no table and leaves an empty registry with a green check", "workaround": "none"},
+  {"code": "other-format", "blocks_adoption": 670, "blocks_mint": true, "citations_unread": 0, "evidence": "table.csv: 'a file registry's path is not a markdown file'", "workaround": "none without changing the file all implementations read"},
+  {"code": "outside-number", "blocks_adoption": 670, "blocks_mint": true, "citations_unread": 0, "evidence": "README: 'first come, first assign', a hexadecimal code chosen by the proposer", "workaround": "none"},
+  {"code": "own-row-number", "blocks_adoption": 670, "blocks_mint": true, "citations_unread": 0, "evidence": "each row states its code in the third column", "workaround": "none"},
+  {"code": "first-minutes", "blocks_adoption": 0, "blocks_mint": false, "citations_unread": 0, "evidence": "docs/adr is offered with yes as its default", "workaround": "answer n (not run)"},
+  {"code": "fork-contributor", "blocks_adoption": 0, "blocks_mint": false, "citations_unread": 0, "evidence": "README step 1 is 'Fork this repo'; six window commits, six authors", "workaround": "none tried"}
+ ],
+ "defects": [
+  {"what": "setup declare accepts the repository root for a registry that matches no document, without a warning", "command": "tessr setup declare . --prefix CODEC --plan", "output": "not candidates: 1 file the template does not name (README.md)"}
+ ],
+ "first_check_s": 3.678,
+ "warm_check_s": 0.375,
+ "engine_mb": 139
+}

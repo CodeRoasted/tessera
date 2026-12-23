@@ -1,0 +1,19 @@
+schema = 15
+
+[project]
+name = "stylecopanalyzers"
+scope = "stylecopanalyzers"
+
+[allocator]
+remote = "origin"
+
+[registries.rules]
+prefix = "SA"
+title = "Rules"
+counter_start = 1
+
+[registries.rules.storage]
+kind = "directory"
+path = "documentation"
+file_name = "{PREFIX}{n:04}.md"
+candidates = "named"

@@ -1,0 +1,26 @@
+schema = 15
+
+[project]
+name = "slips"
+scope = "slips"
+
+[allocator]
+remote = "origin"
+
+[registries.slip]
+prefix = "SLIP"
+title = "SatoshiLabs Improvement Proposals"
+counter_start = 1
+
+[registries.slip.storage]
+kind = "directory"
+path = "."
+candidates = "named"
+file_name = "slip-{n:04}.md"
+exclude = ["slip-0000.md"]
+
+[citations]
+# "SLIP-9999" in the test vectors is the specification's own placeholder.
+exclude = ["slip-0027/testvectors.py", "slip-0027/vectors.json"]
+# README.md: SLIP-0018 and SLIP-0026 are reserved, with no document. slip-0021.md: the placeholder in prose.
+debt = ["README.md", "slip-0021.md"]

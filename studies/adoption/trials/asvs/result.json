@@ -1,0 +1,173 @@
+{
+ "id": "asvs",
+ "fit": "poor",
+ "fit_reason": "The unit cited is the requirement, a table row stating its own number; it can be neither adopted at that number nor read. 17 chapters can be held, by an ordering of file names. 'documents' counts requirements, 'adopted' chapters.",
+ "documents": 345,
+ "adopted": 17,
+ "init": {
+  "declared": 0,
+  "right_by_enter": false,
+  "said": "14 folders of documents, none numbered or recognised. Create docs/adr as a registry of decision records? [y/N]; then E-INIT-EMPTY, nothing written",
+  "seconds": 20.5
+ },
+ "minutes_to_config": null,
+ "decisions": [
+  {
+   "question": "What is the entry: chapter, section or requirement?",
+   "guide_answers": false,
+   "settled_how": "the chapter, the only unit that keeps its number"
+  },
+  {
+   "question": "Which file-name template fits 0x15-V6-Authentication.md?",
+   "guide_answers": true,
+   "settled_how": "none: a template has one number field; the default one stands"
+  },
+  {
+   "question": "How does a chapter get the number its name states?",
+   "guide_answers": false,
+   "settled_how": "exclude the front matter and appendices, so that file order gives 1 to 17; read the plan"
+  },
+  {
+   "question": "How to address V6.2 headings?",
+   "guide_answers": true,
+   "settled_how": "label rule V{n}.{label} "
+  },
+  {
+   "question": "How to address a requirement row inside a chapter?",
+   "guide_answers": false,
+   "settled_how": "not possible"
+  },
+  {
+   "question": "Which editions and languages?",
+   "guide_answers": false,
+   "settled_how": "5.0/en only"
+  }
+ ],
+ "findings": {
+  "total": 0,
+  "true": 0,
+  "false": 0,
+  "noise": 0,
+  "undecided": 0,
+  "hidden": 0,
+  "by_code": {}
+ },
+ "false_causes": [],
+ "citations": [
+  {
+   "form": "versioned id",
+   "example": "v5.0.0-1.2.5",
+   "where": "5.0/mappings (956), README.md, 5.0/en",
+   "occurrences": 958,
+   "read": 0
+  },
+  {
+   "form": "chapter or section by its title",
+   "example": "the \"Cryptography\" chapter",
+   "where": "5.0/en",
+   "occurrences": 18,
+   "read": 0
+  },
+  {
+   "form": "chapter or section token, headings left out",
+   "example": "V11.5 Random Values",
+   "where": "5.0/en",
+   "occurrences": 7,
+   "read": 0
+  },
+  {
+   "form": "requirement number in prose",
+   "example": "requirement 11.2.3",
+   "where": "5.0/en",
+   "occurrences": 2,
+   "read": 0
+  },
+  {
+   "form": "absolute URL to a chapter file",
+   "example": "https://github.com/OWASP/ASVS/blob/master/5.0/en/0x14-V6-Cryptography.md#v61-data-classification",
+   "where": ".github/ISSUE_TEMPLATE/standard-asvs-issue.md",
+   "occurrences": 1,
+   "read": 0
+  }
+ ],
+ "replay": {
+  "commits": 20,
+  "replayed": 20,
+  "passed": 20,
+  "refused": 0,
+  "not_judged": 0,
+  "refused_rightly": 0,
+  "refused_wrongly": 0,
+  "caught": [],
+  "unseen": [
+   "present at the tip, not from the window: .github/ISSUE_TEMPLATE/standard-asvs-issue.md:15 links 5.0/en/0x14-V6-Cryptography.md, a file that is gone, for a requirement that means something else now"
+  ],
+  "new_documents": 0,
+  "renames": 0
+ },
+ "needs": [
+  {
+   "code": "own-row-number",
+   "blocks_adoption": 345,
+   "blocks_mint": true,
+   "citations_unread": 960,
+   "evidence": "345 rows '| **6.2.1** | ...'; V-6.2.1 is E-RESOLVE-SECTION; as a File registry 2.1.1 becomes REQ-1",
+   "workaround": "none"
+  },
+  {
+   "code": "citation-form",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 986,
+   "evidence": "958 versioned ids, 18 titles, 7 V tokens, 2 bare numbers, 1 URL; none read",
+   "workaround": "none"
+  },
+  {
+   "code": "copies",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "edition 4.0 states 286 ids in each of 9 languages (284 in ar), with other meanings than edition 5.0",
+   "workaround": "declare one edition and language"
+  },
+  {
+   "code": "house-form",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "mint writes 5.0/en/V-18.md titled '# V-18 — ...'; the house form is 0x27-V18-<name>.md titled '# V18 ...', and 5.0/tools/asvs.py reads only 0xNN-V names",
+   "workaround": "rename and retitle after the mint"
+  },
+  {
+   "code": "first-minutes",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "init sees no numbering; the declared folder's adoption plan offers 17 of 17 chapters a wrong number, without a warning",
+   "workaround": "exclude 0x0* and 0x9* first"
+  },
+  {
+   "code": "other:renumbering",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "CONTRIBUTING.md: a major release may change requirement numbers, chapters and sections",
+   "workaround": "none; a new registry for each edition (inferred)"
+  }
+ ],
+ "defects": [
+  {
+   "what": "adopt gives a file another number than the one its name states after the registry's own prefix, and the plan does not say so",
+   "command": "tessr adopt 5.0/en --plan (prefix V, no exclusions)",
+   "output": "would adopt V-11\t5.0/en/0x15-V6-Authentication.md"
+  },
+  {
+   "what": "a house-named chapter 18 added after a mint of 18 gets 19",
+   "command": "tessr adopt 5.0/en/0x27-V18-AI.md --plan",
+   "output": "would adopt V-19\t5.0/en/0x27-V18-AI.md"
+  }
+ ],
+ "first_check_s": 34.4,
+ "warm_check_s": 1.43,
+ "engine_mb": 434
+}

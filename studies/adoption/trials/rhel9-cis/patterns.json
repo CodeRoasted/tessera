@@ -1,0 +1,5 @@
+[{"name": "toggle variable", "kind": "variable", "pattern": "\\brhel9cis_rule_\\d+(?:_\\d+)+\\b"},
+ {"name": "task tag", "kind": "tag", "pattern": "(?<![A-Za-z0-9_])rule_\\d+(?:\\.\\d+)+\\b"},
+ {"name": "number in a task name", "kind": "title", "pattern": "(?<=name: [\"'])\\d+(?:\\.\\d+){2,} \\|"},
+ {"name": "number opening a changelog line", "kind": "token", "pattern": "^(?:\\s*- |#)(?:#?\\d+ )?\\d(?:\\.\\d{1,2}){2,4}(?=[ :,])"},
+ {"name": "file of a subsection", "kind": "path", "pattern": "\\bcis_\\d+(?:\\.\\d+)*\\.x\\.yml"}]

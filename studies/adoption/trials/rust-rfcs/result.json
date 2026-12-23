@@ -1,0 +1,272 @@
+{
+ "id": "rust-rfcs",
+ "fit": "poor",
+ "fit_reason": "Numbers are pull request numbers, so mint gives a wrong one, and 1309 of 1344 citation places are unread; adoption itself is easy.",
+ "documents": 648,
+ "adopted": 647,
+ "init": {
+  "declared": [],
+  "right_by_enter": false,
+  "said": "text: 648 numbered documents. Declare it, exclude it, or judge it as it stands? [judge] ... nothing declared",
+  "seconds": 7.865
+ },
+ "minutes_to_config": null,
+ "decisions": [
+  {
+   "question": "Declare a folder init does not recognise",
+   "guide_answers": "UG\u002d2.1",
+   "settled_how": "setup declare text --prefix RFC"
+  },
+  {
+   "question": "Two files state 2071",
+   "guide_answers": "no; the command marks one as a redirect",
+   "settled_how": "excluded the redirect"
+  },
+  {
+   "question": "Nine files in the folder of RFC 3392",
+   "guide_answers": "UG\u002d15.4",
+   "settled_how": "candidates = named"
+  },
+  {
+   "question": "Judge the links or take the drafted check_links = false",
+   "guide_answers": "no; the key is listed in UG\u002d15.3",
+   "settled_how": "links judged"
+  },
+  {
+   "question": "Numbers come from pull requests",
+   "guide_answers": "no",
+   "settled_how": "adopt only, never mint"
+  },
+  {
+   "question": "A proposal starts as 0000-my-feature.md",
+   "guide_answers": "no",
+   "settled_how": "left refused"
+  }
+ ],
+ "findings": {
+  "total": 314,
+  "true": 134,
+  "false": 6,
+  "noise": 174,
+  "undecided": 0,
+  "hidden": 0,
+  "by_code": {
+   "E-LINK-ANCHOR": {
+    "true": 124,
+    "false": 0,
+    "noise": 123,
+    "undecided": 0
+   },
+   "E-LINK-TARGET": {
+    "true": 10,
+    "false": 4,
+    "noise": 51,
+    "undecided": 0
+   },
+   "E-CITE-UNKNOWN": {
+    "true": 0,
+    "false": 2,
+    "noise": 0,
+    "undecided": 0
+   }
+  }
+ },
+ "false_causes": [
+  {
+   "cause": "link right in the Cargo book the text is drafted for",
+   "count": 3,
+   "example": "text/3923-cargo-min-publish-age.md:242"
+  },
+  {
+   "cause": "citation of a pull request that has no file",
+   "count": 2,
+   "example": "text/3681-default-field-values.md:1603"
+  },
+  {
+   "cause": "placeholder in a quoted template",
+   "count": 1,
+   "example": "text/1589-rustc-bug-fix-procedure.md:109"
+  }
+ ],
+ "citations": [
+  {
+   "form": "RFC n",
+   "example": "RFC 546",
+   "where": "text/0255-object-safety.md:216",
+   "occurrences": 629,
+   "read": 14
+  },
+  {
+   "form": "RFC #n",
+   "example": "RFC #48",
+   "where": "text/0100-partial-cmp.md:78",
+   "occurrences": 71,
+   "read": 0
+  },
+  {
+   "form": "RFCn",
+   "example": "RFC1592",
+   "where": "text/1214-projections-lifetimes-and-wf.md:1111",
+   "occurrences": 11,
+   "read": 0
+  },
+  {
+   "form": "RFC-n",
+   "example": "RFC-1270",
+   "where": "text/1636-document_all_features.md:45",
+   "occurrences": 14,
+   "read": 14
+  },
+  {
+   "form": "rfc n, rfc-n, rfcn, rfc#n in lower case",
+   "example": "rfc-31",
+   "where": "text/0380-stabilize-std-fmt.md:285",
+   "occurrences": 67,
+   "read": 0
+  },
+  {
+   "form": "rust-lang/rfcs#n",
+   "example": "rfcs#0000",
+   "where": "0000-template.md:3",
+   "occurrences": 145,
+   "read": 0
+  },
+  {
+   "form": "URL of the pull request",
+   "example": "rust-lang/rfcs/pull/0000",
+   "where": "0000-template.md:3",
+   "occurrences": 525,
+   "read": 0
+  },
+  {
+   "form": "URL of the file on GitHub",
+   "example": "rust-lang/rfcs/blob/master/text/2046-",
+   "where": "text/0243-trait-based-exception-handling.md:163",
+   "occurrences": 147,
+   "read": 0
+  },
+  {
+   "form": "URL of the published book",
+   "example": "rust-lang.github.io/rfcs/2394-",
+   "where": "text/3668-async-closures.md:19",
+   "occurrences": 118,
+   "read": 1
+  },
+  {
+   "form": "relative link to the file",
+   "example": "](0123-share-to-threadsafe.md",
+   "where": "text/0019-opt-in-builtin-traits.md:6",
+   "occurrences": 22,
+   "read": 22
+  }
+ ],
+ "replay": {
+  "commits": 6,
+  "replayed": 6,
+  "passed": 3,
+  "refused": 3,
+  "not_judged": 0,
+  "refused_rightly": 0,
+  "refused_wrongly": 3,
+  "caught": [
+   "text/4016-registry-crate-unavailability.md:217, a section link that is dead, still so at the tip"
+  ],
+  "unseen": [],
+  "new_documents": 3,
+  "renames": 0
+ },
+ "needs": [
+  {
+   "code": "outside-number",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "README: the number is the pull request number. mint gave RFC-4033; pull request 4033 is a typo fix merged in the window",
+   "workaround": "never mint; name the file, then tessr adopt"
+  },
+  {
+   "code": "citation-form",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 1309,
+   "evidence": "RFC n, RFC #n, rfcs#n, pull request, file and book URLs; the tool reads RFC-n and relative links",
+   "workaround": "none"
+  },
+  {
+   "code": "fork-contributor",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "3 of 3 new RFCs in the window, 247 of the last 290 pull request merges; hook refuses with E-ENTRY-UNREGISTERED or E-ALLOC-REMOTE",
+   "workaround": "a maintainer adopts on the branch"
+  },
+  {
+   "code": "false-alarm",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "6 of 314 findings",
+   "workaround": "tessr:ignore, or debt"
+  },
+  {
+   "code": "house-form",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "a mint writes one title line; the template has four fields and no title heading",
+   "workaround": "copy 0000-template.md over it"
+  },
+  {
+   "code": "first-minutes",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "Enter declares nothing; the printed command leaves <PREFIX> blank",
+   "workaround": "tessr setup declare text --prefix RFC"
+  },
+  {
+   "code": "existing-duplicate",
+   "blocks_adoption": 1,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "2071 is stated by a file and by the redirect left at its old name",
+   "workaround": "exclude the redirect"
+  },
+  {
+   "code": "other:draft-number",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "text/0000-my-feature.md, the name the README asks for, is refused E-FORM-NAME; 203 files once landed so, 5 since 2024",
+   "workaround": "none found"
+  },
+  {
+   "code": "other:no-title",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "641 of 647 entries are listed with an empty title: the files hold no title heading",
+   "workaround": "none without editing the documents"
+  }
+ ],
+ "defects": [
+  {
+   "what": "A rename makes the hook report older findings of the renamed file as new",
+   "command": "git mv text/2005-match-ergonomics.md text/2005-default-binding-modes.md && git commit",
+   "output": "4 findings in 2 files, two of them E-LINK-ANCHOR at lines 416 and 431, which the file already had"
+  },
+  {
+   "what": "With adopt_on_commit and no push right, the next line advises a mint, which gives another number than the file states",
+   "command": "git commit (text/4051-new.md, push refused)",
+   "output": "error[E-ALLOC-REMOTE] ... next: check that the remote origin accepts refs/tessera/*; until then mint with --provisional"
+  },
+  {
+   "what": "Deleting a cited document is refused without naming the document that cites it",
+   "command": "git rm text/3892-complex-numbers.md && git commit",
+   "output": "1 finding in 1 file: E-ENTRY-UNBOUND; text/3983-bf16.md:25 cites RFC-3892 and is not named"
+  }
+ ],
+ "first_check_s": 30.081,
+ "warm_check_s": 1.055,
+ "engine_mb": 252
+}

@@ -1,0 +1,7 @@
+[{"name":"critère n.n in prose","kind":"token","prefix":"C10","pattern":"(?i)\\bcrit[èe]res?[  ]+10\\.(?P<n>\\d{1,2})(?![\\d.]*\\d)"},
+ {"name":"test n.n.n in prose","kind":"token","prefix":"C10","pattern":"(?i)\\btests?[  ]+10\\.(?P<n>\\d{1,2})\\.\\d{1,2}"},
+ {"name":"shortcode crit n.n","kind":"token","prefix":"C10","pattern":"\\{% crit ['\"]?10\\.(?P<n>\\d{1,2})\\b"},
+ {"name":"criterion of another theme, any form","kind":"token","prefix":"C10","pattern":"(?i)(?:\\bcrit[èe]res?[  ]+|\\{% crit ['\"]?)(?!10\\.)\\d{1,2}\\.(?P<n>\\d{1,2})(?![\\d.]*\\d)"},
+ {"name":"test of another theme, any form","kind":"token","prefix":"C10","pattern":"(?i)(?:\\btests?[  ]+|\\{% test ['\"]?)(?!10\\.)\\d{1,2}\\.(?P<n>\\d{1,2})\\.\\d{1,2}"},
+ {"name":"further test of a list","kind":"token","prefix":"C10","pattern":"(?:, | et )\\d{1,2}\\.(?P<n>\\d{1,2})\\.\\d{1,2}(?!\\d)"},
+ {"name":"file name","kind":"path","prefix":"C10","pattern":"@filenames"}]

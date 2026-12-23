@@ -1,0 +1,232 @@
+{
+ "id": "ss14-docs",
+ "fit": "poor",
+ "fit_reason": "Design proposals known by name, spread over 11 folders; numbers would exist in the ledger alone. The link check is worth having: 2 refusals in the window, both right, both repaired by the project.",
+ "documents": 0,
+ "adopted": 36,
+ "init": {
+  "declared": [],
+  "right_by_enter": true,
+  "said": "62 folders of documents, none numbered or recognised. Create docs/adr as a registry of decision records? [y/N]; Enter ends in E-INIT-EMPTY and writes nothing",
+  "seconds": 3.9
+ },
+ "minutes_to_config": null,
+ "decisions": [
+  {
+   "question": "Which folder holds the proposals?",
+   "guide_answers": false,
+   "settled_how": "11 folders named proposals below src/en/space-station-14; a registry has one path, so the common parent"
+  },
+  {
+   "question": "How to take only the files under a folder named proposals?",
+   "guide_answers": false,
+   "settled_how": "exclude has no negation: '**/[!p]*/*.md' leaves out any file whose folder does not begin with p, then 13 paths"
+  },
+  {
+   "question": "Debt or fix for the 9 findings?",
+   "guide_answers": true,
+   "settled_how": "UG\u002d2.2: debt, 5 files"
+  },
+  {
+   "question": "Links to built pages, /en/x.html?",
+   "guide_answers": true,
+   "settled_how": "Only the in-depth guide (UGD\u002d7.1) names links.untracked; left as debt to count them"
+  },
+  {
+   "question": "Give numbers to documents that state none?",
+   "guide_answers": true,
+   "settled_how": "UG\u002d2.1, tessr adopt src/en/space-station-14"
+  }
+ ],
+ "findings": {
+  "total": 9,
+  "true": 4,
+  "false": 5,
+  "noise": 0,
+  "undecided": 0,
+  "hidden": 0,
+  "by_code": {
+   "E-LINK-ANCHOR": {
+    "true": 4,
+    "false": 0,
+    "noise": 0,
+    "undecided": 0
+   },
+   "E-LINK-TARGET": {
+    "true": 0,
+    "false": 5,
+    "noise": 0,
+    "undecided": 0
+   }
+  }
+ },
+ "false_causes": [
+  {
+   "cause": "link to a page of the built site from its root",
+   "count": 5,
+   "example": "src/en/wizden-staff/maintainer/adding-new-maintainers.md:58 /en/wizden-staff/space-wizards-maintainer-list.html"
+  }
+ ],
+ "citations": [
+  {
+   "form": "book table of contents",
+   "example": "](en/space-station-14/round-flow/proposals/tourists.md)",
+   "where": "src/SUMMARY.md:209",
+   "occurrences": 332,
+   "read": 36
+  },
+  {
+   "form": "relative link to a document",
+   "example": "](../atmos.md)",
+   "where": "src/en/space-station-14/departments/atmos/atmos-design-choices.md:7",
+   "occurrences": 133,
+   "read": 2
+  },
+  {
+   "form": "redirect in book.toml",
+   "example": "= \"/en/robust-toolbox/midi.html\"",
+   "where": "book.toml",
+   "occurrences": 70,
+   "read": 0
+  },
+  {
+   "form": "absolute URL of the published page",
+   "example": "https://docs.spacestation14.com/en/space-station-14/core-design.html#seriously-silly",
+   "where": "src/en/space-station-14/departments/atmos/proposals/atmos-rework.md:78",
+   "occurrences": 42,
+   "read": 0
+  },
+  {
+   "form": "link to a heading of the same document",
+   "example": "](#Xenoborg-modules)",
+   "where": "src/en/space-station-14/round-flow/antagonists/Xenoborgs.md:93",
+   "occurrences": 29,
+   "read": 3
+  },
+  {
+   "form": "pull request of this repository",
+   "example": "https://github.com/space-wizards/docs/pull/",
+   "where": "src/en/maintainer-meetings/",
+   "occurrences": 29,
+   "read": 0
+  },
+  {
+   "form": "site path",
+   "example": "](/en/wizden-staff/maintainer/maintainer-tools.html)",
+   "where": "src/en/wizden-staff/maintainer/adding-new-maintainers.md:63",
+   "occurrences": 5,
+   "read": 5
+  },
+  {
+   "form": "GitHub URL of a file",
+   "example": "https://github.com/space-wizards/docs/blob/",
+   "where": "src/en",
+   "occurrences": 2,
+   "read": 0
+  },
+  {
+   "form": "root-relative source path",
+   "example": "](/src/en/space-station-14/core-design.md)",
+   "where": "src/en/general-development/feature-proposals.md:46",
+   "occurrences": 1,
+   "read": 0
+  }
+ ],
+ "replay": {
+  "commits": 30,
+  "replayed": 30,
+  "passed": 22,
+  "refused": 2,
+  "not_judged": 0,
+  "refused_rightly": 2,
+  "refused_wrongly": 0,
+  "caught": [
+   "4b27f2d deleted staff-conflict-resolution.md, still linked by moderation-policy.md:5; repaired by the next commit, 7b44a65",
+   "78ca292 added planet.md with 7 image paths written with backslashes; repaired 4 commits later by a5a5bc1"
+  ],
+  "unseen": [
+   "3 links of atmos-rework.md:76,78,80 to anchors of core-design.html that are gone; not judged, absolute URLs",
+   "3 redirects of book.toml to pages that do not exist, two of them misspelt",
+   "feature-proposals.md:46, /src/en/...md inside an admonish block; read as code, and no page of the site by mdBook's rule",
+   "9 links of old meeting notes to docs.spacestation14.io/en/maintainer-meetups/secret/"
+  ],
+  "new_documents": 0,
+  "renames": 0
+ },
+ "needs": [
+  {
+   "code": "named",
+   "blocks_adoption": 36,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "36 of 36 proposals have a name and no number",
+   "workaround": "tessr adopt gives numbers no file shows"
+  },
+  {
+   "code": "several-folders",
+   "blocks_adoption": 36,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "11 folders; a mint writes src/en/space-station-14/PROP-38.md, in none of them",
+   "workaround": "the parent folder with 14 exclude items, then adopt files made by hand"
+  },
+  {
+   "code": "house-form",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "first line # PROP-38 — Clown car rework; the project has templates/proposal.md with a title, a table and 6 sections",
+   "workaround": "copy the template by hand, then adopt"
+  },
+  {
+   "code": "citation-form",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 143,
+   "evidence": "70 redirects, 42 site URLs, 29 pull requests, 2 GitHub URLs: neither read nor checked",
+   "workaround": "none"
+  },
+  {
+   "code": "false-alarm",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "5 of 9 findings: site paths ending in .html",
+   "workaround": "links.untracked = [\"en/**\"], which then hides dead ones too"
+  },
+  {
+   "code": "fork-contributor",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "proposals are asked from anyone by pull request; 20 of the 30 window commits land one. That these came from forks is inferred",
+   "workaround": "draft, and a maintainer validates"
+  },
+  {
+   "code": "no-fit",
+   "blocks_adoption": 36,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "init never says the set may not suit",
+   "workaround": "none"
+  },
+  {
+   "code": "other:rendered-fence",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 8,
+   "evidence": "358 admonish blocks are fences that render as prose; 8 links in them are read as code",
+   "workaround": "none"
+  }
+ ],
+ "defects": [
+  {
+   "what": "tessr adopt given a registry key, as tessr mint takes, answers that a path is missing and does not name the registry's folder",
+   "command": "tessr adopt proposals",
+   "output": "E-ADOPT-MISSING: proposals: the path does not exist in the working tree ... next: check the path, or create the file first"
+  }
+ ],
+ "first_check_s": 15.4,
+ "warm_check_s": 0.58,
+ "engine_mb": 227
+}

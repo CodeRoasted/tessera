@@ -1,0 +1,29 @@
+schema = 15
+
+[project]
+name = "slips"
+scope = "slips"
+
+[allocator]
+remote = "origin"
+
+[registries.slip]
+prefix = "SLIP"
+title = "Slip"
+counter_start = 1
+check_links = false
+
+[registries.slip.storage]
+kind = "directory"
+path = "."
+candidates = "named"
+file_name = "slip-{n:04}.md"
+exclude = ["slip-0000.md"]
+
+[citations]
+debt = [
+  "README.md",
+  "slip-0021.md",
+  "slip-0027/testvectors.py",
+  "slip-0027/vectors.json",
+]

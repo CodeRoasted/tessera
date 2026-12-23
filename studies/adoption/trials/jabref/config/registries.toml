@@ -1,0 +1,29 @@
+schema = 15
+
+[project]
+name = "jabref"
+
+[allocator]
+remote = "origin"
+
+[registries.decisions]
+prefix = "ADR"
+title = "Decisions"
+counter_start = 1
+
+[registries.decisions.storage]
+kind = "directory"
+path = "docs/decisions"
+file_name = "{n:04}-{title}.md"
+exclude = ["0000-use-markdown-architectural-decision-records.md", "adr-template.md", "index.md"]
+
+[citations]
+exclude = ["docs/decisions/adr-template.md"]
+debt = [
+  "CONTRIBUTING.md",
+  "docs/code-howtos/code-quality.md",
+  "docs/teaching.md",
+]
+
+[registries.decisions.reused]
+40 = "a66bc6c6fffe53174a70c7c68dafa9fb76f666fa"

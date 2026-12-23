@@ -1,0 +1,5 @@
+[{"name": "criterion in front matter", "kind": "front matter", "pattern": "(?<=    - )(?:CC|PI|A|C|P)\\d+\\.\\d+(?=\\s*$)"},
+ {"name": "criterion, any place", "kind": "token", "pattern": "(?<![\\w.])(?:CC|PI|A|C|P)\\d+\\.\\d+(?![\\w.])"},
+ {"name": "policy by its title", "kind": "name", "pattern": "\\b(?:[A-Z][A-Za-z-]+ (?:(?:and|of|to|for|the) )?){1,5}(?:Policy|Plan|Narrative)\\b"},
+ {"name": "policy by its file name", "kind": "path", "prefix": "POL", "pattern": "@filenames"},
+ {"name": "POL id", "kind": "token", "prefix": "POL", "pattern": "\\bPOL-(?P<n>\\d+)\\b"}]

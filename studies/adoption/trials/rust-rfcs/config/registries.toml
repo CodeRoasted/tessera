@@ -1,0 +1,21 @@
+schema = 15
+
+[project]
+name = "rfcs"
+scope = "rfcs"
+
+[allocator]
+remote = "origin"
+
+[registries.rfcs]
+prefix = "RFC"
+title = "Rust RFCs"
+counter_start = 1
+
+[registries.rfcs.storage]
+kind = "directory"
+path = "text"
+file_name = "{n:04}-{title}.md"
+candidates = "named"
+# The old name of RFC 2071, one line that links to the new name.
+exclude = ["2071-impl-trait-type-alias.md"]

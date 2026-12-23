@@ -1,0 +1,6 @@
+[{"name":"ADR-n, a dash","kind":"token","prefix":"ADR","pattern":"\\bADR-0*(?P<n>\\d+)\\b"},
+ {"name":"ADR n, a space","kind":"token","prefix":"ADR","pattern":"\\bADR 0*(?P<n>\\d+)\\b"},
+ {"name":"relative link to the file","kind":"path","prefix":"ADR","pattern":"\\]\\((?:(?:\\.{1,2}/)*(?:docs/)?(?:decisions/)?)0*(?P<n>\\d+)-[^)\\s]*\\.md[^)]*\\)"},
+ {"name":"absolute URL on GitHub","kind":"url","prefix":"ADR","pattern":"https://github\\.com/JabRef/jabref/blob/[^/]+/docs/decisions/0*(?P<n>\\d+)-[^)\\s]*\\.md"},
+ {"name":"URL of the published site","kind":"url","prefix":"ADR","pattern":"https://devdocs\\.jabref\\.org/decisions/0*(?P<n>\\d+)-[^)\"\\s]*"},
+ {"name":"tag [impl->adr~name~1]","kind":"tag","pattern":"\\[(?:impl|utest|itest)->adr~[A-Za-z0-9._-]+~\\d+\\]"}]

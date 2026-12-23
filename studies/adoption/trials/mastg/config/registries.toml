@@ -1,0 +1,51 @@
+schema = 15
+
+[project]
+name = "mastg"
+
+[allocator]
+remote = "origin"
+
+[registries.best-practices]
+prefix = "BEST"
+title = "Best practices"
+counter_start = 1
+
+[registries.best-practices.storage]
+kind = "directory"
+path = "best-practices"
+file_name = "MASTG-BEST-{n:04}.md"
+exclude = ["index.md"]
+
+[citations]
+debt = [
+  "best-practices/MASTG-BEST-0063.md",
+  "Document/0x04g-Testing-Cryptography.md",
+  "Document/0x05a-Platform-Overview.md",
+  "techniques/android/MASTG-TECH-0011.md",
+  "techniques/android/MASTG-TECH-0022.md",
+  "techniques/ios/MASTG-TECH-0134.md",
+  "tests-beta/android/MASVS-CRYPTO/MASTG-TEST-0204.md",
+  "tests-beta/android/MASVS-CRYPTO/MASTG-TEST-0208.md",
+  "tests-beta/android/MASVS-NETWORK/MASTG-TEST-0235.md",
+  "tests-beta/android/MASVS-PLATFORM/MASTG-TEST-0252.md",
+  "tests-beta/android/MASVS-PLATFORM/MASTG-TEST-0253.md",
+  "tests-beta/android/MASVS-RESILIENCE/MASTG-TEST-0263.md",
+  "tests/android/MASVS-CODE/MASTG-TEST-0026.md",
+  "tests/android/MASVS-CODE/MASTG-TEST-0027.md",
+  "tests/android/MASVS-CODE/MASTG-TEST-0034.md",
+  "tests/android/MASVS-CODE/MASTG-TEST-0036.md",
+  "tests/android/MASVS-NETWORK/MASTG-TEST-0019.md",
+  "tests/android/MASVS-NETWORK/MASTG-TEST-0021.md",
+  "tests/android/MASVS-PLATFORM/MASTG-TEST-0024.md",
+  "tests/android/MASVS-PLATFORM/MASTG-TEST-0028.md",
+  "tests/android/MASVS-PLATFORM/MASTG-TEST-0029.md",
+  "tests/android/MASVS-PLATFORM/MASTG-TEST-0030.md",
+  "tests/android/MASVS-PLATFORM/MASTG-TEST-0031.md",
+  "tests/android/MASVS-PLATFORM/MASTG-TEST-0032.md",
+  "tests/android/MASVS-PLATFORM/MASTG-TEST-0033.md",
+  "tests/android/MASVS-PLATFORM/MASTG-TEST-0035.md",
+  "tests/android/MASVS-PLATFORM/MASTG-TEST-0037.md",
+  "tests/android/MASVS-STORAGE/MASTG-TEST-0001.md",
+  "tests/ios/MASVS-RESILIENCE/MASTG-TEST-0089.md",
+]

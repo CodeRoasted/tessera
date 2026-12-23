@@ -1,0 +1,6 @@
+[
+ {"name": "hexadecimal code outside the code column", "kind": "row", "pattern": "(?<!^)(?<![\\w,] )(?<!  )\\b0x[0-9a-f]{2,8}\\b(?!,)"},
+ {"name": "link to the table", "kind": "path", "pattern": "\\]\\([^)]*table\\.csv\\)"},
+ {"name": "RFC, FIPS, BEP or BIP of another body", "kind": "outside", "pattern": "\\b(?:RFC|FIPS|BEP|BIP|CIP|FRC|EIP|SLIP|ERC|IEEE|CAIP|ISO|TIP)[- ]?\\d[\\d.-]*"},
+ {"name": "URL of a specification in the table", "kind": "outside", "pattern": "^[a-z][^,]*,.*https?://\\S+"}
+]

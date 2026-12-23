@@ -1,0 +1,158 @@
+{
+ "id": "rgaa",
+ "fit": "none",
+ "fit_reason": "The number is theme.criterion, spread over the folder names; no configuration holds more than one theme (14 criteria of 106). The nearest one was run.",
+ "documents": 106,
+ "adopted": 14,
+ "init": {
+  "declared": 0,
+  "right_by_enter": false,
+  "said": "249 folders of documents, none numbered or recognised. Create docs/adr as a registry of decision records? [y/N]; then E-INIT-EMPTY, nothing written",
+  "seconds": 24.4
+ },
+ "minutes_to_config": null,
+ "decisions": [
+  {
+   "question": "Can a number be 10.4?",
+   "guide_answers": false,
+   "settled_how": "no: a template has one integer field"
+  },
+  {
+   "question": "One registry for each theme over the same folder?",
+   "guide_answers": false,
+   "settled_how": "refused, storage paths overlap; one theme kept"
+  },
+  {
+   "question": "A registry for each tests folder?",
+   "guide_answers": false,
+   "settled_how": "no: 106 registries, and refused beside a theme"
+  },
+  {
+   "question": "The glossary, one file for each term?",
+   "guide_answers": false,
+   "settled_how": "left out"
+  },
+  {
+   "question": "Correct site links reported as broken: what to do?",
+   "guide_answers": false,
+   "settled_how": "left judged, to measure them"
+  }
+ ],
+ "findings": {
+  "total": 108,
+  "true": 2,
+  "false": 106,
+  "noise": 0,
+  "undecided": 0,
+  "hidden": 0,
+  "by_code": {
+   "E-LINK-ANCHOR": {
+    "true": 1,
+    "false": 73,
+    "noise": 0,
+    "undecided": 0
+   },
+   "E-LINK-TARGET": {
+    "true": 1,
+    "false": 33,
+    "noise": 0,
+    "undecided": 0
+   }
+  }
+ },
+ "false_causes": [
+  {
+   "cause": "the layout rewrites # to the glossary page",
+   "count": 73,
+   "example": "[prise de focus](#prise-de-focus)"
+  },
+  {
+   "cause": "site URL from the served root src/",
+   "count": 33,
+   "example": "/obligations/schema-pluriannuel/"
+  }
+ ],
+ "citations": [
+  {
+   "form": "criterion or test number in prose",
+   "example": "critère 1.9, test 1.6.1",
+   "where": "src/**/*.md, changelog.md",
+   "occurrences": 151,
+   "read": 0
+  },
+  {
+   "form": "shortcode",
+   "example": "{% crit 12.2 %}",
+   "where": "src/rgaa/glossaire",
+   "occurrences": 23,
+   "read": 0
+  }
+ ],
+ "replay": {
+  "commits": 43,
+  "replayed": 43,
+  "passed": 36,
+  "refused": 7,
+  "not_judged": 0,
+  "refused_rightly": 0,
+  "refused_wrongly": 7,
+  "caught": [],
+  "unseen": [],
+  "new_documents": 0,
+  "renames": 0
+ },
+ "needs": [
+  {
+   "code": "several-folders",
+   "blocks_adoption": 92,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "src/rgaa/criteres/<theme>.<criterion>/index.md; 13 registries on that folder are refused E-CONFIG-SEMANTIC, storage paths overlap",
+   "workaround": "none; one theme only"
+  },
+  {
+   "code": "citation-form",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 174,
+   "evidence": "151 in prose, 23 shortcodes",
+   "workaround": "none"
+  },
+  {
+   "code": "false-alarm",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "106 of 108 findings; 7 commits of 43 refused for them",
+   "workaround": "debt, which also hides the 2 true ones"
+  },
+  {
+   "code": "named",
+   "blocks_adoption": 119,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "src/rgaa/glossaire, 119 terms by slug, 931 links from src/rgaa",
+   "workaround": "none"
+  },
+  {
+   "code": "house-form",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "mint writes '# C10-15 — ...' where the site reads a front matter title",
+   "workaround": "rewrite the file"
+  },
+  {
+   "code": "first-minutes",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "106 folders named n.n and 258 files named n.md are 'none numbered'",
+   "workaround": "none"
+  }
+ ],
+ "defects": [],
+ "first_check_s": 9.5,
+ "warm_check_s": 0.8,
+ "engine_mb": 205
+}
