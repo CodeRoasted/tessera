@@ -15331,7 +15331,10 @@ file of the working tree that an undisturbed `tessr sync` makes after its push, 
   step that fails ends `: tessr draft stop --plan`. With `DEC-1.md` whole and `DEC-2.md` not written, it is not refused
   `E-DRAFT-FINDINGS` for what `DEC-1.md` says of `DEC-2`. With one draft left, it is not refused `E-DRAFT-FINDINGS` for
   the Citation of the deleted draft or the link to it; with a dead link added to `notes.md`, it is. With an empty final
-  file and a dead link added to its draft, it is refused too.
+  file and a dead link added to its draft, it is refused too. With the row of a File registry rewritten and a file that
+  cites it not yet, it is not refused `E-DRAFT-FINDINGS`; with a Citation of a section that row does not have, it is.
+  With one draft left and another draft minted since, it is not refused. With `DEC-1.md` whole and edited, and
+  `DEC-2.md` not written, it exits 1 with `E-SYNC-CONFLICT` at `docs/adr/DEC-1.md`.
 
 ## AC-draft-fd2ea1-3 — A mint whose Entry cannot be written says which number was granted and what to write
 
@@ -15351,8 +15354,10 @@ once the Ledger commit landed.
 - With the expected line or row written by hand, `tessr status` shows the Entry bound under its number, and `tessr
   brief` of a name declared so resolves. No Ledger commit is made.
 - Of two mints granted in one Ledger commit, the first unwritable, the second is written and answered as if alone. With
-  `--also`, the mint writes every Entry it can and exits 2 with one `E-MINT-WRITE` per Entry it cannot, the first one's
-  message ending `; written: ` and the id and path of each Entry of the batch it wrote.
+  `--also`, the mint writes every Entry it can and prints, in the order typed, one refusal per Entry it could not, each
+  naming its number: `E-MINT-WRITE`, or another refusal met after the grant. It exits 2 where one is `E-MINT-WRITE`.
+  The first one's message ends `; written: ` and the id and path of each Entry of the batch it wrote, and has no such
+  ending where it wrote none.
 
 ## AC-draft-fd2ea1-4 — A full disk is refused E-ENGINE-EXHAUSTED naming the file, never as a defect
 
