@@ -296,7 +296,7 @@ class Purge:
             lines = [f"delete {ref} {old}\n" for ref, old in plan.deletes]
             lines += [f"update {ref} {built.commit} {old}\n" if old else f"create {ref} {built.commit}\n"
                       for ref, old, built in floors]
-            return self.git.run("update-ref", "--stdin", input_bytes="".join(lines).encode())
+            return self.git.run("update-ref", "--stdin", input_bytes="".join(lines).encode("utf-8", "surrogateescape"))
         leases = [f"--force-with-lease={ref}:{old}" for ref, old in plan.deletes]
         return self.git.run("push", "--atomic", "--porcelain", *leases, self.state.remote,
                             *(f":{ref}" for ref, _ in plan.deletes),
@@ -313,7 +313,7 @@ class Purge:
             lines += [f"update {FETCHED_FLOOR_PREFIX}{remote}/{ref[len(FLOOR_PREFIX):]} {built.commit}\n"
                       for ref, _, built in plan.floors]
             if lines:
-                self.git.check("update-ref", "--stdin", input_bytes="".join(lines).encode())
+                self.git.check("update-ref", "--stdin", input_bytes="".join(lines).encode("utf-8", "surrogateescape"))
         self.runtime.drop_high_water(request.registry)
 
     def _lost(self, target: str, names: list[str], before: dict[str, str | None],

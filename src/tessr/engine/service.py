@@ -53,7 +53,7 @@ from ..documents.markdown import parse as parse_markdown, split_lines
 from ..documents.forms import SAME, DocumentForm, node_table, outline, root_title, supported_pair
 from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, skeleton
 from ..foundation.continuation import continued
-from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, fail, operand,
+from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, escaped, fail, operand,
                                  from_folder, quoted, sent)
 from ..foundation import gitio, wire
 from ..foundation.gitio import Git, Memo, failed
@@ -2154,7 +2154,7 @@ class Service:
                 undeclared.append({"registry": key, "ref": ledger.ledger_ref(key), "ledger": head,
                                    "counter": info.counter if info else None, "is_ledger": info is not None,
                                    "status": withdrawal, "prefixes": list(info.prefixes) if info else [],
-                                   "next": f"tessr ledger purge {key}" if withdrawal == converge.EMPTY else None})
+                                   "next": f"tessr ledger purge {escaped(operand(key))}" if withdrawal == converge.EMPTY else None})
         debt = self._status_debt(state, observed) if state.declares_debt and state.coordinate is not None else None
         return {"mode": "local" if state.local_mode else "remote", "remote": state.remote,
                 "drafting": self._drafting_status(state, checked_commit, checked_branch),
