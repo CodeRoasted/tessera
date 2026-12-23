@@ -13,7 +13,8 @@ Status: running
 |---|---|---|---|
 | 1. Schema upgrade | **refused at f547cd20** by its judge (report: `epic/check--judges`, `judges/schema-upgrade/REPORT.md`). The core holds: 7 of 10 user journeys pass, 150 comparisons over 970 findings of dev6 show no verdict changed but what AC-593 allows, no slowdown. This epic repairs it on top of f547cd20 and main; a fresh judge then takes that branch | `epic/check--upgrade-build` | d48899bd |
 | 2. Renamed files, judge | the judge is ending the verdict on the commit marked ready; it holds the same files as 5dad3b1e, which was judged so far. Exchanged names are judged apart | `heph/dated-places` | 43a9f115 |
-| 3. What falsifies a citation | contract final after two reviews; two testers (`--falsified-tests`: prefixes, waiting lines; `--scope-tests`: the scope's URL); the builder of findings 4, 31, 38 reworks one commit (whole suite on GitHub at e17c70eb, run 51413230740: one test red, AC-225's, every other part green) | `epic/check--falsified`, `epic/check--falsified-build-a` | 062a2115, 77b63efc |
+| 3a. Conflict across a fence; a section moved in a file that moved; git settings (findings 4, 31, 38) | built; whole suite green on GitHub at b8e8ab3c (run 51429797411); with a judge | `epic/check--falsified-build-a` | b8e8ab3c |
+| 3. What else falsifies a citation (1, 3, 6, the waiting line, a prefix changed twice) | contract final after two reviews; two testers (`--falsified-tests`, `--scope-tests`) | `epic/check--falsified` | 062a2115 |
 | 3b. Exchanged names | written upstream; second review at e5998882: 8 of 16 points closed, **four block** (`REVIEW-names-change-hands.md`). For its author; judged apart, after piece 2 | `contract/dated-places-2` | e5998882 |
 | 4. The hook's one verdict | red tests written: 59 fail today for their clauses, 195 of the same files pass; 4 of 12 planted faults ran, each seen. Two amendments of the contract and its merge with piece 1 in hand, then the build, on top of piece 1's repairs | `epic/check--hook-tests`, `epic/check--hook-contract` | 07f74dd1 |
 | 5. The rest of the audits | contract accepted by its reviewer and corrected; a tester on ten findings; a tester on the key classes (r2675g 14, 15); then the build | `epic/check--audits`, `epic/check--audits-tests`, `epic/check--keys-tests` | 5076b707 |
@@ -107,7 +108,7 @@ Taken from `epic/numbers`, into piece 5, after its present tests: finding 27 (th
 
 ## Changes outside the files owned
 
-- `src/tessr/foundation/gitio.py`, on `epic/check--falsified-build-a` (piece 3, finding 38): the git settings that bend `git log` are pinned for every process. Being reworked: as written at e17c70eb it changes the arguments, which AC-225's test holds (GitHub run 51413230740).
+- `src/tessr/foundation/gitio.py`, on `epic/check--falsified-build-a` (piece 3a): `log.showSignature=false` for every git process, given in the environment, after the pairs the user has set. With signed commits and that setting on, `check` ended in `E-ENGINE-INTERNAL`. The arguments do not change (AC-225).
 
 ## Ready
 
