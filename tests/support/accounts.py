@@ -3,7 +3,7 @@ and no file of the system knows, a number alone. A process started under that nu
 kernel, for git and for `tessr`, so a test makes no account, and writes nothing outside the folder it makes.
 
 A test needs root for that: this process's own, or `sudo -n`, which GitHub's hosted runners give their account. Where
-neither is there, `accounts_or_skip` skips with the reason.
+neither is there, the test skips with the reason.
 
 Everything lies in one folder of the system's temporary folder, since the suite's own is closed to other accounts. Its
 end kills each process that runs there, then deletes it, as root."""
@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import json
 import os
-import pwd
 import re
 import shutil
 import subprocess
@@ -63,8 +62,6 @@ for _ in range(200):
 
 def without_privilege() -> str | None:
     """Why this process cannot act as two accounts; None where it can."""
-    if sys.platform not in ("linux", "darwin"):
-        return f"the clauses on another account are judged on Linux and macOS, not on {sys.platform}"
     if os.geteuid() == ROOT:
         return None
     if shutil.which("sudo") is None or subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode:
@@ -74,6 +71,8 @@ def without_privilege() -> str | None:
 
 def nameless() -> int:
     """An account number that no name has."""
+    import pwd  # here: Windows has none, and it collects this file before it skips
+
     for number in range(61_300, 61_400):
         try:
             pwd.getpwuid(number)
@@ -87,6 +86,8 @@ class Accounts:
     may read, and the folder that holds them all."""
 
     def __init__(self, world):
+        if sys.platform not in ("linux", "darwin"):
+            pytest.skip(f"the clauses on another account are judged on Linux and macOS, not on {sys.platform}")
         reason = without_privilege()
         if reason is not None:
             pytest.skip(reason)
