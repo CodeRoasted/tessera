@@ -79,7 +79,8 @@ def test_a_command_refused_while_the_bump_waits_names_the_landing_alone(world, m
     repo.passes_hook()
     refused = repo.tessr(*command)
     said = [line for line in (refused.out + refused.err).splitlines() if line.startswith("  next: ")]
-    assert (refused.code, said) == (1, ["  next: " + WAITS.format(default=schema, tool=TOOL)]), refused.out + refused.err
+    assert (refused.code, said) == (1, ["  next: " + WAITS.format(default=schema, tool=TOOL)]), \
+        refused.out + refused.err
 
 
 # -- A protected Default branch ---------------------------------------------------------------------------------------

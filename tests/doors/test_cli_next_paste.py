@@ -19,8 +19,9 @@ tuples and lists, the values an f-string formats, `.format` and `.join`, a name 
 constant of another), a constant table read by a subscript, and the return values of a function of the package, a list's
 items added by `append`, `extend` or `insert` included, a text's end added by `+=` and a name bound in a tuple too; and
 the fields of the records that carry a `next:` text by another name (`NEXT_FIELDS`). A command whose words hold a word
-of English no operand is (`PROSE`) has prose after it. An f-string is read with `{}` for each value it formats; a value
-the template does not hold literally is filled at run time, so a `{}` is read as a word."""
+of English no operand is (`PROSE`) has prose after it. An f-string is read with each string constant of the package
+written in its place and `{}` for any other value it formats; a value the template does not hold literally is filled at
+run time, so a `{}` is read as a word."""
 
 from __future__ import annotations
 
@@ -216,15 +217,31 @@ class _Package:
                 if id(node) in visited:
                     continue
                 visited.add(id(node))
-                text = literal(node)
+                text = self._filled(module, node)
                 if text is not None:
                     reached.setdefault(id(node), Template(f"{where} (string at line {node.lineno})", text))
                     if isinstance(node, ast.JoinedStr):
                         stack.extend((module, part.value) for part in node.values
-                                     if isinstance(part, ast.FormattedValue))
+                                     if isinstance(part, ast.FormattedValue) and self._constant(module, part) is None)
                     continue
                 stack.extend(self._parts(module, node))
         return list(reached.values())
+
+    def _filled(self, module: Path, node: ast.AST) -> str | None:
+        """`literal`, each string constant of the package an f-string formats written in its place, so that a command
+        held by a constant is read where the line prints it."""
+        if not isinstance(node, ast.JoinedStr):
+            return literal(node)
+        return "".join(part.value if isinstance(part, ast.Constant) else
+                       "{}" if (held := self._constant(module, part)) is None else held for part in node.values)
+
+    def _constant(self, module: Path, part: ast.AST) -> str | None:
+        """The text of the one module constant that `part`, a value an f-string formats bare, names; else None."""
+        if not isinstance(part, ast.FormattedValue) or part.conversion != -1 or part.format_spec is not None \
+                or not (_name(part.value) or "").isupper():
+            return None
+        bindings = self._binding(module, part.value)
+        return self._filled(*bindings[0]) if len(bindings) == 1 else None
 
     def _parts(self, module: Path, node: ast.AST) -> list[tuple[Path, ast.AST]]:
         if isinstance(node, ast.IfExp):
@@ -283,12 +300,13 @@ def _command_at(text: str, head: re.Match) -> bool:
 
 def _commands(text: str) -> tuple[bool, list[str]]:
     """Whether `text` is a command line (it starts with a command), and each command it names: on a command line,
-    each ` && `-joined part of its first clause, the line split at `; ` outside quotes (`clauses`, ADR-26.2.24.7),
+    each ` && `-joined part of its first clause (a last empty one is what the line
+    formats after it), the line split at `; ` outside quotes (`clauses`, ADR-26.2.24.7),
     then each command the clauses after it name; in prose, from each program to the end of its clause."""
     started = HEAD.match(text)
     if started and _command_at(text, started):
         first, *after = clauses(text)
-        return True, [*first.split(" && "), *(command for clause in after for command in _commands(clause)[1])]
+        return True, [*filter(None, first.split(" && ")), *(command for clause in after for command in _commands(clause)[1])]
     found = []
     for head in (head for head in HEAD.finditer(text) if _command_at(text, head)):
         rest = text[head.start():]
@@ -362,8 +380,8 @@ def paste_defects(template: Template) -> list[str]:
     return defects
 
 
-WAITING_BUMP = ("the default branch is at schema {} and this tool reads schema {}: land the schema bump alone, judged by its "
-                "own configuration: tessr check --tree staged")
+WAITING_BUMP = ("the default branch is at schema {} and this tool reads schema {}: land the schema bump alone, judged by "
+                "its own configuration: tessr check --tree staged")
 """The `next:` of a schema bump that waits to land (RUL-208.5), handed to a class through its own `__init__`."""
 
 
@@ -374,6 +392,7 @@ def test_the_scan_reads_the_templates_it_was_written_against():
     for known in ("tessr sync", "if the project has a clone elsewhere: run the command inside it; if this directory is the project: git init", "tessr setup agents",
                   "write the command first and its options after it; to list the commands: tessr --help",
                   WAITING_BUMP,
+                  "move {}'s configuration to schema {} in its own repository, then fetch it: tessr system fetch",
                   "tessr fix name --plan", "; if it is the same section renamed: tessr fix confirm --plan {}"):
         assert known in texts, (known, sorted(texts))
     assert len(texts) > 150, len(texts)
