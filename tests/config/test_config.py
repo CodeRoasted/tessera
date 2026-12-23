@@ -191,6 +191,13 @@ def test_ac3_schema_8_is_refused_at_its_schema_key_as_any_other_schema(world):
         "E-CONFIG-SCHEMA", ".tessera/registries.toml#schema", "15", "8", "set schema = 15"), error
 
 
+def test_another_schema_is_the_one_error_of_a_file_holding_a_key_this_schema_does_not_know(world):
+    # refs: AC-292
+    error = ac3_refusal(world, AC3_REGISTRIES.replace("schema = 15\n", "schema = 9\n", 1)
+                        + '\n[storage]\nadr = { kind = "directory", path = "docs/adr" }\n')
+    assert (error["location"], error["next"]) == (".tessera/registries.toml#schema", "set schema = 15"), error
+
+
 def test_adr26_2_24_11_an_unknown_key_is_written_bare_in_its_message_expected_and_found(world):
     """ADR-26.2.24.11's exact line, for an unknown key `registry`."""
     repo = committed_repo(world, EXAMPLE_REGISTRIES)

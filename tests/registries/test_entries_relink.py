@@ -366,6 +366,19 @@ def test_ac28_under_the_hook_a_moved_file_and_a_rekeyed_row_pass_once_relinked(w
 
 # -- merged with a merge commit: the move notice ---------------------------------------------------------------------
 
+def test_ac30_an_unregistered_file_staged_beside_a_storage_change_is_refused_after_a_committed_relink(world):
+    # refs: AC-30
+    _, a = landed(world)
+    moved_and_edited(world, a)
+    assert world.tessr(a, "relink", "DEC-1", NEW).code == 0
+    world.commit_all(a, "relink")
+    table = a / ".tessera/registries.toml"
+    write_lf(table, table.read_text("utf-8").replace('path = "docs/adr"\n', 'path = "docs/adr"\nexclude = ["old/**"]\n'))
+    write_lf(a / OTHER, "# Other\n\nA new document.\n")
+    world.git(a, "add", "-A")
+    assert findings(world, a, "staged") == [("E-ENTRY-UNREGISTERED", OTHER)]
+
+
 def test_ac28_a_two_step_move_is_noticed_on_its_branch_and_bound_once_sync_writes_its_line(world, tmp_path):
     """Moved in one commit and edited in the next, no line: `check --tree staged` exits 0 with the move notice,
     `"branch"` and `"unfollowed"` in its JSON, and the commit hook prints it; the merge commit `git merge --no-ff`
