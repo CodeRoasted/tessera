@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import pytest
 
-from support.upgrade import (CITED_AT, CONFIG, MODES, RELEASED, SPEC, TOOL, Repository, at_schema, clean, located,
-                             printed, repository, rewritten)
+from support.upgrade import (CITED_AT, CONFIG, MODES, NOTE_FOLDER, README, RELEASED, SPEC, TOOL, UNRELEASED,
+                             Repository, at_schema, clean, given_twice, located, printed, repository, rewritten)
 
 BOTH = pytest.mark.parametrize("mode", MODES)
 FROM_RELEASED = pytest.mark.parametrize("schema", RELEASED)
@@ -120,3 +120,207 @@ def test_control_a_branch_forked_before_any_start_removes_none(world, mode, sche
     repo.stage_bump()
     found = repo.check("--tree", "staged")
     assert "C4" in found["arms_run"] and "E-CHECK-START" not in [code for code, _ in located(found)], found
+
+
+# -- Once the bump has landed -----------------------------------------------------------------------------------------
+
+def cannot_be_declared(errors: list[dict], commit: str) -> str:
+    """The one refusal of a start at `commit`, whose tree this build does not judge, so that it cannot vouch for what
+    the start would put behind it; its `next:`."""
+    assert [(error["code"], error["location"]) for error in errors] == [("E-CHECK-START", START_AT)], errors
+    assert f"the horizon {commit[:12]} cannot be declared" in errors[0]["message"], errors
+    return errors[0]["next"]
+
+
+def refused_everywhere(repo: Repository, commit: str) -> str:
+    """`tessr setup horizon <commit>` refuses, with `--plan` and without, and writes nothing; the same start written by
+    hand is refused in every tree and by the hook. The one `next:` they all give, the tree as it was before."""
+    held = repo.read(CONFIG)
+    before = repo.ledgers(), repo.git("status", "--porcelain")
+    said = set()
+    for argv in (("--plan",), ()):
+        done = repo.tessr("setup", "horizon", commit, *argv, "--json")
+        assert done.code == 1, done.out + done.err
+        error = done.json()["error"]
+        said.add(cannot_be_declared(error if isinstance(error, list) else [error], commit))
+        assert (repo.read(CONFIG), (repo.ledgers(), repo.git("status", "--porcelain"))) == (held, before)
+    repo.stage({CONFIG: held + start(commit)})
+    for argv in ((), ("--tree", "staged"), ("--tree", "staged", "--changed")):
+        said.add(cannot_be_declared(repo.check(*argv)["errors"], commit))
+    hooked = repo.hooked("the horizon moves")
+    found = printed(hooked)
+    assert hooked.returncode != 0 and [item[:2] for item in found] == [("E-CHECK-START", START_AT)], hooked.stderr
+    said.add(found[0][2])
+    repo.git("reset", "-q", "--hard", "HEAD")
+    assert len(said) == 1, said
+    return said.pop()
+
+
+def command(line: str) -> list[str]:
+    """The operands of the `tessr setup horizon` that a `next:` ends on."""
+    named = line.rsplit(": ", 1)[-1]
+    assert named.startswith("tessr setup horizon "), line
+    return named.split()[1:]
+
+
+def moved(repo: Repository, argv: list[str]) -> None:
+    """The horizon moved by `tessr <argv>`, through the hook, and landed."""
+    done = repo.tessr(*argv)
+    assert done.code == 0 and argv[-1] in repo.read(CONFIG), done.out + done.err
+    repo.git("add", "-A")
+    clean(repo.check("--tree", "staged"), "the move staged")
+    repo.passes_hook("the horizon moves")
+    repo.push()
+    clean(repo.check("--tree", "default"), "the move landed")
+
+
+def bumped(repo: Repository) -> str:
+    """The one-line bump landed on the Default branch by git alone, whatever `check` says of it; its commit."""
+    return repo.commit({CONFIG: at_schema(repo.read(CONFIG), TOOL)}, "the bump")
+
+
+@BOTH
+@FROM_RELEASED
+@pytest.mark.parametrize("where", ["rewriting", "tip"])
+def test_a_start_before_the_landed_bump_is_refused_until_the_rewritten_section_is_answered_for(
+        world, mode, schema, where):
+    # refs: AC-352, AC-draft-3b2d9d-1
+    """The commit of the older schema holds a finding, which its start would hide for good. The bump holds the same one,
+    so no commit is a start yet and the `next:` names none; once a commit confirms the section, it names one that
+    passes."""
+    repo, at = rewriting(world, mode, schema)
+    bump = bumped(repo)
+    found = [("E-CITE-IDENTITY", CITED_AT)]
+    assert located(repo.check("--tree", "default")) == found
+    assert "tessr setup horizon" not in refused_everywhere(repo, at[where]), "every commit so far holds the finding"
+    repo.stage({CONFIG: repo.read(CONFIG) + start(bump)})
+    assert located(repo.check("--tree", "staged")) == [("E-CHECK-START", START_AT)]
+    repo.git("reset", "-q", "--hard", "HEAD")
+    assert located(repo.check("--tree", "default")) == found, "nothing hid the finding"
+    confirmed = repo.tessr("fix", "confirm", "SPEC-1.1")
+    assert confirmed.code == 0, confirmed.out + confirmed.err
+    repo.git("add", "-A")
+    repo.passes_hook("the section confirmed")
+    repo.push()
+    moved(repo, command(refused_everywhere(repo, at[where])))
+
+
+@BOTH
+@FROM_RELEASED
+def test_a_start_at_a_clean_commit_before_the_landed_bump_is_refused_and_its_next_line_lands(world, mode, schema):
+    # refs: AC-352, AC-draft-3b2d9d-1
+    repo = repository(world, mode, schema)
+    before = repo.git("rev-parse", "HEAD")
+    bumped(repo)
+    clean(repo.check("--tree", "default"), "the bump landed")
+    moved(repo, command(refused_everywhere(repo, before)))
+
+
+UNREADABLE = {"an-unreleased-schema": lambda text: at_schema(text, UNRELEASED),
+              "a-key-no-schema-holds": lambda text: text.replace("counter_start = 1", "counter_start = 1\nbogus = 2"),
+              "no-toml": lambda text: text + "\n[horizon\n"}
+
+
+@BOTH
+@pytest.mark.parametrize("damaged", UNREADABLE.values(), ids=UNREADABLE)
+def test_a_start_at_a_configuration_no_reader_takes_is_refused(world, mode, damaged):
+    # refs: AC-352, ADR-6.2
+    repo = repository(world, mode, TOOL)
+    good = repo.read(CONFIG)
+    commit = repo.commit({CONFIG: damaged(good)}, "a configuration no reader takes")
+    repo.commit({CONFIG: good}, "the configuration back")
+    refused_everywhere(repo, commit)
+
+
+# -- Where a number its history gave twice sends the user -------------------------------------------------------------
+
+def sent_to(repo: Repository, ended: str) -> list[str]:
+    """The move that the declaration of `note` is sent to: past the commit `ended`; the declaration then undone."""
+    repo.stage({CONFIG: repo.read(CONFIG) + NOTE_FOLDER})
+    found = repo.check("--tree", "staged")
+    assert "E-HISTORY-NUMBER" in str(found["errors"]), found["errors"]
+    sent = command(found["errors"][0]["next"])
+    assert sent == ["setup", "horizon", ended], found["errors"]
+    repo.git("reset", "-q", "--hard", "HEAD")
+    return sent
+
+
+def declares_note(repo: Repository) -> None:
+    """The declaration passes the hook, lands, and `NOTE-1` is the document that states it now."""
+    repo.stage({CONFIG: repo.read(CONFIG) + NOTE_FOLDER})
+    clean(repo.check("--tree", "staged"), "the declaration staged")
+    repo.passes_hook("note declared")
+    repo.push()
+    converged = repo.tessr("setup", "converge")
+    assert converged.code == 0, converged.out + converged.err
+    clean(repo.check("--tree", "default"), "the declaration landed")
+    assert "Palette" in repo.tessr("brief", "NOTE-1").out
+
+
+@BOTH
+@FROM_RELEASED
+def test_a_number_given_twice_before_the_bump_is_cleared_by_the_next_lines_followed_to_the_end(world, mode, schema):
+    # refs: AC-352, AC-draft-3b2d9d-1, RUL-159.4
+    repo = repository(world, mode, schema)
+    ended = given_twice(repo)
+    bumped(repo)
+    sent = sent_to(repo, ended)
+    moved(repo, command(refused_everywhere(repo, sent[-1])))
+    declares_note(repo)
+
+
+@BOTH
+@pytest.mark.parametrize("schema", [*RELEASED, TOOL])
+def test_control_a_start_older_than_the_first_configuration_is_accepted_with_a_bump_landed_since_or_not(
+        world, mode, schema):
+    # refs: AC-352, RUL-159.4
+    """Such a commit declares nothing, so no Citation of it is judged by any build: the move that `E-HISTORY-NUMBER`
+    prints there is accepted, and clears it."""
+    repo = repository(world, mode, schema)
+    configured = {path: repo.read(path) for path in (CONFIG, SPEC, README)}
+    repo.git("checkout", "-q", "--orphan", "rewritten")
+    repo.git("rm", "-q", "-r", "-f", ".")
+    ended = given_twice(repo)
+    repo.commit(configured, f"the first configuration, at schema {schema}")
+    repo.git("branch", "-M", "main")
+    if mode == "remote":
+        repo.git("push", "-q", "--force", "-u", "origin", "main")
+    if schema != TOOL:
+        bumped(repo)
+    clean(repo.check("--tree", "default"), "before the declaration")
+    moved(repo, sent_to(repo, ended))
+    declares_note(repo)
+
+
+@BOTH
+@FROM_RELEASED
+@pytest.mark.parametrize("where", ["bump", "later"])
+def test_control_a_start_at_the_landed_bump_or_after_it_is_declared_and_lands(world, mode, schema, where):
+    # refs: AC-352, AC-draft-3b2d9d-1
+    repo = repository(world, mode, schema)
+    at = {"bump": bumped(repo), "later": repo.commit({"src/z.py": "z = 1\n"}, "one more commit")}
+    moved(repo, ["setup", "horizon", at[where]])
+
+
+@BOTH
+@FROM_RELEASED
+def test_control_a_start_declared_before_the_bump_goes_on_holding_after_it(world, mode, schema):
+    # refs: AC-352, AC-draft-3b2d9d-1
+    """An upgrade changes no verdict: the start that a build of the older schema verified and landed is inherited by the
+    bump and by every later tree, is recorded on the Ledger, and moves forward to the bump."""
+    repo = repository(world, mode, schema)
+    first = repo.git("rev-parse", "HEAD")
+    repo.commit({CONFIG: repo.read(CONFIG) + start(first)}, "the horizon")
+    repo.stage_bump()
+    clean(repo.check("--tree", "staged"), "the bump staged")
+    bump = repo.passes_hook()
+    repo.push()
+    clean(repo.check("--tree", "default"), "the bump landed")
+    converged = repo.tessr("setup", "converge")
+    assert converged.code == 0, converged.out + converged.err
+    repo.stage({"src/z.py": "z = 1\n"})
+    clean(repo.check("--tree", "staged"), "a later commit staged")
+    repo.passes_hook("a later commit")
+    repo.push()
+    clean(repo.check("--tree", "default"), "a later commit landed")
+    moved(repo, ["setup", "horizon", bump])
