@@ -88,11 +88,10 @@ with, including on the commits that change the configuration itself.
   block, one fact per line: the coordinate, the configuration that judged (the line every verb prints, below), then
   `ledgers:` and each Ledger head read, one line per Registry in key order. `--json` carries the same facts as
   fields, in a shape the text layout never changes.
-  - *Amended* on 2026-12-23 (to sign; not built; AC-draft-bd6c7f-1): **a file that cannot be read is one more case of 2,
-    for `check` and for every other read of the working tree**, `brief`, `find` and `resolve` among them. When the
-    system refuses the read of a file the answer needs, the whole answer is refused `E-GIT`, located at the file,
-    `found` the system's words. An answer that does not need the file is given. A limit of the system stays
-    `E-ENGINE-EXHAUSTED`.
+  - **A file that cannot be read is one more case of 2, for `check` and for every other read of the working tree**
+    (AC-draft-bd6c7f-1), `brief`, `find` and `resolve` among them. When the system refuses the read of a file the
+    answer needs, the whole answer is refused `E-GIT`, located at the file, `found` the system's words. An answer that
+    does not need the file is given. A limit of the system stays `E-ENGINE-EXHAUSTED`.
     - **Why `E-GIT`.** The working tree is judged by the bytes git would commit, and git cannot commit this file: `git
       add` and `git diff` fail on it too. The code's explanation gains the case.
     - **Not chosen: an answer from the other files that says which it could not read.** It would keep `brief` working
@@ -100,6 +99,13 @@ with, including on the commits that change the configuration itself.
       tree for a script that skips the notice, and its stamp could not name what it read, since the digest is taken
       over the bytes of each path that differs. **The cost:** one closed file stops every `brief` and `find` until it is
       opened, which the `next:` says how to do.
+    - **A file of `.tessera/` that cannot be read is an unreadable configuration instead**, refused by C1 as an absent
+      one is, `E-CONFIG-SOURCE`, exit 1, located at the file. Each reader then does what the bullet "One configuration
+      selection", below, says of an unreadable `.tessera/`.
+  - **A read whose answer would name a file whose name is not UTF-8 is refused `E-FORM-PORTABLE`**, exit 1, located at
+    the first such name in path order, each such byte escaped as a word's is (ADR-3.3.11; AC-draft-bd6c7f-1). An answer
+    is UTF-8, so it cannot hold the name, and Windows cannot create the file. **Not chosen:** refusing every file so
+    named, which would turn red a repository where no answer names one.
 - **Which configuration: structure from the Judged tree, leniency from the default branch.** C1 judges the
   Judged tree's own `.tessera/`. C2–C4 judge with the **Desired state**, the default branch's configuration, as
   `resolve` and the allocator do, except for **structure**, what a Registry is, where it lives and what its
