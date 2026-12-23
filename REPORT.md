@@ -267,9 +267,10 @@ How to read it: `ADR-001-*.md:511` is line 511 of the file of that name in `docs
 
 ## 2. Statements that matter and that no test holds
 
-I put the ten mutations below into one copy of the repository and ran 57 test files that can reach them, 805 tests
-(one failed, and it fails on the original code too). A search of `tests/` for each behaviour found no other assertion. I did not run the whole suite over the
-mutants: it was too slow here. All ten statements are true today.
+I put the ten mutations below into one copy of the repository and ran the test files most likely to notice them: 1 000 tests ran, in
+69 files. 999 passed and 1 failed, a test of the reinstalled package that fails here on the original code too. The whole suite was too slow to run over the mutants here, so a file I did not pick may still
+hold one of them. Subagents saw the behaviour in a trial for all but number 4, which was read in the code only, and searched
+`tests/` for an assertion.
 
 | # | Statement | Code | What I changed, and no test noticed | If it broke |
 |---|---|---|---|---|
