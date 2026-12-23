@@ -16,7 +16,7 @@ import pytest
 
 from support.kbrepos import CONFIG, TESSR, Sandbox
 from support.paste import grammar_defects, printed_nexts
-from support.planned import listed
+from support.planned import KEYS, KINDS, listed
 from support.withheld import A, declared
 
 TITLED = "The Acquire Initech decisions"
@@ -105,14 +105,18 @@ def test_the_plan_s_json_gives_each_place_its_group_its_root_and_the_thing_as_th
     box, clone = written
     planned = exported(box, clone, "--plan", "--json")
     assert planned.returncode == 0, planned.stderr
-    places = listed(json.loads(planned.stdout)["residue"])
+    residue = json.loads(planned.stdout)["residue"]
+    for place in residue:
+        assert set(place) == set(KEYS), place
+        assert (place["line"], place["path"]) == (None, None) if place["field"] else place["line"] and place["path"], place
+        assert (place["root"] is None) == (place["group"] == "configuration"), place
+    places = listed(residue)
     assert [place.root for place in places if place.line is not None] == ["ADR-2", "ADR-2"], places
     assert [(place.path, place.line) for place in places[:2]] == [(ADR_2, 3), (ADR_2, 5)], places
     assert [place.root for place in places[2:4]] == ["ADR-4", "ADR-3"] and places[2].field == "reason", places
+    assert places[4].field.startswith("registries.adr"), places
     assert all(place.literal in (A.title, A.file, A.path, A.file.removesuffix(".md")) for place in places), places
-    order = list(dict.fromkeys(place.group for place in places))
-    assert len(order) == 4 and None not in order, places
-    assert [place.group for place in places] == sorted((place.group for place in places), key=order.index), places
+    assert [place.group for place in places] == ["line", *KINDS], places
 
 
 ONCE = re.compile(r"rewrite (?P<path>\S+):(?P<line>[0-9]+), then run: ")

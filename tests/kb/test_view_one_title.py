@@ -9,12 +9,13 @@ import pytest
 
 from support.kb import graph, public
 from support.kbrepos import Sandbox
+from support.planned import planned
 from support.withheld import A, B, committed, policy, small_repository
 
 LINK = f"[the plan](../priv/{A.file})"
 ADR_2, ADR_3, ADR_4 = (f"docs/adr/ADR-{number:03}.md" for number in (2, 3, 4))
-HEADINGS = {"a number sign": "# {id} — See {it}\n", "a line of equal signs": "{id} — See {it}\n===\n",
-            "front matter": "---\ntitle: See {it}\n---\n\nText.\n"}
+HEADINGS = {"a number sign": "# {id} — See {it}\n", "a line of equal signs": "{id} — See {it}\n===\n"}
+FRONT_MATTER = "---\ntitle: See {it}\n---\n\nText.\n"
 CUT = {"remove": "See the plan", "allow": "See the plan", "redact": "See [withheld]"}
 
 
@@ -35,19 +36,14 @@ def titled(small):
     that holds a link to a withheld file."""
     return {form: committed(*small, f"title-{at}", {
         ADR_2: heading.format(id="ADR-2", it=LINK), ADR_3: heading.format(id="ADR-3", it=LINK)})
-        for at, (form, heading) in enumerate(HEADINGS.items())}
+        for at, (form, heading) in enumerate({**HEADINGS, "front matter": FRONT_MATTER}.items())}
 
 
 @pytest.mark.parametrize("dangling", sorted(CUT))
 @pytest.mark.parametrize("form", sorted(HEADINGS))
 def test_a_link_in_a_heading_is_cut_alike_from_every_copy_of_the_title(exporter, titled, form, dangling):
     # refs: AC-569, ADR-30.2.5
-    """In front matter the engine reads no Citation, so the text keeps the path: the export may be refused at that line,
-    and a file that is written must hold the title cut everywhere."""
     run = exporter.run(policy(dangling), "public", answer=titled[form])
-    if form == "front matter" and run.code:
-        assert "error[E-KB-RESIDUE]" in run.err and f"{ADR_2}:2" in run.err and f"{ADR_3}:2" in run.err, run.err
-        return
     assert run.code == 0, run.err
     nodes = {node["address"]: node for node in run.nodes()}
     title = CUT[dangling]
@@ -58,6 +54,16 @@ def test_a_link_in_a_heading_is_cut_alike_from_every_copy_of_the_title(exporter,
     members = run.members()
     assert f"| ADR-2 | {title} |" in members["README.md"].decode("utf-8")
     assert f"<!-- tessera: ADR-2 · {title} · " in members["text.md"].decode("utf-8")
+
+
+@pytest.mark.parametrize("dangling", ["block", *sorted(CUT)])
+def test_a_link_to_a_withheld_file_in_a_front_matter_title_refuses_the_export_at_its_line(exporter, titled, dangling):
+    # refs: AC-569, ADR-30.2.5
+    """Front matter holds no link, so nothing is cut there and the path stands."""
+    plan = planned(exporter, policy(dangling), titled["front matter"])
+    assert {(place.root, place.path, place.line) for place in plan.places} >= {("ADR-2", ADR_2, 2), ("ADR-3", ADR_3, 2)}
+    refused = exporter.run(policy(dangling), "public", answer=titled["front matter"])
+    assert refused.code == 1 and "error[E-KB-RESIDUE]" in refused.err and not refused.file.exists(), refused.err
 
 
 @pytest.fixture(scope="module")
