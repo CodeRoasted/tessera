@@ -36,6 +36,10 @@ history.
   - **A reason is reference when it tells the reader what they will meet**: "so the next command starts it
     again". A reason that says why this design beat another is a decision: it lives in its ADR, and the guide
     cites that section.
+- **Build state is neither, and no prose states it** (RUL-198). Whether something is built is computed from the tests
+  that cite its criterion, and the one word written is `postponed`, on a criterion. ADR-1.2 says what such a test proves
+  and what holds until the migration ends. No new text says `built on <date>`. One that a decision record already holds
+  leaves when its section is next rewritten (section 2.3).
 
 ### 2.2. The User guide: reference, and no history
 
@@ -160,7 +164,7 @@ that knowledge. Whether the rule becomes hard is ruled when they exist.
   - **No output.** Nothing `tessr` prints is quoted, save an error code or the few words of a message by which a
     reader recognises their situation.
   - **Nothing unbuilt.** A case is reference (section 2.1): it states what the current build does, and is rewritten
-    when the behaviour changes. It names no command and no behaviour that is decided and not built, and writes no
+    when the behaviour changes. It names no command and no behaviour that the build does not carry, and writes no
     "soon" and no "not yet". Where the build offers nothing, the answer says so first, then what remains.
   - **Every answer points**, and to the place that holds what the answer left out, never to a neighbouring topic.
     A sentence that restates the place it points to is cut.
@@ -171,7 +175,7 @@ that knowledge. Whether the rule becomes hard is ruled when they exist.
 
 - **A tool applies a part of the rule that a machine decides, and a person judges meaning.** A check whose
   verdict is a fact about the text is Tessera's work like any other check: a date where the Registry's rule allows
-  none, an appended amendment, "not built" outside a code span. Whether a sentence is reference or history is a
+  none, an appended amendment, `not built` outside a code span. Whether a sentence is reference or history is a
   judgement of meaning: a date, a commit id or the word "measured" also appear in reference, in an example's output
   or a format, and only a reader tells which a sentence is. A tool never rewrites prose on its own judgement.
 - **New text is written to the rule from the start.**

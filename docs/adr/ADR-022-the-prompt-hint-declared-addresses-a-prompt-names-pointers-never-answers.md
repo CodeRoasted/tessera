@@ -85,15 +85,16 @@ are indicative only, taken under load; the budget below is judged by its own mea
   itself ("What is Tessera?") loses its pointer to the product's definition, and the agent finds the README by
   search; a project named like a term of its own lexicon (a project called `ledger`) loses that term's hint.
 - **What it cannot resolve, it names** (built on 2026-11-18; RUL-167.9). An address-shaped span whose prefix a Registry
-  here declares is never dropped when the four classes leave it with no item. So is one whose prefix only a declared
-  Scope declares (section 2.7; decided, not built: the build names it as an undeclared prefix). Both hold in a typed
-  message alone (section 2.6; decided, not built: the build reads every message as typed). A span whose "did you mean"
-  offers no candidate, and a padded span, `DN-003`, whose unpadded reading resolves (that reading is then its near item,
-  `did you mean, for "DN-003"`), are read as `brief` would read them, and every span still without an item is named on
-  one line of the note, after the items, in prompt order, each with what it is. A span in a former prefix (ADR-1.2),
-  `DN-2` once `dn`'s prefix is `NOTE`, is read the same way, through its one rewrite: `NOTE-2` is its near item, `did
-  you mean, for "DN-2"`, when `NOTE-2` resolves, and otherwise the span is named with what its rewrite is, `DN-1 (reads
-  as NOTE-1, removed by b0e0ed8d6882)`, as a padded span is; a former prefix counts as declared (ADR-7.4):
+  here declares, in the prefix's own case, is never dropped when the four classes leave it with no item. So is one whose
+  prefix only a declared Scope declares (section 2.7; decided, not built: the build names it as an undeclared prefix).
+  Both hold in a typed message alone (section 2.6; decided, not built: the build reads every message as typed). A span
+  whose "did you mean" offers no candidate, and a padded span, `DN-003`, whose unpadded reading resolves (that reading
+  is then its near item, `did you mean, for "DN-003"`), are read as `brief` would read them, and every span still
+  without an item is named on one line of the note, after the items, in prompt order, each with what it is. A span in a
+  former prefix (ADR-1.2), `DN-2` once `dn`'s prefix is `NOTE`, is read the same way, through its one rewrite: `NOTE-2`
+  is its near item, `did you mean, for "DN-2"`, when `NOTE-2` resolves, and otherwise the span is named with what its
+  rewrite is, `DN-1 (reads as NOTE-1, removed by b0e0ed8d6882)`, as a padded span is; a former prefix counts as declared
+  (ADR-7.4):
 
   ```
   - not resolved here: DN-1 (removed by b0e0ed8d6882), ADR-77 (never granted in adr, counter 41), ADR-5 (released)
@@ -101,13 +102,14 @@ are indicative only, taken under load; the budget below is judged by its own mea
 
   A number above the clone's Ledger view reads `(above this clone's ledger view at counter 41)` in place of `never
   granted`, as `check` says it, since it may have been granted since the last fetch. The line is outside the 5-item
-  bound and inside the 1 024-byte bound: it is cut at the last span that fits, ending
-  ` (+<k> more)`, and the items before it give way to it as the near-miss groups do in the notice. The notice adds
-  `; not resolved: <span>, …` after its near-miss groups, never cut. `--json` lists each as an item of class
-  `unresolved`, its `why` the words above. **What breaks if this is wrong:** an agent that asks about a removed `DN-18`
-  or an unknown `ADR-77` takes silence for "nothing to read" and answers from memory.
+  bound and inside the 1 024-byte bound: it is cut at the last span that fits, ending ` (+<k> more)`, and the items
+  before it give way to it as the near-miss groups do in the notice. The notice adds `; not resolved: <span>, …` after
+  its near-miss groups, naming every such span, never cut. `--json` lists each as an item of class `unresolved`, its
+  `why` the words above. **What breaks if this is wrong:** an agent that asks about a removed `DN-18` or an unknown
+  `ADR-77` takes silence for "nothing to read" and answers from memory.
 - **A prefix that no Registry here and no declared Scope declares is another tool's** (section 2.7), and the hint does
-  not name its ids (RUL-167.9; decided, not built): `/tmp/claude-1000/`, `UTF-8`. Such a span gets its near items or
+  not name its ids (RUL-167.9; decided, not built): `/tmp/claude-1000/`, `UTF-8`. A declared prefix in another case is
+  read the same way: `adr-22` is offered `ADR-22`, and `adr-900` gets no word. Such a span gets its near items or
   nothing, over an imported Knowledge base too (ADR-30.2.6). Of 1 134 hints on background tasks' notices, 399 named the
   scratch folder's `claude-1000` and nothing else (2026-12-22). **Not chosen:** leaving out spans inside a path, which
   keeps `UTF-8` and loses `docs/adr/ADR-022-…`. **What breaks if this is wrong:** an agent asked about `CR-5` gets no
@@ -228,7 +230,8 @@ are indicative only, taken under load; the budget below is judged by its own mea
   index built, the same prompts' 95th percentile is under the deadline, 1 000 ms: that is the first prompt of a
   session after the engine's idle exit, and past the deadline it prints the `starting` line and no item, so a
   slower start turns the hint off where it is read most, with no refusal to show it. A fresh clone's first prompt,
-  with no Derived index, is held to the hook's `timeout` alone (AC-205). The engine keeps the
+  with no Derived index, is held to the hook's `timeout` alone: every run exits within it and prints an
+  answer, a partial one, or one of the absent lines with its reason. The engine keeps the
   hint's token tables per Judged tree, as it keeps decoded records (AC-197). Decided, not built: it keeps them in the
   kept state of ADR-15, a native part matches the prompt, and the hint is held to the times of ADR-3.2.1.
 
@@ -258,12 +261,12 @@ must hold in every language a repository's titles are written in, French at leas
   the class's order (held whole first, then longer run first, then the earlier position) all come from the run
   judged.
 - **A match that is not the whole title also needs two words that are not common** (decided, not built): a run that
-  leaves a token of an Entry's title out, or a section's title whose words stand apart. A word is common when more than
-  half of the documents of the first count hold it, so "the gate" does not name RUL-38 "check is the gate". The run
-  judged is the longest that meets both conditions. An Entry's title held whole needs none, a section's title held in
-  sequence needs one. In a repository of one document every word is common: Entry titles match only whole, section
-  titles never. A section's title needs its stretch (class 3) since in a long message each word of "What it is not" is
-  somewhere.
+  leaves a token of an Entry's title out, or a section's title whose words stand apart. A word that the title repeats
+  counts once. A word is common when more than half of the documents of the first count hold it, so "the gate" does not
+  name RUL-38 "check is the gate". The run judged is the longest that meets both conditions. An Entry's title held whole
+  needs none, a section's title held in sequence needs one. In a repository of one document every word is common: Entry
+  titles match only whole, section titles never. A section's title needs its stretch (class 3) since in a long message
+  each word of "What it is not" is somewhere.
 - **Explained.** The `--json` item carries `anchor`, a list with one item per anchor token, each
   `{"token", "documents", "titles"}`: the token, the number of resolving entries whose document holds it, and the
   number of titles in the title table that hold it. The items are in the title's token order, a token that occurs
@@ -585,7 +588,7 @@ for good: that is a choice about the lexicon, not about the hint.
   written in the repository, is offered.
 - **A plural that is another word**: `rags` for RAG, `landes` (French) for Land. One item, labelled with the word.
 - **Latency.** Each prompt word is compared only with the names that share its first code point and whose length is
-  within 1 of its own; the hint's budget (AC-205) is measured again before the rules ship.
+  within 1 of its own; the hint's budget (section 2) is measured again before the rules ship.
 
 **Alternatives rejected.**
 
@@ -1019,11 +1022,12 @@ holds nothing else, no line on a missing or partial answer, and with no new poin
 **The session's transcript tells what was given**, and tessr stores nothing. Claude Code writes each note there, and the
 hook's JSON names the file. From the last row that has a `uuid`, as rows with none may follow it, the door follows
 `parentUuid` back to the last compaction's summary (`isCompactSummary`) or to a row with no parent, and sends the item
-lines of the hint's notes on that path as `given`, in `POST /v1/hint`. A note counts when the `cwd` of its row leads to
-the clone asked: another clone's `ADR-22` is another document. A rewind writes no row (Claude Code 2.1.356): the branch
-leaves the path at the user's next message, and an agent's message before it may miss a pointer. Two messages that
-arrive together do not see each other's note, so a pointer may be given twice. The read took 18 ms (median), 233 ms
-at most, at 128 places.
+lines of the hint's notes on that path as `given`, in `POST /v1/hint`: a list of strings, each line as its note holds
+it, `- ` included, and sent once. A line that the engine cannot read withholds nothing, and with no such line the field
+is left out. A note counts when the `cwd` of its row leads to the clone asked: another clone's `ADR-22` is another
+document. A rewind writes no row (Claude Code 2.1.356): the branch leaves the path at the user's next message, and an
+agent's message before it may miss a pointer. Two messages that arrive together do not see each other's note, so a
+pointer may be given twice. The read took 18 ms (median), 233 ms at most, at 128 places.
 
 **What breaks if this is wrong.** Claude Code calls the rows' format internal. A note no longer found is given again. A
 compaction no longer seen would withhold a pointer the session lost: each of 37 recorded ones left two signs, its
@@ -1043,11 +1047,16 @@ takes for a prefix one letter away. The hint looks for a bare id in the fetched 
 "did you mean", in two cases: no Registry here declares its prefix, now or formerly, or its number was never granted in
 the clone's Ledger view. A released number was granted. An import looks in no Scope (ADR-30.2.6).
 
+A message is no tree, so leading zeros never hide a Scope's document: `RUL-003` and `pub::RUL-003` are looked for as
+`RUL-3`, whatever the cite policy there, and the item is `pub::RUL-3`. The prefix is read in its own case alone.
+
 - **One Scope holds it**: an item of the address class, `pub::DEC-9`, with its title there.
 - **Several hold it**: one item of class `ambiguous`, with its candidates (ADR-38.2.4).
 - **None holds it.** When a Registry here declares the prefix, section 2 applies. When only a Scope does, the `not
-  resolved here` line names the id, `RUL-90 (not in the scope pub)`, with no near item. It names `pub::RUL-90` in the
-  same way.
+  resolved here` line names the id, `RUL-90 (not in the scope pub)`, with no near item, and the notice names it as any
+  other, `tessr: not resolved: RUL-90`. `pub::RUL-90` is named in the same way when `pub` was fetched.
+- **Only a Scope declares its prefix, in another case**, `rul-3`: no item, no near item and no line. A near `PRUL-3`
+  would be another document than the one meant.
 
 **A number both hold names the document here**, and the hint does not mention the other. **What breaks if this is
 wrong:** a message that means the Scope's `DEC-1` gets the wrong document, and only the title tells.
@@ -1168,7 +1177,6 @@ The trial shows that a hint is followed, not that the work is better for it.
 - AC-202 — The Prompt hint's note and bounds
 - AC-203 — The Prompt hint never blocks a prompt
 - AC-204 — The Prompt hint is a deterministic read
-- AC-205 — The Prompt hint's latency is measured
 - AC-380 — The Prompt hint names each id of a prefix declared here that it cannot resolve, with what it is
 - AC-549 — The Prompt hint never names the project's own Global entry unless the prompt writes its Address
 - AC-550 — The Prompt hint's name class matches a declared name written in its plural
