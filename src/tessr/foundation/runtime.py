@@ -371,7 +371,7 @@ class Runtime:
 
     def _write_json(self, name: str, value: Any) -> None:
         text = json.dumps(value, sort_keys=True, indent=1, ensure_ascii=False) + "\n"
-        write_atomic(self.dir / name, text.encode("utf-8"))
+        write_atomic(self.dir / name, text.encode("utf-8", "backslashreplace"))
 
     # High-water marks: registry -> {"ledger": sha, "counter": n}.
     @property

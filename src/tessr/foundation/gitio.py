@@ -536,6 +536,12 @@ def _reaped(proc: subprocess.Popen) -> None:
     proc.wait()
 
 
+def named_lines(data: bytes) -> list[str]:
+    """The lines of `data`, which name refs, remotes or paths, parted at a line feed alone: such a name may hold any
+    other character that parts lines, and bytes that are no UTF-8, which stand as surrogates."""
+    return data.decode("utf-8", "surrogateescape").removesuffix("\n").split("\n") if data else []
+
+
 @dataclass(frozen=True)
 class Completed:
     returncode: int
@@ -548,9 +554,7 @@ class Completed:
 
     @property
     def lines(self) -> list[str]:
-        """The output's lines, parted at a line feed alone: a ref, a remote or a path may hold any other character that
-        parts lines, and bytes that are no UTF-8, which stand as surrogates."""
-        return self.stdout.decode("utf-8", "surrogateescape").removesuffix("\n").split("\n") if self.stdout else []
+        return named_lines(self.stdout)
 
 
 NO_OUTPUT = "no output from git"

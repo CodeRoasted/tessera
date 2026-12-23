@@ -635,8 +635,8 @@ def ledger_digest(heads: dict[str, str | None]) -> str:
     `<key>\\t<head>` per Ledger the configuration declares, in key order by UTF-8 bytes, an absent head empty. The
     engine computes it for `brief`, `resolve` and `status <registry>`, the CLI door for `check` from the heads its
     answer carries (ADR-26.2.20): one digest, whichever reads the heads."""
-    lines = "".join(f"{key}\t{heads[key] or ''}\n" for key in sorted(heads, key=lambda key: key.encode("utf-8")))
-    return hashlib.sha256(lines.encode("utf-8")).hexdigest()[:12]
+    lines = "".join(f"{key}\t{heads[key] or ''}\n" for key in sorted(heads, key=lambda key: key.encode("utf-8", "surrogateescape")))
+    return hashlib.sha256(lines.encode("utf-8", "surrogateescape")).hexdigest()[:12]
 
 
 def coordinate_text(coordinate: dict[str, Any]) -> str:

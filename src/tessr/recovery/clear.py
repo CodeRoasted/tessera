@@ -535,7 +535,7 @@ class Clear:
             self._remote_part(plan)
         if plan.local_refs:
             self.git.check("update-ref", "--stdin", input_bytes="".join(
-                f"delete {name} {oid}\n" for name, oid in plan.local_refs).encode("utf-8"))
+                f"delete {name} {oid}\n" for name, oid in plan.local_refs).encode("utf-8", "surrogateescape"))
         self._worktree_part(plan)
         for path in plan.hooks:
             path.unlink()
@@ -601,7 +601,7 @@ class Clear:
             lines = [f"delete {name} {oid}\n" for name, oid in plan.remote_refs]
             lines.append(f"update {ledger.CLEARED_REF} {built.commit} {plan.witness_parent}\n"
                          if plan.witness_parent else f"create {ledger.CLEARED_REF} {built.commit}\n")
-            result = self.git.run("update-ref", "--stdin", input_bytes="".join(lines).encode("utf-8"))
+            result = self.git.run("update-ref", "--stdin", input_bytes="".join(lines).encode("utf-8", "surrogateescape"))
         else:
             leases = [f"--force-with-lease={name}:{oid}" for name, oid in plan.remote_refs]
             leases.append(f"--force-with-lease={ledger.CLEARED_REF}:{plan.witness_parent or ''}")
