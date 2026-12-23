@@ -106,6 +106,20 @@ def test_a_fetch_that_brings_the_newer_schema_moves_the_default_branch_then_refu
     is_r(fetched, f"origin/main:{SCHEMA_AT}", "system fetch")
 
 
+@pytest.mark.parametrize("command", ["fetch", "sync"])
+def test_a_fetch_over_a_default_branch_already_newer_still_brings_what_landed_since(world, command):
+    # refs: ADR-8.2, AC-draft-3b2d9d-2
+    """The refusal comes after the fetch, never in its place: the clone that waits for its upgrade is not left behind."""
+    repo = newer_default(world, "remote")
+    colleague = world.clone(repo.bare, "colleague")
+    (colleague / "src/z.py").write_bytes(b"z = 1\n")
+    landed = world.commit_all(colleague, "a commit landed after the bump")
+    world.git(colleague, "push", "-q", "origin", "main")
+    refused = repo.tessr(*READERS[command], "--json")
+    assert repo.git("rev-parse", "origin/main") == landed, f"{command} refused before it fetched"
+    is_r(refused, f"origin/main:{SCHEMA_AT}", command)
+
+
 # -- The number is never lowered --------------------------------------------------------------------------------------
 
 @BOTH
