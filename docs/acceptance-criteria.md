@@ -15422,13 +15422,13 @@ A remote's `main` declares `adr` (prefix `DEC`, `file_name = "{PREFIX}-{n}.md"`)
   `--floor`, or two histories joined, the apply lands, its rows record the new places, and `tessr check --tree default`
   has no finding.
 - **A document that has not landed.** With `DEC-3` minted on a branch as `DEC-3.md`, and a new `file_name` landed and
-  synced since, the plan prints `kept 3`, and so it does once `DEC-3` has landed as `DEC-3.md`. A file that never landed and whose name stated no number is listed
-  `unnumbered`.
+  synced since, the plan prints `kept 3`, and so it does once `DEC-3` has landed as `DEC-3.md`. A file that
+  never landed and whose name stated no number is listed `unnumbered`.
 - **A File registry whose prefix changed**, its rows keyed by their ids and rewritten to `REC-1` and `REC-2`,
   unrecorded: `kept 2`, `released 0`.
 - **What is released as before.** An Entry moved to a name that no declaration of that history numbers is listed
-  `unnumbered`. One whose file is deleted keeps its number, after a new `file_name` too. In a clone of depth 1 that cannot tell the moves, the plan exits 2 with
-  `E-RESOLVE-SHALLOW`, and releases nothing.
+  `unnumbered`. One whose file is deleted keeps its number, after a new `file_name` too. In a clone of depth 1 that
+  cannot tell the moves, the plan exits 2 with `E-RESOLVE-SHALLOW`, and releases nothing.
 - **A landing between the plan and the apply**, of the prefix change or of `README.md` alone: the apply exits 1 with
   `E-RESET-MOVED`, its `next:` naming the plan again, and no ref of the remote moves. So it is for a landing between the
   apply's own reads and its push. Planned again, the apply exits 0 where the plan has something to do.
