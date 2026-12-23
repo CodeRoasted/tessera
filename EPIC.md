@@ -11,12 +11,12 @@ Status: running
 
 | Piece | State | Branch | Commit |
 |---|---|---|---|
-| 1. Nine repairs of what deletes or loses | merged with main (one row of UGD-20), with a judge | `epic/numbers--repairs-nine` | `7dbd987b` |
+| 1. Nine repairs of what deletes or loses | **judged: every repair kept, not to land yet.** A clear or a purge still deletes a live ledger when a configuration lands while git pushes (the pre-push hook runs in that window), and exits 0. Contract of that race being written, then tests, then a fresh builder | `epic/numbers--repairs-nine` | `a4412fd5` |
 | 2. Three repairs of what falsifies | the plan's names and the files that are not UTF-8 have landed (#394). The foreign sections are repaired by `heph/foreign-moves` and judged outside this epic: nothing more to do here | | |
 | 3. A granted draft survives a full disk | contract accepted (`a5d72a5a`); red tests of the five criteria committed; the builder starts next, on top of the helper of `heph/whole-writes` (not pushed yet) | `epic/numbers--full-disk-tests` | `966066b0` |
 | 4. Sync: 2, 19, 20 | built; merging main (#394 touches the same lines), then its wide run, then a judge | `epic/numbers--sync-landing` | |
 | 5. Who starts a numbering: the judge's tools | harness and model being prepared from the contract at `b6fd2223` | `epic/numbers--trust-search`, `epic/numbers--trust-model` | |
-| 6. The rest of the audits, and group A of the questions | contract accepted at the third pass (`86c02654`); red tests committed group by group; a builder starts on the renamed default branch | `epic/numbers--audits-tests`, `epic/numbers--audits-build` | |
+| 6. The rest of the audits, and group A of the questions | contract accepted (`4c8cb549`); 110 tests (58 red before the code); all items have code, the renamed default branch included (`c3b1df26`); the builder verifies, then a judge. Built on piece 1, lands after it | `epic/numbers--audits-build` | |
 | 7. The guide and the refusals say the same as the code | after 1 to 6 | | |
 | 8. Search further | after 5 | | |
 
@@ -30,6 +30,17 @@ Nothing yet.
 - Heavy runs take a machine-wide queue, one at a time, first come first served, model checkers last (4 cores). Workers commit in their own worktree; only the lead pushes.
 - 2026-12-23 18:02 UTC: a reviewer deleted another worker's scratch clone. Nothing was lost (a clean clone of main; trials run again, same results). Each worker now has a private scratch directory.
 - The reviewers' and judges' full reports stay in the container, `/opt/numbers/reports/`; what matters is copied here.
+
+## Verdicts
+
+- **Piece 1**, 2026-12-23. Recovery, registries and 23 related files, `-m "not slow"`: 2241 passed, 4 failed, 7 skipped, 2 xfailed; the 4 fail on main too (findings 6 and 26, not repaired here). `tessr check`: 0 findings. One more network call for a clear or a purge; `mint` and `check` unchanged. Without the repair, a test goes red for each, but for two halves that no test holds yet: a commit read by its own configuration (A4), and the drafts of one group of requests (A21).
+
+## Follow-ups
+
+- Findings 6 and 26 of the first report (withdrawn names, `tests/registries/test_names_withdrawn.py` 3 tests, `tests/citations/test_naming_successor.py` 1): their red tests leave piece 1 and get a piece of their own.
+- Any landing, even an unrelated one, voids the plan of a clear or a purge. Kept: safe, and planning again is quick.
+- Several clears at once: the loser may be told that its push landed in part, which is false; the refs are right.
+- A clone of depth 1 says "nothing to clear" after the removal landed; nothing is lost.
 
 ## Changes outside the files owned
 
