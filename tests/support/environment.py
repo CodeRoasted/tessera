@@ -256,12 +256,53 @@ _service.LAZY_FETCH_PAUSE_SECONDS = 3600.0
 _service.SESSION_FETCH_SECONDS = {float(WAIT_SECONDS)!r}
 """
 """A pause and a session's fetch that no loaded machine outlasts: what is tested is whose they are, never how long."""
+QUEUED = """
+import sys as _sys
+from tessr.engine.service import Service as _Service
+_made = _Service.__init__
+
+
+def _with_a_told_queue(self, *args, **named):
+    _made(self, *args, **named)
+    _queue = getattr(_sys.modules["__main__"], "SerialQueue", None)
+    if _queue is None or hasattr(_queue, "told"):
+        return
+    _put = _queue.put
+
+    def put(self, item):
+        taken = _put(self, item)
+        if type(item[0]).__name__ == "MintRequest":
+            with open({path!r}, "ab", buffering=0) as _file:
+                _file.write(b"queued\\n")
+        return taken
+
+    _queue.put, _queue.told = put, True
+
+
+_Service.__init__ = _with_a_told_queue
+"""
+"""An engine that writes a line once a mint is on its serial queue, so a test knows it waits there without a sleep. The
+engine runs as `__main__`, so its queue is wrapped when it makes its service, which is after its classes exist."""
+
+
+def queued_log(world) -> Path:
+    return world.root / "queued"
+
+
+def queued(world, times: int) -> None:
+    """Until `times` mints have been put on the serial queue of the engine that `patient` started."""
+    log = queued_log(world)
+    until = time.monotonic() + WAIT_SECONDS
+    while (seen := log.read_bytes().count(b"\n") if log.exists() else 0) < times:
+        assert time.monotonic() < until, f"{seen} mints queued within {WAIT_SECONDS:g} s, not {times}"
+        time.sleep(0.01)
 
 
 def patient(world, moved: Path | None = None) -> dict[str, str]:
     """`base`, its engines and its hook given `LONG_WAITS`, and the clock that `moved` moves where given."""
     folder = world.root / "patient"
-    write_sitecustomize(folder, HINT_DEADLINE_SHIM.format(seconds=float(WAIT_SECONDS)) + LONG_WAITS)
+    write_sitecustomize(folder, HINT_DEADLINE_SHIM.format(seconds=float(WAIT_SECONDS)) + LONG_WAITS
+                        + QUEUED.format(path=str(queued_log(world))))
     if moved is not None:
         path = folder / "sitecustomize.py"
         write_lf(path, MOVED_CLOCK.format(path=str(moved)) + path.read_text("utf-8"))
@@ -271,7 +312,8 @@ def patient(world, moved: Path | None = None) -> dict[str, str]:
 class Gate:
     """The way to every remote of a test, an `ssh` that runs git's command here. It writes one line when a caller's git
     starts it and one when it ends, `begin <caller>` and `end <caller>`, the caller read in the environment that git
-    gave it; it waits while the test holds that caller, and refuses the one the test refuses."""
+    gave it; it waits while the test holds that caller, and refuses the one the test refuses. A push writes its caller to
+    a list of its own, and waits while the test holds every push, or for as long as the test says each one takes."""
 
     def __init__(self, world):
         self.root = made(world.root / "gate")
@@ -281,6 +323,11 @@ class Gate:
 echo "begin $who" >> "{here}/calls"
 while [ -f "{here}/held-$who" ]; do sleep 0.02; done
 for last; do :; done
+case "$last" in *receive-pack*)
+    echo "$who" >> "{here}/pushes"
+    while [ -f "{here}/held-push" ]; do sleep 0.02; done
+    if [ -f "{here}/push-seconds" ]; then sleep "$(cat "{here}/push-seconds")"; fi;;
+esac
 if [ -f "{here}/refused-$who" ]; then echo "no key" >&2; code=255; else sh -c "$last"; code=$?; fi
 echo "end $who" >> "{here}/calls"
 exit $code
@@ -308,6 +355,20 @@ exit $code
 
     def refuse(self, name: str) -> None:
         (self.root / f"refused-{name}").touch()
+
+    def hold_pushes(self) -> None:
+        self.hold("push")
+
+    def let_pushes_go(self) -> None:
+        self.let_go("push")
+
+    def each_push_takes(self, seconds: float) -> None:
+        write_lf(self.root / "push-seconds", f"{seconds:g}")
+
+    def pushes(self) -> list[str]:
+        """The caller of each push so far, in order."""
+        path = self.root / "pushes"
+        return path.read_text("utf-8").splitlines() if path.exists() else []
 
     def calls(self) -> list[str]:
         """Every line so far, in order."""
