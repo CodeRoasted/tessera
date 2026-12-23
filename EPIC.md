@@ -161,7 +161,10 @@ Trial merge at `6af0e69e` with `44e941ef`; seven files conflict. In `recovery/re
 
 ## Questions for the owner
 
-None open.
+1. **RUL-153, item 5, must change with the ledger contract.** A number can now be released by the act that gave it by mistake, not by a reset alone, and a draft must then not take it back.
+   - Old: "or, for a file drafted for adoption, its path or row."
+   - New: "or, for a file drafted for adoption, its path or row, unless the Ledger released that number."
+   - **Recommendation: yes.** Without it the ruling tells a validation to give a released number again. Nothing in `docs/rulings.md` was touched. The code is built as the new sentence says.
 
 Answered (`owner/answers`): any landing voids the plan of a clear or a purge, kept. A remote with two addresses: read at the address pushed to, as recommended, the mint first. Answered 2026-12-23 (`owner/answers`): a registry's key is never taken by a registry of the other kind (ADR-1.2).
 
