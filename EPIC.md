@@ -22,6 +22,16 @@ Status: running
 | 7. The guide and the refusals say the same as the code | after 1 to 6 | | |
 | 8. Search further | after 5 | | |
 
+## First finding of the ledger contract's judge: a refusal
+
+22:02 UTC. **A mint that pushes first gives again a number that a floor records**, at `e7be3d7d`, and on main `be154a71` too. Run with the real `tessr`:
+
+1. Clone `a` is given DEC-1 and DEC-2 and goes idle; clone `b` is given DEC-3; the Ledger stands again at 2 on the remote.
+2. `b` purges `dec`: `floor DEC at 3`. It then follows the line that the purge prints, whose plan ends on `git push origin <head>:refs/tessera/alloc/dec`.
+3. In `a`, `tessr mint dec` gives **DEC-3**, exit 0. `b`'s DEC-3 is another document.
+
+The contract says: "A grant counts from the greatest counter on record: the Ledger's own, the floor of its prefix …". Cause, by the judge: `Allocator.mint_first` judges by the floors that this clone has fetched, and its read-back compares with the Default branch alone. A fresh builder has it (`epic/numbers--ledger-build`). The judges go on, to bring every way at once.
+
 ## Order of the Founder, 2026-12-23, night: start nothing new
 
 Finish what is open, push often, then stop. So:
