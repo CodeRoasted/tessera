@@ -35,7 +35,8 @@ with only a comment added at its end. A test red there is `banned` for the rest,
 
 Verdicts, one JSON row each: `killed` (`by`, `when`, `said`), `timeout` (a test passed its limit, then its control was
 green), `budget` (survived the tests run; `met` of `reach` tests, `cost` seconds of them; `ran` holds their numbers in
-the map), `survived` (all the reaching tests met), `unreached`, `implied` (a fallback, and what it waits for was not let
+the map), `survived` (all the reaching tests met), `unreached`, `unmapped` (no test of a map made before the suite had
+ended reaches it: judged again with the next map), `implied` (a fallback, and what it waits for was not let
 through), `unsound` (could not be judged: `said`). A later row of the same id replaces an earlier one.
 """
 
@@ -232,6 +233,9 @@ class Campaign:
         self.stamp = hashlib.sha1("\n".join(self.map.nodes).encode()).hexdigest()[:8]
         self.at = {node: at for at, node in enumerate(self.map.nodes)}
         self.mutants = [json.loads(line) for line in args.mutants.read_text("utf-8").splitlines()]
+        leading = [name for name in args.lead.split(",") if name]
+        self.mutants.sort(key=lambda m: next((at for at, name in enumerate(leading) if m["file"].startswith(name)),
+                                             len(leading)))
         if args.only:
             wanted = set(args.only.split(","))
             self.mutants = [m for m in self.mutants if m["file"] in wanted or m["id"] in wanted]
@@ -283,8 +287,8 @@ class Campaign:
 
     def noted(self, mutant: dict, row: dict) -> None:
         numbers = self.numbers.get(row.get("map"), [])
-        if row["verdict"] in ("unreached", "survived") and row.get("map") != self.stamp:
-            if row["verdict"] == "unreached":
+        if row["verdict"] in ("unmapped", "unreached", "survived") and row.get("map") != self.stamp:
+            if row["verdict"] != "survived":
                 return  # another map may know a test for it
             row = row | {"verdict": "budget"}
         self.verdict[row["id"]] = row
@@ -416,7 +420,7 @@ class Campaign:
         bits = self.reach(mutant)
         reaching = [test for test in self.map.tests(bits) if test not in self.banned]
         if not reaching:
-            return self.write({"verdict": "unreached", "reach": bits.bit_count(), "map": self.stamp, "wall": 0},
+            return self.write({"verdict": "unmapped" if self.map.waiting else "unreached", "reach": bits.bit_count(), "map": self.stamp, "wall": 0},
                               mutant)
         budget, begun = self.budget(), time.time()
         if mutant["after"]:
@@ -450,7 +454,7 @@ class Campaign:
         elif row["verdict"] == "survived":
             row |= {"met": len(met), "cost": round(sum(map(self.cost, met)), 1), "map": self.stamp,
                     "ran": sorted(self.at[test] for test in met),
-                    "verdict": "survived" if len(met) == len(reaching) else "budget"}
+                    "verdict": "survived" if len(met) == len(reaching) and not self.map.waiting else "budget"}
         else:
             row["said"] = answer.get("said", "no test left to run")
         row |= {"fresh": answer.get("fresh", False), "pass": 1, "wall": round(time.time() - begun, 2)}
@@ -601,7 +605,7 @@ class Campaign:
         try:
             for name, queue, call in (("first", lambda: collections.deque(by.values()), self.first),
                                       ("second", self.groups, self.second)):
-                if name == "second" and (self.args.no_second or self.over()):
+                if name == "second" and (self.args.no_second or self.map.waiting or self.over()):
                     break
                 if name == "second":
                     workers[0].hold()
@@ -640,6 +644,7 @@ def main() -> int:
     parser.add_argument("--only", help="files or ids, with commas")
     parser.add_argument("--suite", default="", help="the test files the map holds, with spaces, when not the whole suite")
     parser.add_argument("--fresh", action="store_true", help="a new pytest for every mutant (to compare)")
+    parser.add_argument("--lead", default="", help="the domains or files to run first, with commas")
     parser.add_argument("--no-second", action="store_true")
     return Campaign(parser.parse_args()).run()
 

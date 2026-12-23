@@ -7,7 +7,7 @@ With no view named it prints the counts and the table. `--watch` prints one line
 the last hour, and the hours left of the first pass at that rate.
 
 The table by file: `drawn` (fallbacks included), `killed`, `survived` (`all`: every reaching test met; `part`: the tests
-of its budget), `timed out`, `unreached` (no passing test of the parallel suite runs the line), `implied` (a fallback
+of its budget), `timed out`, `unreached` (no passing test of the parallel suite runs the line), `not mapped yet` (whole_run.py), `implied` (a fallback
 that had no need to run), `unsound`, `left` (not run yet).
 
 `--survivors` groups them by function, with the source line, the edit, and the share of the reaching tests met: a
@@ -76,12 +76,12 @@ def table(mutants: list[dict], last: dict[str, dict]) -> None:
         for name in (m["file"], "All"):
             by[name]["drawn"] += 1
             by[name][last[m["id"]]["verdict"] if m["id"] in last else "left"] += 1
-    print("| File | drawn | killed | survived, all | survived, part | timed out | unreached | implied | unsound | left |")
-    print("|---|" + "--:|" * 9)
+    print("| File | drawn | killed | survived, all | survived, part | timed out | unreached | not mapped yet | implied | unsound | left |")
+    print("|---|" + "--:|" * 10)
     for name in [*order, "All"]:
         row = by[name]
-        cells = [row[key] for key in ("drawn", "killed", "survived", "budget", "timeout", "unreached", "implied",
-                                      "unsound", "left")]
+        cells = [row[key] for key in ("drawn", "killed", "survived", "budget", "timeout", "unreached", "unmapped",
+                                      "implied", "unsound", "left")]
         print(f"| `{name}` | " + " | ".join(map(str, cells)) + " |")
 
 

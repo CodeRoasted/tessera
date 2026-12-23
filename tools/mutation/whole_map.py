@@ -21,6 +21,9 @@ fixture leaves running, are charged to `shared:<key>`, and a file `shared` besid
   nothing names them: then every test that imports the file stands;
 - a test that failed in the coverage run enters no line, and is kept by name with `failed` set.
 
+With `--left` the map may be made while the suite still runs: it counts the tests of that list that have no time yet,
+and whole_run.py then calls no mutant survived or unreached that only they may meet.
+
 The map is one sqlite file: `tests(id, node, seconds, failed)`; `lines(file, line, how, count, tests)`, the tests a zlib
 bit set over the ids, little end first; `unreached(file, function, first, last, lines, whole, why)`, the statements that
 no passing test reaches, by function. `whole_unreached.txt` beside the map prints that last table. `why` is `failing`
@@ -43,6 +46,8 @@ import tempfile
 import zlib
 from pathlib import Path
 
+WIDE = re.compile(r"fixture\(.*scope=.(module|session|class|package)")
+wide: dict[str, bool] = {}
 LEFT_OUT = {"foundation/unicode15.py"}
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 SHARE = os.environ.get("WHOLE_SHARE")
@@ -142,7 +147,7 @@ def share(args) -> int:
         run("build", sorted(set(one.values())))
     if args.part in (None, "modules"):
         wide = [str(path.relative_to(tree)) for path in sorted((tree / "tests").rglob("test_*.py"))
-                if re.search(r"fixture\(.*scope=.(module|session|class|package)", path.read_text("utf-8"))
+                if WIDE.search(path.read_text("utf-8"))
                 and path.parent.name not in ("harness", "measure")]
         run("modules", wide + [str(path.relative_to(tree)) for path in sorted((tree / "tests/kb").glob("test_*.py"))
                                if str(path.relative_to(tree)) not in wide])
@@ -162,7 +167,7 @@ def segments(folder: Path):
             yield test, rows
 
 
-def read(folders: list[Path]):
+def read(folders: list[Path], failed_first: set[str]):
     """test -> the ids of its lines, the lines, seconds, the failed tests."""
     line_ids: dict[str, int] = {}
     reached: dict[str, set[int]] = collections.defaultdict(set)
@@ -179,16 +184,14 @@ def read(folders: list[Path]):
                 seconds[test] = took
             if (folder / "failed").exists():
                 failed = set((folder / "failed").read_text("utf-8").splitlines())
+            runs = collections.Counter(json.loads(row)[0] for row in (folder / "times").read_text("utf-8").splitlines())
+            failed |= {test for test in failed_first if runs[test] == 1}  # not run again yet
         if (folder / "shared").exists():
             users = collections.defaultdict(set)
             for row in (folder / "shared").read_text("utf-8").splitlines():
                 key, test = json.loads(row)
                 users[key].add(test)
             for key, tests in users.items():
-                held = sorted(seconds[test] for test in tests if test in seconds)
-                if key.startswith("shared:fixture:") and held:  # alone, each user pays for the fixture
-                    for test in tests & seconds.keys():
-                        seconds[test] = max(seconds[test], held[len(held) // 2] + held[-1])
                 for test in tests:
                     if test in seconds and key in reached:
                         reached[test] |= reached[key]
@@ -352,7 +355,17 @@ def charged(modules: list[Module], lines: dict[tuple[str, int], int]) -> dict[tu
 
 def build(args) -> int:
     root = args.tree.resolve() / "src/tessr"
-    line_ids, reached, seconds, failed = read([folder.resolve() for folder in args.hits])
+    first = set(args.failed_first.read_text("utf-8").splitlines()) if args.failed_first else set()
+    line_ids, reached, seconds, failed = read([folder.resolve() for folder in args.hits], first)
+    left = [test for test in args.left.read_text("utf-8").splitlines() if test not in seconds or test in failed & first] \
+        if args.left else []
+    longest = collections.defaultdict(float)
+    for test, took in seconds.items():
+        longest[test.partition("::")[0]] = max(longest[test.partition("::")[0]], took)
+    for test in seconds:  # alone, a test pays for its module's fixture, which the run charged to the first one
+        path = test.partition("::")[0]
+        text = wide.setdefault(path, bool(WIDE.search((args.tree / path).read_text("utf-8"))))
+        seconds[test] = longest[path] if text else seconds[test]
     names = sorted(str(path.relative_to(root)) for path in root.rglob("*.py"))
     modules = [Module(root, name) for name in names if name not in LEFT_OUT]
     known = {module.name for module in modules}
@@ -386,7 +399,9 @@ def build(args) -> int:
                        "create table lines(file text, line integer, how text, count integer, tests blob,"
                        " primary key(file, line));"
                        "create table unreached(file text, function text, first integer, last integer, lines text,"
-                       " whole integer, why text);")
+                       " whole integer, why text);"
+                       "create table waiting(tests integer);")
+    base.execute("insert into waiting values(?)", (len(left),))
     base.executemany("insert into tests values(?,?,?,?)",
                      [(at, test, seconds[test], test in failed) for test, at in number.items()])
     base.executemany("insert into lines values(?,?,?,?,?)", [
@@ -421,7 +436,7 @@ def build(args) -> int:
                   f"{sum(total.values())}, in {len(told)} functions, {sum(row[5] for row in told)} of them whole.\n")
         for name, function, first, last, rows, whole, why in sorted(told):
             out.write(f"{name}:{first}\t{function}\t{'WHOLE' if whole else ''}\t{why}\t{rows}\n")
-    print(f"{len(order)} tests, {len(failed & set(order))} failed; {sum(seconds.values()):.0f} s of tests; "
+    print(f"{len(order)} tests, {len(left)} not run yet, {len(failed & set(order))} failed; {sum(seconds.values()):.0f} s of tests; "
           f"{len(raw)} lines hit, {len(lines)} charged; {sum(counted.values())} of {sum(total.values())} statements "
           f"unreached in {len(told)} functions")
     return 0
@@ -438,6 +453,7 @@ class Map:
         self.failed = {row[0] for row in rows if row[2]}
         self.sets = {(name, line): tests for name, line, tests in base.execute("select file, line, tests from lines")}
         self.how = {(name, line): how for name, line, how in base.execute("select file, line, how from lines")}
+        self.waiting = base.execute("select tests from waiting").fetchone()[0]
         base.close()
 
     def bits(self, name: str, line: int) -> int:
@@ -473,6 +489,8 @@ def main() -> int:
         act.add_argument("--hits", type=Path, action="append", required=True)
         if name == "build":
             act.add_argument("--out", type=Path, required=True)
+            act.add_argument("--left", type=Path, help="the tests the run still has to meet, one a line")
+            act.add_argument("--failed-first", type=Path, help="failures of a first part, run again in the second")
         else:
             act.add_argument("--part", choices=("list", "build", "modules"))
             act.add_argument("--scratch", default="/work/tmp", help="the parent of pytest's directories")
