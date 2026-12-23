@@ -586,7 +586,7 @@ landed, on a branch where `tessr mint decisions "Shard"` granted `DEC-2` and its
   and the Ledger's counter is still 2;
 - renamed to `docs/decisions/DEC-2-sharding.md`, its first line removed, or changed to `# DEC-2 — Partition`, its
   `next:` is `if it is DEC-2, "Shard": tessr relink DEC-2 docs/decisions/DEC-2-sharding.md; if it is a new document:
-  take DEC-2 out of its name and its first line, then tessr adopt <its path> --plan`;
+  take DEC-2 out of its name and its first line, then adopt it: tessr adopt <its path> --plan`;
 - in a second clone, where the first one minted `DEC-2` and has not landed it, a file `DEC-2-cache.md` written by hand,
   `# DEC-2 — Cache`, gets that choice, and the second action, done, adopts it as `DEC-3`; so does one titled `# DEC-2 —
   Shard` there; with `DEC-2` an adoption in the first clone, the choice names no title;
@@ -15558,7 +15558,7 @@ Ledger of `adr` is then rewound to the head `S`, at counter 4. Each clause runs 
 
 - **The refusal.** `tessr mint adr "x"`, with `--plan` and without, is refused `E-ALLOC-LANDED`, exit 1, at
   `refs/tessera/alloc/adr`. Its message names `ADR-7`, the commit that added it at 12 digits, the counter 4 and `ADR-5`.
-  Its `next:` is `if tessr gave ADR-7, if it is a mistake, or if you do not know: tessr explain E-ALLOC-LANDED; if it is
+  Its `next:` is `if tessr gave ADR-7, if it is a mistake or if you do not know: tessr explain E-ALLOC-LANDED; if it is
   a record written by hand, claim it: tessr adopt docs/adr --plan`, with `git merge --ff-only origin/main && ` before
   the adoption where the checkout is behind. No ref of the remote moves, and no file is written.
 - **The landed number itself.** With the Ledger rewound to counter 6 instead, so that `ADR-7` is the number it gives
@@ -15620,11 +15620,13 @@ Ledger of `adr` is then rewound to the head `S`, at counter 4. Each clause runs 
 - **In another clone.** With `loose.md` on no other clone, or after a refused mint, `tessr check` in a clone that
   fetched prints AC-30's choice at `005-by-hand.md`, and no `--now`. Its first action, run as printed, leaves `tessr
   check` at exit 0.
-- **Below a floor or a clear.** The Ledger of `dec`, at counter 2 with `DEC-2` never landed, is purged, then put back by
-  the lines `tessr` prints. The next mint gives `DEC-3`, and so do an unnumbered adoption and a validation, where the
-  head put back is at counter 1, by a clone that saw no more. It is so after a clear whose witness records 2. It is
-  refused nowhere. Where the Horizon stands past the purge, the next mint gives `DEC-2`. No run makes more git processes
-  than it makes with neither floor nor witness.
+- **Below a floor or a clear.** The Ledger of `dec`, at counter 2 with `DEC-2` never landed, is purged, and `dec` is
+  declared again. In the clone that purged it, `tessr ledger reset dec --plan --include <deleted head>`, the line of
+  AC-450, then the `git push` that its `next:` names, put the Ledger back, and the next mint gives `DEC-3`. So do a
+  mint, an unnumbered adoption and a validation where the head put back is at counter 1, pushed by hand from a clone
+  that saw no more. It is so after a clear whose witness records 2, by that push by hand, or by `tessr setup converge`
+  with its question answered `y`. Once the Ledger is back, nothing is refused. Where the Horizon stands past the purge,
+  the next mint gives `DEC-2`. No run makes more git processes than it makes with neither floor nor witness.
 - **In a shallow clone**, `git clone --depth 1`, `ADR-7` is refused the same way, the commit named the oldest the clone
   holds that states it. A number removed at or before that boundary refuses nothing.
 - **In Local mode**, the local default branch is read, `main` for `origin/main` in the message.
