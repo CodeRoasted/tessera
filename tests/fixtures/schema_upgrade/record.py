@@ -85,7 +85,7 @@ class Recorder:
                "GIT_CONFIG_KEY_1": "user.name", "GIT_CONFIG_VALUE_1": "Test",
                "GIT_CONFIG_KEY_2": "user.email", "GIT_CONFIG_VALUE_2": "test@example.invalid",
                "GIT_AUTHOR_DATE": f"{self.clock} +0000", "GIT_COMMITTER_DATE": f"{self.clock} +0000"}
-        done = subprocess.run(argv, cwd=cwd or self.repo, env=env, capture_output=True, encoding="utf-8")
+        done = subprocess.run(argv, cwd=cwd or self.repo, env=env, capture_output=True, encoding="utf-8", timeout=120)
         assert done.returncode in codes, f"{argv}: exit {done.returncode}\n{done.stdout}{done.stderr}"
         return done.stdout
 
@@ -174,7 +174,7 @@ def main() -> None:
             user(Recorder(tessr, Path(scratch), "user", mode))
             found[mode] = verdicts(Recorder(tessr, Path(scratch), "verdicts", mode))
         (HERE / "verdicts.json").write_bytes((json.dumps(found, indent=1) + "\n").encode())
-        (HERE / "release.txt").write_bytes(subprocess.run([tessr, "--version"], capture_output=True).stdout)
+        (HERE / "release.txt").write_bytes(subprocess.run([tessr, "--version"], capture_output=True, timeout=120).stdout)
 
 
 if __name__ == "__main__":
