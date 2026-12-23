@@ -69,12 +69,15 @@ your own commands. Each way out below needs none of root's rights, and none dele
   set aside stays beside, under a name that ends in `.1`: delete what you can of it when you like.
 - **Where you may not even read a file that root's git left**, the `next:` line has you copy the whole clone, then work
   in the copy. It holds all that you may read: your commits, branches, tags and stashes, your uncommitted and ignored
-  files, your hooks and settings. `git worktree repair` ties your linked worktrees to it. `cp` names each file that it
+  files, your hooks and settings. The line ties your linked worktrees to it. `cp` names each file that it
   may not read. The next commands say how to fetch a missing object, and `git restore` brings back a committed file.
 - **Where a copy would hide a loss**, the `next:` line says to commit nothing. It names a file that says which branches
   or which numbers your clone holds. Only the account that owns it can give it back to you.
 
-Do not go on in both the clone and its copy. In a repository with no remote, each would grant the same numbers.
+Work in the copy alone from then on. In a repository with no remote, the line also marks the old clone, in
+`.git/tessera/left`: `tessr` grants no number there, and its `next:` line names the copy. If you give up the copy,
+delete that file and run `git worktree repair` in the old clone. A `tessr` older than the mark does not read it, and
+would grant the same numbers in both.
 
 If one of these lines is stopped half-way, run your command again. A disk that is full stops it before it moves a folder
 away. If it was killed between its two moves, a folder is missing, and `git` can say that there is no repository. Do

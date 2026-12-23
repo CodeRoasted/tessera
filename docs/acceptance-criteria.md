@@ -15521,18 +15521,30 @@ that was never allocated.
   owns, with no right for others, the file of a cited document's object, then the pack that `git clone` made, then the
   folder `refs/tessera`. In a last case, root owns the folder of a Registry in which the user's `tessr mint` must write,
   and the user can read it. Each time the user's command, `tessr check` for the first three, is `E-GIT`, `found` naming
-  the path and root, and no Ledger moves. `next` is `while no other git or tessr runs in this clone: cp -RP <clone>
-  <copy>. cp names each file that it may not read: go on without them. At any other error, delete <copy>, make room and
-  copy again. Then: git -C <copy> worktree repair. Then run the command again in <there>, and work no more in <clone>`.
-  - **The user runs both commands as printed**, in a clone whose path holds a space and a quote, and then does what each
+  the path and root, and no Ledger moves. `next` is `while no other git or tessr runs in this clone: ( cp -RP <clone>
+  <copy> ). cp names each file that it may not read: go on without them. At any other error, delete <copy>, make room
+  and copy again. Then: ( printf 'gitdir: %s\n' <dir> > <each>/.git; git -C <copy> worktree repair <each>; printf '%s\n'
+  <copy> > <git dir>/tessera/left ). Then run the command again in <there>, and work no more in <clone>`. The last
+  `printf` is there in a repository with no remote alone.
+  - **The user runs both steps as printed**, in a clone whose path holds a space and a quote, and then does what each
     further `next` says. `tessr check` gives the user's own answer, `git commit` passes, and `tessr mint` grants the
-    number after the last one granted, which no document states. So they do from a linked worktree of the clone.
+    number after the last one granted, which no document states.
+  - **So they do in each linked worktree**: one that lies inside the clone, at `.claude/worktrees/x`, by its path in the
+    copy, and one outside the clone. `git rev-parse --git-common-dir` names the copy in both, and no ref of the old
+    clone moves. In the old clone, the worktree inside it is still its own. A linked worktree whose folder was deleted
+    stops nothing. All of it holds with git 2.34.1.
   - **The copy holds all that was only in the clone**, under the ids that it had: commits, a branch, a tag, a note, two
     stashes in their order, a detached `HEAD`, a commit in a submodule, a staged file, an uncommitted one, an ignored
     one, a hook, a setting, a closed MCP door and the High-water marks. A linked worktree of the clone is then one of
-    the copy, with its own changes. Neither the clone nor the remote has changed.
-  - **In a repository with no remote**, so it is for the object and for the folder of a Registry. There, where the
-    denied object is a Ledger's, `tessr mint` in the copy is `E-GIT` and grants no number.
+    the copy, with its own changes. The remote has not changed, nor has the clone, save for the mark below.
+  - **In a repository with no remote**, so it is for the object and for the folder of a Registry. The old clone then
+    holds `tessera/left` in its git directory, and the copy does not. In the old clone and in the worktree inside it,
+    `tessr mint` is `E-ALLOC-ABSENT`, `found` naming the copy, `next` being `run it in <copy>, which took the place of
+    this clone; or, if that copy was abandoned, delete <git dir>/tessera/left, run git -C <clone> worktree repair, then
+    run the command again`. No Ledger moves, and `tessr check` is still answered there. An empty mark refuses too. Once
+    the user has done what `next` says to abandon the copy, the mint is granted there, and in each linked worktree, by
+    the old clone. Where root owns that `tessera/`, the user's command prints the line of `.git/tessera/` first. There,
+    where the denied object is a Ledger's, `tessr mint` in the copy is `E-GIT` and grants no number.
   - Nothing is remembered of the refusal: once the user can read the file, the same engine gives the user's own answer.
 - **No copy is offered where it would hide a loss.** Root owns, with no right for others, `packed-refs`, then `HEAD`,
   `config`, `index`, `logs/refs/stash`, the file of a branch and, in a repository with no remote, the folder
