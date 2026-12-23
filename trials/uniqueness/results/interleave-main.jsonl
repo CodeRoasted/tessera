@@ -1,0 +1,331 @@
+{"seed": 1, "broken": [], "minters": 2, "grants": 3, "faults": ["fail fetch"], "died": 0, "refused": 1, "trace": 6}
+{"seed": 2, "broken": [], "minters": 2, "grants": 5, "faults": [], "died": 0, "refused": 0, "trace": 15}
+{"seed": 3, "broken": [], "minters": 2, "grants": 9, "faults": ["fail push", "lost push"], "died": 0, "refused": 0, "trace": 18}
+{"seed": 4, "broken": [], "minters": 2, "grants": 3, "faults": [], "died": 0, "refused": 0, "trace": 6}
+{"seed": 5, "broken": [], "minters": 3, "grants": 7, "faults": ["fail fetch", "fail push", "lost push", "lost push"], "died": 0, "refused": 1, "trace": 12}
+{"seed": 6, "broken": [], "minters": 2, "grants": 7, "faults": [], "died": 0, "refused": 0, "trace": 15}
+{"seed": 7, "broken": [], "minters": 3, "grants": 9, "faults": [], "died": 0, "refused": 0, "trace": 16}
+{"seed": 8, "broken": [], "minters": 2, "grants": 6, "faults": [], "died": 0, "refused": 0, "trace": 16}
+{"seed": 9, "broken": [], "minters": 3, "grants": 5, "faults": ["fail push", "fail push", "lost fetch", "lost push", "fail fetch", "fail fetch"], "died": 0, "refused": 3, "trace": 19}
+{"seed": 10, "broken": [], "minters": 2, "grants": 5, "faults": [], "died": 0, "refused": 0, "trace": 9}
+{"seed": 11, "broken": [], "minters": 3, "grants": 6, "faults": ["fail push", "die after fetch", "fail push", "die fetch", "fail fetch", "lost fetch"], "died": 2, "refused": 2, "trace": 16}
+{"seed": 12, "broken": [], "minters": 3, "grants": 12, "faults": ["die after push", "die fetch"], "died": 2, "refused": 0, "trace": 23}
+{"seed": 13, "broken": [], "minters": 3, "grants": 6, "faults": ["die after fetch"], "died": 1, "refused": 0, "trace": 17}
+{"seed": 14, "broken": [], "minters": 2, "grants": 7, "faults": ["fail push", "die fetch", "fail fetch"], "died": 1, "refused": 1, "trace": 11}
+{"seed": 15, "broken": [], "minters": 2, "grants": 8, "faults": [], "died": 0, "refused": 0, "trace": 13}
+{"seed": 16, "broken": [], "minters": 3, "grants": 8, "faults": ["fail fetch", "lost fetch", "fail push"], "died": 0, "refused": 2, "trace": 29}
+{"seed": 17, "broken": [], "minters": 3, "grants": 7, "faults": ["die after fetch", "die fetch"], "died": 2, "refused": 0, "trace": 11}
+{"seed": 18, "broken": [], "minters": 2, "grants": 6, "faults": [], "died": 0, "refused": 0, "trace": 14}
+{"seed": 19, "broken": [], "minters": 2, "grants": 4, "faults": ["lost push", "die after push", "die after push"], "died": 2, "refused": 0, "trace": 4}
+{"seed": 20, "broken": [], "minters": 2, "grants": 8, "faults": [], "died": 0, "refused": 0, "trace": 15}
+{"seed": 21, "broken": [], "minters": 2, "grants": 6, "faults": ["die fetch"], "died": 1, "refused": 0, "trace": 10}
+{"seed": 22, "broken": [], "minters": 2, "grants": 6, "faults": [], "died": 0, "refused": 0, "trace": 5}
+{"seed": 23, "broken": [], "minters": 3, "grants": 8, "faults": [], "died": 0, "refused": 0, "trace": 18}
+{"seed": 24, "broken": [], "minters": 3, "grants": 3, "faults": ["die push", "die fetch"], "died": 2, "refused": 0, "trace": 4}
+{"seed": 25, "broken": [], "minters": 3, "grants": 15, "faults": [], "died": 0, "refused": 0, "trace": 24}
+{"seed": 26, "broken": [], "minters": 2, "grants": 2, "faults": ["die after fetch"], "died": 1, "refused": 0, "trace": 8}
+{"seed": 27, "broken": [], "minters": 3, "grants": 7, "faults": ["die after push", "lost fetch", "die after push", "die after fetch"], "died": 3, "refused": 1, "trace": 13}
+{"seed": 28, "broken": [], "minters": 2, "grants": 1, "faults": ["lost fetch", "die after fetch"], "died": 1, "refused": 1, "trace": 3}
+{"seed": 29, "broken": [], "minters": 2, "grants": 8, "faults": ["lost push"], "died": 0, "refused": 0, "trace": 26}
+{"seed": 30, "broken": [], "minters": 3, "grants": 4, "faults": ["die push", "fail fetch"], "died": 1, "refused": 1, "trace": 15}
+{"seed": 31, "broken": [], "minters": 2, "grants": 3, "faults": ["die after fetch"], "died": 1, "refused": 0, "trace": 7}
+{"seed": 32, "broken": [], "minters": 2, "grants": 6, "faults": [], "died": 0, "refused": 0, "trace": 9}
+{"seed": 33, "broken": [], "minters": 2, "grants": 10, "faults": ["fail fetch"], "died": 0, "refused": 1, "trace": 12}
+{"seed": 34, "broken": [], "minters": 3, "grants": 4, "faults": ["die push"], "died": 1, "refused": 0, "trace": 12}
+{"seed": 35, "broken": [], "minters": 3, "grants": 13, "faults": [], "died": 0, "refused": 0, "trace": 30}
+{"seed": 36, "broken": [], "minters": 3, "grants": 8, "faults": [], "died": 0, "refused": 0, "trace": 20}
+{"seed": 37, "broken": [], "minters": 2, "grants": 4, "faults": ["die push"], "died": 1, "refused": 0, "trace": 6}
+{"seed": 38, "broken": [], "minters": 3, "grants": 13, "faults": [], "died": 0, "refused": 0, "trace": 31}
+{"seed": 39, "broken": [], "minters": 2, "grants": 8, "faults": ["die fetch"], "died": 1, "refused": 0, "trace": 10}
+{"seed": 40, "broken": [], "minters": 3, "grants": 10, "faults": ["die push", "fail fetch"], "died": 1, "refused": 1, "trace": 18}
+{"seed": 41, "broken": [], "minters": 3, "grants": 5, "faults": ["die push", "die fetch"], "died": 2, "refused": 0, "trace": 11}
+{"seed": 42, "broken": [], "minters": 2, "grants": 6, "faults": [], "died": 0, "refused": 0, "trace": 14}
+{"seed": 43, "broken": [], "minters": 2, "grants": 8, "faults": ["die fetch"], "died": 1, "refused": 0, "trace": 13}
+{"seed": 44, "broken": [], "minters": 3, "grants": 5, "faults": ["die fetch", "die push", "die after push"], "died": 3, "refused": 0, "trace": 6}
+{"seed": 45, "broken": [], "minters": 3, "grants": 8, "faults": ["die fetch"], "died": 1, "refused": 0, "trace": 20}
+{"seed": 46, "broken": [], "minters": 2, "grants": 5, "faults": ["die fetch"], "died": 1, "refused": 0, "trace": 3}
+{"seed": 47, "broken": [], "minters": 3, "grants": 14, "faults": [], "died": 0, "refused": 0, "trace": 26}
+{"seed": 48, "broken": [], "minters": 3, "grants": 13, "faults": [], "died": 0, "refused": 0, "trace": 32}
+{"seed": 49, "broken": [], "minters": 2, "grants": 5, "faults": ["lost push", "die fetch"], "died": 1, "refused": 0, "trace": 13}
+{"seed": 50, "broken": [], "minters": 3, "grants": 6, "faults": ["die fetch"], "died": 1, "refused": 0, "trace": 6}
+{"seed": 51, "broken": [], "minters": 2, "grants": 8, "faults": ["die fetch", "fail push"], "died": 1, "refused": 0, "trace": 11}
+{"seed": 52, "broken": [], "minters": 3, "grants": 8, "faults": [], "died": 0, "refused": 0, "trace": 29}
+{"seed": 53, "broken": [], "minters": 2, "grants": 5, "faults": ["lost fetch"], "died": 0, "refused": 1, "trace": 13}
+{"seed": 54, "broken": [], "minters": 2, "grants": 6, "faults": ["fail push"], "died": 0, "refused": 0, "trace": 12}
+{"seed": 55, "broken": [], "minters": 2, "grants": 8, "faults": [], "died": 0, "refused": 0, "trace": 13}
+{"seed": 56, "broken": [], "minters": 2, "grants": 9, "faults": ["die fetch"], "died": 1, "refused": 0, "trace": 13}
+{"seed": 57, "broken": [], "minters": 2, "grants": 7, "faults": ["die fetch"], "died": 1, "refused": 0, "trace": 12}
+{"seed": 58, "broken": [], "minters": 2, "grants": 7, "faults": [], "died": 0, "refused": 0, "trace": 18}
+{"seed": 59, "broken": [], "minters": 2, "grants": 8, "faults": [], "died": 0, "refused": 0, "trace": 18}
+{"seed": 60, "broken": [], "minters": 3, "grants": 10, "faults": ["lost push", "die fetch"], "died": 1, "refused": 0, "trace": 30}
+{"seed": 61, "broken": [], "minters": 3, "grants": 10, "faults": [], "died": 0, "refused": 0, "trace": 21}
+{"seed": 62, "broken": [], "minters": 2, "grants": 4, "faults": [], "died": 0, "refused": 0, "trace": 10}
+{"seed": 63, "broken": [], "minters": 3, "grants": 4, "faults": ["lost fetch", "fail push", "die after fetch"], "died": 1, "refused": 1, "trace": 11}
+{"seed": 64, "broken": [], "minters": 3, "grants": 12, "faults": [], "died": 0, "refused": 0, "trace": 31}
+{"seed": 65, "broken": [], "minters": 3, "grants": 8, "faults": ["lost fetch"], "died": 0, "refused": 1, "trace": 17}
+{"seed": 66, "broken": [], "minters": 2, "grants": 5, "faults": ["fail push", "fail fetch"], "died": 0, "refused": 1, "trace": 16}
+{"seed": 67, "broken": [], "minters": 2, "grants": 6, "faults": [], "died": 0, "refused": 0, "trace": 14}
+{"seed": 68, "broken": [], "minters": 3, "grants": 3, "faults": ["die fetch", "die after fetch", "die after push"], "died": 3, "refused": 0, "trace": 7}
+{"seed": 69, "broken": [], "minters": 2, "grants": 7, "faults": [], "died": 0, "refused": 0, "trace": 15}
+{"seed": 70, "broken": [], "minters": 2, "grants": 5, "faults": ["die push"], "died": 1, "refused": 0, "trace": 9}
+{"seed": 71, "broken": [], "minters": 3, "grants": 8, "faults": ["lost push", "lost fetch"], "died": 0, "refused": 1, "trace": 26}
+{"seed": 72, "broken": [], "minters": 2, "grants": 6, "faults": ["lost fetch", "die after push"], "died": 1, "refused": 1, "trace": 12}
+{"seed": 73, "broken": [], "minters": 3, "grants": 11, "faults": [], "died": 0, "refused": 0, "trace": 34}
+{"seed": 74, "broken": [], "minters": 2, "grants": 2, "faults": [], "died": 0, "refused": 0, "trace": 5}
+{"seed": 75, "broken": [], "minters": 3, "grants": 3, "faults": ["lost fetch", "die after push", "die fetch", "fail fetch", "die push"], "died": 3, "refused": 2, "trace": 8}
+{"seed": 76, "broken": [], "minters": 3, "grants": 11, "faults": ["lost push", "fail push"], "died": 0, "refused": 0, "trace": 28}
+{"seed": 77, "broken": [], "minters": 3, "grants": 8, "faults": [], "died": 0, "refused": 0, "trace": 19}
+{"seed": 78, "broken": [], "minters": 2, "grants": 11, "faults": [], "died": 0, "refused": 0, "trace": 23}
+{"seed": 79, "broken": [], "minters": 2, "grants": 7, "faults": [], "died": 0, "refused": 0, "trace": 8}
+{"seed": 80, "broken": [], "minters": 3, "grants": 12, "faults": ["die push", "fail fetch"], "died": 1, "refused": 1, "trace": 16}
+{"seed": 81, "broken": [], "minters": 3, "grants": 7, "faults": ["die after fetch"], "died": 1, "refused": 0, "trace": 13}
+{"seed": 82, "broken": [], "minters": 2, "grants": 5, "faults": ["die push"], "died": 1, "refused": 0, "trace": 11}
+{"seed": 83, "broken": [], "minters": 3, "grants": 6, "faults": ["fail push"], "died": 0, "refused": 0, "trace": 18}
+{"seed": 84, "broken": [], "minters": 3, "grants": 15, "faults": [], "died": 0, "refused": 0, "trace": 22}
+{"seed": 85, "broken": [], "minters": 2, "grants": 8, "faults": ["fail push", "lost push", "die after fetch", "die fetch"], "died": 2, "refused": 0, "trace": 12}
+{"seed": 86, "broken": [], "minters": 2, "grants": 9, "faults": ["lost push", "die after fetch"], "died": 1, "refused": 0, "trace": 9}
+{"seed": 87, "broken": [], "minters": 2, "grants": 7, "faults": ["die fetch"], "died": 1, "refused": 0, "trace": 8}
+{"seed": 88, "broken": [], "minters": 3, "grants": 11, "faults": [], "died": 0, "refused": 0, "trace": 33}
+{"seed": 89, "broken": [], "minters": 2, "grants": 3, "faults": ["die after push", "die push"], "died": 2, "refused": 0, "trace": 6}
+{"seed": 90, "broken": [], "minters": 2, "grants": 1, "faults": ["lost fetch", "lost fetch", "die fetch"], "died": 1, "refused": 2, "trace": 4}
+{"seed": 91, "broken": [], "minters": 2, "grants": 7, "faults": [], "died": 0, "refused": 0, "trace": 8}
+{"seed": 92, "broken": [], "minters": 3, "grants": 10, "faults": ["lost push", "fail fetch", "die push", "die push"], "died": 2, "refused": 1, "trace": 19}
+{"seed": 93, "broken": [], "minters": 3, "grants": 5, "faults": ["fail push", "die fetch", "die after fetch", "fail fetch"], "died": 2, "refused": 1, "trace": 14}
+{"seed": 94, "broken": [], "minters": 2, "grants": 7, "faults": [], "died": 0, "refused": 0, "trace": 12}
+{"seed": 95, "broken": [], "minters": 2, "grants": 10, "faults": [], "died": 0, "refused": 0, "trace": 10}
+{"seed": 96, "broken": [], "minters": 3, "grants": 7, "faults": ["fail push"], "died": 0, "refused": 0, "trace": 25}
+{"seed": 97, "broken": [], "minters": 2, "grants": 5, "faults": ["lost push"], "died": 0, "refused": 0, "trace": 12}
+{"seed": 98, "broken": [], "minters": 3, "grants": 6, "faults": [], "died": 0, "refused": 0, "trace": 14}
+{"seed": 99, "broken": [], "minters": 3, "grants": 12, "faults": ["fail fetch"], "died": 0, "refused": 1, "trace": 15}
+{"seed": 100, "broken": [], "minters": 2, "grants": 5, "faults": ["lost push", "die after push"], "died": 1, "refused": 0, "trace": 8}
+{"seed": 101, "broken": [], "minters": 2, "grants": 4, "faults": ["die fetch"], "died": 1, "refused": 0, "trace": 6}
+{"seed": 102, "broken": [], "minters": 2, "grants": 8, "faults": ["fail fetch", "lost fetch", "lost fetch"], "died": 0, "refused": 3, "trace": 12}
+{"seed": 103, "broken": [], "minters": 3, "grants": 13, "faults": ["lost push", "fail push", "die after push"], "died": 1, "refused": 0, "trace": 24}
+{"seed": 104, "broken": [], "minters": 2, "grants": 5, "faults": [], "died": 0, "refused": 0, "trace": 12}
+{"seed": 105, "broken": [], "minters": 3, "grants": 6, "faults": ["fail push"], "died": 0, "refused": 0, "trace": 24}
+{"seed": 106, "broken": [], "minters": 3, "grants": 12, "faults": [], "died": 0, "refused": 0, "trace": 21}
+{"seed": 107, "broken": [], "minters": 2, "grants": 4, "faults": ["lost fetch", "die fetch"], "died": 1, "refused": 1, "trace": 7}
+{"seed": 108, "broken": [], "minters": 2, "grants": 3, "faults": ["die after fetch", "die fetch"], "died": 2, "refused": 0, "trace": 4}
+{"seed": 109, "broken": [], "minters": 3, "grants": 13, "faults": [], "died": 0, "refused": 0, "trace": 22}
+{"seed": 110, "broken": [], "minters": 3, "grants": 7, "faults": ["lost push", "die fetch", "die after push"], "died": 2, "refused": 0, "trace": 11}
+{"seed": 111, "broken": [], "minters": 2, "grants": 6, "faults": [], "died": 0, "refused": 0, "trace": 11}
+{"seed": 112, "broken": [], "minters": 3, "grants": 7, "faults": ["lost fetch", "lost push", "fail push", "fail fetch", "lost push", "fail push"], "died": 0, "refused": 2, "trace": 23}
+{"seed": 113, "broken": [], "minters": 2, "grants": 3, "faults": ["lost fetch", "die fetch", "lost push", "die after fetch"], "died": 2, "refused": 1, "trace": 9}
+{"seed": 114, "broken": [], "minters": 2, "grants": 3, "faults": ["die fetch"], "died": 1, "refused": 0, "trace": 5}
+{"seed": 115, "broken": [], "minters": 3, "grants": 9, "faults": [], "died": 0, "refused": 0, "trace": 18}
+{"seed": 116, "broken": [], "minters": 3, "grants": 14, "faults": [], "died": 0, "refused": 0, "trace": 32}
+{"seed": 117, "broken": [], "minters": 2, "grants": 9, "faults": [], "died": 0, "refused": 0, "trace": 11}
+{"seed": 118, "broken": [], "minters": 2, "grants": 3, "faults": [], "died": 0, "refused": 0, "trace": 7}
+{"seed": 119, "broken": [], "minters": 3, "grants": 16, "faults": [], "died": 0, "refused": 0, "trace": 32}
+{"seed": 120, "broken": [], "minters": 2, "grants": 10, "faults": [], "died": 0, "refused": 0, "trace": 21}
+{"seed": 121, "broken": [], "minters": 2, "grants": 11, "faults": [], "died": 0, "refused": 0, "trace": 21}
+{"seed": 122, "broken": [], "minters": 2, "grants": 7, "faults": ["fail fetch", "die after push"], "died": 1, "refused": 1, "trace": 12}
+{"seed": 123, "broken": [], "minters": 2, "grants": 2, "faults": ["die after push"], "died": 1, "refused": 0, "trace": 4}
+{"seed": 124, "broken": [], "minters": 3, "grants": 5, "faults": ["die after push"], "died": 1, "refused": 0, "trace": 9}
+{"seed": 125, "broken": [], "minters": 2, "grants": 12, "faults": [], "died": 0, "refused": 0, "trace": 22}
+{"seed": 126, "broken": [], "minters": 2, "grants": 5, "faults": ["die after fetch"], "died": 1, "refused": 0, "trace": 9}
+{"seed": 127, "broken": [], "minters": 2, "grants": 6, "faults": ["lost push", "lost fetch", "die after fetch"], "died": 1, "refused": 1, "trace": 14}
+{"seed": 128, "broken": [], "minters": 2, "grants": 5, "faults": ["die after fetch", "die after fetch"], "died": 2, "refused": 0, "trace": 9}
+{"seed": 129, "broken": [], "minters": 3, "grants": 10, "faults": [], "died": 0, "refused": 0, "trace": 32}
+{"seed": 130, "broken": [], "minters": 3, "grants": 14, "faults": [], "died": 0, "refused": 0, "trace": 29}
+{"seed": 131, "broken": [], "minters": 3, "grants": 4, "faults": ["die after push", "lost fetch", "lost fetch"], "died": 1, "refused": 2, "trace": 14}
+{"seed": 132, "broken": [], "minters": 3, "grants": 10, "faults": [], "died": 0, "refused": 0, "trace": 28}
+{"seed": 133, "broken": [], "minters": 3, "grants": 7, "faults": ["fail fetch", "lost fetch", "die fetch"], "died": 1, "refused": 2, "trace": 24}
+{"seed": 134, "broken": [], "minters": 3, "grants": 12, "faults": ["fail push", "fail fetch"], "died": 0, "refused": 1, "trace": 30}
+{"seed": 135, "broken": [], "minters": 3, "grants": 3, "faults": ["die after push", "die fetch", "die fetch"], "died": 3, "refused": 0, "trace": 11}
+{"seed": 136, "broken": [], "minters": 3, "grants": 6, "faults": ["die fetch", "die fetch"], "died": 2, "refused": 0, "trace": 5}
+{"seed": 137, "broken": [], "minters": 2, "grants": 7, "faults": [], "died": 0, "refused": 0, "trace": 15}
+{"seed": 138, "broken": [], "minters": 2, "grants": 2, "faults": ["die fetch", "die fetch"], "died": 2, "refused": 0, "trace": 3}
+{"seed": 139, "broken": [], "minters": 2, "grants": 8, "faults": ["fail push", "die after fetch", "die after fetch"], "died": 2, "refused": 0, "trace": 16}
+{"seed": 140, "broken": [], "minters": 2, "grants": 11, "faults": [], "died": 0, "refused": 0, "trace": 15}
+{"seed": 141, "broken": [], "minters": 2, "grants": 3, "faults": ["lost fetch", "fail push", "die after fetch"], "died": 1, "refused": 1, "trace": 8}
+{"seed": 142, "broken": [], "minters": 3, "grants": 11, "faults": [], "died": 0, "refused": 0, "trace": 20}
+{"seed": 143, "broken": [], "minters": 2, "grants": 4, "faults": [], "died": 0, "refused": 0, "trace": 13}
+{"seed": 144, "broken": [], "minters": 3, "grants": 8, "faults": [], "died": 0, "refused": 0, "trace": 22}
+{"seed": 145, "broken": [], "minters": 3, "grants": 10, "faults": [], "died": 0, "refused": 0, "trace": 20}
+{"seed": 146, "broken": [], "minters": 2, "grants": 6, "faults": [], "died": 0, "refused": 0, "trace": 16}
+{"seed": 147, "broken": [], "minters": 2, "grants": 7, "faults": [], "died": 0, "refused": 0, "trace": 13}
+{"seed": 148, "broken": [], "minters": 3, "grants": 8, "faults": ["die push", "lost fetch", "die push"], "died": 2, "refused": 1, "trace": 14}
+{"seed": 149, "broken": [], "minters": 2, "grants": 4, "faults": [], "died": 0, "refused": 0, "trace": 13}
+{"seed": 150, "broken": [], "minters": 3, "grants": 2, "faults": ["lost fetch", "die after push"], "died": 1, "refused": 1, "trace": 6}
+{"seed": 151, "broken": [], "minters": 3, "grants": 6, "faults": ["die fetch", "lost push", "die after push"], "died": 2, "refused": 0, "trace": 13}
+{"seed": 152, "broken": [], "minters": 3, "grants": 6, "faults": ["fail push", "fail fetch"], "died": 0, "refused": 1, "trace": 14}
+{"seed": 153, "broken": [], "minters": 3, "grants": 18, "faults": [], "died": 0, "refused": 0, "trace": 33}
+{"seed": 154, "broken": [], "minters": 2, "grants": 8, "faults": [], "died": 0, "refused": 0, "trace": 14}
+{"seed": 155, "broken": [], "minters": 3, "grants": 11, "faults": ["die after push", "fail fetch"], "died": 1, "refused": 1, "trace": 21}
+{"seed": 156, "broken": [], "minters": 3, "grants": 6, "faults": ["lost push", "lost fetch"], "died": 0, "refused": 1, "trace": 20}
+{"seed": 157, "broken": [], "minters": 3, "grants": 4, "faults": [], "died": 0, "refused": 0, "trace": 10}
+{"seed": 158, "broken": [], "minters": 2, "grants": 5, "faults": [], "died": 0, "refused": 0, "trace": 10}
+{"seed": 159, "broken": [], "minters": 3, "grants": 11, "faults": [], "died": 0, "refused": 0, "trace": 23}
+{"seed": 160, "broken": [], "minters": 2, "grants": 4, "faults": ["lost fetch", "die fetch"], "died": 1, "refused": 1, "trace": 11}
+{"seed": 161, "broken": [], "minters": 2, "grants": 3, "faults": ["die after fetch"], "died": 1, "refused": 0, "trace": 8}
+{"seed": 162, "broken": [], "minters": 2, "grants": 6, "faults": ["die after fetch"], "died": 1, "refused": 0, "trace": 8}
+{"seed": 163, "broken": [], "minters": 3, "grants": 5, "faults": ["die push", "fail push", "die fetch"], "died": 2, "refused": 0, "trace": 16}
+{"seed": 164, "broken": [], "minters": 2, "grants": 2, "faults": ["fail fetch", "fail fetch"], "died": 0, "refused": 2, "trace": 7}
+{"seed": 165, "broken": [], "minters": 2, "grants": 5, "faults": [], "died": 0, "refused": 0, "trace": 11}
+{"seed": 166, "broken": [], "minters": 2, "grants": 5, "faults": [], "died": 0, "refused": 0, "trace": 16}
+{"seed": 167, "broken": [], "minters": 2, "grants": 10, "faults": [], "died": 0, "refused": 0, "trace": 20}
+{"seed": 168, "broken": [], "minters": 2, "grants": 3, "faults": ["fail fetch", "die after push", "fail fetch"], "died": 1, "refused": 2, "trace": 12}
+{"seed": 169, "broken": [], "minters": 3, "grants": 5, "faults": ["die after fetch", "die fetch", "die after push"], "died": 3, "refused": 0, "trace": 9}
+{"seed": 170, "broken": [], "minters": 3, "grants": 4, "faults": ["die after push", "fail fetch", "lost fetch"], "died": 1, "refused": 2, "trace": 17}
+{"seed": 171, "broken": [], "minters": 3, "grants": 4, "faults": [], "died": 0, "refused": 0, "trace": 10}
+{"seed": 172, "broken": [], "minters": 3, "grants": 6, "faults": [], "died": 0, "refused": 0, "trace": 13}
+{"seed": 173, "broken": [], "minters": 3, "grants": 13, "faults": ["lost push", "lost push", "die push"], "died": 1, "refused": 0, "trace": 25}
+{"seed": 174, "broken": [], "minters": 2, "grants": 1, "faults": ["fail fetch", "die fetch"], "died": 1, "refused": 1, "trace": 4}
+{"seed": 175, "broken": [], "minters": 3, "grants": 15, "faults": [], "died": 0, "refused": 0, "trace": 23}
+{"seed": 176, "broken": [], "minters": 2, "grants": 7, "faults": [], "died": 0, "refused": 0, "trace": 11}
+{"seed": 177, "broken": [], "minters": 2, "grants": 9, "faults": ["lost fetch"], "died": 0, "refused": 1, "trace": 15}
+{"seed": 178, "broken": [], "minters": 2, "grants": 6, "faults": ["lost push", "die push"], "died": 1, "refused": 0, "trace": 9}
+{"seed": 179, "broken": [], "minters": 2, "grants": 4, "faults": [], "died": 0, "refused": 0, "trace": 6}
+{"seed": 180, "broken": [], "minters": 2, "grants": 10, "faults": [], "died": 0, "refused": 0, "trace": 12}
+{"seed": 181, "broken": [], "minters": 2, "grants": 5, "faults": [], "died": 0, "refused": 0, "trace": 14}
+{"seed": 182, "broken": [], "minters": 3, "grants": 5, "faults": ["die after fetch"], "died": 1, "refused": 0, "trace": 13}
+{"seed": 183, "broken": [], "minters": 2, "grants": 4, "faults": [], "died": 0, "refused": 0, "trace": 12}
+{"seed": 184, "broken": [], "minters": 3, "grants": 11, "faults": [], "died": 0, "refused": 0, "trace": 12}
+{"seed": 185, "broken": [], "minters": 2, "grants": 6, "faults": [], "died": 0, "refused": 0, "trace": 12}
+{"seed": 186, "broken": [], "minters": 3, "grants": 5, "faults": ["fail fetch", "fail fetch"], "died": 0, "refused": 2, "trace": 14}
+{"seed": 187, "broken": [], "minters": 3, "grants": 14, "faults": ["die after fetch"], "died": 1, "refused": 0, "trace": 19}
+{"seed": 188, "broken": [], "minters": 2, "grants": 3, "faults": [], "died": 0, "refused": 0, "trace": 9}
+{"seed": 189, "broken": [], "minters": 3, "grants": 6, "faults": ["lost push", "fail push", "die fetch"], "died": 1, "refused": 0, "trace": 14}
+{"seed": 190, "broken": [], "minters": 2, "grants": 8, "faults": [], "died": 0, "refused": 0, "trace": 16}
+{"seed": 191, "broken": [], "minters": 2, "grants": 6, "faults": ["lost push", "die fetch"], "died": 1, "refused": 0, "trace": 12}
+{"seed": 192, "broken": [], "minters": 3, "grants": 6, "faults": [], "died": 0, "refused": 0, "trace": 21}
+{"seed": 193, "broken": [], "minters": 3, "grants": 15, "faults": [], "died": 0, "refused": 0, "trace": 21}
+{"seed": 194, "broken": [], "minters": 2, "grants": 6, "faults": ["lost push"], "died": 0, "refused": 0, "trace": 10}
+{"seed": 195, "broken": [], "minters": 3, "grants": 9, "faults": [], "died": 0, "refused": 0, "trace": 18}
+{"seed": 196, "broken": [], "minters": 2, "grants": 7, "faults": [], "died": 0, "refused": 0, "trace": 10}
+{"seed": 197, "broken": [], "minters": 2, "grants": 4, "faults": [], "died": 0, "refused": 0, "trace": 6}
+{"seed": 198, "broken": [], "minters": 2, "grants": 3, "faults": ["lost fetch", "die after fetch"], "died": 1, "refused": 1, "trace": 15}
+{"seed": 199, "broken": [], "minters": 3, "grants": 10, "faults": ["die after push", "die after fetch"], "died": 2, "refused": 0, "trace": 15}
+{"seed": 200, "broken": [], "minters": 2, "grants": 8, "faults": [], "died": 0, "refused": 0, "trace": 15}
+{"seed": 201, "broken": [], "minters": 2, "grants": 3, "faults": ["die push", "die after push"], "died": 2, "refused": 0, "trace": 8}
+{"seed": 202, "broken": [], "minters": 3, "grants": 7, "faults": ["lost fetch", "die push"], "died": 1, "refused": 1, "trace": 14}
+{"seed": 203, "broken": [], "minters": 2, "grants": 8, "faults": [], "died": 0, "refused": 0, "trace": 22}
+{"seed": 204, "broken": [], "minters": 3, "grants": 7, "faults": [], "died": 0, "refused": 0, "trace": 27}
+{"seed": 205, "broken": [], "minters": 3, "grants": 9, "faults": ["die fetch", "die after push"], "died": 2, "refused": 0, "trace": 22}
+{"seed": 206, "broken": [], "minters": 2, "grants": 6, "faults": [], "died": 0, "refused": 0, "trace": 13}
+{"seed": 207, "broken": [], "minters": 2, "grants": 2, "faults": ["fail fetch"], "died": 0, "refused": 1, "trace": 4}
+{"seed": 208, "broken": [], "minters": 3, "grants": 6, "faults": ["die after push", "fail fetch", "die after fetch", "fail fetch"], "died": 2, "refused": 2, "trace": 15}
+{"seed": 209, "broken": [], "minters": 2, "grants": 6, "faults": [], "died": 0, "refused": 0, "trace": 16}
+{"seed": 210, "broken": [], "minters": 3, "grants": 11, "faults": [], "died": 0, "refused": 0, "trace": 18}
+{"seed": 211, "broken": [], "minters": 3, "grants": 8, "faults": ["die after fetch", "fail fetch"], "died": 1, "refused": 1, "trace": 19}
+{"seed": 212, "broken": [], "minters": 3, "grants": 3, "faults": ["die after push", "lost fetch", "fail fetch"], "died": 1, "refused": 2, "trace": 12}
+{"seed": 213, "broken": [], "minters": 2, "grants": 7, "faults": [], "died": 0, "refused": 0, "trace": 14}
+{"seed": 214, "broken": [], "minters": 3, "grants": 8, "faults": ["fail fetch"], "died": 0, "refused": 1, "trace": 18}
+{"seed": 215, "broken": [], "minters": 2, "grants": 3, "faults": ["lost fetch", "die push"], "died": 1, "refused": 1, "trace": 9}
+{"seed": 216, "broken": [], "minters": 2, "grants": 5, "faults": ["die after push"], "died": 1, "refused": 0, "trace": 6}
+{"seed": 217, "broken": [], "minters": 3, "grants": 9, "faults": [], "died": 0, "refused": 0, "trace": 26}
+{"seed": 218, "broken": [], "minters": 3, "grants": 8, "faults": [], "died": 0, "refused": 0, "trace": 16}
+{"seed": 219, "broken": [], "minters": 3, "grants": 4, "faults": ["die fetch", "fail fetch", "die after fetch"], "died": 2, "refused": 1, "trace": 10}
+{"seed": 220, "broken": [], "minters": 2, "grants": 2, "faults": ["die push", "fail fetch"], "died": 1, "refused": 1, "trace": 8}
+{"seed": 221, "broken": [], "minters": 2, "grants": 3, "faults": [], "died": 0, "refused": 0, "trace": 7}
+{"seed": 222, "broken": [], "minters": 2, "grants": 4, "faults": [], "died": 0, "refused": 0, "trace": 14}
+{"seed": 223, "broken": [], "minters": 3, "grants": 13, "faults": ["fail fetch"], "died": 0, "refused": 1, "trace": 18}
+{"seed": 224, "broken": [], "minters": 2, "grants": 7, "faults": [], "died": 0, "refused": 0, "trace": 17}
+{"seed": 225, "broken": [], "minters": 2, "grants": 10, "faults": [], "died": 0, "refused": 0, "trace": 15}
+{"seed": 226, "broken": [], "minters": 3, "grants": 18, "faults": [], "died": 0, "refused": 0, "trace": 33}
+{"seed": 227, "broken": [], "minters": 3, "grants": 5, "faults": ["die after push", "die push"], "died": 2, "refused": 0, "trace": 11}
+{"seed": 228, "broken": [], "minters": 2, "grants": 4, "faults": ["fail fetch"], "died": 0, "refused": 1, "trace": 12}
+{"seed": 229, "broken": [], "minters": 2, "grants": 7, "faults": [], "died": 0, "refused": 0, "trace": 16}
+{"seed": 230, "broken": [], "minters": 2, "grants": 8, "faults": ["fail fetch"], "died": 0, "refused": 1, "trace": 13}
+{"seed": 231, "broken": [], "minters": 2, "grants": 10, "faults": [], "died": 0, "refused": 0, "trace": 12}
+{"seed": 232, "broken": [], "minters": 3, "grants": 7, "faults": [], "died": 0, "refused": 0, "trace": 17}
+{"seed": 233, "broken": [], "minters": 2, "grants": 3, "faults": [], "died": 0, "refused": 0, "trace": 5}
+{"seed": 234, "broken": [], "minters": 3, "grants": 7, "faults": [], "died": 0, "refused": 0, "trace": 18}
+{"seed": 235, "broken": [], "minters": 3, "grants": 4, "faults": ["die after push", "fail fetch", "die after fetch"], "died": 2, "refused": 1, "trace": 7}
+{"seed": 236, "broken": [], "minters": 3, "grants": 12, "faults": [], "died": 0, "refused": 0, "trace": 19}
+{"seed": 237, "broken": [], "minters": 3, "grants": 13, "faults": [], "died": 0, "refused": 0, "trace": 27}
+{"seed": 238, "broken": [], "minters": 3, "grants": 14, "faults": [], "died": 0, "refused": 0, "trace": 29}
+{"seed": 239, "broken": [], "minters": 2, "grants": 6, "faults": [], "died": 0, "refused": 0, "trace": 9}
+{"seed": 240, "broken": [], "minters": 2, "grants": 5, "faults": [], "died": 0, "refused": 0, "trace": 10}
+{"seed": 241, "broken": [], "minters": 2, "grants": 9, "faults": ["fail fetch", "die after fetch", "die after fetch"], "died": 2, "refused": 1, "trace": 17}
+{"seed": 242, "broken": [], "minters": 3, "grants": 12, "faults": [], "died": 0, "refused": 0, "trace": 19}
+{"seed": 243, "broken": [], "minters": 3, "grants": 5, "faults": ["die fetch"], "died": 1, "refused": 0, "trace": 9}
+{"seed": 244, "broken": [], "minters": 3, "grants": 6, "faults": [], "died": 0, "refused": 0, "trace": 23}
+{"seed": 245, "broken": [], "minters": 2, "grants": 7, "faults": [], "died": 0, "refused": 0, "trace": 12}
+{"seed": 246, "broken": [], "minters": 2, "grants": 4, "faults": ["fail push", "die push"], "died": 1, "refused": 0, "trace": 13}
+{"seed": 247, "broken": [], "minters": 3, "grants": 3, "faults": ["die push"], "died": 1, "refused": 0, "trace": 8}
+{"seed": 248, "broken": [], "minters": 3, "grants": 6, "faults": ["die after fetch", "die after fetch", "fail push", "fail push", "fail fetch"], "died": 2, "refused": 1, "trace": 10}
+{"seed": 249, "broken": [], "minters": 3, "grants": 7, "faults": ["fail fetch", "die after push", "die after push"], "died": 2, "refused": 1, "trace": 13}
+{"seed": 250, "broken": [], "minters": 3, "grants": 9, "faults": [], "died": 0, "refused": 0, "trace": 14}
+{"seed": 251, "broken": [], "minters": 3, "grants": 6, "faults": ["fail fetch", "lost fetch"], "died": 0, "refused": 2, "trace": 11}
+{"seed": 252, "broken": [], "minters": 2, "grants": 7, "faults": [], "died": 0, "refused": 0, "trace": 12}
+{"seed": 253, "broken": [], "minters": 3, "grants": 8, "faults": [], "died": 0, "refused": 0, "trace": 14}
+{"seed": 254, "broken": [], "minters": 3, "grants": 3, "faults": ["fail push", "die fetch", "lost fetch", "lost fetch"], "died": 1, "refused": 2, "trace": 13}
+{"seed": 255, "broken": [], "minters": 2, "grants": 13, "faults": [], "died": 0, "refused": 0, "trace": 14}
+{"seed": 256, "broken": [], "minters": 3, "grants": 9, "faults": ["lost fetch", "die after push"], "died": 1, "refused": 1, "trace": 23}
+{"seed": 257, "broken": [], "minters": 3, "grants": 5, "faults": ["die after fetch", "lost fetch", "lost push"], "died": 1, "refused": 1, "trace": 10}
+{"seed": 258, "broken": [], "minters": 2, "grants": 6, "faults": [], "died": 0, "refused": 0, "trace": 10}
+{"seed": 259, "broken": [], "minters": 2, "grants": 2, "faults": ["die after fetch", "lost fetch", "lost fetch"], "died": 1, "refused": 2, "trace": 7}
+{"seed": 260, "broken": [], "minters": 2, "grants": 9, "faults": [], "died": 0, "refused": 0, "trace": 12}
+{"seed": 261, "broken": [], "minters": 3, "grants": 7, "faults": [], "died": 0, "refused": 0, "trace": 24}
+{"seed": 262, "broken": [], "minters": 3, "grants": 11, "faults": ["die after push", "fail fetch"], "died": 1, "refused": 1, "trace": 22}
+{"seed": 263, "broken": [], "minters": 3, "grants": 11, "faults": ["lost fetch", "fail fetch"], "died": 0, "refused": 2, "trace": 28}
+{"seed": 264, "broken": [], "minters": 3, "grants": 8, "faults": ["fail push", "lost push", "die push"], "died": 1, "refused": 0, "trace": 16}
+{"seed": 265, "broken": [], "minters": 3, "grants": 9, "faults": ["fail push", "fail push", "fail fetch"], "died": 0, "refused": 1, "trace": 22}
+{"seed": 266, "broken": [], "minters": 2, "grants": 2, "faults": ["fail push", "die after fetch", "die after fetch"], "died": 2, "refused": 0, "trace": 5}
+{"seed": 267, "broken": [], "minters": 2, "grants": 4, "faults": [], "died": 0, "refused": 0, "trace": 8}
+{"seed": 268, "broken": [], "minters": 3, "grants": 9, "faults": [], "died": 0, "refused": 0, "trace": 12}
+{"seed": 269, "broken": [], "minters": 2, "grants": 3, "faults": [], "died": 0, "refused": 0, "trace": 8}
+{"seed": 270, "broken": [], "minters": 2, "grants": 8, "faults": [], "died": 0, "refused": 0, "trace": 6}
+{"seed": 271, "broken": [], "minters": 3, "grants": 6, "faults": ["lost fetch", "die fetch", "lost fetch", "die fetch"], "died": 2, "refused": 2, "trace": 12}
+{"seed": 272, "broken": [], "minters": 3, "grants": 4, "faults": ["die after fetch"], "died": 1, "refused": 0, "trace": 11}
+{"seed": 273, "broken": [], "minters": 2, "grants": 2, "faults": ["die push", "die fetch"], "died": 2, "refused": 0, "trace": 2}
+{"seed": 274, "broken": [], "minters": 2, "grants": 9, "faults": ["lost push"], "died": 0, "refused": 0, "trace": 15}
+{"seed": 275, "broken": [], "minters": 2, "grants": 4, "faults": ["die after push", "die fetch"], "died": 2, "refused": 0, "trace": 7}
+{"seed": 276, "broken": [], "minters": 3, "grants": 5, "faults": [], "died": 0, "refused": 0, "trace": 16}
+{"seed": 277, "broken": [], "minters": 2, "grants": 9, "faults": [], "died": 0, "refused": 0, "trace": 11}
+{"seed": 278, "broken": [], "minters": 3, "grants": 7, "faults": ["die after fetch"], "died": 1, "refused": 0, "trace": 15}
+{"seed": 279, "broken": [], "minters": 3, "grants": 5, "faults": [], "died": 0, "refused": 0, "trace": 13}
+{"seed": 280, "broken": [], "minters": 3, "grants": 12, "faults": ["lost fetch", "lost push", "fail push", "die fetch"], "died": 1, "refused": 1, "trace": 31}
+{"seed": 281, "broken": [], "minters": 2, "grants": 5, "faults": [], "died": 0, "refused": 0, "trace": 8}
+{"seed": 282, "broken": [], "minters": 2, "grants": 5, "faults": ["die push", "fail fetch"], "died": 1, "refused": 1, "trace": 6}
+{"seed": 283, "broken": [], "minters": 2, "grants": 10, "faults": [], "died": 0, "refused": 0, "trace": 21}
+{"seed": 284, "broken": [], "minters": 2, "grants": 4, "faults": [], "died": 0, "refused": 0, "trace": 8}
+{"seed": 285, "broken": [], "minters": 3, "grants": 9, "faults": ["die push"], "died": 1, "refused": 0, "trace": 13}
+{"seed": 286, "broken": [], "minters": 3, "grants": 11, "faults": [], "died": 0, "refused": 0, "trace": 26}
+{"seed": 287, "broken": [], "minters": 2, "grants": 6, "faults": [], "died": 0, "refused": 0, "trace": 10}
+{"seed": 288, "broken": [], "minters": 3, "grants": 5, "faults": ["lost fetch", "die after push"], "died": 1, "refused": 1, "trace": 17}
+{"seed": 289, "broken": [], "minters": 3, "grants": 3, "faults": ["fail fetch"], "died": 0, "refused": 1, "trace": 11}
+{"seed": 290, "broken": [], "minters": 3, "grants": 8, "faults": ["die push", "lost fetch"], "died": 1, "refused": 1, "trace": 19}
+{"seed": 291, "broken": [], "minters": 3, "grants": 8, "faults": ["die after fetch", "lost fetch", "die after fetch"], "died": 2, "refused": 1, "trace": 13}
+{"seed": 292, "broken": [], "minters": 2, "grants": 8, "faults": [], "died": 0, "refused": 0, "trace": 10}
+{"seed": 293, "broken": [], "minters": 3, "grants": 7, "faults": [], "died": 0, "refused": 0, "trace": 17}
+{"seed": 294, "broken": [], "minters": 2, "grants": 10, "faults": [], "died": 0, "refused": 0, "trace": 11}
+{"seed": 295, "broken": [], "minters": 3, "grants": 2, "faults": ["lost fetch", "die fetch", "fail fetch"], "died": 1, "refused": 2, "trace": 10}
+{"seed": 296, "broken": [], "minters": 2, "grants": 7, "faults": ["die after fetch"], "died": 1, "refused": 0, "trace": 10}
+{"seed": 297, "broken": [], "minters": 3, "grants": 6, "faults": ["die after push", "die after push", "fail push"], "died": 2, "refused": 0, "trace": 15}
+{"seed": 298, "broken": [], "minters": 2, "grants": 7, "faults": ["lost fetch", "lost fetch", "die after fetch"], "died": 1, "refused": 2, "trace": 14}
+{"seed": 299, "broken": [], "minters": 3, "grants": 6, "faults": ["lost push", "die fetch", "lost push", "lost fetch", "lost push", "die fetch", "fail fetch"], "died": 2, "refused": 2, "trace": 20}
+{"seed": 300, "broken": [], "minters": 3, "grants": 6, "faults": ["fail fetch", "die push"], "died": 1, "refused": 1, "trace": 8}
+{"seed": 301, "broken": [], "minters": 3, "grants": 5, "faults": ["die fetch", "die push", "die after push"], "died": 3, "refused": 0, "trace": 8}
+{"seed": 302, "broken": [], "minters": 3, "grants": 6, "faults": ["die push", "die after push", "fail fetch", "die after fetch"], "died": 3, "refused": 1, "trace": 14}
+{"seed": 303, "broken": [], "minters": 2, "grants": 9, "faults": [], "died": 0, "refused": 0, "trace": 18}
+{"seed": 304, "broken": [], "minters": 2, "grants": 11, "faults": [], "died": 0, "refused": 0, "trace": 15}
+{"seed": 305, "broken": [], "minters": 2, "grants": 4, "faults": ["lost fetch", "fail fetch", "fail push", "fail push", "lost fetch"], "died": 0, "refused": 3, "trace": 16}
+{"seed": 306, "broken": [], "minters": 3, "grants": 9, "faults": ["die after fetch"], "died": 1, "refused": 0, "trace": 9}
+{"seed": 307, "broken": [], "minters": 3, "grants": 4, "faults": ["die push", "fail fetch", "die push"], "died": 2, "refused": 1, "trace": 8}
+{"seed": 308, "broken": [], "minters": 2, "grants": 6, "faults": [], "died": 0, "refused": 0, "trace": 16}
+{"seed": 309, "broken": [], "minters": 2, "grants": 2, "faults": [], "died": 0, "refused": 0, "trace": 8}
+{"seed": 310, "broken": [], "minters": 2, "grants": 12, "faults": [], "died": 0, "refused": 0, "trace": 16}
+{"seed": 311, "broken": [], "minters": 3, "grants": 7, "faults": ["lost fetch", "fail fetch", "die fetch"], "died": 1, "refused": 2, "trace": 24}
+{"seed": 312, "broken": [], "minters": 2, "grants": 3, "faults": ["lost fetch", "lost push"], "died": 0, "refused": 1, "trace": 11}
+{"seed": 313, "broken": [], "minters": 2, "grants": 3, "faults": ["fail push"], "died": 0, "refused": 0, "trace": 11}
+{"seed": 314, "broken": [], "minters": 2, "grants": 4, "faults": [], "died": 0, "refused": 0, "trace": 9}
+{"seed": 315, "broken": [], "minters": 3, "grants": 8, "faults": ["fail fetch", "fail fetch", "die after fetch"], "died": 1, "refused": 2, "trace": 19}
+{"seed": 316, "broken": [], "minters": 2, "grants": 7, "faults": [], "died": 0, "refused": 0, "trace": 15}
+{"seed": 317, "broken": [], "minters": 3, "grants": 10, "faults": [], "died": 0, "refused": 0, "trace": 24}
+{"seed": 318, "broken": [], "minters": 2, "grants": 8, "faults": [], "died": 0, "refused": 0, "trace": 16}
+{"seed": 319, "broken": [], "minters": 2, "grants": 14, "faults": [], "died": 0, "refused": 0, "trace": 20}
+{"seed": 320, "broken": [], "minters": 3, "grants": 10, "faults": ["lost push", "fail fetch", "fail fetch"], "died": 0, "refused": 2, "trace": 14}
+{"seed": 321, "broken": [], "minters": 3, "grants": 8, "faults": ["die after push", "die fetch"], "died": 2, "refused": 0, "trace": 21}
+{"seed": 322, "broken": [], "minters": 3, "grants": 11, "faults": [], "died": 0, "refused": 0, "trace": 25}
+{"seed": 323, "broken": [], "minters": 2, "grants": 7, "faults": [], "died": 0, "refused": 0, "trace": 15}
+{"seed": 324, "broken": [], "minters": 2, "grants": 5, "faults": ["die push"], "died": 1, "refused": 0, "trace": 7}
+{"seed": 325, "broken": [], "minters": 2, "grants": 5, "faults": ["die fetch"], "died": 1, "refused": 0, "trace": 4}
+{"seed": 326, "broken": [], "minters": 2, "grants": 4, "faults": ["die after push"], "died": 1, "refused": 0, "trace": 6}
+{"seed": 327, "broken": [], "minters": 2, "grants": 5, "faults": ["fail fetch"], "died": 0, "refused": 1, "trace": 11}
+{"seed": 328, "broken": [], "minters": 3, "grants": 7, "faults": ["die fetch"], "died": 1, "refused": 0, "trace": 16}
+{"seed": 329, "broken": [], "minters": 3, "grants": 6, "faults": ["die after fetch", "lost fetch"], "died": 1, "refused": 1, "trace": 16}
+{"seed": 330, "broken": [], "minters": 2, "grants": 10, "faults": [], "died": 0, "refused": 0, "trace": 17}
+{"seed": 331, "broken": [], "minters": 3, "grants": 15, "faults": [], "died": 0, "refused": 0, "trace": 19}

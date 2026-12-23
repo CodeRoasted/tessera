@@ -18,16 +18,20 @@ def drafts(w):
 def hand(w):
     for n, t in ((4, "tok080"), (6, "tok081")): (w.root / f"a/docs/dec/DEC-{n:03}-{t}.md").write_text(f"# DEC-{n} — {t}\n")
 def digest(w, c, *a): return re.search(r"digest:? (\w{16})", w.t(c, *a, "--plan").out)[1]
-def cmd_reset(w): return ("ledger", "reset", "dec", "--confirm", "dec", "--digest", digest(w, "a", "ledger", "reset", "dec"))
+FLOOR = ("ledger", "reset", "dec", "--floor", "9")   # a reset that raises the counter: one that changes nothing is refused
+def undeclare(w):
+    p = w.root / "a/.tessera/registries.toml"; t = p.read_text(); i, j = t.index("[registries.not]"), t.index("[allocator]")
+    p.write_text(t[:i] + t[j:]); shutil.rmtree(w.root / "a/docs/not"); commit(w, "a"); w.git("a", "push", "-q", "origin", "main"); w.git("b", "pull", "-q")
 S = {  # name: (setup, command, whether the world starts with no Ledger)
  "mint": (lambda w: None, lambda w: ("mint", "dec", "tok070", "--also", "tok071"), 0),
  "mint-first": (lambda w: w.t("a", "mint", "dec", w.title()), lambda w: ("mint", "dec", "tok070"), 0),
  "draft-mint": (lambda w: None, lambda w: ("mint", "not", "tok070", "--provisional"), 0),
  "validate": (drafts, lambda w: ("draft", "stop", "--digest", digest(w, "a", "draft", "stop")), 0),
- "sync": (lambda w: (drafts(w), (w.root / "a/.tessera/moves").write_text((w.root / "a/.tessera/moves").read_text().replace("drafting\n", ""))), lambda w: ("sync",), 0),
+ "sync": (lambda w: (drafts(w), (w.root / "a/.tessera/moves").write_text((w.root / "a/.tessera/moves").read_text().replace("drafting\n", "")), commit(w, "a")), lambda w: ("sync",), 0),
  "adopt": (hand, lambda w: ("adopt", "docs/dec"), 0),
  "retire": (lambda w: None, lambda w: ("retire", "DEC-1", "--force", "--now"), 0),
- "reset": (lambda w: w.t("a", "mint", "dec", w.title()), cmd_reset, 0),
+ "reset": (lambda w: w.t("a", "mint", "dec", w.title()), lambda w: (*FLOOR, "--confirm", "dec", "--digest", digest(w, "a", *FLOOR)), 0),
+ "purge": (undeclare, lambda w: ("ledger", "purge", "not", "--confirm", "not", "--digest", digest(w, "a", "ledger", "purge", "not")), 0),
  "converge": (None, lambda w: ("setup", "converge", *(("--new-ledger", "dec", "--new-ledger", "not") if w.trust else ())), 1),
 }
 MADE = {}
@@ -56,6 +60,9 @@ def trial(root, src, name, inject):
         else: ok2, last2 = True, again
         other = w.t("b", "mint", "dec", "tok060"); grants += collect(w, "b", other)
         mine = w.t("a", "mint", "dec", "tok061", *(["--provisional"] if name == "validate" and not ok2 else [])); grants += collect(w, "a", mine)
+        if name == "purge":   # the Ledger is gone by design: its floor must stand once the purge is done
+            grants = [g for g in grants if g[0][:3] == "DEC"]; floor = w.git("r.git", "show", "refs/tessera/floor/NOT:counter", check=False)
+            if not w.ledger("not") and floor != "1": raise RuntimeError(f"purged with floor {floor!r}")
         broken = judge(w, grants, {"tok080", "tok081", "tok090"} if name == "adopt" else frozenset())
         commit(w, "a"); ck = w.t("a", "check", "--tree", "HEAD")
         notes = []

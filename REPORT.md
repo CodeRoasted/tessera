@@ -1,6 +1,6 @@
 # Is a number ever given to a second holder? A search for a counterexample
 
-Session of 2026-12-23, 15:02 to @END@ UTC. Builds: `main` = `origin/main` eac7a81, `trust` = `origin/heph/ledger-trust` 6e9b155.
+Session of 2026-12-23, 15:02 to 15:50 UTC. Builds: `main` = `origin/main` eac7a81, `trust` = `origin/heph/ledger-trust` 6e9b155.
 Linux, git 2.43.0, Python 3.13.18, 4 cores. No product code was changed. Everything ran in throwaway repositories with a local
 bare remote. The harness and the replays are in `trials/uniqueness/`.
 
@@ -70,7 +70,9 @@ them: `trials/uniqueness/replay.sh <main>/src <trust>/src <scratch dir>`. "Broke
 | `dra_adoptpath` | One path adopted on two branches | broken | broken | yes, ADR-5.2 |
 | `known_clonepart` | Clone parts that match by chance (known) | broken | broken | yes, ADR-2.4 |
 | `known_mirror` | A mirror without its ledgers (known) | broken | held | repaired on trust |
+| `rec_landed_control` | As `rec_landed_next`, with DEC-2 and DEC-3 landed | broken | held | main: written exception |
 | `dra_adoptpath_drafted` | One path adopted as a draft on two branches | held | held |  |
+| `crash_rename` | A validation killed between its last two writes (section 3) | leftover | leftover | no number at stake |
 
 The verdicts are those of `replay.sh` from the committed files: two runs a build, the same verdict both times.
 
@@ -88,7 +90,7 @@ held by two documents: {'DEC-2': {'tok002': {'a:main', 'r.git:main', 'a:worktree
 - Breaks `trust`'s ADR-2.4, "a number that landed stops the grant (section 2)".
 - Cause, read in the code: `passes()` in `src/tessr/registries/landed.py` returns true on `greatest in fresh`. That clause is for an
   act that *adopts* the landed number, and a plain mint of exactly that number meets it too. With DEC-2 **and** DEC-3 landed, the
-  same mint is refused as designed (one run). Without the clause, in a throwaway copy, the mint is refused `E-ALLOC-LANDED`; what
+  same mint is refused as designed: `rec_landed_control`, twice a build, held on `trust` and broken on `main`. Without the clause, in a throwaway copy, the mint is refused `E-ALLOC-LANDED`; what
   that does to adoptions was not checked, so it is a pointer and no fix.
 - `draft stop --digest` gives the landed number the same way (one run a build, no replay kept).
 
@@ -165,7 +167,37 @@ ADR-5.2, "the recorded locator exists in the tree, whatever its content". The dr
 
 ## 3. Verified: the random runs, the interleavings and the kills
 
-@RUNS@
+| | `main` | `trust` |
+|---|---|---|
+| **Random runs** (`fuzz.py`), first seeds 1000, 2000, 3000, 5000, 6000 and on | 36 seeds, 272 grants; 208 faults planned, of which 36 kills and 52 git faults hit | 34 seeds, 253 grants; 200 planned, 36 kills and 49 git faults hit |
+| **Interleavings** (`interleave.py`) | seeds 1 to 331, 2329 grants, 391 faults (193 of them deaths) | seeds 1 to 281, 1976 grants, 324 faults (161 deaths) |
+| **Kill sweeps** (`sweep.py`) | 298 runs: 166 kill points, 132 git faults | 304 runs: 172 kill points, 132 git faults |
+| Sweeps of an earlier harness (mint, validation) | 77 runs | 77 runs |
+| **Numbers given twice, or finished mints lost** | **0** | **0** |
+
+Kill points and git faults of the sweeps, each list run to its end:
+
+| Command | `main` kills + git faults | `trust` kills + git faults |
+|---|---|---|
+| mint | 15 + 12 | 17 + 12 |
+| first mint of a clone | 13 + 12 | 13 + 12 |
+| mint while drafting | 7 + 0 | 7 + 0 |
+| validation (`draft stop --digest`) | 34 + 16 | 34 + 16 |
+| `sync` | 31 + 12 | 31 + 12 |
+| adopt | 12 + 16 | 14 + 16 |
+| retire | 12 + 16 | 14 + 16 |
+| `ledger reset` | 12 + 16 | 12 + 16 |
+| `ledger purge` | 11 + 12 | 11 + 12 |
+| first convergence (`setup`) | 19 + 20 | 19 + 20 |
+
+Command: `python3 trials/uniqueness/tally.py <outputs>`; its output is `results/tally.txt`, the raw lines are beside it.
+
+Seed 5007 ended red on both builds, twice each, and no number is involved. An engine gave no answer within 36 seconds
+(`E-ENGINE-LOST`). The printed line is "tessr system engine stop; then read the state before sending it again: tessr status && git
+status", and the harness gave that whole line, prose included, to `sh`. <!--5007-->The harness now splits it; the rerun had not ended at
+the stop time, so whether the printed repair is enough there is not verified. Inferred: the wait comes from the harness's own fault, which
+swallows the answers of a long-lived `git cat-file --batch`.<!--/5007-->
+
 
 What each instrument is:
 
@@ -202,6 +234,7 @@ tessr: error[E-SYNC-CONFLICT]: docs/dec/DEC-001-tok001.md: another file holds th
 ```
 
 `tessr sync` in a drafting tree only plans, so the command alone goes round. Moving the file away by hand, then applying the plan, repairs it.
+The sweep met this leftover at 3 kill points of a validation and 3 of a plain `sync`, on each build.
 
 **Whether `tessr check` says the truth.** It refused every hand-numbered file it should have in the random runs. It exits 0 while a number has two
 holders in `dra_rowkey_landed`, `dra_lostseq`, `dra_relinknow`, and in `relink_next` until clone a fetches; except in the first, the
@@ -216,9 +249,10 @@ other document stands on a branch that this clone's `check` does not read.
 
 ## 5. Not covered
 
-@LIMITS@
+- Within the sweeps: git's loose objects and the Derived index were killed at their first and last write only, not at each one. A killed
+  purge was checked and not run again. One fault a run: no second kill during the repair.
 - Kills between two writes that Python does not announce (inside one `write`, inside git itself), and power loss: only processes were killed.
-- Faults during a purge, a clear, a `ledger restore` or a publication.
+- Faults during a clear, a `ledger restore` or a publication.
 - `ledger reset --unknown released`, `[registries.*.reused]`, a moving horizon, a changed `counter_start` or storage path.
 - Heading-row registries, submodules, shallow clones, two schema versions at once, the MCP and LSP doors.
 - In the random runs: Local mode, the Global registry, File registries, and the commit hook but for a few clones. Names were tried by hand only, once each, on main.

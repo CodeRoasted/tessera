@@ -54,6 +54,10 @@ case_planted plain trust run 1: VERDICT: held
 case_planted plain trust run 2: VERDICT: held
 case_planted trust run 1: VERDICT: broken
 case_planted trust run 2: VERDICT: broken
+case_rec_landed_control main run 1: VERDICT: broken
+case_rec_landed_control main run 2: VERDICT: broken
+case_rec_landed_control trust run 1: VERDICT: held
+case_rec_landed_control trust run 2: VERDICT: held
 case_rec_landed_next main run 1: VERDICT: broken
 case_rec_landed_next main run 2: VERDICT: broken
 case_rec_landed_next trust run 1: VERDICT: broken

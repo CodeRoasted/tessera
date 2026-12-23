@@ -46,7 +46,9 @@ def judge(w: World, grants, ungranted=frozenset()):
     return bad
 
 RUNS = re.compile(r"(?:^|: )((?:tessr|git) .*)$")
-def cmd(n): return RUNS.search(n.split("; if ")[0] if RUNS.search(n.split("; if ")[0]) else n)[1]  # the first of two conditions
+def cmd(n):  # the first of two conditions; "A; then read the state: B" is A and then B
+    n = re.sub(r"; then [^:;]*: ", " && ", n)
+    return RUNS.search(n.split("; if ")[0] if RUNS.search(n.split("; if ")[0]) else n)[1]
 def follow(w, clone, first, limit=6):
     """Run what each refusal prints as `next:`, literally, until a command passes. (steps, passed)."""
     r, steps, tried = first, [], set()
