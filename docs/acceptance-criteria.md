@@ -15483,6 +15483,9 @@ document `Shard writes`, both as `DEC-draft-<a6>-1`. `a` validates first and is 
   new number. So it does where the draft was retitled in a commit after the one `a` validated, and where a reset has
   since joined the histories. A draft that `a` retitled and never committed so before it validated gets `DEC-2`
   elsewhere, and `DEC-1` stays `a`'s.
+- **A released number is not obeyed.** Where the Ledger's `map` gives a draft `DEC-1`, and a reset released `DEC-1`,
+  the validation of a branch that still holds the draft gives it a new number above the counter, and its Citations are
+  rewritten to that one. A Citation of the id in a tree without the draft is then offered the new number alone.
 - **A drafted adoption is granted once.** `docs/dec/loose.md`, drafted under one `draft` line, is granted `DEC-1` from
   one clone. Synced from another, it keeps that number: as it stands; moved to `docs/dec/other.md` and its line edited
   in one commit, byte for byte; and moved so and edited, where the tree is refused `E-ENTRY-UNBOUND` until `tessr relink
@@ -15638,6 +15641,8 @@ No ref of the remote moves, and no file is written.
   but its view, the High-water marks and the remote byte-unchanged. So it does in a tree that drafts. In B, once git's
   own fetch brought `S` before the deletion and no command read it, the question names `ADR-7`, and `y` puts back `S`.
   There, `tessr system fetch`, and `tessr setup converge` with no terminal, are refused and leave the mark of B at `S`.
+  Where the view of B holds a head of another history instead, the question names the last number of B's mark, `ADR-5`,
+  and `y` puts back that mark.
 - **The clone that saw the most is gone.** With A lost, in B, `tessr ledger reset adr --floor 40 --plan`, then the apply
   it prints with its digest, exits 0, and the next mint gives `ADR-41`. An Entry whose document states its number stays
   bound. In a Registry `wip`, a table keyed by its text, the plan lists each row as released, and its Citation is then

@@ -624,6 +624,9 @@ discover it at merge.
     - **What follows.** Any other draft is one that no `map` records. `tessr check` reads it so, a Citation of its id in
       its tree is a Citation of it, and `tessr sync` gives it a new number and adds a second `map` line for that id.
       Nobody is asked, and nothing is refused.
+    - **A number that the Ledger released is no draft's.** Its `map` line is not obeyed: the draft that states the id
+      takes a new number, as a released document does (ADR-13.2). Where the id has another number, that one alone is
+      offered for a Citation.
     - **Two numbers for one id are a choice.** In a tree that states no draft of the id, a Citation of it may mean
       either document, and no input says which. It is `E-CITE-STALE`, its message naming each number with its title, its
       `next:` one rewrite per number, each after its condition. `tessr fix` and `tessr sync` rewrite nothing there.
@@ -774,8 +777,9 @@ discover it at merge.
     that number's row, left out where no row holds it. In Local mode one Ledger is the only one, so the question reads
     `this clone no longer holds`, and after `saw it?`, `If a later number was given, answer no and start above it, which
     takes its number from each entry whose document states none: tessr ledger reset adr --floor <a number above it>
-    --plan.` The head put back is the newest this clone holds, its mark or the head its view of the remote stood at when
-    the run began, since git's own fetch moves the view and no mark.
+    --plan.` The head put back is this clone's mark. The run has first moved it to the head that its view held, where
+    that one descends from it (rule 2), since git's own fetch moves the view and no mark. A view on another history is
+    not put back. Where git pruned the mark's commit, the head is the view's.
 
     On `y`, each head is pushed as it stands, only where the ref is still absent, and judged by its read-back: the same
     commits and the same numbers, no reset. The run prints `put back ledger adr at <12 hex>` and goes on. On any other
@@ -1094,6 +1098,21 @@ discover it at merge.
   - **A rewound Ledger put back by the printed push, from a clone that was behind.** The push puts back the newest head
     that clone saw, and asks nothing: a fresh clone already grants on the rewound Ledger. What a third clone saw above
     that head is given again, unless it landed.
+  - **A mark and a view on two histories**, the Ledger then deleted. The question names the mark's last number, and
+    the mark is put back. What the other history gave is given again, unless it landed. Where `tessr` said before the
+    deletion that the remote carries another history, answer no, and start above every number given: `tessr ledger
+    reset <key> --floor <a number above it> --plan`.
+  - **Two clones that saw the same last number, one of them without an earlier adoption.** An adoption below the
+    counter leaves the last number as it is, so both print `up to DEC-20`. Put back from the clone that lacks
+    `DEC-10`, the Ledger lets another file that states 10 be adopted as `DEC-10`. Before the word is given, compare
+    what `tessr resolve` answers in each clone for the numbers adopted by hand.
+  - **A number that no row and no floor holds, below the counter**, as after a reset with a `--floor`. A file written
+    by hand that states it is adopted under it, though another document may have had it. The reset's plan says `not
+    listed: any entry given after` its last number: until those documents have landed, adopt no file that states a
+    number between that one and the floor.
+  - **A clone put back from a backup** forgot each grant it saw since. It refuses no Ledger that lost one, and its
+    mint gives the number again. Before you mint in it, run `tessr system fetch` in a clone that was not put back:
+    refused `E-ALLOC-REGRESSION` there, the Ledger lost a grant, and that refusal's `next:` repairs it.
   - **A copy that holds `refs/tessera/` too**, as `git clone --mirror` makes it. Both hold the same bytes, so to every
     reader each is the repository itself, and each grants the next number.
   - **A clone set to a fork, whose user pushes the Ledger there** as if it had been deleted: git keeps no trace of the
@@ -1103,6 +1122,13 @@ discover it at merge.
     can type `y`.
   - **A word that was true when it was given.** The push that starts a Ledger, or puts one back, lands only where the
     remote holds none. Held up on the way, it can land after another clone's Ledger was started and then deleted.
+  - **A `--floor` below a number that was given.** A reset of a deleted Ledger counts from the number typed, and its
+    numbers above it are given again. The plan says `not listed: any entry given after DEC-1`, with the Citations it
+    finds of such numbers. Ask everyone who minted, and when in doubt type a far higher number: a gap costs nothing.
+  - **A reset that joins two histories while a mint waits for its answer.** Two mints, one on each history, were each
+    given `DEC-2`, and the reset releases it. Each finds its commit under the head it reads back, and prints `DEC-2`,
+    exit 0. `tessr check` then refuses both files. Give each a new number: take the id out of its name and first line,
+    then `tessr adopt <its path> --plan`.
   - **An older `tessr`** starts a Ledger with no question, puts back the one its own clone saw, takes a landed number,
     and reads a `map` by the id alone. Every other clone takes that Ledger as it finds it. No text of this build reaches
     a build already installed.
@@ -1113,6 +1139,10 @@ discover it at merge.
     drafts, and the title tells them apart (section 2). Under one title nothing does, nor do two drafted adoptions of
     one path or of one row key: the second takes the first one's number. In a directory Registry both files then have
     one path, and git stops the second merge.
+  - **Two drafts of one Provisional id that once had one title**, one of them retitled before the first validation.
+    The earlier title still matches, so both get `DEC-1`; where both were retitled first, the second gets `DEC-2`. The
+    validation's plan names the number: where another document has it already, draft yours again with `tessr mint
+    --provisional`, and delete the first draft.
   - **`tessr relink`, given to another document.** The command says that the Entry is now that file, and records it.
     With `--now` it is recorded at once, for an Entry that has not landed too. `tessr` prints it alone only for a file
     that git shows to be the Entry's, that states the number of an unbound Entry, or that has the recorded title in the
@@ -1127,6 +1157,10 @@ discover it at merge.
     (ADR-8.2), a retired Entry reads as bound, and a Citation of it passes. So it is in a fresh clone, or CI, of a
     repository whose Ledger was deleted. A landed number makes `check` say it (section 2). With none, the clone looks
     like a first installation, which needs that answer, and nothing says it. The MCP door gives none there (ADR-22.2.5).
+  - **A Citation of a draft that stands on another branch**, where two documents had its Provisional id and one has
+    its number. The Citation is rewritten to that number, the other document's, and nothing says so. No number is
+    given twice. In a clone put back from a backup or made from an image, read each rewrite that `tessr sync --plan`
+    lists.
   - **A High-water file that does not read.** The clone has lost its marks, so its reads take the view as it stands.
     Refusing them would save nothing: the rebuild takes its marks from that same view. Writes are refused
     `E-ALLOC-MARK`, and the rebuild says what is no longer protected (ADR-34.2.7).
