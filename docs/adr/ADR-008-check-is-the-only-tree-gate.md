@@ -629,15 +629,22 @@ with, including on the commits that change the configuration itself.
   write-time gate, ADR-21) asks the one gate, never a rule set of its own.
 - **`--changed`** gives the full check's verdict on what a change causes, and no other. The editor, the agent hook and
   the commit hook run it.
-  - **The rule.** `--changed` refuses every finding the full check of the Judged tree gives, less the old ones. A
+  - **The rule.** `--changed` refuses every finding the full check of the Judged tree gives, less the old ones, and less
+    two that only change how an old one is refused (**Every other change is judged from what it touches**, below). A
     finding is **old** when the change does not hold the path it is located at, the check of the base gives it too, and
     the run could judge everything. The base is the commit the change is measured against (**The base**, below).
     - **The base gives it too** when it gives the same code, at the same location, with the same message. The expected
       value, the found value and the `next:` are not compared.
       - Each is compared as the judge first wrote it, before the words and the `next:` of a change in flight are put on
         it. The `E-ENTRY-UNREGISTERED` of a file that a staged `storage.exclude` takes out says nothing of an adoption,
-        where the one `HEAD` gives does: it is old all the same. **What breaks if this is wrong:** the commit that the `next:` asks for is refused for the finding that
-        the `next:` answers.
+        where the one `HEAD` gives does: it is old all the same. **What breaks if this is wrong:** the
+        commit that the `next:` asks for is refused for the finding that the `next:` answers.
+      - **A line and a column that a message gives in another file are not compared.** The path there is, and so is the
+        rest of the message. Two messages give one: that of `E-NAME-DUPLICATE`, where the other row is, and that of the
+        `E-CITE-SECTION` of an Entry whose form is refused, where the form is refused. The other codes that name a
+        second place, such as `E-CHECK-CONFLICT`, `E-MOVES-CONFLICT` and `E-FORM-ROWS`, do so in the found value. A
+        message written later follows the same rule. **What breaks if this is wrong:** a line of prose added above a row
+        refuses the commit for a duplicate that was there before, in a file the commit does not touch.
       - A message can name the tree judged, as those of `E-ENTRY-UNBOUND` and `E-LINK-TARGET` do, or depend on whether
         the Ledgers were just fetched, as that of `E-CITE-UNKNOWN` does. So the base is judged under the Judged tree's
         name, the one `--tree` gives it, and with its fetch state, and both messages read alike. The base takes that
@@ -662,10 +669,9 @@ with, including on the commits that change the configuration itself.
       silence, the one outcome a gate must never give. The price is that such a clone commits nothing until the
       finding's `next:` is run, a commit that cites nothing included.
     - **The base is judged by this build's rules**, with the configuration that judges the base's own tree, but for the
-      lists (above). When that
-      configuration is of an older released schema, the reader of that schema maps it first (ADR-6.2). The base is
-      judged on the Judged tree's branch, so its drafts are allowed as the branch's are, and against the same Default
-      branch and Ledger view.
+      lists (above). When that configuration is of an older released schema, the reader of that schema maps it first
+      (ADR-6.2). The base is judged on the Judged tree's branch, so its drafts are allowed as the branch's are, and
+      against the same Default branch and Ledger view.
     - **In a schema bump, a finding of a rule that the new schema brings or changes is never old.** A change is a bump
       here when the base's schema is older than the Judged tree's. Schema 15 changes only the caps of C6 (ADR-1.2), so
       in a bump to it, no `E-SHAPE-*` is old. The build that raises the schema names the codes of the rules it changes,
@@ -696,12 +702,25 @@ with, including on the commits that change the configuration itself.
       When the change edits a declaring row, it judges the directives of every file too, since a directive on a line
       whose one name is no longer declared takes nothing out;
     - C5 judges the links of the changed files, and each link whose target is a changed path or a directory holding one;
-    - a file that an ignore item or a debt entry names is judged whole, in both trees, when the change holds it, or
-      holds something it cites or links to in either tree. `E-IGNORE-STALE` and `E-DEBT-STALE` then follow the rule
-      above as every finding does. In either tree, since a name the change stops declaring leaves no Citation in the
-      Judged tree.
+    - a file that an ignore item or a debt entry names is judged whole, in both trees, when the change holds it, holds a
+      path it links to, edits the row of a name it cites, or edits an Entry that a Citation of it names in either tree,
+      whatever node of that Entry the change edits. An Entry that a `section` line alone leads to is not one of them:
+      the line, not the node, then decides the Citation's verdict. `E-IGNORE-STALE` and `E-DEBT-STALE` then follow the
+      rule above as every finding does. In either tree, since a name the change stops declaring leaves no Citation in the
+      Judged tree. **What breaks if this is wrong:** an item accepts an `E-CITE-STALE`, so the full check of `HEAD`
+      passes; a commit rewrites the section it moved to, the finding becomes an `E-CITE-IDENTITY` that no item accepts,
+      and the default branch turns red with no word of the hook. One rule serves both lists: debt accepts the new
+      finding too, but the entry can also turn stale, and the notice of debt that grows reads the same files;
+    - so two findings that are new by the rule above are left out, each at a place the base already refuses, where the
+      full check stays red:
+      - a Citation that the base already refuses, in a file that no ignore item and no debt entry names, may change its
+        refusal by an edit of another node, as from `E-CITE-STALE` to `E-CITE-IDENTITY` when the section it moved to is
+        rewritten: the full check says it, and the hook does not, since no node the Citation names has changed;
+      - an old dead link whose message a changed `.gitignore` alone rewords passes the hook, since neither its file nor
+        its target has changed.
   - **What it costs.** The base is judged only when the full check would refuse a finding outside the changed files, and
-    at the files of those findings alone, with the file each stale item or entry names. A commit on a tree with no such
+    at the files of those findings alone, with the file each stale item or entry names. The two lists add the Citations
+    of the files they name that cite an Entry the change edits, and of no other file. A commit on a tree with no such
     finding never pays for it; a tree that holds an old unbound Entry pays for it at each commit. Measured on 2026-12-23
     with a prototype that did not judge the two staleness findings, on this repository, warm, in a 4-core Linux
     container: an ordinary commit 0.8 s to 1.0 s, as without the rule; a change under `.tessera/` 3.9 s, the full

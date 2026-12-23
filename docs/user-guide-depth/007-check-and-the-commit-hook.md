@@ -2147,10 +2147,14 @@ Its exit code is the first failing step's, else `check`'s.
 
 `--changed` refuses what `check --tree staged` refuses, less the findings that were there before in files you did not
 touch. A finding was there before when `check` of `HEAD` gives it too: the same code, at the same location, with the
-same message. A finding in a file the commit changes always refuses it, whether or not it was there before.
+same message. When the message gives a line in another file, as that of a name declared twice does, only the path of
+that file counts: a line you add above the other row does not make the finding new. A finding in a file the commit
+changes always refuses it, whether or not it was there before.
 
 An ignore item or an item of the outcome lists that waits to land does not make its finding new, so your next commit
-passes. A commit that removes an item while its finding stands is refused for that finding.
+passes. A commit that removes an item while its finding stands is refused for that finding. So is one that turns an
+ignored finding into another: you rewrite the section that an ignored `E-CITE-STALE` moved to, and the Citation is now
+`E-CITE-IDENTITY`, which the item does not name.
 
 In five cases, a finding you did not cause stops your commit:
 
@@ -2167,7 +2171,7 @@ What the commit changes decides how much is judged:
 | The commit | What is judged |
 |---|---|
 | changes a file under `.tessera/`: the configuration, the Moves file or the ignore list | the whole tree; an older finding in an untouched file still stays out |
-| changes any other file | every Entry's file, name and number; the Citations and links of the changed files; each Citation of an Entry, a section, a Draft or a name the commit changes; each link to a file it changes; each ignore item and debt item whose finding it can clear |
+| changes any other file | every Entry's file, name and number; the Citations and links of the changed files; each Citation of an Entry, a section, a Draft or a name the commit changes; each link to a file it changes; each file an ignore item or a debt item names, when it cites an Entry or a name the commit changes, or links to a file it changes |
 
 A commit of the first kind takes the time of a full `check`. One that edits or adds documents does not. Where an
 older finding stands in a file you did not touch, the hook also checks that file in `HEAD`, which takes a little longer.
