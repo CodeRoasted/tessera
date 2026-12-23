@@ -386,6 +386,24 @@ def test_ac282_a_prefix_another_ledger_records_is_refused_as_convergence_would(w
     assert declared.json()["arms_run"] == ["C1"], declared.json()["arms_run"]
 
 
+def test_ac282_a_prefix_another_ledger_records_is_refused_at_global_prefix(world):
+    # refs: AC-282
+    """`global.prefix` changed to `OLD`, which the Ledger of the withdrawn Registry `old` records: refused as `adr`'s
+    is."""
+    registries = REGISTRIES.replace('names = ["Decisions"]\n', "").replace('names = ["Rulings"]\n', "")
+    _, clone = landed(world, registries + OLD)
+    minted = world.tessr(clone, "mint", "old", "Old", "--json")
+    assert minted.code == 0, minted.out
+    assert world.tessr(clone, "retire", "--now", "OLD-1").code == 0
+    (clone / minted.json()["path"]).unlink()
+    configured(world, clone, registries)
+    land(world, clone, "withdraw old")
+    configured(world, clone, registries.replace('prefix = "WORD"', 'prefix = "OLD"'))
+    staged = world.tessr(clone, "check", "--tree", "staged", "--json")
+    assert staged.code == 1 and ("E-CONVERGE-PREFIX", "global.prefix") in [
+        (error["code"], error["location"]) for error in errors_of(staged)], staged.out
+
+
 def test_ac282_the_global_prefix_changes_the_same_way(world):
     """`global.prefix` changed in a commit of its own (the contract's `TERM` spelled `WORD`, its new prefix `NAME`):
     judged by its own configuration, `configuration: staged (edits global)`. The token `WORD-1` is refused

@@ -147,6 +147,15 @@ def test_ac156_a_global_number_no_row_declares_is_never_suggested(world):
     assert [(item["address"], item["why"]) for item in found] == [("NAME-1", "distance 1")], found
 
 
+def test_ac156_a_global_number_is_offered_with_the_name_its_row_declares(world):
+    # refs: AC-156
+    """`NAME-13` is one edit from `NAME-3` and `NAME-1`, the nearest first: each is offered with its title, the
+    primary name its row declares."""
+    repo = suggestion_repo(world)
+    found = [(item["address"], item["title"]) for item in offered(world, repo, "resolve", "NAME-13")]
+    assert found == [("NAME-3", "Door"), ("NAME-1", "Ledger")], found
+
+
 def test_ac39_each_suggestion_is_printed_on_its_own_line(world):
     """AC-39 as amended (ADR-26.2.24.8): `brief` and `resolve` of DEC-23, refused with three address suggestions,
     each print three `  did you mean:` lines before `next:`, nearest first, each one command and nothing after it, its
