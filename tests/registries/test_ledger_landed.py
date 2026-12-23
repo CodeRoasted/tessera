@@ -148,7 +148,7 @@ def rewound(world, rewind: bool = True, to: int = 4, **options) -> Rewound:
 
 
 def then(number: int, claim: str = f"claim it: {CLAIM}", written: str = "it is a record written by hand") -> str:
-    return (f"if tessr gave DOC-{number}, if it is a mistake, or if you do not know: tessr explain E-ALLOC-LANDED; if "
+    return (f"if tessr gave DOC-{number}, if it is a mistake or if you do not know: tessr explain E-ALLOC-LANDED; if "
             f"{written}, {claim}")
 
 
@@ -567,8 +567,32 @@ def test_a_ledger_put_back_by_the_lines_tessr_prints_gives_the_number_after_the_
 
 def clauses_of(refused: Result) -> str:
     """The command the last clause of a refusal's `next:` ends on."""
-    lines = re.findall(r"^  next: (.+)$", refused.err, re.M) or [str(refused.error()["next"])]
+    lines = re.findall(r"^  next: (.+)$", refused.err, re.M)
+    if not lines:
+        told = refused.error()
+        lines = [one["next"] for one in (told if isinstance(told, list) else [told])]
     return lines[-1].rsplit("; ", 1)[-1].rsplit(": ", 1)[-1]
+
+
+def test_a_purge_undone_by_the_lines_its_clone_prints_gives_the_number_after_the_deleted_counter(world):
+    # refs: AC-draft-32b49e-1, AC-450
+    """In the clone that purged: the reset's plan of the deleted head, then the push that its `next:` names."""
+    remote, _ = recorded_above(world, "a purge", put_back=False)
+    a = world.root / "a"
+    deleted = world.git(remote, "cat-file", "-p", "refs/tessera/floor/DOC:purged").split("\t")[1]
+    undo = f"tessr ledger reset adr --plan --include {deleted}"
+    named = world.tessr(a, "check")
+    assert undo in named.out + named.err, named.out + named.err
+    planned = ok(world.tessr(a, *shlex.split(undo)[1:]), undo)
+    push = re.findall(r"^next: (?:restore it with: )?(.+)$", planned.out, re.M)
+    assert push == [f"git push origin {deleted}:{ADR}"], planned.out
+    world.git(a, *shlex.split(push[0])[1:])
+    assert world.git(remote, "rev-parse", ADR) == deleted
+    assert mint(world, a, "x") == ["DOC-3"]
+    fresh = world.clone(remote, "fresh")
+    write_lf(fresh / "docs/adr/loose.md", "# A document\n")
+    adopted = ok(world.tessr(fresh, "adopt", "docs/adr/loose.md"), "once it is back, nothing is refused")
+    assert "adopted DOC-4\t" in adopted.out, adopted.out
 
 
 @pytest.mark.parametrize("act", ["mint", "plan", "adoption", "validation"])
@@ -867,7 +891,7 @@ def test_a_clone_that_did_not_give_the_number_gets_the_choice_of_a_pending_entry
     checked = world.tessr(other, "check")
     text, first = checked.out + checked.err, f"tessr relink DOC-5 {BY_HAND}"
     line = (f"if it is DOC-5{named}: {first}; if it is a new document: take DOC-5 out of its name and its first line, then "
-            "tessr adopt <its path> --plan")
+            "adopt it: tessr adopt <its path> --plan")
     assert checked.code == 1 and "E-ENTRY-UNREGISTERED" in text and f"  next: {line}\n" in text, text
     assert "--now" not in text, text
     ok(world.tessr(other, *first.split()[1:]), "the first action, as printed")

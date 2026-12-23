@@ -777,11 +777,16 @@ OF_THE_LEDGER = (
     "puts it back at a terminal: tessr setup converge",
     "if ADR-5 is this file: tessr relink ADR-5 docs/adr/005-by-hand.md --now; if ADR-5 is docs/adr/loose.md: take ADR-5 "
     "out of this file's name and first line, then adopt it: tessr adopt <its path> --plan",
+    "if tessr gave ADR-7, if it is a mistake or if you do not know: tessr explain E-ALLOC-LANDED; if it is a record "
+    "written by hand, claim it: tessr adopt docs/adr --plan",
+    'if it is DEC-2, "Shard": tessr relink DEC-2 docs/dec/DEC-2-b.md; if it is a new document: take DEC-2 out of its name '
+    "and its first line, then adopt it: tessr adopt <its path> --plan",
 )
-"""The choices AC-39 adds for a missing Ledger, a deleted one, and a number bound to another landed file."""
+"""The choices AC-39 adds: a missing Ledger, a deleted one, a number bound to another landed file, a landed number above
+the counter, and a candidate that states a pending Entry's id."""
 
 
-@pytest.mark.parametrize("line", OF_THE_LEDGER, ids=["absent", "deleted", "landed-elsewhere"])
+@pytest.mark.parametrize("line", OF_THE_LEDGER, ids=["absent", "deleted", "landed-elsewhere", "landed-above", "pending"])
 def test_each_choice_of_the_ledger_holds_two_actions_each_after_its_condition(line):
     # refs: AC-39
     assert held(line), f"no text of the package prints {line!r}"
