@@ -5,14 +5,14 @@ Status: running
 **Goal.** `tessr check` says the truth: the hook, the working tree, CI and a colleague's clone give one verdict for one tree, an upgrade changes no verdict, and a citation never changes its meaning in silence.
 
 **Branch:** `epic/check`; pieces on `epic/check--<piece>`, accepted pieces on `epic/check--ready-<piece>`.
-**Base:** `origin/main` at `34bdd7d8`. **Started:** 2026-12-23 17:43 UTC. **Last push due:** 2026-12-25 06:30 UTC.
+**Base:** `origin/main` at `0e2b4969`. **Started:** 2026-12-23 17:43 UTC. **Last push due:** 2026-12-25 06:30 UTC.
 
 ## Pieces
 
 | Piece | State | Branch | Commit |
 |---|---|---|---|
 | 1. Schema upgrade, judge | judge's material being prepared; `heph/schema-upgrade` not pushed yet | | |
-| 2. Renamed files, judge | judge's material being prepared; `heph/dated-places` not pushed yet | | |
+| 2. Renamed files, judge | judge's material being prepared; `heph/dated-places` pushed at 17:51 UTC, still moving | | afec7575 |
 | 3. What falsifies a citation | contract being checked (`epic/check--falsified`); a builder on findings 4 (conflict and fence), 31, 38 | `epic/check--falsified-build-a` | |
 | 4. The hook's one verdict | red tests being written from `contract/hook-one-verdict` | `epic/check--hook-tests` | |
 | 5. The rest of the audits | contract being decided | `epic/check--audits` | |
