@@ -13920,7 +13920,7 @@ withheld) and a view `all` (`include = ["*"]`):
   own `README.md`, an `href` to its own folder and a link to the repository's `README.md` export; in `ADR-1`, a link
   `[x](../ADR-2-secret/)`, a link `[x](../ADR-2-secret/README.md#y)` and a link to
   `https://example.org/acme/app/blob/main/docs/adr/ADR-2-secret/README.md` each refuse the export `E-KB-RESIDUE`, naming
-  the destination as written, and `[x](../OLD-ADR-2-secret/)` does not.
+  the file, the line and the words found, and `[x](../OLD-ADR-2-secret/)` does not.
 
 ## AC-570 — An import refuses a file that requires what it does not understand, and an exporter writes no key it does not know
 
@@ -15315,7 +15315,7 @@ the withheld things alone, each form below written at each place below gives equ
 - **Under `block`**, an Address or a name in a table's header or in a reason is refused, as no Citation is listed there.
 - **Under `allow`**, a link to a withheld file exports as written, and the same path as a bare URL is refused.
 - **The refusal names the place**: the Entry; the file and its line for a text; the field, such as `reason`, for
-  another string; and the words as written. `--plan` lists each.
+  another string; and the words found. `--plan` lists each.
 - **What exports**, under every policy: `README.md` in a sentence, where the withheld files are their folders'
   `README.md`; a last name that a shown Entry's file has too; the path of the configuration file, a Registry's own
   names withheld; and, under `redact`, a withheld title of one word, `falcon wing` in lower case, a title that a shown

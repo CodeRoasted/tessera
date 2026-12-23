@@ -673,7 +673,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   - **Under `block`, the words are read in the strings that stand in no root's text**, a table's header, a reason: no
     Citation is listed there, so the refusal `block` promises would not see one.
   - **A hit refuses the export**, `E-KB-RESIDUE`, and `--plan` lists each: the Entry, the file and line for a text, or
-    the field for another string, and the words as written. The exporter never rewrites prose (RUL-147.1): the owner
+    the field for another string, and the words found. The exporter never rewrites prose (RUL-147.1): the owner
     rewrites the text, widens the view, or excludes the Entry, the one way out for a text no one can edit any more,
     such as a reason or a removed Entry's last text.
   - **What it refuses wrongly.**
