@@ -54,12 +54,14 @@ Found by its judge on `heph/schema-upgrade`, with commands; scripts in the conta
 |---|---|---|
 | 1 | Three `next:` lines held a command in prose | repaired upstream, f14a5a71 |
 | 2 | **Blocking.** Under `enforce = "new"`, an old entry that grew over a cap: `check` offers "raise max_lines", refused `E-CHECK-BUMP`, whose `next:` leads back: a loop | contract written (`epic/check--upgrade-contract` 99f00f2e), with a reviewer and a tester |
-| 3 | After a bump that landed with a defect, its repair is refused on a file the configuration excludes | red tests written; being built |
-| 4 | `tessr setup clear` begun with dev6: after the upgrade, its plan leaves out in silence the deletion of the shared Ledger | red tests written; being built |
+| 3 | After a bump that landed with a defect, its repair is refused on a file the configuration excludes | built, ecd9fe8d; the builder's report is awaited |
+| 4 | `tessr setup clear` begun with dev6: after the upgrade, its plan leaves out in silence the deletion of the shared Ledger | built, 0209b78e; the builder's report is awaited |
 | 5 | `tests/fixtures/schema_upgrade/scopes.tar.gz` holds a CR byte (AC-186) | repaired upstream, 748d3439: the archive is base64 text, with no CR byte in the directory |
 | 6 | `tessr draft stop --plan` does not wait while the bump waits: exit 0, "holds no line drafting", over two drafts (RUL-208.4) | contract written, with a tester |
 | 7 | Findings and a notice offer `sync --plan`, `adopt`, `relink` or `retire`, each refused while the bump waits | a detour, no loop. Ruled as a criterion of its own, AC-draft-1d70a7-1, decided and not built: after dev7 |
 | 8 | With the bump committed on its branch, `tessr init` prints `next: set schema = 15`, which the file already holds | reproduced by the designer; contract written, with a tester |
+| 9 | **Falsifies in silence.** A bump that also sets `[horizon] start` makes an existing `E-CITE-IDENTITY` disappear, and it stays green once landed; alone, at schema 14, dev6 refuses the same start `E-CHECK-START` (AC-352) | verified by the lead on `epic/check--upgrade-build`, with that control; for dev7; contract and red test being written |
+| 10 | **A second loop.** A registry declared and landed with dev6, never converged, with a document that has no number: the bump is refused `E-CHECK-LEDGER`, whose `next:` (`tessr setup converge`) waits for the bump. With every document numbered, the bump passes | verified by the lead on the same build; for dev7; contract and red test being written |
 
 ## Piece 2: what its judge has found so far
 
@@ -75,7 +77,7 @@ On `heph/dated-places` 5dad3b1e; the verdict is not given yet. **Its builder may
 
 A question is written here with its recommendation and never waited for.
 
-1. **`heph/schema-upgrade` f547cd20, marked ready, is refused**. Its judge holds one defect as blocking: under `enforce = "new"`, `check` offers "raise max_lines" while the bump waits, and the way loops; and `tessr draft stop --plan` answers "nothing" where it must wait. The table "Piece 1: what the judge refuses" has all seven points. This epic writes their contract (`epic/check--upgrade-contract`), tests (`epic/check--upgrade-tests`) and then their build (`epic/check--upgrade-build`), on top of f547cd20 with main merged. Recommendation: let this epic finish them, and hold dev7 for points 2, 3, 4 and 6; point 7 may follow. If the owner's side prefers to repair them itself, say so in `owner/answers`, and the branches here stop.
+1. **`heph/schema-upgrade` f547cd20, marked ready, is refused**. Its judge holds one defect as blocking: under `enforce = "new"`, `check` offers "raise max_lines" while the bump waits, and the way loops; and `tessr draft stop --plan` answers "nothing" where it must wait. The table "Piece 1: what the judge refuses" has all the points. This epic writes their contract (`epic/check--upgrade-contract`), tests (`epic/check--upgrade-tests`) and then their build (`epic/check--upgrade-build`), on top of f547cd20 with main merged. Recommendation: let this epic finish them, and hold dev7 for points 2, 3, 4, 6, 8, 9 and 10; point 7 may follow. If the owner's side prefers to repair them itself, say so in `owner/answers`, and the branches here stop.
 
 The owner's side answers in `origin/owner/answers:ANSWERS.md`, read at each step.
 
