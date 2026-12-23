@@ -32,14 +32,14 @@ def _until(true: Callable[[], bool], what: str) -> None:
 
 @contextmanager
 def _mint_lost(world, remote: Path, clone: Path, hook: str) -> Iterator[str]:
-    """`RUL-2`'s mint, its engine killed while the remote's `hook` holds its push: what the client said. The push is let
+    """`RUL-3`'s mint, its engine killed while the remote's `hook` holds its push: what the client said. The push is let
     go at the end, and its hook has ended then."""
     arrived, let_go, left = (world.root / name for name in ("arrived", "let-go", "left"))
     path = remote / "hooks" / hook
     path.write_text(f"#!/bin/sh\ncat >/dev/null\n: > '{arrived}'\nwhile [ ! -e '{let_go}' ]; do sleep 0.02; done\n"
                     f": > '{left}'\n", encoding="utf-8")
     path.chmod(0o755)
-    mint = subprocess.Popen([sys.executable, "-m", "tessr", "mint", "rulings", "Second"], cwd=clone, env=world.env,
+    mint = subprocess.Popen([sys.executable, "-m", "tessr", "mint", "rulings", "Third"], cwd=clone, env=world.env,
                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8")
     try:
         _until(arrived.exists, "push held by the remote's hook")
@@ -53,33 +53,36 @@ def _mint_lost(world, remote: Path, clone: Path, hook: str) -> Iterator[str]:
         path.unlink()
 
 
-def _minted_once(world) -> tuple[Path, Path]:
+def _minted_twice(world) -> tuple[Path, Path]:
+    """A remote and a clone that holds two grants of its own, so its next mint pushes before it fetches (ADR-2.2, *When
+    a mint pushes first*)."""
     remote = world.seeded_remote()
     clone = world.clone(remote, "clone")
-    first = world.tessr(clone, "mint", "rulings", "First")
-    assert (first.code, first.out.split()[0]) == (0, "RUL-1"), (first.out, first.err)
+    for number, title in enumerate(("First", "Second"), 1):
+        minted = world.tessr(clone, "mint", "rulings", title)
+        assert (minted.code, minted.out.split()[0]) == (0, f"RUL-{number}"), (minted.out, minted.err)
     return remote, clone
 
 
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason="the next: line of a lost mint names `tessr status`, which "
                    "reads the Ledger as last fetched, so the number the mint was granted is not shown")
 def test_the_commands_a_lost_mint_names_show_the_number_it_was_granted(world):
-    remote, clone = _minted_once(world)
+    remote, clone = _minted_twice(world)
     with _mint_lost(world, remote, clone, "post-receive") as said:
-        assert world.git(remote, "show", f"{LEDGER}:counter") == "2", "the push had not landed"
+        assert world.git(remote, "show", f"{LEDGER}:counter") == "3", "the push had not landed"
         named = said.partition("next: ")[2].strip().rpartition(": ")[2]
         shown = [world.tessr(clone, *words[1:]).out for words in map(shlex.split, named.split(" && "))
                  if words[0] == "tessr"]
     assert shown, f"the next: line names no tessr command: {said}"
-    assert "counter 2" in shown[-1], f"{named} shows no second number:\n{shown[-1]}"
+    assert "counter 3" in shown[-1], f"{named} shows no third number:\n{shown[-1]}"
 
 
 def test_a_number_whose_push_lands_after_its_engine_was_killed_is_not_granted_again(world):
-    remote, clone = _minted_once(world)
+    remote, clone = _minted_twice(world)
     with _mint_lost(world, remote, clone, "pre-receive"):
-        assert world.git(remote, "show", f"{LEDGER}:counter") == "1", "the push landed before it was let go"
-    _until(lambda: world.git(remote, "show", f"{LEDGER}:counter") == "2", "late push of the killed engine")
+        assert world.git(remote, "show", f"{LEDGER}:counter") == "2", "the push landed before it was let go"
+    _until(lambda: world.git(remote, "show", f"{LEDGER}:counter") == "3", "late push of the killed engine")
     late = world.git(remote, "rev-parse", LEDGER)
-    again = world.tessr(clone, "mint", "rulings", "Second")
-    assert (again.code, again.out.split()[0]) == (0, "RUL-3"), (again.out, again.err)
+    again = world.tessr(clone, "mint", "rulings", "Third")
+    assert (again.code, again.out.split()[0]) == (0, "RUL-4"), (again.out, again.err)
     assert world.git(remote, "merge-base", late, LEDGER) == late, "the late grant is no longer in the Ledger"
