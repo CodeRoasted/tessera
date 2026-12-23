@@ -5,14 +5,13 @@ since; what the team landed afterwards says which of its numbers are in use."""
 from __future__ import annotations
 
 import re
-import subprocess
 from pathlib import Path
 
 import pytest
 
 from support.installed import CONFIGURATION, decision, edit, findings, installed, land, ok
 from support.landed import HEAD, landed_repo
-from support.world import World, command_shim, path_first, write_lf
+from support.world import World, command_shim, path_first, run_bounded, write_lf
 
 ALLOC = "refs/tessera/alloc/adr"
 RESET = ("ledger", "reset", "adr")
@@ -126,8 +125,8 @@ def test_a_landing_between_the_applys_reads_and_its_push_is_planned_again(world,
     world.git(author, "commit", "-q", "--no-verify", "-m", "Landed before the push")
     ok(world, old, "system", "engine", "stop")
     before, done = world.remote_refs(remote), world.root / "landed"
-    program = str(Path(subprocess.run(["git", "--exec-path"], capture_output=True, encoding="utf-8",
-                                      check=True).stdout.strip()) / "git")
+    program = str(Path(run_bounded(["git", "--exec-path"], capture_output=True, encoding="utf-8",
+                                   check=True).stdout.strip()) / "git")
     shim = command_shim(world.root / "landing", "git", f"""import os, subprocess, sys
 argv = sys.argv[1:]
 if "push" in argv and any({ALLOC!r} in word for word in argv) and not os.path.exists({str(done)!r}):
