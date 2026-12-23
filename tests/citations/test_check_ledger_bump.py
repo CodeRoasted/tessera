@@ -4,16 +4,18 @@ until the bump has landed. The Registry `note` was declared and landed at the re
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 import pytest
 
-from support.upgrade import CONFIG, MODES, RELEASED, TOOL, Repository, clean, printed, repository
+from support.upgrade import (CONFIG, MODES, NOTE_FOLDER, RELEASED, TOOL, Repository, clean, given_twice, printed,
+                             repository)
 
 BOTH = pytest.mark.parametrize("mode", MODES)
-NOTE = '\n[registries.note]\nprefix = "NOTE"\ntitle = "Notes"\ncounter_start = 1\n\n[registries.note.storage]\n'
-FOLDER = NOTE + 'kind = "directory"\npath = "docs/note"\n'
-FILE = NOTE + 'kind = "file"\npath = "docs/notes.md"\n\n[registries.note.rows]\non = "heading"\nlevel = 2\n'
+FOLDER = NOTE_FOLDER
+FILE = NOTE_FOLDER.replace('kind = "directory"\npath = "docs/note"\n', 'kind = "file"\npath = "docs/notes.md"\n') \
+    + '\n[registries.note.rows]\non = "heading"\nlevel = 2\n'
 NOTE_1, AUTH, ROWS = "docs/note/NOTE-1.md", "docs/note/auth.md", "docs/notes.md"
 FIRST = {NOTE_1: "# NOTE-1 — One\n\nThe first.\n"}
 CITING = "docs/cites.md"
@@ -131,3 +133,74 @@ def test_control_with_no_bump_the_line_converges_and_adopts_at_once(world, mode,
     repo = declared(world, mode, TOOL, case.note, case.files)
     repo.stage({"src/y.py": "y = 1\n"})
     assert nexts(repo.check("--tree", "staged")) == [("E-CHECK-LEDGER", adoption(case.adopts))]
+
+
+# -- A number its history gave twice ----------------------------------------------------------------------------------
+
+def reused(numbers: dict[int, str]) -> str:
+    """The `next:` while the bump waits: each number set to the commit that last deleted its earlier document."""
+    return ("set " + " and ".join(f'registries.note.reused.{number} = "{ended}"' for number, ended in numbers.items())
+            + " in the commit of the schema bump")
+
+
+def landed_twice(world, mode: str, schema: int, numbers: int) -> tuple[Repository, dict[int, str]]:
+    """`note` declared and landed at `schema` over a history that gave each of `numbers` numbers to two documents, no
+    Ledger of it created; `bump` checked out; and the commit that ended each number's first document."""
+    repo = repository(world, mode, schema)
+    ended = {number: given_twice(repo, number) for number in range(1, numbers + 1)}
+    repo.commit({CONFIG: repo.read(CONFIG) + FOLDER}, "note declared")
+    repo.git("switch", "-q", "-c", "bump")
+    return repo, ended
+
+
+@BOTH
+@pytest.mark.parametrize("schema", RELEASED)
+@pytest.mark.parametrize("numbers", [1, 2])
+def test_a_number_given_to_two_documents_is_declared_reused_in_the_bump_s_commit_then_adopted(
+        world, mode, schema, numbers):
+    # refs: AC-draft-3b2d9d-1, AC-513
+    repo, ended = landed_twice(world, mode, schema, numbers)
+    repo.stage_bump()
+    stopped_everywhere(repo, reused(ended))
+    (error,) = repo.check("--tree", "staged")["errors"]
+    assert all(f"NOTE-{number}" in error["found"] for number in ended) and "E-HISTORY-NUMBER" in error["found"], error
+    # Followed as printed: each assignment of the line, a dotted key of the file, in the bump's own commit.
+    assigned = dict(re.findall(r'registries\.note\.reused\.(\d+) = "([0-9a-f]{40})"', error["next"]))
+    table = "\n[registries.note.reused]\n" + "".join(f'{number} = "{commit}"\n' for number, commit in assigned.items())
+    repo.stage({CONFIG: repo.read(CONFIG) + table})
+    repo.passes_hook()
+    clean(repo.check("--tree", "HEAD"), "the bump on its branch")
+    repo.land("bump")
+    clean(repo.check("--tree", "default"), "the bump landed")
+    ran(repo, "setup", "converge")
+    clean(repo.check("--tree", "default"), "converged")
+    for number in ended:
+        assert "Palette" in ran(repo, "brief", f"NOTE-{number}"), "the number is the document that states it now"
+
+
+@BOTH
+@pytest.mark.parametrize("schema", RELEASED)
+def test_a_number_deleted_twice_is_declared_reused_at_its_last_deletion(world, mode, schema):
+    # refs: AC-draft-3b2d9d-1, AC-513
+    repo = repository(world, mode, schema)
+    given_twice(repo)
+    (repo.path / NOTE_1).unlink()
+    last = repo.commit({}, "the second document deleted")
+    repo.commit({NOTE_1: "# NOTE-1 — Harbour\n\nA third one: boats, tides, and the hour the lighthouse is lit.\n"}, "a third")
+    repo.commit({CONFIG: repo.read(CONFIG) + FOLDER}, "note declared")
+    repo.git("switch", "-q", "-c", "bump")
+    repo.stage_bump()
+    stopped_everywhere(repo, reused({1: last}))
+
+
+@BOTH
+@pytest.mark.parametrize("schema", RELEASED)
+def test_control_a_number_declared_reused_at_another_commit_is_refused_beside_the_bump_too(world, mode, schema):
+    # refs: AC-draft-3b2d9d-1, AC-513
+    repo, _ = landed_twice(world, mode, schema, 1)
+    wrong = repo.git("rev-parse", "HEAD~1")
+    repo.stage_bump()
+    repo.stage({CONFIG: repo.read(CONFIG) + f'\n[registries.note.reused]\n1 = "{wrong}"\n'})
+    found = repo.check("--tree", "staged")
+    assert found["exit"] != 0 and "E-HISTORY-REUSED" in str(found["errors"]), found
+    assert repo.hooked().returncode != 0

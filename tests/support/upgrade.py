@@ -299,6 +299,24 @@ def misread(stream: bytes, before: str, after: str) -> bytes:
     return out + stream[at:]
 
 
+NOTE_FOLDER = '\n[registries.note]\nprefix = "NOTE"\ntitle = "Notes"\ncounter_start = 1\n\n' \
+              '[registries.note.storage]\nkind = "directory"\npath = "docs/note"\n'
+"""A Registry `note` over the folder `docs/note`, which no Ledger holds until a convergence."""
+
+
+def given_twice(repo: Repository, number: int = 1) -> str:
+    """`NOTE-<number>` stated by one document, deleted, then by another, `Palette`, each in a commit of its own; the
+    commit that deleted the first."""
+    path = f"docs/note/NOTE-{number}.md"
+    repo.commit({path: f"# NOTE-{number} — Retries\n\nThe first document {number} speaks of retries and of clients.\n"},
+                f"the first document {number}")
+    (repo.path / path).unlink()
+    ended = repo.commit({}, f"the first document {number} deleted")
+    repo.commit({path: f"# NOTE-{number} — Palette\n\nAnother one, {number}, on colours: orange, blue, every shade.\n"},
+                f"the second document {number}")
+    return ended
+
+
 SET_KEY = re.compile(r"set (schema) = (\d+)")
 DECLARE = re.compile(r"declare \[identity\] baseline = (\S+) and land it alone, then stage the bump on it")
 
