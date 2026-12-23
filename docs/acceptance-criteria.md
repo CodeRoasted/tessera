@@ -15335,10 +15335,11 @@ released schema N, in Remote mode and in Local mode.
   12` and a section with a `max_lines` of its own. `SPEC-1`, of 22 lines at the shape's baseline, grew to 24 after it,
   its section too. With the one-line bump in the working tree, in the index, and committed on a branch, the `next:` of
   each `E-SHAPE-LINES` is `shorten SPEC-1 back to 22 lines or fewer`, or the same words for the section and its size,
-  and nothing after. Followed, the hook passes the commit. So it is for `max_bytes`, `max_sections` and
-  `section_max_bytes`. A new Entry over its cap gets `shorten <its id>`. It fails if the line names the cap's key:
-  that change beside the bump is refused `E-CHECK-BUMP`. Once the bump has landed, the line ends `, or raise max_lines
-  in [registries.spec.shape]` as before.
+  and nothing after. Followed, the hook passes the commit. So it is for the finding of every other cap, `max_bytes`,
+  `max_sections` and `section_max_bytes`: its `next:` is the shortening it names today and nothing after. A new Entry
+  over its cap gets `shorten <its id>`. It fails if a line names the cap's key: that change beside the bump is refused
+  `E-CHECK-BUMP`. Once the bump has landed, a line ends `, or raise <the cap's key> in [registries.spec.shape]` as
+  before.
 - **A draft waits, and says so.** The Default branch, at schema N, declares `policy.draft = "all"`. A branch holds one
   Entry drafted by a release of schema N, and no line `drafting`. Whether the bump is in its working tree or not,
   `tessr draft stop --plan` and `tessr draft stop` exit 1 with `E-CONFIG-SCHEMA` at the Default branch, the `next:`
