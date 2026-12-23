@@ -15324,9 +15324,10 @@ released schema N, in Remote mode and in Local mode.
   holds that list, taken from the release. It fails if the reader of N drops or changes a storage path or a label rule.
 - **A document the new schema refuses is repaired beside the bump.** From schema 14 to 15: `[registries.spec.shape]`
   declares `enforce = "new"` and `max_lines`, and `SPEC-1`, over that cap at the shape's baseline, grew after it. `tessr
-  check --tree HEAD` of the one-line bump gives `E-SHAPE-LINES`. With `SPEC-1` back to its size at the baseline, in the
-  bump's own commit or in the next commit of its branch, the hook passes the commit and `tessr check --tree HEAD` exits
-  0. It fails if the shortening is refused `E-CHECK-BUMP`.
+  check --tree HEAD` of the one-line bump, committed with `--no-verify`, gives `E-SHAPE-LINES`. With `SPEC-1` back to
+  its size at the baseline in the bump's own commit, the hook passes the commit and `tessr check --tree HEAD` exits 0.
+  So it is with `SPEC-1` shortened in the commit after that one-line bump. It fails if the shortening is refused
+  `E-CHECK-BUMP`.
 - **Any other file is judged as in any commit.** The Default branch declares `policy.adopt_on_commit = true`. A bump
   that also stages `docs/spec/new.md`, which has no number, is refused by the hook with one finding,
   `E-ENTRY-UNREGISTERED` at that file, and every ref under `refs/tessera/` is unchanged. A bump that rewrites
@@ -15337,6 +15338,8 @@ released schema N, in Remote mode and in Local mode.
   user stands (AC-343):
   - on the Default branch, in Remote mode: `commit the schema bump alone and push it to origin main, then commit the
     change to identity.baseline and push it`;
+  - there, with the bump committed and not pushed, and the change to the baseline staged on it: `land the schema bump,
+    already committed: git push origin main; commit the change to identity.baseline and push it`;
   - on the Default branch, in Local mode: `commit the schema bump alone, then the change to identity.baseline`;
   - on another branch: `land the schema bump alone on main (merge or pull request), then the change to
     identity.baseline`, with `(merge or cherry-pick)` in Local mode.
@@ -15391,6 +15394,10 @@ checkout is a branch other than the Default branch. Each clause holds in both mo
   or as a repair of the Default branch's configuration.
 - **An older file is still raised.** With the working tree at a schema below M, and the Default branch there too or at
   M, the `next:` of `tessr check` is `set schema = <M>`.
+- **An older file under a newer Default branch gets one instruction.** With the working tree and the index at a schema
+  below M, and the Default branch at K, `tessr check`, `tessr check --tree staged` and the commit hook each give R at
+  the Default branch, and no second finding. It fails if a `next:` holds `set schema`. `tessr setup validate
+  --worktree`, which reads the tree's file alone, keeps `set schema = <M>`.
 - **It fails on the build before it.** On that build, the first clause's `next:` is `set schema = <M>`, and a tree that
   lowered the number over a Default branch whose identity baseline reaches it passes `tessr check --tree staged`.
 
@@ -15411,19 +15418,31 @@ release: `E-CITE-UNKNOWN` at `pub::ADR-9`.
   pub: fetched`.
 - **The Scope upgrades first, in a fresh clone.** `pub`'s tip is at a schema K that the tool does not read, newer than
   T, and `priv` is at T. In a fresh clone of `priv`, `tessr check` exits 0 with the four Citations unverified. Each of
-  these ends on the `next:` `upgrade tessr to a build that reads schema <K>, then tessr system fetch`:
+  these is followed by the line `next: upgrade tessr to a build that reads schema <K>, then run tessr check: it names
+  this project's own schema bump, if one is due`:
   - `check`'s notice, `notice[scope]: pub: its configuration at <tip, 12 hex> is schema <K>, which this build does not
     read; 4 citations unverified`;
-  - the line of `tessr system fetch`, `scope pub: its configuration at <tip, 12 hex> is schema <K>, which this build
-    does not read`;
+  - the line of `tessr system fetch`, and the same line of `tessr sync`, `scope pub: its configuration at <tip, 12 hex>
+    is schema <K>, which this build does not read`;
   - `tessr resolve pub::ADR-1` and `tessr brief pub::ADR-1`, refused `E-SCOPE-UNFETCHED`.
+
+  In `check --json` and `system fetch --json`, the scope's `unread` is `{"tip", "schema", "next"}`, its `next` that
+  text.
+- **That `next:` ends on a verdict.** It is followed with a build that reads K and holds the reader of T. `tessr check`
+  gives `set schema = <K>`. With that line changed, a second `tessr check` fetches `pub` itself and gives the finding at
+  `pub::ADR-9`. It fails if a step asks for a fetch, or names the build that the user left.
 - **The Scope upgrades first, with a readable tip held.** With `pub`'s tip fetched at N, then moved to K, `check` gives
   the finding at `pub::ADR-9`. Its notice ends `; judged at its last readable fetch, <held tip, 12 hex>`, and the line
-  of the fetch begins `scope pub: kept at <held tip, 12 hex>:`. Both end on the `next:` above.
+  of the fetch begins `scope pub: kept at <held tip, 12 hex>:`. Both are followed by the `next:` above.
 - **The upgrade is enough.** The release of schema N fetched `pub` at T and kept that tip out, in a clone whose store
   holds `pub` at N and in one whose store holds nothing. `priv` then lands its bump to T. In each clone, the tool's
   first `tessr check` fetches `pub` itself and gives the finding at `pub::ADR-9`, with no `notice[scope]`, and its stamp
   names `pub`'s tip at T. It fails if the notice says that the build does not read schema T.
+- **An upgrade whose fetch fails.** In the same two clones, with `pub`'s URL unreachable, no command says that the build
+  does not read schema T, and `unread` is `null`. Over the store at N, `check` gives the finding at `pub::ADR-9`,
+  `resolve pub::ADR-1.2` and `brief pub::ADR-1` answer at that tip, and each prints `notice[scope]: pub: fetching failed
+  (…); judged at its last fetch, <held tip, 12 hex>`. Over the empty store, `check` exits 0 with the four Citations
+  unverified, and `resolve` and `brief` are refused `E-SCOPE-UNFETCHED`, `next: tessr system fetch`.
 - **An older schema no release has carried stays unverified.** With `pub`'s tip at such a schema U, older than T, `tessr
   check` exits 0 with the four Citations unverified, in a fresh clone and in one whose store another build fetched at
   that tip. The notice and the line of the fetch are those of the third clause, with U for K. Their `next:` is `move
