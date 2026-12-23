@@ -26,6 +26,22 @@ def test_a_successor_in_another_registry_is_never_read_as_a_name(world):
     assert error["code"] == "E-CITE-NAME-NUMBER", error
     assert "Ledger" not in error["next"] + error["expected"], \
         f"WORD-2 was succeeded by DEC-1; Ledger is WORD-1, which nobody named: {error}"
+    assert "DEC-1" in error["next"], f"the entry that succeeded it has an address, and nothing names it: {error}"
+
+
+def test_a_name_replaced_twice_is_corrected_to_the_name_that_stands(world):
+    # refs: ADR-23.2.10, ADR-10.2
+    repo, _ = installed(world)
+    with_names(world, repo, "Buffer", "Cache", "Store")
+    for old, number, by in (("Buffer", 1, 2), ("Cache", 2, 3)):
+        ok(world, repo, "retire", f"WORD-{number}", "--by", f"WORD-{by}", "--now")
+        drop_row(repo, old)
+        land(world, repo, f"{old} replaced")
+    write_lf(repo / "page.md", "See WORD-1.\n")
+    world.git(repo, "add", "-A")
+    [error] = world.tessr(repo, "check", "--tree", "staged", "--json").json()["errors"]
+    assert error["code"] == "E-CITE-NAME-NUMBER", error
+    assert "Store" in error["next"], f"Buffer was replaced by Cache, and Cache by Store, which stands: {error}"
 
 
 def test_a_successor_in_another_registry_of_a_scope_is_never_read_as_a_name(world):
@@ -44,6 +60,7 @@ def test_a_successor_in_another_registry_of_a_scope_is_never_read_as_a_name(worl
               if error["location"].startswith("docs/page.md")]
     assert [error["code"] for error in errors] == ["E-CITE-NAME-NUMBER"], errors
     assert "Ledger" not in errors[0]["next"] + errors[0]["expected"], errors
+    assert f"pub::{spelled('@-1')}" in errors[0]["next"], errors
 
 
 def test_a_name_split_over_a_line_is_given_with_the_line_ending_its_file_holds(world):

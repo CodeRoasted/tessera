@@ -66,7 +66,8 @@ def test_the_clears_second_run_deletes_no_ledger_once_the_configuration_landed_a
     assert world.remote_refs(remote) == before, "the default branch declares adr again, and its ledger is gone"
 
 
-def test_a_purge_deletes_no_ledger_once_its_registry_is_declared_again(world):
+@pytest.mark.parametrize("planned_before", [False, True], ids=["planned-after-it-landed", "planned-before-it-landed"])
+def test_a_purge_deletes_no_ledger_once_its_registry_is_declared_again(world, planned_before):
     # refs: AC-130, ADR-13.2
     a, remote = installed(world)
     configured(a, JOBS)
@@ -79,9 +80,10 @@ def test_a_purge_deletes_no_ledger_once_its_registry_is_declared_again(world):
     start = text.index("[registries.adr]")
     edit(a / CONFIGURATION, text[start:text.index("[registries.job]")], "")
     land(world, a, "Withdraw the decisions")
+    early = ok(world, a, "ledger", "purge", "adr", "--plan", "--json") if planned_before else None
     put_back(world, remote)
     before = world.remote_refs(remote)
-    planned = world.tessr(a, "ledger", "purge", "adr", "--plan", "--json")
+    planned = early or world.tessr(a, "ledger", "purge", "adr", "--plan", "--json")
     if planned.code == 0:
         world.tessr(a, "ledger", "purge", "adr", "--confirm", "adr", "--digest", planned.json()["digest"], "--json")
     assert world.remote_refs(remote) == before, "the default branch declares adr again, and its ledger is gone"

@@ -7,8 +7,10 @@ repository with a local bare remote.
 
 - **Findings.** I ran the trials of findings 1 to 23 and 26 again, and all of them reproduce. For 24 and 25 I read the
   files. In both, the record is out of date and the code is right, as the audit said.
-- **Red tests.** 21 findings have at least one: 51 failing cases. The other five (17, 19, 23, 24, 25) have a question in
-  place of a test, because the record contradicts itself, contradicts a later one, or leaves the choice to the owner.
+- **Red tests.** 22 findings have at least one. With two neighbours, that is 56 failing cases. The other four have none: in
+  19, 24 and 25 the record is to correct, and 23 waits for the owner.
+- **Open points.** Of the 10 questions of the first version of this report, I decided nine (section 4). One is left to the
+  owner: may `tessr fix renumber` record a move that no citation of your own tree needs?
 - **Statements that no test held.** All 10 now have a test that passes. For each I broke a copy of the code, and the test
   failed.
 - **A second way to lose a ledger.** `tessr ledger purge` has the fault of finding 1: from a clone that has not fetched,
@@ -28,11 +30,11 @@ the tests can be met. It is not a proposed patch. For "not tried", the lines and
 
 | # | Verdict and record | Test, and its failure | Lines to change | Repair |
 |---|---|---|---|---|
-| 1 | Reproduced. ADR-13.2, AC-462. | `test_clear_live_ledgers.py`: `test_the_clears_second_run_deletes_no_ledger_once_the_configuration_landed_again` (planned before, and after, it landed), `test_a_purge_deletes_no_ledger_once_its_registry_is_declared_again`. "the default branch declares adr again, and its ledger is gone" | `recovery/clear.py:113-164`, `recovery/purge.py:128` | Medium: the plan must read the remote's default branch, yet write no ref. Tried. |
+| 1 | Reproduced. ADR-13.2, AC-462. | `test_clear_live_ledgers.py`: `test_the_clears_second_run_deletes_no_ledger_once_the_configuration_landed_again` (planned before, and after, it landed), `test_a_purge_deletes_no_ledger_once_its_registry_is_declared_again` (the same two). "the default branch declares adr again, and its ledger is gone" | `recovery/clear.py:113-164`, `recovery/purge.py:128` | Medium: the plan must read the remote's default branch, yet write no ref. Tried. |
 | 2 | Reproduced. ADR-13.2, AC-461. | same file: `test_a_number_this_clone_saw_granted_is_not_granted_again_after_a_rewound_ledger_is_cleared`. `assert 'DEC-1' == 'DEC-4'` | `recovery/clear.py:390`; the right test is at `recovery/purge.py:162-163` | Easy. Tried. |
 | 3 | Reproduced. ADR-13.2, AC-354. | same file: `test_the_clears_plan_names_a_retired_entry_whose_file_is_gone`, `test_the_clears_plan_names_a_retired_name`. "a reinstall cannot rebuild that DEC-2 replaced DEC-1: []" | `recovery/clear.py:405-438` | Easy. Tried. |
 | 4 | Reproduced. ADR-23.2.3, ADR-23.2.4. | `test_names_withdrawn.py`: `test_a_withdrawn_name_stays_withdrawn_once_its_declaring_file_moved`, `test_a_withdrawn_name_stays_withdrawn_once_its_column_is_renamed`. "no act released the name, and the move brought it back"; `assert [] == [('E-CITE-NAM...', 'page.md')]` | `registries/names.py:430` | Medium: the history must be read with the files and column each commit declared. Not tried. |
-| 5 | Reproduced. ADR-23.2.10, AC-432. | `test_naming_successor.py`: `test_a_successor_in_another_registry_is_never_read_as_a_name`, `test_a_successor_in_another_registry_of_a_scope_is_never_read_as_a_name`. "WORD-2 was succeeded by DEC-1; Ledger is WORD-1, which nobody named" | `citations/check.py:4306-4311`, `citations/scopes.py:1057-1068` | Easy. Tried. The text to print instead is question 1. |
+| 5 | Reproduced. ADR-23.2.10, AC-432. | `test_naming_successor.py`: `test_a_successor_in_another_registry_is_never_read_as_a_name`, `test_a_successor_in_another_registry_of_a_scope_is_never_read_as_a_name`. "WORD-2 was succeeded by DEC-1; Ledger is WORD-1, which nobody named" | `citations/check.py:4306-4311`, `citations/scopes.py:1057-1068` | Easy. Tried against the wrong name only, before decision 1 added the right one. |
 | 7 | Reproduced. ADR-23.2.4, ADR-26.2.8. | `test_migrate_patches.py`: `test_the_diff_a_plan_prints_is_applied_by_git_and_is_what_the_command_writes`, 9 of its 12 cases. "error: patch failed: page.md:1" | `migrations/migrate.py:217`, one function that every plan shares | Easy: write git's no-newline marker, and split on line feeds only. Tried. |
 | 21 | Reproduced. ADR-21.2, AC-163. | `test_allocator_mint_draft_count.py`: `test_a_draft_counts_against_max_entries_before_a_number_is_granted`, 3 of 6 cases (the directory registry). "a number is spent on an entry the commit refuses" | `engine/service.py:5476-5487` | Easy. Tried. |
 
@@ -57,18 +59,18 @@ the tests can be met. It is not a proposed patch. For "not tried", the lines and
 |---|---|---|---|---|
 | 6 | Reproduced. ADR-23.2.6, AC-259. | `test_names_withdrawn.py`: `test_a_registrys_one_name_is_renamed_by_the_command_check_prints`. "E-NAME-DUPLICATE … "Records" collides with "Records"" | `registries/names.py:303`, `engine/service.py:7527` | Medium. Not tried. |
 | 13 | Reproduced. ADR-10.2, AC-199. | `test_brief_withdrawn_names.py`: `test_the_commands_a_short_brief_prints_for_a_name_of_two_words_run`, `test_the_command_a_withdrawn_names_brief_prints_for_a_successor_of_two_words_runs`. "E-CLI-USAGE … cache is no operand" | `doors/cli.py:3469-3476`, `:3612` | Easy: quote the name. Tried. |
-| 16 | Reproduced. ADR-22.2, AC-202. | `test_hints_silences.py`: `test_the_notice_is_never_longer_than_the_note_however_many_ids_do_not_resolve`. "a notice of 4019 bytes over a note of 990" | `foundation/notes.py:221` | Easy. Tried. See question 3. |
+| 16 | Reproduced. ADR-22.2, AC-202. | `test_hints_silences.py`: `test_the_notice_is_never_longer_than_the_note_however_many_ids_do_not_resolve`. "a notice of 4019 bytes over a note of 990" | `foundation/notes.py:221` | Easy. Tried. See decision 3. |
 | 26 | Reproduced, both halves. ADR-23.2.2, ADR-23.2.1. | `test_names_withdrawn.py`: `test_a_refused_alias_is_located_at_that_alias` (mint, adopt); `test_naming_successor.py`: `test_a_name_split_over_a_line_is_given_with_the_line_ending_its_file_holds`. `E-NAME-SHAPE` at `lexicon#Valve`, not `lexicon#C++`; `['Read\ncache'] == ['Read\r\ncache']` | `registries/names.py:810-826` and its four callers; `citations/naming.py:57` | Location easy, tried. Span medium, not tried. |
 
-### No test: a question instead
+### Decided after the first version, or without a test
 
-| # | Verdict | Why no test |
+| # | Verdict | Test, or why none |
 |---|---|---|
-| 17 | Reproduced: the clone holds no ledger, the fetch logs `E-ALLOC-REGRESSION`, and the older ledger is then in `refs/tessera/fetched/old/adr`; the hint answers from it. Code: `registries/allocator.py:465-489`. | ADR-22.2.5 says a regressed ledger "fetches nothing". ADR-2 describes reading a view that is behind the mark, which supposes that the view can move. Question 2. |
-| 19 | Reproduced: the partial hint names `ADR-5`, the whole one ends `(+1 not shown)`. | ADR-22 promises a part of the whole answer, and also fixes the cut at 5 items. Both cannot hold. Question 4. |
-| 23 | Reproduced: `note.md` on the other branch is refused `E-CITE-IDENTITY` after the merge, and nothing told it where the section went. Code: `engine/service.py:3650-3655`. | AC-58 fixes the refusal that ADR-24.2 speaks against. Question 5. |
-| 24 | Confirmed by reading: `tests/doors/test_cli_help.py:73` reads `tests/fixtures/short-help.txt`, and AC-283 names that fixture. | The later criterion decides against ADR-24.2. The record is to correct. Question 6. |
-| 25 | Refuted as a defect of the code: ADR-26 (line 4168) and UG-11 (line 55) describe the annotations and the two judgements. | ADR-14 (lines 71 to 73) is out of date. Question 6. |
+| 17 | Reproduced: the fetch logs `E-ALLOC-REGRESSION`, and the older ledger is then the clone's view, from which the hint answers. ADR-22.2.5, decision 2. | `test_hint_refused_ledger.py`: `test_a_ledger_older_than_the_one_this_clone_saw_is_not_what_the_hint_answers_from`. "the refused ledger is the clone's view all the same". Code: `registries/allocator.py:465-489`. Medium: the heads must be judged before the view moves. Not tried. |
+| 19 | Reproduced: the partial hint names `ADR-5`, the whole one ends `(+1 not shown)`. | ADR-22 promises a part of the whole answer, and also fixes the cut at 5 items. Both cannot hold. Decision 4: the record. |
+| 23 | Reproduced: `note.md` on the other branch is refused `E-CITE-IDENTITY` after the merge, and nothing told it where the section went. Code: `engine/service.py:3650-3655`. | AC-58 fixes the refusal that ADR-24.2 speaks against. Left to the owner. |
+| 24 | Confirmed by reading: `tests/doors/test_cli_help.py:73` reads `tests/fixtures/short-help.txt`, and AC-283 names that fixture. | The later criterion decides against ADR-24.2. Decision 6: the record. |
+| 25 | Refuted as a defect of the code: ADR-26 (line 4168) and UG-11 (line 55) describe the annotations and the two judgements. | ADR-14 (lines 71 to 73) is out of date. Decision 6: the record. |
 
 ## 2. The statements that no test held
 
@@ -105,30 +107,46 @@ Held by a test above:
 - `tessr status` says "no grandfathered entry or citation would be refused" when one would (finding 20).
 - `mint --plan` and `mint --provisional` skip drafts too; the file registry is right (finding 21).
 
-Seen, with no test, because I found no record that decides: questions 7 to 9.
+Found by a trial, then decided: decisions 7 to 9.
 
-## 4. Questions for the owner
+## 4. Decisions
 
-1. **Successor in another registry (5).** What should `next:` say when a retired name was replaced by a decision, for
-   example `ADR-1`? The record speaks only of "the successor's primary name". I would print its address.
-2. **Older ledger (17).** Should the refused fetch leave the clone's view as it was? I would say yes: otherwise the warning
-   that the ledgers were never fetched disappears.
-3. **Notice (16).** ADR-22 line 104 says the list of unresolved ids is "never cut", line 153 and AC-202 say the notice is
-   never longer than the note. The test follows the criterion. Will you correct line 104?
-4. **Partial hint (19).** Does "never names what the whole answer would not" hold before the cut at 5 items? I would write
-   that in the record and leave the code.
-5. **Moved section (23).** Should `tessr fix renumber` record a move that no citation of your own tree needs? If not, the
-   promise in ADR-24.2 for "every branch" must go.
-6. **Records out of date (24, 25).** Will you correct ADR-24.2 (the test reads a fixture, not the guide) and ADR-14 (the
-   Action does annotate, and judges twice)?
-7. **Chain of successors.** The first name is replaced by a second, itself later replaced by a third. A citation of the
-   first by number then gets "write the words you mean". Should it name the third?
-8. **Row renamed before the act.** With `Gate` changed to `Portal` in the table first, `tessr retire --name Gate --by
-   Portal` is refused `E-NAME-DUPLICATE`. ADR-23.2.6 allows that order for a registry's own names. Should it hold for a row?
-9. **Bytes that are not UTF-8 on the command line.** `tessr brief $'\xff'` says that no engine answers (exit 2). Which
-   refusal should it give?
-10. **What the purge reads.** ADR-13.2 has it refuse a declared registry, but does not say that it fetches the default
-    branch first, as it does for the clear. The test holds that no ledger is lost. Should the record say how?
+I took the simplest rule that keeps what the records promise. A decision the owner does not share is undone by changing
+the test it names.
+
+| # | Point | Decision | Why | Held by |
+|---|---|---|---|---|
+| 1 | Successor in another registry (5) | `next:` gives its address, `pub::` first for a scope. | A decision has an address and no name, and an address is how it is cited. | The two tests of finding 5, which now ask for the address |
+| 2 | Older ledger (17) | The session's fetch leaves the view as it was, and the hint goes on saying that the clone never fetched. | ADR-22.2.5 says that it "fetches nothing". This decides for that fetch alone, not for `tessr system fetch`. | The test of finding 17 |
+| 3 | Notice (16) | The bound wins: the list of unresolved ids is cut, with ` (+<k> more)`. | AC-202 tests it, and ADR-22 line 104 has no criterion. | The test of finding 16 |
+| 4 | Partial hint (19) | The code stays. The promise holds before the cut at 5 items. | An answer that lacks a class cannot know how many places that class would take. | No test: nothing changes |
+| 6 | Records out of date (24, 25) | The code stays. | A later criterion and a later record describe what it does. | No test: nothing changes |
+| 7 | Chain of successors | `next:` gives the last one, the name that stands. | The brief already sends a reader to the last (ADR-10.2). A withdrawn name would be refused in its turn. | `test_a_name_replaced_twice_is_corrected_to_the_name_that_stands`, red: "write the words you mean". Code: `citations/check.py:4300-4313`, and the same function in `citations/scopes.py`. Easy, not tried |
+| 8 | Row renamed before the act | The refusal stays: act first, then edit the row. | ADR-23.2.4 lists that refusal, and following its `next:` works (trial in section 5). | No test: nothing changes |
+| 9 | Bytes that are not UTF-8 on the command line | Refused as an argument, never as an engine that does not answer. The code is the builder's choice; I would take `E-CLI-USAGE`. | The engine is alive, so the present message is false. | `test_cli_unreadable_argument.py` (`brief`, `resolve`), red: `E-ENGINE-UNREACHABLE`. Code: where the door reads its arguments, `doors/cli.py`. Easy, not tried |
+| 10 | What the purge reads | It fetches the default branch for the plan and again for the confirmation, as the clear must. | Otherwise the refusal of a declared registry is read from an old copy. | `test_a_purge_deletes_no_ledger_once_its_registry_is_declared_again`, planned before and after |
+
+**Text for the records.** I changed no record. These are the sentences I would write:
+
+- ADR-22, line 104: replace "never cut" with "cut with ` (+<k> more)` where the notice would pass its bound".
+- ADR-22, line 730: "It never names what the whole answer would not, read before the cut at 5 items."
+- ADR-24.2, on the help texts: "the fixed help texts are held in `tests/fixtures/short-help.txt`, which
+  `tests/doors/test_cli_help.py` compares".
+- ADR-14, non-goals: drop "no GitHub annotations", and replace "one `check` per job" with "two runs of `check` per job, one for
+  the exit code and one for the annotations".
+- ADR-23.2.10: "for a retired Entry with a successor: the last successor that stands, by its name, or by its address when it
+  is an entry of another registry".
+- ADR-13.2, on the purge: "the plan and the confirmation each fetch the default branch".
+
+### Left to the owner: question 5, the moved section (23)
+
+May `tessr fix renumber` record a move that no citation of your own tree needs? ADR-24.2 promises that the moves tell
+every citation "on every branch that merges the change". AC-58 has the command refused when no citation is broken in your
+tree. Keeping either one takes back something decided in the other, so I left it aside, with no test.
+
+**My recommendation:** keep the promise. Record the move when the section's title or body did change since the default
+branch, and keep `E-RENUMBER-SOURCE` when it did not. The cost is one more read of the default branch, and a new sentence in
+AC-58. The other choice is to strike "on every branch" from ADR-24.2: the author of the other branch then has to guess.
 
 ## 5. Verified
 
@@ -164,10 +182,8 @@ tessr: error[E-CITE-FROM]: b.md:1:5: b.md cites ADR-1, an entry of registry adr,
 **The new test files**, with the two tests that guard the layout and the criteria:
 
 ```
-$ python3 -m pytest <the 11 new files> tests/system/test_layout.py tests/system/test_criteria_coverage.py
-51 failed, 107 passed in 86.34s
-$ python3 -m pytest tests/system/test_action.py tests/system/test_layout.py tests/system/test_criteria_coverage.py
-180 passed in 63.73s
+$ python3 -m pytest <the 13 new files> tests/system/test_action.py tests/system/test_layout.py tests/system/test_criteria_coverage.py
+56 failed, 205 passed in 144.13s (0:02:24)
 $ ruff check src tests tools ci
 All checks passed!
 $ tessr check --tree staged            (in a throwaway clone, with its own bare remote)
@@ -176,11 +192,29 @@ $ tessr check --tree staged            (in a throwaway clone, with its own bare 
 
 To see the red tests: `python3 -m pytest tests/recovery/test_clear_live_ledgers.py`, and likewise for each file named above.
 
+**The order that decision 8 keeps**: `Gate` is changed to `Portal` in the table first, then put back as `next:` says.
+
+```
+$ tessr retire --name Gate --by Portal --now          (the row already says Portal)
+tessr: error[E-NAME-DUPLICATE]: lexicon#Portal: …
+  next: declare another name, or remove the other declaration first; no number was allocated
+$ tessr retire --name Gate --by Portal --now          (the row says Gate again)
+TERM-1	retired "Gate"	(succeeded by "Portal")
+$ tessr fix name                                      (the row now says Portal)
+rewrote "Gate" -> "Portal" at p.md:1:5
+$ tessr check --tree staged
+✓ 0 findings
+```
+
+**`main` has moved** to `1c8aa0b` since. `git diff eac7a81 origin/main -- src/tessr` lists only pages under `manual/`, so I
+did not run the tests again on it.
+
 ## 6. Inferred, not verified
 
-- The difficulty of each repair, and the lines of the repairs marked "not tried" (4, 6, 12, 15, 18, the span of 26).
+- The difficulty of each repair, and the lines of the repairs marked "not tried" (4, 6, 12, 15, 17, 18, the span of 26, decisions 7 and 9).
 - That a repair marked "tried" breaks nothing else: I ran only the new tests on it.
-- That the text the builder prints for 5 and 14 will satisfy the owner: the tests refuse the wrong text and choose no other.
+- That the label the builder prints for 14 will satisfy the owner: the test refuses the wrong one and chooses no other.
+- That the trial repairs of 1 and 5 meet the assertions added since: I did not run them again.
 
 ## 7. Not covered
 
