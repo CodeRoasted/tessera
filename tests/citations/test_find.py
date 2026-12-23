@@ -11,8 +11,8 @@ from pathlib import Path
 import pytest
 
 from support.appending import APPEND
-from support.finding import (ADR, ADR_PATHS, COUNTER, GLO, KEYS, NOTE, RULE, RULINGS, addresses, answer, counts,
-                             documents, find, finding_repo, fixture_parts, refusal, row_counts)
+from support.finding import (ADR, ADR_PATHS, COUNTER, GLO, KEYS, NOTE, NOTE_PATHS, RULE, RULINGS, addresses, answer,
+                             counts, documents, find, finding_repo, fixture_parts, refusal, row_counts)
 from support.world import SRC, path_first, write_lf, write_sitecustomize
 
 REGISTRIES_NAMED = ", ".join(f"{key} ({prefix})" for key, prefix in KEYS.items())
@@ -640,3 +640,15 @@ def test_ac501_a_phrase_is_one_word_and_its_white_space_matches_any_run(world):
     assert addresses(answer(world, repo, "adr", "slow.\nA cache", "--order", "address")) == [f"{ADR}-1.1"], \
         "the white space of a phrase matches the line end between two lines of one passage"
     assert addresses(answer(world, repo, "adr", "--", "-cache")) == []
+
+
+def test_ac504_a_long_passage_whose_match_is_near_its_start_is_cut_from_its_first_line(world):
+    # refs: AC-504
+    """The word stands on the passage's second line, the third passes the cap alone and the last is short: the hit
+    shows the first two lines, whole, and says that it is cut."""
+    repo = finding_repo(world)
+    write_lf(repo / NOTE_PATHS[2], "An opening line.\nThe sentinel stands here.\n" + "filler " * 213 + "\nThe end.\n")
+    world.commit_all(repo, "a note of one long passage")
+    (hit,) = answer(world, repo, "notes", "sentinel")["hits"]
+    assert (hit["text"], hit["lines"], hit["cut"]) == (
+        "An opening line.\nThe sentinel stands here.", [1, 2], True), hit
