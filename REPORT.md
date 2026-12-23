@@ -1,7 +1,7 @@
 # Why the test suite is slow, and three changes that shorten it
 
-Measured on 2026-12-23 at commit `eac7a81`. This branch adds this file, `patches/` and `faults/`. The patches are not
-applied, and nothing under `src/`, `tests/`, `tools/` or `.github/` is changed.
+Measured on 2026-12-23 at commit `eac7a81`. This branch adds this file, `patches/`, `faults/` (the
+planted faults) and `measurement/` (the instruments). The patches are not applied, and nothing under `src/`, `tests/`, `tools/` or `.github/` is changed.
 
 ## The answer
 
@@ -9,7 +9,7 @@ A pull request waits for its **slowest part**, not for the average one. In seven
 pytest step took 990 s to 1571 s, while the mean part took 878 s to 1105 s. On macOS the slowest took 2914 s to 3447 s
 in four runs; the workflow file records one job of 65 min 34 s.
 
-| Order | Change | Linux: wait saved | macOS: wait saved (inferred) | Risk |
+| Order | Change | Linux: wait saved (calculated) | macOS: wait saved (inferred) | Risk |
 |---|---|---|---|---|
 | 1 | `patches/1-shard-by-cost.patch`: deal the parts by recorded cost, and keep a file with a costly shared fixture in one part | 0.4 to 5 min (0.4, 3.5 and 5.2 in the three runs replayed) | about 4 min | Test harness only. The same tests run, each once |
 | 2 | `patches/3-repeated-computation.patch`: two tests stop recomputing the same value | about 0.5 min; up to 2 min when the row-facts test ends the part, as it did here | same order, not measured | Two test files. One artificial fault is no longer caught (see below) |
@@ -208,10 +208,10 @@ This leaves out the idle workers at the end of a part, which the refreshed list 
 
 | | Before | After |
 |---|---|---|
-| Row facts test, both run side by side | running at this commit | running at this commit |
+| Row facts test, both run side by side | 167 s (164 s of processor time) | 34 s (32 s of processor time) |
 | Paste scan, processor time | 44.8 s | 6.3 s |
 
-The scan gives the same 1 419 templates before and after (same SHA-256). The scan is paid by each worker that runs one of
+The scan gives the same 1 419 templates before and after (same SHA-256), so the tests judge the same input. The scan is paid by each worker that runs one of
 the file's tests, so today at least five times a run.
 
 | Planted fault | Before | After |
@@ -222,7 +222,8 @@ the file's tests, so today at least five times a run.
 | Heading cache spoiled after an eviction | **missed** | **missed** |
 | Reader goes wrong after 3 000 calls | caught | caught |
 | Reader goes wrong after 6 000 calls | caught | **missed** |
-| Paste faults `paste1` to `paste4` | caught | caught, by the same tests |
+| Paste fault `paste1` | caught | caught, by the same two tests |
+| Paste faults `paste2` to `paste4` | not run on the original file | caught |
 
 **The loss:** the test now makes fewer calls, so it no longer notices a reader that fails only after thousands of calls.
 I know of no code that behaves so, but it is a real difference and yours to accept.
