@@ -1,6 +1,7 @@
 """Proof of support.shards: the N slices `--shard` cuts from one selection are disjoint and together are the selection,
 each in collection order; a test's slice does not depend on the order of the collection, and adding a test outside
-`LONGEST` moves no other; the longest tests are dealt evenly; a malformed `K/N` is refused. Determinism: pure
+`LONGEST` moves no other; the longest tests and the files of `WHOLE_FILES` are dealt evenly by
+their recorded seconds, each such file in one slice; a malformed `K/N` is refused. Determinism: pure
 functions of the item list."""
 
 from __future__ import annotations
@@ -10,8 +11,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from support.order import LONGEST
-from support.shards import cut, parsed, slice_of
+from support.order import LONGEST, WHOLE_FILES
+from support.shards import cut, costly, parsed, slice_of
 
 
 def items(names: list[str]) -> list[SimpleNamespace]:
@@ -19,7 +20,8 @@ def items(names: list[str]) -> list[SimpleNamespace]:
 
 
 COLLECTED = [f"tests/a/test_{n}.py::test_{n}[{n % 3}]" for n in range(1000)]
-COLLECTED[10:10] = [*LONGEST[::-1], f"{LONGEST[5]}[other]"]
+COLLECTED[10:10] = [*reversed(LONGEST), f"{list(LONGEST)[5]}[other]"]
+COLLECTED[500:500] = [f"{path}::test_{n}[{n}]" for path in WHOLE_FILES for n in range(5)]
 
 
 @pytest.mark.parametrize("count", [1, 2, 4, 6, 7])
@@ -44,12 +46,24 @@ def test_a_slice_depends_on_no_order_and_a_new_test_moves_no_other(count):
     assert {name: grown[name] for name in COLLECTED} == slices
 
 
-@pytest.mark.parametrize("count", [2, 4, 6])
-def test_the_longest_tests_are_dealt_evenly(count):
+@pytest.mark.parametrize("count", [2, 4, 5, 6])
+def test_the_costly_are_dealt_evenly_by_their_seconds(count):
     slices = slice_of(items(COLLECTED), count)
-    longest = [name for name in COLLECTED if name.partition("[")[0] in LONGEST]
-    shares = [sum(1 for name in longest if slices[name] == index) for index in range(count)]
-    assert max(shares) - min(shares) <= 1, shares
+    held = [0] * count
+    for name, cost in costly(items(COLLECTED)):
+        held[slices[name if "::" in name else f"{name}::test_0[0]"]] += cost
+    assert max(held) - min(held) <= max([*LONGEST.values(), *WHOLE_FILES.values()]), held
+
+
+@pytest.mark.parametrize("count", [1, 2, 5, 6])
+def test_a_whole_file_lies_in_one_slice(count):
+    slices = slice_of(items(COLLECTED), count)
+    for path in WHOLE_FILES:
+        assert len({slices[name] for name in COLLECTED if name.startswith(path + "::")}) == 1, path
+
+
+def test_no_longest_test_is_of_a_whole_file():
+    assert not [name for name in LONGEST if name.partition("::")[0] in WHOLE_FILES]
 
 
 @pytest.mark.parametrize("value", ["0/3", "4/3", "3", "1/0", "a/b", "-1/2", "1/2/3", " 1/2"])
