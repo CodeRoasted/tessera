@@ -94,7 +94,7 @@ branch. What it does:
 ### The faults
 
 Each was planted alone. The number of failing cases is over the files that the clause concerns, and the test named is
-the most specific one. I read one failure or more of each: every fault is caught by a wrong answer, and none only by a
+one that few of the other faults turn red. I read one failure or more of each: every fault is caught by a wrong answer, and none only by a
 crash of the build. `1.4` is the fourth clause of AC-draft-3b2d9d-1; `2.` is AC-draft-3b2d9d-2, `3.` is AC-draft-6e5bb0-1.
 
 | Clause | Fault | Cases | A test that catches it (`test_…`) |
@@ -156,8 +156,8 @@ crash of the build. `1.4` is the fourth clause of AC-draft-3b2d9d-1; `2.` is AC-
 | 3.3 | scope first: the next: at the end of the fetch's line | 6 | `the_scope_upgrades_first_and_a_fresh_clone_is_told_to_upgrade` |
 | 3.3 | scope first: tessr sync alone has no next: | 6 | `the_scope_upgrades_first_and_a_fresh_clone_is_told_to_upgrade` |
 | 3.3 | scope first: resolve and brief say fetch | 4 | `the_scope_upgrades_first_and_a_fresh_clone_is_told_to_upgrade` |
-| 3.3 | scope first: check --json without next | 9 | `control_the_scope_upgrades_first_and_a_fresh_clone_leaves_its_citations_unverified` |
-| 3.3 | scope first: system fetch --json without next | 8 | `the_fetch_never_names_one_commit_twice` |
+| 3.3 | scope first: check --json without next | 9 | `the_scope_upgrades_first_and_a_fresh_clone_is_told_to_upgrade` |
+| 3.3 | scope first: system fetch --json without next | 8 | `the_scope_upgrades_first_and_a_fresh_clone_is_told_to_upgrade` |
 | 3.4 | next to a verdict: a stale record blocks the fetch of an empty store | 11 | `an_upgraded_build_names_the_project_s_own_bump_then_fetches_the_scope_itself` |
 | 3.5 | readable tip: the line of the fetch does not say it is kept | 2 | `the_scope_upgrades_first_and_a_clone_that_holds_a_readable_tip_judges_there` |
 | 3.5 | readable tip: Citations left unverified | 2 | `the_scope_upgrades_first_and_a_clone_that_holds_a_readable_tip_judges_there` |
