@@ -3,14 +3,10 @@
 ## 1. Setup
 
 ```sh
-git init -q --bare -b main ../remote.git
 git init -q -b main
 mkdir -p docs/decisions
 printf '# DEC-1 — Use git\n' > docs/decisions/DEC-1.md
 git add . && git commit -q -m "First decision"
-git remote add origin ../remote.git
-git push -q -u origin main
-git remote set-head origin --auto > /dev/null
 ```
 
 ## 2. Write the draft configuration from the folders already there
@@ -24,14 +20,16 @@ drafted decisions at docs/decisions: 1 file, {PREFIX}-{n}.md
 wrote .git/hooks/pre-commit
 wrote .git/hooks/pre-merge-commit
 wrote .git/hooks/post-merge
-wrote remote.origin.fetch: 4 lines, so git fetch and git pull bring the ledgers
-next: git add .tessera && git commit -m "Declare Tessera registries" && git push origin main && tessr init
+next: git add .tessera && git commit -m "Declare Tessera registries" && tessr init
 ```
 
 ## 3. Create each Registry's Ledger, once the draft is on the Default branch
 
+With a remote that holds no Ledger, it first asks whether the repository takes its numbers there: [the first
+minutes](../../../../docs/user-guide/001-start-here.md#2-the-first-minutes).
+
 ```sh
-git add .tessera && git commit -q -m "Declare Tessera registries" && git push -q origin main
+git add .tessera && git commit -q -m "Declare Tessera registries"
 ```
 
 ```console
@@ -43,7 +41,6 @@ adopted 1 in decisions
 unchanged .git/hooks/pre-commit
 unchanged .git/hooks/pre-merge-commit
 unchanged .git/hooks/post-merge
-unchanged remote.origin.fetch
 for coding agents: instructions, skills and the Claude Code plugin
 next: tessr setup agents
 ```
@@ -61,7 +58,7 @@ header, so the setup only appends a row.
 tessr setup declare docs/names.md --global > /dev/null
 printf '| Knowledge base | | What tessr answers from. |\n' >> docs/names.md
 printf '\nThe Knowledge base holds every decision.\n' >> docs/decisions/DEC-1.md
-git add . && git commit -q -m "Declare the global registry" && git push -q origin main
+git add . && git commit -q -m "Declare the global registry"
 ```
 
 ```console
@@ -74,6 +71,5 @@ would write union merge lexicon docs/names.md
 unchanged .git/hooks/pre-commit
 unchanged .git/hooks/pre-merge-commit
 unchanged .git/hooks/post-merge
-unchanged remote.origin.fetch
-configuration: default branch at 9af844b0bcaf
+configuration: default branch at a05449b290e4
 ```

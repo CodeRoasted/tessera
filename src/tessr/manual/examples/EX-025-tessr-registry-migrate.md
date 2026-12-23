@@ -3,19 +3,14 @@
 ## 1. Setup
 
 ```sh
-git init -q --bare -b main ../remote.git
 git init -q -b main
 mkdir -p docs/decisions docs/roadmap
 printf '# DEC-1 — Use git\n\n## Decision\n\nKeep every document in git.\n' > docs/decisions/DEC-1.md
 printf '# DEC-2 — Cache reads\n\nReads follow DEC-1.decision.\n' > docs/decisions/DEC-2.md
 printf '# RM-1 — Serve reads from a cache\n\n## Goal\n\nAnswer every read without a fetch.\n' > docs/roadmap/RM-1.md
 git add . && git commit -q -m "First decisions and roadmap item"
-git remote add origin ../remote.git
-git push -q -u origin main
-git remote set-head origin --auto > /dev/null
 tessr init --defaults > /dev/null
 git add . && git commit -q -m "Declare Tessera registries"
-git push -q origin main
 tessr init > /dev/null
 ```
 
@@ -64,5 +59,5 @@ $ tessr registry migrate roadmap --plan
  
  Answer every read without a fetch.
 would append to .tessera/moves: section	RM-1.goal	Goal	RM-1.goal	Goal	0a5b858a3953ff54cb2ae0347cd6ee7780123d57
-configuration: default branch at 477ec6c6251a, target working tree; your working tree's .tessera/registries.toml differs, and takes effect once it lands on origin/main
+configuration: default branch at 18cfdc2e67a0, target working tree; your working tree's .tessera/registries.toml differs, and takes effect once it lands on main
 ```

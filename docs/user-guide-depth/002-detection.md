@@ -325,6 +325,10 @@ printf '# Second note\n' > docs/notes/0002-second.md
 printf '# RFC-1 — One\n' > docs/rfc/RFC-1/README.md
 printf '# RFC-2 — Two\n' > docs/rfc/RFC-2/README.md
 git add . && git commit -q -m "Declare Tessera registries"
+awk '/^remote = /{ $0 = "remote = \"\"" } { print } /^\[project\]$/{ print "default_branch = \"main\"" }' .tessera/registries.toml > ../local.toml
+cp ../local.toml .tessera/registries.toml && git commit -q -a -m "Start the ledgers with no remote"
+tessr setup converge > /dev/null
+git reset -q --hard HEAD~1
 git remote add origin ../three.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr setup converge > /dev/null
 printf '# DEC-7 — Seven\n' > docs/decisions/DEC-7.md

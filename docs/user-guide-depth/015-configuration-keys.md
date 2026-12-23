@@ -372,9 +372,9 @@ tessr setup converge [--plan] [--new-ledger <key>]… [--json]
 - `--plan` prints, in order, each action the run would take, as `would` and the verb's base form (`would create ledger
   <key> <target>`), then the `configuration:` line. It writes no file, no index, no Ledger and no branch. It still
   fetches the ledgers into your clone's view (UG-17.1).
-- `--new-ledger <key>` creates that Registry's Ledger even when its history shows that another Ledger granted its
-  numbers. Without the option, convergence refuses that case `E-ALLOC-ABSENT` (UG-18.2). Repeat the option for each
-  key.
+- `--new-ledger <key>` creates that Registry's Ledger where convergence refuses `E-ALLOC-ABSENT`. It is for whoever owns
+  the repository's numbers, once, by hand (UGD-17.7). On a remote that holds no ref of Tessera's, one key is enough for
+  every Registry, and at a terminal the command asks instead. Repeat the option for each other key it refuses.
 
 Convergence visits each declared Registry in key order, then the Global registry (UG-12) when one is declared. It
 takes these actions where they are needed:
@@ -420,6 +420,11 @@ printf '# Risks\n\n| Risk | Owner |\n|---|---|\n' > docs/risks.md
 printf '# Tasks\n' > docs/tasks.md
 printf '# Names\n\n| Name | Meaning |\n|---|---|\n' > docs/names.md
 git add . && git commit -q -m "Declare Tessera registries"
+awk '/^remote = /{ $0 = "remote = \"\"" } { print } /^\[project\]$/{ print "default_branch = \"main\"" }' .tessera/registries.toml > ../local.toml
+cp ../local.toml .tessera/registries.toml && git commit -q -a -m "Start the ledgers with no remote"
+tessr setup converge > /dev/null
+git reset -q --hard HEAD~1
+rm .gitattributes
 git remote add origin ../rows.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr setup hooks > /dev/null
 tessr mint tasks "Cache reads" > /dev/null

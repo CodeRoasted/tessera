@@ -88,16 +88,19 @@ Here it holds a folder `docs/decisions` with only a `README.md` in it, where you
    your branches.
 
 3. Run the `next:` line. It commits the configuration, pushes it, and runs `tessr init` again, which creates each
-   Registry's folder and its Ledger, the record of every number the Registry grants:
+   Registry's folder and its Ledger, the record of every number the Registry grants. It first asks whether `origin` is
+   where your repository takes its numbers:
 
    <!-- replay
    git add .tessera && git commit -q -m "Declare Tessera registries" && git push -q origin main
    -->
+   <!-- replay: at a terminal -->
 
    ```
    $ tessr init
    unchanged .tessera/registries.toml
    valid (default)
+   origin (../acme.git) holds no ledger. Does this repository take its numbers there? Answer no if it is a fork or a copy. Only the owner of its numbers answers: an agent stops and asks its user. [y/N] y
    created ledger decisions refs/tessera/alloc/decisions
    unchanged .git/hooks/pre-commit
    unchanged .git/hooks/pre-merge-commit
@@ -106,6 +109,10 @@ Here it holds a folder `docs/decisions` with only a `README.md` in it, where you
    for coding agents: instructions, skills and the Claude Code plugin
    next: tessr setup agents
    ```
+
+   Answer `y` when the repository's numbers are yours to start here. In a fork or a copy, answer no: its numbers are
+   given elsewhere, and a new Ledger would give them a second time (UG-17.1). Nobody is asked again once the Ledger
+   exists.
 
    When `main` is protected, the push is refused: land the file through a pull request, then run `git fetch` and
    `tessr init`.

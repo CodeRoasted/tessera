@@ -70,6 +70,10 @@ printf '# DEC-3 — Keep backups\n\nKeep nightly backups, as the RUNBOOK says.\n
 printf '# DEC-4 — Storage\n\nFiles live in object storage; the RunBook says where.\n' > docs/decisions/DEC-004-storage.md
 printf '# DEC-5 — Cache\n\nCache reads in front of DEC-1, DEC-2 and DEC-3, as the runBook says.\n\n## Retention {#keep}\n\nKeep entries for 30 seconds.\n' > docs/decisions/DEC-005-cache.md
 git add . && git commit -q -m "Declare Tessera registries"
+awk '/^remote = /{ $0 = "remote = \"\"" } { print } /^\[project\]$/{ print "default_branch = \"main\"" }' .tessera/registries.toml > ../local.toml
+cp ../local.toml .tessera/registries.toml && git commit -q -a -m "Start the ledgers with no remote"
+tessr setup converge > /dev/null
+git reset -q --hard HEAD~1
 git remote add origin ../notes.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr setup converge > /dev/null
 tessr setup hooks > /dev/null

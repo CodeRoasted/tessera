@@ -17,9 +17,12 @@ mkdir -p docs/decisions
 printf '# DEC-1 — Use Postgres\n\nStore jobs in Postgres.\n' > docs/decisions/DEC-1.md
 printf '# acme\n\nThe Knowledge base is rebuilt after every fetch. A knowledge base of recipes is something else.\n\n## Knowledge base\n\nEach Knowledge base answers for one repository.\n' > README.md
 git add . && git commit -q -m "Decisions"
-git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr init --defaults > /dev/null
-git add . && git commit -q -m "Declare Tessera registries" && git push -q origin main
+git add . && git commit -q -m "Declare Tessera registries"
+tessr init > /dev/null
+git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null
+sed -i.orig -e 's/^remote = ""$/remote = "origin"/' -e '/^default_branch = /d' .tessera/registries.toml && rm .tessera/registries.toml.orig
+git add . && git commit -q -m "Share the ledgers" && git push -q origin main
 tessr init > /dev/null
 -->
 <!-- replay: in acme -->
@@ -29,7 +32,7 @@ $ tessr setup declare docs/glossary.md --global
 declared the global registry lexicon over docs/glossary.md: prefix TERM, title "Lexicon", names column Name, aliases column Aliases
 --- a/.tessera/registries.toml
 +++ b/.tessera/registries.toml
-@@ -15,3 +15,14 @@
+@@ -14,3 +14,14 @@
  [registries.decisions.storage]
  kind = "directory"
  path = "docs/decisions"

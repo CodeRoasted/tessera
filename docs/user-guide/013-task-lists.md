@@ -37,9 +37,12 @@ mkdir acme && cd acme && git init -q -b main
 mkdir -p docs/decisions
 printf '# DEC-1 — Use Postgres\n\nStore jobs in Postgres.\n' > docs/decisions/DEC-1.md
 git add . && git commit -q -m "Decisions"
-git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr init --defaults > /dev/null
-git add . && git commit -q -m "Declare Tessera registries" && git push -q origin main
+git add . && git commit -q -m "Declare Tessera registries"
+tessr init > /dev/null
+git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null
+sed -i.orig -e 's/^remote = ""$/remote = "origin"/' -e '/^default_branch = /d' .tessera/registries.toml && rm .tessera/registries.toml.orig
+git add . && git commit -q -m "Share the ledgers" && git push -q origin main
 tessr init > /dev/null
 printf '\n[registries.tasks]\nprefix = "TK"\ntitle = "Tasks"\ncounter_start = 1\nlifetime = "temporary"\n\n[registries.tasks.storage]\nkind = "file"\npath = "docs/tasks.md"\n\n[registries.tasks.rows]\non = "heading"\nlevel = 2\nsyntax = "{id} — {title}"\n' >> .tessera/registries.toml
 printf '# Tasks\n' > docs/tasks.md

@@ -21,9 +21,12 @@ printf '# DEC-1 — Use Postgres\n\n**Status:** accepted\n\n## Context\n\nJobs n
 printf '# DEC-2 — Cache reads\n\n**Status:** accepted\n\n## Context\n\nReads are slow.\n\n## Decision\n\nCache reads.\n' > docs/decisions/DEC-2.md
 printf '# DEC-3 — Queue jobs\n\n**Status:** proposed\n\n## Context\n\nJobs pile up.\n' > docs/decisions/DEC-3.md
 git add . && git commit -q -m "Decisions"
-git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr init --defaults > /dev/null
-git add . && git commit -q -m "Declare Tessera registries" && git push -q origin main
+git add . && git commit -q -m "Declare Tessera registries"
+tessr init > /dev/null
+git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null
+sed -i.orig -e 's/^remote = ""$/remote = "origin"/' -e '/^default_branch = /d' .tessera/registries.toml && rm .tessera/registries.toml.orig
+git add . && git commit -q -m "Share the ledgers" && git push -q origin main
 tessr init > /dev/null
 git switch -q -c shape
 -->

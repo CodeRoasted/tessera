@@ -18,6 +18,15 @@ clone's view. `tessr check`, `tessr brief` and `tessr resolve` read that view, a
 above it. The commit hook fetches once, only before it refuses a commit for numbers above the view. Your editor and
 the MCP door never fetch. `tessr system fetch` fetches them on demand.
 
+A host's fork, or a copy made by `git clone --bare`, has the branches and none of the ledgers. In a clone of one, a mint
+is refused `E-ALLOC-ABSENT`: ask the repository's owner which remote gives the numbers, and make it your `origin` as
+the `next:` line shows. Your fork stays, as the remote `fork`. Only whoever owns the numbers starts a first Ledger
+(UG-1.2).
+
+A copy made by `git clone --mirror` has the ledgers too, and Tessera cannot tell it from the original. Never mint on
+one: the original gives the same numbers to other documents. On any copy, `tessr check` may judge from the files alone,
+and then lets a Citation of a retired Entry pass.
+
 `tessr status` prints the view beside your configuration, and never touches the network:
 
 <!-- replay
@@ -28,6 +37,10 @@ mkdir -p .tessera docs
 printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n}-{title}.md"' '' '[global]' 'key = "lexicon"' 'prefix = "TERM"' 'title = "Lexicon"' 'files = ["docs/glossary.md"]' '' '[global.rows]' 'on = "table"' 'column = "Name"' 'aliases = "Aliases"' > .tessera/registries.toml
 printf '# Glossary\n\n| Name | Aliases | Meaning |\n|---|---|---|\n' > docs/glossary.md
 git add . && git commit -q -m "Declare Tessera registries"
+awk '/^remote = /{ $0 = "remote = \"\"" } { print } /^\[project\]$/{ print "default_branch = \"main\"" }' .tessera/registries.toml > ../local.toml
+cp ../local.toml .tessera/registries.toml && git commit -q -a -m "Start the ledgers with no remote"
+tessr setup converge > /dev/null
+git reset -q --hard HEAD~1
 git remote add origin "../$1.git" && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr setup converge > /dev/null
 git add .gitattributes && git commit -q -m "Merge registry rows by union" && git push -q origin main
@@ -132,12 +145,27 @@ descendant of it is refused:
 <!-- replay: not run: a remote whose Ledger was rewound by hand, which the replay does not rewind -->
 
 ```
-tessr: error[E-ALLOC-REGRESSION]: refs/tessera/alloc/decisions: the ledger regressed: it is not the last-seen head or a descendant of it; expected ffd21f687bf2ac80d6e941374cccac9a7c517aad or a descendant, found b6075608396216edf79bc5a74135ea8f7731e38e.
+tessr: error[E-ALLOC-REGRESSION]: refs/tessera/alloc/decisions: the ledger regressed: it is not the last-seen head or a descendant of it; if you may not push, ask the repository's owner to repair it, and take a fresh clone if they keep this ledger; expected ffd21f687bf2ac80d6e941374cccac9a7c517aad or a descendant, found b6075608396216edf79bc5a74135ea8f7731e38e.
   next: restore it with: git push origin ffd21f687bf2ac80d6e941374cccac9a7c517aad:refs/tessera/alloc/decisions
 ```
 
 Do what `next:` says: the plain push it prints, which puts the Ledger back, or the plan of a reset when the remote now
 holds another history.
+
+Until then, what your other commands do depends on what the remote holds:
+
+| The Ledger on the remote | `tessr check`, `tessr brief` and every other read |
+|---|---|
+| deleted, or replaced by another history | refused with the same code, every time |
+| rewound to an earlier head | answered from the newest head your clone saw. `tessr check` and `tessr status` also print `notice[ledger]` |
+
+After the repair, there is nothing to clear: the next command that fetches answers. Where a command did not fetch, its
+`next:` is `tessr system fetch`.
+
+If you may not push, ask the repository's owner to repair the Ledger. They may keep one that lacks numbers your clone
+saw. Your clone then stays refused, and a fresh clone is the way out. `tessr ledger reset <registry> --plan` lists those
+numbers first, and writes nothing. Push your branches, or copy them, before you leave the old clone. In a CI job that
+keeps a clone between runs, clear that cache.
 
 Never push a ref under `refs/tessera/` with force, and never delete one. That is how a number gets given twice. The
 only push to make by hand is one a refusal prints.

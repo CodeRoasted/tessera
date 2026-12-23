@@ -15,6 +15,10 @@ mkdir acme && cd acme && git init -q -b main
 mkdir -p .tessera docs/decisions docs/tasks
 printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n:03}-{title}.md"' '' '[registries.tasks]' 'prefix = "TK"' 'title = "Tasks"' 'counter_start = 1' '' '[registries.tasks.storage]' 'kind = "directory"' 'path = "docs/tasks"' > .tessera/registries.toml
 git add . && git commit -q -m "Declare Tessera registries"
+awk '/^remote = /{ $0 = "remote = \"\"" } { print } /^\[project\]$/{ print "default_branch = \"main\"" }' .tessera/registries.toml > ../local.toml
+cp ../local.toml .tessera/registries.toml && git commit -q -a -m "Start the ledgers with no remote"
+tessr setup converge > /dev/null
+git reset -q --hard HEAD~1
 git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr setup converge > /dev/null
 tessr setup hooks > /dev/null
@@ -44,10 +48,11 @@ works there the same way.
 ### 1.1. Drafting a new repository
 
 `tessr check`, and so the commit hook, needs each declared Registry's Ledger. Without it, a commit is refused
-`E-CHECK-LEDGER`. Land your configuration on the Default branch and run `tessr setup converge` before you draft.
-Convergence creates each Ledger empty. It grants no number, but it records the Registry's prefix for good, so declare
-only the registries you keep. Then draft on a branch, choose the order in the Moves file, and sync: the first number
-of each Registry is its `counter_start`.
+`E-CHECK-LEDGER`. Land your configuration on the Default branch and run `tessr init` before you draft.
+It creates each Ledger empty, once you answer that your remote is where the repository takes its numbers (UG-1.2). It
+grants no number, but it records the Registry's prefix for good, so declare only the registries you keep. Then
+draft on a branch, choose the order in the Moves file, and sync: the first number of each Registry is its
+`counter_start`.
 
 ## 2. A Provisional id
 
@@ -179,6 +184,10 @@ mkdir fresh && cd fresh && git init -q -b main
 mkdir -p .tessera docs/decisions docs/tasks
 printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "fresh"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n:03}-{title}.md"' '' '[registries.tasks]' 'prefix = "TK"' 'title = "Tasks"' 'counter_start = 1' '' '[registries.tasks.storage]' 'kind = "directory"' 'path = "docs/tasks"' > .tessera/registries.toml
 git add . && git commit -q -m "Declare Tessera registries"
+awk '/^remote = /{ $0 = "remote = \"\"" } { print } /^\[project\]$/{ print "default_branch = \"main\"" }' .tessera/registries.toml > ../local.toml
+cp ../local.toml .tessera/registries.toml && git commit -q -a -m "Start the ledgers with no remote"
+tessr setup converge > /dev/null
+git reset -q --hard HEAD~1
 git remote add origin ../fresh.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr setup converge > /dev/null
 git switch -q -c foundations
