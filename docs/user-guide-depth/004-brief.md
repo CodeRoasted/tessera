@@ -463,8 +463,8 @@ The MCP door passes the `did you mean:` lines through in its error result, each 
 
 `tessr find <registry> [<word>…]` searches one Registry of the Judged tree and answers each passage it keeps inside
 its Entry (UG-4.5). It reads and never writes. In a clone that never fetched its ledgers, it fetches them once
-(UGD-7.1); where that fails, it is refused `E-CHECK-LEDGER`, exit 2, with `next: tessr system fetch && ` then your
-query. Anywhere else it never fetches. The MCP door's `find` takes the same query and answers the bytes `tessr find
+(UGD-7.1); where that fails, it is refused `E-CHECK-LEDGER`, exit 2, with `next: tessr system fetch`.
+Run your query again after that fetch. Anywhere else it never fetches. The MCP door's `find` takes the same query and answers the bytes `tessr find
 --json` prints (UGD-6.3.1).
 
 ### 8.1. What is searched

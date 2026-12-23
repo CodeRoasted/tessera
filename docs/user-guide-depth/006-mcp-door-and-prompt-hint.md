@@ -254,7 +254,7 @@ is answered as soon as the ledgers are there. What you see depends on the remote
 | The fetch is fast | answered once it ends | answered |
 | The remote or your machine is slow | answered once the fetch ends; past 20 s, refused: the fetch goes on | wait for the same fetch, then answered |
 | The remote fails at once | refused at once, with git's own line | refused at once; each starts a new fetch when none is running, and the first one after a fetch that succeeds is answered |
-| You are offline and nothing answers | refused after 20 s | wait for the end of that fetch at most, then refused at once |
+| You are offline and nothing answers | refused after 20 s at most | wait for the end of that fetch at most, then refused at once |
 
 The refusal is one `E-CHECK-LEDGER`, the same for `brief`, `resolve`, `cites`, `citers`, `check`, `list` and `find`:
 
@@ -275,6 +275,8 @@ for:
 | `a fetch that failed: <remote> sent nothing for <n> s` | `check the network, then ask again; if <remote> is only slow: tessr system fetch, which waits longer` |
 | `a fetch that found no ledger on <remote>` | `if nobody has numbered this repository yet, its owner starts the first ledger at a terminal; if its numbers are taken on another remote: git remote rename <remote> fork && git remote add <remote> <the URL of the repository you forked> && git fetch <remote> && git remote set-head <remote> --auto; then ask again` |
 
+- Offline, the first question reads `with no answer from <remote> yet` or `sent nothing for 20 s`. The door starts its
+  fetch before you ask, so the fetch may end before your question has waited 20 s.
 - `<reason>` is git's first line of error with its credentials removed.
 - `found` ends with `; another is running` when your question started a new fetch after one that failed. Ask again once
   the remote answers: the question after that fetch is answered.
@@ -287,7 +289,7 @@ for:
 - From a folder above the clone, the command is `git -C <clone> ls-remote <remote>`.
 
 `hint` waits too. Without the ledgers it answers `"partial_reason": "unfetched"`, with the same `found` and `next` as two
-fields. `kinds` never waits: it lists the declared registries, each with its `counts` `null` until the ledgers are there.
+fields. For a refusal of tessr's own, `found` is its code, then the rest of its first line. `kinds` never waits: it lists the declared registries, each with its `counts` `null` until the ledgers are there.
 
 `check`, `brief` and `resolve` read the ledgers as last fetched (UGD-7.2), where the same command would fetch them once
 (UGD-7.1). So the two can answer differently for a number above your clone's Ledger view. The command line fetches,
@@ -765,8 +767,8 @@ claude-code --session`, fetches the ledgers of such a clone once, in the backgro
   stop as idle meanwhile. A fetch that fails starts the lazy fetch's pause (UGD-7.1): for 60 s no command runs a lazy
   fetch. The session's fetch itself has no pause: the next session start, or the next question through the MCP door,
   starts another.
-- **What the log says.** The engine's log gains one line when git starts and one when the fetch ends, with its seconds
-  and its outcome. `tessr system engine status` prints the log's path.
+- **What the log says.** The engine's log gains one line when git starts and one when the fetch ends, each with
+  the seconds since the fetch was asked for, and the second with its outcome. `tessr system engine status` prints the log's path.
 - **Nothing interactive.** The fetch never asks for a credential: git's terminal prompt and askpass are off, and Git
   Credential Manager runs with `GCM_INTERACTIVE=never`. A credential a helper gives silently is used; one that needs
   you fails the fetch, and the hint's `unfetched` line still names `tessr system fetch`.
