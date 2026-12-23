@@ -11,11 +11,13 @@ Status: running
 
 | Piece | State | Branch | Commit |
 |---|---|---|---|
-| 1. Schema upgrade, judge | the judge is at work since the owner's word; whole suite on GitHub: run 51401693718, not started by this epic | `heph/schema-upgrade` | d2a1c153 |
+| 1. Schema upgrade, judge | interim: to be sent back. Its three `next:` lines are repaired upstream (f14a5a71); open: two readers of history that know this build's schema alone (a repair refused after the upgrade; `setup clear` that leaves out the deletion of the Ledger in silence), and a CR byte in a fixture. Red tests being written, then a builder of this epic | `heph/schema-upgrade`, `epic/check--upgrade-tests` | f14a5a71 |
 | 2. Renamed files, judge | the judge is at work (report in the container, `/home/user/lab/verdict2/REPORT.md`); whole suite on GitHub: run 51407786276, not started by this epic; the branch holds main, its contract and all its tests | `heph/dated-places` | 5dad3b1e |
 | 3. What falsifies a citation | contract written (`epic/check--falsified`, 81279967), with its reviewer; a builder on findings 4, 31, 38 (`epic/check--falsified-build-a`); then the missing tests, then 1, 3 and 6 | `epic/check--falsified` | 81279967 |
-| 4. The hook's one verdict | red tests being written from `contract/hook-one-verdict` | `epic/check--hook-tests` | |
-| 5. The rest of the audits | contract accepted with corrections by its reviewer; its designer corrects it (r2675g 14, 15); a tester on the ten findings the review left alone; b9rubb 8 is a piece of its own, after `contract/ledger-trust-2`, not for dev7 | `epic/check--audits`, `epic/check--audits-tests` | 98189fe9 |
+| 3b. A rename that exchanges two numbers in silence | contract being decided, on top of `contract/dated-places-2` | `epic/check--binding` | |
+| 4. The hook's one verdict | red tests being written from `contract/hook-one-verdict` | `epic/check--hook-tests` | c6888580 |
+| 5. The rest of the audits | contract corrected after its review, being reread; a tester on ten findings; the key classes (r2675g 14, 15) to be tested next | `epic/check--audits`, `epic/check--audits-tests` | 4d27b791 |
+| 5b. The line of `setup declare` | contract written on `contract/ledger-trust-2`, its line not run yet; not for dev7 | `epic/check--declaration` | 8ffb30a7 |
 | 6. Many registries | red tests written: 28 of 44 fail today, all 44 pass with the older patch d and the shallow boundary in its key; the build waits for the verdict on piece 2 | `epic/check--many-tests` | 7cdf61c4 |
 | 7. Search for a tree judged two ways | waits for 3 and 4 | | |
 
@@ -45,7 +47,7 @@ Status: running
 
 A question is written here with its recommendation and never waited for.
 
-1. **Piece 2: may a file moved to the name that another entry leaves, in the same branch, be refused?** The contract says so since 54651ab3: `ADR-6` leaves `other.md`, `ADR-5` takes that name; `check` refuses `ADR-5` `E-ENTRY-UNBOUND` and the other file `E-ENTRY-UNREGISTERED`, and the way is two landings with `tessr sync` between. The owner's promise has no such exception: "a document that nobody edited is never refused after a rename". Recommendation: accept it for dev7 if the printed `next:` leads out and cannot bind a number to the wrong document, which the judge of piece 2 verifies; otherwise it holds the release.
+1. **Pieces 2 and 3b: a chain or a swap of renames exchanges two numbers.** `ADR-6` leaves `other.md` and `ADR-5` takes that name in one branch: both files are refused, and the printed `tessr relink` binds `ADR-5` to `ADR-6`'s document; followed, it lands with 0 findings and plain citations of both mean the other document. A pure swap of two files gives no finding at all. Reported with its commands by the judge of piece 2, who says that `main` prints and binds the same; the lead's own trial on dev6 and on the build is queued. My earlier recommendation to accept it if the `next:` were right falls: it is wrong. Recommendation: piece 2 does not bring this defect and may land without it; the wrong offer is repaired before dev7 as piece 3b.
 
 **Answered on 2026-12-23:**
 
