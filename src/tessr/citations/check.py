@@ -745,6 +745,8 @@ the whole Registry, and is refused while a path they will exclude cites a number
 unregistered candidate."""
 SCHEMA_PATH = ("schema",)
 BUMP_PART = "the schema bump"
+HORIZON_AFTER_BUMP = [(BUMP_PART, frozenset({SCHEMA_PATH})), (horizon.MOVE_PART, frozenset({horizon.KEY}))]
+"""The parts of a bump that also moves the horizon, which lands alone (ADR-6.2)."""
 
 
 @dataclass(frozen=True)
@@ -1634,11 +1636,26 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
                 parts = [(BUMP_PART, frozenset({SCHEMA_PATH})), (f"the change to {', '.join(changes)}", frozenset())]
                 return tree, None, [_bump_error(changes, desired_schema, split_next(bumping(), parts, documents))], \
                     False, None
+            bumped = own(commit, branch)
+            if gate:
+                seen = view(bumped)
+                try:
+                    refused, start, _ = horizon.refusal(
+                        git, index, replace(bumped, horizon=horizon.declared(desired)), seen.heads, seen.refs, seen.view,
+                        desired, documents[REGISTRIES_FILE], _source_text(contents[REGISTRIES_FILE]), tree,
+                        lambda: None, lambda _: split_next(bumping(), HORIZON_AFTER_BUMP, documents), lambda _: None)
+                except TesseraError as exc:
+                    return tree, None, exc.diagnostics, False, None
+                if refused is not None:
+                    return tree, None, [refused], False, None
+                start = start if start is not None else horizon.declared(desired)
+                if start is not None:
+                    bumped = with_horizon(bumped, start, None)
             unreached = bump_baseline_refusal(git, commit, desired, documents[REGISTRIES_FILE], tree, desired_schema,
                                               bumping)
             if unreached is not None:
                 return tree, None, [unreached], False, None
-            return tree, own(commit, branch), [], True, Bump(kind, desired_schema, SCHEMA_VERSION)
+            return tree, bumped, [], True, Bump(kind, desired_schema, SCHEMA_VERSION)
 
         state = moving
     desired = plain_config(git, state.coordinate)
