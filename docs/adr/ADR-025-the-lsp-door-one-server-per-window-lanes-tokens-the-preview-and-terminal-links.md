@@ -338,12 +338,13 @@ of inputs never give one key. The key's first five git processes start together 
 changes nothing; each store's two git processes start with them. The `symbolic-ref` reads start
 once the configuration's listing has named the remotes. No input leaves the key to save time.
 
-**The graph belongs to one environment** (ADR-3.2.2): each has a slot of its own, and the key's git commands run in it, as
-the build's do. So no variable needs a row above. **Fixed for an engine's lifetime**, so out of the key: the engine's code and version (a client restarts an engine whose
-build digest differs from its own, UG-21.1), and the clone's working tree and git directory. **Outside every key**, as
-they are outside every derived-index record: the git binary and the programs git runs for a read (a filter driver's
-command is configuration, so in the key; the program it names is not). Where one is replaced on the disk, an editor can
-show the text of the earlier one until the file or another input changes. No gate reads the graph.
+**The graph belongs to one environment** (ADR-3.2.2): each has a slot of its own, and the key's git commands run in it,
+as the build's do. So no variable needs a row above. **Fixed for an engine's lifetime**, so out of the key: the engine's
+code and version (a client restarts an engine whose build digest differs from its own, UG-21.1), and the clone's working
+tree and git directory. **Outside every key**, as they are outside every derived-index record: the git binary and the
+programs git runs for a read (a filter driver's command is configuration, so in the key; the program it names is not).
+Where one is replaced on the disk, an editor can show the text of the earlier one until the file or another input
+changes. No gate reads the graph.
 
 **Not inputs**: the clock (no module the build runs reads one); the network (the
 reads never fetch, and refs are read as last fetched); the Derived index and the record cache (keyed by content, so
@@ -362,9 +363,9 @@ is read there. Moving the scratch under `$GIT_DIR/tessera/` would change where i
 be written and read back within one call, and a killed engine would leave its debris in the clone instead of where the
 system cleans.
 
-- **One slot in an environment, under a key of every input, kept only when the build changed none.** The key is a digest of every
-  input the build reads, enumerated in the table above. A request computes it first and answers from the kept graph
-  when it matches; otherwise it builds, answers from its own graph, and keeps it only when the key computed again
+- **One slot in an environment, under a key of every input, kept only when the build changed none.** The key is a digest
+  of every input the build reads, enumerated in the table above. A request computes it first and answers from the kept
+  graph when it matches; otherwise it builds, answers from its own graph, and keeps it only when the key computed again
   after the build equals the one computed before. An input that changes during a build can leave the build reading
   some files before the change and some after; the second key then differs, and that graph answers its own request
   and no other. Only a change made and undone within one build, about 130 ms on this repository, passes both keys,
@@ -398,12 +399,12 @@ system cleans.
   without immutable publication, a reader on another lane reads a member half filled.
 - **One slot, not one per editor.** The five reads of one editor send the same buffers, so they share a key until a
   buffer, the disk or a ref changes; an edit is a miss the next request pays, in practice the semantic tokens that
-  follow every edit, and the hover after it hits. Two editors of one environment serving one clone with different buffers take the slot
-  in turn, and each such miss costs what every request cost before the slot, plus its two keys. A second slot waits
-  for a measurement of that case. One graph of this repository held 6.1 MB beyond the record cache (`tracemalloc`, in
-  the same copy, 4 348 citations); the engine holds at most one graph for each environment that an editor uses, beside its requests in flight, so no byte
-  budget applies. **What breaks if this is wrong:** if two editors on one clone are common, each alternation pays a
-  full build, and the answer is a second slot, measured first.
+  follow every edit, and the hover after it hits. Two editors of one environment serving one clone with different
+  buffers take the slot in turn, and each such miss costs what every request cost before the slot, plus its two keys. A
+  second slot waits for a measurement of that case. One graph of this repository held 6.1 MB beyond the record cache
+  (`tracemalloc`, in the same copy, 4 348 citations); the engine holds at most one graph for each environment that an
+  editor uses, beside its requests in flight, so no byte budget applies. **What breaks if this is wrong:** if two
+  editors on one clone are common, each alternation pays a full build, and the answer is a second slot, measured first.
 - **`check` never reads the slot, nor does any read whose answer is acted on.** Diagnostics, rename, `brief`,
   `resolve`, `list`, the Prompt hint and every read of the MCP door build their graph or their judgement afresh.
   Decided, not built: `find`, `brief` and the hint of the working tree answer from the kept state of ADR-15 instead.

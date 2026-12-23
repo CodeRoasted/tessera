@@ -295,9 +295,10 @@ working tree), and each read must answer the same question the same way whicheve
   8 CPUs, the MCP door's first `brief` answers within 4 s of the door's start and the same `brief` warm within 1 s,
   byte for byte the answer one worker gives.
   - **The cold build starts with the session.** In a clone that never fetched its ledgers, the door's first admission
-    (and the session hook's `POST /v1/session`) starts, in the environment that the request brings (section 2.2), beside the ledger fetch (ADR-22.2.5), the cold Citation scan
-    of the working tree and every other record the first read derives without reading a Ledger, and waits for none
-    of them. A read of that environment that needs one joins its derivation in flight; it never starts a second one.
+    (and the session hook's `POST /v1/session`) starts, in the environment that the request brings (section 2.2), beside
+    the ledger fetch (ADR-22.2.5), the cold Citation scan of the working tree and every other record the first read
+    derives without reading a Ledger, and waits for none of them. A read of that environment that needs one joins its
+    derivation in flight; it never starts a second one.
   - **The scan runs in a pool of processes.** A file's scan record is a pure function of its bytes and of the
     configuration's scan inputs, its key in the Derived index (prefixes, slugs, the object's id). The engine scans
     the files no record holds in a pool of worker processes, as many as the attribution pool has workers, w (section
@@ -437,9 +438,9 @@ wrong.
 
 **What travels.** The body of a request holds `environment`, the client's variables, and `worktree`, its working tree.
 
-- The client leaves out `PWD`, `OLDPWD`, `SHLVL` and `_`, which a shell changes at each step; `GIT_COMMITTER_DATE`, since
-  Tessera's commits have a date of their own; and `GIT_INDEX_FILE`, which `index_file` stands for. It writes `GIT_DIR`
-  and `GIT_WORK_TREE`, where set, as the absolute folders that git found.
+- The client leaves out `PWD`, `OLDPWD`, `SHLVL` and `_`, which a shell changes at each step; `GIT_COMMITTER_DATE`,
+  since Tessera's commits have a date of their own; and `GIT_INDEX_FILE`, which `index_file` stands for. It writes
+  `GIT_DIR` and `GIT_WORK_TREE`, where set, as the absolute folders that git found.
 - **The engine sets `GIT_AUTHOR_DATE` aside.** Git gives each commit's hook a new one, and each commit would be a new
   environment. So it is no part of the environment, and one git alone gets it: the one that names the signer of a Ledger
   act, whose date the act records (UGD-17.9.1).
@@ -449,8 +450,8 @@ wrong.
 
 **What the engine remembers.** It keeps one memory for each environment, and one for what is declared.
 
-- **Two environments are the same** when they send the same names, values and working tree. The engine compares a digest,
-  made in memory and never written.
+- **Two environments are the same** when they send the same names, values and working tree. The engine compares a
+  digest, made in memory and never written.
 - **What is declared to depend on content alone** is shared by all. Its key names everything that it was made from: the
   ids and digests of ADR-29.2.5, or the bytes themselves. The function that makes it is given its key and the object
   view, no environment, and no way to ask git in the clone. The Derived index holds nothing else.
@@ -483,12 +484,13 @@ engine, and does not stop it. With the lock free, the command starts its own eng
 under `$GIT_DIR/tessera/` that the account may not open, such as one that `sudo` left, is refused at once too. `found`
 names the other account. `next` depends on who asks:
 
-- where the git directory is the caller's own and the other account is root, as after a `sudo tessr`: `sudo <tessr> system engine stop && sudo chown -R "$(id
-  -u):$(id -g)" <git dir>/tessera`, then the command again. `<tessr>` is the absolute path of the program that runs,
-  since `sudo` has a `PATH` of its own, and `<git dir>` that of the clone's git directory. With no engine running, the
-  stop succeeds and changes nothing;
+- where the git directory is the caller's own and the other account is root, as after a `sudo tessr`: `sudo <tessr>
+  system engine stop && sudo chown -R "$(id -u):$(id -g)" <git dir>/tessera`, then the command again. `<tessr>` is the
+  absolute path of the program that runs, since `sudo` has a `PATH` of its own, and `<git dir>` that of the clone's git
+  directory. With no engine running, the stop succeeds and changes nothing;
 - where root asks: `run it as <account>, without sudo`;
-- otherwise, a clone that the other account owns included: `run it as <account>, or ask <account> to run tessr system engine stop`.
+- otherwise, a clone that the other account owns included: `run it as <account>, or ask <account> to run tessr system
+  engine stop`.
 
 **Secrets.** The values can hold tokens. They go only to a peer that proved the key, over `127.0.0.1`, and the engine
 writes none to a file, its log or an answer. It drops them with the answer, save those that a kept state was made with,
@@ -723,10 +725,10 @@ Once connected, a client waits at most the engine's **answer bound** for each op
 of the mint retry budget the engine was started with and 15 s, 90 s at the default budget, written to `engine.json`. A
 client whose own environment names a larger budget waits by that one.
 - **Why twice.** A side effect waits on the serial queue for at most the operation running ahead of it, the mints that
-  arrive meanwhile in its environment being served together by the next one (UG-10.2), then for its own; a read waits behind at most one
-  operation too. Each operation is counted as one Ledger write that waits out the budget, plus 15 s for what the
-  budget does not count: the cycle that crosses it, the yield wait of at most one cycle, and the Entry's write, about
-  four cycles of the 3.3 s one takes on GitHub (ADR-2.4).
+  arrive meanwhile in its environment being served together by the next one (UG-10.2), then for its own; a read waits
+  behind at most one operation too. Each operation is counted as one Ledger write that waits out the budget, plus 15 s
+  for what the budget does not count: the cycle that crosses it, the yield wait of at most one cycle, and the Entry's
+  write, about four cycles of the 3.3 s one takes on GitHub (ADR-2.4).
 - **Why the larger of two.** Each mint retries by the budget of its own command (section 2.2). A client that waits behind
   another's mint needs no longer bound: each lost attempt sends it an interim answer, which starts its wait again.
 - **Why a bound and not a liveness signal.** An engine whose `git push` hangs and one whose push is slow send the same
@@ -805,9 +807,10 @@ client whose own environment names a larger budget waits by that one.
   comes later adds nothing ahead of it but a mint to a push that was due. An operation that hangs ends nothing and
   sends nothing.
 - **What it does not bound.** A side effect whose own operation holds several Ledger writes that each wait out the
-  budget (a group of mints to several registries, a `sync` of several drafts) can outlast the bound; its client then fails `E-ENGINE-LOST` while the engine serves it, a false alarm the stop and
-  the state read clear. Once a write that retries sends its interim answers, it does not outlast the bound by
-  losing races: what stays unbounded is an operation that is long without losing an attempt.
+  budget (a group of mints to several registries, a `sync` of several drafts) can outlast the bound; its client then
+  fails `E-ENGINE-LOST` while the engine serves it, a false alarm the stop and the state read clear. Once a write that
+  retries sends its interim answers, it does not outlast the bound by losing races: what stays unbounded is an operation
+  that is long without losing an attempt.
 - **What breaks if this is wrong.** Unbounded, a client waits for ever on an engine that hangs; bounded below the
   queue's worst case, a client reports lost a side effect the engine is about to serve.
 

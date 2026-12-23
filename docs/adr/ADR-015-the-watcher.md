@@ -156,7 +156,8 @@ the same `S` the same way, moved by an offset.
   - They write no file and are no activity: the engine still stops 10 minutes after its last request.
   - One gives way to questions until a question waits for it.
 - **Memory.** The kept states hold at most 256 MiB together, by the engine's own count (`TESSR_KEPT_STATE_BYTES`). A
-  larger one is not kept. The engine holds the current state, the one being built and those that answers under way still read.
+  larger one is not kept. The engine holds the current state, the one being built and those that answers under way still
+  read.
 
 ### 2.7. The audit
 

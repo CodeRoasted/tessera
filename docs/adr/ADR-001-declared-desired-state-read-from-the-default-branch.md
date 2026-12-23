@@ -171,18 +171,18 @@ about which registries exist, and so about which numbers they own.
       remote set-head <remote> <branch>, <branch> the branch <remote>'s HEAD names`.
 
     The answer that names a branch the clone holds is kept by the process that asked, the engine for every door,
-    for the commands of the environment that asked (ADR-3.2.2), while the clone's refs under `refs/remotes/<remote>/` stay as they were when it asked: one ask per fetch in each
-    environment, and two of its requests over the same refs read one default branch. A refused answer is not kept. A record, once present, is
-    read first, and the remote is not asked. Convergence's own question before a Ledger ref's write (above) compares
-    the remote's HEAD with the kept answer as it compares it with a record. The commit hook's reading of a clone
-    with no configuration, every remote's record, is unchanged (ADR-8.2). **What breaks if this is wrong:**
-    refused, every such clone stopped every verb and every door at start, and a door a plugin starts cannot run
-    `set-head` first, so a hosted agent session never reached its tools. Written by Tessera, the record would break
-    the rule that no verb writes a ref outside `refs/tessera/`, a door would no longer be read-only, and `set-head
-    --auto` itself fails where the clone does not hold the branch. Declared in `.tessera/registries.toml`, the
-    default branch would be read from the file whose authority it locates, a branch could name itself, and the key
-    schema 10 removed would return. **Accepted:** in such a clone a command reads the network once per fetch, and
-    offline it refuses until the record exists.
+    for the commands of the environment that asked (ADR-3.2.2), while the clone's refs under `refs/remotes/<remote>/`
+    stay as they were when it asked: one ask per fetch in each environment, and two of its requests over the same refs
+    read one default branch. A refused answer is not kept. A record, once present, is read first, and the remote is not
+    asked. Convergence's own question before a Ledger ref's write (above) compares the remote's HEAD with the kept
+    answer as it compares it with a record. The commit hook's reading of a clone with no configuration, every remote's
+    record, is unchanged (ADR-8.2). **What breaks if this is wrong:** refused, every such clone stopped every verb and
+    every door at start, and a door a plugin starts cannot run `set-head` first, so a hosted agent session never reached
+    its tools. Written by Tessera, the record would break the rule that no verb writes a ref outside `refs/tessera/`, a
+    door would no longer be read-only, and `set-head --auto` itself fails where the clone does not hold the branch.
+    Declared in `.tessera/registries.toml`, the default branch would be read from the file whose authority it locates, a
+    branch could name itself, and the key schema 10 removed would return. **Accepted:** in such a clone a command reads
+    the network once per fetch, and offline it refuses until the record exists.
   - *Amended* (on 2026-12-17; AC-590): **a read in a clone that holds no ref of
     the default branch is served from the checked-out tree.** Where every verb above refuses `E-CONFIG-SOURCE` at
     `refs/remotes/<remote>/HEAD` in remote mode, the default branch's commit cannot be located. The cases are: the

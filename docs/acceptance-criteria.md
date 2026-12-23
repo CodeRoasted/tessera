@@ -15346,9 +15346,9 @@ that was never allocated.
 
 - **The answer is the command's own.** For each row, an engine is started with the change. The commands are run without
   it, with it, and without it again, in that one engine, with no file changed between; then the other way round. `tessr
-  check`, `check --tree staged`, `find`, `brief`, `status`, the Prompt hint, and a hover and a definition of the language
-  server each give their own answer each time. In each row one command at least has two different own answers, and each
-  command has them in one row at least, or the test fails.
+  check`, `check --tree staged`, `find`, `brief`, `status`, the Prompt hint, and a hover and a definition of the
+  language server each give their own answer each time. In each row one command at least has two different own answers,
+  and each command has them in one row at least, or the test fails.
 
   | The change |
   |---|
@@ -15369,9 +15369,10 @@ that was never allocated.
   `check --tree staged` judges the index that git named.
 - **The engine's own environment reaches no program.** An engine is started with 200 random names, and each name of the
   form `GIT_…` that the real `git` holds. A `git` on `PATH` writes the names it gets, never a value, then runs the real
-  one: they are the command's, `GIT_AUTHOR_DATE` aside, and those that the engine sets for git. Once the engine serves, a git started with no
-  environment named is refused before any process starts. A test refuses each read of the process's own variables, home
-  folder or temporary folder in the engine's code, save those it lists, each with its reason.
+  one: they are the command's, `GIT_AUTHOR_DATE` aside, and those that the engine sets for git. Once the engine serves,
+  a git started with no environment named is refused before any process starts. A test refuses each read of the
+  process's own variables, home folder or temporary folder in the engine's code, save those it lists, each with its
+  reason.
 - **What is remembered is one environment's.** A test lists what outlives a request in the engine's process: each
   module's containers, each memoised function and each field of an object that the engine keeps. It refuses one that is
   neither in an environment's memory nor declared to depend on content alone. It proves itself on a container that it
@@ -15391,9 +15392,10 @@ that was never allocated.
   that wait there in one environment share one push, with one of another environment between them. The binding of a name
   records the `GIT_AUTHOR_DATE` of its own command, two in one environment with two dates included. With mints of six
   environments waiting and each push held for 20 s, on an engine whose answer bound is 90 s, there are six pushes in
-  the order of arrival, each client is told of progress, and none fails. The author of a name's binding is the one of the command's
-  environment. `TESSR_MINT_RETRY_SECONDS=0` ends a mint, an adoption and a `tessr sync` at the eighth lost attempt when the
-  command has it, whatever the engine was started with. A value that is no number is refused `E-CONFIG-ENV` by each.
+  the order of arrival, each client is told of progress, and none fails. The author of a name's binding is the one of
+  the command's environment. `TESSR_MINT_RETRY_SECONDS=0` ends a mint, an adoption and a `tessr sync` at the eighth lost
+  attempt when the command has it, whatever the engine was started with. A value that is no number is refused
+  `E-CONFIG-ENV` by each.
 - **A pause is the command's own.** Within 60 s of a lazy fetch that failed, a command of another environment fetches,
   and one of the same environment does not. Two commits of one shell are one environment: the hook of the second, with
   another `GIT_AUTHOR_DATE`, fetches nothing.

@@ -842,20 +842,20 @@ with addresses and names instead of the `unfetched` line.
   `{"fetch": "queued", "remote": "<name>"}`, or `{"fetch": null}` when nothing is queued. The deadline counts from the
   process's creation, as the prompt's does.
 - **A start the session start requested queues the session's fetch itself.** The engine start that the session
-  start requests carries the session's request, whose environment is the one it is started in, and the engine queues the fetch when it is ready, by the rule above,
-  whether or not the door is still waiting. An engine already running that does not answer by the deadline queues
-  nothing for this session. Without this, a loaded machine's session start would pass its deadline, queue nothing,
-  and leave a clone that never fetched unfetched for the whole session. Past its deadline the session start prints
-  nothing: it has no question to answer, and the first prompt's hint carries the state, `starting`, or `unfetched`
-  with its `tessr system fetch` line, or the queued fetch's partial answer.
+  start requests carries the session's request, whose environment is the one it is started in, and the engine queues the
+  fetch when it is ready, by the rule above, whether or not the door is still waiting. An engine already running that
+  does not answer by the deadline queues nothing for this session. Without this, a loaded machine's session start would
+  pass its deadline, queue nothing, and leave a clone that never fetched unfetched for the whole session. Past its
+  deadline the session start prints nothing: it has no question to answer, and the first prompt's hint carries the
+  state, `starting`, or `unfetched` with its `tessr system fetch` line, or the queued fetch's partial answer.
 - **A read row, opened to the hint's door.** `POST /v1/session` is a read of the endpoint table: its one write is the
   clone's view of the remote's ledgers, which a read may move, as the lazy fetch of a `check` does (ADR-26.2.8), and it
   writes no file of the tree, no index, no Ledger and no branch. So the table's rule that a door calls read rows alone
   stands, and `E-HINT-READONLY` still refuses the hint's door every other row; the MCP door is refused it
   (`E-MCP-READONLY`). It is not the lazy fetch: a read's `"lazy_fetch": true` is still honoured from the command line
   alone. A client sends it again after a lost answer, as any read (ADR-3.3), and a second sending queues no second
-  fetch: while its environment's fetch is queued or running, the engine answers `queued` with its remote, and once it has
-  ended, `null`, as whenever nothing is queued.
+  fetch: while its environment's fetch is queued or running, the engine answers `queued` with its remote, and once it
+  has ended, `null`, as whenever nothing is queued.
 - **Where it runs.** On the request's thread, as every read: the engine reads whether the clone shows a fetch of the
   ledgers, whether the fetch is paused, and whether the session's fetch is queued or running; it submits the fetch to
   the serial queue as a job of its own and answers at once, without waiting for that job. Served on the serial queue,
@@ -863,10 +863,10 @@ with addresses and names instead of the `unfetched` line.
 - **The hook never waits on the fetch.** The fetch runs on the engine's serial queue after the answer, under a
   deadline of 5 s counted from its queuing, as the command line's lazy fetch (ADR-26.2.8): a job that starts with none
   of its 5 s left fetches nothing and counts as a failure. One session's fetch at most is queued or running per
-  environment (ADR-3.2.2), and a job that starts once the clone shows a fetch of the ledgers, by a command queued ahead of it, fetches
-  nothing. A failure, the deadline passed, or a remote that does not answer, starts the lazy fetch's pause
-  (ADR-26.2.8): for 60 s neither the session's fetch nor a command's lazy fetch is attempted in that environment, since
-  both reach the same remote for the same refs, and `tessr system fetch` still fetches and ends it. It changes no
+  environment (ADR-3.2.2), and a job that starts once the clone shows a fetch of the ledgers, by a command queued ahead
+  of it, fetches nothing. A failure, the deadline passed, or a remote that does not answer, starts the lazy fetch's
+  pause (ADR-26.2.8): for 60 s neither the session's fetch nor a command's lazy fetch is attempted in that environment,
+  since both reach the same remote for the same refs, and `tessr system fetch` still fetches and ends it. It changes no
   answer: the next prompt still says `unfetched`, with its line naming `tessr system fetch`. A regressed Ledger
   (`E-ALLOC-REGRESSION`) is written to the engine's log and fetches nothing.
 - **What it fetches**: the ledgers, the reset witnesses and the floors, as a mint fetches them, into the clone's view
