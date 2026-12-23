@@ -10553,15 +10553,16 @@ class Service:
         request = resetting.Request(str(body.get("registry", "")), _reset_includes(body.get("include")),
                                     _reset_floor(body.get("floor")), _reset_unknown(body.get("unknown")))
         state = self.desired()
-        if not state.local_mode:
-            self._default_tip(state.remote, state.default_branch, f"tessr ledger reset {operand(request.registry)} --plan")
         registry = state.names if state.names is not None and request.registry == state.names.key else \
             self._registry(state, request.registry,
                            f"tessr ledger reset {operand(request.registry)}{' --plan' if plan_only else ''}")
         resetter = self.resetter(state)
+        if not plan_only:
+            self._shared("tessr ledger reset")
+        if not state.local_mode:
+            self._default_tip(state.remote, state.default_branch, f"tessr ledger reset {operand(request.registry)} --plan")
         if plan_only:
             return {**resetter.plan(request, registry).json, "configuration": self._configuration(state)}
-        self._shared("tessr ledger reset")
         confirm, digest = body.get("confirm"), body.get("digest")
         return resetter.apply(request, registry, None if confirm is None else str(confirm),
                               None if digest is None else str(digest))
@@ -10602,7 +10603,7 @@ class Service:
         is deleted on its word: a remote that does not answer is refused `E-ALLOC-REMOTE`, its `next:` naming `again`,
         and a branch it no longer holds `E-CONFIG-SOURCE`. Nothing in Local mode, whose default branch is the clone's
         own."""
-        self.runtime.high_water()  # refused before the remote is read (AC-451), as `_read_remote` refuses it
+        self.runtime.high_water()  # refused in Local mode too, as `_default_tip` refuses it
         if remote == "":
             return {}
         name = f"refs/heads/{branch}"
@@ -10622,8 +10623,10 @@ class Service:
         a purge, a clear or a reset reads anything else (ADR-13.2): where the HEAD names another branch than the clone
         records, or none that the remote holds, the answer of `branch` says nothing of the registries that are declared,
         and the button is refused `E-CONFIG-SOURCE` (`Allocator.refuse_other_default`); a remote that does not answer,
-        `E-ALLOC-REMOTE`, its `next:` naming `again`. The apply asks again, but no lease of its push can hold a HEAD: one
+        `E-ALLOC-REMOTE`, its `next:` naming `again`. A High-water file that does not read is refused before the remote
+        is asked (AC-451), as `_read_remote` refuses it. The apply asks again, but no lease of its push can hold a HEAD: one
         that is changed between that answer and the push is not seen."""
+        self.runtime.high_water()
         name = f"refs/heads/{branch}"
         listed = self.git.run("ls-remote", "--symref", remote, "HEAD", name)
         if listed.returncode != 0:
