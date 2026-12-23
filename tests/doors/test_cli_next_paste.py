@@ -236,12 +236,14 @@ class _Package:
                        "{}" if (held := self._constant(module, part)) is None else held for part in node.values)
 
     def _constant(self, module: Path, part: ast.AST) -> str | None:
-        """The text of the one module constant that `part`, a value an f-string formats bare, names; else None."""
+        """The text of the one module constant that `part`, a value an f-string formats bare, names; else None. A
+        constant that is a value the reader fills, as `<the URL of the repository you forked>`, stays one."""
         if not isinstance(part, ast.FormattedValue) or part.conversion != -1 or part.format_spec is not None \
                 or not (_name(part.value) or "").isupper():
             return None
         bindings = self._binding(module, part.value)
-        return self._filled(*bindings[0]) if len(bindings) == 1 else None
+        held = self._filled(*bindings[0]) if len(bindings) == 1 else None
+        return None if held is None or PLACEHOLDER.fullmatch(held) else held
 
     def _parts(self, module: Path, node: ast.AST) -> list[tuple[Path, ast.AST]]:
         if isinstance(node, ast.IfExp):
@@ -300,9 +302,9 @@ def _command_at(text: str, head: re.Match) -> bool:
 
 def _commands(text: str) -> tuple[bool, list[str]]:
     """Whether `text` is a command line (it starts with a command), and each command it names: on a command line,
-    each ` && `-joined part of its first clause (a last empty one is what the line
-    formats after it), the line split at `; ` outside quotes (`clauses`, ADR-26.2.24.7),
-    then each command the clauses after it name; in prose, from each program to the end of its clause."""
+    each ` && `-joined part of its first clause (a last empty one is what the line formats after it), the line split
+    at `; ` outside quotes (`clauses`, ADR-26.2.24.7), then each command the clauses after it name; in prose, from
+    each program to the end of its clause."""
     started = HEAD.match(text)
     if started and _command_at(text, started):
         first, *after = clauses(text)
