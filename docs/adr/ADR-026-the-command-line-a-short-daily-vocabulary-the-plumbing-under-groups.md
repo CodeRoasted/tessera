@@ -511,7 +511,7 @@ may filter on and what each filter leaves, with no text.
   same run started the fetch. An `ignored[…]` line takes no words of its own: one finding has one message at one
   stamp, ignored or refused, and the first says what this run knows, that it did not fetch.
 - **Never.** In Local mode; with `--propose`; with `--fetched`; from the MCP door (read-only, ADR-12: in a
-  clone that never fetched its ledgers, its question waits for the session's fetch instead, ADR-22.2.5.1); from the
+  clone whose ledgers it cannot read, its question waits for the session's fetch instead, ADR-22.2.5.1); from the
   LSP door (a keystroke never reaches the network). The CLI client asks for the lazy fetch in its request, and the engine
   honours it from the CLI door alone. The staged tree (`--tree staged`, the commit's gate, whoever runs it, the
   pre-commit framework's entry included, and `tessr system pre-commit`) fetches as the proposal below says.

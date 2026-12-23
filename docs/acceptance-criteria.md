@@ -14992,17 +14992,24 @@ one of 20 to 21 s. **Going on** is the `<next>` `ask again: the fetch goes on`.
   2 s. Then it serves each new connection at once, and the held one never. A question is answered less than 90 s later,
   with nothing restarted.
 - **A remote with no Ledger.** With `origin` set to `mirror`, `<found>` is `a fetch that found no ledger on origin`, and
-  `<next>` is `origin may be a copy: ask the repository's owner where its numbers are granted, point origin there, then
-  ask again`. After `git remote set-url origin` with the first remote's path, and with no fetch running, one question
-  is refused in the same words, and the first one sent after its fetch has ended is answered. No answer of the door
-  names `converge`.
+  `<next>` is `if nobody has numbered this repository yet, its owner starts the first ledger at a terminal; if its
+  numbers are taken on another remote: git remote rename origin fork && git remote add origin <the URL of the repository
+  you forked> && git fetch origin && git remote set-head origin --auto; then ask again`. That command run with the first
+  remote's path, and with no fetch running, one question is refused in the same words, and the first one sent after its
+  fetch has ended is answered; the clone keeps `mirror` as the remote `fork`. No answer of the door holds `converge` or
+  `--new-ledger`.
 - **A remote the clone does not have.** With `[allocator] remote` naming `upstream` on the default branch, the door's
   `initialize` is refused `E-CONFIG-SOURCE`, its `next` ending with `git remote rename origin upstream`. That command
   run, a door started again answers the question.
-- **A Ledger that went backwards.** In a clone that fetched its ledgers, the refs under `refs/tessera/fetched/origin/` are
-  deleted, and the remote's Ledger of `doc` is set back to its parent. The question is refused `E-ALLOC-REGRESSION`,
-  with the message and the `next:` that `tessr system fetch` prints in a copy of that clone, and without the words above.
-  No ref of the clone's view has moved.
+- **A Ledger that went backwards.** In a clone that fetched its ledgers, the remote's Ledger of `doc` is replaced by one
+  whose first commit is another, and the refs under `refs/tessera/fetched/origin/` are deleted. The question is refused
+  `E-ALLOC-REGRESSION`, with the message and the `next:` that `tessr system fetch` prints in a copy of that clone. The
+  view then holds the head the remote serves, and the high-water mark has not moved. With the remote made unreachable
+  and the engine restarted, the question is refused with that code, `<found>` and `<next>` those of a failed fetch.
+  Once the first Ledger is pushed back and the remote is reachable, one question is refused, and the first one sent
+  after its fetch has ended is answered. No `tessr` command was run.
+- **A Ledger set back to its parent**, the refs of the view deleted as above: the question is answered as before the
+  Ledger was set back.
 - **No credential shown.** A `git` first on `PATH` fails the fetch with a first line of error that holds
   `https://ada:s3cret@example.invalid/r`. The refusal holds that line without `ada:s3cret`, and neither the refusal nor
   the engine's log holds `s3cret`.
@@ -15047,8 +15054,8 @@ The fixture is AC-560's. The fetch is started by the session hook, or by the MCP
   by another command`.
 - **No idle stop under it.** With an idle period of 5 s and a remote that sends some bytes every 2 s for 15 s, the engine
   that no request reaches still fetches the ledgers, then stops within 7 s.
-- **A Ledger that went backwards** is refused `E-ALLOC-REGRESSION` before any ref of the view moves, and the log's outcome
-  begins with that code. The fixture is that clause's of AC-draft-41622a-1.
+- **A Ledger that went backwards**, as in that clause of AC-draft-41622a-1, is refused `E-ALLOC-REGRESSION`. The view then
+  holds what the remote serves, no high-water mark has moved, and the log's outcome begins with that code.
 - **No pause for it, one after it.** Within 60 s of a failed session's fetch, a session start on the same engine starts
   another, and prints its note and notice. In those 60 s, `tessr check` runs no git fetch.
 - **The log.** For each fetch the engine's log gains two lines, `the session's fetch from origin: git started after <s>
