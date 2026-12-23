@@ -522,7 +522,9 @@ guessing which file a vanished one became.
     the moves file keeps no line the Ledger holds (ADR-6.2).
   - `sync` run on a branch also writes a `relink` line for each Entry the branch binds by a proven move to a file
     that is not the same Entry as its file at the recorded locator on the default branch: a squash merge folds the
-    branch into one step, which the move rule cannot follow, and the line lands with it.
+    branch into one step, which the move rule cannot follow, and the line lands with it. It writes one too where the
+    default branch still holds a file at the new path, whatever that file is: in one step that path is changed, not
+    added, and the move rule follows a move to an added path alone.
   - Two lines that relink one Entry to two paths, as a union merge of two branches can leave them, are
     `E-MOVES-CONFLICT` and neither is followed; while they stand, every finding of that Entry or of a file a line
     names gives the conflict's `next:`, keep one line, never `relink`, which would add a third; a line whose Entry
@@ -762,6 +764,8 @@ guessing which file a vanished one became.
   them poorly, a symlink gives one document two paths; front matter edits every file.
 - **Tombstoning a vanished file automatically.** Breaks the citations of a document that moved.
 - **Similarity matching** to follow a moved and edited file. A guess presented as a fact.
+- **Following a move onto a file that the same step replaces.** It would need no line. The walk of moves and the citation
+  identity's reading of them would both change, for a branch that one line already lands.
 - **The hook relinking the one candidate beside the one unbound Entry.** A guess written to the Ledger, where
   `check`'s `next:` only proposes it to the person who knows.
 - **The hook adopting, and the two ids joined by `retire --by`.** Every Citation of the old id then reads retired,
