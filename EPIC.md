@@ -53,13 +53,12 @@ Status: running
 
 - **For the release notes of dev7,** two detours that end, run by the second judge on 87c3cab1: a never-converged registry with a file at or below a floor is told twice what to do before the bump lands; on a branch forked before the horizon its default branch declares, `check --tree HEAD` ends in `E-ENGINE-INTERNAL` until the default branch is merged (dev6 does the same).
 
-## Whole suite on GitHub, for the builders of pieces 1 and 2
+## Whole suite on GitHub
 
-`main` at `0e2b4969` passes (run 51398375835, a push: without the slow half).
-
-- `heph/schema-upgrade` 748d3439: run 51414303652, started by this epic. At d2a1c153 (run 51401693718) three tests were red: the wording of a `next:` and the CR byte, both since repaired, and the one below.
-- `heph/dated-places` 5dad3b1e: run 51407786276 ended. Two red tests: `test_entries_relink.py::test_a_move_with_an_edit_keeps_its_own_words[held-name]`, older than the contract, and the one below. The two tests of `test_cli_next_paste.py` that were red at 47f5d40b pass.
-- Both: `test_dogfood.py::test_the_validation_of_three_drafts_…` (slow) counts more grants than three. Inferred: the branch's own drafts; the judges verify it.
+- Piece 1, 87c3cab1: run 51449515977: 2 failed, all other tests of six parts and the slow half pass. Both are repaired on the branch since: a test of AC-395 that calls an internal function whose signature had changed, and `test_ac17_dogfooding`, which wants the drafted criteria in the order in which a validation numbers them (by their provisional ids). The final commit gets one more run.
+- Piece 2, 43a9f115: the same files as 5dad3b1e, run 51407786276: 2 failed, both the tests' own.
+- Piece 3a, b8e8ab3c: run 51429797411: green.
+- **For whoever lands several of these branches:** each adds drafted criteria at the end of `docs/acceptance-criteria.md`; after a merge, put them in the order of their provisional ids, or `test_ac17_dogfooding` fails.
 
 ## Piece 1: what the judge refuses, and who repairs it
 
