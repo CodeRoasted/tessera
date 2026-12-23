@@ -13,30 +13,29 @@ build does not follow it yet.
    by the full check.
 3. Any other commit is judged from what it touches: the entries' state over the whole tree, which the hook already
    computes, then the Citations and links of the changed files, and those of each Entry, Draft or name the commit
-   changes.
+   changes; a file the ignore list or `citations.debt` names is judged whole when it holds one of these.
 
 `HEAD` is judged only when a finding is located outside the changed files, and only at the paths of those findings.
 
-## 2. For the owner to decide
+## 2. What I decided
 
-Two findings of the class are settled the other way by another record, and one reading of the decision is open. I left
-those records alone.
+You asked me to decide with the simplest rule that keeps the promise. Nothing is left that only you can settle: no
+ruling changes, since none of those that name the hook or the ignore list sets the scope of `--changed`.
 
-| | Question | What I wrote | What the other choice needs |
-|---|---|---|---|
-| Q1 | A commit fixes an ignored finding and leaves its item: the full check refuses `E-IGNORE-STALE`, the hook passes. ADR-11.2 says "never under `--changed`", and AC-122 tests it | Kept as a named exception in ADR-8.2 and AC-74 | The sentences of section 6. Cheap: the item names a file the commit changes, which is judged whole |
-| Q2 | A commit adds the file or the section a debt file was missing: the full check refuses `E-DEBT-STALE`, the hook passes. AC-392 states that pass in so many words | Kept as a named exception | The sentences of section 6. The debt files that cite or link what the commit changes are judged whole |
-| Q3 | A commit edits a file that already held a finding. Read to the letter, "a finding that was there before stays out" would let it pass | Still refused, as today: AC-294 tests it, and ADR-8.2 judges a changed file whole | One sentence of ADR-8.2 and of UGD-7.3.2, and `HEAD` judged at each refusal |
+| | Case | Decision |
+|---|---|---|
+| Q1 | A commit fixes an ignored finding and leaves its item: `E-IGNORE-STALE` in the full check, a pass in the hook | **Refused by the hook.** The exception of ADR-11.2 and AC-122 is removed |
+| Q2 | A commit adds the file or section a debt file was missing: `E-DEBT-STALE` in the full check, a pass in the hook | **Refused by the hook.** The exception of AC-392 is removed |
+| Q3 | A commit edits a file that already held a finding | **Refused, as today.** A changed file is judged whole (AC-294) |
 
-I recommend lifting both exceptions, Q1 and Q2: each leaves a commit that passes the hook and fails in CI, which is the
-defect the decision is about. I recommend keeping Q3 as written.
+- For Q1 and Q2, the way out is in the same commit: remove the item, or run `tessr fix` for a debt entry. An item that
+  was stale before the commit does not stop it.
+- For Q3, letting it pass would need `HEAD` judged at each refusal, and a second rule for changed files.
 
-One more exception is not a choice. When a commit changes where a Registry's files are, a file it does not touch can
-become a candidate with no number. `tessr adopt` refuses that file until the commit has landed, so the hook must let the
-commit through. ADR-8.2 already said "the change lands with it as it stands", and AC-345 tests it. The full check still
-refuses that tree, in CI too, as it does today.
-
-No ruling has to change: none of those that name the hook or the ignore list sets the scope of `--changed`.
+**One exception stays, and it is forced.** When a commit changes where a Registry's files are, a file it does not touch
+can become a candidate with no number. `tessr adopt` refuses that file until the commit has landed, so the hook must let
+the commit through. ADR-8.2 already said "the change lands with it as it stands", and AC-345 tests it. The full check
+still refuses that tree, in CI too, as it does today.
 
 ## 3. What each finding of the full check depends on
 
@@ -61,8 +60,8 @@ No ruling has to change: none of those that name the hook or the ignore list set
 | any finding an item or a debt entry accepts | the two ignore lists, the outcome lists, **what else the branch changes** | **yes** (D3, **case 9**) | rule 2 |
 | `E-MOVES-*` | the Moves file, the tree, the Ledger | yes: a file a line names is removed | kept today even when old (below); then `HEAD` |
 | `E-IGNORE-UNUSED`, `E-IGNORE-REASON`, `E-CHECK-CONFLICT` | the file; the prefixes and names for the first | by the configuration | the changed files; rule 2 |
-| `E-IGNORE-STALE` | the item, the findings of the file it names | **yes** | Q1 |
-| `E-DEBT-STALE` | the entry, the findings of the file it names | **yes** | Q2 |
+| `E-IGNORE-STALE` | the item, the findings of the file it names | **yes** (Q1) | rule 3: the named file judged whole |
+| `E-DEBT-STALE` | the entry, the findings of the file it names | **yes** (Q2) | rule 3: the named file judged whole |
 
 ### The new cases
 
@@ -111,14 +110,19 @@ Lines are those of `src/tessr/citations/check.py` at `eac7a81f`.
 | Line | Change |
 |---|---|
 | 4770 | Replace the list of kinds (form change, tightening, `candidates`) by two tests: a changed path starts with `.tessera/`, or the base's judging configuration or applying ignore items differ from the Judged tree's. Keep the repair of a refused Default branch |
-| 4843, 4945 | `in_scope` no longer drops a C1 to C3 finding: set aside those outside the changed paths |
+| 4843, 4945 | `in_scope` no longer drops a C1 to C3 finding: keep those outside the changed paths until the ignore list and the debt entries have applied, then compare them with the base |
+| 4971 to 5016 | Widen the changed paths, for C4 and C5 alone, with each file the ignore list or `citations.debt` names that holds a Citation of a changed node or a link to a changed target |
+| `with_names` call | Match names in every file the two lists name, not in the changed files alone, or a name finding in a listed file reads as gone |
+| 5044, 5345 | `stale_debt` takes the widened paths |
+| `ignore.py`, `apply` | Judge staleness under `--changed` for an item whose path is in the widened paths, and for every item naming a C2 or C3 code |
+| `tools/counterexample_search.py:778`, `:782` | Remove the two exemptions of `E-IGNORE-STALE` |
 | 4999 | `moves_errors` is added after the filter: set aside its findings too when the Moves file is unchanged |
 | 4971 | `changed_nodes` (4653) reads granted entries alone. Add the nodes of each Draft that differs between the base and the tree, from `draft_facts` (3845) on both |
 | after 5039 | If anything is set aside, or any kept finding is outside the changed paths, judge the base at those paths alone (`run`'s `only`, as `_debt_judgement`, 5117, does), and drop what it also refuses: same code, location and message |
 | 2594 | Never drop what `withheld_states` keeps: that `E-RESOLVE-SHALLOW` stands for the verdict of a Citation the commit wrote |
 | 4120 | `branch_of` answers for the staged tree alone. The base needs the same branch, or its allowed drafts read as refused and hide case 8 |
 
-Five traps, each met while building the prototype:
+Six traps, each met while building the prototype:
 
 - **Read the base as a commit, never as an index.** `_tracks` and `_index_step` (`src/tessr/registries/entries.py:494`,
   `:132`) run `git diff-index --cached`, so an index tree made from `HEAD` still sees the staged change, and D1 passes.
@@ -127,46 +131,30 @@ Five traps, each met while building the prototype:
   s.
 - **Leave out the files a storage change brings in before `in_flight_nexts` runs**, or the `next:` of the other findings
   tells the reader to adopt them. `flown` names them.
-- **`only` leaves out both staleness findings.** When the full check runs, an old `E-DEBT-STALE` or `E-IGNORE-STALE` of
-  an unchanged file must still be found in the base, or it is refused as new.
+- **`only` leaves out both staleness findings.** An old one must still be found in the base, or it is refused as new.
+  The prototype judges the whole base when a staleness finding is located outside the changed files.
+- **Compare after the ignore list has applied, not before.** An accepted `E-ENTRY-UNREGISTERED` of an unchanged file is
+  not an error of `HEAD`, so a finding set aside too early would be refused as new.
 
 The editor's diagnostics keep their scope (ADR-25.2.6.1): the full check must not run at each keystroke because
 `.tessera/` holds an uncommitted change. The prototype covers the staged tree only, so `--tree worktree --changed` and
 `--propose` are still to build.
 
-## 6. Records that need a sentence, and that I did not touch
+## 6. Records amended on this branch
 
-**AC-294**, whose test `test_ac294_a_tightening_read_from_the_tree_is_judged_by_the_full_check` fails in its three cases
-under the rule: its `HEAD` already holds findings, and it expects them back.
+| Record | What changed |
+|---|---|
+| ADR-8.2 | The rule, its costs, the storage exception; the two staleness exceptions removed; "Debt in the gate" follows |
+| ADR-11.2, ADR-11.4, ADR-11.5 | A stale entry is refused under `--changed` when the change leaves it stale; the old rule is now a rejected alternative |
+| ADR-23, "Per commit" | "exactly the full check's errors the change causes, and those located in the changed files (ADR-8.2)" |
+| AC-74 | Equality with the full check, one list of refused cases and one of old findings left out |
+| AC-122, AC-392 | The hook refuses what the full check refuses. The title of AC-392 loses "when either file changed" |
+| AC-294 | A tightening is refused for the full check's findings "less those `HEAD` already gives" |
+| UG-7, UGD-7.3.2, UGD-7.3.7.6, UGD-20 | The same, for the reader of the guide |
 
-- Old: "with the shape findings of every Entry of `adr` that lacks the field, byte for byte the full check's"
-- New: "with the shape findings of every Entry of `adr` that lacks the field, byte for byte the full check's, and no
-  finding `HEAD` already held outside the configuration"
-- Old: "each with the full check's findings"
-- New: "each with the full check's findings that `HEAD` does not already hold"
-
-**ADR-23**, "Per commit (the hook, `--changed`)":
-
-- Old: "`--changed` keeps exactly the full check's errors located in the changed files or citing a node whose bytes
-  changed (UG-7.5)."
-- New: "`--changed` keeps exactly the full check's errors the change causes (ADR-8.2)."
-
-**If Q1 is lifted**, ADR-11.2:
-
-- Old: "on a full check (never under `--changed`, which cannot know an entry matches nothing)"
-- New: "on a full check, and under `--changed` for an entry that names a file the change touches, which is judged whole"
-
-AC-122's "`check --changed` reports no staleness" becomes "`check --tree <rev> --changed` reports it too". ADR-11.4,
-ADR-11.5 and UGD-7.3.7.6 say the same as ADR-11.2 and follow it.
-
-**If Q2 is lifted**, AC-392:
-
-- Old: "a commit that adds `target.md` alone passes the hook, and the full check of that tree reports `E-DEBT-STALE` for
-  `b.md`, located at the configuration, which `--changed` does not report since neither the configuration nor `b.md`
-  changed"
-- New: "a commit that adds `target.md` alone is refused by the hook with the full check's `E-DEBT-STALE` for `b.md`"
-
-In ADR-8.2, "or the file the entry names" gains ", or anything that file cites or links to".
+Three tests assert the old text and must change with the build: AC-294's tightening test (three cases), AC-392's
+`target.md` case, and `test_ac122_a_branch_that_fixes_the_finding_drops_its_entry`. The last one still passes on the
+prototype, since it judges a commit and the prototype covers the staged tree only.
 
 ## 7. Tests that are missing
 
@@ -186,7 +174,8 @@ To add, each from a clean `HEAD` unless stated:
    Entry and line, and for an old Moves file defect.
 7. An ordinary commit on a branch that already committed a tightening is not judged by the full check.
 8. The cost: a passing ordinary commit never judges its base, counted through the calls.
-9. The two exceptions, or their opposite, as Q1 and Q2 are decided.
+9. Both staleness findings: caused by the commit, refused; repaired in the same commit, passes; there before, stays out;
+   and an accepted Entry finding elsewhere does not stop a commit.
 10. A storage change over files `HEAD` already holds passes when nothing else is wrong. AC-345 covers it only beside a
     new document.
 
@@ -201,28 +190,34 @@ On the unmodified source of `main`:
 - `python3 tools/counterexample_search.py same-verdict --seed 903 --cases 25 --configuration --statements`: `11 cases,
   […] 125 comparisons […], 3 signatures in 5 cases`, all with `--tree staged`. This is the control of the runs below.
 
-On the prototype in its final state, storage exception included:
+On the prototype in its final state, Q1 and Q2 included:
 
-- The same red tests, with the harness exemption of section 7: `9 passed`.
+- Probe tests of the two staleness findings, `9 passed`. For each: caused by the commit, both checks exit 1; repaired in
+  the same commit, both exit 0; there before, `--changed` exits 0. An accepted `E-ENTRY-UNREGISTERED` elsewhere: both 0.
+- `same-verdict` with every case staged and both staleness findings counted as differences, in a copy of the generator:
+  seed 907 `205 comparisons […], 0 signatures`, seed 908 `192 comparisons […], 0 signatures`.
+- `same-verdict --seed 906`, the generator unchanged: `334 comparisons […], 3 signatures in 4 cases`. The three printed
+  are all with `--tree worktree`, which the prototype does not implement.
+- Eighteen test files. `test_check_changed_elsewhere`, `test_check_shapes`, `test_directives`, `test_links`,
+  `test_check_fix_plan`, `test_names_retire`: `162 passed`. `test_check_untracked`, `test_check_propose`,
+  `test_check_reads`, `test_check_conflict`, `test_names_registries`, `test_names_release`, `test_adoption`: `99
+  passed`. `test_check_debt_stale`, `test_check_debt_growth`, `test_check_debt`, `test_ignore`,
+  `test_check_changed_scope`: `4 failed, 63 passed`. The four are the AC-294 cases and the AC-392 case of section 6.
+- An ordinary commit, timed again, `main` then prototype: a paragraph 0.59 s and 0.62 s, a criterion 0.77 s and 0.76 s,
+  a new document 0.67 s and 0.61 s. This repository has no ignore item and no debt entry.
+
+On the prototype before Q1 and Q2, and not run again after them:
+
 - `test_check.py`, in three parts: `23 passed, 2 xfailed`, `20 passed`, `22 passed`.
-- `test_move_redeclare.py` `50 passed`, `test_move.py` `50 passed`, `test_cli_declare.py` `68 passed`,
-  `test_adoption.py` `12 passed`.
-- `test_check_changed_scope.py`: `3 failed, 10 passed`. The three are the AC-294 cases of section 6.
-- `same-verdict --seed 905 --configuration --statements --minutes 2`: `18 cases, […] 254 comparisons […], 3 signatures
-  in 4 cases`. The three printed signatures are all with `--tree worktree`, which the prototype does not implement: a
-  prefix change, an unbound Entry and a duplicate name, each with a change to `.tessera/registries.toml`.
-- `same-verdict --seed 903 --cases 25 --configuration --statements`, the seed of the control: `25 cases, […] 389
-  comparisons […], 0 signatures in 0 cases, 0 harness failures`.
-- Fifteen more test files, in three runs, `64 passed`, `98 passed` and `132 passed`: `test_check_debt_stale`,
-  `test_check_debt_growth`, `test_check_debt`, `test_check_conflict`, `test_names_release`; `test_check_shapes`,
-  `test_check_untracked`, `test_check_propose`, `test_check_reads`; `test_ignore`, `test_directives`, `test_links`,
-  `test_check_fix_plan`, `test_names_registries`, `test_names_retire`.
+- `test_move_redeclare.py` `50 passed`, `test_move.py` `50 passed`, `test_cli_declare.py` `68 passed`.
+- `same-verdict --seed 903 --cases 25 --configuration --statements`, the seed of the control: `389 comparisons […], 0
+  signatures in 0 cases`.
 
 The documents of this branch, in a throwaway clone:
 
 - `tessr check --tree HEAD`, run from source: 0 findings.
 - `test_layout.py` and `test_criteria_coverage.py`: `82 passed`.
-- `test_guide_replay.py -k 007`, the replay of UG-7 and UGD-7: `4 passed`.
+- `test_guide_replay.py -k "007 or 020"`, the replay of UG-7, UGD-7 and the chapters numbered 20: `8 passed`.
 
 The costs of section 4, by a timing script that is not on this branch.
 
@@ -230,7 +225,8 @@ The costs of section 4, by a timing script that is not on this branch.
 
 - The rows of section 3 marked "by the configuration" and "already covered", but for these, which ran: a cited section
   removed, a linked folder emptied, a history pattern removed, a retired name's row removed, a prefix and a declaration.
-- The cost of Q1 and Q2, and that the editor would run the full check at each keystroke without its exception.
+- The cost of Q1 and Q2 on a repository with many debt files, and that the editor would run the full check at each
+  keystroke without its exception.
 
 **Not covered:**
 
@@ -239,4 +235,4 @@ The costs of section 4, by a timing script that is not on this branch.
 - Merges: with `MERGE_HEAD` present, whether a verdict on an old line moves elsewhere. The merge hook was not run.
 - Foreign scopes, submodules, shallow clones, macOS and Windows.
 - The whole suite on the prototype: only the files listed above ran.
-- The timings of section 4 predate the storage exception, which reads nothing new.
+- The refused and full-check timings of section 4 predate the storage exception and Q1 and Q2.

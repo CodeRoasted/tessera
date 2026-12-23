@@ -242,7 +242,7 @@ A shallow boundary is fixed by fetching the full history, never by a partial dee
 | `E-CHECK-FORM` | a tree whose configuration changes the Document form or Row form of a Registry it keeps, and anything else of the configuration alongside (UGD-7.1); location = `.tessera/registries.toml` | 1 |
 | `E-CHECK-CONFLICT` | a markdown file of the Citation scope holds an unresolved git conflict outside code: a line opening with exactly seven `<`, a later line of exactly seven `=`, then a later line opening with exactly seven `>` (UGD-7.1); in every tree; location = the `<<<<<<<` line, column 1; never ignored (UGD-7.3) | 1 |
 | `E-CHECK-RELOCATE` | a Judged tree relocates a Registry's storage and changes anything else in the same commit, or widens what its patterns leave unjudged, such as a `links.untracked` pattern added beside it (UGD-7.1): a relocation lands alone | 1 |
-| `E-IGNORE-STALE` | an item of the Judged tree's list, `.tessera/ignore.toml`, whose finding the tree holds fewer times than its `count`, on a full check (UGD-7.3) | 1 |
+| `E-IGNORE-STALE` | an item of the Judged tree's list, `.tessera/ignore.toml`, whose finding the tree holds fewer times than its `count` (UGD-7.3) | 1 |
 | `E-IGNORE-CODE` | an item of `.tessera/ignore.toml` names a code that cannot be ignored (UGD-7.3) | 1 |
 | `E-IGNORE-DUPLICATE` | two items name one (`code`, `path`, `address`) (UGD-7.3) | 1 |
 | `E-IGNORE-UNUSED` | a directive, `tessr:ignore` or `tessr:ignore-next-line`, whose line holds no Citation, name or link it would take out, or a `tessr:ignore-next-line` on the last line of its file (UG-8.7); location = the directive; a token in its own reason is never taken out; `next:` `remove the directive and its reason`; never ignored | 1 |

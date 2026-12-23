@@ -1122,8 +1122,7 @@ Over a scripted sequence of 30 edits on the AC-71 fixture, after each edit the e
 for byte, the full check's errors less each one that is located in no changed file and that the check of the base, the
 commit the change is measured against, also gives with the same code, location and message. The base is judged on the
 same branch and against the same ledgers. Where the change edits a Registry's `storage` table, the
-`E-ENTRY-UNREGISTERED` of each of its candidates in no changed file is left out too. `E-IGNORE-STALE` and `E-DEBT-STALE`
-are compared by the criteria that state them.
+`E-ENTRY-UNREGISTERED` of each of its candidates in no changed file is left out too.
 
 From a `HEAD` the full check passes, with each of these changes staged alone, `check --tree staged --changed` gives the
 full check's errors, byte for byte, and `tessr system pre-commit` exits 1:
@@ -1139,6 +1138,10 @@ full check's errors, byte for byte, and `tessr system pre-commit` exits 1:
 - a row is added that declares a name a later declaring file already declares: `E-NAME-DUPLICATE` at the later file;
 - on a branch, a Draft is removed, or a section of it, while an unchanged file cites it: `E-CITE-PROVISIONAL`, or
   `E-CITE-SECTION`, at the citing file;
+- a file an item of `.tessera/ignore.toml` names loses the finding the item accepts, or the section its Citation names
+  is added to an Entry: `E-IGNORE-STALE` at the item;
+- the target a debt file's one broken link names is added, or the section its one Citation names: `E-DEBT-STALE` at the
+  entry;
 - on a branch whose one change is an item of `.tessera/ignore.toml`, or an entry of `citations.debt`, that accepts a
   finding of the default branch, any other file is added: the finding.
 
@@ -1147,8 +1150,12 @@ From a `HEAD` whose `README.md` holds an `E-CITE-UNKNOWN`, `check --tree staged 
 - of a commit that adds a key to the configuration, which exits 0;
 - of a commit that adds a required field to a Registry's shape, which exits 1 with the findings of that field alone,
   those of a field its entries already lacked left out too;
-- and, from a `HEAD` whose `.tessera/moves` holds an `E-MOVES-LINE`, that finding is left out of a commit that edits
-  another file, which exits 0.
+- from a `HEAD` whose `.tessera/moves` holds an `E-MOVES-LINE`, that finding is left out of a commit that edits another
+  file, which exits 0;
+- from a `HEAD` holding an `E-IGNORE-STALE` or an `E-DEBT-STALE`, that finding is left out of a commit that edits the
+  file the item names, which exits 0;
+- and, from a `HEAD` where an item accepts the `E-ENTRY-UNREGISTERED` of a file, a commit that edits another file exits
+  0.
 
 A staged commit that edits or adds documents, touches no file under `.tessera/` and passes, on a branch whose
 configuration and ignore list are the default branch's, judges the staged tree alone, never its base, and gives a
@@ -1828,7 +1835,7 @@ On a fixture whose default branch holds `.tessera/ignore.toml` with one entry ig
   `E-CITE-UNKNOWN`, the one beyond the count;
 - a branch commit that fixes the Citation and removes the entry exits 0 under `check --tree <rev>`; one
   that fixes it and keeps the entry exits 1 with `E-IGNORE-STALE` at the entry's line in its own list, and
-  `check --changed` reports no staleness;
+  so does `check --changed` with that commit staged on a `HEAD` where the entry still matches;
 - a branch commit that removes the entry and keeps the Citation exits 1 with that `E-CITE-UNKNOWN`;
 - on a default branch holding a second unknown Citation and no entry for it: a branch commit whose tree
   differs from the default branch only at `.tessera/ignore.toml`, adding an entry for it, exits 0 and
@@ -6665,10 +6672,10 @@ commit:
   commit changes;
 - a staged commit that only adds a required field to `adr`'s shape, the tightening read from the tree: `check --tree
   staged --changed` exits 1 with the shape findings of every Entry of `adr` that lacks the field, byte for byte the
-  full check's, and its stamp's `configuration:` line under `--verbose` ends `; tightened by the staged tree:
-  registries.adr.shape`;
+  full check's, less those `HEAD` already gives, and its stamp's `configuration:` line under `--verbose` ends
+  `; tightened by the staged tree: registries.adr.shape`;
   the same holds for `check_links = false` removed and for a pattern removed from `citations.history`, each with the
-  full check's findings;
+  full check's findings that `HEAD` does not already hold;
 - a staged commit adding `docs/adr/a:b.md`: `check --tree staged --changed` reports its `E-FORM-PORTABLE`, located at
   `docs/adr/a:b.md`, as the full check does;
 - over AC-74's scripted sequence of 30 edits, `check --changed`'s errors equal the full check's restricted, byte for
@@ -9253,7 +9260,7 @@ and `b.md` each citing `NOTE-9` once; commit 2, `citations.debt = ["a.md"]`; com
   `"judged": false`, `findings` null, `since_adoption` null and each file's `findings` null. No `status` in any of
   these prints a signed count or a count of findings it did not judge.
 
-## AC-392 — A debt entry naming a file that holds no debt is E-DEBT-STALE, judged on the full check and under --changed when either file changed, and a debt file moved whole keeps its debt
+## AC-392 — A debt entry naming a file that holds no debt is E-DEBT-STALE, judged on the full check and under --changed, and a debt file moved whole keeps its debt
 
 On a fixture whose default branch lists `citations.debt = ["a.md", "b.md"]`, `a.md` holding one `E-CITE-UNKNOWN` and
 `b.md` one `E-LINK-TARGET`, its link to an absent `target.md`:
@@ -9271,9 +9278,8 @@ On a fixture whose default branch lists `citations.debt = ["a.md", "b.md"]`, `a.
   the finding, an error;
 - `citations.history = ["b.md"]` added on the default branch makes the `b.md` entry stale with `found a file
   citations.history matches.`;
-- a commit that adds `target.md` alone passes the hook, and the full check of that tree reports `E-DEBT-STALE` for
-  `b.md`, located at the configuration, which `--changed` does not report since neither the configuration nor `b.md`
-  changed;
+- a commit that adds `target.md` alone is refused by the hook with the full check's `E-DEBT-STALE` for `b.md`, located
+  at the configuration; with the entry removed in the same commit, it passes;
 - an ignore entry for `E-DEBT-STALE` is refused `E-IGNORE-CODE`;
 - an entry `"docs"`, a folder holding `docs/c.md` with one `E-CITE-UNKNOWN` and `docs/d.md` with none, is refused
   with `found a folder.` and `  next: replace "docs" in citations.debt in .tessera/registries.toml with the path of

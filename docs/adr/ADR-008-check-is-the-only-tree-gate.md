@@ -563,8 +563,9 @@ with, including on the commits that change the configuration itself.
     - **A file a storage change brings in waits for its landing.** When the change edits a Registry's `storage` table,
       the `E-ENTRY-UNREGISTERED` of a candidate in no changed path stays out: `tessr adopt` refuses it until the
       storage has landed, so the change lands with it as it stands, and it is in no route a `next:` names.
-    - **Two findings keep the scope their own record gives them**: `E-IGNORE-STALE`, judged by the full check alone
-      (ADR-11.2), and `E-DEBT-STALE` (**Debt in the gate**, below).
+    - **What the lists accept is taken off first.** An item of the ignore list and a debt entry apply to a finding
+      wherever it is located, before it is compared with the base's, so a finding both accept is never one the change
+      causes. An item or a debt entry the change leaves stale is refused as any other finding is.
     - **The editor's diagnostics** stay the findings located in the open buffers and the changed paths
       (ADR-25.2.6.1).
   - **The full check judges a change of what judges.** It runs under `--changed` in two cases:
@@ -582,7 +583,12 @@ with, including on the commits that change the configuration itself.
       caused it;
     - C4 judges the Citations of the changed files, and each Citation, wherever it stands, of a node the change adds,
       removes or edits: an Entry's, a Draft's under its Provisional id, or a Global entry's declaring row (ADR-23.2.8);
-    - C5 judges the links of the changed files, and each link whose target is a changed path or a directory holding one.
+    - C5 judges the links of the changed files, and each link whose target is a changed path or a directory holding one;
+    - a file that an item of the ignore list or a debt entry names is judged whole, as a changed file is, when it is
+      one or when it holds a Citation or a link judged above. `E-IGNORE-STALE` and `E-DEBT-STALE` are then judged for
+      it with the full check's verdict. In any other file the lists name, the change moves no finding of a Citation or
+      a link, so it makes no item of it stale. An item naming an Entry's own finding, a code of C2 or C3, is judged
+      always, since those are judged over the whole tree.
   - **What it costs.** The base is judged only when a finding is located outside the changed paths, and at the paths of
     those findings alone, so a commit that passes never pays for it. Measured on 2026-12-23 with a prototype, on this
     repository, warm, in a 4-core Linux container: an ordinary commit 0.8 s to 1.0 s, as without the rule; a change
@@ -678,8 +684,8 @@ with, including on the commits that change the configuration itself.
     first.
   - **A stale debt entry is a finding**, **`E-DEBT-STALE`**, exit 1: an entry of the Judged tree's `citations.debt`
     naming a file that holds no debt finding. It is located at the entry's string in `.tessera/registries.toml`
-    (`:<line>:<col>`), judged on the full check, and under `--changed` whenever the change set holds that file or the
-    file the entry names, whose C4 and C5 findings `--changed` then all judges, so its verdict is the full check's.
+    (`:<line>:<col>`), judged on the full check, and under `--changed` whenever the change can have made it stale
+    (**Every other change is judged from what it touches**, above), with the full check's verdict.
     Its message is `<path> is listed in citations.debt and holds no finding counted as debt; expected a file that
     holds debt, found <reason>.`, `<reason>` one of `a file with no such finding`, `no such file`, `a file
     citations.exclude matches` and `a file citations.history matches`. Its `next:` is `remove "<path>" from
@@ -1238,7 +1244,7 @@ with, including on the commits that change the configuration itself.
 - AC-247 — A relocation's patterns are judged at each file's old name, and a pattern a renamed file leaves is listed
 - AC-280 — a form change lands in one commit with the citation corrections it requires, judged by the form it declares
 - AC-389 — A commit that adds findings to a debt file passes and says so, counting the findings it adds by identity against its base, never a stored count
-- AC-392 — A debt entry naming a file that holds no debt is E-DEBT-STALE, judged on the full check and under --changed when either file changed, and a debt file moved whole keeps its debt
+- AC-392 — A debt entry naming a file that holds no debt is E-DEBT-STALE, judged on the full check and under --changed, and a debt file moved whole keeps its debt
 - AC-393 — A change to the outcome lists alone is judged with its own lists, and a declaration carries the outcomes of the findings it brings, never of findings already there
 - AC-421 — The commit that adds the first configuration to a repository with history passes the hook, judged by its own configuration, and no next line names that commit again
 - AC-524 — A directive that takes nothing out is refused E-IGNORE-UNUSED and one with no reason E-IGNORE-REASON; check counts every directive, which composes with exclusion, history, debt and the ignore list
