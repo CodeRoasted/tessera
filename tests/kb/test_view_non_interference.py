@@ -3,7 +3,8 @@ changes no byte of its file, or the export is refused, wherever a shown document
 
 - The property: one generated repository holds a shown Entry for each form at each place, alone, then for forms drawn
   together by a seed the run prints; two committed trees differ by withheld things alone; under each policy, with and
-  without `history`, each case's part of the two files is equal, or a file holding it is refused.
+  without `history`, the plan refuses a case, or the two files that hold it are equal byte for byte.
+- The rule computed twice: the places the plan refuses are those support/residue.py finds, over every string.
 - The smallest cases the property failed on, each a whole export of a repository that holds it and nothing else of the
   kind, by `tessr kb export`'s own code.
 - What the engine answers over the file, `find`, `hint`, `brief` and `list`, over the file alone and merged."""
@@ -20,7 +21,10 @@ import pytest
 
 from support.kbimport import cli, folder, session, stop, trust
 from support.kbrepos import SEP, Sandbox
-from support.withheld import A, B, HOST, SMALL_ROW, Secret, built, cases, committed, policy, small_repository, tree, verdict
+from support.planned import planned
+from support.residue import Viewed
+from support.withheld import (A, B, HOST, SMALL_ROW, Secret, asked, built, cases, committed, excluded, policy,
+                              small_repository, tables, tree)
 
 DRAWN = 150
 """How many cases of forms drawn together a run adds to every form alone at every place."""
@@ -46,17 +50,59 @@ def generated(tmp_path_factory: pytest.TempPathFactory):
 
 @pytest.mark.parametrize("history", [False, True], ids=["no history", "history"])
 @pytest.mark.parametrize("dangling", POLICIES)
-def test_what_a_view_withholds_changes_no_byte_of_its_file_wherever_a_shown_entry_writes_it(generated, dangling,
-                                                                                             history):
-    # refs: ADR-30.2.5, AC-569
+def test_what_a_view_withholds_changes_no_byte_of_its_file_wherever_a_shown_entry_writes_it(exporter, generated,
+                                                                                             dangling, history):
+    # refs: ADR-30.2.5, AC-569, AC-draft-dce5e6-1
+    """The cases that either tree's plan refuses are excluded from both; the two files of the others are equal."""
     seed, all_cases, graphs = generated
     assert [graph["verdict"]["exit"] for graph in graphs] == [0, 0], [graph["verdict"] for graph in graphs]
-    found = verdict(graphs, all_cases, dangling, history)
-    assert 0 < found.refused < found.judged, (f"seed {seed}", found)
-    assert not found.failures, (
-        f"seed {seed}, {dangling}: {len(found.failures)} of {found.judged} cases tell the two trees apart "
-        f"({found.refused} refused):\n" + "\n".join(f"  {name}: {', '.join(keys)}"
-                                                    for name, keys in found.failures.items()))
+    questions_asked = asked(all_cases, dangling)
+    viewed = policy(dangling, history, tables())
+    refused = set().union(*(planned(exporter, viewed, graph).roots for graph in graphs))
+    judged = [item for item in questions_asked if item.judged]
+    kept = [item for item in judged if not refused & set(item.roots)]
+    assert 0 < len(kept) < len(judged), (f"seed {seed}", len(kept), len(judged))
+    left = tuple(root for item in questions_asked if item not in kept for root in item.roots)
+    runs = [exporter.run(policy(dangling, history, tables(), left), "public", answer=graph, out=f"{at}.kb.zip")
+            for at, graph in enumerate(graphs)]
+    assert [run.code for run in runs] == [0, 0], (f"seed {seed}", [run.err[:2000] for run in runs])
+    first, second = ({node["address"]: (node, run.served(node["address"]) if node["text_at"] is not None else b"")
+                      for node in run.nodes() if node["parent"] is None} for run in runs)
+    told = [f"{item.name}: {[key for key in first[root][0] if first[root][0][key] != second[root][0].get(key)]}"
+            for item in kept for root in item.roots if first[root] != second[root]]
+    assert not told, (f"seed {seed}, {dangling}: {len(told)} entries of the {len(kept)} exported cases tell the two trees apart "
+                      f"({len(judged)} judged):\n  " + "\n  ".join(told))
+    assert outside_coordinates(runs[0]) == outside_coordinates(runs[1]), f"seed {seed}"
+
+
+@pytest.mark.parametrize("history", [False, True], ids=["no history", "history"])
+@pytest.mark.parametrize("dangling", POLICIES)
+def test_the_places_the_export_refuses_are_the_places_a_second_computation_finds(exporter, generated, dangling,
+                                                                                  history):
+    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    """Over every string of the generated repository. Under `block`, a root whose Citation leaves the view is refused for
+    it before the gate, so its places are left out of both sides."""
+    seed, all_cases, graphs = generated
+    names = {root: item.name for item in asked(all_cases, dangling) for root in item.roots}
+    plan = planned(exporter, policy(dangling, history, tables()), graphs[0])
+    computed = Viewed(graphs[0], ("adr", "lexicon", "log", *tables()), tuple(excluded()), dangling, history,
+                      recorded={secret.address: secret.path for secret in (A, B)}).places()
+    meant = [place for place in computed if place.root not in plan.leaving]
+    listed = [place for place in plan.places if place.root not in plan.leaving]
+
+    def one(place, other) -> bool:
+        return place.root == other.root and other.literal in place.written and (
+            place.lines[0] <= other.line <= place.lines[1] if place.where is None and other.line is not None
+            else place.where is not None and other.line is None)
+
+    def said(root, what) -> str:
+        return f"{names.get(root, root)}: {what}"
+
+    wrong = [said(place.root, f"{sorted(place.written)} at {place.where or place.lines} let out") for place in meant
+             if not any(one(place, other) for other in listed)]
+    wrong += [said(other.root, f"refused, at {other}") for other in listed if not any(one(place, other) for place in meant)]
+    assert meant and not wrong, f"seed {seed}, {dangling}: {len(wrong)} of {len(meant)}:\n  " + "\n  ".join(wrong)
+    assert len(listed) == len(meant), f"seed {seed}: a withheld node is listed once a line"
 
 
 # -- the smallest cases -------------------------------------------------------------------------------------------
@@ -84,14 +130,14 @@ class Small:
 
 SMALLEST = (
     Small("a link in the title of an entry of equal title",
-          {ADR_2: f"# ADR-2 — See {LINK}\n", ADR_3: f"# ADR-3 — See {LINK}\n"}, ("remove", "redact")),
+          {ADR_2: f"# ADR-2 — See {LINK}\n", ADR_3: f"# ADR-3 — See {LINK}\n"}, ("remove", "allow", "redact")),
     Small("a link in the title of a retired entry's card",
-          {ADR_4: f"# ADR-4 — See {LINK}\n"}, ("block", "remove", "redact")),
+          {ADR_4: f"# ADR-4 — See {LINK}\n"}, POLICIES),
     Small("a link in the title of a retired entry's successor",
-          {ADR_2: f"# ADR-2 — See {LINK}\n"}, ("remove", "redact")),
-    Small("a link in a setext title", {ADR_2: f"ADR-2 — See {LINK}\n===\n"}, ("remove", "redact")),
+          {ADR_2: f"# ADR-2 — See {LINK}\n"}, ("remove", "allow", "redact")),
+    Small("a link in a setext title", {ADR_2: f"ADR-2 — See {LINK}\n===\n"}, ("remove", "allow", "redact")),
     Small("a link in the header of a shown row's table",
-          {ROWS: SMALL_ROW.format(header=f"See {LINK}")}, ("block", "remove", "redact")),
+          {ROWS: SMALL_ROW.format(header=f"See {LINK}")}, POLICIES),
     Small("an autolink", {ADR_2: f"# ADR-2 — Two\n\n<{HOST}{{path}}>\n"}, POLICIES),
     Small("a url link in a table row between two backticks",
           {ADR_2: f"# ADR-2 — Two\n\n| a | b | c |\n|---|---|---|\n| ` | [x]({HOST}{{path}}) | ` |\n"}, POLICIES),
@@ -151,11 +197,11 @@ def test_the_smallest_case_changes_no_byte_of_the_file_or_refuses_the_export(exp
     assert first == second, "\n".join(f"{name}:\n  - {one}\n  + {other}" for name, one, other in told)
 
 
-@pytest.mark.parametrize("written", [f"`<{HOST}{A.path}>`", f"<{HOST}docs/rows/row.md>", "`a` <b@example.invalid>"],
-                         ids=["in a code span", "to a shown entry", "of an email address"])
-def test_an_autolink_in_code_or_to_nothing_withheld_is_no_residue(exporter, small, written):
+@pytest.mark.parametrize("written", [f"<{HOST}docs/rows/row.md>", "`a` <b@example.invalid>"],
+                         ids=["to a shown entry", "of an email address"])
+def test_an_autolink_to_nothing_withheld_is_no_residue(exporter, small, written):
     # refs: ADR-30.2.5, AC-569
-    """The gate reads a destination outside code that names a withheld file, and refuses nothing else."""
+    """A withheld path is refused in code too (support/catalogue.py); an autolink that names none is let out."""
     box, clone, _ = small
     branch = f"no-residue-{len(written)}"
     graph = committed(box, clone, branch, {ADR_2: f"# ADR-2 — Two\n\nSee {written}.\n"})
@@ -165,8 +211,8 @@ def test_an_autolink_in_code_or_to_nothing_withheld_is_no_residue(exporter, smal
 
 # -- the engine's answers over the file ---------------------------------------------------------------------------
 
-BODY = Small("a link in a paragraph", {ADR_2: f"# ADR-2 — Two\n\nRead {LINK} of it.\n"}, ("remove", "redact"))
-"""A case every policy but `allow` cuts today: the answers over its files show that the comparison can pass."""
+BODY = Small("a link in a paragraph", {ADR_2: f"# ADR-2 — Two\n\nRead {LINK} of it.\n"}, ("remove", "allow", "redact"))
+"""A case `remove` cuts today: the answers over its files show that the comparison can pass."""
 ANSWERED = (BODY, *SMALLEST[:5], SMALLEST[8])
 SHOWN = ("ADR-1", "ADR-2", "ADR-3", "ADR-4", "ROW-1")
 

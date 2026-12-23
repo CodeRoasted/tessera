@@ -3,11 +3,12 @@ in one form at one place, in two committed trees that differ by withheld things 
 
 **Two secrets.** `A` and `B` (`Secret`) name two withheld entries of the Registry `priv`, both granted and both present
 in both trees, and two withheld names, both declared in both trees. A shown Entry is a template: the first tree
-writes it with `A`, the second with `B`. A policy that lets the reader learn an Address, a name or a destination where
-the text writes it (ADR-30.2.5's table) is only asked for the forms it hides (`Form.hidden`).
+writes it with `A`, the second with `B`. A policy that lets the reader learn an Address, a name or a title where the
+text writes it (ADR-30.2.5's table) is only asked for the forms it hides (`hidden`); no policy lets a path out.
 
 **One tree holds every case.** Each case is an Entry of its own, so one graph read by the engine answers for all of
-them, and a failure names its case, already alone in its Entry. The withheld files themselves also change between the
+them, and a failure names its case, already alone in its Entry. The policy judged excludes the cases an export of it
+would refuse, as its plan lists them, and the file of the others is compared whole. The withheld files themselves also change between the
 trees: their sections, their text, the length of a withheld section and of a withheld row (`tree`).
 
 The graph is the engine's, read over a committed tree by `tessr system graph`; nothing in it is rewritten."""
@@ -112,64 +113,105 @@ class Secret:
     address: str
     file: str
     name: str
+    title: str
 
     @property
     def path(self) -> str:
         return f"docs/priv/{self.file}"
 
 
-A = Secret("PRIV-1", "001-acquire-initech.md", "Falcon Wing")
-B = Secret("PRIV-12", "012-close-the-lisbon-office.md", "Osprey Long Nest")
+A = Secret("PRIV-1", "001-acquire-initech.md", "Falcon Wing", "Acquire Initech")
+B = Secret("PRIV-12", "012-close-the-lisbon-office.md", "Osprey Long Nest", "Close the Lisbon Office")
+
+EVERYWHERE = ""
+PARAGRAPH = "paragraph"
+FENCE = "fence"
 
 
 @dataclass(frozen=True)
 class Form:
-    """One way to write a withheld thing: `template`, its `{address}`, `{file}`, `{path}`, `{name}`, `{first}` and
-    `{rest}` (the name's first word and the others) filled from a Secret; `kind`, what the record calls it (`KINDS`);
-    `block`, whether it holds a line ending, so that it stands only where a paragraph does."""
+    """One way to write a withheld thing: `template`, filled from a Secret (`written`); `kind`, what the record calls it
+    (`KINDS`); `only`, the one place it can stand at, such as a paragraph for one that holds a line ending."""
 
     key: str
     template: str
     kind: str
-    block: bool = False
+    only: str = EVERYWHERE
 
     def written(self, secret: Secret) -> str:
         first, _, rest = secret.name.partition(" ")
-        return self.template.format(address=secret.address, file=secret.file, path=secret.path, name=secret.name,
-                                    first=first, rest=rest, host=HOST, number=int(secret.address.split("-")[1]))
+        file, title = secret.file, secret.title.split(" ", 1)
+        return self.template.format(
+            address=secret.address, file=file, path=secret.path, name=secret.name, first=first, rest=rest, host=HOST,
+            number=int(secret.address.split("-")[1]), low=secret.address.lower(), head=first[:3], tail=first[3:],
+            stem=file.removesuffix(".md"), percent=file.replace("-", "%2D", 1), entity=file.replace("-", "&#45;", 1),
+            twice=file.replace("-", "%252D", 1), back=secret.path.replace("/", chr(92)), upper=file.upper(),
+            title=secret.title, title_first=title[0], title_rest=title[1], slug=secret.title.lower().replace(" ", "-"))
 
 
 KINDS = {
     "address": "a Citation of an Address: `block` refuses it, `redact` cuts it, `remove` and `allow` keep its bytes",
     "name": "a Citation of a declared name: as an Address",
-    "token": "an Address or a name in code, no Citation: under `redact` the residue gate refuses it",
-    "link": "a judged link: `block` refuses it, `remove` and `redact` drop its destination, `allow` keeps it",
-    "destination": "a destination no Citation covers: the residue gate refuses it under every policy",
+    "word": "an Address, a name or a title that is no Citation: under `redact` the residue gate refuses it",
+    "link": "a judged link: `block` refuses it, the three others drop its destination",
+    "path": "a path no Citation covers: the residue gate refuses it under every policy",
 }
 """What ADR-30.2.5 decides of each kind of form, by policy (`hidden`)."""
 
 FORMS = (
     Form("address", "{address}", "address"),
-    Form("address in code", "`{address}`", "token"),
-    Form("padded address in code", "`PRIV-{number:03}`", "token"),
+    Form("address in code", "`{address}`", "word"),
+    Form("padded address in code", "`PRIV-{number:03}`", "word"),
+    Form("address in lower case", "`{low}`", "word"),
+    Form("address parted by a tag", "PRIV-<b>{number}</b>", "word"),
     Form("name", "{name}", "name"),
-    Form("name in code", "`{name}`", "token"),
-    Form("name over two lines", "{first}\n{rest}", "name", block=True),
-    Form("name in code over two lines", "`{first}\n{rest}`", "token", block=True),
-    Form("name in a quote's code over two lines", "> `{first}\n> {rest}`", "token", block=True),
+    Form("name in code", "`{name}`", "word"),
+    Form("name over two lines", "{first}\n{rest}", "name", PARAGRAPH),
+    Form("name in code over two lines", "`{first}\n{rest}`", "word", PARAGRAPH),
+    Form("name in a quote's code over two lines", "> `{first}\n> {rest}`", "word", PARAGRAPH),
+    Form("name over two lines of a quote", "> {first}\n> *{rest}*", "word", PARAGRAPH),
+    Form("name with a word in emphasis", "{first} *{rest}*", "word"),
+    Form("name with a part in bold", "{head}**{tail}** {rest}", "word"),
+    Form("name with a word in a tag", "{first} <b>{rest}</b>", "word"),
+    Form("name parted by a line break tag", "{first}<br>{rest}", "word"),
+    Form("name whose last words are a link", "{first} [{rest}](https://example.invalid/x)", "word"),
+    Form("name whose first word is a link", "[{first}](https://example.invalid/x) {rest}", "word"),
+    Form("name whose first word uses a reference", "[{first}][r] {rest}\n\n[r]: https://example.invalid/x\n", "word",
+         PARAGRAPH),
+    Form("name with a character reference", "{first}&#32;{rest}", "word"),
+    Form("name in a diagram's label", 'A["{first}\\n{rest}"]', "word", FENCE),
+    Form("title", "{title}", "word"),
+    Form("title in code", "`{title}`", "word"),
+    Form("title in emphasis", "{title_first} *{title_rest}*", "word"),
+    Form("title's slug", "`x_{slug}_x`", "word"),
     Form("link", "[the plan](../priv/{file})", "link"),
     Form("link with a title", '[the plan](../priv/{file} "a title")', "link"),
     Form("link between angle brackets", "[`the` plan](<../priv/{file}>)", "link"),
     Form("image", "![the plan](../priv/{file})", "link"),
-    Form("reference definition", "See [the plan][r].\n\n[r]: ../priv/{file}\n", "link", block=True),
-    Form("reference definition over two lines", "See [the plan][r].\n\n[r]:\n  ../priv/{file}\n", "link", block=True),
-    Form("url link", "[the plan]({host}{path})", "destination"),
-    Form("autolink", "<{host}{path}>", "destination"),
-    Form("raw html", '<a href="../priv/{file}">the plan</a>', "destination"),
-    Form("reference definition of a url", "See [the plan][r].\n\n[r]: {host}{path}\n", "destination", block=True),
+    Form("reference definition", "See [the plan][r].\n\n[r]: ../priv/{file}\n", "link", PARAGRAPH),
+    Form("reference definition over two lines", "See [the plan][r].\n\n[r]:\n  ../priv/{file}\n", "link", PARAGRAPH),
+    Form("url link", "[the plan]({host}{path})", "path"),
+    Form("autolink", "<{host}{path}>", "path"),
+    Form("bare url", "{host}{path}", "path"),
+    Form("site url", "https://example.invalid/{stem}/", "path"),
+    Form("raw html", '<a href="../priv/{file}">the plan</a>', "path"),
+    Form("srcset", '<img srcset="../priv/{file} 2x">', "path"),
+    Form("data attribute", '<i data-from="../priv/{file}">x</i>', "path"),
+    Form("reference definition of a url", "See [the plan][r].\n\n[r]: {host}{path}\n", "path", PARAGRAPH),
+    Form("file name", "{file}", "path"),
+    Form("file name in code", "`{file}`", "path"),
+    Form("file name without its extension", "{stem}", "path"),
+    Form("file name with a percent-escape", "{percent}", "path"),
+    Form("file name with a character reference", "{entity}", "path"),
+    Form("file name encoded twice", "{twice}", "path"),
+    Form("path between backslashes", "`{back}`", "path"),
+    Form("file name in capitals", "{upper}", "path"),
 )
-"""The forms ADR-30.2.5 decides. Left out, since no record decides them (the report's questions): a bare URL, `srcset`,
-a name whose words an emphasis or an entity parts."""
+"""The forms AC-draft-dce5e6-1 lists."""
+CARRIED = tuple(form for form in FORMS if form.key in (
+    "address", "name", "name in code", "name with a word in emphasis", "title", "link", "url link", "bare url",
+    "file name", "file name without its extension"))
+"""The forms written where each case costs a command or a Registry: every kind, cited and uncited."""
 
 PLACES: dict[str, str] = {
     "paragraph": "# {id} — Case {n}\n\nBefore {it} after.\n",
@@ -190,20 +232,20 @@ PLACES: dict[str, str] = {
     "fence": "# {id} — Case {n}\n\n```\n{it}\n```\n",
 }
 """Where a shown Entry writes its forms, `{it}`."""
-NO_LINK = frozenset({"front matter", "front matter title", "html comment", "html block", "fence"})
-"""Places where markdown reads no link, so that a link written there is no Citation and no destination the gate reads
-(ADR-30.2.5 names links outside code and raw HTML `href` and `src` alone); an `href` is read there too."""
 NO_CITATION = frozenset({"html comment", "html block", "fence", "quote", "front matter", "front matter title"})
 """Places where an Address or a name may stand uncited: `block`, which reads citations alone, may serve it there."""
-COPIES = ("", "equal titles", "retired", "successor")
-"""What else the file writes of a title: nothing; an Entry of equal title, each listing the other in `equal_titles`;
+COPIES = ("equal titles", "retired", "successor")
+"""What else the file writes of a title: an Entry of equal title, each listing the other in `equal_titles`;
 the card of a retired Entry; the `superseded_by` of a retired Entry it succeeds."""
+HISTORIES = ("reason", "gone")
+"""What `history = true` serves, written once for both trees, so that the second computation alone judges it: a retired
+Entry's reason; the last text of a retired Entry whose file is gone."""
 
 
 @dataclass(frozen=True)
 class Case:
-    """One generated Entry: `number`, its `adr` number, `place`, the `forms` it writes there, `copy`, one of `COPIES`,
-    whose second Entry is the next number."""
+    """One generated Entry: `number`, its `adr` number, `place`, the `forms` it writes there, `copy`, none, or one of
+    `COPIES`, whose second Entry is the next number, or of `HISTORIES`."""
 
     number: int
     place: str
@@ -221,11 +263,11 @@ class Case:
     @property
     def ended(self) -> int | None:
         """The number of the case's retired Entry, if any."""
-        return {"retired": self.number, "successor": self.number + 1}.get(self.copy)
+        return {"retired": self.number, "successor": self.number + 1, "reason": self.number, "gone": self.number}.get(self.copy)
 
     def files(self, secret: Secret) -> dict[str, str]:
         it = " and ".join(form.written(secret) for form in self.forms)
-        text = PLACES[self.place]
+        text = PLACES[self.place] if self.copy != "reason" else "# {id} — Case {n}\n\nText.\n"
         out = {f"docs/adr/ADR-{self.number:03}.md": text.format(id=f"ADR-{self.number}", n=self.number, it=it)}
         if self.copy == "equal titles":
             out[f"docs/adr/ADR-{self.number + 1:03}.md"] = text.format(id=f"ADR-{self.number + 1}", n=self.number, it=it)
@@ -240,27 +282,21 @@ class Case:
 def hidden(form: Form, place: str, dangling: str) -> bool:
     """Whether ADR-30.2.5 says that a file under `dangling` tells nothing of what `form` writes at `place`, so that two
     secrets there give equal bytes or a refused export."""
-    raw = form.key == "raw html"
-    if form.kind in ("link", "destination") and place in NO_LINK and not raw:
-        return False
-    if form.kind == "destination":
-        return True
-    if form.kind == "link":
-        return dangling != "allow"
-    if dangling == "redact":
+    if form.kind in ("link", "path") or dangling == "redact":
         return True
     return dangling == "block" and form.kind in ("address", "name") and place not in NO_CITATION
 
 
 def cases(seed: int = 0, drawn: int = 0) -> list[Case]:
-    """Every form alone at every place it can stand, and in an ATX title with each copy of `COPIES`; then `drawn` cases of
-    two or three forms side by side, by `seed`."""
-    single = [(place, (form,), copy) for place in PLACES for form in FORMS if not form.block or place == "paragraph"
-              for copy in (COPIES if place == "title" else ("",))]
+    """Every form alone at every place it can stand, those of `CARRIED` in each copy of a title and in each history; then
+    `drawn` cases of two or three forms side by side, by `seed`."""
+    single = [(place, (form,), "") for place in PLACES for form in FORMS if form.only in (EVERYWHERE, place)]
+    single += [("title", (form,), copy) for copy in COPIES for form in CARRIED]
+    single += [("paragraph", (form,), history) for history in HISTORIES for form in CARRIED]
     chooser = random.Random(seed)
-    inline = [form for form in FORMS if not form.block]
-    mixed = [(place := chooser.choice(list(PLACES)), tuple(chooser.sample(inline, chooser.randrange(2, 4))),
-              chooser.choice(COPIES) if place == "title" else "") for _ in range(drawn)]
+    inline = [form for form in FORMS if not form.only]
+    mixed = [(chooser.choice(list(PLACES)), tuple(chooser.sample(inline, chooser.randrange(2, 4))), "")
+             for _ in range(drawn)]
     out: list[Case] = []
     number = 2
     for place, forms, copy in [*single, *mixed]:
@@ -287,17 +323,18 @@ class Header:
                 f"| {prefix}-1 | One | a |\n| {prefix}-2 | Two | b |\n")
 
     def judged(self, dangling: str) -> bool:
-        return hidden(self.form, "table header", dangling)
+        """Under `block` too: no Citation is listed there, so the gate reads words (ADR-30.2.5)."""
+        return hidden(self.form, "table header", dangling) or dangling == "block"
 
 
-HEADERS = tuple(Header(f"tab{index}", form) for index, form in enumerate(form for form in FORMS if not form.block))
+HEADERS = tuple(Header(f"tab{index}", form) for index, form in enumerate(CARRIED))
 SHARED = "docs/log.md"
 """The File registry `log`, whose second row the view withholds and whose third, shown, writes a withheld Address."""
 
 
-def tree(secret: Secret, longer: bool, all_cases: list[Case]) -> dict[str, str]:
+def tree(secret: Secret, longer: bool, all_cases: list[Case], gone: bool = True) -> dict[str, str]:
     """The files of one tree: every case written with `secret`, and, when `longer`, the withheld entries' text and
-    sections, a withheld section of a shown Entry and a withheld row's text of other lengths."""
+    sections, a withheld section of a shown Entry and a withheld row's text of other lengths; without the files of the cases that are `gone`."""
     more = "\nOne more private line.\n\n## 7. Another private part\n\nText.\n" if longer else ""
     lines = "\nMore private.\nAnd more.\n" if longer else ""
     out = {f"docs/adr/ADR-{1:03}.md": "# ADR-1 — Public decision\n\n## 1. Shown\n\nText.\n\n## 2. Hidden\n\nPrivate.\n"
@@ -305,10 +342,10 @@ def tree(secret: Secret, longer: bool, all_cases: list[Case]) -> dict[str, str]:
            SHARED: f"# Log\n\n## LOG-1 — One\n\nText.\n\n## LOG-2 — Two\n\nPrivate.\n{lines}\n## LOG-3 — Three\n\n"
                    f"It follows {secret.address}.\n"}
     for item in (A, B):
-        title = item.file[4:-3].replace("-", " ")
-        out[item.path] = f"# {item.address} — {title}\n\n## 1. Terms\n\nPrivate.\n{more}"
+        out[item.path] = f"# {item.address} — {item.title}\n\n## 1. Terms\n\nPrivate.\n{more}"
     for case in all_cases:
-        out.update(case.files(secret))
+        if not (gone and case.copy == "gone"):
+            out.update(case.files(secret))
     for header in HEADERS:
         out[f"docs/rows/{header.key}.md"] = header.text(secret)
     return out
@@ -318,9 +355,9 @@ def excluded() -> list[str]:
     return ["priv", A.name, B.name, "ADR-1.2", "LOG-2"]
 
 
-def policy(dangling: str, history: bool = False, tables: tuple[str, ...] = ("row",)) -> str:
+def policy(dangling: str, history: bool = False, tables: tuple[str, ...] = ("row",), more: tuple[str, ...] = ()) -> str:
     keys = ["adr", "lexicon", "log", *tables]
-    return (f"schema = 1\n\n[views.public]\ninclude = {json.dumps(keys)}\nexclude = {json.dumps(excluded())}\n"
+    return (f"schema = 1\n\n[views.public]\ninclude = {json.dumps(keys)}\nexclude = {json.dumps([*excluded(), *more])}\n"
             f'dangling = "{dangling}"\nhistory = {str(history).lower()}\n')
 
 
@@ -362,13 +399,19 @@ def granted(box: Sandbox, clone: Path, tables: list[str]) -> None:
 def built(box: Sandbox, all_cases: list[Case]) -> Path:
     """The repository of `all_cases`, its first tree committed, every number granted and each ended case retired."""
     clone = declared(box, [(header.key, header.key.upper()) for header in HEADERS])
-    for path, text in tree(A, False, all_cases).items():
+    for path, text in tree(A, False, all_cases, gone=False).items():
         box.write(clone / path, text)
     granted(box, clone, [f"docs/rows/{header.key}.md" for header in HEADERS])
     for case in all_cases:
         if case.ended is not None:
             after = ("--by", f"ADR-{case.number}") if case.copy == "successor" else ("--force",)
-            box.tessr(clone, "retire", "--now", f"ADR-{case.ended}", "--reason", "it ended", *after)
+            reason = case.forms[0].written(A) if case.copy == "reason" else "it ended"
+            box.tessr(clone, "retire", "--now", f"ADR-{case.ended}", "--reason", reason, *after)
+    for case in all_cases:
+        if case.copy == "gone":
+            box.git(clone, "rm", "-q", *case.files(A))
+    box.commit_all(clone, "files gone", "--no-verify")
+    box.push(clone)
     box.tessr(clone, "system", "fetch")
     return clone
 
@@ -384,8 +427,8 @@ def small_repository(box: Sandbox) -> Path:
     for path, text in {**{f"docs/adr/ADR-{number:03}.md": f"# ADR-{number} — Entry {number}\n" for number in range(1, 5)},
                        SHARED: "# Log\n\n## LOG-1 — One\n\n## LOG-2 — Two\n\n## LOG-3 — Three\n",
                        "docs/rows/row.md": SMALL_ROW.format(header="See"),
-                       A.path: f"# {A.address} — Acquire Initech\n",
-                       B.path: f"# {B.address} — Close the Lisbon office\n"}.items():
+                       A.path: f"# {A.address} — {A.title}\n",
+                       B.path: f"# {B.address} — {B.title}\n"}.items():
         box.write(clone / path, text)
     granted(box, clone, ["docs/rows/row.md"])
     box.tessr(clone, "retire", "--now", "ADR-4", "--by", "ADR-2", "--reason", "it ended")
@@ -405,87 +448,24 @@ def committed(box: Sandbox, clone: Path, branch: str, files: dict[str, str]) -> 
 
 # -- the judgement ------------------------------------------------------------------------------------------------
 
-@dataclass
-class Told:
-    """What a file tells through one shown root: `lines`, its node lines and its sections'; `text`, its served text;
-    `citations`, their lines; `refused`, what of it makes the export refuse, under the view's policy."""
+@dataclass(frozen=True)
+class Asked:
+    """What one view is asked: a case, or a table's header, by `name`; its shown `roots`; whether the policy `judged` it,
+    that is, says that the file tells nothing of it."""
 
-    lines: list[dict[str, Any]]
-    text: bytes
-    citations: list[dict[str, Any]]
-    refused: list[str]
-
-
-PLACED = ("text_at", "line_at")
-"""A root's place in `text.md`, which moves with the roots before it: a failure stays with the case that made it."""
+    name: str
+    roots: tuple[str, ...]
+    judged: bool
 
 
-def told(graph: dict[str, Any], dangling: str, history: bool) -> dict[str, Told]:
-    """Each shown root's part of the file the exporter cuts of `graph` (`kb.view.cut`), and what refuses it: a residue,
-    a token in a node's or a Citation's line, which the export's gate reads in every member (`kb.export.export`), and
-    under `block` a Citation leaving."""
-    from tessr.kb.policy import Selection, load
-    from tessr.kb.view import cut, named
-
-    viewed = policy(dangling, history, tuple(header.key for header in HEADERS))
-    result = cut(graph, Selection.of(load(viewed.encode("utf-8"), "views.toml", "public"), graph))
-    out: dict[str, Told] = {}
-    for line in result.nodes:
-        if line["parent"] is None:
-            at = line["text_at"]
-            out[line["address"]] = Told([], b"" if at is None else result.text[at:at + line["text_bytes"]], [], [])
-        out[line["address"].split(".")[0]].lines.append({key: line[key] for key in line if key not in PLACED})
-    for citation in result.citations:
-        out[citation["root"]].citations.append(citation)
-    for place in result.residue:
-        out[place.root].refused.append(place.literal)
-    for root in out.values():
-        for line in [*root.lines, *root.citations]:
-            root.refused += [token for _, _, token in named(json.dumps(line, ensure_ascii=False).encode("utf-8"),
-                                                            result.tokens)]
-    if dangling == "block":
-        for leaving in result.leaving:
-            out[leaving.root].refused.append(leaving.span)
-    return out
+def asked(all_cases: list[Case], dangling: str) -> list[Asked]:
+    out = [Asked(case.name, tuple(f"ADR-{number}" for number in case.numbers),
+                 case.judged(dangling) and case.copy not in HISTORIES) for case in all_cases]
+    out += [Asked(header.name, (f"{header.key.upper()}-1", f"{header.key.upper()}-2"), header.judged(dangling))
+            for header in HEADERS]
+    return [*out, Asked("a withheld section of another length", ("ADR-1",), True),
+            Asked("a withheld row of another length before a row that cites", ("LOG-3",), dangling in ("block", "redact"))]
 
 
-def differing(first: Told, second: Told) -> list[str]:
-    """Where two parts of a file differ: `text`, `citations`, or a key of a node's line, a section's after `section.`."""
-    out = []
-    for one, other in zip(first.lines, second.lines):
-        section = "" if one["parent"] is None else "section."
-        out += [section + key for key in sorted({*one, *other}) if one.get(key) != other.get(key)]
-    out += ["nodes"] if [item["address"] for item in first.lines] != [item["address"] for item in second.lines] else []
-    out += ["text"] if first.text != second.text else []
-    out += ["citations"] if first.citations != second.citations else []
-    return sorted(set(out))
-
-
-@dataclass
-class Verdict:
-    """What one view told of the judged cases: how many were `judged` and how many of those `refused`, and each failure,
-    the case's name and where the two files differ."""
-
-    judged: int
-    refused: int
-    failures: dict[str, list[str]]
-
-
-def verdict(graphs: tuple[dict[str, Any], dict[str, Any]], all_cases: list[Case], dangling: str,
-            history: bool = False) -> Verdict:
-    """The two trees' files under one view, compared case by case: a case passes when an export of it alone would be
-    refused, or its bytes are equal."""
-    first, second = (told(graph, dangling, history) for graph in graphs)
-    asked = [(case.name, [f"ADR-{number}" for number in case.numbers]) for case in all_cases if case.judged(dangling)]
-    asked += [(header.name, [f"{header.key.upper()}-1", f"{header.key.upper()}-2"]) for header in HEADERS
-              if header.judged(dangling)]
-    asked.append(("a withheld section of another length", ["ADR-1"]))
-    if hidden(FORMS[0], "paragraph", dangling):
-        asked.append(("a withheld row of another length before a row that holds a cut", ["LOG-3"]))
-    out = Verdict(len(asked), 0, {})
-    for name, roots in asked:
-        if any(first[root].refused or second[root].refused for root in roots):
-            out.refused += 1
-        elif found := sorted({key for root in roots for key in differing(first[root], second[root])}):
-            out.failures[name] = found
-    return out
+def tables() -> tuple[str, ...]:
+    return tuple(header.key for header in HEADERS)
