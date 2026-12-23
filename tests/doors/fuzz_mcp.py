@@ -119,7 +119,7 @@ TOOLS = {"resolve": ("address", "tree"), "brief": ("address", "tree", "short", "
          "find": ("registry", "n", "title", "section", "heading", "depth", "kind", "where", "words", "regex", "any",
                   "plan", "list", "order", "tree", "offset", "max_results")}
 ODD = (None, True, 0, -1, 1.5, "", " ", "\0", "a\0b", "a\nb", "-x", "--json", "--", "\ud800", [], ["\ud800"], [1], {},
-       {"a": 1}, 10 ** 40, 10 ** 4000, "9" * 3000, "nope", "DEC-0", "DEC-01", "DEC-" + "9" * 200, "x::DEC-1", "DEC-1.",
+       {"a": 1}, 10 ** 40, 10 ** 4000, "9" * 3000, "nope", "DEC-0", "DEC-01", "DEC-" + "9" * 200, "x::" + "DEC-1", "DEC-1.",
        "DEC-1..x", "HEAD~99", "HEAD^{tree}", "\u202e", "a" * 70000)
 
 
