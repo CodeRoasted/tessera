@@ -90,7 +90,7 @@ The codes of the configuration, of convergence and allocation, of the command li
 | `E-ROOT-CLONES` | a command that needs a clone, run in a folder that is no Tessera clone, finds several 1 or 2 levels below it (UG-19.5); location = the folder; `found` their paths from the folder in byte order, at most 10, then `(+<k> more)`; `next` `run the command inside the clone it is about, one of: <the same names>` | 1 |
 | `E-ROOT-WIDE` | a command that needs a clone, run in a folder that is no Tessera clone, reads more than 10 000 directory entries searching below it (UG-19.5); location = the folder; nothing is read; `next` `run the command inside the project's clone` | 1 |
 | `E-ROOT-WRITE` | a command other than `brief`, `resolve`, `status`, `check`, `system hint` and `system mcp`, run in a folder that is no Tessera clone, above the one clone it reads (UG-19.5), or a request carrying `X-Tessera-Clone` to an endpoint that is no read (UGD-21); nothing is written; location = the command; `next` `cd <clone> && tessr <the same arguments>`, each quoted for a POSIX shell where it needs it | 1 |
-| `E-GIT` | a git invocation failed for a reason no other code names; git's text is quoted (a refused local-mode Ledger update: as UGD-18 states for a refused push); or the clone lacks a git object, or cannot read a ref, that an answer needs: the object's id, or the ref, is named, and `next:` gives the command that brings it back; or the system denies your account a file or a folder that another account left in your git directory, or a folder of the working tree: `found` names it and its owner, and `next:` puts a copy of your own in its place or, where you may not read it, copies the whole clone, or says to commit nothing where a copy would hide a loss; or a line of `next:` was killed between its two moves: `next:` ends it (UG-19.1) | 2 |
+| `E-GIT` | a git invocation failed for a reason no other code names; git's text is quoted (a refused local-mode Ledger update: as UGD-18 states for a refused push); or the clone lacks a git object, or cannot read a ref, that an answer needs: the object's id, or the ref, is named, and `next:` gives the command that brings it back, or names section 5; or the system denies your account a file or a folder that another account left in your git directory, or a folder of the working tree: `found` names it and its owner, and `next:` puts a copy of your own in its place or, where you may not read it, copies the whole clone, or says to commit nothing where a copy would hide a loss; or a line of `next:` was killed between its two moves: `next:` ends it (UG-19.1) | 2 |
 | `E-ENGINE-UNREACHABLE` | at once, `sudo tessr`, in any clone or knowledge folder: `next` `run it without sudo`; or, at once, a command of root's in a clone of another account, or with a Scope's store of one, that root's `safe.directory` does not name: `found` names the folder and its owner, `next` runs it as that account, or says what `safe.directory` grants and gives the command, save for a folder named `*`; or, at once, a command of root's whose `GIT_DIR` or `GIT_WORK_TREE` ties its working tree to another git directory than the one that git finds there: `next` `unset GIT_DIR and GIT_WORK_TREE, and run it in the clone's working tree`; or, at once, a command of root's that meets a link where it writes, under `.git/tessera/` or on the way to a document: `found` names the link, `next` asks for a folder or a file in its place; or, at once, a command of root's that finds, in the place of the engine's log or of a lock, anything but a regular file with one name: `found` says what stands there, `next` waits until no engine runs in the clone, then moves it out of the way; or, at once, a command of root's on a knowledge folder, where the cache folder belongs to another account: `found` names the account, `next` asks for a cache folder of root's; or, at once, a command of root's where Python cannot name a file from an open folder: `next` runs it as an account that is not root; or, at once, the clone's engine runs as another account, or a file under `.git/tessera/` belongs to another account and yours may not open or write it: `found` names the account, `next`, in your own clone, waits for that engine to end and puts a copy of `.git/tessera/` in its place (UG-19.1), else says as which account to run it, or to work in a clone of your own where root owns this one. Where root must have a file of another account's clone repaired, `next` starts with `have <owner> run this: `; or no engine answers within 15 s of the request's first engine start, the time spent waiting for an answer or a stop not counted; `found` names how many engines were started and, when answers came that did not prove the engine's key, how many and from which port; `next` the engine log (UG-19.1); or, at once, this process cannot create a socket: `found` the OS's refusal, `next` what to change; or, at once, a directory stands in place of `engine.json`: `next` its removal and, while an engine runs, the step that finds the lock's holder (section 4) | 2 |
 | `E-ENGINE-LOST` | the answer to a side effect was lost after its body was sent, so it may have been served, and the client did not send it again; or the answer to any request was not given within the answer bound; `found` says how the answer was lost, `next` the state to read before sending it again, with `tessr system engine stop` first at the bound (UG-19.1) | 2 |
 | `E-ENGINE-VERSION` | the engine is of another API version or build and did not stop when asked; `next` the step that finds the lock's holder, naming the clone's lock path and no pid (section 4) | 2 |
@@ -385,3 +385,61 @@ For a side effect whose operation had begun, the state is read before the reques
 
 A git process that cannot start for want of a descriptor or a process is this refusal, not `E-GIT`. The client never
 sends such a request again on its own.
+
+## 5. A damaged pack: get out what git can still read
+
+Git keeps most of a repository's objects in packs, in the folder `objects/pack` of its git directory. When one is
+damaged, the `next:` of `E-GIT` takes the history again from your remote, and keeps the damaged pack in `.git/repair`.
+You need the steps below in three cases:
+
+- that line stopped at `git repack`: an object that you never pushed can no longer be read;
+- no repository holds your history but this one;
+- you work in a partial clone, and the damaged pack holds your own commits.
+
+A clone of a colleague's, or an old copy of your folder, is a quicker way: give its path to the line, in the place of
+the remote. If you have none, copy your folder first, then run these commands from its top. In a linked worktree, read
+`.git` as the folder that `git rev-parse --git-common-dir` prints. `<name>` is the pack that git names, such as
+`pack-24c83f9b543c49efb371a2170ff2b25db0d54404`. If `next:` names another folder than `.git/repair`, use that one.
+
+1. **Move the damaged pack out of the store.** Move the file `.git/objects/pack/multi-pack-index` too, if there is one.
+
+   ```sh
+   mkdir -p .git/repair/pack
+   mv .git/objects/pack/<name>.* .git/repair/pack/
+   ```
+
+2. **Put in what the line has fetched**, if `.git/repair/objects/pack` exists:
+
+   ```sh
+   mv .git/repair/objects/pack/* .git/objects/pack/
+   ```
+
+3. **Write again what stands before the damage.** Git prints errors when it reaches it, and keeps what it wrote.
+
+   ```sh
+   git unpack-objects -r < .git/repair/pack/<name>.pack
+   ```
+
+4. **Get out the rest, one object at a time.** `git fsck` lists what is missing: `missing blob <id>`, or `invalid sha1
+   pointer <id>` for the commit of a branch. For each, with its type, `blob`, `tree` or `commit`:
+
+   ```sh
+   GIT_ALTERNATE_OBJECT_DIRECTORIES=.git/repair git cat-file <type> <id> | git hash-object -w -t <type> --stdin
+   ```
+
+   It prints the same id when the object is saved. Then run `git fsck` again: a saved object can name others. Stop when
+   none of those it lists can be saved. If it lists none, go to step 6.
+5. **Commit your files again**, if an object of your branch is still missing. Its commits that were never pushed cannot
+   be made whole, but the files in your folder are as you left them. `origin/main` stands for the last commit you pushed
+   or, with no remote, for the last one that git can still read whole. Run `git status` before you commit:
+
+   ```sh
+   git reset --soft origin/main
+   git read-tree origin/main
+   git add -A
+   git commit
+   git reflog expire --stale-fix --all
+   ```
+
+   The last command takes the lost commits out of the reflogs, where they would stop `git gc`.
+6. **Delete `.git/repair`** once `git fsck` prints no `missing`, `broken` or `error` line.
