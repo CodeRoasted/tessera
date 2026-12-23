@@ -23,8 +23,9 @@ when the file is created and never inherited.
 The key keeps out every other account of the machine, and web pages. It does not separate the processes of one account,
 and it does not guard against an account that can write the clone.
 
-The client starts the engine without `GIT_INDEX_FILE`, which a pre-commit hook may have set. The engine outlives the
-hook, so each request names the index it judges in its `index_file` field (UGD-7.3).
+The client starts the engine without `GIT_DIR`, `GIT_WORK_TREE` and `GIT_INDEX_FILE`, which git sets for a commit hook.
+The engine outlives the hook, so each request names its working tree and its git directory in two headers, and the index
+it judges in its `index_file` field (UGD-7.3).
 
 On Linux and macOS the client also hands the engine the write end of a pipe. The engine writes one byte to it once it
 serves, then closes it, so the client sends its request as soon as the engine can answer. Windows has no such pipe, and
@@ -37,6 +38,8 @@ there the client looks for the engine every 50 ms.
 | `Host` | the client | `127.0.0.1:<port>`; any other is refused. |
 | `X-Tessera-Nonce` | the client | 16 random bytes from the OS, drawn for each connection, as 32 lowercase hexadecimal characters. |
 | `X-Tessera-Git-Dir` | the client | The client's `$GIT_DIR`, spelled as the client finds it: its bytes, on POSIX as the file system holds them and on Windows its UTF-8, percent-encoded (RFC 3986), so the value is ASCII. The encoder's choices are the client's, and the engine decodes any. |
+| `X-Tessera-Worktree` | the client | The client's working tree, or its knowledge folder, encoded as `X-Tessera-Git-Dir` is. |
+| `X-Tessera-Environment` | the client | The mark of the client's reading group, then, from the Python client, a space and the mark of its whole group (section 5). |
 | `Authorization` | the client | `Tessera <proof>`, the client's proof. |
 | `X-Tessera-Build` | the client | The client's build digest. |
 | `X-Tessera-API` | the client | The client's API version. |
@@ -70,10 +73,11 @@ Both proofs are HMAC-SHA256 under the key's 32 bytes, written as 64 lowercase he
 
 | Proof | Message, as UTF-8 bytes, LF between the parts |
 |---|---|
-| The client's | `tessera client`, `<nonce>`, `<clone id>`, `<git dir>`, `<method>`, `<path>`, the path being the request target as sent |
-| The engine's | `tessera engine`, `<nonce>`, `<clone id>`, `<git dir>` |
+| The client's | `tessera client`, `<nonce>`, `<clone id>`, `<git dir>`, `<worktree>`, `<environment>`, `<method>`, `<path>`, the path being the request target as sent |
+| The engine's | `tessera engine`, `<nonce>`, `<clone id>`, `<git dir>`, `<worktree>`, `<environment>` |
 
-`<git dir>` is the value of `X-Tessera-Git-Dir` as sent.
+`<git dir>`, `<worktree>` and `<environment>` are the values of `X-Tessera-Git-Dir`, `X-Tessera-Worktree` and
+`X-Tessera-Environment` as sent.
 
 ### 3.3. What the engine checks
 
@@ -171,6 +175,25 @@ The engine also refuses a request when its own package on disk is no longer of i
 reinstall or an edit of the package: `E-ENGINE-VERSION`, 409, before it reads the request's body, `found` naming the
 package's build. It then stops, and serves `shutdown` meanwhile. A file only touched, or rewritten with its own bytes,
 changes nothing.
+
+A clone's engine also answers only the commands of its own environment. It refuses any other `E-ENGINE-VERSION`, 409,
+before it reads the body, or before a git that needs the whole group, and goes on running until the client stops it. It
+gives that refusal once it has answered a command of its own environment, or 2 s after it began to serve. `shutdown` and
+`GET /v1/engine` need no environment.
+
+- **The working tree** that `X-Tessera-Worktree` names must be the engine's, by device and inode.
+- **The reading group** is compared for every command. Its entries are `HOME`, `XDG_CONFIG_HOME` where it is not
+  `~/.config`, `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM`, `GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_COUNT` with the keys and
+  values it counts, `GIT_CONFIG_PARAMETERS` without its `user.`, `author.` and `committer.` entries,
+  `GIT_ATTR_NOSYSTEM`, `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `LD_LIBRARY_PATH`, `LD_PRELOAD`,
+  `DYLD_LIBRARY_PATH`, `DYLD_INSERT_LIBRARIES`, `PYTHONPATH`, `PYTHONHOME`, `PYTHONUSERBASE`, on Windows `USERPROFILE`,
+  `HOMEDRIVE`, `HOMEPATH`, `PROGRAMDATA` and `SYSTEMROOT`, and `git`, the path of the git that `PATH` names. A variable
+  that is not set has no entry.
+- **The whole group** is every variable but those that a hook, a terminal or an editor sets for itself. It is compared
+  for a request that is no read, for a fetch, and where git runs a clean filter or another program to read the clone.
+- **A mark** is an HMAC-SHA256 under the key's 32 bytes, in 64 lowercase hexadecimal characters. Its message is `tessera
+  environment`, LF, then `<name>=<value>` and NUL for each entry of the group, in the byte order of the names. No value
+  is sent or logged.
 
 Before it stops or starts an engine, a client computes its package's digest afresh from disk. When that differs from its
 own build, the client is stale: it stops no engine, starts none, and fails `E-CLIENT-STALE`, `expected` its own

@@ -39,7 +39,9 @@ engine running for <root>/work/acme
 `tessr` that run as native programs, then those that run in Python, each with the reason. Neither changes an answer.
 
 Each working tree has its own engine, lock and log. After an upgrade, the first command stops the engine of the old
-build and starts one of the new.
+build and starts one of the new. A command from another environment does the same, such as one with another `HOME` or
+another `git`. So you always get the answer of your own environment, and only the first command after a change waits.
+Run `tessr` as the account that owns the clone, without `sudo`.
 
 When a code starts with `E-ENGINE-`, your files are not at fault. Do what its `next:` line says. If the code comes
 back, run `tessr system engine status`, then `tessr system engine stop`: the next command starts a new one. After an
