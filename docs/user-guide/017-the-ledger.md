@@ -20,8 +20,8 @@ the MCP door never fetch. `tessr system fetch` fetches them on demand.
 
 A host's fork, or a copy made by `git clone --bare`, has the branches and none of the ledgers. In a clone of one, a mint
 is refused `E-ALLOC-ABSENT`: ask the repository's owner which remote gives the numbers, and make it your `origin` as
-the `next:` line shows. Your fork stays, as the remote `fork`. Only whoever owns the numbers starts a first Ledger
-(UG-1.2).
+`tessr explain E-ALLOC-ABSENT` shows. Your fork stays, as the remote `fork`. Only whoever owns the numbers starts a
+Ledger, a Registry's first or a new one for a Ledger that was lost (UG-1.2).
 
 A copy made by `git clone --mirror` has the ledgers too, and Tessera cannot tell it from the original. Never mint on
 one: the original gives the same numbers to other documents. On any copy, `tessr check` may judge from the files alone,
@@ -37,10 +37,6 @@ mkdir -p .tessera docs
 printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n}-{title}.md"' '' '[global]' 'key = "lexicon"' 'prefix = "TERM"' 'title = "Lexicon"' 'files = ["docs/glossary.md"]' '' '[global.rows]' 'on = "table"' 'column = "Name"' 'aliases = "Aliases"' > .tessera/registries.toml
 printf '# Glossary\n\n| Name | Aliases | Meaning |\n|---|---|---|\n' > docs/glossary.md
 git add . && git commit -q -m "Declare Tessera registries"
-awk '/^remote = /{ $0 = "remote = \"\"" } { print } /^\[project\]$/{ print "default_branch = \"main\"" }' .tessera/registries.toml > ../local.toml
-cp ../local.toml .tessera/registries.toml && git commit -q -a -m "Start the ledgers with no remote"
-tessr setup converge > /dev/null
-git reset -q --hard HEAD~1
 git remote add origin "../$1.git" && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr setup converge > /dev/null
 git add .gitattributes && git commit -q -m "Merge registry rows by union" && git push -q origin main
@@ -104,6 +100,10 @@ title must never carry a secret.
 A repository with no remote, or whose configuration sets `allocator.remote = ""`, runs in Local mode: its ledgers
 live in the local repository, and `tessr status` prints `mode: local`. Mints work the same, without the push.
 
+A clone that read its ledgers on a remote does not hold them itself. Set to Local mode, it refuses
+`E-ALLOC-REGRESSION`, once for each Registry. Each `next:` prints the `git update-ref` command that brings that Ledger
+into the clone.
+
 To share them later, add the remote, push your Default branch, run `git remote set-head <remote> --auto`, set
 `allocator.remote` to its name and remove `project.default_branch` in one commit, land it, then run `tessr setup
 converge`:
@@ -145,7 +145,7 @@ descendant of it is refused:
 <!-- replay: not run: a remote whose Ledger was rewound by hand, which the replay does not rewind -->
 
 ```
-tessr: error[E-ALLOC-REGRESSION]: refs/tessera/alloc/decisions: the ledger regressed: it is not the last-seen head or a descendant of it; if you may not push, ask the repository's owner to repair it, and take a fresh clone if they keep this ledger; expected ffd21f687bf2ac80d6e941374cccac9a7c517aad or a descendant, found b6075608396216edf79bc5a74135ea8f7731e38e.
+tessr: error[E-ALLOC-REGRESSION]: refs/tessera/alloc/decisions: the ledger regressed: it is not the last-seen head or a descendant of it; if you may not push, ask the repository's owner to repair it, and take a fresh clone if they leave it as it is; expected ffd21f687bf2ac80d6e941374cccac9a7c517aad or a descendant, found b6075608396216edf79bc5a74135ea8f7731e38e.
   next: restore it with: git push origin ffd21f687bf2ac80d6e941374cccac9a7c517aad:refs/tessera/alloc/decisions
 ```
 

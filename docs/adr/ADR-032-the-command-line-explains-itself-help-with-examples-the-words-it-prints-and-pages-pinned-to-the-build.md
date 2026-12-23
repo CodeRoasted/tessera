@@ -126,9 +126,8 @@ Everything `tessr` prints to explain itself is in the installed package (RUL-169
   action that has a help page of its own (`tessr system engine status`).
 - **The shape of an entry**:
   - `## 1. Setup`: one fenced block whose info string is `sh`, the commands that make, from an empty folder, the
-    repository the entry's first example starts from, in Local mode. Where the page needs a remote, the Setup then adds
-    a bare repository made beside it, `git init --bare ../remote.git`, and a convergence publishes the ledgers to it
-    (UG-17.4).
+    repository the entry's first example starts from. Local mode where no remote is needed; a bare repository made
+    beside it, `git init --bare ../remote.git`, where one is.
   - `## 2.` and each later section: one example. Its title is the example's one line, what it does, at most 75
     characters. Its body holds, in order: at most one paragraph, saying when to use it, which may link a case or a
     chapter of the guide; at most one `sh` block, the steps this example takes before its command; exactly one
@@ -165,10 +164,10 @@ Everything `tessr` prints to explain itself is in the installed package (RUL-169
   e-mail and date set to fixed values, `TZ=UTC`, `LC_ALL=C.UTF-8`, no terminal on any of the three streams (so no
   colour and no terminal-only notice), and `PATH` naming the build's `tessr` and the system's `git`. The entry's
   engine is stopped when its last example ends.
-- **A page starts its ledgers before it has a remote** (AC-400, AC-440), in an entry's steps and in the hidden steps
-  of a chapter alike. A remote's first Ledger takes a person's word (ADR-2.2), and a replay has none to give: its
-  streams are no terminal, and Windows has no pseudo-terminal. With no remote, nothing is asked, so each step stays one
-  that a user types, and runs on every system. UG-1 and UG-2 show the question, at a terminal, and Windows skips both.
+- **A replay answers one question, with `y`**: the one a new Ledger asks (ADR-2.2; AC-400, AC-440). The person who types
+  a page is asked it at a terminal, so the harness answers in their place, on every system and with no terminal, in an
+  entry's steps and in a chapter's hidden steps alike. The product has no switch for it. Where the command that asks is
+  the one an example shows, the question and its `y` stand in the page's `stderr` block.
 - **The verdict of an example**: the Setup's and the `sh` block's lines exit 0; the command exits as the block states;
   its standard output equals the `console` block's lines and its standard error the `stderr` block, byte for byte,
   once the three placeholders are put in place of their values. Any other difference fails the replay. A failure is
@@ -418,7 +417,7 @@ declared yet is declared with this meaning, in the shipped words file; an alias 
 | retired, withdrawn | new name `Retired`, alias `Withdrawn` | An Entry state the Ledger records: the Entry ended for good, its number never reused. It is superseded when a successor is recorded (`tessr retire --by`), withdrawn when none is (`tessr retire --force`). |
 | draft | new name `Draft` | An Entry written under a Provisional id, before `tessr sync` grants its number; its state in the tree that holds it. |
 | drafting | new name `Drafting` | A finding the working tree allows while you write and the staged tree and every commit refuse: an unregistered file, an unbound name, a shape defect, a Citation outside its policy. `check` prints it as a notice. |
-| grandfathered | new name `Grandfathered` | An Entry bound in the commit before the one that set an Entry shape's `enforce = "new"`: until `enforce = "all"`, the shape judges the Entry by the shape's caps alone, each raised to the Entry's size in that commit when that is larger. `tessr status` counts those the whole shape would refuse. |
+| grandfathered | new name `Grandfathered` | An Entry bound in the commit before the one that set an Entry shape's `enforce = "new"`: until `enforce = "all"`, the shape judges the Entry by its caps alone, where a heading's own text over `section_max_bytes` passes only while it is as it was in that commit, and every other cap is raised to the Entry's size there when that is larger. `tessr status` counts those the whole shape would refuse. |
 | judge it as it stands; record against exclude | new names `Folder outcome` and `Debt`, under the contract of RUL-168 and RUL-169: `init`'s question offers the four outcomes by their words, and "record" and "judge it as it stands" leave the output | `Folder outcome`: what Tessera does with a file, as the user decides for each folder: exclude (not read), history (read into the graph, never judged), debt (judged and counted, never blocking a commit), normal (judged, blocking). `Debt`: a file whose findings are reported and counted and never block a commit, counted from the commit that first made it debt; a commit that adds to it says so. |
 | form, forms | `Registry form`, `Document form`, `Row form`; the bare word is answered by `did you mean:` | |
 | label | new name `Label` | The part of a heading a Document form reads as the section's Address segment: `## 2.3. Title` gives the section `<id>.2.3`. |
@@ -668,7 +667,6 @@ Built on 2026-11-18.
   reads the package alone and turns a link into a `see:` line.
 - **A Setup that types `--new-ledger`.** An agent copies what a page types, and on a copy of a numbered repository that
   option starts a second numbering (ADR-2.2).
-- **A replay that gives the word behind the page.** The Setup would then be refused to whoever types it.
 - **An example per situation, linked from several commands.** A help page needs one page to point at.
 - **A page at `main` for an unreleased build.** It shows another commit's examples (section 2.6).
 - **The version from the tag** (hatch-vcs, or `N` read from `v0.1.0.devN` at build time). The version becomes a

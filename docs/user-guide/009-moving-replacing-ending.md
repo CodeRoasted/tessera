@@ -19,12 +19,9 @@ printf '# DEC-3 — Log to files\n\nWrite logs to files.\n' > docs/decisions/DEC
 printf '# DEC-4 — Queue jobs in Postgres\n\nQueue jobs in a Postgres table.\n' > docs/decisions/DEC-4.md
 printf '# DEC-5 — Queue jobs in Kafka\n\nQueue jobs in Kafka.\n' > docs/decisions/DEC-5.md
 git add . && git commit -q -m "Decisions"
-tessr init --defaults > /dev/null
-git add . && git commit -q -m "Declare Tessera registries"
-tessr init > /dev/null
 git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null
-sed -i.orig -e 's/^remote = ""$/remote = "origin"/' -e '/^default_branch = /d' .tessera/registries.toml && rm .tessera/registries.toml.orig
-git add . && git commit -q -m "Share the ledgers" && git push -q origin main
+tessr init --defaults > /dev/null
+git add . && git commit -q -m "Declare Tessera registries" && git push -q origin main
 tessr init > /dev/null
 git mv docs/decisions/DEC-1.md docs/decisions/DEC-1-postgres.md && git commit -q -m "Rename DEC-1's file"
 git push -q origin main

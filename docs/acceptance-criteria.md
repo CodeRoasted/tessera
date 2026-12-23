@@ -18,7 +18,7 @@ branch other than the default branch, and by no other command or tree; and `noti
 same two on any branch, and by no other command or tree; and `notice[unfinished]` (AC-350), printed by `tessr check` on
 the working tree, and by no other tree; and `notice[debt]` (AC-389), printed by `tessr check` and the commit hook on
 a tree that has a base, on standard error with the findings, as `notice[unfinished]` is. The two `notice[shape]` forms are told apart by the text after the tag, and
-neither command prints the other's. Decided, not built: `notice[ledger]: <key>: this clone's view of the ledger …`
+neither command prints the other's. `notice[ledger]: <key>: this clone's view of the ledger …`
 (AC-draft-ac9003-2) is printed by `tessr check` in every tree, by the commit hook and by `tessr status`, and by no other
 command. No notice changes an exit code, and every notice but `notice[unfinished]` carries no
 error code: `notice[unfinished]` names, by its code, the finding a commit of the same bytes refuses.
@@ -111,8 +111,8 @@ holds the four `remote.origin.fetch` values of AC-320, its mark of `adr` at the 
 - the check a mint's fetch makes reads the refs as fetched: a remote head behind the mark is refused as above, whatever
   the view held before.
 
-Decided, not built: where a command reads the mark in place of the view, `tessr check`, the commit hook and `tessr status`
-say so, and a view that is absent or carries another history is read by no command (AC-draft-ac9003-2).
+Where a command reads the mark in place of the view, `tessr check`, the commit hook and `tessr status` say so, and a
+view that is absent or carries another history is read by no command (AC-draft-ac9003-2).
 
 ## AC-12 — Provisional
 
@@ -127,8 +127,8 @@ clone's view of the remote (`refs/tessera/fetched/<remote>/*`, `refs/tessera/fet
 `refs/tessera/fetched-floor/<remote>/*`) and its high-water marks are byte-unchanged in every mode, and a Ledger the
 clone saw rewound on the remote is refused by the validation, as AC-534 states. A directory Registry's draft is written at `<storage>/<id>.md`,
 whatever the file-name template. Without `--provisional`, the same mint with the
-remote reachable, and in Local mode, returns a final id. Decided, not built: with the remote reachable and holding no ref
-under `refs/tessera/`, it is refused `E-ALLOC-ABSENT` until somebody starts the first Ledger (AC-draft-ac9003-1).
+remote reachable, and in Local mode, returns a final id where the Registry has its Ledger; where it has none, it is
+refused `E-ALLOC-ABSENT` (AC-draft-ac9003-1).
 
 ## AC-13 — Mint output
 
@@ -664,8 +664,9 @@ Decided, not built: a `next:` is one action. Over every `next:` text the collect
 test reads from the package's source, none holds `, or `, `; or `, `; else`, `, else `, `; if `, `; to `, `either` or
 `; otherwise`, except a text of a named choice, `E-CITE-IDENTITY`, `E-RETIRE-STATE` for an Entry the Moves file
 relinks, `E-INIT-ASK`, `E-AGENTS-ASK`, `E-ENTRY-UNREGISTERED` of a candidate listed in `citations.debt`, and
-`E-ALLOC-ABSENT` and `E-CHECK-LEDGER` where no landed number shows a lost Ledger (AC-draft-ac9003-1), which holds exactly two actions, each after its condition; the judge is proven first on one planted text per pattern, each refused, and on a planted
-one-action text, passed. A `next:` whose action is a command that runs as printed is that command line alone.
+`E-ALLOC-ABSENT` where nothing shows that the numbers are taken (AC-draft-ac9003-1), which holds exactly
+two actions, each after its condition; the judge is proven first on one planted text per pattern, each refused, and on a
+planted one-action text, passed. A `next:` whose action is a command that runs as printed is that command line alone.
 
 Every suggestion of a refusal is printed on its own line, `  did you mean:
 <item>`. On a fixture where `tessr brief` and `tessr resolve` are each refused with three address suggestions, each
@@ -2174,7 +2175,8 @@ and a second clone that has fetched `plan`'s Ledger:
   mark of `plan` at counter 9, written as a clone that saw a head the remote was rewound from before the purge would
   hold it, is refused on every fetch `E-ALLOC-REGRESSION`, the mark kept, with the lines `tessr:
   error[E-ALLOC-REGRESSION]: refs/tessera/alloc/plan: the ledger regressed: it is not the last-seen head or a
-  descendant of it; the floor refs/tessera/floor/PLN records its purge at counter 7, below this clone's mark at 9;
+  descendant of it; if you may not push, ask the repository's owner to repair it, and take a fresh clone if they leave
+  it as it is; the floor refs/tessera/floor/PLN records its purge at counter 7, below this clone's mark at 9;
   expected <the mark's head> or a descendant, found no ref.` and `  next: raise the floor to this clone's mark: tessr
   ledger purge plan --plan`; a mark of another Registry, absent from every `purged` line, is refused, its `next:` the
   push of its head; in each case no line of the output holds `git push` or `git update-ref` with
@@ -2311,8 +2313,7 @@ not hold, in a clone whose last fetch brought the ledgers and the floors:
   file> --plan`; for another refusal convergence would make, that refusal's own
   `next:` (for the duplicate, `renumber or remove one file of each pair`; for the prefix, `E-CONVERGE-PREFIX`'s, which
   names the declaration that resumes the Ledger, another prefix, or `tessr ledger purge <key> --plan`). No `next:` reads
-  `correct the judged tree, then tessr setup converge`. Decided, not built: for a Citation of `NOTE-9`, above the
-  counter 3 of the initialisation, the `next:` is the one AC-draft-ac9003-1 gives, and names no convergence;
+  `correct the judged tree, then tessr setup converge`;
 - with nothing in `docs/notes` and no Citation of `NOTE`, that Ledger line reads `  notes absent, judged as
   its initialisation: counter 0, adopted none`;
 - with `docs/notes/NOTE-2.md` added by one commit of the default branch's first-parent history and deleted by a
@@ -2333,8 +2334,7 @@ not hold, in a clone whose last fetch brought the ledgers and the floors:
   names `ERCS/notes.md` and whose `next:` is `tessr setup converge && tessr adopt ERCS/notes.md --plan`; in neither run
   is the `next:` `tessr system fetch`; the commit hook, on a staged change of `ERCS/erc-20.md`, answers as the first
   run; `tessr check --tree default --fetched` with no Ledger in the clone still exits 2 with `E-CHECK-LEDGER` and `next:
-  tessr system fetch`. Decided, not built: that remote holds no ref under `refs/tessera/`, so in this clause and the two
-  below, each `next:` that names `tessr setup converge` gives way to the one of AC-draft-ac9003-1.
+  tessr system fetch`.
 - (amended on 2026-12-08, to sign) On that fixture, before any convergence, `resolve` and `brief` judge the absent
   Ledger as `check` does, after their own fetch. Run from the command line in a fresh clone, `tessr resolve ERC-20`
   fetches once and exits 0, naming `ERCS/erc-20.md` in the state `bound`, and `tessr brief ERC-20` exits 0 with that
@@ -2983,7 +2983,8 @@ reads `no answer within 15 seconds after <k> engine starts` with k from 2 to 7, 
 `engine.log` holds exactly k
 start failures, and its `next` names `.git/tessera/engine.log`; 2 s after it exits no engine process of the clone
 runs. A client whose engines each start, take the lock and die within 1 s fails at the same deadline, the first
-start plus 15 s, never later. With the engine's own start, the same command starts exactly one engine and exits 0.
+start plus 15 s, never later. With the engine's own start, the same command leaves exactly one engine serving and
+exits 0.
 
 A setting the engine reads that is not a value of its kind is refused before any engine starts: with
 `TESSR_ENGINE_IDLE_SECONDS` set to `bogus`, to `inf`, to `nan` and to `0`, with `TESSR_MINT_RETRY_SECONDS` set to `-1`
@@ -5380,26 +5381,26 @@ clone. `--json` gives each row of `registries` a `title`: `"Architecture decisio
 the row marked `"global": true`, `"Names"`. Then, each change made alone on that fixture:
 - one Provisional id of `tasks` pending: a `PENDING` column stands between `COUNTER` and `PATH`, right-aligned,
   reading 0 for `adr`, 1 for `tasks` and 0 for `lexicon`, and every other column is as above;
-- `adr`'s Ledger ref deleted from the clone's view: `adr`'s `COUNTER` reads 2, its initialisation's, and the line
-  `  adr absent, judged as its initialisation` follows the `tasks` row; with an unnumbered `docs/adr/draft.md` also
-  on C, it reads `-` (amended on 2026-12-08, to sign);
+- in a clone whose fetches never found `adr`'s Ledger, so that neither its view nor its High-water file holds one:
+  `adr`'s `COUNTER` reads 2, its initialisation's, and the line `  adr absent, judged as its initialisation` follows
+  the `tasks` row; with an unnumbered `docs/adr/draft.md` also on C, it reads `-` (amended on 2026-12-08, to sign);
 - `[global]` removed from the configuration: the `global registry:` line and its row are absent, and `KEY` and
   `PATH` narrow to their widest remaining cells (`tasks`, `docs/tasks.md`);
 - `tessr setup validate --worktree` exits 1 with one `E-CONFIG-SCHEMA` at the key for each of these, made alone:
   `registries.tasks.title` set to `"Tasks "`, to `" Tasks"`, to a string holding a tab, or to one holding U+001B;
   `global.title` set to `"Names "`; one of `registries.tasks.names` ending in U+00A0; and it exits 0 with
   `registries.tasks.title = "Tâches à faire"`;
-- `allocator.remote = ""` (Local mode): the first line reads `mode: local`;
-- in Local mode, `adr` reset once with its floor raised, so that the reset is not empty (`tessr ledger reset adr --floor
-  10 --plan`, then `tessr ledger reset adr --floor 10 --confirm adr --digest <the digest the plan printed>`): an `EPOCH`
+- `allocator.remote = ""` (Local mode): the first line reads `mode: local`. The clone holds no local Ledger, and its
+  marks show that each one existed: every `COUNTER` reads `-`, no row is said absent, and the last line is `next:
+  restore it with: git update-ref refs/tessera/alloc/adr <the head this clone saw>`, `adr` the first in key order
+  (AC-draft-ac9003-2);
+- in Local mode, the command of that `next:` run, and of each that follows, until the counters read 2, 12 and 3 again;
+  then `adr` reset once with its floor raised, so that the reset is not empty (`tessr ledger reset adr --floor 10
+  --plan`, then `tessr ledger reset adr --floor 10 --confirm adr --digest <the digest the plan printed>`): an `EPOCH`
   column, right-aligned, then a `RESETS` column, left-aligned, stand between `COUNTER` and `PATH`, and no `PENDING`
   column; they read `1` and `1` for `adr`, `0` and `-` for `tasks` and for `lexicon`, and `adr`'s `COUNTER` reads 10;
-  reset a second time the same way with `--floor 20`, `adr` reads `20`, `2` and `1, 2`. The clone switched to Local
-  mode holds no local Ledger of `tasks` or `lexicon`, nor of `adr` before its reset writes one: before the reset,
-  `adr` reads 2 and `tasks` 12, their initialisations' counters, the lines `  adr absent, judged as its
-  initialisation` and `  tasks absent, judged as its initialisation` following the rows; through both resets `tasks`
-  reads 12 with its line, and `lexicon`, the Global registry, reads `-` (amended on 2026-12-08, to sign); every other
-  cell is as in Local mode before the reset;
+  reset a second time the same way with `--floor 20`, `adr` reads `20`, `2` and `1, 2`; every other cell is as in
+  Local mode before the reset;
 - `tasks` declaring `[registries.tasks.shape]` with `enforce = "new"` and a required field two of its entries,
   landed before the declaration, lack: the output ends with exactly two more lines, `notice[shape]: tasks: 2
   grandfathered entries would be refused` and `  next: list them: tessr status --json; fix each, then set enforce
@@ -5478,22 +5479,25 @@ fields where they vary:
   `{"engine":"not running","worktree":"<working tree>"}`;
 - with a directory at `.git/tessera/engine.json`, `tessr system engine status` is refused as AC-183 says, whether or not
   an engine runs;
-- after `tessr status`, `tessr system engine status` exits 0 and prints `engine running for <working tree>`, then the lines
-  `pid`, `version`, `started`, `stops` and `log`, labels padded to 10 characters after two spaces: `pid` the number
-  the engine log's lines from that engine carry; `version` the product's version, the `version` of the package's
-  metadata, which `ENGINE_VERSION` equals, `, API `, its `API_VERSION`,
-  `, build ` and the first 12 characters of the `build` `engine.json` names; `started` a UTC time
-  `YYYY-MM-DDTHH:MM:SS.mmmZ` no later than the first line that engine logged, then `, up ` and a duration;
-  `stops` `after 10 min with no request; the next command starts it again`; `log` the absolute path of the engine log,
-  written with `/`; the duration after `up` matches the duration format below;
+- after `tessr status`, `tessr system engine status` exits 0 and prints `engine running for <working tree>`, then the
+  lines `pid`, `version`, `started`, `stops`, `log`, `kept` and `native`, labels padded to 10 characters after two
+  spaces: `pid` the number the engine log's lines from that engine carry; `version` the product's version, the `version`
+  of the package's metadata, which `ENGINE_VERSION` equals, `, API `, its `API_VERSION`, `, build ` and the first 12
+  characters of the `build` `engine.json` names; `started` a UTC time `YYYY-MM-DDTHH:MM:SS.mmmZ` no later than the first
+  line that engine logged, then `, up ` and a duration; `stops` `after 10 min with no request; the next command starts
+  it again`; `log` the absolute path of the engine log, written with `/`; `kept` `nothing asked yet`, and after a
+  question (AC-601) `not kept: this build keeps no state and reads the working tree again at each question`,
+  or, in a knowledge folder, `not kept: ` and the reason that AC-602 gives for one; `native` `none; in
+  Python: `, then `command`, `search` and `hint`, each followed by ` (no native build for this platform)`; the duration
+  after `up` matches the duration format below;
 - a duration is written, for an integer number of seconds: 0 as `0 s`, 38 as `38 s`, 90 as `1 min 30 s`, 302 as
   `5 min 2 s`, 600 as `10 min`, 3 600 as `1 h`, 8 040 as `2 h 14 min`, 8 059 as `2 h 14 min`, 86 400 as `1 d` and
   273 600 as `3 d 4 h`; a duration of a fraction of seconds is the duration of the integer below it;
 - with `TESSR_ENGINE_IDLE_SECONDS=90` set for the command that starts the engine, `stops` reads `after 1 min 30 s with
   no request; the next command starts it again`;
 - `--json` prints the engine's answer, holding `"engine": "running"`, the `worktree`, `log`, `pid`, `pid_space`,
-  `api`, `build` (64 hexadecimal characters, equal to `engine.json`'s), `started`, `up_seconds` and `idle_seconds`
-  fields;
+  `api`, `build` (64 hexadecimal characters, equal to `engine.json`'s), `started`, `up_seconds`, `idle_seconds`, `kept`
+  and `in_python` fields;
 - in a linked working tree of the same repository, with both engines running, `tessr system engine status` names the
   linked working tree and a log under its own `$GIT_DIR`, and a pid other than the main working tree's engine;
 - on Linux, run in a new pid namespace that shares the network (`unshare --user --pid --fork --mount-proc`), it
@@ -5796,12 +5800,11 @@ AC-274's fixture, with a third Registry, a File registry `notes` of table rows k
 - **A fresh Ledger.** In a fixture whose default branch declares `adr`, after `tessr setup converge` has created its
   Ledger and nothing was granted in it (no row, counter `counter_start − 1`), a branch `drafts` holding drafts of
   `adr` and a moves file commits with the hook installed, printing the draft notice, and `tessr sync` gives the
-  first line of the moves file `DEC-<counter_start>`. Before that convergence, with the remote holding no ref under
-  `refs/tessera/`, the same commit passes the same way, printing the same notice (amended on 2026-12-08, to sign): the
+  first line of the moves file `DEC-<counter_start>`. Before that convergence, with the remote holding no Ledger of
+  `adr`, the same commit passes the same way, printing the same notice (amended on 2026-12-08, to sign): the
   hook's own fetch finds no Ledger of `adr`, which is then judged as its initialisation (AC-134), and `tessr check
-  --tree staged` exits 0. `tessr sync` then creates the Ledger itself and gives the first line the same
-  `DEC-<counter_start>`. Decided, not built: with no ref under `refs/tessera/` on the remote, `tessr sync` is refused
-  `E-ALLOC-ABSENT` first, and does so once the remote holds the Ledger of another Registry (AC-draft-ac9003-1).
+  --tree staged` exits 0. `tessr sync` is then refused `E-ALLOC-ABSENT` and grants nothing; once the Ledger is started
+  (AC-draft-ac9003-1), it gives the first line the same `DEC-<counter_start>`.
 - **Absent drafts.** A draft A minted and that its checked-out branch does not hold is no error: sync exits 0 and
   grants nothing for it.
 - **A text-keyed row.** `mint --provisional notes "<key>"` with the remote unreachable writes the row and appends the
@@ -6313,9 +6316,8 @@ In a clone of a repository with a remote `origin` whose default branch `main` th
 - once the file is on `main`, `tessr init` exits 0 and prints, in this order, the line `unchanged
   .tessera/registries.toml`, then the output of the validation, of the convergence (each declared Registry's Ledger
   ref created on the remote, its storage folder created) and of the hook's installation; afterwards
-  `.git/hooks/pre-commit` exists; run again, it exits 0, and no ref and no file changes. Decided, not built: on a remote
-  that holds no ref under `refs/tessera/`, the convergence asks first, and this and each clause below that creates a
-  Ledger is read with the word given (AC-draft-ac9003-1);
+  `.git/hooks/pre-commit` exists; run again, it exits 0, and no ref and no file changes. This and each clause below
+  that creates a Ledger are read with the word given (AC-draft-ac9003-1);
 - with a configuration on `main` that `tessr setup validate` refuses, `tessr init` exits 1 with that refusal's code
   and `next:`, creates no Ledger ref and writes no hook;
 - with a `.git/hooks/pre-commit` that Tessera did not write and that holds no line running the gate, `tessr init`
@@ -6390,8 +6392,7 @@ In a repository with a directory registry `adr` holding three granted numbers, o
   (absent, judged as its initialisation)` and lists `ERC-20` and `ERC-721`; `--json` gives `ercs` the `counter` 721
   and `"projected": true`; a second `tessr status` prints the same bytes. With `ERCS/notes.md` added to `main`, the
   row reads `-`, `tessr status ercs` prints `counter none (no ledger; its initialisation does not decide everything)`
-  and no number, and both end with `next: tessr setup converge && tessr adopt ERCS/notes.md --plan` (decided, not
-  built: with the `next:` of AC-draft-ac9003-1). With the remote
+  and no number, and both end with `next: tessr setup converge && tessr adopt ERCS/notes.md --plan`. With the remote
   unreachable, the row reads `unknown` and `tessr status` ends with `next: tessr system fetch && tessr status`, which,
   run as printed once the remote is reachable, answers as the first command. No `next:` of `status` in that
   repository is `tessr system fetch` alone;
@@ -6769,8 +6770,8 @@ its `next:`, as AC-480 states.
 
 On a fixture declaring `adr` (title "Architecture decision records") and `design-notes` (title "Design notes"), no
 Global registry, `tessr setup agents` writes:
-- in `AGENTS.md`, between the markers, after the heading and the intro line, exactly the twelve rules of the
-  decision, in order, the last four AC-480's on drafting, then the table; with a Global registry declared, its rule stands second;
+- in `AGENTS.md`, between the markers, after the heading and the intro line, exactly the thirteen rules of the
+  decision, in order, the last five AC-480's, then the table; with a Global registry declared, its rule stands second;
 - in `.claude/skills/tessera/SKILL.md`, the front matter's `description` the double-quoted YAML scalar `"Create,
   cite and check this repository's numbered documents (Architecture decision records, Design notes) through tessr.
   Use whenever a new entry is needed, before citing an id, and when a tessr command refuses."`, then the body of the
@@ -6880,8 +6881,9 @@ No tick, and no exit 0, over a finding a commit refuses. On the same fixture:
   `.git/hooks/pre-commit` and `.git/hooks/pre-merge-commit` hold Tessera's scripts, and its last line is `next: tessr
   setup agents`. That declaration, which creates the configuration file, writes both hooks, and its `next:` still ends
   `&& tessr init`, since the default branch holds no configuration (AC-421); once the configuration has landed, a
-  further declaration's `next:` ends `&& tessr adopt <path> --plan` in a clone whose hook Tessera wrote, and `&& tessr
-  adopt <path> --plan; then, once adopted: tessr init` in a clone with no hook.
+  further declaration's `next:` ends `&& tessr setup converge && tessr adopt <path> --plan` in a clone whose hook
+  Tessera wrote, and `&& tessr setup converge && tessr adopt <path> --plan; then, once
+  adopted: tessr init` in a clone with no hook.
 - In a repository made by `git init` with no commit and no remote, holding untracked `technical_docs/adr/001-a.md`,
   `technical_docs/adr/002-b.md` and `notes/todo.md`, and `build/adr/001-x.md` ignored by `.gitignore`'s `build/`,
   `tessr init --defaults` before any `git add` drafts `adr` at `technical_docs/adr`, prints `drafted adr at technical_docs/adr: 2
@@ -7249,12 +7251,12 @@ On a fixture whose default branch declares `adr` and holds `docs/specs/wire-form
   "Specifications"`, `counter_start = 1` and its storage table `kind = "directory"`, `path =
   "docs/specs"`, changes no other byte of any file, prints as its first line `declared specs at docs/specs: prefix
   SPEC, title "Specifications"` and as its last `next: git add .tessera/registries.toml && git commit -m "Declare
-  Tessera registries" && git push origin main && tessr adopt docs/specs --plan`;
+  Tessera registries" && git push origin main && tessr setup converge && tessr adopt docs/specs --plan`;
 - that `next:` line, run as one shell command and followed by the apply its plan names, exits 0 and prints `adopted
   SPEC-1` and `adopted SPEC-2`, and `tessr check` then exits 0;
 - in Local mode the `next:` is `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" &&
-  tessr adopt docs/specs --plan`, and it runs the same way; on another branch it names the landing on the default
-  branch before `and adopt its documents: tessr adopt docs/specs --plan`;
+  tessr setup converge && tessr adopt docs/specs --plan`, and it runs the same way; on another branch it names the
+  landing on the default branch before `and adopt its documents: tessr setup converge && tessr adopt docs/specs --plan`;
 - `--plan` prints `would declare specs at docs/specs: prefix SPEC, title "Specifications"`, the diff and the
   coverage, no `next:`, and writes nothing;
 - with `docs/specs/wire-format.md` linking to a missing file, the same declaration writes `check_links = false`
@@ -7274,9 +7276,11 @@ On a fixture whose default branch declares `adr` and holds `docs/specs/wire-form
   writes the file with the `schema`, `[project]` and `[allocator]` lines `tessr init` drafts, then the Registry's
   tables;
 - a folder `docs/rfcs` holding `0001-one.md`, `0003-three.md` and `loose.md` gets `file_name = "{n:04}-{title}.md"`,
-  and its `next:` line ends with `adopted RFC-1`, `adopted RFC-3`, then `adopted RFC-4` for `loose.md`;
+  and its `next:` line starts the Ledger, which adopts `RFC-1` and `RFC-3`, and ends on the plan that names `RFC-4` for
+  `loose.md`;
 - run again before the commit, it exits 1 with `E-DECLARE-KNOWN` and the same `next:`; after the commit and before
-  the push, its `next:` is `git push origin main && tessr adopt docs/specs --plan`; once landed, `tessr status specs`;
+  the push, its `next:` is `git push origin main && tessr setup converge && tessr adopt docs/specs --plan`; once landed,
+  `tessr status specs`;
 - a second folder declared before the commit makes one declaration: the `next:` names both storage paths after
   `tessr adopt`, in key order; in a repository whose default branch holds no `.tessera/registries.toml`, a second
   `tessr setup declare` before the first landing adds its Registry to the untracked file the first wrote, exits 0,
@@ -8229,9 +8233,9 @@ On a fixture with a remote, `main` checked out, where `tessr setup agents` has w
   code and `next:`, and writes nothing;
 - `tessr setup declare docs/specs --prefix SPEC`, whose write leaves the three files stale, ends with `next: tessr setup
   agents && git add .tessera/registries.toml CLAUDE.md llms.txt .claude/skills/tessera/SKILL.md && git commit -m
-  "Declare Tessera registries" && git push origin main && tessr adopt docs/specs --plan`; run as printed and followed
-  by the apply its plan names, it makes one commit holding the declaration and the three files, which passes the
-  commit hook, and adopts `docs/specs`; at that commit, the files name `specs`; `tessr status` then prints no
+  "Declare Tessera registries" && git push origin main && tessr setup converge && tessr adopt docs/specs
+  --plan`; run as printed and followed by the apply its plan names, it makes one commit holding the declaration and the
+  three files, which passes the commit hook, and adopts `docs/specs`; at that commit, the files name `specs`; `tessr status` then prints no
   `notice[agents]`;
 - `tessr setup detect`, writing a change that leaves a file stale, starts its `next:` with `tessr setup agents && ` and
   adds the stale files after `.tessera/registries.toml` in its `git add`, the rest of its line unchanged; a write that
@@ -9167,16 +9171,16 @@ in `ADR-2` a line citing `ADR-1.2`, and `main` then removing that section:
   Aliases`;
 - no output of the package holds `the column an aliases column`.
 
-## AC-386 — adopt --plan and setup converge --plan on a registry with no ledger list each removed number its creation records
+## AC-386 — setup converge --plan on a registry with no ledger lists each removed number its creation records
 
 On the fixture of the criterion whose title begins "A first adoption records each number its folder's history
 removed", with `notes` declared and landed and no Ledger created:
-- `tessr adopt --plan docs/notes` prints `would adopt NOTE-1` and `would adopt NOTE-2`, then `would record NOTE-13
+- `tessr setup converge --plan` prints `would adopt NOTE-1` and `would adopt NOTE-2`, then `would record NOTE-13
   docs/notes/NOTE-13.md (removed by <commit 2 sha12>, at ledger creation)` and the same line for `NOTE-108` with
   commit 4, ascending, the fields separated by tabs;
 - `--json` lists them under `removed`, each `{"id", "commit", "path"}`, the commit at 40 hexadecimal digits;
-- `tessr setup converge --plan` lists the same removals;
-- the Ledger `tessr adopt docs/notes` then writes records exactly the numbers the plan listed.
+- `tessr adopt --plan docs/notes` is refused `E-ALLOC-ABSENT`;
+- the Ledger `tessr setup converge` then writes records exactly the numbers the plan listed.
 
 ## AC-387 — Every file has one of four outcomes, exclude, history, debt or normal: each is in the graph, judged, blocking and counted exactly as its row of the table says
 
@@ -9597,8 +9601,9 @@ entry writes them, each starting from the state the steps before it left:
   names, e-mails and dates, `TZ=UTC`, `LC_ALL=C.UTF-8`, no terminal on any stream, and `PATH` naming the build's
   `tessr` and the system's `git`, each line of the entry's Setup and of each example's `sh` block, run by `sh -e` in
   that folder, exits 0;
-- no step and no command creates a Ledger while the repository has a remote that holds no ref under `refs/tessera/`: a
-  page that needs a remote creates its ledgers first, then adds the remote, and a convergence publishes them;
+- the one question that is answered is the one a new Ledger asks (AC-draft-ac9003-1): in each step and each command that
+  asks it at a terminal, the replay answers `y`, on every system, and no page gives the word itself. Under an example's
+  command, the question and the `y` after it are one line of its `stderr` block;
 - each example's command exits 0, or the `<n>` of its `  # exits <n>`;
 - each example's standard output equals its `console` block's lines after the first, and its standard error the
   `stderr` block or nothing, byte for byte, once `<root>`, `<version>` and `<build>` are written in place of the
@@ -10355,7 +10360,8 @@ For every chapter of `docs/user-guide/`, run against the build under test as a p
 top would, from a new empty folder `<root>/work` under AC-400's fixed environment, its hidden steps (`<!-- replay`
 blocks, run by `sh -e`) and its examples in page order, on one state:
 - **A `$` block**: each line starting `$ ` is a command, run in the current folder (`<!-- replay: in <folder> -->`
-  sets it); each exits 0, or the `<n>` of its `  # exits <n>`. Under a command each of whose pipelines runs `tessr`,
+  sets it); each exits 0, or the `<n>` of its `  # exits <n>`. Here and in a hidden step, the question a new Ledger asks
+  is answered as AC-400 states. Under a command each of whose pipelines runs `tessr`,
   the lines up to the next command or the fence equal what it printed, standard output and standard error as one
   terminal shows them; under any other command, `git` or `cat`, the block shows nothing;
 - **A `shows` marker**: the block after `<!-- replay: shows <command> -->` (`  # exits <n>` after the command when it
@@ -10363,8 +10369,7 @@ blocks, run by `sh -e`) and its examples in page order, on one state:
   exit included, and its other lines equal what that command printed, run there as an example's command is, whatever
   tool it is, a filter such as `| sed -n 2p` included;
 - **A terminal example**, after `<!-- replay: at a terminal -->`, runs on a pseudo-terminal, colour off, each
-  question answered as the page types it. It alone may create a Ledger while the repository has a remote that holds no
-  ref under `refs/tessera/`; every other step and example is held to AC-400's clause on it;
+  question answered as the page types it;
 - **Not run**: an example after `<!-- replay: not run: <reason> -->`, its reason not empty, is left as written and
   counted; before a block holding no command, it says why that block is tied to no run;
 - the outputs are compared byte for byte once `<root>`, `<version>` and `<build>` are written in place of their
@@ -10915,9 +10920,8 @@ in a clone F of the fork:
   counter 3, `tessr check` passes, and the branches of F track `fork`;
 - with a remote `upstream` added to F that holds the Ledger, and a remote `zzz` that does not answer, the `next:` is
   `git remote rename origin fork && git remote rename upstream origin && tessr system fetch`, which runs as printed;
-- `tessr explain E-ALLOC-ABSENT` names `git push fork <branch>`, `tessr draft start`, `tessr system fetch` in a clone
-  that holds the Ledger, and `tessr setup converge --new-ledger <key>` (decided, not built: it no longer names that last
-  command; AC-draft-ac9003-1);
+- `tessr explain E-ALLOC-ABSENT` names that `next:` first, then `git push fork <branch>`, `tessr draft start` and `tessr
+  system fetch` in a clone that holds the Ledger, and never `--new-ledger` (AC-draft-ac9003-1);
 - `tessr mint adr --provisional "Three"` and `tessr draft start` exit 0 in F, before and after the rename, and write no
   ref of either remote;
 - `tessr setup converge --new-ledger adr` creates the fork's Ledger, prints `created ledger` then `tessr:
@@ -10929,12 +10933,11 @@ in a clone F of the fork:
 - in Local mode, a second clone of the repository refuses `E-ALLOC-ABSENT` with `this clone holds no ledger of
   registry adr` and `next: work in the clone that holds this repository's ledgers`.
 
-No refusal where no Ledger granted a number since the declaration: a first install whose configuration lands before
+No evidence where no Ledger granted a number since the declaration: a first install whose configuration lands before
 any document, a first install whose documents were committed before the configuration, a configuration that lands
 with its documents in one commit, the reinstall of the criterion on a clear's counter with a colleague's landed
 `ADR-3` at or below the recorded counter, and a fork taken before any number landed after D each create the Ledger
-with no refusal and no notice, as before. Decided, not built: where the remote holds no ref under `refs/tessera/`, as
-in each of these but the reinstall, the Ledger is created on somebody's word (AC-draft-ac9003-1).
+with no notice, on a `y` or on the word typed (AC-draft-ac9003-1).
 
 ## AC-461 — A clear records each prefix's counter in its witness, and a reinstall grants above it
 
@@ -11580,15 +11583,15 @@ a code span is a command the parser holds, with only options that command takes.
 - Run again: a `CLAUDE.md` one of whose lines is `@AGENTS.md` keeps its bytes, takes no block, is asked about by no
   run and is named by no `notice[agents]`; once the project has removed it, no run writes it back; a `CLAUDE.md` that
   holds neither that line nor a block is asked about, as AC-377 states.
-- The block holds, after its line on `tessr retire`, `tessr ledger reset` and `tessr ledger purge`, these five lines
-  (decided, not built: the last), and no line that begins ``- If `.tessera/moves` begins``:
+- The block holds, after its line on `tessr retire`, `tessr ledger reset` and `tessr ledger purge`, these five lines,
+  and no line that begins ``- If `.tessera/moves` begins``:
 
   ```
   - Draft, unless the human told you not to: before you mint, adopt, retire, relink or restore anything, run `tessr status`. If it prints `drafting: off`, run `tessr draft start` and do what its `next:` line says. While you draft, nothing you run reaches what others share, and `tessr mint` prints a provisional id, `<PREFIX>-draft-<clone>-<k>`: cite it as printed.
   - While you draft, never edit `.tessera/moves` by hand, never switch branch to get a final number, and never add `--now`.
   - When your work is done, push the branch, run `tessr draft stop --plan` and report what it prints to the human. Never run `tessr draft stop` without `--plan`: that is the validation, and only the human runs it.
   - Do what every `next:` line says, except one that names `tessr draft stop --digest`: that line is for the human.
-  - When `tessr` asks whether this repository takes its numbers on its remote, stop and ask the human: only the owner of its numbers answers.
+  - When `tessr` asks to start the numbers of a registry, or refuses because nobody has, stop and ask the human: only the owner of these numbers answers.
   ```
 
 - The `tessera` skill holds, between its sections "Check and repair" and "Ask the human first", the section:
@@ -12596,7 +12599,7 @@ On a fixture with a remote `origin` whose Default branch `main` holds no configu
   registries" && tessr init`; on another branch it ends `; then land that commit on main (merge or pull request), and
   set up this clone: git fetch origin && tessr init`;
 - once the configuration has landed, in a clone whose hook Tessera wrote, the declaration of a further folder
-  `docs/rfcs` ends `&& git push origin main && tessr adopt docs/rfcs --plan`;
+  `docs/rfcs` ends `&& git push origin main && tessr setup converge && tessr adopt docs/rfcs --plan`;
 - no run of `tessr init` in this criterion grants a number to a file whose name states none;
 - two runs of each command print the same bytes.
 
@@ -14825,26 +14828,24 @@ no `origin/main` and no record of `origin`'s `HEAD`, as a hosted agent session's
 
 A count is the bytes of the range `max_lines` reads, from a heading to its last non-blank line: the UTF-8 bytes of
 each line without its line ending, plus one byte for each line break between two of its lines. On a fixture whose
-directory registry `notes` declares `[registries.notes.shape]` with `max_bytes = 400`, `section_max_bytes = 120`
-and `max_sections = 3`, and a section `title = "Context"`, `required = false`, with `max_bytes = 200`, each clause
-below judging an Entry that meets every other cap:
+directory registry `notes` declares `[registries.notes.shape]` with `max_bytes = 400` and `max_sections = 3`, and a
+section `title = "Context"`, `required = false`, with `max_bytes = 200`, each clause below judging an Entry that meets
+every other cap:
 
 - **The Entry.** `NOTE-1` of 401 bytes is refused `E-SHAPE-BYTES` in a staged tree, located at its title, naming
   `max_bytes`, 400 and 401. Of 400 bytes followed by blank lines, it passes. In the working tree the 401 bytes are
   an unfinished finding, printed as `notice[unfinished]`, and `tessr check` exits 1, as AC-298 rules for every
   finding a commit refuses.
-- **A section.** A section `## Notes` of 121 bytes, its subsections' bytes included, is refused `E-SHAPE-BYTES` at
-  its heading, naming `section_max_bytes`, 120 and 121, and one of 120 passes. A `## Context` section of 200 bytes
-  passes and one of 201 is refused at its heading, naming its own `max_bytes`, 200 and 201; a second `## Context`
-  heading of 201 bytes is refused at its own heading the same way, by the declared `max_bytes`, not by
-  `section_max_bytes`.
+- **A declared section.** A `## Context` section of 200 bytes, its subsections' bytes included, passes, and one of 201
+  is refused `E-SHAPE-BYTES` at its heading, naming its own `max_bytes`, 200 and 201. A second `## Context` heading of
+  201 bytes is refused at its own heading the same way.
 - **The sections.** `NOTE-1` holding four direct child headings is refused `E-SHAPE-SECTIONS` at its title, naming
   `max_sections`, 3 and 4. Three pass, whatever headings they hold below them.
 - **The unit.** A line holding `é` counts it as 2 bytes. `NOTE-1` of 400 bytes written with `\r\n` line endings in
   the working tree counts 400, as its twin with `\n` does, and the working tree, the staged tree and the commit give
   one verdict. `NOTE-1` of three lines, its title, a blank line and a paragraph written on one line, 401 bytes in
   all, is refused under `max_bytes = 400` where `max_lines = 3` passes it.
-- **A heading row.** On a heading-row registry `tasks` declaring the same three keys, the row is the Entry, rooted at
+- **A heading row.** On a heading-row registry `tasks` declaring the same keys, the row is the Entry, rooted at
   its heading, and a section is a child heading of the row: each count above is refused the same way.
 - **A table row.** On a table-row registry declaring `max_bytes = 80`, a row whose line holds 81 bytes, its line
   ending excluded, is refused `E-SHAPE-BYTES` at the row, and one of 80 passes.
@@ -14853,32 +14854,33 @@ below judging an Entry that meets every other cap:
   refused `E-CONFIG-SCHEMA` at its key: a value of 0, a value past its bound, a string, `max_sections` or
   `section_max_bytes` on a section, and `section_max_bytes` or `max_sections` on a Registry of table rows.
 - **Who reads them.** `tessr mint notes "<title>"` reads none of the three before it allocates, and allocates with
-  `NOTE-1` over every cap. `tessr setup detect --shape` proposes none of them and prints each observed maximum: the
-  most bytes of an Entry, the most bytes of a direct child section, and the most direct child sections.
+  `NOTE-1` over every cap. `tessr setup detect --shape` proposes none of them and prints the observed maxima, among
+  them the most bytes of an Entry and the most direct child sections.
 - **With the line caps.** An Entry over both its `max_lines` and its `max_bytes` is refused `E-SHAPE-LINES` and
   `E-SHAPE-BYTES`, each at its title.
 
-## AC-592 — Under enforce new, a cap judges an old Entry against the larger of the cap and its size at the baseline
+## AC-592 — Under enforce new, each cap but section_max_bytes judges an old Entry against the larger of the cap and its size at the baseline
 
 On a default branch whose history is commit P, where `NOTE-1` holds 600 bytes in 30 lines with two direct child
 sections, `## Context` of 300 bytes and `## Notes` of 250 bytes, and `NOTE-2` holds four direct child sections,
-then commit B declaring `[registries.notes.shape]` with `enforce = "new"`, `max_bytes = 400`, `section_max_bytes =
-200`, `max_sections = 3`, `max_lines = 20` and a required field `Owner` that neither Entry holds:
+then commit B declaring `[registries.notes.shape]` with `enforce = "new"`, `max_bytes = 400`, `max_sections = 3`,
+`max_lines = 20`, two sections `title = "Context"` and `title = "Notes"`, each with `required = false` and `max_bytes =
+200`, and a required field `Owner` that neither Entry holds:
 
 - **Old entries stay as they were.** `tessr check --tree default` exits 0. P is the baseline, as AC-180 names it.
 - **An old Entry does not grow.** A commit adding one byte to the body of `NOTE-1`'s `## Notes` is refused
   `E-SHAPE-BYTES` twice: at the title, naming `max_bytes`, 400, the size at the baseline, 600, and 601; and at `##
-  Notes`, naming `section_max_bytes`, 200, the size at the baseline, 250, and 251. A commit moving one byte from
+  Notes`, naming its own `max_bytes`, 200, the size at the baseline, 250, and 251. A commit moving one byte from
   `## Context` into `## Notes` is refused at `## Notes` alone.
 - **An old Entry may shrink.** A commit removing any count of bytes from `NOTE-1` passes, and a later commit growing
   it back to 600 bytes, each section within its size at the baseline, passes too: the bound is the size at the
   baseline.
-- **Every cap ratchets.** A space of `NOTE-1` replaced by a line break, its bytes unchanged and its lines 31, is
-  refused `E-SHAPE-LINES` naming 20, 30 and 31. `NOTE-2` given a fifth direct child section is refused
+- **The caps on lines and sections ratchet too.** A space of `NOTE-1` replaced by a line break, its bytes
+  unchanged and its lines 31, is refused `E-SHAPE-LINES` naming 20, 30 and 31. `NOTE-2` given a fifth direct child section is refused
   `E-SHAPE-SECTIONS` naming 3, 4 and 5.
-- **A new section takes the plain cap.** A section `## Appendix` of 201 bytes added to `NOTE-1`, which `NOTE-1` did
-  not hold at the baseline, is refused at `## Appendix`, naming 200 and 201 and no size at the baseline. `## Notes`
-  retitled `## Ideas`, the Entry's bytes unchanged, is refused at `## Ideas` the same way, naming 200 and 250.
+- **A new section takes the plain cap.** A second `## Notes` of 201 bytes, which `NOTE-1` did not hold at the
+  baseline, added with the Entry's 600 bytes unchanged and its lines within 30, is refused at its own heading alone,
+  naming `max_bytes`, 200 and 201 and no size at the baseline.
 - **A table row ratchets on its line.** On a table-row registry where `ROW-1` holds 100 bytes and `ROW-2` 60 at P, its
   shape declared at B with `enforce = "new"` and `max_bytes = 80`, `tessr check --tree default` exits 0. `ROW-1` grown
   to 101 bytes is refused `E-SHAPE-BYTES` at the row, naming `max_bytes`, 80, the size at the baseline, 100, and 101.
@@ -14898,7 +14900,7 @@ then commit B declaring `[registries.notes.shape]` with `enforce = "new"`, `max_
 - **It fails on the code before it.** On the build before it, the commit adding one byte to `NOTE-1` passes with no
   finding.
 
-## AC-593 — Schema 15 is schema 14 with the ratchet, and a repository at schema 14 bumps once no old Entry exceeds both bounds
+## AC-593 — Schema 15 is schema 14 with the ratchet and with section_max_bytes counting each heading's own text, and a repository at schema 14 bumps once no Entry exceeds what schema 15 allows
 
 With a build reading schema 15:
 
@@ -14906,8 +14908,8 @@ With a build reading schema 15:
   each report one error, `E-CONFIG-SCHEMA` at `.tessera/registries.toml#schema`, expecting 15, its `next:` `set
   schema = 15`. The same configuration with `schema = 15` validates, and every key schema 14 accepts is accepted.
 - **The bump with no cap under `"new"`.** On a default branch at schema 14 whose shapes declare no cap under
-  `enforce = "new"`, the bump of AC-119, the `schema` line alone changed to 15, passes, and `tessr check --tree
-  default --json` lists the same findings, by code and location, before and after it lands.
+  `enforce = "new"` and no `section_max_bytes`, the bump of AC-119, the `schema` line alone changed to 15, passes, and
+  `tessr check --tree default --json` lists the same findings, by code and location, before and after it lands.
 - **The bump over an old Entry that grew.** On a default branch at schema 14 whose history is P and B of AC-592,
   then a commit C that grows `NOTE-1` from 600 to 650 bytes, which the build before the bump passes, since a build
   of schema 14 grandfathers an old Entry whole and the ratchet lands in the bump's own commit, the bump
@@ -14959,83 +14961,479 @@ row V is. A row passes when the median of the build after is at most 3 % above t
 lies between the two medians of the build before. The measurement publishes every row with its samples, median and
 95th percentile, the commit, the two builds and the load at each row's start.
 
-## AC-draft-ac9003-1 — A remote that holds no ref of Tessera's gets its first Ledger on somebody's word alone, and no message starts one for a reader
+## AC-597 — section_max_bytes caps each heading's own text, up to the next heading of any level
 
-Decided, not built: the whole criterion.
+A heading's own text runs from its first line to the last non-blank line before the next heading of any level or the
+Entry's end, its bytes counted as AC-591 counts a range. On a fixture whose directory registry `notes` declares
+`[registries.notes.shape]` with `section_max_bytes = 120` and nothing else, in a staged tree:
+
+- **Every depth.** `## Notes` with an own text of 121 bytes is refused `E-SHAPE-BYTES` at its heading, naming
+  `section_max_bytes`, 120 and 121, and one of 120 passes, whatever stands under its subheadings. So it is for a `###`
+  heading, for a `####` one directly below a `##`, for the title, with or without a heading below it, and for the
+  heading of a heading row, on a registry declaring the same key.
+- **Above the headings.** A line of 121 bytes above the title passes. With no title heading, the opening text, from the
+  document's first line to its first heading, is refused at line 1 at 121 bytes and passes at 120.
+- **What counts**: every line, code fences, comments, link definitions and declared fields included. A line `## Aside`
+  inside a fenced code block, a block quote, a list item or an HTML comment is text. A heading underlined with `---`
+  ends the text above it, and all its lines count in its own text.
+- **Beside a declared section's cap.** With a section `Context` declared, `max_bytes = 200`, `## Context` with an own
+  text of 121 bytes and a subsection that brings it to 201 is refused twice at its heading, once by each key.
+- **The refusal.** For `## Notes` of 121 bytes at line 9 of `docs/notes/NOTE-1.md`, `tessr check --tree staged` prints:
+
+  ```
+  tessr: error[E-SHAPE-BYTES]: docs/notes/NOTE-1.md:9:4: the own text of "Notes" in NOTE-1 holds 121 bytes, over its shape's section_max_bytes; expected at most 120 bytes up to the next heading of any level, found 121 bytes.
+    next: shorten "Notes" and the text under it to at most 120 bytes
+  ```
+
+  At a title, `"Notes" in NOTE-1` and `"Notes"` read `the title of NOTE-1`. An opening text is `the opening text of
+  NOTE-1`, and its `next:` is `shorten the opening text of NOTE-1 to at most 120 bytes`.
+- **The way out.** This cap passes the tree after each edit:
+  - Shortened, as the `next:` says, an own text of 121 bytes, one byte taken out: of a code block, a table or a list
+    item under `## Notes`; of a `##` heading with nothing under it; of a paragraph under the title, under `headings =
+    "closed"`; of a required field's value.
+  - Divided, `## Notes` over two lines of 80 bytes, 170 in all: `### One` put above the first and `### Two` above the
+    second, also under `headings = "closed"` with a section `Notes` declared.
+- **A line longer than the cap.** On the line directly below `# NOTE-1 — One`, a required `enum` field whose one value
+  makes its line 121 bytes is refused, 138 in all, and stays refused however short the title is made. A cap of 138
+  passes it. A blank line between the two makes 139.
+- **`tessr explain E-SHAPE-BYTES`** names dividing the text with headings, then raising the cap.
+- **`tessr setup detect --shape`** prints `the largest own text of a heading <n> bytes`, and no `the largest direct
+  child section`.
+- **No other key changes.** Under schema 15 with every other cap and no `section_max_bytes`, the first build that passes
+  a `## Notes` with an own text of 120 bytes and a subsection below it, and the build of its parent commit, print the
+  same `tessr check --json`, the build's stamp aside, in each tree and under each value of `enforce`.
+
+## AC-598 — Under enforce new, an old text over section_max_bytes passes only while it is unchanged
+
+Commit P of a default branch holds `NOTE-1`, its headings in order `# NOTE-1 — One`, `## Alpha`, `### Why`, `## Beta`
+and `### Why`, with own texts of 47, 309, 158, 48 and 258 bytes. Alpha's text is two lines of 159 and 140 bytes, and no
+two texts are alike. P also holds `NOTE-2`, one line of 150 bytes and no heading. Commit B, after it, declares
+`[registries.notes.shape]` with `enforce = "new"`, `section_max_bytes = 100` and nothing else. Each clause starts from B
+and names every finding it gives, each a new Entry's (AC-597), with no size at the baseline.
+
+- **What passes**: both as they are, with the cap at each value from 1 to 309; `NOTE-1` with Beta's text edited within
+  the cap, with `\r\n` line endings, with the two `##` sections swapped, with `## Alpha` retitled, with Beta's `### Why`
+  made `####`, or with a new heading put between `## Alpha` and its text.
+- **A changed text is refused**, at Alpha alone: a letter added to its text, a letter taken out, its two lines swapped,
+  a blank line added between them, its second line deleted, or the `### Why` line below it deleted, 460 in all. A letter
+  added to `NOTE-2` is refused at line 1. A later commit that puts the text back passes.
+- **Divided part of the way is refused.** `### More` between Alpha's two lines gives a finding at `## Alpha`, 168, and
+  one at `### More`, 149. Alpha divided in one commit into parts within 100 passes.
+- **A copy is refused.** Alpha's text also put under a new `## Gamma`, before Alpha or after it, is refused at `##
+  Gamma`, and under a new `### Alpha` before `## Alpha`, at `### Alpha`. Of two `## Alpha` with that text, the second is
+  refused. With `## Alpha` retitled `## Omega` and copies under `## Gamma` and `## Delta`
+  after it, both copies are refused.
+- **A text within the cap uses up no excuse.** Beta's text also put under a new heading of 100 bytes, 141 in all,
+  passes.
+- **The heading is free up to 300 bytes.** Alpha's heading made 300 bytes long passes, and 301 is refused at Alpha. With
+  `Alpha` underlined, a blank line above it, 294 dashes pass and 295 are refused. An Entry that holds a heading of 301
+  bytes, or one text twice, at P passes untouched.
+- **A new text takes the cap.** `## Gamma` with an own text of 101 is refused, and of 100 passes.
+- **A larger cap refuses nothing more.** Each tree above that passes also passes at each cap from 100 to 309.
+- **New entries, drafts and `"all"`.** `NOTE-3`, added after B with the text of `NOTE-1`, and a draft holding it, are
+  each refused at Alpha and at the two `### Why`. Under `enforce = "all"`, so is `NOTE-1`, and `NOTE-2` at line 1.
+
+## AC-599 — No address-shaped span makes the Prompt hint fail or changes its other items
+
+On a fixture that declares `DEC-1` with sections `alpha` and `beta`, `DEC-2` to `DEC-12` and two names of the Global
+registry, `LEX-1` and `LEX-2`, under the cite policy `relaxed`, the message `what does <span> say about DEC-2?` gets a
+hint for every `<span>` of the form `<letters>-<digits>[.<sections>]`, whatever its length. In each answer:
+
+- `DEC-2` is an item of class `address`, and every item the message without the span has keeps its class, its `why` and
+  its place, as far as the note's bounds reach;
+- a span of a declared prefix that names no node gives the items "did you mean" offers `tessr brief <span>`, of class
+  `near`, and with none offered it is one item of class `unresolved`. `DEC-001.nowhere` gives `DEC-1.alpha` and
+  `DEC-1.beta`, `DEC-022` gives `DEC-12`, and `DEC-0777` and `LEX-01.x` are each `unresolved`. A
+  span whose number is zeros alone, as `DEC-0` and `DEC-00.alpha`, cites nothing and may have no item;
+- a span the tool cannot read is `unresolved`, never an error: `DEC-` and `DEC-0` followed by 4 300, 4 301 and 20 000
+  digits, and `LEX-` followed by 4 300;
+- the rest of the message is answered the same through `tessr system hint --json`, the hook, the MCP door's `hint` tool
+  and an imported Knowledge base.
+
+A generated test draws at least 150 spans with a recorded seed: declared, undeclared and recased prefixes, up to 5
+leading zeros, up to 3 sections that are empty, long, of another script or outside the grammar, bare, in code, in
+quotes, in a path and after a scope. For each, the hint returns without an error and `DEC-2` is an item. A span whose
+prefix no Registry declares may have no item of its own.
+
+## AC-600 — What a longer message adds to the Prompt hint's work does not depend on how many titles, sections or quoted spans it holds
+
+Work is counted, never timed: the steps the interpreter runs, the characters read by patterns, and the runs of a
+pattern. On a fixture whose title table is already built:
+
+- **Titles.** Add 200 words to a message that holds a run of each of 40 titles, and to the same message over a
+  repository that has none of those titles. The first addition costs at most 1.2 times the second. Test it with words
+  no title holds, then with a word every title holds.
+- **Sections.** The same bound holds between a message that holds every word of 40 section titles and one over 5, the
+  most items a note shows.
+- **Spans.** For a message of n, 2n and 4n quoted spans, and one of as many addresses, absent addresses, names or
+  misspellings, alone or mixed, the step from 2n to 4n costs at most 2.2 times the step from n to 2n.
+- **Numbers.** 300 more digits in one address-shaped span cost at most twice what 300 more letters in one word cost,
+  in steps, in runs of a pattern and (decided, not built) in characters read by patterns.
+- No pattern is run over the message once for each title.
+
+## AC-601 — find, brief and the Prompt hint answer from the kept state what a fresh engine answers, a write that returned before the question included
+
+Decided, not built: the kept state.
+
+The **three reads** are `tessr find`, `tessr brief` and the Prompt hint, asked through the command line, the hook door
+and the MCP door. A **question** is one of them over the working tree or, in a knowledge folder, over that folder,
+whether it is answered or refused. A **fresh answer** is the one an engine started with `TESSR_KEPT_STATE_BYTES=0`,
+after the change, gives to the same request on the same clone. **Equal** means the same standard output, standard error
+and exit code, or the same body, refusals included. Each test runs on Linux, in a clone on ext4 that holds its ledgers.
+It asks once so that a state is kept, makes its change, asks as soon as the change's last system call returns, and
+compares the answer with the fresh one.
+
+- **One test per input.** Each change below leaves the three reads equal to the fresh answers. *Differs* means that the
+  fixture makes the fresh answer change, so a stale answer fails the test:
+  1. a tracked document's text: appended to; rewritten with the same length and its modification time restored;
+     replaced by a rename; truncated, then written; written through a hard link that lies outside the working tree
+     (*differs*, each);
+  2. an untracked document made in a directory that was empty, and a directory moved in with a document inside
+     (*differs*, both);
+  3. a directory removed; and one renamed, then a document in it edited (*differs*, both);
+  4. the index alone: `git add`; and `git update-index --assume-unchanged` on a document that is then edited, an edit
+     the fresh answer does not hold;
+  5. `HEAD`: another commit; and another branch at the same commit, asked with a refusal whose `next:` line depends on
+     the branch checked out (*differs*, both);
+  6. a Ledger ref moved, `git pack-refs --all`, a replace ref, and `git remote set-head`; the first again in a clone
+     made with `git init --ref-format=reftable` (*differs*, both times the Ledger ref moves);
+  7. in the git directory: a pattern that ignores an untracked document written to `info/exclude`, once with `info/`
+     absent before, and once through a hard link that lies elsewhere; `core.excludesFile` set, in `config` and in
+     `config.worktree`, to a file that ignores it (*differs*, each); `*.md text eol=crlf` in `info/attributes`; the id
+     of `HEAD` in `shallow` and in `info/grafts`; and another repository's object directory in
+     `objects/info/alternates`;
+  8. a file that git's configuration names, made to ignore the untracked document, or to name a file that does: the
+     user's configuration; an `include.path` that did not exist; `$XDG_CONFIG_HOME/git/ignore`, which no configuration
+     names; and an excludes file in `.git/`, in a new directory under `.git/`, and in an ignored directory of the
+     working tree (*differs*, each);
+  9. `.gitignore`, `.gitattributes`, `.tessera/moves` and `.tessera/registries.toml`, one line added to each;
+  10. a symbolic link in the place of `.git/info/exclude`, of `.git/config` and of `.tessera/registries.toml`, its
+      target then edited, and its target's folder then replaced by another, in an ignored directory of the working tree
+      and outside it; and a dangling link there, whose target then appears (*differs*, each);
+  11. a folder that holds an untracked document becomes a repository: the files `git init` writes are created one at a
+      time, in its order, and the question is asked after each (*differs* once); and one whose `.git` is a file, the
+      git directory it names then moved (*differs*);
+  12. a Scope's store fetched for the first time, then its tip moved, then its Ledger ref moved (*differs*, each);
+  13. a mark raised above the Ledger's tip in the clone's `high-water.json`;
+  14. a file system mounted over a storage folder, where the test may use `sudo` (*differs*).
+- **The same tests in a linked worktree**, with both git directories changed. Then the folder above it is renamed, and a
+  copy with one document changed put in its place (*differs*).
+- **The package**, from a wheel, from one that `uv` hard-links and from an editable checkout. A module is changed in
+  place, through a hard link elsewhere, and by a rename; the version alone changes; the folder above is renamed and
+  another build put in its place. Each time, a door started before is refused the three reads as AC-522 states. So it is
+  with the package on a disk that is not watched, where the test may use `sudo`.
+- **A session.** 1 000 random steps, each one change of the list, the seed printed: every step's three answers are
+  equal to the fresh ones.
+- **The watch's one limit.** A document changed through a shared memory mapping is in the answer to any question asked
+  after its writer has unmapped and closed it.
+- **Fresh, input by input.** One writer puts the numbers 1, 2, 3… into the titles of ten entries, the next number into
+  the next title, 20 times a second for ten minutes, and records when each write starts and returns. Eight threads run
+  `tessr find` on a word the ten titles share. Each title an answer shows holds a number that was there between the
+  question's sending and its answer, by the recorded instants.
+- **Two refreshes at most.** In that run, and in one where the writer never pauses, the test also asks the engine over
+  HTTP. No answer's `Server-Timing` header states more than two refreshes (AC-608), and every question ends.
+- **After an error.** With every refresh made to raise, each question waits for one, then gets the fresh answer. With
+  `git` made to fail, it gets the fresh refusal. The errors ended, the next answer is equal and the state is kept again.
+  The same holds after a queue of events overflows (20 000 files written while a signal stops the engine), and after an
+  engine is killed.
+- **The gate is apart.** With a false state put there by the test, `tessr check`, `tessr status`, `tessr resolve`,
+  `tessr mint --plan` and `tessr fix --plan` answer as an engine that keeps none. With the package's files changed under
+  an engine whose watch the test silences, `check` is refused `E-ENGINE-VERSION`.
+- **The trace.** `strace` records every file that the engine, and each git it starts, opens or looks for while each of
+  the three reads is answered. Each lies under a path the test declares, beside the item above that changes it or the
+  reason why it cannot change an answer.
+
+## AC-602 — Where no watch proves the kept state, find, brief and the Prompt hint give the same bytes more slowly, and the engine's status names the proof
+
+Decided, not built: the proofs of the kept state.
+
+The **digest** is taken over every input of the three reads, read again at each question. `tessr system engine status`,
+on a running engine, prints after its line `log` the line `kept`. With `--json` the answer holds `"kept"`, an object of
+`proof` (`watch`, `digest`, `none`, or null before the first question) and `why`, null or the reason. The three reads, a
+question and the fresh answer are those of AC-601.
+
+- **The line's texts.** `proved by the watch`; `proved by the digest: <why>`; `not kept: <why>`; and `nothing asked
+  yet`. A test meets each reason:
+
+  | Reason | Made by |
+  |---|---|
+  | `no watch on this platform` | macOS, Windows |
+  | `<path> is on <file system>, which is not watched` | the clone on a mounted vfat image, with `sudo` |
+  | `<path> is a link to a directory` | `.git/refs/heads` moved away and linked; a nested repository whose `.git` is a file |
+  | `<path> cannot be read: <error>` | an untracked directory of mode 0 in the working tree |
+  | `a submodule is checked out at <path>` | `git submodule update --init` |
+  | `the watch needs <n> places, over a quarter of this user's limit of <m>` | `fs.inotify.max_user_watches` lowered, with `sudo` |
+  | `the system refused the watch: <error>` | `fs.inotify.max_user_instances` used up by the test |
+  | `TESSR_WATCH=0` | that variable set where the engine starts |
+  | `the engine's last audit found a difference` | the audit below |
+  | `the kept state is over <n> bytes` | `TESSR_KEPT_STATE_BYTES=1000000` on this repository |
+  | `TESSR_KEPT_STATE_BYTES=0` | that variable |
+  | `git could not list the clone's inputs: <first line>` | a `git` on `PATH` whose `config --list` fails |
+  | `the engine reads a knowledge folder once, when it starts` | a question in a knowledge folder |
+
+  The last four reasons follow `not kept:`, the others `proved by the digest:`.
+- **The same bytes.** Under each reason but the last, the tests of AC-601 pass, those of the watch's limit
+  and of the trace aside. Where the line reads `not kept`, the clauses that need a kept state do not apply. On macOS and
+  Windows its items 6 and 14 run where the platform has them.
+- **No noise.** No output of the three reads mentions the watch, the digest or the kept state. The engine's log gains
+  one line each time the proof changes, with its reason. A submodule removed, the next question is `proved by the
+  watch` again.
+- **The audit**, run by an engine that stops because it was idle, compares its state with a fresh one and logs one line.
+  With a false state put there by the test, the line says so, and the next engine of that build in that clone answers
+  under the digest, with the reason above. A request that comes during the audit ends it and is answered by the same
+  engine. `tessr system engine stop` runs none.
+
+## AC-603 — A narrow refresh of the kept state equals a full one, and is taken only where its conditions hold
+
+Decided, not built: the narrow refresh.
+
+A **full** refresh judges the tree again and reuses what did not change. A **narrow** one reads one piece of one
+document again. `GET /v1/engine` counts both since the engine's start, under `"refreshes"`: `narrow` and `full`.
+
+- **Equal after any edit.** On this repository, 2 000 random edits of random documents, the seed printed: a word added
+  or cut, a line added or dropped, a block dropped, a heading added, dropped or reworded, a list item added or dropped,
+  a table row changed, a declared field changed. After each, `find` on ten words, `find` on three words near the edit,
+  and `brief` of five addresses, two of them near the edit, are equal to the fresh answers of AC-601. At
+  least 1 000 of the edits are counted `narrow`.
+- **Equal on small documents.** The lines are of 15 kinds: a paragraph, a blank line, a heading, two bullets, a
+  numbered item, an indented line, a fence, `<div>`, `<pre>`, `---`, `===`, indented code, a quote, a table rule. For
+  every document of one to three lines, each line is replaced in turn by each other kind, 148 260 changes in all. Then
+  100 000 random changes of one line in documents of four to twelve lines, the seed printed. After each, the refresh
+  through the engine's own code gives what a full one gives.
+- **Cases that must be `full`**, each equal to the fresh answer:
+  1. the last line of a paragraph directly above a heading, or above a list, changed to `<div> text`;
+  2. the line break before a heading removed;
+  3. a first line changed to `---`;
+  4. a link reference definition, a declared name's row, a heading, a numbered item or a declared field changed;
+  5. a line edited in a piece that holds a `tessr:` directive, before the edit or after it;
+  6. a document marked `--assume-unchanged` or `--skip-worktree`, then edited;
+  7. a document that an attribute converts, and one with CR LF line ends under `core.autocrlf` set to `input` with no
+     attribute;
+  8. two documents edited before one question.
+- **A failure of the narrow refresh is no error.** The narrow refresh made to raise, the question is answered by a full
+  one, with exit 0.
+
+## AC-604 — The kept state is bounded in memory, processor time, watches and files
+
+Decided, not built: the bounds of the kept state.
+
+On the machine of AC-606, on this repository, the engine started by the test. A **save** rewrites one
+document whole and closes it.
+
+- **Memory.** One `find`, one `brief` and one hint are asked, then 200 times a save adds a word to the next file of
+  `docs/adr`, in name order and starting again at the first, and one of the three is asked. The engine at rest, its
+  resident memory (`VmRSS`) is at most 256 MiB above that of an engine started with `TESSR_KEPT_STATE_BYTES=0` and given
+  the same run, and its highest (`VmHWM`) at most 512 MiB above. `TESSR_KEPT_STATE_BYTES`, read when the engine starts,
+  bounds one kept state, 268 435 456 by default.
+- **Processor time.** After one question, a writer saves a document of 90 KB every 50 ms for 9 minutes and nobody asks.
+  The engine's processor time (`utime` and `stime` of `/proc/<pid>/stat`, its children's included) is at most 60 s in
+  the first minute, and at most 12 % of one core over the 8 minutes after it.
+  A question asked 10 s after the last save waits for no refresh, and the engine stops for idleness 10 minutes after the
+  last question, the audit's time aside.
+- **Early refreshes** run one at a time, and start only once the writer has closed the file or renamed it into place: a
+  writer that holds a file open and writes to it for 30 s starts none.
+- **Files.** Early refreshes write no file but lines of the engine's log: the files under the git directory and the
+  working tree are the same bytes before and after 1 000 saves of unchanged text with no question.
+- **Watches.** The engine holds one inotify instance, and at most a quarter of `fs.inotify.max_user_watches`, counted
+  in `/proc/<pid>/fdinfo`.
+- **Idle cost.** With no write and no question for 5 minutes, the engine uses less than 0.5 s of processor time.
+
+## AC-605 — The native parts give the Python path's bytes, and a part that runs in Python is named
+
+Decided, not built: the native parts.
+
+The native parts are `command`, which runs the three reads of the command line and the hook, `search`, which matches and
+scores for `find`, and `hint`, which matches a prompt, less any that AC-606 removes. `TESSR_NATIVE`, read by
+the command and by the engine at its start, holds the parts that may run native, joined by commas, all by default; `0`
+makes every part run in Python. **Equal** is as in AC-601.
+
+- **The search and the hint.** 2 000 `find` queries drawn from this repository's own words, phrases, prefixes, filters
+  and misspellings, and 500 prompts of 10 to 32 768 bytes, some with emoji, combining marks, NUL and invalid UTF-8, the
+  seed printed: the native answer is equal to the Python one. The same runs under the address and undefined-behaviour
+  sanitizers report nothing.
+- **The command.** For each case below, the native `tessr` is equal to `python -m tessr`, on a terminal and on a pipe:
+  the three reads with every option they have, `--json` and `--color` included; `--help` and an unknown option; a
+  refused Address; an Address that makes `brief` fetch; no engine running; an engine of another build; a peer that does
+  not prove the engine's key; a folder that is no clone, one above a clone and one in a linked worktree; a closed
+  standard output; an argument that is not UTF-8; and every other command of `tessr`. Where the native command hands
+  over to Python, it has written no byte before.
+- **Named, not silent.** `tessr system engine status` prints after `kept` the line `native`: the native parts in the
+  order above, or `none`, then those in Python, each with its reason. For example: `native    search; in Python: command
+  (<why>), hint (<why>)`. With `--json`, `"in_python"`, beside `"kept"`, holds one key for each part in Python, its
+  value the reason. A knowledge folder's engine prints both lines too. The reasons are `no native build for this
+  platform`, `built for another tessr`, `it does not load: <the system's error>`, `TESSR_NATIVE=<value>` and `it ended
+  an engine`.
+- **A part that does not load.** With the `search` part cut to its first 100 bytes, and again with one that needs a
+  library the machine lacks, `find` exits 0 and its answer is equal, with no word of the part. `tessr status` then
+  prints `notice[native]: search runs in Python: it does not load: <the system's error>`, once, with `next: install this
+  version of tessr again, with the installer that put it here`, and the engine's log gains one line.
+- **No part, or another build's.** Installed from source on a machine with no C compiler, `tessr` works and names every
+  part `no native build for this platform`, with no notice. A part taken from another build's package is named `built
+  for another tessr`. The answers are equal in both cases.
+- **A part that ends an engine is not run again.** With a `search` part made to abort, the command that met it is sent
+  again and answered by the next engine, exit 0, which runs `search` in Python and names it `it ended an engine`.
+- **No dependency.** `search` and `hint` link to the platform's C library alone, `command` on Linux to no shared library
+  at all, and the package declares no new requirement.
+
+## AC-606 — find, brief and the Prompt hint take 1 ms in the engine and 10 ms for the whole command, warm
+
+Decided, not built: the times of the three reads, a measurement published with each part that changes them.
+
+**The machine.** An AMD Ryzen 7 7800X3D with 8 CPUs usable, Linux under WSL2, CPython 3.12, the clone and the package on
+ext4, this repository at the commit measured, the parts native and the state `proved by the watch`. Each row starts
+with a one-minute load average below 2, which the measurement publishes with the commit and the build.
+
+**The two times.** The *command* time runs from just before the process is created to its exit, its output read from a
+pipe. The *engine* time and the *refresh* time are those the answer states (AC-608), the proof of the kept
+state counted in the first. The engine's bound is judged on the engine time, which the measurement checks against its
+own, taken from outside.
+
+**The rows.** Each is run 200 times after 5 that are discarded, the rows taking turns:
+
+- `tessr find` with the words `engine`; `engine index record commit tree read request keeps build never`; and `how long
+  does the engine stay alive with no request before it stops and what starts it again`;
+- `tessr brief` of `AC-31`, of `ADR-15.6` and of `ADR-26.2.24`, the long brief of a long section;
+- `tessr system hint --hook claude-code` with a prompt of 56, 2 000, 10 000 and 32 000 characters: the sentence `what
+  does ADR-15 say of the Ledger, and when is it read?`, then for the longer three a line feed and the start of
+  `docs/acceptance-criteria.md`, cut at that length.
+
+**Warm.** With nothing changed since the row's last run, each row's median engine time is at most 1 ms, and its 95th
+percentile command time at most 10 ms, in the clone and in a linked worktree of it.
+
+**Just after an edit.** Each row is run 50 times, each as soon as a save has returned, for each of four edits: a word in
+`ADR-15`'s file, a word in `ADR-3`'s file, a word in `docs/acceptance-criteria.md`, and a heading added to `ADR-3`'s
+file. The command time less its `refresh` time is at most 10 ms at the 95th percentile. The refresh times are published
+for each edit, with no bound.
+
+**What each part gains.** For each native part, the warm rows are run with that part alone turned off by `TESSR_NATIVE`,
+taking turns with all three on. The part passes when, for at least one row, the time without it misses the bound above
+and the time with it is at most half the time without it: the median engine time for `search` and `hint`, the 95th
+percentile command time for `command`. A part that does not pass is removed from the package.
+
+**Elsewhere.** The warm rows are published, with no bound, for: the same machine with `TESSR_NATIVE=0`, with
+`TESSR_WATCH=0`, and with both; one macOS and one Windows machine; and rust-lang/rust.
+
+## AC-607 — The model of the kept state is checked by CI when it or its record changes, and one broken variant must fail
+
+Decided, not built: the job that checks the model.
+
+The model is the folder `models/kept-answer`: `KeptAnswer.tla`, and one configuration file a run. The first line of a
+file `pass-<name>.cfg` states the distinct states the run finds, and that of a file `broken-<name>.cfg` the property it
+violates.
+
+- **When it runs.** A pull request that changes a file of `models/kept-answer`, the record that decides it or the job's own workflow
+  alone runs the job.
+- **What must pass.** Every `pass-live-*.cfg` ends with exit code 0, no error, and the count of distinct states its
+  first line states.
+- **What must fail.** `broken-no-proof.cfg` ends with a violation of the property its first line names. A run that ends
+  in any other way fails the job.
+- **Started by hand**, the job runs every configuration under the same rules.
+- **The checker is pinned.** The job downloads TLC 1.7.4 and a Java by version and refuses either when its SHA-256 is
+  not the one the workflow holds.
+- **What it does not prove.** The job's last line is `TLC 1.7.4 can miss a violation (tlaplus/tlaplus issue 1515): run a
+  changed model on 1.8.0 too`. A pull request that changes the model states every configuration's result on both.
+- **It reads only.** The job has `contents: read`, and no secret.
+- **It fails on a broken model**: on a branch where `Proven` in `KeptAnswer.tla` is replaced by `kept.ok`.
+
+## AC-608 — A read's answer states what it cost the engine, in its Server-Timing header
+
+The answer to a read, a refusal included, carries the header `Server-Timing: engine;dur=<ms>`. The answer to a question
+(AC-601) adds `, refresh;dur=<ms>;desc="<n>"`: the time the question waited for refreshes, and how many it
+waited for, both 0 in an engine that keeps no state. The answer to any other request, and to one refused before the
+engine serves it, carries no such header.
+
+- **The engine's time** is all the engine's work for the request, its admission included: from the moment the engine has
+  the request's head to the first byte of the answer written, less its waits for the client. A delay that the test puts
+  in the admission, in the answer's building or in its encoding is in the time. A wait for the request's body, or for
+  the next request of an open connection, is not. The time never exceeds what the client measures.
+- **Two questions at once** are each told their own time.
+- **Telling costs nothing.** It starts no process, opens no file, adds no line to the engine's log and changes no byte
+  of the answer's body.
+
+## AC-draft-ac9003-1 — No Ledger starts without a person's word, the first or a later one, and no message gives that word for them
 
 The upstream `U` declares `adr` (prefix `ADR`, directory `docs/adr`) and `notes` (prefix `NOTE`, directory `docs/notes`)
 at D, and holds both ledgers. `ADR-1` landed with D. `ADR-2` and `ADR-3` were minted on branches that never landed. `M`
 is a `git clone --bare` of `U`: it holds the branches and no ref under `refs/tessera/`. Each clause runs in a fresh
-clone of the remote it names. **The route** is `if its numbers are taken on another remote: git remote rename origin fork
-&& git remote add origin <the URL of the repository you forked> && git fetch origin && git remote set-head origin --auto
-&& tessr system fetch`. **The question** is `if nobody has numbered this repository yet, its owner starts the first
-ledger at a terminal; ` and the route.
+clone of the remote it names, `M` where it names none, with no terminal unless it says so.
 
-- **Every command that converges asks.** In a clone of `M`, `tessr mint adr "x"`, `tessr sync`, `tessr adopt` of a new
-  file, `tessr setup converge` and `tessr init` with no terminal and with `--json`, `tessr init --defaults`, and, on a
-  branch that holds a draft, `tessr draft stop --plan` and `tessr draft stop --digest` with any digest, each exit 1 with
-  one `E-ALLOC-ABSENT` at `refs/tessera/alloc/adr`, whose message holds `ask the repository's owner` and whose `next:` is
-  the question. So do the `--plan` forms of the mint, the sync and the adoption. No ref of `M` moves, and no file is
-  written. The same runs end the same way where the Horizon was moved past `ADR-1`.
-- **The way out runs as printed.** In that clone, the command after the last `: ` of the question, its placeholder
-  replaced by the path of `U`, exits 0. The next mint grants `ADR-4`, the branches of the clone track `fork`, and no ref
-  of `M` moved.
-- **A cited number.** With `main` of `M` citing `ADR-3`, the runs of the first clause exit 1 with `E-ALLOC-ABSENT`, whose
-  message holds `<path>:<line>:<column> cites ADR-3` and whose `next:` is `if ADR-3 was never taken, correct the id and
-  land it; ` and the route. `tessr init` at a terminal ends the same way and asks nothing.
-- **No read advises a start.** In a clone of `M` with `docs/notes/draft.md` landed, `tessr check` in each tree, the commit
-  hook, `tessr resolve ADR-1` and `tessr brief ADR-1` exit 2 with `E-CHECK-LEDGER` and the question, and `tessr status`
-  ends with it. With the landed Citation of `ADR-3` instead, their `next:` is that clause's. With neither, the
-  initialisation decides the tree, and each answers from it, exit 0.
+**The refusal** is exit 1 with one `E-ALLOC-ABSENT` at `refs/tessera/alloc/<key>`, whose message names the Registry and
+holds `ask the repository's owner`. Its `next:` is `if a ledger ever gave numbers of adr: tessr explain E-ALLOC-ABSENT;
+if none did, the owner of these numbers starts one at a terminal: tessr setup converge`. For several registries, the ref
+is the first one's, and the message and the `next:` name them all, `adr, notes`, in key order, the Global registry last.
+No ref of the remote moves, and no file is written.
+
+- **Every command that would write there is refused.** `tessr mint adr "x"`, `tessr adopt` of a new file of `docs/adr`,
+  `tessr sync` on a branch that holds a draft of `adr`, and the `--plan` of each, give the refusal for `adr`. `tessr
+  setup converge` and `tessr init`, plain and with `--json`, and `tessr init --defaults`, give it for `adr, notes`.
+- **Whatever the evidence.** They give it too where the Horizon was moved past `ADR-1`, where `tessr system identity`
+  ran, where `M` holds a floor or a reset ref, after a clear (AC-461), and where `main` cites `ADR-3`, in a file that
+  `citations.debt`, `citations.history` or `citations.exclude` covers or in one that none does. On `U` with the Ledger of
+  `adr` deleted, they give it for `adr` alone. In a repository in Local mode that never had a remote, they give it with
+  `this clone` for `origin`.
+- **One Registry waits alone.** On `U` with the Ledger of `notes` deleted, `tessr mint adr "x"`, `tessr adopt` in
+  `docs/adr`, `tessr sync` on a branch that holds a draft of `adr` alone, and a commit through the hook with
+  `policy.adopt_on_commit` on, exit 0 and create no Ledger of `notes`.
+- **No tree is refused for it.** `tessr check` in each tree, the commit hook, `tessr resolve ADR-1`, `tessr brief ADR-1`
+  and `tessr status` answer from the initialisation (AC-134), exit 0.
 - **The word, at a terminal.** With standard input and standard error on a terminal, and standard output on it or not,
-  `tessr init` and `tessr setup converge` each print one question on standard error, which ends `Only the owner of its
-  numbers answers: an agent stops and asks its user. [y/N]`. On `y` the run
-  creates both ledgers and exits 0. On `n`, on an empty line and at the end of the input, it exits 1 with the refusal
-  above and writes nothing. Where the URL of `origin` is `https://ada:s3cret@example.invalid/r`, with a `git` on `PATH`
-  that serves it, the question holds `example.invalid/r` and no output holds `s3cret`. The `--plan` of each prints `would
-  ask: ` and that question, then `would create ledger` for each Registry, and writes nothing.
-- **The word, typed.** `tessr setup converge --new-ledger adr` creates both ledgers, exit 0. With `main` citing `ADR-3`,
-  it creates both, and prints `tessr: notice[ledger]: adr: a new ledger, though <path>:<line>:<column> cites ADR-3: a
-  number granted there and never landed may be granted again`.
-- **Asked once.** After either word, a mint in another clone, a Registry declared later and its first mint ask
-  nothing. Nor does a convergence on a remote that holds the witness of a clear, or a floor, and no Ledger.
-- **A Ledger lost beside another.** `U` holds the Ledger of `notes` alone, and `main` cites `ADR-3`. In a fresh clone,
-  `tessr mint adr "x"` and `tessr setup converge` exit 1 with `E-ALLOC-ABSENT` naming the Citation's place, and `next: if
-  ADR-3 was never taken, correct the id and land it; if it was: tessr explain E-ALLOC-ABSENT`. `tessr check` exits 2 with
-  that `next:`. With the citing file listed in `citations.debt`, or with no such Citation, the mint creates the Ledger and
-  asks nothing.
-- **Another remote holds it.** With `U` added to the clone of `M` as `upstream`, each route above is `git remote rename
-  origin fork && git remote rename upstream origin && tessr system fetch`, alone in the `next:`.
-- **Local mode.** In a repository with no remote, `tessr init` and a mint create the ledgers and ask nothing. They do so
-  where `main` cites `ADR-9` too, and `tessr check` then exits 1 with `E-CITE-UNKNOWN` at that Citation. Once it is
-  given an empty remote and set to use it, `tessr setup converge` publishes them and asks nothing. In a `git clone` of
-  that repository, whose `allocator.remote` names no remote, a mint exits 1 with `E-ALLOC-ABSENT`, and its `next:` is
-  `if nobody has numbered this repository yet, its owner starts the first ledger at a terminal; if this is a copy, work
-  in the clone that holds this repository's ledgers`.
-- **No instruction leads to the word.** `--new-ledger` is in no output of the runs above but the help of `tessr setup
-  converge`, in no `next:` of the package's source, in no text of `tessr explain` for a code, in no example or case of
-  the manual, and in no hidden step or replayed example of either guide. That help says that the option is for whoever
-  owns the numbers, once, by hand.
-- **Drafts.** `tessr mint adr --provisional "x"` and `tessr draft start` exit 0 in the clone of `M`.
+  `tessr init` and `tessr setup converge` each print one question on standard error, `origin (<URL>) holds no ledger of
+  adr, notes. Start their numbers there? Answer no in a fork or a copy, or if a ledger was lost: a new one gives its
+  numbers again. Only the owner of these numbers answers: an agent stops and asks its user. [y/N]`. On `y` the run creates
+  both ledgers and exits 0. On `n`, on an empty line and at the end of the input, it gives the refusal. The `--plan` of
+  each prints `would ask: ` and that question, then `would create ledger` for each Registry, writes nothing and exits 0.
+  In Local mode, the question reads `this clone holds` and `Start their numbers here?`. `tessr mint`, `tessr adopt` and
+  `tessr sync` ask nothing at a terminal, and refuse.
+- **The word, at a validation.** On `U` with the Ledger of `adr` deleted, on a branch that drafts and holds a draft of
+  `adr`, `tessr draft stop --plan` prints `would ask: ` and the question for `adr`. `tessr draft stop --digest <the
+  digest it prints>` asks it at a terminal, and on `y` creates the Ledger and grants the draft. With no terminal it gives
+  the refusal, whose `next:` ends `at a terminal: tessr draft stop --plan`. With no draft of `adr`, neither asks. So it is
+  under `policy.draft = "all"`.
+- **The word, typed.** `tessr setup converge --new-ledger adr --new-ledger notes` creates both ledgers, exit 0. With
+  `--new-ledger adr` alone, it gives the refusal for `notes` and creates neither; at a terminal, it asks for `notes`
+  alone. Run again once `adr` has its Ledger, it is refused `E-CLI-USAGE` at `--new-ledger`, `adr` named and its
+  `next:` `run it again without --new-ledger adr`, and writes nothing.
+- **Asked once.** After either word, every command of the first clause runs in any clone, asks nothing and refuses
+  nothing. A Registry `later`, declared and landed afterwards, is refused, then asked about by its name alone, once.
+- **What starts nothing asks nothing.** At a terminal, on `U`: `tessr init` in a second clone; `tessr mint --provisional`
+  and `tessr draft start`, in a clone of `M` too; on a branch that declares a Registry, the commit, `tessr check` and
+  `tessr draft stop`; and `tessr setup converge` after a schema bump, after a new prefix, title, folder and template of
+  `adr`, and after a `[project] scope`. A repository in Local mode, its ledgers started, then given an empty remote and
+  set to use it, publishes them with `tessr setup converge` and is asked nothing.
+- **Known to be taken.** With `U` added to the clone of `M` as `upstream`, the refusal's `next:` is `git remote rename
+  origin fork && git remote rename upstream origin && tessr system fetch` alone, and `tessr init` at a terminal gives it
+  and asks nothing. So it is, with AC-460's `next:`, for a landed number.
+- **The way out runs as printed.** `tessr explain E-ALLOC-ABSENT` holds the line `git remote rename origin fork && git
+  remote add origin <the URL of the repository you forked> && git fetch origin && git remote set-head origin --auto &&
+  tessr system fetch`. Run with the path of `U` for the placeholder, it exits 0. The next mint grants `ADR-4`, the
+  branches of the clone track `fork`, and no ref of `M` moved.
+- **No instruction gives the word.** `--new-ledger` is in no output of the runs above but the help of `tessr setup
+  converge` and the usage error of its own clause, in no other `next:` of the package's source, in no text of `tessr
+  explain`, in no example or case of the manual, and in no hidden step or replayed example of either guide. That help
+  says that the option passes on the word of whoever owns the numbers, and has no place in a script that runs twice.
+- **No secret is shown.** Where the URL of `origin` is `https://ada:s3cret@example.invalid/r`, with a `git` on `PATH` that
+  serves it, the question holds `example.invalid/r` and no output holds `s3cret`.
 
-In every other criterion, a fixture that starts a Ledger on a remote with no ref under `refs/tessera/` gives the word
-there, `y` at a terminal or `--new-ledger`, though the criterion does not say it.
+In every other criterion, each Ledger that a step creates is started on the word, given at a terminal, typed, or given by
+the harness, though the criterion does not say it.
 
 ## AC-draft-ac9003-2 — While this clone's view of a Ledger is neither at nor after the newest head this clone saw, no answer rests on it, and a fetch that brings one ends the refusal
-
-Decided, not built: the whole criterion.
 
 A remote holds the ledgers of `adr` and `notes`. Clone A's High-water mark of `adr` is the head `S`, where `ADR-1` is
 retired and `ADR-2` bound, both landed. The remote's Ledger of `adr` is then **deleted**, **replaced** by another
 history that grants `ADR-1` and `ADR-2` to other documents, or **rewound** to an ancestor of `S`. The view of A
-is moved by `tessr system fetch`, which refuses, or by a plain `git fetch` with the values of AC-320. Each clause holds
-for both.
+is moved by `tessr system fetch`, which refuses, or by git's own fetch with the values of AC-320, `git fetch --prune`
+where the Ledger is deleted. Each clause holds for both.
 
 - **The gate stays shut.** Deleted or replaced, `tessr check` in the worktree, staged and default trees, the commit hook,
   `tessr resolve ADR-1` and `tessr brief ADR-1` each exit 1 with `E-ALLOC-REGRESSION` at `refs/tessera/alloc/adr`. The
   `next:` is the push of `S` where the Ledger is deleted, and `tessr ledger reset adr --plan` where it is replaced. Run a
   second time, within 60 s and after the engine is restarted, each says the same. So it is in a tree that
   cites no id of `adr`. No answer reads `ADR-1` as bound, and none names `tessr relink`.
+- **A deletion that git's fetch does not show.** With the Ledger deleted, a `git fetch` that does not prune leaves the
+  view at `S`. The commands of the first clause then answer as they did at `S`, with the same exit and no notice. The
+  next `tessr mint adr "x"`, `tessr sync` or `tessr system fetch` exits 1 with `E-ALLOC-REGRESSION` and that push. Each
+  read is refused from then on, after another `git fetch` too.
 - **One Registry is enough.** On a remote and a configuration that hold `adr` alone, its Ledger deleted and the view
   empty, the same commands give the same code and `next:`, and never `E-CHECK-LEDGER`.
 - **No fetch, no answer.** With the remote unreachable, the same commands end on that code, their `next:` `tessr system
@@ -15054,10 +15452,11 @@ for both.
 - **A repair is enough.** After `S` is pushed back from another clone, or after `tessr ledger reset adr` applied there with
   both histories, the next `tessr check` in A exits 0 with no other command run first, and no notice is left.
 - **A repair that dropped a grant of A.** After a reset applied in a clone that never held `S`, A still refuses. The
-  message of each refusal that follows a fetch holds `if you may not push, ask the repository's owner to repair it, and
-  take a fresh clone if they keep this ledger`. With no right to push, `tessr ledger reset adr --plan` in A exits 0 and
-  lists what `S` granted and the remote lacks, and a fresh clone of the remote passes `tessr check`. With that right,
-  the reset applied in A ends the refusal there.
+  message of each refusal of a mark that follows a fetch holds `; if you may not push, ask the repository's owner to
+  repair it, and take a fresh clone if they leave it as it is`, right after `or a descendant of it`. It does so where a
+  floor records a purge below the mark (AC-130), and never in Local mode. With no right to push, `tessr ledger reset adr
+  --plan` in A exits 0 and lists what `S` granted and the remote lacks, and a fresh clone of the remote passes `tessr
+  check`. With that right, the reset applied in A ends the refusal there.
 - **What repairs is not refused.** On a deleted, replaced or rewound view, `tessr ledger reset adr --plan`, `tessr system
   fetch --rebuild-marks` and `tessr setup clear --plan` give the answer they gave before this criterion, and a draft mint
   exits 0.
@@ -15065,6 +15464,8 @@ for both.
   none prints the notice.
 - **Local mode.** With `refs/tessera/alloc/adr` deleted or replaced in a repository in Local mode, the same commands
   refuse as in the first clause. With it moved back, they answer at the mark, and the notice's `next:` is the `git
-  update-ref` that puts `S` back.
+  update-ref` that puts `S` back. In a clone of the remote whose configuration is then set to Local mode, which holds
+  the marks and no Ledger of its own, they refuse as for a deleted one, with `next: restore it with: git update-ref
+  refs/tessera/alloc/adr <S>`; that command run, they answer as they did at `S`.
 - **Nothing is written.** No command of these clauses moves the mark of `adr` off `S`, nor any ref of the remote, but the
   repairs.

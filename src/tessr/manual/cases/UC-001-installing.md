@@ -36,7 +36,7 @@ See: [the first hour, step 2](../../../../docs/user-guide/001-start-here.md), [w
 
 ## 5. How do I set Tessera up in my repository?
 
-Run `tessr init` twice. The first run asks what to declare, writes the configuration and installs the commit hooks. You commit and push that file. The second run asks whether your remote is where the repository takes its numbers, then creates each Registry's folder and its Ledger. In a fork or a copy, answer no. An agent asks its user. Each run ends with the command to run next.
+Run `tessr init` twice. The first run asks what to declare, writes the configuration and installs the commit hooks. You commit and push that file. The second run asks whether to start the numbers on your remote, then creates each Registry's folder and its Ledger. In a fork or a copy, answer no. An agent asks its user. Each run ends with the command to run next.
 
 ```sh
 tessr init

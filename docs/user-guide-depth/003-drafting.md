@@ -15,10 +15,6 @@ mkdir acme && cd acme && git init -q -b main
 mkdir -p .tessera docs/decisions docs/tasks
 printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n:03}-{title}.md"' '' '[registries.tasks]' 'prefix = "TK"' 'title = "Tasks"' 'counter_start = 1' '' '[registries.tasks.storage]' 'kind = "directory"' 'path = "docs/tasks"' > .tessera/registries.toml
 git add . && git commit -q -m "Declare Tessera registries"
-awk '/^remote = /{ $0 = "remote = \"\"" } { print } /^\[project\]$/{ print "default_branch = \"main\"" }' .tessera/registries.toml > ../local.toml
-cp ../local.toml .tessera/registries.toml && git commit -q -a -m "Start the ledgers with no remote"
-tessr setup converge > /dev/null
-git reset -q --hard HEAD~1
 git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr setup converge > /dev/null
 tessr setup hooks > /dev/null
@@ -49,10 +45,9 @@ works there the same way.
 
 `tessr check`, and so the commit hook, needs each declared Registry's Ledger. Without it, a commit is refused
 `E-CHECK-LEDGER`. Land your configuration on the Default branch and run `tessr init` before you draft.
-It creates each Ledger empty, once you answer that your remote is where the repository takes its numbers (UG-1.2). It
-grants no number, but it records the Registry's prefix for good, so declare only the registries you keep. Then
-draft on a branch, choose the order in the Moves file, and sync: the first number of each Registry is its
-`counter_start`.
+It creates each Ledger empty, once you answer `y` (UG-1.2). It grants no number, but it records the Registry's prefix
+for good, so declare only the registries you keep. Then draft on a branch, choose the order in the Moves file, and
+sync: the first number of each Registry is its `counter_start`.
 
 ## 2. A Provisional id
 
@@ -184,10 +179,6 @@ mkdir fresh && cd fresh && git init -q -b main
 mkdir -p .tessera docs/decisions docs/tasks
 printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "fresh"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n:03}-{title}.md"' '' '[registries.tasks]' 'prefix = "TK"' 'title = "Tasks"' 'counter_start = 1' '' '[registries.tasks.storage]' 'kind = "directory"' 'path = "docs/tasks"' > .tessera/registries.toml
 git add . && git commit -q -m "Declare Tessera registries"
-awk '/^remote = /{ $0 = "remote = \"\"" } { print } /^\[project\]$/{ print "default_branch = \"main\"" }' .tessera/registries.toml > ../local.toml
-cp ../local.toml .tessera/registries.toml && git commit -q -a -m "Start the ledgers with no remote"
-tessr setup converge > /dev/null
-git reset -q --hard HEAD~1
 git remote add origin ../fresh.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr setup converge > /dev/null
 git switch -q -c foundations
@@ -466,10 +457,10 @@ its `notice[draft]`. It refuses an Unregistered file no line names, `E-ENTRY-UNR
 Under `policy.draft = "all"` every tree of every clone drafts, with or without a line: each branch, your Default
 branch's checkout and a detached `HEAD`. Everything above holds there, `E-DRAFT-SHARED` naming `policy.draft = "all"
 in the configuration of main`, and `tessr draft stop` is the one writer, on your Default branch too, where it records
-the endings that landed and creates the Ledger of a Registry declared since. `tessr mint` and `tessr adopt` take no
-`--now`. The policy is read from your Default branch, never from your working tree, so it is turned off as it was
-turned on: by a commit that sets it back to `"endings"`, or removes it, landed on your Default branch. A repair that
-needs `--now` or a red button waits for that landing.
+the endings that landed. At a terminal, it asks before it starts the numbers of a Registry it writes in that has no
+Ledger (UGD-17.7). `tessr mint` and `tessr adopt` take no `--now`. The policy is read from your Default branch, never
+from your working tree, so it is turned off as it was turned on: by a commit that sets it back to `"endings"`, or
+removes it, landed on your Default branch. A repair that needs `--now` or a red button waits for that landing.
 
 ### 9.4. A drafted adoption, a drafted name, a drafted rename
 

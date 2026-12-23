@@ -45,11 +45,6 @@ cat > land.sh <<'SCRIPT'
 git init -q --bare -b main "$1.git"
 cd "$1" && git init -q -b main
 git add . && git commit -q -m "Declare Tessera registries"
-awk '/^remote = /{ $0 = "remote = \"\"" } { print } /^\[project\]$/{ print "default_branch = \"main\"" }' .tessera/registries.toml > ../local.toml
-cp ../local.toml .tessera/registries.toml && git commit -q -a -m "Start the ledgers with no remote"
-tessr setup converge > /dev/null
-git reset -q --hard HEAD~1
-tessr system engine stop > /dev/null
 git remote add origin "../$1.git" && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr setup converge > /dev/null
 SCRIPT

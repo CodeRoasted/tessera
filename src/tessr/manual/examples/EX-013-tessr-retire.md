@@ -3,13 +3,18 @@
 ## 1. Setup
 
 ```sh
+git init -q --bare -b main ../remote.git
 git init -q -b main
 mkdir -p docs/decisions
 printf '# DEC-1 — Use git\n\n## Decision\n\nKeep every document in git.\n' > docs/decisions/DEC-1.md
 printf '# DEC-2 — Cache reads\n\nReads follow DEC-1.decision.\n' > docs/decisions/DEC-2.md
 git add . && git commit -q -m "First decisions"
+git remote add origin ../remote.git
+git push -q -u origin main
+git remote set-head origin --auto > /dev/null
 tessr init --defaults > /dev/null
 git add . && git commit -q -m "Declare Tessera registries"
+git push -q origin main
 tessr init > /dev/null
 ```
 
@@ -52,7 +57,7 @@ $ tessr retire DEC-2  # exits 1
 ```
 
 ```stderr
-tessr: error[E-RETIRE-BOUND]: DEC-2: main binds DEC-2 at docs/decisions/DEC-2.md, and a retirement ends it for every reader; expected a successor named with --by, or --force to withdraw it, found neither.
+tessr: error[E-RETIRE-BOUND]: DEC-2: origin/main binds DEC-2 at docs/decisions/DEC-2.md, and a retirement ends it for every reader; expected a successor named with --by, or --force to withdraw it, found neither.
   next: if DEC-2 is superseded: tessr retire DEC-2 --by <its successor>; if it is withdrawn for good: tessr retire DEC-2 --force
 ```
 

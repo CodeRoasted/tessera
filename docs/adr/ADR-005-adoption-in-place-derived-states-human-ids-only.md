@@ -398,12 +398,12 @@ guessing which file a vanished one became.
     `next:` that runs `git show` names the same 12. The full commit stays in the Ledger's `op` line and in every
     `--json` field that names it. A Temporary registry's `E-CITE-REMOVED`, which printed the full commit, changes
     with this build, and UG-13.1 with it.
-  - **The plan lists what the creation records** (built on 2026-11-18; RUL-167.3). `adopt --plan` and `setup converge
-    --plan` on a Registry with no Ledger print, after the `would adopt` lines, one line per number the creation
-    records removed, ascending, its path the last one that stated it: `would record DN-1	docs/dn/DN-001.md	(removed
-    by b0e0ed8d6882, at ledger creation)`. `--json` lists them under `removed`, each `{"id", "commit", "path"}`. A
-    plan that prints the adoptions and not the removals hides the rows that decide which Citations the first check
-    refuses `E-CITE-REMOVED`.
+  - **The plan lists what the creation records** (built on 2026-11-18; RUL-167.3). `setup converge --plan` on a
+    Registry with no Ledger prints, after the `would adopt` lines, one line per number the creation records removed,
+    ascending, its path the last one that stated it: `would record DN-1	docs/dn/DN-001.md	(removed by
+    b0e0ed8d6882, at ledger creation)`. `--json` lists them under `removed`, each `{"id", "commit", "path"}`. A plan
+    that prints the adoptions and not the removals hides the rows that decide which Citations the first check refuses
+    `E-CITE-REMOVED`.
   - **The plan names the numbers an adoption skips** (decided and built on 2026-12-01). An adoption that
     moves a Registry's counter past numbers no Ledger row holds, the creation's included, makes `tessr mint` never
     grant them: adopting `0019-use-redis.md` at counter 11 passes over 12 to 18 for good. `adopt --plan` and `setup
@@ -485,7 +485,7 @@ guessing which file a vanished one became.
   folder that already holds markdown files is declared with `check_links = false`, so its old links do not
   red the declaring commit, and `tessr status` names it until the judging is turned on (ADR-8.2). The first convergence, the one `tessr setup converge` or any
   side effect runs once the declaring commit is on the default branch, creates the storage directories
-  and, where ADR-2.2 asks nothing first, the ledgers, adopting from that commit. The first adoption therefore has
+  and, on a person's word (ADR-2.2), the ledgers, adopting from that commit. The first adoption therefore has
   one rule and no exception: there is never a convergence whose Desired state is not a commit. It prints one line per
   recognised folder, saying what it decided there, so the review of the drafted file before it is
   committed starts from what `init` decided.
@@ -846,7 +846,7 @@ guessing which file a vanished one became.
 - AC-338 — A first adoption records each number its folder's history removed, and a Citation of one outside history is refused as removed
 - AC-351 — On a repository shaped as a real documentation repository, the next lines from tessr init adopt its decision records and design notes in place, with no document modified
 - AC-355 — A history read never gives one number two documents: a number held again after a gap by another document is refused, and the same document restored is adopted
-- AC-386 — adopt --plan and setup converge --plan on a registry with no ledger list each removed number its creation records
+- AC-386 — setup converge --plan on a registry with no ledger lists each removed number its creation records
 - AC-465 — A Registry shares its folder, the root included: its candidates are exactly the files its file-name template names, and init adopts the records at the root where they stand
 - AC-512 — A history read reports at once every number given to two documents, with the Horizon that clears them all, and setup declare refuses with them before it writes
 - AC-513 — A number declared reused is adopted for the document that states it last, its earlier history unread, and an entry that waives nothing is refused

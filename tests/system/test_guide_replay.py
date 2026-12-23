@@ -207,7 +207,7 @@ def test_a_replay_whose_root_has_two_names_reads_each_as_root(tmp_path: Path) ->
     assert replayed.failure == "", replayed.failure
     (ran,), = replayed.ran.values()
     assert ran.output[0] == "engine running for <root>/work/acme", ran.output
-    assert ran.output[-1].split() == ["log", "<root>/work/acme/.git/tessera/engine.log"], ran.output
+    assert "  log       <root>/work/acme/.git/tessera/engine.log" in ran.output, ran.output
 
 
 def test_only_what_a_command_of_tesseras_printed_is_held_to_the_page(tmp_path: Path) -> None:

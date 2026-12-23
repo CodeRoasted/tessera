@@ -228,9 +228,9 @@ are indicative only, taken under load; the budget below is judged by its own mea
   index built, the same prompts' 95th percentile is under the deadline, 1 000 ms: that is the first prompt of a
   session after the engine's idle exit, and past the deadline it prints the `starting` line and no item, so a
   slower start turns the hint off where it is read most, with no refusal to show it. A fresh clone's first prompt,
-  with no Derived index, is held to the hook's `timeout` alone (AC-205). A miss is met by removing work, never by a
-  faster language (RUL-119): the engine keeps the hint's token tables per Judged tree, as it keeps decoded records
-  (AC-197).
+  with no Derived index, is held to the hook's `timeout` alone (AC-205). The engine keeps the
+  hint's token tables per Judged tree, as it keeps decoded records (AC-197). Decided, not built: it keeps them in the
+  kept state of ADR-15, a native part matches the prompt, and the hint is held to the times of ADR-3.2.1.
 
 ### 2.1. A title run holds the title's least-used word
 
@@ -351,6 +351,10 @@ The complete answer is the function ADR-22.2 names (*Deterministic*). Whether a 
 its prefix depends on the index and the clock, as whether it gets any answer depends on the deadline. Deleting
 the index changes answers into their prefix for a time, and never into a different answer.
 
+Decided, not built: the complete table is part of the kept state of ADR-15, and a refresh brings it up to date after an
+edit. The counts are whole-number sums over documents, so replacing one document's tokens gives the full table's
+counts. A prompt that finds no complete table still gets the prefix, and waits for no build of it.
+
 **The first-ever start of a large repository** tokenises its whole corpus once, in the background, from its first
 prompt. Measured on 2026-11-04, on AC-225's reference machine, that window took 3 307 ms on this
 repository. During that window a prompt gets addresses and names, and a prompt that names only titles gets nothing.
@@ -368,8 +372,7 @@ whole hook process against a running engine, on an idle desk, on this tree and o
 
 A background build in the engine's own process competes with the prompt for the interpreter lock, so the
 prompts during a build are measured as their own group. A miss stops the build before the rule ships, and the
-design comes back to its owner. It is met by removing work (RUL-119), never by a faster language, and never by
-building the table on a prompt's path.
+design comes back to its owner. It is never met by building the table on a prompt's path.
 
 **Coordinate.** The rule depends on the Judged tree's resolving entries, the slug policy and the engine version.
 `title_key` already hashes each resolving Entry's blob, so the key keeps its inputs. The rule reads no
@@ -1074,3 +1077,5 @@ most; a credential that needs the user fails it silently, as the session's fetch
 - AC-558 — The Prompt hint offers a declared name for a quoted or code span only when the span misspells it
 - AC-559 — A Prompt hint that is not the whole answer says so, and why
 - AC-560 — The session start fetches a clone's ledgers from its own remote, once, when it never fetched them, and says so
+- AC-599 — No address-shaped span makes the Prompt hint fail or changes its other items
+- AC-600 — What a longer message adds to the Prompt hint's work does not depend on how many titles, sections or quoted spans it holds

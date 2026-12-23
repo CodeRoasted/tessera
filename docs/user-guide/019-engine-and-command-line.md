@@ -15,12 +15,9 @@ mkdir acme && cd acme && git init -q -b main
 mkdir -p docs/decisions
 printf '# DEC-1 — Use Postgres\n' > docs/decisions/DEC-1.md
 git add . && git commit -q -m "Decisions"
-tessr init --defaults > /dev/null
-git add . && git commit -q -m "Declare Tessera registries"
-tessr init > /dev/null
 git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null
-sed -i.orig -e 's/^remote = ""$/remote = "origin"/' -e '/^default_branch = /d' .tessera/registries.toml && rm .tessera/registries.toml.orig
-git add . && git commit -q -m "Share the ledgers" && git push -q origin main
+tessr init --defaults > /dev/null
+git add . && git commit -q -m "Declare Tessera registries" && git push -q origin main
 tessr init > /dev/null
 tessr status > /dev/null
 -->
@@ -34,7 +31,12 @@ engine running for <root>/work/acme
   started   <started>, up 0 s
   stops     after 10 min with no request; the next command starts it again
   log       <root>/work/acme/.git/tessera/engine.log
+  kept      nothing asked yet
+  native    none; in Python: command (no native build for this platform), search (no native build for this platform), hint (no native build for this platform)
 ```
+
+`kept` says what proved the answer to your last `tessr find`, `tessr brief` or Prompt hint. `native` lists the parts of
+`tessr` that run as native programs, then those that run in Python, each with the reason. Neither changes an answer.
 
 Each working tree has its own engine, lock and log. After an upgrade, the first command stops the engine of the old
 build and starts one of the new.
