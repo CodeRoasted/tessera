@@ -7,14 +7,15 @@ usage: python3 tools/mutation/whole_run.py --mutants mutants.jsonl --map map.sql
 Each COPY is a detached worktree of the commit the map was made on, that nobody else uses: one worker each. Start it
 with nohup. Watch it with `whole_report.py --watch`. Stop it with `touch <results>.stop` (each worker ends its
 mutant first) or by killing it: a row is one whole line, written once the mutant is done, and the next start restores
-the copies and goes on with what has no row. `--hours` counts the hours the workers have run, over all starts.
+the copies and goes on with what has no row. A start may bring another map, a larger one say: what was killed stays
+killed, and what survived or was not reached is seen again over the tests the new map adds. `--hours` counts the hours the workers have run, over all starts.
 
 How a mutant is run. A worker keeps one pytest process that has collected the suite (`whole_worker.py`), and forks it
 for each mutant: 0.1 s in place of the start and the collection of a pytest. The fork, and every process it starts, run
 the mutant; whole_worker.py says why that is sound, and which mutants (outside any function, or in a function that ran
 at import) get a fresh pytest instead. A file is planted with a time of its own and with its own bytecode, compiled
 here, beside it: no stale bytecode can be read, and no process compiles it again. A mutant gets a limit on each test
-(20 s and 8 times its seconds), 4 GiB of private memory a process, 4 GiB resident and 400 processes in all; every process it
+(6 s and 10 times its seconds), 4 GiB of private memory a process, 4 GiB resident and 400 processes in all; every process it
 leaves is a child of the worker's pytest, and is killed there.
 
 The order of its tests: those that killed a neighbour in the same function; then by seconds, a test counting for more
@@ -73,7 +74,7 @@ class Ended(Exception):
 
 
 def limit(seconds: float) -> float:
-    return round(20 + 8 * seconds, 1)
+    return round(6 + 10 * seconds, 1)
 
 
 class Copy:
@@ -207,7 +208,7 @@ class Worker:
             try:
                 plants = self.copy.plant(mutants, neutral)
                 job = {"tests": tests, "limits": [limit(seconds(test)) for test in tests], "base": str(base),
-                       "first": 90 if fresh else 15, "plants": plants, "fresh": fresh}
+                       "first": 90 if fresh else 8, "plants": plants, "fresh": fresh}
                 os.write(self.jobs, (json.dumps(job) + "\n").encode())
                 answer = self.answer()
             except BrokenPipeError:
@@ -248,6 +249,7 @@ class Campaign:
         self.walls = {"killed": [60.0, 20], "budget": [60.0, 10]}
         self.texts: dict[str, str] = {}
         self.named: dict[tuple[str, str], bool] = {}
+        self.numbers: dict[str, list[int | None]] = {}
         self.early: set[tuple[str, int]] = set()
         self.resume()
 
@@ -255,6 +257,11 @@ class Campaign:
 
     def resume(self) -> None:
         known = {m["id"]: m for m in self.mutants}
+        kept = Path(f"{self.args.out}.maps")
+        kept.mkdir(parents=True, exist_ok=True)
+        (kept / f"{self.stamp}.json").write_text(json.dumps(self.map.nodes), "utf-8")
+        for path in kept.glob("*.json"):  # the numbers of a row are those of the map it was made with
+            self.numbers[path.stem] = [self.at.get(node) for node in json.loads(path.read_text("utf-8"))]
         if not self.args.out.exists():
             return
         data = self.args.out.read_bytes()
@@ -275,11 +282,16 @@ class Campaign:
                 self.noted(known[row["id"]], row)
 
     def noted(self, mutant: dict, row: dict) -> None:
+        numbers = self.numbers.get(row.get("map"), [])
+        if row["verdict"] in ("unreached", "survived") and row.get("map") != self.stamp:
+            if row["verdict"] == "unreached":
+                return  # another map may know a test for it
+            row = row | {"verdict": "budget"}
         self.verdict[row["id"]] = row
         self.tally[row["verdict"]] += 1
-        if row.get("map") == self.stamp:
-            for at in row.get("ran", ()):
-                self.ran[row["id"]] |= 1 << at
+        for at in row.get("ran", ()):
+            if at < len(numbers) and numbers[at] is not None:
+                self.ran[row["id"]] |= 1 << numbers[at]
         if row["verdict"] == "killed" and row.get("by") in self.at:
             self.near[self.place(mutant)][row["by"]] += 1
             self.killers[row["by"]] += 1
@@ -396,7 +408,8 @@ class Campaign:
         bits = self.reach(mutant)
         reaching = [test for test in self.map.tests(bits) if test not in self.banned]
         if not reaching:
-            return self.write({"verdict": "unreached", "reach": bits.bit_count(), "wall": 0}, mutant)
+            return self.write({"verdict": "unreached", "reach": bits.bit_count(), "map": self.stamp, "wall": 0},
+                              mutant)
         budget, begun = self.budget(), time.time()
         if mutant["after"]:
             budget = min(budget, 10.0)

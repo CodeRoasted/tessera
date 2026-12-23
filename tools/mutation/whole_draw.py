@@ -2,6 +2,7 @@
 
 usage: python3 tools/mutation/whole_draw.py --tree COPY --out mutants.jsonl [--settled settled.jsonl] [FILE ...]
        python3 tools/mutation/whole_draw.py settled --repository REPO --tree COPY --out settled.jsonl
+       python3 tools/mutation/whole_draw.py replay --tree COPY --settled settled.jsonl --out replay.jsonl [--count 60]
 
 One JSON object a line: `id` (a hash of the edit, the same at every draw), `file` under `src/tessr/`, `line` and `last`
 (the lines mutated), `stmt` (the statement's own lines, first and last), `function` ("" outside any), `kind`, `start`,
@@ -32,7 +33,8 @@ assertions, `frozen=True` and its like, cache sizes, indexes such as `x[0]`, dur
 `settled` rebuilds what the three campaigns of 2026-12-23 settled, from their branches: their draws are repeated with
 their own tools and seeds, and their reports and verdict files say what became of each mutant. The draw leaves out a
 mutant of its own when a settled one of the same kind stood on the same text at the same line, and that line has not
-changed since the commit they ran on.
+changed since the commit they ran on. `replay` draws from those settled mutants, to be run again by whole_run.py:
+`whole_report.py --against` then compares the verdicts.
 """
 
 from __future__ import annotations
@@ -42,6 +44,7 @@ import ast
 import collections
 import hashlib
 import json
+import random
 import re
 import subprocess
 import sys
@@ -136,6 +139,16 @@ class Drawn:
         if self.quiet(node):
             return None
         start, end = span or self.span(node)
+        row = self.described(kind, node, new, start, end, after)
+        if row is None or row["id"] in self.marks:
+            return None
+        self.marks.add(row["id"])
+        self.found.append(row)
+        self.by[self.statement(node)].append(row["id"])
+        return row["id"]
+
+    def described(self, kind: str, node: ast.AST, new: str, start: int, end: int, after=()) -> dict | None:
+        """The row of one mutant, its replacement given the lines of what it replaces; None when it does not compile."""
         old = self.data[start:end].decode("utf-8")
         lost = old.count("\n") - new.count("\n")
         if lost < 0:
@@ -153,16 +166,10 @@ class Drawn:
             last = max(head.lineno, body[0].lineno - 1)
         first = min([head.lineno, *(mark.lineno for mark in getattr(head, "decorator_list", ()))])
         mark = hashlib.sha1(f"{self.name}\0{start}\0{end}\0{new}".encode()).hexdigest()[:10]
-        if mark in self.marks:
-            return None
-        self.marks.add(mark)
-        self.found.append({"id": mark, "file": self.name, "line": node.lineno,
-                           "last": node.end_lineno if kind not in ("handler",) else node.lineno, "stmt": [first, last],
-                           "function": function, "kind": kind, "start": start, "end": end, "old": old, "new": new,
-                           "outer": outer, "tier": TIERS.index(self.name.split("/")[0]) if "/" in self.name else 4,
-                           "after": list(after)})
-        self.by[statement].append(mark)
-        return mark
+        return {"id": mark, "file": self.name, "line": node.lineno,
+                "last": node.end_lineno if kind != "handler" else node.lineno, "stmt": [first, last],
+                "function": function, "kind": kind, "start": start, "end": end, "old": old, "new": new, "outer": outer,
+                "tier": TIERS.index(self.name.split("/")[0]) if "/" in self.name else 4, "after": list(after)}
 
     def compiles(self, node: ast.AST, start: int, end: int, new: bytes) -> bool:
         """Whether the statement of the module or the class that holds the edit still compiles, alone: a whole file of
@@ -456,6 +463,35 @@ def settled(args) -> int:
     return 0
 
 
+def replay(args) -> int:
+    """`--count` settled mutants as mutants to run, half of them killed before, each with what was `known` of it."""
+    rng = random.Random(args.seed)
+    pools = collections.defaultdict(list)
+    for row in map(json.loads, args.settled.read_text("utf-8").splitlines()):
+        if row["verdict"] != "open" and row["same_file"]:
+            pools[row["verdict"]].append(row)
+    rows, files = [], {}
+    for verdict, share in (("killed", 0.5), ("survived", 0.3), ("equivalent", 0.2)):
+        rng.shuffle(pools[verdict])
+        taken = 0
+        for row in pools[verdict]:
+            if taken >= args.count * share:
+                break
+            path = args.tree / "src/tessr" / row["file"]
+            source = files.setdefault(row["file"], Drawn(row["file"], path.read_bytes()))
+            holding = [node for node in ast.walk(source.tree) if hasattr(node, "lineno")
+                       and source.span(node)[0] <= row["start"] and row["end"] <= source.span(node)[1]]
+            node = min(holding, key=lambda node: source.span(node)[1] - source.span(node)[0])
+            made = source.described(row["kind"], node, row["new"], row["start"], row["end"])
+            if made:
+                rows.append(made | {"known": verdict, "from": f"{row['from']} {row['number']}", "said": row["said"]})
+                taken += 1
+    with args.out.open("w", encoding="utf-8") as out:
+        out.writelines(json.dumps(row, ensure_ascii=False) + "\n" for row in rows)
+    print(dict(collections.Counter(row["known"] for row in rows)))
+    return 0
+
+
 def less_settled(rows: list[dict], path: Path) -> list[dict]:
     known = {}
     for row in map(json.loads, path.read_text("utf-8").splitlines()):
@@ -486,6 +522,10 @@ def main() -> int:
         parser.add_argument("--repository", type=Path, required=True)
         return settled(parser.parse_args(sys.argv[2:]))
     parser.add_argument("--settled", type=Path)
+    if sys.argv[1:2] == ["replay"]:
+        parser.add_argument("--count", type=int, default=60)
+        parser.add_argument("--seed", type=int, default=20261223)
+        return replay(parser.parse_args(sys.argv[2:]))
     parser.add_argument("files", nargs="*")
     args = parser.parse_args()
     rows = drawn(args.tree, args.files)

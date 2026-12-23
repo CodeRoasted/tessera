@@ -1,7 +1,7 @@
 """Reads the campaign's rows: its progress, the table by file, the survivors by function, and what the killers prove.
 
 usage: python3 tools/mutation/whole_report.py --mutants mutants.jsonl --results results.jsonl [--watch]
-              [--tree COPY] [--file FILE] [--table | --survivors | --kills | --timeouts | --banned | --unsound]
+              [--tree COPY] [--file FILE] [--table | --survivors | --kills | --timeouts | --banned | --unsound | --against]
 
 With no view named it prints the counts and the table. `--watch` prints one line: how many mutants are done, the rate of
 the last hour, and the hours left of the first pass at that rate.
@@ -142,13 +142,27 @@ def kills(mutants: list[dict], last: dict[str, dict], tree: Path) -> None:
     print(f"{len(best)} criteria have a test seen red by a mutant", file=sys.stderr)
 
 
+def against(mutants: list[dict], last: dict[str, dict]) -> None:
+    """Replayed mutants: what the earlier campaign said, and what this one says."""
+    counts = collections.Counter()
+    for m in mutants:
+        row = last.get(m["id"], {"verdict": "not run"})
+        now = {"budget": "survived", "timeout": "killed"}.get(row["verdict"], row["verdict"])
+        counts[m["known"], row["verdict"]] += 1
+        if now != {"equivalent": "survived"}.get(m["known"], m["known"]):
+            print(f"{m['id']} {m['from']} {m['file']}:{m['line']} {m['kind']}: known {m['known']} ({m['said'][:80]}), now "
+                  f"{row['verdict']}, {row.get('met')}/{row.get('reach')} {row.get('by', '')} {row.get('said', '')[:120]}")
+    for (known, now), count in sorted(counts.items()):
+        print(f"known {known}, now {now}: {count}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--mutants", type=Path, required=True)
     parser.add_argument("--results", type=Path, required=True)
     parser.add_argument("--tree", type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument("--file", help="this file of src/tessr alone")
-    for view in ("watch", "table", "survivors", "kills", "timeouts", "banned", "unsound"):
+    for view in ("watch", "table", "survivors", "kills", "timeouts", "banned", "unsound", "against"):
         parser.add_argument(f"--{view}", action="store_true")
     args = parser.parse_args()
     mutants = [json.loads(line) for line in args.mutants.read_text("utf-8").splitlines()]
@@ -157,7 +171,9 @@ def main() -> int:
     last = {row["id"]: row for row in rows if row.get("id") in known}
     if args.file:
         mutants = [m for m in mutants if m["file"] == args.file]
-    if args.watch:
+    if args.against:
+        against(mutants, last)
+    elif args.watch:
         watch(mutants, rows, last)
     elif args.survivors:
         survivors(mutants, last, args.tree)
