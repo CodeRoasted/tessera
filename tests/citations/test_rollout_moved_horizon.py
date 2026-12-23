@@ -1,0 +1,58 @@
+"""Under `enforce = "new"`, what is old is spared by one baseline, the one `check --json` names, for the citations as for
+the entries, and never behind the horizon; a temporary registry's own policy spares nothing (ADR-21.2, ADR-21.3)."""
+
+from __future__ import annotations
+
+from support.installed import CONFIGURATION, configured, decision, edit, findings, installed, land, ok
+from support.world import write_lf
+
+SHAPE = '\n[registries.adr.shape]\nenforce = "new"\ncited_from = ["unregistered"]\n'
+
+
+def tightened(world):
+    """A clone whose horizon moved to the commit that wrote `page.md`'s citation, and whose `cited_from`, tightened
+    since, no longer admits it; the horizon's commit."""
+    repo, _ = installed(world)
+    configured(repo, SHAPE)
+    land(world, repo, "A shape for what is new")
+    decision(world, repo, "One")
+    land(world, repo)
+    write_lf(repo / "page.md", "See DEC-1.\n")
+    start = land(world, repo, "A page")
+    ok(world, repo, "setup", "horizon", start)
+    land(world, repo, "Move the horizon")
+    edit(repo / CONFIGURATION, 'cited_from = ["unregistered"]', 'cited_from = ["adr"]')
+    land(world, repo, "Cited from the decisions alone")
+    return repo, start
+
+
+def test_a_citation_as_old_as_the_moved_horizon_is_spared(world):
+    # refs: ADR-21.2, ADR-6.2
+    repo, start = tightened(world)
+    judged = world.tessr(repo, "check", "--tree", "default", "--json")
+    assert judged.json()["baselines"] == {"adr": start}, judged.out
+    assert findings(judged) == [], f"page.md is as old as the baseline check names, {start}: {judged.out}"
+
+
+def test_status_counts_the_citations_the_moved_horizon_spares(world):
+    # refs: ADR-21.2, ADR-6.2
+    repo, _ = tightened(world)
+    shown = ok(world, repo, "status").out
+    assert "no grandfathered entry or citation would be refused" not in shown, \
+        f"page.md's citation is refused the day enforce is all:\n{shown}"
+
+
+def test_a_temporary_registrys_own_policy_spares_no_old_citation(world):
+    # refs: ADR-21.3
+    repo, _ = installed(world)
+    configured(repo, '\n[registries.job]\nprefix = "JOB"\ntitle = "Jobs"\ncounter_start = 1\nlifetime = "temporary"\n\n'
+                     '[registries.job.storage]\nkind = "directory"\npath = "docs/job"\n')
+    land(world, repo, "Jobs")
+    ok(world, repo, "init")
+    ok(world, repo, "mint", "job", "A task")
+    write_lf(repo / "page.md", "See JOB-1.\n")
+    land(world, repo, "A lasting page cites a task")
+    configured(repo, '\n[registries.job.shape]\nenforce = "new"\nmax_lines = 50\n')
+    land(world, repo, "A shape for what is new")
+    judged = world.tessr(repo, "check", "--tree", "default", "--json")
+    assert findings(judged) == [("E-CITE-FROM", "page.md")], judged.out

@@ -293,6 +293,22 @@ def test_ac123_an_ignored_finding_passes_under_fail_and_a_stale_entry_fails(worl
 
 
 @pytest.mark.reads_repository
+def test_the_action_judges_the_checkouts_head_unless_its_tree_input_names_another(world):
+    # refs: ADR-14.2
+    lines = (REPO / "action.yml").read_text("utf-8").splitlines()
+    declared = lines[lines.index("  tree:") + 1:]
+    assert next(line for line in declared if line.startswith("    default:")) == "    default: HEAD"
+    judge = lines[lines.index("    - name: judge") + 1:]
+    assert next(line for line in judge if "TESSERA_TREE:" in line).strip() == "TESSERA_TREE: ${{ inputs.tree }}"
+    dangling = dangling_checkout(world, remote_with_ledgers(world))
+    sound = world.git(dangling, "rev-parse", "HEAD~1")
+    failed = job(world, dangling, tree="HEAD")
+    assert failed.returncode == 1 and codes(failed.stderr) == ["E-CITE-UNKNOWN"], failed.stdout + failed.stderr
+    passed = job(world, dangling, tree=sound)
+    assert passed.returncode == 0, passed.stdout + passed.stderr
+
+
+@pytest.mark.reads_repository
 def test_ac114_a_shallow_checkout_fails_exit_2(world):
     remote = remote_with_ledgers(world)
     shallow = runner_checkout(world, remote, "shallow", depth=1)
