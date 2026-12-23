@@ -41,7 +41,7 @@ from ..registries.converge import granted_nothing
 from ..registries.entries import PENDING, judge, stated_numbers
 from ..registries.index import PRUNED_FILE, DerivedIndex
 from ..registries.trees import DEFAULT, CommitTree
-from .reset import digest_of, read_back, remote_error
+from .reset import branch_moved, digest_of, read_back, remote_error, unmoved
 
 TESSERA_DIR = ".tessera"
 HOOKS = tuple(HOOK_CHECKS)
@@ -643,7 +643,8 @@ class Clear:
 
     def _remote_part(self, plan: Plan) -> None:
         """Every Ledger, reset ref and floor deleted, each leased to the head the plan read, and the witness written,
-        a child of the one the plan read, in one transaction, judged by the read-back; refused `E-DRAFT-SHARED` in a
+        a child of the one the plan read, in one transaction that lands only while the default branch stands where the
+        plan read it (`unmoved`), judged by the read-back; refused `E-DRAFT-SHARED` in a
         drafting tree before anything is written (`moves.guard_shared`)."""
         moves.guard_shared(self.git, "tessr setup clear", self.state)
         state = self.state
@@ -663,9 +664,10 @@ class Clear:
         else:
             leases = [f"--force-with-lease={name}:{oid}" for name, oid in plan.remote_refs]
             leases.append(f"--force-with-lease={ledger.CLEARED_REF}:{plan.witness_parent or ''}")
-            result = self.git.run("push", "--atomic", "--porcelain", *leases, state.remote,
+            held, branch = unmoved(state)
+            result = self.git.run("push", "--atomic", "--porcelain", *leases, held, state.remote,
                                   *(f":{name}" for name, _ in plan.remote_refs),
-                                  f"{built.commit}:{ledger.CLEARED_REF}")
+                                  f"{built.commit}:{ledger.CLEARED_REF}", branch)
         back = read_back(self.git, state, names, "the clear")
         if result.returncode == 0 and back == expected:
             return
@@ -686,6 +688,10 @@ class Clear:
             return fail("E-CLEAR-MOVED", names[0], "the refs moved before the clear landed; nothing of this clear "
                         "landed", ", ".join(f"{name} at {before[name] or 'no ref'}" for name in names), shown,
                         "plan it again, read it, and confirm the new digest: tessr setup clear --plan")
+        moved = branch_moved(self.git, state, "E-CLEAR-MOVED", "the clear",
+                             "plan it again, read it, and confirm the new digest: tessr setup clear --plan")
+        if moved is not None:
+            return moved
         refusal = push_refusal(result, None if state.local_mode else state.remote)
         refused = "the local refs could not be updated" if state.local_mode else "the remote refused the clear's push"
         return fail(refusal.code, names[0], f"{refused}; nothing landed", "every ref updated",

@@ -155,6 +155,29 @@ def read_back(git: Git, state: DesiredState, names: list[str], what: str) -> dic
     return {name: found.get(name) for name in names}
 
 
+def unmoved(state: DesiredState) -> tuple[str, str]:
+    """What an atomic push that deletes a Ledger carries beside its deletions, a lease and a refspec, so that it lands
+    only while the default branch still stands at the commit read, `state.coordinate`, whose configuration says the
+    Ledger is dead (ADR-13.2). git compares both with what the remote advertises to that very push: where the branch
+    stands there still, it is up to date and nothing is sent for it; where it moved, the lease is stale, and
+    `--atomic` refuses every other ref with it. So the push never writes the branch."""
+    name = f"refs/heads/{state.default_branch}"
+    return f"--force-with-lease={name}:{state.coordinate}", f"{state.coordinate}:{name}"
+
+
+def branch_moved(git: Git, state: DesiredState, code: str, what: str, again: str) -> TesseraError | None:
+    """The refusal of `what`, whose push landed nothing, when the default branch no longer stands at the commit read
+    (`unmoved`); None when it does, or in Local mode."""
+    if state.local_mode:
+        return None
+    name = f"refs/heads/{state.default_branch}"
+    now = read_back(git, state, [name], what)[name]
+    if now == state.coordinate:
+        return None
+    return fail(code, name, f"the default branch moved before {what} landed; nothing of it landed",
+                f"{name} at {state.coordinate}", f"{name} at {now or 'no ref'}", again)
+
+
 def states_number(registry: Registry, row: Row) -> bool:
     """Whether the row's locator states its number: a directory registry's template numbers the file n,
     or a file registry's row key is the id."""

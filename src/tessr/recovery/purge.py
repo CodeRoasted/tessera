@@ -31,7 +31,7 @@ from ..foundation.runtime import Runtime
 from ..registries import ledger, moves
 from ..registries.converge import declaring_table
 from ..registries.ledger import FETCHED_FLOOR_PREFIX, FETCHED_RESET_PREFIX, FLOOR_PREFIX, BuiltCommit, ref_epoch
-from .reset import digest_of, read_back, remote_error, reset_prefix
+from .reset import branch_moved, digest_of, read_back, remote_error, reset_prefix, unmoved
 
 GIT_NEEDS = ("tessr ledger purge needs git 2.34.1 or later, Tessera's floor: its fetch passes --no-auto-maintenance and "
              "--no-write-fetch-head")
@@ -289,7 +289,8 @@ class Purge:
 
     def push(self, plan: Plan, floors: tuple[tuple[str, str | None, BuiltCommit], ...]) -> Completed:
         """Every ref in one transaction: an atomic push whose deletions are leased to the values the plan read and
-        whose floors are fast-forwards, never forced; or in local mode one `update-ref --stdin` transaction; refused
+        whose floors are fast-forwards, never forced, and which lands only while the default branch stands where the
+        plan read it (`unmoved`); or in local mode one `update-ref --stdin` transaction; refused
         `E-DRAFT-SHARED` in a drafting tree (`moves.guard_shared`)."""
         moves.guard_shared(self.git, "tessr ledger purge", self.state)
         if self.state.local_mode:
@@ -298,9 +299,10 @@ class Purge:
                       for ref, old, built in floors]
             return self.git.run("update-ref", "--stdin", input_bytes="".join(lines).encode())
         leases = [f"--force-with-lease={ref}:{old}" for ref, old in plan.deletes]
-        return self.git.run("push", "--atomic", "--porcelain", *leases, self.state.remote,
+        held, branch = unmoved(self.state)
+        return self.git.run("push", "--atomic", "--porcelain", *leases, held, self.state.remote,
                             *(f":{ref}" for ref, _ in plan.deletes),
-                            *(f"{built.commit}:{ref}" for ref, _, built in floors))
+                            *(f"{built.commit}:{ref}" for ref, _, built in floors), branch)
 
     def _record(self, request: Request, plan: Plan) -> None:
         """The clone's view of a landed purge: no ledger, reset ref or high-water mark of the registry, and the
@@ -330,6 +332,10 @@ class Purge:
             return fail("E-PURGE-MOVED", first, "the refs moved before the purge landed; nothing of this purge landed",
                         ", ".join(f"{name} at {before[name] or 'no ref'}" for name in names), shown,
                         f"plan it again, read it, and confirm the new digest: tessr ledger purge {target} --plan")
+        moved = branch_moved(self.git, self.state, "E-PURGE-MOVED", "the purge",
+                             f"plan it again, read it, and confirm the new digest: tessr ledger purge {target} --plan")
+        if moved is not None:
+            return moved
         refusal = push_refusal(result, None if self.state.local_mode else self.state.remote)
         refused = "the local refs could not be updated" if self.state.local_mode else "the remote refused the purge push"
         return fail(refusal.code, first, f"{refused}; nothing landed", "every ref updated", f"{shown}; {refusal.words}",
