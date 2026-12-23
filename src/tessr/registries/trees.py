@@ -319,6 +319,14 @@ class WorktreeTree(Tree):
             files[self.proposed] = None
         return by_prefix(prefixes, files.items())
 
+    def links(self) -> list[str]:
+        """The paths where a link stands and the index holds no link: git ignores none of them."""
+        out = self.git.check("ls-files", "-z", "--cached", "--others", "--exclude-standard").stdout
+        entries = self._index()
+        names = sorted({record.decode("utf-8", "surrogateescape") for record in out.split(b"\0") if record})
+        return [path for path in names if (Path(self.git.worktree) / path).is_symlink()
+                and (path not in entries or entries[path][0] in _REGULAR_MODES)]
+
     def tracked(self, path: str) -> bool:
         """Whether the index holds `path` at stage 0."""
         return path in self._index()

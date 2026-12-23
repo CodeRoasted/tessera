@@ -1406,7 +1406,9 @@ class Git:
         having `said` why."""
         refused = self._denied(lacked)
         if refused is not None:
-            return _refused(refused.diagnostics[0])
+            failure = _refused(refused.diagnostics[0])
+            failure.denied = True
+            return failure
         words = f"git said: {' | '.join(line.strip() for line in said.splitlines() if line.strip())}" if said else ""
         named = f"no object {lacked[0]} that git can read" if lacked else ""
         return _refused(Diagnostic("E-GIT", location, "the answer needs an object that this repository cannot read",
@@ -1724,6 +1726,8 @@ class ReaderFailed(TesseraError):
             next_action))
         self.found = found
         self.phase: str | None = None
+        self.denied = False
+        """Whether the system denied the file, which is no damage: `refusal` then answers a side effect too."""
 
 
 def _refused(refusal: Diagnostic) -> ReaderFailed:
@@ -2091,12 +2095,12 @@ class _Reader:
         try:
             lacked = self._git._lacking(_named_objects(said))[:1]
             refused = self._git._denied(lacked)
-            next_action = opened.repair(self._git.repair(said, lacked)) if refused is None else refused.diagnostics[0].next
-            if refused is not None:
-                reason = refused.diagnostics[0].found
+            next_action = opened.repair(self._git.repair(said, lacked))
         except (TesseraError, SpawnRefused):
-            next_action = READER_NEXT
-        failure = ReaderFailed(f"{reason}; {said}", next_action)
+            next_action, refused = READER_NEXT, None
+        failure = (ReaderFailed(f"{reason}; {said}", next_action) if refused is None else
+                   ReaderFailed(refused.diagnostics[0].found, refusal=refused.diagnostics[0]))
+        failure.denied = refused is not None
         self._ended = True
         self._scope.record(failure)
         return failure

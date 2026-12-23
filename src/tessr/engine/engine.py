@@ -1024,6 +1024,10 @@ def _session_fetch(engine: Engine, remote: str) -> bool:
         return False
 
 
+WRITE_LEDGERS = frozenset({"/v1/mint", "/v1/adopt", "/v1/retire", "/v1/sync", "/v1/converge", "/v1/draft/stop", "/v1/reset",
+                           "/v1/purge", "/v1/restore", "/v1/clear"})
+"""The acts that write a Ledger, refused in a clone whose place a copy took before they judge anything (ADR-3.2.2)."""
+
 FETCHED_FIRST = frozenset({("POST", "/v1/brief"), ("POST", "/v1/resolve"), ("POST", "/v1/check"), ("GET", "/v1/status"),
                            ("POST", "/v1/list"), ("POST", "/v1/find"), ("POST", "/v1/cites"), ("POST", "/v1/citers")})
 """The MCP door's read rows a request waits on the session's fetch before (`_fetched_first`, ADR-22.2.5): those whose
@@ -1198,6 +1202,8 @@ def _side_effect(run: Callable[[], Any], progress: Progress) -> Any:
         with gitio.remembering(progress.memory), gitio.requesting(progress.request):
             return gitio.serve(run, lambda: progress.phase)
     except gitio.ReaderFailed as failure:
+        if failure.denied and failure.phase != AFTER:
+            raise
         phase = (f"while {progress.verb} ran (its effect may be partial)" if failure.phase != AFTER
                  else f"after {progress.verb} completed (its effect happened; the response could not be built)")
         raise TesseraError(Diagnostic(
@@ -1602,6 +1608,8 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
             if engine.environments is not None and (self.path == "/v1/check" or _served(method, self.path).cls != READ_ROW) and (
                     method, self.path) not in OF_NO_ENVIRONMENT:
                 denied.readable(engine.service.git)
+                if self.path in WRITE_LEDGERS and not is_read(method, self.path, body) and body.get("provisional") is not True:
+                    engine.service.refuse_left()
             self.told_beside = engine.told_beside(method, self.path, body)
             if door == MCP_DOOR:
                 engine._admitted(str(self.headers.get(CLIENT_HEADER, "")))

@@ -28,6 +28,10 @@ _ALONE = ("HEAD", "config", "packed-refs", "index", "logs/refs/stash")
 """What only the clone holds, beside its refs."""
 _IN_PLACE = ("FETCH_HEAD", "COMMIT_EDITMSG")
 _OBJECTS = re.compile(r"[0-9a-f]{2}|pack|info")
+_VIEWS = re.compile(r"/(view|\.view\.[0-9]+)(/|$)")
+"""A folder of views, which an engine moves aside where it cannot delete it."""
+_OPENED = ("engine.log", "engine.lock", "clone-id.lock")
+"""What a client and its engine open for writing, never replaced."""
 _COPIED = re.compile(r"(.+)\.([0-9]+)\.new")
 
 
@@ -132,8 +136,9 @@ def before_start(runtime: Path) -> None:
     and may not be written: the client is refused before it starts one."""
     if not looks():
         return
-    for path in (runtime, *(entry.path for entry in _entries(runtime) if entry.name == "engine.log" or
-                            entry.name.endswith(".lock")), *_folders(runtime)):
+    at = len(str(runtime))
+    for path in (runtime, *(entry.path for entry in _entries(runtime) if entry.name in _OPENED),
+                 *(path for path in _folders(runtime) if not _VIEWS.search(path[at:]))):
         found = None if may(path, os.R_OK | os.W_OK) else foreign(path, os.R_OK | os.W_OK)
         if found is not None:
             raise aside(runtime, *found)
@@ -519,6 +524,10 @@ def _left(common: Path) -> tuple[str, str] | None:
     if copy:
         return copy, f"run it in {operand(copy)}, which took the place of this clone; {back}"
     return f"{mark}, which names no copy", f"run it in the copy that took the place of this clone; {back}"
+
+
+def is_left(git: Git) -> bool:
+    return os.path.lexists(shared(git.git_dir()) / "tessera" / MARK)
 
 
 def left(git: Git) -> None:

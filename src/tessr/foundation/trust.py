@@ -31,8 +31,8 @@ def refuse_sudo(variables: Mapping[str, str]) -> None:
     """Root's command under `sudo` is refused before it starts a git or writes a file: with `SUDO_UID`, a git of root's
     trusts the clones of that account."""
     if is_root() and variables.get("SUDO_UID", "0") != "0":
-        raise fail(UNREACHABLE, "SUDO_UID", "sudo tessr is refused: git would run with root's rights each program that "
-                   "the clone's owner names", "a command run without sudo", "a command run by sudo", "run it without sudo")
+        raise fail(UNREACHABLE, "SUDO_UID", "git, which trusts the account that ran sudo, would run with root's rights each "
+                   "program that the clone's owner names", "a command run without sudo", "a command run by sudo", "run it without sudo")
 
 
 def _python() -> None:

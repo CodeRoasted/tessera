@@ -130,7 +130,13 @@ def clear(git_dir: Path) -> None:
     if folder.is_symlink() or folder.is_file():
         remove(folder)
     elif folder.is_dir():
-        remove_tree(folder)
+        try:
+            remove_tree(folder)
+        except PermissionError:  # a view of root's, which its owner alone can empty: moved aside, and read by nobody
+            at = 1
+            while os.path.lexists(aside := folder.with_name(f".{folder.name}.{at}")):
+                at += 1
+            rename(folder, aside)
 
 
 def environment(inherited: Mapping[str, str], view: View, objects: str) -> dict[str, str]:

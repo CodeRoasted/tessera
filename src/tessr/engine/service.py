@@ -5419,6 +5419,14 @@ class Service:
                        'user.email "<email>"')
         return found.stdout.strip()
 
+    def refuse_left(self) -> None:
+        """Refuse an act that would write a Ledger in Local mode in a clone whose place a copy took (`denied.left`); a tree
+        that drafts every act writes none."""
+        if denied.is_left(self.git):
+            state = self.desired()
+            if state.local_mode and not self._drafts_every_act(state):
+                denied.left(self.git)
+
     def _may_write(self, paths: list[str]) -> None:
         """Refuse a command that will write the files `paths` before it takes a number, where a link stands in root's way, or a
         folder of another account's in any other's (ADR-3.2.2)."""
@@ -6337,8 +6345,17 @@ class Service:
                      for grant, (_, number, _) in zip(items, finals[key])
                      if grant.kind == movesfile.DRAFT and not grant.registry.is_file)
         self._may_write(sorted(paths))
+        if is_root():
+            refuse_linked(self._linked_documents(tree, {grant.name for grant, _, _ in layout.drafted()}))
         layout.edits, layout.stale = edits, stale
         return layout
+
+    def _linked_documents(self, tree: WorktreeTree, granting: set[str]) -> list[Path]:
+        """The links that stand in the place of a document which cites a draft of `granting`: the sync would rewrite the
+        document, and lists no link."""
+        named = [name.encode("utf-8") for name in granting]
+        return [path for path in map(self.worktree.joinpath, tree.links()) if path.is_file()
+                and any(name in data for data in [path.read_bytes()] for name in named)]
 
     def _grants(self, state: DesiredState, tree: WorktreeTree, judgements: dict[str, Judgement]
                 ) -> tuple[dict[str, list[_Grant]], dict[str, set[int]]]:
