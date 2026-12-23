@@ -332,6 +332,10 @@ def test_ac352_a_clone_fetched_to_the_horizon_judges_as_a_full_one(world):
     world.git(shallow, "fetch", "-q", "origin", *FETCH)
     judged = world.tessr(shallow, "check", "--tree", "default", "--json")
     assert judged.code == expected.code == 0, judged.out + judged.err
+    world.git(shallow, "replace", "--graft", world.git(shallow, "rev-parse", "origin/main"))
+    assert world.git(shallow, "rev-list", "--count", "origin/main") == "1", "the replace ref cuts what git log reads"
+    replaced = world.tessr(shallow, "check", "--tree", "default", "--json")
+    assert (replaced.code, replaced.out) == (judged.code, judged.out), "a replace ref cuts nothing that check reads"
     tip = world.root / "tip"
     world.git(world.root, "clone", "-q", "--depth", "1", f"file://{fx.remote}", str(tip))
     world.git(tip, "fetch", "-q", "origin", *FETCH)
