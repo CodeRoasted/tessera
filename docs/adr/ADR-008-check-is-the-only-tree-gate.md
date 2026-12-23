@@ -700,8 +700,8 @@ with, including on the commits that change the configuration itself.
     - a file that an ignore item or a debt entry names is judged whole, in both trees, when the change holds it, holds a
       path it links to, edits the row of a name it cites, or edits an Entry that a Citation of it names in either tree,
       whatever node of that Entry the change edits. An Entry that a `section` line alone leads to is not one of them:
-      the line, not the node, then decides the Citation's verdict. `E-IGNORE-STALE` and `E-DEBT-STALE` then follow the rule
-      above as every finding does. In either tree, since a name the change stops declaring leaves no Citation in the
+      the line, not the node, then decides the Citation's verdict. `E-IGNORE-STALE` and `E-DEBT-STALE` then follow the
+      rule above as every finding does. In either tree, since a name the change stops declaring leaves no Citation in the
       Judged tree. **What breaks if this is wrong:** an item accepts an `E-CITE-STALE`, so the full check of `HEAD`
       passes; a commit rewrites the section it moved to, the finding becomes an `E-CITE-IDENTITY` that no item accepts,
       and the default branch turns red with no word of the hook. One rule serves both lists: debt accepts the new
