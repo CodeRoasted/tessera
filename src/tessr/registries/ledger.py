@@ -909,12 +909,13 @@ def named_registry(data: bytes | None) -> str | None:
 
 
 def own_commits(git: Git, head: str, commits: list[str]) -> list[str]:
-    """Those of `commits`, a part of the history of the Ledger at `head`, whose `registry` file names
-    `head`'s Registry: a push that named the wrong ref leaves another Registry's Ledger among the parents of the
-    epoch that repaired it, and no reader takes anything from it (ADR-34.2.5)."""
+    """Those of `commits`, a part of the history of the Ledger at `head`, but the ones whose `registry` file names
+    another Registry than `head`'s: a push that named the wrong ref leaves another Registry's Ledger among the parents
+    of the epoch that repaired it, and no reader takes anything from it (ADR-34.2.5). A commit that names none is
+    read, as every commit of the history was."""
     read = git.read_paths([f"{commit}:registry" for commit in dict.fromkeys([head, *commits])])
     key = named_registry(read[f"{head}:registry"])
-    return [commit for commit in commits if named_registry(read[f"{commit}:registry"]) == key]
+    return [commit for commit in commits if key is None or named_registry(read[f"{commit}:registry"]) in (key, None)]
 
 
 def own_chain(git: Git, head: str) -> list[str]:
@@ -954,7 +955,9 @@ _RECORDED_KEPT = 4096
 def recorded_prefixes(git: Git, commits: dict[str, str]) -> dict[str, tuple[str, ...]]:
     """The `prefixes` record of the ledger head at each commit of `commits` (key -> commit), by key, read by one `git
     cat-file --batch` for the commits not read before: a commit's bytes never change, so each is read once per
-    process. A head that is another Registry's Ledger records none for its key (ADR-34.2.5)."""
+    process. A head that is another Registry's Ledger records none for its key while `commits` holds that Registry's own
+    (ADR-34.2.5); with no other left, the prefix stays recorded here, or a new registry could take it and grant its
+    numbers again."""
     read = {commit: _RECORDED[commit] for commit in commits.values() if commit in _RECORDED}
     missing = sorted(set(commits.values()) - set(read))
     if missing:
@@ -967,7 +970,8 @@ def recorded_prefixes(git: Git, commits: dict[str, str]) -> dict[str, tuple[str,
             if len(_RECORDED) + len(missing) > _RECORDED_KEPT:
                 _RECORDED.clear()
             _RECORDED.update((commit, read[commit]) for commit in missing)
-    return {key: read[commit][1] if read[commit][0] == key else () for key, commit in commits.items()}
+    return {key: () if read[commit][0] != key and read[commit][0] in commits else read[commit][1]
+            for key, commit in commits.items()}
 
 
 _OWNED: dict[str, frozenset[str]] = {}

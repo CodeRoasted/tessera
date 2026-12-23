@@ -398,8 +398,10 @@ class Clear:
                     found[floor.prefix] = max(found.get(floor.prefix, floor.counter), floor.counter)
             elif name.startswith(ledger.REF_PREFIX):
                 key, head = name[len(ledger.REF_PREFIX):], ledger.read_head(self.git, oid)
-                if head is None or head.registry == key:  # another Registry's Ledger states no counter of this one
+                if head is None or head.registry == key:
                     heads[key] = head
+                elif head.rows:  # another Registry's Ledger (ADR-34.2.5): its counter is that Registry's alone
+                    found.update({prefix: max(found.get(prefix, 0), head.counter) for prefix in head.prefixes})
         for key in sorted(heads.keys() | self.marks.keys()):
             head, mark = heads.get(key), self.marks.get(key)
             if head is None and (key in heads or mark is None):

@@ -311,7 +311,7 @@ class Reset:
             if counter is None or not counter[1].strip().isdigit():
                 continue
             named = blob("registry")
-            if ledger.named_registry(named[1] if named is not None else None) != key:
+            if ledger.named_registry(named[1] if named is not None else None) not in (key, None):
                 continue
             if entries is not None and entries[0] not in parsed:
                 parsed[entries[0]] = ledger.parse_entries(entries[1]) or ()
