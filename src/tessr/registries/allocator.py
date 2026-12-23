@@ -13,9 +13,8 @@ import random
 import secrets
 import time
 from collections.abc import Iterable, Iterator, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field, replace
-from functools import partial
 from itertools import islice
 from typing import Any, Callable, TypeVar
 
@@ -407,6 +406,8 @@ class Allocator:
         self.pace = {} if pace is None else pace
         self._heads: dict[str, ledger.LedgerHead] = {}
         self._given: dict[str, Given] = {}
+        self._unsettled: dict[str, tuple[str, str]] = {}
+        self._releasing: dict[str, list[int]] = {}
         self._listing: dict[str, str] | None = None
         self.before: dict[str, str] = {}
         """The Ledger heads of the view as a plan found them, before its own fetch pruned any (`_absent`): an act has moved
@@ -671,7 +672,9 @@ class Allocator:
         them, which a grant is judged against (`landed_refusal`), and refuse a regression. A High-water file that does not read is refused first, before any fetch
         (`E-ALLOC-MARK`, ADR-34.2.7)."""
         self.runtime.high_water()
+        own = None
         if not self.state.local_mode:
+            own = self.settle_published()
             result = self.git.run("fetch", "--quiet", "--no-tags", "--prune", "--no-write-fetch-head",
                                   "--no-auto-maintenance", "--no-write-commit-graph", self.remote,
                                   *ledger.branch_refspecs(self.remote, self.state.default_branch),
@@ -679,7 +682,7 @@ class Allocator:
             if result.returncode != 0:
                 raise self._remote_error("fetching the counter refs failed", result.stderr)
         listed = self.reread()
-        self.accept(listed)
+        self.accept(listed, own)
         heads = self._ledgers_of(listed)
         self.observe(heads)
         return heads
@@ -733,6 +736,7 @@ class Allocator:
         if self.state.local_mode or seconds <= 0:
             return None
         self.runtime.high_water()
+        own = self.settle_published()
         result = self.git.run_within(seconds, "fetch", "--atomic", "--quiet", "--no-tags", "--prune",
                                      "--no-write-fetch-head", "--no-auto-maintenance", "--no-write-commit-graph",
                                      self.remote, *ledger.fetch_refspecs(self.remote))
@@ -741,7 +745,7 @@ class Allocator:
         listed = self.fetched_refs()
         refused = self.refusals(listed)
         if not refused:
-            self.accept(listed)
+            self.accept(listed, own)
         self.observe(self._ledgers_of(listed))
         return Fetched(self.trusted().refs, refused=refused)
 
@@ -853,16 +857,19 @@ class Allocator:
                     f"if this clone should reach the remote: git ls-remote {operand(self.remote)}; if you work offline: "
                     "run the command again with --provisional")
 
-    def accept(self, listed: dict[str, str]) -> None:
+    def accept(self, listed: dict[str, str], own: dict[str, str] | None = None) -> None:
         """Refuse any ledger of `listed`, the view as a fetch left it (`fetched_refs`), that is not the last-seen head or
         a descendant of it (`verify`), then record the new heads. A last-seen head that a floor records as purged, or an
         ancestor of one, is dropped instead: the floor holds every number it granted; so is one the clear's witness
         lists as deleted (ADR-13): a reinstall reads the numbers again from history.
-        The High-water file is there from then on, whatever the remote holds (`Runtime.record_fetch`)."""
+        The High-water file is there from then on, whatever the remote holds (`Runtime.record_fetch`). What this clone kept
+        of its own while it waited to be published, and the remote now holds, is deleted: `own`, those refs (`own_refs`),
+        where the caller has read them."""
         self.verify(listed)
         marks, heads = self.runtime.high_water(), self._ledgers_of(listed)
-        own = {} if self.state.local_mode else self.local_ledgers()
-        awaiting = self._awaiting_publication(marks, heads, own)
+        refs = {} if self.state.local_mode else self.own_refs() if own is None else own
+        waiting = {name[len(ledger.REF_PREFIX):]: commit for name, commit in refs.items() if name.startswith(ledger.REF_PREFIX)}
+        awaiting = self._awaiting_publication(marks, heads, waiting)
         for mark in self._marked(marks, heads):
             if mark.standing != LEVEL and mark.registry not in awaiting:
                 self.runtime.drop_high_water(mark.registry)
@@ -874,9 +881,26 @@ class Allocator:
             if found is not None:
                 self.runtime.set_high_water(registry, head, found.counter)
         if not self.state.local_mode:
-            for registry in self._published(own, heads):
-                self.git.run("update-ref", "-d", ledger.ledger_ref(registry), own[registry])
+            self._drop(refs, [ledger.ledger_ref(registry) for registry in self._published(waiting, heads)])
+            records = [name for name in refs if not name.startswith(ledger.REF_PREFIX)]
+            if records:
+                self._drop(refs, set(records) - set(self.unpublished(refs)))
             self.runtime.record_fetch()
+
+    def _drop(self, own: dict[str, str], names: Iterable[str]) -> None:
+        """Delete each of `names`, refs of this clone's own at the commits of `own`, which the remote holds."""
+        for name in names:
+            self.git.run("update-ref", "-d", name, own[name])
+
+    def settle_published(self) -> dict[str, str]:
+        """This clone's own refs (`own_refs`) before a fetch prunes the view, each Ledger ref deleted that the view shows was
+        published, as an older build left it (ADR-2.2, *A Ledger that was published waits no more*)."""
+        found = self.git.refs(ledger.REF_PREFIX, FLOOR_PREFIX, ledger.CLEARED_REF, self._view_prefix())
+        own = {name: commit for name, commit in found.items() if not name.startswith(self._view_prefix())}
+        waiting = {name[len(ledger.REF_PREFIX):]: commit for name, commit in own.items() if name.startswith(ledger.REF_PREFIX)}
+        gone = [ledger.ledger_ref(registry) for registry in self._published(waiting, self._ledgers_of(found))]
+        self._drop(own, gone)
+        return {name: commit for name, commit in own.items() if name not in gone}
 
     def _published(self, own: dict[str, str], heads: dict[str, str]) -> list[str]:
         """The keys of the Ledger refs of this clone's own (`own`) that `heads`, those of the remote, hold: a Ledger that
@@ -1010,7 +1034,7 @@ class Allocator:
         awaiting = set()
         for registry, local_head in (self.local_ledgers() if own is None else own).items():
             seen = marks.get(registry, {}).get("ledger")
-            head = heads.get(registry)
+            head = heads.get(registry) or self.before.get(registry)
             if seen is None or not (seen == local_head or (self.git.has_commit(seen)
                                                            and self.git.is_ancestor(seen, local_head))):
                 continue
@@ -1062,8 +1086,7 @@ class Allocator:
         first commit where `expected` is None, in one `git push --porcelain` (ADR-2.2, *One push for several ledgers*):
         one exact compare-and-swap per ref (`lease`), so each lands only where the remote holds its `expected`, and a
         ref forced back, deleted or pointed elsewhere keeps its value where a plain push would land on it; no
-        `--atomic`, so each ref lands or not on its own, save where a first commit brings the floors and the witness this
-        clone made in Local mode (`carried`): no Ledger lands without them. Each `commit` descends from its `expected`, so a ref that lands
+        `--atomic`, so each ref lands or not on its own. Each `commit` descends from its `expected`, so a ref that lands
         is fast-forwarded. The outcome is never read from git's words or its exit status: the caller decides each ref by
         reading it back. Refused `E-DRAFT-SHARED` in a drafting tree (`moves.guard_shared`), as every write of a Ledger
         is."""
@@ -1071,12 +1094,8 @@ class Allocator:
         refs = {key: ledger.ledger_ref(key) for key in order}
         for ref in refs.values():
             moves.guard_shared(self.git, ref, self.state)
-        beside = self.carried() if any(expected is None for _, expected in writes.values()) else {}
-        return self.git.run("push", *(("--atomic",) if beside else ()), "--porcelain",
-                            *(lease(refs[key], writes[key][1]) for key in order),
-                            *(lease(ref, stood) for ref, (_, stood) in beside.items()), self.remote,
-                            *(f"{writes[key][0]}:{refs[key]}" for key in order),
-                            *(f"{commit}:{ref}" for ref, (commit, _) in beside.items()))
+        return self.git.run("push", "--porcelain", *(lease(refs[key], writes[key][1]) for key in order), self.remote,
+                            *(f"{writes[key][0]}:{refs[key]}" for key in order))
 
     def read_back(self) -> dict[str, str]:
         """Read every ledger head back from where the counters live. In remote mode this is a fetch:
@@ -1141,8 +1160,8 @@ class Allocator:
         that finds a regression refuses with each ref of `writes` that landed named landed, by its `ids`, and the
         others not landed; a read-back that fails refuses naming none of them, since the clone does not know which
         landed (`Landing.refuse`). A ref that landed with a number at or below a counter on record that the read-back
-        brought (`_spent`) has its commit given back (`_give_back`) and is `LOST`: the write goes on from the head after
-        that, where it counts from that counter."""
+        brought (`_spent`) is `LOST`, told to nobody: the write goes on from the head read back, where it counts from that
+        counter, and its next commit releases what this one gave (`_freed`)."""
         try:
             heads = self.read_back()
         except ConvergenceRefusal as regressed:
@@ -1155,14 +1174,12 @@ class Allocator:
         except TesseraError as failed:
             raise landing.refuse(failed, []) from failed
         verdicts = self._verdicts(writes, heads, written)
-        spent = {key: writes[key] for key in in_key_order(writes) if verdicts[key] == WON and self._spent(key, *writes[key])}
-        if spent:
-            verdicts.update(dict.fromkeys(spent, LOST))
-            try:
-                heads = self._give_back(spent, heads)
-            except TesseraError as failed:
-                landing.landed.update({key: list(ids[key]) for key in writes if verdicts[key] == WON})
-                raise landing.refuse(failed, [key for key in in_key_order(writes) if verdicts[key] != WON]) from failed
+        for key in [key for key in in_key_order(writes) if verdicts[key] == WON]:
+            self._unsettled.pop(key, None)
+            if self._spent(key, *writes[key]):
+                verdicts[key] = LOST
+                self._unsettled[key] = writes[key]
+                self._heads.pop(heads[key], None)
         return Settled(verdicts, heads, written)
 
     def _spent(self, key: str, commit: str, parent: str | None) -> bool:
@@ -1179,28 +1196,40 @@ class Allocator:
         return any(number <= counter if number not in given.claimed else floor is not None and number <= floor.counter
                    for number in given.places)
 
-    def _give_back(self, spent: dict[str, tuple[str, str | None]], heads: dict[str, str]) -> dict[str, str]:
-        """Take out of the Ledger what each commit of `spent`, by key with its parent, added: its rows, its names and its
-        lines of the `map`, so that the documents it gave numbers to are free to be given others, and its numbers are held
-        by nobody. The counter stays. The heads after it, by key."""
+    def _freed(self, key: str, head: ledger.LedgerHead) -> ledger.LedgerHead:
+        """`head` as the next commit writes it after the grant of `key` that a counter on record held (`_unsettled`): each
+        number the counter gave released, holding no place, each row of a document that states its number taken out, and
+        the names and the lines of the `map` that grant added taken back, so that its documents are free to be given
+        others. `head` itself where nothing of it is left there."""
+        if key not in self._unsettled:
+            return head
+        commit, parent = self._unsettled[key]
+        given = self._given[commit]
+        freed = [row.number for row in head.rows if row.state == ledger.ACTIVE and given.places.get(row.number) == row.locator]
+        if not freed:
+            return head
+        added, before = ledger.require_head(self.git, key, commit), self._read_head(key, parent)
+        bound, drafts = set(added.names) - set(before.names), set(added.drafts) - set(before.drafts)
+        names = ledger.with_names(tuple(name for name in head.names if name not in bound and name.number not in freed),
+                                  [name for name in before.names if name not in added.names])
+        self._releasing[head.commit] = freed
+        return replace(head, names=names, drafts=tuple(line for line in head.drafts if line not in drafts), rows=tuple(
+            ledger.Row(row.number, ledger.RELEASED, "", "") if row.number in freed else row for row in head.rows
+            if row.number not in freed or row.number not in given.claimed))
 
-        def compute(head: ledger.LedgerHead, key: str) -> tuple[ledger.BuiltCommit | None, None]:
-            commit, parent = spent[key]
-            given, added, before = self._given[commit].places, self._read_head(key, commit), self._read_head(key, parent)
-            rows = [row for row in head.rows if given.get(row.number) != row.locator]
-            back = sorted({row.number for row in head.rows} - {row.number for row in rows})
-            if not back:
+    def release(self) -> None:
+        """Write alone what the next commit of each Ledger of `_unsettled` was to write (`_freed`), where no act wrote one: a
+        refusal came first, or there was nothing left to give."""
+        if not self._unsettled:
+            return
+
+        def compute(head: ledger.LedgerHead) -> tuple[ledger.BuiltCommit | None, None]:
+            if head.commit not in self._releasing:
                 return None, None
-            bound, drafts = set(added.names) - set(before.names), set(added.drafts) - set(before.drafts)
-            names = ledger.with_names(tuple(name for name in head.names if name not in bound and name.number not in back),
-                                      [name for name in before.names if name not in added.names])
-            registry = self.state.registries.get(key) or self.state.names
-            return self.child(head, head.counter, rows, "".join(f"give-back {number}\n" for number in back),
-                              f"Give back {', '.join(registry.entry_id(number) for number in back)}\n", names=names,
-                              drafts=tuple(line for line in head.drafts if line not in drafts)), None
+            return self.child(head, head.counter, list(head.rows), "", f"Release in {head.registry}\n"), None
 
-        self.write({key: partial(compute, key=key) for key in spent}, heads)
-        return self._ledgers_of(self.listed())
+        self._write(dict.fromkeys(self._unsettled, compute), self._ledgers_of(self.listed()))
+        self._unsettled.clear()
 
     def _refusal(self, registry: str, result: Completed):
         """A refused ledger write that left its ref where it was, with git's words for that ref."""
@@ -1224,23 +1253,25 @@ class Allocator:
             raise fail("E-ALLOC-REMOTE", ledger.ledger_ref(registry), "the ledger could not be created",
                        "the ref present after the write", "no ref",
                        "check that the remote accepts refs/tessera/")
-        self._publish_records()
         return head
 
-    def _publish_records(self) -> None:
-        """Push alone what `unpublished` still finds beside a Ledger another clone started first, whose push then carried
-        nothing: refused while the read-back does not show it on the remote."""
+    def publish_records(self) -> None:
+        """Publish alone the floors and the witness of `unpublished`, in one atomic push, where no Ledger that waits carries
+        them; judged by its read-back, as a Ledger's publication is."""
         carried = self.carried()
-        if not carried:
-            return
         moves.guard_shared(self.git, next(iter(carried)), self.state)
         result = self.git.run("push", "--atomic", "--porcelain", *(lease(ref, stood) for ref, (_, stood) in carried.items()),
                               self.remote, *(f"{commit}:{ref}" for ref, (commit, _) in carried.items()))
         self.read_back()
         left = next(iter(self.unpublished()), None)
-        if left is not None:
+        if left is None:
+            return
+        at, stood = self._viewed([left])[left], carried.get(left, (None, None))[1]
+        if at == stood:
             refusal = push_refusal(result, self.remote, left)
             raise fail(refusal.code, left, f"pushing {left} was refused", "the ref updated", refusal.words, refusal.next)
+        raise fail("E-ALLOC-PUBLISH", left, "the remote's floors or its clear's witness moved while this clone's were being "
+                   "published", f"{left} at {stood or 'no ref'}", at or "no ref", "converge again: tessr setup converge")
 
     def publish(self, registry: str, local_head: str, remote_head: str | None, resets: dict[str, str]) -> str | None:
         """Publish a local ledger and, in the same atomic push, the registry's local reset refs (UGD-18)
@@ -1542,6 +1573,7 @@ class Allocator:
             occupied = self.taken_refusal(head, new, taken)
             if occupied is not None:
                 raise occupied
+        op = "".join(f"release {number}\n" for number in self._releasing.get(head.commit, ())) + op
         built = ledger.build_child(self.git, head, counter, rows, op, self.runtime.clone_id(), secrets.token_hex(8),
                                    message, prefixes, dates, superseded, names, author, drafts, start, acts)
         if new:
@@ -1552,6 +1584,20 @@ class Allocator:
               prefetched: dict[str, str] | None = None, started: float | None = None, landing: Landing | None = None,
               landed: Callable[[str, T, int], None] = nobody_landed,
               ids: Callable[[str, T], Sequence[str]] = no_ids) -> dict[str, tuple[T, int]]:
+        """`_write`, then `release`, whether the write went through or was refused."""
+        try:
+            done = self._write(computes, prefetched, started, landing, landed, ids)
+        except Exception:
+            with suppress(TesseraError):
+                self.release()
+            raise
+        self.release()
+        return done
+
+    def _write(self, computes: dict[str, Callable[[ledger.LedgerHead], tuple[ledger.BuiltCommit | None, T]]],
+               prefetched: dict[str, str] | None = None, started: float | None = None, landing: Landing | None = None,
+               landed: Callable[[str, T, int], None] = nobody_landed,
+               ids: Callable[[str, T], Sequence[str]] = no_ids) -> dict[str, tuple[T, int]]:
         """Write one Ledger commit per key of `computes`, each computed from its Ledger's head by its compute, with the
         protocol of ADR-2.2 (how a mint wins; *One push for several ledgers*): build every child on the heads read,
         push them together, each naming its parent (`push`), read back once, and judge each ref alone (`_verdicts`).
@@ -1683,12 +1729,12 @@ class Allocator:
         keys = list(keys)
         unread = {key: heads[key] for key in keys if heads.get(key) is not None and heads[key] not in self._heads}
         for key, head in ledger.require_heads(self.git, unread).items():
-            self._heads[unread[key]] = head
+            self._heads[unread[key]] = self._freed(key, head)
         return {key: None if heads.get(key) is None else self._read_head(key, heads[key]) for key in keys}
 
     def _read_head(self, registry: str, commit: str) -> ledger.LedgerHead:
         if commit not in self._heads:
-            self._heads[commit] = ledger.require_head(self.git, registry, commit)
+            self._heads[commit] = self._freed(registry, ledger.require_head(self.git, registry, commit))
         return self._heads[commit]
 
     def _yield_turn(self, keys: list[str], heads: dict[str, str] | None) -> dict[str, str] | None:

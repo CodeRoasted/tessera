@@ -3023,6 +3023,9 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
             if action["action"] == "put-back-ledger":
                 lines.append(_put_back_line(action, payload["plan"]))
                 continue
+            if action["action"] in ("publish-floor", "publish-cleared"):
+                lines.append(_published_line(action, payload["plan"]))
+                continue
             lines.append(f"{CONVERGED[action['action']][1 if payload['plan'] else 0]} {action['registry']}" +
                          (f" {action['path']}" if "path" in action else f" {action.get('ref', '')}") +
                          (f", counter {action['counter']} from {action['cleared']}" if "cleared" in action else ""))
@@ -3757,6 +3760,12 @@ def _put_back_line(item: dict[str, Any], plan: bool) -> str:
     return f"{'would put back' if plan else 'put back'} ledger {item['registry']} at {item['ledger'][:12]}"
 
 
+def _published_line(item: dict[str, Any], plan: bool) -> str:
+    """The line of a floor or a clear's witness that Local mode wrote and a convergence publishes (ADR-13.2)."""
+    said = CONVERGED[item["action"]][1 if plan else 0]
+    return f"{said} {item['prefix']} at {item['counter']}" if "prefix" in item else said
+
+
 def _known_lines(payload: dict[str, Any]) -> list[str]:
     """Each drafted adoption a sync grants nothing, its number given to that document before (ADR-2.2)."""
     return [f"already granted: {item['id']} {item['path']}" for item in payload.get("known", ())]
@@ -3914,6 +3923,8 @@ CONVERGED = {"create-directory": ("created directory", "would create directory")
              "init-ledger": ("created ledger", "would create ledger"),
              "adopt-ledger": ("adopted into ledger", "would adopt into ledger"),
              "publish-ledger": ("published ledger", "would publish ledger"),
+             "publish-floor": ("published floor", "would publish floor"),
+             "publish-cleared": ("published the clear's witness", "would publish the clear's witness"),
              "record-prefix": ("recorded prefix", "would record prefix"),
              "record-start": ("recorded start", "would record start"),
              "merge-union": ("wrote union merge", "would write union merge")}

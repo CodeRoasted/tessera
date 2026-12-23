@@ -37,8 +37,8 @@ def with_drafts(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[
                 ) -> dict[str, LedgerHead | None]:
     """`heads` as `tree` reads their `map` (`LedgerHead.stated`). A tree that states no draft of an id that a `map` holds
     starts no git process here."""
-    held = {key: {state.as_declared(draft) for draft, _ in head.drafts} for key, head in heads.items()
-            if head is not None and head.drafts}
+    held = {key: {state.as_declared(draft) for draft, _ in head.giving} for key, head in heads.items()
+            if head is not None and head.giving}
     if not held:
         return heads
     statements = _statements(index, state, tree, held)
@@ -99,7 +99,7 @@ class _Judge:
         self.git, self.index, self.state, self.registry, self.versions = git, index, state, registry, versions
         self.head = head
         self.finals: dict[str, list[tuple[str, int]]] = {}
-        for draft, final in head.drafts:
+        for draft, final in head.giving:
             if state.as_declared(draft) in ids:
                 self.finals.setdefault(state.as_declared(draft), []).append(
                     (state.as_declared(final), int(final.rpartition("-")[2])))

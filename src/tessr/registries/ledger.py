@@ -357,6 +357,13 @@ class LedgerHead:
     """The drafts of the judged tree whose Provisional id a line of `drafts` holds (ADR-2.2)."""
 
     @property
+    def giving(self) -> tuple[DraftPair, ...]:
+        """The lines of `drafts` that give a number: each but those whose number the Ledger released, which names no document
+        (ADR-13.2)."""
+        released = {row.number for row in self.rows if row.state == RELEASED}
+        return tuple(pair for pair in self.drafts if int(pair[1].rpartition("-")[2]) not in released) if released else self.drafts
+
+    @property
     def binds_names(self) -> bool:
         """Whether the head holds a names record, which only the global registry's ledger writes: every
         number it grants binds a name, so a global ledger that owns a number holds one."""
@@ -1406,9 +1413,11 @@ def merged_counters(earlier: Cleared | None, recorded: dict[str, int], read: str
 
 def joined_cleared(git: Git, held: Cleared, made: Cleared) -> BuiltCommit:
     """The witness after `held`, the remote's, that carries `made`, one made in Local mode, too: every ref either lists
-    deleted, each prefix's line of the greater counter, and the later horizon."""
+    deleted, each prefix's greater counter with the newer commit, and the newer horizon (ADR-13.2)."""
     lines = {line[0]: line for line in held.counters}
-    lines.update({line[0]: line for line in made.counters if line[0] not in lines or line[1] > lines[line[0]][1]})
+    for prefix, counter, read in made.counters:
+        _, reached, before = lines.get(prefix, (prefix, counter, read))
+        lines[prefix] = (prefix, max(reached, counter), read if git.is_ancestor(before, read) else before)
     start = made.start if held.start is None or made.start is not None and git.is_ancestor(held.start, made.start) else held.start
     return build_cleared(git, (*held.deleted, *made.deleted), start, held.commit, tuple(lines.values()))
 

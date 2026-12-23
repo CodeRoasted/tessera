@@ -4834,6 +4834,7 @@ class Service:
             allocator.accept(listed)
             return listed
 
+        allocator.settle_published()
         listed = fetch()
         gone = allocator.gone(listed, word.returned)
         if gone:
@@ -5015,7 +5016,10 @@ class Service:
                     groups = {key: indices for key, indices in groups.items()
                               if key not in first.won and key not in first.below}
                 if groups:
-                    self._grant(state, allocator, groups, requests, owners, renders, outcomes, first, named)
+                    try:
+                        self._grant(state, allocator, groups, requests, owners, renders, outcomes, first, named)
+                    finally:
+                        allocator.release()
         except ConvergenceRefusal as refused:
             exc = refused if refused.registry in named else _afar(refused)
             for index in range(len(requests)):
