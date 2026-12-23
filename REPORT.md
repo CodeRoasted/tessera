@@ -22,13 +22,15 @@ only. No file of `src/` is changed, and no Registry, Ledger or `refs/tessera/*` 
 
 ### The red run
 
-At d87fc1f:
+At 16b3825, the last commit that changes a test:
 
 ```
 $ python3 -m pytest -p no:cacheprovider tests/engine/test_service_environment.py \
     tests/engine/test_service_environment_memory.py tests/engine/test_engine_environment.py -q -n 4
-56 failed, 5 passed in 295.51s (0:04:55)
+56 failed, 5 passed in 383.17s (0:06:23)
 ```
+
+The texts quoted below are those of the same run one commit earlier (d87fc1f: 56 failed, 5 passed, the same five).
 
 The shortest one, `test_a_check_refuses_what_an_engine_started_elsewhere_hides`:
 
@@ -98,7 +100,7 @@ These five clauses hold on main already, so their tests pass:
 ### The tests can pass: a prototype
 
 In a copy outside the repository, never committed here. It is about 95 changed lines in 6 files, and one new module of
-123 lines. The same command there:
+123 lines. The same command there, with the tests of d87fc1f or their equal:
 
 ```
 61 passed in 293.17s (0:04:53)
@@ -142,9 +144,9 @@ fetch at all: the fetch bound to the memory that queued it.
 - `python3 -m ruff check src tests tools ci`: `All checks passed!`
 - `tests/system/test_criteria_coverage.py`: one failure, `1 criteria no test states …: AC-draft-81b0f7-1`. It is the
   object view, which you asked me to leave out. It passes for the criterion of this branch.
-- `tests/system/test_layout.py`, the rules on test files and on the harness (`ac138`, `ac189`): pass at d87fc1f. The
+- `tests/system/test_layout.py`, the rules on test files and on the harness (`ac138`, `ac189`): pass. The
   rest of that file was not run.
-- `tessr check` from this branch's source, in a throwaway copy with its full history: `✓ 0 findings`.
+- `tessr check` from this branch's source at d87fc1f, in a throwaway copy with its full history: `✓ 0 findings`.
 
 ## Inferred
 
