@@ -71,10 +71,13 @@ def test_green_control_a_word_in_utf8_keeps_its_own_refusal(world, argv, code):
     assert code is None or error["code"] == code, error
 
 
-@pytest.mark.parametrize("argv", [("system", "complete", "--", NOT_UTF8), ("system", "complete", "--", "brief", NOT_UTF8),
+@pytest.mark.parametrize("argv", [("system", "complete", "--", NOT_UTF8),
+                                  ("system", "complete", "--", "brief", NOT_UTF8),
                                   ("system", "hint", NOT_UTF8)], ids=["complete", "complete an operand", "hint"])
 def test_green_control_the_two_exempt_commands_exit_0_on_a_word_that_is_not_utf8(world, argv):
     # refs: AC-draft-bd6c7f-1
-    """Satisfied before the build, and what a refusal placed before every command would break."""
+    """Satisfied before the build, and what a refusal placed before every command would break: nothing is proposed."""
     done = Watched(world).tessr(odd_repo(world), *argv)
     assert (done.code, done.err) == (0, ""), (done.code, done.out, done.err)
+    proposed = done.out.splitlines()[1 if argv[1] == "complete" else 0:]  # a completion's first line is its kind
+    assert proposed == [], done.out

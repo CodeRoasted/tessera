@@ -143,8 +143,8 @@ class Watched:
         self.env = {"PYTHONPATH": path_first(directory, str(SRC)), REQUESTS_ENV: str(self.log), **(env or {})}
 
     def tessr(self, repo: Path, *argv: str):
-        """`tessr <argv>` in `repo`. A refusal of the harness (AC-2) quotes the command line: a word that is not UTF-8 is
-        escaped there, since pytest-xdist cannot send it to its controller and stops the whole run."""
+        """`tessr <argv>` in `repo`. A refusal of the harness (AC-2) quotes the command line: a word that is not UTF-8
+        is escaped there, since pytest-xdist cannot send it to its controller and stops the whole run."""
         try:
             return self.world.tessr(repo, *argv, env=self.env)
         except AssertionError as refused:

@@ -1,5 +1,6 @@
-"""Each `E-ENGINE-INTERNAL` adds one record to `engine.log`: the request's method and endpoint, the phase, every frame of
-the traceback and the type of each exception, and no exception's text, which can quote what no file may keep (ADR-3.2).
+"""Each `E-ENGINE-INTERNAL` adds one record to `engine.log`: the request's method and endpoint, the phase, every
+frame of the traceback and the type of each exception, and no exception's text, which can quote what no file may keep
+(ADR-3.2).
 
 The engine is a real process that a `sitecustomize` arms: a fault written to a file is raised by the next call of the
 `Service` method it names, 20 calls below it, and the file is removed. Each log is read once its engine has stopped, so
@@ -116,7 +117,8 @@ def recorded_once(log: str, method: str, path: str, phase: str) -> None:
     ("hint", "/v1/hint", {"text": marker("text"), "tree": marker("tree")}, "read",
      "a failure in a read, which changed nothing: ")],
     ids=["in a read", "while a side effect runs", "after it completed", "in a Prompt hint"])
-def test_an_internal_failure_leaves_its_frames_and_its_types_in_the_log_and_no_text(world, at, path, body, phase, found):
+def test_an_internal_failure_leaves_its_frames_and_its_types_in_the_log_and_no_text(
+        world, at, path, body, phase, found):
     # refs: AC-draft-bd6c7f-1
     """Both exceptions' texts quote what the failing call was given: the whole body, for the Prompt hint."""
     faulty, texts = Faulty(world), [marker("fault"), marker("cause")]
@@ -129,7 +131,8 @@ def test_an_internal_failure_leaves_its_frames_and_its_types_in_the_log_and_no_t
     missing = [name for name in [*FRAMES, *TYPES] if not re.search(rf"\b{name}\b", log)]
     assert not missing, f"the engine log lacks {missing}:\n{log[-3000:]}"
     recorded_once(log, "POST", path, phase)
-    kept = [text for text in [*texts, *(value for value in body.values() if value not in ("dec", False))] if text in log]
+    planted = [*texts, *(value for value in body.values() if value not in ("dec", False))]
+    kept = [text for text in planted if text in log]
     assert not kept, f"the engine log holds {kept}:\n{log[-3000:]}"
 
 

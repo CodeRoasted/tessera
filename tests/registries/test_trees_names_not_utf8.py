@@ -1,5 +1,5 @@
-"""A tracked file whose name is not UTF-8: a read whose answer would name it is refused `E-FORM-PORTABLE`, located at the
-first such name, its byte escaped, and any other read is answered (ADR-8.2)."""
+"""A tracked file whose name is not UTF-8: a read whose answer would name it is refused `E-FORM-PORTABLE`, located at
+the first such name, its byte escaped, and any other read is answered (ADR-8.2)."""
 
 from __future__ import annotations
 

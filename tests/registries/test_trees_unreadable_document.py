@@ -13,7 +13,8 @@ DOCUMENT, NOTES = "docs/dec/DEC-2.md", "notes.md"
 REFUSED = [(DOCUMENT, argv) for argv in (("brief", "DEC-1"), ("brief", "DEC-2"), ("find", "dec", "x"),
                                          ("resolve", "DEC-2"), ("check",), ("fix", "--plan"))] + \
     [(NOTES, argv) for argv in (("check",), ("brief", "DEC-1"), ("find", "dec", "x"))]
-ANSWERED = [(path, argv) for path in (DOCUMENT, NOTES) for argv in (("resolve", "DEC-1"), ("check", "--tree", "staged"))]
+ANSWERED = [(path, argv) for path in (DOCUMENT, NOTES)
+            for argv in (("resolve", "DEC-1"), ("check", "--tree", "staged"))]
 
 
 def named(cases: list) -> dict:
