@@ -121,13 +121,13 @@ A clone that lacks a single one of the six tags fails too.
 files: `base` refuses the bump's commit (exit 1). With the prototype, `set schema = 15`, then `✓ 0 findings`, the commit
 passes, `tessr check --tree default` gives `✓ 0 findings`, and `tessr mint` grants SPEC-2.
 
-**The prototype**, 36 lines added and 14 removed in `config.py` and `check.py`. It reads history of schema 14 with the number alone
-changed, and nothing else reads that schema. It stops asking a released schema for a baseline, but still refuses a bump
+**The prototype**, 36 lines added and 14 removed in `config.py` and `check.py`. It reads history of schema 14
+with the number alone changed, and nothing else reads that schema. It stops asking a released schema for a baseline, but still refuses a bump
 that changes one. It treats a newer Default branch as neither a bump nor something to repair.
 
 **The rest of the suite on the prototype.** I ran the 77 test files that touch bumps, baselines, schemas or history, the
-four that the earlier report could not run included: `4 failed, 1357 passed, 2 skipped, 2 xfailed, 7 errors`. No
-seventh existing test needs the new contract. The failures:
+four that the earlier report could not run included: `4 failed, 1357 passed, 2 skipped, 2 xfailed, 7 errors`. Among
+them, no seventh existing test needs the new contract. The failures:
 
 - `test_dogfood.py`, 1 failed and 7 errors: "the validation of the draft: exit 1". The two I ran again on the contract's
   own commit, without my tests or the prototype, fail with the same message. I did not look for the cause.
@@ -150,7 +150,8 @@ which this machine's environment lacks.
 - The tag test should run in CI: the job that runs the suite checks out with `fetch-depth: 0`, which brings the tags. A
   contributor's fork without tags gets the failure above, as you asked.
 - When schema 16 comes, `RELEASED` in `tests/support/upgrade.py` must gain 15 if a release carried it. A control
-  fails until it does, and every clause then runs from 15 too. The recorded histories stay at 14.
+  fails until it does, and most clauses then run from 15 too. The recorded histories and the Entry over its cap stay at
+  14.
 - The follower knows two forms of `next:`, `set schema = <n>` and today's `declare … baseline`. A third form fails with
   `no step for …`, so a new wording on that path must be added there.
 
