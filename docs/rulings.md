@@ -2663,11 +2663,11 @@ of its own schema under its own gates.
      "new"` at schema 15 is the one exception (RUL-214): it gains the ratchet, and changes which entries are old.
    - The decision records and criteria lead the build as always, marked decided, not built; the removal of
      the marks decided, not built lands after the bump, as an ordinary change judged by its configuration.
-   - **While a criterion is marked decided, not built, no test's name states its number.** The suite refuses such a
-     name, and it refuses a criterion without the mark that no test names. So the bump runs its tests under names
-     without the number, and the change that removes the mark adds the number to them. **Not chosen:** an exception in
-     the suite for a bump, read from a list or from the history, which would let a stale mark pass; and tests that
-     land after the bump, which would land its build unproven.
+   - **While a criterion is marked decided, not built, no test states it**, by its name or by a refs line.
+     The suite refuses such a test, and it refuses a criterion without the mark that no test states. So
+     the bump's tests state no criterion, and the change that removes the mark makes them state it. **Not
+     chosen:** an exception in the suite for a bump, read from a list or from the history, which would let a stale mark
+     pass; and tests that land after the bump, which would land its build unproven.
 4. **The dogfood test needs nothing new** (point (b) of RUL-208.9). `clone_under_test` makes the commit under
    test the clone's Default branch, so its `check --tree default` reads the bump's own configuration, with no bump
    in flight in that clone, and with point 2 the advance crosses the bump and reads the identity baseline at it.
@@ -2830,7 +2830,7 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
 
 **Informs:** RUL-213; RUL-214; ADR-1.2; ADR-8.2; ADR-21.2; ADR-21.5; AC-592; AC-597; AC-598.
 
-## RUL-draft-26e73e-4 — Under enforce = "new", what a Registry held at the baseline is never refused as it was, and an Entry is old by its number, by a recorded text or by the place of its grant
+## RUL-draft-26e73e-4 — Under enforce = "new", what a Registry held at the baseline is never refused as it was, and an Entry is old by its number, by a recorded text or by a recorded place
 
 **Date:** 2026-12-23.
 
@@ -2838,7 +2838,7 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
 
 1. **What a Registry held at the baseline is never refused while it is unchanged**, whatever its number or place today.
 2. **An Entry is old when the baseline held it**: a document there states its number, holds a text the Ledger recorded
-   for it, or stands at the place where its number was granted. It may be edited up to the larger of each cap and its
+   for it, or stands at a place the Ledger recorded for it. It may be edited up to the larger of each cap and its
    size at the baseline, `section_max_bytes` aside (RUL-215).
 3. **Everything else is new**, and meets the whole shape.
 4. **Why.** At schema 14, an Entry was old by its number, at the place the Ledger records today. That place moves, so a
@@ -2850,8 +2850,8 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
    - A document whose text states its new number is new once it is edited. So is one moved and edited before its number
      is granted: in a draft, before the validation.
    - A branch and the default branch it lands on give one answer, a drafted adoption included.
-   - Recording a move never turns a right answer wrong. So a document whose name states no number, moved and then edited
-     before the baseline, is new once it is edited again.
+   - A record never takes room away: once a move is recorded, a refused Entry may pass, and none that passed is refused.
+     So a new Entry moved to the name of an old document takes that document's room, as one adopted there does.
 6. **What breaks if this is wrong.** An old document, edited, is refused as a new one. Its author puts its text back, fits
    it to the shape, or declares the shape again, which moves the baseline. Or a document keeps the room of another one
    whose place or number it took. No untouched document is refused in any case.
