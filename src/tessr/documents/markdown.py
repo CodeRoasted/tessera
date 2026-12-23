@@ -505,24 +505,26 @@ class _BlockParser:
         `definitions` with its source position. With the GitHub extensions (`tables`), a line opening `[^` is a
         footnote definition, never a link reference definition: it and the lines after it stay the paragraph's text,
         so a link written in a footnote is an inline link."""
-        while block.lines and block.lines[0].text.lstrip(" ").startswith("["):
-            if self.tables and block.lines[0].text.lstrip(" ").startswith("[^"):
-                return
-            content = "".join(line.text + "\n" for line in block.lines)
-            reference = parse_reference(content, self.refmap)
+        lines = block.lines
+        if not lines or not lines[0].text.lstrip(" ").startswith("["):
+            return
+        content = "".join(line.text + "\n" for line in lines)
+        starts = _line_starts(lines)
+        taken = 0
+        while taken < len(lines) and lines[taken].text.lstrip(" ").startswith("["):
+            if self.tables and lines[taken].text.lstrip(" ").startswith("[^"):
+                break
+            reference = parse_reference(content, self.refmap, starts[taken])
             if reference is None:
-                return
-            label_line, label_column = _source_position(block.lines, reference.label)
-            destination_line, destination_start = _source_position(block.lines, reference.destination_start)
-            _, destination_end = _source_position(block.lines, reference.destination_end)
-            end_line, end_column = _source_position(block.lines, reference.end)
+                break
+            label_line, label_column = _source_position(lines, starts, reference.label)
+            destination_line, destination_start = _source_position(lines, starts, reference.destination_start)
+            _, destination_end = _source_position(lines, starts, reference.destination_end)
+            end_line, end_column = _source_position(lines, starts, reference.end)
             self.definitions.append(WrittenLink(label_line, label_column, destination_line, destination_start,
                                                 destination_end, reference.destination, end_line, end_column))
-            consumed = reference.consumed
-            taken = content[:consumed].count("\n")
-            if not content[:consumed].endswith("\n"):
-                taken += 1
-            block.lines = block.lines[taken:]
+            taken = bisect_left(starts, reference.consumed)
+        block.lines = lines[taken:]
 
     # -- continuation -----------------------------------------------------------------------------
 
@@ -796,16 +798,16 @@ class _BlockParser:
         return self.doc
 
 
-def _source_position(lines: list[ContentLine], offset: int) -> tuple[int, int]:
-    """The source line and character offset of `offset` in the content `lines` joined with a line feed after each."""
-    start = 0
-    for content in lines:
-        end = start + len(content.text)
-        if offset <= end:
-            return content.line, content.column + offset - start
-        start = end + 1
-    last = lines[-1]
-    return last.line, last.column + len(last.text)
+def _line_starts(lines: list[ContentLine]) -> list[int]:
+    """The offset where each of the content `lines`, at least one, starts once they are joined with a line feed."""
+    return list(accumulate((len(line.text) + 1 for line in lines[:-1]), initial=0))
+
+
+def _source_position(lines: list[ContentLine], starts: list[int], offset: int) -> tuple[int, int]:
+    """The source line and character offset of `offset` in the content `lines` joined with a line feed, each starting
+    at its offset of `starts` (`_line_starts`)."""
+    index = bisect_right(starts, offset) - 1
+    return lines[index].line, lines[index].column + offset - starts[index]
 
 
 def _lists_match(first: ListData | None, second: ListData) -> bool:
@@ -1218,7 +1220,7 @@ def _link_label_length(subject: str, position: int) -> int:
 
 @dataclass(frozen=True)
 class Reference:
-    """One parsed link reference definition: the characters it consumes (always ending at a line end), the offset
+    """One parsed link reference definition: the offset where what it consumes ends (always a line end), the offset
     of its label's `[`, its destination's offsets as written, the destination as it reads, and the offset just after
     its last character, its title's closing quote or its destination, before the spaces and the line end it
     consumes."""
@@ -1231,10 +1233,11 @@ class Reference:
     end: int
 
 
-def parse_reference(content: str, refmap: dict[str, tuple[str, str]]) -> Reference | None:
-    """Parse one link reference definition at the start of `content`, None when none starts there. A label already
-    defined keeps its first definition."""
-    position = len(content) - len(content.lstrip(" "))
+def parse_reference(content: str, refmap: dict[str, tuple[str, str]], position: int = 0) -> Reference | None:
+    """Parse one link reference definition of `content` at `position`, a line's start, None when none starts there. A
+    label already defined keeps its first definition."""
+    while content.startswith(" ", position):
+        position += 1
     label_at = position
     label_length = _link_label_length(content, position)
     if label_length == 0:
