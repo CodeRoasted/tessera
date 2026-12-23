@@ -126,6 +126,8 @@
 (* in the same limits with nothing taken away.                              *)
 (* TLC 1.7.4 can miss a fault (tlaplus/tlaplus issue 1515), so run a        *)
 (* changed model on a 1.8.0 build too. The two must agree.                  *)
+(* With one worker on a busy machine, the longest run took 5 minutes        *)
+(* (pass-two-ledgers, 1420430 states).                                      *)
 (*                                                                          *)
 (* HOW TO READ THE REST. Each block below is one step: first the lines that *)
 (* say when it can happen, then what it changes. x' is x after the step.    *)
