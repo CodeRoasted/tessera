@@ -27,14 +27,12 @@ FILES = {"docs/notes/NOTE-1.md": "# NOTE-1 — First\n\nThe first note.\n", "a.m
 CONFIG = ".tessera/registries.toml"
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="status names the commit behind the horizon that first "
-                   "listed the file, not the horizon: check.debt_adoptions reads the history to its root")
-def test_a_file_that_became_debt_behind_the_horizon_is_debt_since_the_horizon(world):
-    # refs: AC-391
+def debt_behind_the_horizon(world) -> tuple[str, dict]:
+    """The horizon, moved to a commit after the one that listed `a.md` as debt, and `status`'s item of that file."""
     clone = world.clone(world.seeded_remote(REGISTRIES, FILES), "horizon")
     assert world.tessr(clone, "setup", "converge").code == 0
     write_lf(clone / CONFIG, (clone / CONFIG).read_text("utf-8") + '\n[citations]\ndebt = ["a.md"]\n')
-    listed = world.commit_all(clone, "a.md is debt").strip()
+    world.commit_all(clone, "a.md is debt")
     write_lf(clone / "README.md", "# Adoption\n")
     horizon = world.commit_all(clone, "a commit after it").strip()
     world.git(clone, "push", "-q", "origin", "main")
@@ -46,4 +44,15 @@ def test_a_file_that_became_debt_behind_the_horizon_is_debt_since_the_horizon(wo
     assert status.code == 0, status.out + status.err
     item, = status.json()["debt"]["by_file"]
     assert (item["path"], item["findings"], item["at_adoption"]) == ("a.md", 1, 1), item
-    assert item["adopted"] == horizon, f"the horizon is {horizon}, the commit behind it {listed}: {item}"
+    return horizon, item
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="status names the commit behind the horizon that first "
+                   "listed the file, not the horizon: check.debt_adoptions reads the history to its root")
+def test_a_file_that_became_debt_behind_the_horizon_is_debt_since_the_horizon(world):
+    # refs: AC-391
+    try:
+        horizon, item = debt_behind_the_horizon(world)
+    except AssertionError as failed:
+        raise RuntimeError("the set-up failed: this is not the failure the mark expects") from failed
+    assert item["adopted"] == horizon, f"the horizon is {horizon}: {item}"

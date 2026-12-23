@@ -1,5 +1,5 @@
-"""AC-388's two clauses on what `citations.debt` covers: one path exactly, never what a pattern would match, and never a
-file the list does not name."""
+"""AC-388's two clauses on what `citations.debt` covers: one path exactly, never what a pattern would match nor what a
+folder holds, and never a file the list does not name."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ schema = {SCHEMA_VERSION}
 name = "exact"
 
 [citations]
-debt = ["docs/*.md", "docs/old.md"]
+debt = ["docs/*.md", "docs/old.md", "guides"]
 
 [registries.notes]
 prefix = "NOTE"
@@ -26,10 +26,10 @@ path = "docs/notes"
 """
 
 
-def test_debt_covers_the_paths_it_lists_and_neither_a_pattern_s_matches_nor_a_new_file(world):
+def test_debt_covers_the_paths_it_lists_and_no_match_of_a_pattern_no_file_of_a_folder_and_no_new_file(world):
     # refs: AC-388
     dead = "See [x](missing.md).\n"
-    clone = world.clone(world.seeded_remote(REGISTRIES, {"docs/old.md": dead, "docs/x.md": dead}), "exact")
+    clone = world.clone(world.seeded_remote(REGISTRIES, {"docs/old.md": dead, "docs/x.md": dead, "guides/a.md": dead}), "exact")
     assert world.tessr(clone, "setup", "converge").code == 0
     write_lf(clone / "docs/new.md", dead)
     world.git(clone, "add", "docs/new.md")
