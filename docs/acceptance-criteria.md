@@ -3435,10 +3435,10 @@ engine does not serve.
 records it. A successor that is not bound in the default branch's tree, the Entry itself or one of its sections is
 refused `E-RETIRE-BY`, with nothing written. The superseded Entry's file is not touched. A successor already retired
 cannot be named, so no chain closes on itself.
-- **Retired by a line.** So is a successor that a `retire` line ends, the line landed and not recorded, or in the working
-  tree alone. After the drafted `tessr retire DEC-4 --by DEC-9`, committed or not, `tessr retire DEC-9 --by DEC-4`, with
-  `--plan` too, is refused `E-RETIRE-BY`, and `.tessera/moves` is byte-unchanged. So is the third of `DEC-4` by `DEC-9`,
-  `DEC-9` by `DEC-12` and `DEC-12` by `DEC-4`.
+- **Retired by a line.** So is a successor that a `retire` line ends, the line landed and not recorded, or in the
+  working tree alone. After the drafted `tessr retire DEC-4 --by DEC-9`, committed or not,
+  `tessr retire DEC-9 --by DEC-4`, with `--plan` too, is refused `E-RETIRE-BY`, and `.tessera/moves` is byte-unchanged.
+  So is the third of `DEC-4` by `DEC-9`, `DEC-9` by `DEC-12` and `DEC-12` by `DEC-4`.
 - **Correction.** Then `tessr retire DEC-4 --by DEC-12` writes one Ledger commit, its message `Supersede DEC-4`, its
   `op` `supersede 4 DEC-12`, whose `superseded` file holds the line `4\tDEC-12` and no line naming `DEC-9`, while its
   parent's still holds `4\tDEC-9`. `resolve DEC-4` then answers the chain `DEC-12` alone, and `brief DEC-4` prints
@@ -10599,8 +10599,8 @@ minted `TERM-9` "Portal", bound `Gates` to `TERM-7`, and bound the alias `Wall` 
 
 On a repository with a remote and a Registry `decisions` whose Ledger holds two rows, for each of these commits
 pushed by hand as a child of the Ledger's head: one whose `entries` file holds the line `garbage`; one whose
-`entries` line holds a state that is none of the four; one whose active row holds an empty locator; one whose `names`, `superseded` or `map` file does not
-parse; one with rows and no `granted` file:
+`entries` line holds a state that is none of the four; one whose active row holds an empty locator; one whose `names`,
+`superseded` or `map` file does not parse; one with rows and no `granted` file:
 
 - `tessr mint decisions`, `tessr sync`, `tessr sync --plan` and `tessr check` exit 1 with `E-ALLOC-REGRESSION`
   located at `refs/tessera/alloc/decisions`, in the clone that saw the Ledger and in a fresh clone; no output
@@ -10897,8 +10897,8 @@ clear's order) and installs it again:
 - a second clear, after the reinstall granted `ADR-4`, rewrites the `ADR` line at 4 with its own commit and carries
   the `PLN` line it does not record again unchanged;
 - with the reinstall's horizon moved, before its first convergence, to a commit after the one the clear's line names, or
-  to that commit by the `tessr setup horizon` command the clear printed, run as printed, the counter is not read: the first mint grants
-  the next number the history alone gives;
+  to that commit by the `tessr setup horizon` command the clear printed, run as printed, the counter is not read: the
+  first mint grants the next number the history alone gives;
 - a witness whose `counters` line has two fields is read as no witness, as one whose `cleared` line is malformed;
 - in Local mode the clone's own `refs/tessera/cleared` holds the same file.
 
@@ -15355,9 +15355,9 @@ On a Registry `dec` whose Ledger is at counter 2, `DEC-1` and `DEC-2` landed:
   ledger reset dec --plan` prints `floor 99 (set by counter_start)`, and applied, the next mint gives `DEC-100`;
 - `--floor 0` is accepted and changes no byte of the plan but its `W5` line and its digest, and `--floor -1` is refused
   `E-CLI-USAGE`;
-- in a repeat, with `loose.md` adopted as `DEC-3` and a reset that released it, the plan of a second one prints `released 0` and
-  `already released, unchanged: DEC-3`, its `--json` lists `DEC-3` under `already_released` and not under `released`,
-  and no later epoch writes a `release` op for it;
+- in a repeat, with `loose.md` adopted as `DEC-3` and a reset that released it, the plan of a second one prints
+  `released 0` and `already released, unchanged: DEC-3`, its `--json` lists `DEC-3` under `already_released` and not
+  under `released`, and no later epoch writes a `release` op for it;
 - where the ref of `dec` is forced, between the plan's listing of the remote and its fetch, to a history that does not
   hold the listed commit, and the remote no longer sends that commit, the plan exits 1 with `E-RESET-MOVED`, its `next:`
   `plan it again: tessr ledger reset dec --plan`, and writes nothing. The plan of a purge refuses `E-PURGE-MOVED` the
