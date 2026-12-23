@@ -381,7 +381,9 @@ reaches the agent after the bytes are written; the same rule applied before the 
 - **A date recorded with each place**, the commit of the default branch that its writer had read. It tells what the writer
   had read, never when it wrote, and a Ledger begun by an older build holds none. A later record could still
   turn a right answer wrong.
-- **The newest record first, or the place of a move.** A later record could turn a right answer wrong.
+- **The newest record first.** A later record could change an old Entry's limit, or make it new.
+- **The place of a move, after its text.** It keeps old most Entries moved then edited before B. A new Entry moved to an
+  old name would become old once that move is recorded.
 - **The Ledger's head written in the configuration with the shape.** It misses each move recorded after B that was made
   before it, and its author must write it again each time B moves.
 - **An old Entry followed from B, step by step, to the tree judged.** A branch and the default branch take different
