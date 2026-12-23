@@ -83,7 +83,8 @@ deterministically.
 
 - `tessr help` lists the commands, `tessr help --all` every one, and `tessr <command> -h` describes one with its
   examples.
-- Every command but `explain` and `help` takes `--json`, which prints one object. `check`, `fix` and every refusal hold
+- Every command takes `--json`, which prints one object, but `explain`, `help`, and `lsp`, `completion` and `pre-commit`
+  under `tessr system`. `check`, `fix` and every refusal hold
   the exit code in the `exit` field. A refusal holds an `error` object, with `code`, `location`, `message`, `expected`,
   `found`, `next` and `suggestions`; `check` lists its findings under `errors` (UG-20).
 - Most commands that write take `--plan`.
