@@ -69,6 +69,10 @@ Written for a successor who knows nothing of the session. Each piece has its con
 
 **Left:** the build; the whole suite on 9f40ead7 or its successor; the splits' wording in Local mode.
 
+## Finding 17 of the audits: a `{label}` between two identity fields
+
+AC-339 refuses `"{PREFIX}.{label}.{n}"`; main's code accepts it, for headings and items. **Built, then taken out of piece 5a:** 1bcbfb92 on `epic/check--audits-build`, tests in 334a5ecc. Its judge ran a repository that dev6 accepts with `syntax = "{PREFIX}-{label}-{n}: "`: with that repair the move to schema 15 alone is refused for the syntax, the new syntax beside the bump is refused `E-CHECK-BUMP`, and before it the schema is refused: only dev6 gets out (`lock14.py`, `lock14b.py`, in `judges/ten-findings/` on `epic/check--judges`). **Left:** a rule for a landed configuration, then the repair again. Two ways the judge names: accept the syntax while a bump carries it unchanged, and refuse it as an ordinary repair afterwards; or bring the refusal with a schema of its own.
+
 ## Piece 5b: the commit that `setup declare` prints
 
 **Contract, not reviewed:** `epic/check--declaration` 8ffb30a7, AC-draft-9c0c28-2, on `contract/ledger-trust-2` at 5349298e (bfe94e83 since), which lands first. The owner refused a change of RUL-109, RUL-13 and RUL-38: the printed commit leaves out each document the declaration does not number, names it, and says to adopt it once the declaration has landed. Not for dev7. **The line was never run from end to end.** Two tests contradict it: `test_ac299_with_history_a_declaration_commits_each_folder_holding_an_untracked_document`, and b9rubb's red `test_the_line_a_declaration_with_an_untracked_document_prints_runs_and_lands_the_document`. **Left:** a review, tests, the build, the pages that show the line (UG-2.1, UGD-2, EX-2 first).

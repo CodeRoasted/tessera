@@ -17,7 +17,7 @@ Status: running
 | 3. What else falsifies a citation (1, 3, 6, the waiting line, a prefix changed twice) | contract final after two reviews; two testers (`--falsified-tests`, `--scope-tests`) | `epic/check--falsified` | 062a2115 |
 | 3b. Exchanged names | written upstream; second review at e5998882: 8 of 16 points closed, **four block** (`REVIEW-names-change-hands.md`). For its author; judged apart, after piece 2 | `contract/dated-places-2` | e5998882 |
 | 4. The hook's one verdict | built on top of piece 1's candidate; its tests are green in the lanes (257); with a judge; two older tests of AC-438 being read by their tester. Lands after piece 1 | `epic/check--hook-build` | 3bf29fd2 |
-| 5a. The rest of the audits, ten findings | built; the text of 5c taken out; main merged; with a judge; whole suite running (51459939909) | `epic/check--ready-audits` | c10877d9 |
+| 5a. The rest of the audits, nine findings | with a judge; the tenth, a label between two identity fields, was taken out: its refusal locks a dev6 repository out of the upgrade. One more whole suite on the final commit | `epic/check--ready-audits` | 01eec059 |
 | 5c. The class of each configuration key, in a repair and a bump (r2675g 14, 15) | contract and red tests written, no build: hand-off (`HANDOFF.md`) | `epic/check--audits`, `epic/check--keys-tests` | 5076b707, 9f40ead7 |
 | 5b. The line of `setup declare` | contract written, not reviewed; not for dev7: hand-off | `epic/check--declaration` | 8ffb30a7 |
 | 6. Many registries | red tests written: 28 of 44 fail today, all 44 pass with the older patch d and the shallow boundary in its key; not built: hand-off | `epic/check--many-tests` | 7cdf61c4 |
