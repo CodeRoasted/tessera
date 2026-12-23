@@ -11,13 +11,13 @@ Status: running
 
 | Piece | State | Branch | Commit |
 |---|---|---|---|
-| 1a. Nine repairs of what deletes or loses | judged, every repair kept. Being finished for landing: Local mode closed in its transaction, two lines of the clear's plan, the limit of the race stated | `epic/numbers--repairs-nine` | |
-| 1b. The race of a clear or a purge with a landing | contract refused once, being corrected. **Lands only after the ledger contract:** putting a Ledger back beside its floor gives a number twice on today's code (reproduced: `DEC-3` granted again, exit 0) | `epic/numbers--race` | |
+| 1a. Nine repairs of what deletes or loses | judged, every repair kept; six last repairs with a fresh builder (Local mode in one transaction, the way back after a purge or a clear, the clear's plan), their contract and tests nearly complete; then the judge again | `epic/numbers--repairs-nine`, `epic/numbers--repairs-nine-build` | |
+| 1b. The race of a clear or a purge with a landing | contract accepted but for two edits; no tests, no code. **Lands only after the ledger contract:** putting a Ledger back beside its floor gives a number twice on today's code | `epic/numbers--race` | |
 | 2. Three repairs of what falsifies | the plan's names and the files that are not UTF-8 have landed (#394). The foreign sections are repaired by `heph/foreign-moves` and judged outside this epic: nothing more to do here | | |
-| 3. A granted draft survives a full disk | contract accepted (`a5d72a5a`); red tests of the five criteria committed; the builder starts next, on top of the helper of `heph/whole-writes` (not pushed yet) | `epic/numbers--full-disk-tests` | `966066b0` |
-| 4. Sync: 2, 19, 20 | built; merging main (#394 touches the same lines), then its wide run, then a judge | `epic/numbers--sync-landing` | |
+| 3. A granted draft survives a full disk | contract accepted; red tests of the five criteria; a builder on criteria 2 to 5. Criterion 1 is the helper of `heph/whole-writes` (not pushed yet), which lands first | `epic/numbers--full-disk-build` | |
+| 4. Sync: 2, 19, 20 | built, main merged; its wide run is under way; then a judge | `epic/numbers--sync-landing` | `3e7e6fca` |
 | 5. Who starts a numbering: the judge's tools | **the search is ready** (`python trials/uniqueness/run.py --src <worktree>/src`; faults to plant in `FAULTS.md`); on main it breaks all six rules. The model is still running its configurations. The verdict waits for `ready for a judge` on `heph/ledger-trust` | `epic/numbers--trust-search`, `epic/numbers--trust-model` | `23308bdd` |
-| 6. The rest of the audits, and group A of the questions | contract accepted (`4c8cb549`); 110 tests (58 red before the code); all items have code, the renamed default branch included (`c3b1df26`); the builder verifies, then a judge. Built on piece 1, lands after it | `epic/numbers--audits-build` | |
+| 6. The rest of the audits, and group A of the questions | built; `tests/recovery` and two files beside: 293 passed, 2 failed (one wrong test, corrected since); a judge at work, item by item, the renamed default branch first (`c3b1df26`). Built on piece 1a, lands after it | `epic/numbers--audits-build` | `6af0e69e` |
 | 7. The guide and the refusals say the same as the code | after 1 to 6 | | |
 | 8. Search further | after 5 | | |
 
