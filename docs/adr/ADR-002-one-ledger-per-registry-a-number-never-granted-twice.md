@@ -594,9 +594,12 @@ discover it at merge.
       work both stand, `E-DRAFT-FINDINGS` (ADR-34.2.11.1) counts the draft file's findings and not the final file's:
       the two hold the same text, so no finding is lost. A Citation of a Provisional id that a `map` file gives one
       final id, and that the tree states no draft of, is judged as a Citation of that final id, and a link to a file
-      named after one as a link to its final file: the run rewrites both. So a draft already deleted, or a row already
-      rewritten, refuses nothing, and a section or a file that does not exist still does. A file at a final path that
-      is not such work is refused `E-SYNC-CONFLICT` before anything is judged.
+      named after one as a link to its final file: the run rewrites both. A Citation of a final id, or a link to a
+      final file, that the run has yet to write, as `tessr fix` leaves one between two runs, is judged against its
+      draft. A `draft` line of the Moves file naming a Provisional id that a `map` file holds, and that the tree states
+      no draft of, is not counted, and the run deletes it. So a draft already deleted, or a row already rewritten,
+      refuses nothing, and a section or a file that does not exist still does. A file at a final path that is not such
+      work is refused `E-SYNC-CONFLICT` before anything is judged.
   - A Citation of a Provisional id the `map` file holds is `E-CITE-STALE` in every tree, with the rewrite to
     its final id.
   - **A Provisional id is written in its Registry's declared prefix**, the one `mint --provisional` uses. A

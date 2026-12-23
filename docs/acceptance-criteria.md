@@ -15334,7 +15334,10 @@ file of the working tree that an undisturbed `tessr sync` makes after its push, 
   file and a dead link added to its draft, it is refused too. With the row of a File registry rewritten and a file that
   cites it not yet, it is not refused `E-DRAFT-FINDINGS`; with a Citation of a section that row does not have, it is.
   With one draft left and another draft minted since, it is not refused. With `DEC-1.md` whole and edited, and
-  `DEC-2.md` not written, it exits 1 with `E-SYNC-CONFLICT` at `docs/adr/DEC-1.md`.
+  `DEC-2.md` not written, it exits 1 with `E-SYNC-CONFLICT` at `docs/adr/DEC-1.md`. With the row of a File registry
+  rewritten and the Moves file not yet, it is not refused for the `draft` line of that row, and the line is gone after
+  it. With neither final file written and `tessr fix` run, it is not refused for the Citations that `tessr fix`
+  rewrote.
 
 ## AC-draft-fd2ea1-3 — A mint whose Entry cannot be written says which number was granted and what to write
 
@@ -15367,8 +15370,8 @@ once the Ledger commit landed.
   `E-ENGINE-EXHAUSTED`, located at `engine`. The message is `the disk has no room for a file the request writes`.
   `found` names the file, the OS error with its name, `ENOSPC`, and the phase. The `next:` is `free space on the disk
   that holds <path>, then read the state before sending it again: tessr status && git status`. `<path>` is the path of
-  the file to write, from the repository's root, or whole where it lies outside the working tree, never its temporary
-  file's. The client does not send the request again.
+  the file to write, from the repository's root, `.git/tessera/engine.json` included, or whole where it lies outside
+  that root, never its temporary file's. The client does not send the request again.
 - With two files to rewrite and the second refused, `tessr fix` leaves the first whole and rewritten and the second
   as it was. Once there is room, `tessr fix` rewrites the second and exits 0.
 - `EDQUOT` gives the same refusal; on Windows, so do `ERROR_DISK_FULL` and `ERROR_HANDLE_DISK_FULL`.
