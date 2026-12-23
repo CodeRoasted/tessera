@@ -15,9 +15,9 @@ Status: running
 | 1b. The race of a clear or a purge with a landing | contract accepted but for two edits; no tests, no code. **Lands only after the ledger contract:** putting a Ledger back beside its floor gives a number twice on today's code | `epic/numbers--race` | |
 | 2. Three repairs of what falsifies | **closed, outside this epic**: two landed (#394); for the foreign sections the owner's judge chose `claudia/foreign-moves`, now a pull request. Ours (`epic/numbers--three-repairs`) is dropped, nothing of it lands | | |
 | 3. A granted draft survives a full disk | contract final (`3f126f6e`), three cases asked by the owner being added. Criteria 1 and 4 are built on `heph/whole-writes`, with its judge, and land first; ours are 2 (a stopped sync or validation is finished by the next), 3 (`E-MINT-WRITE`) and 5 (the High-water mark): a builder on them, over that helper | `epic/numbers--full-disk-build` | |
-| 4. Sync: 2, 19, 20 | built, main merged: 312 passed, 3 skipped on the 16 files that the merge touches; 830 passed, 2 failed on 44 files before it (the 2 need `pip`, not run on main); with a judge | `epic/numbers--sync-landing` | `3e7e6fca` |
+| 4. Sync: 2, 19, 20 | built, main at `9d125bac` merged in; **whole suite green** on GitHub (run 51438274641: 9767 passed, 0 failed); waits for its judge alone | `epic/numbers--sync-landing` | `3e7e6fca` |
 | 5. Who starts a numbering: the judge's tools | **the search and the model are ready**, and the judge's brief is written. On main the search breaks all six rules; with every rule of the contract kept, the model still finds six ways it does not state. The verdict waits for `ready for a judge` on `heph/ledger-trust` | `epic/numbers--trust-search`, `epic/numbers--trust-model` | `23308bdd`, `afc002ce` |
-| 6. The rest of the audits, and group A of the questions | built (`953ba2a4`): 43 files, 1556 passed, 1 failed (a red test of findings 6 and 26, which 1a removes), 2 skipped, 2 xfailed; its whole suite runs on GitHub; first item accepted, a judge on the others. Lands after 1a | `epic/numbers--audits-build` | `953ba2a4` |
+| 6. The rest of the audits, and group A of the questions | built (`953ba2a4`); **its whole suite is red** (run 51438269985: 14 failed; 4 are tests of findings 6 and 26, which 1a removes). Real regressions: a reset plans over an unreadable High-water file, `tessr init` accepts a prefix that a ledger records, the projection of a new global registry. Back with its builder; first item accepted, a judge on the others. Lands after 1a | `epic/numbers--audits-build` | `953ba2a4` |
 | 6b. A reset judges by the remote's branch, and by where each document stands today | **handed off, no code.** Its one rule is accepted, three findings are left on its text; 35 tests, 26 red. All is in `HANDOFF.md` on its branch. Severe: take it first. Piece 6 lands without it: its contract ends at `4c8cb549`, its tests at `8484931c` | `epic/numbers--reset`, `epic/numbers--reset-tests` | |
 | 7. The guide and the refusals say the same as the code | after 1 to 6 | | |
 | 8. Search further | after 5 | | |
@@ -140,7 +140,7 @@ Answered 2026-12-23 (`owner/answers`): a registry's key is never taken by a regi
 
 ## Next step
 
-Running on GitHub since 21:08 UTC, the whole suite: `epic/numbers--audits-build` at `953ba2a4` (run 51438269985) and `epic/numbers--sync-landing` at `3e7e6fca` (run 51438274641).
+Running on GitHub: the whole suite of `epic/numbers--repairs-nine-build` at `17445897` (run 51441004875).
 
 At each step, read `git show origin/owner/answers:ANSWERS.md` and the `## Ready` of `epic/check`.
 
