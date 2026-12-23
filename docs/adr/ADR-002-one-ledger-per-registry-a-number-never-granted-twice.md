@@ -941,10 +941,11 @@ discover it at merge.
     undone left the Ledger at counter 1 beside a floor at 2, and the next mint gave `DEC-2` a second time.
 - **A place holds one Entry** (AC-draft-65e3d9-2). A place is a file's path, or a row's key in its file. Each new row's
   place is compared with those of the Ledger commit it is built on, and with the other rows the same commit adds, at
-  every attempt, under full case folding and NFC (ADR-4.2). Where one holds it, the act is refused and gives nothing in
-  that Registry: a mint `E-MINT-EXISTS`, an adoption `E-ADOPT-KNOWN`, and a validation `E-DRAFT-CONFLICT`, a row keyed
-  by its text being drafted as an adoption is (ADR-34.2.9). A mint had compared with its own tree alone, which does not
-  show what another clone holds:
+  every attempt, under full case folding and NFC (ADR-4.2). Where the Ledger holds it, the act is refused, its `--plan`
+  too, and gives nothing in that Registry: a mint `E-MINT-EXISTS`, an adoption `E-ADOPT-KNOWN`, and a validation
+  `E-DRAFT-CONFLICT`, a row keyed by its text being drafted as an adoption is (ADR-34.2.9). Two equal places that one
+  adoption or one validation would add are refused `E-ADOPT-DUPLICATE` for rows and `E-ADOPT-CASE` for files. A mint had
+  compared with its own tree alone, which does not show what another clone holds:
 
   ```
   tessr: error[E-MINT-EXISTS]: docs/wip.md#fix-login: WIP-1 holds this place in the ledger, on this branch or another; expected a place no entry of wip holds, found WIP-1.
