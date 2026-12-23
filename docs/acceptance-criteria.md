@@ -15334,3 +15334,65 @@ engine serves it, carries no such header.
 - **Two questions at once** are each told their own time.
 - **Telling costs nothing.** It starts no process, opens no file, adds no line to the engine's log and changes no byte
   of the answer's body.
+
+## AC-draft-6aa761-1 — A command's answer is that of its own environment, whichever command started the engine
+
+Decided, not built: the environment of a command.
+
+In a clone, a command's **own answer** in an environment is its standard output, standard error and exit code there just
+after `tessr system engine stop`. An engine is **foreign** to a command when a command of another environment started
+it. The clone holds an untracked document that `check` refuses, with exit code 1, for a Citation of a number that was
+never allocated.
+
+- **The answer is the command's own.** For each row, an engine is started with the change, and the commands are run
+  without it; then the other way round. `tessr check`, `tessr check --tree staged`, `tessr find`, `tessr brief` and the
+  Prompt hint each give their own answer both times.
+
+  | The change |
+  |---|
+  | a `HOME`, and an `XDG_CONFIG_HOME`, whose git configuration ignores the document |
+  | `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM` and `GIT_CONFIG_COUNT`, each naming a configuration that ignores it |
+  | a commit made with `git -c core.excludesFile=<file that ignores it>`, whose hook starts the engine |
+  | a copy of the working tree without the document, with `GIT_DIR` naming the clone; and `GIT_WORK_TREE` naming the copy |
+  | another `git`, first on `PATH` |
+  | a Latin-1 locale and an ASCII one, the document's name holding an accent |
+  | a clean filter that gives other text when a variable is set, and one whose program only one `PATH` holds |
+  | `GIT_ICASE_PATHSPECS=1`, `GIT_TRACE=1`, and a `GIT_OBJECT_DIRECTORY` that holds objects the clone lacks |
+  | a `TMPDIR` that is removed once the engine runs |
+
+- **No other name reaches git.** A `git` on `PATH` writes the names of its variables, never a value, before it runs the
+  real one. An engine is started with every name that the real `git` holds of the form `GIT_…`, 200 random names, and
+  each name its host reads. A git that only reads the clone receives the names compared for every command, those the
+  engine sets itself, and no other. A line that the test puts in the engine's Python finds the same names in
+  `os.environ`, and the settings.
+- **The remote is reached with the command's own credentials.** With a remote that only `GIT_SSH_COMMAND` can reach: a
+  mint without it fails while a foreign engine that has it runs, and pushes nothing; a mint with it succeeds while a
+  foreign engine that lacks it runs. So it is with a read that fetches. The author of a name's binding is the one that
+  the command's own environment gives.
+- **The ordinary user keeps one engine.** One engine, by its pid, answers all of these: commands that differ in `TERM`,
+  `SHLVL`, `PWD`, `LANG`, `CLAUDECODE`, `GIT_EDITOR`, `TESSR_ENGINE_IDLE_SECONDS`, a `PATH` with one more folder that
+  holds no `git`, and an unknown variable, for reads that need no fetch; an MCP door and a language server; and the hook
+  of a plain commit, of `git -c user.name=<name> commit`, and of a commit in a subfolder. Two mints that differ in the
+  names above keep it too, the unknown variable and `PATH` aside.
+- **Git's own variables keep their meaning.** In a hook of a commit, of a partial commit (`git commit -- <path>`), of a
+  merge and of a commit in a linked worktree, `check --tree staged` judges the index that git named, whichever engine
+  ran before.
+- **Two environments end.** Two loops of 50 commands, each in its environment, at once, then three loops: every command
+  gives its own answer, and no more engines are started than twice the commands sent. An engine whose starter was killed
+  before it asked is replaced within 3 s of a foreign command.
+- **Nothing is shown.** With a distinct random value in each variable, no value, whole or as a digest of it alone, is in
+  a byte that a client sends, in `engine.json`, in a file under `.git/tessera/`, in the engine's command line, or in an
+  output, save where the command itself refuses a setting of its own.
+- **A mark is judged.** With the key's proof, a request with no `X-Tessera-Environment`, with one whose first mark differs in its last
+  character, or with a folder in `X-Tessera-Worktree` that is not the engine's, is refused 409 `E-ENGINE-VERSION`
+  before its body is sent. `shutdown` and `GET /v1/engine` are served without them. A request whose proof was made with
+  other values of the two headers is refused 403.
+- **Another account.** With `sudo`, where the test may use it: `sudo tessr check` in a clone whose engine runs fails
+  `E-ENGINE-UNREACHABLE` within 1 s, exit code 2, `found` naming the account of `engine.json`, `next` saying to run the
+  command as that account, and the engine goes on. So does a user's command where root's engine runs.
+- **It costs no process but one.** A warm command starts no process more than before. In the engine, a read starts one
+  `git config --list` more, beside its other git processes, and one more where the configuration gives a filter a
+  program. A question answered from a kept state starts neither.
+- **The other clients** send the same first mark as Python for the same variables, and no second one: the native
+  command, on 200 random environments, and the Claude Code mod, in its kit tests. In a clone with a clean filter that applies, the mod draws no
+  link while a foreign engine runs, and stops no engine.

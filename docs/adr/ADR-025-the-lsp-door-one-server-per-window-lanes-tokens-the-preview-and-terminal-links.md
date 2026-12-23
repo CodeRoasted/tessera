@@ -339,10 +339,9 @@ changes nothing; each store's two git processes start with them. The `symbolic-r
 once the configuration's listing has named the remotes. No input leaves the key to save time.
 
 **Fixed for an engine's lifetime**, so out of the key: the engine's code and version (a client restarts an engine
-whose build digest differs from its own, UG-21.1); its environment, which every `Git` copies from the process and no
-code changes (`HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG_*`, `GIT_ATTR_NOSYSTEM` decide which configuration and attributes
-files git reads: a change inside those files is in the key, a change of which files they are cannot happen); the
-clone's working tree and git directory, located once at the engine's start. **Outside every key**, as they are outside
+whose build digest differs from its own, UG-21.1); its environment and the clone's working tree and git
+directory, since an engine answers no command of another (ADR-3.2.2). A change inside the configuration and attributes
+files that the environment names is in the key. **Outside every key**, as they are outside
 every derived-index record: the git binary and the programs git runs for a read (a filter driver's command is
 configuration, so in the key; the program it names is not). Replacing them while an engine runs is an installation
 change, which stopping the engine covers.
@@ -359,9 +358,9 @@ bytes read) and the repository's store does not hold, it creates a scratch objec
 covers (each path's bytes, under the attributes and the configuration in the key), which `cat-file --batch` reads back
 by their ids (one the repository's store already holds is read from there, as any object), and it is deleted before the
 call returns. So every byte read from it was written in the same call from inputs of the key, and no state survives from
-one call to the next. Which directory it is (`TMPDIR`, `TEMP`, `TMP`) is the engine's environment, fixed for its
-lifetime; Python's probe of it, once per process, writes and removes a randomly named file and reads nothing; the
-fence's test makes that probe before its audit starts. Moving the scratch under `$GIT_DIR/tessera/` would change where
+one call to the next. Which directory it is (`TMPDIR`, `TEMP`, `TMP`) is a setting of the engine's, chosen
+again when it is gone; Python's probe of it, once per folder chosen, writes and removes a randomly named file and reads
+nothing; the fence's test makes that probe before its audit starts. Moving the scratch under `$GIT_DIR/tessera/` would change where
 it lies, not what it is: it would still be written and read back within one call, and a killed engine would leave its
 debris in the clone instead of where the system cleans.
 
