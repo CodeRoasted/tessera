@@ -9,3 +9,8 @@ confirm	ADR-30.2.7	Serving, origin and updates	The knowledge folder: where it is
 confirm	ADR-30.2.8	The command line, and the consumer's plugin	The command line	d1101ad70df267c78a2cf234d3506cd8b40ff31e
 confirm	RUL-213.8	**A read point whose configuration this build cannot read covers nothing** (ADR-6.2, amended; decided, not	**A read point whose configuration this build cannot read covers nothing** (ADR-6.2). When the effective	ff37d98bd6e9a34e6827a1ed2a9b72bb58e7d12d
 confirm	UGD-17.7	A clone that finds no Ledger where one granted numbers: `E-ALLOC-ABSENT`	A Registry with no Ledger: `E-ALLOC-ABSENT`	dabec7ad2e56f2321614813dc914d749336d746b
+retire	AC-77	0		A published document meets it, and no test can: a measurement is no criterion
+retire	AC-89	0		A published document meets it, and no test can: a measurement is no criterion
+retire	AC-205	0		A published document meets it, and no test can: a measurement is no criterion
+retire	AC-262	0		A published document meets it, and no test can: a measurement is no criterion
+retire	AC-508	0		The keys inherit and default are not wanted: no field needs them

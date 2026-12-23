@@ -4236,7 +4236,7 @@ which change only where their output is quoted.
   (sections 2.7 and 2.8), `init` (section 2.3); then one mechanical pass over the 97 test files.
 - **The documentation pass.** 25 chapters, 15 decision records, the criteria file and the README, rewritten in
   batches under ADR-24.2.6, the 18 retitles first, each in its own commit.
-- **The gate.** The edit-time budget (AC-77) is measured again with `notice[sync]`'s test in the staged run: it
+- **The gate.** The edit-time budget (ADR-3.2) is measured again with `notice[sync]`'s test in the staged run: it
   reads the default branch's numbered candidates, which the Derived index holds per tree.
 
 ## 5. Alternatives rejected
