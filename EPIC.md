@@ -88,7 +88,7 @@ On `heph/dated-places` 5dad3b1e; the verdict is not given yet. **Its builder may
 
 A question is written here with its recommendation and never waited for.
 
-1. **`heph/schema-upgrade` f547cd20, marked ready, is refused**. Its judge holds one defect as blocking: under `enforce = "new"`, `check` offers "raise max_lines" while the bump waits, and the way loops; and `tessr draft stop --plan` answers "nothing" where it must wait. The table "Piece 1: what the judge refuses" has all the points. This epic writes their contract (`epic/check--upgrade-contract`), tests (`epic/check--upgrade-tests`) and then their build (`epic/check--upgrade-build`), on top of f547cd20 with main merged. Recommendation: let this epic finish them, and hold dev7 for points 2, 3, 4, 6, 8, 9 and 10; point 7 may follow. If the owner's side prefers to repair them itself, say so in `owner/answers`, and the branches here stop.
+1. None open.
 
 The owner's side answers in `origin/owner/answers:ANSWERS.md`, read at each step.
 
@@ -97,6 +97,9 @@ The owner's side answers in `origin/owner/answers:ANSWERS.md`, read at each step
 1. RUL-109, RUL-13 and RUL-38 stand: a declaration's commit holds no document it does not number. In place of the change, `setup declare` prints a commit that leaves those documents out, names them, and says to adopt them once the declaration has landed. It must run as printed. It builds on `contract/ledger-trust-2`, which lands first; it is not for dev7. Branch: `epic/check--declaration`.
 2. A prefix changed twice before it lands: if no record decides it, the simplest rule that never leaves a citation as plain text in silence. A finding is enough, no rewrite is needed. It is being written into piece 3's contract.
 3. A document that nobody edited, refused once after a shift or an exchange of names, with the line that clears it: accepted.
+
+4. The upgrade: repaired by this epic, before everything else; where two lines compete, the one that never raises `max_lines` for the user in silence.
+5. The renamed files: D1 is repaired on `epic/check--renamed-build`; the held-name test is taken from `kleio/exchanged-names` 0043534d; the sentence on `cited_from` goes into dev7 once reviewed by someone who did not write it (with that reviewer now). `heph/exchanged-names` is not judged tonight unless pieces 1 and 2 are done.
 
 The whole suite runs on GitHub: `gh api -X POST repos/CodeRoasted/tessera/actions/workflows/tests.yml/dispatches -f ref=<branch>` works from this session (`gh workflow run` is refused, being no REST call). Look first for a run already on the same commit.
 
