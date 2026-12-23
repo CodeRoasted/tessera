@@ -42,9 +42,10 @@ SOURCE = os.environ.get("WHOLE_SRC", "")
 """The copy's `src/tessr/`, with its last slash."""
 IN = int(os.environ["WHOLE_IN"]) if os.environ.get("WHOLE_IN") else None
 OUT = int(os.environ["WHOLE_OUT"]) if os.environ.get("WHOLE_OUT") else None
-ADDRESS_SPACE = 4 << 30
+DATA = 4 << 30
+"""Of private writable memory a process: `RLIMIT_AS` would refuse the start of node, which reserves far more than it uses."""
 FILE_SIZE = 1 << 30
-RESIDENT = 3 << 30
+RESIDENT = 4 << 30
 PROCESSES = 400
 TICK = 0.01
 _environment = dict(os.environ)
@@ -70,7 +71,7 @@ if IN is not None:
 
 def limited() -> None:
     """The bounds on what a mutant may take, inherited by all it starts."""
-    resource.setrlimit(resource.RLIMIT_AS, (ADDRESS_SPACE, ADDRESS_SPACE))
+    resource.setrlimit(resource.RLIMIT_DATA, (DATA, DATA))
     resource.setrlimit(resource.RLIMIT_FSIZE, (FILE_SIZE, FILE_SIZE))
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
 

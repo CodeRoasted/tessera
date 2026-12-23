@@ -14,7 +14,7 @@ for each mutant: 0.1 s in place of the start and the collection of a pytest. The
 the mutant; whole_worker.py says why that is sound, and which mutants (outside any function, or in a function that ran
 at import) get a fresh pytest instead. A file is planted with a time of its own and with its own bytecode, compiled
 here, beside it: no stale bytecode can be read, and no process compiles it again. A mutant gets a limit on each test
-(20 s and 8 times its seconds), 4 GiB of addresses a process, 3 GiB resident and 400 processes in all; every process it
+(20 s and 8 times its seconds), 4 GiB of private memory a process, 4 GiB resident and 400 processes in all; every process it
 leaves is a child of the worker's pytest, and is killed there.
 
 The order of its tests: those that killed a neighbour in the same function; then by seconds, a test counting for more
