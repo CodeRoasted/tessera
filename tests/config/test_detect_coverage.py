@@ -7,7 +7,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
+from support.upgrade import RELEASED, at_schema
 from support.world import write_lf
+from tessr.config.config import SCHEMA_VERSION
 
 HEAD = """\
 schema = 15
@@ -185,6 +189,19 @@ def test_ac279_a_registry_the_working_tree_alone_declares_gets_no_form_next(worl
         report = report_of(plan(world, repo)[0])
         assert report["document"] is not None, f"{name}: the fixture must get a proposed form: {report}"
         assert form_next(world, repo) is None, f"{name}: dec has no Address to move"
+
+
+@pytest.mark.parametrize("schema", [*RELEASED, SCHEMA_VERSION])
+def test_form_next_reads_the_default_branch_at_this_tools_schema_alone(world, schema):
+    # refs: ADR-6.2, AC-279
+    """The Default branch declares `dec` with another form than the proposed one. While the schema bump waits to land,
+    the older configuration there declares nothing to this command: the reader of released schemas serves history and
+    foreign commits alone. At the tool's own schema the same repository gets the line."""
+    repo = committed(world, "waiting", at_schema(HEAD, schema) + dec(), FORMED)
+    world.write_config(repo, at_schema(HEAD, SCHEMA_VERSION) + dec(), remote="")
+    report = report_of(plan(world, repo)[0])
+    assert report["document"] is not None and report["declared_document"] is None, report
+    assert (form_next(world, repo) is not None) == (schema == SCHEMA_VERSION)
 
 
 def test_ac279_migrate_and_move_on_a_key_the_default_branch_does_not_declare_name_the_landing(world):

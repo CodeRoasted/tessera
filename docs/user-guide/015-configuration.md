@@ -131,8 +131,36 @@ numbering of its own, so a Registry inside another's folder is declared by two c
 
 ## 5. When the schema changes
 
-A new version of `tessr` reads one schema. Move your configuration to it in one commit of its own, the schema bump,
-which changes nothing else. Until the bump lands on your Default branch, that version:
+A `tessr` works with one schema, the number on the configuration's first line. After an upgrade that raises it, `tessr
+check` refuses your configuration at that line, and its `next:` gives the new number. Moving to it is one commit, the
+schema bump, made with the new `tessr` alone:
+
+1. Change the line to the number the `next:` gives.
+2. Run `tessr check`. The new `tessr` reads the history your former one wrote, so each Citation keeps the meaning it
+   had, and one that lost it is named.
+3. Commit, and land the commit on your Default branch. With a protected Default branch, commit it on a branch and open a
+   pull request. When your CI pins a version of `tessr`, move the pin in the same commit.
+
+<!-- replay: not run: the reader's repository holds the schema of an earlier tessr -->
+
+```
+$ tessr check  # exits 1
+1 finding in 1 file
+tessr: error[E-CONFIG-SCHEMA]: .tessera/registries.toml#schema: unsupported value; expected <schema>, found <n>.
+  next: set schema = <schema>
+$ git switch -c schema-bump
+$ git commit -m "Move the configuration to schema <schema>" .tessera/registries.toml
+$ git push -u origin schema-bump
+```
+
+You need no identity baseline (UGD-7.1), and one you declared stays as it is. Repair a finding on a document, such as an
+Entry longer than the new schema allows, in the same commit. Any other change to the configuration lands after the bump.
+
+When the `next:` gives a lower number than the file's, or asks you to upgrade `tessr`, your configuration is newer than
+your `tessr`. Upgrade `tessr` (UG-1.6) and leave the number as it is: lowering it would change the file for your whole
+team. The same holds when your Default branch is the newer one and your own branch is still older: upgrade first.
+
+Until the bump lands on your Default branch, the new `tessr`:
 
 - fetches as before, with `tessr system fetch` or the fetch `tessr check` makes, and reads your working tree's
   configuration in place of the Default branch's. The configuration line reads `worktree (default branch at schema
@@ -140,8 +168,7 @@ which changes nothing else. Until the bump lands on your Default branch, that ve
 - judges the bump with its own configuration (UGD-7.1);
 - refuses every command that writes a Ledger or a tracked file, `E-CONFIG-SCHEMA` at the Default branch's `schema`
   key, after any fetch it makes: `tessr sync`, `tessr draft stop`, `tessr mint`, `tessr retire`, `tessr adopt`,
-  `tessr setup converge` and the `tessr ledger` commands. Land the bump first, or run the command with a `tessr` of
-  your Default branch's schema until the bump lands.
+  `tessr setup converge` and the `tessr ledger` commands. Land the bump first.
 
 More: `tessr help setup validate`, `tessr help setup declare`, `tessr help setup detect`, `tessr help setup
 converge`, `tessr explain UC-3.13`.

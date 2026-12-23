@@ -12,6 +12,7 @@ import subprocess
 from pathlib import Path
 
 from support.check import shim
+from support.upgrade import UNRELEASED
 from support.world import run_bounded, write_lf
 from tessr.config.config import SCHEMA_VERSION
 
@@ -117,12 +118,12 @@ def hooked_commit(repo: Path, env: dict[str, str], message: str) -> subprocess.C
     return run_bounded(["git", "commit", "-q", "-m", message], cwd=repo, env=env, capture_output=True, encoding="utf-8")
 
 
-def staged_bump(world, repo: Path, t: str, beside: dict[str, str]) -> None:
-    """On T, the configuration's `schema` line alone changed to N + 1, and `beside` written, all staged."""
+def staged_bump(world, repo: Path, t: str, beside: dict[str, str], old: int = OLD) -> None:
+    """On T, the configuration's `schema` line alone changed from `old` to N + 1, and `beside` written, all staged."""
     world.git(repo, "switch", "-q", "-c", "bump", t)
     text = world.git(repo, "show", f"{t}:{CONFIG}")
-    assert text.count(f"schema = {OLD}\n") == 1, text
-    for rel, text in {CONFIG: text.replace(f"schema = {OLD}\n", f"schema = {NEW}\n", 1), **beside}.items():
+    assert text.count(f"schema = {old}\n") == 1, text
+    for rel, text in {CONFIG: text.replace(f"schema = {old}\n", f"schema = {NEW}\n", 1), **beside}.items():
         (repo / rel).parent.mkdir(parents=True, exist_ok=True)
         write_lf(repo / rel, text)
     world.git(repo, "add", "-A")
@@ -173,9 +174,10 @@ def test_ac585_once_landed_the_advance_crosses_the_bump_and_a_later_rewrite_is_e
 # -- A judged path beside it is still refused -------------------------------------------------------------------------
 
 def test_ac585_a_bump_that_also_changes_a_judged_path_is_refused_e_check_bump_before_c2(world):
+    # From a schema no release has carried: a bump from a released one may carry a document (AC-draft-3b2d9d-1).
     for name, beside in {"spec": {SPEC: EDITED}, "moves": {".tessera/moves": ""}}.items():
-        repo, t = remote_repository(world, f"judged-{name}")
-        staged_bump(world, repo, t, {**BESIDE, **beside})
+        repo, t = remote_repository(world, f"judged-{name}", schema=UNRELEASED)
+        staged_bump(world, repo, t, {**BESIDE, **beside}, UNRELEASED)
         refused = check(world, repo, "staged")
         assert (refused["exit"], located(refused), refused["arms_run"]) == (
             1, [("E-CHECK-BUMP", BASELINE_AT)], ["C1"]), f"{name}: {refused}"
@@ -196,8 +198,9 @@ def test_ac585_outside_a_bump_a_policy_change_committed_with_a_source_file_is_cr
 # -- A read point of another schema covers nothing --------------------------------------------------------------------
 
 def test_ac585_a_read_point_of_another_schema_covers_nothing_the_citation_is_e_cite_history(world):
-    repo, t = remote_repository(world, "uncovered")
-    staged_bump(world, repo, t, {**BESIDE, SPEC: EDITED})
+    # From a schema no release has carried: this build reads the history of a released one (AC-draft-3b2d9d-1).
+    repo, t = remote_repository(world, "uncovered", schema=UNRELEASED)
+    staged_bump(world, repo, t, {**BESIDE, SPEC: EDITED}, UNRELEASED)
     world.git(repo, "commit", "-q", "--no-verify", "-m", "the schema bump, with the spec edited")
     landed(world, repo, "the refused bump landed by a merge no check judged")
     default = check(world, repo, "default")

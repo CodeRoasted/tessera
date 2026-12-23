@@ -774,9 +774,22 @@ A Scope that cannot be fetched is never an error.
   `tessr: notice[scope]: logcraft: the fetch takes longer than a check waits: run tessr system fetch`.
 - After a failure, that fetch skips the Scope for ten minutes, and its notice adds `not fetched again until <time>`.
   `tessr system fetch` and `tessr sync` always try.
-- A tip whose configuration states a schema your build does not read is kept out. Its citations are judged at the
-  last readable tip, or stay unverified without one, and the notice names that schema. `tessr system fetch` says
-  `scope logcraft: kept at <tip>: its configuration at <new tip> is schema <n>, which this build does not read`.
+- A tip of an older schema is read and judged as any other when a version of `tessr` on the package index has carried
+  that schema. So you may upgrade `tessr` before the Scope's own repository does.
+- A tip your build cannot read is kept out: its schema is newer than your build's, or older and never released. Its
+  citations are judged at the last readable tip, or stay unverified without one, and the notice names that schema.
+  `tessr system fetch` says `scope logcraft: kept at <tip>: its configuration at <new tip> is schema <n>, which this
+  build does not read`, without `kept at <tip>:` when your clone holds no readable tip.
+- The `next:` below each says what brings a verdict:
+  - For a newer schema, it is `upgrade tessr to a build that reads schema <n>; then see whether this project
+    needs a schema bump too: tessr check`. Your new `tessr` asks for the bump of your configuration first (UG-15.5).
+    Its next `tessr check` fetches the Scope by itself.
+  - For an older one, it is `move logcraft's configuration to schema <schema> in its own repository, then fetch it:
+    tessr system fetch`.
+- `check --json` gives a tip kept out as the Scope's `unread`, `{"tip", "schema", "next"}`, and `null` when there is
+  none.
+- `brief` and `resolve` answer at the last readable tip when the fetch they make fails after an upgrade of `tessr`, and
+  print the notice `check` prints.
 
 While a Scope is being fetched, a `mint` or a `sync` never waits for it, and a `check` judges at the store as it
 stands, which its stamp names. `tessr system fetch` deletes the store of a Scope your configuration no longer
@@ -813,6 +826,7 @@ tip, with `"scope"` and the stamp's line for that Scope, `scope_stamp`.
   (2.4.1): `verified`, `refused` or `unverified`, and `null` for a Scope your configuration does not declare and for a
   citation in a record file (UGD-8.2), which `check` does not judge.
 - `brief` and `resolve` take a name the same way: `tessr brief "logcraft::desired state"`.
+- A Scope whose tips your build cannot read is refused `E-SCOPE-UNFETCHED`, its `next:` the one of section 2.4.2.
 - A Scope never fetched is refused `E-SCOPE-UNFETCHED`, `next: tessr system fetch`, which a command-line read runs
   once by itself.
 
@@ -1255,11 +1269,11 @@ its label alone, is `E-CITE-STALE`, which `tessr fix` rewrites.
 
 #### 3.2.4. History this build cannot read
 
-A build reads the configuration of its own schema alone. A commit is history it
-cannot read when its `.tessera/registries.toml` does not parse, declares another schema, or holds a schema defect in
-a key `check` reads (UGD-15). A Citation whose line was introduced in such a commit, before the build's readable
-boundary, is refused `E-CITE-HISTORY`. The message names the boundary and the title the Address holds there. `tessr
-fix confirm <address>` re-affirms it, and so does rewriting the citing line.
+In history, a build reads the configurations of its own schema and of every released one (UGD-7.1). A commit is
+history it cannot read when its `.tessera/registries.toml` does not parse, declares any other schema, or holds a schema
+defect in a key `check` reads (UGD-15). A Citation whose line was introduced in such a commit, before the build's
+readable boundary, is refused `E-CITE-HISTORY`. The message names the boundary and the title the Address holds there.
+`tessr fix confirm <address>` re-affirms it, and so does rewriting the citing line.
 
 A commit with no `.tessera/registries.toml`, from before your repository adopted Tessera, is read in the
 configuration of the first commit after it, on the first-parent chain, that holds one.
