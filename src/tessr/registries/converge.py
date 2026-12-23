@@ -19,7 +19,7 @@ from ..foundation.gitio import Git, stripped
 from . import ledger
 from .adoption import AdoptionPlan, floor_error, portability_error, refused_name_error
 from .allocator import Allocator, ConvergenceRefusal, converging
-from .entries import history_digest, judge, shallow_error, stated_numbers, stated_places
+from .entries import first_line_number, history_digest, judge, shallow_error, stated_numbers, stated_places
 from .forks import forked_next, holder_next
 from .granted import committer_day, next_commit_day
 from .granting import LandedNumbers
@@ -390,13 +390,16 @@ def landed_instead(git: Git, index: DerivedIndex, state: DesiredState, registry:
                    member: str) -> bool:
     """Whether the default branch's tree states the number of `row` in the document `member` and not at the place the Ledger
     records (ADR-2.2, *The number then goes to the document that landed*): what lets `tessr relink --now` give a number
-    that this tree binds back to `member`."""
+    that this tree binds back to `member`. The recorded document states it in its name, its row or its first line."""
     if state.coordinate is None:
         return False
     spec = f"{state.coordinate}:{registry.object_path}"
     found = git.object_ids([spec])[spec]
     places = stated_places(git, index, registry, *found).get(row.number, ()) if found is not None else ()
-    return registry.locator(member) in places and row.locator not in places
+    if registry.locator(member) not in places or row.locator in places:
+        return False
+    recorded = f"{state.coordinate}:{registry.repo_path(row.locator)}"
+    return registry.is_file or first_line_number(registry, git.read_paths([recorded])[recorded]) != row.number
 
 
 def added_by(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry, number: int, tip: str) -> str:
