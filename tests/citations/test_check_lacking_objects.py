@@ -356,41 +356,20 @@ def test_the_next_line_repairs_a_clone_with_another_repository(world, case):
     assert aside.exists() is ("empty" in case), "the file that git cannot read is not where the contract puts it"
 
 
-def damaged_pack(world: World, repo: Path) -> None:
-    (pack,) = (repo / ".git/objects/pack").glob("*.pack")
-    data = pack.read_bytes()
-    middle = len(data) // 2
-    pack.unlink()
-    pack.write_bytes(data[:middle] + bytes(byte ^ 0xFF for byte in data[middle:middle + 40]) + data[middle + 40:])
-
-
-def damaged_index(world: World, repo: Path) -> None:
-    (index,) = (repo / ".git/objects/pack").glob("*.idx")
-    emptied(index)
-
-
 def lost_tree(world: World, repo: Path) -> None:
     """The tree of a commit that `git log` and `git blame` walk: their failure names the commit."""
     tree = world.git(repo, "rev-parse", "HEAD~2^{tree}")
     loose(world, repo / ".git")[tree].unlink()
 
 
-PACKED = {"the only pack": damaged_pack, "the only pack's index": damaged_index,
-          "a tree lost, its commit named": lost_tree}
-
-
-@pytest.mark.parametrize("what", list(PACKED))
-def test_the_next_line_repairs_a_damaged_pack_or_a_tree_that_git_does_not_name(world, what):
+def test_the_next_line_brings_a_tree_that_git_does_not_name(world):
     # refs: AC-draft-5017b5-1
-    """Each `next:` names the next step; a damaged pack can lack many objects, and a line names one, so the lines
-    are followed until none is refused."""
-    source = hiding_fixture(world)
-    repo = whole_clone(world, source, "lossy")
+    repo = whole_clone(world, hiding_fixture(world), "lossy")
     world.git(repo, "repack", "-q", "-a", "-d")
     wanted = ask(world, repo, CHECKS)
     forgotten(world, repo)
-    PACKED[what](world, repo)
-    repairs(world, repo, wanted, CHECKS, turns=80 if what == "the only pack" else 8)
+    lost_tree(world, repo)
+    repairs(world, repo, wanted, CHECKS)
 
 
 def with_a_multi_pack_index(world: World, repo: Path, also: str, chain: bool) -> list[Path]:

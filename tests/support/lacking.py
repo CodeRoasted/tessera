@@ -105,7 +105,7 @@ def commands(line: str) -> list[str]:
         at += 1
     ends.append(len(line))
     clauses = [line[start:end].strip() for start, end in zip(ends[::2], ends[1::2])]
-    return [clause for clause in clauses if re.match(r"(git|mv|rm|tessr) ", clause)
+    return [clause for clause in clauses if re.match(r"(?:[A-Z_]+=\S+ )*(git|cd|mkdir|mv|rm|tessr) ", clause)
             and not clause.startswith("git fsck --no-reflogs")]  # said of a lost commit, to find its id: no repair
 
 
@@ -161,8 +161,7 @@ def repaired(world: World, repo: Path, line: str, lent: str | None = None, branc
             words = done.stdout.decode("utf-8", "replace") + done.stderr.decode("utf-8", "replace")
             if one.endswith("git fsck"):  # it exits with the kinds of damage it found
                 missing = re.findall(rf"^missing \w+ ({ID})$", words, re.MULTILINE)
-            elif "<id>" not in command and "pack" not in one.replace("multi-pack-index", ""):
-                # what a damaged pack loses, and a file that git calls missing where it cannot read it, the answers judge
+            elif "<id>" not in command:  # a file that git calls missing where it cannot read it, the answers judge
                 assert done.returncode == 0, f"{one}: {words[-300:]}"
             ran.append(one)
     after, now = standing(repo), kept_files(repo)
