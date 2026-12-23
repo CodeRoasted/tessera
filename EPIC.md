@@ -43,6 +43,8 @@ Status: running
 - Piece 4, AC-345: the messages of the tree and of its base are compared as each was first written, before the `next:` and the words of a change in flight are put on them.
 - Piece 4's build starts before piece 1 has landed, on top of `epic/check--upgrade-build`: it lands after it all the same.
 
+- Piece 1: after the upgrade, `tessr status` says "unknown" where it said since when a debt stands. Left as it is: ADR-26.2.25.6 ties that line to `check --tree <commit>`, which judges no tree of a released schema; both the judge and the builder read it so. No guide says it to the user: to be written with the guide of piece 1.
+
 ## Whole suite on GitHub, for the builders of pieces 1 and 2
 
 `main` at `0e2b4969` passes (run 51398375835, a push: without the slow half).
@@ -59,8 +61,8 @@ The verdict on f547cd20 names points 2, 3, 4 and 6; points 8, 9 and 10 were foun
 |---|---|---|
 | 1 | Three `next:` lines held a command in prose | repaired upstream, f14a5a71 |
 | 2 | **Blocking.** Under `enforce = "new"`, an old entry that grew over a cap: `check` offers "raise max_lines", refused `E-CHECK-BUMP`, whose `next:` leads back: a loop | contract written and reviewed (3fba484f), red tests and build in hand |
-| 3 | After a bump that landed with a defect, its repair is refused on a file the configuration excludes | built, ecd9fe8d; the builder's report is awaited |
-| 4 | `tessr setup clear` begun with dev6: after the upgrade, its plan leaves out in silence the deletion of the shared Ledger | built, 0209b78e; the builder's report is awaited |
+| 3 | After a bump that landed with a defect, its repair is refused on a file the configuration excludes | built, ecd9fe8d: its 20 tests pass |
+| 4 | `tessr setup clear` begun with dev6: after the upgrade, its plan leaves out in silence the deletion of the shared Ledger | built, 0209b78e: its 6 tests pass |
 | 5 | `tests/fixtures/schema_upgrade/scopes.tar.gz` holds a CR byte (AC-186) | repaired upstream, 748d3439: the archive is base64 text, with no CR byte in the directory |
 | 6 | `tessr draft stop --plan` does not wait while the bump waits: exit 0, "holds no line drafting", over two drafts (RUL-208.4) | contract written, with a tester |
 | 7 | Findings and a notice offer `sync --plan`, `adopt`, `relink` or `retire`, each refused while the bump waits | a detour, no loop. Ruled as a criterion of its own, AC-draft-1d70a7-1, decided and not built: after dev7 |
