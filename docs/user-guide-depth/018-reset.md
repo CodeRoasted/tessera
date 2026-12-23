@@ -19,7 +19,8 @@ The Ledger's head may be no Tessera Ledger commit, such as a commit pushed to th
 parent, so the reset commit is its child and its push a fast-forward. No row is read from it. Its rows are read from
 its nearest ancestors that are Ledger commits of the Registry, beside the other parents. The floor also counts the
 `counter` it states when that file is a number. With no Ledger commit among its ancestors it gives no row, and the
-other parents and the witnesses decide.
+other parents and the witnesses decide. A head that is another Registry's Ledger, pushed to the wrong ref, is read the
+same way, and the floor leaves its `counter` out.
 
 The commit's counter is the floor (section 9). Its epoch is one more than the greatest epoch any parent or reset ref of
 the Registry holds.
@@ -184,6 +185,8 @@ a file's do.
   reads a regressed Ledger, since it is the recovery.
 - The plan reads this clone's High-water mark as recorded, without fetching. When it moves before you apply, the
   digest changes, and the apply refuses `E-RESET-MOVED`.
+- The plan itself refuses `E-RESET-MOVED` when someone forces a ref it listed to another history before its fetch. Plan
+  again.
 - `ledger reset` needs git 2.34.1 or later, and checks it first: `E-GIT-VERSION`.
 
 ### 8.3. A plan with nothing to do
@@ -240,6 +243,9 @@ witnesses. A Reset witness is a source of evidence about the numbers the Registr
 | W3 the reset refs | the counters of every commit reachable from a `refs/tessera/reset/<registry>/*` ref, local or on the remote |
 | W4 the branch tips | the greatest number the Registry's storage states at the tip of each local branch and remote-tracking branch: file names its template numbers, ids of numbered rows |
 | W5 `--floor` | the number you give with `--floor <n>`, which may only raise the floor |
+
+The floor is never below the number before the Registry's `counter_start`. When you raised that key after the first
+mint, a reset is what starts the numbers there, and the plan reads `(set by counter_start)`.
 
 ### 9.1. Run `git fetch` before the plan
 

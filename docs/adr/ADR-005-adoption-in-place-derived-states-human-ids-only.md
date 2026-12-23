@@ -438,8 +438,9 @@ guessing which file a vanished one became.
     Coordinate stamp names; every past commit is read under that configuration, so no commit of the history is one
     whose configuration this build must read (ADR-6.2), and two clones write the same initial commit byte for byte.
   - **Gated.** History a clone lacks is never read as absent: in a shallow clone, or one whose first-parent chain from
-    B is cut by `info/grafts` or a replace ref, the read refuses `E-RESOLVE-SHALLOW` (exit 2), with its usual `next:`,
-    and `check` refuses `E-CHECK-SHALLOW` before judging, as it does today. The identity baseline does not bound this
+    B is cut by `info/grafts`, the read refuses `E-RESOLVE-SHALLOW` (exit 2), with its usual `next:`,
+    and `check` refuses `E-CHECK-SHALLOW` before judging, as it does today. A replace ref cuts nothing: the read ignores
+    it, as every read of an object does (UGD-8.3.6), and walks the true history. The identity baseline does not bound this
     read: it bounds where a Citation's meaning is read, and says nothing of a prefix it did not declare, so a read that
     stopped at it would drop every number removed before it and leave that number free to be granted again.
   - **Bounded, and its cost.** The read is one path-limited `git log --first-parent --no-renames --diff-filter=AD
@@ -558,7 +559,8 @@ guessing which file a vanished one became.
   no chain, while an address a person types after it, `--by`'s or `relink`'s id, is refused in a former prefix
   with its rewrite, as `resolve`'s argument is. The successor must
   be bound in the default branch's tree, of any declared Registry, and neither the Entry nor an Address inside
-  it (`E-RETIRE-BY`); since a successor is bound when it is named and a retired Entry is never bound, no chain
+  it (`E-RETIRE-BY`). An Entry that a `retire` line ends, in the default branch's moves file or in the working tree's, is
+  retired here, recorded or not (AC-210): two entries of one uncommitted tree never retire each other. Since a successor is bound when it is named and a retired Entry is never bound, no chain
   can close on itself. Every read that meets a retired Entry follows the chain to its first Entry that is not
   retired with a successor, listing each hop: `resolve` and `brief` (whose retired node carries the chain and
   `next: tessr brief <last>`), "did you mean" (a retired suggestion labelled with its successor, ADR-10.2) and

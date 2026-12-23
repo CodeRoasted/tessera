@@ -257,7 +257,8 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
 
 - **One reader of a head decides what a Ledger commit is** (ADR-2.2). It refuses, as it refuses a head with rows
   and no `granted` file, a commit whose `entries` file holds a line that is not a number, one of the four states,
-  a locator and a blob id, tab-separated; and a commit any of whose files it reads does not parse. The refusal
+  a locator and a blob id, tab-separated, the last two empty in no row but a released one; and a commit any of whose
+  files it reads does not parse. The refusal
   is `E-ALLOC-REGRESSION` at the ref, `not a Tessera ledger commit`, in every command that reads that Ledger, and
   no other Registry is refused for it. No command answers `E-ENGINE-INTERNAL` for the bytes of a ref.
 - **Its `next:` is the reset's plan**, `tessr ledger reset <key> --plan`, in place of `restore … with git push`,
@@ -273,6 +274,14 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
 
   A head with no Ledger commit among its ancestors gives no row, and the other parents and the witnesses decide,
   `--unknown released` included (ADR-13.2).
+- **A head that is another Registry's Ledger is no Ledger commit of this one** (AC-draft-63bdd2-2). One push that names
+  the wrong ref leaves it so. The refusal, its `next:` and the reset are those above, and the plan's line reads `not a
+  ledger commit of notes`. Its `counter` counts the other Registry's numbers, so the floor leaves it out. No reader of a
+  Ledger's history takes a row, a counter, an epoch or an owned prefix (ADR-1.2) from a commit whose `registry` file
+  names another Registry, before the reset or after it, though the epoch descends from that commit. **What breaks if
+  this is wrong:** on a throwaway repository, the Ledger of `adr` was pushed to the ref of `notes`. The reset that the
+  refusal named was refused `E-RESET-INCLUDE`. In a fresh clone, `tessr mint adr` was refused `E-CONVERGE-PREFIX`, its
+  `next:` telling the user to rename the sound Registry `adr` and rewrite each of its ids.
 - **Why it keeps never twice.** Every command refuses such a head, so no grant of Tessera descends from it
   without a Ledger commit above it, and a head that is a Ledger commit holds every row its history wrote
   (ADR-13.3). The commit stays reachable from the epoch, for whoever asks what it was.

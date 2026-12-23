@@ -495,6 +495,10 @@ not run: C2 entries, C3 unregistered, C4 citations, C5 links, C6 shapes (the con
 stamp: staged fb1fe9f74efe, 1 path differs (263bcff46f53) · ledgers none read
 ```
 
+A key also keeps its kind. `[global]` cannot take the key of a Registry that granted a number, nor `[registries.<key>]`
+the key of a Global registry that bound a name, even once all of it is retired: `E-CONVERGE-REMOVED`. Give the new table
+another key. Otherwise, a retired decision would read as a name.
+
 ### 2.6. Changing a prefix, and former prefixes
 
 To change a Registry's prefix, change `prefix` under its key, in a commit of its own that also rewrites the old ids

@@ -254,7 +254,8 @@ Read this section when a number is not the one you expected.
   `E-ADOPT-NUMBER-TAKEN`.
 - An unnumbered adoption receives the counter plus 1, then the next. Within one invocation, each numbered file first
   claims the number its name states, in ascending order. Each unnumbered file then gets the counter's next number, in
-  ascending order of path, compared as UTF-8 bytes.
+  ascending order of path, compared as UTF-8 bytes. When any file is refused, every refusal is printed and none is
+  adopted.
 - A new Ledger's counter starts at the larger of `counter_start − 1` and the highest number adopted when it is
   created.
 

@@ -18,6 +18,9 @@ In depth: UGD-18 (what a reset writes, its plan, its witnesses and its floor).
 
 When the plan changed since you read it, the apply is refused and nothing is written.
 
+A purge and a clear first ask your remote which branch is its default. When your clone records another, as after the team
+renamed its default branch, they refuse, and their `next:` corrects your clone.
+
 ## 2. Reset: an adoption gone wrong, or a Ledger with two histories
 
 <!-- replay: not run: a synopsis; a red button the replay does not press -->

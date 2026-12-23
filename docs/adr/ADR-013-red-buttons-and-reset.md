@@ -18,7 +18,9 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
     digest of the plan;
   - **confirmed by typing the Registry's name**, at a prompt or as `--confirm <registry>` with the
     plan's `--digest` (RUL-56); the engine checks both and recomputes the plan, so the plan confirmed
-    is the plan applied, or nothing is (`E-RESET-CONFIRM`, `E-RESET-MOVED`).
+    is the plan applied, or nothing is (`E-RESET-CONFIRM`, `E-RESET-MOVED`). A plan reads the commits the remote
+    listed. Where a ref is forced to another history before the plan's fetch, a listed commit does not come: the plan
+    is refused with the same code, `E-PURGE-MOVED` for a purge, never computed on the rest.
 - **Four red buttons**: `tessr ledger reset` and `tessr ledger purge` (RUL-103), `tessr setup clear`
   (below), and `tessr ledger restore --now` (ADR-34.2.3). Drafted, a restore is no red button: the reviewed commit
   that lands its line confirms it (ADR-34.2.9). Others wait for evidence.
@@ -82,7 +84,8 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
   plan's digest and the Registry's key typed.
 - **The floor** is the greatest of every counter and recorded number in the histories, the clone's
   high-water mark, every reset ref's history, the numbers the Registry's storage states at every
-  branch tip the clone holds, and a human's `--floor` (which can only raise it). A high-water mark
+  branch tip the clone holds, and a human's `--floor` (which can only raise it: `--floor 0` changes nothing). It
+  is never below `counter_start − 1`, the least a new Ledger's counter starts at (AC-draft-63bdd2-4). A high-water mark
   pointing at a history no parent holds refuses `E-RESET-HISTORY`, unless `--unknown released` burns
   every unrecorded number up to the floor.
 - **A Citation of a released id is refused** `E-CITE-RELEASED` in every tree (RUL-55), naming the
@@ -243,6 +246,13 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
        branch, so the ledgers stand again before the configuration lands; then `to free these numbers when Tessera
        is installed again, once tessr init has drafted its configuration: tessr setup horizon <P>`, P the commit
        this run read.
+    - **Both runs, and a purge, ask the remote which branch is its default** (AC-draft-63bdd2-1), the plan and the apply
+      each, as convergence asks before it writes a Ledger ref (ADR-1.2). Where the remote's `HEAD` names another branch
+      than the clone records, or no branch the remote holds, they are refused `E-CONFIG-SOURCE` at
+      `refs/remotes/<remote>/HEAD`, with convergence's lines, and delete and stage nothing. In Local mode nothing is
+      asked. **What breaks if this is wrong:** a team makes `trunk` its default branch and keeps `main`, which no longer
+      declares the Registry. On a throwaway repository, in a clone that still recorded `main`, the clear and the purge
+      each deleted the live Ledger that `trunk` declares.
     - **Between the two runs** a plan prints `nothing to clear until main declares no registry: the commit that
       removes .tessera/ has not landed`, exit 0, and writes nothing. A mint, an adoption or a sync meanwhile grants
       on the Ledger that still stands; when one lands after the second run's plan read, that run's leases refuse
