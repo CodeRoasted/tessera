@@ -219,17 +219,6 @@ Each of these leaves the Entry unbound and the new file unregistered:
 - a move to a path outside the Registry;
 - a move of a retired Entry's file.
 
-A name the Ledger records for an Entry stays that Entry's, whatever file you put there. So two entries whose files shift
-or exchange their names on one branch are not followed:
-
-- **A shift.** `DEC-2`'s file takes a new name, and `DEC-1`'s file takes the old one. `check` refuses `DEC-1` and
-  proposes to relink it to `DEC-2`'s document. Do not run that line: it passes, and each id then names the other's
-  document.
-- **An exchange.** `check` passes, and each id names the other's document.
-
-Make one move per branch, through a free name for an exchange. After each landing, run `tessr sync`, which records the
-move, before you start the next branch.
-
 ### 3.4. After a squash landed a move and an edit with no line
 
 Your Default branch's check is red: the moved file is unregistered and its Entry unbound. Update your clone's Default
@@ -306,6 +295,21 @@ A repository holding `info/grafts` is not judged either, and its `next:` is `git
 In a shallow clone, the commit hook withholds each candidate of a Registry whose Entry needs that history, with
 `(git cannot prove which entry it is: this clone is shallow)`. The check of that commit is refused anyway,
 `E-CHECK-SHALLOW` (UGD-7.3): commit from a full clone.
+
+### 3.7. Two files that shift or exchange their names
+
+`DEC-2`'s file takes a new name, and `DEC-1`'s file takes the old one. Or two files exchange their names. `check` then
+refuses both entries, `E-ENTRY-UNBOUND`, and the `next:` of each is the `tessr relink` that ties its number to its own
+document. Run both lines, and commit `.tessera/moves` with the files. The branch lands like any other.
+
+- **Exchange first, edit after.** If you also edit one of the two files before you run the lines, `check` sees two
+  documents rewritten where they stand. It passes, and each number then names the other document.
+- **When no line can say it,** the `next:` puts the names back, with `git mv` or `git checkout`. That is the case when a
+  file's name states another number, or when the name was a retired Entry's.
+- **When the `next:` is `git merge main`,** main already holds the exchange, and your branch is behind.
+- **A page copied under a new name, then rewritten in place.** `check` reads the copy as the Entry's document, and asks
+  you to rename the rewritten file. To keep the number on the rewritten file, adopt the copy by its path, `tessr adopt
+  <the copy>`: it takes a number of its own.
 
 ## 4. The rule a move is judged by
 
