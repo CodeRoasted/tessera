@@ -71,7 +71,7 @@ still leads to the directory watched. If not, the refresh is full and sets every
 A repository inside the working tree that git lists as one untracked folder is watched at its `.git` alone, which
 decides that listing. A file system mounted over a path is seen in the kernel's mount table, polled at each question.
 
-**An input that no source names is a defect, and a test looks for it.** AC-draft-feeced-1 traces every file that the
+**An input that no source names is a defect, and a test looks for it.** AC-601 traces every file that the
 engine and each git it starts open during the three reads, and refuses one that this section does not place. What is
 no input, and what is fixed for the engine's life, is as ADR-25.2.10 states.
 
@@ -118,7 +118,7 @@ reading's answer or refusal. The next early refresh waits for a new event.
 | None: a fresh build | the digest cannot be taken, or the state is over its memory bound | a build |
 
 Under the digest, a state is kept only when the digest taken after its build equals the one taken before. A file system
-or a platform joins the watch when it passes AC-draft-feeced-1. `TESSR_WATCH=0`, read when the engine starts, turns the
+or a platform joins the watch when it passes AC-601. `TESSR_WATCH=0`, read when the engine starts, turns the
 watch off. `tessr system engine status` names the proof on its line `kept`, and the engine's log says when it changes.
 
 ### 2.5. The refresh, full or narrow
@@ -181,7 +181,7 @@ both, and the next engines of that build use the digest in that clone. It costs 
   elsewhere: the file's own watch saw each, the directory's none.
 - **The rule of the narrow refresh was checked** with the product's own parser on every document of up to three lines
   before the cut and three after it, from 15 kinds of line: 2 496 142 cases accepted, none wrong. That check covers
-  condition 2 and the front matter. AC-draft-feeced-3 proves the others.
+  condition 2 and the front matter. AC-603 proves the others.
 - **Why early work follows each write near a question.** A full refresh costs about half a second. In a simulated clone
   where agents write every 5 s and ask every 30 s, a flat tenth of a core with a cap on the total makes 40 % of the
   questions wait for a refresh, and section 2.6's rule 13 %.
@@ -193,7 +193,7 @@ both, and the next engines of that build use the digest in that clone. It costs 
 - **Each watched file takes a watch of its own**: an engine holds about 1 400 here, 207 of them for the package. A user
   with many clones or worktrees can reach the system's limit: the engines started last then use the digest.
 - **What breaks if section 2.2 misses an input**: a stale answer until another input changes. The trace of
-  AC-draft-feeced-1 stops a new read from joining unlisted, the audit finds what the trace missed, and `tessr check`
+  AC-601 stops a new read from joining unlisted, the audit finds what the trace missed, and `tessr check`
   never depends on either.
 
 ## 5. Alternatives rejected
@@ -210,8 +210,8 @@ both, and the next engines of that build use the digest in that clone. It costs 
 
 ## 6. Acceptance criteria
 
-- AC-draft-feeced-1 — find, brief and the Prompt hint answer from the kept state what a fresh engine answers, a write that returned before the question included
-- AC-draft-feeced-2 — Where no watch proves the kept state, find, brief and the Prompt hint give the same bytes more slowly, and the engine's status names the proof
-- AC-draft-feeced-3 — A narrow refresh of the kept state equals a full one, and is taken only where its conditions hold
-- AC-draft-feeced-4 — The kept state is bounded in memory, processor time, watches and files
-- AC-draft-feeced-7 — The model of the kept state is checked by CI when it or its record changes, and one broken variant must fail
+- AC-601 — find, brief and the Prompt hint answer from the kept state what a fresh engine answers, a write that returned before the question included
+- AC-602 — Where no watch proves the kept state, find, brief and the Prompt hint give the same bytes more slowly, and the engine's status names the proof
+- AC-603 — A narrow refresh of the kept state equals a full one, and is taken only where its conditions hold
+- AC-604 — The kept state is bounded in memory, processor time, watches and files
+- AC-607 — The model of the kept state is checked by CI when it or its record changes, and one broken variant must fail

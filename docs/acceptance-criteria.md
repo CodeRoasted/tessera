@@ -15057,7 +15057,7 @@ pattern. On a fixture whose title table is already built:
 - **Numbers.** 300 more digits in one address-shaped span cost at most twice what 300 more letters in one word cost.
 - No pattern is run over the message once for each title.
 
-## AC-draft-feeced-1 — find, brief and the Prompt hint answer from the kept state what a fresh engine answers, a write that returned before the question included
+## AC-601 — find, brief and the Prompt hint answer from the kept state what a fresh engine answers, a write that returned before the question included
 
 Decided, not built: the kept state.
 
@@ -15117,7 +15117,7 @@ compares the answer with the fresh one.
   `tessr find` on a word the ten titles share. Each title an answer shows holds a number that was there between the
   question's sending and its answer, by the recorded instants.
 - **Two refreshes at most.** In that run, and in one where the writer never pauses, the test also asks the engine over
-  HTTP. No answer's `Server-Timing` header states more than two refreshes (AC-draft-feeced-6), and every question ends.
+  HTTP. No answer's `Server-Timing` header states more than two refreshes (AC-606), and every question ends.
 - **After an error.** With every refresh made to raise, each question waits for one, then gets the fresh answer. With
   `git` made to fail, it gets the fresh refusal. The errors ended, the next answer is equal and the state is kept again.
   The same holds after a queue of events overflows (20 000 files written while a signal stops the engine), and after an
@@ -15129,14 +15129,14 @@ compares the answer with the fresh one.
   the three reads is answered. Each lies under a path the test declares, beside the item above that changes it or the
   reason why it cannot change an answer.
 
-## AC-draft-feeced-2 — Where no watch proves the kept state, find, brief and the Prompt hint give the same bytes more slowly, and the engine's status names the proof
+## AC-602 — Where no watch proves the kept state, find, brief and the Prompt hint give the same bytes more slowly, and the engine's status names the proof
 
 Decided, not built: the proofs of the kept state.
 
 The **digest** is taken over every input of the three reads, read again at each question. `tessr system engine status`,
 on a running engine, prints after its line `log` the line `kept`, which AC-269's list then gains. With `--json` the
 answer holds `"kept"`, an object of `proof` (`watch`, `digest`, `none`, or null before the first question) and `why`,
-null or the reason. The three reads, a question and the fresh answer are those of AC-draft-feeced-1.
+null or the reason. The three reads, a question and the fresh answer are those of AC-601.
 
 - **The line's texts.** `proved by the watch`; `proved by the digest: <why>`; `not kept: <why>`; and `nothing asked
   yet`. A test meets each reason:
@@ -15158,7 +15158,7 @@ null or the reason. The three reads, a question and the fresh answer are those o
   | `the engine reads a knowledge folder once, when it starts` | a question in a knowledge folder |
 
   The last four reasons follow `not kept:`, the others `proved by the digest:`.
-- **The same bytes.** Under each reason but the last, the tests of AC-draft-feeced-1 pass, those of the watch's limit
+- **The same bytes.** Under each reason but the last, the tests of AC-601 pass, those of the watch's limit
   and of the trace aside. Where the line reads `not kept`, the clauses that need a kept state do not apply. On macOS and
   Windows its items 6 and 14 run where the platform has them.
 - **No noise.** No output of the three reads mentions the watch, the digest or the kept state. The engine's log gains
@@ -15169,7 +15169,7 @@ null or the reason. The three reads, a question and the fresh answer are those o
   under the digest, with the reason above. A request that comes during the audit ends it and is answered by the same
   engine. `tessr system engine stop` runs none.
 
-## AC-draft-feeced-3 — A narrow refresh of the kept state equals a full one, and is taken only where its conditions hold
+## AC-603 — A narrow refresh of the kept state equals a full one, and is taken only where its conditions hold
 
 Decided, not built: the narrow refresh.
 
@@ -15179,7 +15179,7 @@ document again. `GET /v1/engine` counts both since the engine's start, under `"r
 - **Equal after any edit.** On this repository, 2 000 random edits of random documents, the seed printed: a word added
   or cut, a line added or dropped, a block dropped, a heading added, dropped or reworded, a list item added or dropped,
   a table row changed, a declared field changed. After each, `find` on ten words, `find` on three words near the edit,
-  and `brief` of five addresses, two of them near the edit, are equal to the fresh answers of AC-draft-feeced-1. At
+  and `brief` of five addresses, two of them near the edit, are equal to the fresh answers of AC-601. At
   least 1 000 of the edits are counted `narrow`.
 - **Equal on small documents.** The lines are of 15 kinds: a paragraph, a blank line, a heading, two bullets, a
   numbered item, an indented line, a fence, `<div>`, `<pre>`, `---`, `===`, indented code, a quote, a table rule. For
@@ -15199,11 +15199,11 @@ document again. `GET /v1/engine` counts both since the engine's start, under `"r
 - **A failure of the narrow refresh is no error.** The narrow refresh made to raise, the question is answered by a full
   one, with exit 0.
 
-## AC-draft-feeced-4 — The kept state is bounded in memory, processor time, watches and files
+## AC-604 — The kept state is bounded in memory, processor time, watches and files
 
 Decided, not built: the bounds of the kept state.
 
-On the machine of AC-draft-feeced-6, on this repository, the engine started by the test. A **save** rewrites one
+On the machine of AC-606, on this repository, the engine started by the test. A **save** rewrites one
 document whole and closes it.
 
 - **Memory.** One `find`, one `brief` and one hint are asked, then 200 times a save adds a word to the next file of
@@ -15224,14 +15224,14 @@ document whole and closes it.
   in `/proc/<pid>/fdinfo`.
 - **Idle cost.** With no write and no question for 5 minutes, the engine uses less than 0.5 s of processor time.
 
-## AC-draft-feeced-5 — The native parts give the Python path's bytes, and a part that runs in Python is named
+## AC-605 — The native parts give the Python path's bytes, and a part that runs in Python is named
 
 Decided, not built: the native parts.
 
 The native parts are `command`, which runs the three reads of the command line and the hook, `search`, which matches and
-scores for `find`, and `hint`, which matches a prompt, less any that AC-draft-feeced-6 removes. `TESSR_NATIVE`, read by
+scores for `find`, and `hint`, which matches a prompt, less any that AC-606 removes. `TESSR_NATIVE`, read by
 the command and by the engine at its start, holds the parts that may run native, joined by commas, all by default; `0`
-makes every part run in Python. **Equal** is as in AC-draft-feeced-1.
+makes every part run in Python. **Equal** is as in AC-601.
 
 - **The search and the hint.** 2 000 `find` queries drawn from this repository's own words, phrases, prefixes, filters
   and misspellings, and 500 prompts of 10 to 32 768 bytes, some with emoji, combining marks, NUL and invalid UTF-8, the
@@ -15261,7 +15261,7 @@ makes every part run in Python. **Equal** is as in AC-draft-feeced-1.
 - **No dependency.** `search` and `hint` link to the platform's C library alone, `command` on Linux to no shared library
   at all, and the package declares no new requirement.
 
-## AC-draft-feeced-6 — find, brief and the Prompt hint take 1 ms in the engine and 10 ms for the whole command, warm
+## AC-606 — find, brief and the Prompt hint take 1 ms in the engine and 10 ms for the whole command, warm
 
 Decided, not built: the times of the three reads, a measurement published with each part that changes them.
 
@@ -15272,7 +15272,7 @@ with a one-minute load average below 2, which the measurement publishes with the
 **The two times.** The *command* time runs from just before the process is created to its exit, its output read from a
 pipe. The *engine* time is all the engine's work for the request, its admission and the proof of the kept state
 included: from the moment the engine has the request's head to the first byte of the answer written, less its waits for
-the client. The answer to a question (AC-draft-feeced-1) states it in its `Server-Timing` header as `engine;dur=<ms>`,
+the client. The answer to a question (AC-601) states it in its `Server-Timing` header as `engine;dur=<ms>`,
 and beside it `refresh;dur=<ms>;desc="<n>"`: the time the question waited for refreshes, and how many it waited for. The
 answer to any other read states `engine` alone. The engine's bound is judged on the time the engine states, and the
 measurement checks that time against its own, taken from outside.
@@ -15302,7 +15302,7 @@ percentile command time for `command`. A part that does not pass is removed from
 **Elsewhere.** The warm rows are published, with no bound, for: the same machine with `TESSR_NATIVE=0`, with
 `TESSR_WATCH=0`, and with both; one macOS and one Windows machine; and rust-lang/rust.
 
-## AC-draft-feeced-7 — The model of the kept state is checked by CI when it or its record changes, and one broken variant must fail
+## AC-607 — The model of the kept state is checked by CI when it or its record changes, and one broken variant must fail
 
 Decided, not built: the job that checks the model.
 
