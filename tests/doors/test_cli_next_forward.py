@@ -143,7 +143,7 @@ def test_a_restore_drafted_on_a_branch_prints_a_commit_its_reader_can_run(world)
     ran = run_route(line, lambda command: shell(world, clone, command))
     assert ran.returncode == 0, f"{line}\n{ran.stderr}"
     assert grammar_defects(line, None) == [], line
-    assert world.git(clone, "status", "--porcelain") == "" and world.git(clone, "log", "--format=%s", "-1") != "", line
+    assert world.git(clone, "show", "--format=", "--name-only", "HEAD") == ".tessera/moves", line
 
 
 def test_the_catalogue_does_not_refuse_the_root_a_declaration_accepts(world):
@@ -166,7 +166,7 @@ def test_find_is_served_from_the_folder_above_its_clone(world):
     ok(world.tessr(clone, "find", "decisions", "cache"), "find in the clone")
     found = world.tessr(above, "find", "decisions", "cache", "--json")
     assert found.code == 0, found.out + found.err
-    assert found.json["clone"] == "widget" and found.json["hits"], found.out
+    assert found.json()["clone"] == "widget" and found.json()["hits"], found.out
 
 
 def test_every_list_line_of_a_brief_of_a_name_of_two_words_runs(world):
