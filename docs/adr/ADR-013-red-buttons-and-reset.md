@@ -70,10 +70,20 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
   by the push's per-ref report: the reset ref at the reset commit, the Ledger ref at it or at a commit that descends
   from it (ADR-2.2, never twice).
 - **The rows rule** (RUL-53): across those histories, a retired number stays retired; an active
-  number whose locator **states the number** (a file the template numbers, an id-keyed row) is
-  kept; an active number whose locator does not state it (an unnumbered file, a slug-keyed row), or
-  two histories that disagree on the locator, is **released**. A released document is an
+  number whose locator **states the number** (its place in the commit read, where the Entry moved since: a file the
+  template numbers, an id-keyed row) is kept; an active number whose locator does not state it (an unnumbered file, a
+  slug-keyed row), or two histories that disagree on the locator, is **released**. A released document is an
   unregistered candidate again, adopted with `tessr adopt` under a number above the floor.
+  - **Each active row is read where the commit read holds its Entry**, as `check` reads it (ADR-5.2; AC-draft-63bdd2-5):
+    at its recorded place; else at the place that an exact move, which git proves, took it to; or at the place that a
+    landed `relink` line names. A row of a File registry is read at its key, a former prefix read as the declared one
+    (ADR-1.2). So a number is kept whether or not `tessr sync` has recorded the move, and the epoch's row records that
+    place. Two histories are compared at those places too, so one that recorded the move agrees with one that did not.
+  - An Entry that the commit holds nowhere is judged at its recorded place, as before. Where the clone's history is too
+    short to tell a move, the reset is refused `E-RESOLVE-SHALLOW`, and releases nothing.
+  - **What breaks if this is wrong.** A team lands a new `file_name` and moves its files. `check` finds nothing, and
+    before anyone runs `tessr sync`, a reset releases every number for good. Where the reset is what a regressed Ledger
+    asks for, no sync can run first.
 - **A reset reaches the Global registry as a join by its names** (ADR-34.2.4; built on 2026-11-28). A Global
   entry's row states no number (ADR-23.2.2), so the rows rule would release every active Entry of the Global registry
   and unbind every name it declares: for that Registry the join of its histories by their names replaces it, and no
@@ -259,13 +269,14 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
       clear and the purge each delete the live Ledger that `trunk` declares. A reset reads the file names and
       `counter_start` that `main` states, and releases for good the numbers that the names of `trunk` keep.
     - **All three then judge by the commit at which that branch stands on the remote**, never by the clone's last fetch
-      of it: its objects are brought, and no ref of the clone moves. For a reset (AC-draft-63bdd2-5), that is the
-      configuration, so each prefix, template and `counter_start`, and the documents. That commit is in the plan's
-      digest, and the push lands only while the branch stands there: any landing after the read voids the apply,
-      `E-RESET-MOVED` for a reset, and it is planned again. In Local mode the local default branch is read, as before.
-      **What breaks if this is wrong:** a team changes the prefix `DEC` to `REC` and moves its files. In a clone that has
-      not fetched since, the old template reads no number in `REC-1.md`, and the reset releases every live number for
-      good.
+      of it: the plan brings its objects and moves no ref of the clone. An apply that lands moves the clone's view of
+      that branch to the commit it read, as a fetch does, so the `next:` it prints judges by the same commit. For a
+      reset (AC-draft-63bdd2-5), that is the configuration, so each prefix, template and `counter_start`, and the
+      documents. That commit is in the plan's digest, and the push lands only while the branch stands there: any landing
+      after the read voids the apply, `E-RESET-MOVED` for a reset, and it is planned again. In Local mode the local
+      default branch is read, as before. **What breaks if this is wrong:** a team changes the prefix `DEC` to `REC` and
+      moves its files. In a clone that has not fetched since, the old template reads no number in `REC-1.md`, and the
+      reset releases every live number for good.
     - **The window that remains, for the three.** The branch that `HEAD` names is asked once by the apply, and git
       compares the branch's commit as its push opens, then runs the user's `pre-push` hook. A `HEAD` changed after the
       answer, or a landing after that comparison, is not seen. A hook that takes minutes makes the window minutes.

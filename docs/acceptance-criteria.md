@@ -15407,9 +15407,22 @@ A remote's `main` declares `adr` (prefix `DEC`, `file_name = "{PREFIX}-{n}.md"`)
 - **A prefix changed.** Another clone lands the prefix `REC`, the two files moved to `REC-1.md` and `REC-2.md`, and
   records both moves by `tessr sync`. In `old`, `tessr ledger reset adr --plan` prints `kept 2`, `released 0` and
   `nothing to reset`, as in a fresh clone, and its `configuration:` line names the commit at which the remote's `main`
-  stands. It moves no ref of `old`, `refs/remotes/origin/main` included.
+  stands. The plan moves no ref of `old`, `refs/remotes/origin/main` included.
 - **A start raised.** Another clone lands `counter_start = 100`. In `old`, the plan prints `floor 99 (set by
-  counter_start)`, and applied, the next mint gives `DEC-100`.
+  counter_start)`, and applied, the next mint gives `DEC-100`. After the apply, `refs/remotes/origin/main` of `old`
+  stands at the commit read, and `tessr check --tree default` there prints what a fresh clone's does.
+- **A move that no sync has recorded.** Another clone lands the prefix `REC` with the two files moved, and nobody runs
+  `tessr sync`. In a repeat, it lands `file_name = "R{n:03}.md"` under the same prefix, the files moved; in another, a
+  file moved and edited, with its `relink` line. Each time, in a fresh clone and in `old`, `tessr check --tree default`,
+  once fetched, has no finding, and the reset's plan prints `kept 2` and `released 0`. So it does where the reset joins
+  two histories, both holding the two rows, one of them having recorded the move or neither. With a floor raised by
+  `--floor`, or two histories joined, the apply lands, its rows record the new places, and `tessr check --tree default`
+  has no finding.
+- **A File registry whose prefix changed**, its rows keyed by their ids and rewritten to `REC-1` and `REC-2`,
+  unrecorded: `kept 2`, `released 0`.
+- **What is released as before.** After a new `file_name`, an Entry whose file is deleted, and one moved to a name that
+  states no number, are listed `unnumbered`. In a clone of depth 1 that cannot tell the moves, the plan exits 2 with
+  `E-RESOLVE-SHALLOW`, and releases nothing.
 - **A landing between the plan and the apply**, of the prefix change or of `README.md` alone: the apply exits 1 with
   `E-RESET-MOVED`, its `next:` naming the plan again, and no ref of the remote moves. So it is for a landing between the
   apply's own reads and its push. Planned again, the apply exits 0 where the plan has something to do.
