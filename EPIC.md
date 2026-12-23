@@ -12,7 +12,7 @@ Status: running
 | Piece | State | Branch | Commit |
 |---|---|---|---|
 | 0. Which test reaches which line, whole suite | done 20:49 UTC: all 9,651 parallel tests of `1c8aa0b`; the slow ones are being added | none, in the container (`/opt/proof/cov`) | |
-| 1a. Map of the promises, AC-1 to AC-102 | running | `epic/proof--map-ac-1` | |
+| 1a. Map of the promises, AC-1 to AC-102: 412 promises, 411 held by a test seen red (AC-16, `uv`, cannot be judged behind this proxy); 6 new tests | done by its author, being judged | `epic/proof--map-ac-1` | `cc93f2a3` |
 | 1b. AC-103 to AC-221: 517 promises, 513 held by a test seen red, 4 of Windows alone not; 22 new tests | done by its author, being judged | `epic/proof--map-ac-2` | `60343de4` |
 | 1c. AC-222 to AC-321 | running | `epic/proof--map-ac-3` | |
 | 1d. README, user guide, cases: 250 promises, 11 new tests | judged: accepted but for a list; 6 tests could pass with their promise broken, 5 of 25 sampled lines name a criterion that says less. With a fresh repairer | `epic/proof--map-guide` | `7c6b8bce` |
