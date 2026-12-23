@@ -686,6 +686,10 @@ When a refused commit stages a change to these lists beside any other file, `che
 before the findings, `notice[config]: this change edits citations.debt beside other files`, whose `next:` lands
 `.tessera/registries.toml` alone first, where you stand.
 
+The hook does not refuse a finding that `HEAD` already gives in a file you did not change (section 3.2). So it can pass
+such a commit, and it then prints no notice. The item still counts only once it is on your Default branch: until then,
+a full `check` refuses the finding and prints the notice.
+
 #### 1.10.2. A mixed change, and the order that passes
 
 Four changes are judged by their own configuration, and each lands alone: a declaration, a relocation, a form change

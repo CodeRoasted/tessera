@@ -1121,8 +1121,8 @@ and after deleting `$GIT_DIR/tessera/index/`.
 Over a scripted sequence of 30 edits on the AC-71 fixture, after each edit the errors of `check --changed` equal, byte
 for byte, the full check's errors less the old ones. An old error is located at a path the edit does not change, and the
 check of the base, the commit the change is measured against, also gives it: the same code, at the same location, with
-the same message, as written. The base is judged under the name and the fetch state of the judged tree, on the same
-branch and against the same ledgers.
+the same message, as first written, before a change in flight puts its own words on it. The base is judged under the
+name and the fetch state of the judged tree, on the same branch and against the same ledgers.
 
 **What the change causes is refused.** From a `HEAD` the full check passes, with each of these changes staged alone,
 `check --tree staged --changed` gives the full check's errors, byte for byte, and `tessr system pre-commit` exits 1:
@@ -8134,7 +8134,8 @@ to a missing file:
   and staged, the `next:` is `git restore --staged -- docs/dec/notes.md && git commit -m "Change the storage of dec"
   && tessr adopt docs/dec/notes.md --plan`, which unstages the edit, so that the commit hook does not judge that file.
   With `exclude = ["notes.md"]` instead, the `next:` is `git commit -m "Change the storage of dec"` and the message
-  says nothing of an adoption. With a new `docs/dec/draft2.md` staged beside the first change, both findings give `git
+  says nothing of an adoption. Run as printed, it passes the commit hook, though the message `HEAD` gives for that file
+  names one. With a new `docs/dec/draft2.md` staged beside the first change, both findings give `git
   restore --staged -- docs/dec/draft2.md && git commit -m "Change the storage of dec" && tessr adopt
   docs/dec/draft2.md docs/dec/notes.md --plan`. On a branch `topic` holding `docs/dec/new.md` from a commit made with
   `--no-verify`, the first change staged gives `docs/dec/new.md` and `docs/dec/notes.md` `next: git commit -m "Change
@@ -9363,27 +9364,32 @@ On a fixture whose default branch lists `citations.debt = ["a.md", "b.md"]`, `a.
 ## AC-393 — A change to the outcome lists alone is judged with its own lists, and a declaration carries the outcomes of the findings it brings, never of findings already there
 
 On a fixture with a remote, the commit hook installed, whose default branch declares `notes` and holds `old.md`
-citing a never-allocated `NOTE-9`, so `tessr check --tree default` exits 1:
+citing a never-allocated `NOTE-9`, so `tessr check --tree default` exits 1. Each verdict below is that of the full
+check, `tessr check --tree staged`, but where the hook is named; the hook leaves out a finding that `HEAD` already
+gives in a file the commit does not change (AC-74):
 - a staged commit changing only `.tessera/registries.toml`, by `citations.debt = ["old.md"]`, passes the hook and
-  `tessr check --tree staged` exits 0 with its `debt:` line counting 1; the same commit that also edits any other file
-  is judged with the default branch's lists and exits 1 on `old.md`'s finding;
+  `tessr check --tree staged` exits 0 with its `debt:` line counting 1; the same change staged beside an edit of
+  `clean.md` is judged with the default branch's lists: `tessr check --tree staged` exits 1 on `old.md`'s finding, and
+  the hook passes the commit, since `HEAD` gives that finding too;
 - the same holds for a pattern added to `citations.history` or `citations.exclude` alone;
 - a staged commit adding only `"clean.md"`, a file holding no finding, to `citations.debt` is refused `E-DEBT-STALE`;
 - a staged commit that declares `specs` (prefix `SPEC`) over `docs/specs`, where `new.md` cites a never-allocated
   `SPEC-7` and `old.md` also cites `SPEC-8`, with `citations.debt = ["new.md", "old.md"]` added in the same commit, is
   not refused `E-CHECK-DECLARE`; `new.md`'s and `old.md`'s `SPEC` findings, `E-CITE-UNKNOWN`, decided by the
   declaration and never `E-CHECK-LEDGER`, are debt; `old.md`'s `NOTE-9` stays an
-  error, so the commit exits 1, and passes once `old.md`'s `NOTE-9` is accepted as debt by an earlier landed commit;
+  error, so the check exits 1, and passes once `old.md`'s `NOTE-9` is accepted as debt by an earlier landed commit;
 - a declaring commit that adds `"other.md"`, which holds only a `NOTE` finding, to `citations.debt` gets the `NOTE`
   finding as an error and no `E-DEBT-STALE`: the entry counts that finding once it lands (amended on 2026-11-30);
-- a staged commit adding `"old.md"` to `citations.debt` beside an edit of another file, and the same entry committed
-  alone on a branch one commit ahead of the default branch, are each refused for `old.md`'s finding alone, with no
-  `E-DEBT-STALE`;
-- the commit hook, refusing `"old.md"` added to `citations.debt` beside an edit of `clean.md`, prints before the
-  findings `tessr: notice[config]: this change edits citations.debt beside other files, so the default branch's lists
-  judge it until .tessera/registries.toml lands alone` and `  next: commit .tessera/registries.toml alone and push it
-  to origin main, then commit the other files and push it`, and `--json` carries it as `"outcome_held"`; followed,
-  each of its commits passes; an outcome-only change, and a mixed one that refuses nothing, print no such notice;
+- a staged change adding `"old.md"` to `citations.debt` beside an edit of `clean.md`, and the same entry staged alone on
+  a branch one commit ahead of the default branch, are each refused for `old.md`'s finding alone, with no
+  `E-DEBT-STALE`; the hook passes each commit and prints nothing;
+- `tessr check --tree staged`, refusing `"old.md"` added to `citations.debt` beside an edit of `clean.md`, prints before
+  the findings `tessr: notice[config]: this change edits citations.debt beside other files, so the default branch's
+  lists judge it until .tessera/registries.toml lands alone` and `  next: commit .tessera/registries.toml alone and push
+  it to origin main, then commit the other files and push it`, and `--json` carries it as `"outcome_held"`; followed,
+  each of its commits passes the hook; the hook prints the same two lines before the finding when it refuses the commit,
+  as where `"old.md"` is added beside an edit of `old.md` itself that keeps `NOTE-9`; an outcome-only change, and a
+  mixed one that refuses nothing, print no such notice;
 - a staged commit that relocates `notes` and adds a debt entry is refused `E-CHECK-RELOCATE`, its `next:` landing the
   change to `citations.debt` first.
 

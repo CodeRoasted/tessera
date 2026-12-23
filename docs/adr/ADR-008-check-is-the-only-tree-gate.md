@@ -237,9 +237,10 @@ with, including on the commits that change the configuration itself.
         the bump alone, and the bump alone is refused for the cap: a loop.
       - **Any other closed route says when it opens** (AC-draft-1d70a7-1; decided, not built): `once the schema bump
         has landed: tessr sync --plan`. This one is a detour and no loop. A finding already on the Default branch does
-        not stop the commit hook from passing the bump, and a new one leaves with its document, for a commit after the
-        landing. The full check of CI still refuses it: there, the bump's commit takes the document out, and a commit
-        after the landing puts it back and adopts it.
+        not stop the commit hook from passing the bump, but for an `E-SHAPE-*`, repaired beside the bump, and an absent
+        Ledger, whose line is below (`--changed` says why neither is old). A new one leaves with its document, for a
+        commit after the landing. The full check of CI still refuses it: there, the bump's commit takes the document
+        out, and a commit after the landing puts it back and adopts it.
       - **A document that a Registry's first Ledger would not adopt leaves the tree first** (AC-draft-3b2d9d-1;
         decided, not built). Where the Registry landed and never converged, that document stops every check at
         `E-CHECK-LEDGER`, the commit hook's of the bump included, and `tessr setup converge` waits for the bump: a
@@ -626,8 +627,12 @@ with, including on the commits that change the configuration itself.
   - **The rule.** `--changed` refuses every finding the full check of the Judged tree gives, less the old ones. A
     finding is **old** when the change does not hold the path it is located at, the check of the base gives it too, and
     the run could judge everything. The base is the commit the change is measured against (**The base**, below).
-    - **The base gives it too** when it gives the same code, at the same location, with the same message, each compared
-      as written. The expected value, the found value and the `next:` are not compared.
+    - **The base gives it too** when it gives the same code, at the same location, with the same message. The expected
+      value, the found value and the `next:` are not compared.
+      - Each is compared as the judge first wrote it, before the words and the `next:` of a change in flight are put on
+        it. The `E-ENTRY-UNREGISTERED` of a file that a staged `storage.exclude` takes out says nothing of an adoption,
+        where the one `HEAD` gives does: it is old all the same. **What breaks if this is wrong:** the commit that the `next:` asks for is refused for the finding that
+        the `next:` answers.
       - A message can name the tree judged, as those of `E-ENTRY-UNBOUND` and `E-LINK-TARGET` do, or depend on whether
         the Ledgers were just fetched, as that of `E-CITE-UNKNOWN` does. So the base is judged under the Judged tree's
         name, the one `--tree` gives it, and with its fetch state, and both messages read alike. The base takes that
@@ -746,12 +751,13 @@ with, including on the commits that change the configuration itself.
     through the gate.
     - **Measured against the Default branch, never the base** (decided on 2026-11-30, no change to the build). A
       branch whose earlier commits differ from the Default branch is no outcome-only change, wherever its last
-      commit changes the lists alone, so the lists it adds wait until they land, and the findings they would classify
-      refuse it meanwhile, `E-CITE-STALE` among them. Measuring the change against the base, `HEAD` for the commit
-      hook, would let that commit pass; it is not done.
+      commit changes the lists alone, so the lists it adds wait until they land, and the full check refuses it meanwhile
+      for the findings they would classify, `E-CITE-STALE` among them. The commit hook leaves out those that `HEAD`
+      gives in files the commit does not change (`--changed`, above), as it does with no list touched. Measuring the
+      change against the base, `HEAD` for the commit hook, would make the lists classify them; it is not done.
       - **What breaks if it were done.** CI judges the merge (UG-11.1), whose first parent is the Default branch: the
-        merge differs from it by every commit of the branch, so the lists come from the Desired state and the pull
-        request is red where the hook was green, the verdict this record exists to keep equal. And the invariant goes:
+        merge differs from it by every commit of the branch, so the lists come from the Desired state, and a finding the
+        commit itself causes in a listed file is debt for the hook and an error for CI. And the invariant goes:
         the base can hold findings the Default branch does not, made by an earlier commit of the branch committed
         without the hook or made red by a Ledger act since. A later commit that lists them as debt would classify
         findings the branch brought, new debt in a file that held none, which RUL-168.2 refuses.
@@ -759,6 +765,12 @@ with, including on the commits that change the configuration itself.
         exact rewrite, `tessr fix`. A finding the Default branch already holds is listed as debt by a commit of the
         lists alone, made on the Default branch or merged into it first, as every loosening lands (above); the
         branch then merges it.
+    - **The notice of a list that waits goes with a refusal.** When a change adds to a list beside anything else, a run
+      that refuses it prints `notice[config]` before the findings, its `next:` landing the lists alone first. The full
+      check does, and so does the hook where a finding refuses the commit. A commit the hook passes prints none: git
+      makes it at once, so a `next:` that splits it could no longer be followed as printed, and the lists count as soon
+      as that commit reaches the Default branch. Before that, the full check, by hand or in CI, refuses the finding with
+      the notice beside it, so nobody reads the entry as counted.
   - **A declaration carries its own outcomes.** A declaration that adds a Registry (above) may also add entries to the
     three lists, and is not refused `E-CHECK-DECLARE` for them, whether or not it also removes another Registry: the
     entries are read for the added Registry's findings alone, so the removed one's tokens, judged with the Desired
@@ -787,7 +799,8 @@ with, including on the commits that change the configuration itself.
       not.** A finding of the verdict, a C4 or C5 finding the entry does not count yet, keeps the entry: in a commit
       that is no outcome-only change, as one beside an edit of another file or on a branch ahead of the default
       branch, the lists that judge the tree are the default branch's, so the entry counts nothing there, and the
-      commit is refused for the finding alone. **What breaks if this is wrong:** the owner who lists a file holding
+      full check refuses the commit for the finding alone; the hook passes it when `HEAD` gives that finding in a file
+      the commit does not change. **What breaks if this is wrong:** the owner who lists a file holding
       findings is told to remove the entry, the opposite of the act that accepts them once it lands.
     - *Amended* (built on 2026-11-30): **an entry naming a folder** is `E-DEBT-STALE` with `found a folder.`, since
       debt is held per file (RUL-169.1) and a file added later is not debt until a configuration change says so. Its
