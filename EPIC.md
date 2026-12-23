@@ -15,7 +15,7 @@ Status: running
 | 1a. Map of the promises, AC-1 to AC-102: 412 promises, 411 held by a test seen red (AC-16, `uv`, cannot be judged behind this proxy); 6 new tests | done by its author, being judged | `epic/proof--map-ac-1` | `cc93f2a3` |
 | 1b. AC-103 to AC-221: 517 promises, 513 held by a test seen red, 4 of Windows alone not; 22 new tests | done by its author, being judged | `epic/proof--map-ac-2` | `60343de4` |
 | 1c. AC-222 to AC-321: 498 promises, 475 held by a test seen red, 23 weak (output and time alone); 14 new tests | done by its author, being judged | `epic/proof--map-ac-3` | `ea7ec64e` |
-| 1d. README, user guide, cases: 260 promises, 9 weak and 17 with nothing behind them, 13 new tests | judged, repaired on every point, back with its judge | `epic/proof--map-guide` | `b9de4078` |
+| 1d. README, user guide, cases: 260 promises, 9 weak and 17 with nothing behind them (false sentences among them), 13 new test functions | **closed**: accepted by its judge, merged | `epic/proof--map-guide` | `9cac933e` |
 | 1e. AC-322 to AC-418: 429 promises; the 207 of data and citation all held by a test seen red; 106 of output and time judged by reading; 10 new tests | done by its author, being judged | `epic/proof--map-ac-4` | `02a8bee0` |
 | 1f. AC-419 to AC-514 | running | `epic/proof--map-ac-5` | |
 | 1g. AC-515 to AC-609, guide in depth, knowledge base guide | not started, by the Founder's order | | |
