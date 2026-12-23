@@ -19,11 +19,13 @@ from pathlib import Path
 
 import pytest
 
+from support.doorengine import held_engine
 from support.environment import (COMMANDS, PROMPT, REGISTRIES, Gate, Said, asked, base, ended, engine_pid,
-                                 environment_repo, ignoring, left_running, own, patient, run, script, started, stopped)
+                                 environment_repo, ignoring, left_running, own, patient, run, script, sent, started,
+                                 stopped)
 from support.mcp import Mcp
 from support.scopes import scopes_fixture
-from support.world import WAIT_SECONDS, write_lf
+from support.world import FETCH_LEDGERS, WAIT_SECONDS, write_lf
 
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="the gate is a POSIX shell script")
 SESSION = ("system", "hint", "--hook", "claude-code", "--session")
@@ -237,58 +239,107 @@ def test_a_remote_with_no_ledger_is_asked_once_by_each_environment(world):
     assert gate.fetches("two") == 1, f"a read of another environment: {gate.calls()}"
 
 
-# -- work under way ----------------------------------------------------------------------------------------------------
-
-@pytest.mark.parametrize("ends", ["let go", "made to fail"])
-def test_a_read_that_must_fetch_waits_for_its_turn_and_makes_its_own_fetch(world, ends):
+def test_a_session_start_gone_before_its_engine_serves_still_has_the_ledgers_fetched(world):
     # refs: AC-draft-6aa761-1
-    """A door's first read is sent while another environment's session fetch is held. It waits for its turn on the
-    queue, then it is answered by a fetch of its own, however the first one ended. The wait is watched for
-    `HELD_SECONDS`: a slow machine could hide an early answer there, and never make correct code fail."""
+    """The engine that the session start starts is held until that command has ended. Once it serves, it fetches the
+    ledgers in that command's environment, and the clone's door reads them with no fetch of its own."""
     gate, here = Gate(world), patient(world)
     clone = never_fetched(world, gate)
+    released = world.root / "released"
+    held = held_engine(world.root / "held-engine", released)
+    caller = {**gate.caller(here, "gone"), **held, "PYTHONPATH": held["PYTHONPATH"]}
+    try:
+        said = run(world, clone, caller, *SESSION)
+        assert (said.code, gate.calls()) == (0, []), f"the premise: gone before its engine serves: {said}{gate.calls()}"
+    finally:
+        released.touch()
+    gate.reaches("end gone")
+    assert gate.calls() == ["begin gone", "end gone"], gate.calls()
+    result = briefed(world, clone, gate.caller(here, "reader"))
+    assert result.get("isError") is not True and gate.fetches("reader") == 0, f"{result}\n{gate.calls()}"
+
+
+# -- work under way ----------------------------------------------------------------------------------------------------
+
+def test_a_door_never_receives_the_failure_of_another_caller_s_fetch(world):
+    # refs: AC-draft-6aa761-1
+    """A door's first read is sent while another environment's session fetch is held, which then fails: the read is
+    answered by a fetch of its own."""
+    gate, here = Gate(world), patient(world)
+    clone = never_fetched(world, gate)
+    refused, reaching = gate.caller(here, "refused"), gate.caller(here, "reaching")
+    gate.refuse("refused")
+    gate.hold("refused")
+    try:
+        run(world, clone, refused, *SESSION)
+        gate.reaches("begin refused")
+        door = Mcp(world, clone, env=reaching)
+        door.post(10, "tools/call", {"name": "brief", "arguments": {"address": "DEC-1"}})
+    finally:
+        gate.let_go("refused")
+    result = door.reply(10)["result"]
+    door.close()
+    assert result.get("isError") is not True, f"{result}\n{gate.calls()}"
+    assert gate.fetches("reaching") == 1, gate.calls()
+
+
+@pytest.mark.parametrize("ends", ["let go", "made to fail"])
+def test_a_check_that_must_fetch_waits_for_its_turn_and_makes_its_own_fetch(world, ends):
+    # refs: AC-draft-6aa761-1
+    """A `check` of a number above every view must fetch, and is asked while another environment's session fetch is
+    held. It waits for its turn on the queue, then makes its own fetch, however the first one ended. The wait is watched
+    for half of `HELD_SECONDS`: a slow machine could hide an early answer there, and never make correct code fail."""
+    gate, here = Gate(world), patient(world)
+    clone = never_fetched(world, gate)
+    alone = gate.behind(world, world.clone(world.root / "remote.git", "alone"))
+    for each in (clone, alone):
+        write_lf(each / "docs/notes.md", "# Notes\n\nSee DEC-999.\n")
     first, reaching = gate.caller(here, "first"), gate.caller(here, "reaching")
+    owned = asked(world, alone, reaching, "check")
+    before = gate.fetches("reaching")
+    assert owned.code == 1 and before == 1, f"the premise: a check that fetches once: {gate.calls()}\n{owned}"
     if ends == "made to fail":
         gate.refuse("first")
     gate.hold("first")
     try:
         run(world, clone, first, *SESSION)
         gate.reaches("begin first")
-        door = Mcp(world, clone, env=reaching)
-        door.post(10, "tools/call", {"name": "brief", "arguments": {"address": "DEC-1"}})
-        time.sleep(HELD_SECONDS / 2)
-        early = [line for line in door.transcript if json.loads(line).get("id") == 10]
-        assert not early, f"answered while the other's fetch was held: {early}"
-        assert gate.fetches("reaching") == 0, f"two fetches at once: {gate.calls()}"
+        waiting = left_running(world, clone, reaching, "check")
+        early = ended(waiting, HELD_SECONDS / 2)
+        assert early is None, f"answered while the other's fetch was held: {early}"
+        assert gate.fetches("reaching") == before, f"two fetches at once: {gate.calls()}"
     finally:
         gate.let_go("first")
-    result = door.reply(10)["result"]
-    door.close()
-    assert result.get("isError") is not True, f"{result}\n{gate.calls()}"
-    assert gate.calls() == ["begin first", "end first", "begin reaching", "end reaching"], gate.calls()
+    said = ended(waiting)
+    assert gate.fetches("reaching") == before + 1, f"its own fetch: {gate.calls()}\n{said}"
+    assert said == owned, f"{said}\n... where its own answer is:\n{owned}"
 
 
-@pytest.mark.parametrize("command", ["status", "find", "resolve", "check"])
+@pytest.mark.parametrize("command", ["status", "find", "brief", "check"])
 def test_a_command_that_needs_no_fetch_answers_while_another_caller_s_fetch_is_held(world, command):
     # refs: AC-draft-6aa761-1
-    """The remote holds no Ledger, so no command here has one to fetch, and a session start fetches all the same."""
+    """The clone lacks its ledgers when the session starts. While its fetch is held, git itself brings them, so that no
+    command after it has one to fetch."""
     gate, here = Gate(world), patient(world)
-    clone = never_fetched(world, gate, ledgers=False)
+    clone = never_fetched(world, gate)
     first, reaching = gate.caller(here, "first"), gate.caller(here, "reaching")
-    owned = own(world, clone, reaching, command)
-    assert gate.fetches("reaching") == 0, f"the premise: a command that needs no fetch: {gate.calls()}"
-    stopped(world, clone)
+    argv = {"brief": ("brief", "DEC-1"), "find": ("find", "dec", "first")}.get(command, (command,))
     gate.hold("first")
     try:
         run(world, clone, first, *SESSION)
         gate.reaches("begin first")
-        said = asked_within(world, clone, reaching, command)
+        world.git(clone, "fetch", "-q", "--no-tags", str(world.root / "remote.git"), *FETCH_LEDGERS)
+        said = ended(left_running(world, clone, reaching, *argv))
         assert "end first" not in gate.calls(), gate.calls()
     finally:
         gate.let_go("first")
     gate.reaches("end first")
+    fetched = gate.fetches("reaching")
+    stopped(world, clone)
+    owned = run(world, clone, reaching, *argv)
+    assert (owned.code, gate.fetches("reaching")) == (0, 0), f"the premise: no fetch needed: {gate.calls()}\n{owned}"
     assert said == owned, f"while another caller's fetch was held: {said}\n... where its own answer is:\n{owned}"
-    assert gate.fetches("reaching") == 0, gate.calls()
+    assert fetched == 0, gate.calls()
 
 
 @pytest.mark.parametrize("command", ["check", "find", "brief", "hint"])
@@ -341,11 +392,13 @@ class Remembered:
         self.clone = never_fetched(world, self.gate, ledgers=False)
         started(world, self.clone, self.gate.caller(self.here, "starter"))
 
-    def asks(self, name: str) -> bytes:
-        """One request of the caller `name`; what its session start printed, nothing where no fetch was queued."""
-        said = run(self.world, self.clone, self.gate.caller(self.here, name), *SESSION)
-        assert (said.code, said.err) == (0, b""), said
-        return said.out
+    def asks(self, name: str) -> object:
+        """One request of the caller `name`, a session start's, sent with no process of its own, since these tests send
+        hundreds: what it says of a fetch that it queued or joined, None where there is none."""
+        status, text = sent(self.clone, "POST", "/v1/session", {"environment": self.gate.caller(self.here, name),
+                                                                "worktree": str(self.clone)})
+        assert status == 200, text
+        return json.loads(text)["fetch"]
 
     def first(self, name: str) -> None:
         """The one request of a caller the engine does not know, and the whole fetch that it makes."""

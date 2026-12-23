@@ -7,7 +7,6 @@ parent's pid."""
 from __future__ import annotations
 
 import ast
-import http.client
 import json
 import os
 import re
@@ -22,12 +21,10 @@ from pathlib import Path
 import pytest
 
 from support.environment import (READS, asked, base, ended, engine_pid, environment_repo, left_running, real_git, run,
-                                 script, started, stopped)
+                                 script, sent, started, stopped)
 from support.scopes import scopes_fixture
-from support.serving import credential
-from support.world import (SRC, WAIT_SECONDS, clone_of, path_first, run_bounded, write_endpoint,
+from support.world import (SRC, WAIT_SECONDS, path_first, run_bounded, write_endpoint,
                            write_sitecustomize)
-from tessr import API_VERSION
 from tessr.foundation.lock import exclusive, open_lock
 from tessr.foundation.wire import ENDPOINTS
 
@@ -209,21 +206,6 @@ def test_the_engine_s_code_reads_nothing_of_its_own_process_but_what_is_listed()
 
 NO_GIT = {("POST", "/v1/shutdown"), ("GET", "/v1/engine"), ("GET", "/v1/door"), ("POST", "/v1/door")}
 """The rows that run no git (UGD-21.4.3), and need neither field."""
-
-
-def sent(clone: Path, method: str, path: str, body: dict) -> tuple[int, str]:
-    """One request that proves the key, its body as given; the status and the text of its answer."""
-    endpoint = json.loads((clone / ".git/tessera/engine.json").read_text("utf-8"))
-    data = json.dumps(body).encode()
-    conn = http.client.HTTPConnection("127.0.0.1", endpoint["port"], timeout=WAIT_SECONDS)
-    try:
-        conn.request(method, path, data, {**credential(endpoint["key"], clone_of(clone), method, path),
-                                          "X-Tessera-API": str(API_VERSION),
-                                          "X-Tessera-Build": endpoint["build"], "Content-Type": "application/json"})
-        response = conn.getresponse()
-        return response.status, response.read().decode("utf-8", "replace")
-    finally:
-        conn.close()
 
 
 @pytest.mark.parametrize("lacking", ["environment", "worktree"])

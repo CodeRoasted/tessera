@@ -187,6 +187,42 @@ def test_a_retry_budget_that_is_no_number_is_refused_by_a_running_engine(world, 
     assert said.code != 0 and b"E-CONFIG-ENV" in said.err and b"TESSR_MINT_RETRY_SECONDS" in said.err, said
 
 
+LOSING = """for last; do :; done
+case "$last" in *receive-pack*)
+    ref=$({git} --git-dir "{remote}" for-each-ref --format='%(refname)' refs/tessera/alloc/dec)
+    head=$({git} --git-dir "{remote}" rev-parse "$ref")
+    next=$({git} --git-dir "{remote}" commit-tree -p "$head" -m rival "$head^{{tree}}")
+    {git} --git-dir "{remote}" update-ref "$ref" "$next" "$head"
+    echo lost >> "{lost}";;
+esac
+exec sh -c "$last"
+"""
+"""An `ssh` by which each push of the Ledger comes after another clone's, so each attempt is lost: the Ledger's head
+moves by a commit that grants nothing."""
+
+
+@pytest.mark.parametrize("argv", [("mint", "dec", "Beaten"), ("adopt", "docs/dec"), ("sync",)], ids=lambda argv: argv[0])
+def test_a_retry_budget_of_0_ends_a_write_at_the_eighth_lost_attempt(world, argv):
+    # refs: AC-draft-6aa761-1
+    """The command has the budget, and the engine was started with the default of 30 s."""
+    remote = world.seeded_remote(REGISTRIES)
+    clone, here = world.clone(remote, "clone"), patient(world)
+    ok(world.tessr(clone, "mint", "dec", "First"), "the first mint")
+    if argv[0] == "adopt":
+        write_lf(clone / "docs/dec/DEC-7.md", "# DEC-7 — To adopt\n\nA decision.\n")
+    if argv[0] == "sync":
+        ok(world.tessr(clone, "mint", "dec", "Drafted", "--provisional"), "a draft")
+    lost = world.root / "lost"
+    losing = script(world.root / "losing-ssh", LOSING.format(git=real_git(world), remote=remote, lost=lost))
+    world.git(clone, "remote", "set-url", "origin", Gate.url(remote))
+    caller = {**here, "GIT_SSH_COMMAND": str(losing), "GIT_SSH_VARIANT": "simple"}
+    started(world, clone, caller)
+    said = run(world, clone, {**caller, "TESSR_MINT_RETRY_SECONDS": "0"}, *argv)
+    attempts = lost.read_text("utf-8").count("lost") if lost.exists() else 0
+    assert said.code != 0 and b"E-ALLOC-CONTENTION" in said.err and b"8 lost attempts" in said.err and attempts == 8, \
+        f"{attempts} attempts lost: {said}"
+
+
 # -- the author's date -------------------------------------------------------------------------------------------------
 
 def test_the_author_s_date_reaches_the_one_git_that_names_the_signer(world):

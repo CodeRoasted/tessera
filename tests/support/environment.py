@@ -6,6 +6,7 @@ never take one away. Every value that looks like a secret is made up."""
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import shutil
@@ -20,9 +21,11 @@ from support.appending import APPEND
 from support.hint import HINT_DEADLINE_SHIM, unhurried_hint
 from support.lsp import Session
 from support.mcp import Mcp
+from support.serving import credential
 from support.view import ok
-from support.world import (INTERPRETER, SRC, WAIT_SECONDS, index_root, path_first, run_bounded, write_lf,
+from support.world import (INTERPRETER, SRC, WAIT_SECONDS, clone_of, index_root, path_first, run_bounded, write_lf,
                            write_sitecustomize)
+from tessr import API_VERSION
 
 REGISTRIES = """\
 schema = 15
@@ -130,7 +133,8 @@ def door_world(world, environment: dict[str, str]):
 def edited(world, clone: Path, environment: dict[str, str]) -> Said:
     """`EDITOR`, asked of a language server started in `environment`: the two results, one line of JSON each. The
     buffer is that of a file every row holds."""
-    session = Session(door_world(world, environment), Path(environment.get("PWD", clone)))
+    copy = Path(environment.get("PWD", clone))
+    session = Session(door_world(world, environment), copy if (copy / "docs/dec").is_dir() else clone)
     session.open("docs/dec/DEC-1.md", BUFFER)
     where = session.at("docs/dec/DEC-1.md", 2, BUFFER.splitlines()[2].index("DEC-2") + 2)
     out = [json.dumps(session.request(f"textDocument/{method}", where), sort_keys=True)
@@ -295,6 +299,21 @@ def left_running(world, clone: Path, environment: dict[str, str], *argv: str) ->
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     world.doors.append(proc)
     return proc
+
+
+def sent(clone: Path, method: str, path: str, body: dict) -> tuple[int, str]:
+    """One request that proves the key, its body as given; the status and the text of its answer."""
+    endpoint = json.loads((clone / ".git/tessera/engine.json").read_text("utf-8"))
+    data = json.dumps(body).encode()
+    conn = http.client.HTTPConnection("127.0.0.1", endpoint["port"], timeout=WAIT_SECONDS)
+    try:
+        conn.request(method, path, data, {**credential(endpoint["key"], clone_of(clone), method, path),
+                                          "X-Tessera-API": str(API_VERSION),
+                                          "X-Tessera-Build": endpoint["build"], "Content-Type": "application/json"})
+        response = conn.getresponse()
+        return response.status, response.read().decode("utf-8", "replace")
+    finally:
+        conn.close()
 
 
 def ended(proc: subprocess.Popen, seconds: float = WAIT_SECONDS) -> Said | None:
