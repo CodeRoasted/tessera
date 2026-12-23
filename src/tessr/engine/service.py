@@ -1228,6 +1228,15 @@ class _Grant:
     """The Provisional id of a drafted adoption's `draft` line (ADR-34.2.9), which the grant records in the `map`."""
 
 
+class _Known(NamedTuple):
+    """A drafted adoption whose number the `map` already gives (ADR-2.2): a sync answers it as a grant and gives none."""
+
+    member: str
+    final: str
+    number: int
+    path: str
+
+
 @dataclass
 class _Edits:
     """The rewrites that give drafts their final ids (`Service._grant_edits`): the edits by path, in the shape
@@ -1252,6 +1261,7 @@ class _Layout:
     its rewrites and stale rewrites there."""
 
     grants: dict[str, list[_Grant]]
+    known: dict[str, list[_Known]]
     consumed: dict[str, set[int]]
     finals: dict[str, list[tuple[str, int, bool]]]
     edits: _Edits = field(default_factory=_Edits)
@@ -6704,7 +6714,7 @@ class Service:
         `adopt` would refuse; a file to rewrite whose git conversion changes more than its line endings,
         `E-REWRITE-FILTER`), and the ids, paths and rewrites they would get at those heads."""
         judgements = self._judge(state, heads, tree)
-        grants, consumed = self._grants(state, tree, judgements)
+        grants, known, consumed = self._grants(state, tree, judgements)
         self._name_candidates(state, tree, judgements, grants)
         for items in grants.values():
             for grant in items:
@@ -6716,7 +6726,7 @@ class Service:
         floors = allocator.floors(allocator.listed())
         finals = {key: _numbered(allocator, state.registries[key], items, heads[key])
                   for key, items in grants.items()}
-        layout = _Layout(grants, consumed, finals)
+        layout = _Layout(grants, known, consumed, finals)
         for key, items in grants.items():
             registry = state.registries[key]
             candidates = [grant.candidate for grant in items if grant.kind == movesfile.ADOPT]
@@ -6756,16 +6766,18 @@ class Service:
                         grant.candidate = found[grant.name]
 
     def _grants(self, state: DesiredState, tree: WorktreeTree, judgements: dict[str, Judgement]
-                ) -> tuple[dict[str, list[_Grant]], dict[str, set[int]]]:
+                ) -> tuple[dict[str, list[_Grant]], dict[str, list[_Known]], dict[str, set[int]]]:
         """Each registry's grants in grant order, the registries in key order (UTF-8 bytes): first what the
         tree's moves file lists, in the order of its lines, a `draft` line naming a Provisional id the tree states and
         an `adopt` line naming an unregistered candidate; then the drafts no line lists, by clone part, then `k`. A
         line naming what the tree does not hold is kept and grants nothing; an `adopt` line whose candidate a ledger
-        row binds already is consumed, by registry, granting nothing."""
+        row binds already is consumed, by registry, granting nothing, and a drafted adoption the `map` gives a number is
+        answered with it."""
         moves = movesfile.read(tree, state.as_declared)
         stated = drafts.stated(state, tree, self.index.rows)
         by_id = {draft.entry_id: draft for draft in stated}
         found: dict[str, dict[str, _Grant]] = {}
+        known: dict[str, list[_Known]] = {}
         consumed: dict[str, set[int]] = {}
         named = {line.number: provisional for line, provisional, member in moves.named_drafts
                  if state.names is None or not state.names.declares_in(member.partition("#")[0])}
@@ -6784,7 +6796,11 @@ class Service:
                     continue
                 judgement = judgements[registry.key]
                 if number in named:
-                    inert = drafts.given(judgement.head, named[number], name, state.as_declared) is not None
+                    final = drafts.given(judgement.head, named[number], name, state.as_declared)
+                    inert = final is not None
+                    if inert:
+                        known.setdefault(registry.key, []).append(_Known(
+                            name, final, int(final.rpartition("-")[2]), registry.path if registry.is_file else name))
                 else:
                     inert = name not in judgement.unregistered and judgement.owner_of(name) is not None
                 if inert:
@@ -6801,7 +6817,7 @@ class Service:
             found.setdefault(draft.registry.key, {}).setdefault(
                 draft.entry_id, _Grant(draft.registry, movesfile.DRAFT, draft.entry_id, draft))
         return ({key: list(found[key].values()) for key in sorted(found, key=lambda key: key.encode("utf-8"))},
-                consumed)
+                known, consumed)
 
     def _sync_plan(self, state: DesiredState, fetched: bool, starts: frozenset[str], word: converge.Word
                    ) -> dict[str, Any]:
@@ -6818,9 +6834,11 @@ class Service:
         allocator = self.allocator(state)
         layout = self._sync_layout(state, allocator, tree, judged)
         self._refuse_places(allocator, tree, layout, judged)
+        keys = sorted({*layout.grants, *layout.known}, key=lambda key: key.encode("utf-8"))
         grants = []
-        for key, items in layout.grants.items():
-            for grant, (final, number, _) in zip(items, layout.finals[key]):
+        for key in keys:
+            grants += [{movesfile.ADOPT: one.member, "id": one.final, "path": one.path} for one in layout.known.get(key, [])]
+            for grant, (final, number, _) in zip(layout.grants.get(key, []), layout.finals.get(key, [])):
                 grants.append({grant.kind: grant.name, "id": final, "path": layout.final_path(grant, number)})
         default = CommitTree(self.git, "default", state.coordinate)
         moves: list[dict[str, Any]] = []
@@ -6847,7 +6865,7 @@ class Service:
                 "days": [{key: item[key] for key in ("draft", "name", "day", "path", "line")}
                          for item in layout.edits.days],
                 "links": [_link_json(link) for link in layout.edits.links], "stale": _rewrites_json(layout.stale),
-                "heads": {key: heads[key].commit if heads[key] is not None else None for key in layout.grants},
+                "heads": {key: heads[key].commit if heads[key] is not None else None for key in keys},
                 "above": [{"registry": key, "path": state.registries[key].path, "count": len(numbers)}
                           for key, numbers in above.items()],
                 "claim": resolution.claim(self.git, self.index, state, above,
@@ -6966,8 +6984,11 @@ class Service:
             nonlocal deleted
             numbered, days = result
             items = layout.grants.get(key, [])
-            mappings[key], paths = self._write_grants(state, layout, state.registries[key], items, numbered,
-                                                      {name: day for name, day in days.items() if day is not None})
+            made, paths = self._write_grants(state, layout, state.registries[key], items, numbered,
+                                             {name: day for name, day in days.items() if day is not None})
+            mappings[key] = [{"provisional": None, "adopt": one.member, "id": one.final, "number": one.number,
+                              "path": one.path, "rewritten": [], "links": [], "days": []}
+                             for one in layout.known.get(key, [])] + made
             written.update(paths)
             deleted |= layout.consumed.get(key, set()) | {line for grant in items for line in grant.lines}
             if moves_bytes is not None and deleted:
