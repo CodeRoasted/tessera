@@ -2367,9 +2367,9 @@ class DesiredNewer(DesiredRefused):
 
 
 def _lenient_from(git: Git, tip: str) -> str | None:
-    """The newest commit of `tip`'s first-parent history whose configuration file validates (ADR-8.2); None when none
-    does. Each distinct file is validated once."""
-    ctx = format_context(git)
+    """The newest commit of `tip`'s first-parent history whose configuration file validates (ADR-8.2), a released
+    schema's included (`RELEASED_SCHEMAS`); None when none does. Each distinct file is validated once."""
+    ctx = replace(format_context(git), released=True)
     judged: dict[bytes, bool] = {}
     for commit in git.check("rev-list", "--first-parent", tip).text.split():
         spec = f"{commit}:{REGISTRIES_FILE}"
