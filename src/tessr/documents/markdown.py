@@ -33,6 +33,7 @@ from bisect import bisect_left, bisect_right
 from collections import OrderedDict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from heapq import heappop, heappush
 from html.entities import html5
 from itertools import accumulate
 from typing import Any
@@ -867,16 +868,35 @@ def _code_blocks(block: Block, kinds: tuple[str, ...] = ("code_block", "html_blo
     return [lines for child in block.children for lines in _code_blocks(child, kinds)]
 
 
+def _shown(markers: list[tuple[int, str]]) -> set[int]:
+    """The marker lines of the conflicts one block holds whole, of its lines that can be a marker, `markers`: those
+    `conflicts` finds, then those it finds in the lines they leave, until it finds none, all read in one pass. A middle
+    line goes to the last opening line that has none, a closing line to the last opening line that has its middle one, so
+    a conflict nested in either side of another leaves the outer one its own three lines."""
+    shown: set[int] = set()
+    opened: list[int] = []
+    halves: list[tuple[int, int]] = []
+    for number, text in markers:
+        if OPENING.match(text):
+            opened.append(number)
+        elif MIDDLE.match(text):
+            if opened:
+                heappush(halves, (-opened.pop(), number))
+        elif halves:
+            first, middle = heappop(halves)
+            shown.update((-first, middle, number))
+    return shown
+
+
 def _unresolved(markers: list[tuple[int, str]], root: Block) -> list[tuple[int, int, int]]:
     """The conflicts of a document's lines that can be a marker, `markers`, but those that are text (ADR-26.2.18): the
     conflicts one fenced code block or one raw HTML block of `root`, the document read as written, holds whole, set
-    aside first. An indented code block holds none: a marker stands at column 1."""
+    aside first by their marker lines alone (`_shown`), so a marker that stands between two of them is still read. An
+    indented code block holds none: a marker stands at column 1."""
     numbers = [number for number, _ in markers]
     shown: set[int] = set()
     for first, last in _code_blocks(root):
-        within = markers[bisect_left(numbers, first):bisect_right(numbers, last)]
-        for opened, _, closed in conflicts(within):
-            shown.update(range(opened, closed + 1))
+        shown |= _shown(markers[bisect_left(numbers, first):bisect_right(numbers, last)])
     return conflicts([marker for marker in markers if marker[0] not in shown])
 
 
