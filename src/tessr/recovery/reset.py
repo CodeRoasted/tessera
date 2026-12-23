@@ -28,7 +28,7 @@ from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation.runtime import Runtime
 from ..foundation.wire import canonical_json
 from ..registries import ledger, moves
-from ..registries.allocator import lease, restoring, restoring_absent, restoring_command
+from ..registries.allocator import Allocator, lease, restoring, restoring_absent, restoring_command
 from ..registries.entries import judge, proven_path, stated_number
 from ..registries.granted import committer_day, stamped_days
 from ..registries.index import DerivedIndex
@@ -171,19 +171,17 @@ def _stated_counter(git: Git, commit: str) -> int | None:
 
 class Reset:
     def __init__(self, git: Git, runtime: Runtime, state: DesiredState, index: DerivedIndex,
-                 view: Callable[[], dict[str, LedgerHead | None]], ended: Callable[[str], bool]):
-        """`ended`, whether a floor or the clear's witness records the end of a Registry's Ledger (`Allocator.ended`)."""
+                 view: Callable[[], dict[str, LedgerHead | None]]):
         self.git = git
         self.runtime = runtime
         self.state = state
         self.index = index.reading()
         self.view = view
-        self.ended = ended
 
     def _put_back(self, key: str, seen: str) -> str:
         """The `next` of a plan that has only `key`'s last-seen head to put back, the remote holding no Ledger: a fetch's
         refusal of the same state (`restoring_absent`, ADR-2.2)."""
-        if self.state.local_mode or self.ended(key):
+        if self.state.local_mode or Allocator(self.git, self.runtime, self.state).ended(key):
             return restoring(self.state, key, seen, None)
         return restoring_absent(self.git, self.state, key, restoring_command(self.state, key, seen, None))
 

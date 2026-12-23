@@ -934,14 +934,25 @@ def _unworded(git: Git, state: DesiredState, keys: list[str], asks: str) -> Wait
                     "of these numbers answers: an agent stops and asks its user. [y/N]")
 
 
+def _prefixes(state: DesiredState) -> dict[str, str]:
+    return {**{key: registry.prefix for key, registry in state.registries.items()},
+            **({state.names.key: state.names.prefix} if state.names is not None else {})}
+
+
 def require_word(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocator, missing: list[str],
                  starting: Starting) -> dict[str, Evidence | None]:
     """The one gate every Ledger is started through (ADR-2.2, AC-draft-ac9003-1): `missing`, those a command would start.
-    Refused `E-ALLOC-ABSENT` where the history shows that another Ledger granted a number of one (`absent_evidence`) and
+    A floor ref that refuses one (`Allocator.floor_refusal`) comes first, since no word lifts it. Refused `E-ALLOC-ABSENT` where the history shows that another Ledger granted a number of one (`absent_evidence`) and
     nobody typed its word, before anybody is asked; so is a clone whose record of the remote's default branch is stale
     (`Allocator.confirm_default_branch`); then those nobody gave a word for. Each refusal is `Waiting`. Returned, the evidence of
     each, for the notice of a word typed over it."""
-    floors = allocator.floors()
+    floor_refs = allocator.floor_refs()
+    prefixes = _prefixes(state)
+    for key in missing:
+        blocked = allocator.floor_refusal(key, prefixes[key], read=floor_refs)
+        if blocked is not None:
+            raise blocked
+    floors = allocator.floors(read=floor_refs)
     evidences: dict[str, Evidence | None] = {}
     for key in missing:
         registry = state.registries.get(key)
@@ -993,8 +1004,7 @@ def plan(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocato
         raise fail("E-CLI-USAGE", "--new-ledger", f"{', '.join(held_already)} already has its ledger, and --new-ledger "
                    "starts a missing one", "a registry with no ledger", ", ".join(held_already),
                    f"run it again without {again}")
-    prefixes = {**{key: registry.prefix for key, registry in state.registries.items()},
-                **({state.names.key: state.names.prefix} if state.names is not None else {})}
+    prefixes = _prefixes(state)
     absent = [key for key in state.ledger_keys() if key not in heads and key not in local_ledgers]
     missing = [key for key in absent if key in starting.keys
                and allocator.floor_refusal(key, prefixes[key], heads, local_ledgers, read=floor_refs) is None]

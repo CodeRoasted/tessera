@@ -2083,10 +2083,9 @@ def _refusal(exc: TesseraError, drafting: bool = False) -> Undecided:
                          exc.diagnostics[-1].after, wrapped)
     found = wrapped_finding(first)
     if first.code == "E-ADOPT-FLOOR" and LOCATOR_MARK not in first.location:
-        remedy = (f"rename {operand(first.location)} to a name stating no number and land it, then "
-                  + ("adopt the renamed file: " if drafting else
-                     "converge and adopt the renamed file: tessr setup converge && ")
-                  + "tessr adopt <renamed file> --plan")
+        adopted = ("adopt the renamed file: tessr adopt <renamed file> --plan" if drafting else
+                   "converge and adopt the renamed file: tessr setup converge && tessr adopt <renamed file> --plan")
+        remedy = f"rename {operand(first.location)} to a name stating no number and land it, then {adopted}"
         return Undecided(found, remedy, remedy, wrapped=(first,))
     return Undecided(found, first.next, first.next, wrapped=(first,))
 
@@ -2096,29 +2095,26 @@ def _unadopted(registry: Registry, member: str, drafting: bool) -> Undecided:
     whose name states an id of another numbering (`states_foreign`, ADR-5.2) says so, and its `next:` names both ways
     out, the exclusion and the adoption by its own path. In a tree that drafts (`drafting`), the adoption is drafted, and
     no `next:` names the convergence, refused there."""
-    start = "" if drafting else "tessr setup converge && "
-    then = "then adopt it" if drafting else "then converge and adopt it"
+    path = operand(registry.path if registry.is_file else member)
+    adopts = f"tessr adopt {path} --plan" if drafting else f"tessr setup converge && tessr adopt {path} --plan"
+    then = f"then adopt it: {adopts}" if drafting else f"then converge and adopt it: {adopts}"
     found = f"{member}, a candidate of {registry.key} its initialisation does not adopt"
     foreign = None if registry.is_file else states_foreign(registry, member)
     if foreign is not None:
-        path, excluded = operand(member), f"registries.{registry.key}.storage.exclude"
+        excluded = f"registries.{registry.key}.storage.exclude"
         return Undecided(found + FOREIGN_SAID.format(id=foreign),
-                         f"if it is no record of {registry.key}, exclude it ({excluded}); if it is: {start}"
-                         f"tessr adopt {path} --plan",
+                         f"if it is no record of {registry.key}, exclude it ({excluded}); if it is: {adopts}",
                          f"if it is no record of {registry.key}, land the declaration with it in {excluded}; if it is: "
-                         f"land the declaration, {then}: {start}tessr adopt {path} --plan")
+                         f"land the declaration, {then}")
     if registry.is_file:
-        path = operand(registry.path)
-        return Undecided(found, f"{start}tessr adopt {path} --plan",
+        return Undecided(found, adopts,
                          f"land the declaration without the unnumbered rows of {registry.path}, or with each row "
-                         f"stating its number; {then}: {start}tessr adopt {path} --plan")
-    path = operand(member)
-    return Undecided(found, f"{start}tessr adopt {path} --plan",
-                     f"land the declaration without {member}, or with a name stating its number; {then}: "
-                     f"{start}tessr adopt {path} --plan")
+                         f"stating its number; {then}")
+    return Undecided(found, adopts,
+                     f"land the declaration without {member}, or with a name stating its number; {then}")
 
 
-def _uncited(entry_id: str, location: str, drafting: bool) -> Undecided:
+def _uncited(entry_id: str, location: str, drafting: bool = False) -> Undecided:
     """A citation of a number the initialisation of a landed declaration does not adopt (RUL-99); in a tree that drafts
     (`drafting`), where the convergence is refused, its `next:` is to cite one it adopts."""
     then = ("cite a number it adopts" if drafting else

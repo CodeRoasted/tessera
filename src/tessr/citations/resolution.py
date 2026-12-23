@@ -270,7 +270,7 @@ def claim(git: Git, index: DerivedIndex, state: DesiredState, stated: dict[str, 
     claimed by `tessr adopt` alone: C has nothing of it to bring. The merge reads the fetched C and no network, so the
     command is a function of `HEAD`, C and the view. `read`, kept by a caller that claims many numbers in one run,
     holds the numbers each commit's storage states, by (commit, registry key), so each is read once."""
-    adopt = "tessr adopt " + " ".join(operand(item) for item in operands) + " --plan"
+    adopt = f"tessr adopt {' '.join(operand(item) for item in operands)} --plan"
     read = {} if read is None else read
     head = git.resolve("HEAD")
     if state.local_mode or state.coordinate is None \
