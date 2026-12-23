@@ -27,7 +27,7 @@ from ..foundation.wire import FETCH_NEXT, level_next
 from . import fetchlines, ledger, moves
 from .granting import Given, LandedAbove, Landings, Places, Taken, following
 from .ledger import FETCHED_FLOOR_PREFIX, FETCHED_RESET_PREFIX, FLOOR_PREFIX, RESET_PREFIX
-from .returning import Absent, held_elsewhere, question, way_back
+from .returning import Absent, gone_next, held_elsewhere, question
 
 T = TypeVar("T")
 
@@ -406,7 +406,8 @@ class Allocator:
         self.pace = {} if pace is None else pace
         self._heads: dict[str, ledger.LedgerHead] = {}
         self._given: dict[str, Given] = {}
-        self._unsettled: dict[str, tuple[str, str]] = {}
+        self._unsettled: dict[str, list[tuple[str, str | None]]] = {}
+        self._kept: dict[str, dict[str, int]] = {}
         self._releasing: dict[str, tuple[list[int], str]] = {}
         self._listing: dict[str, str] | None = None
         self.before: dict[str, str] = {}
@@ -582,33 +583,33 @@ class Allocator:
         a remote, what Local mode left."""
         return self.git.refs(ledger.REF_PREFIX, FLOOR_PREFIX, ledger.CLEARED_REF)
 
+    def _own_records(self, own: dict[str, str]) -> list[tuple[str, ledger.Floor | ledger.Cleared | None,
+                                                               ledger.Floor | ledger.Cleared | None, str | None]]:
+        """Each floor and the clear's witness of `own`, this clone's own refs, made in Local mode (ADR-13.2): its ref, what it
+        records, None where it does not read, the remote's record of that ref in the view, None where there is none or it does
+        not read, and where the view holds the ref."""
+        if self.state.local_mode or all(name.startswith(ledger.REF_PREFIX) for name in own):
+            return []
+        listed = self.listed()
+        theirs, at = self.floor_refs(listed).held, listed.get(self.view_of(ledger.CLEARED_REF))
+        mine = ledger.read_floors(self.git, own, FLOOR_PREFIX)
+        out = [(ref := ledger.floor_ref(prefix), mine.held.get(prefix), theirs.get(prefix), listed.get(self.view_of(ref)))
+               for prefix in sorted({*mine.held, *mine.unread})]
+        return out if ledger.CLEARED_REF not in own else [
+            *out, (ledger.CLEARED_REF, ledger.read_cleared(self.git, own[ledger.CLEARED_REF]),
+                   ledger.read_cleared(self.git, at) if at is not None else None, at)]
+
     def unpublished(self, own: dict[str, str] | None = None) -> dict[str, tuple[ledger.BuiltCommit | str, str | None]]:
-        """The floors and the clear's witness of this clone's own, made in Local mode, that its view of the remote does not
-        hold (ADR-13.2), by ref: what publishes each, its commit, or the one that joins it to the remote's, and where the
-        view holds that ref. None in Local mode. `own`, the clone's own refs (`own_refs`), where the caller has read them."""
-        if self.state.local_mode:
-            return {}
+        """The records of `own` (`_own_records`; `own_refs` when None) that the remote's do not hold, by ref: what publishes
+        each, its commit, or the one that joins it to the remote's, and where the view holds that ref. Refused where one of
+        the two does not read."""
+        out: dict[str, tuple[ledger.BuiltCommit | str, str | None]] = {}
         own = self.own_refs() if own is None else own
-        if all(name.startswith(ledger.REF_PREFIX) for name in own):
-            return {}
-        listed, out = self.listed(), {}
-        theirs = self.floor_refs(listed)
-        at = listed.get(ledger.cleared_ref(self.remote))
-        cleared = ledger.read_cleared(self.git, at) if at is not None else None
-        for prefix, floor in ledger.read_floors(self.git, own, FLOOR_PREFIX).held.items():
-            ref, held = ledger.floor_ref(prefix), theirs.held.get(prefix)
-            recorded = cleared.counter(prefix) if cleared is not None else None
-            if prefix in theirs.unread or recorded is not None and recorded[0] >= floor.counter \
-                    or held is not None and set(floor.purged) <= set(held.purged):
-                continue
-            out[ref] = (floor.commit, None) if held is None else (ledger.build_floor(
-                self.git, prefix, max(floor.counter, held.counter),
-                (*held.purged, *(line for line in floor.purged if line not in held.purged)), held.commit), held.commit)
-        mine = ledger.read_cleared(self.git, own[ledger.CLEARED_REF]) if ledger.CLEARED_REF in own else None
-        if mine is not None and at is None:
-            out[ledger.CLEARED_REF] = mine.commit, None
-        elif mine is not None and cleared is not None and not set(mine.deleted) <= set(cleared.deleted):
-            out[ledger.CLEARED_REF] = ledger.joined_cleared(self.git, cleared, mine), at
+        for ref, mine, held, at in self._own_records(own):
+            if mine is None or at is not None and held is None:
+                raise ledger.unread_record(ref, own[ref] if mine is None else at)
+            if held is None or not held.holds(mine):
+                out[ref] = mine.commit if held is None else held.joined(self.git, mine), at
         return out
 
     def view_of(self, ref: str) -> str:
@@ -887,9 +888,8 @@ class Allocator:
                 self.runtime.set_high_water(registry, head, found.counter)
         if not self.state.local_mode:
             self._drop(refs, [ledger.ledger_ref(registry) for registry in self._published(waiting, heads)])
-            records = [name for name in refs if not name.startswith(ledger.REF_PREFIX)]
-            if records:
-                self._drop(refs, set(records) - set(self.unpublished(refs)))
+            self._drop(refs, [ref for ref, mine, held, _ in self._own_records(refs)
+                              if None not in (mine, held) and held.holds(mine)])
             self.runtime.record_fetch()
 
     def _drop(self, own: dict[str, str], names: Iterable[str]) -> None:
@@ -905,7 +905,7 @@ class Allocator:
         own = {name: commit for name, commit in found.items() if not name.startswith(self._view_prefix())}
         waiting = {name[len(ledger.REF_PREFIX):]: commit for name, commit in own.items() if name.startswith(ledger.REF_PREFIX)}
         view = self._ledgers_of(found)
-        published = self._published(waiting, view)
+        published = [] if not waiting or fetchlines.foreign(self.git, self.remote) else self._published(waiting, view)
         gone = [ledger.ledger_ref(registry) for registry in published]
         if published and self.seen is not None:
             advance(self.runtime, advances(self.git, self.runtime, self.remote, False, {key: view[key] for key in published}))
@@ -915,9 +915,10 @@ class Allocator:
     def _published(self, own: dict[str, str], heads: dict[str, str]) -> list[str]:
         """The keys of the Ledger refs of this clone's own (`own`) that `heads`, those of the remote, hold: a Ledger that
         waited to be published waits no more once the remote was seen to hold it, so its own ref goes, and one deleted there
-        since is gone, not waiting (ADR-2.2, *Missing*)."""
+        since is gone, not waiting (ADR-2.2, *Missing*). A head that is no Ledger commit of its key shows nothing."""
         return [registry for registry, commit in own.items() if (head := heads.get(registry)) is not None
-                and (head == commit or self.git.is_ancestor(commit, head))]
+                and (head == commit or self.git.is_ancestor(commit, head)
+                     and (found := ledger.read_head(self.git, head)) is not None and found.registry == registry)]
 
     def verify(self, listed: dict[str, str]) -> None:
         """Refuse the first ledger `accept` refuses, recording nothing: a plan that read the remote's heads without
@@ -1059,7 +1060,7 @@ class Allocator:
         push it no more, the reset's plan; when a floor records the Registry's purge, every `purged` line below the mark,
         the purge that raises the floor to the mark (rule 3), the message naming the floor whose line is the highest;
         when only the witness lists the Ledger deleted, the reset's plan (rule 4); when the Ledger is gone and nothing
-        records its end, the command that asks a person (`returning.way_back`); else the push that restores the mark over
+        records its end, the command that asks a person (`returning.gone_next`); else the push that restores the mark over
         an ancestor of it (`restoring`, rule 5). No `next` writes a Ledger ref a floor or the witness records as deleted,
         nor one that is gone. In remote mode
         the message says the way out of whoever may not push (`STUCK`)."""
@@ -1075,7 +1076,7 @@ class Allocator:
             why = f"; the floor {ref} records its purge at counter {highest}, below this clone's mark at {mark.counter}"
             then = f"raise the floor to this clone's mark: tessr ledger purge {operand(registry)} --plan"
         elif mark.head is None and not deleted:
-            then = way_back(self.git, self.state, registry, f"{joining(registry)} --floor <a number above the last one given>"
+            then = gone_next(self.git, self.state, registry, f"{joining(registry)} --floor <a number above the last one given>"
                             if mark.standing == PRUNED else None)
         elif mark.standing == PRUNED or deleted:
             then = joining(registry)
@@ -1085,9 +1086,10 @@ class Allocator:
                     f"{REGRESSED}{'' if self.state.local_mode else f'; {STUCK}'}{why}",
                     f"{mark.seen} or a descendant", found, then)
 
-    def ended(self, registry: str) -> bool:
-        """Whether a floor records a purge of the Ledger of `registry`, or the clear's witness lists it deleted."""
-        return self._recorded_end(registry, self.fetched_refs())
+    def ended(self, registry: str, listed: dict[str, str] | None = None) -> bool:
+        """Whether a floor records a purge of the Ledger of `registry`, or the clear's witness lists it deleted: in the view, or
+        in `listed`, refs named as the view names them."""
+        return self._recorded_end(registry, self.fetched_refs() if listed is None else listed)
 
     # -- writing the ledgers -------------------------------------------------------
 
@@ -1171,7 +1173,7 @@ class Allocator:
         others not landed; a read-back that fails refuses naming none of them, since the clone does not know which
         landed (`Landing.refuse`). A ref that landed with a number at or below a counter on record that the read-back
         brought (`_taken`) is `LOST`, told to nobody: the write goes on from the head read back, where it counts from that
-        counter, and its next commit releases what this one gave (`_freed`)."""
+        counter, and its next commit releases each number that is taken (`_freed`)."""
         try:
             heads = self.read_back()
         except ConvergenceRefusal as regressed:
@@ -1185,49 +1187,66 @@ class Allocator:
             raise landing.refuse(failed, []) from failed
         verdicts = self._verdicts(writes, heads, written)
         for key in [key for key in in_key_order(writes) if verdicts[key] == WON]:
-            self._unsettled.pop(key, None)
-            if self._taken(key, *writes[key]):
-                verdicts[key] = LOST
-                self._unsettled[key] = writes[key]
-                self._heads.pop(heads[key], None)
+            if not self._taken(key, *writes[key]):
+                self._unsettled.pop(key, None)
+                continue
+            verdicts[key] = LOST
+            if writes[key] not in self._unsettled.setdefault(key, []):
+                self._unsettled[key].append(writes[key])
+            self._heads.pop(heads[key], None)
         return Settled(verdicts, heads, written)
 
     def _taken(self, key: str, commit: str, parent: str | None) -> list[int]:
         """The numbers that `commit`, which landed on `parent`, gave and that a counter on record holds, as the read-back shows
         the records (ADR-2.2, *A grant counts from the greatest counter on record*): a floor or a clear's witness may have
         come since the view it was built on, which a mint that pushes first never fetched. A number the counter gave is
-        spent at or below either; one a document states, at or below the floor alone, as an adoption refuses it."""
+        taken at or below either; one a document states, at or below the floor alone, as an adoption refuses it. None is
+        where a Ledger that was ended holds `commit`: the record holds the number for the document this commit gave it to."""
         given = self._given.get(commit)
         registry = self.state.registries.get(key) or self.state.names
         if given is None or parent is None or registry is None or registry.key != key:
             return []
         counter = self.counter(registry, self._read_head(key, parent))
+        if any(self.git.has_commit(head) and ledger.descends(self.git, head, commit) for head in ledger.deleted_heads(
+                key, *self._covering(self.listed()))):
+            return []
         floor = self.floors(self.listed()).get(registry.prefix) if given.claimed else None
         return [number for number in given.places
                 if (number <= counter if number not in given.claimed else floor is not None and number <= floor.counter)]
 
     def _freed(self, key: str, head: ledger.LedgerHead) -> ledger.LedgerHead:
-        """`head` as the next commit writes it after the grant of `key` that a counter on record held (`_unsettled`): each
-        number the counter gave released, holding no place, each row of a document that states its number taken out, for
-        the floor to refuse it or the act to claim it again, and the names and the lines of the `map` that grant added
-        taken back, so that its documents are free to be given others. `head` itself where nothing of it is left there."""
-        if key not in self._unsettled:
-            return head
-        commit, parent = self._unsettled[key]
-        given, taken = self._given[commit], self._taken(key, commit, parent)
-        freed = [row.number for row in head.rows if row.state == ledger.ACTIVE and given.places.get(row.number) == row.locator]
+        """`head` as the next commit writes it after the grants of `key` that a counter on record held in part (`_unsettled`):
+        each number taken released, holding no place, the row of a document that states it taken out for the floor to refuse
+        it, and the names and the line of the `map` that grant gave it taken back, so that its document is free to be given
+        another. Every other number of those commits stands (`kept`): another clone may have read it since."""
+        freed: dict[int, bool] = {}
+        kept: dict[str, int] = {}
+        names = head.names
+        for commit, parent in self._unsettled.get(key, ()):
+            given, taken = self._given[commit], self._taken(key, commit, parent)
+            for row in head.rows:
+                if row.state == ledger.ACTIVE and given.places.get(row.number) == row.locator:
+                    if row.number in taken:
+                        freed[row.number] = row.number in given.claimed
+                    else:
+                        kept[row.locator] = row.number
+            lost = {name.name for name in names if name.number in freed}
+            names = ledger.with_names(tuple(name for name in names if name.name not in lost), [
+                name for name in self._read_head(key, parent).names if name.name in lost and name.number not in freed])
+        self._kept[head.commit] = kept
         if not freed:
             return head
-        added, before = ledger.require_head(self.git, key, commit), self._read_head(key, parent)
-        bound, drafts = set(added.names) - set(before.names), set(added.drafts) - set(before.drafts)
-        names = ledger.with_names(tuple(name for name in head.names if name not in bound and name.number not in freed),
-                                  [name for name in before.names if name not in added.names])
-        released = [number for number in freed if number not in given.claimed or number in taken]
-        self._releasing[head.commit] = released, "".join(f"release {number}\n" for number in released) + "".join(
-            f"unbind-name {name.number} {name.name}\n" for name in head.names if name not in names)
-        return replace(head, names=names, drafts=tuple(line for line in head.drafts if line not in drafts), rows=tuple(
+        self._releasing[head.commit] = sorted(freed), "".join(f"release {number}\n" for number in sorted(freed)) + "".join(
+            f"unbind-name {name.number} {name.name}\n" for name in head.names if name.number in freed)
+        return replace(head, names=names, rows=tuple(
             ledger.Row(row.number, ledger.RELEASED, "", "") if row.number in freed else row for row in head.rows
-            if row.number not in freed or row.number not in given.claimed))
+            if not freed.get(row.number)), drafts=tuple(
+                line for line in head.drafts if int(line[1].rpartition("-")[2]) not in freed))
+
+    def kept(self, head: ledger.LedgerHead) -> dict[str, int]:
+        """The numbers that this write gave in a commit whose other numbers were taken, by place: they stand on `head`, so the
+        documents there are given no other (`_freed`)."""
+        return self._kept.get(head.commit, {})
 
     def release(self) -> None:
         """Write alone what the next commit of each Ledger of `_unsettled` was to write (`_freed`), where no act wrote one: a
@@ -1546,8 +1565,21 @@ class Allocator:
                                                                 mint_taken(registry, found)))
             return built, [Minted(number, registry.entry_id(number), built.commit, 1, day) for number in numbers]
 
+        def standing(head: ledger.LedgerHead) -> dict[int, Minted]:
+            """The titles, by position, whose number an earlier commit of this write gave and stands (`kept`)."""
+            left, rows, found = dict(self.kept(head)), head.by_number(), {}
+            for position, title in enumerate(want.titles if left else ()):
+                for place, number in left.items():
+                    locator, data = render(number, title, day)
+                    if locator == place and self.git.object_oid("blob", data) == rows[number].blob:
+                        found[position] = Minted(number, registry.entry_id(number), head.commit, 1, day)
+                        del left[place]
+                        break
+            return found
+
         def compute(head: ledger.LedgerHead) -> tuple[ledger.BuiltCommit | None, Granted]:
-            positions = list(range(len(want.titles)))
+            stands = standing(head)
+            positions = [position for position in range(len(want.titles)) if position not in stands]
             refused: dict[int, TesseraError] = {}
             while positions:
                 try:
@@ -1561,8 +1593,9 @@ class Allocator:
                             refused[position] = title.error
                     positions = [position for position in positions if want.batches[position] != batch]
                     continue
-                return built, Granted(minted, positions, refused)
-            return None, Granted([], [], refused)
+                given = {**stands, **dict(zip(positions, minted))}
+                return built, Granted([given[position] for position in sorted(given)], sorted(given), refused)
+            return None, Granted([stands[position] for position in sorted(stands)], sorted(stands), refused)
 
         return compute
 
