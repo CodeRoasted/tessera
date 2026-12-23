@@ -1,9 +1,10 @@
-"""AC-draft-ac9003-1: a remote that holds no ref of Tessera's gets its first Ledger on somebody's word alone, and no
-message starts one for a reader (ADR-2.2). Every remote is a local bare repository.
+"""AC-draft-ac9003-1: no Ledger starts without a person's word, the first or a later one, and no message gives that word
+for them (ADR-2.2). Every remote is a local bare repository, made with `started=False`: the harness gives no word here
+(`World._worded`).
 
 `numbered`: the upstream `U` declares `adr` and `notes` and holds both ledgers; DOC-1 landed with the declaration, DOC-2
 and DOC-3 were minted and never landed. `copied`: a clone of `M`, a `git clone --bare` of `U`, which holds the branches
-alone."""
+alone. `lost`: `U` with one Ledger deleted, and a fresh clone of it."""
 
 from __future__ import annotations
 
@@ -18,13 +19,14 @@ from pathlib import Path
 import pytest
 
 from support.mcp import CLIENT, Mcp
-from support.question import at_a_console, on_a_pty
+from support.question import at_a_console, meanwhile, on_a_pty
 from support.view import ok
 from support.world import REPO, SRC, Result, command_shim, path_first, run_bounded
 from support.world import write_lf as _write_lf
 
-ADR = "refs/tessera/alloc/adr"
-BOTH = {ADR, "refs/tessera/alloc/notes"}
+ALLOC = "refs/tessera/alloc/"
+ADR, NOTES = f"{ALLOC}adr", f"{ALLOC}notes"
+BOTH = {ADR, NOTES}
 REGISTRIES = f"""\
 schema = 15
 
@@ -62,13 +64,28 @@ counter_start = 1
 kind = "directory"
 path = "docs/later"
 """
+CONFIG = ".tessera/registries.toml"
+IN_LOCAL_MODE = 'name = "acme"\ndefault_branch = "main"\n\n[allocator]\nremote = ""\n'
+DRAFT_ALL = '\n[policy]\ndraft = "all"\n'
+CONVERGE, STOP_PLAN = "tessr setup converge", "tessr draft stop --plan"
 PLACEHOLDER = "<the URL of the repository you forked>"
-ROUTE = ("if its numbers are taken on another remote: git remote rename origin fork && git remote add origin "
-         f"{PLACEHOLDER} && git fetch origin && git remote set-head origin --auto && tessr system fetch")
-QUESTION = ("if nobody has numbered this repository yet, its owner starts the first ledger at a terminal; " + ROUTE)
-CITED = "if DOC-3 was never taken, correct the id and land it; "
+ROUTE = (f"git remote rename origin fork && git remote add origin {PLACEHOLDER} && git fetch origin && git remote "
+         "set-head origin --auto && tessr system fetch")
 KNOWN = "git remote rename origin fork && git remote rename upstream origin && tessr system fetch"
-ASKED = "Only the owner of its numbers answers: an agent stops and asks its user. [y/N]"
+ANSWER = "[y/N]"
+
+
+def owner_starts(*keys: str, command: str = CONVERGE) -> str:
+    return (f"if a ledger ever gave numbers of {', '.join(keys)}: tessr explain E-ALLOC-ABSENT; if none did, the owner of "
+            f"these numbers starts one at a terminal: {command}")
+
+
+def question(where: str, *keys: str) -> str:
+    """The question of ADR-2.2 for `keys`, `where` a remote's `origin (<URL>)` or `this clone`."""
+    return (f"{where} holds no ledger of {', '.join(keys)}. Start their numbers "
+            f"{'here' if where == 'this clone' else 'there'}? Answer no in a fork or a copy, or if a ledger was lost: a new "
+            "one gives its numbers again. Only the owner of these numbers answers: an agent stops and asks its user. "
+            f"{ANSWER}")
 
 
 def write_lf(path: Path, text: str) -> None:
@@ -92,7 +109,12 @@ def landed(world, repo: Path, files: dict[str, str], message: str = "land") -> N
     world.git(repo, "fetch", "-q", "origin")
 
 
-def numbered(world, files: dict[str, str] | None = None, horizon: bool = False) -> Path:
+def declared(repo: Path, more: str) -> dict[str, str]:
+    """The configuration of `repo` with `more` at its end."""
+    return {CONFIG: (repo / CONFIG).read_text("utf-8") + more}
+
+
+def numbered(world, files: dict[str, str] | None = None, horizon: bool = False, policy: str = "") -> Path:
     """`U`, `files` landed after the numbers were taken, and the horizon moved past DOC-1 when asked."""
     remote = world.seeded_remote(REGISTRIES, {"docs/adr/DOC-1.md": "# DOC-1 — One\n"}, started=False)
     a = world.clone(remote, "a")
@@ -104,8 +126,8 @@ def numbered(world, files: dict[str, str] | None = None, horizon: bool = False) 
         ok(world.tessr(a, "mint", "adr", title), title)
     (a / "docs/adr/DOC-2.md").unlink()
     (a / "docs/adr/DOC-3.md").unlink()
-    if files:
-        landed(world, a, files)
+    if files or policy:
+        landed(world, a, {**(files or {}), **(declared(a, policy) if policy else {})})
     return remote
 
 
@@ -117,167 +139,324 @@ def copied(world, remote: Path, name: str = "f") -> tuple[Path, Path]:
     return copy, world.clone(copy, name)
 
 
-def unstarted(result, then: str, message: str = "ask the repository's owner", code: str = "E-ALLOC-ABSENT",
-              exit_code: int = 1) -> str | None:
-    """What differs, in one line, from one refusal of `code` at the ledger of `adr` with the `next:` `then`; None when
+def lost(world, key: str, policy: str = "") -> tuple[Path, Path]:
+    """`U` whose Ledger of `key` is deleted, and a clone made since, which never saw it."""
+    remote = numbered(world, policy=policy)
+    world.git(remote, "update-ref", "-d", f"{ALLOC}{key}")
+    return remote, world.clone(remote, "fresh")
+
+
+def local(world, name: str = "local", schema: str = REGISTRIES) -> Path:
+    """A repository in Local mode that never had a remote, DOC-1 landed with its configuration, no Ledger started."""
+    repo = world.repo(name, started=False)
+    world.write_config(repo, schema.replace('name = "acme"\n', IN_LOCAL_MODE), None)
+    write_lf(repo / "docs/adr/DOC-1.md", "# DOC-1 — One\n")
+    world.commit_all(repo, "configuration")
+    return repo
+
+
+def unstarted(result: Result, *keys: str, then: str | None = None, where: str = "origin") -> str | None:
+    """What differs, in one line, from the refusal for `keys` (their `next:` `then` when it is another one); None when
     nothing does. It reads the text or the JSON form."""
-    said = result.err + result.out
-    refusals = said.count(f"error[{code}]") + said.count(f'"code":"{code}"')
-    if result.code != exit_code or refusals != 1 or message not in said:
-        return f"exit {result.code}: {said[:300]}"
-    if ADR not in said or then not in said.replace('\\"', '"'):
-        return f"another next: {said[-500:]}"
+    said = (result.err + result.out).replace('\\"', '"')
+    refusals = said.count("error[E-ALLOC-ABSENT]") + said.count('"code":"E-ALLOC-ABSENT"')
+    if result.code != 1 or refusals != 1:
+        return f"exit {result.code}, {refusals} refusals: {said[:400]}"
+    for held in (f"{ALLOC}{keys[0]}", f"{where} holds no ledger of {', '.join(keys)},", "ask the repository's owner"):
+        if held not in said:
+            return f"no {held!r}: {said[:500]}"
+    if "--new-ledger" in said:
+        return f"it names the option: {said[-400:]}"
+    found = re.search(r'(?:next: |"next":")(.*?)(?:"|$)', said[said.index("E-ALLOC-ABSENT"):], re.M)
+    if found is None or found[1] != (then or owner_starts(*keys)):
+        return f"another next: {found and found[1]}"
     return None
 
 
-def quiet(world, copy: Path, clone: Path, before: tuple[str, str]) -> None:
-    assert world.git(copy, "for-each-ref", "refs/tessera/") == "", "a ledger was started on the copy"
-    assert (world.git(clone, "status", "--porcelain"), world.git(clone, "rev-parse", "HEAD")) == before, "a file moved"
+def state_of(world, clone: Path, remote: Path) -> tuple[str, str, str]:
+    """What a refusal leaves as it was: the clone's files and commit, and every ref of the repository that numbers."""
+    return (world.git(clone, "status", "--porcelain"), world.git(clone, "rev-parse", "HEAD"),
+            world.git(remote, "for-each-ref"))
 
 
-def state_of(world, clone: Path) -> tuple[str, str]:
-    return world.git(clone, "status", "--porcelain"), world.git(clone, "rev-parse", "HEAD")
+ONE_REGISTRY = [("mint", "adr", "x"), ("mint", "adr", "x", "--plan"), ("adopt", "docs/adr/new.md"),
+                ("adopt", "docs/adr/new.md", "--plan"), ("sync",), ("sync", "--plan")]
+EVERY_REGISTRY = [("setup", "converge"), ("setup", "converge", "--json"), ("init",), ("init", "--json"),
+                  ("init", "--defaults")]
+CITING = {"cited": "", "cited-in-debt": '\n[citations]\ndebt = ["NOTES.md"]\n',
+          "cited-in-history": '\n[citations]\nhistory = ["NOTES.md"]\n',
+          "cited-excluded": '\n[citations]\nexclude = ["NOTES.md"]\n'}
 
 
-CONVERGING = [("mint", "adr", "x"), ("mint", "adr", "x", "--plan"), ("sync",), ("sync", "--plan"),
-              ("adopt", "docs/adr/new.md"), ("adopt", "docs/adr/new.md", "--plan"), ("setup", "converge"),
-              ("setup", "converge", "--json"), ("init",), ("init", "--json"), ("init", "--defaults")]
+def purged(world, remote: Path) -> None:
+    """A Registry `later` declared, numbered, removed and purged in `U`, whose floor of its prefix is then `U`'s."""
+    a = world.root / "a"
+    before = (a / CONFIG).read_text("utf-8")
+    landed(world, a, declared(a, LATER))
+    ok(world.tessr(a, "setup", "converge", "--new-ledger", "later"), "the word for later")
+    ok(world.tessr(a, "mint", "later", "x"), "LAT-1")
+    world.git(a, "clean", "-qfd")
+    landed(world, a, {CONFIG: before})
+    plan = ok(world.tessr(a, "ledger", "purge", "later", "--plan", "--json"), "purge plan").json()
+    ok(world.tessr(a, "ledger", "purge", "later", "--confirm", "later", "--digest", plan["digest"]), "purge")
 
 
-@pytest.mark.parametrize("state", ["a-copy", "a-copy-past-the-horizon", "a-landed-citation", "the-holder-is-known"])
-def test_every_command_that_converges_is_refused_on_a_remote_with_no_ref_and_writes_nothing(world, state):
-    cites = {"NOTES.md": "See DOC-3.\n"} if state == "a-landed-citation" else None
-    remote = numbered(world, cites, horizon=state == "a-copy-past-the-horizon")
+def reset_once(world, remote: Path) -> None:
+    a = world.root / "a"
+    plan = ok(world.tessr(a, "ledger", "reset", "adr", "--floor", "10", "--plan", "--json"), "reset plan").json()
+    ok(world.tessr(a, "ledger", "reset", "adr", "--floor", "10", "--confirm", "adr", "--digest", plan["digest"]), "reset")
+
+
+def evidence(world, state: str) -> tuple[Path, Path, dict]:
+    """The repository that numbers, a clone where `adr` waits, and what its refusal is expected to hold."""
+    if state == "local":
+        repo = local(world)
+        return repo, repo, {"where": "this clone"}
+    if state == "lost-beside-another":
+        remote, clone = lost(world, "adr")
+        return remote, clone, {"every": ("adr",)}
+    files = {"NOTES.md": "See DOC-3.\n"} if state in CITING else None
+    remote = numbered(world, files, horizon=state == "past-the-horizon", policy=CITING.get(state, ""))
+    kept = {"floor": (purged, "refs/tessera/floor/LAT"), "reset": (reset_once, "refs/tessera/reset/adr/1")}.get(state)
+    if kept is not None:
+        kept[0](world, remote)
     copy, clone = copied(world, remote)
-    message, then = "ask the repository's owner", QUESTION
-    if cites:
-        message, then = "NOTES.md:1:5 cites DOC-3", CITED + ROUTE
-    if state == "the-holder-is-known":
+    if kept is not None:
+        world.git(remote, "push", "-q", str(copy), f"{kept[1]}:{kept[1]}")
+        assert set(world.remote_refs(copy)) == {kept[1]}, "the premise: the copy holds that ref alone"
+    if state == "fingerprint":
+        ok(world.tessr(clone, "system", "identity"), "identity")
+        assert set(world.remote_refs(copy)) == {"refs/tessera/identity"}, "the premise"
+    if state == "holder-known":
         world.git(clone, "remote", "add", "upstream", str(remote))
-        then = KNOWN
+        return copy, clone, {"then": KNOWN}
+    return copy, clone, {}
+
+
+@pytest.mark.parametrize("state", ["a-copy", "past-the-horizon", "fingerprint", "floor", "reset", *CITING,
+                                   "lost-beside-another", "holder-known", "local"])
+def test_every_command_that_would_start_a_ledger_is_refused_alike_and_writes_nothing(world, state):
+    # refs: AC-draft-ac9003-1
+    remote, clone, expected = evidence(world, state)
+    every = expected.pop("every", ("adr", "notes"))
+    ok(world.tessr(clone, "mint", "adr", "--provisional", "A draft"), "a draft of adr, for sync")
     write_lf(clone / "docs/adr/new.md", "# New\n")
-    before = state_of(world, clone)
-    found = {" ".join(argv): unstarted(world.tessr(clone, *argv), then, message) for argv in CONVERGING}
+    before = state_of(world, clone, remote)
+    found = {" ".join(argv): unstarted(world.tessr(clone, *argv), *keys, **expected)
+             for commands, keys in ((ONE_REGISTRY, ("adr",)), (EVERY_REGISTRY, every)) for argv in commands}
     assert not {told: why for told, why in found.items() if why}, json.dumps(found, indent=1)
-    if state == "the-holder-is-known":
-        assert "if " not in world.tessr(clone, "mint", "adr", "x", "--json").error()["next"], "the known route is alone"
-    quiet(world, copy, clone, before)
-    if cites:
-        asked = at_a_console(world, clone, "init", typed="y\n")
-        assert ASKED not in asked.err and unstarted(asked, then, message) is None, asked.err
-        quiet(world, copy, clone, before)
+    assert state_of(world, clone, remote) == before
+    if state == "holder-known":
+        for argv in (("init",), ("setup", "converge")):
+            asked = at_a_console(world, clone, *argv, typed="y\n")
+            assert ANSWER not in asked.err and unstarted(asked, *every, **expected) is None, asked.err
+        assert state_of(world, clone, remote) == before
 
 
-def test_the_validation_of_a_draft_is_refused_and_a_draft_is_not(world):
-    copy, clone = copied(world, numbered(world))
-    ok(world.tessr(world.clone(copy, "g"), "mint", "adr", "--provisional", "x"), "a provisional mint")
+def test_a_landed_number_shows_the_numbers_are_taken_and_nobody_is_asked(world):
+    # refs: AC-draft-ac9003-1
+    copy, clone = copied(world, numbered(world, {"docs/adr/DOC-2.md": "# DOC-2 — Two\n"}))
+    before = state_of(world, clone, copy)
+    for argv in (("init",), ("setup", "converge")):
+        asked = at_a_console(world, clone, *argv, typed="y\n")
+        assert asked.code == 1 and "E-ALLOC-ABSENT" in asked.err and f"next: {ROUTE}\n" in asked.err, asked.err
+        assert ANSWER not in asked.err + asked.out
+    assert state_of(world, clone, copy) == before
+
+
+@pytest.mark.parametrize("missing, works, given", [("notes", "adr", "DOC-4"), ("adr", "notes", "NOT-1")])
+def test_a_registry_that_waits_holds_up_no_other(world, missing, works, given):
+    # refs: AC-draft-ac9003-1
+    remote, clone = lost(world, missing, "\n[policy]\nadopt_on_commit = true\n")
+    assert ok(world.tessr(clone, "mint", works, "x", "--json"), "mint").json()["id"] == given
+    write_lf(clone / f"docs/{works}/new.md", "# New\n")
+    ok(world.tessr(clone, "adopt", f"docs/{works}/new.md"), "adopt")
     world.git(clone, "switch", "-qc", "work")
-    ok(world.tessr(clone, "draft", "start"), "draft start")
-    ok(world.tessr(clone, "mint", "adr", "Drafted"), "a mint while drafting")
-    world.commit_all(clone, "a draft")
-    before = state_of(world, clone)
-    for argv in (("draft", "stop", "--plan"), ("draft", "stop", "--digest", "0" * 16)):
-        assert unstarted(world.tessr(clone, *argv), QUESTION) is None, (
-            argv, world.tessr(clone, *argv).err, world.tessr(clone, "check").out)
-    quiet(world, copy, clone, before)
+    ok(world.tessr(clone, "mint", works, "--provisional", "Drafted"), "a draft")
+    ok(world.tessr(clone, "sync", "--plan"), "sync --plan")
+    assert "-draft-" in " ".join(path.name for path in (clone / f"docs/{works}").iterdir())
+    ok(world.tessr(clone, "sync"), "sync")
+    assert "-draft-" not in " ".join(path.name for path in (clone / f"docs/{works}").iterdir()), "sync granted the draft"
+    ok(world.tessr(clone, "setup", "hooks"), "hooks")
+    counter = world.git(remote, "rev-parse", f"{ALLOC}{works}")
+    write_lf(clone / f"docs/{works}/by-hook.md", "# By the hook\n")
+    world.commit_all(clone, "the hook adopts")
+    assert world.git(remote, "rev-parse", f"{ALLOC}{works}") != counter, "the hook granted a number"
+    assert set(world.remote_refs(remote)) == {f"{ALLOC}{works}"}, "a Ledger was started with no word"
+    assert unstarted(world.tessr(clone, "mint", missing, "x"), missing) is None, "the control: the other one waits"
 
 
-def test_the_way_out_of_a_copy_runs_as_printed(world):
-    remote = numbered(world)
-    copy, clone = copied(world, remote)
-    then = world.tessr(clone, "mint", "adr", "x", "--json").error()["next"]
-    command = then.rpartition(": ")[2].replace(PLACEHOLDER, remote.as_posix())
-    ran = run_bounded(["sh", "-c", command], cwd=clone, env=world.env, capture_output=True, encoding="utf-8")
-    assert ran.returncode == 0, f"{command}: {ran.stdout}{ran.stderr}"
-    assert ok(world.tessr(clone, "mint", "adr", "Four", "--json"), "mint").json()["id"] == "DOC-4"
-    assert world.git(clone, "rev-parse", "--abbrev-ref", "@{u}") == "fork/main"
-    assert world.git(copy, "for-each-ref", "refs/tessera/") == ""
-
-
-@pytest.mark.parametrize("state", ["undecided", "cited", "decided"])
-def test_no_read_of_a_copy_advises_a_start_and_a_decided_tree_is_answered(world, state):
+@pytest.mark.parametrize("state", ["decided", "undecided", "cited"])
+def test_no_read_gives_the_word_and_a_decided_tree_is_answered(world, state):
+    # refs: AC-draft-ac9003-1
     files = {"undecided": {"docs/notes/draft.md": "# A draft\n"}, "cited": {"NOTES.md": "See DOC-3.\n"}}.get(state)
     copy, clone = copied(world, numbered(world, files))
     ok(world.tessr(clone, "setup", "hooks"), "hooks")
-    before = state_of(world, clone)
+    before = state_of(world, clone, copy)
     reads = [("check",), ("check", "--tree", "default"), ("check", "--tree", "staged"), ("system", "pre-commit"),
-             ("resolve", "DOC-1"), ("brief", "DOC-1"), ("resolve", "NOT-1"), ("status",)]
+             ("resolve", "DOC-1"), ("brief", "DOC-1"), ("status",)]
     said = {" ".join(argv): ran(world, clone, *argv) for argv in reads}
-    wrong = {told: result.err + result.out for told, result in said.items()
-             if "setup converge" in result.err + result.out or "--new-ledger" in result.err + result.out}
-    assert not wrong, f"a read names what starts a ledger: {json.dumps(wrong, indent=1)[:1500]}"
     if state == "decided":
-        assert {told: result.code for told, result in said.items() if told != "resolve NOT-1"} == {
-            told: 0 for told in said if told != "resolve NOT-1"}
-    else:
-        then = QUESTION if state == "undecided" else CITED + ROUTE
-        asked = ["resolve NOT-1"] if state == "undecided" else ["resolve DOC-1", "brief DOC-1"]
-        for told in ["check", "check --tree default", "check --tree staged", "system pre-commit", *asked]:
-            result = said[told]
-            assert result.code in (1, 2) and "E-CHECK-LEDGER" in result.err + result.out \
-                and f"next: {then}" in result.err + result.out, (told, result.code, result.err + result.out)
-        assert said["status"].code == 0 and then in said["status"].out, said["status"].out
+        assert {told: result.code for told, result in said.items()} == {told: 0 for told in said}, said
+    texts = {told: result.err + result.out for told, result in said.items()}
     with_door = Mcp(world, clone)
     try:
         for name, arguments in (("check", {}), ("resolve", {"address": "DOC-1"}), ("brief", {"address": "DOC-3"})):
-            told = json.dumps(with_door.tool(name, arguments))
-            assert "setup converge" not in told and "--new-ledger" not in told, (name, told)
+            texts[f"mcp {name}"] = json.dumps(with_door.tool(name, arguments))
     finally:
         with_door.close()
-    quiet(world, copy, clone, before)
+    assert not {told: text for told, text in texts.items() if "--new-ledger" in text}, "a read gives the word"
+    assert state_of(world, clone, copy) == before
 
 
-@pytest.mark.parametrize("argv", [("setup", "converge"), ("init",)], ids=" ".join)
+ASKING = pytest.mark.parametrize("argv", [("setup", "converge"), ("init",)], ids=" ".join)
+
+
+@ASKING
 @pytest.mark.parametrize("terminals", ["stdin,stderr,stdout", "stdin,stderr"])
-def test_a_y_at_a_terminal_starts_every_ledger_and_the_question_is_asked_once(world, argv, terminals):
+def test_one_y_at_a_terminal_starts_every_ledger_and_the_question_comes_once(world, argv, terminals):
+    # refs: AC-draft-ac9003-1
     copy, clone = copied(world, numbered(world))
+    asked = question(f"origin ({copy})", "adr", "notes")
     planned = ok(world.tessr(clone, *argv, "--plan"), "the plan").out
-    assert "would ask: " in planned and ASKED in planned, planned
-    assert planned.index(ASKED) < planned.index("would create ledger adr") and "would create ledger notes" in planned
+    assert planned.count(f"would ask: {asked}\n") == 1, planned
+    assert planned.index(ANSWER) < planned.index("would create ledger adr") < planned.index("would create ledger notes")
     assert world.git(copy, "for-each-ref", "refs/tessera/") == "", "a plan wrote"
     started = at_a_console(world, clone, *argv, typed="y\n", terminals=terminals)
-    assert (started.code, started.err.count(ASKED), started.out.count(ASKED)) == (0, 1, 0), started.err + started.out
-    assert f"origin ({copy}) holds no ledger. Does this repository take its numbers there? Answer no if it is a fork " \
-        "or a copy." in started.err, started.err
-    assert BOTH <= set(world.remote_refs(copy)), world.remote_refs(copy)
+    assert started.code == 0 and started.err.count(asked) == 1, started.err + started.out
+    assert (started.err + started.out).count(ANSWER) == 1, started.err + started.out
+    assert set(world.remote_refs(copy)) == BOTH
 
     other = world.clone(copy, "other")
-    assert ok(world.tessr(other, "mint", "adr", "x", "--json"), "a mint in another clone").json()["id"] == "DOC-2"
+    write_lf(other / "docs/adr/new.md", "# New\n")
+    for command in (*ONE_REGISTRY, *EVERY_REGISTRY):
+        assert "E-ALLOC-ABSENT" not in (said := world.tessr(other, *command)).err + said.out, command
     world.git(other, "clean", "-qfd")
-    landed(world, other, {".tessera/registries.toml": (other / ".tessera/registries.toml").read_text("utf-8") + LATER})
-    assert ok(world.tessr(other, "mint", "later", "x", "--json"), "a later registry").json()["id"] == "LAT-1"
+    world.git(other, "checkout", "-q", "--", ".")
+    landed(world, other, declared(other, LATER))
+    assert unstarted(world.tessr(other, "mint", "later", "x"), "later") is None, "a later Registry waits for its own word"
+    ok(world.tessr(other, "mint", "adr", "x"), "and holds up no other")
+    world.git(clone, "checkout", "-q", "--", ".")
+    world.git(clone, "clean", "-qfd")
     world.git(clone, "pull", "-q", "--ff-only")
-    again = at_a_console(world, clone, *argv)
-    assert (again.code, ASKED in again.err + again.out) == (0, False), again.err
+    later = at_a_console(world, clone, *argv, typed="y\n")
+    assert later.code == 0 and later.err.count(question(f"origin ({copy})", "later")) == 1, later.err
+    assert set(world.remote_refs(copy)) == BOTH | {f"{ALLOC}later"}
+    again = at_a_console(world, clone, *argv, typed="y\n")
+    assert (again.code, ANSWER in again.err + again.out) == (0, False), again.err
 
 
-@pytest.mark.parametrize("argv", [("setup", "converge"), ("init",)], ids=" ".join)
+@ASKING
+def test_a_first_ledger_in_local_mode_is_asked_for_too(world, argv):
+    # refs: AC-draft-ac9003-1
+    repo = local(world)
+    asked = question("this clone", "adr", "notes")
+    refused = at_a_console(world, repo, *argv, typed="n\n")
+    assert refused.err.count(asked) == 1 and unstarted(refused, "adr", "notes", where="this clone") is None, refused.err
+    assert world.remote_refs(repo) == {}
+    assert f"would ask: {asked}\n" in ok(world.tessr(repo, *argv, "--plan"), "the plan").out
+    started = at_a_console(world, repo, *argv, typed="y\n")
+    assert started.code == 0 and started.err.count(asked) == 1, started.err
+    assert set(world.remote_refs(repo)) == BOTH
+    assert ok(world.tessr(repo, "mint", "adr", "x", "--json"), "a mint").json()["id"] == "DOC-2"
+
+
+@ASKING
 def test_any_answer_but_y_and_any_stream_that_is_no_terminal_starts_nothing(world, argv):
+    # refs: AC-draft-ac9003-1
     copy, clone = copied(world, numbered(world))
-    before = state_of(world, clone)
-    for typed in ("n\n", "\n", "", "yes please\n"):
+    ok(world.tessr(clone, "setup", "hooks"), "hooks")
+    ok(world.tessr(clone, "mint", "adr", "--provisional", "A draft"), "a draft of adr, for sync")
+    write_lf(clone / "docs/adr/new.md", "# New\n")
+    before = state_of(world, clone, copy)
+    for typed in ("n\n", "\n", "", "yes\n", "yes please\n"):
         refused = at_a_console(world, clone, *argv, typed=typed)
-        assert refused.err.count(ASKED) == 1 and unstarted(refused, QUESTION) is None, (typed, refused.err)
-        quiet(world, copy, clone, before)
+        assert refused.err.count(ANSWER) == 1 and unstarted(refused, "adr", "notes") is None, (typed, refused.err)
+        assert state_of(world, clone, copy) == before, typed
     for terminals, options in (("stdin,stdout", ()), ("stderr,stdout", ()), ("stdin,stderr,stdout", ("--json",)),
                                *((("stdin,stderr,stdout", ("--defaults",)),) if argv == ("init",) else ())):
         refused = at_a_console(world, clone, *argv, *options, typed="y\n", terminals=terminals)
-        assert ASKED not in refused.err + refused.out and unstarted(refused, QUESTION) is None, \
+        assert ANSWER not in refused.err + refused.out and unstarted(refused, "adr", "notes") is None, \
             (terminals, options, refused.err)
-        quiet(world, copy, clone, before)
-    for other in (("mint", "adr", "x"), ("sync",)):
+        assert state_of(world, clone, copy) == before, (terminals, options)
+    for other in ONE_REGISTRY:
         refused = at_a_console(world, clone, *other, typed="y\n")
-        assert ASKED not in refused.err + refused.out and unstarted(refused, QUESTION) is None, (other, refused.err)
-        quiet(world, copy, clone, before)
+        assert ANSWER not in refused.err + refused.out and unstarted(refused, "adr") is None, (other, refused.err)
+        assert state_of(world, clone, copy) == before, other
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows has no pseudo-terminal")
-@pytest.mark.parametrize("argv", [("setup", "converge"), ("init",)], ids=" ".join)
+@ASKING
 def test_a_real_terminal_is_asked_with_the_output_sent_elsewhere(world, argv):
+    # refs: AC-draft-ac9003-1
     copy, clone = copied(world, numbered(world))
     started = on_a_pty(world, clone, *argv, typed="y\n")
-    assert started.code == 0 and started.err.count(ASKED) == 1 and ASKED not in started.out, started.err
-    assert BOTH <= set(world.remote_refs(copy)), world.remote_refs(copy)
+    assert started.code == 0 and started.err.count(ANSWER) == 1 and ANSWER not in started.out, started.err
+    assert set(world.remote_refs(copy)) == BOTH
+
+
+def test_a_ledger_started_while_the_question_waits_is_used_as_it_stands(world):
+    # refs: AC-draft-ac9003-1
+    copy, clone = copied(world, numbered(world))
+    other = world.clone(copy, "other")
+
+    def the_owner_starts_it_elsewhere() -> None:
+        world.first_ledgers(other, "adr", "notes")
+        assert ok(world.tessr(other, "mint", "adr", "Elsewhere", "--json"), "mint").json()["id"] == "DOC-2"
+
+    started = meanwhile(world, clone, "setup", "converge", act=the_owner_starts_it_elsewhere, typed="y\n")
+    assert started.code == 0, started.err
+    assert ok(world.tessr(clone, "mint", "adr", "Here", "--json"), "mint").json()["id"] == "DOC-3", "given once"
+
+
+def validation(world, clone: Path) -> tuple[str, Result]:
+    """The digest `draft stop --plan` prints, and that plan."""
+    planned = ok(world.tessr(clone, *STOP_PLAN.split()[1:]), "draft stop --plan")
+    return re.search(r"^digest:? ([0-9a-f]{16})$", planned.out, re.M)[1], planned
+
+
+POLICY = pytest.mark.parametrize("policy", ["", DRAFT_ALL], ids=["a-branch-that-drafts", "every-act-drafted"])
+
+
+def drafting(world, clone: Path, policy: str, registry: str) -> None:
+    world.git(clone, "switch", "-qc", "work")
+    if not policy:
+        ok(world.tessr(clone, "draft", "start"), "draft start")
+    ok(world.tessr(clone, "mint", registry, "Drafted"), "a mint while drafting")
+    world.commit_all(clone, "a draft")
+
+
+@POLICY
+def test_a_validation_asks_for_the_ledgers_it_writes_in_and_grants_on_y(world, policy):
+    # refs: AC-draft-ac9003-1
+    remote, clone = lost(world, "adr", policy)
+    drafting(world, clone, policy, "adr")
+    asked = question(f"origin ({remote})", "adr")
+    before = state_of(world, clone, remote)
+    digest, planned = validation(world, clone)
+    assert planned.out.count(f"would ask: {asked}\n") == 1, planned.out
+    apply = ("draft", "stop", "--digest", digest)
+    then = owner_starts("adr", command=STOP_PLAN)
+    assert unstarted(world.tessr(clone, *apply), "adr", then=then) is None, world.tessr(clone, *apply).err
+    refused = at_a_console(world, clone, *apply, typed="n\n")
+    assert refused.err.count(asked) == 1 and unstarted(refused, "adr", then=then) is None, refused.err
+    assert state_of(world, clone, remote) == before
+    granted = at_a_console(world, clone, *apply, typed="y\n")
+    assert granted.code == 0 and granted.err.count(asked) == 1, granted.err + granted.out
+    assert set(world.remote_refs(remote)) == BOTH
+    assert (clone / "docs/adr/DOC-2.md").is_file(), sorted((clone / "docs/adr").iterdir())
+
+
+@POLICY
+def test_a_validation_that_writes_nothing_in_a_registry_that_waits_asks_nothing(world, policy):
+    # refs: AC-draft-ac9003-1
+    remote, clone = lost(world, "adr", policy)
+    drafting(world, clone, policy, "notes")
+    digest, planned = validation(world, clone)
+    assert ANSWER not in planned.out + planned.err
+    granted = at_a_console(world, clone, "draft", "stop", "--digest", digest, typed="y\n")
+    assert granted.code == 0 and ANSWER not in granted.err + granted.out, granted.err + granted.out
+    assert (clone / "docs/notes/NOT-1.md").is_file() and set(world.remote_refs(remote)) == {NOTES}
 
 
 SECRET_URL = "https://ada:s3cret@example.invalid/r"
@@ -295,6 +474,7 @@ one the URL as the clone's configuration holds it."""
 
 
 def test_the_question_shows_the_url_without_its_credentials(world):
+    # refs: AC-draft-ac9003-1
     copy, clone = copied(world, numbered(world))
     world.git(clone, "remote", "set-url", "origin", SECRET_URL)
     real = shutil.which("git", path=world.env["PATH"])
@@ -302,92 +482,144 @@ def test_the_question_shows_the_url_without_its_credentials(world):
     command_shim(shims, "git", SERVING_GIT.format(copy=copy.as_posix(), url=SECRET_URL, git=Path(real).as_posix()))
     env = {"PATH": path_first(shims, world.env["PATH"])}
     asked = at_a_console(world, clone, "setup", "converge", typed="n\n", env=env)
-    assert asked.err.count("[y/N]") == 1 and "example.invalid/r" in asked.err, asked.err
+    assert asked.err.count(ANSWER) == 1 and "example.invalid/r" in asked.err, asked.err
     planned = world.tessr(clone, "setup", "converge", "--plan", env=env)
     assert "would ask: " in planned.out and "example.invalid/r" in planned.out, planned.out + planned.err
     for result in (asked, planned, world.tessr(clone, "mint", "adr", "x", env=env)):
         assert "s3cret" not in result.out + result.err, result.err
 
 
-def test_the_option_is_the_word_for_every_registry_and_says_what_it_overrides(world):
-    copy, clone = copied(world, numbered(world, {"NOTES.md": "See DOC-3.\n"}))
-    started = ok(world.tessr(clone, "setup", "converge", "--new-ledger", "adr"), "the word typed")
-    assert BOTH <= set(world.remote_refs(copy)), world.remote_refs(copy)
-    assert ("tessr: notice[ledger]: adr: a new ledger, though NOTES.md:1:5 cites DOC-3: a number granted there and never "
-            "landed may be granted again") in started.out.splitlines(), started.out
+def test_the_option_is_the_word_for_the_registry_it_names_alone(world):
+    # refs: AC-draft-ac9003-1
+    copy, clone = copied(world, numbered(world))
+    before = state_of(world, clone, copy)
+    alone = ("setup", "converge", "--new-ledger", "adr")
+    said = world.tessr(clone, *alone)
+    assert unstarted(said, "notes") is None, said.err
+    refused = at_a_console(world, clone, *alone, typed="n\n")
+    assert refused.err.count(question(f"origin ({copy})", "notes")) == 1 and unstarted(refused, "notes") is None, refused.err
+    assert state_of(world, clone, copy) == before, "the run lacked the word for notes, and started adr"
+    ok(world.tessr(clone, *alone, "--new-ledger", "notes"), "both words")
+    assert set(world.remote_refs(copy)) == BOTH
 
 
-def test_a_remote_that_holds_a_floor_alone_is_asked_nothing(world):
-    """The floor is the one a purge writes, moved to a remote that holds nothing else. AC-461's reinstall proves the
-    witness of a clear (`test_converge_never_twice.py`)."""
+def test_the_option_and_a_y_each_give_their_word(world):
+    # refs: AC-draft-ac9003-1
+    copy, clone = copied(world, numbered(world))
+    started = at_a_console(world, clone, "setup", "converge", "--new-ledger", "adr", typed="y\n")
+    assert started.code == 0 and started.err.count(question(f"origin ({copy})", "notes")) == 1, started.err
+    assert set(world.remote_refs(copy)) == BOTH
+
+
+@pytest.mark.parametrize("words", [("adr",), ("adr", "notes")], ids="-".join)
+def test_the_option_is_refused_for_a_registry_that_has_its_ledger(world, words):
+    # refs: AC-draft-ac9003-1
+    remote, clone = lost(world, "notes")
+    before = state_of(world, clone, remote)
+    options = [part for key in words for part in ("--new-ledger", key)]
+    for _ in range(2):  # the first run has fetched nothing yet, the second has
+        told = world.tessr(clone, "setup", "converge", *options, "--json").error()
+        assert (told["code"], told["location"], told["next"]) == (
+            "E-CLI-USAGE", "--new-ledger", "run it again without --new-ledger adr") and "adr" in told["message"], told
+    assert state_of(world, clone, remote) == before, "notes was started, or a file written"
+
+
+CHANGES = {
+    "a-schema-bump": lambda text: text.replace("schema = 14", "schema = 15"),
+    "a-new-prefix": lambda text: text.replace('"DOC"', '"DEC"'),
+    "a-new-title": lambda text: text.replace('"Decisions"', '"Choices"'),
+    "a-new-folder": lambda text: text.replace('"docs/adr"', '"docs/decisions"'),
+    "a-new-template": lambda text: text.replace('path = "docs/adr"\n',
+                                                'path = "docs/adr"\nfile_name = "{PREFIX}-{n}-{title}.md"\n'),
+    "a-scope": lambda text: text.replace('name = "acme"\n', 'name = "acme"\nscope = "acme"\n'),
+}
+
+
+@pytest.mark.parametrize("change", CHANGES)
+def test_a_change_that_starts_no_numbers_asks_nothing(world, change):
+    # refs: AC-draft-ac9003-1
+    changed = CHANGES[change]
+    remote = world.seeded_remote(REGISTRIES, {"README.md": "Nothing.\n"}, started=False)
+    a = world.clone(remote, "a")
+    world.first_ledgers(a, "adr", "notes")
+    text = (a / CONFIG).read_text("utf-8")
+    if change == "a-schema-bump":  # what the default branch holds before the bump: this build reads no schema 14
+        text = text.replace("schema = 15", "schema = 14")
+        landed(world, a, {CONFIG: text})
+    assert changed(text) != text, "the premise: the configuration changes"
+    landed(world, a, {CONFIG: changed(text)})
+    for argv in (("setup", "converge"), ("init",)):
+        said = at_a_console(world, a, *argv, typed="y\n")
+        assert said.code == 0 and ANSWER not in said.err + said.out, said.err + said.out
+    assert set(world.remote_refs(remote)) == BOTH
+    ok(world.tessr(a, "mint", "adr", "x"), "the same Ledger goes on")
+
+
+def test_a_second_clone_and_a_draft_ask_nothing(world):
+    # refs: AC-draft-ac9003-1
     remote = numbered(world)
-    a = world.root / "a"
-    declared = (a / ".tessera/registries.toml").read_text("utf-8")
-    landed(world, a, {".tessera/registries.toml": declared + LATER})
-    ok(world.tessr(a, "mint", "later", "x"), "LAT-1")
-    world.git(a, "clean", "-qfd")
-    landed(world, a, {".tessera/registries.toml": declared})
-    plan = ok(world.tessr(a, "ledger", "purge", "later", "--plan", "--json"), "purge plan").json()
-    ok(world.tessr(a, "ledger", "purge", "later", "--confirm", "later", "--digest", plan["digest"]), "purge")
     copy, clone = copied(world, remote)
-    world.git(remote, "push", "-q", str(copy), "refs/tessera/floor/LAT:refs/tessera/floor/LAT")
-    assert ok(world.tessr(clone, "mint", "notes", "x", "--json"), "a mint beside the floor").json()["id"] == "NOT-1"
-    assert BOTH <= set(world.remote_refs(copy))
+    second = world.clone(remote, "second")
+    said = [at_a_console(world, second, "init", typed="y\n")]
+    for repo in (second, clone):
+        world.git(repo, "switch", "-qc", "work")
+        said += [at_a_console(world, repo, *argv, typed="y\n")
+                 for argv in (("mint", "adr", "--provisional", "x"), ("draft", "start"), ("mint", "adr", "y"))]
+    for result in said:
+        assert result.code == 0 and ANSWER not in result.err + result.out, result.err + result.out
+    assert world.remote_refs(copy) == {}
 
 
-@pytest.mark.parametrize("state", ["cited", "in-debt", "no-citation"])
-def test_a_ledger_lost_beside_another_is_refused_for_a_landed_citation_alone(world, state):
-    remote = numbered(world, {"NOTES.md": "See DOC-3.\n"} if state != "no-citation" else None)
-    if state == "in-debt":
-        a = world.root / "a"
-        text = (a / ".tessera/registries.toml").read_text("utf-8")
-        landed(world, a, {".tessera/registries.toml": text + '\n[citations]\ndebt = ["NOTES.md"]\n'}, "debt")
-    world.git(remote, "update-ref", "-d", ADR)
-    fresh = world.clone(remote, "fresh")
-    if state != "cited":
-        assert ok(world.tessr(fresh, "mint", "adr", "x", "--json"), "mint").json()["id"] == "DOC-2"
-        return
-    then = CITED + "if it was: tessr explain E-ALLOC-ABSENT"
-    for argv in (("mint", "adr", "x"), ("setup", "converge")):
-        assert unstarted(world.tessr(fresh, *argv), then, "NOTES.md:1:5 cites DOC-3") is None, (
-            argv, world.tessr(fresh, *argv).err)
-    checked = world.tessr(fresh, "check")
-    assert checked.code == 2 and f"next: {then}" in checked.err, checked.err
-    assert ADR not in world.remote_refs(remote)
+def test_a_registry_declared_on_a_branch_asks_nothing_until_it_lands(world):
+    # refs: AC-draft-ac9003-1
+    remote = numbered(world)
+    clone = world.clone(remote, "second")
+    ok(world.tessr(clone, "setup", "hooks"), "hooks")
+    world.git(clone, "switch", "-qc", "work")
+    ok(world.tessr(clone, "draft", "start"), "draft start")
+    ok(world.tessr(clone, "mint", "notes", "Drafted"), "a draft of another Registry")
+    for name, text in declared(clone, LATER).items():
+        write_lf(clone / name, text)
+    world.commit_all(clone, "later, declared on a branch")
+    said = [at_a_console(world, clone, "check", typed="y\n")]
+    digest, planned = validation(world, clone)
+    said += [planned, at_a_console(world, clone, "draft", "stop", "--digest", digest, typed="y\n")]
+    for result in said:
+        assert result.code == 0 and ANSWER not in result.err + result.out, result.err + result.out
+    assert set(world.remote_refs(remote)) == BOTH
 
 
-def test_a_repository_with_no_remote_is_asked_nothing_and_its_clone_is(world):
-    repo = world.repo("local")
-    local = REGISTRIES.replace('name = "acme"\n', 'name = "acme"\ndefault_branch = "main"\n\n[allocator]\nremote = ""\n')
-    world.write_config(repo, local, None)
-    write_lf(repo / "NOTES.md", "See DOC-9.\n")
-    world.commit_all(repo, "configuration")
-    started = at_a_console(world, repo, "init")
-    assert (started.code, ASKED in started.err) in ((0, False), (1, False)), started.err
-    assert BOTH <= set(world.remote_refs(repo)), started.err + started.out
-    checked = world.tessr(repo, "check", "--json")
-    assert (checked.code, [error["code"] for error in checked.json()["errors"]]) == (1, ["E-CITE-UNKNOWN"]), checked.out
-
-    clone = world.clone(repo, "local-clone")
-    refused = world.tessr(clone, "mint", "notes", "x", "--json")
-    assert refused.code == 1 and refused.error()["code"] == "E-ALLOC-ABSENT", refused.out + refused.err
-
-    write_lf(repo / "NOTES.md", "Nothing.\n")
-    world.commit_all(repo, "no citation")
-    plain = world.clone(repo, "plain-clone")
-    refused = world.tessr(plain, "mint", "notes", "x", "--json").error()
-    assert refused["next"] == ("if nobody has numbered this repository yet, its owner starts the first ledger at a "
-                               "terminal; if this is a copy, work in the clone that holds this repository's ledgers"), refused
-
+def test_a_local_repository_publishes_its_ledgers_to_an_empty_remote_and_is_asked_nothing(world):
+    # refs: AC-draft-ac9003-1
+    repo = local(world)
+    world.first_ledgers(repo, "adr", "notes")
+    assert ok(world.tessr(repo, "mint", "adr", "Two", "--json"), "mint").json()["id"] == "DOC-2"
     bare = world.bare("empty.git", started=False)
     world.git(repo, "remote", "add", "origin", str(bare))
     world.write_config(repo, REGISTRIES)
     world.commit_all(repo, "a remote")
     world.git(repo, "push", "-q", "origin", "main")
     world.git(repo, "remote", "set-head", "origin", "--auto")
-    published = at_a_console(world, repo, "setup", "converge")
-    assert (published.code, ASKED in published.err) == (0, False), published.err
-    assert BOTH <= set(world.remote_refs(bare))
+    published = at_a_console(world, repo, "setup", "converge", typed="n\n")
+    assert (published.code, ANSWER in published.err + published.out) == (0, False), published.err
+    assert set(world.remote_refs(bare)) == BOTH
+    assert ok(world.tessr(repo, "mint", "adr", "Three", "--json"), "mint").json()["id"] == "DOC-3"
+
+
+def test_the_way_out_of_a_copy_runs_as_printed(world):
+    # refs: AC-draft-ac9003-1
+    remote = numbered(world)
+    copy, clone = copied(world, remote)
+    before = world.git(copy, "for-each-ref")
+    assert unstarted(world.tessr(clone, "mint", "adr", "x"), "adr") is None, "the premise: the refusal names explain"
+    explained = " ".join(ok(world.tessr(clone, "explain", "E-ALLOC-ABSENT"), "explain").out.split())
+    assert ROUTE in explained, explained
+    command = ROUTE.replace(PLACEHOLDER, remote.as_posix())
+    done = run_bounded(["sh", "-c", command], cwd=clone, env=world.env, capture_output=True, encoding="utf-8")
+    assert done.returncode == 0, f"{command}: {done.stdout}{done.stderr}"
+    assert ok(world.tessr(clone, "mint", "adr", "Four", "--json"), "mint").json()["id"] == "DOC-4"
+    assert world.git(clone, "rev-parse", "--abbrev-ref", "@{u}") == "fork/main"
+    assert world.git(copy, "for-each-ref") == before
 
 
 COMMAND = re.compile(r"converge\b[^`\n]*--new-ledger|^\s*tessr\b.*--new-ledger", re.M)
@@ -395,17 +627,15 @@ COMMAND = re.compile(r"converge\b[^`\n]*--new-ledger|^\s*tessr\b.*--new-ledger",
 
 @pytest.mark.reads_repository
 def test_no_text_of_the_package_or_the_guides_names_the_option_as_a_command(world):
+    # refs: AC-draft-ac9003-1
     """`next:` lines and explained codes are string constants of the source, docstrings apart. An example, a case and
     a step a guide replays are Markdown."""
     named = []
     for path in sorted((SRC / "tessr").rglob("*.py")):
         tree = ast.parse(path.read_text("utf-8"))
-        said = {id(node.body[0].value) for node in ast.walk(tree)
-                if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef)) and node.body
-                and isinstance(node.body[0], ast.Expr)}
         lone = {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Expr)}
         named += [f"{path.name}:{node.lineno}" for node in ast.walk(tree)
-                  if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in said | lone
+                  if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in lone
                   and COMMAND.search(node.value)]
     for path in sorted((SRC / "tessr/manual").rglob("*.md")):
         named += [path.name] if "--new-ledger" in path.read_text("utf-8") else []
@@ -415,6 +645,8 @@ def test_no_text_of_the_package_or_the_guides_names_the_option_as_a_command(worl
             named += [path.name for block in replayed.findall(path.read_text("utf-8")) if COMMAND.search(block.replace("[", ""))
                       and "[--new-ledger <key>]" not in block]  # the synopsis UGD-15 documents runs nothing
     assert named == []
-    assert "--new-ledger" not in ok(world.tessr(world.repo("any"), "explain", "E-ALLOC-ABSENT"), "explain").out
-    helped = " ".join(ok(world.tessr(world.root / "any", "setup", "converge", "--help"), "help").out.split())
-    assert "--new-ledger" in helped and "owns" in helped.partition("--new-ledger <key>")[2] + helped, helped
+    anywhere = world.repo("any")
+    assert "--new-ledger" not in ok(world.tessr(anywhere, "explain", "E-ALLOC-ABSENT"), "explain").out
+    helped = " ".join(ok(world.tessr(anywhere, "setup", "converge", "--help"), "help").out.split())
+    option = helped.partition("options:")[2].partition("--new-ledger ")[2]
+    assert "owns" in option and "script" in option, helped

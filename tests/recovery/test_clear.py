@@ -93,7 +93,7 @@ def installed(world, horizon: bool = True) -> Fixture:
     registry, `[horizon] start` at S1 (the commit adding the documents) unless `horizon` is False, `tessr setup agents`
     and `tessr setup hooks` run and committed, a user's own line appended to `CLAUDE.md` outside Tessera's block; the
     clone `a` that did it and the clone `b` that converged, whose high-water marks name the Ledgers' heads."""
-    remote = world.bare(started=False)
+    remote = world.bare()
     seed = world.repo("seed")
     for number in range(1, 6):
         written(seed / f"docs/adr/ADR-{number}.md", f"# ADR-{number} — Decision {number}\n\nBody {number}.\n")
@@ -107,7 +107,7 @@ def installed(world, horizon: bool = True) -> Fixture:
     world.git(seed, "remote", "add", "origin", str(remote))
     world.git(seed, "push", "-q", "origin", "main")
     a = world.clone(remote, "a")
-    ok(world.tessr(a, "setup", "converge", "--new-ledger", "adr", "--json"), "converge in a")
+    ok(world.tessr(a, "setup", "converge", "--json"), "converge in a")
     ok(world.tessr(a, "retire", "--now", "ADR-3", "--force", "--reason", "done", "--json"), "retire ADR-3")
     ok(world.tessr(a, "setup", "agents", "--edit", "CLAUDE.md", "--json"), "setup agents")
     ok(world.tessr(a, "setup", "hooks", "--json"), "setup hooks")

@@ -121,7 +121,7 @@ def test_ac341_a_clone_of_a_remote_names_the_place_too_never_the_fetch_of_a_wron
     was never allocated, never that it stands above the view."""
     remote = world.seeded_remote(ADR_ONLY, EMPTY_ADR)
     first = world.clone(remote, "first")
-    world.first_ledgers(first, "adr")
+    assert world.tessr(first, "setup", "converge").code == 0
     clone = world.clone(remote, "second")
     assert world.tessr(clone, "sync", "--plan").code == 0
     _, unknown = unknown_findings(world, clone)
@@ -139,7 +139,7 @@ def test_ac341_a_clone_that_fetched_no_ledger_is_told_to_fetch_first(world):
     move; offline, so the lazy fetch gives up and the answer is the unfetched clone's, the finding `check` gives that
     Ledger, `E-CHECK-LEDGER`, its `next:` the fetch and then the read as typed (ADR-8.2 as amended on 2026-12-08)."""
     remote = world.seeded_remote(ADR_ONLY, EMPTY_ADR)
-    world.first_ledgers(world.clone(remote, "first"), "adr")
+    assert world.tessr(world.clone(remote, "first"), "setup", "converge").code == 0
     unfetched = world.clone(remote, "unfetched")
     with offline(world, unfetched):
         error = world.tessr(unfetched, "resolve", "ADR-6", "--json").error()

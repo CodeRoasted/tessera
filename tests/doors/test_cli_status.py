@@ -147,53 +147,53 @@ def test_ac265_with_no_global_registry_its_block_is_absent_and_the_columns_narro
     assert "global registry:" not in lines and not any(line.startswith("  lexicon") for line in lines), lines
 
 
-def test_ac265_local_mode_reads_mode_local(world):
-    _, clone = status_fixture(world)
+def in_local_mode(world) -> tuple:
+    """The fixture's clone switched to Local mode, and the head it saw of each Ledger: it holds their marks and no
+    Ledger of its own (AC-draft-ac9003-2)."""
+    remote, clone = status_fixture(world)
     write_lf(clone / ".tessera/registries.toml", configuration(remote=""))
     world.commit_all(clone, "Local mode")
+    return clone, {ref.rpartition("/")[2]: seen for ref, seen in world.remote_refs(remote, "refs/tessera/alloc/").items()}
+
+
+def test_ac265_local_mode_reads_mode_local(world):
+    clone, seen = in_local_mode(world)
     lines = text(world, clone).split("\n")
     assert lines[0] == "mode: local", lines
     assert lines[2:5] == ["drafting: off", "registries:", "  KEY      PREFIX  COUNTER  PATH             TITLE"], lines
+    assert [line.split()[:3] for line in (*lines[5:7], lines[8])] == [
+        ["adr", "ADR", "-"], ["tasks", "TASK", "-"], ["lexicon", "TERM", "-"]], lines
+    assert "absent" not in "\n".join(lines)
+    assert lines[-2:] == [f"next: restore it with: git update-ref refs/tessera/alloc/adr {seen['adr']}", ""], lines
 
 
 def test_ac265_floor_resets_add_epoch_and_resets_columns(world):
-    """In Local mode, `adr` reset with its floor raised, so that the reset is not empty: `EPOCH`, right-aligned, then
-    `RESETS`, left-aligned, stand between `COUNTER` and `PATH`, and no `PENDING`; a second reset lists both epochs.
-    A clone switched to Local mode holds only the Ledgers it fetched, and no local Ledger of `adr` or `tasks`: Local
-    mode shows the ledgers were fetched, so each is read as its projection, its counter its initialisation's and its
-    line under the rows (ADR-26.2.4 as amended on 2026-12-08), until `adr`'s reset writes its Ledger; `lexicon`, the
-    Global registry, reads `-` before and after."""
-    _, clone = status_fixture(world)
-    write_lf(clone / ".tessera/registries.toml", configuration(remote=""))
-    c12 = world.commit_all(clone, "Local mode")[:12]
+    """In Local mode, once each Ledger is restored by the command `status` names, `adr` reset with its floor raised, so
+    that the reset is not empty: `EPOCH`, right-aligned, then `RESETS`, left-aligned, stand between `COUNTER` and `PATH`,
+    and no `PENDING`; a second reset lists both epochs, every other cell as before."""
+    clone, seen = in_local_mode(world)
+    for key in sorted(seen):
+        said = text(world, clone).splitlines()[-1]
+        assert said == f"next: restore it with: git update-ref refs/tessera/alloc/{key} {seen[key]}", said
+        world.git(clone, *said.partition(": git ")[2].split())
+    c12 = world.git(clone, "rev-parse", "main")[:12]
     head_lines = f"mode: local\nconfiguration: default branch at {c12}\ndrafting: off\nregistries:\n"
     assert text(world, clone) == head_lines + (
         "  KEY      PREFIX  COUNTER  PATH             TITLE\n"
         "  adr      ADR           2  docs/adr         Architecture decision records\n"
         "  tasks    TASK         12  docs/tasks.md    Tasks\n"
-        "  adr absent, judged as its initialisation\n"
-        "  tasks absent, judged as its initialisation\n"
         "global registry:\n"
-        "  lexicon  TERM          -  docs/lexicon.md  Names\n")
-    for floor in (10, 20):
+        "  lexicon  TERM          3  docs/lexicon.md  Names\n")
+    for floor, epoch, resets in ((10, 1, "1   "), (20, 2, "1, 2")):
         plan = ok(world.tessr(clone, "ledger", "reset", "adr", "--floor", str(floor), "--plan", "--json"), "reset --plan").json()
         ok(world.tessr(clone, "ledger", "reset", "adr", "--floor", str(floor), "--confirm", "adr", "--digest", plan["digest"]),
            f"reset adr --floor {floor}")
-        if floor == 10:
-            assert text(world, clone) == head_lines + (
-                "  KEY      PREFIX  COUNTER  EPOCH  RESETS  PATH             TITLE\n"
-                "  adr      ADR          10      1  1       docs/adr         Architecture decision records\n"
-                "  tasks    TASK         12      0  -       docs/tasks.md    Tasks\n"
-                "  tasks absent, judged as its initialisation\n"
-                "global registry:\n"
-                "  lexicon  TERM          -      0  -       docs/lexicon.md  Names\n")
-    assert text(world, clone) == head_lines + (
-        "  KEY      PREFIX  COUNTER  EPOCH  RESETS  PATH             TITLE\n"
-        "  adr      ADR          20      2  1, 2    docs/adr         Architecture decision records\n"
-        "  tasks    TASK         12      0  -       docs/tasks.md    Tasks\n"
-        "  tasks absent, judged as its initialisation\n"
-        "global registry:\n"
-        "  lexicon  TERM          -      0  -       docs/lexicon.md  Names\n")
+        assert text(world, clone) == head_lines + (
+            "  KEY      PREFIX  COUNTER  EPOCH  RESETS  PATH             TITLE\n"
+            f"  adr      ADR          {floor}      {epoch}  {resets}    docs/adr         Architecture decision records\n"
+            "  tasks    TASK         12      0  -       docs/tasks.md    Tasks\n"
+            "global registry:\n"
+            "  lexicon  TERM          3      0  -       docs/lexicon.md  Names\n")
 
 
 def _owned(tasks: str, lacking: set[int]) -> str:

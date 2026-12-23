@@ -44,7 +44,7 @@ def one_registry(world) -> tuple[Remote, Path]:
     fetches the remote counts."""
     remote = Remote(world, world.seeded_remote(REGISTRIES, FILES))
     clone = remote.counting(world.clone(remote.path, "clone"))
-    assert world.remote_refs(remote.path) == {}, "the premise: the remote holds no Ledger"
+    assert world.git(remote.path, "for-each-ref", "refs/tessera/") == "", "the premise: the remote holds no Ledger"
     return remote, clone
 
 

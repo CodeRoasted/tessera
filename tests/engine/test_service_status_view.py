@@ -24,7 +24,7 @@ import pytest
 from support.check import NEXT_FETCH, offline
 from support.view import (BEHIND, POSITIONS, REGISTRIES, chores_file, claim_next, claim_of, default_branch, every_ref, fetch_of, grant,
                           land_by_hand, ok, placed, refreshed_clone, run_claimed, run_printed, seeded, status, view)
-from support.world import FETCH_LEDGERS, STARTED, TESSR_SHIM, command_shim, local_repo_with, path_first, run_bounded, write_lf
+from support.world import FETCH_LEDGERS, TESSR_SHIM, command_shim, local_repo_with, path_first, run_bounded, write_lf
 
 TOLD = [pytest.param("chores", "docs/chores.md", ["Second", "Third"], "CHORE-3", id="file-registry-the-greatest-of-two"),
         pytest.param("notes", "docs/notes", ["Second"], "NOTE-2", id="directory-registry")]
@@ -286,8 +286,7 @@ def test_ac216_the_json_answer_names_its_mode_and_each_reset_by_the_remotes_ref(
     payload = world.tessr(reader, "system", "fetch", "--json")
     assert payload.code == 0, payload.out
     answer = payload.json()
-    resets = [reset for reset in answer["resets"] if reset["ref"] != STARTED]
-    assert (answer["mode"], answer["remote"], resets, answer["floors"]) == (
+    assert (answer["mode"], answer["remote"], answer["resets"], answer["floors"]) == (
         "remote", "origin", [{"ref": "refs/tessera/reset/chores/1", "before": None, "after": witness}], []), answer
     assert [item["registry"] for item in answer["ledgers"]] == ["chores", "notes"], answer["ledgers"]
 

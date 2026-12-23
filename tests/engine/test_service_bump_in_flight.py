@@ -9,7 +9,7 @@ from pathlib import Path
 from support.bump import (NEW, OLD, REGISTRIES, TREE_CONFIGURATION, TREE_LINE, appended, bump_remote, fresh_clone,
                           local_bump, published, scope_table)
 from support.check import located, stamp_block
-from support.world import STARTED, write_lf
+from support.world import write_lf
 
 SCHEMA_KEY = f"origin/main:{REGISTRIES}#schema"
 LEDGERS = ("dec", "spec")
@@ -112,8 +112,7 @@ def test_ac537_neither_configuration_read(world):
     clone = fresh_clone(world, remote, "unbumped", branch="unbumped")
     refused = world.tessr(clone, "system", "fetch", "--json")
     refused_as_bump(refused, what="the fetch")
-    ledgers = {name for name in refs_under(world, clone) if not name.endswith(STARTED.removeprefix("refs/tessera/reset"))}
-    assert ledgers == {f"refs/tessera/fetched/origin/{key}" for key in LEDGERS}, \
+    assert {name for name in refs_under(world, clone)} == {f"refs/tessera/fetched/origin/{key}" for key in LEDGERS}, \
         "the fetch brought the ledgers before it refused"
     assert world.git(clone, "rev-parse", "origin/main") == world.git(remote, "rev-parse", "main")
     assert not (clone / ".git/tessera/scopes/pub.git").exists(), "no Scope is fetched"

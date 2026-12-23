@@ -82,7 +82,14 @@ def project(world: World, tmp_path: Path, remote: bool, extra: str = "", files: 
     return repo
 
 
-def run_next(world: World, repo: Path, tmp_path: Path, line: str) -> None:
+def run_next(world: World, repo: Path, tmp_path: Path, line: str, *, starts: str = "") -> None:
+    """`line`, a `next:`, run as printed by `sh`. Before its last command, the numbers of `starts` are started by their
+    owner, where that command grants the first one of a Registry the line has just landed."""
+    if starts:
+        line, _, last = line.rpartition(" && ")
+        run_next(world, repo, tmp_path, line)
+        world.first_ledgers(repo, starts)
+        line = last
     ran = run_bounded(["sh", "-c", line], cwd=repo, env={**world.env, **shim(tmp_path)}, capture_output=True,
                       encoding="utf-8")
     assert ran.returncode == 0, f"{line}: exit {ran.returncode}\nstdout:\n{ran.stdout}\nstderr:\n{ran.stderr}"
@@ -135,7 +142,7 @@ def test_ac414_a_registry_declared_in_the_working_tree_alone_is_refused_saying_s
         next_line = minted.err.splitlines()[-1].removeprefix("  next: ")
         assert next_line.endswith('tessr mint notes "First"'), shown(minted)
         if remote:
-            run_next(world, repo, tmp_path, next_line)
+            run_next(world, repo, tmp_path, next_line, starts="notes")
             assert (repo / "docs/notes/NOTE-1-first.md").is_file() or any(
                 path.name.startswith("NOTE-1") for path in (repo / "docs/notes").iterdir()), \
                 sorted(path.name for path in (repo / "docs/notes").iterdir())

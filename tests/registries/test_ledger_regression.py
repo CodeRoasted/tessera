@@ -173,8 +173,8 @@ def test_a_reset_joins_the_rewound_ledger_and_the_head_c_saw_and_the_mint_runs_a
     assert joined["next"] == "tessr ledger reset tasks --plan", joined
     assert joined["message"].startswith("the ledger regressed: it is not the last-seen head or a descendant of it; "), joined
     for said in ("; the reset's plan joins both histories; never force-push a ledger",
-                 "; if you may not push, ask the repository's owner to repair it, and take a fresh clone if they keep "
-                 "this ledger"):
+                 "or a descendant of it; if you may not push, ask the repository's owner to repair it, and take a fresh "
+                 "clone if they leave it as it is"):
         assert said in joined["message"], (said, joined)
     plan = plan_reset(world, clone)
     parents = [parent["commit"] for parent in plan["parents"]]
@@ -285,6 +285,7 @@ READS = [("check",), ("check", "--tree", "default"), ("check", "--tree", "staged
     pytest.param(numbered_by_hand(rewound), id="control-force-pushed-to-parent"),
 ])
 def test_a_read_refused_for_a_regressed_ledger_is_refused_again_while_the_ledger_stays_regressed(world, regress):
+    # refs: AC-draft-ac9003-2
     """ADR-26.2.8: a regressed ledger ends the run of `check`, `resolve` or `brief`
     with E-ALLOC-REGRESSION, and no verdict is given against a ledger that lost grants. C pulls TSK-2 and a citation of it,
     above the last head it saw, so each read fetches and is refused; nothing is repaired; each read is then run again. The third state
