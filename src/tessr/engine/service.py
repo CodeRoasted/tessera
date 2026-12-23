@@ -6219,6 +6219,9 @@ class Service:
         if any(grant.lines for items in grants.values() for grant in items) or consumed:
             paths.add(movesfile.MOVES_FILE)
         tree.rewritable(sorted(paths, key=lambda path: path.encode("utf-8", "surrogateescape")))
+        for path, changes in [*edits.edits.items(), *_citation_edits(stale).items()]:
+            # Computed here and thrown away: a rewrite that cannot be made fails before any number is granted.
+            rewrite((self.worktree / path).read_bytes(), changes)
         layout.edits, layout.stale = edits, stale
         return layout
 
@@ -6456,9 +6459,9 @@ class Service:
             lead = f"# {grant.draft.written}".encode("utf-8")
             data = f"# {final}".encode("utf-8") + source[len(lead):]
             return registry.locator(layout.final_path(grant, number)), self.git.object_oid("blob", data)
-        text = re.sub(rf"(?<![A-Za-z0-9_-]){re.escape(grant.draft.written)}(?![A-Za-z0-9_-])", final,
-                      source.decode("utf-8"), count=1)
-        return rowform.LOCATOR_MARK + final, self.git.object_oid("blob", text.encode("utf-8"))
+        data = re.sub(rf"(?<![A-Za-z0-9_-]){re.escape(grant.draft.written)}(?![A-Za-z0-9_-])".encode("ascii"),
+                      final.encode("ascii"), source, count=1)
+        return rowform.LOCATOR_MARK + final, self.git.object_oid("blob", data)
 
     def _final_path_refusal(self, grant: _Grant, path: str, final: str) -> None:
         """A draft file's final path, the template's rendering of `final`, refused before its registry's commit is
