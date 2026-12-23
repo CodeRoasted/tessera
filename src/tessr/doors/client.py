@@ -28,7 +28,7 @@ from ..foundation.opened import is_root, open_private, read
 from ..foundation import denied, trust
 from ..foundation.runtime import (Runtime, Unwritten, leads_to_file, lock_holder_step, log_holder_step, no_room,
                                   no_room_refusal)
-from ..foundation.settings import answer_seconds, engine_settings, mint_retry_seconds
+from ..foundation.settings import RETRY_ENV, answer_seconds, engine_settings, mint_retry_seconds
 from ..kb import kbfolder as folders
 from ..foundation.wire import (OF_NO_ENVIRONMENT, BUILD_HEADER, CLONE_HEADER, GIT_DIR_HEADER, KEY_BYTES, NAMED_CLONES, NONCE_BYTES,
                                NONCE_HEADER, PACKAGE, PROOF_HEADER, PROOF_SCHEME, REGISTRIES_FILE, SEARCH_ENTRIES,
@@ -683,7 +683,7 @@ class Client:
         the door's headers;
         the build handshake's `shutdown` is the client's engine lifecycle and goes without them (UGD-6, item 8). Each
         socket operation waits at most `timeout` seconds when given, else the answer bound `engine.json` names
-        (`answer_seconds`), and with `deadline`, a `time.monotonic()` instant, no longer than the time left to
+        (`answer_seconds`), or that of a larger mint retry budget that this client's own environment names (ADR-3.4), and with `deadline`, a `time.monotonic()` instant, no longer than the time left to
         it when the operation begins (`_Instant`, ADR-31.2.7).
 
         The request names this clone's `$GIT_DIR` in `X-Tessera-Git-Dir`, which the engine judges by device and inode,
@@ -705,7 +705,8 @@ class Client:
         bound = float(endpoint["answer_seconds"])
         if self.kb is None and (method, path) not in OF_NO_ENVIRONMENT:
             body = {**(body or {}), **environments.sent(os.environ, os.path.abspath(self.worktree), self.runtime.git_dir)}
-            bound = max(bound, answer_seconds(mint_retry_seconds(os.environ)))
+            if RETRY_ENV in os.environ:
+                bound = max(bound, answer_seconds(mint_retry_seconds(os.environ)))
         wait = bound if timeout is None else min(timeout, bound)
         data = self._encoded(body or {}) if method == "POST" or body is not None else None
         two_steps = data is not None and path != SHUTDOWN_PATH

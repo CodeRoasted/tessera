@@ -12,9 +12,9 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from .errors import TesseraError, operand
 from .opened import stream
-from .pages import page
 from .runtime import read_bytes
 from .wire import REGISTRIES_FILE
+from .words import page
 
 if TYPE_CHECKING:
     from .gitio import Git
