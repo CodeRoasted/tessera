@@ -12,6 +12,7 @@ decision record and draft criteria) proved by a prototype. No prototype is meant
 | `row-number` | 7, and defects 8, 9 | a table row that keeps the number it states | tables that are not Markdown |
 | `spelling` | 4a, 4b, 5 | ids written with a space, nothing, `#`, or a dash inside the prefix; much is ruled and not built | URLs |
 | `formats` | 8, 9 | reStructuredText and AsciiDoc documents, and their roles | YAML, XML, CSV, code |
+| `binding` | `defects.md` 1, 2, 8; `defects-2.md` 1 to 5, 8 | what makes a file or a row the document that a number names; when `relink` is offered | how a number is granted |
 | `site-links` | 13 | links judged by the rules of the site that renders them; letter case | URLs of documents |
 
 Not designed, with the reason: multi-part numbers (two projects), editions and translations (three, and a registry for

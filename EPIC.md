@@ -32,6 +32,7 @@ Last push due by 2026-12-25 06:30 UTC. Owned files: `studies/adoption/`, this fi
 | `spelling` | the ruled forms are built, space first; the dash is left to the owner, its designer advises no | settled | running | | |
 | `formats` | number by name, text read whole; its designer doubts the worth | settled | running | | |
 | `site-links` | `links.sites`, C1 to C11; not minted, see question 2 | settled | running | | |
+| `binding` (ninth, added) | the promise: a number binds the document the Ledger recorded | designer running | | | |
 
 **Holdout.** `holdout.json`: twelve projects outside the thirty, with what `init` should tell each, written by an agent that
 never read the rule and pushed before the rule ran on them. The builder of `first-minute` must not read it; its judge does.
@@ -55,14 +56,16 @@ Run it, land, `tessr sync`: the number names the second document for good, a cit
 and `tessr check` says `0 findings` throughout. `mint` and `adopt` are sound; the wrong advice is `remedy` in
 `src/tessr/citations/check.py`. The same happens with no advice at all under the template `{PREFIX}-{n}.md`.
 Twelve defects are judged in that file: 10 hold, 1 is conditional, 1 is mostly refuted.
-The reviews of the designs met more breaks on main, to be judged together in `defects-2.md`: a hand-written row takes a
-number granted elsewhere, a retired number or another key's id (`row-number-review.md`); a registry widened to a folder
-where a number was deleted grants it again, and nested folders give the other registry's id (`several-folders-review.md`).
+Nine more are judged in `defects-2.md`, none refuted. By ordinary acts, with a green check: a table or heading row written by
+hand takes a number granted to another branch's row; after a merge conflict a landed number changes row. One cause for six
+of the nine: `judge` and `_judge_file` in `src/tessr/registries/entries.py` bind by path or key alone and never compare with
+the blob the Ledger recorded at the grant. Also `tessr init --defaults` drafts a template for timestamped names, and the next
+`tessr init` loses its engine after 90 s (`skipped_runs`).
 
 ## Questions for the owner
 
-1. **The relink defect above: who repairs it?** It is product code, which this epic does not land. Recommendation: a piece
-   of its own, before any adoption work: the hook never proposes `relink` for a file whose text is not the entry's.
+1. **The promise breaks above: repair them before any adoption work?** Recommendation: yes. The ninth piece, `binding`, writes
+   the contract and a prototype; `several-folders`, `row-number` and `given-number` rest on it.
 
 2. **The drafts of `site-links` are not minted.** The session's permission check refused the command that minted its record and
    eight criteria. Nothing was minted and nobody tried another way. The text is in `designs/site-links-contract.md` on
