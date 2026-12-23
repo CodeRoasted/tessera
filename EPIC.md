@@ -15,13 +15,14 @@ Status: running
 | 1a. Map of the promises, AC-1 to AC-102 | running | `epic/proof--map-ac-1` | |
 | 1b. AC-103 to AC-221 | running | `epic/proof--map-ac-2` | |
 | 1c. AC-222 to AC-321 | running | `epic/proof--map-ac-3` | |
-| 1d. README, user guide, cases: 250 promises, 11 new tests, 12 false sentences | done by its author, being judged | `epic/proof--map-guide` | `7c6b8bce` |
+| 1d. README, user guide, cases: 250 promises, 11 new tests | judged: accepted but for a list; 6 tests could pass with their promise broken, 5 of 25 sampled lines name a criterion that says less. With a fresh repairer | `epic/proof--map-guide` | `7c6b8bce` |
 | 1e. AC-322 to AC-418 | running | `epic/proof--map-ac-4` | |
 | 1f. AC-419 to AC-514 | running | `epic/proof--map-ac-5` | |
-| 1g. AC-515 to AC-609, guide in depth, knowledge base guide | to start when a worker ends | | |
-| 2. Mutation of every file: the campaign | first pass over 36,220 mutants of `1c8aa0b`; 1,813 lines of results at 20:35 UTC; its runner is being made faster, results in the container (`/opt/proof/mutation`) | `epic/proof--mutation-tool` | |
-| 2b. Judging the survivors, by domain | waits for 2 | | |
-| 3a. Generated search over clones, git and faults | 45 minutes of finished search by 19:22 UTC, 31 cases; no new defect; purge, clear and slow remotes have never really happened in it, and its assertion on `next:` lines is not proved able to fail | `epic/proof--search-team` | `30581e8a` |
+| 1g. AC-515 to AC-609, guide in depth, knowledge base guide | not started, by the Founder's order | | |
+| 2. Mutation: the tools | done; soundness: 152 of 152 the same verdict forked and fresh, 60 known mutants replayed (4 killed ones survived a partial set of tests, not confirmed why) | `epic/proof--mutation-tool` | `4200ded4` |
+| 2a. Mutation: the campaign | runs alone until 05:57 UTC over the files that can lose data, a number or a citation; about 740 mutants an hour, so it will not cover them all. 16,139 mutants outside them are a hand-off | the same | |
+| 2b. Judging the survivors | only what survives every reaching test, after the second pass | | |
+| 3a. Generated search over clones, git and faults | every kind of step and of fault has happened, every assertion was seen red on a planted fault; the 6 counted hours run since 20:58 UTC; two defects so far (3 and 4) | `epic/proof--search-team` | `30581e8a` |
 | 3b. Generated search with the editor and agent doors open | to start | | |
 | 4a. Model: numbers with reset, purge, clear | running | `epic/proof--model-numbers` | |
 | 4b. Model: a draft validated by two people | running | `epic/proof--model-validation` | |
@@ -44,7 +45,8 @@ Status: running
 ## Failures of the suite in this container
 
 11 of the last 4,120 tests failed in the coverage run. None shows a defect of `tessr`:
-- 3 by time, on a machine loaded four times over (AC-244, AC-245, AC-287's 5 s bound, which took 10.4 s): being run again with less load.
+- 2 by time, on a machine loaded three to four times over. AC-287's 5 s bound took 10.4 s, and passed when run again. AC-245's 2 s bound was missed by 0.1 to 0.5 s when run again at a load of 12; it waits for a quiet machine.
+- 1 because AC-244 contradicts itself: question 8.
 - 4 of `test_doorlog.py` (AC-271): the container runs as root, for whom no directory is unwritable. The test should not depend on it: with the suite's audit.
 - 4 of `test_install.py`: `uv` refuses the certificate of this container's proxy, and `npm ci` crashes here. Not a verdict on the install steps: only GitHub's runners say.
 
@@ -71,6 +73,20 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
    - Cause (read, by the worker and the lead): `src/tessr/doors/client.py`, `_lost`. With `tessr system fetch && ` before the status, in a private copy, the test is green (worker).
    - Test: `tests/doors/test_client_lost_mint.py`, on `epic/proof--model-kept`.
 
+3. **A killed engine leaves a copy of the document in the working tree, and `git add -A` commits it.** (found by `search-team`, not judged yet)
+   - Steps: kill the engine between the write and the rename of a document (`src/tessr/foundation/runtime.py:131-145`). `.notes.md.<pid>.<thread>.tmp` stays beside it.
+   - Found (run): eight commands left it there; `git add -A` stages it, `check --tree staged` says 0 findings. AC-190 and AC-194 forbid leftover temporary files for the index alone; no record covers the working tree. No text is lost. Test: `tests/foundation/test_runtime_killed_write.py`. `heph/whole-writes` is the place to repair it.
+4. **In a clone that has not fetched a purge, `next:` tells the user to take the number out of a document that the team retired.** (found by `search-team`, not judged yet)
+   - Steps: a Registry is withdrawn and purged by one person; another, who has not fetched, mints in another Registry. Refused `E-ADOPT-FLOOR`, "drop the number it states and adopt it unnumbered".
+   - Expected: `next: tessr system fetch`, after which the mint passes (run). The refusal itself is documented (ADR-1.2). Test: `tests/recovery/test_purge_stale_clone.py`.
+
+5. **ONE NUMBER GRANTED TWICE, by doing what `next:` prints.** (found by the judge of the guide's map, run again by the lead on `main`: DEC-3 twice)
+   - Steps: clone A mints DEC-3. Clone B runs `git fetch`, and no `tessr` command. The Ledger's ref is lost on the remote, and `git fetch --prune` (or `remote.origin.prune = true`) takes B's copy of it too. B mints: `E-ALLOC-REGRESSION`, `next: git push origin <head>:refs/tessera/alloc/dec`, where `<head>` is older than DEC-3. B runs that line and mints: DEC-3 again. The same with `git push --mirror` from B, the accident that UG-17.5 names (run once by the judge).
+   - Not so when B keeps its copy: `next:` then names the newer head and the mint gives DEC-4 (run).
+   - Cause: B's High-water mark lags, since `git fetch` moves none (AC-11), and the view that knew better is gone. `src/tessr/registries/allocator.py:630`, `_regression`, prints the push all the same.
+   - `heph/ledger-trust` (`6291196c`) prints no push here, and sends the user to the repository's owner (run). What the owner's answer then puts back from such a clone is not tried yet.
+   - It is the class of trace 4.1 of `claude/tlaplus-number-grants-hl62wr`, met with an ordinary `git fetch --prune`. Test: being written.
+
 ### Claimed by their authors, not judged yet
 
 Each has a strict expected failure on its branch. A fresh judge replays each before it moves to the list above.
@@ -78,8 +94,12 @@ Each has a strict expected failure on its branch. A fresh judge replays each bef
 - `epic/proof--model-numbers`, eleven tests: a number is granted again, or a wrong Ledger is deleted, after a purge or a clear by a clone that is behind, by a push that starts a Ledger late, by a reset planned behind a purge, and by a number purged in Local mode once a remote is declared. All need a red button.
 - `epic/proof--model-validation`, three tests: `draft stop --digest` writes although the remote moved after its digest was judged; a validation refused between two files does not resume with the same command; a validated branch that merges a late draft passes the commit hook.
 
-- `epic/proof--map-guide`, sentences that are false of today's tool, run in throwaway repositories by the author:
-  UC-7.10 (a number "may be given again" after a clear; the counter was kept); UC-6.15 (one push puts every Ledger back); UG-3.2 (no command writes a ref of the remote while drafting; `system identity` does); UG-7, UG-1.2, UC-3.7 (every merge is checked before it is made; a clean merge is reported after); UC-3.4 (`fix confirm` for a renamed section; it is refused, the command is `fix renumber`); UC-4.7 (`git pull` never brings the numbers; after `setup hooks` it does); UC-6.1 (`sync --plan` alone reads the remote; `check` does too); UG-17.1 (the MCP door never fetches; its first read does); UG-19.4 (list without `--json` omits three commands); README (three examples in every help page; one has one).
+### Sentences of the documents that are false of today's tool (judged)
+
+The author's list was cut by its judge, who ran each: 9 lines are false, 4 true with an exception that the text should name, 2 true, 1 not judged.
+- **False:** UG-3.2 (no command writes a ref of your remote while drafting: `tessr system identity` does); UC-6.1 (`sync --plan` alone reads the remote: `check` and `status` fetch too); UC-6.15 (one push puts every Ledger back: the first run deletes none, its way back is `git restore … && tessr setup hooks`); UC-7.10 (a number "may be given again" after a clear: only after `setup horizon`); UC-3.7 (its own example is what a clean merge does not refuse); UC-4.7 (`git pull` never brings the numbers: it does once `setup hooks` ran); UG-19.4 (its list of commands without `--json` leaves out three); README ("three examples" in every help page: 19 pages have three, 24 two, 10 one).
+- **True, with an exception to name:** UG-7 (a clean merge is made, then reported), UG-17.1, UC-3.4 (`fix confirm` is refused for a plain heading), UC-7.3.
+- Not judged: README says Neovim 0.11, UG-5.2 says 0.11.5.
 
 ## Questions for the owner
 
@@ -97,6 +117,7 @@ Answers are read at each step: `git fetch -q origin owner/answers && git show or
 ### Open
 
 7. A killed engine's `git push` goes on, and can land after the client read the state (run; the late number is not granted again). No record states it. **Recommendation:** ADR-3.3.3 states it as a limit: no client can call back a push that the remote may already hold.
+8. AC-244 contradicts itself, and its test fails on a slow machine for that reason (3 of 3 runs here, the log read in 2). It allows "at most three lines in any 60 s", and it asks for one line for each admitted request whose body is cut short. During the flood the engine writes its two count lines, and two `tessr status` that were cut short write one each: four. The engine did what both clauses say. **Recommendation:** "the log gains at most three lines about the shortage and the closed connections in any 60 s", and the test counts those alone.
 
 ## Changes outside the files owned
 
@@ -106,4 +127,12 @@ Answers are read at each step: `git fetch -q origin owner/answers && git show or
 
 ## Next step
 
-Read each worker's reply, give its result to a judge who did not write it, merge the piece into `epic/proof`, start the next one. The formats of the promise map are in the head of each `tools/measure/promises/*.jsonl` worker's brief, kept here: one JSON object per line with id, says, quote, harm, by, verdict (held, weak, nothing, criterion), fault, red, note.
+**The Founder's order, 2026-12-23, night (`owner/answers`, "To all"): start nothing new, finish and judge what is open, bring it to a `--ready` branch, then stop.** So:
+1. AC-515 to AC-609, the guide in depth and the knowledge base guide are **not started**, and will not be: hand-off at the end.
+2. The open pieces end, each judged by somebody who did not write it, the nearest to its end first: guide map, engine model, criteria maps, the two models with red tests, the suite's audit, the search's 6 hours, the proposal on a draft's section.
+3. The mutation campaign is cut to the files whose fault loses data or passes a wrong citation; the rest is a hand-off with the command that resumes it.
+4. What is accepted goes together on `epic/proof--ready`, brought up to main, its whole suite run on GitHub.
+
+## Ready
+
+Nothing yet.
