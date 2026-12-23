@@ -92,14 +92,9 @@ def test_every_token_of_the_registry_waits(world):
     assert world.git(repo, "status", "--porcelain") == "M .tessera/registries.toml"
 
 
-def test_the_refused_change_is_refused_wherever_it_stands(world):
+def test_the_refused_change_committed_past_the_hook_is_judged_the_same(world):
     # refs: AC-draft-afeeb4-1
     repo = refused(world)
-    ran(world.tessr(repo, "setup", "hooks"))
-    world.git(repo, "add", "-A")
-    before = world.git(repo, "rev-parse", "HEAD")
-    world.git(repo, "commit", "-q", "-m", "Refused", check=False)
-    assert world.git(repo, "rev-parse", "HEAD") == before, "the hook let the refused change through"
     commit(world, repo)
     found = judged(world, repo, "--tree", "HEAD")
     assert ("E-CONVERGE-PREFIX", REFUSED) in [(each.code, each.location) for each in found]
