@@ -29,9 +29,9 @@ from ..foundation.errors import TesseraError, fail, sent
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation.runtime import Runtime
 from ..registries import ledger, moves
-from ..registries.converge import declaring_table
+from ..registries.converge import cleared_counter, declaring_table
 from ..registries.ledger import FETCHED_FLOOR_PREFIX, FETCHED_RESET_PREFIX, FLOOR_PREFIX, BuiltCommit, ref_epoch
-from .reset import branch_moved, digest_of, read_back, remote_error, reset_prefix, unmoved, verified
+from .reset import branch_moved, digest_of, pulling, read_back, remote_error, reset_prefix, unmoved, verified
 
 GIT_NEEDS = ("tessr ledger purge needs git 2.34.1 or later, Tessera's floor: its fetch passes --no-auto-maintenance and "
              "--no-write-fetch-head")
@@ -173,6 +173,7 @@ class Purge:
         if blocked is not None:
             raise blocked
         body["granted"] = granted
+        undo = None
         body["ledger"] = {"ref": alloc, "head": head.commit, "counter": head.counter}
         body["resets"] = resets
         deletes.append((alloc, head.commit))
@@ -180,6 +181,7 @@ class Purge:
         if granted:
             counter = max([head.counter, *(item["counter"] for item in resets if item["counter"] is not None),
                            *([mark["counter"]] if mark else [])])
+            behind, holding = ledger.behind(self.git, self.state.horizon), [counter]
             for recorded in head.prefixes:
                 held = floors.get(recorded)
                 top = max(counter, held.counter if held else counter)
@@ -189,10 +191,15 @@ class Purge:
                 body["floors"].append({"prefix": recorded, "ref": ledger.floor_ref(recorded), "counter": top,
                                        "parent": held.commit if held else None,
                                        "was": held.counter if held else None})
+                read_now = ledger.Floor(built.commit, recorded, top, purged).in_force(behind)
+                holding += [read_now.counter if read_now is not None else 0,
+                            cleared_counter(self.git, self.state, recorded) or 0]
+            undo = pulling(self.state) + ledger.way_back(key, head.commit, max(holding))
         shown = head.prefixes[-1] if head.prefixes else None
         body["forgotten"] = [{"id": f"{shown}-{row.number}", "number": row.number, "state": row.state,
                               "locator": row.locator} for row in head.rows]
         body["digest"] = digest_of(body)
+        body["undo"] = undo
         return self._noticed(Plan(body, tuple(deletes), tuple(written)), listed)
 
     @staticmethod
@@ -227,6 +234,7 @@ class Purge:
         body["granted"] = True
         body["resets"] = resets
         body["digest"] = digest_of(body)
+        body["undo"] = None
         return Plan(body, tuple((item["ref"], item["commit"]) for item in resets), tuple(written))
 
     def route(self, key: str, prefix: str) -> str:
@@ -282,8 +290,7 @@ class Purge:
                                 "counter": item["counter"]}
                                for (built_ref, _, built), item in zip(plan.floors, floors)],
                     "next": self.route(name, floors[-1]["prefix"]) if floors else None,
-                    "undo": (ledger.purge_undo(name, plan.json["ledger"]["head"])
-                             if floors and plan.json["ledger"] is not None else None), "digest": plan.digest,
+                    "undo": plan.json["undo"], "digest": plan.digest,
                     **({"floor_notices": plan.json["floor_notices"]} if "floor_notices" in plan.json else {})}
         raise self._lost(name, names, before, expected, result, back)
 

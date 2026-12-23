@@ -2074,8 +2074,9 @@ class Service:
         view = allocator.view_refs()
         refs = allocator.local_view(view)
         floors = allocator.floors(view)
-        undo = {key: found for key, registry in state.registries.items() if key not in refs
-                and (found := ledger.held_purge(self.git, floors.get(registry.prefix), key)) is not None}
+        undo = {key: found for key, registry in state.registries.items() if key not in refs and registry.prefix in floors
+                and (found := ledger.held_purge(self.git, floors, registry.prefix, key,
+                                                converge.cleared_counter(self.git, state, registry.prefix))) is not None}
         return checking.LedgerView(refs, self._heads(state, refs),
                                    {prefix: floor.counter for prefix, floor in floors.items()}, view, undo)
 

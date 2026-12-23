@@ -30,8 +30,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ..config.config import (REGISTRIES_FILE, DesiredState, GlobalRegistry, checked_out, cleared_on, format_context, recorded_head,
-                             source_ref, state_from, validate_documents, validate_worktree)
+from ..config.config import (REGISTRIES_FILE, DesiredState, GlobalRegistry, checked_out, cleared_on, format_context,
+                             recorded_head, source_ref, state_from, validate_documents, validate_worktree)
 from ..foundation.errors import TesseraError, fail, operand, quoted
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation.runtime import write_atomic
@@ -42,7 +42,7 @@ from ..registries.entries import PENDING, judge, stated_numbers
 from ..registries.index import PRUNED_FILE, DerivedIndex
 from ..registries.names import ledger_primary, names_seen, registries_seen
 from ..registries.trees import DEFAULT, CommitTree
-from .reset import branch_moved, digest_of, read_back, remote_error, unmoved, verified
+from .reset import branch_moved, digest_of, pulling, read_back, remote_error, unmoved, verified
 
 TESSERA_DIR = ".tessera"
 HOOKS = tuple(HOOK_CHECKS)
@@ -88,6 +88,7 @@ class Plan:
     witness: ledger.BuiltCommit | None
     witness_parent: str | None
     phase: str
+    returns: tuple[Return, ...] = ()
     fetch: tuple[fetchlines.Line, ...] = ()
     """The lines of Tessera's in git's fetch configuration the clone's part removes (ADR-2.2): left in place, the next
     `git fetch` would bring the clear's witness back under `refs/tessera/`, into a clone that was cleared. They are
@@ -99,6 +100,17 @@ class Plan:
     @property
     def digest(self) -> str:
         return self.json["digest"]
+
+
+@dataclass(frozen=True)
+class Return:
+    """The way back of a Ledger the second run deletes (ADR-34.2.6): `command`, the reset that joins its head above its
+    recorded counter; `low`, whether the head stands below that counter, so that pushed back alone it could give a
+    number twice."""
+
+    key: str
+    command: str
+    low: bool
 
 
 TREE = "tree"
@@ -381,16 +393,18 @@ class Clear:
                 raise remote_error(state.remote, f"fetching {', '.join(missing)} failed", fetched)
         return refs, witness
 
-    def _counters(self, refs: dict[str, str]) -> dict[str, int]:
+    def _counters(self, refs: dict[str, str]) -> tuple[dict[str, int], dict[str, tuple[int, frozenset[str]]]]:
         """The counter each prefix reached in the refs the clear deletes (ADR-13.2): the greatest of each Ledger's
         counter, its reset refs', the counter the clone's High-water mark holds for it, for each prefix its `prefixes`
         record names, or the head the mark names does, and each floor's for its prefix. A Ledger that granted no
         number, by the purge's test (`converge.granted_nothing`, and no mark at another head, which a Ledger rewound to
         its first commit leaves) or at counter 0, adds none. A mark whose Ledger the remote no longer holds is the last
-        record of the numbers it granted, and the clear deletes the marks too, so it counts as well."""
+        record of the numbers it granted, and the clear deletes the marks too, so it counts as well. Then, for each key
+        that adds one, the counter its own Ledger, reset refs and mark reached, and its prefixes."""
         state = self.state
         assert state is not None
         found: dict[str, int] = {}
+        own: dict[str, tuple[int, frozenset[str]]] = {}
         heads: dict[str, ledger.LedgerHead | None] = {}
         for name, oid in sorted(refs.items()):
             if name.startswith(ledger.FLOOR_PREFIX):
@@ -422,7 +436,30 @@ class Clear:
                 continue
             for prefix in prefixes:
                 found[prefix] = max(found.get(prefix, 0), *counters)
-        return found
+            own[key] = max(counters), frozenset(prefixes)
+        return found, own
+
+    def _returns(self, refs: dict[str, str], own: dict[str, tuple[int, frozenset[str]]],
+                 earlier: ledger.Cleared | None) -> tuple["Return", ...]:
+        """The way back of each Ledger of `refs` that granted a number, in key order (`Return`): its recorded counter is
+        the greatest of what `own` says its refs and mark reached (`_counters`), and of each floor of `refs` and each
+        line of the witness `earlier` of a prefix of it that the horizon in force reads (ADR-13.2)."""
+        assert self.state is not None
+        behind = ledger.behind(self.git, self.state.horizon)
+        out = []
+        for key, (reached, prefixes) in sorted(own.items()):
+            oid = refs.get(ledger.ledger_ref(key))
+            head = ledger.read_head(self.git, oid) if oid is not None else None
+            if head is None:
+                continue
+            holding = [reached]
+            for prefix in prefixes:
+                floor = ledger.read_floor(self.git, refs[ledger.floor_ref(prefix)]) if ledger.floor_ref(prefix) in refs else None
+                floor = floor.in_force(behind) if floor is not None and floor.prefix == prefix else None
+                holding += [floor.counter if floor is not None else 0,
+                            (earlier.in_force(prefix, behind) if earlier is not None else None) or 0]
+            out.append(Return(key, ledger.way_back(key, head.commit, max(holding)), head.counter < max(holding)))
+        return tuple(out)
 
     def _not_rebuilt(self, refs: dict[str, str]) -> list[dict[str, Any]]:
         """The rows a reinstall cannot rebuild, read from the Ledgers `refs` names, those the clear deletes: each
@@ -553,7 +590,8 @@ class Clear:
         earlier = ledger.read_cleared(self.git, witness_head) if witness_head is not None else None
         start = state.horizon if state is not None and self.phase == LEDGERS else None
         recorded = earlier.start if earlier is not None else None
-        reached = self._counters(remote_refs) if self.phase == LEDGERS else {}
+        reached, own = self._counters(remote_refs) if self.phase == LEDGERS else ({}, {})
+        returns = self._returns(remote_refs, own, earlier) if remote_refs else ()
         held = {prefix: counter for prefix, counter, _ in (earlier.counters if earlier is not None else ())}
         outrun = any(counter > held.get(prefix, 0) for prefix, counter in reached.items())
         if self.phase == LEDGERS and (remote_refs or outrun or (start is not None and start != recorded)):
@@ -584,6 +622,7 @@ class Clear:
             "kept": kept,
         }
         body["digest"] = digest_of(body)
+        body["returns"] = [{"registry": item.key, "command": pulling(state) + item.command} for item in returns]
         body["waiting"] = [{"ref": name, "head": oid} for name, oid in sorted(waiting.items())]
         body["until"] = (UNTIL.format(branch=state.default_branch)
                          if self.phase == TREE and nothing and state is not None else None)
@@ -591,7 +630,7 @@ class Clear:
         edits = (*(Edit(path, None, True) for path in files),
                  *(Edit(path, after, path in tracked) for path, after in changes))
         return Plan(body, edits, tuple(hooks), tuple(sorted(local.items())), tuple(sorted(remote_refs.items())),
-                    built, witness_head, self.phase, tuple(lines))
+                    built, witness_head, self.phase, returns, tuple(lines))
 
     # -- the apply ---------------------------------------------------------------------------------------------
 
@@ -641,7 +680,8 @@ class Clear:
             if plan.phase == TREE:
                 then += " && tessr setup clear --plan"
         return {"plan": False, "nothing": False, "project": body["project"], "phase": plan.phase,
-                "undo": self._undo(plan),
+                "branch": body["branch"],
+                "returns": body["returns"], "undo": self._undo(plan),
                 "free": (f"to free these numbers when Tessera is installed again, once tessr init has drafted its "
                          f"configuration: tessr setup horizon {state.coordinate}"
                          if plan.phase == LEDGERS and state is not None and state.coordinate is not None else None),
@@ -660,8 +700,9 @@ class Clear:
         Ledger, reset ref and floor it deleted is pushed back at the head the plan read, by one plain push git refuses
         for a ref that arrived meanwhile, then the commit that removed the configuration reverted and pushed, so the
         ledgers stand again before the configuration lands; in Local mode each deleted ref is created again by `git
-        update-ref`, which refuses a ref that exists, then the revert. None when the run deleted no ref and staged
-        nothing."""
+        update-ref`, which refuses a ref that exists, then the revert. A Ledger that stands below its recorded counter
+        is in neither: the line ends on its reset (`Return`), once the configuration has landed. None when the run
+        deleted no ref and staged nothing."""
         if plan.phase == TREE:
             return "git restore --staged --worktree . && tessr setup hooks"
         if not plan.remote_refs:
@@ -669,12 +710,15 @@ class Clear:
         state = self.state
         assert state is not None
         revert = f"git revert --no-edit {self.removed}" if self.removed is not None else None
+        low = {ledger.ledger_ref(item.key): item.command for item in plan.returns if item.low}
+        whole = [(name, oid) for name, oid in plan.remote_refs if name not in low]
         if state.local_mode:
-            return " && ".join([*(f"git update-ref {name} {oid} ''" for name, oid in plan.remote_refs),
-                                *([revert] if revert else [])])
-        pushed = " ".join(f"{oid}:{name}" for name, oid in plan.remote_refs)
-        tail = f" && {revert} && git push {state.remote} {state.default_branch}" if revert else ""
-        return f"git push {state.remote} {pushed}{tail}"
+            steps = [f"git update-ref {name} {oid} ''" for name, oid in whole]
+        else:
+            steps = [" ".join([f"git push {state.remote}", *(f"{oid}:{name}" for name, oid in whole)])] if whole else []
+        if revert:
+            steps += [revert, *([] if state.local_mode else [f"git push {state.remote} {state.default_branch}"])]
+        return " && ".join([*steps, *low.values()])
 
     def _remote_part(self, plan: Plan) -> None:
         """Every Ledger, reset ref and floor deleted, each leased to the head the plan read, and the witness written,

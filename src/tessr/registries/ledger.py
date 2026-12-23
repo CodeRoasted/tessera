@@ -856,6 +856,13 @@ def first_parent(git: Git, commit: str) -> str | None:
     return None
 
 
+def behind(git: Git, start: str | None) -> Callable[[str], bool]:
+    """Whether a Default branch commit lies at or behind the horizon `start`, what a floor and a clear's witness are read
+    by (`Floor.in_force`, `Cleared.in_force`); never without a horizon, or for a commit this clone lacks."""
+    return lambda commit: start is not None and (commit == start or git.has_commit(commit)
+                                                 and git.is_ancestor(commit, start))
+
+
 def read_heads(git: Git, commits: list[str]) -> dict[str, LedgerHead | None]:
     """The ledger head at each of `commits` (`read_head`), their files read by one `git cat-file --batch`."""
     found = git.read_objects([f"{commit}:{name}" for commit in dict.fromkeys(commits) for name in HEAD_FILES])
@@ -1146,20 +1153,25 @@ class Floor:
         return replace(self, counter=max(line[2] for line in kept), purged=kept) if kept else None
 
 
-def held_purge(git: Git, floor: Floor | None, key: str) -> str | None:
-    """The way back from the purge of `key`'s Ledger that `floor` records, while this clone holds the deleted head
-    (ADR-34.2.6): the reset's plan joining it (`purge_undo`), for the last such purge; None when the floor records
-    none, or this clone holds no head it deleted."""
+def held_purge(git: Git, floors: dict[str, Floor], prefix: str, key: str, cleared: int | None) -> str | None:
+    """The way back from the purge of `key`'s Ledger that the floor of `prefix` records, while this clone holds the
+    deleted head (ADR-34.2.6): the reset's plan joining it (`way_back`), for the last such purge; None when the floor
+    records none, or this clone holds no head it deleted. `floors` and `cleared`, the counter the clear's witness
+    records for `prefix`, are those the horizon in force reads: with them the counter that purge printed."""
+    floor = floors.get(prefix)
     heads = [deleted for registry, deleted, _, _ in floor.purged if registry == key] if floor is not None else []
     held = next((head for head in reversed(heads) if git.has_commit(head)), None)
-    return purge_undo(key, held) if held is not None else None
+    if held is None:
+        return None
+    return way_back(key, held, max([cleared or 0, *(found.counter for found in floors.values() if found.records(key, held))]))
 
 
-def purge_undo(key: str, head: str) -> str:
-    """The command that puts back the Ledger of `key` a purge deleted, its head `head` (ADR-34.2.6): the reset's plan
-    joining that head, which with no Ledger on the remote ends on the plain push that restores it. Run once `key` is
-    declared again."""
-    return f"tessr ledger reset {operand(key)} --plan --include {head}"
+def way_back(key: str, head: str, counter: int) -> str:
+    """The command that puts back the Ledger of `key` a purge or a clear deleted, its head `head` (ADR-34.2.6): the
+    reset's plan joining that head, which with no Ledger on the remote ends on the plain push that restores it. Run once
+    `key` is declared again. `counter` is the greatest that still holds a number (ADR-13.2): the head can stand below
+    it, where the remote was rewound first, and pushed back alone it would give a number twice."""
+    return f"tessr ledger reset {operand(key)} --plan --include {head} --floor {counter}"
 
 
 def undo_first(key: str, undo: str | None, otherwise: str) -> str:
@@ -1282,6 +1294,12 @@ class Cleared:
         """The counter the witness records for `prefix` and the commit the clear that recorded it read, None when it
         records none."""
         return next(((counter, read) for named, counter, read in self.counters if named == prefix), None)
+
+    def in_force(self, prefix: str, behind: Callable[[str], bool]) -> int | None:
+        """The counter recorded for `prefix` as the horizon reads it (ADR-13.2, RUL-158): None when there is none, or when
+        `behind` says that the commit its clear read lies at or behind the horizon."""
+        line = self.counter(prefix)
+        return None if line is None or behind(line[1]) else line[0]
 
 
 def build_cleared(git: Git, deleted: tuple[tuple[str, str], ...], start: str | None, parent: str | None,
