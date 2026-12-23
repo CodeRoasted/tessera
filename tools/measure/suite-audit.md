@@ -26,6 +26,11 @@ Each fault was planted with `tools/mutation/plant.py`. "Before" is the test as i
 | `test_index_builds.py::test_ac295_every_record_lies_under_the_build_digest_and_no_key_names_a_version` | the same three old names, over the record keys | survived | open: the repaired test above holds the default, declared and row key texts |
 | `test_kbservice_merged.py::test_ac574_every_item_that_names_a_node_names_its_entry_scoped_over_the_merged_folder` | one clause, `all(...)` over `outside_policy`, a list that is empty in its fixture; a list always empty passed | survived | open: the fixture needs a citer outside the policy of `ADR-1` |
 
+The four AC-271 cases on an unwritable log (`test_doorlog.py`) failed under root, who writes whatever the mode bits say.
+Root does so by one capability, `CAP_DAC_OVERRIDE`: the door now gives it up before it starts, so the cases prove their
+clause as root too, on Linux. Elsewhere root skips them. `test_drafts.py` still skips two tests as root; there the
+engine writes the files, so the engine would have to give the capability up.
+
 `test_migrate.py` catches the writing plan of the second line, so the suite was not blind to it; AC-37's own test was.
 
 For `test_cli_usage.py::test_a_color_argparse_did_not_take_leaves_auto`, a planted fault survived. It changes the branch
@@ -55,7 +60,7 @@ entries, and both are empty in this repository. Its other assertions run.
 
 ## Time
 
-The record covers 9,635 of 9,651 tests, taken under a load of 12 to 22 on 4 cores by two runs. Only the shares mean
+The record covers the 9,651 tests of the fast half, taken under a load of 12 to 22 on 4 cores by two runs. Only the shares mean
 something. The 50 dearest tests take 13% of the test time, the 200 dearest 25%, the 1,000 dearest 55%.
 
 | Share | Test | What makes it dear |
@@ -123,7 +128,8 @@ pair was tried with faults, so this is a reading and not a proof.
 ## Not done
 
 - The probe ran 158 test functions (746 tests), those with a suspect loop, and not the suite. The pass over the
-  refused commands met 35 tests of 190. Both wait for the coverage run to end.
+  refused commands had met 35 tests of 190. Both passes were started again on 2026-12-23 at 20:55 UTC, the probe over
+  the whole fast half: their findings are not in this file.
 - The slow half of the suite is in no time record.
 - In the probe's run `test_ac245_a_flood_of_2000_...` failed: a status took 2.0 s, over its bound of 2 s, at a load
   above 14. It is a test bound to the clock.
