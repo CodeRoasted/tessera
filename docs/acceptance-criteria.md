@@ -15017,6 +15017,46 @@ and names every finding it gives, each a new Entry's (AC-597), with no size at t
 - **New entries, drafts and `"all"`.** `NOTE-3`, added after B with the text of `NOTE-1`, and a draft holding it, are
   each refused at Alpha and at the two `### Why`. Under `enforce = "all"`, so is `NOTE-1`, and `NOTE-2` at line 1.
 
+## AC-599 — No address-shaped span makes the Prompt hint fail or changes its other items
+
+Decided, not built: every clause of this criterion.
+
+On a fixture that declares `DEC-1` with sections `alpha` and `beta`, `DEC-2` to `DEC-12` and two names of the Global
+registry, `LEX-1` and `LEX-2`, under the cite policy `relaxed`, the message `what does <span> say about DEC-2?` gets a
+hint for every `<span>` of the form `<letters>-<digits>[.<sections>]`, whatever its length. In each answer:
+
+- `DEC-2` is an item of class `address`, and every item the message without the span has keeps its class, its `why` and
+  its place, as far as the note's bounds reach;
+- a span of a declared prefix that names no node gives the items "did you mean" offers `tessr brief <span>`, of class
+  `near`, and with none offered it is one item of class `unresolved`. `DEC-001.nowhere` gives `DEC-1.alpha` and
+  `DEC-1.beta`, `DEC-022` gives `DEC-12`, and `DEC-0777` and `LEX-01.x` are each `unresolved`;
+- a span the tool cannot read is `unresolved`, never an error: `DEC-` and `DEC-0` followed by 4 300, 4 301 and 20 000
+  digits, and `LEX-` followed by 4 300;
+- the rest of the message is answered the same through `tessr system hint --json`, the hook, the MCP door's `hint` tool
+  and an imported Knowledge base.
+
+A generated test draws at least 150 spans with a recorded seed: declared, undeclared and recased prefixes, up to 5
+leading zeros, up to 3 sections that are empty, long, of another script or outside the grammar, bare, in code, in
+quotes, in a path and after a scope. For each, the hint returns without an error and `DEC-2` is an item. A span whose
+prefix no Registry declares may have no item of its own.
+
+## AC-600 — What a longer message adds to the Prompt hint's work does not depend on how many titles, sections or quoted spans it holds
+
+Decided, not built: every clause of this criterion.
+
+Work is counted, never timed: the steps the interpreter runs, the characters read by patterns, and the runs of a
+pattern. On a fixture whose title table is already built:
+
+- **Titles.** Add 200 words to a message that holds a run of each of 40 titles, and to the same message over a
+  repository that has none of those titles. The first addition costs at most 1.2 times the second. Test it with words
+  no title holds, then with a word every title holds.
+- **Sections.** The same bound holds between a message that holds every word of 40 section titles and one over 5, the
+  most items a note shows.
+- **Spans.** For a message of n, 2n and 4n quoted spans, and one of as many addresses, absent addresses, names or
+  misspellings, alone or mixed, the step from 2n to 4n costs at most 2.2 times the step from n to 2n.
+- **Numbers.** 300 more digits in one address-shaped span cost at most twice what 300 more letters in one word cost.
+- No pattern is run over the message once for each title.
+
 ## AC-draft-feeced-1 — find, brief and the Prompt hint answer from the kept state what a fresh engine answers, a write that returned before the question included
 
 Decided, not built: the kept state.

@@ -11,7 +11,7 @@ import pytest
 from tessr.config import template as template_module
 from tessr.foundation import slug as slug_module
 from tessr.foundation import unicode15
-from tessr.foundation.slug import casefold, category_class, nfc, nfkd, slug, token_set
+from tessr.foundation.slug import casefold, category_class, nfc, nfkd, slug, token_set, words
 
 
 # note: the guide's slug table, and the AC-32 fixture's DEC-8 rows with their sibling suffix removed (golden.tsv).
@@ -155,3 +155,13 @@ def test_an_ascii_text_has_the_runs_the_unicode_tables_give(policy):
               "", "---", "Ünicode is no ASCII"[1:], "x" * 300]
     for text in texts:
         assert slug_module._runs(text, policy) == slug_module._folded_runs(text, policy), (policy, text)
+
+
+@pytest.mark.parametrize("policy", ["ascii", "unicode"])
+def test_the_words_of_a_text_are_its_slugs_parts_whatever_character_joins_them(policy):
+    """`words` reads the ASCII words of a text apart from the others: for every character below U+0250, alone in a word,
+    between two letters, and at both ends of the text, its tokens are the slug's parts, in order."""
+    texts = [text for code in range(0x250) for char in [chr(code)]
+             for text in (f"on {char} off", f"on{char}off Ledger{char}", f"{char}on caf\u00e9 off{char}")]
+    wrong = [text for text in texts if "-".join(token for token, _, _ in words(text, policy)) != slug(text, policy)]
+    assert wrong == [], wrong[:5]
