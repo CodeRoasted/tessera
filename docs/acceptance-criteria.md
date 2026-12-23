@@ -15294,7 +15294,7 @@ that raises `EIO`; `os.replace` that raises `EIO`.
 - For the short write that raises nothing, the command does what it does with no failure: the same exit code, and the
   same bytes in every file.
 - For each other step, the command exits other than 0. The file holds the bytes it had, or does not exist if it did
-  not, and no temporary file is left.
+  not, and no temporary file is left, unless its own deletion fails too.
 - Both hold for `tessr fix` on a tracked file of 40,000 bytes with one stale Citation and an uncommitted edit; `tessr
   mint` into a File registry; `tessr mint --provisional` of a new file and into a File registry; `tessr registry move`,
   for `.tessera/registries.toml`; a drafted `tessr retire`, for `.tessera/moves`; and `tessr init --defaults`, for
@@ -15306,8 +15306,8 @@ that raises `EIO`; `os.replace` that raises `EIO`.
 
 A clone holds two drafts of a Directory registry, `DEC-draft-<a6>-1` and `DEC-draft-<a6>-2`, each with 6,000 bytes of
 prose, each citing the other and linking to its file; a `notes.md` that cites the first and links to its file; and a
-Moves file whose `draft` lines name both. The test numbers each write, file sync, rename and deletion of a file of the
-working tree that an undisturbed `tessr sync` makes after its push, and keeps the tree it ends with.
+Moves file whose `draft` lines name both. The test numbers each creation, write, file sync, rename and deletion of a
+file of the working tree that an undisturbed `tessr sync` makes after its push, and keeps the tree it ends with.
 
 - **The order.** In that run, every final file is whole and synced, `notes.md` rewritten and the Moves file rewritten or
   deleted before the first draft file is deleted.
@@ -15321,14 +15321,17 @@ working tree that an undisturbed `tessr sync` makes after its push, and keeps th
 - **A step that fails.** The run is made again with each step raising `ENOSPC`, then `EIO`, in turn, the deletions
   included. Sync exits 1 with `E-SYNC-CONFLICT`, its `found` naming the OS error and its `next:` ending `: tessr sync`.
   The prose of each draft is whole in its draft file or its final file, and no file is left at a final path that could
-  not be written. Once the failure is gone, the next `tessr sync` ends as above.
+  not be written; a temporary file whose own deletion fails may stay. Once the failure is gone, the next `tessr sync`
+  ends as above.
 - **A file that is not sync's.** After a stop that left a final file beside its draft, one byte of the prose of either
   is changed. The next `tessr sync` exits 1 with `E-SYNC-CONFLICT` at the final path, pushes nothing, and both files
   keep their bytes.
 - **The validation.** Each clause holds for `tessr draft stop` in a tree that drafts, run again in place of `tessr
-  sync`: every stop leaves the line `drafting`, and the next run ends as the undisturbed validation. With one draft
-  left, it is not refused `E-DRAFT-FINDINGS` for the Citation of the deleted draft or the link to it; with a dead link
-  added to `notes.md`, it is. With an empty final file and a dead link added to its draft, it is refused too.
+  sync`: every stop leaves the line `drafting`, and the next run ends as the undisturbed validation. The `next:` of a
+  step that fails ends `: tessr draft stop --plan`. With `DEC-1.md` whole and `DEC-2.md` not written, it is not refused
+  `E-DRAFT-FINDINGS` for what `DEC-1.md` says of `DEC-2`. With one draft left, it is not refused `E-DRAFT-FINDINGS` for
+  the Citation of the deleted draft or the link to it; with a dead link added to `notes.md`, it is. With an empty final
+  file and a dead link added to its draft, it is refused too.
 
 ## AC-draft-fd2ea1-3 — A mint whose Entry cannot be written says which number was granted and what to write
 
@@ -15347,7 +15350,9 @@ once the Ledger commit landed.
   and `Say "no: tessr ledger reset"`, it is the same line for the same path, and `expected` holds the title as given.
 - With the expected line or row written by hand, `tessr status` shows the Entry bound under its number, and `tessr
   brief` of a name declared so resolves. No Ledger commit is made.
-- Of two mints granted in one Ledger commit, the first unwritable, the second is written and answered as if alone.
+- Of two mints granted in one Ledger commit, the first unwritable, the second is written and answered as if alone. With
+  `--also`, the mint writes every Entry it can and exits 2 with one `E-MINT-WRITE` per Entry it cannot, the first one's
+  message ending `; written: ` and the id and path of each Entry of the batch it wrote.
 
 ## AC-draft-fd2ea1-4 — A full disk is refused E-ENGINE-EXHAUSTED naming the file, never as a defect
 
@@ -15356,8 +15361,9 @@ once the Ledger commit landed.
 - `tessr fix`, a drafted `tessr retire`, `tessr mint --provisional` and `tessr registry move` each exit 2 with
   `E-ENGINE-EXHAUSTED`, located at `engine`. The message is `the disk has no room for a file the request writes`.
   `found` names the file, the OS error with its name, `ENOSPC`, and the phase. The `next:` is `free space on the disk
-  that holds <path>, then read the state before sending it again: tessr status && git status`. The client does not send
-  the request again.
+  that holds <path>, then read the state before sending it again: tessr status && git status`. `<path>` is the path of
+  the file to write, from the repository's root, never its temporary file's. The client does not send the request
+  again.
 - With two files to rewrite and the second refused, `tessr fix` leaves the first whole and rewritten and the second
   as it was. Once there is room, `tessr fix` rewrites the second and exits 0.
 - `EDQUOT` gives the same refusal; on Windows, so do `ERROR_DISK_FULL` and `ERROR_HANDLE_DISK_FULL`.
