@@ -197,7 +197,8 @@ the branch `claude/kb-contradiction-audit-6bn34a`. A file name is cut with `*` w
 
 ## 2. Statements that matter and that no test holds
 
-All ten hold today. For each, a copy of the code was broken at the line given, and the related tests still passed.
+These hold today, with three limits: line 3 fails in the case of finding 2, and its reset refs were not run apart; line
+7 fails for `hint` and `kinds` (finding 9), and of the other reads only `brief` was run. For each line, a copy of the code was broken at the line given, and the related tests still passed.
 Only the related files were run, never the whole suite, so a test elsewhere could still hold one. "Mine" marks the
 runs I made or repeated; "reader" marks those of a subagent alone.
 
@@ -658,8 +659,8 @@ tessr: error[E-NAME-SHAPE]: lexicon#Valve: the name "C++" breaks the name gramma
 
 ## 6. What this audit did not cover
 
-- **How it was done.** Nine subagents read the fifteen numbers from ADR-10 to ADR-24; `ADR-18` and `ADR-20` do not exist. I
-  ran every finding again. What the subagents found to hold, I did not check again.
+- **How it was done.** Nine subagents read the thirteen records from ADR-10 to ADR-24 (`ADR-18` and `ADR-20` do not exist).
+  I ran every finding again. What the subagents found to hold, I did not check again.
 - **Not run:** the whole test suite, Windows and macOS, every timing and measured figure, live GitHub runs, the TLA+
   model of ADR-15, a real agent host.
 - **ADR-12:** merged knowledge folders and doors on a terminal.
