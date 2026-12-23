@@ -11,7 +11,7 @@ Status: running
 
 | Piece | State | Branch | Commit |
 |---|---|---|---|
-| 1. Schema upgrade | **accepted by its second judge at 7c4bf796, if the whole suite on it ends green** (run 51458344407, in progress); report on `epic/check--judges`, `judges/schema-upgrade/second/` | `epic/check--ready-schema-upgrade` | 7c4bf796 |
+| 1. Schema upgrade | **ready**: accepted, whole suite green (run 51458344407) | `epic/check--ready-schema-upgrade` | 7c4bf796 |
 | 2. Renamed files | refused at 43a9f115 for D1; D1 and the rule on `cited_from` built and green in the lanes (484); whole suite running (51461569414); with a judge of the repairs | `epic/check--ready-renamed-files` | 0edddc3f |
 | 3a. A conflict across a fence; git settings that change a verdict (findings 4, 38) | refused at b8e8ab3c (`epic/check--judges`, `judges/falsified-a/`): a real conflict still lands, a nested one shown whole is refused, `git -c log.showSignature=true commit` breaks the engine. Finding 31, the section moved in a file that moved, is taken out and handed off. Tests of the three being written, then a fresh builder | `epic/check--conflicts` | 3ff90efa |
 | 3. What else falsifies a citation (1, 3, 6, the waiting line, a prefix changed twice) | contract final after two reviews; two testers (`--falsified-tests`, `--scope-tests`) | `epic/check--falsified` | 062a2115 |
@@ -140,7 +140,27 @@ Taken from `epic/numbers`, into piece 5, after its present tests: finding 27 (th
 
 ## Ready
 
-None yet.
+### 1. The move to the next schema
+
+- **Branch and commit:** `epic/check--ready-schema-upgrade` 7c4bf796, which holds main be154a71. **Before it:** nothing.
+- **Verdict:** accepted by a second judge who wrote none of it (`epic/check--judges`, `judges/schema-upgrade/second/REPORT.md`). The first judge had refused f547cd20.
+- **Tests:** the whole suite on GitHub, run 51458344407: 10107 passed in the six parallel parts, 24 in the slow part, 26 skipped, 2 expected failures, none failed.
+- **Not proved:** Windows, macOS, a hosted remote, the MCP door; caps other than `max_lines` by hand; `tessr draft stop` where no default branch is located; five planted faults that no test sees, their behaviour found right by hand.
+- **It holds four drafted criteria** under provisional ids: AC-draft-1d70a7-1 (decided, not built: after dev7), AC-draft-3b2d9d-1, AC-draft-3b2d9d-2, AC-draft-6e5bb0-1. It changes RUL-208 and RUL-213 in docs/rulings.md as `contract/schema-upgrade` had them, and nothing more there.
+
+For the pull request:
+
+> A repository on schema 14 moves to schema 15 with the new tessr alone, by one changed line.
+> 1. `schema = 15` is judged against history read through a reader of each released schema; no identity baseline is asked of it.
+> 2. While the bump waits to land, one route is printed: its landing. No size cap offers to be raised, and `tessr draft stop`, `init` and `setup validate` say to land it.
+> 3. A repair after a bump that landed with a defect, and a `tessr setup clear` begun with 0.1.0.dev6, read the older configuration.
+> 4. A horizon set beside the bump, or at a commit of the older schema, can no longer hide a finding.
+> 5. A registry that was never converged no longer keeps the bump from landing: `check` prints the way out.
+> 6. A default branch newer than the tool is told so, once, and is never taken for a bump.
+> 7. Judged on ten repositories made with 0.1.0.dev6, each printed line run as printed, and on 130 comparisons over 980 findings: no verdict changes but what AC-593 allows (one seed of thirteen was the instrument's own error). No slowdown.
+> 8. `recovery/clear.py` changes by three lines; the rest is in citations/, config/, the doors and service.py.
+> 9. For the release notes: repair a default branch that your present version refuses before you upgrade.
+> 10. After the release: lines that still name `sync`, `adopt`, `relink` or `ledger reset` while the bump waits (AC-draft-1d70a7-1).
 
 ## Next step
 
