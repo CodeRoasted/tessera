@@ -14896,10 +14896,8 @@ With a build reading schema 15:
   baseline or is absent there, place and number, the bump of AC-119, the `schema` line alone changed to 15, passes, and
   `tessr check --tree default --json` lists the same findings, by code and location, before and after it lands.
 - **The bump where an Entry changed place or number since the baseline** is judged by who is old under schema 15
-  (AC-draft-26e73e-2). Decided, not built: this clause. With a required field `Owner` that no document holds: an
-  unchanged document adopted under a new number, refused `E-SHAPE-FIELD` on the build before the bump, passes on it. A
-  new document whose file name states no number, adopted at the name where another Entry was granted and stood in the
-  baseline, passes on the build before and is refused `E-SHAPE-FIELD` on it.
+  (AC-draft-26e73e-2). With a required field `Owner` that no document holds, an unchanged document adopted under a new
+  number, refused `E-SHAPE-FIELD` on the build before the bump, passes on it.
 - **The bump over an old Entry that grew.** On a default branch at schema 14 whose history is P and B of AC-592,
   then a commit C that grows `NOTE-1` from 600 to 650 bytes, which the build before the bump passes, since a build
   of schema 14 grandfathers an old Entry whole and the ratchet lands in the bump's own commit, the bump
@@ -14919,10 +14917,9 @@ and `max_sections = 3` over a baseline whose tree holds `NOTE-1` of 600 bytes:
   draft stop --plan` refuses `E-DRAFT-FINDINGS` and prints no digest. At 400 bytes and three sections, both pass and
   the plan prints.
 - A draft holding an exact copy of `NOTE-1`'s 600 bytes passes: what the baseline held is never refused as it was
-  (AC-draft-26e73e-2). With one byte of the copy changed, it is refused at 400, naming no size at the baseline. Decided,
-  not built: this clause.
+  (AC-draft-26e73e-2). With one byte of the copy changed, it is refused at 400, naming no size at the baseline.
 - A drafted adoption of a document that the baseline held takes its size there as its limit, as its grant would
-  (AC-draft-26e73e-2). Decided, not built: this clause.
+  (AC-draft-26e73e-2).
 - A drafted row of a heading-row registry declaring `max_bytes` is judged the same way.
 - In a repository whose root commit, staged and not landed, declares `notes` under those caps and holds a draft of
   600 bytes, the tree stands for the adoption commit (AC-439): every Entry is old, the draft included, and its
@@ -15027,8 +15024,8 @@ and names every finding it gives, each a new Entry's (AC-597), with no size at t
 - **A larger cap refuses nothing more.** Each tree above that passes also passes at each cap from 100 to 309.
 - **New entries, drafts and `"all"`.** `NOTE-3`, added after B with the text of `NOTE-1` under a title of its own, and a
   draft holding the same, are each refused at Alpha and at the two `### Why`: a new Entry has no text in the baseline to
-  excuse its own. An exact copy of `NOTE-1`'s file, title included, passes in both (AC-draft-26e73e-2); decided, not
-  built: this sentence. Under `enforce = "all"`, `NOTE-1` is refused at the same three headings, and `NOTE-2` at line 1.
+  excuse its own. An exact copy of `NOTE-1`'s file, title included, passes in both (AC-draft-26e73e-2). Under
+  `enforce = "all"`, `NOTE-1` is refused at the same three headings, and `NOTE-2` at line 1.
 
 ## AC-599 — No address-shaped span makes the Prompt hint fail or changes its other items
 
@@ -15347,9 +15344,7 @@ engine serves it, carries no such header.
 - **Telling costs nothing.** It starts no process, opens no file, adds no line to the engine's log and changes no byte
   of the answer's body.
 
-## AC-draft-26e73e-2 — Under enforce new, a text its Registry held at the baseline is never refused, and an Entry is old when the baseline held its number, a text recorded for it, or a document where its number was granted
-
-Decided, not built: who is old under `enforce = "new"`, proved by the tests of this criterion.
+## AC-draft-26e73e-2 — Under enforce new, a text its Registry held at the baseline is never refused, and an Entry is old when the baseline held its number, or a text or a place recorded for it
 
 Commit P of a default branch holds, in the directory registry `notes`, `NOTE-1` in `NOTE-1.md` and `NOTE-2` in `a.md`,
 whose name states no number, and `loose.md`, which is no Entry. Each holds 600 bytes, no two are alike, and no heading
@@ -15374,8 +15369,8 @@ adopted, and each edit keeps every heading's own text as the baseline held it or
 - **Old by its place.** `loose.md`, edited where it stands and then adopted, passes at 600 and is
   refused at 601 naming 600.
 - **Everything else is new.** Refused as new: `loose.md` moved to `m.md` and edited, then adopted; `NOTE-1`'s document put
-  back as `NOTE-9.md` with a heading that states 9; a new document of 401 bytes at `a.md`, once `NOTE-2` moved to `z.md`.
-  Each of the first two passes once its text is put back as it was.
+  back as `NOTE-9.md` with a heading that states 9; a new document of 401 bytes at `n.md`. Each of the first two passes
+  once its text is put back as it was.
 - **In a draft.** On a branch that drafts, each of the two clauses on `loose.md` at its place and at `m.md` gives before
   the validation, under the Provisional id, the findings it gives after it. The edited one at `m.md` makes `tessr draft
   stop --plan` refuse `E-DRAFT-FINDINGS`. With its text put back, the plan prints. Once it is validated, an edit to 600
@@ -15383,7 +15378,7 @@ adopted, and each edit keeps every heading's own text as the baseline held it or
 - **The baseline moved.** From the tree where `m.md` is refused, a commit that removes the shape and the next one that
   declares it again are each landed with no finding of the shape. `m.md` is then old at the size it has there.
 - **What it lets pass.** Another text of 600 bytes written over the file of `NOTE-1` passes, and one of 601 is refused
-  naming 600.
+  naming 600. So it is for a new document adopted at `a.md`, once `NOTE-2` moved to `z.md`.
 - **Rows.** On a heading-row Registry and on a table-row one, each row at P over the caps: a row moved in its file
   passes; edited within its size it passes, and past it, it is refused naming that size; a row whose id changed is
   refused as new, its text holding its id.
@@ -15392,9 +15387,7 @@ adopted, and each edit keeps every heading's own text as the baseline held it or
   gives once the branch has landed: by a merge, by a squash and by a rebase.
 - **It fails on the code before it**: there `loose.md` moved to `m.md` and adopted unchanged is refused.
 
-## AC-draft-26e73e-3 — An Entry whose file states no number is found at the baseline by its grant, then by the texts of its recorded moves, and no later record changes the document found
-
-Decided, not built: the texts and the places at the baseline, proved by the tests of this criterion.
+## AC-draft-26e73e-3 — An Entry whose file states no number is found at the baseline by the texts and places recorded for it, the oldest first, and no record takes room away
 
 In the directory registry `notes`, `NOTE-1` is adopted at `a.md`, then edited to another text of 600 bytes. `loose.md`,
 of 500 bytes and no number, stands beside it. The next commit, P, changes no document. Commit B, after it, declares the
@@ -15402,24 +15395,25 @@ shape of AC-draft-26e73e-2, so P is the baseline. A move is "recorded" once it h
 at 600" means that an Entry passes at 600 bytes and is refused at 601 naming 600. "New" means refused at 401, naming 400
 and no size at the baseline, and passing with its text put back.
 
-- **By the place of its grant.** `NOTE-1` is old at 600, also once moved to `c.md` and recorded. A new document of 401
-  bytes, then adopted at `a.md` as `NOTE-2`, is new.
+- **By the place of its grant.** `NOTE-1` is old at 600, also once moved to `c.md` and recorded.
 - **By the text of its grant.** Never edited, and moved to `b.md` before P with no record, `NOTE-1` is old at 600.
 - **By the text of a move.** Moved to `b.md` before P, after its edit, `NOTE-1` is old at 600 once that move is
   recorded, before P or after B. So it is when a later move with the same text is the one recorded. Before any record it
   is new.
+- **By the place of a move.** Moved to `b.md`, recorded, then edited to 600 bytes, all before P, `NOTE-1` is old at 600.
+  With that move not recorded, and the file moved again and edited after B, then relinked and recorded, it is new.
 - **Another document takes the number.** After B, `a.md` is deleted and `tessr relink` gives `NOTE-1` the file
   `loose.md`. `NOTE-1` is old at 600 on the branch that then edits it, once that branch has landed, and once `tessr
   sync` has recorded `loose.md`.
 - **A name that another document had.** After B, `loose.md` is deleted, and the next commit moves `a.md` to `loose.md`.
   `NOTE-1` is old at 600 on the branch that makes the move, once it has landed, and once it is recorded. An Entry
-  adopted after B at `n.md`, then moved to `loose.md` instead, is new before that move is recorded and after.
+  adopted after B at `n.md`, then moved to `loose.md` instead, is new until that move is recorded, and old at 500 after.
 - **A place used twice before the baseline.** Before P, `NOTE-1` is moved to `b.md` and recorded, then a second document
-  of 500 bytes stands at `a.md`. `NOTE-1` is held to 500, before that document is adopted after B, and after. With it
-  adopted as `NOTE-3` before P, then edited, `NOTE-3` is new, on a branch and once landed. With `NOTE-1` never edited,
-  `NOTE-1` is old at 600 and `NOTE-3` at 500. The same holds with `NOTE-1` edited, in `NOTE-1.md` at P.
-- **Moved, then edited, before the baseline.** With `NOTE-1` moved to `b.md`, recorded, then edited, all before P,
-  `NOTE-1` is new. Once its text is put back, its file moved to `c.md` and that move recorded, it is old at 600.
+  of 500 bytes stands at `a.md`. `NOTE-1` is held to 500, before that document is adopted after B, and after. That
+  document, adopted as `NOTE-3` before P or after B and edited, is old at 500. With `NOTE-1` never edited, it is old at
+  600 and `NOTE-3` at 500.
+- **A draft that waits.** On a branch, `loose.md` is edited and drafted. It is old at 500, before the validation and
+  after it. So it is when another clone has adopted, on the Default branch, a copy of the text that P holds there.
 - **Two files that state one number.** With `NOTE-1-x.md` and `NOTE-1-y.md` beside `a.md` at P, `NOTE-1` is old at 600.
 - **A file name that states another number.** Never edited, in `NOTE-80.md` at P by a recorded move, and moved to `c.md`
   after B, `NOTE-1` is old at 600, whether the Ledger granted 80 since or not.
@@ -15431,10 +15425,9 @@ and no size at the baseline, and passing with its text put back.
 - **The order of the commits.** Of two texts that two parents of a reset record for one Entry at one distance from the
   start, each held by P, the one whose commit id sorts first answers. A commit that is no Ledger commit, put
   between two of them, changes nothing.
-- **No record changes a limit.** In drawn sequences of up to eight acts that adopt, move, edit, delete, copy, relink,
-  retire or draft up to three documents, with the baseline after any act, an old Entry has the same limit before and
-  after each `tessr sync`, adoption and validation, and `tessr sync` makes an Entry old only by a text that the baseline
-  holds.
+- **No record takes room away.** In drawn sequences of up to eight acts that adopt, move, edit, delete, copy, relink,
+  retire or draft up to three documents, with the baseline after any act, each Entry and each draft that is old before a
+  `tessr sync`, an adoption, a retirement or a validation has the same limit after it.
 - **A Default branch rewritten** from P on, each commit's tree unchanged: `NOTE-1` is old at 600, and no command fails.
 - **A Ledger begun after the baseline.** In a second repository, no command wrote a Ledger before B landed: `NOTE-1`,
   then adopted at `a.md` as P holds it, is old at 600.
