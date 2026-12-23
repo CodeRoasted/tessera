@@ -441,7 +441,7 @@ def test_a_declared_registry_landed_is_cited_by_its_name_and_converges_binding_n
     ok(judged(world, repo, "HEAD"))
     assert name_citers(world, repo, LOG_ID, "HEAD") == [("docs/a.md", 3, "Journal")]
     head = ledger_head(world, repo)
-    converged = world.tessr(repo, "setup", "converge", "--json")
+    converged = world.tessr(repo, "setup", "converge", "--new-ledger", "log", "--json")
     ok(converged)
     assert ("init-ledger", "log") in [(a["action"], a["registry"]) for a in converged.json()["actions"]], converged.out
     assert ledger_head(world, repo) == head, "convergence binds no name"
@@ -450,7 +450,7 @@ def test_a_declared_registry_landed_is_cited_by_its_name_and_converges_binding_n
 def test_a_registry_removed_with_no_ledger_act_is_refused_then_retired_and_withdrawn(world):
     repo = adopted_log(world)
     world.commit_all(repo, "log declared")
-    ok(world.tessr(repo, "setup", "converge", "--json"))
+    ok(world.tessr(repo, "setup", "converge", "--new-ledger", "log", "--json"))
     ok(world.tessr(repo, "mint", "log", "First", "--json"))
     world.commit_all(repo, "LOG-1")
     text = (repo / CONFIG).read_text(encoding="utf-8")
