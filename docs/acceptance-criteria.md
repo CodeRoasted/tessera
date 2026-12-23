@@ -15378,10 +15378,15 @@ once the Ledger commit landed.
 - `EIO` in the same place gives `E-ENGINE-INTERNAL`, whose `found` names the file.
 - With every write of a Derived index record raising `ENOSPC`, then `EIO`, and the index deleted, `tessr check`, `tessr
   status` and `tessr brief` give the output and the exit code they give with no failure.
-- With no engine running and no room for `engine.json`, `tessr status` exits 2 with `E-ENGINE-EXHAUSTED` naming that
-  file, less than 5 s after it started. Its `found` ends `before the request was sent, which changed nothing`, and its
-  `next:` is `free space on the disk that holds <path>, then send the request again`. No engine of the clone runs then.
-  Once there is room, the same command exits 0.
+- With no engine running and every write and creation of a file under `.git/tessera/` raising `ENOSPC`, in the client
+  and in the engine, `tessr status` exits 2 with `E-ENGINE-EXHAUSTED` naming a file of that folder, less than 5 s after
+  it started: in a clone that holds `clone-id`, `engine.lock` and `engine.log`, and in one that holds none of them. Its
+  `found` ends `before the request was sent, which changed nothing`, and its `next:` is `free space on the disk that
+  holds <path>, then send the request again`. No engine of the clone runs then. Once there is room, the same command
+  exits 0.
+- With `clone-id` absent and its write raising `EIO` in the client, `tessr status` exits 2 with `E-ENGINE-UNREACHABLE`
+  at `.git/tessera/clone-id`, less than 5 s after it started, its `found` naming the OS error and its `next:` `repair
+  the disk that holds .git/tessera/clone-id, then run the command again`. It prints no traceback.
 - `ENOSPC` on a file written for a number already granted gives `E-SYNC-CONFLICT` for a sync and `E-MINT-WRITE` for a
   mint, never `E-ENGINE-EXHAUSTED`.
 
