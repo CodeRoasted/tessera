@@ -15338,8 +15338,8 @@ released schema N, in Remote mode and in Local mode.
   and nothing after. Followed, the hook passes the commit. So it is for the finding of every other cap, `max_bytes`,
   `max_sections` and `section_max_bytes`: its `next:` is the shortening it names today and nothing after. A new Entry
   over its cap gets `shorten <its id>`. It fails if a line names the cap's key: that change beside the bump is refused
-  `E-CHECK-BUMP`. Once the bump has landed, a line ends `, or raise <the cap's key> in [registries.spec.shape]` as
-  before.
+  `E-CHECK-BUMP`. Once the bump has landed, the line of each cap but `section_max_bytes`, whose line never names a key,
+  ends `, or raise <the cap's key> in [registries.spec.shape]` as before.
 - **A draft waits, and says so.** The Default branch, at schema N, declares `policy.draft = "all"`. A branch holds one
   Entry drafted by a release of schema N, and no line `drafting`. Whether the bump is in its working tree or not,
   `tessr draft stop --plan` and `tessr draft stop` exit 1 with `E-CONFIG-SCHEMA` at the Default branch, the `next:`
