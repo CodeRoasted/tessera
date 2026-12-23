@@ -8,7 +8,8 @@ from __future__ import annotations
 import pytest
 
 from support.keyclasses import (BUMPS, OLDER, OWED, OWING, PLANTED, ROWS, Beside, Change, base, changed, findings, held,
-                                judged, land, repository, stage)
+                                judged, land, only, repository,
+                                stage)
 from support.splitnext import BUMP, split
 from support.upgrade import CONFIG, RELEASED, TOOL, repository as upgraded
 
@@ -46,10 +47,9 @@ def refused_by_name(repo, beside: Beside) -> str | None:
     return None if not openings and parts[0] == BUMP and len(parts) == 2 else error["next"]
 
 
-@pytest.mark.parametrize("schema", OLDER)
-def test_a_bump_that_changes_a_key_is_refused_naming_it_before_c2(world, schema):
+def test_a_bump_that_changes_a_key_is_refused_naming_it_before_c2(world):
     # refs: AC-draft-9c0c28-1, AC-119, RUL-115
-    repo = repository(world, schema)
+    repo = repository(world, RELEASED[-1])
     alone = bumped(repo)
     stage(repo, alone)
     assert judged(repo) == [], "the bump alone"
@@ -63,16 +63,33 @@ def test_a_bump_that_changes_a_key_is_refused_naming_it_before_c2(world, schema)
 
 
 @pytest.mark.parametrize("schema", OLDER)
+def test_a_bump_that_changes_every_key_that_loosens_is_refused_once_naming_each(world, schema):
+    # refs: AC-draft-9c0c28-1, AC-119, ADR-8.2
+    """The changes of the table together, and those it leaves out, `candidates` aside, a relocation's: from a schema no
+    release has carried as from a released one."""
+    repo = repository(world, schema)
+    alone = bumped(repo)
+    stage(repo, alone)
+    assert judged(repo) == [], "the bump alone"
+    apart = ("counter_start", "reused", "policy.draft", "names")
+    every = [Beside(row.name, row.change, "E-CHECK-BUMP") for row in ROWS if row.name != "storage.candidates"] + \
+        [beside for beside in BUMPS if beside.name in apart]
+    stage(repo, changed(alone, *(beside.change for beside in every)))
+    error = only(repo, "E-CHECK-BUMP", CONFIG)
+    unnamed = {beside.name for beside in every
+               if not any(word in error["message"] and word in error["next"] for word in beside.named)}
+    assert unnamed == set(), error
+
+
+@pytest.mark.parametrize("schema", OLDER)
 def test_a_bump_carries_what_tightens_what_gives_no_verdict_and_a_default_written(world, schema):
     # refs: AC-draft-9c0c28-1, AC-119, RUL-78
+    """All of them in one bump, whose findings are those the tightenings give back, and no other."""
     repo = repository(world, schema)
-    alone, wrong = bumped(repo), {}
-    for beside in BUMPS:
-        if beside.code is None and (schema in RELEASED or beside.name not in NODES):
-            stage(repo, changed(alone, beside.change))
-            if (found := judged(repo)) != REVEALED.get(beside.name, []):
-                wrong[beside.name] = found
-    assert wrong == {}, wrong
+    carried = [beside for beside in BUMPS if beside.code is None and (schema in RELEASED or beside.name not in NODES)]
+    stage(repo, changed(bumped(repo), *(beside.change for beside in carried)))
+    assert judged(repo) == sorted((finding for beside in carried for finding in REVEALED.get(beside.name, [])),
+                                  key=lambda finding: finding[1])
 
 
 def test_a_bump_carries_a_file_taken_out_of_the_debt(world):

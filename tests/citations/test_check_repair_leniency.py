@@ -186,11 +186,13 @@ def test_a_storage_whose_kind_the_refused_commit_changed_keeps_its_own_keys(worl
 
     repo = repository(world)
     land(repo, changed(base(), turned(was)), "a Registry with no Entry")
+    converged = repo.tessr("setup", "converge")
+    assert converged.code == 0, converged.out + converged.err
     after = changed(base(), turned(now))
     files = {"docs/turned/TRN-1.md": "# Raw\n\nLeft out.\n"} if now is FOLDED else {"docs/turned.md": "# Turned\n"}
     land(repo, changed(after, TITLE), "its kind changed, and a title that is no string", files)
     stage(repo, after)
-    assert [error for error in judged(repo) if error[0] != "E-CHECK-LEDGER"] == []
+    assert judged(repo) == []
 
 
 def test_a_first_configuration_that_landed_refused_is_repaired_by_its_own_keys(world):
