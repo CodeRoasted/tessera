@@ -10486,8 +10486,9 @@ On a repository with a remote and a directory Registry `decisions`, where `DEC-3
 A drafted restore ends with its commit. `tessr ledger restore ADR-3`, without `--now`, on the
 Default branch `main` of a clone with the remote `origin`, prints after its `drafted in .tessera/moves (not committed):`
 line `next: git add .tessera/moves && git commit -m "Restore ADR-3" && git push origin main`; on another branch, `next:
-git add .tessera/moves && git commit -m "Restore ADR-3", then land that commit on main (merge or pull request)`. Pasted
-whole on `main`, the first commits and pushes the line, and `tessr status` then prints AC-265's `notice[moves]`. A
+git add .tessera/moves && git commit -m "Restore ADR-3"; land that commit on main (merge or pull request)`, the landing
+a clause of its own, in words (ADR-26.2.24.7; amended on 2026-12-23). Pasted whole on `main`, the first commits and
+pushes the line, and `tessr status` then prints AC-265's `notice[moves]`. A
 restore of a name writes the message `Restore "<name>"`. With `--now`, no such line is printed.
 
 ## AC-446 — tessr ledger restore --name returns a retired or released name to its Entry, and its plan lists every span that cites again

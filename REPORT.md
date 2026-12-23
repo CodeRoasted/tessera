@@ -4,10 +4,10 @@ Base: `origin/main` at `eac7a81`. No product file is changed. Every trial ran in
 bare remote.
 
 - All nine defects are reproduced, and each has a red test.
-- Running the `next:` lines as printed found three more dead ends (A, B, C below). A has a red test; B and C have none.
+- Running the `next:` lines as printed found three more dead ends (A, B, C below), each with a red test.
 - 18 general tests hold the lines I could reach, and pass today, in about 25 s run one after the other.
-- Four of the nine need a decision from the owner, because a record contradicts the repair or fixes other words
-  (section 5).
+- The four questions of the first version of this report are decided in section 5. AC-445 is amended on this branch, one
+  line. One question is left to the owner: how dead end C ends.
 
 ## 1. The nine defects
 
@@ -17,14 +17,14 @@ The tests are in `tests/doors/test_cli_next_forward.py`, except the first, in `t
 | # | Reproduced by | Prints | What decides the right answer | Red test |
 |---|---|---|---|---|
 | 1 | `tessr find --every-registry ledger`, knowledge folder of two parts | `KeyError: 'ledger_digest'`; with `--json`, exit 0 and the hits | AC-574, AC-496 | `test_find_with_words_and_no_registry_prints_its_text_over_a_folder_of_two_parts` |
-| 2 | `tessr ledger restore` of a retired entry, on a branch | `git add .tessera/moves && git commit -m "Restore …", then land that commit on main (merge or pull request)`; `sh`: `Syntax error: "(" unexpected`, exit 2 | AC-39, AC-467, ADR-26.2.24.7. AC-445 quotes the broken line (question 1) | `test_a_restore_drafted_on_a_branch_prints_a_commit_its_reader_can_run` |
+| 2 | `tessr ledger restore` of a retired entry, on a branch | `git add .tessera/moves && git commit -m "Restore …", then land that commit on main (merge or pull request)`; `sh`: `Syntax error: "(" unexpected`, exit 2 | AC-39, ADR-26.2.24.7 (row 20 of its table), and AC-445 as amended here (decision 1) | `test_a_restore_drafted_on_a_branch_prints_a_commit_its_reader_can_run` |
 | 3 | `tessr explain E-DECLARE-PATH`, then `tessr setup declare . --key root --prefix RT --plan` | The first lists "the root of the working tree" among the refused paths; the second exits 0 | ADR-26.2.19, as amended by RUL-182.1 | `test_the_catalogue_does_not_refuse_the_root_a_declaration_accepts` |
 | 4 | `tessr find decisions cache`, in the folder above the clone | `E-ROOT-WRITE`, `next: cd widget && tessr find decisions cache`; `tessr brief` is served there | ADR-37.2.3, AC-553 | `test_find_is_served_from_the_folder_above_its_clone` |
 | 5 | `tessr brief "Read Model" --short` | `list: tessr brief Read Model --list cited-by`; run, `E-CLI-USAGE`: `Model is no operand of tessr brief` | ADR-26.2.24.2, AC-199, UGD-20.1 | `test_every_list_line_of_a_brief_of_a_name_of_two_words_runs` |
-| 6 | `tessr mint adr "Use queues"`, project with no Global registry | `next: declare one: tessr setup declare docs/lexicon.md --global`; run, exit 0; the mint prints the same line again; run again, `E-DECLARE-TAKEN` | ADR-26.2.24.2 for the loop; AC-417 and ADR-32.2.12 fix the line itself (question 2) | `test_a_mint_with_an_unknown_key_leaves_its_reader_a_route_that_ends` |
+| 6 | `tessr mint adr "Use queues"`, project with no Global registry | `next: declare one: tessr setup declare docs/lexicon.md --global`; run, exit 0; the mint prints the same line again; run again, `E-DECLARE-TAKEN` | ADR-26.2.24.2 for the loop; AC-417 and ADR-32.2.12 fix the line itself (decision 2) | `test_a_mint_with_an_unknown_key_leaves_its_reader_a_route_that_ends` |
 | 7 | `tessr setup declare docs/terms.md --global`, then `tessr mint lexicon Door` | "this project declares no global registry", with the same `next:` as 6; run, `E-DECLARE-TAKEN`, which names the same mint | AC-414, ADR-32.2.11 | `test_a_name_minted_before_its_global_registry_lands_is_bound_by_following_the_next_lines` |
 | 8 | `tessr setup declare docs/specs --prefix SPEC`, then `tessr adopt docs/specs --plan` | `next: … tessr setup declare docs/specs --key specs --prefix SPECS`. For a file of the folder: "adopt a file of a declared registry, or declare the registry first" | AC-414, ADR-32.2.11, which names `adopt` | `test_a_folder_adopted_before_its_declaration_lands_is_not_declared_again` (folder and file) |
-| 9 | `tessr mint decisions two words` | `E-CLI-USAGE`: `words is no operand of tessr mint`, `next: tessr mint --help` | ADR-26.2.24.7. AC-268 fixes the `--help` line (question 3) | `test_a_title_of_two_words_left_unquoted_is_answered_with_the_command_quoted` |
+| 9 | `tessr mint decisions two words` | `E-CLI-USAGE`: `words is no operand of tessr mint`, `next: tessr mint --help` | ADR-26.2.24.7 (decision 3) | `test_a_title_of_two_words_left_unquoted_is_answered_with_the_command_quoted` |
 
 For the repair:
 
@@ -46,21 +46,20 @@ landed, does not. The route, each line run as printed:
 3. `tessr init --defaults`: `E-INIT-EMPTY`, `next: tessr setup declare docs/dec --key dec --prefix DEC`
 4. That declaration: `E-DECLARE-TAKEN`, which asks for another prefix, so for a second declaration of the same folder.
 
-`status`, `mint`, `sync` and `brief` start the same route. AC-421 decides `git merge origin/main` for the commit hook in
-this state. That the other commands should print it too is my inference. Red test:
-`test_a_branch_older_than_the_configuration_is_not_led_to_declare_a_second_time` (`check` and `brief`). It asks only that
-the route end without a second declaration.
+`status`, `mint`, `sync` and `brief` start the same route. Red test, on `check`, `brief` and `status`:
+`test_a_branch_older_than_the_configuration_is_sent_to_merge_the_default_branch` (decision 4).
 
 **B. A branch behind a relocation.** `main` moved a registry's folder; the branch is behind and holds a new document.
 `tessr adopt docs/dec/n.md --plan` answers `E-ADOPT-CONFIG`, `next: land the commit that changes .tessera/registries.toml
 on main …, then adopt again`. The branch made no such commit, so nothing can be landed, and the line repeats itself.
-`git merge origin/main` is the way out: after it, `tessr check` exits 0. No test, because ADR-26.2.21 gives this line
-without setting this case apart (question 4).
+After `git merge origin/main`, `tessr check` exits 0. Red test:
+`test_an_adoption_on_a_branch_behind_a_relocation_is_sent_to_merge_the_default_branch` (decision 4).
 
-**C. A Global registry removed, then declared under another key and prefix.** `tessr init` answers
-`E-CONVERGE-REMOVED`, whose line names `tessr retire TERM-1 --force`. Run in that tree, it is refused
-`E-RESOLVE-ADDRESS`, `next: name the entry by its id, <PREFIX>-<n>`, though it was. The line does say to run it "on a
-branch that still declares it", which I did not try, so this may be a matter of words. No test.
+**C. A Global registry whose removal landed while its Entries are active.** `tessr init` answers `E-CONVERGE-REMOVED`:
+`to remove lexicon instead, first end each active Entry on a branch that still declares it: tessr retire TERM-1 --force`.
+On such a branch, that command is refused `E-RESOLVE-ADDRESS`, `next: name the entry by its id, <PREFIX>-<n>`, because
+the prefix is looked up in the Default branch's configuration. The line's other route, restoring `[global]`, was not
+run. Red test: `test_the_retirement_named_for_a_registry_removed_runs_on_a_branch_that_declares_it`.
 
 Smaller, seen once each, no test:
 
@@ -86,32 +85,41 @@ Three tests, 18 cases, in `tests/doors/test_cli_next_forward.py`. They pass toda
 
 | Command | Result |
 |---|---|
-| `python -m pytest tests/doors/test_cli_next_forward.py -q` | 11 failed, 18 passed in 49.70 s: 8 defects and dead end A, two of them in two cases, are the 11 |
-| `python -m pytest tests/engine/test_kbservice_merged.py -k prints_its_text` | Failed with `KeyError: 'ledger_digest'` |
-| The new file with `tests/doors/test_cli_next_paste.py`, `tests/system/test_layout.py`, `tests/system/test_criteria_coverage.py`, `-n 4` | The same 11 failed, 185 passed in 56.49 s |
-| The new file, in a scratch copy where I made trial repairs, `-n 4` | 29 passed in 24.54 s |
+| `python -m pytest tests/doors/test_cli_next_forward.py -n 2 -q` | 14 failed, 18 passed in 53.63 s: defects 2 to 9 (9 cases, 8 having two) and dead ends A (3 cases), B and C |
+| `python -m pytest tests/engine/test_kbservice_merged.py -k prints_its_text` | 1 failed, `KeyError: 'ledger_digest'` |
+| `tests/doors/test_cli_next_paste.py`, `tests/system/test_layout.py`, `tests/system/test_criteria_coverage.py`, `tests/system/test_next_grammar.py` | 189 passed |
+| `tests/recovery/test_restore.py`, `tests/registries/test_moves_small_lines.py`, after the change to AC-445 | 14 passed |
+| The new file, in a scratch copy where I made trial repairs | 31 passed, 1 failed: C, which I did not try to repair |
 | The test of defect 1, in the same scratch copy | Passed |
-| `ruff check` 0.17.3 on both files | All checks passed |
+| `ruff check` 0.17.3 on both test files | All checks passed |
 | `tessr check --tree staged`, in a throwaway clone holding these files | `✓ 0 findings` |
 
-The trial repairs are rough, are not pushed, and only show that each red can turn green.
+The trial repairs are rough and are not pushed. They only show that each red can turn green.
 
-Inferred, not verified: that the other commands of dead end A should answer as the hook does, and the way out proposed
-for B as the wording to print.
+## 5. Decisions
 
-## 5. Questions for the owner
+All follow one rule: a `next:` line, run as printed where it says to run it, moves its reader forward. Where a record
+already gives the words, the record's words stand.
 
-1. **Defect 2:** AC-445 quotes `…, then land that commit on main …`, which no shell runs, and AC-39 and AC-467 decide
-   against it. Should AC-445 change with the repair? A related point: elsewhere the decided form,
-   `<command>; … land that commit on main (merge or pull request)`, is also refused by a shell when the whole line is
-   pasted, and only its first clause runs. AC-39 says "pasted whole"; AC-467 judges by clause. Which one holds?
-2. **Defect 6:** should the line offer the keys that exist? AC-417 and ADR-32.2.12 give the declaration of a Global
-   registry for any key that is not a near miss. The message already says `expected one of decisions`. My test asks only
-   that the line not be printed again once it has been run.
-3. **Defect 9:** AC-268 fixes `next: <location> --help` and two lines for this kind of refusal. My test accepts the
-   quoted command on any line of the refusal. Is the title of `tessr mint` an exception to AC-268, or does a
-   `did you mean:` line carry it?
-4. **Dead ends A and B:** should every command answer `git merge origin/main` when the branch is only behind?
+1. **Defect 2: AC-445 changes.** It now quotes `git add .tessera/moves && git commit -m "Restore ADR-3"; land that commit
+   on main (merge or pull request)`. That is the form row 20 of the table of 2026-11-30 in ADR-26.2.24.7 already rules
+   for a landing of the Moves file on another branch. I had missed that row, and AC-445 was simply out of date. A line
+   is run clause by clause, as AC-467 splits it: a clause that is a command is pasted, a clause in words is done by
+   hand. AC-39 needs no change.
+2. **Defect 6: the line of AC-417 stays.** The keys that exist are already in the message. The defect is only that the
+   line comes back once it has been run: from then on the refusal says how to land the declaration (ADR-32.2.11), which
+   also repairs defect 7.
+3. **Defect 9: the `next:` is the corrected command**, `tessr mint decisions "two words"`. AC-268 lists the command lines
+   it covers, and a `mint` with a word too many is not among them, so it does not change.
+4. **Dead ends A and B: `git merge origin/main`** when the branch is only behind. AC-421 gives it to the commit hook for A,
+   and `tessr check` already prints it for a branch behind a relocation. For B, the line keeps its landing route when the
+   change is the branch's own.
+
+**Left to the owner, dead end C.** When a removal has landed with Entries still active, may `tessr retire` run on a branch
+that still declares the registry, though the Default branch does not? *Recommendation:* no. Keep the Default branch's
+configuration as the one that says what exists, and give the line one route: restore the declaration and land it, retire
+each Entry, land that, then remove the declaration. My test accepts either answer: it asks only that a command the line
+names run where the line says.
 
 ## 6. The `next:` lines reached
 

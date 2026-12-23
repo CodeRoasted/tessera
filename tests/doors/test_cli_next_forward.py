@@ -130,9 +130,9 @@ def followed(world: World, repo: Path, typed: str) -> list[str]:
 
 
 def test_a_restore_drafted_on_a_branch_prints_a_commit_its_reader_can_run(world):
-    # refs: AC-39, ADR-26.2.24.7
-    """Each command line of the `next:`, split into clauses as AC-467 splits it, runs, and the line of the Moves file is
-    committed. AC-445 quotes this line with `, then land …` after the commit, which no shell runs."""
+    # refs: AC-39, AC-445, ADR-26.2.24.7
+    """The line AC-445 quotes, in the words row 20 of ADR-26.2.24.7's table rules: a landing in words is a clause of its
+    own. Each command line of it runs, and the line of the Moves file is committed."""
     clone = project(world)
     ok(world.tessr(clone, "retire", "DEC-1", "--reason", "gone", "--force", "--now"), "retire")
     world.git(clone, "switch", "-q", "-c", "work")
@@ -143,6 +143,8 @@ def test_a_restore_drafted_on_a_branch_prints_a_commit_its_reader_can_run(world)
     ran = run_route(line, lambda command: shell(world, clone, command))
     assert ran.returncode == 0, f"{line}\n{ran.stderr}"
     assert grammar_defects(line, None) == [], line
+    assert line == ('git add .tessera/moves && git commit -m "Restore DEC-1"; '
+                    "land that commit on main (merge or pull request)"), line
     assert world.git(clone, "show", "--format=", "--name-only", "HEAD") == ".tessera/moves", line
 
 
@@ -227,26 +229,71 @@ def test_a_folder_adopted_before_its_declaration_lands_is_not_declared_again(wor
 
 def test_a_title_of_two_words_left_unquoted_is_answered_with_the_command_quoted(world):
     # refs: ADR-26.2.24.7
-    """For a refused command, the command corrected, as it was typed: some line of the refusal, `next:` or `did you
-    mean:`, is the mint with its title as one operand."""
+    """For a refused command, the command corrected, as it was typed: the `next:` is the mint with its title as one
+    operand, and it grants the number. AC-268 lists no `mint` with a word too many, so its `--help` is not owed here."""
     clone = project(world)
     refused = world.tessr(clone, "mint", "decisions", "two", "words")
     assert refused.code == 1 and "E-CLI-USAGE" in refused.err, refused.err
-    assert 'tessr mint decisions "two words"' in refused.err, refused.err
+    (line,) = printed_nexts(refused.err)
+    assert command_lines(line) == ['tessr mint decisions "two words"'], refused.err
+    ran = shell(world, clone, command_lines(line)[0])
+    assert ran.returncode == 0, ran.stderr
 
 
-@pytest.mark.parametrize("typed", ["tessr check", "tessr brief DEC-1"])
-def test_a_branch_older_than_the_configuration_is_not_led_to_declare_a_second_time(world, typed):
-    # refs: AC-39, ADR-26.2.24.2
-    """`main` holds the configuration and the checked-out branch, forked before it landed, does not. AC-421 sends the
-    commit hook's reader to `git merge origin/main` there; the lines another command prints end too, and declare
-    nothing `main` declares already."""
+@pytest.mark.parametrize("typed", ["tessr check", "tessr brief DEC-1", "tessr status"])
+def test_a_branch_older_than_the_configuration_is_sent_to_merge_the_default_branch(world, typed):
+    # refs: AC-39, AC-421, ADR-26.2.24.2
+    """`main` holds the configuration and the checked-out branch, forked before it landed, does not: the `next:` is the
+    merge AC-421 gives the commit hook there, never a declaration, and the command then passes."""
     clone = project(world)
     world.git(clone, "switch", "-q", "--orphan", "old")
     world.git(clone, "checkout", "main", "--", "docs")
-    world.git(clone, "commit", "-q", "--no-verify", "-m", "before Tessera")
+    world.git(clone, "commit", "-q", "-m", "before Tessera")
+    world.git(clone, "switch", "-q", "main")
+    world.git(clone, "merge", "-q", "--allow-unrelated-histories", "--no-edit", "old")
+    world.git(clone, "push", "-q", "origin", "main")
+    world.git(clone, "switch", "-q", "old")
     ran = followed(world, clone, typed)
-    assert not any("tessr setup declare" in line for line in ran), ran
+    assert [command for line in ran for command in command_lines(line)] == ["git merge origin/main"], ran
+
+
+def test_an_adoption_on_a_branch_behind_a_relocation_is_sent_to_merge_the_default_branch(world):
+    # refs: AC-39, ADR-26.2.24.2
+    """`main` moved the storage of `decisions` and the branch changed no configuration: it has no commit to land, so the
+    `next:` lines end, by the merge `tessr check` names for a branch behind a relocation (`E-CHECK-RELOCATE`)."""
+    clone = project(world)
+    world.git(clone, "branch", "behind")
+    ok(world.tessr(clone, "registry", "move", "decisions", "--path", "docs/adr"), "move")
+    world.git(clone, "add", "-A")
+    world.git(clone, "commit", "-q", "-m", "relocate")
+    world.git(clone, "push", "-q", "origin", "main")
+    world.git(clone, "switch", "-q", "behind")
+    write_lf(clone / "docs/dec/n.md", "# New\n\nBody.\n")
+    refused = world.tessr(clone, "adopt", "docs/dec/n.md", "--plan")
+    assert refused.code == 1 and "E-ADOPT-CONFIG" in refused.err, refused.err
+    (line,) = printed_nexts(refused.err)
+    assert "git merge origin/main" in command_lines(line), line
+    assert shell(world, clone, "git merge origin/main").returncode == 0, "the merge"
+    ok(world.tessr(clone, "check"), "check, the branch merged")
+
+
+def test_the_retirement_named_for_a_registry_removed_runs_on_a_branch_that_declares_it(world):
+    # refs: AC-39, ADR-26.2.24.2
+    """The Global registry's removal landed while its Entries are active. `E-CONVERGE-REMOVED` names a retirement to run
+    "on a branch that still declares it": a command a line names runs where the line says to run it."""
+    clone = project(world, DECISIONS + LEXICON, {**DOCS, "docs/lexicon.md": REACHED_DOCS["docs/lexicon.md"]})
+    world.git(clone, "branch", "declares")
+    toml = clone / ".tessera/registries.toml"
+    write_lf(toml, toml.read_text("utf-8").replace(LEXICON, ""))
+    world.git(clone, "commit", "-q", "-a", "-m", "remove the lexicon")
+    world.git(clone, "push", "-q", "origin", "main")
+    refused = world.tessr(clone, "init")
+    assert refused.code == 1 and "E-CONVERGE-REMOVED" in refused.err, refused.out + refused.err
+    (line,) = printed_nexts(refused.err)
+    world.git(clone, "switch", "-q", "declares")
+    for command in command_lines(line)[:1]:
+        ran = shell(world, clone, command)
+        assert ran.returncode == 0, f"{line}\n{command}: {ran.stderr}"
 
 
 READ_REFUSALS = [
