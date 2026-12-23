@@ -224,7 +224,7 @@ def judge(w):
             for o in w.reports:
                 if o["pid"] == r["pid"] and o["i"] < i and slug(o["doc"]) == slug(r["doc"]) and o["id"] != gid and "retitled" not in w.flags: say("R5", f"one draft, {r['pid']} ({r['doc']}), was given {o['id']}, then {gid}")
         if key not in moved and not {"purged", "cleared"} & w.flags and not w.facts.get("fork"):
-            head = t.head_at(10**9, key, r["clone"] if w.local else "r.git")
+            head = t.head_at(10**9, key, r["clone"] if w.local or "to local" in w.flags and t.head_at(10**9, key, r["clone"]) else "r.git")
             if head and n not in t.given(head, key) and not w.limits: say("R0", f"{gid} ({r['doc']}) is gone from the ledger")
     # 4. acts of a clone whose own newest head the remote had lost
     for i, cmd in enumerate(w.commands):

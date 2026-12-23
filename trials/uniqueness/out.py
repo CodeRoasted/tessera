@@ -50,7 +50,7 @@ def put_back(w, c, key_list):
     return r
 
 def explain(w, c, code, argv):
-    r = w.run(c, "explain", code); text = r.out
+    r = w.run(c, "explain", code); text = re.sub(r"\s+", " ", r.out)   # it wraps its lines anywhere
     if code == "E-ALLOC-ABSENT":
         if w.facts.get("fork"):
             m = re.search(r"git remote rename origin fork && git\s+remote add origin <[^>]+>(?:\s*&&\s*(?:git|tessr)(?:\s+(?!&&)[\w./-]+)+)*", text)
