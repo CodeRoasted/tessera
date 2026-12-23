@@ -258,7 +258,7 @@ def check_git_version(git: Git, needs: str = JUDGE_NEEDS) -> None:
 
 
 def grafts_error(git: Git) -> Diagnostic:
-    location = git.check("rev-parse", "--git-path", "info/grafts").text.strip()
+    location = git.check("rev-parse", "--git-path", "info/grafts").placed.strip()
     return Diagnostic("E-RESOLVE-SHALLOW", location,
                       "the identity of cited sections reads history, and this repository holds info/grafts, "
                       "which no flag neutralises", "a repository without grafts", "a non-empty info/grafts",

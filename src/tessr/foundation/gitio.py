@@ -546,6 +546,11 @@ class Completed:
     def text(self) -> str:
         return self.stdout.decode("utf-8")
 
+    @property
+    def placed(self) -> str:
+        """The output that names files of this machine, whose names need not be UTF-8: `os.fsencode` gives their bytes."""
+        return self.stdout.decode("utf-8", "surrogateescape")
+
 
 NO_OUTPUT = "no output from git"
 
@@ -762,7 +767,7 @@ class Git:
         move under it, so a caller that asks per finding (`tracked_names`) starts no process per finding."""
         found = self._git_dir
         if found is None:
-            found = Path(self.check("rev-parse", "--absolute-git-dir").text.strip())
+            found = Path(self.check("rev-parse", "--absolute-git-dir").placed.strip())
             if not failed():
                 self._git_dir = found
         return found
@@ -795,7 +800,7 @@ class Git:
         or the common directory's), absolute. Where a file lives never changes while a request runs, so a request asks
         git once per name (`Scope.remembered`); asked each time outside one."""
         def resolved() -> Path:
-            path = Path(self.check("rev-parse", "--git-path", name).text.strip())
+            path = Path(self.check("rev-parse", "--git-path", name).placed.strip())
             return path if path.is_absolute() else Path(self.worktree) / path
 
         scope = _SCOPE.get()
@@ -1002,7 +1007,7 @@ class Git:
     def objects_dir(self) -> Path:
         found = self._objects_dir
         if found is None:
-            path = Path(self.check("rev-parse", "--git-path", "objects").text.strip())
+            path = Path(self.check("rev-parse", "--git-path", "objects").placed.strip())
             found = path if path.is_absolute() else self.worktree / path
             if not failed():
                 self._objects_dir = found

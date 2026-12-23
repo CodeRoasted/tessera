@@ -91,7 +91,7 @@ class DoorLog:
         """The log of the clone `cwd` is in, `$GIT_DIR/tessera/<door>.log`, with its lock file opened, and that clone;
         no log and no clone for a `cwd` in no git working tree."""
         found = Git(cwd).run("rev-parse", "--absolute-git-dir", "--show-toplevel")
-        lines = found.text.splitlines() if found.returncode == 0 else []
+        lines = found.placed.splitlines() if found.returncode == 0 else []
         if len(lines) != 2:
             return cls(door, None, f"{cwd.as_posix()} is in no git working tree", None, terminal), None
         path = Path(lines[0]) / "tessera" / f"{door}.log"

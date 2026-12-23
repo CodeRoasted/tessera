@@ -309,7 +309,7 @@ class Clear:
         return blocks, whole, changes
 
     def _hook_path(self, hook: str) -> Path:
-        folder = Path(self.git.check("rev-parse", "--git-path", "hooks").text.strip())
+        folder = Path(self.git.check("rev-parse", "--git-path", "hooks").placed.strip())
         return (folder if folder.is_absolute() else self.worktree / folder) / hook
 
     def _shown(self, path: Path) -> str:

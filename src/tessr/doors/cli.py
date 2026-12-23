@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any, NoReturn
 
 from .. import Uninstalled, product_version, quantity
 from ..foundation import wire
-from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, fail, operand, quoted,
+from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, fail, operand, quoted,
                                  rendered)
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.runtime import is_terminal, pid_space, stated
@@ -4728,13 +4728,18 @@ def answered(payload: dict[str, Any], command: str, as_json: bool, colour: _Colo
     return "\n".join(line for line in lines if line), refused, code
 
 
+PRINTED_ERRORS, REPORTED_ERRORS = "surrogateescape", "backslashreplace"
+"""How standard output and standard error write a byte of a path that is not UTF-8: as it is, and escaped."""
+
+
 def _utf8_streams() -> None:
     """Standard output and error written as UTF-8 with LF line ends whatever the locale, so a title outside the
     locale's code page prints and a piped `--json` is UTF-8 on every OS (a piped title outside cp1252 raised
-    `UnicodeEncodeError` on Windows 11, CPython 3.12.10, surveyed 2026-10-28)."""
-    for stream in (sys.stdout, sys.stderr):
+    `UnicodeEncodeError` on Windows 11, CPython 3.12.10, surveyed 2026-10-28), and a path that is not UTF-8 on standard
+    output as the bytes the system names it by (AC-605)."""
+    for stream, errors in ((sys.stdout, PRINTED_ERRORS), (sys.stderr, REPORTED_ERRORS)):
         if isinstance(stream, io.TextIOWrapper):
-            stream.reconfigure(encoding="utf-8", errors=stream.errors, newline="\n")
+            stream.reconfigure(encoding="utf-8", errors=errors, newline="\n")
 
 
 PROTOCOL_STREAMS = (["system", "lsp"], ["system", "mcp"])
@@ -4952,7 +4957,7 @@ def _unhooked(command: str, args: argparse.Namespace, payload: dict[str, Any], w
 
 def hook_place(worktree: Path) -> Path:
     """Where git looks for the clone's pre-commit hook, as its configuration says."""
-    return worktree / Git(worktree).check("rev-parse", "--git-path", HOOK_PATH).text.strip()
+    return worktree / Git(worktree).check("rev-parse", "--git-path", HOOK_PATH).placed.strip()
 
 
 def hooked(hook: Path) -> bool:
@@ -5130,8 +5135,9 @@ def _refuse_undecoded(words: list[str]) -> None:
             os.fsencode(word).decode("utf-8")
         except UnicodeDecodeError:
             shown = os.fsencode(word).decode("utf-8", "backslashreplace")
-            raise fail("E-CLI-USAGE", f"tessr {words[0]}", "a word of the command line is not UTF-8", "words in UTF-8",
-                       shown, f"write the word in UTF-8; to list the options: tessr {words[0]} --help") from None
+            raise TesseraError(Diagnostic(
+                "E-CLI-USAGE", f"tessr {words[0]}", "a word of the command line is not UTF-8", "words in UTF-8", shown,
+                f"write the word in UTF-8; to list the options: tessr {words[0]} --help", exit=EXIT_ENVIRONMENT)) from None
 
 
 def _helped(words: list[str]) -> list[str] | None:
@@ -5233,7 +5239,7 @@ class Reads:
         if (command in HOOK_READS and terminals & wire.ERR_IS_TERMINAL and not args.json and "error" not in payload
                 and not hooked(self._hook_place(clone))):
             err = _hook_notice(colour.err)
-        return code, _line(out), _line(err)
+        return code, _line(out, PRINTED_ERRORS), _line(err, REPORTED_ERRORS)
 
     def hook(self, event: bytes, ask: Ask) -> Answer | None:
         """What `tessr system hint --hook claude-code` prints for `event`."""
@@ -5281,8 +5287,8 @@ def _painted(flag: str, terminals: int, stream: int) -> bool:
     return flag == "always" or flag == "auto" and not terminals & wire.PLAIN and bool(terminals & stream)
 
 
-def _line(text: str) -> bytes:
-    return f"{text}\n".encode("utf-8") if text else b""
+def _line(text: str, errors: str) -> bytes:
+    return f"{text}\n".encode("utf-8", errors) if text else b""
 
 
 def _nothing_printed(*_: Any) -> None:

@@ -672,7 +672,9 @@ def package_witness() -> tuple[object, ...] | None:
 
 
 def canonical_json(value: Any) -> bytes:
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    """`value` as JSON, one text per value. A byte of a path that is not UTF-8, a surrogate alone in Python's text, is
+    written as JSON's own escape of it, `\\udc` and two digits, which a reader gives back as it was (AC-605)."""
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8", "backslashreplace")
 
 
 def ledger_digest(heads: dict[str, str | None]) -> str:

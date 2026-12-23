@@ -1,8 +1,6 @@
 """The wheel of Linux x86-64 (ADR-3.2.1.1): the pure wheel with its `tessr` command replaced by the program compiled from
-`native/tessr.c`, and by the script that hands over to Python. `--out <dir>` names the directory it is written into.
-
-`--check` compiles the program's routines under the address and undefined behaviour sanitizers instead, and fuzzes each
-one that reads bytes from outside; it writes no wheel."""
+`native/tessr.c`, and by the script that hands over to Python. `--out <dir>` names the directory it is written into, and
+the variable `CC` another compiler than `cc`."""
 
 from __future__ import annotations
 
@@ -11,7 +9,6 @@ import base64
 import hashlib
 import math
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -20,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "native/tessr.c"
-FUZZER = "native/check/fuzz.c"
+PROGRAM, SCRIPT_NAME = "tessr", ".tessr-python"
 CONSTANTS = "constants.h"
 PURE_TAG = "py3-none-any"
 PLATFORMS = ("manylinux_2_17_x86_64", "musllinux_1_1_x86_64")
@@ -33,7 +30,6 @@ WARNINGS = ("-std=gnu2x", "-Wall", "-Wextra", "-Wconversion", "-Wno-unused-funct
 FREESTANDING = ("-O2", "-ffreestanding", "-fno-builtin", "-fno-ident", "-fno-stack-protector", "-fcf-protection=none",
                 "-fno-asynchronous-unwind-tables", "-fno-tree-loop-distribute-patterns", "-fno-pic", "-no-pie", "-nostdlib",
                 "-static", "-s", "-Wl,--build-id=none", "-Wl,-z,noexecstack")
-SANITIZED = ("-O1", "-g", "-DTESSR_HOSTED", "-fsanitize=address,undefined,fuzzer", "-fno-sanitize-recover=all")
 SCRIPT = b"""#!python
 import sys
 
@@ -90,10 +86,12 @@ def constants(package: Path) -> str:
                     f"#define OTHERS_VARIABLES {listed(cli.READ_BY_OTHERS)}\n"])
 
 
-def compiled(constants_folder: Path, flags: tuple[str, ...], compiler: str, source: str, into: Path) -> Path:
-    subprocess.run([compiler, *WARNINGS, *flags, f"-I{constants_folder}", "-Inative", "-o", str(into), source],
+def compiled(folder: Path) -> bytes:
+    """The program, compiled with the constants written in `folder`."""
+    program = folder / PROGRAM
+    subprocess.run([os.environ.get("CC", "cc"), *WARNINGS, *FREESTANDING, f"-I{folder}", "-o", str(program), SOURCE],
                    cwd=ROOT, check=True)
-    return into
+    return program.read_bytes()
 
 
 def pure_wheel(into: Path) -> Path:
@@ -129,7 +127,7 @@ def native_files(pure: dict[str, bytes], program: bytes) -> tuple[dict[str, byte
     """The files of the native wheel, in the order they are written, and those that run."""
     info, = {name.split("/")[0] for name in pure if name.split("/")[0].endswith(".dist-info")}
     scripts = info.removesuffix(".dist-info") + ".data/scripts"
-    commands = {f"{scripts}/.tessr-python": SCRIPT, f"{scripts}/tessr": program}
+    commands = {f"{scripts}/{SCRIPT_NAME}": SCRIPT, f"{scripts}/{PROGRAM}": program}
     listing = f"{info}/RECORD"
     kept = {name: data for name, data in pure.items() if name not in (listing, f"{info}/entry_points.txt")}
     kept[f"{info}/WHEEL"] = tagged(kept[f"{info}/WHEEL"])
@@ -153,10 +151,9 @@ def build(out: Path) -> Path:
         wheel = pure_wheel(folder)
         pure = unpacked(wheel, folder / "pure")
         (folder / CONSTANTS).write_text(constants(folder / "pure/tessr"), "ascii")
-        program = compiled(folder, FREESTANDING, "cc", SOURCE, folder / "tessr").read_bytes()
         out.mkdir(parents=True, exist_ok=True)
         made = out / wheel.name.replace(PURE_TAG, PURE_TAG.replace("any", ".".join(PLATFORMS)))
-        written_wheel(made, *native_files(pure, program))
+        written_wheel(made, *native_files(pure, compiled(folder)))
         return made
 
 

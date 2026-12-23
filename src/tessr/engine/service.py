@@ -3502,7 +3502,7 @@ class Service:
 
     def _hook_path(self, hook: str) -> Path:
         """Where git runs `hook` from in this clone: under `git rev-parse --git-path hooks`."""
-        folder = Path(self.git.check("rev-parse", "--git-path", "hooks").text.strip())
+        folder = Path(self.git.check("rev-parse", "--git-path", "hooks").placed.strip())
         return (folder if folder.is_absolute() else self.worktree / folder) / hook
 
     def _hooked(self) -> bool:

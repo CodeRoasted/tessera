@@ -43,7 +43,7 @@ static struct {
     u64 filed;
     int file;
     bool taken;
-} event = {.file = -1};
+} event;
 
 /* -- the hand-over ------------------------------------------------------------------------------------------------ */
 
