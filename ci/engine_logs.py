@@ -1,12 +1,12 @@
-"""The logs of the engines a failed test part started, gathered for its upload.
+"""The logs of the engines a failed or cancelled test part started, gathered for its upload.
 
     python3 ci/engine_logs.py <out> [--root DIR]...
 
 A test part's engines each write `engine.log` in their runtime folder, `.git/tessera/` of a clone, beside the logs of
 the doors they served, `mcp.log` and `lsp.log`. pytest keeps its temporary directories after the run, so the logs of a
-failed test are still on the runner when the part ends. The test workflows run this when their pytest step fails and
-upload `<out>`, so that a failure which cannot be reproduced, such as an engine that never answered, is read from the
-engine's own account of it.
+failed test are still on the runner when the part ends. The test workflows run this when a part fails or is cancelled,
+as at its time limit, and upload `<out>`, so that a failure which cannot be reproduced, such as an engine that never
+answered, is read from the engine's own account of it.
 
 It gathers every such log under each `--root`, by default each `pytest-of-*` directory of the temporary directory:
 

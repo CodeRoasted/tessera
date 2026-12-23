@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Collection, Mapping
@@ -218,11 +219,11 @@ def _spans_of(block: Block, refmap: dict[str, tuple[str, str]], spans: dict[int,
         starts.append(offset)
         offset += len(content.text) + 1
     for low, high in inline(subject, refmap).code_spans:
-        for index, content in enumerate(block.lines):
-            first, last = starts[index], starts[index] + len(content.text)
-            if low < last + 1 and high > first:
-                spans.setdefault(content.line, []).append(
-                    (content.column + max(low, first) - first, content.column + min(high, last) - first))
+        for index in range(bisect_right(starts, low) - 1, bisect_left(starts, high)):
+            content, first = block.lines[index], starts[index]
+            last = first + len(content.text)
+            spans.setdefault(content.line, []).append(
+                (content.column + max(low, first) - first, content.column + min(high, last) - first))
 
 
 def markdown_code(document: Document) -> tuple[set[int], dict[int, list[tuple[int, int]]]]:

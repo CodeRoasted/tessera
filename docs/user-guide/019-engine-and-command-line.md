@@ -31,7 +31,12 @@ engine running for <root>/work/acme
   started   <started>, up 0 s
   stops     after 10 min with no request; the next command starts it again
   log       <root>/work/acme/.git/tessera/engine.log
+  kept      nothing asked yet
+  native    none; in Python: command (no native build for this platform), search (no native build for this platform), hint (no native build for this platform)
 ```
+
+`kept` says what proved the answer to your last `tessr find`, `tessr brief` or Prompt hint. `native` lists the parts of
+`tessr` that run as native programs, then those that run in Python, each with the reason. Neither changes an answer.
 
 Each working tree has its own engine, lock and log. After an upgrade, the first command stops the engine of the old
 build and starts one of the new.
