@@ -31,7 +31,8 @@ def test_two_worktrees_of_one_clone_never_draft_one_provisional_id_twice(world):
 
 
 def test_closing_the_mcp_door_in_one_worktree_leaves_the_door_of_another_as_it_was(world):
-    """Read by an engine started since, too: an engine holds the switch it read when it started."""
+    """The clone's door closes first, while the linked worktree has no switch of its own to read. Read by an engine
+    started since, too: an engine holds the switch it read when it started."""
     clone, linked = clone_and_worktree(world)
 
     def doors() -> tuple[str, str]:
@@ -40,8 +41,8 @@ def test_closing_the_mcp_door_in_one_worktree_leaves_the_door_of_another_as_it_w
         return tuple(world.tessr(tree, "system", "mcp", "status").out.strip() for tree in (clone, linked))
 
     assert doors() == ("open", "open")
-    assert world.tessr(linked, "system", "mcp", "close").code == 0
-    assert doors() == ("open", "closed"), "closing the linked worktree's door reached the clone's, or not its own"
     assert world.tessr(clone, "system", "mcp", "close").code == 0
-    assert world.tessr(linked, "system", "mcp", "open").code == 0
-    assert doors() == ("closed", "open"), "opening the linked worktree's door reached the clone's"
+    assert doors() == ("closed", "open"), "closing the clone's door reached the linked worktree's, or not its own"
+    assert world.tessr(linked, "system", "mcp", "close").code == 0
+    assert world.tessr(clone, "system", "mcp", "open").code == 0
+    assert doors() == ("open", "closed"), "one of the two switches reached the other worktree"

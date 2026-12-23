@@ -1,5 +1,5 @@
 """The blocks of the User guide its replay leaves out (`not run`) that a reader copies: the commands for a CI system
-other than GitHub's (UG-11.5), the lines that uninstall (UG-1.6), and each configuration block (UG-12, UG-13, UG-15,
+other than GitHub's (UG-11.5), the lines that uninstall (UG-1.6), and each block that shows a Registry (UG-12 to
 UG-16). Each is read from the page and run or judged as the reader would, so an edit of either side reddens here."""
 
 from __future__ import annotations
@@ -59,19 +59,25 @@ def test_the_commands_for_another_ci_system_exit_with_checks_code(world):
 
 
 def test_the_uninstall_lines_remove_the_hooks_and_the_ledger_refspecs_and_no_other_value(world):
-    """After both lines, a commit passes with no `tessr` to run, git's own fetch asks for the branches as before, and
-    it brings no ref of the Ledger."""
+    """The hooks folder holds after them what it held before Tessera's hooks. A commit then passes with no `tessr` to
+    run, git's own fetch asks for the branches as before, and it brings no ref of the Ledger."""
     text = " ".join((GUIDE / "001-start-here.md").read_text("utf-8").split())
     hooks = re.search(r"`(cd \"\$\(git rev-parse --git-path hooks\)\" && rm [a-z -]+)`", text)[1]
     lines = re.search(r"`(git config --unset-all remote\.origin\.fetch '[^']+')`", text)[1]
     _, clone = landed(world)
-    before = world.git(clone, "config", "--get-all", "remote.origin.fetch")
+    folder = clone / ".git/hooks"
+
+    def installed() -> dict[str, bytes]:
+        return {path.name: path.read_bytes() for path in folder.iterdir()} if folder.is_dir() else {}
+
+    before, own = world.git(clone, "config", "--get-all", "remote.origin.fetch"), installed()
     assert world.tessr(clone, "setup", "hooks").code == 0
     assert "refs/tessera/" in world.git(clone, "config", "--get-all", "remote.origin.fetch")
     for line in (hooks, lines):
         ran = shell(world, clone, line)
         assert ran.returncode == 0, f"{line}:\n{ran.stdout}{ran.stderr}"
     assert world.git(clone, "config", "--get-all", "remote.origin.fetch") == before
+    assert installed() == own, f"the hooks folder now holds {sorted(installed())}, and held {sorted(own)}"
     write_lf(clone / "bad.md", "# Bad\n\nAs DEC-9 says.\n")
     world.commit_all(clone, "No hook judges it")
     for ref in world.git(clone, "for-each-ref", "--format=%(refname)", "refs/tessera/").split():
@@ -82,23 +88,27 @@ def test_the_uninstall_lines_remove_the_hooks_and_the_ledger_refspecs_and_no_oth
 
 MINIMAL = "schema = <schema>"
 SETTING = f'schema = {SCHEMA_VERSION}\n\n[project]\nname = "notes"\n\n[allocator]\nremote = "origin"\n\n'
-TABLES = {
-    "spec": '[registries.spec]\nprefix = "SPEC"\ntitle = "Specs"\ncounter_start = 1\n\n'
-            '[registries.spec.storage]\nkind = "directory"\npath = "docs/spec"\n\n',
-    "roadmap": '[registries.roadmap]\nprefix = "RM"\ntitle = "Roadmap"\ncounter_start = 1\n\n',
+DIRECTORY = '[registries.{0}]\nprefix = "{1}"\ntitle = "{0}"\ncounter_start = 1\n\n'
+STORAGE = '[registries.{0}.storage]\nkind = "directory"\npath = "docs/{0}"\n'
+AROUND = {
+    "[registries.roadmap.storage]": DIRECTORY.format("roadmap", "RM"),
+    "[registries.spec.document]": (DIRECTORY + STORAGE).format("spec", "SPEC"),
+    "[[registries.decisions.shape.sections]]": (DIRECTORY + STORAGE).format("decisions", "DEC"),
+    "file_name = ": (DIRECTORY + STORAGE).format("decisions", "DEC"),
 }
-"""What a block that shows one table of a Registry leaves to the reader: the Registry's own table and its storage."""
+"""By its first line, what a block that shows a part of a Registry leaves to the reader: the tables it belongs under."""
 
 
-@pytest.mark.parametrize(("chapter", "registry"), [
-    ("015-configuration.md", "decisions"), ("015-configuration.md", "roadmap"),
-    ("012-names-and-glossaries.md", "rulings"), ("013-task-lists.md", "tasks"),
-    ("016-changing-a-registry.md", "spec"),
+@pytest.mark.parametrize(("chapter", "first"), [
+    ("012-names-and-glossaries.md", "[registries.rulings]"), ("013-task-lists.md", "[registries.tasks]"),
+    ("014-entry-shapes.md", "[[registries.decisions.shape.sections]]"), ("015-configuration.md", MINIMAL),
+    ("015-configuration.md", "[registries.roadmap.storage]"), ("016-changing-a-registry.md", "file_name = "),
+    ("016-changing-a-registry.md", "[registries.spec.document]"),
 ])
-def test_each_configuration_block_of_the_guide_is_one_the_tool_accepts(world, chapter, registry):
-    block = next(block for block in blocks(chapter, "toml") if f"[registries.{registry}" in block)
-    given = block.replace("<schema>", str(SCHEMA_VERSION)) if MINIMAL in block else \
-        SETTING + ("" if f"[registries.{registry}]" in block else TABLES[registry]) + block
+def test_each_registry_block_of_the_guide_is_one_the_tool_accepts(world, chapter, first):
+    block = next(block for block in blocks(chapter, "toml") if block.startswith(first))
+    given = block.replace("<schema>", str(SCHEMA_VERSION)) if first == MINIMAL else \
+        SETTING + AROUND.get(first, "") + block
     repo = world.repo("reader")
     world.git(repo, "remote", "add", "origin", str(world.bare()))
     (repo / ".tessera").mkdir()

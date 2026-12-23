@@ -19,8 +19,9 @@ def pushed_bytes(world, remote: Path) -> bytes:
     return b"\n".join(world.git(remote, "cat-file", "-p", line.split(" ", 1)[0]).encode("utf-8") for line in listed)
 
 
-def test_a_ledger_commit_keeps_every_earlier_row_and_names_the_git_author_nowhere_when_it_binds_no_name(world):
-    """A mint, an adoption, a retirement and the validation of a draft, by a person whose clone names an author."""
+def test_a_ledger_commit_keeps_every_earlier_row_day_and_act_and_names_the_git_author_nowhere_when_it_binds_no_name(world):
+    """A mint, an adoption, a retirement, the validation of a draft and a reset, by a person whose clone names an author:
+    each commit holds the numbers, the grant days, the acts and the grants of drafts that the one before it held."""
     remote = world.seeded_remote(FORMS_REGISTRIES)
     clone = world.clone(remote, "clone")
     world.git(clone, "config", "user.name", NAME)
@@ -32,10 +33,19 @@ def test_a_ledger_commit_keeps_every_earlier_row_and_names_the_git_author_nowher
                  ("mint", "dec", "Drafted", "--provisional"), ("sync",)):
         done = world.tessr(clone, *argv)
         assert done.code == 0, f"tessr {' '.join(argv)}:\n{done.out}{done.err}"
+    plan = world.tessr(clone, "ledger", "reset", "dec", "--plan", "--json")
+    assert plan.code == 0, plan.out + plan.err
+    reset = world.tessr(clone, "ledger", "reset", "dec", "--confirm", "dec", "--digest", plan.json()["digest"])
+    assert reset.code == 0, reset.out + reset.err
     chain = world.git(remote, "rev-list", "--reverse", REF).splitlines()
-    rows = [[line.split("\t")[0] for line in (world.ledger_file(remote, commit, "entries") or "").splitlines()]
-            for commit in chain]
-    assert rows == [[], ["1"], ["1", "2"], ["1", "2"], ["1", "2", "3"]], rows
+    held = {name: [(world.ledger_file(remote, commit, name) or "").splitlines() for commit in chain]
+            for name in ("entries", "granted", "acts", "map")}
+    rows = [[line.split("\t")[0] for line in lines] for lines in held.pop("entries")]
+    assert rows == [[], ["1"], ["1", "2"], ["1", "2"], ["1", "2", "3"], ["1", "2", "3"]], rows
+    assert all(kept[-1] for kept in held.values()), f"the last commit lacks a record: {held}"
+    lost = [(name, at, line) for name, kept in held.items() for at, (earlier, later) in enumerate(zip(kept, kept[1:]), 1)
+            for line in earlier if line not in later]
+    assert lost == [], f"a Ledger commit dropped what the one before it held: {lost}"
     pushed = pushed_bytes(world, remote)
     assert b"mint 1 Minted" in pushed and b"Minted by mistake" in pushed, "the read of the remote's Ledgers is short"
     assert b"ebraquartz" not in pushed, "a Ledger commit that binds no name carries who made it"
