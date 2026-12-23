@@ -18,7 +18,7 @@ import pytest
 from support.fixing import offered
 from support.check import (FIXTURE, NEXT_FETCH, TOKENS_REGISTRIES, located, offline, shim, stale_clone, stamp_block,
                            token_repo)
-from support.odd import digits_aside, noted, odd_repo
+from support.odd import digits_aside, noted, odd_repo, whole
 from support.identity import DEC_DOC, PLAN, RETITLED, SPEC_DOC, fixture
 from support.world import (FORMS_REGISTRIES, git_shell, local_repo_with, padded_storage, removed, run_bounded,
                            strict_policy, write_lf)
@@ -2277,13 +2277,16 @@ PADDINGS = pytest.mark.parametrize("prefix", ["DEC-", "DEC-0"], ids=["plain", "p
 def test_check_refuses_a_number_of_any_length_as_one_above_the_counter(world, prefix, nines):
     # refs: AC-draft-bd6c7f-1
     """The number is a Citation no Ledger granted, and the Citation beside it is judged too. 4 300 nines of the same
-    spelling, judged in the same repository, give the finding a longer number must have, its digits aside."""
+    spelling, judged in the same repository, give the finding a longer number must have, its digits aside; each
+    finding writes its own number whole."""
     def judged(count: int) -> list[dict]:
         write_lf(repo / "notes.md", f"See DEC-7, not {prefix}{'9' * count}.\n")
         world.commit_all(repo, f"cite {count} nines")
         answer = check(world, repo, "--json")
         assert answer.code == 1, (answer.code, (answer.out + answer.err)[-300:])
-        return digits_aside(sorted(answer.json()["errors"], key=lambda error: error["location"]))
+        found = sorted(answer.json()["errors"], key=lambda error: error["location"])
+        whole(found[0], count)
+        return digits_aside(found)
 
     repo = odd_repo(world)
     expected = judged(4_300)
@@ -2321,3 +2324,4 @@ def test_check_refuses_a_name_s_number_of_any_length_as_a_name_s_number(world, d
     assert answer.code == 1, (answer.code, (answer.out + answer.err)[-300:])
     assert [(error["code"], error["location"], error["next"]) for error in answer.json()["errors"]] == [
         ("E-CITE-NAME-NUMBER", "notes.md:1:5", "write the words you mean: a name is never cited by a number")]
+    whole(answer.json()["errors"][0], len(digits))

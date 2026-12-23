@@ -93,6 +93,15 @@ def digits_aside(value: Any) -> Any:
     return json.loads(NINES.sub("<n>", json.dumps(value)))
 
 
+def whole(error: dict[str, Any], nines: int) -> None:
+    """`error`, the refusal of a number of `nines` nines, writes it whole: every run of nines of its `message` and of
+    its `found` is that long, and `found` holds one. The runs are compared, not the token, whose leading zero `found`
+    drops. A run is one nine or more, so a number cut to any length is seen."""
+    runs = {key: [len(run) for run in re.findall("9+", error[key])] for key in ("message", "found")}
+    assert runs["found"], f"found holds no nine: {error['found'][:200]}"
+    assert {length for lengths in runs.values() for length in lengths} == {nines}, (nines, runs)
+
+
 def one_error(result) -> dict[str, Any]:
     """The one error of a refused `--json` answer, whether the verb writes one object or a list of one."""
     error = result.error()

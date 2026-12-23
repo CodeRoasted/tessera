@@ -4,14 +4,15 @@ frame of the traceback and the type of each exception, and no exception's text, 
 
 The engine is a real process that a `sitecustomize` arms: a fault written to a file is raised by the next call of the
 `Service` method it names, 20 calls below it, and the file is removed. Each log is read once its engine has stopped, so
-no test waits for a line. The record's layout is not decided, so no test here reads one: `outside_sources` removes the
-one place where a printed source line would state the method and the path by itself."""
+no test waits for a line. A record is one line: its head is compared whole, and its trace, whose layout is not decided,
+by the names it must hold."""
 
 from __future__ import annotations
 
 import json
 import re
 import secrets
+from pathlib import Path
 
 import pytest
 
@@ -38,6 +39,8 @@ if "tessr.engine.engine" in _sys.orig_argv:
 """ for at, name in enumerate(FRAMES[:-1], start=1)) + """
     def planted_bottom(plan, given):
         fault, cause = (kind(text + given) for kind, text in zip(_types, plan["texts"]))
+        for noted, note in zip((fault, cause), plan["notes"]):
+            noted.add_note(note + given)
         try:
             raise cause
         except Exception as caught:
@@ -90,48 +93,51 @@ class Faulty:
         return (self.repo / ".git/tessera/engine.log").read_text("utf-8", "replace")
 
 
-def outside_sources(log: str, method: str, path: str) -> str:
-    """`log` without the handler table's own source, which a traceback prints as it stands or escaped."""
-    return re.sub(rf'\(\\?"{method}\\?", \\?"{re.escape(path)}\\?"\)', "", log)
+READ = "a failure in a read, which changed nothing"
+WHILE = "a failure while mint ran (its effect may be partial)"
+AFTER = "a failure after mint completed (its effect happened; the response could not be built)"
 
 
-def recorded_once(log: str, method: str, path: str, phase: str) -> None:
-    """One record of `log` states the request and its phase. The phase is one word, `read`, `while` or `after`, which
-    both the engine's own names of the phases and the sentences of `found` hold; frames, one of them named `read`, and
-    printed source lines are left out."""
-    told = outside_sources(log, method, path)
-    assert len(re.findall(rf"{re.escape(path)}(?![\w/-])", told)) == 1, \
-        f"{path} is not stated once in the engine log:\n{log[-3000:]}"
-    assert re.search(rf"\b{method}\b", told), f"the engine log does not state {method}:\n{log[-3000:]}"
-    unframed = re.sub(r'File \\?"[^"]*", line \d+, in \S+', "", told)
-    lines = [line for line in unframed.splitlines() if not re.match(r"\S+ {3,}", line)]
-    assert re.search(rf"\b{phase}\b", "\n".join(lines)), f"the engine log does not state the phase:\n{log[-3000:]}"
+def recorded_once(log: str, method: str, path: str, phase: str, types: list[str], functions: list[str],
+                  found: str) -> None:
+    """`log` holds one record, one line that states the request and its phase after the time and the engine's pid. That
+    line alone names each of `types` and `functions`, and each frame that the trace of `found` shows, by its file, its
+    line and its function."""
+    records = [line for line in log.split("\n") if "E-ENGINE-INTERNAL" in line]
+    head = f"E-ENGINE-INTERNAL on {method} {path}: {phase}: "
+    assert sum(head in line for line in records) == 1, f"not one line holds {head!r}:\n{log[-3000:]}"
+    assert len(records) == 1, f"{len(records)} records of one failure:\n{log[-3000:]}"
+    stated = re.fullmatch(rf"\S+Z tessr engine \d+: {re.escape(head)}(.*)", records[0])
+    assert stated, records[0][:300]
+    trace = stated[1]
+    shown = re.findall(r'File "([^"]+)", line (\d+), in (\S+)', found)
+    assert shown, found
+    wanted = {*types, *functions, *(word for file, line, name in shown for word in (Path(file).name, line, name))}
+    missing = sorted(word for word in wanted if not re.search(rf"(?<!\w){re.escape(word)}(?!\w)", trace))
+    assert not missing, f"the record lacks {missing}:\n{records[0][-3000:]}"
 
 
-@pytest.mark.parametrize("at, path, body, phase, found", [
-    ("brief", "/v1/brief", {"term": marker("term")}, "read", "a failure in a read, which changed nothing: "),
-    ("mint", "/v1/mint", {"registry": "dec", "title": marker("title"), "plan": False}, "while",
-     "a failure while mint ran (its effect may be partial): "),
-    ("coordinate_read", "/v1/mint", {"registry": "dec", "title": marker("title"), "plan": False}, "after",
-     "a failure after mint completed (its effect happened"),
-    ("hint", "/v1/hint", {"text": marker("text"), "tree": marker("tree")}, "read",
-     "a failure in a read, which changed nothing: ")],
+@pytest.mark.parametrize("at, path, body, phase", [
+    ("brief", "/v1/brief", {"term": marker("term")}, READ),
+    ("mint", "/v1/mint", {"registry": "dec", "title": marker("title"), "plan": False}, WHILE),
+    ("coordinate_read", "/v1/mint", {"registry": "dec", "title": marker("title"), "plan": False}, AFTER),
+    ("hint", "/v1/hint", {"text": marker("text"), "tree": marker("tree")}, READ)],
     ids=["in a read", "while a side effect runs", "after it completed", "in a Prompt hint"])
 def test_an_internal_failure_leaves_its_frames_and_its_types_in_the_log_and_no_text(
-        world, at, path, body, phase, found):
+        world, at, path, body, phase):
     # refs: AC-draft-bd6c7f-1
-    """Both exceptions' texts quote what the failing call was given: the whole body, for the Prompt hint."""
-    faulty, texts = Faulty(world), [marker("fault"), marker("cause")]
-    faulty.arm(at=at, texts=texts)
+    """The text of each exception, and the note added to each, quote what the failing call was given: the whole body,
+    for the Prompt hint."""
+    faulty, texts, notes = Faulty(world), [marker("fault"), marker("cause")], [marker("note"), marker("causenote")]
+    faulty.arm(at=at, texts=texts, notes=notes)
     status, answer = Client(faulty.repo).request("POST", path, body, start=False)
     assert (status, answer["error"]["code"]) == (500, "E-ENGINE-INTERNAL"), answer
-    assert answer["error"]["found"].startswith(found) and texts[0] in answer["error"]["found"], answer
+    found = answer["error"]["found"]
+    assert found.startswith(f"{phase}: ") and texts[0] in found, answer
     assert faulty.watched.requests(path) == [f"POST {path}"]
     log = faulty.log()
-    missing = [name for name in [*FRAMES, *TYPES] if not re.search(rf"\b{name}\b", log)]
-    assert not missing, f"the engine log lacks {missing}:\n{log[-3000:]}"
-    recorded_once(log, "POST", path, phase)
-    planted = [*texts, *(value for value in body.values() if value not in ("dec", False))]
+    recorded_once(log, "POST", path, phase, TYPES, FRAMES, found)
+    planted = [*texts, *notes, *(value for value in body.values() if value not in ("dec", False))]
     kept = [text for text in planted if text in log]
     assert not kept, f"the engine log holds {kept}:\n{log[-3000:]}"
 
@@ -145,6 +151,5 @@ def test_an_answer_that_cannot_be_encoded_is_an_internal_failure_answered_once_a
     assert len(sent) == 1, f"the client sent the read {len(sent)} times: {refused.out[-400:]}"
     assert (refused.code, refused.error()["code"]) == (2, "E-ENGINE-INTERNAL"), refused.out
     log = faulty.log()
-    assert "UnicodeEncodeError" in log, log[-3000:]
-    recorded_once(log, "POST", "/v1/brief", "read")
+    recorded_once(log, "POST", "/v1/brief", READ, ["UnicodeEncodeError"], [], refused.error()["found"])
     assert held not in log, f"the engine log holds the answer's text:\n{log[-3000:]}"

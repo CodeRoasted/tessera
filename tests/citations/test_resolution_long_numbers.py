@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from support.odd import digits_aside, odd_repo, one_error, said
+from support.odd import digits_aside, odd_repo, one_error, said, whole
 
 
 @pytest.mark.parametrize("command", ["brief", "resolve"])
@@ -22,6 +22,7 @@ def test_an_id_of_any_length_is_refused_as_never_allocated(world, command, nines
     error = one_error(refused)
     assert error["code"] == "E-RESOLVE-UNKNOWN", f"{error['code']}: {digits_aside(error['message'])}"
     assert (refused.code, digits_aside(refused.json())) == (1, digits_aside(expected.json()))
-    assert one_error(refused)["location"] == word
+    assert error["location"] == word
+    whole(error, nines)
     told = world.tessr(repo, command, word)
     assert (told.code, told.out, told.err.strip()) == (1, "", said(one_error(refused)))
