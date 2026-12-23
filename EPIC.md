@@ -11,8 +11,8 @@ Status: running
 
 | Piece | State | Branch | Commit |
 |---|---|---|---|
-| 1. Schema upgrade | **ready**: accepted, whole suite green (run 51458344407) | `epic/check--ready-schema-upgrade` | 7c4bf796 |
-| 2. Renamed files | refused at 43a9f115 for D1; D1 and the rule on `cited_from` built and green in the lanes (484); whole suite running (51461569414); with a judge of the repairs | `epic/check--ready-renamed-files` | 0edddc3f |
+| 1. Schema upgrade | **a pull request of the owner's side since 2026-12-24 00:30**; nothing more is pushed on its branch | `epic/check--ready-schema-upgrade` | 7c4bf796 |
+| 2. Renamed files | repaired; whole suite green (run 51461569414: 9,946 passed in the parallel parts, 24 in the slow part, none failed); with a judge of the repairs. **Not ready until the verdict** | `epic/check--ready-renamed-files` | 0edddc3f |
 | 3a. A conflict across a fence; git settings that change a verdict (findings 4, 38) | refused at b8e8ab3c (`epic/check--judges`, `judges/falsified-a/`): a real conflict still lands, a nested one shown whole is refused, `git -c log.showSignature=true commit` breaks the engine. Finding 31, the section moved in a file that moved, is taken out and handed off. Tests of the three being written, then a fresh builder | `epic/check--conflicts` | 3ff90efa |
 | 3. What else falsifies a citation (1, 3, 6, the waiting line, a prefix changed twice) | contract final after two reviews; two testers (`--falsified-tests`, `--scope-tests`) | `epic/check--falsified` | 062a2115 |
 | 3b. Exchanged names | written upstream; second review at e5998882: 8 of 16 points closed, **four block** (`REVIEW-names-change-hands.md`). For its author; judged apart, after piece 2 | `contract/dated-places-2` | e5998882 |
@@ -116,6 +116,7 @@ The owner's side answers in `origin/owner/answers:ANSWERS.md`, read at each step
 3. A document that nobody edited, refused once after a shift or an exchange of names, with the line that clears it: accepted.
 
 4. The upgrade: repaired by this epic, before everything else; where two lines compete, the one that never raises `max_lines` for the user in silence.
+6. The upgrade is a pull request; the second review of the exchanged names is taken, its four blocking points for dev7, by their author.
 5. The renamed files: D1 is repaired on `epic/check--renamed-build`; the held-name test is taken from `kleio/exchanged-names` 0043534d; the sentence on `cited_from` goes into dev7 once reviewed by someone who did not write it (with that reviewer now). `heph/exchanged-names` is not judged tonight unless pieces 1 and 2 are done.
 
 The whole suite runs on GitHub: `gh api -X POST repos/CodeRoasted/tessera/actions/workflows/tests.yml/dispatches -f ref=<branch>` works from this session (`gh workflow run` is refused, being no REST call). Look first for a run already on the same commit.
