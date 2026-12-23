@@ -91,7 +91,8 @@ def test_the_commit_hook_refuses_where_head_s_commit_or_its_configuration_s_tree
     forgotten(world, repo)
     loose(world, repo / ".git")[oid].unlink()
     found = world.tessr(repo, *HOOK)
-    assert found.code == 2 and "error[E-GIT]" in found.err + found.out, found
+    assert found.code == 2 and "error[E-GIT]" in found.err and oid in found.err, found
+    assert "adopt" not in found.err, f"read as a repository that declares nothing yet: {found.err}"
 
 
 def test_a_repository_with_no_commit_yet_is_no_broken_one(world):
