@@ -15393,7 +15393,9 @@ Ledger of `adr` is then rewound to the head `S`, at counter 4. Each clause runs 
   is refused too.
 - **Every act that gives a number there.** So are `tessr adopt` of a new file that states no number, and of one that
   states 6; a commit of a new file under `policy.adopt_on_commit`; and, on a branch that holds a draft of `adr`, `tessr
-  sync` and `tessr draft stop`, each with `--plan` too. `tessr mint notes "x"` and `tessr mint adr --provisional "x"`
+  sync` and `tessr draft stop`, each of these two with `--plan` too. The `--plan` of those adoptions fetches nothing, so
+  it reads as AC-219 says, right after a fetch too: exit 0, `would adopt ADR-5` for the first and `may adopt ADR-6` for
+  the second. In Local mode it is refused as its act is. `tessr mint notes "x"` and `tessr mint adr --provisional "x"`
   exit 0.
 - **A number that landed and was removed.** With the file of `ADR-7` deleted on the default branch before the rewind,
   the mint is refused the same way. The second clause of its `next:` is `if it was written by hand, land it as reused:

@@ -919,7 +919,9 @@ discover it at merge.
     - **The Entry is pending here**, after a refused mint or in a clone that lacks the adopted file. The `next:` is the
       choice of ADR-26.2.24.7 for a candidate that states a pending Entry's id.
   - **What is refused.** Every act that would give a number of the Registry at or below the greatest of them and above
-    the counter: a final mint, an adoption, the commit hook's included, a validation, and the `--plan` of each. It is
+    the counter: a final mint, an adoption, the commit hook's included, a validation, and the `--plan` of each. The
+    plan of an adoption is refused in Local mode alone: with a remote it fetches nothing (ADR-5.2), and nothing tells
+    whether the clone's view and its Default branch came by one fetch. The refusal is
     `E-ALLOC-LANDED`, exit 1, nothing given, and acts in other registries go on. One act passes: the adoption of the
     greatest itself, in the file or the row in which C states it. It adopts that one first, whatever the order of the
     Moves file, and the numbers it gives by the counter follow. A mint of that very number is refused, and so is its
@@ -1169,7 +1171,7 @@ discover it at merge.
     validation's plan names the number: where another document has it already, draft yours again with `tessr mint
     --provisional`, and delete the first draft. Before the validation, change each Citation of the first draft's id to
     the new one: one left in the tree is `E-CITE-PROVISIONAL`, which refuses the validation, and its `next:`, `tessr
-    sync`, can only rewrite it to `DEC-1`, the other document's.
+    sync`, is refused in its turn.
   - **`tessr relink`, given to another document.** The command says that the Entry is now that file, and records it.
     With `--now` it is recorded at once, for an Entry that has not landed too. `tessr` prints it alone only for a file
     that git shows to be the Entry's, that states the number of an unbound Entry, or that has the recorded title in the
