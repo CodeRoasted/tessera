@@ -15,7 +15,7 @@ Status: running
 | 2. Renamed files, judge | the judge is ending the verdict on the commit marked ready; it holds the same files as 5dad3b1e, which was judged so far. Exchanged names are judged apart | `heph/dated-places` | 43a9f115 |
 | 3. What falsifies a citation | contract final after two reviews; two testers (`--falsified-tests`: prefixes, waiting lines; `--scope-tests`: the scope's URL); the builder of findings 4, 31, 38 reworks one commit (whole suite on GitHub at e17c70eb, run 51413230740: one test red, AC-225's, every other part green) | `epic/check--falsified`, `epic/check--falsified-build-a` | 062a2115, 77b63efc |
 | 3b. Exchanged names | written upstream; second review at e5998882: 8 of 16 points closed, **four block** (`REVIEW-names-change-hands.md`). For its author; judged apart, after piece 2 | `contract/dated-places-2` | e5998882 |
-| 4. The hook's one verdict | red tests being written from `contract/hook-one-verdict` | `epic/check--hook-tests` | c6888580 |
+| 4. The hook's one verdict | red tests written: 59 fail today for their clauses, 195 of the same files pass; 4 of 12 planted faults ran, each seen. Two amendments of the contract and its merge with piece 1 in hand, then the build, on top of piece 1's repairs | `epic/check--hook-tests`, `epic/check--hook-contract` | 07f74dd1 |
 | 5. The rest of the audits | contract accepted by its reviewer and corrected; a tester on ten findings; a tester on the key classes (r2675g 14, 15); then the build | `epic/check--audits`, `epic/check--audits-tests`, `epic/check--keys-tests` | 5076b707 |
 | 5b. The line of `setup declare` | contract written on `contract/ledger-trust-2`, its line not run yet; not for dev7 | `epic/check--declaration` | 8ffb30a7 |
 | 6. Many registries | red tests written: 28 of 44 fail today, all 44 pass with the older patch d and the shallow boundary in its key; the build waits for the verdict on piece 2 | `epic/check--many-tests` | 7cdf61c4 |
@@ -37,6 +37,10 @@ Status: running
 
 - Found by the tester of piece 3, in the piece: with an entry moved and rewritten in one landed commit, an uncommitted `tessr relink` leaves `check` green over a replaced section, and the same tree once committed is `E-CITE-IDENTITY`. One tree judged two ways, against ADR-6.2: red test in piece 3.
 - The hook passes a refused prefix change in silence, since `E-CONVERGE-PREFIX` has no location: repaired by piece 4 for every such finding.
+
+- Piece 4, AC-393 against AC-74: where a commit adds an old finding's file to `citations.debt` beside another file, the finding was there before, so the hook lets the commit pass; the full check refuses it as today and prints the notice that explains it. AC-393 is amended for the hook alone.
+- Piece 4, AC-345: the messages of the tree and of its base are compared as each was first written, before the `next:` and the words of a change in flight are put on them.
+- Piece 4's build starts before piece 1 has landed, on top of `epic/check--upgrade-build`: it lands after it all the same.
 
 ## Whole suite on GitHub, for the builders of pieces 1 and 2
 
