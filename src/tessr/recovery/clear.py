@@ -145,6 +145,17 @@ def cleared_state(git: Git) -> tuple[DesiredState, str] | None:
                  if (found := _cleared_by(git, remote, branch)) is not None), None)
 
 
+def rests_on(git: Git, state: DesiredState | None) -> list[tuple[str, str]]:
+    """Each remote default branch, as `(remote, branch)`, whose tip decides what a clear that read `state` deletes, and
+    which the clear therefore reads on the remote and never in the clone's last fetch (ADR-13.2): the one `state`
+    locates; with no configuration located, each whose ledgers this clone holds a view of. None in Local mode."""
+    if state is not None:
+        return [] if state.local_mode else [(state.remote, state.default_branch)]
+    views = git.refs("refs/tessera/fetched/")
+    return [(remote, branch) for remote, branch in default_branches(git)
+            if remote and any(name.startswith(f"refs/tessera/fetched/{remote}/") for name in views)]
+
+
 def _cleared_by(git: Git, remote: str, branch: str) -> tuple[DesiredState, str] | None:
     """`cleared_state` for one default branch: the configuration of the first parent of the commit that deleted it,
     when it validates and locates that remote and branch."""

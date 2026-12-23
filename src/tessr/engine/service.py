@@ -10445,47 +10445,111 @@ class Service:
         return purging.Purge(self.git, self.runtime, state)
 
     def purge(self, body: dict[str, Any], plan_only: bool) -> dict[str, Any]:
-        """`tessr ledger purge <registry> [--plan]`: the plan, which writes nothing, or the confirmed apply.
-        The git floor is checked before any other git call, as for `reset` (UGD-18)."""
+        """`tessr ledger purge <registry> [--plan]`: the plan, which writes nothing, or the confirmed apply, each
+        judging what is declared by the default branch as the remote holds it now (`_default_now`). The git floor is
+        checked before any other git call, as for `reset` (UGD-18)."""
         from ..recovery import purge as purging
 
         identity.check_git_version(self.git, purging.GIT_NEEDS)
         request = purging.request_of(body)
-        state = self.desired()
-        purger = self.purger(state)
-        if plan_only:
-            return {**purger.plan(request).json, "configuration": self._configuration(state)}
-        self._shared("tessr ledger purge")
-        confirm, digest = body.get("confirm"), body.get("digest")
-        return purger.apply(request, None if confirm is None else str(confirm), None if digest is None else str(digest))
+        _, _, branch, remote = locate_coordinate(self.git)
+        again = f"tessr ledger purge {operand(request.registry)} --plan"
+        read = self._default_now(remote, branch, again)
+        with gitio.overlaid(read):
+            state = self.desired()
+            purger = self.purger(state)
+            if plan_only:
+                return {**purger.plan(request).json, "configuration": self._configuration(state)}
+            self._shared("tessr ledger purge")
+            confirm, digest = body.get("confirm"), body.get("digest")
+            landed = purger.apply(request, None if confirm is None else str(confirm),
+                                  None if digest is None else str(digest))
+        self._take(read)
+        return landed
+
+    def _default_now(self, remote: str, branch: str, again: str) -> dict[str, str | None]:
+        """The default branch `branch` of `remote` as the remote holds it now, for a red button that deletes a Ledger
+        once its Registry is no longer declared (ADR-13.2): listed by `git ls-remote`, its objects brought by a fetch
+        that moves no ref and writes no `FETCH_HEAD`, and answered by the name of its remote-tracking ref, for
+        `gitio.overlaid`. The clone's own view may be older than a landing that declares the Registry again, and nothing
+        is deleted on its word: a remote that does not answer is refused `E-ALLOC-REMOTE`, its `next:` naming `again`,
+        and a branch it no longer holds `E-CONFIG-SOURCE`. Nothing in Local mode, whose default branch is the clone's
+        own."""
+        if remote == "":
+            return {}
+        name = f"refs/heads/{branch}"
+        what = "reading the default branch failed"
+        listed = self.git.run("ls-remote", remote, name)
+        if listed.returncode != 0:
+            raise _unreached(remote, what, listed, again)
+        tip = next((oid for oid, _, found in (line.partition("\t") for line in listed.text.splitlines())
+                    if found == name), None)
+        if tip is None:
+            raise fail("E-CONFIG-SOURCE", head_ref(remote), f"the clone's record of the remote's HEAD names {branch}, a "
+                       "branch the remote no longer holds", f"{name} on {operand(remote)}", "no ref",
+                       fetch_and_record_next(self.git, remote))
+        if not self.git.has_commit(tip):
+            brought = self.git.run("fetch", "--no-auto-maintenance", "--no-write-fetch-head", "--refmap=", remote, name)
+            if brought.returncode != 0:
+                raise _unreached(remote, what, brought, again)
+            if not self.git.has_commit(tip):
+                raise fail("E-ALLOC-REMOTE", name, "the default branch moved while the plan read it", tip,
+                           "another commit after the fetch", f"plan it again: {again}")
+        return {_tracking(remote, branch): tip}
 
     def clear(self, body: dict[str, Any], plan_only: bool) -> dict[str, Any]:
         """`tessr setup clear [--plan]` (ADR-13, ADR-26.2.22): the plan, which writes nothing, or the confirmed apply,
         in two runs (ADR-13.2). While the Default branch declares a Registry, its configuration, located by the working
         tree's, makes the first run, the tree part; once a commit of it removed the configuration, the configuration
         that commit removed (`clear.cleared_state`) makes the second, the ledgers and the clone's part; with neither,
-        only the clone's part is read."""
+        only the clone's part is read. Which run it is follows from the default branch as the remote holds it now
+        (`_default_now`), never from the clone's last fetch: a configuration that landed again since declares its
+        ledgers live."""
         from ..recovery import clear as clearing
 
         identity.check_git_version(self.git, clearing.GIT_NEEDS)
-        state, removed = None, None
-        pointers = None if leads_to_file(self.worktree / REGISTRIES_FILE) else clearing.declaring(self.git)
-        if pointers is not None or leads_to_file(self.worktree / REGISTRIES_FILE):
+        read: dict[str, str | None] = {}
+        while True:
+            with gitio.overlaid(read):
+                state, removed = self._clears()
+                unread = [(remote, branch) for remote, branch in clearing.rests_on(self.git, state)
+                          if _tracking(remote, branch) not in read]
+            if not unread:
+                break
+            for remote, branch in unread:
+                read.update(self._default_now(remote, branch, "tessr setup clear --plan"))
+        with gitio.overlaid(read):
+            clearer = clearing.Clear(self.git, self.index, self.worktree, self.runtime.dir, state, removed,
+                                     self.runtime.high_water())
+            if plan_only:
+                return clearer.plan().json
+            self._shared("tessr setup clear")
+            confirm, digest = body.get("confirm"), body.get("digest")
+            applied = clearer.apply(None if confirm is None else str(confirm), None if digest is None else str(digest))
+        if not applied["nothing"]:
+            self._take(read)
+        return applied
+
+    def _take(self, read: dict[str, str | None]) -> None:
+        """The clone's view of each default branch moved to what an apply that landed read (`_default_now`), as a fetch
+        moves it: what the apply prints names that commit, and a later command locates it by this view."""
+        lines = [f"update {name} {tip}\n" for name, tip in read.items() if tip is not None]
+        if lines:
+            self.git.check("update-ref", "--stdin", input_bytes="".join(lines).encode("utf-8"))
+
+    def _clears(self) -> tuple[DesiredState | None, str | None]:
+        """The configuration a clear reads, and the commit that removed it from the default branch: None and None for
+        a clone whose default branch locates none, the commit None while the default branch still holds it."""
+        from ..recovery import clear as clearing
+
+        held = leads_to_file(self.worktree / REGISTRIES_FILE)
+        pointers = None if held else clearing.declaring(self.git)
+        if held or pointers is not None:
             try:
-                state = self.desired(pointers)
+                return self.desired(pointers), None
             except DesiredAbsent:
-                state = None
-        if state is None:
-            found = clearing.cleared_state(self.git)
-            if found is not None:
-                state, removed = found
-        clearer = clearing.Clear(self.git, self.index, self.worktree, self.runtime.dir, state, removed,
-                                 self.runtime.high_water())
-        if plan_only:
-            return clearer.plan().json
-        self._shared("tessr setup clear")
-        confirm, digest = body.get("confirm"), body.get("digest")
-        return clearer.apply(None if confirm is None else str(confirm), None if digest is None else str(digest))
+                pass
+        return clearing.cleared_state(self.git) or (None, None)
 
     def restore(self, body: dict[str, Any], plan_only: bool) -> dict[str, Any]:
         """`tessr ledger restore <id> | --name "<name>" [--plan]` (ADR-34.2.3): an ending returned to the same
