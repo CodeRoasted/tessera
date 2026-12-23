@@ -1649,15 +1649,10 @@ def written_links(document: Document) -> list[WrittenLink]:
     out: list[WrittenLink] = []
 
     def paragraph(block: Block) -> None:
-        starts = []
-        offset = 0
-        for content in block.lines:
-            starts.append(offset)
-            offset += len(content.text) + 1
+        starts = _line_starts(block.lines)
 
         def at(position: int) -> tuple[int, int]:
-            index = max(index for index, start in enumerate(starts) if start <= position)
-            return block.lines[index].line, block.lines[index].column + position - starts[index]
+            return _source_position(block.lines, starts, position)
 
         for link in inline("\n".join(line.text for line in block.lines), document.refmap).links:
             line, start = at(link.destination_start)
