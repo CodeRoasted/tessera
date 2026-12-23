@@ -706,7 +706,8 @@ A Citation of another repository is written `<scope>::<Address>`: a Scope, which
   Scope word included. So `logcraft::DEC-10` never cites your own `DEC-10`.
 - It is read where a Citation is, a markdown link's destination included. In markdown code it cites nothing.
 - Written with your repository's own Scope, it cites your own Entry: `tessr::DEC-1`, in a repository whose Scope is
-  `tessr`, is a Citation of your `DEC-1`.
+  `tessr`, is a Citation of your `DEC-1`. A padded id or a Provisional id after it gets the finding the bare id gets,
+  located at the id, and a rewrite keeps the `tessr::`.
 
 A repository cites only the scopes its `[scopes]` tables declare (UGD-15). Any other is refused:
 
@@ -913,7 +914,8 @@ $ tessr brief DEC-1 | grep README
   fixtures, list it in `citations.exclude` and land that change on your Default branch first (section 10.5, steps 1
   and 2).
 
-`tessr fix --plan` prints, as a diff, the rewrite of each finding that has exactly one, and writes nothing. An example
+`tessr fix --plan` prints, as a diff, the rewrite of each finding that has exactly one, and writes nothing. `git apply`
+applies that diff to files that are UTF-8; it shows any other byte as U+FFFD, so it is then only to be read. An example
 is `DEC-001` to `DEC-1` in a markdown file's body under a `{n:03}` template and `cite_policy = "strict"`. Under
 `relaxed`, `DEC-001` cites `DEC-1` and is no finding. Write each rewrite with `tessr fix`, or edit by hand.
 

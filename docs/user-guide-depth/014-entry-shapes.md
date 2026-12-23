@@ -72,7 +72,7 @@ Each `[[shape.fields]]` declares one field.
 | `date` | `YYYY-MM-DD`, a calendar date that exists |
 | `granted` | the Entry's grant day, `YYYY-MM-DD`, exactly as its Ledger records it (UGD-17) |
 | `enum` | exactly one of `values`, compared byte for byte |
-| `addresses` | one or more addresses separated by `, `, each a Citation (UGD-8.2), and nothing else |
+| `addresses` | one or more addresses separated by `, `, each a Citation (UGD-8.2), and nothing else; a number written with leading zeros is read under the cited Registry's `cite_policy` |
 
 ### 2.1. Where a value ends
 
@@ -245,6 +245,8 @@ entries.
 - A tree that declares `enforce = "new"` while your Default branch does not has its baseline at your Default branch's
   commit, as the Default branch has once the tree lands. So the shape and the entries it would refuse land in one
   commit: those entries are grandfathered, and the ones the commit adds are judged.
+- Once your Horizon (`[horizon] start`) stands after that commit, it is the baseline, of the entries and of the
+  citations alike.
 - A shape tightened later keeps the baseline. The entries bound in the baseline stay grandfathered, and those added
   since it meet the tighter shape at the next full `check`.
 - A Temporary registry's default policy, rooting, is never grandfathered. A line not yet committed is never
