@@ -383,33 +383,43 @@ class Clear:
     def _counters(self, refs: dict[str, str]) -> dict[str, int]:
         """The counter each prefix reached in the refs the clear deletes (ADR-13.2): the greatest of each Ledger's
         counter, its reset refs', the counter the clone's High-water mark holds for it, for each prefix its `prefixes`
-        record names, and each floor's for its prefix. A Ledger that granted no number, by the purge's test
-        (`converge.granted_nothing`) or at counter 0, adds none."""
+        record names, or the head the mark names does, and each floor's for its prefix. A Ledger that granted no
+        number, by the purge's test (`converge.granted_nothing`, and no mark at another head, which a Ledger rewound to
+        its first commit leaves) or at counter 0, adds none. A mark whose Ledger the remote no longer holds is the last
+        record of the numbers it granted, and the clear deletes the marks too, so it counts as well."""
         state = self.state
         assert state is not None
         found: dict[str, int] = {}
+        heads: dict[str, ledger.LedgerHead | None] = {}
         for name, oid in sorted(refs.items()):
             if name.startswith(ledger.FLOOR_PREFIX):
                 floor = ledger.read_floor(self.git, oid)
                 if floor is not None:
                     found[floor.prefix] = max(found.get(floor.prefix, floor.counter), floor.counter)
+            elif name.startswith(ledger.REF_PREFIX):
+                heads[name[len(ledger.REF_PREFIX):]] = ledger.read_head(self.git, oid)
+        for key in sorted(heads.keys() | self.marks.keys()):
+            head, mark = heads.get(key), self.marks.get(key)
+            if head is None and (key in heads or mark is None):
                 continue
-            if not name.startswith(ledger.REF_PREFIX):
+            if head is not None and (mark is None or mark["ledger"] == head.commit) \
+                    and granted_nothing(self.git, state, key, head):
                 continue
-            key = name[len(ledger.REF_PREFIX):]
-            head = ledger.read_head(self.git, oid)
-            if head is None or granted_nothing(self.git, state, key, head):
-                continue
-            counters = [head.counter]
+            counters = [head.counter] if head is not None else []
             counters += [reset.counter for reset_name, reset_oid in refs.items()
                          if ledger.ref_epoch(f"{ledger.RESET_PREFIX}{key}/", reset_name) is not None
                          and (reset := ledger.read_head(self.git, reset_oid)) is not None]
-            mark = self.marks.get(key)
-            if mark is not None and isinstance(mark.get("counter"), int):
+            prefixes = set(head.prefixes) if head is not None else set()
+            if mark is not None:
                 counters.append(mark["counter"])
+                if head is None or mark["ledger"] != head.commit:
+                    seen = ledger.read_head(self.git, mark["ledger"]) if self.git.has_commit(mark["ledger"]) else None
+                    prefixes.update(seen.prefixes if seen is not None else ())
+            if not prefixes and key in state.registries:
+                prefixes.add(state.registries[key].prefix)
             if max(counters) <= 0:
                 continue
-            for prefix in head.prefixes:
+            for prefix in prefixes:
                 found[prefix] = max(found.get(prefix, 0), *counters)
         return found
 
@@ -479,9 +489,12 @@ class Clear:
         earlier = ledger.read_cleared(self.git, witness_head) if witness_head is not None else None
         start = state.horizon if state is not None and self.phase == LEDGERS else None
         recorded = earlier.start if earlier is not None else None
-        if self.phase == LEDGERS and (remote_refs or (start is not None and start != recorded)):
+        reached = self._counters(remote_refs) if self.phase == LEDGERS else {}
+        held = {prefix: counter for prefix, counter, _ in (earlier.counters if earlier is not None else ())}
+        outrun = any(counter > held.get(prefix, 0) for prefix, counter in reached.items())
+        if self.phase == LEDGERS and (remote_refs or outrun or (start is not None and start != recorded)):
             deleted = (*(earlier.deleted if earlier is not None else ()), *sorted(remote_refs.items()))
-            counters = ledger.merged_counters(earlier, self._counters(remote_refs), str(state.coordinate))
+            counters = ledger.merged_counters(earlier, reached, str(state.coordinate))
             built = ledger.build_cleared(self.git, deleted, start, witness_head, counters)
             witness = {"ref": ledger.CLEARED_REF, "parent": witness_head, "start": start, "commit": built.commit,
                        "counters": [{"prefix": prefix, "counter": counter} for prefix, counter, _ in
