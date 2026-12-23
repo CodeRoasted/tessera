@@ -246,3 +246,56 @@ def test_a_mark_whose_commit_was_pruned_is_a_regression_and_a_reset_unblocks_it(
     assert applied.code == 0, f"reset tasks: exit {applied.code}\nstdout: {applied.out}\nstderr: {applied.err}"
     minted(world, clone, "tasks", "Second task")
     assert minted(world, clone, "adr", "Second decision")["id"] == "DEC-2"
+
+
+def another_history(world, remote: Path, seen: str) -> None:
+    """The ledger put back to its parent, on which a clone that never saw `seen` mints and lands TSK-1 and TSK-2."""
+    rewound(world, remote, seen)
+    other = world.clone(remote, "d")
+    assert [minted(world, other, "tasks", title)["id"]
+            for title in ("Other first", "Other second")] == ["TSK-1", "TSK-2"]
+    write_lf(other / "NOTES.md", "See TSK-2.\n")
+    world.commit_all(other, "TSK-1 and TSK-2 of the other history")
+    world.git(other, "push", "-q", "origin", "main")
+
+
+def numbered_by_hand(regress):
+    """`regress`, then TSK-2, a number no ledger granted, landed by a clone with no hook."""
+    def then(world, remote: Path, seen: str) -> None:
+        regress(world, remote, seen)
+        other = world.clone(remote, "d")
+        (other / "docs/tasks").mkdir(parents=True, exist_ok=True)
+        write_lf(other / "docs/tasks/TSK-2.md", "# TSK-2 — By hand\n")
+        write_lf(other / "NOTES.md", "See TSK-2.\n")
+        world.commit_all(other, "TSK-2 by hand")
+        world.git(other, "push", "-q", "origin", "main")
+    return then
+
+
+READS = [("check",), ("check", "--tree", "default"), ("check", "--tree", "staged"), ("resolve", "TSK-2"),
+         ("brief", "TSK-2")]
+
+
+@pytest.mark.parametrize("regress", [
+    pytest.param(another_history, id="another-history"),
+    pytest.param(numbered_by_hand(deleted), id="deleted"),
+    pytest.param(numbered_by_hand(rewound), id="control-force-pushed-to-parent"),
+])
+def test_a_read_refused_for_a_regressed_ledger_is_refused_again_while_the_ledger_stays_regressed(world, regress):
+    """ADR-26.2.8: a regressed ledger ends the run of `check`, `resolve` or `brief`
+    with E-ALLOC-REGRESSION, and no verdict is given against a ledger that lost grants. C pulls TSK-2 and a citation of it,
+    above the last head it saw, so each read fetches and is refused; nothing is repaired; each read is then run again. The third state
+    is the control: a head that is an ancestor of the mark is read at the mark (AC-11)."""
+    remote, clone, seen = saw_both(world)
+    (clone / "docs/tasks/TSK-1.md").unlink()
+    regress(world, remote, seen[TASKS])
+    world.git(clone, "pull", "-q", "--ff-only", "origin", "main")
+
+    first = world.tessr(clone, "check", "--json")
+    assert (first.code, first.error()["code"]) == (1, "E-ALLOC-REGRESSION"), first.out
+    assert high_water(clone)["tasks"]["ledger"] == seen[TASKS], "a refused fetch moves no mark"
+
+    again = {" ".join(argv): world.tessr(clone, *argv, "--json") for argv in READS}
+    answered = {told: f"exit {result.code}: {result.out[:160]}" for told, result in again.items()
+                if result.code != 1 or "E-ALLOC-REGRESSION" not in result.out + result.err}
+    assert not answered, f"answered from a ledger known to have regressed: {json.dumps(answered, indent=1)}"
