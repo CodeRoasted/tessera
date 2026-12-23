@@ -36,21 +36,30 @@ def held_fetches(world, clone: Path) -> tuple[Path, Path]:
     return asked, go
 
 
+def until_asked(asked: Path) -> None:
+    """Returns once the door has asked for its clone's fetch."""
+    deadline = time.monotonic() + WAIT_SECONDS
+    while not asked.exists():
+        assert time.monotonic() < deadline, "the door's first read asked for no fetch"
+        time.sleep(0.02)
+
+
 def test_a_request_running_when_the_door_closes_is_refused_even_where_its_answer_is_a_refusal(world):
     # refs: AC-99, ADR-12.2
     clone = fresh_clone(world)
     asked, go = held_fetches(world, clone)
     door = Mcp(world, clone)
     door.post(7, "tools/call", {"name": "brief", "arguments": {"address": "DEC-1.buy-the-rivals"}})
-    deadline = time.monotonic() + WAIT_SECONDS
-    while not asked.exists():
-        assert time.monotonic() < deadline, "the door's first read asked for no fetch"
-        time.sleep(0.02)
+    until_asked(asked)
     ok(world, clone, "system", "mcp", "close")
     write_lf(go, "")
     text = door.reply(7)["result"]["content"][0]["text"]
     assert "E-MCP-CLOSED" in text and "rival" not in text, f"sent once the door was closed: {text}"
 
+
+HELD_SECONDS = 1.0
+"""How long the fetch is held once asked for: long enough for a read that waits for nothing to answer, and well under
+the 5 s the session's fetch has."""
 
 FIRST = {
     "brief": ({"address": "DEC-1"}, lambda answer: answer["node"]["title"] == "Secret merger"),
@@ -69,9 +78,16 @@ FIRST = {
 def test_a_first_read_in_a_clone_that_never_fetched_answers_from_the_ledgers(world, tool):
     # refs: AC-560, ADR-12.2, ADR-22.2.5
     arguments, whole = FIRST[tool]
-    door = Mcp(world, fresh_clone(world))
-    answer = door.data(tool, arguments)
-    assert whole(answer), f"{tool} answered before the ledgers came: {json.dumps(answer)}"
+    clone = fresh_clone(world)
+    asked, go = held_fetches(world, clone)
+    door = Mcp(world, clone)
+    door.post(7, "tools/call", {"name": tool, "arguments": arguments})
+    until_asked(asked)
+    time.sleep(HELD_SECONDS)
+    write_lf(go, "")
+    result = door.reply(7)["result"]
+    text = result["content"][0]["text"]
+    assert not result.get("isError") and whole(json.loads(text)), f"{tool} answered before the ledgers came: {text}"
 
 
 HALF = "\ud83d"
