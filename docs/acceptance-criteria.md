@@ -5478,9 +5478,10 @@ fields where they vary:
   characters of the `build` `engine.json` names; `started` a UTC time `YYYY-MM-DDTHH:MM:SS.mmmZ` no later than the first
   line that engine logged, then `, up ` and a duration; `stops` `after 10 min with no request; the next command starts
   it again`; `log` the absolute path of the engine log, written with `/`; `kept` `nothing asked yet`, and after a
-  question (AC-draft-feeced-1) `not kept: ` and the reason; `native` `none; in Python: `, then `command`, `search` and
-  `hint`, each with its reason, as AC-draft-feeced-5 writes them; the duration after `up` matches the duration format
-  below;
+  question (AC-draft-feeced-1) `not kept: this build keeps no state and reads the working tree again at each question`,
+  or, in a knowledge folder, `not kept: ` and the reason that AC-draft-feeced-2 gives for one; `native` `none; in
+  Python: `, then `command`, `search` and `hint`, each followed by ` (no native build for this platform)`; the duration
+  after `up` matches the duration format below;
 - a duration is written, for an integer number of seconds: 0 as `0 s`, 38 as `38 s`, 90 as `1 min 30 s`, 302 as
   `5 min 2 s`, 600 as `10 min`, 3 600 as `1 h`, 8 040 as `2 h 14 min`, 8 059 as `2 h 14 min`, 86 400 as `1 d` and
   273 600 as `3 d 4 h`; a duration of a fraction of seconds is the duration of the integer below it;
@@ -15004,7 +15005,7 @@ compares the answer with the fresh one.
   `tessr find` on a word the ten titles share. Each title an answer shows holds a number that was there between the
   question's sending and its answer, by the recorded instants.
 - **Two refreshes at most.** In that run, and in one where the writer never pauses, the test also asks the engine over
-  HTTP. No answer's `Server-Timing` header states more than two refreshes (AC-draft-feeced-6), and every question ends.
+  HTTP. No answer's `Server-Timing` header states more than two refreshes (AC-draft-e40477-1), and every question ends.
 - **After an error.** With every refresh made to raise, each question waits for one, then gets the fresh answer. With
   `git` made to fail, it gets the fresh refusal. The errors ended, the next answer is equal and the state is kept again.
   The same holds after a queue of events overflows (20 000 files written while a signal stops the engine), and after an
@@ -15157,12 +15158,9 @@ ext4, this repository at the commit measured, the parts native and the state `pr
 with a one-minute load average below 2, which the measurement publishes with the commit and the build.
 
 **The two times.** The *command* time runs from just before the process is created to its exit, its output read from a
-pipe. The *engine* time is all the engine's work for the request, its admission and the proof of the kept state
-included: from the moment the engine has the request's head to the first byte of the answer written, less its waits for
-the client. The answer to a question (AC-draft-feeced-1) states it in its `Server-Timing` header as `engine;dur=<ms>`,
-and beside it `refresh;dur=<ms>;desc="<n>"`: the time the question waited for refreshes, and how many it waited for. The
-answer to any other read states `engine` alone. The engine's bound is judged on the time the engine states, and the
-measurement checks that time against its own, taken from outside.
+pipe. The *engine* time and the *refresh* time are those the answer states (AC-draft-e40477-1), the proof of the kept
+state counted in the first. The engine's bound is judged on the engine time, which the measurement checks against its
+own, taken from outside.
 
 **The rows.** Each is run 200 times after 5 that are discarded, the rows taking turns:
 
@@ -15210,3 +15208,18 @@ violates.
   changed model on 1.8.0 too`. A pull request that changes the model states every configuration's result on both.
 - **It reads only.** The job has `contents: read`, and no secret.
 - **It fails on a broken model**: on a branch where `Proven` in `KeptAnswer.tla` is replaced by `kept.ok`.
+
+## AC-draft-e40477-1 — A read's answer states what it cost the engine, in its Server-Timing header
+
+The answer to a read, a refusal included, carries the header `Server-Timing: engine;dur=<ms>`. The answer to a question
+(AC-draft-feeced-1) adds `, refresh;dur=<ms>;desc="<n>"`: the time the question waited for refreshes, and how many it
+waited for, both 0 in an engine that keeps no state. The answer to any other request, and to one refused before the
+engine serves it, carries no such header.
+
+- **The engine's time** is all the engine's work for the request, its admission included: from the moment the engine has
+  the request's head to the first byte of the answer written, less its waits for the client. A delay that the test puts
+  in the admission, in the answer's building or in its encoding is in the time. A wait for the request's body, or for
+  the next request of an open connection, is not. The time never exceeds what the client measures.
+- **Two questions at once** are each told their own time.
+- **Telling costs nothing.** It starts no process, opens no file, adds no line to the engine's log and changes no byte
+  of the answer's body.
