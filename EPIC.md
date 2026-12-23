@@ -40,7 +40,9 @@ Status: running
 
 ## Questions for the owner
 
-None open. A question is written here with its recommendation and never waited for.
+A question is written here with its recommendation and never waited for.
+
+1. **Piece 2: may a file moved to the name that another entry leaves, in the same branch, be refused?** The contract says so since 54651ab3: `ADR-6` leaves `other.md`, `ADR-5` takes that name; `check` refuses `ADR-5` `E-ENTRY-UNBOUND` and the other file `E-ENTRY-UNREGISTERED`, and the way is two landings with `tessr sync` between. The owner's promise has no such exception: "a document that nobody edited is never refused after a rename". Recommendation: accept it for dev7 if the printed `next:` leads out and cannot bind a number to the wrong document, which the judge of piece 2 verifies; otherwise it holds the release.
 
 **Answered on 2026-12-23:**
 
