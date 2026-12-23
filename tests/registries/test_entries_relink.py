@@ -548,6 +548,8 @@ def test_a_plain_rename_to_a_free_name_gets_no_notice_and_no_line(world):
 @pytest.mark.parametrize("target", [NEW, OTHER], ids=["free-name", "held-name"])
 def test_a_move_with_an_edit_keeps_its_own_words(world, target):
     # refs: AC-28
+    """To a free name, the notice of a move with an edit; to a name `main` still holds, the notice of that name, whose
+    item holds `"held": true`, and the default branch named beside it."""
     a = beside_other(world)
     if target == OTHER:
         moved_onto_other(world, a)
@@ -559,10 +561,12 @@ def test_a_move_with_an_edit_keeps_its_own_words(world, target):
     with (a / target).open("a", encoding="utf-8", newline="\n") as file:
         file.write(EDIT)
     world.commit_all(a, "edit")
-    lines, items = move_notices(world, a)
-    assert (lines, [(item["id"], item["path"]) for item in items]) == (EDIT_NOTICE, [("DEC-1", target)])
     if target == NEW:
-        assert "held" not in items[0], items
+        assert move_notices(world, a) == (EDIT_NOTICE, [{"id": "DEC-1", "path": NEW}])
+    else:
+        assert move_notices(world, a) == (HELD_NOTICE, [{"id": "DEC-1", "path": OTHER, "held": True}])
+    told = world.tessr(a, "check", "--tree", "staged", "--json").json()
+    assert (told["branch"], told.get("default_branch")) == ("refactor", "main" if target == OTHER else None)
 
 
 # -- left pending by an earlier build --------------------------------------------------------------------------------
