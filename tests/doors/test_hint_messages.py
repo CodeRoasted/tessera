@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from support.doorengine import FakeEngine, engine_running, held_engine
+from support.doorengine import FakeEngine, engine_running, held_engine, wait_for_engine
 from support.hint_messages import (AGENT_TAG, NOTICE_TAG, REPORT, SESSION_TAG, configuration, entries, given, lines_of, printed)
 from support.mcp import Mcp, declare_mcp
 from support.world import SRC, index_root, local_repo_with, path_first, write_sitecustomize
@@ -111,6 +111,7 @@ def no_answer(world, repo: Path, folder: Path, case: str, message: str) -> str:
             return printed(world, repo, message, env=held_engine(folder / "held", released))
         finally:
             released.touch()
+            wait_for_engine(repo)  # the next state stops it, which a start still under way would escape
     if case == "late":
         with FakeEngine(repo, 200, {"items": []}, held=True, hangup=True) as engine:
             try:
@@ -130,6 +131,7 @@ def no_answer(world, repo: Path, folder: Path, case: str, message: str) -> str:
             return printed(world, repo, message)
         finally:
             log.rmdir()
+    given(world, repo, "nothing")  # an engine runs, so that the slow door leaves none starting behind it
     write_sitecustomize(folder / "slow", SLOW_DOOR)
     return printed(world, repo, message, env={"PYTHONPATH": path_first(folder / "slow", str(SRC))})
 
