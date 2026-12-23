@@ -8533,9 +8533,9 @@ class Service:
         writes nothing, `nothing_written`, and which `defaults` refuses `E-INIT-EMPTY`. `links` drafts the configuration
         that checks links alone (`_draft_links`), and asks nothing."""
         if links and (preset is not None or defaults):
-            given = f"--preset {preset}" if preset is not None else "--defaults"
-            raise fail("E-CLI-USAGE", "--links", f"--links declares no registry and asks nothing, so {given} says nothing "
-                       "beside it", "--links alone, or with --plan or --json", f"--links {given}", "tessr init --links --plan")
+            beside = f"--preset {preset}" if preset is not None else "the option that takes every default"
+            raise fail("E-CLI-USAGE", "--links", f"--links declares no registry and asks nothing, so {beside} says nothing "
+                       "beside it", "--links alone, or with --plan or --json", "both", "tessr init --links --plan")
         if preset is not None and preset not in PRESETS:
             raise fail("E-CLI-USAGE", "--preset", "unknown preset", "one of " + ", ".join(PRESETS),
                        f'"{preset}"', "pass --preset decisions, planning or full")
@@ -8566,6 +8566,7 @@ class Service:
             typed = given.ask(fit.QUESTION, fit.NOTHING, self._door_problem)
             if typed.lower() == fit.NOTHING:
                 return {"drafted": False, **verdict, "files": [], "proposals": [], "nothing_written": True, "draft": None,
+                        "held": [reading.evidence.to_json() for _, reading in first.singles if reading.held],
                         **({"plan": True, "questions": list(given.taken)} if plan else {}), "next": fit.DOORS_NEXT}
             if typed.lower() == fit.LINKS:
                 return {**self._draft_links(given, plan), **verdict}
@@ -8795,9 +8796,10 @@ class Service:
             return None
         return {"registry": creating.registry.key, "names": creating.bound(), "lands_on": desired.default_ref}
 
-    def _draft_head(self, answers: _Answers) -> tuple[str, str, str | None]:
+    def _draft_head(self, answers: _Answers, scoped: bool = True) -> tuple[str, str, str | None]:
         """The project's name, the remote, asked when the clone has two or more, and the scope, each asked of `answers`,
-        its default in brackets, just before something is written (ADR-draft-77aa66-1.2.5)."""
+        its default in brackets, just before something is written (ADR-draft-77aa66-1.2.5). No scope unless `scoped`: the answer
+        `adr` writes what `tessr setup declare docs/adr` writes, which has none."""
         derived, remote = self._draft_defaults()
         remotes = self.git.remotes()
         name = answers.ask(f"Project name [{derived}]", derived, declaring.project_name_problem)
@@ -8807,7 +8809,7 @@ class Service:
                                  else f"{value} is no remote of this clone: {', '.join(remotes)}")
         derived_scope = self._derived_scope(remote)
         scope = answers.ask(f"Scope [{derived_scope}] (from {remote}'s URL)", derived_scope, declaring.scope_problem) \
-            if derived_scope is not None else None
+            if scoped and derived_scope is not None else None
         return name, remote, scope
 
     def _decide(self, preset: str | None, answers: _Answers, first: _First, picked: str | None = None,
@@ -8821,7 +8823,7 @@ class Service:
         numbered folder that numbers a declared prefix a second time, declared, excluded or judged as it stands; then
         another folder, a path at a time, while a numbered one is left. A folder a preset's table already names is
         that table's, unasked. Each answer is checked where it is given (`_Answers`)."""
-        name, remote, scope = self._draft_head(answers)
+        name, remote, scope = self._draft_head(answers, asking)
         header, branch, checked_out, horizon = self._draft_header(name, remote, scope)
         if preset is not None:
             header += "\n" + resources.files("tessr.config").joinpath(
@@ -9869,7 +9871,7 @@ class Service:
             base = detect.drop_links_alone(before)
         else:
             name, remote = self._draft_defaults()
-            base, branch, _, horizon = self._draft_header(name, remote, self._derived_scope(remote))
+            base, branch, _, horizon = self._draft_header(name, remote)
             state = DesiredState(None, tomllib.loads(base)["project"]["name"], branch, remote, {})
             commit = self.git.resolve(source_ref(branch, remote))
             ending, before = "\n", ""

@@ -520,7 +520,38 @@ TEMPLATE_LANDS = "which takes effect once .tessera/registries.toml lands on the 
 default branch's configuration, so the declaration numbers the file only once it lands there."""
 
 
-def _name_number_error(registry: Registry, judgement: Judgement, path: str, stated: Stated) -> Diagnostic:
+class _Names:
+    """What the names of a registry's candidates state, read once for every refusal of one adoption: a folder whose names
+    each state a number beside the prefix is refused at each of them."""
+
+    def __init__(self, registry: Registry, judgement: Judgement):
+        self.registry, self.judgement = registry, judgement
+        self._stating: dict[int, list[str]] | None = None
+        self._clean: dict[str, bool] = {}
+
+    def stating(self, number: int, path: str) -> bool:
+        """Whether another candidate than `path` states or holds `number`."""
+        if self._stating is None:
+            self._stating = {}
+            for other in self.judgement.candidates:
+                beside = stated_beside(self.registry.prefix, self.registry.locator(other))
+                found = _number_of(self.registry, other)
+                found = found if found is not None or beside is None else beside.number
+                if found is not None:
+                    self._stating.setdefault(found, []).append(other)
+        return any(other != path for other in self._stating.get(number, ()))
+
+    def clean(self, template: str) -> bool:
+        """Whether `template`, declared, refuses none of the candidates and gives no number to two of them."""
+        if template not in self._clean:
+            bound = parse_template(template).bind(self.registry.prefix, self.registry.former)
+            read = [bound.parse(self.registry.locator(path)) for path in self.judgement.candidates]
+            numbers = [outcome.number for outcome in read if outcome.kind == NUMBERED]
+            self._clean[template] = all(outcome.kind != REFUSED for outcome in read) and len(set(numbers)) == len(numbers)
+        return self._clean[template]
+
+
+def _name_number_error(registry: Registry, judgement: Judgement, path: str, stated: Stated, names: _Names) -> Diagnostic:
     """A file the declared template does not number, whose name `stated.template`, which it does not declare,
     numbers: adopted unnumbered, it would get the counter's next number while its name states another. Its
     `next` is a choice (ADR-26.2.24.7): first the rename that leads to an adoption, run as printed (`renamed`), then the
@@ -528,10 +559,10 @@ def _name_number_error(registry: Registry, judgement: Judgement, path: str, stat
     template = (f"to number every such file by its name: declare {stated.template} as "
                 f"registries.{registry.key}.storage.file_name, {TEMPLATE_LANDS}; "
                 if stated.template is not None
-                and _declarable(registry, stated, judgement.candidates, judgement.head) else "")
+                and _declarable(stated, names, judgement.head) else "")
     under = (f"under {stated.template}, a template registry {registry.key} does not declare" if stated.template is not None
              else f"beside its prefix, and the template of registry {registry.key} does not number it")
-    remedy = (f"{': '.join(renamed(registry, judgement, path, stated))}; {template}if it is no record: exclude it in "
+    remedy = (f"{': '.join(renamed(registry, judgement, path, stated, names))}; {template}if it is no record: exclude it in "
               f"registries.{registry.key}.storage.exclude")
     return _error("E-ADOPT-NAME-NUMBER", path,
                   f"the name states {registry.entry_id(stated.number)} {under}",
@@ -539,7 +570,8 @@ def _name_number_error(registry: Registry, judgement: Judgement, path: str, stat
                   remedy)
 
 
-def renamed(registry: Registry, judgement: Judgement, path: str, stated: Stated) -> tuple[str, str]:
+def renamed(registry: Registry, judgement: Judgement, path: str, stated: Stated, names: _Names | None = None
+            ) -> tuple[str, str]:
     """The rename `E-ADOPT-NAME-NUMBER`'s `next` names first, and the adoption under the new name (ADR-5.2), as the
     words that say what it does and its command line, which `check` names for the file too: to the
     declared template's rendering of the number the name states, with the `{title}` text it read, when no row of the
@@ -551,11 +583,11 @@ def renamed(registry: Registry, judgement: Judgement, path: str, stated: Stated)
     move is `git mv`."""
     move = "mv" if isinstance(judgement.tree, WorktreeTree) and not judgement.tree.tracked(path) else "git mv"
     held = judgement.tree.files(registry.path)
-    folded = Folded(held)
+    folded = judgement.tree.folded(registry.path)
     title = stated.title if stated.template is None else \
         parse_template(stated.template).bind(registry.prefix, registry.former).title_text(registry.locator(path))
     head = judgement.head
-    holders = [other for other in judgement.candidates if other != path and _number_of(registry, other) == stated.number]
+    holders = (names or _Names(registry, judgement)).stating(stated.number, path)
     kept = None
     if not is_year(stated.digits) and (head is None or head.row(stated.number) is None) and not holders \
             and stated.number not in judgement.entries and (title is not None or not _titled(registry)):
@@ -787,28 +819,21 @@ def _number_of(registry: Registry, path: str) -> int | None:
     return stated.number if stated is not None else None
 
 
-def _declarable(registry: Registry, stated: Stated, candidates: list[str], head: LedgerHead | None) -> bool:
+def _declarable(stated: Stated, names: _Names, head: LedgerHead | None) -> bool:
     """Whether the `next` of `E-ADOPT-NAME-NUMBER` may name `stated.template` (ADR-5.2): declared, it gives no number
-    to two of the storage's `candidates` and refuses none of them, the number it reads from the refused file is no
+    to two of the storage's candidates (`names`) and refuses none of them, the number it reads from the refused file is no
     year (ADR-4.2's year rule), and no row of the Ledger (`head`, as last fetched) holds that number, so the `next`, run
     as printed, never leads to `E-CONVERGE-DUPLICATE` or `E-ADOPT-NUMBER-TAKEN` nor grants a year as an id. Other
     candidates may stay unnumbered."""
     if is_year(stated.digits) or head is not None and head.row(stated.number) is not None:
         return False
-    bound = parse_template(stated.template).bind(registry.prefix, registry.former)
-    numbers: set[int] = set()
-    for path in candidates:
-        outcome = bound.parse(registry.locator(path))
-        if outcome.kind == REFUSED or (outcome.kind == NUMBERED and outcome.number in numbers):
-            return False
-        if outcome.kind == NUMBERED:
-            numbers.add(outcome.number)
-    return True
+    return names.clean(stated.template)
 
 
 def _check_names(registry: Registry, judgement: Judgement, paths: list[str]) -> list[Diagnostic]:
     errors: list[Diagnostic] = []
     numbers: dict[int, list[str]] = {}
+    names = _Names(registry, judgement)
     head = judgement.head
     for path in paths:
         outcome = registry.template.parse(registry.locator(path))
@@ -819,7 +844,7 @@ def _check_names(registry: Registry, judgement: Judgement, paths: list[str]) -> 
             stated = stated_number(registry.template.source, registry.prefix, locator) or \
                 stated_beside(registry.prefix, locator)
             if stated is not None:
-                errors.append(_name_number_error(registry, judgement, path, stated))
+                errors.append(_name_number_error(registry, judgement, path, stated, names))
         elif outcome.kind == NUMBERED:
             numbers.setdefault(outcome.number, []).append(path)
             row = head.row(outcome.number) if head is not None else None

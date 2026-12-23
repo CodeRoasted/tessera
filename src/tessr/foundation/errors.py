@@ -198,7 +198,7 @@ CATALOG: dict[str, Code] = {
     "E-INIT-EMPTY": Code(
         EXIT_REFUSED,
         (
-         "tessr init --defaults found no folder it declares without its owner: none fits, or one lacks a point that "
+         "tessr init, asking nobody, found no folder it declares without its owner: none fits, or one lacks a point that "
          "the message names. Or the configuration declares no registry. Nothing is written."),
         "docs/user-guide/001-start-here.md#2-the-first-minutes"),
     "E-INIT-ASK": Code(
