@@ -109,6 +109,32 @@ def test_ac391_a_debt_file_moved_whole_keeps_its_adoption(world):
         {"path": "c.md", "findings": 1, "adopted": commits[1], "at_adoption": 1, "unknown": None}], payload["debt"]
 
 
+def test_a_debt_file_listed_behind_the_horizon_is_counted_since_the_horizon(world):
+    # refs: AC-391, ADR-26.2.25.6
+    _, clone, commits = history(world, "behind")
+    grown = landed(world, clone, "a.md grows", {"a.md": "See NOTE-9.\nAgain NOTE-9.\n"})
+    moved = world.tessr(clone, "setup", "horizon", grown)
+    assert moved.code == 0, moved.out + moved.err
+    landed(world, clone, "the horizon moves")
+    out, payload = status(world, clone)
+    assert [(item["path"], item["adopted"], item["at_adoption"]) for item in payload["debt"]["by_file"]] == \
+        [("a.md", grown, 2), ("b.md", grown, 1)], (commits, payload["debt"])
+    assert debt_line(out) == ["debt: 3 findings in 2 files (+0 since adoption)"], out
+
+
+def test_a_debt_file_moved_then_unlisted_and_listed_again_keeps_its_first_adoption(world):
+    # refs: AC-391, ADR-26.2.25.6
+    _, clone, commits = history(world, "relisted")
+    world.git(clone, "mv", "a.md", "c.md")
+    landed(world, clone, "a.md moved whole", debt=["b.md", "c.md"])
+    landed(world, clone, "c.md paid and unlisted", {"c.md": "Nothing cited.\n"}, debt=["b.md"])
+    landed(world, clone, "c.md listed again", {"c.md": "See NOTE-9.\nAgain NOTE-9.\n"}, debt=["b.md", "c.md"])
+    out, payload = status(world, clone)
+    assert payload["debt"]["by_file"][1] == {"path": "c.md", "findings": 2, "adopted": commits[1], "at_adoption": 1,
+                                             "unknown": None}, payload["debt"]
+    assert debt_line(out) == ["debt: 3 findings in 2 files (+1 since adoption)"], out
+
+
 def test_ac391_beyond_a_shallow_boundary_the_adoption_is_unknown(world):
     remote, clone, _ = history(world, "deep")
     landed(world, clone, "a.md grows", {"a.md": "See NOTE-9.\nAgain NOTE-9.\n"})
