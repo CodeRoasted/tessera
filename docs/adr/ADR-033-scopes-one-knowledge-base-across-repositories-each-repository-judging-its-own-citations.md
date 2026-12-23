@@ -334,9 +334,9 @@ public repository exists.
   in a full `check`, its CI included. Where the foreign Ledger names a successor, or the foreign `.tessera/moves`
   records the section's new Address, the refusal's `next:` is the rewrite, and `tessr fix` writes it, in the citing
   repository's own text only.
-- **It never blocks an unrelated commit**: the commit hook judges with `--changed`, and a foreign Citation in a file
-  the commit does not change is not judged there, so the owner's rename reddens the citing repository's CI, never
-  its contributors' commits. A retired foreign Entry is cited as a retired local Entry is.
+- **It never blocks an unrelated commit**: the commit hook judges with `--changed`, which leaves out a finding that was
+  there before, in a file the commit does not change (ADR-8.2), so the owner's rename reddens the citing repository's
+  CI, never its contributors' commits. A retired foreign Entry is cited as a retired local Entry is.
 - **Not debt by default**: debt is a file the owner declares (RUL-168), and a foreign break is a finding the citing
   team fixes with one command. A team that cannot fix at once declares the file debt, as for any finding.
 

@@ -172,9 +172,15 @@ When a hook manager such as husky or lefthook owns your pre-commit hook, `tessr 
 the one line to add to it.
 
 The hook refuses what your commit breaks, in whatever file the finding is. A finding in a file you did not touch does
-not stop your commit when it was there before. When the hook names such a file, your commit changed something that file
-depends on: a section it cites, a file it links to, the configuration, a line of `.tessera/moves` or an item of the
-ignore list. It can also mean that a merge brought a move or a number your clone has not fetched.
+not stop your commit when it was there before. When the hook names such a file, look for the cause here:
+
+- Your commit changed something the file depends on: a section it cites, a file it links to, a name it writes, the
+  configuration, a line of `.tessera/moves` or an item of the ignore list.
+- Your commit cleared a finding that an ignore item or a debt item accepted. The item is now stale: remove it.
+- Your branch held an ignore item or a debt item alone, and this commit changes another file. The item accepts nothing
+  until it is on your Default branch: land it first.
+- A merge brought a move or a number your clone has not fetched.
+- `check` could not judge everything. The `next:` line says what your clone lacks.
 
 To remove the hooks from a clone: `cd "$(git rev-parse --git-path hooks)" && rm pre-commit pre-merge-commit post-merge`. Your
 commits are then unchecked there, and CI still judges your pull requests (UG-11).

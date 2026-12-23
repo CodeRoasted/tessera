@@ -112,7 +112,7 @@ See: [the commit hook: what it runs](../../../../docs/user-guide/007-a-commit-re
 
 ## 15. The check shows findings in files I did not touch
 
-There are three causes. Your change altered a section those files cite: follow each `next:`. A merge brought a move, or a number your clone has not fetched: run `tessr fix`, or fetch. Or they were there before: the hook judges only your change, and a plain `tessr check` judges everything.
+There are three causes. Your change altered something those files depend on, such as a section they cite or the configuration: follow each `next:`. A merge brought a move, or a number your clone has not fetched: run `tessr fix`, or fetch. Or they were there before: the hook leaves those out, and a plain `tessr check` shows them all.
 
 See: [judging only what a change can affect](../../../../docs/user-guide/007-a-commit-refused.md#5-the-hooks), [the commit hook, after a pull](../../../../docs/user-guide/007-a-commit-refused.md#5-the-hooks).
 

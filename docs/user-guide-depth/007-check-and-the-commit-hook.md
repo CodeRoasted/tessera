@@ -818,7 +818,7 @@ is then `E-CITE-STALE` with its exact rewrite (UGD-8.3). The commit carries thos
 does (UGD-2).
 
 Any other configuration change beside it is refused `E-CHECK-FORM` (exit 1, at `.tessera/registries.toml`, before
-C2): a form change lands alone. `--changed` judges it as the full check does (UG-7.5).
+C2): a form change lands alone. `--changed` judges the whole tree for it (section 3.2).
 
 ### 1.14. A schema bump
 
@@ -971,8 +971,8 @@ registries:
 - `registries.<key>.storage.file_name` and `registries.<key>.storage.exclude`, as the new kind requires or as a
   directory Registry's new template and path require;
 - `registries.<key>.storage.candidates` of a directory Registry, which decides which files under its path are the
-  Registry's. Such a change moves no file, so `--changed` and the commit hook judge every file, as `check` does: the
-  files it takes into or out of the Registry are no changed path;
+  Registry's. Such a change moves no file, and `--changed` judges the whole tree for it (section 3.2): the files it
+  takes into or out of the Registry are no changed path;
 - in `citations.exclude` and `citations.history`, patterns rewritten by replacing the old path prefix with the new
   one.
 
@@ -1551,6 +1551,9 @@ The finding is located at the item's string in `.tessera/registries.toml`.
   of your Default branch, the lists are your Default branch's, so the commit is refused for that finding, and the item
   counts it once it lands.
 
+The commit hook judges it too: the commit that clears the last finding of a listed file removes its item, even when
+the finding is cleared from another file, as when the commit adds the file a link missed.
+
 `E-DEBT-STALE` cannot be ignored (UGD-7.3).
 
 #### 2.4.2. Listing debt: `--debt`
@@ -2125,27 +2128,47 @@ It runs two steps:
 
 Its exit code is the first failing step's, else `check`'s.
 
-`--changed` measures the staged tree against `HEAD`, its base, and refuses two kinds of finding:
+`--changed` refuses what `check --tree staged` refuses, less the findings that were there before in files you did not
+touch. A finding was there before when `check` of `HEAD` gives it too: the same code, at the same location, with the
+same message. A finding in a file the commit changes always refuses it, whether or not it was there before.
 
-- a finding located in a file the commit changes, whether or not it was there before;
-- a finding located in any other file, when `check` of `HEAD` does not already refuse it: the same code, at the same
-  location, with the same message.
+In four cases, a finding you did not cause stops your commit:
 
-So a finding that was there before, in a file you did not touch, never stops your commit. What the commit changes
-decides how much is judged:
+- `check` cannot judge everything: a Ledger is absent, or your clone lacks history (section 2.11). Run the `next:` line.
+- The configuration `HEAD` holds is refused, and your commit repairs it. No finding can be told from an older one, so
+  the commit repairs them all.
+- `HEAD` holds a configuration of a schema that no published `tessr` read. Only Tessera's source repository does.
+- Your commit changes the number of entries of a Registry, and leaves it over its shape's `max_entries`.
+
+A commit that raises the schema also meets the findings of a rule the new schema brings, and corrects them.
+
+What the commit changes decides how much is judged:
 
 | The commit | What is judged |
 |---|---|
-| changes a file under `.tessera/`: the configuration, the Moves file or the ignore list | the whole tree, as `check` without `--changed` judges it |
-| is the first to add another file to a branch whose one change was an ignore item or an outcome list (section 3.7.3) | the whole tree |
-| changes any other file | every Entry's file, name and number; the Citations and links of the changed files; each Citation of an Entry, a section, a Draft or a name the commit changes; each link to a file it changes |
+| changes a file under `.tessera/`: the configuration, the Moves file or the ignore list | the whole tree; an older finding in an untouched file still stays out |
+| is the first to add another file to a branch whose one change was an ignore item or an outcome list (section 3.7.3) | the same |
+| changes any other file | every Entry's file, name and number; the Citations and links of the changed files; each Citation of an Entry, a section, a Draft or a name the commit changes; each link to a file it changes; each ignore item and debt item whose finding it can clear |
 
-One finding waits. A commit that changes where a Registry's files are can make a file you did not touch a candidate with
-no number. The hook lets that commit through, since `tessr adopt` gives the file its number once the change has landed.
+A commit of the first two kinds takes the time of a full `check`. One that edits or adds documents does not. Where an
+older finding stands in a file you did not touch, the hook also checks that file in `HEAD`, which takes a little longer.
 
-A commit of the first two kinds takes the time of a full `check`. One that edits or adds documents does not.
+#### 3.2.1. A storage change that takes in files already there
 
-What it prints:
+A commit that changes where a Registry's files are can make a candidate of a file that `HEAD` already holds. The file
+has no number, and `tessr adopt` gives it one only once the change has landed. So the commit is refused
+`E-ENTRY-UNREGISTERED`, and its `next:` keeps the file out of the Registry first:
+
+`land the patterns "dec/notes.md" added to registries.dec.storage.exclude alone on main (merge or pull request), then this change`
+
+1. Commit the patterns alone, and land them.
+2. Commit the storage change again, and land it.
+3. To number one of these files, remove its pattern, land that, then run `tessr adopt <path>`.
+
+A File registry excludes no row. For a row, the `next:` lands the change without that row, then writes it back and
+adopts it.
+
+#### 3.2.2. What it prints
 
 - When `check` exits 1 or 2, it prints `check`'s output. That is `check`'s standard output and standard error together,
   on standard output, unchanged but for its trailing newlines, which become one.
@@ -2789,11 +2812,11 @@ was. An item for that `E-CITE-STALE` accepts it in its turn.
 
 #### 3.7.6. A stale item is itself a finding
 
-Staleness is judged on a full check only, and on the Judged tree's list. `--changed` judges it only for a change it
-judges as a full check does (section 3.2). For any other, it judges a subset, and cannot know that an item matches
-nothing.
+Staleness is judged on the Judged tree's list, by a full `check` and by `--changed` alike. So the commit that clears an
+ignored finding removes its item, or lowers its count. That holds for a finding cleared from another file, as when the
+commit adds the file a link missed. An item that was stale before does not stop a commit that leaves the list alone.
 
-On a full `check`, an item of the Judged tree's list is refused `E-IGNORE-STALE` (exit 1) when the tree's findings,
+An item of the Judged tree's list is refused `E-IGNORE-STALE` (exit 1) when the tree's findings,
 counted before any is ignored, hold its (`code`, `path`, `address`) fewer times than its `count`.
 
 - The finding is located at the item's `[[ignore]]` line in the Judged tree's `.tessera/ignore.toml` (`:<line>:1`). An
