@@ -40,3 +40,55 @@ criterion on the two ways.
 **Two costs of these answers.** The site change is a second exception to "a branch never grants itself leniency": for
 the owner to see, though it has the bounds of the first. A site folder renamed to a folder inside itself cannot follow
 the three commits, since neither may hold the other. It takes one site change that lists the files as debt.
+
+# Answers to the tester, on `site-links-tests.md`
+
+All ten points are settled in the contract; no test was touched. The criteria stay 11.
+
+| # | Settled | Where |
+|---|---|---|
+| 1 | An edited page counts, as an added or a deleted one: under `--changed` a link is judged when a path the change adds, deletes or edits is a name its site address tries | 2.2, C10 |
+| 2 | A stated id is read for a link written under the root, to a page under the same root, landed as a path or as a site address. From outside the root it is no anchor. All 13 counted links are inside | 2.2, C3 |
+| 3 | The home page is listed as debt there, so no folder is asked about and `--debt` is refused. Run here, a file not listed is still asked about, landed or not. `<m>` counts the refused links of the whole tree, debt included | 2.4, 2.5, C8 |
+| 4 | `1 of 2`, with the reason | C8 |
+| 5 | `"site": {"folder", "land", "refused"}`, or `null` | 2.5, C8 |
+| 6 | After the `debt:` lines where there are any, before the `next:` | 2.5 |
+| 7 | Before the `next:` where there is one; `registry move` has none | 2.2, C11 |
+| 8 | At the root, `setup declare .` alone | C7 |
+| 9 | The check, and not the hook | C4; C7 says the check already |
+| 10 | `remove links.sites[<i>]` for the three `E-CONFIG-SEMANTIC` | 2.1, C4 |
+
+## Tests to add or change
+
+| File | What |
+|---|---|
+| `tests/citations/test_check_sites_changed.py` | **Add** three cases to the table: `guide/_index.md` edited, `Overview` to `Summary`, `ANCHOR` on `/guide/#overview`; `{#caps}` removed from `guide/Start.md`, `ANCHOR` on `/guide/start/#caps`, a link to add to that case alone; a paragraph of `guide/_index.md` edited, no finding |
+| `tests/citations/test_links_sites.py` | **Add**, from the root `README.md` with the key: `site/content/guide/Start.md#caps` is `E-LINK-ANCHOR`, `#first-run` on the same path is none. From inside, `guide/Start.md#caps` stays accepted, in both orders of judging, since the two readers share one page's cached anchors |
+| `tests/config/test_config_sites.py` | **Change** the presence of a `next:` into `remove links.sites[1]`, for the three `E-CONFIG-SEMANTIC` |
+| `tests/doors/test_cli_sites_held.py` | **Change** the search for an object into `answer["site"] == {"folder": SITE, "land": 2, "refused": 3}`; **add** `null` where there is no line, and `E-CLI-USAGE` for `--debt site/content` over the landed configuration |
+| `tests/doors/test_cli_dead_links.py` | **Add** the declaration over a landed configuration that does not list the file: `E-DECLARE-ASK` with no terminal, then `--debt docs/adr` lists it. **Add** a folder of untracked documents beside a landed configuration: `debt: not computed`, no key, no entry |
+
+## The older tests that C7 makes false
+
+Run in a scratch copy of the build whose one writer of `check_links` writes nothing (`_links_rule` returns its text): the
+tests of the nine files below that a dead link or the key concerns, chosen by name, most of `AC-299` left out. 20 fail.
+The other files that name the key write it by hand, and stay true by reading. The stub has neither the lines nor the
+reading of this piece, and the rest of the suite was not run, so other tests may still fall.
+
+| File | Tests | The sentence that makes them false |
+|---|---|---|
+| `tests/config/test_detect_links.py` | `test_ac172_init_drafts_check_links_false_over_existing_documents_only` | 2.4: "No command writes `check_links = false`", and "A folder's headline no longer ends `links not judged`" |
+| the same | `test_ac172_detect_proposes_check_links_for_a_declaration_in_flight` | 2.4: `setup detect` "writes none of them" |
+| `tests/config/test_detect_statements.py` | `test_ac248_an_inline_registry_in_flight_is_refused_its_check_links`, `test_ac248_a_dotted_registry_in_flight_gets_check_links_as_a_dotted_key` | the same: `detect` has nothing to write, so there is no layout to refuse |
+| `tests/migrations/test_move_declarations.py` | `test_a_flag_on_a_registry_declared_in_dotted_keys_is_a_dotted_key_after_its_last_one` | the same |
+| `tests/registries/test_adoption.py` | `test_ac20_init_drafts_a_registry_for_every_recognised_folder` | 2.4: "No command writes", the headline, and "`"check_links"` of a drafted proposal in `--json` is always `true`" |
+| `tests/registries/test_adoption_root_registry.py` | `test_ac465_init_drafts_the_records_at_the_root_where_they_stand`, `test_ac465_setup_declare_dot_writes_the_root_s_table` | 2.4: "No command writes"; the root no longer gets the key whatever its links |
+| `tests/doors/test_cli_init.py` | `test_ac299_numbered_records_at_the_root_are_drafted_where_they_stand` | 2.4: the headline |
+| `tests/doors/test_cli_declare.py` | `test_ac318_a_document_linking_to_a_missing_file_makes_the_declaration_write_check_links_false`, `test_a_declaration_with_no_configuration_writes_check_links_by_the_same_rule` | 2.4: `setup declare` "ask about the folder of a file that holds a refused link": each now needs `--debt docs/specs`, and the file is listed |
+| the same | `test_a_declaration_over_a_folder_holding_an_untracked_markdown_file_judges_its_links[dead-link]` | 2.4: "Where the debt is not computed … no file is listed" |
+| `tests/doors/test_cli_declare_debt.py` | `test_ac395_a_declaration_drops_each_debt_entry_it_pays_in_either_order` | 2.4: "its entry stays, since its link is still judged". The second declaration pays nothing. To keep what the test proves, its second answer must be a `--history` or an `--exclude` |
+| the same | `test_ac395_a_declaration_judges_its_debt_with_the_reused_table_it_writes` | the same: `debt_dropped` is empty, and the entry and the commit that passes remain to assert |
+| `tests/migrations/test_move_redeclare.py` | `test_ac342_the_plan_prints_the_configuration_diff_then_no_file_to_move[dead-link]`, `test_ac342_the_move_prints_the_same_diff_then_what_it_staged[dead-link]`, `test_check_links_is_written_only_for_an_empty_registry_moved_onto_markdown`, `test_the_move_onto_a_folder_holding_only_untracked_markdown_files_judges_their_links[dead-link]` | 2.4: `registry move` "writes no list", and "No command writes" the key |
+| the same | `test_ac345_an_empty_registry_moves_onto_its_documents_and_lands_in_one_commit`, `test_ac345_once_landed_adopt_numbers_the_documents_and_check_judges_no_link` | the same: the dead link stays judged. Their fixture must list `technical_docs/adr/001-a.md` as debt on the Default branch, or lose the link |
+
+`test_a_second_move_adds_to_a_redeclaration_in_flight` names the key and stays true: there the owner wrote it.

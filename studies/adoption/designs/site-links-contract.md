@@ -27,8 +27,9 @@ unjudged: 10,784 links over 401 refused ones, in seven folders of the same proje
 generator serves as the root of its site. The schema that no release has carried absorbs it (ADR-1.2). It is valid with
 or without a Registry, beside `links.untracked` and beside the key that asks for links alone.
 
-- **No folder of the list holds another**, nor is one listed twice: `E-CONFIG-SEMANTIC` at the later item. So a file has
-  one root at most, and removing an item only refuses more.
+- **No folder of the list holds another**, nor is one listed twice: `E-CONFIG-SEMANTIC` at the later item, whose
+  `next:` is `remove links.sites[<i>]`, `<i>` that item's index. So a file has one root at most, and removing an item
+  only refuses more.
 - **A folder that the tree does not hold is valid**, and serves no page. A folder is then renamed in three commits: add
   the new name, move the files, remove the old name.
 - **It loosens judging.** An added item takes effect once it lands on the Default branch, and a removed one is read
@@ -54,20 +55,23 @@ A *site address* is a link's destination read on the site. The word names no Add
   byte order is the page.
 - **Then `links.untracked`**, whose patterns match the path, as they did, and never the site address. The words about a
   `.gitignore` speak of the path too.
-- **The fragment** is judged on that page as on any markdown file. An id its heading states is an anchor too: at the end
-  of the heading, `{` or `{:`, items parted by spaces, one of them `#` and the id, `}`, with spaces allowed inside the
-  braces: `{#x}`, `{ #x }`, `{: #x .wide }`.
+- **The fragment** is judged on that page as on any markdown file. An id its heading states is an anchor too: at the
+  end of the heading, `{` or `{:`, items parted by spaces, one of them `#` and the id, `}`, with spaces allowed inside
+  the braces: `{#x}`, `{ #x }`, `{: #x .wide }`. A stated id is read for a link written under the root, to a page
+  under the same root, whether it lands as a path or as a site address. For a link from outside the root it is no
+  anchor: its reader is not on the site, and the repository's host does not make it.
 - **The findings keep their codes.** With no page, `E-LINK-TARGET` reads `the link to <destination> resolves to <path>,
   no tracked path of the <tree> tree, and to no page of the site <root>, read as <a>; expected a tracked path or a page
   of the site, found <path>`, and its `next:` is `correct the link, or add the page it names: <file>`. `<file>` is
   `b.md` for `b.html`, `a` when its last segment holds a dot, else `a.md`. With a page that lacks the fragment,
   `E-LINK-ANCHOR` names the page.
-- **Under `--changed`**, a link under a root is judged when its file changed, when its path changed, or when a changed
-  path, added or deleted, is one of the names its site address tries, compared as above.
+- **Under `--changed`**, a link under a root is judged when its file changed, when its path changed, or when a path
+  the change adds, deletes or edits is one of the names its site address tries, compared as above. An edited page
+  counts because it may have lost the heading or the stated id that the link names.
 - **A site address is judged and never followed.** Only the links arm of `check` reads it. No list of a reader holds
   it, so what those list depends on no configuration of judging (RUL-200). An act that renames files lists the site
   addresses whose page it renames, each `stays: <file>:<line>:<column> <destination> (a site address: correct it
-  before you commit)`, before its `next:`, and rewrites none.
+  before you commit)`, before its `next:` where it has one, and rewrites none.
 
 #### 2.3. Letter case
 
@@ -81,9 +85,15 @@ No command writes `check_links = false`, and a `check_links` an owner wrote is r
 
 - **`tessr init` and `tessr setup declare`** ask about the folder of a file that holds a refused link as about any
   other folder with a finding, and list in `citations.debt` the files of each answer `debt`. With links alone, nothing
-  is asked and the files are listed, as for every finding there.
+  is asked and the files are listed, as for every finding there. A folder's headline no longer ends `links not
+  judged`, and `"check_links"` of a drafted proposal in `--json` is always `true`.
 - **`tessr setup detect`** prints the `debt:` line and the folders that `tessr init --plan` prints, and writes none of
   them: the owner decides (RUL-168).
+- **A file already listed as debt** is asked about no more, and its entry stays, since its link is still judged.
+  `tessr setup declare` drops only an entry whose file holds no finding left.
+- **Where the debt is not computed**, as over a folder whose documents are untracked beside a landed configuration,
+  the line `debt: not computed` says so and no file is listed. A dead link of such a new document is refused at its
+  commit, and repaired: it is not debt.
 - **`tessr registry move`** of a Registry with no Entry writes no list, since such a change carries none (ADR-8.2). A
   dead link of the new folder was judged where it stands before the move, so the move brings no finding.
 
@@ -91,17 +101,19 @@ No command writes `check_links = false`, and a `check_links` an owner wrote is r
 
 The root is named and never asked. Where `tessr init` or `tessr setup declare` has computed the debt, by the answer
 `links` or by `tessr init --links` as by a declaration, and refused links that start with `/` have a page from a folder
-above their files, one line follows the `debt:` lines, before the `next:`:
+above their files, one line follows the `debt:` lines, where there are any, and comes before the `next:`:
 
 ```
 held: <n> of <m> refused links that start with / land from <folder>: if a site serves that folder as its root, write sites = ["<folder>"] under [links] in .tessera/registries.toml, then run tessr fix
 ```
 
-`<m>` counts the refused links that start with `/`. The repository root is such a folder, written `.`. Among several,
-the line names the one from which most land, the deepest of equals. A folder that `links.sites` holds is not proposed.
-In `setup declare` over a configuration that has landed, `once this declaration has landed,` comes before `write`.
-With `--plan` the line is printed too, and `--json` holds its folder and two counts. An `init` that says no and is
-answered by Enter has judged no link, and prints none.
+`<m>` counts the refused links that start with `/` in the whole tree, those of a file already listed as debt too, and
+`<n>` those of them that have a page from the folder. The repository root is such a folder, written `.`. Among
+several, the line names the one from which most land, the deepest of equals. A folder that `links.sites` holds is not
+proposed. In `setup declare` over a configuration that has landed, `once this declaration has landed,` comes before
+`write`. With `--plan` the line is printed too, and `--json` holds `"site": {"folder": "<folder>", "land": <n>,
+"refused": <m>}`, `null` where there is no line. An `init` that says no and is answered by Enter has judged no link,
+and prints none.
 
 ### 3. Why
 
@@ -182,17 +194,19 @@ link below.
   holds with the heading written `## Limits { #caps }`, and `## Limits {: #caps .wide }`.
 - In `guide/Start.md`, the link `#caps` gives no finding, and `#overview`, an anchor of `guide/_index.md` alone, is
   `E-LINK-ANCHOR`.
-- With no `links.sites`, `guide/Start.md#caps` is `E-LINK-ANCHOR`.
+- With no `links.sites`, `guide/Start.md#caps` is `E-LINK-ANCHOR`. So is `site/content/guide/Start.md#caps` in the
+  root `README.md`, with the key, where `site/content/guide/Start.md#first-run` gives no finding.
 - `{#caps}` in a paragraph or in a code block gives no anchor.
 
 ### C4. links.sites is a list of folders, loosened by the Default branch alone, and its malformed values are refused
 
 - `"/site"`, `"site/"`, `""`, `"a/../b"` and a string in place of the list are refused `E-CONFIG-SCHEMA`. A folder
   listed twice, `["site", "site/content"]` and `[".", "site"]` are refused `E-CONFIG-SEMANTIC`. Each is located at its
-  item.
+  item, and the three `E-CONFIG-SEMANTIC` have the `next:` `remove links.sites[1]`.
 - `["."]`, `["nowhere"]`, an absent key, and the key beside `alone = true` with no Registry pass `tessr setup validate`.
-- An item added in a staged commit that also edits `README.md` leaves `/faq` refused in that commit, and accepted once
-  it lands. An item removed in a staged commit makes `tessr check --tree staged` refuse `/faq` at once.
+- An item added in a staged commit that also edits `README.md` leaves `/faq` refused by `tessr check --tree staged`,
+  and accepted once it lands. The hook, which judges what the commit changes, is not asked here. An item removed in a
+  staged commit makes `tessr check --tree staged` refuse `/faq` at once.
 - **A folder renamed.** `site/web` added and landed, then `git mv site/content site/web`, then `site/content` removed:
   the hook passes each commit, and `tessr check --tree default` finds nothing after each landing, with `home.md`
   holding `/faq` alone.
@@ -225,7 +239,10 @@ which links `gone.md`.
 - `tessr registry move adr --path new/adr`, `adr` holding no Entry and `new/adr/0003-c.md` listed as debt on the
   Default branch, stages the path and neither key, and its commit passes the hook. With that file not listed, `tessr
   check --tree default` refuses its link before the move, and `--tree staged` refuses the same finding after it.
-- With `gone.md` present, none of them lists a file. With the documents at the repository root, the same holds.
+- With `gone.md` present, none of them lists a file. With the documents at the repository root, `tessr setup declare .
+  --key adr --prefix ADR --debt 0003-c.md` lists `0003-c.md` alone; `init` declares no Registry there.
+- With a landed configuration that declares another Registry and does not list `0003-c.md`, `tessr setup declare
+  docs/adr` with no terminal is `E-DECLARE-ASK`, and with `--debt docs/adr` it lists that file.
 - `0003-c.md` listed, a commit that adds `ADR-99` to it passes with `notice[debt]`.
 - A `check_links = false` written by hand stays, and `tessr status` prints its links notice.
 
@@ -240,10 +257,14 @@ The fixture has no `.tessera/`. It holds thirty Markdown documents with no digit
   [links] in .tessera/registries.toml, then run tessr fix`. The answer `links` at the terminal and `tessr init --links
   --plan` print the same line, and the drafted configuration holds no `sites`.
 - `tessr init` answered by Enter prints no such line and writes nothing.
-- `tessr setup declare site/content --prefix DOC --debt site/content` prints the line. Over a landed configuration it
-  reads `once this declaration has landed, write`.
-- With the three pages at the repository root, the line names `.`. With `/gone/` alone, with no link that starts with
-  `/`, or with `sites = ["site/content"]` landed, there is no line.
+- `tessr setup declare site/content --prefix DOC --debt site/content` prints the line, and its `--json` holds `"site":
+  {"folder": "site/content", "land": 2, "refused": 3}`.
+- Over a landed configuration that declares `adr` and lists `site/content/home.md` as debt, `tessr setup declare
+  site/content --prefix DOC` asks nothing, and prints the line with the same counts and `once this declaration has
+  landed, write`. `--debt site/content` is refused there, `E-CLI-USAGE`, since no folder is asked about.
+- With the three pages at the repository root, `/guide/` is the tracked folder `guide`, a path, and the line reads
+  `held: 1 of 2 refused links that start with / land from .`. With `/gone/` alone, with no link that starts with `/`,
+  or with `sites = ["site/content"]` landed, there is no line.
 
 ### C9. The commit that declares a site removes the debt it pays, and the Default branch stays green
 
@@ -260,7 +281,7 @@ as debt.
   that only removes the item is refused.
 - A change that also adds a pattern to `links.untracked` is no site change, and is judged by the Default branch's lists.
 
-### C10. The commit hook judges a site address when any page it could name is added, moved or deleted
+### C10. The commit hook judges a site address when any page it could name is added, moved, edited or deleted
 
 On the site fixture, with `home.md` holding `/faq`, `/guide/start/` and `/guide/#overview` alone and never edited,
 each act staged alone, `tessr check --tree staged --changed`, the hook and the full check give the same findings:
@@ -268,7 +289,10 @@ each act staged alone, `tessr check --tree staged --changed`, the hook and the f
 - `git rm site/content/faq.md`: `/faq` is `E-LINK-TARGET`, at `home.md`.
 - `git mv site/content/guide/Start.md site/content/guide/Begin.md`: `/guide/start/` is `E-LINK-TARGET`.
 - `site/content/guide.md` added, with no heading `Overview`: `/guide/#overview` is `E-LINK-ANCHOR`, naming that file.
-- `site/content/other.md` added: no finding.
+- `site/content/guide/_index.md` edited, its heading now `## Summary`: `/guide/#overview` is `E-LINK-ANCHOR`, at
+  `home.md`.
+- With `/guide/start/#caps` in `home.md` too, `{#caps}` removed from `guide/Start.md`: that link is `E-LINK-ANCHOR`.
+- `site/content/other.md` added, or a paragraph of `guide/_index.md` edited: no finding.
 
 ### C11. An act that renames a page lists the site addresses that name it, rewrites none, and no reader's list holds them
 
@@ -276,9 +300,9 @@ On the site fixture with `adr` stored at `site/content/adr`, holding `ADR-1.md`,
 `[one](adr/ADR-1.md)`.
 
 - `tessr registry move adr --path site/content/records` rewrites the second link. It prints `stays:
-  site/content/home.md:<line>:<column> /adr/adr-1/ (a site address: correct it before you commit)` before its `next:`,
-  and leaves that link's bytes. Committed so, the hook refuses that link alone. With it corrected to
-  `/records/adr-1/`, the commit passes.
+  site/content/home.md:<line>:<column> /adr/adr-1/ (a site address: correct it before you commit)` and no `next:`, and
+  leaves that link's bytes. Committed so, the hook refuses that link alone. With it corrected to `/records/adr-1/`,
+  the commit passes.
 - `tessr sync`, when it renames a drafted Entry's file that a site address names, prints the same line.
 - `tessr brief ADR-1` lists `home.md` once, for the second link, and its list of citers is the same with and without
   `links.sites`.

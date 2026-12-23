@@ -80,8 +80,8 @@ accepted link lands on and judges again.
 ## 4. The choice: A, beside `links.untracked`
 
 C removes more and sees nothing. A removes what can be decided and keeps judging it, and `untracked` keeps the one use
-it was made for. The contract also holds the explicit ids (13 findings, 4 projects), read only under a declared site,
-since GitHub does not make them.
+it was made for. The contract also holds the explicit ids (13 findings, 4 projects), read only for a link and a page
+under one declared site, since GitHub does not make them: all 13 are such links.
 
 **The lower case is the part to challenge.** One project of the thirty needs it, which rule 4 says to leave out. I kept
 it because it is Hugo's default, not that project's option (from my knowledge of Hugo, not from the clone), and without
@@ -195,7 +195,7 @@ no ruling.
 4. `tessr init --links` names the folders of section 4 and no other, and a plain `init` names none.
 5. In hugo-docs and rgaa, the site's commit removes 248 and 8 entries, passes the hook, and leaves the Default branch
    green.
-6. `check --changed` equals the full check when a page that a site address names is added, moved or deleted.
+6. `check --changed` equals the full check when a page that a site address names is added, moved, edited or deleted.
 
 ## 10. Left out
 
