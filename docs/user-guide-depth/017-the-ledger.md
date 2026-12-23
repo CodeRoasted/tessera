@@ -369,7 +369,8 @@ commit carries it. It guards the prefix of a Registry no longer declared (UGD-16
 commit that adopted nothing. Its lines:
 
 - `mint <n> <title>`, one line per number a group grants;
-- `adopt <n>…`;
+- `adopt <n>…`, then one line `title <n> <title>` per number whose document has a title. Each run of blanks, control
+  characters and line separators of the title is written as one space. A Ledger's creation writes no `title` line;
 - `bind <n> <name>`, one line per name a declaration binds, after the `mint` or `adopt` line of the number it grants;
 - `retire-name <n> <name>`, one line per name a retirement retires. It comes after `retire <n>` for a Global entry's
   retirement, and before the `bind` of a successor that `retire --name --by` binds (UG-12.4);

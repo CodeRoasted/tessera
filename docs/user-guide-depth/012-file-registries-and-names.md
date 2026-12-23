@@ -90,7 +90,8 @@ These are refused:
 - an empty key cell: `E-FORM-ROWS`, located at the cell;
 - a key cell holding another Registry's id under `key = "id"`: `E-FORM-ROWS`, located at the cell;
 - two rows with one key in the file: `E-ADOPT-DUPLICATE` at adoption (`tessr help adopt`), and `E-FORM-ROWS` by
-  `check` afterwards.
+  `check` afterwards. When the key is an id and one row alone has its Entry's title, the message names that row, and
+  the `next:` gives the other one a number of its own.
 
 A row with fewer cells than the header is read as GFM reads it, its missing cells empty. A row with more drops the
 excess, as GFM does.

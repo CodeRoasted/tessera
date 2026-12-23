@@ -29,7 +29,10 @@ It follows that:
   When the document will never come, retire the number (UG-9);
 - `git pull` brings the numbers with your documents once `tessr setup hooks` has run in your clone. When `tessr
   status` says your view of the Ledger is behind, run `tessr system fetch`;
-- a rebase, a squash or a cherry-pick breaks no number. A rebase runs no hook, so CI is what judges it.
+- a rebase, a squash or a cherry-pick breaks no number. A rebase runs no hook, so CI is what judges it. If you minted a
+  number, changed its title, then squashed the branch yourself, `check` asks you once whose document it is (UGD-9.1);
+- a number typed by hand is taken from nobody. When a colleague's document has it, `check` refuses yours and tells you
+  how to give it a number of its own, whichever of you lands first.
 
 Whoever may push to your remote may take a number. Tessera has no setting that names who may mint: you restrict it
 with your git host's rules. Someone who cannot push writes a draft with `tessr mint --provisional` and pushes it on a
