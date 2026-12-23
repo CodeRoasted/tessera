@@ -419,10 +419,14 @@ def init_ask_next(preset: str | None) -> str:
             f"{command} --plan")
 
 
-def init_ask_refusal(preset: str | None, ended_at: str | None = None) -> TesseraError:
+def init_ask_refusal(preset: str | None, ended_at: str | None = None, answer: str | None = None,
+                     doors: str = "") -> TesseraError:
     """`E-INIT-ASK` (ADR-26.2.23, RUL-165.1, ADR-26.2.24.2): no draft and nobody to ask its decisions, refused by the
     engine; or, `ended_at` naming the question it was asked, the input of a terminal ended before the last answer,
-    refused by the client. Nothing is written."""
+    refused by the client; or, `answer` being the first line of a no or of a choice, that line, `doors` its `next:`
+    (ADR-draft-77aa66-1.2.5). Nothing is written."""
+    if answer is not None:
+        return fail("E-INIT-ASK", REGISTRIES_FILE, answer, "a terminal, or an answer in writing", "neither", doors)
     if ended_at is not None:
         return fail("E-INIT-ASK", REGISTRIES_FILE, "the input ended before every question was answered, and nothing "
                     "was written", f"an answer to {ended_at}", "the end of input", init_ask_next(preset))

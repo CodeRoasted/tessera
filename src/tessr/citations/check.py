@@ -449,6 +449,8 @@ class Outcome:
         if first is not None:
             cleared = self.snapshot.state.cleared
             out["first"] = {"next": first, **({"cleared": cleared} if cleared is not None else {})}
+        if self.snapshot is not None and self.snapshot.state.links_alone:
+            out["links_alone"] = True
         if self.unfinished:
             out["unfinished"] = [error.to_json() for error in self.unfinished]
         if self.adopts:
@@ -1038,7 +1040,8 @@ def declaration_changes(desired: dict[str, dict[str, Any]], judged: dict[str, di
     """What a declaration changes besides its parts (UGD-7.1, ADR-23.2.6, ADR-8.2): every dotted key of the two
     configurations that differs, except the `[registries.<key>]` table, its storage table included, of each registry of
     `keys` it adds or removes, the `title`, `names`, `description` and `prefix` of each registry of `edits` it keeps,
-    `global.prefix`, and the `[global]` table when it adds the global registry."""
+    `global.prefix`, the `[global]` table when it adds the global registry, and `links.alone` removed, which only a
+    declaration does (ADR-draft-77aa66-1.2.6)."""
     added = global_added(desired, judged)
     whole = {("registries", key) for key in keys}
     named = {("registries", key, name) for key in edits for name in (*NAMING_KEYS, "prefix")} | {("global", "prefix")}
@@ -1046,6 +1049,7 @@ def declaration_changes(desired: dict[str, dict[str, Any]], judged: dict[str, di
     return [".".join(path) for path in sorted(set(was) | set(now))
             if path[:2] not in whole and path[:3] not in named and path not in named
             and not (added and path[:1] == ("global",))
+            and not (path == ("links", "alone") and path not in now)
             and was.get(path) != now.get(path)]
 
 
@@ -2125,8 +2129,8 @@ def reading(git: Git, state: DesiredState, refs: dict[str, str]) -> DesiredState
 
 def fetched(state: DesiredState, refs: dict[str, str]) -> bool:
     """Whether the clone shows the ledgers were fetched: local mode, or a declared registry's ledger is
-    present."""
-    return state.local_mode or any(key in refs for key in state.registries)
+    present; or links are checked with no Registry (ADR-draft-77aa66-1.2.6), and there is none to fetch."""
+    return state.local_mode or state.links_alone or any(key in refs for key in state.registries)
 
 
 def held_on_default(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry) -> frozenset[str]:

@@ -20,6 +20,9 @@ from .detect import stated_number
 RECOGNISED_FOLDERS: tuple[tuple[str, tuple[str, str, str]], ...] = (
     ("acceptance", ("acceptance", "AC", "Acceptance criteria")),
     ("adr", ("adr", "ADR", "Architecture decision records")),
+    ("architecture-decision-record", ("adr", "ADR", "Architecture decision records")),
+    ("architecture-decision-records", ("adr", "ADR", "Architecture decision records")),
+    ("architecture-decisions", ("adr", "ADR", "Architecture decision records")),
     ("decisions", ("decisions", "DEC", "Decisions")),
     ("design", ("design-notes", "DN", "Design notes")),
     ("design-notes", ("design-notes", "DN", "Design notes")),
@@ -61,14 +64,6 @@ NOTHING_NEXT = "to run it again: tessr init; to declare a folder: tessr setup de
 prefix from `--prefix`, so the command names it."""
 
 
-def fallback_question(folders: int) -> str:
-    """The draft's question on the default registry (ADR-26.2.21, ADR-26.2.23), asked when no folder of documents is
-    recognised or numbered: with none, `[Y/n]`, there is nothing a guessed folder could hide; beside `folders` folders
-    of documents, none numbered or recognised, `[y/N]`, so no default invents a Registry beside documents (RUL-156)."""
-    if not folders:
-        return "No folder of documents. Create docs/adr as a registry of decision records? [Y/n]"
-    held = f"{folders} folder of documents" if folders == 1 else f"{folders} folders of documents"
-    return f"{held}, none numbered or recognised. Create docs/adr as a registry of decision records? [y/N]"
 DECLARE, EXCLUDE, JUDGE = "declare", "exclude", "judge"
 CHOICES = (DECLARE, EXCLUDE, JUDGE)
 """The words the question on a numbered folder `init` does not recognise takes (ADR-26.2.23, RUL-165.2)."""
@@ -91,12 +86,24 @@ def recognised(folder: str) -> tuple[str, str, str] | None:
 
 
 @dataclass(frozen=True)
+class Read:
+    """What a name states (ADR-draft-77aa66-1.2.1): the name, its path below the folder that holds it; the number a template reads
+    in it; the text before that number, `lead`; and the prefix it states, None for none."""
+
+    locator: str
+    number: int
+    lead: str
+    prefix: str | None
+
+
+@dataclass(frozen=True)
 class Folder:
     """A folder of documents (ADR-26.2.21): `path`, relative to the repository root; `markdown`, the markdown files it
     holds directly; `numbered`, those of them a candidate template of `tessr setup detect` numbers (UGD-2); `prefix`,
     the one prefix every numbered name states, None when one states none or two differ; `recognised`, the key, prefix
     and title the draft gives it, None when it does not recognise it; `files`, the names of its markdown files, in byte
-    order."""
+    order; `read`, what the names of its documents state, those in a folder of their own among them, where `init` reads
+    the whole tree (`fit.survey`), empty elsewhere."""
 
     path: str
     markdown: int
@@ -104,6 +111,11 @@ class Folder:
     prefix: str | None
     recognised: tuple[str, str, str] | None
     files: tuple[str, ...]
+    read: tuple[Read, ...] = ()
+
+    def file(self, locator: str) -> str:
+        """The repository path of `locator`, a path below the folder."""
+        return f"{self.path}/{locator}" if self.path else locator
 
     @property
     def reported(self) -> bool:
@@ -234,6 +246,15 @@ def _stated(name: str) -> tuple[bool, str | None]:
     match = _STATED_PREFIX.match(name)
     prefix = match.group(1).upper() if match is not None else None
     return stated_number("", prefix or _UNSTATED, name) is not None, prefix
+
+
+def name_states(name: str) -> Read | None:
+    """What the file name `name` states under a candidate template of `tessr setup detect`; None for no number."""
+    match = _STATED_PREFIX.match(name)
+    prefix = match.group(1).upper() if match is not None else None
+    stated = stated_number("", prefix or _UNSTATED, name)
+    return Read(name, stated.number, name[:match.end(1) + 1] if match is not None else "", prefix) \
+        if stated is not None else None
 
 
 def undeclarable(folder: str) -> str | None:
@@ -420,10 +441,11 @@ to that folder without a link (ADR-26.2.26.2); two are held, one is no evidence 
 PREFIX_KEY = "prefix"
 SPACED_KEY = "cite_separator"
 """The key a `held:` line on the tokens written with a space names (ADR-4.2): none takes them in this build."""
-LINK_TOKEN = re.compile(r"(?<![A-Za-z0-9_])(?:([A-Z][A-Z0-9]{0,7})[- ]|([A-Z]{1,8}))(0*[1-9][0-9]*)(?![A-Za-z0-9_])")
+LINK_TOKEN = re.compile(r"(?<![A-Za-z0-9_-])(?:([A-Z][A-Z0-9]{0,7})[- ]|([A-Z]{1,8}))(0*[1-9][0-9]*)(?![A-Za-z0-9_])")
 """A token of a link's text that names a file's number (ADR-26.2.26.2): a prefix the configuration takes, then `-`,
 one space or nothing, then digits holding one other than `0`, whatever their padding; written with nothing between
-them, the prefix is letters alone, so `ADR29` reads `ADR` and 29."""
+them, the prefix is letters alone, so `ADR29` reads `ADR` and 29. Right after a `-` it is the end of a longer prefix,
+which names another numbering (`WSTG-REC-0002`), and reads nothing."""
 
 
 @dataclass(frozen=True)
@@ -488,6 +510,8 @@ class _Bound:
 def folder_numbers(found: Folder) -> dict[str, int]:
     """Each markdown file of `found` by name, with the number a candidate template reads in it (`N`, ADR-26.2.26.2):
     the names the template the draft proposes numbers, a name stating no number left out."""
+    if found.read:
+        return {item.locator: item.number for item in found.read}
     out = {}
     for name in found.files:
         stated = stated_number("", found.prefix or _UNSTATED, name)
@@ -545,10 +569,11 @@ def read_prefixes(folders: list[Folder], dashed: list[Written], links: list[Link
     numbered = {found.path: folder_numbers(found) for found in folders}
     numbered = {path: numbers for path, numbers in numbered.items() if numbers}
     anchored: dict[str, dict[str, _Bound]] = {}
+    owners = {found.file(name): (found.path, name) for found in folders for name in numbered.get(found.path, ())}
     for link in links:
-        folder, _, name = link.target.rpartition("/")
-        if name not in numbered.get(folder, {}):
+        if link.target not in owners:
             continue
+        folder, name = owners[link.target]
         for prefix, read in link_tokens(link.text).items():
             if len(read) != 1:
                 continue
@@ -731,6 +756,8 @@ class SingleReading:
     recognised: tuple[str, str, str] | None
     evidence: Evidence
     held: bool
+    seen: str
+    """What it holds, counted: its labelled headings, and the links into them."""
 
 
 def single_reading(path: str, recognised_as: tuple[str, str, str] | None, headings: int,
@@ -738,12 +765,13 @@ def single_reading(path: str, recognised_as: tuple[str, str, str] | None, headin
     """A markdown file whose own heading rule labels `headings` headings and which the links `into` target by an
     anchor of one of them (ADR-26.2.26.3): declared when its stem is recognised and a link targets it, else held, its
     line naming the `tessr setup declare` that declares it, `--prefix <PREFIX>` for a stem not recognised."""
-    seen = f"{quantity(headings, 'labelled heading', 'labelled headings')} and " \
-           f"{quantity(len(into), 'link into them', 'links into them')}"
+    parts = (quantity(headings, 'labelled heading', 'labelled headings'),
+             quantity(len(into), 'link into them', 'links into them'))
+    seen, both = ", ".join(parts), " and ".join(parts)
     counts = (("headings", headings), ("links", len(into)))
     if recognised_as is not None and into:
-        return SingleReading(recognised_as, Evidence(INCLUDE_KEY, path, f"{path}: a document cited by section: {seen}",
-                                                     counts), False)
+        return SingleReading(recognised_as, Evidence(INCLUDE_KEY, path, f"{path}: a document cited by section: {both}",
+                                                     counts), False, seen)
     declare = f"tessr setup declare {operand(path)}" + (" --prefix <PREFIX>" if recognised_as is None else "")
-    return SingleReading(recognised_as, Evidence(INCLUDE_KEY, path, f"held: {path}: {seen}; to declare it as a "
-                                                                    f"registry: {declare}", counts), True)
+    return SingleReading(recognised_as, Evidence(INCLUDE_KEY, path, f"held: {path}: {both}; to declare it as a "
+                                                                    f"registry: {declare}", counts), True, seen)

@@ -1105,6 +1105,8 @@ def _parser() -> _Parser:
     init.add_argument("--plan", action="store_true",
                       help="print the draft and the bytes it would write, ask nothing, write nothing")
     init.add_argument("--defaults", action="store_true", help="take every default, ask nothing")
+    init.add_argument("--links", action="store_true",
+                      help="declare no registry: refuse a commit that adds a dead link or a merge conflict, ask nothing")
     adopt = commands["adopt"]
     adopt.add_argument("paths", nargs="*", metavar="path", help="a candidate file, or a storage directory", kind=FILES)
     adopt.add_argument("--plan", action="store_true", help="print the ids the adoption would record, write nothing")
@@ -1562,7 +1564,8 @@ def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[st
                        "--plan or --digest", "both", "read the plan first: tessr sync --plan")
         return "POST", "/v1/sync", {"plan": args.plan, **({"digest": args.digest} if args.digest is not None else {})}
     if command == "init":
-        return "POST", "/v1/init", {"preset": args.preset, "plan": args.plan, "defaults": args.defaults}
+        return "POST", "/v1/init", {"preset": args.preset, "plan": args.plan, "defaults": args.defaults,
+                                    **({"links": True} if args.links else {})}
     if command == "setup agents":
         return "POST", "/v1/init", _agents_body(args, args.plan, worktree)
     if command == "setup detect":
@@ -2829,7 +2832,8 @@ def _status_text(payload: dict[str, Any], paint: _Paint) -> str:
     header = line({name: name for name, _ in columns})
     lines = ["mode: " + (f"remote ({payload['remote']})" if payload["mode"] == "remote" else "local"),
              f"configuration: {_configured(payload)}", *drafting_lines(payload["drafting"])]
-    lines += ["registries:", header[:2] + paint.span(BOLD, header[2:]), *declared]
+    lines += [LINKS_ALONE] if payload.get("links_alone") else \
+        ["registries:", header[:2] + paint.span(BOLD, header[2:]), *declared]
     lines += [f"  {reg['registry']} {PROJECTED}" for reg in sorted(payload["registries"], key=lambda reg: reg["registry"])
               if reg.get("projected")]
     if named:
@@ -3021,9 +3025,13 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
                           *([paint.next(payload["next"])] if payload["next"] is not None else [])])
     if command == "init":
         if payload.get("nothing_declared"):
-            return "\n".join(["nothing declared", paint.next(payload["next"])])
+            return "\n".join([*payload["history"], "nothing declared", paint.next(payload["next"])])
+        if payload.get("nothing_written") and not payload.get("plan"):
+            return "\n".join(["nothing written", paint.next(payload["next"])])
         if payload.get("plan"):
-            return "\n".join([*([PLAN_QUESTIONS, *(f"  {question}" for question in payload["questions"])]
+            verdict = payload.get("verdict")
+            return "\n".join([*(verdict["lines"] if verdict is not None else []),
+                               *([PLAN_QUESTION if payload.get("nothing_written") else PLAN_QUESTIONS, *(f"  {question}" for question in payload["questions"])]
                                  if payload["questions"] else []),
                                *(_undeclared_line(proposal, True) for proposal in payload["proposals"]
                                  if not proposal["declared"]),
@@ -3039,6 +3047,8 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
                                *(item["line"] for item in payload.get("held", ())),
                                *_debt_questions(payload.get("debt"), wire.DEBT_INIT_SUBJECT),
                                *(_numbering_line(item) for item in payload.get("numbering", ())),
+                               *payload.get("history", ()),
+                               *([_links_debt_line(payload["links_debt"])] if "links_debt" in payload else []),
                                *([f"would write {REGISTRIES_FILE}:", payload["draft"].removesuffix("\n")]
                                  if payload["draft"] is not None
                                  else [PLAN_NOTHING, paint.next(payload["next"])])])
@@ -3073,6 +3083,9 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         if payload.get("debt") is not None and not payload["debt"]["computed"]:
             lines.extend(_debt_questions(payload["debt"], wire.DEBT_INIT_SUBJECT))
         lines.extend(_numbering_line(item) for item in payload.get("numbering", ()))
+        lines.extend(payload.get("history", ()))
+        if "links_debt" in payload:
+            lines.append(_links_debt_line(payload["links_debt"]))
         if payload["next"] is not None:
             lines.extend(_further(payload))
             lines.append(paint.next(payload["next"]))
@@ -4417,11 +4430,24 @@ MCP_LINES = {
 """What `tessr setup agents` says of its `[mcp]` answer after the plugin's load lines (ADR-26.2.12), `{branch}` the
 default branch; nothing for `declared`."""
 PLAN_QUESTIONS = "init would ask, and this plan takes each default in brackets:"
-PLAN_NOTHING = "would write nothing: no registry declared"
-"""What `init --plan` prints in place of the bytes when the run taking its defaults would write nothing and refuse
-`E-INIT-EMPTY` (ADR-26.2.21), before that refusal's `next:`."""
 """The line before the questions `init --plan` lists (ADR-26.2.24.3): the project's name, its scope, where each
 Registry lives, each indented as the terminal's own lines are not, so the plan shows its owner every choice."""
+PLAN_QUESTION = "init would ask, and this plan takes the default in brackets:"
+"""The same line before the one question of a no or of a choice (ADR-draft-77aa66-1.2.5)."""
+PLAN_NOTHING = "would write nothing"
+"""What `init --plan` prints in place of the bytes when the run taking its defaults would write nothing, before its
+`next:` (ADR-draft-77aa66-1.2.5)."""
+LINKS_ALONE = "links alone: no registry is declared"
+"""What `tessr status` and `tessr check` say of a configuration that checks links alone (ADR-draft-77aa66-1.2.6)."""
+
+
+def _links_debt_line(debt: dict[str, int]) -> str:
+    """The debt a draft that checks links alone writes (ADR-draft-77aa66-1.2.6): its findings, and the files that hold them out
+    of the Markdown files tracked."""
+    return (f"debt: {quantity(debt['findings'], 'finding', 'findings')} in {debt['files']} of "
+            f"{quantity(debt['documents'], 'file', 'files')}")
+
+
 AGENTS_GLOSS = "for coding agents: instructions, skills and the Claude Code plugin"
 """What `tessr init` says, on the line before its last `next:`, of the `tessr setup agents` that line names
 (ADR-26.2.3): the `next:` holds the command alone, runnable as pasted."""
@@ -4547,6 +4573,8 @@ def _init_printed(payload: dict[str, Any], colour: _Colour, verbose: bool = Fals
         print(f"not adopted: {quantity(len(files), 'file', 'files')} of {item['folder']} {'is' if one else 'are'} not "
               f"numbered ({files[0]}{'' if one else ' …'}); if {'it is not a record' if one else 'they are not records'}"
               ', declare candidates = "named"')
+    if payload.get("links_alone"):
+        print("nothing left to run")
     if payload["next"] is not None and steps[-1]["step"] != "draft":
         if payload["next"] == AGENTS_NEXT:
             print(AGENTS_GLOSS)
@@ -4572,6 +4600,8 @@ def _verdict(payload: dict[str, Any], shown: int | None = None) -> str:
     distinct paths, its parenthesis the untracked clause alone: `✓ 0 findings` is printed only where a commit of those
     bytes passes. With `shown`, the findings `--code` and `--path` print, `, <k> shown` follows the count
     (ADR-32.2.10)."""
+    if payload.get("links_alone"):
+        return _verdict({**payload, "links_alone": False}, shown) + f" ({LINKS_ALONE}, so no id is judged)"
     unfinished, judged = payload.get("unfinished", []), payload.get("untracked_judged", [])
     untracked = [f"{quantity(len(judged), 'untracked file', 'untracked files')} checked"] if judged else []
     if unfinished and not payload["errors"]:
@@ -5182,7 +5212,8 @@ def _run(argv: list[str] | None) -> int:
         if command == "kb export":
             from ..kb.export import export
             return export(args, _graph_read(client))
-        if command == "init" and not (args.json or args.plan or args.defaults) and is_terminal(sys.stdin) \
+        if command == "init" and not (args.json or args.plan or args.defaults or args.links) \
+                and is_terminal(sys.stdin) \
                 and is_terminal(sys.stdout):
             return _asked_init(client, args, colour)
         if command == "setup agents" and not (args.json or args.plan) and is_terminal(sys.stdin) and is_terminal(sys.stdout):

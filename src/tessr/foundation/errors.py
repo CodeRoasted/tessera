@@ -106,6 +106,12 @@ CATALOG: dict[str, Code] = {
          "tessr setup declare names a path it cannot declare: no folder, the root of the working tree, a "
          "path under .git or .tessera, or one holding a tab or a line break."),
         "docs/user-guide/002-existing-documents-and-debt.md#1-adopting-what-is-there"),
+    "E-DECLARE-FORMAT": Code(
+        EXIT_REFUSED,
+        (
+         "tessr setup declare names a folder whose numbered files are in a format no Registry of this build holds, and "
+         "that holds no document it could number. Nothing is written."),
+        "docs/user-guide/002-existing-documents-and-debt.md#1-adopting-what-is-there"),
     "E-DECLARE-PREFIX": Code(
         EXIT_REFUSED,
         (
@@ -192,8 +198,8 @@ CATALOG: dict[str, Code] = {
     "E-INIT-EMPTY": Code(
         EXIT_REFUSED,
         (
-         "tessr init without --preset found folders of documents and recognises none of them, and none was"
-         " declared. Nothing is written."),
+         "tessr init --defaults found no folder it declares without its owner: none fits, or one lacks a point that "
+         "the message names. Or the configuration declares no registry. Nothing is written."),
         "docs/user-guide/001-start-here.md#2-the-first-minutes"),
     "E-INIT-ASK": Code(
         EXIT_REFUSED,

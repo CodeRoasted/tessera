@@ -31,7 +31,7 @@ from ..documents.shapes import (ADDRESS_SEPARATOR, ADDRESSES, DATE, ENFORCE_NEW,
 from ..foundation.errors import TesseraError, fail
 from . import wildmatch
 from .config import NEVER_ENTRIES, REGISTRIES_FILE, Registry, make_registry, rewrite_prefix, states_foreign
-from .template import (DEFAULT_TEMPLATE, NOT_NUMBERED, NUMBERED, REFUSED, BoundTemplate, Field, Outcome, is_year,
+from .template import (DEFAULT_TEMPLATE, NOT_NUMBERED, NUMBERED, REFUSED, BoundTemplate, Field, Outcome, TemplateError, is_year,
                        name_title, oversized_component, parse_template, unportable)
 
 STORAGE_TABLE = "storage"
@@ -98,14 +98,47 @@ def candidates(locators: list[str], prefix: str) -> list[str]:
     return out
 
 
+_LEAD = re.compile(r"([A-Za-z][^0-9/{}]*)([0-9]+)(-[^/]+)?\.md")
+"""A file name that states its number after a text of its own (ADR-draft-77aa66-1.2.7): the text, which starts with a letter and
+holds no digit, the digits, then `-` and a title, or nothing, before `.md`."""
+
+
+def shared_text(locators: list[str]) -> str | None:
+    """The text that the most names of `locators` hold before their number (ADR-draft-77aa66-1.2.7), the first in byte order on
+    a tie; None when no two names share one."""
+    counted: dict[str, int] = {}
+    for match in map(_LEAD.fullmatch, locators):
+        if match is not None:
+            counted[match.group(1)] = counted.get(match.group(1), 0) + 1
+    shared = max(sorted(counted, key=lambda text: text.encode("utf-8", "surrogateescape")), key=counted.__getitem__,
+                 default=None)
+    return shared if shared is not None and counted[shared] >= 2 else None
+
+
+def text_candidates(text: str, locators: list[str]) -> list[str]:
+    """The templates that hold `text` as a literal before the number (ADR-draft-77aa66-1.2.7), in the order of the fixed list: with
+    no title, then with one, the padded twin of each as `candidates` offers it. None for a text no template takes."""
+    out = []
+    for shape in (f"{text}{{n}}.md", f"{text}{{n}}-{{title}}.md"):
+        try:
+            width = _width(shape, "", locators)
+        except TemplateError:
+            return []
+        out += [shape.replace("{n}", f"{{n:0{width}}}")] if width is not None else []
+        out.append(shape)
+    return out
+
+
 @dataclass(frozen=True)
 class Stated:
     """The number a candidate template other than the declared one reads from a name: the template, the
-    number, and the digit run it read."""
+    number, and the digit run it read; or the number a name states beside its Registry's prefix (`stated_beside`), the
+    template then None when no text of the name gives one, with the `title` the name holds after it."""
 
-    template: str
+    template: str | None
     number: int
     digits: str
+    title: str | None = None
 
 
 def stated_number(declared: str, prefix: str, locator: str) -> Stated | None:
@@ -120,6 +153,22 @@ def stated_number(declared: str, prefix: str, locator: str) -> Stated | None:
         if outcome.kind == NUMBERED:
             return Stated(candidate, outcome.number, outcome.digits)
     return None
+
+
+def stated_beside(prefix: str, locator: str) -> Stated | None:
+    """The number the name of `locator` states beside `prefix` (ADR-draft-77aa66-1.2.7, ADR-5.2): the prefix in its own case, at
+    the start of the name or after a separator (`-`, `_` or a space), then digits, directly or after one separator,
+    then a separator or the end, `.md` left out; the title what follows that separator. The name alone is read, so its
+    template is that of its own text, None when it starts with no letter. None for a name that states none, or 0."""
+    name = locator.rsplit("/", 1)[-1].removesuffix(".md")
+    match = re.search(rf"(?:\A|[-_ ]){re.escape(prefix)}[-_ ]?([0-9]+)(?=[-_ ]|\Z)(?:[-_ ](.+))?", name)
+    if match is None or int(match.group(1)) < 1:
+        return None
+    number, digits = int(match.group(1)), match.group(1)
+    own = _LEAD.fullmatch(locator)
+    template = next((source for source in text_candidates(own.group(1), [locator]) if parse_template(source).bind(
+        prefix).parse(locator).number == number), None) if own is not None else None
+    return Stated(template, number, digits, match.group(2))
 
 
 SHALLOW = "shallow"
@@ -392,7 +441,8 @@ def _judge(source: str, prefix: str, locators: list[str], challenger: bool,
 
 def propose(registry: Registry, paths: list[str], held: dict[int, str] | None = None) -> Proposal:
     """The registry's declared template (or the default) is the incumbent, judged with each challenger over the
-    files of `paths` the declared `exclude` does not cover (UGD-2, ADR-26.2.21); a challenger from the fixed list is
+    files of `paths` the declared `exclude` does not cover (UGD-2, ADR-26.2.21); a challenger, of the
+    fixed list, then of the text the names share (`shared_text`, ADR-draft-77aa66-1.2.7), is
     eligible when it refuses no file, numbers more files than the incumbent, or as many while the incumbent refuses
     one, and numbers more files than its duplicates hold (`_judge`, `held` the numbers a Ledger row binds). The
     eligible challenger numbering the most files wins, the earlier on a tie; with none eligible the incumbent stays,
@@ -404,7 +454,10 @@ def propose(registry: Registry, paths: list[str], held: dict[int, str] | None = 
     kept = _judge(incumbent, registry.prefix, locators, False)
     winner, winner_numbered = incumbent, None
     best: tuple[str, _Judged] | None = None
-    for candidate in candidates(locators, registry.prefix):
+    fixed = candidates(locators, registry.prefix)
+    text = shared_text(locators)
+    shared = [source for source in text_candidates(text, locators) if source not in fixed] if text is not None else []
+    for candidate in fixed + shared:
         if candidate == incumbent:
             continue
         judged = _judge(candidate, registry.prefix, locators, True, held)
@@ -1073,6 +1126,39 @@ def set_registry_key(text: str, key: str, name: str, value: bool | str) -> str:
     expected["registries"][key][name] = value
     return _read_back(REGISTRIES_FILE, f"registries.{key}.{name}", result, expected, f"{name} = {written}",
                       f"write {name} by hand; report this defect")
+
+
+def append_links_alone(text: str) -> str:
+    """`text` (a draft's head, its line ends LF) with the table that checks links with no Registry (ADR-draft-77aa66-1.2.6)."""
+    return text + "\n[links]\nalone = true\n"
+
+
+def drop_links_alone(text: str) -> str:
+    """`text` (a registries.toml, its line ends LF) without `links.alone`, which a first declaration ends
+    (ADR-draft-77aa66-1.2.6): its line, then the header of a `[links]` table it leaves empty, with the empty line before it;
+    itself when it holds no such key. A `links` in an inline table loses that item. The result is read back."""
+    expected = tomllib.loads(text)
+    if "alone" not in expected.get("links", {}):
+        return text
+    del expected["links"]["alone"]
+    statements = _statements(text)
+    cuts: list[tuple[int, int, str]] = []
+    for statement in statements:
+        if statement.path == ("links", "alone") and not statement.header:
+            cuts.append((statement.start, statement.end, ""))
+        elif statement.path == ("links",) and not statement.header:
+            cuts.append(_edit_inline(text, statement.value_start, "alone", None))
+        elif statement.path == ("links",) and not expected["links"]:
+            cuts.append((statement.start - 1 if text[:statement.start].endswith("\n\n") else statement.start,
+                         statement.end, ""))
+            del expected["links"]
+    if expected.get("links") == {} and not any(item.path == ("links",) for item in statements):
+        del expected["links"]
+    result = text
+    for start, end, kept in sorted(cuts, reverse=True):
+        result = result[:start] + kept + result[end:]
+    return _read_back(REGISTRIES_FILE, "links.alone", result, expected, "the configuration without links.alone",
+                      "remove links.alone by hand; report this defect")
 
 
 def append_registry(text: str, key: str, prefix: str, title: str, path: str, candidates: str | None = None) -> str:

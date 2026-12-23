@@ -15,6 +15,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from functools import lru_cache
 
 from .. import quantity
 from ..foundation.errors import literal
@@ -22,6 +23,9 @@ from ..foundation.slug import DEFAULT_POLICY, DIGIT_PREFIX, all_digits, casefold
 
 DEFAULT_TEMPLATE = "{PREFIX}-{n}.md"
 MARKDOWN_SUFFIX = ".md"
+ENDINGS = [MARKDOWN_SUFFIX]
+"""The endings a Registry's template may take, in the order a message names them: the formats this build holds
+(ADR-draft-77aa66-1.2.1). Every rule and message that speaks of a format reads this list."""
 COMPONENT_MAX_BYTES = 255
 
 NUMBERED = "numbered"
@@ -137,7 +141,7 @@ def _broken_rule(parts: list[Part]) -> Broken | None:
         if why is not None:
             return Broken("T5", f"the rendering {rendered} of number {number} with the title {PORTABLE_TITLE} is not "
                                 f"a portable path: {why}")
-    if not (isinstance(parts[-1], str) and parts[-1].endswith(MARKDOWN_SUFFIX)):
+    if not (isinstance(parts[-1], str) and parts[-1].endswith(tuple(ENDINGS))):
         return Broken("T6", f'the template does not end with the literal "{MARKDOWN_SUFFIX}"')
     return None
 
@@ -158,7 +162,9 @@ def check(source: str) -> Broken | None:
     return broken if broken is not None else _broken_rule(parts)
 
 
+@lru_cache(maxsize=256)
 def parse_template(source: str) -> "Template":
+    """The template `source` declares, which never changes, so that reading a whole tree's names parses each once."""
     broken = check(source)
     if broken is not None:
         raise TemplateError(broken)

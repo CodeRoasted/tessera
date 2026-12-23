@@ -118,7 +118,12 @@
     "registries": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["schema", "project", "allocator", "registries"],
+      "required": ["schema", "project", "allocator"],
+      "if": {
+        "required": ["links"],
+        "properties": {"links": {"type": "object", "required": ["alone"], "properties": {"alone": {"const": true}}}}
+      },
+      "else": {"required": ["registries"]},
       "properties": {
         "schema": {"type": "integer", "const": 15},
         "project": {
@@ -225,6 +230,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "alone": {"type": "boolean"},
             "untracked": {"type": "array", "items": {"type": "string", "format": "tessera-citation-pattern"}}
           }
         },

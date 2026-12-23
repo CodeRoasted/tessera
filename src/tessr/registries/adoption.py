@@ -11,7 +11,7 @@ from typing import Any, Iterable
 
 from ..config.config import NEVER_ENTRIES, ROOT, DesiredState, Registry, states_foreign
 from ..config.declare import declaring_next, undeclarable
-from ..config.detect import Stated, stated_number
+from ..config.detect import Stated, stated_beside, stated_number
 from ..config.template import (NOT_NUMBERED, NUMBERED, REFUSED, Field, Folded, Outcome, is_year, parse_template,
                                unportable)
 from ..documents.rows import LOCATOR_MARK
@@ -279,7 +279,9 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
                 errors.append(_outside(path, f"excluded by {table}",
                                        f"remove its pattern from {table}, and land that change, to adopt it"))
                 continue
-            errors.append(_outside(path, "outside every registry" if registry is None else "not a markdown candidate"))
+            errors.append(_outside(path, "links are checked alone, and no registry is declared", ALONE_NEXT)
+                          if state.links_alone else
+                          _outside(path, "outside every registry" if registry is None else "not a markdown candidate"))
             continue
         judgement = judgements[registry.key]
         if path not in judgement.candidates:
@@ -503,6 +505,10 @@ def unbound_numbers(judgement: Judgement) -> frozenset[int]:
     return frozenset(number for number, entry in judgement.entries.items() if entry.state == UNBOUND)
 
 
+ALONE_NEXT = "declare the registry first: tessr setup declare <folder> --prefix <PREFIX>"
+"""The `next:` of an adoption where links are checked alone (ADR-draft-77aa66-1.2.6)."""
+
+
 def _outside(path: str, why: str,
              next_action: str = "adopt a file of a declared registry, or declare the registry first") -> Diagnostic:
     return _error("E-ADOPT-OUTSIDE", path, f"the path is not a candidate document ({why})",
@@ -521,12 +527,14 @@ def _name_number_error(registry: Registry, judgement: Judgement, path: str, stat
     template, only when declaring it is safe (`_declarable`, ADR-5.2), with what landing it means, then the exclusion."""
     template = (f"to number every such file by its name: declare {stated.template} as "
                 f"registries.{registry.key}.storage.file_name, {TEMPLATE_LANDS}; "
-                if _declarable(registry, stated, judgement.candidates, judgement.head) else "")
+                if stated.template is not None
+                and _declarable(registry, stated, judgement.candidates, judgement.head) else "")
+    under = (f"under {stated.template}, a template registry {registry.key} does not declare" if stated.template is not None
+             else f"beside its prefix, and the template of registry {registry.key} does not number it")
     remedy = (f"{': '.join(renamed(registry, judgement, path, stated))}; {template}if it is no record: exclude it in "
               f"registries.{registry.key}.storage.exclude")
     return _error("E-ADOPT-NAME-NUMBER", path,
-                  f"the name states {registry.entry_id(stated.number)} under {stated.template}, a template registry "
-                  f"{registry.key} does not declare",
+                  f"the name states {registry.entry_id(stated.number)} {under}",
                   f"no number in the name of a file {registry.template.source} does not number", str(stated.number),
                   remedy)
 
@@ -544,7 +552,8 @@ def renamed(registry: Registry, judgement: Judgement, path: str, stated: Stated)
     move = "mv" if isinstance(judgement.tree, WorktreeTree) and not judgement.tree.tracked(path) else "git mv"
     held = judgement.tree.files(registry.path)
     folded = Folded(held)
-    title = parse_template(stated.template).bind(registry.prefix, registry.former).title_text(registry.locator(path))
+    title = stated.title if stated.template is None else \
+        parse_template(stated.template).bind(registry.prefix, registry.former).title_text(registry.locator(path))
     head = judgement.head
     holders = [other for other in judgement.candidates if other != path and _number_of(registry, other) == stated.number]
     kept = None
@@ -806,7 +815,9 @@ def _check_names(registry: Registry, judgement: Judgement, paths: list[str]) -> 
         if outcome.kind == REFUSED:
             errors.append(refused_name_error(registry, path, outcome))
         elif outcome.kind == NOT_NUMBERED:
-            stated = stated_number(registry.template.source, registry.prefix, registry.locator(path))
+            locator = registry.locator(path)
+            stated = stated_number(registry.template.source, registry.prefix, locator) or \
+                stated_beside(registry.prefix, locator)
             if stated is not None:
                 errors.append(_name_number_error(registry, judgement, path, stated))
         elif outcome.kind == NUMBERED:

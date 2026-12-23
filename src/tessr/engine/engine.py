@@ -217,11 +217,11 @@ def _door_usage(field: str, expected: str, found: Any) -> TesseraError:
 
 
 def _init(engine: Engine, body: dict[str, Any]) -> Callable[[], Any]:
-    """`tessr init`'s request (ADR-26.2.23): `preset`, a name or null; `plan` and `defaults`, each true or false,
+    """`tessr init`'s request (ADR-26.2.23): `preset`, a name or null; `plan`, `defaults` and `links`, each true or false,
     false when absent; `answers`, the answers a terminal gave so far, a list of strings, or absent or null where
     nobody is asked. Any other value is refused before anything runs: the engine never guesses a plan, a default or an
     answer."""
-    for name in ("plan", "defaults"):
+    for name in ("plan", "defaults", "links"):
         if not isinstance(body.get(name, False), bool):
             raise TesseraError(Diagnostic("E-CLI-USAGE", "/v1/init", f"{name}, when sent, is true or false",
                                           f'"{name}": true or false', json.dumps(body[name], ensure_ascii=False),
@@ -232,7 +232,7 @@ def _init(engine: Engine, body: dict[str, Any]) -> Callable[[], Any]:
                                       '"answers": a list of strings', json.dumps(answers, ensure_ascii=False),
                                       "send each answer typed, as a string, in the order of the questions"))
     return lambda: engine.service.init(_optional(body, "preset"), body.get("plan", False),
-                                       body.get("defaults", False), answers)
+                                       body.get("defaults", False), answers, body.get("links", False))
 
 
 def _agents(engine: Engine, body: dict[str, Any]) -> Callable[[], Any]:

@@ -34,7 +34,7 @@ from ..citations.resolution import ABOVE_VIEW_PLAN_NEXT, above_view, relaxed_rea
 from ..config import declare as declaring
 from ..documents import address as grammar
 from ..config import debt as owed, wildmatch
-from ..config import detect
+from ..config import detect, fit
 from ..config.config import (CANDIDATES_ALL, CANDIDATES_NAMED, DURABLE, NEVER_ENTRIES, REGISTRIES_FILE, RESERVED_FOLDERS, ROOT, STRICT, REWRITTEN_LISTS, DefaultUnlocated, DesiredAbsent, DesiredElsewhere, DesiredRefused,
                              DesiredState,
                              GlobalRegistry, Registry, SCHEMA_VERSION, bump_in_flight, coordinate_state, fetch_coordinate,
@@ -43,7 +43,7 @@ from ..config.config import (CANDIDATES_ALL, CANDIDATES_NAMED, DURABLE, NEVER_EN
                              worktree_pointers,
                              load_desired, locate_coordinate, format_context, make_registry, registries_at, state_from,
                              read_worktree_files, validate_documents, validate_worktree)
-from ..config.template import (COMPONENT_MAX_BYTES, NOT_NUMBERED, NUMBERED, REFUSED, Folded, after_lead, fold_key, name_title,
+from ..config.template import (COMPONENT_MAX_BYTES, ENDINGS, NOT_NUMBERED, NUMBERED, REFUSED, Folded, after_lead, fold_key, name_title,
                                oversized_component, unportable)
 from ..documents import rows as rowform
 from ..documents.address import parse as parse_address, provisional_prefix
@@ -288,11 +288,19 @@ class MintRequest:
                 + (" --provisional" if self.provisional else "") + (" --plan" if self.plan else ""))
 
 
+def _undeclared_alone(key: str) -> TesseraError:
+    """`E-MINT-REGISTRY` where links are checked alone (ADR-draft-77aa66-1.2.6): no Registry is declared, so none grants."""
+    return fail("E-MINT-REGISTRY", key, "this repository checks links alone and declares no registry",
+                "a declared registry", f'"{key}"', "declare one first: tessr setup declare <folder> --prefix <PREFIX>")
+
+
 def _misnamed(state: DesiredState, request: MintRequest) -> TesseraError | None:
     """`E-MINT-REGISTRY` for a `<registry>` that no declared key is but exactly one declared registry, or the global
     registry, has as its prefix or as its key under case folding (ADR-26.2.16), its `next:` the whole command under
     that key; None otherwise, the refusal then left to the verb. A prefix is never accepted in a key's place."""
     given = request.registry
+    if state.links_alone:
+        return _undeclared_alone(given)
     keys = [*state.registries, *([state.names.key] if state.names is not None else [])]
     if given in keys:
         return None
@@ -501,39 +509,9 @@ def _bind_lines(registry: GlobalRegistry, number: int, previews: list, coordinat
                    for item in previews)
 
 
-INIT_EMPTY_NEXT = ("if your documents are in a folder, as a not declared: line above names it: tessr setup declare "
-                   "<folder> --prefix <PREFIX>; if you have none yet: mkdir -p docs/adr && tessr setup declare docs/adr")
-"""The `next:` of `E-INIT-EMPTY` (ADR-26.2.21): the declaration a `not declared:` line names, or the conventional
-folder created and declared, which `tessr setup declare` runs on a working tree holding no configuration."""
-INIT_UNREPORTED_NEXT = ("if your documents are in a folder: tessr setup declare <folder> --prefix <PREFIX>; if you have "
-                        "none yet: mkdir -p docs/adr && tessr setup declare docs/adr")
-"""`INIT_EMPTY_NEXT` when no `not declared:` line prints above it: folders of documents, none numbered and none
-recognised (ADR-26.2.21)."""
 INIT_UNCOMMENT_NEXT = ("uncomment the table of each folder to declare in .tessera/registries.toml, then run again: "
                        "tessr init")
 """The `next:` of `E-INIT-EMPTY` for a configuration declaring nothing, as `init --plan` writes one (ADR-26.2.24.2)."""
-
-
-def _init_empty_next(proposals: list[dict[str, Any]]) -> str:
-    """The `next:` of `E-INIT-EMPTY` for a draft (ADR-26.2.24.2): the declaration of each folder a `not declared:` line
-    names with one, and the move of the numbered records at the repository root (`ROOT_REASON`), `;`-separated in the
-    order the lines print, when each runs as printed; when the one line declares the repository root and leaves its
-    key and its prefix to choose, that line's command led by the choice (`ROOT_CHOICE`); else `INIT_EMPTY_NEXT`, when
-    none runs, or when one leaves its key or its prefix for the reader to choose (AC-299), which that `next` names how
-    to choose."""
-    reported = [proposal for proposal in proposals if proposal.get("reason") in (NUMBERED_REASON, ROOT_REASON)]
-    commands = [proposal["command"] for proposal in reported]
-    if commands and not any("<" in command for command in commands):
-        return "; ".join(commands)
-    if len(reported) == 1 and reported[0]["path"] == ROOT:
-        return f"{ROOT_CHOICE}: {commands[0]}"
-    return INIT_EMPTY_NEXT if reported else INIT_UNREPORTED_NEXT
-
-
-ROOT_CHOICE = "choose the key and the prefix of these records"
-"""What leads `E-INIT-EMPTY`'s `next:` when its one `not declared:` line declares the repository root, the numbered
-records there stating no prefix (`_root_reports`): the choice its command leaves, so the line runs only once made
-(AC-39)."""
 
 
 NUMBERED_REASON = "numbered"
@@ -624,6 +602,7 @@ class _Readings:
     def __init__(self, service: "Service", tracked: list[str], folders: list[declaring.Folder]):
         self.service, self.tracked, self.folders = service, tracked, folders
         self._read: tuple[list[declaring.Written], list[declaring.Written], list[declaring.Linked]] | None = None
+        self._files: dict[str, tuple[list[declaring.Written], list[declaring.Written], list[declaring.Linked]]] = {}
         self._titles: dict[str, str] = {}
         self.parsed: dict[str, Parsed] = {}
 
@@ -633,19 +612,31 @@ class _Readings:
             spaced: list[declaring.Written] = []
             links: list[declaring.Linked] = []
             for path in self.tracked:
-                if path.split("/", 1)[0] in RESERVED_FOLDERS:
-                    continue
-                full = self.service.worktree / path
-                if full.is_symlink() or not full.is_file():
-                    continue
-                found, title = self._reading(path, full.read_bytes())
-                if title is not None:
-                    self._titles[path] = title
+                found = self._file(path)
                 dashed.extend(found[0])
                 spaced.extend(found[1])
                 links.extend(found[2])
             self._read = dashed, spaced, links
         return self._read
+
+    def links(self) -> list[declaring.Linked]:
+        """Every link of the tree's documents of a format held, none hidden: what the first answer reads
+        (ADR-draft-77aa66-1.2.1), and no other file."""
+        return [link for path in self.tracked if path.endswith(tuple(ENDINGS)) and not path.startswith(".")
+                and "/." not in path for link in self._file(path)[2]]
+
+    def _file(self, path: str) -> tuple[list[declaring.Written], list[declaring.Written], list[declaring.Linked]]:
+        """What one file of the tree holds, its root title kept too; nothing for a file outside the Citation scope, or
+        that the working tree does not hold as a regular file."""
+        if path not in self._files:
+            full = self.service.worktree / path
+            if path.split("/", 1)[0] in RESERVED_FOLDERS or full.is_symlink() or not full.is_file():
+                self._files[path] = [], [], []
+            else:
+                self._files[path], title = self._reading(path, full.read_bytes())
+                if title is not None:
+                    self._titles[path] = title
+        return self._files[path]
 
     def _reading(self, path: str, data: bytes
                  ) -> tuple[tuple[list[declaring.Written], list[declaring.Written], list[declaring.Linked]], str | None]:
@@ -675,10 +666,10 @@ class _Readings:
         """Each markdown file of `found` by name, with its root title read in the working tree under the default
         Document form (`forms.root_title`), from the parse `corpus` read it with; a file `corpus` does not read, a
         symbolic link, read on its own; None for a file the working tree does not hold."""
-        self.corpus()
         out = []
         for name in found.files:
-            path = f"{found.path}/{name}"
+            path = found.file(name)
+            self._file(path)
             full = self.service.worktree / path
             title = self._titles.get(path)
             if title is None and full.is_file():
@@ -688,6 +679,8 @@ class _Readings:
 
     def prefix(self, folder: str, default: str | None) -> declaring.PrefixReading:
         """What the evidence says of `folder`'s prefix, `default` today's (`declaring.read_prefixes`)."""
+        if not any(found.path == folder for found in self.folders):
+            return declaring.PrefixReading(None, None, ())
         dashed, _, links = self.corpus()
         return declaring.read_prefixes(self.folders, dashed, links, {folder: default})[folder]
 
@@ -702,8 +695,10 @@ class _Answers:
     walk of the questions reads them one by one, so the same answers, typed, given by Enter or taken by default,
     reach the same decisions, which one writer renders."""
 
-    def __init__(self, given: list[str] | None):
+    def __init__(self, given: list[str] | None, opening: str | None = None):
         self.given = given
+        self.opening = opening
+        """The lines a terminal prints before the first question, whichever it is: the first answer of `init`."""
         self.used = 0
         self.taken: list[str] = []
         """Each question a default answered, as a terminal would ask it, in order: what `init --plan` shows."""
@@ -718,7 +713,7 @@ class _Answers:
             self.taken.append(prompt)
             return default
         if self.given is None or self.used == len(self.given):
-            raise _Asking(prompt, self.used, None, before, after)
+            raise _Asking(prompt, self.used, None, before if self.used else self.opening or before, after)
         typed = self.given[self.used]
         value = typed.strip() if typed != "" else default if default is not None else ""
         why = problem(value)
@@ -783,13 +778,22 @@ class _Chosen:
 
 
 @dataclass(frozen=True)
+class _First:
+    """What `init` read before its first question (ADR-draft-77aa66-1.2.1): the names of the default branch's files (`survey`),
+    the one answer they and the documents gave, and the documents read."""
+
+    survey: fit.Survey
+    verdict: fit.Verdict
+    readings: _Readings
+    singles: tuple[tuple[str, declaring.SingleReading], ...]
+
+
+@dataclass(frozen=True)
 class _Decided:
     """Every decision of a draft (ADR-26.2.23), in the order the questions took them: the configuration's head (its
     `schema` line, `[project]` and `[allocator]` tables, and a preset's tables), the remote, the default branch and
     the branch checked out; the folders of documents; each folder declared or held (`chosen`); each folder excluded,
-    with its pattern as answered, in answer order;
-    whether an answer declined a registry; whether the default registry is created where no folder holds documents;
-    whether a terminal gave the answers, whose session ends `nothing declared` when they declare nothing
+    with its pattern as answered, in answer order; whether a terminal gave the answers, whose session ends `nothing declared` when they declare nothing
     (ADR-26.2.24.2)."""
 
     header: str
@@ -799,8 +803,6 @@ class _Decided:
     folders: list[declaring.Folder]
     chosen: list[_Chosen]
     excluded: dict[str, str]
-    declined: bool
-    fallback: bool
     asked: bool
     readings: _Readings
     """What the questions read of the tree (ADR-26.2.26), which detection and the reports read again, read once."""
@@ -814,10 +816,6 @@ class _Decided:
     held: tuple[declaring.Evidence, ...] = ()
     """The `held:` lines on files no folder holds (ADR-26.2.26.3): a document cited by section the draft declares
     nothing for, with the declaration that would."""
-    beside: bool = False
-    """Whether the default registry was offered beside folders of documents, none numbered and none recognised, and
-    declined (ADR-26.2.21): the draft then declares nothing, and `init` refuses `E-INIT-EMPTY`, which its plan
-    states as writing nothing."""
 
 
 def _naming(registry: Registry, files: list[str], held: dict[int, str] | None = None,
@@ -889,8 +887,8 @@ def drafted_count(folder: str, key: str, prefix: str, files: list[str]) -> int:
 def _reported(declared: dict[str, Any], folders: list[declaring.Folder],
               titles: Callable[[declaring.Folder], list[tuple[str, str | None]]],
               excluded: dict[str, str], judged: frozenset[str] = frozenset()) -> list[dict[str, Any]]:
-    """One report per folder of `folders` that `init` names and does not declare, numbered and not recognised
-    (ADR-26.2.21), in their order. A folder whose files `titles` (each by name, with its root title) number a second
+    """One report per folder of `folders`, numbered, that `init` names and does not declare (ADR-26.2.21,
+    ADR-draft-77aa66-1.2.5), in their order. A folder whose files `titles` (each by name, with its root title) number a second
     time a prefix of the draft's registries in `declared` is reported with no declaration
     (`declaring.second_numbering`), and with the `citations.exclude` pattern the draft holds for it when its answer
     excluded it (`excluded`, each folder's pattern as answered), else null: judged as it stands. Any other a terminal
@@ -903,8 +901,6 @@ def _reported(declared: dict[str, Any], folders: list[declaring.Folder],
     holders = {decl["prefix"]: name for name, decl in declared.items()}
     out = []
     for found in folders:
-        if not found.reported:
-            continue
         numbered_twice = declaring.second_numbering(titles(found), holders)
         if numbered_twice is not None:
             holder = holders[numbered_twice]
@@ -916,13 +912,13 @@ def _reported(declared: dict[str, Any], folders: list[declaring.Folder],
             out.append({"path": found.path, "registry": None, "declared": False, "reason": NUMBERED_REASON,
                         "numbered": found.numbered, "exclude": excluded.get(found.path)})
             continue
-        key = declaring.derived_key(found.path)
+        key, prefix, _ = _drafted_as(found, found.prefix)
         key = key if key not in keys else None
-        prefix = found.prefix if found.prefix not in prefixes else None
+        prefix = prefix if prefix not in prefixes else None
         keys.add(key)
         prefixes.add(prefix)
-        out.append({"path": found.path, "registry": key, "declared": False, "reason": NUMBERED_REASON,
-                    "numbered": found.numbered, "command": declaring.command(found.path, key, prefix)})
+        out.append({"path": found.path or ROOT, "registry": key, "declared": False, "reason": NUMBERED_REASON,
+                    "numbered": found.numbered, "command": declaring.command(found.path or ROOT, key, prefix)})
     return out
 
 
@@ -941,14 +937,31 @@ def _first_of(paths: list[str]) -> str:
     return paths[0] + (" …" if len(paths) > 1 else "")
 
 
-def _commented_move(root: dict[str, Any]) -> str:
-    """What `init --plan` writes, in a draft that declares no registry, for the numbered records at the repository root
-    (ADR-26.2.21, ADR-26.2.24.2): an empty line, why no table is offered for them, then their move and its
-    declaration, commented, to run in place of this draft."""
-    stated = f" ({root['prefix']})" if root["prefix"] is not None else ""
-    return (f"\n# the repository root: {quantity(root['numbered'], 'numbered document', 'numbered documents')}{stated}, "
-            "which no registry can hold at the root.\n# To declare them, move them into a folder and declare it:\n"
-            f"# {root['command']}\n")
+def _numbering_below(folder: str, decided: _Decided) -> bool:
+    """Whether a folder below `folder` holds a numbering of its own (ADR-26.2.19, as `setup declare` reads it): one the draft
+    declares, one it recognises, or one that holds two numbered files or more."""
+    below = {item.folder for item in decided.chosen if item.how != TAKEN and not item.include} | {
+        found.path for found in decided.folders
+        if found.recognised is not None or sum(1 for item in found.read if "/" not in item.locator) >= declaring.NUMBERED_LEAST}
+    return any(path.startswith(folder + "/") for path in below)
+
+
+def _typed_path(value: str) -> str:
+    """The repository path an answer names, "" for the root."""
+    path = posixpath.normpath(value.strip().rstrip("/") or ROOT)
+    return "" if path == ROOT else path
+
+
+def _drafted_as(found: declaring.Folder, prefix: str | None) -> tuple[str | None, str | None, str | None]:
+    """The key, the prefix and the title a draft offers for `found`: those of its recognised name; those of the records at
+    the repository root, by their prefix (`declaring.root_registry`); else what its name derives, with `prefix`."""
+    if found.recognised is not None:
+        return found.recognised
+    if found.path in ("", ROOT):
+        key, title = declaring.root_registry(prefix) if prefix is not None else (None, None)
+        return key, prefix, title
+    key = declaring.derived_key(found.path)
+    return key, prefix, declaring.derived_title(key) if key is not None else None
 
 
 def _oversized_error(path: str, owned: str) -> TesseraError | None:
@@ -2031,6 +2044,8 @@ class Service:
                        f"{state.default_ref}", f"one of {declared}, as the default branch declares them",
                        f'"{key}", declared in the working tree alone',
                        self._landing_then("Declare Tessera registries", remote, branch, again))
+        if state.links_alone:
+            raise _undeclared_alone(key)
         if state.names is None:
             raise fail("E-MINT-REGISTRY", key, "unknown registry, and this project declares no global registry to "
                        "declare a name in", f"one of {declared}", f'"{key}"', GLOBAL_DECLARE_NEXT)
@@ -2158,7 +2173,8 @@ class Service:
         debt = self._status_debt(state, observed) if state.declares_debt and state.coordinate is not None else None
         return {"mode": "local" if state.local_mode else "remote", "remote": state.remote,
                 "drafting": self._drafting_status(state, checked_commit, checked_branch),
-                "registries": registries, "undeclared": undeclared, **({"debt": debt} if debt is not None else {}),
+                "registries": registries, "undeclared": undeclared,
+                **({"links_alone": True} if state.links_alone else {}), **({"debt": debt} if debt is not None else {}),
                 "notices": (self._age_notices(state, view) + self._agents_notices(state)
                             + linking.links_notices(self.git, self.index, state)
                             + self._name_notices(state, heads) + self._shape_notices(state, view)
@@ -8407,8 +8423,8 @@ class Service:
     # -- configuration drafting ----------------------------------------------------------------
 
     def init(self, preset: str | None, plan: bool = False, defaults: bool = False,
-             answers: list[str] | None = None) -> dict[str, Any]:
-        """`tessr init [--preset <name>] [--plan] [--defaults]` (ADR-26.2.3, ADR-26.2.23): the set-up chain, its steps
+             answers: list[str] | None = None, links: bool = False) -> dict[str, Any]:
+        """`tessr init [--preset <name>] [--plan] [--defaults] [--links]` (ADR-26.2.3, ADR-26.2.23): the set-up chain, its steps
         in order, each answered as its own command answers it, `steps`; the first step that refuses stops it, the
         chain's answer then carrying that step's name, `refused`, its refusal and its exit code. Otherwise `next` is
         the command the text names last, null only once the set-up is complete: the draft's `next` when the draft
@@ -8429,7 +8445,7 @@ class Service:
 
         steps: list[dict[str, Any]] = []
         chain: tuple[tuple[str, Callable[[], dict[str, Any]]], ...] = (
-            ("draft", lambda: self._draft(preset, plan, defaults, answers)), ("validate", self._validate_landed),
+            ("draft", lambda: self._draft(preset, plan, defaults, answers, links)), ("validate", self._validate_landed),
             ("converge", lambda: self.converge(plan, [], "tessr init")), ("hooks", lambda: self.hooks_install(plan)))
         for step, run in chain:
             try:
@@ -8445,13 +8461,16 @@ class Service:
             except TesseraError as exc:
                 return {"steps": steps, "refused": step, "error": exc.to_json(), "exit": exc.exit_code}
             steps.append({"step": step, "answer": answer})
-            if step == "draft" and (answer.get("plan") or answer["drafted"] or answer.get("nothing_declared")):
+            if step == "draft" and (answer.get("plan") or answer["drafted"] or answer.get("nothing_declared")
+                                    or answer.get("nothing_written")):
                 if answer["drafted"] and self._unlanded():
                     steps.append({"step": "hooks", "answer": self.hooks_install()})
                 return {"steps": steps, "next": answer.get("next")}
         if plan:
             creation = self._init_creation()
             return {"steps": steps, "next": None, **({"creation": creation} if creation is not None else {})}
+        if self.desired().links_alone:
+            return {"steps": steps, "next": None, "links_alone": True}
         unadopted = self._unadopted()
         steps[2]["answer"]["unregistered"] = unadopted
         folders: dict[str, list[str]] = {}
@@ -8494,7 +8513,8 @@ class Service:
                 for member in sorted(judged[key].unregistered, key=lambda path: path.encode("utf-8", "surrogateescape"))
                 if state.registries[key].template.parse(state.registries[key].locator(member)).kind != REFUSED]
 
-    def _draft(self, preset: str | None, plan: bool, defaults: bool, answers: list[str] | None) -> dict[str, Any]:
+    def _draft(self, preset: str | None, plan: bool, defaults: bool, answers: list[str] | None,
+               links: bool = False) -> dict[str, Any]:
         """The chain's first step (ADR-26.2.3, ADR-26.2.14, ADR-26.2.21, ADR-26.2.23): with no configuration file in
         the working tree, the draft its owner decides (`_decide`), rendered by its one writer (`_drafted`) and
         written; under `plan`, every default taken and nothing written, the bytes it would write carried as `draft`,
@@ -8503,24 +8523,61 @@ class Service:
         nothing written. An answer that declines every registry offered, or a terminal's answers that declare none,
         write nothing, `nothing_declared`. With a configuration file, leave it, and refuse a `preset`, since init never
         overwrites a configuration, and a file that declares no registry, a plan saved with its tables still
-        commented (`_declares_something`)."""
+        commented (`_declares_something`).
+
+        Before its first question, without a `preset`, it gives its one answer (ADR-draft-77aa66-1.2.1, `_first`): on a yes, the
+        walk of the questions; on a no or a choice, the one question that takes `adr`, `links` or a folder, whose default
+        writes nothing, `nothing_written`, and which `defaults` refuses `E-INIT-EMPTY`. `links` drafts the configuration
+        that checks links alone (`_draft_links`), and asks nothing."""
+        if links and (preset is not None or defaults):
+            given = f"--preset {preset}" if preset is not None else "--defaults"
+            raise fail("E-CLI-USAGE", "--links", f"--links declares no registry and asks nothing, so {given} says nothing "
+                       "beside it", "--links alone, or with --plan or --json", f"--links {given}", "tessr init --links --plan")
         if preset is not None and preset not in PRESETS:
             raise fail("E-CLI-USAGE", "--preset", "unknown preset", "one of " + ", ".join(PRESETS),
                        f'"{preset}"', "pass --preset decisions, planning or full")
         if leads_to_file(self.worktree / REGISTRIES_FILE):
-            if preset is not None:
+            if preset is not None or links:
                 raise fail("E-INIT-EXISTS", REGISTRIES_FILE, "init never overwrites a configuration",
-                           f"no {REGISTRIES_FILE} with --preset", f"{REGISTRIES_FILE} present",
+                           f"no {REGISTRIES_FILE} with {'--links' if links else '--preset'}", f"{REGISTRIES_FILE} present",
                            f"to set up the configuration already there: tessr init; to change it: edit {REGISTRIES_FILE} "
                            "by hand")
             self._declares_something()
             return {"drafted": False, "path": REGISTRIES_FILE}
+        if links:
+            return self._draft_links(_Answers(None), plan)
+        first = self._first()
+        said = first.verdict
+        undecided = preset is None and said.answer != fit.YES
         if answers is None and not plan and not defaults:
-            raise init_ask_refusal(preset)
-        given = _Answers(None if plan or defaults else answers)
-        decided = self._decide(preset, given)
+            raise init_ask_refusal(preset, answer=said.lines[0] if undecided else None, doors=fit.DOORS_NEXT)
+        if undecided and defaults:
+            raise _Undrafted(fail("E-INIT-EMPTY", REGISTRIES_FILE, said.lines[0], "a folder that fits", "none",
+                                  fit.DOORS_NEXT).diagnostics[0], [])
+        given = _Answers(None if plan or defaults else answers, "\n".join(said.lines) if preset is None else None)
+        verdict = {"verdict": said.to_json()} if preset is None else {}
+        picked = None
+        if undecided:
+            typed = given.ask(fit.QUESTION, fit.NOTHING, self._door_problem)
+            if typed.lower() == fit.NOTHING:
+                return {"drafted": False, **verdict, "files": [], "proposals": [], "nothing_written": True, "draft": None,
+                        **({"plan": True, "questions": list(given.taken)} if plan else {}), "next": fit.DOORS_NEXT}
+            if typed.lower() == fit.LINKS:
+                return {**self._draft_links(given, plan), **verdict}
+            picked = declaring.FALLBACK_FOLDER[0] if typed.lower() == fit.ADR else _typed_path(typed)
+        decided = self._decide(preset, given, first, picked, asking=picked is None or typed.lower() != fit.ADR)
+        text, proposals = self._drafted(preset, decided)
+        history: list[str] = []
+        if text is not None:
+            waived, history, declined = self._draft_history(text, decided, given)
+            if declined:
+                decided = replace(decided, chosen=[item for item in decided.chosen if item.key not in declined])
+                text, proposals = self._drafted(preset, decided)
+            if text is not None:
+                text += "".join(f"\n[registries.{key}.reused]\n" + "".join(f'{number} = "{deleted}"\n'
+                                                                           for number, deleted in numbers)
+                                for key, numbers in waived.items())
         questions = list(given.taken)
-        text, proposals = self._drafted(preset, decided, plan)
         if text is not None and tomllib.loads(text).get("registries"):
             text = self._draft_strict(text, proposals)
         debt = None
@@ -8529,11 +8586,11 @@ class Service:
         numbering = self._draft_numbering(text) if text is not None and tomllib.loads(text).get("registries") else []
         told = {"files": [], "preset": preset, "remote": decided.remote, "default_branch": decided.branch,
                 "proposals": proposals, "horizon": decided.horizon, "numbering": numbering,
-                "held": [item.to_json() for item in decided.held],
+                "held": [item.to_json() for item in decided.held], **verdict, "history": history,
                 **({"debt": debt} if debt is not None else {})}
         if text is None and plan:
             return {"drafted": False, "plan": True, **told, "questions": questions, "draft": None,
-                    "next": _init_empty_next(proposals)}
+                    "next": declaring.NOTHING_NEXT}
         if text is None:
             return {"drafted": False, **told, "nothing_declared": True,
                     "next": "; ".join(root["command"] for root in decided.roots) if decided.roots
@@ -8542,16 +8599,137 @@ class Service:
             if tomllib.loads(text).get("registries"):
                 self._worktree_state(text)
             return {"drafted": False, "plan": True, **told, "questions": questions, "draft": text, "next": None}
-        (self.worktree / REGISTRIES_FILE).parent.mkdir(exist_ok=True)
-        (self.worktree / REGISTRIES_FILE).write_bytes(text.encode("utf-8"))
-        validate_worktree(self.git)
-        landing = landing_next(decided.remote, decided.branch, decided.checked_out, self._tessera_to_commit(),
-                               self._untracked_folders(text, decided.remote, decided.branch),
-                               remote_empty(self.git, decided.remote), merge_first(self.git, decided.remote, decided.branch))
+        self._write_draft(text)
+        landing = self._draft_landing(text, decided.remote, decided.branch, decided.checked_out)
         return {"drafted": True, **told, "files": [REGISTRIES_FILE],
                 "next": landing + "".join(f"; then, before its first mint, number the other {item['prefix']} records "
                                           f"in {item['registry']} as its refusal names: tessr mint "
                                           f"{operand(item['registry'])} \"<title>\" --plan" for item in numbering[:1])}
+
+    def _first(self) -> _First:
+        """What `init` reads before its first question (ADR-draft-77aa66-1.2.1): the names of the files of the default branch of
+        the remote it proposes; then, only where they leave a yes possible, the title and the links of every document
+        of a format held; and the one answer they give (`fit.judge`)."""
+        derived, remote = self._draft_defaults()
+        try:
+            branch = self._draft_header(derived, remote)[1]
+        except TesseraError:
+            if len(self.git.remotes()) <= 1:
+                raise
+            branch = ""
+        tracked = self._tracked_paths(remote, branch)
+        seen = fit.survey(tracked)
+        folders = list(seen.folders)
+        readings = _Readings(self, tracked, folders)
+        most = fit.largest(seen)
+        if not seen.opens:
+            every = [fit.points(most, most.prefix, None, {})] if most is not None else []
+            return _First(seen, fit.judge(seen, every, []), readings, ())
+        links = readings.links()
+        targets: dict[str, list[declaring.Linked]] = {}
+        for link in links:
+            targets.setdefault(link.target, []).append(link)
+        judged = [found for found in folders if found is most or found.recognised is not None or fit.numbered_folder(found)]
+        prefixes = declaring.read_prefixes(folders, [], links, {found.path: None for found in judged})
+        every = [fit.points(found, prefixes[found.path].prefix, readings.titles, targets) for found in judged]
+        held = [item.found.path for item in fit.passing(seen, every)]
+        singles = tuple((path, reading) for path, reading in self._single_documents(tracked, held, links))
+        fitting = [(path, f"tessr fits {path}: a document cited by section; {reading.seen}.")
+                   for path, reading in singles if not reading.held]
+        return _First(seen, fit.judge(seen, every, fitting), readings, singles)
+
+    def _door_problem(self, value: str) -> str | None:
+        """Why `value` answers neither `nothing`, `adr`, `links` nor a path `tessr setup declare` takes, in the words of its
+        refusal (ADR-draft-77aa66-1.2.5)."""
+        if value.lower() in (fit.NOTHING, fit.ADR, fit.LINKS):
+            return None
+        path = _typed_path(value)
+        try:
+            self._declarable(path)
+        except TesseraError as refused:
+            found = refused.diagnostics[0]
+        else:
+            refused = fit.format_refusal(path, self._candidate_paths()) if not (self.worktree / path).is_file() else None
+            if refused is None:
+                return None
+            found = refused.diagnostics[0]
+        return f"{found.location}: {found.message}; expected {found.expected}, found {found.found}"
+
+    def _draft_links(self, given: _Answers, plan: bool) -> dict[str, Any]:
+        """The draft that checks links with no Registry (ADR-draft-77aa66-1.2.6): the draft's head, `links.alone`, and as debt
+        every file that holds a finding, counted and never asked. Written, or under `plan` carried as `draft`."""
+        name, remote, scope = self._draft_head(given)
+        header, branch, checked_out, horizon = self._draft_header(name, remote, scope)
+        text = detect.append_links_alone(header)
+        found = self._draft_findings(text, branch)
+        if isinstance(found, Diagnostic):
+            raise TesseraError(found)
+        findings = found[0]
+        files = sorted({path for path, _ in findings}, key=lambda path: path.encode("utf-8", "surrogateescape"))
+        text = detect.add_citation_entries(text, {"debt": files})
+        documents = len({path for path in self.git.check("ls-files", "-z").stdout.split(b"\0") if path.endswith(b".md")})
+        told = {"links_debt": {"findings": len(findings), "files": len(files), "documents": documents},
+                "remote": remote, "default_branch": branch, "proposals": [], "horizon": horizon}
+        if plan:
+            return {"drafted": False, "plan": True, "files": [], **told, "questions": list(given.taken), "draft": text,
+                    "next": None}
+        self._write_draft(text)
+        return {"drafted": True, "files": [REGISTRIES_FILE], **told,
+                "next": self._draft_landing(text, remote, branch, checked_out)}
+
+    def _write_draft(self, text: str) -> None:
+        (self.worktree / REGISTRIES_FILE).parent.mkdir(exist_ok=True)
+        (self.worktree / REGISTRIES_FILE).write_bytes(text.encode("utf-8"))
+        validate_worktree(self.git)
+
+    def _draft_landing(self, text: str, remote: str, branch: str, checked_out: str | None) -> str:
+        """The `next:` of a draft written: its commit, then its landing on the default branch."""
+        return landing_next(remote, branch, checked_out, self._tessera_to_commit(),
+                            self._untracked_folders(text, remote, branch), remote_empty(self.git, remote),
+                            merge_first(self.git, remote, branch))
+
+    def _draft_history(self, text: str, decided: _Decided, given: _Answers
+                       ) -> tuple[dict[str, list[tuple[int, str]]], list[str], set[str]]:
+        """What the default branch's history says of each directory Registry the draft `text` declares, in the order it
+        declares them (ADR-draft-77aa66-1.2.8): asked, each number it gave to two documents, a yes giving the numbers its
+        `reused` table names, each with the commit that deleted its earlier document; said, the next number a deleted
+        file sets. The numbers waived by key, the `history:` lines, and the keys a no leaves undeclared. A shallow
+        clone's history is not read, and says so; before a first commit there is none."""
+        commit = self.git.resolve(source_ref(decided.branch, decided.remote))
+        if commit is None:
+            return {}, [], set()
+        if self.git.is_shallow():
+            return {}, ["history: not read, this clone is shallow: git fetch --unshallow"], set()
+        waived: dict[str, list[tuple[int, str]]] = {}
+        lines: list[str] = []
+        declined: set[str] = set()
+        state = self._worktree_state(text)
+        for key in tomllib.loads(text).get("registries", {}):
+            registry = state.registries[key]
+            if registry.is_file:
+                continue
+            read = converge.stated_history(self.git, self.index, registry, commit, registry.horizon)
+            twice = sorted(read["conflicts"])
+            if twice:
+                named = [registry.entry_id(number) for number in twice]
+                listed = " and ".join(named) if len(named) <= 2 else f"{', '.join(named[:2])} and {len(named) - 2} more"
+                asked = "it name" if len(named) == 1 else "each name"
+                if not answered_yes(given.ask(f"{listed} named another document in the past. Let {asked} the document that "
+                                              "holds it today? [Y/n]", "y", yes_no)):
+                    declined.add(key)
+                    lines.append(converge.history_report(self.git, registry, commit, read["conflicts"]).line())
+                    continue
+                waived[key] = [(number, read["conflicts"][number][1]) for number in twice]
+            highest = max(read["present"], default=registry.counter_start - 1)
+            gone = max(read["removed"], default=0)
+            if gone > highest:
+                deleted, path, _ = read["removed"][gone]
+                stamp = self.git.check("--no-replace-objects", "show", "-s", "--format=%ct", deleted).text.strip()
+                lines.append(f"history: the next number will be {registry.entry_id(gone + 1)}, not "
+                             f"{registry.entry_id(highest + 1)}: {path}, deleted on {ledger.utc_day(int(stamp))}, stated "
+                             f"{gone}. A later horizon would free it, and every number deleted before it, in every "
+                             f"registry. To see them all: tessr setup horizon {deleted[:8]} --plan")
+        return waived, lines, declined
 
     def _draft_strict(self, text: str, proposals: list[dict[str, Any]]) -> str:
         """`text` with `cite_policy = "strict"` in the table of each directory Registry it declares whose prefix the
@@ -8611,24 +8789,11 @@ class Service:
             return None
         return {"registry": creating.registry.key, "names": creating.bound(), "lands_on": desired.default_ref}
 
-    def _decide(self, preset: str | None, answers: _Answers) -> _Decided:
-        """The draft's decisions, each asked of `answers` in ADR-26.2.23's order, its default in brackets: the project's
-        name, and the remote when the clone has two or more; each folder the draft recognises that holds a markdown
-        file, in byte order, declared or not, then its key, prefix and title, the default no when its key or prefix is
-        held, by an earlier answer, a preset's table, a Ledger or a floor; each numbered folder it does not recognise,
-        in byte order, declared (its key and prefix asked), excluded (its pattern asked) or judged as it stands, the
-        default `exclude` for a second numbering of a prefix declared so far and `judge` otherwise; and, without a
-        preset, in a repository holding no folder of documents and no numbered records at its root, the default
-        registry: the records at the root of one prefix are drafted where they stand, and those of several reported with
-        their moves (`_root_reports`), never given a second numbering. A folder a preset's table
-        already names is that table's, unasked. Each answer is checked where it is given (`_Answers`). What refuses before
-        any answer is read first, the default branch the remote's recorded HEAD names, or Local mode's checked-out
-        branch, unless the remote is itself asked: no question is asked for a run that cannot use it
-        (ADR-26.2.24.2)."""
+    def _draft_head(self, answers: _Answers) -> tuple[str, str, str | None]:
+        """The project's name, the remote, asked when the clone has two or more, and the scope, each asked of `answers`,
+        its default in brackets, just before something is written (ADR-draft-77aa66-1.2.5)."""
         derived, remote = self._draft_defaults()
         remotes = self.git.remotes()
-        if len(remotes) <= 1:
-            self._draft_header(derived, remote)
         name = answers.ask(f"Project name [{derived}]", derived, declaring.project_name_problem)
         if len(remotes) > 1:
             remote = answers.ask(f"The remote that holds the ledgers [{remote}]", remote,
@@ -8637,12 +8802,26 @@ class Service:
         derived_scope = self._derived_scope(remote)
         scope = answers.ask(f"Scope [{derived_scope}] (from {remote}'s URL)", derived_scope, declaring.scope_problem) \
             if derived_scope is not None else None
+        return name, remote, scope
+
+    def _decide(self, preset: str | None, answers: _Answers, first: _First, picked: str | None = None,
+                asking: bool = True) -> _Decided:
+        """The draft's decisions, each asked of `answers` in the order of ADR-draft-77aa66-1.2.5, its default in brackets: the
+        project's name, the remote and the scope (`_draft_head`); then, with `picked`, the path the one question took,
+        its key, prefix and title, all three unasked when `asking` is false; else each folder that passes the three points
+        of a yes, the records at the repository root among them, in byte order, and each document cited by section,
+        declared or not, then its key, prefix and title, the default no when its key or prefix is held, by an earlier
+        answer, a preset's table, a Ledger or a floor; with a `preset`, each recognised folder too, passing or not; each
+        numbered folder that numbers a declared prefix a second time, declared, excluded or judged as it stands; then
+        another folder, a path at a time, while a numbered one is left. A folder a preset's table already names is
+        that table's, unasked. Each answer is checked where it is given (`_Answers`)."""
+        name, remote, scope = self._draft_head(answers)
         header, branch, checked_out, horizon = self._draft_header(name, remote, scope)
         if preset is not None:
             header += "\n" + resources.files("tessr.config").joinpath(
                 f"presets/{preset}/{Path(REGISTRIES_FILE).name}").read_text("utf-8")
         tracked = self._tracked_paths(remote, branch)
-        folders = declaring.discover(tracked)
+        folders, readings = list(first.survey.folders), first.readings
         recorded_keys, recorded_prefixes = self._held_by_records(DesiredState(None, name, branch, remote, {}))
         declared = {key: _Declared(decl["prefix"], decl["title"], decl[detect.STORAGE_TABLE]["path"],
                                    not self._markdown_files(decl[detect.STORAGE_TABLE]["path"]))
@@ -8659,12 +8838,6 @@ class Service:
                 return f"{prefix} already declared at {declared[holder].path}"
             return recorded_prefixes.get(prefix)
 
-        drafted_root, roots = self._root_reports(tracked, held_key, held_prefix)
-        if drafted_root is not None:
-            declared[drafted_root.key] = _Declared(drafted_root.prefix, drafted_root.title, ROOT)
-
-        readings = _Readings(self, tracked, folders)
-
         def evidenced(folder: str, prefix: str | None) -> declaring.PrefixReading:
             reading = readings.prefix(folder, prefix)
             if reading.prefix == prefix:
@@ -8672,106 +8845,136 @@ class Service:
             why = held_prefix(reading.prefix, None) if reading.prefix is not None else None
             return declaring.refused_prefix(reading, folder, why) if why is not None else reading
 
-        def declaration(folder: str, key: str | None, prefix: str | None, title: str | None) -> _Chosen:
-            key = answers.ask(f"  key [{key}]" if key is not None else "  key", key,
-                              lambda value: declaring.key_problem(value) or held_key(value))
+        def declaration(folder: str, key: str | None, prefix: str | None, title: str | None, ask: bool = True,
+                        include: tuple[str, ...] = ()) -> _Chosen:
+            if ask:
+                key = answers.ask(f"  key [{key}]" if key is not None else "  key", key,
+                                  lambda value: declaring.key_problem(value) or held_key(value))
             moving = declared[key] if key in declared else None
             reading = evidenced(folder, prefix) if moving is None else declaring.PrefixReading(None, None, ())
             prefix = moving.prefix if moving is not None else reading.prefix or prefix
             shown = f"  {reading.evidence.line}" if reading.evidence is not None else f"  prefix [{prefix}]"
-            prefix = answers.ask(shown if prefix is not None else "  prefix", prefix,
-                                 lambda value: declaring.prefix_problem(value)
-                                 or held_prefix(value, key if moving is not None else None))
+            if ask:
+                prefix = answers.ask(shown if prefix is not None else "  prefix", prefix,
+                                     lambda value: declaring.prefix_problem(value)
+                                     or held_prefix(value, key if moving is not None else None))
             spaced = readings.spaced(prefix)
             evidence = (reading.evidence,) if reading.evidence is not None and reading.evidence.value == prefix else ()
             held = (*reading.held, *((spaced,) if spaced is not None else ()))
             named = moving.title if moving is not None else title if title is not None else declaring.derived_title(key)
-            if title is not None:
-                named = answers.ask(f"  title [{named}]", named, declaring.title_problem)
+            named = answers.ask(f"  title [{named}]", named, declaring.title_problem) if ask else named
             declared[key] = _Declared(prefix, named, folder)
-            records = self._records(answers, make_registry(key, prefix, named, 1, folder, None, DEFAULT_POLICY))
+            records = self._records(answers, make_registry(key, prefix, named, 1, folder, None, DEFAULT_POLICY,
+                                                           candidates=CANDIDATES_NAMED if folder == ROOT or include
+                                                           else CANDIDATES_ALL, include=include))
             if moving is not None:
                 return _Chosen(folder, MOVED, key, prefix, named, moving.path, records=records, held=held)
-            return _Chosen(folder, ADDED, key, prefix, named, records=records, evidence=evidence, held=held)
+            return _Chosen(folder, ADDED, key, prefix, named, records=records, evidence=evidence, held=held,
+                           include=include)
 
-        chosen: list[_Chosen] = [drafted_root] if drafted_root is not None else []
-        declined = False
-        offered = any(found.reported for found in folders)
-        for found in folders:
-            files = self._markdown_files(found.path) if found.recognised is not None else []
+        def pick(path: str, ask: bool = True) -> _Chosen:
+            """The declaration of the folder, or the one document, at `path`, as `tessr setup declare` derives it."""
+            if path and (self.worktree / path).is_file():
+                folder, _, document = path.rpartition("/")
+                known = declaring.recognised(path[:-len(".md")])
+                key = declaring.derived_key(path[:-len(".md")])
+                drafted = known or (key, None, declaring.derived_title(key) if key is not None else None)
+                return declaration(folder or ROOT, *drafted, include=(document,))
+            where = path or ROOT
+            found = next((item for item in folders if (item.path or ROOT) == where), None) or \
+                declaring.Folder(where, 0, 0, None, declaring.recognised(path), ())
+            reading = evidenced(found.path, found.prefix)
+            return declaration(where, *_drafted_as(found, reading.prefix or found.prefix),
+                               ask=ask or held_key(found.recognised[0]) is not None
+                               or held_prefix(found.recognised[1], None) is not None)
+
+        chosen: list[_Chosen] = [pick(picked, asking)] if picked is not None else []
+        passing = {item.found.path: item for item in first.verdict.passing} if picked is None else {}
+        for found in folders if picked is None else []:
+            where = found.path or ROOT
+            points = passing.get(found.path)
+            files = self._markdown_files(where) if points is not None or preset is not None and found.recognised else []
             if not files:
                 continue
-            offered = True
-            owner = next((key for key, held in declared.items() if held.path == found.path), None)
+            owner = next((key for key, held in declared.items() if held.path == where), None)
             if owner is not None:
-                chosen.append(_Chosen(found.path, OWNED, owner))
+                chosen.append(_Chosen(where, OWNED, owner))
                 continue
-            key, prefix, title = found.recognised
+            key, prefix, title = _drafted_as(found, points.prefix if points is not None else None)
             moving = declared[key] if key in declared and declared[key].movable else None
-            held = held_key(key) or held_prefix(moving.prefix if moving is not None
-                                                else evidenced(found.path, prefix).prefix or prefix,
-                                                key if moving is not None else None)
-            counted = drafted_count(found.path, key, moving.prefix if moving is not None else prefix, files)
-            asked = f"{found.path}: {quantity(counted, 'file', 'files')}. Declare it as a registry?"
-            if answered_yes(answers.ask(f"{asked} {'[y/N]' if held else '[Y/n]'}", "n" if held else "y",
-                                                  yes_no)):
-                chosen.append(declaration(found.path, key, prefix, title))
+            held = held_key(key) if key is not None else None
+            held = held or held_prefix(moving.prefix if moving is not None
+                                       else evidenced(found.path, prefix).prefix or prefix,
+                                       key if moving is not None else None)
+            counted = quantity(len(found.read), "numbered document", "numbered documents") if where == ROOT else \
+                quantity(drafted_count(where, key or "x", moving.prefix if moving is not None else prefix, files), "file",
+                         "files")
+            asked = f"{fit.shown(where)}: {counted}. Declare it as a registry?"
+            if answered_yes(answers.ask(f"{asked} {'[y/N]' if held else '[Y/n]'}", "n" if held else "y", yes_no)):
+                chosen.append(declaration(where, key, prefix, title))
             elif held:
-                chosen.append(_Chosen(found.path, TAKEN, key, reason=held))
-            else:
-                declined = True
+                chosen.append(_Chosen(where, TAKEN, key, reason=held))
         single_held: list[declaring.Evidence] = []
-        for path, reading in self._single_documents(tracked, [item.folder for item in chosen], readings):
+        for path, reading in first.singles if picked is None else ():
             if reading.held:
                 single_held.append(reading.evidence)
                 continue
-            offered = True
             folder, _, name = path.rpartition("/")
-            folder = folder or ROOT
             key, prefix, title = reading.recognised
             held = held_key(key) or held_prefix(prefix, None)
             if answered_yes(answers.ask(f"{path}: a document cited by section. Declare it as a registry? "
                                         f"{'[y/N]' if held else '[Y/n]'}", "n" if held else "y", yes_no)):
-                drafted = declaration(folder, key, prefix, title)
-                chosen.append(replace(drafted, include=(name,), evidence=(*drafted.evidence, reading.evidence)))
-            else:
-                declined = True
+                drafted = declaration(folder or ROOT, key, prefix, title, include=(name,))
+                chosen.append(replace(drafted, evidence=(*drafted.evidence, reading.evidence)))
         excluded: dict[str, str] = {}
         judged: set[str] = set()
-        named = {item.folder for item in chosen}
-        for found in folders:
-            if not found.reported or found.path in named:
+        roots: list[dict[str, Any]] = []
+        left = [found for found in folders if fit.numbered_folder(found) and picked is None]
+        for found in left:
+            if any(item.folder == (found.path or ROOT) for item in chosen):
                 continue
             holders = {held.prefix: key for key, held in declared.items()}
             twice = declaring.second_numbering(readings.titles(found), holders)
-            default = declaring.EXCLUDE if twice is not None else declaring.JUDGE
-            facts = declaring.folder_facts(found, twice, holders.get(twice))
-            picked = answers.ask(f"{found.path}: {facts}. Declare it, exclude it, or judge it as it stands? "
-                                 f"[{default}]", default, declaring.choice).lower()
-            if picked == declaring.DECLARE:
-                chosen.append(declaration(found.path, declaring.derived_key(found.path), found.prefix, None))
-            elif picked == declaring.EXCLUDE:
+            if twice is None:
+                continue
+            answer = answers.ask(f"{found.path}: {declaring.folder_facts(found, twice, holders[twice])}. Declare it, exclude "
+                                 f"it, or judge it as it stands? [{declaring.EXCLUDE}]", declaring.EXCLUDE,
+                                 declaring.choice).lower()
+            if answer == declaring.DECLARE:
+                chosen.append(pick(found.path))
+            elif answer == declaring.EXCLUDE:
                 excluded[found.path] = answers.ask(f"  pattern [{found.path}/**]", f"{found.path}/**",
                                                    lambda value: declaring.pattern_problem(value, tracked))
-            elif answers.given is not None:
+            else:
                 judged.add(found.path)
-        fallback = beside = False
-        if preset is None and not offered and drafted_root is None and not roots:
-            fallback = answered_yes(answers.ask(declaring.fallback_question(len(folders)),
-                                                "n" if folders else "y", yes_no))
-            beside = bool(folders) and not fallback
-            declined = declined or not fallback
-        return _Decided(header, remote, branch, checked_out, folders, chosen, excluded, declined, fallback,
-                        answers.given is not None, readings, horizon, tuple(roots), frozenset(judged),
-                        tuple(single_held), beside)
 
-    def _single_documents(self, tracked: list[str], folders: list[str], readings: _Readings
+        def another(value: str) -> str | None:
+            if value.lower() == "none":
+                return None
+            path = _typed_path(value) or ROOT
+            if any(item.folder == path and not item.include for item in chosen):
+                return f"{path}: the folder is already declared"
+            return self._door_problem(value) if value.lower() not in (fit.NOTHING, fit.ADR, fit.LINKS) \
+                else f"{value} is no folder of the tree"
+
+        while [found for found in left if found.path not in excluded and found.path not in judged
+               and not any(item.folder == (found.path or ROOT) for item in chosen)]:
+            answer = answers.ask("Declare another folder? Its path, or Enter for none [none]", "none", another)
+            if answer.lower() == "none":
+                break
+            chosen.append(pick(_typed_path(answer)))
+        if any(found.path in ("", ROOT) for found in folders) and not any(item.folder == ROOT for item in chosen):
+            roots = self._root_reports(tracked)
+        return _Decided(header, remote, branch, checked_out, folders, chosen, excluded,
+                        answers.given is not None, readings, horizon, tuple(roots), frozenset(judged),
+                        tuple(single_held))
+
+    def _single_documents(self, tracked: list[str], folders: list[str], links: list[declaring.Linked]
                           ) -> list[tuple[str, declaring.SingleReading]]:
         """The markdown files of `tracked` the draft reads as a document of its own (ADR-26.2.26.3), in byte order of
         their paths: each that no folder of `folders` holds, that is none of the four names, and whose stem the draft
         recognises or that a link of another file targets by an anchor, read by `declaring.single_reading` over the
         heading rule the Document-form candidates propose for it alone."""
-        links = readings.corpus()[2]
         anchored: dict[str, list[declaring.Linked]] = {}
         for link in links:
             if link.fragment and link.target != link.path:
@@ -8806,32 +9009,21 @@ class Service:
             out.append((path, declaring.single_reading(path, stem, len(lines), into)))
         return out
 
-    def _root_reports(self, paths: list[str], held_key: Callable[[str], str | None] = lambda key: None,
-                      held_prefix: Callable[[str, str | None], str | None] = lambda prefix, moving: None
-                      ) -> tuple[_Chosen | None, list[dict[str, Any]]]:
-        """The numbered records at the repository root among `paths` (ADR-26.2.21, `declaring.root_records`): when
-        their names state one prefix, whose key and prefix no earlier declaration or Ledger holds (`held_key`,
-        `held_prefix`), the Registry drafted at the root (`declaring.root_registry`) and no report; else a report per
-        prefix, each with its count and `command`: for names stating no prefix, alone at the root, the declaration of
-        the root with the key and the prefix left to choose; else each prefix's records moved into a folder and
-        declared there, `git mv` when the index holds every one of them. Neither when the root holds none."""
+    def _root_reports(self, paths: list[str]) -> list[dict[str, Any]]:
+        """The numbered records at the repository root among `paths` whose names state several prefixes (ADR-26.2.21,
+        `declaring.root_records`), one report per prefix, with its count and `command`: its records moved into a
+        folder and declared there, `git mv` when the index holds every one of them. None where they state one prefix, or
+        none: the root is then one folder like another."""
         groups = declaring.root_records(paths)
-        if len(groups) == 1 and groups[0].prefix is not None:
-            key, title = declaring.root_registry(groups[0].prefix)
-            if held_key(key) is None and held_prefix(groups[0].prefix, None) is None:
-                return _Chosen(ROOT, ADDED, key, groups[0].prefix, title), []
-        if len(groups) == 1 and groups[0].prefix is None:
-            return None, [{"path": ROOT, "registry": None, "declared": False, "reason": NUMBERED_REASON,
-                           "numbered": groups[0].numbered, "command": declaring.command(ROOT, None, None)}]
         reports = []
-        for found in groups:
+        for found in groups if len(groups) > 1 else []:
             moved = declaring.numbered_names(found)
             indexed = {record.decode("utf-8", "surrogateescape") for record in self.git.check(
                 "ls-files", "-z", "--cached", "--", *moved).stdout.split(b"\0") if record}
             reports.append({"path": "", "registry": None, "declared": False, "reason": ROOT_REASON,
                             "numbered": found.numbered, "prefix": found.prefix, "files": moved,
                             "command": declaring.move_command(found, all(name in indexed for name in moved))})
-        return None, reports
+        return reports
 
     def _draft_debt(self, text: str, branch: str, given: _Answers, plan: bool) -> tuple[str, dict[str, Any]]:
         """The draft's fifth question (ADR-26.2.25.2 to .4): the debt its registries give (`_draft_findings`), asked per
@@ -9190,8 +9382,7 @@ class Service:
             texts = {**texts, REGISTRIES_FILE: detect.set_shape(texts[REGISTRIES_FILE], registry.key, proposal.shape)}
         return texts, {**proposal.to_json(), "declared": registry.shape is not None}
 
-    def _drafted(self, preset: str | None, decided: _Decided, plan: bool = False
-                 ) -> tuple[str | None, list[dict[str, Any]]]:
+    def _drafted(self, preset: str | None, decided: _Decided) -> tuple[str | None, list[dict[str, Any]]]:
         """The one writer of a draft (ADR-26.2.23): `decided`, its answers, rendered as the configuration's text, None
         when every answer declined, and the proposals its text names. Each folder declared, in answer order: a table
         appended at it, said so (`added`) only beside a `preset`'s registries, a preset's table moved there, its
@@ -9201,13 +9392,8 @@ class Service:
         markdown file of it holds a link C5 would refuse (those links do not red the declaring commit, and
         `tessr status` names them), and each proposal carries the value its table declares. Then each numbered folder
         it does not recognise and does not declare is reported, with the `tessr setup declare` that declares it, or as
-        a second numbering of a drafted prefix (`_reported`). With no registry declared: the default registry when
-        answered so, nothing when an answer declined or a terminal gave the answers, the text as it stands under
-        `plan`, else `E-INIT-EMPTY`, its `next` each reported folder's declaration (`_init_empty_next`). The excluded
-        patterns end the text, in answer order; under `plan`, when it declares no registry, each folder reported with
-        its declaration follows them, its question and its table commented (`_commented_declaration`, ADR-26.2.24.2):
-        the plan is then the written form of the questions, never `E-INIT-EMPTY`, and a plan that declares a registry
-        stays the bytes `--defaults` writes. Refuses, before anything is written, a folder holding a file the proposal refuses
+        a second numbering of a drafted prefix (`_reported`). With no registry declared: nothing when a
+        terminal gave the answers, else `E-INIT-EMPTY`. The excluded patterns end the text, in answer order. Refuses, before anything is written, a folder holding a file the proposal refuses
         (E-FORM-NAME); a file it does not number is simply unregistered."""
         texts = {REGISTRIES_FILE: decided.header}
         proposals: list[dict[str, Any]] = []
@@ -9223,7 +9409,8 @@ class Service:
             drafted: dict[str, str] = {}
             if item.how == ADDED:
                 text = detect.append_registry(text, item.key, item.prefix, item.title, item.folder,
-                                              CANDIDATES_NAMED if item.folder == ROOT or item.include else None)
+                                              CANDIDATES_NAMED if item.folder == ROOT or item.include
+                                              or _numbering_below(item.folder, decided) else None)
                 if item.include:
                     text = detect.set_storage_key(text, item.key, detect.INCLUDE_KEY, list(item.include))
                 drafted = {"drafted": ADDED} if preset is not None else {}
@@ -9258,70 +9445,19 @@ class Service:
             if item["declared"]:
                 item[CHECK_LINKS] = tables[item["registry"]].get(CHECK_LINKS, True)
         named = {item.folder for item in decided.chosen if item.how != TAKEN}
-        proposals += _reported(tables, [found for found in decided.folders if found.path not in named],
+        moved = {ROOT} if decided.roots else set()
+        proposals += _reported(tables, [found for found in decided.folders if fit.numbered_folder(found)
+                                        and (found.path or ROOT) not in named | moved],
                                decided.readings.titles, decided.excluded, decided.judged)
         proposals.extend(decided.roots)
+        if not tables and not decided.asked:
+            raise _Undrafted(fail("E-INIT-EMPTY", REGISTRIES_FILE, "each folder that fits takes a key or a prefix that is "
+                                  "held", "a folder whose key and prefix are free", "none", declaring.NOTHING_NEXT
+                                  ).diagnostics[0], proposals)
         if not tables:
-            if decided.fallback:
-                folder, (key, prefix, title) = declaring.FALLBACK_FOLDER
-                texts = {REGISTRIES_FILE: self._links_rule(detect.append_registry(texts[REGISTRIES_FILE], key, prefix,
-                                                                                  title, folder), [key],
-                                                           decided.readings.parsed)}
-            elif decided.beside and plan:
-                return None, proposals
-            elif decided.beside:
-                raise _Undrafted(fail(
-                    "E-INIT-EMPTY", REGISTRIES_FILE, "init recognises none of your folders of documents, and creates "
-                    "docs/adr beside them only on a yes", "a folder it recognises, or yes to docs/adr",
-                    f"{quantity(len(decided.folders), 'folder of documents', 'folders of documents')}, none numbered "
-                    "or recognised", _init_empty_next(proposals)).diagnostics[0], proposals)
-            elif decided.declined or decided.asked:
-                return None, proposals
-            elif not plan and decided.roots and not decided.folders:
-                numbered = sum(root["numbered"] for root in decided.roots)
-                raise _Undrafted(fail(
-                    "E-INIT-EMPTY", REGISTRIES_FILE, "your numbered documents are at the repository root, where init "
-                    "drafts no registry for them, and declares none beside them", "a registry that holds them",
-                    f"{quantity(numbered, 'numbered document', 'numbered documents')} at the repository root",
-                    _init_empty_next(proposals)).diagnostics[0], proposals)
-            elif not plan:
-                raise _Undrafted(fail(
-                    "E-INIT-EMPTY", REGISTRIES_FILE, "init recognises none of your folders of documents, and declares "
-                    "no registry at a folder that does not exist beside them", "a folder it recognises",
-                    f"{quantity(len(decided.folders), 'folder of documents', 'folders of documents')}, none "
-                    "recognised", _init_empty_next(proposals)).diagnostics[0], proposals)
-        if tables or decided.fallback:
-            texts, proposals = self._empty_proposals(texts, proposals)
-        text = detect.append_citation_excludes(texts[REGISTRIES_FILE], list(decided.excluded.values()))
-        if not tables and not decided.fallback:
-            text += "".join(self._commented_declaration(preset, decided, found, proposal)
-                            for found in decided.folders for proposal in proposals
-                            if proposal.get("reason") == NUMBERED_REASON and proposal["path"] == found.path)
-            text += "".join(_commented_move(root) for root in decided.roots)
-        return text, proposals
-
-    def _commented_declaration(self, preset: str | None, decided: _Decided, found: declaring.Folder,
-                               proposal: dict[str, Any]) -> str:
-        """What `init --plan` writes for `found`, a numbered folder it does not recognise and reports with its
-        declaration (ADR-26.2.24.2): an empty line, the question the terminal asks on it, then how to give each other
-        answer; to declare it, the tables the terminal's `declare` gives, rendered by the one writer (`_drafted`) over
-        the draft's head alone, each line commented, an empty line `#`. A folder whose key or prefix `_reported` left
-        for the reader to choose has no table to uncomment: its declaration is named instead."""
-        facts = declaring.folder_facts(found, None, None)
-        lines = [f"# {found.path}: {facts}. Declare it, exclude it, or judge it as it stands? [{declaring.JUDGE}]"]
-        key, prefix = proposal["registry"], found.prefix
-        if key is None or prefix is None or "<" in proposal["command"]:
-            lines.append(f"# To declare it, choose its key and prefix: {proposal['command']}")
-            table = ""
-        else:
-            lines.append('# To declare it, delete the "# " that starts each line of the table below.')
-            alone = replace(decided, chosen=[_Chosen(found.path, ADDED, key, prefix, declaring.derived_title(key))],
-                            excluded={}, declined=False, fallback=False, asked=False)
-            declared, _ = self._drafted(preset, alone)
-            table = (declared or decided.header)[len(decided.header):].removeprefix("\n")
-        lines.append(f'# To exclude it, add "{found.path}/**" to exclude under [citations] instead.')
-        return "\n" + "".join(f"{line}\n" for line in lines) + "".join(
-            f"# {line}" if line.strip() else "#\n" for line in table.splitlines(keepends=True))
+            return None, proposals
+        texts, proposals = self._empty_proposals(texts, proposals)
+        return detect.append_citation_excludes(texts[REGISTRIES_FILE], list(decided.excluded.values())), proposals
 
     def _declares_something(self) -> None:
         """Refuse `E-INIT-EMPTY` a working tree's configuration that declares no registry and no global registry, as
@@ -9331,7 +9467,7 @@ class Service:
             parsed = tomllib.loads((self.worktree / REGISTRIES_FILE).read_text("utf-8"))
         except (UnicodeDecodeError, tomllib.TOMLDecodeError):
             return
-        if parsed.get("registries") or parsed.get("global"):
+        if parsed.get("registries") or parsed.get("global") or parsed.get("links") not in (None, {}):
             return
         raise fail("E-INIT-EMPTY", REGISTRIES_FILE, "the configuration declares no registry", "a registry declared",
                    "none", INIT_UNCOMMENT_NEXT)
@@ -9607,14 +9743,15 @@ class Service:
         write_atomic(path, text.encode("utf-8"), mode=stat.S_IMODE(path.stat().st_mode))
 
     def _detection(self, state: DesiredState, selected: list[str], text: str, commit: str | None,
-                   records: dict[str, dict[int, str]] | None = None, shape: bool = False
-                   ) -> tuple[str, list[dict[str, Any]]]:
+                   records: dict[str, dict[int, str]] | None = None, shape: bool = False,
+                   links_judged: bool = False) -> tuple[str, list[dict[str, Any]]]:
         """`detect`'s proposal for the registries `selected` of `state`, read from the configuration `text` (its line
         ends LF): the text with each proposal written into it, and one report per registry. `commit` is the default
         branch's, as last fetched, None when it has none. `records`, by key, the file a terminal answered is the
         record of each number two files state (`_naming`). The Entry shape of a Registry that declares none is
         proposed only under `shape` (`tessr setup detect --shape`, ADR-26.2.24.12), and its report then holds no
-        `shape`; a declared shape keeps its report of the entries each rule refuses."""
+        `shape`; a declared shape keeps its report of the entries each rule refuses. `links_judged`, where links were
+        checked with no Registry (ADR-draft-77aa66-1.2.6): they stay judged, so no `check_links = false` is written."""
         records = records or {}
         texts = {REGISTRIES_FILE: text}
         view = self._view(state)
@@ -9639,7 +9776,8 @@ class Service:
                             "renames": [rename.to_json() for rename in moved],
                             "withheld": [item.to_json() for item in withheld], "renames_next": unshallow,
                             "form_next": self._form_next(proposed, commit)})
-        return self._links_rule(texts[REGISTRIES_FILE], self._undeclared(selected, commit)), reports
+        return texts[REGISTRIES_FILE] if links_judged else \
+            self._links_rule(texts[REGISTRIES_FILE], self._undeclared(selected, commit)), reports
 
     def declare_registry(self, path: str, key: str | None, prefix: str | None, title: str | None,
                          plan_only: bool, outcomes: dict[str, list[str]] | None = None,
@@ -9706,6 +9844,9 @@ class Service:
                           outcomes: dict[str, list[str]], answers: list[str] | None, ended: str | None,
                           recorded: list[str], reused: list[str], candidates: str | None) -> dict[str, Any]:
         self._declarable(path)
+        refused = None if (self.worktree / path).is_file() else fit.format_refusal(path, self._candidate_paths())
+        if refused is not None:
+            raise refused
         single = path if path and (self.worktree / path).is_file() else None
         if single is not None:
             path, _, document = single.rpartition("/")
@@ -9721,10 +9862,11 @@ class Service:
             _, commit, branch, remote = locate_coordinate(self.git)
             raw = (self.worktree / REGISTRIES_FILE).read_bytes().decode("utf-8")
             ending = detect.line_ending(raw)
-            before = base = detect.as_lf(raw, ending)
+            before = detect.as_lf(raw, ending)
+            base = detect.drop_links_alone(before)
         else:
             name, remote = self._draft_defaults()
-            base, branch, _, horizon = self._draft_header(name, remote)
+            base, branch, _, horizon = self._draft_header(name, remote, self._derived_scope(remote))
             state = DesiredState(None, tomllib.loads(base)["project"]["name"], branch, remote, {})
             commit = self.git.resolve(source_ref(branch, remote))
             ending, before = "\n", ""
@@ -9772,9 +9914,12 @@ class Service:
                                                                    if named else CANDIDATES_ALL, include=include),
                                               recorded))}
         declared = self._worktree_state(text)
-        text, first = self._detection(declared, [chosen], text, commit, records)
+        # Links checked with no Registry until now: they stay judged, and no Ledger is there to read (ADR-draft-77aa66-1.2.6).
+        judged = base != before and present or committed[REGISTRIES_FILE].get("links", {}).get("alone") is True
+        held = held and not judged
+        text, first = self._detection(declared, [chosen], text, commit, records, links_judged=judged)
         proposed = self._worktree_state(text)
-        _, reports = self._detection(proposed, [chosen], text, commit, records)
+        _, reports = self._detection(proposed, [chosen], text, commit, records, links_judged=judged)
         rerun = declaring.rerun(single or path, key, prefix, title)
         command = declaring.typed(rerun, outcomes, recorded)
         given_reused = "".join(f" --reused {operand(given)}" for given in reused)

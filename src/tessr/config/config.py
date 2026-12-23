@@ -32,7 +32,7 @@ SCHEMA_VERSION = 15
 SCHEMA_FILE = f"schema/tessera-config-{SCHEMA_VERSION}.json"
 
 _SUPPORTED_KEYWORDS = {
-    "$schema", "$id", "$defs", "$ref", "title", "description", "type", "const", "pattern",
+    "$schema", "$id", "$defs", "$ref", "title", "description", "type", "const", "pattern", "if", "else",
     "minLength", "maxLength", "minimum", "maximum", "format", "properties", "required",
     "additionalProperties", "propertyNames", "minProperties", "items", "minItems", "maxItems", "uniqueItems",
 }
@@ -434,6 +434,8 @@ class SchemaValidator:
 
     def _validate_table(self, node: dict[str, Any], value: dict[str, Any], path: tuple[str, ...]) -> Iterator[Diagnostic]:
         properties = node.get("properties", {})
+        if "if" in node and next(self.validate(node["if"], value, path), None) is not None:
+            yield from self.validate(node["else"], value, path)
         for key in node.get("required", []):
             if key not in value:
                 yield self._diag(path + (key,), "required", f"missing required key {key}", f"key {key}",
@@ -557,6 +559,14 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
             sem(REGISTRIES_FILE, ("global", "key"), "S14", "the global registry's key is a registry's key",
                 "a key no registry declares: the two would share one ledger", f"{describe(key)}, also registries.{key}",
                 "choose another key for the global registry, or keep its ledger's key by renaming the registry")
+
+    links = reg.get("links") if isinstance(reg, dict) else None
+    if isinstance(links, dict) and links.get("alone") is True:
+        beside = [name for name in ("registries", "global", "scopes") if name in reg]
+        if beside:
+            sem(REGISTRIES_FILE, ("links", "alone"), "S16", "links checked alone, beside a table that declares or reads ids",
+                "links.alone = true with no [registries], [global] or [scopes]", " and ".join(f"[{name}]" for name in beside),
+                "to have ids judged, links with them, remove the key links.alone")
 
     citations = reg.get("citations") if isinstance(reg, dict) else None
     debt = citations.get("debt") if isinstance(citations, dict) else None
@@ -1470,6 +1480,8 @@ class DesiredState:
     links_untracked: tuple[str, ...] | None = None
     """`links.untracked` (ADR-8.2): the patterns of the repository paths a build writes and git does not
     track, in the order written; None when the configuration declares no such key."""
+    links_alone: bool = False
+    """`links.alone` (ADR-draft-77aa66-1.2.6): no Registry is declared, and `check` judges links and conflict markers alone."""
     baseline: str | None = None
     """`identity.baseline` (ADR-6.2): the commit the identity baseline is declared at, behind which a
     Citation's judgement reads no history; None when the configuration declares none."""
@@ -1641,8 +1653,8 @@ def state_from(documents: dict[str, dict[str, Any]], coordinate: str | None, sou
     reg = documents[REGISTRIES_FILE]
     slugs = reg["project"].get("slugs", DEFAULT_POLICY)
     registries = {}
-    prefixes = {key: decl["prefix"] for key, decl in reg["registries"].items()}
-    for key in sorted(reg["registries"]):
+    prefixes = {key: decl["prefix"] for key, decl in reg.get("registries", {}).items()}
+    for key in sorted(prefixes):
         decl = reg["registries"][key]
         where = decl["storage"]
         peers = tuple(sorted(prefix for other, prefix in prefixes.items() if other != key))
@@ -1666,6 +1678,7 @@ def state_from(documents: dict[str, dict[str, Any]], coordinate: str | None, sou
                         bool(reg.get("policy", {}).get("adopt_on_commit", False)), _mcp_policy(reg.get("mcp")),
                         tuple(reg.get("citations", {}).get("history", ())), global_registry(reg.get("global"), slugs),
                         source, links_untracked=untracked_links(reg),
+                        links_alone=reg.get("links", {}).get("alone", False),
                         draft_all=reg.get("policy", {}).get("draft", DRAFT_ENDINGS) == DRAFT_ALL,
                         citation_debt=tuple(reg.get("citations", {}).get("debt", ())),
                         baseline=reg.get("identity", {}).get("baseline"), vouched=reg.get("identity", {}).get("vouched"),
