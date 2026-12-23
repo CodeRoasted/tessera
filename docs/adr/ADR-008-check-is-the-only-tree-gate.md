@@ -213,9 +213,9 @@ with, including on the commits that change the configuration itself.
     - **Every writer waits for the landing.** A verb that writes or plans a write of a Ledger or a tracked file from
       the Desired state is refused `E-CONFIG-SCHEMA` at its `schema` key, after any fetch it starts.
     - **The refusal names the bump, never a repair.** It names both schemas and one route: `the default branch is at
-      schema <n> and this tool reads schema <m>: land the schema bump alone, judged by its own configuration (tessr check
-      --tree staged)`. It offers no tool of the older schema: on the bump's branch, that tool refuses the tree and asks
-      for the old number back.
+      schema <n> and this tool reads schema <m>: land the schema bump alone, judged by its own configuration (tessr
+      check --tree staged)`. It offers no tool of the older schema: on the bump's branch, that tool refuses the tree and
+      asks for the old number back.
     - **`[allocator]`, `[project]` and `[scopes]` are compared too**, as plain TOML after the bump's own renames, so
       a bump that `check` accepts declares the Coordinate and the scopes its fetch read.
     - **What breaks if this is wrong.** Every bump's pull request fails at the shipped Action's `tessr system
