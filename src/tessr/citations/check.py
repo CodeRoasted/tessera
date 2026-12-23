@@ -1955,8 +1955,7 @@ def removal_errors(git: Git, state: DesiredState, removes: tuple[str, ...], head
              and (taker := taken_over(state, key, head)) is not None}
     for key in dict.fromkeys([*removes, *sorted(taken)]):
         head = ledger.read_head(git, refs[key]) if key in refs else None
-        active = ([row for row in head.rows if row.state == ledger.ACTIVE]
-                  if head is not None and head.registry == key else [])
+        active = [row for row in head.rows if row.state == ledger.ACTIVE] if head is not None else []
         if active:
             names = [f"{head.prefixes[-1]}-{row.number}" if head.prefixes else f"number {row.number}" for row in active]
             out.append(Diagnostic("E-CONVERGE-REMOVED", REGISTRIES_FILE,
