@@ -642,6 +642,12 @@ class Git:
         the git that asked for it."""
         return Git(self.worktree, self.options, self.index_file, {**self.extra_env, NONINTERACTIVE_ENV: "never"})
 
+    def traced(self, packet: Path, pack: Path) -> "Git":
+        """The same repository, git writing the pkt-lines it exchanges to the file `packet` and the pack it receives to
+        `pack`, so that a watch sees the bytes come (`run_watched`)."""
+        return Git(self.worktree, self.options, self.index_file,
+                   {**self.extra_env, "GIT_TRACE_PACKET": str(packet), "GIT_TRACE_PACKFILE": str(pack)})
+
     def with_index(self, index_file: str | None) -> "Git":
         """The same repository reading the index at `index_file` (None: the clone's own)."""
         return Git(self.worktree, self.options, index_file, self.extra_env)
@@ -680,23 +686,23 @@ class Git:
             return Completed(proc.returncode, out.read(), err.read())
 
     def run_watched(self, watch: Callable[[], str | None], *args: str) -> tuple[Completed | None, str | None]:
-        """Run git, asking `watch` every `WATCH_SECONDS` while it runs: its answer and None; or, once `watch` gives a
-        reason, None and that reason, git and every process it started then ended (`_end_tree`). Its output goes to
+        """Run git, asking `watch` as soon as it has started, then every `WATCH_SECONDS` while it runs: its answer and
+        None; or, once `watch` gives a reason, None and that reason, git and every process it started then ended (`_end_tree`). Its output goes to
         files, as `run_within`'s."""
         import tempfile  # the engine's alone, as `run_within`'s
 
         with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
             proc = self.popen(args, subprocess.DEVNULL, out, err, True)
             try:
-                while True:
+                while (reason := watch()) is None:
                     try:
                         proc.wait(WATCH_SECONDS)
                         break
                     except subprocess.TimeoutExpired:
-                        reason = watch()
-                        if reason is not None:
-                            _end_tree(proc)
-                            return None, reason
+                        continue
+                else:
+                    _end_tree(proc)
+                    return None, reason
             except BaseException:
                 _end_tree(proc)
                 raise

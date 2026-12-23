@@ -125,14 +125,30 @@ def in_ref_order(prefix: str, names: Iterable[str]) -> list[str]:
     return sorted(names, key=key)
 
 
-def fetch_refspecs(remote: str) -> tuple[str, str, str, str]:
+INCOMING = "refs/worktree/tessera/"
+"""Where the session's fetch keeps what it receives until the clone's view moves (ADR-22.2.5.1): one folder a fetch,
+under the refs git keeps apart for each worktree."""
+
+
+def views(remote: str) -> tuple[tuple[str, str], ...]:
+    """Each prefix of Tessera's refs on `remote` with where this clone holds its view of it, in `fetch_refspecs`'
+    order."""
+    return ((REF_PREFIX, f"{FETCHED_PREFIX}{remote}/"), (RESET_PREFIX, f"{FETCHED_RESET_PREFIX}{remote}/"),
+            (FLOOR_PREFIX, f"{FETCHED_FLOOR_PREFIX}{remote}/"), (CLEARED_REF, cleared_ref(remote)))
+
+
+def incoming(folder: str, prefix: str) -> str:
+    """Where a session's fetch whose folder is `folder` receives the refs under `prefix`."""
+    return folder + prefix.removeprefix("refs/tessera/")
+
+
+def fetch_refspecs(remote: str) -> tuple[str, ...]:
     """The refspecs of the one fetch of the ledgers from `remote`: every ledger, every reset ref, every
     floor and the clear's witness (ADR-13), each into this clone's view of that remote. The witness's
     refspec is a pattern whose `*` matches the empty tail, so a remote that holds no witness fails no fetch and a
     pruning fetch drops the view of one deleted. `Allocator.fetch` runs them, and `tessr system fetch` runs them with
     the default branch (`fetch_argv`)."""
-    return (f"+{REF_PREFIX}*:{FETCHED_PREFIX}{remote}/*", f"+{RESET_PREFIX}*:{FETCHED_RESET_PREFIX}{remote}/*",
-            f"+{FLOOR_PREFIX}*:{FETCHED_FLOOR_PREFIX}{remote}/*", f"+{CLEARED_REF}*:{cleared_ref(remote)}*")
+    return tuple(f"+{prefix}*:{view}*" for prefix, view in views(remote))
 
 
 def cleared_ref(remote: str) -> str:

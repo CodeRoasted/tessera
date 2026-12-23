@@ -29,7 +29,7 @@ from typing import Any, Callable
 
 from .. import API_VERSION, product_version, quantity
 from ..citations import identity, scanpool, scopes
-from ..config.config import REGISTRIES_FILE, McpPolicy
+from ..config.config import REGISTRIES_FILE, McpPolicy, fetch_coordinate
 from ..foundation import gitio
 from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, TesseraError, fail, sent
 from ..foundation.wire import DEBT_ANSWERS as DECLARE_ANSWERS
@@ -46,7 +46,7 @@ from ..foundation.wire import (BUILD_HEADER, CLIENT_HEADER, CLONE_HEADER, CLOSED
                                package_witness, row_of, same_proof)
 from ..foundation.wire import READ as READ_ROW
 from . import bounds as bounding
-from . import limits
+from . import limits, sessionfetch
 from .folder import written_from
 from .kbservice import KnowledgeService
 from .connections import Connection, Connections, HeadReaders, Prefixed
@@ -279,6 +279,7 @@ class Engine:
         self.started = time.monotonic()
         self.port = 0
         self.queue = SerialQueue()
+        self.session = sessionfetch.SessionFetch(self._start_fetch)
         # The progress of each request the side effect on the worker serves, a mint group's every request, read and
         # written on the worker's thread alone; empty between two side effects.
         self.serving: list[Progress] = []
@@ -313,6 +314,7 @@ class Engine:
                 with self.activity_lock:
                     self.stopping = True
                 self.connections.stop()
+                self.session.stop()
                 print(f"tessr engine {os.getpid()}: stopping, {job.cause}", file=sys.stderr, flush=True)
                 future.set_result({})
                 for _, queued, _ in self.queue.close():
@@ -321,6 +323,7 @@ class Engine:
                 return
             if isinstance(job, MintRequest):
                 self._mint_group([(job, future, progress)] + self.queue.take_while(_is_mint))
+                self.session.changed()
                 continue
             self.serving = [progress]
             try:
@@ -330,6 +333,7 @@ class Engine:
                 future.set_exception(exc)
             finally:
                 self.serving = []
+            self.session.changed()
 
     def lost(self) -> None:
         """Once an attempt of a Ledger write has lost and the write goes on (ADR-2.2, *The bound*): each request the
@@ -408,6 +412,19 @@ class Engine:
     def beside(self, job: Callable[[Engine], None]) -> None:
         """`job` run on a thread of its own beside the requests, joined by `end` like the engine's own threads."""
         self._start(lambda: job(self))
+
+    def _start_fetch(self, fetch: sessionfetch.Fetch) -> None:
+        """`fetch` run beside the serial queue; beside the engine's first, the session's cold derivations (ADR-3.2)."""
+        def scan(engine: Engine) -> None:
+            def fetched() -> None:
+                if not engine.session.over(fetch):
+                    raise _stopping_error()
+            _cold(engine, "cold scan", lambda: engine.service.cold_scan(fetched))
+
+        self.beside(lambda engine: _fetching(engine, fetch))
+        if fetch.first:
+            self.beside(scan)
+            self.beside(lambda engine: _cold(engine, "cold row tables", engine.service.cold_rows))
 
     def end(self) -> None:
         """Once `serve`'s loop has returned: every thread the engine started has ended, the watches told to, the worker
@@ -540,7 +557,7 @@ class Engine:
         while not self.ended.wait(min(1.0, self.idle_seconds / 4)):
             with self.activity_lock:
                 quiet = time.monotonic() - self.last_activity
-                idle = self.in_flight == 0 and quiet > self.idle_seconds
+                idle = self.in_flight == 0 and self.session.running is None and quiet > self.idle_seconds
                 if idle:
                     self.stopping = True
             if idle:
@@ -630,7 +647,7 @@ class Engine:
             raise _closed_error()
         policy = self._admitted(str(body.get("client", "")))
         if not isinstance(self.service, KnowledgeService):
-            _session_started(self)
+            _session_started(self, door=True)
         return {"admitted": True, "max_results": policy.max_results, "max_bytes": policy.max_bytes,
                 "max_calls_per_minute": policy.max_calls_per_minute}
 
@@ -689,12 +706,19 @@ class Engine:
             if (method, path) == ENGINE_STATE:
                 return lambda: self.recalled(job, progress)
             read = self._advanced(job) if advance else job
-            if door == MCP_DOOR and (method, path) in FETCHED_FIRST and not isinstance(self.service, KnowledgeService):
-                def fetched_first() -> Any:
-                    _fetched_first(self)
-                    return self.read(read, progress)
-                return fetched_first
-            return lambda: self.read(read, progress)
+            answer = lambda: self.read(read, progress)
+            if door != MCP_DOOR or isinstance(self.service, KnowledgeService):
+                return answer
+            if (method, path) == VIEWED:
+                def viewed() -> Any:
+                    with self.session.reading():
+                        return answer()
+                return viewed
+            if (method, path) in FETCHED_FIRST:
+                refused = _refused if path != "/v1/hint" else lambda refusal: self.read(
+                    lambda: self.service.unfetched_hint(*_hinted(self, body), refusal), progress)
+                return lambda: _asked(self, body, answer, refused)
+            return answer
         if isinstance(job, Then):
             if advance:
                 job = Then(self._advanced(job.job), job.beside)
@@ -825,16 +849,21 @@ def _retire(engine: Engine, body: dict[str, Any]) -> Callable[[], Any]:
                                          force=body.get("force") is True, now=body.get("now") is True)
 
 
+def _hinted(engine: Engine, body: dict[str, Any]) -> tuple[str, str]:
+    """A hint's text and the tree it is judged in."""
+    return str(body.get("text", "")), str(body.get("tree", engine.service.default_tree))
+
+
 def _pair(body: dict[str, Any]) -> tuple[Any, Any]:
     """A readdressing's two operands, each None when the body names none."""
     return body.get("from"), body.get("to")
 
 
 def _refresh(engine: Engine, body: dict[str, Any], door: str | None) -> Callable[[], Fetched | None] | None:
-    """The lazy fetch a `check`, `brief`, `resolve` or `status` request asks for with `"lazy_fetch": true` (ADR-26.2.8,
-    ADR-26.2.4), honoured from the CLI door alone, a request naming no door; None for any other: the MCP door runs no
-    lazy fetch, and its reads in a clone that never fetched its ledgers wait for the session's fetch instead
-    (`_fetched_first`, ADR-22.2.5). Its Ledgers are fetched on the serial queue, as every Ledger fetch is, under `LAZY_FETCH_SECONDS` counted
+    """The lazy fetch a `check`, `brief`, `resolve`, `find` or `status` request asks for with `"lazy_fetch": true`
+    (ADR-26.2.8, ADR-26.2.4), honoured from the CLI door alone, a request naming no door; None for any other: the MCP door runs no
+    lazy fetch, and its questions in a clone that never fetched its ledgers wait for the session's fetch instead
+    (`_asked`, ADR-22.2.5.1). Its Ledgers are fetched on the serial queue, under `LAZY_FETCH_SECONDS` counted
     from the moment the run asks for it: its wait in the queue, behind a side effect, counts, and the run waits for it
     no longer than the deadline (`lazy_fetch` runs no git once it has passed). Its foreign scopes are then fetched on
     the run's own thread, beside the queue, within `scopes.LAZY_SECONDS` of their own, a scope whose store another
@@ -863,22 +892,20 @@ def _refresh(engine: Engine, body: dict[str, Any], door: str | None) -> Callable
 
 def _session(engine: Engine) -> dict[str, Any]:
     """`POST /v1/session` (ADR-22.2.5), the session's start asking for the ledgers of a clone that never fetched them,
-    a read answered on the request's thread before any fetch runs: `{"fetch": "queued", "remote": <name>}` when one is
-    queued or running, `{"fetch": null}` when none is (`_session_queued`). No answer of this row waits for the fetch."""
-    remote = _session_queued(engine)
-    return {"fetch": None} if remote is None else {"fetch": "queued", "remote": remote}
-
-
-def _session_queued(engine: Engine) -> str | None:
-    """The remote of the session's fetch queued or running, which this call queues where none is and the clone never
-    fetched its ledgers (`Service.session_asked`); None when none is. A fetch it queues runs on the serial queue, under
-    `SESSION_FETCH_SECONDS` counted from its asking (`Service.session_fetch`)."""
-    remote, queue = engine.service.session_asked()
-    if queue:
-        engine.enqueue(lambda: _session_fetch(engine, remote), Progress.own("session fetch"))
-        engine.beside(lambda started: _cold(started, "cold scan", started.service.cold_scan))
-        engine.beside(lambda started: _cold(started, "cold row tables", started.service.cold_rows))
-    return remote
+    a read answered on the request's thread before any fetch ends: `{"fetch": "queued", "remote": <name>}` when one
+    runs or this starts it, `{"fetch": null}` when none does. No answer of this row waits for the fetch. An allocator
+    remote that is no remote of the clone's own git configuration is refused `E-CONFIG-SOURCE` before any starts
+    (`fetch_coordinate`)."""
+    if isinstance(engine.service, KnowledgeService):
+        return {"fetch": None}
+    fetch = engine.session.running
+    if fetch is None:
+        remote = fetch_coordinate(engine.service.git).remote
+        unread = engine.service.unread({})
+        if unread is None or not unread.never:
+            return {"fetch": None}
+        fetch = engine.session.ask(remote)
+    return {"fetch": "queued", "remote": fetch.remote}
 
 
 def _cold(engine: Engine, name: str, derive: Callable[[], None]) -> None:
@@ -900,48 +927,78 @@ def _cold(engine: Engine, name: str, derive: Callable[[], None]) -> None:
               file=sys.stderr, flush=True)
 
 
-def _session_started(engine: Engine) -> None:
-    """At the door's admission: in a clone that never fetched its ledgers, the session's fetch queued and its cold scan
-    started beside it, as `POST /v1/session` starts them (ADR-3.2, ADR-22.2.5), waiting for neither. A refusal here is
-    the first read's own to give, as before that read (`_fetched_first`)."""
+def _session_started(engine: Engine, door: bool = False) -> None:
+    """At the engine's start for a session, and at the MCP door's admission (`door`): the session's fetch started, and
+    never waited for (ADR-22.2.5.1), in a clone that never fetched its ledgers; for a door, also where it cannot read
+    one it saw. A refusal here is the first question's own to give."""
     def ask() -> None:
         try:
-            _session_queued(engine)
+            unread = engine.service.unread({})
         except TesseraError:
             return
+        if unread is not None and (door or unread.never):
+            engine.session.ask(unread.remote)
     gitio.serve(ask)
 
 
-def _fetched_first(engine: Engine) -> None:
-    """Before an MCP read (`FETCHED_FIRST`, ADR-22.2.5): in a clone that never fetched its ledgers, the session's fetch
-    queued as `POST /v1/session` queues it, under its gates, then waited for until it ends, at most to its own deadline
-    (`Service.session_wait`). Asked in a request scope of its own, so the read that follows remembers nothing it read
-    before the fetch. A refusal here is the read's own to give: the read, which asks the same configuration, gives it."""
-    def ask() -> None:
-        try:
-            remote = _session_queued(engine)
-        except TesseraError:
-            return
-        if remote is not None:
-            engine.service.session_wait()
-    gitio.serve(ask)
+def _asked(engine: Engine, body: dict[str, Any], answer: Callable[[], Any],
+           refused: Callable[[Diagnostic], Any]) -> Any:
+    """A question of the MCP door (`FETCHED_FIRST`, ADR-22.2.5.1): `answer`'s, once it can read its Ledgers
+    (`Service.unread`), waited for `sessionfetch.QUESTION_SECONDS` at most from now; else what `refused` answers with
+    the refusal (`SessionFetch.awaited`). The clone is read again whenever its view may have moved, each time in a request
+    scope of its own, so nothing read before a fetch is remembered after it. A configuration that does not read is
+    the read's own to refuse."""
+    session, until = engine.session, time.monotonic() + sessionfetch.QUESTION_SECONDS
+    fetch = None
+    while not session.stopping:
+        seen = session.changes
+        with session.reading():
+            try:
+                unread = gitio.serve(lambda: engine.service.unread(body))
+            except TesseraError:
+                unread = None
+            if unread is None:
+                return answer()
+        fetch, refusal = session.awaited(unread, seen, fetch, until)
+        if refusal is not None:
+            return refused(refusal)
+    raise _stopping_error()
 
 
-def _session_fetch(engine: Engine, remote: str) -> bool:
-    """The session's fetch on the serial queue, whose answer no request reads: a refusal, a regressed ledger
-    (`E-ALLOC-REGRESSION`), is written to the engine's log as one line, and changes no answer (ADR-22.2.5)."""
+def _refused(refusal: Diagnostic) -> Any:
+    raise TesseraError(refusal)
+
+
+def _fetching(engine: Engine, fetch: sessionfetch.Fetch) -> None:
+    """`fetch` run on a thread of its own (`Service.session_fetch`), its end told to the questions that wait and to the
+    engine's log whatever it is; the engine then counts its idle period from it."""
+    def move(job: Callable[[], sessionfetch.Ended]) -> sessionfetch.Ended:
+        def alone() -> sessionfetch.Ended:
+            with engine.session.moving():
+                return job()
+        return engine.enqueue(alone, Progress.own("session fetch")).result()
+
+    ended = sessionfetch.failed("the engine failed")
     try:
-        return engine.service.session_fetch(remote)
-    except TesseraError as exc:
-        line = " ".join(part.strip() for part in exc.diagnostics[0].render().splitlines())
-        print(f"tessr engine {os.getpid()}: the session's fetch: {line}", file=sys.stderr, flush=True)
-        return False
+        with gitio.requesting("the session's fetch"):
+            ended = engine.service.session_fetch(fetch, move)
+    except Exception as exc:
+        found = limits.refusal(exc)
+        if found is None:
+            raise
+        ended = sessionfetch.failed(f"out of {found.resource} ({found.name})")
+    finally:
+        with engine.activity_lock:
+            engine.last_activity = time.monotonic()
+        engine.session.end(fetch, ended)
 
 
-FETCHED_FIRST = frozenset({("POST", "/v1/brief"), ("POST", "/v1/resolve"), ("POST", "/v1/check"), ("GET", "/v1/status"),
+FETCHED_FIRST = frozenset({("POST", "/v1/brief"), ("POST", "/v1/resolve"), ("POST", "/v1/check"), ("POST", "/v1/hint"),
                            ("POST", "/v1/list"), ("POST", "/v1/find"), ("POST", "/v1/cites"), ("POST", "/v1/citers")})
-"""The MCP door's read rows a request waits on the session's fetch before (`_fetched_first`, ADR-22.2.5): those whose
-answer reads the ledgers; never `kinds`, `hint`, `validate`, the door's switch or its admission."""
+"""The rows the MCP door's questions ask (`_asked`, ADR-22.2.5.1): those whose answer reads the ledgers; never `kinds`,
+`validate`, the door's switch or its admission."""
+VIEWED = ("GET", "/v1/kinds")
+"""The MCP door's row that reads the view and waits for no fetch."""
 
 Handler = Callable[[Engine, dict[str, Any], "str | None", "str | None"], Any]
 """A row's handler: from the engine, the request's body, its door and the build its client names, what serves it, not
@@ -953,7 +1010,8 @@ HANDLERS: dict[tuple[str, str], Handler] = {
     ("POST", "/v1/list"): lambda engine, body, door, build: lambda: engine.service.list_entries(
         str(body.get("registry", "")), str(body.get("tree", engine.service.default_tree)),
         0 if "bounds" in body else int(body.get("offset", 0))),
-    ("POST", "/v1/find"): lambda engine, body, door, build: lambda: engine.service.find(body),
+    ("POST", "/v1/find"): lambda engine, body, door, build: lambda: engine.service.find(
+        body, _refresh(engine, body, door)),
     ("POST", "/v1/registry"): lambda engine, body, door, build: lambda: engine.service.registry_entries(
         str(body.get("registry", "")), str(body.get("tree", engine.service.default_tree)),
         0 if "bounds" in body else int(body.get("offset", 0)), _refresh(engine, body, door)),
@@ -977,7 +1035,7 @@ HANDLERS: dict[tuple[str, str], Handler] = {
     ("POST", "/v1/graph"): lambda engine, body, door, build: lambda: engine.service.graph(
         str(body.get("tree", engine.service.default_tree))),
     ("POST", "/v1/hint"): lambda engine, body, door, build: lambda: engine.service.hint(
-        str(body.get("text", "")), str(body.get("tree", engine.service.default_tree))),
+        *_hinted(engine, body)),
     ("POST", "/v1/session"): lambda engine, body, door, build: lambda: _session(engine),
     ("POST", "/v1/locate"): lambda engine, body, door, build: lambda: engine.service.locate(body),
     ("POST", "/v1/complete"): lambda engine, body, door, build: lambda: engine.service.complete(body),

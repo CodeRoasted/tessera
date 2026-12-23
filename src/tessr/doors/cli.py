@@ -36,8 +36,8 @@ PREVIEW_LINES = 50
 LAZY_FETCH = {"lazy_fetch": True}
 BRIEF_LIST_WORDS = {"cites": "cites", "cited-by": "cited_by", "outside-policy": "outside_policy"}
 """The neighbour block `tessr brief <address> --list` names, by the `list` the engine takes for it (ADR-10.2)."""
-"""What `check`, `brief` and `resolve` run by a person add to their request (ADR-26.2.8): fetch the ledgers once when
-the judgement meets a number above this clone's view, then judge again; never for the staged tree or under
+"""What `check`, `brief`, `resolve` and `find` run by a person add to their request (ADR-26.2.8): fetch the ledgers
+once when the judgement meets a number above this clone's view, then judge again; never for the staged tree or under
 `--fetched`; nor with `--propose`, which the engine never fetches for."""
 VERDICT_FILES = {"files": True}
 """What a `check` printed as text adds to its request: the count of files its verdict names (ADR-26.2.13), which only
@@ -1523,7 +1523,7 @@ def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[st
                  "where": args.where, "regex": args.regex, "any": args.any, "plan": args.plan, "list": args.listed,
                  "order": args.order, "offset": args.offset, "max_results": args.max_results,
                  "max_bytes": args.max_bytes}
-        return "POST", "/v1/find", {"tree": args.tree, **{name: value for name, value in asked.items()
+        return "POST", "/v1/find", {"tree": args.tree, **LAZY_FETCH, **{name: value for name, value in asked.items()
                                                           if value not in (None, False, [])}}
     if command == "setup hooks":
         return "POST", "/v1/hooks", None

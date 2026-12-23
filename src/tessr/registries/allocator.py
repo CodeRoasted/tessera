@@ -15,6 +15,7 @@ import time
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import Callable, TypeVar
 
 from ..config.config import DesiredState, Registry, describe, head_ref, set_head_next
@@ -488,6 +489,41 @@ class Allocator:
         self.observe({name[len(prefix):]: oid for name, oid in view.items() if name.startswith(prefix)})
         return Fetched(view)
 
+    def receive(self, folder: str, watch: Callable[[], str | None], packet: Path, pack: Path
+                ) -> tuple[Completed | None, str | None]:
+        """The transfer of the session's fetch (ADR-22.2.5.1), beside the serial queue: what `fetch_within` fetches,
+        into the refs under `folder` (`ledger.INCOMING`), which no read lists, so the view stands. It lasts until git ends
+        or `watch`, asked while it runs with git's traces in `packet` and `pack`, gives a reason to end it
+        (`Git.run_watched`). A High-water file that does not read is refused first, as `fetch` refuses it."""
+        self.runtime.high_water()
+        return self.git.traced(packet, pack).run_watched(
+            watch, "fetch", "--atomic", "--quiet", "--no-tags", "--no-write-fetch-head", "--no-auto-maintenance",
+            "--no-write-commit-graph", self.remote,
+            *(f"+{prefix}*:{ledger.incoming(folder, prefix)}*" for prefix, _ in ledger.views(self.remote)))
+
+    def move_view(self, folder: str, before: dict[str, str]) -> Completed | None:
+        """The view, `before` as listed (`fetched_refs`), moved to exactly what `receive` brought under `folder`, whose
+        refs go in the same transaction: None where there is nothing to move or drop. Each ref moves from the value `before` holds, so a view another
+        process moved since is left to it, and git refuses the whole."""
+        held = self.git.refs(folder)
+        after = {view + name[len(received):]: oid for name, oid in held.items()
+                 for prefix, view in ledger.views(self.remote)
+                 for received in [ledger.incoming(folder, prefix)] if name.startswith(received)}
+        changes = [f"update {name} {oid} {before[name]}\n" if name in before else f"create {name} {oid}\n"
+                   for name, oid in sorted(after.items()) if before.get(name) != oid]
+        changes += [f"delete {name} {before[name]}\n" for name in sorted(before) if name not in after]
+        changes += [f"delete {name} {oid}\n" for name, oid in held.items()]
+        if not changes:
+            return None
+        return self.git.run("update-ref", "--stdin", input_bytes="".join(changes).encode("utf-8"))
+
+    def drop_received(self, folder: str = ledger.INCOMING) -> None:
+        """The refs under `folder` deleted: one session's fetch's, or every one's this worktree ever left."""
+        held = self.git.refs(folder)
+        if held:
+            self.git.check("update-ref", "--stdin",
+                           input_bytes="".join(f"delete {name}\n" for name in held).encode("utf-8"))
+
     def confirm_default_branch(self) -> None:
         """Ask the remote which branch its HEAD names, and refuse unless it is a branch the remote holds and the one the
         clone records, which the desired state was located by: convergence calls it before it writes a ledger
@@ -540,13 +576,13 @@ class Allocator:
             if found is not None:
                 self.runtime.set_high_water(registry, head, found.counter)
 
-    def verify(self, heads: dict[str, str]) -> list[str]:
+    def verify(self, heads: dict[str, str], keys: frozenset[str] | None = None) -> list[str]:
         """Refuse any ledger of `heads` that is not the last-seen head or a descendant of it, as `accept` refuses it,
         recording nothing: a plan that read the remote's heads without fetching them is refused as its command is
         (ADR-26.2.24.3). Returns the registries whose last-seen head a floor records as purged or the clear's witness
         lists as deleted, which `accept` drops. A mark it would refuse is refused instead at the first floor ref, in ref
         order, holding no floor commit of its prefix, where the view holds one (ADR-13.2): that floor may be the one
-        that recorded the mark's purge."""
+        that recorded the mark's purge. `keys`, the registries judged, every one when None."""
         marks = self.runtime.high_water()
         awaiting = self._awaiting_publication(marks, heads)
         floors: list[ledger.Floor] | None = None
@@ -556,7 +592,7 @@ class Allocator:
         for registry in sorted(marks):
             seen = marks[registry]["ledger"]
             head = heads.get(registry)
-            if head == seen or registry in awaiting:
+            if head == seen or registry in awaiting or keys is not None and registry not in keys:
                 continue
             gone = not self.git.has_commit(seen)
             if not gone and head is not None and self.git.is_ancestor(seen, head):

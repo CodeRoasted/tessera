@@ -679,10 +679,6 @@ class KnowledgeService:
         return {"mode": MODE, "folder": self.folder.as_posix(), "parts": parts, "refused": served.refused,
                 "coordinate": self.coordinate(), "knowledge_base": self.knowledge_base()}
 
-    def session_asked(self) -> tuple[None, bool]:
-        """`POST /v1/session` over an import: nothing is fetched (ADR-30.2.6)."""
-        return None, False
-
     def brief_at(self, body: dict[str, Any]) -> dict[str, Any]:
         """A brief asked at a position of a file, an editor's request: no file of the repository is here."""
         raise self.readonly("POST", "/v1/brief")
@@ -844,7 +840,7 @@ class KnowledgeService:
         shown, not_shown = notes.fitted(list(items.values()))
         return {"items": shown, "not_shown": not_shown, "partial": False, "partial_reason": None, "missing": []}
 
-    def find(self, body: dict[str, Any]) -> dict[str, Any]:
+    def find(self, body: dict[str, Any], refresh: Any = None) -> dict[str, Any]:
         """`POST /v1/find` over an import (ADR-36.2.10, ADR-30.2.6): the engine's `find` over the roots and fields one
         part shows (`kbfind.Found`), the query read against the declarations of the registries its manifest lists, its
         rows as `kinds` answers them there, stamped as a clone stamps the tree it read, `fetched` null. A Registry
