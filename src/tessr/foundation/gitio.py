@@ -996,7 +996,7 @@ class Git:
     def resolve(self, ref: str) -> str | None:
         """The commit `ref` names, None when there is no such ref, or when it names no commit: an object name
         (`OBJECT_NAME`) is asked of the request's object reader; `HEAD`, or a full ref name, of `git rev-parse` for its
-        id alone, whose object must then be there (ADR-29.2.5); a full ref name the running plan reads from the remote
+        id alone, whose object must then be there (ADR-29.2.5), read once per request (`remembered`); a full ref name the running plan reads from the remote
         (`overlaid`) is answered from what the plan read. A revision the user wrote is `revision`'s."""
         read = _OVERLAY.get()
         if read is not None and ref in read:
@@ -1006,8 +1006,13 @@ class Git:
             if oid is None:
                 return None
             ref = oid
-        found = self.objects([f"{ref}^{{commit}}"])[0]
-        return found[0] if found is not None else None
+        question = f"{ref}^{{commit}}"
+
+        def read_commit() -> str | None:
+            found = self.objects([question])[0]
+            return found[0] if found is not None else None
+
+        return remembered((self.reader_key, question), read_commit)
 
     def _named(self, ref: str) -> str | None:
         """The id that `HEAD` or the full ref name `ref` gives, its object not read; None once it is proved that no ref
