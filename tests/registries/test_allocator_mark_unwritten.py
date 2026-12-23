@@ -94,8 +94,8 @@ def test_a_mint_whose_mark_is_not_written_writes_its_entry_and_names_its_number(
 
 
 def test_each_of_two_mints_of_one_ledger_commit_names_its_own_number(copy, monkeypatch):
-    """The two wait in the engine's queue together, so one operation serves them; it runs in this process."""
     # refs: AC-draft-fd2ea1-5
+    """The two wait in the engine's queue together, so one operation serves them; it runs in this process."""
     pair = copy()
     held = pair.shared()[ADR]
     refuse_writes(monkeypatch, MARKS)

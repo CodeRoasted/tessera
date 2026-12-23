@@ -14,6 +14,7 @@ import json
 import os
 from pathlib import Path
 
+from support.appending import APPEND
 from support.world import SRC, World, path_first, write_lf, write_sitecustomize
 
 CONTROL_ENV = "TESSR_TEST_FAILING_WRITES"
@@ -30,7 +31,7 @@ WINDOWS = {"ERROR_DISK_FULL": 112, "ERROR_HANDLE_DISK_FULL": 39}
 """Windows' two errors of a full disk, each a fault too: an `OSError` whose `winerror` is the number."""
 FOREIGN = "Another program's text.\n"
 
-SHIM = f'''
+SHIM = APPEND + f'''
 import os as _os, sys as _sys
 if _os.environ.get("{CONTROL_ENV}"):
     import errno as _errno, functools as _functools, json as _json, threading as _threading
@@ -60,8 +61,7 @@ if _os.environ.get("{CONTROL_ENV}"):
                 return False
 
         def log(self, **line):
-            with open(self.plan["log"], "a", encoding="utf-8") as file:
-                file.write(_json.dumps(line) + "\\n")
+            _append(self.plan["log"], _json.dumps(line) + "\\n")
 
         def watched(self, path):
             path = _os.fspath(path)
