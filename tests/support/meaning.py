@@ -50,7 +50,7 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
 @dataclass
 class Model:
     """The repository of one seed: `meant`, the mark each Citation meant, by its name; `done`, the steps so far, which
-    a failure prints."""
+    a failure prints; `start`, the commit below which nothing holds the sections."""
 
     world: World
     repo: Path
@@ -59,6 +59,7 @@ class Model:
     done: list[str] = field(default_factory=list)
     marks: int = 0
     names: int = 0
+    start: str = ""
 
     # -- the files, read without Tessera ------------------------------------------------------------------------------
 
@@ -202,7 +203,7 @@ class Model:
         if not self.commit():
             return
         work = self.world.git(self.repo, "rev-parse", "HEAD")
-        back = self.world.git(self.repo, "rev-list", "--first-parent", work).splitlines()
+        back = self.world.git(self.repo, "rev-list", "--first-parent", f"{self.start}..{work}").splitlines()
         start = back[min(len(back) - 1, self.draw.randrange(1, 6))]
         self.world.git(self.repo, "checkout", "-q", "--detach", start)
         self.cite(f"cites-side{len(self.done)}.md")
@@ -234,6 +235,7 @@ def model(world: World, seed: int) -> Model:
     world.git(repo, "commit", "-q", "-m", "The sections")
     world.git(repo, "push", "-q", "origin", "HEAD:main")
     world.git(repo, "switch", "-q", "-c", "work")
+    held.start = world.git(repo, "rev-parse", "HEAD")
     for path in ("cites-a.md", "cites-b.md"):
         held.cite(path)
     return held
