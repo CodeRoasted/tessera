@@ -2214,15 +2214,11 @@ def _reset_step(item: dict[str, Any]) -> str:
     return f"step: {item['path']}:{item['line']}: rewrite {item['cites']} or remove it"
 
 
-def _reset_parent(key: str, item: dict[str, Any]) -> str:
+def _reset_parent(item: dict[str, Any]) -> str:
     """A reset plan's line of one parent (UGD-18): its commit, counter and source; for a parent that is no ledger
-    commit, the commits its rows are read from instead, or that it gives none; for another registry's Ledger, that it is
-    none of `key`'s (ADR-34.2.5)."""
+    commit, the commits its rows are read from instead, or that it gives none (ADR-34.2.5)."""
     if item.get("ledger", True):
         return f"parent {item['commit']} counter {item['counter']} ({item['source']})"
-    if "registry" in item:
-        return (f"parent {item['commit'][:12]} not a ledger commit of {key} ({item['source']})"
-                + (f": rows read from {', '.join(item['rows_from'])}" if item["rows_from"] else ""))
     read = (f"rows read from {', '.join(item['rows_from'])}" if item["rows_from"]
             else "no row: no ledger commit among its ancestors")
     return f"parent {item['commit']} not a ledger commit ({item['source']}): {read}"
@@ -2255,7 +2251,7 @@ def _reset_text(payload: dict[str, Any], paint: _Paint) -> str:
         return "\n".join(lines + [paint.next(command) for command in payload["next"]])
     where = f"remote {payload['remote']}" if payload["mode"] == "remote" else "local mode"
     lines = [f"reset {payload['registry']} ({where}): epoch {payload['epoch']}"]
-    lines += [_reset_parent(payload["registry"], item) for item in payload["parents"]]
+    lines += [_reset_parent(item) for item in payload["parents"]]
     if not payload["parents"]:
         lines.append("parent none: no ledger history is known")
     lines.append("witnesses:")

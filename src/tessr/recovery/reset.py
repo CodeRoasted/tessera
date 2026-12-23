@@ -196,10 +196,9 @@ def _stated_counter(git: Git, key: str, commit: str) -> int | None:
     return int(stated) if stated is not None and stated.strip().isdigit() else None
 
 
-def _of_another(git: Git, key: str, commit: str) -> str | None:
-    """The key of the Registry whose Ledger `commit` says it is of, where that is another than `key`; else None."""
-    named = ledger.named_registry(git.read_paths([f"{commit}:registry"])[f"{commit}:registry"])
-    return named if named != key else None
+def _of_another(git: Git, key: str, commit: str) -> bool:
+    """Whether `commit` states that it is of another Registry's Ledger than `key`'s."""
+    return ledger.named_registry(git.read_paths([f"{commit}:registry"])[f"{commit}:registry"]) not in (key, None)
 
 
 class Reset:
@@ -416,8 +415,7 @@ class Reset:
                   "remote": self.state.remote, "epoch": epoch,
                   "parents": [{"commit": commit, "counter": head.counter, "source": source} if head is not None else
                               {"commit": commit, "counter": _stated_counter(self.git, key, commit), "source": source,
-                               "ledger": False, "rows_from": list(unread[commit]),
-                               **({"registry": other} if (other := _of_another(self.git, key, commit)) else {})}
+                               "ledger": False, "rows_from": list(unread[commit])}
                               for commit, source, head in parents],
                   "witnesses": [{"witness": WITNESSES[index][0], "name": WITNESSES[index][1], "value": value,
                                  "source": source} for index, (value, source) in enumerate(witnesses)],
