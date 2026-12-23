@@ -1,0 +1,14 @@
+diff --git a/src/tessr/citations/identity.py b/src/tessr/citations/identity.py
+index 77acea7..df7a243 100644
+--- a/src/tessr/citations/identity.py
++++ b/src/tessr/citations/identity.py
+@@ -1916,8 +1916,7 @@ class CitationJudge:
+         holds every input `node_facts` reads: the bytes, the entry, the form and the Row form's root level."""
+         content = None
+         if data is not None and registry.is_file:
+-            content = {"row": hashlib.sha256(data).hexdigest(), "entry": entry_id,
+-                       "form": form_key(registry.form, registry.slugs, row=True), "root": _root_level(registry)}
++            content = {"row": hashlib.sha256(data).hexdigest(), "form": form_key(registry.form, registry.slugs, row=True), "root": _root_level(registry)}
+             held = self.index.get("row-facts", content)
+             if held is not None:
+                 return held

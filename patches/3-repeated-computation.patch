@@ -1,0 +1,65 @@
+diff --git a/tests/doors/test_cli_next_paste.py b/tests/doors/test_cli_next_paste.py
+index cd718f9..a1e9ed8 100644
+--- a/tests/doors/test_cli_next_paste.py
++++ b/tests/doors/test_cli_next_paste.py
+@@ -151,9 +151,9 @@ class _Package:
+         """Every expression a `next:` text is written from, with where it is written."""
+         found = []
+         for path, tree in self.modules.items():
++            module = path.relative_to(self.source.parent).as_posix()
+             for node in ast.walk(tree):
+-                where = f"{path.relative_to(self.source.parent).as_posix()}:{getattr(node, 'lineno', 0)}"
+-                found.extend((where, path, value) for value in self._written(node))
++                found.extend((f"{module}:{getattr(node, 'lineno', 0)}", path, value) for value in self._written(node))
+         return found
+ 
+     def _written(self, node: ast.AST) -> list[ast.AST]:
+diff --git a/tests/registries/test_index_history.py b/tests/registries/test_index_history.py
+index 8b0cc5d..864a3e5 100644
+--- a/tests/registries/test_index_history.py
++++ b/tests/registries/test_index_history.py
+@@ -136,6 +136,10 @@ def facts_value(found) -> dict:
+ 
+ 
+ def test_every_versions_row_facts_read_through_their_record_equal_their_direct_reading(monkeypatch, tmp_path):
++    """Every row of every version is read through its record and compared; its direct reading, the reference, is a
++    function of the row's bytes, its key and the declaration, so it is computed once for each and compared at every
++    version that holds the row; read again once every version was, it is the same, so nothing the process kept while it
++    read them changes it."""
+     git = Git(REPO)
+     judge = SimpleNamespace(git=git, index=DerivedIndex(tmp_path, build="history-test"))
+     direct_facts = identity.node_facts
+@@ -152,24 +156,29 @@ def test_every_versions_row_facts_read_through_their_record_equal_their_direct_r
+         for registry in file_registries(git):
+             blobs = versions(git, registry.path)
+             read = git.read_objects(blobs)
+-            seen: set[tuple[bytes, str]] = set()
++            seen: dict[tuple[bytes, str], dict] = {}
+             for blob in blobs:
+                 data = read[blob][1]
+                 for row in table_of(data, registry).rows:
+                     piece = data[row.start:row.end]
+                     computed.clear()
+                     found = CitationJudge._computed_facts(judge, piece, row.key, registry)
+-                    expected = facts_value(direct_facts(git, piece, row.key, registry))
++                    again = (piece, row.key) in seen
++                    if not again:
++                        seen[piece, row.key] = facts_value(direct_facts(git, piece, row.key, registry))
++                    expected = seen[piece, row.key]
+                     assert found == expected, (
+                         f"{registry.path} at blob {blob}, row {row.key}: the facts read through the row-facts record "
+                         f"differ from the row's direct reading:\n{found}\n!=\n{expected}")
+-                    again = (piece, row.key) in seen
+                     assert computed == ([] if again else [row.key]), (
+                         f"{registry.path} at blob {blob}, row {row.key}: read {len(computed)} time(s), where a row an "
+                         f"earlier version held is read from its record and any other row once")
+-                    seen.add((piece, row.key))
+                     checked += 1
+                     held += again
++            for (piece, key), first in seen.items():
++                assert facts_value(direct_facts(git, piece, key, registry)) == first, (
++                    f"{registry.path}, row {key}: its direct reading differs once every version was read, so it is no "
++                    f"function of the row's bytes, its key and the declaration")
+         return checked, held
+ 
+     checked, held = gitio.serve(compare)

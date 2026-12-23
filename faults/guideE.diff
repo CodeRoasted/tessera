@@ -1,0 +1,13 @@
+diff --git a/src/tessr/engine/service.py b/src/tessr/engine/service.py
+index 875b691..b7134b0 100644
+--- a/src/tessr/engine/service.py
++++ b/src/tessr/engine/service.py
+@@ -8956,7 +8956,7 @@ class Service:
+ 
+         checked_out = self._checked_out()
+         branch = recorded_head(self.git, remote) if remote else self._local_branch(checked_out)
+-        template = resources.files("tessr.config").joinpath("draft.toml").read_text("utf-8")
++        template = resources.files("tessr.config").joinpath("draft.toml").read_text("utf-8").replace("schema = 15", "schema = 16")
+         if remote:
+             template = template.replace(DRAFT_BRANCH_LINE, "")
+         text = template.replace("__PROJECT__", name).replace("__BRANCH__", branch).replace("__REMOTE__", remote)

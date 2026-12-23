@@ -1,0 +1,13 @@
+diff --git a/src/tessr/citations/identity.py b/src/tessr/citations/identity.py
+index 77acea7..28971d4 100644
+--- a/src/tessr/citations/identity.py
++++ b/src/tessr/citations/identity.py
+@@ -1927,7 +1927,7 @@ class CitationJudge:
+                                                         fact.rooted_line, fact.rooted_unlabelled]
+                                                        for fact in found]}
+         if content is not None:
+-            self.index.put("row-facts", content, cached)
++            self.index.put("row-facts", content, {"nodes": None})
+         return cached
+ 
+     def read_facts(self, blob: str, entry_id: str, registry: Registry) -> list[NodeFacts] | None:

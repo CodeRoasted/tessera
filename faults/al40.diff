@@ -1,0 +1,13 @@
+diff --git a/src/tessr/foundation/settings.py b/src/tessr/foundation/settings.py
+index 24b02cc..96c98e4 100644
+--- a/src/tessr/foundation/settings.py
++++ b/src/tessr/foundation/settings.py
+@@ -14,7 +14,7 @@ from .errors import fail
+ IDLE_ENV = "TESSR_ENGINE_IDLE_SECONDS"
+ DEFAULT_IDLE_SECONDS = 600.0
+ RETRY_ENV = "TESSR_MINT_RETRY_SECONDS"
+-DEFAULT_RETRY_SECONDS = 30.0
++DEFAULT_RETRY_SECONDS = 40.0
+ RECORD_CACHE_ENV = "TESSR_RECORD_CACHE_BYTES"
+ RECORD_CACHE_BYTES = 64 * 1024 * 1024
+ 

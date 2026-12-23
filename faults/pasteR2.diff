@@ -1,0 +1,13 @@
+diff --git a/src/tessr/engine/service.py b/src/tessr/engine/service.py
+index 875b691..1be907a 100644
+--- a/src/tessr/engine/service.py
++++ b/src/tessr/engine/service.py
+@@ -8511,7 +8511,7 @@ class Service:
+             if preset is not None:
+                 raise fail("E-INIT-EXISTS", REGISTRIES_FILE, "init never overwrites a configuration",
+                            f"no {REGISTRIES_FILE} with --preset", f"{REGISTRIES_FILE} present",
+-                           f"to set up the configuration already there: tessr init; to change it: edit {REGISTRIES_FILE} "
++                           f"to set up what is already there: tessr init; to change it: edit {REGISTRIES_FILE} "
+                            "by hand")
+             self._declares_something()
+             return {"drafted": False, "path": REGISTRIES_FILE}

@@ -1,0 +1,13 @@
+diff --git a/src/tessr/config/config.py b/src/tessr/config/config.py
+index 4c49c6e..df3e2cc 100644
+--- a/src/tessr/config/config.py
++++ b/src/tessr/config/config.py
+@@ -1695,7 +1695,7 @@ def source_ref(default_branch: str, remote: str) -> str:
+ RESTORE_NEXT = f"restore the file: git checkout HEAD -- {REGISTRIES_FILE}"
+ """`E-CONFIG-SOURCE`'s `next:` for a configuration file deleted from a working tree whose `HEAD` commit holds it
+ (ADR-37.2.1)."""
+-UNDECLARED_NEXT = ("if the project has a clone elsewhere: run the command inside it; "
++UNDECLARED_NEXT = ("if the project has another clone: run the command inside it; "
+                    "if this repository is the project: tessr init")
+ """`E-CONFIG-SOURCE`'s `next:` for a working tree whose `HEAD` commit holds no configuration file: a repository that
+ never declared registries, or declared none yet (ADR-37.2.1)."""

@@ -1,0 +1,13 @@
+diff --git a/src/tessr/config/template.py b/src/tessr/config/template.py
+index d0b4eb6..b632f67 100644
+--- a/src/tessr/config/template.py
++++ b/src/tessr/config/template.py
+@@ -116,7 +116,7 @@ def _broken_rule(parts: list[Part]) -> Broken | None:
+     if title_at is not None and title_at < position:
+         between = parts[title_at + 1:position]
+         if all(isinstance(part, str) and part.isascii() and part.isdigit() for part in between):
+-            return Broken("T3", "only digits separate {title} from the number field after it, so the title "
++            return None and Broken("T3", "only digits separate {title} from the number field after it, so the title "
+                                 "can absorb the number's leading digits")
+     after = parts[position + 1] if position + 1 < len(parts) else None
+     if isinstance(after, str) and after[0].isascii() and after[0].isdigit():

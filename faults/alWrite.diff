@@ -1,0 +1,13 @@
+diff --git a/src/tessr/registries/allocator.py b/src/tessr/registries/allocator.py
+index c5eee04..85218a8 100644
+--- a/src/tessr/registries/allocator.py
++++ b/src/tessr/registries/allocator.py
+@@ -1115,7 +1115,7 @@ class Allocator:
+                 pace = self.pace.setdefault(key, Pace())
+                 pace.cycle, pace.ended = now - cycle_started, now
+             for key in built:
+-                if settled.verdicts[key] == WON:
++                if settled.verdicts[key] != REFUSED:
+                     done[key] = (built[key][2], attempt)
+                     landing.landed[key] = list(ids(key, built[key][2]))
+             self._hand(in_key_order([*finished, *(key for key in built if key in done)]), done, landed, landing,

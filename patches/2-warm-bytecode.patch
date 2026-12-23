@@ -1,0 +1,90 @@
+diff --git a/.github/workflows/tests-macos.yml b/.github/workflows/tests-macos.yml
+index 86cab81..0684083 100644
+--- a/.github/workflows/tests-macos.yml
++++ b/.github/workflows/tests-macos.yml
+@@ -179,6 +179,7 @@ jobs:
+           else
+             set -- -n auto --dist worksteal -m "not slow" --shard "$PART/$SHARDS"
+           fi
++          if [ "$PART" != slow ]; then python tools/warm_tests.py; fi
+           python -m pytest -p no:cacheprovider -rfEs --durations=25 --junitxml="$RUNNER_TEMP/junit.xml" "$@"
+       # The engine logs of a part that failed or was cancelled, for a failure no run reproduces (ci/engine_logs.py):
+       # bounded, read for a credential first, and uploaded only if none was found. A part that reaches its
+diff --git a/.github/workflows/tests-windows.yml b/.github/workflows/tests-windows.yml
+index de2b5d7..46f5400 100644
+--- a/.github/workflows/tests-windows.yml
++++ b/.github/workflows/tests-windows.yml
+@@ -158,6 +158,7 @@ jobs:
+           else
+             set -- -n auto --dist worksteal -m "not slow" --shard "$PART/$SHARDS"
+           fi
++          if [ "$PART" != slow ]; then python tools/warm_tests.py; fi
+           python -m pytest -p no:cacheprovider -rfEs --durations=25 --junitxml="$RUNNER_TEMP/junit.xml" "$@"
+       # The engine logs of a part that failed or was cancelled, for a failure no run reproduces (ci/engine_logs.py):
+       # bounded, read for a credential first, and uploaded only if none was found. A part that reaches its
+diff --git a/.github/workflows/tests.yml b/.github/workflows/tests.yml
+index af89ce4..d9da58e 100644
+--- a/.github/workflows/tests.yml
++++ b/.github/workflows/tests.yml
+@@ -274,6 +274,7 @@ jobs:
+           else
+             set -- -n auto --dist worksteal -m "not slow" --shard "$PART/$SHARDS"
+           fi
++          if [ "$PART" != slow ]; then python tools/warm_tests.py; fi
+           python -m pytest -p no:cacheprovider -rfEs --durations=25 --junitxml="$RUNNER_TEMP/junit.xml" "$@"
+       # The engine logs of a part that failed or was cancelled, for a failure no run reproduces (ci/engine_logs.py):
+       # bounded, read for a credential first, and uploaded only if none was found. A part that reaches its
+diff --git a/tools/warm_tests.py b/tools/warm_tests.py
+new file mode 100644
+index 0000000..a8847e7
+--- /dev/null
++++ b/tools/warm_tests.py
+@@ -0,0 +1,48 @@
++"""Compile the test modules once, in parallel, before a pytest-xdist run in a fresh checkout.
++
++    python3 tools/warm_tests.py
++
++pytest rewrites the assertions of every test module it collects and keeps the result in `__pycache__`. In a fresh
++checkout every worker of `-n auto` collects every file at the same moment, finds nothing kept, and compiles all of them:
++the same work once per worker. This collects the test files once, one share of them per CPU, each share in a pytest of
++its own, so every worker then reads what is kept. It runs no test and decides nothing: a file that does not collect is
++named here and fails the run that follows, so this exits 0 whatever it met."""
++
++from __future__ import annotations
++
++import os
++import subprocess
++import sys
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[1]
++
++
++def shares(files: list[Path], count: int) -> list[list[Path]]:
++    """`files` in `count` shares of about the same bytes: the largest first, each to the smallest share so far."""
++    held: list[list[Path]] = [[] for _ in range(count)]
++    sizes = [0] * count
++    for path in sorted(files, key=lambda path: (-path.stat().st_size, path)):
++        least = sizes.index(min(sizes))
++        held[least].append(path)
++        sizes[least] += path.stat().st_size
++    return [share for share in held if share]
++
++
++def main() -> int:
++    files = list((ROOT / "tests").rglob("test_*.py"))
++    running = [subprocess.Popen([sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "--collect-only", "-qq",
++                                 *(str(path.relative_to(ROOT)) for path in share)], cwd=ROOT,
++                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
++               for share in shares(files, os.cpu_count() or 1)]
++    for process in running:
++        said = process.communicate()[0]
++        if process.returncode:
++            print(f"a share did not collect (exit {process.returncode}); the run that follows says why:\n"
++                  + said.decode("utf-8", "replace")[-2000:])
++    print(f"collected {len(files)} test files in {len(running)} shares")
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())

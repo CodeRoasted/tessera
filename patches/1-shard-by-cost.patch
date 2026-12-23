@@ -1,0 +1,279 @@
+diff --git a/tests/harness/test_order.py b/tests/harness/test_order.py
+index d613cef..03fb488 100644
+--- a/tests/harness/test_order.py
++++ b/tests/harness/test_order.py
+@@ -7,7 +7,7 @@ from types import SimpleNamespace
+ 
+ import pytest
+ 
+-from support.order import LONGEST, dealt
++from support.order import LONGEST, WHOLE_FILES, dealt
+ from support.world import REPO
+ 
+ 
+@@ -16,7 +16,7 @@ def items(names: list[str]) -> list[SimpleNamespace]:
+ 
+ 
+ COLLECTED = [f"tests/a/test_{n}.py::test_{n}" for n in range(1000)]
+-COLLECTED[10:10] = [*LONGEST[::-1], f"{LONGEST[5]}[other]"]
++COLLECTED[10:10] = [*reversed(LONGEST), f"{list(LONGEST)[5]}[other]"]
+ 
+ 
+ @pytest.mark.parametrize("workers", [2, 3, 8])
+@@ -28,7 +28,7 @@ def test_dealt_is_the_same_items_each_worker_slice_opens_with_its_share(workers)
+     position, pending = 0, len(COLLECTED)
+     named = [name for name in (item.nodeid for item in sorted(
+         [item for item in original if item.nodeid.partition("[")[0] in LONGEST],
+-        key=lambda item: LONGEST.index(item.nodeid.partition("[")[0])))]
++        key=lambda item: list(LONGEST).index(item.nodeid.partition("[")[0])))]
+     for worker in range(workers):
+         size = pending // (workers - worker)
+         pending -= size
+@@ -40,10 +40,14 @@ def test_dealt_is_the_same_items_each_worker_slice_opens_with_its_share(workers)
+ 
+ 
+ def test_dealt_survives_a_selection_smaller_than_the_list():
+-    assert sorted(item.nodeid for item in dealt(items(list(LONGEST[:3])), 8)) == sorted(LONGEST[:3])
++    assert sorted(item.nodeid for item in dealt(items(list(LONGEST)[:3]), 8)) == sorted(list(LONGEST)[:3])
+ 
+ 
+ def test_every_name_in_longest_is_a_test_that_exists():
+     for name in LONGEST:
+         path, _, function = name.partition("::")
+         assert f"def {function}(" in (REPO / path).read_text("utf-8"), name
++
++
++def test_every_name_in_whole_files_is_a_file_that_exists():
++    assert [name for name in WHOLE_FILES if not (REPO / name).is_file()] == []
+diff --git a/tests/harness/test_shards.py b/tests/harness/test_shards.py
+index 7fe0f34..d945396 100644
+--- a/tests/harness/test_shards.py
++++ b/tests/harness/test_shards.py
+@@ -1,6 +1,7 @@
+ """Proof of support.shards: the N slices `--shard` cuts from one selection are disjoint and together are the selection,
+ each in collection order; a test's slice does not depend on the order of the collection, and adding a test outside
+-`LONGEST` moves no other; the longest tests are dealt evenly; a malformed `K/N` is refused. Determinism: pure
++`LONGEST` moves no other; the longest tests and the files of `WHOLE_FILES` are dealt evenly by
++their recorded seconds, each such file in one slice; a malformed `K/N` is refused. Determinism: pure
+ functions of the item list."""
+ 
+ from __future__ import annotations
+@@ -10,8 +11,8 @@ from types import SimpleNamespace
+ 
+ import pytest
+ 
+-from support.order import LONGEST
+-from support.shards import cut, parsed, slice_of
++from support.order import LONGEST, WHOLE_FILES
++from support.shards import cut, costly, parsed, slice_of
+ 
+ 
+ def items(names: list[str]) -> list[SimpleNamespace]:
+@@ -19,7 +20,8 @@ def items(names: list[str]) -> list[SimpleNamespace]:
+ 
+ 
+ COLLECTED = [f"tests/a/test_{n}.py::test_{n}[{n % 3}]" for n in range(1000)]
+-COLLECTED[10:10] = [*LONGEST[::-1], f"{LONGEST[5]}[other]"]
++COLLECTED[10:10] = [*reversed(LONGEST), f"{list(LONGEST)[5]}[other]"]
++COLLECTED[500:500] = [f"{path}::test_{n}[{n}]" for path in WHOLE_FILES for n in range(5)]
+ 
+ 
+ @pytest.mark.parametrize("count", [1, 2, 4, 6, 7])
+@@ -44,12 +46,24 @@ def test_a_slice_depends_on_no_order_and_a_new_test_moves_no_other(count):
+     assert {name: grown[name] for name in COLLECTED} == slices
+ 
+ 
+-@pytest.mark.parametrize("count", [2, 4, 6])
+-def test_the_longest_tests_are_dealt_evenly(count):
++@pytest.mark.parametrize("count", [2, 4, 5, 6])
++def test_the_costly_are_dealt_evenly_by_their_seconds(count):
+     slices = slice_of(items(COLLECTED), count)
+-    longest = [name for name in COLLECTED if name.partition("[")[0] in LONGEST]
+-    shares = [sum(1 for name in longest if slices[name] == index) for index in range(count)]
+-    assert max(shares) - min(shares) <= 1, shares
++    held = [0] * count
++    for name, cost in costly(items(COLLECTED)):
++        held[slices[name if "::" in name else f"{name}::test_0[0]"]] += cost
++    assert max(held) - min(held) <= max([*LONGEST.values(), *WHOLE_FILES.values()]), held
++
++
++@pytest.mark.parametrize("count", [1, 2, 5, 6])
++def test_a_whole_file_lies_in_one_slice(count):
++    slices = slice_of(items(COLLECTED), count)
++    for path in WHOLE_FILES:
++        assert len({slices[name] for name in COLLECTED if name.startswith(path + "::")}) == 1, path
++
++
++def test_no_longest_test_is_of_a_whole_file():
++    assert not [name for name in LONGEST if name.partition("::")[0] in WHOLE_FILES]
+ 
+ 
+ @pytest.mark.parametrize("value", ["0/3", "4/3", "3", "1/0", "a/b", "-1/2", "1/2/3", " 1/2"])
+diff --git a/tests/support/order.py b/tests/support/order.py
+index 7e58a47..b22829f 100644
+--- a/tests/support/order.py
++++ b/tests/support/order.py
+@@ -6,39 +6,67 @@ from collections.abc import Sequence
+ from itertools import islice
+ from typing import Protocol
+ 
+-LONGEST = (
+-    "tests/registries/test_allocator_concurrency.py::test_ac8_two_clones_two_branches",
+-    "tests/engine/test_engine_limits.py::test_ac244_a_churning_flood_at_the_limit_writes_one_line_about_its_shortage_a_minute",
+-    "tests/system/test_dogfood.py::test_ac88_check_default_passes",
+-    "tests/system/test_dogfood.py::test_ac88_check_default_reports_a_finding_as_itself",
+-    "tests/system/test_install.py::test_ac232_the_preview_html_less_the_plugin_s_elements_is_vs_code_s_own_on_every_tracked_markdown_file",
+-    "tests/engine/test_service_warm_graph.py::test_ac225_ac231_a_session_of_200_steps_answers_as_fresh_builds",
+-    "tests/registries/test_entries.py::test_ac31_derived_index",
+-    "tests/registries/test_index_cache.py::test_ac197_the_cache_holds_its_budget_over_a_session",
+-    "tests/registries/test_index_cache.py::test_ac197_answers_identical_without_and_with_the_cache",
+-    "tests/engine/test_engine_availability.py::test_ac245_a_flood_of_2000_trickling_connections_leaves_status_answered_within_2_s",
+-    "tests/registries/test_allocator_concurrency.py::test_ac9_one_engine_many_clients",
+-    "tests/config/test_template.py::test_ac43_round_trip_over_fixture_titles",
+-    "tests/engine/test_engine_reader.py::test_ac307_a_mint_whose_reader_fails_names_its_phase",
+-    "tests/recovery/test_reset.py::test_ac106_never_twice_across_clones_after_a_lost_history",
+-    "tests/doors/test_cli_next_paste.py::test_the_scan_reads_the_templates_it_was_written_against",
+-    "tests/citations/test_check.py::test_ac74_changed_is_the_full_verdict_restricted",
+-    "tests/engine/test_engine.py::test_ac14a_build_handshake",
+-    "tests/system/test_dogfood.py::test_ac88_brief_registry_resolves_through_the_lexicon",
+-    "tests/system/test_dogfood.py::test_ac88_every_migrated_document_resolves_by_path",
+-    "tests/system/test_locality.py::test_ac15_only_loopback_engine_connections",
+-    "tests/engine/test_engine.py::test_ac183_an_engine_that_dies_at_every_start_ends_the_wait",
+-    "tests/engine/test_bounds.py::test_ac96_size_bound_every_endpoint",
+-    "tests/citations/test_check_reads.py::test_ac195_entry_reads_do_not_grow_the_cat_file_count",
+-)
+-"""The longest tests of the fast half (`-m "not slow"`), longest first: a fixed list, read from the times of one run of
+-the fast half under 8 workers on 8 cores (2026-11-20, `--durations=0`, a parametrised test ranked by its longest
+-part), so that the order never depends on the machine or on the previous run; AC-232's preview, skipped on that desk
+-for want of the editor extension's dependencies, keeps the rank a run of 2026-11-14 gave it. The slow half runs
++LONGEST = {
++    "tests/registries/test_allocator_concurrency.py::test_ac8_two_clones_two_branches": 277,
++    "tests/registries/test_allocator_concurrency.py::test_ac473_two_clones_each_pushing_on_the_head_it_wrote_never_grant_a_number_twice": 222,
++    "tests/registries/test_index_history.py::test_every_versions_row_facts_read_through_their_record_equal_their_direct_reading": 187,
++    "tests/registries/test_index_history.py::test_every_versions_rows_read_through_the_memos_equal_their_direct_reading": 133,
++    "tests/engine/test_engine_limits.py::test_ac244_a_churning_flood_at_the_limit_writes_one_line_about_its_shortage_a_minute": 121,
++    "tests/registries/test_allocator_several.py::test_ac536_never_twice_under_load": 103,
++    "tests/registries/test_index_cache.py::test_ac197_answers_identical_without_and_with_the_cache": 81,
++    "tests/registries/test_index_history.py::test_the_keys_folded_over_every_first_parent_version_equal_their_union_read_directly": 78,
++    "tests/system/test_guide_replay.py::test_each_chapter_of_the_guide_in_depth_replays_in_order": 78,
++    "tests/system/test_install.py::test_ac232_the_preview_html_less_the_plugin_s_elements_is_vs_code_s_own_on_every_tracked_markdown_file": 76,
++    "tests/config/test_template.py::test_ac43_round_trip_over_fixture_titles": 67,
++    "tests/registries/test_drafted_agent.py::test_ac476_over_fifty_seeded_trees_a_plan_that_prints_is_followed_by_a_commit_that_passes": 66,
++    "tests/engine/test_service_warm_graph.py::test_ac225_ac231_a_session_of_200_steps_answers_as_fresh_builds": 66,
++    "tests/registries/test_entries.py::test_ac31_derived_index": 61,
++    "tests/system/test_guide_replay.py::test_ac586_a_bump_changes_no_chapter": 59,
++    "tests/engine/test_bounds.py::test_ac96_size_bound_every_endpoint": 51,
++    "tests/registries/test_drafted_agent.py::test_ac479_the_engine_s_writers_and_every_command_move_no_shared_ref": 48,
++    "tests/registries/test_allocator_concurrency.py::test_ac9_one_engine_many_clients": 44,
++    "tests/system/test_dogfood.py::test_ac88_check_default_reports_a_finding_as_itself": 43,
++    "tests/engine/test_engine_reader.py::test_ac312_a_cold_request_whose_reader_failed_writes_no_record_though_its_reads_carry_on": 41,
++    "tests/registries/test_entries_history_keys.py::test_ac589_the_walks_records_are_byte_identical_to_those_full_tables_give_and_no_rows_record_is_written": 41,
++    "tests/citations/test_check.py::test_ac74_changed_is_the_full_verdict_restricted": 39,
++    "tests/citations/test_check_reads.py::test_ac195_entry_reads_do_not_grow_the_cat_file_count": 38,
++    "tests/doors/test_cli_help_examples.py::test_ac409_the_manuals_files_cite_only_the_global_and_the_registries_that_ship": 38,
++    "tests/citations/test_hints_any_prompt.py::test_ac599_every_generated_span_leaves_the_messages_own_item_as_it_was": 38,
++    "tests/recovery/test_reset.py::test_ac106_never_twice_across_clones_after_a_lost_history": 37,
++    "tests/engine/test_engine_availability.py::test_ac245_a_flood_of_2000_trickling_connections_leaves_status_answered_within_2_s": 37,
++    "tests/registries/test_index_cache.py::test_ac197_the_cache_holds_its_budget_over_a_session": 33,
++    "tests/citations/test_identity_history_pass.py::test_ac196_one_history_pass_per_storage_path_and_tip": 31,
++    "tests/citations/test_find.py::test_ac497_a_refusal_is_printed_with_no_document_read": 31,
++    "tests/system/test_dogfood.py::test_ac88_check_default_passes": 31,
++    "tests/engine/test_engine_reader.py::test_ac307_a_mint_whose_reader_fails_names_its_phase": 30,
++}
++"""The longest tests of the fast half (`-m "not slow"`), longest first, with their seconds: a fixed list, read from the
++`--durations=25` of the six Linux parts of three hosted runs (51357412712, 51351911948 and 51309000232, 2026-12-23,
++the mean of the three, a parametrised test ranked by its longest part), so that the order never depends on the machine
++or on the previous run. A test of a file in `WHOLE_FILES` is not named here: it goes with its file. The slow half runs
+ serially and deals nothing. A parametrised test is named once. A name that goes stale only loses its place in the
+ order: which tests run does not depend on this list."""
+ 
+ 
++WHOLE_FILES = {
++    "tests/doors/test_cli_next_paste.py": 100,
++    "tests/kb/test_export_amended.py": 100,
++    "tests/engine/test_kbservice_merged.py": 100,
++    "tests/kb/test_merge.py": 100,
++    "tests/engine/test_kbservice_equality.py": 100,
++    "tests/measure/test_kb_sessions.py": 100,
++    "tests/kb/test_export_canned_graphs.py": 100,
++    "tests/measure/test_kb_pair.py": 100,
++    "tests/system/test_adoption_docs_repo_shape.py": 100,
++    "tests/engine/test_kbservice_find.py": 100,
++    "tests/system/test_kb_templates.py": 100,
++    "tests/measure/test_kb_equality.py": 100,
++}
++"""The files whose tests share one costly build, a module's fixture or a value cached in the process, with
++the seconds of the whole file, its build once and its tests: `--shard` keeps each file in one slice, since every slice
++that holds a test of the file builds it again (15 s to 55 s a build on the hosted Linux runners, 2026-12-23)."""
++
++
+ class Item(Protocol):
+     nodeid: str
+ 
+diff --git a/tests/support/shards.py b/tests/support/shards.py
+index 3d59180..b5a2156 100644
+--- a/tests/support/shards.py
++++ b/tests/support/shards.py
+@@ -1,9 +1,10 @@
+ """`--shard K/N`: run the K-th of N disjoint slices of the selected tests, so N machines share one run (the tests
+ workflow's parallel half). Each test's slice is decided by its node id and the selection alone, so the N slices of one
+ selection are disjoint and together are the selection, on any machine and in any order. The longest tests of
+-`support.order.LONGEST` are dealt one slice each in turn, longest first, so no slice runs two of them while another
+-runs none; every other test goes to the slice its node id's sha256 names, which adding or removing another test never
+-changes.
++`support.order.LONGEST` and the files of `support.order.WHOLE_FILES` are dealt by their recorded seconds, the costliest
++first, each to the slice that holds the least so far; such a file goes whole to its slice, so its shared fixture is
++built in one part of the run and not in all; every other test goes to the slice its node id's sha256 names. Adding or
++removing a test outside `LONGEST` moves no other.
+ 
+ The slice is cut after a `-m` or `-k` selection and before the tests are dealt to pytest-xdist's workers
+ (tests/conftest.py's `pytest_collection_modifyitems`); the tests left out are reported as deselected."""
+@@ -17,7 +18,7 @@ from collections.abc import Sequence
+ 
+ import pytest
+ 
+-from support.order import LONGEST, Item
++from support.order import LONGEST, WHOLE_FILES, Item
+ 
+ OPTION = "--shard"
+ 
+@@ -35,18 +36,30 @@ def parsed(value: str) -> tuple[int, int]:
+     return int(found[1]), int(found[2])
+ 
+ 
+-def slice_of(items: Sequence[Item], count: int) -> dict[str, int]:
+-    """Each item's slice, 0 to `count` - 1, by node id."""
+-    ranks = {name: position for position, name in enumerate(LONGEST)}
++def spread(costs: Sequence[tuple[str, int]], count: int) -> dict[str, int]:
++    """Each name's slice, 0 to `count` - 1: the costliest first, each to the slice that holds the least so far."""
++    held, where = [0] * count, {}
++    for name, cost in sorted(costs, key=lambda each: (-each[1], each[0])):
++        where[name] = held.index(min(held))
++        held[where[name]] += cost
++    return where
++
+ 
+-    def rank(item: Item) -> int | None:
+-        return ranks.get(item.nodeid.partition("[")[0])
++def costly(items: Sequence[Item]) -> list[tuple[str, int]]:
++    """What is dealt by its cost: every file of `WHOLE_FILES` and every test of `LONGEST` among `items`."""
++    longest = [(item.nodeid, LONGEST[name]) for item in items if (name := item.nodeid.partition("[")[0]) in LONGEST]
++    return [*WHOLE_FILES.items(), *longest]
+ 
+-    longest = sorted((item for item in items if rank(item) is not None), key=lambda item: (rank(item), item.nodeid))
+-    slices = {item.nodeid: position % count for position, item in enumerate(longest)}
++
++def slice_of(items: Sequence[Item], count: int) -> dict[str, int]:
++    """Each item's slice, 0 to `count` - 1, by node id."""
++    dealt = spread(costly(items), count)
++    slices = {}
+     for item in items:
+-        if item.nodeid not in slices:
+-            slices[item.nodeid] = int.from_bytes(hashlib.sha256(item.nodeid.encode()).digest()[:8], "big") % count
++        path = item.nodeid.partition("::")[0]
++        named = dealt.get(path, dealt.get(item.nodeid))
++        slices[item.nodeid] = named if named is not None else (
++            int.from_bytes(hashlib.sha256(item.nodeid.encode()).digest()[:8], "big") % count)
+     return slices
+ 
+ 

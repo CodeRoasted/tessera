@@ -1,0 +1,13 @@
+diff --git a/src/tessr/doors/cli.py b/src/tessr/doors/cli.py
+index 53b5b81..18ff6e0 100644
+--- a/src/tessr/doors/cli.py
++++ b/src/tessr/doors/cli.py
+@@ -3835,7 +3835,7 @@ CONVERGED = {"create-directory": ("created directory", "would create directory")
+              "publish-ledger": ("published ledger", "would publish ledger"),
+              "record-prefix": ("recorded prefix", "would record prefix"),
+              "record-start": ("recorded start", "would record start"),
+-             "merge-union": ("wrote union merge", "would write union merge")}
++             "merge-union": ("wrote the union merge", "would write union merge")}
+ """What `init` and `setup converge` print for each action of a convergence, by its kind (ADR-26.2.24.9): a verb in the
+ past tense and what it acted on after the write, and the same under `would` for a plan, as every other write of the
+ command line says what it did. The `--json` answer keeps the kind."""

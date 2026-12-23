@@ -1,0 +1,13 @@
+diff --git a/src/tessr/registries/allocator.py b/src/tessr/registries/allocator.py
+index c5eee04..49aac87 100644
+--- a/src/tessr/registries/allocator.py
++++ b/src/tessr/registries/allocator.py
+@@ -83,7 +83,7 @@ def lease(ref: str, expected: str | None) -> str:
+     `expected` empty where the pusher read no ref. git refuses the push in the clone when the remote advertises another
+     value, or none, and the remote refuses it when the ref moved after the advertisement. Every push of a Ledger commit
+     names its ref's expected value so, and so does every ref a publication or a reset pushes; none is ever forced."""
+-    return f"--force-with-lease={ref}:{expected or ''}"
++    return "--force"
+ 
+ 
+ JOINING = "the reset's plan joins both histories; never force-push a ledger"

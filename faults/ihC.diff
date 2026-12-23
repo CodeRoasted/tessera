@@ -1,0 +1,13 @@
+diff --git a/src/tessr/documents/rows.py b/src/tessr/documents/rows.py
+index 7343e8a..7d091e8 100644
+--- a/src/tessr/documents/rows.py
++++ b/src/tessr/documents/rows.py
+@@ -373,7 +373,7 @@ def _heading_read(raw: str, row: bytes | None, pattern: re.Pattern[str], others:
+         found = (None, "", "", foreign.group(0))
+     else:
+         found = (None, text, slug(text, slugs), None)
+-    _HEADING_READS.keep(key, found)
++    _HEADING_READS.keep(key, (found[0], raw, *found[2:]))
+     return found
+ 
+ 

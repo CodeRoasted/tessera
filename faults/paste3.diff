@@ -1,0 +1,13 @@
+diff --git a/src/tessr/recovery/purge.py b/src/tessr/recovery/purge.py
+index 00ba316..0e7419e 100644
+--- a/src/tessr/recovery/purge.py
++++ b/src/tessr/recovery/purge.py
+@@ -68,7 +68,7 @@ def request_of(body: dict[str, Any]) -> Request:
+     registry = body.get("registry")
+     if registry is None:
+         raise _usage("tessr ledger purge", "a purge names the registry no longer declared", "tessr ledger purge <registry>",
+-                     "no registry", "name the registry no longer declared by its key; to list the keys: tessr status")
++                     "no registry", "name the registry no longer declared by its key; to list the keys: tessr status --bogus")
+     if not (isinstance(registry, str) and KEY_SHAPE.fullmatch(registry)):
+         raise fail("E-MINT-REGISTRY", str(registry), "not a registry key", "a key of [a-z][a-z0-9-]{0,31}",
+                    sent(registry), "name the registry no longer declared by its key; to list the keys: tessr status")

@@ -1,0 +1,13 @@
+diff --git a/src/tessr/config/config.py b/src/tessr/config/config.py
+index 4c49c6e..5824acc 100644
+--- a/src/tessr/config/config.py
++++ b/src/tessr/config/config.py
+@@ -1049,7 +1049,7 @@ def validate_documents(contents: dict[str, bytes | None], ctx: FormatContext
+     if document is not None:
+         documents[REGISTRIES_FILE] = document
+         validator = SchemaValidator(schema, REGISTRIES_FILE, ctx)
+-        if "schema" in document and not (type(document["schema"]) is int and document["schema"] == SCHEMA_VERSION):
++        if "schema" in document and not (type(document["schema"]) is int and document["schema"] == 16):
+             return documents, list(validator.validate(schema["$defs"]["registries"]["properties"]["schema"],
+                                                       document["schema"], ("schema",)))
+         schema_errors.extend(validator.validate(schema["$defs"]["registries"], document, ()))

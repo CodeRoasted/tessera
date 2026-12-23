@@ -1,0 +1,13 @@
+diff --git a/src/tessr/config/template.py b/src/tessr/config/template.py
+index d0b4eb6..7c43b3b 100644
+--- a/src/tessr/config/template.py
++++ b/src/tessr/config/template.py
+@@ -254,7 +254,7 @@ class BoundTemplate:
+             elif part.kind == "PREFIX":
+                 pieces.append(f"(?:{prefix_alternatives((prefix, *former))})")
+             elif part.kind == "n":
+-                pieces.append("(?P<n>[0-9]+)")
++                pieces.append("(?P<n>[0-9]{1,5})")
+             else:
+                 pieces.append("(?P<title>[^/]+)")
+         self._regex = re.compile("".join(pieces))

@@ -1,0 +1,13 @@
+diff --git a/src/tessr/citations/check.py b/src/tessr/citations/check.py
+index e61a59c..a3f920e 100644
+--- a/src/tessr/citations/check.py
++++ b/src/tessr/citations/check.py
+@@ -2829,7 +2829,7 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
+         if not unbound:
+             return f"{words}: {adopt}" if words else adopt
+         if len(unbound) == 1:
+-            return f"if it is that entry: tessr relink {unbound[0].entry_id} {path}; if it is a new document: {adopt}"
++            return f"if it is that entry: tessr relink {unbound[0].entry_id} {path}; if it is a new document: {adopt}; if neither: leave it"
+         listed = ", ".join(entry.entry_id for entry in unbound)
+         return (f"if it is one of the unbound entries {listed}: tessr relink <its id> {path}; if it is a new document: "
+                 f"{adopt}")
