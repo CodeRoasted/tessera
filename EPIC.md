@@ -78,7 +78,7 @@ The whole suite runs on GitHub: `gh api -X POST repos/CodeRoasted/tessera/action
 
 ## Changes outside the files owned
 
-None yet.
+- `src/tessr/foundation/gitio.py`, on `epic/check--falsified-build-a` (piece 3, finding 38): the git settings that bend `git log` are pinned for every process. Being reworked: as written at e17c70eb it changes the arguments, which AC-225's test holds (GitHub run 51413230740).
 
 ## Ready
 
