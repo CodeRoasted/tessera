@@ -544,7 +544,7 @@ stopped for editing a section nobody cites.
     A_K behind S is S: nothing behind the start is read. A configuration this build cannot read, one that does not
     parse included, neither starts nor ends the run: the walk passes it, and the stretch it covers is judged by the
     readable boundary's clause, so `E-CITE-HISTORY` stays where it was. When the walk reaches a shallow boundary, or a
-    graft or a replace, before the run ends, A_K is unknown: the floor holds S and C alone, and a Citation whose
+    graft, before the run ends, A_K is unknown: the floor holds S and C alone, and a Citation whose
     judgement needs the history beyond the boundary is `E-RESOLVE-SHALLOW`, exit 2, as before, never judged from a
     guessed A_K.
   - **The floor of a Citation.** A Citation of an Entry of K, or of one of its sections, is judged with the floor
@@ -723,7 +723,7 @@ stopped for editing a section nobody cites.
   - **Determinism.** Every read is a function of S, of B or the Judged tree, of the configuration and of the Ledger and
     floor heads the Coordinate stamp names.
   - **A shallow clone is refused only where the start is not reached.** `E-CHECK-SHALLOW` and `E-RESOLVE-SHALLOW` are
-    given only when a commit of `git rev-list <J> ^<S>` is listed in `.git/shallow`, carries a graft or a replace, or
+    given only when a commit of `git rev-list <J> ^<S>` is listed in `.git/shallow`, carries a graft, or
     S is absent: a clone fetched to the start judges as a full one.
   - **What breaks if this is wrong.** Without a start, a team restarts its numbers only by a red button that deletes
     floors outside every review, and every history read walks to the root. With one key for both purposes, each
