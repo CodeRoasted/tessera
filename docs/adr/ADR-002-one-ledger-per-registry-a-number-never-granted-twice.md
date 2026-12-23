@@ -975,8 +975,8 @@ discover it at merge.
     refuses no adoption (ADR-13.2): at or below it, one commit releases it and grants nothing, and the act is refused
     `E-ADOPT-FLOOR`. The document that had the number first cannot take it back: adopted, it gets a new one, once its
     name and first line state none.
-    - **Until that release lands, a `map` line of such a number is not obeyed**, and the number is released on proof
-      alone. The proof is that no head which the floor or the witness lists as deleted holds the commit that gave it.
+    - **Until that release lands, a `map` line of such a number is not obeyed**, and the number is released on proof,
+      one case apart. The proof is that no head which the floor or the witness lists as deleted holds the commit that gave it.
       One case has no proof: a purge may take its counter from a clone's mark, above every head that the floor or the
       witness lists. Nothing then tells whose a number between the two was, and it is read as taken: an honest number
       may be taken back, and none is given twice. The validation then gives the draft a new number, and releases the
