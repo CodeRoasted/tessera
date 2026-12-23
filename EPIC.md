@@ -43,6 +43,19 @@ Status: running
   - `test_cli_next_paste.py::test_every_command_a_next_names_pastes_in_bash_and_zsh`: one command does not paste.
 - Both: `test_dogfood.py::test_the_validation_of_three_drafts_…` (slow) counts more grants than three. Inferred: the branch's own drafts; the judge of piece 1 verifies it.
 
+## Piece 1: what the judge refuses, and who repairs it
+
+Found by its judge on `heph/schema-upgrade`, with commands; scripts in the container, `/home/user/lab/verdict1/repro/`. **This epic repairs them on `epic/check--upgrade-contract`, `--upgrade-tests` and then `--upgrade-build`, from f14a5a71; a builder elsewhere need not.** If someone does all the same, write it here or on that branch.
+
+| | Defect | State |
+|---|---|---|
+| 1 | Three `next:` lines held a command in prose | repaired upstream, f14a5a71 |
+| 2 | **Blocking.** Under `enforce = "new"`, an old entry that grew over a cap: `check` offers "raise max_lines", refused `E-CHECK-BUMP`, whose `next:` leads back: a loop | contract being written |
+| 3 | After a bump that landed with a defect, its repair is refused on a file the configuration excludes | red test being written |
+| 4 | `tessr setup clear` begun with dev6: after the upgrade, its plan leaves out in silence the deletion of the shared Ledger | red test being written |
+| 5 | `tests/fixtures/schema_upgrade/scopes.tar.gz` holds a CR byte (AC-186) | being repaired |
+| 6 | A notice offers `tessr sync --plan`, refused while the bump waits; `tessr draft stop --plan` does not wait | seen on the earlier build 72516351; being tried on f14a5a71 |
+
 ## Questions for the owner
 
 A question is written here with its recommendation and never waited for.
