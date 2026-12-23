@@ -1,7 +1,8 @@
 ## main
-fuzz: runs 37 seeds 1000..6002 grants 279 faults planned 218 kills hit 37 git faults hit 55 harness errors 0
+fuzz: runs 38 seeds 1000..6002 grants 286 faults planned 228 kills hit 38 git faults hit 58 harness errors 0
    5007 ['UNREPAIRED fetch in b: sh: 1: Syntax error: "then" unexpected\n'] 
    5007 ['UNREPAIRED fetch in b: sh: 1: Syntax error: "then" unexpected\n'] 
+   5007 ["UNREPAIRED fetch in b: tessr: error[E-ENGINE-STOP]: /dev/shm/tu/f8-main/s5007/b/.git/tessera/engine.lock: the engine did not stop when asked; expected the engine's lock released, found no answer within 36 seconds, then the engine still holds its lock 15 seconds later.\n  next: end the process that holds this clone's engine"] 
 interleave: runs 331 seeds 1..331 grants 2329 faults {'fail fetch': 64, 'fail push': 40, 'lost push': 38, 'lost fetch': 56, 'die after fetch': 51, 'die fetch': 61, 'die after push': 44, 'die push': 37} broken 0
 sweep validate: 50 run of 34 kill points + 16 git faults; crashed or failed 48, broken 0, with notes 7; dry [0, [], []]
      4x next stops: 'sh: 1: once: not found\n'
@@ -36,9 +37,10 @@ sweep mint: 27 run of 15 kill points + 12 git faults; crashed or failed 25, brok
 sweep mint (first harness): 46 run of None kill points + None git faults; crashed or failed 44, broken 0, with notes 4; dry None
 sweep validate (first harness): 31 run of None kill points + None git faults; crashed or failed 31, broken 0, with notes 31; dry None
 ## trust
-fuzz: runs 35 seeds 1000..6002 grants 260 faults planned 210 kills hit 37 git faults hit 52 harness errors 0
+fuzz: runs 36 seeds 1000..6002 grants 267 faults planned 220 kills hit 38 git faults hit 55 harness errors 0
    5007 ['UNREPAIRED fetch in b: sh: 1: Syntax error: "then" unexpected\n'] 
    5007 ['UNREPAIRED fetch in b: sh: 1: Syntax error: "then" unexpected\n'] 
+   5007 ["UNREPAIRED fetch in b: tessr: error[E-ENGINE-STOP]: /dev/shm/tu/f8-trust/s5007/b/.git/tessera/engine.lock: the engine did not stop when asked; expected the engine's lock released, found no answer within 36 seconds, then the engine still holds its lock 15 seconds later.\n  next: end the process that holds this clone's engin"] 
 interleave: runs 281 seeds 1..281 grants 1976 faults {'fail fetch': 50, 'fail push': 36, 'lost push': 33, 'lost fetch': 44, 'die after fetch': 43, 'die fetch': 53, 'die after push': 37, 'die push': 28} broken 0
 sweep validate: 50 run of 34 kill points + 16 git faults; crashed or failed 48, broken 0, with notes 7; dry [0, [], []]
      4x next stops: 'sh: 1: once: not found\n'

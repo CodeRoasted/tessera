@@ -169,7 +169,7 @@ ADR-5.2, "the recorded locator exists in the tree, whatever its content". The dr
 
 | | `main` | `trust` |
 |---|---|---|
-| **Random runs** (`fuzz.py`), first seeds 1000, 2000, 3000, 5000, 6000 and on | 36 seeds, 272 grants; 208 faults planned, of which 36 kills and 52 git faults hit | 34 seeds, 253 grants; 200 planned, 36 kills and 49 git faults hit |
+| **Random runs** (`fuzz.py`), first seeds 1000, 2000, 3000, 5000, 6000 and on | 36 seeds, 272 grants (reruns of seed 5007 not counted); 208 faults planned, of which 36 kills and 52 git faults hit | 34 seeds, 253 grants; 200 planned, 36 kills and 49 git faults hit |
 | **Interleavings** (`interleave.py`) | seeds 1 to 331, 2329 grants, 391 faults (193 of them deaths) | seeds 1 to 281, 1976 grants, 324 faults (161 deaths) |
 | **Kill sweeps** (`sweep.py`) | 298 runs: 166 kill points, 132 git faults | 304 runs: 172 kill points, 132 git faults |
 | Sweeps of an earlier harness (mint, validation) | 77 runs | 77 runs |
@@ -192,12 +192,19 @@ Kill points and git faults of the sweeps, each list run to its end:
 
 Command: `python3 trials/uniqueness/tally.py <outputs>`; its output is `results/tally.txt`, the raw lines are beside it.
 
-Seed 5007 ended red on both builds, twice each, and no number is involved. An engine gave no answer within 36 seconds
-(`E-ENGINE-LOST`). The printed line is "tessr system engine stop; then read the state before sending it again: tessr status && git
-status", and the harness gave that whole line, prose included, to `sh`. <!--5007-->The harness now splits it; the rerun had not ended at
-the stop time, so whether the printed repair is enough there is not verified. Inferred: the wait comes from the harness's own fault, which
-swallows the answers of a long-lived `git cat-file --batch`.<!--/5007-->
+**Seed 5007 ended red on both builds, three times each: a hung engine, and no number involved.** The harness made one `git cat-file
+--batch` swallow its answers without ending. From then on that clone's engine answered nothing (`E-ENGINE-LOST`, "no answer within 36
+seconds"), and the first repair printed does not work:
 
+```
+[b] $ tessr system engine stop && tessr status && git status
+[2] tessr: error[E-ENGINE-STOP]: …/.git/tessera/engine.lock: the engine did not stop when asked; expected the engine's lock released, found no answer within 36 seconds, then the engine still holds its lock 15 seconds later.
+  next: end the process that holds this clone's engine lock, which this command names: lsof …/.git/tessera/engine.lock
+```
+
+That second line is prose for a person, and the harness did not carry it out. The first two runs of the seed stopped earlier, on the harness
+giving the first line whole to `sh`. A git that hangs for ever is an artificial fault; that one hung read keeps the whole engine from
+stopping is what the runs show. One such engine was still alive 15 minutes later, reading from its `git cat-file --batch`.
 
 What each instrument is:
 
