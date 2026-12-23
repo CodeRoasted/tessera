@@ -8,6 +8,7 @@ import pytest
 from support.landed import land, landed_repo, ran, write
 
 CITING = "notes.md"
+DIRECTIVE = "tessr:" + "ignore"
 
 
 @pytest.mark.parametrize("tracked", [pytest.param(True, id="tracked"), pytest.param(False, id="untracked")])
@@ -15,7 +16,7 @@ def test_sync_leaves_the_line_a_directive_names(world, tracked):
     # refs: ADR-7.2
     repo = landed_repo(world)
     draft = ran(world.tessr(repo, "mint", "dec", "Three", "--provisional", "--json")).json()["id"]
-    kept = f"Quoted, {draft}. <!-- tessr:ignore an example -->\n"
+    kept = f"Quoted, {draft}. <!-- {DIRECTIVE} an example -->\n"
     write(repo, {CITING: f"Cited, {draft}.\n{kept}"})
     if tracked:
         land(world, repo)
