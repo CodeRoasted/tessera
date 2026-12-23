@@ -263,7 +263,8 @@ again. For a Registry that has its Ledger, it is refused `E-CLI-USAGE`. Under `p
 Read this section when a number is not the one you expected.
 
 - `tessr mint` returns the counter plus 1, and sets the counter to it. Where a purge's floor or a clear's witness
-  records a greater counter for the prefix, it counts from that one. It passes over each number under
+  records a greater counter for the prefix, it counts from that one. Where that record is found only once the number
+  is given, the Ledger releases that number, and you get the next one. It passes over each number under
   `[registries.<key>.reused]`.
 - Two Entries never share a path, nor a row's key: a mint whose title makes one the Ledger already holds, on any branch,
   is refused `E-MINT-EXISTS`. A row removed from a Temporary registry keeps its key: give a task that comes back another
@@ -338,9 +339,10 @@ its author is git's author identity in the clone that wrote it, its date include
 `entries` holds one `<n>\t<state>\t<locator>\t<blob>` line per allocated number, sorted by number. It is present once
 the Registry holds a row.
 
-- The state is `active`, `retired`, `released` (after a reset) or `removed` (a Temporary registry's finished Entry).
-  The other states of an Entry, `bound`, `followed`, `relinked`, `pending` and `unbound`, are derived for each tree a
-  command judges and are never stored (UGD-9).
+- The state is `active`, `retired`, `released` (after a reset (UGD-18), or a grant below a floor or a clear's counter
+  (section 8)) or `removed` (a Temporary registry's finished Entry). The other states of an Entry, `bound`,
+  `followed`, `relinked`, `pending` and `unbound`, are derived for each tree a command judges and are never stored
+  (UGD-9).
 - The Locator is relative to the storage path: a file's path below it, or `#<row key>` for a row. Moving a whole
   Registry leaves every Locator valid.
 - The blob is the git blob id of the content at the last Ledger write for that row. For a File registry's row, the
@@ -375,8 +377,9 @@ commit that adopted nothing. Its lines:
   retirement, and before the `bind` of a successor that `retire --name --by` binds (UG-12.4);
 - `release-name <n> <name>`, a name's release, after the lines of the retirement that retires it in the same act
   (UG-12.4);
-- `relink <n>`, `retire <n>[ <reason>]`, `supersede <n> <address>`, `record-move <n>…`, `confirm <address>…`,
-  `remove <n>`, `prefix <P>`, and `reset <k>` with `release <n>` lines.
+- `relink <n>`, `retire <n>[ <reason>]`, `supersede <n> <address>`, `record-move <n>…`, `confirm <address>…`, `remove
+  <n>`, `prefix <P>`, `reset <k>` with `release <n>` lines, and `release <n>` alone, before the `mint` or `adopt` line
+  that replaces that number.
 
 `minter` holds `<clone-id> <nonce>`. It is absent on the initial commit.
 

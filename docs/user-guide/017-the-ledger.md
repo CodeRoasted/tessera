@@ -136,8 +136,9 @@ $ tessr setup converge
 published ledger decisions refs/tessera/alloc/decisions
 ```
 
-Each Ledger is pushed unchanged. When the remote already holds another history of the same Registry, the publish is
-refused `E-ALLOC-PUBLISH`, and its `next:` is the plan of a reset that joins both (UG-18).
+Each Ledger is pushed unchanged, with the floors and the clear's witness your clone wrote. When the remote already holds
+another history of the same Registry, the publish is refused `E-ALLOC-PUBLISH`, and its `next:` is the plan of a reset
+that joins both (UG-18).
 
 Then run `tessr setup hooks` in your clone, so that `git fetch` and `git pull` bring the ledgers: `tessr init` could not
 set that up while there was no remote.

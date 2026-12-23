@@ -710,8 +710,9 @@ discover it at merge.
     - **A Ledger that was published waits no more**, whatever became of it on the remote since. So the clone's own
       ref, `refs/tessera/alloc/<key>`, is deleted once a read-back or a fetch shows the remote's Ledger at or after
       it. Where a clone still holds that ref, a run asks first whether its view of the remote, before its own fetch
-      prunes it, holds the Ledger at or after it: if so, it was published. The mark alone does not tell, since Local
-      mode moves it too.
+      prunes it, holds the Ledger at or after it: if so, it was published: the run moves the mark to that view as rule
+      2 says, a plan excepted, and deletes the clone's own ref before its fetch, a `--plan` too. The mark alone does
+      not tell, since Local mode moves it too.
     - **What breaks if this is wrong.** A clone published `DEC-1` from Local mode, another was given `DEC-2`, and the
       remote's Ledger was deleted. The first one's ref still looked like a Ledger that waits: a plain mint put it back
       with no question, and gave `DEC-2` again.
@@ -779,7 +780,9 @@ discover it at merge.
     takes its number from each entry whose document states none: tessr ledger reset adr --floor <a number above it>
     --plan.` The head put back is this clone's mark. The run has first moved it to the head that its view held, where
     that one descends from it (rule 2), since git's own fetch moves the view and no mark. A view on another history is
-    not put back. Where git pruned the mark's commit, the head is the view's.
+    not put back. Where git pruned the mark's commit, the head is the view's,
+    unless its counter is below the one the mark records: then nothing is put back, and the way on is the reset with
+    `--floor`.
 
     On `y`, each head is pushed as it stands, only where the ref is still absent, and judged by its read-back: the same
     commits and the same numbers, no reset. The run prints `put back ledger adr at <12 hex>` and goes on. On any other
@@ -955,12 +958,19 @@ discover it at merge.
   passes over each number that `registries.<key>.reused` names (ADR-5.2), since a document had it already.
   - **The remote's record counts, not the clone's view of it.** A mint that pushes first has fetched none, and a purge
     can be made and undone after any act's fetch. So every act that grants compares again on its read-back, which
-    brings the floors and the witness, before it prints anything. A number that it gave at or below one of them is
-    told to nobody. The act goes on from the head read back: its next commit releases that number, which leaves the
-    file or the draft free, and gives the next one above. A file that states the number is then refused
-    `E-ADOPT-FLOOR`, as it is where the fetch brings the floor.
+    brings the floors and the witness, before it prints anything. A number that the counter gave at or below one of
+    them is told to nobody. The act goes on from the head read back: its next commit releases that number, unbinds the
+    names it bound (`unbind-name`, ADR-34.2.4), which leaves the file, the row, the name or the draft free, and gives
+    the next one above. A number that a file or a row states is compared with the floor alone, since the witness
+    refuses no adoption (ADR-13.2): at or below it, one commit releases it and grants nothing, and the act is refused
+    `E-ADOPT-FLOOR`. The document that had the number first cannot take it back: adopted, it gets a new one, once its
+    name and first line state none.
+    - **Until that release lands, a `map` line of such a number is not obeyed.** A validation reads as released each
+      `map` line whose number is at or below the floor or the witness's counter, and whose commit no head that the
+      floor or the witness lists as deleted holds. It gives the draft a new number, and releases the old one in the
+      same commit. A number that the Default branch states in that draft's document is kept.
   - **What it costs.** One comparison, and one more on the read-back: each fetch already brings the floors and the
-    witness.
+    witness. Where the read-back finds such a number, one push more.
   - **What breaks if this is wrong.** On a throwaway repository, each line followed being one `tessr` printed, a purge
     undone left the Ledger at counter 1 beside a floor at 2, and the next mint gave `DEC-2` a second time.
 - **A place holds one Entry** (AC-draft-65e3d9-2). A place is a file's path, or a row's key in its file. Each new row's
@@ -981,7 +991,7 @@ discover it at merge.
   - **The tree is compared under the same folding, by a validation too**: a tracked file that a final path equals but
     for case is another file there, as it is for a mint.
   - **A retired Entry keeps its place**, and so does one whose branch was abandoned: a Citation of it still names that
-    document. A row that a reset released leaves its place free. A row of the Global registry is held by its names
+    document. A released row leaves its place free. A row of the Global registry is held by its names
     instead (`E-NAME-TAKEN`, ADR-23.2.2).
   - **So does one removed from a Temporary registry.** A removal is read from the history of its place, and is final
     (ADR-16.2). A second Entry at that place is removed by the same commit: its number is dead the day it lands. A task
@@ -1086,7 +1096,7 @@ discover it at merge.
   pushes first (section 2) costs the push and the read-back. Bursts are amortised by group commit.
 - **Mint titles are permanent remote data**: a Ledger commit stays fetchable by its SHA after its
   ref moves, until the host's own cleanup runs. A title must never carry a secret.
-- **Where a number can still be granted twice.** No Ledger starts in silence (section 2). In the cases left, a person
+- **Where a number can still be granted twice.** No Ledger starts in silence (section 2). In most cases left, a person
   moved or copied what git holds, or gave a wrong word, and nothing within a clone's reach shows the fault:
   - **A Ledger rewound or replaced on the remote, whose lost numbers left nothing on the Default branch**, in a clone
     that never saw them: never landed, landed as a name of the Global registry, or as a row since removed. The remote is
@@ -1104,12 +1114,20 @@ discover it at merge.
     reset <key> --floor <a number above it> --plan`.
   - **Two clones that saw the same last number, one of them without an earlier adoption.** An adoption below the
     counter leaves the last number as it is, so both print `up to DEC-20`. Put back from the clone that lacks
-    `DEC-10`, the Ledger lets another file that states 10 be adopted as `DEC-10`. Before the word is given, compare
-    what `tessr resolve` answers in each clone for the numbers adopted by hand.
+    `DEC-10`, the Ledger lets another file that states 10 be adopted as `DEC-10`. Before the word is given, compare in
+    each clone the `kept`, `retired` and `released` lines of `tessr ledger reset <key> --floor <a number above every
+    one given> --plan`, which writes nothing, and answer `y` in the clone that lists them all.
   - **A number that no row and no floor holds, below the counter**, as after a reset with a `--floor`. A file written
     by hand that states it is adopted under it, though another document may have had it. The reset's plan says `not
     listed: any entry given after` its last number: until those documents have landed, adopt no file that states a
     number between that one and the floor.
+  - **A Ledger published from Local mode whose publication this clone never saw land** (its read-back failed, or git's
+    own fetch pruned the view beside a ref an older `tessr` left), then deleted on the remote. It still waits, so it
+    is published with no question. After a publication that ended `E-ALLOC-REMOTE`, run `tessr system fetch` before
+    anything else.
+  - **An adoption killed between its push and that release**, right after a purge or a clear was undone (section 2,
+    *The remote's record counts*). The file stays bound to a number another document may have. Where `tessr adopt`
+    ended with no number printed, ask everyone who minted before you cite what `tessr resolve` says of that file.
   - **A clone put back from a backup** forgot each grant it saw since. It refuses no Ledger that lost one, and its
     mint gives the number again. Before you mint in it, run `tessr system fetch` in a clone that was not put back:
     refused `E-ALLOC-REGRESSION` there, the Ledger lost a grant, and that refusal's `next:` repairs it.
