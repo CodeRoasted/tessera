@@ -22,7 +22,7 @@ Status: running
 | 2. Mutation: the tools | done; soundness: 152 of 152 the same verdict forked and fresh, 60 known mutants replayed (4 killed ones survived a partial set of tests, not confirmed why) | `epic/proof--mutation-tool` | `4200ded4` |
 | 2a. Mutation: the campaign | runs alone until 05:57 UTC over the files that can lose data, a number or a citation; about 740 mutants an hour, so it will not cover them all. 16,139 mutants outside them are a hand-off | the same | |
 | 2b. Judging the survivors | only what survives every reaching test, after the second pass | | |
-| 3a. Generated search over clones, git and faults | every kind of step and of fault has happened, every assertion was seen red on a planted fault; the 6 counted hours run since 20:58 UTC; three defects so far (3, 4 and 7); its red tests are being judged | `epic/proof--search-team` | `30581e8a` |
+| 3a. Generated search over clones, git and faults | judged: a good finder, whose clean runs prove less than they say (three excuses too wide, one assertion never seen red). Its author repairs the oracle; the hours go on until 03:00 UTC. Its red tests are with a fresh repairer, `epic/proof--search-tests` | `epic/proof--search-team` | `1e19689e` |
 | 3b. Generated search with the editor and agent doors open | to start | | |
 | 4a. Model: numbers with reset, purge, clear: 34 configurations; 11 red tests from 5 causes | judged: the causes are real; four repairs of tests and of the model's wording, with a fresh repairer. The model's passing files hold with the gaps **closed**: the design as built does not pass | `epic/proof--model-numbers` | `52f8ebcd` |
 | 4b. Model: a draft validated by two people, 21 configurations; 4 red tests | judged: the three behaviours are real; three repairs of the tests, three of the model (two planted faults passed unseen), with a fresh repairer | `epic/proof--model-validation` | `13712ff8` |
@@ -73,12 +73,14 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
    - Cause (read, by the worker and the lead): `src/tessr/doors/client.py`, `_lost`. With `tessr system fetch && ` before the status, in a private copy, the test is green (worker).
    - Test: `tests/doors/test_client_lost_mint.py`, on `epic/proof--model-kept`.
 
-3. **A killed engine leaves a copy of the document in the working tree, and `git add -A` commits it.** (found by `search-team`, not judged yet)
+3. **A killed engine leaves a copy of the document in the working tree, and `git add -A` commits it.** (found by `search-team`; replayed by hand by its judge, who calls it a gap in the records and no broken promise)
    - Steps: kill the engine between the write and the rename of a document (`src/tessr/foundation/runtime.py:131-145`). `.notes.md.<pid>.<thread>.tmp` stays beside it.
    - Found (run): eight commands left it there; `git add -A` stages it, `check --tree staged` says 0 findings. AC-190 and AC-194 forbid leftover temporary files for the index alone; no record covers the working tree. No text is lost. Test: `tests/foundation/test_runtime_killed_write.py`. Not repaired by `kleio/whole-writes` `e05ceffe` (run by the lead: still red there); the owner's side has it on the list of the full-disk contract.
-4. **In a clone that has not fetched a purge, `next:` tells the user to take the number out of a document that the team retired.** (found by `search-team`, not judged yet)
+4. **In a clone that has not fetched a purge, a mint gives wrong advice, or brings the purged numbering back.** (found by `search-team`; replayed by hand by its judge, who found the second half)
    - Steps: a Registry is withdrawn and purged by one person; another, who has not fetched, mints in another Registry. Refused `E-ADOPT-FLOOR`, "drop the number it states and adopt it unnumbered".
-   - Expected: `next: tessr system fetch`, after which the mint passes (run). The refusal itself is documented (ADR-1.2). Test: `tests/recovery/test_purge_stale_clone.py`.
+   - Expected: `next: tessr system fetch`, after which the mint passes (run). The refusal itself is documented (ADR-1.2). 
+   - **When the purged Registry has no document left on the Default branch, that mint exits 0 and creates its Ledger again on the remote** (run by the judge).
+   - `heph/ledger-trust` `e7be3d7d` closes both (run by the judge). Test: `tests/recovery/test_purge_stale_clone.py`, refused by its judge as it called the second case right; being repaired.
 
 5. **ONE NUMBER GRANTED TWICE, by doing what `next:` prints.** (found by the judge of the guide's map, run again by the lead on `main`: DEC-3 twice)
    - Steps: clone A mints DEC-3. Clone B runs `git fetch`, and no `tessr` command. The Ledger's ref is lost on the remote, and `git fetch --prune` (or `remote.origin.prune = true`) takes B's copy of it too. B mints: `E-ALLOC-REGRESSION`, `next: git push origin <head>:refs/tessera/alloc/dec`, where `<head>` is older than DEC-3. B runs that line and mints: DEC-3 again. The same with `git push --mirror` from B, the accident that UG-17.5 names (run once by the judge).
@@ -95,10 +97,11 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
    - Cause: the plan fetches `refs/tessera/*` and never the Default branch (`src/tessr/recovery/clear.py:138`, `src/tessr/engine/service.py:10502`). The plan names the commit it read, and nothing says that it is old.
    - Tests: `tests/recovery/test_clear_numbers.py`, `test_purge_numbers.py`, on `epic/proof--model-numbers`. **Recommendation: before the release.**
 
-7. **The check made before a commit passes a wrong citation that the check of that commit refuses.** (found by `search-team`, case 2004:28, replayed by hand by its author, being judged)
+7. **The check made before a commit passes a wrong citation that the check of that commit refuses.** (found by `search-team`, case 2004:28; replayed by its judge, the real commit hook included)
    - Steps: a committed line cites `SPEC-1.1` "Header". One commit moves `SPEC-1.md` and inserts a section before Header. Then `tessr relink SPEC-1 <new path>`, as UGD-9.3.4 prescribes after a squash, and `git add`.
    - Found (run): `check` and `check --tree staged` exit 0 with 0 findings, though `SPEC-1.1` is now "Purpose". The same tree committed: `check --tree HEAD` exits 1, `E-CITE-IDENTITY`. It is refused from the next check on, so it does not last. The hook itself was not run.
-   - Record: ADR-6.2. Cause: not located. Test: `tests/citations/test_identity_relinked_later.py`.
+   - Record: ADR-6.2. **Two causes.** `src/tessr/citations/identity.py:2407`, `_unreached`: `HEAD` does not bind the Entry, so the judge answers that nothing changed. And the hook, which runs `--changed`: `check.py:4654`, `changed_nodes`, looks only at entries whose file changed, never at a relinked one. A trial repair of the first alone leaves the hook green.
+   - Ordinary after a squash that moved a document and shifted a cited section. The next full check finds it. Test: `tests/citations/test_identity_relinked_later.py`, being repaired. **Recommendation:** after the release.
 
 8. **A RIGHT CITATION MADE WRONG, by running `tessr fix` as `tessr` asks, with a green check at the end.** (found by the designer of `draft-sections`, run again by the lead on `main`)
    - Steps, final numbers, no draft: `notes.md` holds "See DEC-1.1 for it." and "See DEC-1.2 for it.", committed and pushed. A rule is inserted before both in `DEC-1`. `tessr check` refuses both lines, `next: tessr fix`. The first `fix` writes 1.2 and 1.3, which is right. `git add`, and the staged check refuses the first line again, `next: tessr fix`. The second `fix` writes 1.3 on both.
