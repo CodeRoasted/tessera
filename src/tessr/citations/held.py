@@ -286,7 +286,7 @@ def _parents(git: Git, head: LedgerHead, commits: list[str]) -> dict[str, tuple[
             if git.is_shallow():
                 raise TesseraError(shallow_error(ref, f"what the Ledger of {head.registry} recorded", "shallow"))
             raise fail("E-GIT", ref, "this clone lacks a commit of the Ledger", "every commit of the Ledger", commit,
-                       "run git fsck in this clone to see what it lacks")
+                       "git fsck")
         header = found[2].split(b"\n\n", 1)[0]
         out[commit] = tuple(line[len(b"parent "):].decode("ascii") for line in header.split(b"\n")
                             if line.startswith(b"parent "))
