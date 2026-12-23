@@ -1,0 +1,328 @@
+"""Two accounts of one machine and the clones each owns (ADR-3.2.2, "Another account"): root, and a user that no name
+and no file of the system knows, a number alone. A process started under that number is of another account for the
+kernel, for git and for `tessr`, so a test makes no account, and writes nothing outside the folder it makes.
+
+A test needs root for that: this process's own, or `sudo -n`, which GitHub's hosted runners give their account. Where
+neither is there, `accounts_or_skip` skips with the reason.
+
+Everything lies in one folder of the system's temporary folder, since the suite's own is closed to other accounts. Its
+end kills each process that runs there, then deletes it, as root."""
+
+from __future__ import annotations
+
+import json
+import os
+import pwd
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import pytest
+
+from support.environment import REGISTRIES, Said, real_git, script
+from support.world import WAIT_SECONDS, configured, package_copy, path_first, write_lf
+
+ROOT = 0
+PYTHON = os.path.realpath(sys._base_executable)
+"""The interpreter of every process here: this one's own can be a virtual environment's, closed to another account, and
+`tessr` depends on no package."""
+UNREACHABLE = "E-ENGINE-UNREACHABLE"
+AT_ONCE_SECONDS = 1.0
+LAUNCH = """import json, os, sys
+with open(sys.argv[1], encoding="utf-8", errors="surrogateescape") as file:
+    spec = json.load(file)
+os.umask(spec["umask"])
+if os.geteuid() != spec["uid"] or os.getgid() != spec["uid"]:
+    os.setgroups([])
+    os.setgid(spec["uid"])
+    os.setuid(spec["uid"])
+os.chdir(spec["cwd"])
+os.execvpe(spec["argv"][0], spec["argv"], spec["env"])
+"""
+"""A program that becomes the account, in the environment and the folder that a file names, then runs its command: the
+same whether this process is root or asks `sudo`, whose own variables end there."""
+SWEEP = """import os, signal, subprocess, sys, time
+root, me = sys.argv[1], {os.getpid(), os.getppid()}
+for _ in range(200):
+    lines = subprocess.run(["ps", "-axww", "-o", "pid=,command="], capture_output=True, text=True, errors="replace").stdout
+    found = [int(line.split()[0]) for line in lines.splitlines() if root in line and "SWEEP" not in line]
+    for pid in (left := [pid for pid in found if pid not in me]):
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    if not left:
+        break
+    time.sleep(0.02)
+"""
+
+
+def without_privilege() -> str | None:
+    """Why this process cannot act as two accounts; None where it can."""
+    if sys.platform not in ("linux", "darwin"):
+        return f"the clauses on another account are judged on Linux and macOS, not on {sys.platform}"
+    if os.geteuid() == ROOT:
+        return None
+    if shutil.which("sudo") is None or subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode:
+        return "this test acts as root and as another account: run it as root, or where `sudo -n` asks no password"
+    return None
+
+
+def nameless() -> int:
+    """An account number that no name has."""
+    for number in range(61_300, 61_400):
+        try:
+            pwd.getpwuid(number)
+        except KeyError:
+            return number
+    raise AssertionError("every number from 61300 to 61399 is a named account")
+
+
+class Accounts:
+    """Root and the user, with a home, a scratch folder and a `git` configuration each, one build of `tessr` that both
+    may read, and the folder that holds them all."""
+
+    def __init__(self, world):
+        reason = without_privilege()
+        if reason is not None:
+            pytest.skip(reason)
+        self.world, self.user = world, nameless()
+        self.root = Path(os.path.realpath(tempfile.mkdtemp(prefix="tessr-accounts-")))
+        self.root.chmod(0o755)
+        self.git_program = real_git(world)
+        self.package = package_copy(self.root / "package")
+        shims = script(self.root / "shims/tessr", f'exec "{PYTHON}" -m tessr "$@"\n').parent
+        self.path = path_first(shims, world.env["PATH"])
+        self.runs = 0
+        for uid in (ROOT, self.user):
+            for name in ("home", "tmp", "clones"):
+                (self.root / f"{name}-{uid}").mkdir()
+            write_lf(self.root / f"home-{uid}/.gitconfig", "[user]\n\tname = Test\n\temail = test@example.invalid\n"
+                     "[init]\n\tdefaultBranch = main\n[protocol \"file\"]\n\tallow = always\n")
+        self.as_root("chown", "-R", "0:0", str(self.root))
+        for name in ("home", "tmp", "clones"):
+            self.as_root("chown", "-R", f"{self.user}:{self.user}", str(self.root / f"{name}-{self.user}"))
+        self.as_root("chmod", "-R", "a+rX", str(self.root))
+
+    # -- processes ---------------------------------------------------------------------------------------------------
+
+    def environment(self, uid: int, **changed: str | None) -> dict[str, str]:
+        """The whole environment of a command of `uid`'s, `changed` laid over it, None taking a name away. Its engine
+        ends by itself soon enough for a test that waits for it, and late enough for one that does not."""
+        out = {"PATH": self.path, "HOME": str(self.root / f"home-{uid}"), "TMPDIR": str(self.root / f"tmp-{uid}"),
+               "PYTHONPATH": str(self.package), "PYTHONDONTWRITEBYTECODE": "1", "LANG": "C.UTF-8",
+               "GIT_CONFIG_NOSYSTEM": "1", "TESSR_ENGINE_IDLE_SECONDS": "600"}
+        out |= changed
+        return {name: value for name, value in out.items() if value is not None}
+
+    def launched(self, uid: int, argv: tuple[str, ...], cwd: Path | None, env: dict[str, str] | None,
+                 umask: int) -> list[str]:
+        self.runs += 1
+        folder = Path(self.world.root) / "launches"
+        folder.mkdir(exist_ok=True)
+        spec = folder / f"{self.runs}.json"
+        spec.write_text(json.dumps({"uid": uid, "umask": umask, "cwd": str(cwd or self.root), "argv": list(argv),
+                                    "env": self.environment(uid) if env is None else env}), "utf-8")
+        become = [] if os.geteuid() == ROOT else ["sudo", "-n"]
+        return [*become, PYTHON, "-I", "-c", LAUNCH, str(spec)]
+
+    def run(self, uid: int, *argv: str, cwd: Path | None = None, env: dict[str, str] | None = None,
+            umask: int = 0o022, stdin: bytes = b"", seconds: float = 2 * WAIT_SECONDS) -> Said:
+        proc = subprocess.Popen(self.launched(uid, argv, cwd, env, umask), stdin=subprocess.PIPE,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            out, err = proc.communicate(stdin, timeout=seconds)
+        except subprocess.TimeoutExpired:
+            self.script_as_root(SWEEP, str(self.root))
+            proc.communicate(timeout=WAIT_SECONDS)
+            raise AssertionError(f"{' '.join(argv)} as {uid} has not ended within {seconds:g} s") from None
+        return Said(proc.returncode, out, err)
+
+    def left_running(self, uid: int, *argv: str, cwd: Path, env: dict[str, str]) -> subprocess.Popen:
+        proc = subprocess.Popen(self.launched(uid, argv, cwd, env, 0o022), stdin=subprocess.PIPE,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.world.doors.append(proc)
+        return proc
+
+    def ok(self, uid: int, *argv: str, **options) -> str:
+        said = self.run(uid, *argv, **options)
+        assert said.code == 0, f"{' '.join(argv)} as {uid}: {said}"
+        return said.out.decode("utf-8", "replace").strip()
+
+    def as_root(self, *argv: str, cwd: Path | None = None) -> str:
+        """A step of the test itself, in which no `tessr` runs."""
+        env = {"PATH": self.world.env["PATH"], "HOME": str(self.root)}
+        return self.ok(ROOT, *argv, cwd=cwd, env=env)
+
+    def tessr(self, uid: int, clone: Path, *argv: str, **options) -> Said:
+        return self.run(uid, *self.command(*argv), cwd=clone, **options)
+
+    def command(self, *argv: str) -> tuple[str, ...]:
+        """`tessr <argv>`, its interpreter given an option that names this folder, by which `end` finds it."""
+        return PYTHON, "-X", f"accounts={self.root}", "-m", "tessr", *argv
+
+    def script_as_root(self, source: str, *argv: str) -> str:
+        return self.as_root(PYTHON, "-I", "-c", source, *argv)
+
+    def end(self) -> None:
+        """Every process whose command names the folder killed, then the folder deleted."""
+        self.script_as_root(SWEEP, str(self.root))
+        self.as_root("rm", "-rf", "--one-file-system" if sys.platform == "linux" else "--", str(self.root),
+                     cwd=Path("/"))
+
+    # -- clones ------------------------------------------------------------------------------------------------------
+
+    def clone(self, uid: int, name: str = "clone", folder: Path | None = None, umask: int = 0o022) -> Path:
+        """A clone of `uid`'s in `folder`, its own by default, of a bare remote of `uid`'s: `DEC-1` minted, landed, and an untracked
+        document that `check` refuses for a citation of `DEC-999`. No engine runs in it, and `DEC-2` is the next number."""
+        folder = folder or self.root / f"clones-{uid}"
+        home = self.root / f"clones-{uid}"
+        remote, seed, clone = home / f"{name}.git", home / f"{name}-seed", folder / name
+
+        def git(cwd: Path, *argv: str) -> None:
+            self.ok(uid, self.git_program, *argv, cwd=cwd, umask=umask)
+
+        git(home, "init", "-q", "--bare", str(remote))
+        git(home, "init", "-q", str(seed))
+        self.write(uid, seed / ".tessera/registries.toml", configured(REGISTRIES, "origin"))
+        git(seed, "add", "-A")
+        git(seed, "commit", "-q", "-m", "configuration")
+        git(seed, "push", "-q", str(remote), "main")
+        git(home, "clone", "-q", str(remote), str(clone))
+        said = self.tessr(uid, clone, "mint", "dec", "First", umask=umask)
+        assert said.code == 0, f"the clone's first mint: {said}"
+        git(clone, "add", "-A")
+        git(clone, "commit", "-q", "-m", "first")
+        git(clone, "push", "-q", "origin", "main")
+        self.stop(uid, clone)
+        self.write(uid, clone / "docs/dec/DEC-7.md", "# DEC-7 — Untracked\n\nSee DEC-999.\n", umask)
+        return clone
+
+    def write(self, uid: int, path: Path, text: str, umask: int = 0o022) -> None:
+        """`text` at `path`, written as `uid`, its folders made."""
+        self.ok(uid, PYTHON, "-I", "-c", "import pathlib, sys\npath = pathlib.Path(sys.argv[1])\n"
+                "path.parent.mkdir(parents=True, exist_ok=True)\npath.write_text(sys.argv[2], 'utf-8')\n",
+                str(path), text, env=self.environment(uid), umask=umask)
+
+    def trusts(self, *folders: Path) -> None:
+        """Root's `safe.directory` naming `folders`."""
+        for folder in folders:
+            self.ok(ROOT, self.git_program, "config", "--global", "--add", "safe.directory", str(folder))
+
+    def stop(self, uid: int, clone: Path) -> None:
+        said = self.tessr(uid, clone, "system", "engine", "stop")
+        assert said.code == 0, f"tessr system engine stop as {uid}: {said}"
+
+    def engines(self) -> list[int]:
+        """The pid of each engine that runs in this folder's build, by its command line and its environment's build."""
+        lines = subprocess.run(["ps", "-axww", "-o", "pid=,command="], capture_output=True, encoding="utf-8",
+                               errors="replace").stdout.splitlines()
+        return [int(line.split()[0]) for line in lines if "tessr.engine.engine" in line and str(self.root) in line]
+
+    def kill_engines(self) -> None:
+        for pid in self.engines():
+            self.as_root("kill", "-9", str(pid))
+        self.no_engine("once killed")
+
+    def no_engine(self, when: str, seconds: float = WAIT_SECONDS) -> None:
+        until = time.monotonic() + seconds
+        while self.engines():
+            assert time.monotonic() < until, f"an engine still runs {when}: {self.engines()}"
+            time.sleep(0.02)
+
+    def tree(self, folder: Path) -> dict[str, tuple]:
+        """Each path below `folder`: its kind and mode, owner, size, time of change and, for a link, what it names."""
+        return json.loads(self.script_as_root(TREE, str(folder)))
+
+    def scoped(self, uid: int, folder: Path | None = None) -> Path:
+        """`clone`, which cites an Entry of a Scope, `pub`, another remote of `uid`'s; the Scope's store is fetched."""
+        pub = self.clone(uid, "pub")
+        clone = self.clone(uid, "clone", folder)
+        remote = pub.parent / "pub.git"
+        text = (clone / ".tessera/registries.toml").read_text("utf-8")
+        self.write(uid, clone / ".tessera/registries.toml", text + f'\n[scopes.pub]\nurl = "{remote.as_posix()}"\n')
+        self.write(uid, clone / "docs/notes.md", "# Notes\n\nSee pub::DEC-1.\n")
+        for argv in (("add", ".tessera", "docs/notes.md"), ("commit", "-q", "-m", "scope"), ("push", "-q", "origin", "main")):
+            self.ok(uid, self.git_program, *argv, cwd=clone)
+        said = self.tessr(uid, clone, "system", "fetch")
+        assert said.code == 0, f"the Scope's first fetch: {said}"
+        self.stop(uid, clone)
+        assert self.stores(clone), "the premise: a Scope's store"
+        return clone
+
+    def stores(self, clone: Path) -> list[str]:
+        """Each git directory below the clone's own: a Scope's store, an object view."""
+        below = self.tree(clone / ".git/tessera")
+        return sorted(path.rpartition("/")[0] for path in below if path.endswith("/HEAD") and "/logs/" not in path
+                      and f"{path.rpartition('/')[0]}/objects" in below)
+
+    # -- programs ----------------------------------------------------------------------------------------------------
+
+    def open_log(self, name: str) -> Path:
+        """A file that every account may write."""
+        path = self.root / f"open-{name}"
+        self.as_root("sh", "-c", f'mkdir -p "{path}" && chmod 0777 "{path}" && : > "{path}/log" && '
+                                 f'chmod 0666 "{path}/log"')
+        return path / "log"
+
+    def program(self, name: str, text: str) -> Path:
+        """A shell script that every account may run."""
+        made = script(Path(self.world.root) / "programs" / name, text)
+        target = self.root / "programs" / name.replace("/", "-") / Path(name).name
+        self.as_root("mkdir", "-p", str(target.parent))
+        self.as_root("cp", str(made), str(target))
+        self.as_root("chmod", "-R", "a+rX", str(self.root / "programs"))
+        self.as_root("chmod", "a+x", str(target))
+        return target
+
+
+TREE = """import json, os, sys
+out = {}
+for folder, folders, files in os.walk(sys.argv[1]):
+    for name in [*folders, *files]:
+        path = os.path.join(folder, name)
+        try:
+            stat = os.lstat(path)
+        except FileNotFoundError:
+            continue
+        file = not os.path.isdir(path) or os.path.islink(path)
+        out[os.path.relpath(path, sys.argv[1])] = (stat.st_mode, stat.st_uid, stat.st_size if file else 0,
+            stat.st_mtime_ns if file else 0, os.readlink(path) if os.path.islink(path) else None)
+print(json.dumps(out))
+"""
+
+
+def lines(path: Path) -> list[str]:
+    return path.read_text("utf-8", "replace").splitlines()
+
+
+def refused_at_once(ask, found: str = "", following: str = "", tries: int = 3) -> str:
+    """What `ask` gives is the refusal (`refused`), and comes within the criterion's second: the fastest of `tries`, since
+    a loaded machine makes one late, and a command that waits for an engine makes all of them late. Its `next`."""
+    took = []
+    for _ in range(tries):
+        began = time.monotonic()
+        said = ask()
+        took.append(time.monotonic() - began)
+        following_said = refused(said, found, following)
+        if took[-1] < AT_ONCE_SECONDS:
+            return following_said
+    raise AssertionError(f"refused, but not within {AT_ONCE_SECONDS:g} s: {[round(one, 2) for one in took]} s\n{said}")
+
+
+def refused(said: Said, found: str = "", following: str = "") -> str:
+    """`said` is the refusal `E-ENGINE-UNREACHABLE`, its `found` holding `found` and its `next` being `following`, where
+    they are given. Its `next`."""
+    text = (said.out + said.err).decode("utf-8", "replace")
+    assert said.code != 0 and UNREACHABLE in text, f"not refused {UNREACHABLE}: {said}"
+    said_found = re.search(r", found (.*)$", text, re.M)
+    said_next = re.search(r"^\s*next: (.*)$", text, re.M)
+    if found:
+        assert said_found is not None and found in said_found[1], f"`found` does not name {found}: {said}"
+    if following:
+        assert said_next is not None and said_next[1] == following, f"`next` is not {following!r}: {said}"
+    return said_next[1] if said_next is not None else ""
