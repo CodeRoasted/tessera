@@ -30,7 +30,8 @@ from pathlib import Path
 import pytest
 
 from support.appending import APPEND
-from support.mcp import CLIENT, declare_mcp
+from support.doorengine import FakeEngine
+from support.mcp import CLIENT, MODERN, MODERN_META, Mcp, declare_mcp
 from support.world import COMMAND_SECONDS, INTERPRETER, INTERPRETER_ENV, WAIT_SECONDS, World, joined, local_repo_with, within
 from tessr.doors import doorlog
 from tessr.doors.doorlog import ANSWERED, REFUSED, DoorLog
@@ -458,6 +459,40 @@ def test_ac271_a_request_answered_without_a_refusal_adds_no_line_unless_it_took_
     read = events(log_of(world, clone, door).read_bytes(), door, {served.proc.pid})
     assert [event for _, event in read if event.startswith(f"request {method}") and not slow(event)] == [], read
     assert [kind for kind in kinds(read) if kind not in SESSION | {"engine"}] == [], read
+
+
+def test_the_log_names_the_engine_once_however_many_requests_it_answers(world, clone):
+    # refs: AC-271
+    """A request answered with no refusal adds no line: of three hovers one engine answers, only the first names it."""
+    assert world.tessr(clone, "status").code == 0, "the engine, started before the session"
+    with Door(world, clone, "lsp") as served:
+        served.initialize(clone)
+        for _ in range(3):
+            answer = served.call("textDocument/hover", {"textDocument": {"uri": (clone / "README.md").as_uri()},
+                                                        "position": {"line": 0, "character": 5}})
+            assert "DEC-1" in json.dumps(answer.get("result")), answer
+        code, _, err = served.end()
+    assert (code, err) == (0, b""), (code, err)
+    read = events(log_of(world, clone, "lsp").read_bytes(), "lsp", {served.proc.pid})
+    assert kinds(read).count("engine") == 1, read
+
+
+def test_a_modern_mcp_session_logs_the_client_its_meta_names_and_an_engine_error_as_failed(world, clone):
+    # refs: UGD-6.2, UGD-5.2.2
+    failure = {"error": {"code": "E-ENGINE-INTERNAL", "location": "engine", "message": "the engine failed",
+                         "expected": "an answer", "found": "none", "next": "report it"}, "exit": 2}
+    with FakeEngine(clone, 500, failure):
+        session = Mcp(world, clone, era=MODERN)
+        session.call("tools/call", {"name": "resolve", "arguments": {"address": "DEC-1"}},
+                     meta={**MODERN_META, "io.modelcontextprotocol/clientInfo": {"name": "probe", "version": "1"}})
+        session.close()
+    log = log_of(world, clone, "mcp").read_text("utf-8")
+    assert '"probe"' in log and "failed E-ENGINE-INTERNAL" in log and "refused E-ENGINE" not in log, log
+
+
+def test_a_path_that_holds_a_space_is_logged_as_it_reads():
+    # refs: UGD-5.2.1
+    assert doorlog.bare("/my clone") == "/my clone" and doorlog.bare("/my\nclone") == '"/my\\nclone"'
 
 
 @pytest.mark.parametrize("door", DOORS)

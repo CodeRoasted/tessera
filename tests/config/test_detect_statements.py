@@ -153,6 +153,19 @@ def test_ac248_a_registry_declared_as_an_inline_table_is_refused_whichever_key_c
     refused_inline(world, repo)
 
 
+def test_declare_refuses_registries_written_as_one_inline_table(world):
+    # refs: UGD-2.10
+    repo = local_repo_with(world, {}, registries=HEAD.replace(
+        "[project]", 'registries = { adr = { prefix = "DEC", title = "Decisions", counter_start = 1, '
+        'storage = { kind = "directory", path = "docs/adr" } } }\n\n[project]'))
+    (repo / "docs/rfc").mkdir(parents=True)
+    write_lf(repo / "docs/rfc/RFC-1.md", "# RFC-1 — One\n")
+    before = registries_toml(repo)
+    refused = world.tessr(repo, "setup", "declare", "docs/rfc", "--key", "rfc", "--prefix", "RFC", "--json")
+    assert (refused.code, refused.error()["code"]) == (1, "E-CONFIG-LAYOUT"), refused.out
+    assert registries_toml(repo) == before
+
+
 DEAD_LINKED = "# DEC-1 — One\n\nSee [the draft](draft.md).\n"
 """A document whose link C5 would refuse, so `detect` writes `check_links = false` for its registry (ADR-26.2.21)."""
 

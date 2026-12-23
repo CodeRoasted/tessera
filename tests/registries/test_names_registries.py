@@ -194,6 +194,27 @@ def test_an_alias_added_is_bound_alone_by_adopt_and_the_counter_does_not_move(wo
     ok(judged(world, repo, "main"))
 
 
+def test_a_name_is_located_at_its_line_below_a_title_that_holds_an_escaped_backslash_and_quote(world):
+    # refs: AC-259
+    repo = named_fixture(world)
+    edit(repo, 'title = "Decisions"', r'title = "The \\\"log\\\", kept"')
+    edit(repo, 'names = ["Decisions", "DR"]', 'names = ["Decisions", "DR", "DX"]')
+    refused = staged(world, repo)
+    column = 'names = ["Decisions", "DR", "DX"]'.index("DX") + 1
+    assert (refused.code, [error[:2] for error in errors(refused)]) == (
+        1, [("E-NAME-UNREGISTERED", at(repo, '"DX"', column))]), refused.out
+
+
+def test_a_name_is_located_at_its_line_in_an_array_that_writes_a_blank_before_its_commas(world):
+    # refs: AC-259
+    repo = named_fixture(world)
+    written = 'names = ["Decisions" , "DR" , "DX"]'
+    edit(repo, 'names = ["Decisions", "DR"]', written)
+    refused = staged(world, repo)
+    assert (refused.code, [error[:2] for error in errors(refused)]) == (
+        1, [("E-NAME-UNREGISTERED", at(repo, written, written.index("DX") + 1))]), refused.out
+
+
 def test_an_alias_removed_is_unbound_until_retired_then_its_prose_is_refused(world):
     repo = written(world)
     edit(repo, 'names = ["Decisions", "DR"]', 'names = ["Decisions"]')
@@ -666,6 +687,22 @@ def test_a_name_the_name_grammar_refuses_fails_the_projection(world):
     assert found[0][2].startswith(f"E-NAME-SHAPE at {CONFIG}:{line}:11"), found
 
 
+def test_a_name_two_registries_list_fails_the_projection_and_creates_no_ledger(world):
+    # refs: AC-257
+    """AC-257's title: a name is never granted twice, by the Ledger's creation either."""
+    repo = declaring_global(world)
+    edit(repo, 'names = ["Beta"]', 'names = ["Alpha"]')
+    checked = staged(world, repo)
+    found = errors(checked)
+    assert (checked.code, [code for code, *_ in found]) == (2, ["E-CHECK-LEDGER"]), checked.out
+    line = line_of(repo, 'names = ["Alpha"]')
+    assert found[0][2].startswith(f"E-NAME-DUPLICATE at {CONFIG}:{line}:11"), found
+    world.commit_all(repo, "one name, two registries")
+    refused = world.tessr(repo, "setup", "converge", "--json")
+    assert (refused.code, refused.error()["code"]) == (1, "E-NAME-DUPLICATE"), refused.out
+    assert world.git(repo, "for-each-ref", GLOBAL) == ""
+
+
 def test_the_landed_global_registry_converges_to_its_projected_creation(world):
     repo = declaring_global(world)
     landed = world.commit_all(repo, "the global registry")
@@ -677,6 +714,10 @@ def test_the_landed_global_registry_converges_to_its_projected_creation(world):
     assert world.git(repo, "rev-list", GLOBAL).splitlines() == [projected], "the global ledger's first commit"
     assert world.git(repo, "log", "-1", "--format=%an <%ae>", GLOBAL) == "Tessera <tessera@invalid>"
     assert world.ledger_file(repo, GLOBAL, "op") == "adopt 1 2\nbind 1 Alpha\nbind 1 AL\nbind 2 Beta\n"
+    write_lf(world.root / "names-line", 'names = ["Alpha", "AL"]\n')
+    blob = world.git(repo, "hash-object", "--no-filters", str(world.root / "names-line"))
+    assert world.ledger_file(repo, GLOBAL, "entries").splitlines()[0].split("\t")[3] == blob, \
+        "a registry's row records the blob of its names line (UGD-12)"
     message = world.git(repo, "log", "-1", "--format=%B", GLOBAL)
     assert f'bind "Alpha" to GLOBAL-1: 1 citation in 1 file at {landed}' in message, message
     ok(judged(world, repo, "HEAD"))

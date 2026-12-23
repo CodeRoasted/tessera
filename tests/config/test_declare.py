@@ -9,7 +9,7 @@ import pytest
 from tessr.config.declare import (Folder, command, declaring_next, derived_key, derived_title, discover, home,
                                   move_command, numbered_names, recognised, rerun, root_prefix, root_records, root_registry,
                                   scope_of_url, second_numbering,
-                                  suggested_prefix, title_prefix, typed, undeclarable)
+                                  suggested_prefix, title_prefix, title_problem, typed, undeclarable)
 from tessr.config.detect import propose
 from tessr.config.config import make_registry
 from tessr.foundation.slug import DEFAULT_POLICY
@@ -272,3 +272,8 @@ def test_ac513_the_command_as_typed_keeps_each_answer_and_each_record_in_the_ord
         "tessr setup declare docs/notes --prefix NOTE --debt docs/a --debt docs/b --history \"docs/notes/old *.md\" "
         "--fix docs/c --record docs/notes/NOTE-2.md")
     assert typed("tessr setup declare docs/notes", {}, []) == "tessr setup declare docs/notes"
+
+
+def test_a_title_of_80_characters_is_taken_and_one_of_81_is_not():
+    # refs: UGD-15.7
+    assert title_problem("x" * 80) is None and title_problem("x" * 81) is not None

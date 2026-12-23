@@ -190,7 +190,7 @@ def test_ac269_a_copy_never_installed_imports_and_is_refused_by_name(world):
 # -- the duration -----------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("seconds, written", [
-    (0, "0 s"), (38, "38 s"), (90, "1 min 30 s"), (302, "5 min 2 s"), (600, "10 min"), (3600, "1 h"),
+    (0, "0 s"), (38, "38 s"), (60, "1 min"), (90, "1 min 30 s"), (302, "5 min 2 s"), (600, "10 min"), (3600, "1 h"),
     (8040, "2 h 14 min"), (8059, "2 h 14 min"), (86400, "1 d"), (273600, "3 d 4 h"),
     (0.999, "0 s"), (59.999, "59 s"), (89.5, "1 min 29 s"), (8099.9, "2 h 14 min")])
 def test_ac269_a_duration_is_written_by_the_first_rule_that_applies_to_its_whole_seconds(seconds, written):

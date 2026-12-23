@@ -163,3 +163,14 @@ def test_ac69_a_ledger_never_fetched_is_fetched_first(world):
     expected = f"{NEXT_FETCH} && tessr resolve SPEC-7"
     assert (error["code"], error["next"]) == ("E-RESOLVE-UNKNOWN", expected), \
         f"actual {(error['code'], error['next'])!r}\nexpected {('E-RESOLVE-UNKNOWN', expected)!r}"
+
+
+def test_ac69_a_registry_of_one_id_expects_an_id_up_to_that_one(world):
+    # refs: AC-69
+    """The counter stands at the Registry's first number, DEC-1: DEC-9, above it, is refused with the one id there is,
+    never as if the Registry had none."""
+    repo = local_repo_with(world, {"docs/dec/DEC-1.md": "# DEC-1 — Only\n\nThe text.\n", "docs/plan.md": "See DEC-9.\n"},
+                           adopt=("docs/dec",))
+    judged = world.tessr(repo, "check", "--json")
+    assert [(error["code"], error["found"], error["expected"]) for error in judged.json()["errors"]] == [
+        ("E-CITE-UNKNOWN", "DEC-9", "an id up to DEC-1")], judged.out

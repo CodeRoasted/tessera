@@ -105,4 +105,6 @@ def test_ac378_resolve_and_brief_of_a_section_refuse_with_the_forms_finding(worl
         refused = world.tessr(repo, verb, "DEC-1.1")
         assert refused.code == 1 and refused.err.startswith(f"tessr: error[E-FORM-LABEL]: {REFUSED_AT}: "), \
             (verb, refused.err)
+    one = world.tessr(repo, "resolve", "DEC-1.1", "--json").json()["error"]
+    assert isinstance(one, dict), f"one error is an object under --json (UGD-20), never a list of one: {one}"
     assert world.tessr(repo, "resolve", "DEC-1").code == 0

@@ -280,6 +280,18 @@ def test_ac122_a_branch_whose_list_holds_a_defect_is_refused_with_it(world):
                                                   ("E-CITE-UNKNOWN", QUOTED_AT)]), judged.err
 
 
+def test_ac122_the_list_takes_an_unbound_entry_a_section_and_a_released_number(world):
+    # refs: AC-122, UGD-7.3.7.2
+    """Each is a code an item may name: items that match nothing are stale, and none is refused for its code."""
+    repo = history_repo(world, listed=None)
+    write_lf(repo / LIST_FILE, "schema = 1\n" + "".join(
+        ENTRY.replace("E-CITE-UNKNOWN", code) for code in ("E-CITE-SECTION", "E-CITE-RELEASED"))
+        + ENTRY.replace("E-CITE-UNKNOWN", "E-ENTRY-UNBOUND").replace('address = "DEC-41"\n', ""))
+    world.commit_all(repo, "three codes")
+    codes = [code for code, _ in located(world.tessr(repo, "check", "--tree", "default"))]
+    assert codes == ["E-IGNORE-STALE"] * 3 + ["E-CITE-UNKNOWN"], codes
+
+
 def test_ac122_an_address_on_a_finding_without_one_is_refused(world):
     repo = history_repo(world, listed=None)
     listed = LISTED.replace('"E-CITE-UNKNOWN"', '"E-ENTRY-UNREGISTERED"')
