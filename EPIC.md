@@ -11,9 +11,9 @@ Last push due by 2026-12-25 06:30 UTC. Owned files: `studies/adoption/`, this fi
 | Piece | State | Branch, commit |
 |---|---|---|
 | 0. Inventory: what is already ruled, built or postponed | done, `studies/adoption/inventory.md` | epic/adoption |
-| 1. Harness: scripted trial of one project (init, findings, citation census, one-month replay) | running | epic/adoption |
+| 1. Harness, with a selftest that plants faults | done, `studies/adoption/harness/` | epic/adoption |
 | 2. Thirty projects chosen, pinned to a commit | done, `studies/adoption/projects.md` | epic/adoption |
-| 3. Thirty trials | waits for 1 and 2 | |
+| 3. Thirty trials, each in `studies/adoption/trials/<id>/` | running | epic/adoption |
 | 4. Needs, counted | waits for 3 | |
 | 5. Designs, prototypes, second trials | waits for 4 | |
 | 6. Contracts (record and criteria), reviewed | waits for 5 | |
@@ -34,4 +34,4 @@ None yet.
 
 ## Next step
 
-Write the harness and choose the projects.
+Run the thirty trials (`trial-brief.md`), three projects an agent; then a judge re-sorts a share of the findings.
