@@ -178,8 +178,7 @@ not stop your commit when it was there before. When the hook names such a file, 
 - Your commit changed something the file depends on: a section it cites, a file it links to, a name it writes, the
   configuration, a line of `.tessera/moves` or an item of the ignore list.
 - Your commit cleared a finding that an ignore item or a debt item accepted. The item is now stale: remove it.
-- Your branch held an ignore item or a debt item alone, and this commit changes another file. The item accepts nothing
-  until it is on your Default branch: land it first.
+- Your commit removed an ignore item or a debt item whose finding still stands.
 - A merge brought a move or a number your clone has not fetched.
 - `check` could not judge everything. The `next:` line says what your clone lacks.
 

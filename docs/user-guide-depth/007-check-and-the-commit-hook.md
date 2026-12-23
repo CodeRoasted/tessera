@@ -2149,6 +2149,9 @@ Its exit code is the first failing step's, else `check`'s.
 touch. A finding was there before when `check` of `HEAD` gives it too: the same code, at the same location, with the
 same message. A finding in a file the commit changes always refuses it, whether or not it was there before.
 
+An ignore item or an item of the outcome lists that waits to land does not make its finding new, so your next commit
+passes. A commit that removes an item while its finding stands is refused for that finding.
+
 In five cases, a finding you did not cause stops your commit:
 
 - `check` cannot judge everything: a Ledger is absent, or your clone lacks history (section 2.11). Run the `next:` line.
@@ -2164,10 +2167,9 @@ What the commit changes decides how much is judged:
 | The commit | What is judged |
 |---|---|
 | changes a file under `.tessera/`: the configuration, the Moves file or the ignore list | the whole tree; an older finding in an untouched file still stays out |
-| is the first to add another file to a branch whose one change was an ignore item or an outcome list (section 3.7.3) | the same |
 | changes any other file | every Entry's file, name and number; the Citations and links of the changed files; each Citation of an Entry, a section, a Draft or a name the commit changes; each link to a file it changes; each ignore item and debt item whose finding it can clear |
 
-A commit of the first two kinds takes the time of a full `check`. One that edits or adds documents does not. Where an
+A commit of the first kind takes the time of a full `check`. One that edits or adds documents does not. Where an
 older finding stands in a file you did not touch, the hook also checks that file in `HEAD`, which takes a little longer.
 
 #### 3.2.1. A storage change that takes in files already there
