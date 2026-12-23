@@ -11,7 +11,7 @@ Status: running
 
 | Piece | State | Branch | Commit |
 |---|---|---|---|
-| 1. Schema upgrade, judge | interim: to be sent back. Its three `next:` lines are repaired upstream (f14a5a71); open: two readers of history that know this build's schema alone (a repair refused after the upgrade; `setup clear` that leaves out the deletion of the Ledger in silence), and the points of the list below. Red tests being written, then a builder of this epic | `heph/schema-upgrade`, `epic/check--upgrade-tests` | 748d3439 |
+| 1. Schema upgrade, judge | interim: to be sent back. Its three `next:` lines are repaired upstream (f14a5a71); open: two readers of history that know this build's schema alone (a repair refused after the upgrade; `setup clear` that leaves out the deletion of the Ledger in silence), and the points of the list below. Red tests being written, then a builder of this epic | `heph/schema-upgrade`, `epic/check--upgrade-tests` | 7164f55e |
 | 2. Renamed files, judge | the judge ends his verdict on 5dad3b1e; the contract grew since (54651ab3, 84c2e292) and the build must follow it; whole suite on GitHub: run 51407786276 | `heph/dated-places` | 5dad3b1e |
 | 3. What falsifies a citation | contract written (`epic/check--falsified`, 81279967), with its reviewer; a builder on findings 4, 31, 38 (`epic/check--falsified-build-a`); then the missing tests, then 1, 3 and 6 | `epic/check--falsified` | 81279967 |
 | 3b. A rename that exchanges two numbers in silence | written upstream, `contract/dated-places-2` 84c2e292; reviewed here: **four blocking points, see `REVIEW-names-change-hands.md` on this branch**. For its author; this epic writes nothing on that contract | | |
