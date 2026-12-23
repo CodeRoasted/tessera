@@ -1926,11 +1926,24 @@ def _changed_beside(git: Git, tree: Tree) -> set[str] | None:
 def _lineage_at(git: Git, index: DerivedIndex, commit: str, cache: dict,
                 view: Callable[[DesiredState], LedgerView]) -> tuple[str, str] | None:
     """The first lineage verdict (`LINEAGE_CODES`) `check --tree <commit>` gives a Citation outside the records,
-    ignored or not, as its code and location; None when it gives none."""
+    ignored or not, as its code and location; where that check judges no Citation, the finding that stopped it; None
+    when it gives none, or when `commit` holds no configuration, so no Citation to verify."""
     judged = run(git, index, commit, False, cache, view, gate=False)
+    if judged.lineage is None and judged.errors and readable_at(git, [commit])[commit] is not None:
+        return judged.errors[0].code, judged.errors[0].location
     first = next((error for error in [*judged.errors, *(item.finding for item in judged.ignored or [])]
                   if error.code in LINEAGE_CODES), None)
     return (first.code, first.location) if first is not None else None
+
+
+def unread_at(git: Git, commit: str) -> tuple[str, str] | None:
+    """The finding that stops `check --tree <commit>` at a configuration this build judges no tree with, a released
+    schema's among them (ADR-6.2), as its code and location; None when it reads one, or `commit` holds none."""
+    contents, errors = _tree_config(git, CommitTree(git, commit, commit))
+    if errors:
+        return None
+    errors = validate_documents(contents, format_context(git))[1]
+    return (errors[0].code, errors[0].location) if unreadable(errors) else None
 
 
 def with_horizon(state: DesiredState, start: str, move: tuple[str | None, str] | None) -> DesiredState:
