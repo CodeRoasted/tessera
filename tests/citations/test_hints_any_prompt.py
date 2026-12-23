@@ -66,7 +66,7 @@ def items(answer: dict) -> list[tuple[str, str, str | None]]:
 
 
 def unresolved(prefix: str, span: str) -> list[tuple[str, str]]:
-    return [] if prefix == "UTF-" else [(span, "unresolved")]
+    return [] if prefix in ("UTF-", "dec-") else [(span, "unresolved")]
 
 
 def suggested(world, repo, argument: str) -> list[str]:
@@ -118,11 +118,18 @@ def test_ac201_ac599_a_padded_span_of_a_number_never_granted(world, span, offere
     ("dec-", 20_000)])
 def test_ac599_a_span_whose_number_is_too_long_to_read(world, prefix, digits):
     """Python reads no number of more than 4 300 digits, and "did you mean" tries one digit more; 40 digits
-    are the control. No Registry declares `UTF`, so that span is another tool's and is not named (ADR-22.2)."""
+    are the control. No Registry declares `UTF`, nor `dec` in that case, so neither span is named (ADR-22.2)."""
     span = prefix + "9" * digits
     named = items(Service(spans_repo(world)).hint(prompt(span), "worktree"))
     assert [(address, kind) for address, kind, _ in named] == [("DEC-2", "address"), *unresolved(prefix, span)], [
         (address[:20], kind) for address, kind, _ in named]
+
+
+def test_a_prefix_is_declared_in_its_own_case(world):
+    # refs: AC-599
+    service = Service(spans_repo(world))
+    assert items(service.hint("see dec-2", "worktree")) == [("DEC-2", "near", 'did you mean, for "dec-2"')]
+    assert items(service.hint("see dec-0777", "worktree")) == []
 
 
 def test_ac600_a_longer_number_costs_no_more_than_a_longer_word(world):

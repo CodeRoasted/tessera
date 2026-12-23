@@ -212,8 +212,8 @@ def test_a_transcript_that_says_nothing_withholds_no_pointer(world, state):
 
 def test_the_request_holds_the_item_lines_and_no_other_text_of_the_transcript_and_no_file_changes(world):
     # refs: AC-draft-dfc1fc-4
-    """The earlier note ends with its `not shown` line, which is no item's: it is not sent, and what it leaves out is
-    still new."""
+    """The earlier note, which the transcript holds twice, ends with its `not shown` line, which is no item's: each item
+    line is sent once, that line is not, and what it leaves out is still new."""
     repo = message_repo(world)
     marker = "PLANTED-c0ffee-MARKER"
     env, log = recording(world, "privacy")
@@ -225,6 +225,7 @@ def test_the_request_holds_the_item_lines_and_no_other_text_of_the_transcript_an
     transcript.said(every)
     note = noted(world, repo, every)
     assert note.endswith("\n(+4 not shown)"), note
+    transcript.note(note)
     transcript.note(note)
     transcript.answered(f"{marker} answered")
     transcript.loose("last-prompt", lastPrompt=f"{marker} last")
@@ -238,6 +239,19 @@ def test_the_request_holds_the_item_lines_and_no_other_text_of_the_transcript_an
     bodies = [json.loads(text[text.index("{"):]) for text in sent if '"prompt"' in text or '"text"' in text]
     held = [body["given"] for body in bodies if "given" in body]
     assert held, f"no request holds `given`: {bodies}"
-    lines = held[0].splitlines() if isinstance(held[0], str) else held[0]
-    assert [line.removeprefix("- ") for line in lines] == [line[2:] for line in note.split("\n")[1:6]], held
+    assert isinstance(held[0], list) and sorted(held[0]) == sorted(note.split("\n")[1:6]), held
     assert note_of(out).split("\n")[1:] == ['- DEC-6 "Number 6"'], out
+
+
+def test_the_request_holds_no_given_when_no_note_was_given(world):
+    # refs: AC-draft-dfc1fc-4
+    repo = message_repo(world)
+    env, log = recording(world, "nothing-given")
+    transcript = session(world, repo)
+    transcript.said("read the ledger")
+    given(world, repo, agent("read DEC-7"), transcript.path)
+    log.write_bytes(b"")
+    assert note_of(printed(world, repo, agent("read DEC-1"), transcript.path, env=env)).split("\n")[1:] == [ONE]
+    sent = [text for said in recorded(log) if said["event"] == "http.client.send" for text in said["args"]]
+    assert any("read DEC-1" in text for text in sent), sent
+    assert not any('"given"' in text for text in sent), sent

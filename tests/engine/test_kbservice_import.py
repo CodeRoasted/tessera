@@ -729,11 +729,11 @@ def test_ac334_a_foreign_address_is_an_item_when_a_shown_roots_citation_of_it_is
     assert summary(cited) == [(SHARED, "address", SHARED)], cited
     assert uncited["items"] == [] and uncited["not_shown"] == 0, uncited
     held, unheld = [outside(clone_answer.value) for clone_answer in over_clone]
-    # The clone names the title in the scope's store (ADR-22.2.7); no criterion says what the import holds of it.
-    untitled = [{**answer, "items": [{**item, "title": None} for item in answer["items"]]}
-                for answer in (outside(cited), held)]
-    assert untitled[0] == untitled[1], (cited, held)
-    # The one difference AC-333 states: a foreign Address the store does not hold has no item over the import.
+    # The two differences AC-333 states: the clone gives the title in the scope's store, the import none;
+    assert [item["title"] for item in cited["items"]] == [None], cited
+    assert [item["title"] for item in held["items"]] == ["Shared rule"], held
+    assert outside(cited) == {**held, "items": [{**item, "title": None} for item in held["items"]]}, (cited, held)
+    # and a foreign Address the store does not hold has no item over the import.
     assert [(item["class"], item["span"], item["why"]) for item in unheld["items"]] == [
         ("unresolved", UNKNOWN, f"not in the scope {LIB}")], unheld
 
@@ -753,7 +753,8 @@ def test_adr30_2_6_a_retired_entrys_card_under_a_view_without_history_says_its_t
 
 def test_ac334_a_span_of_no_shown_prefix_or_case_gets_the_clones_near_items_and_an_absent_number_none(world):
     """ADR-30.2.6: a near item is drawn from the nodes the file shows; a span that reads as an Address of a shown
-    Registry with no node in the file gets `E-KB-ABSENT`'s reason and no near item."""
+    Registry with no node in the file gets `E-KB-ABSENT`'s reason and no near item; in another case than the
+    prefix's own, no item at all."""
     asked = [("hint", {"text": "adr-1"}), ("hint", {"text": "ADX-3"})]
     over_import = hinted(world.ask(world.folder("near", [world.whole], world.trusting()), *asked))
     _, over_clone = kbimport.session(world.box, world.clone, asked)
@@ -763,7 +764,7 @@ def test_ac334_a_span_of_no_shown_prefix_or_case_gets_the_clones_near_items_and_
         assert answer["items"] and all(item["class"] == "near" and item["address"] in held
                                        for item in answer["items"]), (call, answer)
     absent, = hinted(world.ask(world.folder("near-view", [world.view], world.trusting()), ("hint", {"text": "adr-2"})))
-    assert classed(absent) == [("adr-2", "unresolved", NOT_HERE)], absent
+    assert absent["items"] == [], absent
 
 
 ALLOWED = OPEN_LIB.replace('include = ["*"]', 'include = ["*"]\nexclude = ["ADR-2"]').replace('"remove"', '"allow"')

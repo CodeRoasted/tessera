@@ -62,7 +62,8 @@ def answers(world, repo: Path, prompts: list[str]) -> list[bytes]:
 
 @pytest.mark.slow
 def test_the_native_hint_answers_500_prompts_as_the_python_one(world):
-    # refs: AC-605
+    """The hint's clause of AC-605. No refs line while the criterion is marked decided, not built (RUL-213): the build
+    that removes the mark writes it."""
     seed = random.SystemRandom().randrange(1 << 32)
     print(f"seed {seed}")
     rng = random.Random(seed)

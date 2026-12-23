@@ -6,6 +6,7 @@ prefix `PRUL`, grants `PRUL-1` to `PRUL-3`."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -52,10 +53,11 @@ def clone(world) -> Path:
     return repo
 
 
-def scoped(world, *, alt: dict[int, str] | None = None) -> Path:
-    """`clone`, with `pub` declared and fetched, and `alt` too when it is given what its `RUL` grants."""
+def scoped(world, *, alt: dict[int, str] | None = None, policy: str = "strict") -> Path:
+    """`clone`, with `pub` declared and fetched, and `alt` too when it is given what its `RUL` grants. `policy` is the
+    `cite_policy` of `pub`'s Registries."""
     repo = clone(world)
-    declare_scope(world, repo, "pub", scope_store(world, "pub", PUB))
+    declare_scope(world, repo, "pub", scope_store(world, "pub", PUB, policy))
     if alt is not None:
         declare_scope(world, repo, "alt", scope_store(world, "alt", {("rul", "RUL"): alt}))
     fetch_scopes(world, repo)
@@ -98,6 +100,21 @@ def test_a_bare_id_one_scope_holds_gives_the_scopes_document(world):
     assert (item["address"], item["class"], item["span"], item["title"]) == (PUB_THREE, "address", "RUL-3", "Third")
 
 
+@pytest.mark.parametrize("policy", ["relaxed", "strict"])
+def test_leading_zeros_never_hide_a_scopes_document(world, policy):
+    # refs: AC-draft-dfc1fc-5
+    repo = scoped(world, policy=policy)
+    plain = printed(world, repo, "see RUL-3")
+    assert note_of(plain).split("\n")[1:] == [THIRD], plain
+    assert [printed(world, repo, f"see {span}") for span in ("RUL-003", foreign("pub", "RUL-003"))] == [plain, plain]
+
+
+def test_a_scopes_prefix_in_another_case_prints_nothing(world):
+    # refs: AC-draft-dfc1fc-5
+    """`PRUL-3`, one letter from `rul-3`, is another document than the one meant."""
+    assert printed(world, scoped(world), "see rul-3") == ""
+
+
 def test_a_number_granted_here_once_is_never_looked_up_in_a_scope(world):
     # refs: AC-draft-dfc1fc-5
     """Green control: a build that looks in the scope for a removed or a released number fails here."""
@@ -115,6 +132,8 @@ def test_an_id_no_scope_holds_is_named_with_the_scope_that_declares_its_prefix(w
     repo = scoped(world)
     assert [given(world, repo, text) for text in ("see RUL-90", f"see {PUB_NINETY}")] == [
         ["- not resolved here: RUL-90 (not in the scope pub)"], [f"- not resolved here: {PUB_NINETY} (not in the scope pub)"]]
+    assert [json.loads(printed(world, repo, f"see {span}"))["systemMessage"] for span in ("RUL-90", PUB_NINETY)] == [
+        "tessr: not resolved: RUL-90", f"tessr: not resolved: {PUB_NINETY}"]
     assert [item["class"] for item in items(world, repo, "see RUL-90")] == ["unresolved"]
 
 
@@ -157,6 +176,7 @@ def test_a_scope_never_fetched_is_not_read_and_nothing_reaches_the_network(world
     ok(world.tessr(repo, "system", "engine", "stop"), "stop the engine")
     env, log = recording(world, "network")
     assert note_of(printed(world, repo, "see RUL-3", env=env)).split("\n")[1:] == [NEAR]
+    assert printed(world, repo, f"see {PUB_NINETY}", env=env) == ""
     seen = recorded(log)
     connected = {said["args"][0] for said in seen if said["event"] == "socket.connect"}
     processes = [said["args"][1] for said in seen if said["event"] == "subprocess.Popen"]

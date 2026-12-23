@@ -59,13 +59,15 @@ def entries(key: str, prefix: str, titles: dict[int, str]) -> dict[str, str]:
             for number, title in titles.items()}
 
 
-def scope_store(world: World, name: str, held: dict[tuple[str, str], dict[int, str]]) -> Path:
-    """The bare remote of a scope `name`, whose Registries, each a key and a prefix, grant the numbers of `held`."""
+def scope_store(world: World, name: str, held: dict[tuple[str, str], dict[int, str]], policy: str = "strict") -> Path:
+    """The bare remote of a scope `name`, whose Registries, each a key and a prefix, grant the numbers of `held` under
+    the `cite_policy` `policy`."""
     remote = world.bare(f"{name}.git")
     seed = world.repo(f"{name}-seed")
     world.git(seed, "remote", "add", "origin", str(remote))
     files = {path: text for (key, prefix), titles in held.items() for path, text in entries(key, prefix, titles).items()}
-    world.write_config(seed, configuration(name, *held))
+    world.write_config(seed, configuration(name, *held).replace(
+        "counter_start = 1\n", f'counter_start = 1\ncite_policy = "{policy}"\n'))
     for rel, text in files.items():
         (seed / rel).parent.mkdir(parents=True, exist_ok=True)
         write_lf(seed / rel, text)

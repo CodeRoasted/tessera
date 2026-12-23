@@ -26,7 +26,7 @@ DOCUMENTS = {
     3: ("Run the brief measurement twice", (), ""),
     4: ("Publish", ("Export without a key",), ""),
     5: ("Export a view", (), ""),
-    6: ("Stamps", ("What the stamp is",), ""),
+    6: ("Stamps", ("What the stamp is", "Is the gate the gate"), ""),
     7: ("Assorted", (), "They check a view twice."),
     8: ("Remarks", (), "They check a view twice."),
     9: ("Leftovers", (), "They check a view twice."),
@@ -107,6 +107,14 @@ def test_a_section_title_with_one_word_that_is_not_common_is_named_in_sequence_a
     repo = common_repo(world)
     assert [named(world, repo, text) for text in ("say what the stamp is here", "what is the stamp")] == [
         [("What the stamp is", "what the stamp is")], []]
+
+
+def test_a_word_that_a_title_repeats_counts_once(world):
+    # refs: AC-201
+    """`gate`, the one word of `Is the gate the gate` that is not common, is written twice in it."""
+    repo = common_repo(world)
+    assert named(world, repo, "the gate is open") == [("The gate", "the gate")]
+    assert ("Is the gate the gate", "is the gate the gate") in named(world, repo, "so is the gate the gate")
 
 
 def test_a_section_title_is_named_within_twice_its_words_and_no_farther(world):

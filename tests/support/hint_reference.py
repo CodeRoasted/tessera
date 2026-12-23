@@ -236,9 +236,8 @@ def removal_words(removal: Any) -> str:
 
 
 class _Matcher:
-    def __init__(self, graph: Any, text: str, scope: str | None, distinct: bool = True):
+    def __init__(self, graph: Any, text: str, scope: str | None):
         self.graph = graph
-        self.distinct = distinct
         self.text = text
         self.scope = scope
         self.own = own_entries(graph)
@@ -296,8 +295,6 @@ class _Matcher:
                 rewritten = graph.rewrite(token)
                 if rewritten is None:
                     misses.append((start, written, UNDECLARED, span))
-                    if graph.declares(prefix.upper()):  # AC-334: `adr-2`, over an import that does not hold it
-                        self.unresolved[start] = (written, span, graph.undeclared_why(prefix))
                     continue
                 try:
                     graph.resolve(rewritten)
@@ -389,7 +386,7 @@ class _Matcher:
             entry_id, title, tokens = table.entries[index]
             anchor = table.anchors[index]
             run, position = _anchored_run(prompt, tokens, {token for token, _, _ in anchor},
-                                          lambda held: table.rare(held, self.distinct))
+                                          lambda held: table.rare(held))
             if run < max(TITLE_MIN_TOKENS, -(-len(tokens) // 2)):
                 continue
             text, start, end = self.span(position, position + run - 1)
@@ -405,7 +402,7 @@ class _Matcher:
         out = []
         for index in sorted({index for token in held for index in table.by_least.get(token, ())}):
             address, title, tokens = table.sections[index]
-            stretch = self._stretch(tokens, table.rare(tokens, self.distinct), prompt)
+            stretch = self._stretch(tokens, table.rare(tokens), prompt)
             if stretch is None:
                 continue
             first, last = stretch
@@ -585,9 +582,9 @@ class Titles:
         self.sections: list[tuple[str, str, list[str]]] = indexed[0]
         self.by_least: dict[str, list[int]] = indexed[1]
 
-    def rare(self, tokens: list[str], distinct: bool) -> int:
+    def rare(self, tokens: list[str]) -> int:
         """How many of `tokens` are not common, a repeated one counted once or each time."""
-        return len([token for token in (set(tokens) if distinct else tokens) if token not in self.common])
+        return len(set(tokens) - self.common)
 
 
 def _section_index(policy: str, found: list[tuple[str, str, list[str]]], sections: list[tuple[str, str]],
@@ -639,11 +636,11 @@ def _answer(items: list[dict[str, Any]], not_shown: int, reason: str | None, mis
 
 
 def hint(graph: Any, text: str, titles: Callable[[], Titles | None], named: bool = True,
-         scope: str | None = None, distinct: bool = True) -> dict[str, Any]:
+         scope: str | None = None) -> dict[str, Any]:
     judged = judged_text(text)
     if judged is None:
         return _answer([], 0, None, [])
-    matcher = _Matcher(graph, judged, scope, distinct)
+    matcher = _Matcher(graph, judged, scope)
     addressed, misses = matcher.addresses()
     classes = [addressed]
     missing: list[str] = []
