@@ -167,8 +167,10 @@ def test_ac583_trusted_reads_a_file_of_the_folder_unsigned_and_never_a_file_by_h
     with pytest.raises(TesseraError) as raised:
         publisher(trust, MANIFEST, None, "lib", None)
     assert raised.value.to_json()["location"] == "the part of scope lib"
-    with pytest.raises(TesseraError):
+    with pytest.raises(TesseraError) as raised:
         publisher(trust, MANIFEST, None, "lib", "other.kb.zip")
+    error = raised.value.to_json()
+    assert (error["code"], error["location"]) == ("E-KB-SIGNATURE", "other.kb.zip"), error
     renamed = trust_of('schema = 1\n[files."lib.kb.zip"]\nscope = "library"\n')
     with pytest.raises(TesseraError) as raised:
         publisher(renamed, MANIFEST, None, "lib", "lib.kb.zip")

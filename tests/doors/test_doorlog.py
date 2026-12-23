@@ -41,12 +41,17 @@ MODE_BITS = pytest.mark.skipif(os.name != "nt" and os.geteuid() == 0 and sys.pla
                                reason="root writes whatever the mode bits say, and only Linux lets it give that up")
 BOUND = ("-m", "tessr") if os.name == "nt" or os.geteuid() != 0 else ("-c", """import ctypes, os, sys
 PR_CAPBSET_DROP, CAP_DAC_OVERRIDE = 24, 1
-if ctypes.CDLL(None, use_errno=True).prctl(PR_CAPBSET_DROP, CAP_DAC_OVERRIDE, 0, 0, 0) != 0:
+def held():
+    with open("/proc/self/status") as status:
+        effective = next(line.split()[1] for line in status if line.startswith("CapEff:"))
+    return int(effective, 16) >> CAP_DAC_OVERRIDE & 1
+if ctypes.CDLL(None, use_errno=True).prctl(PR_CAPBSET_DROP, CAP_DAC_OVERRIDE, 0, 0, 0) != 0 and held():
     sys.exit(f"CAP_DAC_OVERRIDE not dropped: {os.strerror(ctypes.get_errno())}")
 os.execv(sys.executable, [sys.executable, "-m", "tessr", *sys.argv[1:]])
 """)
 """The interpreter's arguments that launch a door the mode bits bind. Root writes in a read-only directory by the
-capability `CAP_DAC_OVERRIDE` alone: under root, the process gives it up, then becomes the door, its pid kept."""
+capability `CAP_DAC_OVERRIDE` alone: under root, the process gives it up, then becomes the door, its pid kept. A root that may not give it up and does not
+hold it, as in a container that drops every capability, is bound already."""
 DOORS = ("lsp", "mcp")
 LAUNCH = {"lsp": ("system", "lsp"), "mcp": ("system", "mcp", "--client", CLIENT)}
 """Each door as an editor or an agent's host launches it."""

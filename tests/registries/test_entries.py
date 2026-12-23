@@ -536,6 +536,9 @@ def test_ac37_read_verbs_and_plans_never_write(world):
         answered = world.tessr(repo, *argv, "--json")
         assert answered.code == 0, f"tessr {' '.join(argv)} was refused, so it proves nothing: {answered.out}"
         assert snapshot(world, repo) == before, f"tessr {' '.join(argv)} wrote"
+    refused = world.tessr(repo, "registry", "migrate", "dec", "--plan", "--json")
+    assert refused.code == 1 and refused.json()["error"]["code"] == "E-MIGRATE-STATE", refused.out
+    assert snapshot(world, repo) == before, "a refused tessr registry migrate dec --plan wrote"
     (repo / "docs/dec/new.md").unlink()
     write_lf(repo / "docs/dec/c.md", "# c\n\n## Context\n\nA section.\n")
     world.commit_all(repo, "a section the new form labels")
