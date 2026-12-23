@@ -208,13 +208,15 @@ class Stage:
             self.link(*found)
         return found
 
-    def say_drafts(self, commit: str) -> None:
-        """The App's `drafts` on `commit`: `neutral` and how many acts it drafts, or `success` when none, which is what
-        the tests workflow reads there."""
-        count = len({name for name in self.hosted.git("ls-tree", "-r", "--name-only", commit, "docs/decisions/").split()
-                     if DRAFT.search(name)})
-        self.hosted.post_check({"name": "drafts", "head_sha": commit, "status": "completed", "external_id": str(count),
-                                "conclusion": "neutral" if count else "success"}, APP, APP_ID)
+    def say_drafts(self, pull: Pull) -> None:
+        """The App's `drafts` on the head of `pull`: `neutral` when it holds a draft, or `success` when none, which is
+        what the tests workflow reads there, and how many acts are its own, no layer below holding them."""
+        head = self.hosted.head(pull.ref)
+        held, below = (set(DRAFT.findall(self.hosted.git("ls-tree", "-r", "--name-only", commit, "docs/decisions/")))
+                       for commit in (head, self.hosted.head(pull.base)))
+        self.hosted.post_check({"name": "drafts", "head_sha": head, "status": "completed",
+                                "external_id": str(len(held - below)), "conclusion": "neutral" if held else "success"},
+                               APP, APP_ID)
 
     def link(self, *pulls: Pull) -> None:
         self.hosted.tick()
@@ -227,7 +229,7 @@ class Stage:
         `tessera` refusing its Provisional ids and `linux` skipped, and every job of any other head passes."""
         head = self.hosted.head(pull.ref)
         if self.reading and self.hosted.check("drafts", head) is None:
-            self.say_drafts(head)
+            self.say_drafts(pull)
         if (pull.number, job) in self.failing:
             return self.failing[pull.number, job]
         if self.drafting(head):
@@ -291,6 +293,20 @@ class Stage:
                 above.base, above.base_sha = DEFAULT, hosted.head(DEFAULT)
                 hosted.event(above, "automatic_base_change_succeeded", OWNER, previous=pulls[-1].ref, current=DEFAULT)
                 self.actions.pushed(above, "edited")
+
+    def reopen(self, pull: Pull) -> None:
+        """`pull` closed, then opened again on the same head: its workflows start again, and it stays in its stack."""
+        for state, event in (("closed", "closed"), ("open", "reopened")):
+            self.hosted.tick()
+            pull.state = state
+            self.hosted.event(pull, event)
+        self.actions.pushed(pull, "reopened")
+
+    def ready(self, pull: Pull) -> None:
+        """`pull` is a GitHub draft no more, which starts none of these workflows: none listens to it."""
+        self.hosted.tick()
+        pull.draft = False
+        self.hosted.event(pull, "ready_for_review")
 
     def retarget(self, pull: Pull, base: str) -> None:
         """The base of `pull` changed by hand, which GitHub refuses in a linked stack."""

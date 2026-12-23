@@ -13,6 +13,8 @@ of CodeRoasted/tessera's `main`; the numbers in brackets are that trial's pull r
 - once the layer below lands, the next one's base becomes `main` by `automatic_base_change_succeeded`, under the name
   of who merged, and `edited` starts its workflows [7]; a base changed by hand writes `base_ref_changed` [21], and is
   refused 422 in a linked stack [17];
+- a pull request closed then opened again keeps its reviews and its place in the stack, writes `closed` and `reopened`,
+  and starts its workflows as `reopened` (CodeRoasted/tessera, pull requests 63 and 191);
 - a workflow run names the pull request's present base and head, whatever it ran against [10, 16, 26];
 - a commit made through REST is signed by GitHub, one parent or two, when the request names no author; with one it is
   `unsigned`, and its committer is its author;

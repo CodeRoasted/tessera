@@ -20,7 +20,7 @@ import pytest
 
 from support.actions import loaded
 from support.approvals import DECISIONS, DRAFT, LAYERS, PLAIN, TASK, TASKS, Stage, minted
-from support.expressions import filled
+from support.expressions import condition, filled
 from support.hosted import ACTIONS, ACTIONS_ID, APP, APP_BOT, APP_ID, DEFAULT
 from support.world import REPO, run_bounded, write_lf
 
@@ -60,6 +60,12 @@ def validated(stage: Stage, pull, approved: str, below: str | None = None, check
     if check:
         stage.checked(head)
     return head
+
+
+def says_to_update(stage: Stage, pull, below) -> None:
+    """`verdict` of `pull` is not green, names the layer below whose head it lacks, and says to update from it."""
+    said = stage.said(pull)
+    assert stage.verdict(pull) != "success" and f"#{below.number}" in said and "updat" in said.lower(), said
 
 
 def counted(stage: Stage) -> int:
@@ -155,18 +161,56 @@ def test_run_workflow_grants_no_number_of_a_layer_nobody_approved(stage, approve
         assert stage.ledger() == ledger and stage.head(pulls[0]) == heads["one"], stage.log()
 
 
-def test_a_layer_still_a_github_draft_is_waited_for_by_none_below_it_and_validated_with_none_above(stage):
+def test_a_github_draft_holds_back_itself_and_the_layers_above_and_none_below(stage):
+    """Approved or not: its author still works on it. Once it is ready, `Run workflow` goes on."""
     one, two, three = stage.stack(*LAYERS, drafts=("two",))
     drafted = stage.heads()
-    stage.approve(one, three)
+    stage.approve(two, three)
     stage.settle()
+    assert stage.heads() == drafted, stage.log()
+    stage.approve(one)
+    stage.settle()
+    below = validated(stage, one, drafted["one"])
+    assert stage.verdict(one) == "success", stage.said(one)
     untouched(stage, two, three)
-    assert stage.verdict(three) != "success", stage.said(three)
-    three.draft = True
-    stage.finish(one, "tessera", "failure")
+    assert stage.numbers(below) == [1, 2] and counted(stage) == 2, "no number of a layer held back is granted"
+    assert stage.verdict(two) != "success" and stage.verdict(three) != "success", stage.said(three)
+    assert "#2" in stage.said(three), f"it does not name the GitHub draft: {stage.said(three)}"
+    stage.ready(two)
+    stage.validate(three)
+    middle = validated(stage, two, drafted["two"], below)
+    validated(stage, three, drafted["three"], middle)
+
+
+def test_a_github_draft_on_top_is_waited_for_by_no_layer_below(stage):
+    one, two = stage.stack(*LAYERS[:2], drafts=("two",))
+    drafted = stage.heads()
+    stage.approve(one)
     stage.settle()
     validated(stage, one, drafted["one"])
-    untouched(stage, two, three)
+    untouched(stage, two)
+    assert stage.verdict(one) == "success", stage.said(one)
+
+
+def test_a_layer_that_adds_no_draft_to_the_ones_below_is_validated_with_them(stage):
+    """Its own count is none, and its head still holds the provisional ids of #1: green as it stands it would land
+    them, and left out it would be in conflict with V1."""
+    lane = stage.on("one")
+    stage.world.git(lane, "switch", "-q", "-C", "plain-two")
+    write_lf(lane / "plain.txt", "no draft\n")
+    stage.commit("A change that drafts nothing")
+    stage.push("plain-two", force=True)
+    one, two = stage.stack("one", "plain-two", read=False)
+    drafted = stage.heads()
+    stage.approve(two)
+    stage.settle()
+    assert stage.heads() == drafted and stage.verdict(two) == "in_progress", stage.said(two)
+    stage.approve(one)
+    stage.settle()
+    below = validated(stage, one, drafted["one"])
+    above = validated(stage, two, drafted["plain-two"], below)
+    assert stage.numbers(above) == [1, 2] and stage.read(above, "plain.txt") == "no draft\n"
+    assert stage.verdict(two) == "success", stage.said(two)
 
 
 def test_a_lane_that_merges_the_lower_layer_up_after_the_last_approval_starts_the_validator(stage):
@@ -178,7 +222,7 @@ def test_a_lane_that_merges_the_lower_layer_up_after_the_last_approval_starts_th
     stage.approve(one, two)
     stage.settle()
     assert stage.heads() == heads and stage.ledger() == ledger, stage.log()
-    assert stage.verdict(two) != "success", stage.said(two)
+    says_to_update(stage, two, one)
     merged = stage.merge("two", "one")
     stage.settle()
     below = validated(stage, one, changed)
@@ -187,21 +231,24 @@ def test_a_lane_that_merges_the_lower_layer_up_after_the_last_approval_starts_th
     assert stage.approved(two) and stage.verdict(two) == "success", stage.said(two)
 
 
-def test_no_validation_takes_from_a_layer_what_the_layer_below_holds(stage):
+def test_a_layer_that_lacks_what_main_brought_to_the_layer_below_waits_and_undoes_nothing(stage):
     """`main` moved and was merged into #1 cleanly after its approval, which still covers it. #2 holds the head of #1 the
     owner approved, and none of what `main` brought: a validation of #2 that names V1 a parent and leaves that out
-    would take it from `main` once the stack lands. Whether #2 is refused or brought up to date is not said here."""
+    would take it from `main` once the stack lands. The whole run waits, until #2 is updated from #1."""
     one, two = stage.stack(*LAYERS[:2])
     stage.approve(one)
     stage.edit(DEFAULT, 35, "main moved")
-    stage.merge("one", DEFAULT)
+    updated = stage.merge("one", DEFAULT)
+    heads, ledger = stage.heads(), stage.ledger()
     stage.approve(two)
     stage.settle()
-    for pull in (one, two):
-        held = stage.read(stage.head(pull), "wide.txt")
-        if stage.hosted.contains(stage.head(pull), stage.hosted.head(DEFAULT)):
-            assert "main moved" in held, f"#{pull.number} undoes a change of main:\n{stage.log()}"
-    assert stage.hosted.contains(stage.head(one), stage.hosted.head(DEFAULT)), "the premise"
+    stage.validate(two)
+    assert stage.heads() == heads and stage.ledger() == ledger, stage.log()
+    says_to_update(stage, two, one)
+    merged = stage.merge("two", "one")
+    stage.settle()
+    above = validated(stage, two, merged, validated(stage, one, updated))
+    assert "main moved" in stage.read(above, "wide.txt")
 
 
 # -- one pull request ---------------------------------------------------------------------------------------------------
@@ -225,6 +272,7 @@ def test_one_pull_request_is_validated_by_its_approval_and_told_in_one_comment_a
 
 
 def test_a_layer_above_is_told_what_it_drafts_as_the_bottom_one_is(stage):
+    """Each layer counts its own drafts: #2 holds two, and approving it grants the one it adds."""
     one, two = stage.stack(*LAYERS[:2], read=False)
     stage.settle()
     for pull, title in ((one, "Decision one"), (two, "Decision two")):
@@ -235,6 +283,8 @@ def test_a_layer_above_is_told_what_it_drafts_as_the_bottom_one_is(stage):
         [comment] = pull.comments
         assert own in comment["body"], comment
         assert stage.verdict(pull) == "in_progress", stage.said(pull)
+        title = stage.said(pull).splitlines()[0]
+        assert re.findall(r"\b(\d+) drafts?\b", title) == ["1"], title
 
 
 @pytest.mark.parametrize("gate", [False, True], ids=["code", "gate"])
@@ -574,6 +624,8 @@ def test_a_change_of_the_bottom_layer_alone_is_judged_again_on_every_layer_above
     for pull, before in zip(pulls[1:], earlier[1:]):
         assert before is None or stage.hosted.check("verdict", stage.head(pull))["id"] > before["id"], \
             f"`verdict` of #{pull.number} is the word of before the {change}"
+    if change != "approval":
+        assert stage.approved(pulls[2]), "GitHub writes nothing on #3, whose approval stands"
     expected = {"success"} if change == "approval" else {"in_progress", "failure"}
     assert {stage.verdict(pull) for pull in pulls} <= expected, [stage.said(pull) for pull in pulls]
 
@@ -597,7 +649,7 @@ def test_no_layer_is_green_over_one_that_is_red_missing_or_drafting(stage, broke
         above = [stage.open("plain-two", "plain-one"), stage.open("plain-three", "plain-two")]
         stage.link(*above)
         for pull in above:
-            stage.say_drafts(stage.head(pull))
+            stage.say_drafts(pull)
     else:
         below, *above = stage.stack(*names)
         if broken == "not-contained":
@@ -611,6 +663,8 @@ def test_no_layer_is_green_over_one_that_is_red_missing_or_drafting(stage, broke
     stage.settle()
     assert "success" not in [stage.verdict(pull) for pull in above], [stage.said(pull) for pull in above]
     assert all(stage.verdict(pull) != "none" for pull in above), "each layer above is judged"
+    if broken == "not-contained":
+        says_to_update(stage, above[0], below)
     if broken == "running":
         stage.finish(below, "linux", "success")
         stage.settle()
@@ -659,13 +713,20 @@ def test_a_check_a_branch_posts_counts_for_nothing_whatever_its_name(stage):
     assert stage.verdict(drafting) == "in_progress" and "1 draft" in stage.said(drafting), stage.said(drafting)
 
 
-def test_a_stack_nobody_linked_says_so(stage):
-    """Merged, #2 would land in the branch of #1, which no rule of `main` guards."""
-    one, two = stage.stack(*PLAIN[:2], linked=False)
-    stage.approve(one, two)
+def test_a_stack_nobody_linked_is_red_above_its_bottom_until_it_is_linked(stage):
+    """Merged, #2 would land in the branch of #1, which no rule of `main` guards. Linking starts no workflow: the next
+    completion of any brings the word."""
+    one, two, three = stage.stack(*PLAIN, linked=False)
+    stage.approve(one, two, three)
     stage.settle()
-    title = stage.said(two).splitlines()[0]
-    assert re.search(r"\blink", title, re.IGNORECASE), title
+    assert stage.verdict(one) == "success", f"the bottom needs no link: {stage.said(one)}"
+    for pull in (two, three):
+        title = stage.said(pull).splitlines()[0]
+        assert stage.verdict(pull) == "failure" and "link this stack" in title.lower(), title
+    stage.link(one, two, three)
+    stage.finish(one, "linux", "success")
+    stage.settle()
+    assert [stage.verdict(pull) for pull in (one, two, three)] == ["success"] * 3, stage.said(three)
 
 
 # -- what an approval covers --------------------------------------------------------------------------------------------
@@ -846,6 +907,52 @@ def test_a_reset_that_drops_what_the_layer_above_never_held_ends_no_approval_of_
     assert stage.approved(two) and stage.verdict(two) == "success", stage.said(two)
 
 
+@pytest.mark.parametrize("landed", [False, True], ids=["still-above", "once-the-layer-below-landed"])
+def test_an_approval_given_before_a_stacked_pull_request_was_reopened_counts_no_more(stage, landed):
+    """While #2 was closed, the branch below may have been deleted and made again, which writes nothing on #2: what the
+    owner read of it may not be what it changes now. That stays true once #1 lands and #2 stands on `main`. An approval
+    given after the reopening goes on."""
+    stage.edit(DEFAULT, 35, "main moved")
+    stage.merge("plain-two", DEFAULT)
+    one, two = green(stage, *PLAIN[:2])
+    head = stage.head(two)
+    stage.reopen(two)
+    if landed:
+        stage.land(one)
+        assert two.base == DEFAULT
+    stage.settle()
+    assert stage.head(two) == head and stage.verdict(two) not in ("success", "none"), stage.said(two)
+    if not landed:
+        assert stage.approved(one) and stage.verdict(one) == "success", "nothing befell #1"
+    stage.approve(two)
+    stage.settle()
+    assert stage.verdict(two) == "success", stage.said(two)
+
+
+def test_a_reopened_layer_is_validated_only_once_it_is_approved_again(stage):
+    one, two = stage.stack(*LAYERS[:2])
+    drafted, ledger = stage.heads(), stage.ledger()
+    stage.approve(two)
+    stage.settle()
+    stage.reopen(two)
+    stage.approve(one)
+    stage.settle()
+    stage.validate(two)
+    assert stage.heads() == drafted and stage.ledger() == ledger, stage.log()
+    assert stage.verdict(two) == "in_progress", stage.said(two)
+    stage.approve(two)
+    stage.settle()
+    validated(stage, two, drafted["two"], validated(stage, one, drafted["one"]))
+
+
+def test_a_pull_request_of_no_stack_keeps_its_approval_when_it_is_reopened(stage):
+    """Its base is `main`, which nobody deletes and makes again."""
+    [one] = green(stage, "plain-one")
+    stage.reopen(one)
+    stage.settle()
+    assert stage.approved(one) and stage.verdict(one) == "success", stage.said(one)
+
+
 def test_after_its_base_is_changed_by_hand_no_earlier_approval_and_no_earlier_run_counts(stage):
     one, two = stage.stack(*PLAIN[:2], linked=False)
     stage.approve(one, two)
@@ -948,6 +1055,20 @@ def test_a_review_and_a_push_ring_the_validator_and_only_a_number_dispatches_it(
     assert set(on["workflow_run"]["workflows"]) == {"review", "tessera"} and on["workflow_run"]["types"] == ["completed"]
     assert set(on["workflow_dispatch"]["inputs"]) == {"pull_request"}, on
     assert "edited" in workflow("tessera")["on"]["pull_request"]["types"], "a base that changes rings through tessera"
+
+
+@pytest.mark.parametrize("event, base, ref", [
+    ("pull_request", DEFAULT, "1/merge"), ("pull_request", "the-layer-below", "2/merge"),
+    ("push", "", DEFAULT)], ids=["bottom", "upper-layer", "main"])
+def test_the_release_version_is_checked_on_every_layer(event, base, ref):
+    """A stack lands by its top, so a layer checked by nobody would bring its version into `main` unread."""
+    found = workflow("tessera")
+    [step] = [step for job in found["jobs"].values() for step in job["steps"]
+              if "ci/release_version.py" in step.get("run", "")]
+    github = {"event_name": event, "base_ref": base, "ref_name": ref,
+              "event": {"repository": {"default_branch": DEFAULT}}}
+    assert condition(step.get("if", "success()"), {"github": github}, {
+        "cancelled": lambda: False, "success": lambda: True, "always": lambda: True}), step.get("if")
 
 
 MERGES = re.compile(r"enablePullRequestAutoMerge|mergePullRequest|enqueuePullRequest|autoMergeRequest|mergeBranch|"
