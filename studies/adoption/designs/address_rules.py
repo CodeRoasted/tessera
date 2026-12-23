@@ -35,12 +35,42 @@ RULES = [
     ("wrong pair, id with a space", r"^id · space · held · .*ANOTHER"),
 ]
 
+GH = "https://github.com/"
+TEMPLATES = {      # section 5 of the design, as a configuration would write it
+    "rust-rfcs": [GH + "rust-lang/rfcs/blob/main/{path}", GH + "rust-lang/rfcs/blob/master/{path}", GH + "rust-lang/rfcs/pull/{n}",
+                  GH + "rust-lang/rfcs/issues/{n}", "https://rust-lang.github.io/rfcs/{n}-{title}.html"],
+    "ember-rfcs": [GH + "emberjs/rfcs/blob/master/{path}", GH + "emberjs/rfcs/pull/{n}", "https://rfcs.emberjs.com/id/{n}-{title}",
+                   "https://emberjs.github.io/rfcs/{n}-{title}.html"],
+    "go-proposals": [GH + "golang/proposal/blob/master/{path}", "https://go.googlesource.com/proposal/+/master/{path}",
+                     "https://go.googlesource.com/proposal/+/refs/heads/master/{path}", "https://golang.org/design/{n}",
+                     "https://golang.org/design/{n}-{title}", "https://golang.org/issue/{n}", "https://go.dev/issue/{n}",
+                     GH + "golang/go/issues/{n}"],
+    "swift-evolution": [GH + "swiftlang/swift-evolution/blob/main/{path}", GH + "swiftlang/swift-evolution/blob/master/{path}",
+                        GH + "apple/swift-evolution/blob/main/{path}"],
+    "k8s-keps": [GH + "kubernetes/enhancements/tree/master/{path}", GH + "kubernetes/enhancements/blob/master/{path}",
+                 "https://git.k8s.io/enhancements/{path}", GH + "kubernetes/enhancements/issues/{n}", "https://kep.k8s.io/{n}"],
+    "jabref": [GH + "JabRef/jabref/blob/main/{path}", "https://devdocs.jabref.org/decisions/{n}-{title}.html"],
+    "slips": [GH + "satoshilabs/slips/blob/master/{path}"],
+    "ms-terminal": [GH + "microsoft/terminal/blob/main/{path}", GH + "microsoft/terminal/issues/{n}"],
+}
+
+
+def matcher(template):
+    """A template as the record reads it: `http` and `https` one scheme, the host in any case, the rest exact."""
+    host, _, rest = template.removeprefix("https://").partition("/")
+    rest = re.escape(rest).replace(r"\{path\}", "[^?#]*").replace(r"\{n\}", "[0-9]+").replace(r"\{title\}", "[^/?#]+")
+    return re.compile(rf"https?://(?i:{re.escape(host)})/{rest}(?=[/?#]|$)")
+
 
 def main():
     rows = [line.rstrip("\n").split("\t") for line in open(sys.argv[1], encoding="utf-8")]
     for name, pattern in RULES:
         by = collections.Counter(row[0] for row in rows if len(row) > 3 and re.search(pattern, row[1]))
         print(f"{sum(by.values()):6}  {name}: " + ", ".join(f"{key} {count}" for key, count in by.most_common()))
+    for key, templates in TEMPLATES.items():
+        found = [row[4] for row in rows if row[0] == key and row[1].startswith("edge")]
+        patterns = [matcher(template) for template in templates]
+        print(f"by its lines in section 5, {key}: {sum(any(p.match(url) for p in patterns) for url in found)} of {len(found)} edges")
     places = collections.defaultdict(lambda: collections.defaultdict(set))
     for row in rows:
         if row[1].startswith("edge"):

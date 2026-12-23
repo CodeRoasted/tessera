@@ -17,7 +17,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2] / "src"))
 from tessr.documents.anchors import markdown_anchors  # noqa: E402
 from tessr.documents.markdown import front_matter_end, parse, written_links  # noqa: E402
-from tessr.citations.citations import markdown_code  # noqa: E402
+from tessr.citations.citations import read_parse  # noqa: E402
 
 URL = re.compile(r"https?://[^\s<>\"`\]\[|\\^{}]+")
 SHA = re.compile(r"[0-9a-f]{7,40}$")
@@ -89,7 +89,7 @@ def urls(path, data):
         return
     document = parse(data, tables=True)
     body = front_matter_end(document.source)
-    code, spans = markdown_code(document)
+    code, spans = read_parse(document)[:2]                     # code and raw HTML blocks, code spans, destinations
     taken = collections.defaultdict(list)
     for link in written_links(document):
         for number in range(link.line, link.end_line + 1):       # the whole link: a URL in its text is its text
@@ -200,7 +200,7 @@ def link_texts(text, document):
     """`(start, end, destination)` for each text of a link: an inline link's, a full, collapsed or shortcut reference's,
     and a definition's own label; and the ranges no Citation is read in, code and destinations."""
     starts, out, labels, unread = offsets(text), [], {}, []
-    code, spans = markdown_code(document)
+    code, spans = read_parse(document)[:2]                     # code and raw HTML blocks, code spans, destinations
     unread += [(starts[line], starts[line + 1]) for line in code if line + 1 < len(starts)]
     unread += [(starts[line] + low, starts[line] + high) for line, found in spans.items() for low, high in found]
     for link in written_links(document):
