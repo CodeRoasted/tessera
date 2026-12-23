@@ -180,7 +180,8 @@ running. The program then starts the Python command. So the program of another i
 this engine serves. A request that names the same program with another package's directory ends that program's service.
 
 `tessr system mcp` and `tessr system lsp` send neither `X-Tessera-Program` nor `X-Tessera-Package`, and neither does a
-command run with a variable whose name starts with `GIT_` or `PYTHON` and that the native program does not itself accept.
+command run with a variable that makes the native program start Python: one whose name starts with `GIT_` or `PYTHON` and
+that the program does not itself accept, or a `TESSR_NATIVE` that leaves out `command`.
 
 Before it stops or starts an engine, a client computes its package's digest afresh from disk. When that differs from its
 own build, the client is stale: it stops no engine, starts none, and fails `E-CLIENT-STALE`, `expected` its own
@@ -288,7 +289,7 @@ or the command again, for a read. The stop comes first because a mint still bein
 | Start deadline | A request that has to start an engine waits at most 15 s from its first start; no later start moves it. It starts at most one engine every 2 s, and only while that whole interval fits before the deadline: no engine starts in its last 2 s. The time spent waiting for an answer, or for a stopped engine to release its lock, is not counted against it. |
 | Answer bound | The engine writes it to `engine.json` as `answer_seconds`: twice the sum of the mint retry budget it was started with (UG-19.1) and 15 s, so 90 s at the default budget. A client waits at most that long for each operation of the connection's socket, so each interim answer starts the wait again. The engine serves a request to the end even when its client stopped waiting. |
 | Lock after a stop | A client that asked for a stop waits for the shutdown's answer within the answer bound, then for the engine lock 15 s from the answer, its loss or the bound. The wait also ends when `engine.json` is there and its bytes differ from those the client read before the stop: that stop reached no engine of the file's, and is counted as not sent. |
-| The native `tessr` | The Prompt hint's program starts the Python hook 600 ms after its own start, and both count the hook's one second from that start. A prompt that has not ended by then is read on until that second, with no Python started. `find` and `brief` start the Python command when 2 s bring no go-ahead. After the go-ahead they wait at most the answer bound for each operation, then fail `E-ENGINE-LOST`. |
+| The native `tessr` | The Prompt hint's program starts the Python hook 600 ms after its own start, and both count the hook's one second from that start. A prompt that has not ended by then is read on until that second. If it ends before, the program asks the engine itself, and starts Python only when it gets no whole answer. `find` and `brief` start the Python command when 2 s bring no go-ahead. After the go-ahead they wait at most the answer bound for each operation, then fail `E-ENGINE-LOST`. |
 | An admitted connection | The engine waits at most 5 s for each next byte of a request, and at most 5 s to write its answer. Past either, it closes the connection unanswered. The time a request takes to be served is not bounded by it. |
 | An unadmitted connection | Its whole head, request line and headers, must arrive within 5 s of its acceptance and within 8,192 bytes, before its credential is read; otherwise it is closed unanswered. |
 

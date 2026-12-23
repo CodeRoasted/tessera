@@ -692,7 +692,7 @@ waiting for it. Claude Code gives the hook 3 s before it stops it. At a Tessera 
 |---|---|---|
 | no engine served before the deadline | `tessr system hint: no hint for this prompt: tessr's engine for this clone is starting.` | `tessr: no hint, engine starting` |
 | the engine did not answer by the deadline | `tessr system hint: no hint for this prompt: tessr's engine did not answer within 1 000 ms.` | `tessr: no hint, engine too slow` |
-| the hook still waited for the end of the prompt 600 ms or more after its process's creation, and no hint came by the deadline | `tessr system hint: no hint for this prompt: the whole prompt did not reach tessr in time.` | `tessr: no hint, prompt came late` |
+| the hook still waited for the end of the prompt 600 ms or more after its process's creation, and no hint came by the deadline; it takes the place of any other line here | `tessr system hint: no hint for this prompt: the whole prompt did not reach tessr in time.` | `tessr: no hint, prompt came late` |
 | the hook reached its first line past the deadline, and had not waited for the engine | `tessr system hint: no hint for this prompt: tessr took more than 1 000 ms to start on this machine.` | `tessr: no hint, slow start` |
 | the engine refused the prompt | `tessr system hint: no hint for this prompt: tessr refused it with <code>.` | `tessr: no hint, <code>` |
 | no request could reach an engine: the OS refused its start, no socket could be created, a directory stood in place of `engine.json`, or the engine that answered did not prove its key | `tessr system hint: no hint for this prompt: tessr's engine for this clone cannot be reached.` | `tessr: no hint, engine unreachable` |

@@ -455,14 +455,20 @@ edit, what is left of the refresh comes on top (ADR-15.2.6). Each part is one me
     from the process's creation, which an `exec` does not change, so about 400 ms are left to ask again or to say that
     the engine is late. The program copies the event into a `memfd` as it reads it, and that file, from its first byte,
     is Python's standard input.
-  - **An event still unfinished at 600 ms** leaves Python no time, so the program keeps it. It reads on until 1 s, and
-    asks the engine itself if the event ends before. With no hint by 1 s, or where it would hand over, it prints the
-    line of a late prompt (ADR-22.2.4), a constant generated from Python. Python's hook, still waiting for the event at
-    600 ms or later, does the same, so neither blames the engine or a slow start.
+  - **An event still unfinished at 600 ms** is read on until 1 s. If it never ends, the program prints the line of a
+    late prompt (ADR-22.2.4), a constant generated from Python. If it ends before, the program asks the engine itself,
+    and prints a whole answer. With no such answer by 1 s, it hands over with the event, and Python judges it.
+  - **The late line takes the place of an absent answer's line, and of nothing else.** Python's hook prints it when it
+    was still waiting for the event at 600 ms or later, or when the program tells it so, and no hint came by 1 s. An
+    ended event that is not the hook's JSON, a prompt that is not a string, and a folder where the hook reads nothing
+    still print nothing. With no engine running, the hook still requests a start at a clone, for an event that never ends
+    too, and not for an ended one that names no prompt. The program reads the event only in a clone whose engine runs,
+    so a folder that is no clone and an engine to start are Python's.
   - **`find` and `brief`** hand over when 2 s bring no go-ahead, which the engine sends before it works. Python then
     waits its answer bound. After the go-ahead, the program waits as Python does, and hands over at the answer bound.
   - The first argument of `.tessr-python` is the seconds waited for the engine, when `find` or `brief` reached the
-    answer bound after a go-ahead or the hook its 600 ms, and `0` in every other case. Above `0`, `find` and `brief`
+    answer bound after a go-ahead or the hook its 600 ms. It is `late` when the hook's event ended after 600 ms, and `0`
+    in every other case. Above `0`, `find` and `brief`
     ask nothing and fail `E-ENGINE-LOST` at once, and a hook that starts past its second says that the engine is late,
     not that `tessr` started slowly.
 - **The status speaks of the command asked.** `tessr system engine status` finds `command` itself, from the way it was

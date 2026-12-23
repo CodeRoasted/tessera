@@ -15275,8 +15275,10 @@ when it starts no Python and no `git`, and otherwise **hands over** to Python.
 - **A late event is named.** With an event that never ends, the hook, at a clone, stops waiting 1 s after its process
   was created, exits 0 and prints the note `tessr system hint: no hint for this prompt: the whole prompt did not reach
   tessr in time.`, ended as every absent answer's is, and the notice `tessr: no hint, prompt came late`. An event that
-  ends between 600 ms and 1 s, while the hook waits for it, gives the hint or that line, never the line of a slow start
-  or of a late engine.
+  ends between 600 ms and 1 s, while the hook waits for it, gives what a prompt in time gives, or that line in place of
+  any absent answer's. One that is not the hook's JSON, or whose prompt is not a string, prints nothing, and so does any
+  event, ended or not, in a folder where the hook reads neither a clone nor a knowledge folder. With no engine running,
+  the hook requests a start in each of these cases at a clone, save for an ended event that names no prompt.
 - **The wheel.** `tools/native_wheel.py --out <dir>` writes a wheel tagged `py3-none-manylinux_2_17_x86_64` and
   `py3-none-musllinux_1_1_x86_64`, the same bytes for each build of one tree by one compiler. Its package directory,
   `METADATA` and licence files are the pure wheel's. With both wheels in one index, `pip` and `uv` install this one on
@@ -15290,7 +15292,8 @@ when it starts no Python and no `git`, and otherwise **hands over** to Python.
   `TESSR_NATIVE=<value>` and `it ended an engine`. `command` is told for the `tessr` that prints the status, by its own
   install and environment. It takes neither `it does not load` nor `it ended an engine`, and has two reasons more:
   `another install's engine serves this clone`, and `started by python -m tessr`, where the install holds the native
-  command. With `--json`, `"package"` holds the directory of the engine's own package.
+  command. With `--json`, `"package"`, which AC-269's list then gains, holds the directory of the engine's own
+  package.
 - **A part that does not load.** With the `search` part cut to its first 100 bytes, and again with one that needs a
   library the machine lacks, `find` exits 0 and its answer is equal, with no word of the part. `tessr status` then
   prints `notice[native]: search runs in Python: it does not load: <the system's error>`, once, with `next: install this
