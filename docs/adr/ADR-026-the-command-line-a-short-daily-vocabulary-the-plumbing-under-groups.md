@@ -3589,7 +3589,7 @@ never a second command, never a second line (AC-draft-dce5e6-3).
 
   | The value | Written |
   |---|---|
-  | only ASCII letters and digits and `_ . / : @ + , -`, and does not start with `-` | as it is |
+  | only ASCII letters and digits and `_ . / : @ + , -`, and does not start with `-` | as it is, a declared name and a title too: `tessr fix name Engine Ledger --plan` |
   | anything else without `"`, `$`, a backtick, `\` or `!` | between double quotes |
   | holds one of those five | between single quotes, each `'` and each `\` written outside them after a backslash: `it's $5` is `'it'\''s $5'` |
   | cannot be one word of a line: it holds a character that acts on a terminal, or starts with `-` and is no path | not written: the command is not suggested |
@@ -3610,8 +3610,13 @@ never a second command, never a second line (AC-draft-dce5e6-3).
 - **When a value cannot be written, the `next:` is prose.** It says what to do and shows the command with a placeholder
   in the value's place, `rename the file <path>, then run: tessr check`, as AC-39 allows of a line that starts with
   prose. The refusal's `found` shows the value between double quotes, each character that is not printable written as
-  its escape. An undo is prose in the same way. A `did you mean:` holds a command alone, so it names the Entry by its
-  Address in place of a name that cannot be written, and a suggestion that is no Entry is left out.
+  its escape. An undo is prose in the same way. A `did you mean:` holds a command alone, so a suggestion whose command
+  would hold such a value, as a mint's title, is left out, and the `next:` gives the command with a placeholder. A
+  declared name never holds one, since a name's grammar refuses it (ADR-23.2).
+- **One rule for all that a refusal shows.** In its location, its message, its `expected`, its `found` and each place
+  listed under it, a character that is not printable is written as its escape, whoever wrote the value: a file's name, a
+  title, a ref, an argument. In `--json`, each of them is the text the terminal shows: a reader that needs a file's
+  bytes asks git.
 - **Proved by running it.** On 2026-12-23, 421 values, 400 of them drawn at random from the characters shells read,
   were typed at the prompt of bash 5.2, of zsh 5.9, with and without `extendedglob`, and of fish 3.7: each program
   received the one operand meant. Quoted by a list of what is special instead, and `'` and `\` kept inside quotes, 10

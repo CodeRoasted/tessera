@@ -388,6 +388,7 @@ discover it at merge.
   lost commits leaves no other grant trustworthy. `tessr ledger reset` does not converge, so it stays the
   way out. A declared Registry's ref holding anything but a Ledger, in a clone that never saw that
   Registry's Ledger, refuses only that Registry's side effects.
+  The mark of a key the Default branch never declared refuses nothing (ADR-1.2).
 - **`tessr system fetch` fetches the ledgers and the default branch in one run** (from a review of UG-20.1
   and UG-19.2). It runs, in
   one `git fetch --prune <remote>`, the refspecs `tessr mint` fetches (each Ledger, the reset witnesses, the

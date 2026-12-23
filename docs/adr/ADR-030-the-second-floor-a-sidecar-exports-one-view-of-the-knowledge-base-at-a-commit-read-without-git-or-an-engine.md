@@ -668,7 +668,8 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
        character parts two words, `_`, `\`, `>`, `|` and a line break included. A run of digits loses its leading zeros.
     4. **Compare.** A withheld thing goes through the first three steps as the string does. It stands in the string when
        the words of one of its readings follow one another, whole, in one reading of the string:
-       - *a path, a slug or an Address*: in any case, with no blank between them, unless the path has one. A path or an
+       - *a path, a slug or an Address*: in any case, with no blank between them, unless the path has one. A blank is a
+         character of the categories Zs, Zl and Zp, U+0009 to U+000D, U+001C to U+001F, or U+0085. A path or an
          Address is no hit when the only character between it and the word before is a `-` or a `_`; nor is a path or an
          anchor when the only character between it and the word after is one;
        - *a name or a title*: in its own case, whatever parts the words.
@@ -698,7 +699,8 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     The configuration file, which declares a Registry's own names, is no withheld path.
   - **A title has two slugs, and both are read**, here and under `redact`: Tessera's (UGD-8), and the anchor GitHub gives
     a heading (ADR-8.2). `Décision d'achat` is `decision-d-achat` and `décision-dachat`, and a reader of the text may
-    have copied either.
+    have copied either. A slug of one word is read just after a `#` and nowhere else: GitHub's of `Node.js` is `nodejs`,
+    and of `I/O` is `io`, which are words.
   - **What is looked for under `redact` too: a word.** The Address of each withheld Entry, and of each withheld section
     of a shown one; each name of a withheld Global entry, an ended one included; and the title of each of these
     entries and sections, in each of its readings that holds two words or more and is no shown node's title, with the
@@ -707,6 +709,9 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     - A longer shown name, written whole and in its own case, is that name: `Entry shape` shown is no hit of `Entry`
       withheld, as the Citation grammar reads it. It shields a withheld title and its slugs as it does a name, since a
       Global entry's title is its name.
+    - A name that is, whole, the title of a shown Registry is not looked for: the file shows that Registry, and its
+      title says so. `Architecture decision records` is often both, and the default view of one Registry would be
+      refused for its own title. The title `Falcon Wing decisions` is still a hit of the withheld name `Falcon Wing`.
   - **Under `block`, the words are read in the strings that stand in no root's text**, a table's header, a reason: no
     Citation is listed there, so the refusal `block` promises would not see one.
   - **A hit refuses the export**, `E-KB-RESIDUE`, and `--plan` lists each: the root, the file and line, or the field
@@ -740,6 +745,10 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
       file's name is, `read-only` for `read-only.md`;
     - under `redact`, a title that is also a common phrase or a command, and two words that a cell's border or the end
       of a paragraph parts.
+
+    The slugs of one word were counted on 2026-12-23. Of 2 334 titles here, 2 have one, and `123`, of `1.2.3`, stands on
+    15 other lines. Of 1 227 titles in the documents of nvm and the packages beside it, 72 have one, on 4 955 other
+    lines, 4 937 of them for `nodejs`, and 2 stand after a `#`.
 
     Counted by line on this repository on 2026-12-23, one Registry withheld at a time. Under every policy, a withheld
     path stands on 0 to 23 lines of the others, 7 of the 23 being the folder `docs/rulings` of an example, and on 62

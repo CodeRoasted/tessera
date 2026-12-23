@@ -294,7 +294,8 @@ passes on a stale slug.
 Every name Tessera admits works on Linux, macOS and Windows alike, whatever OS checks it. A path is portable when none
 of its `/`-separated components:
 
-- holds `<`, `>`, `:`, `"`, `|`, `?`, `*`, a backslash, or a control character (U+0000 to U+001F);
+- holds `<`, `>`, `:`, `"`, `|`, `?`, `*`, a backslash, a control character (U+0000 to U+001F), or a byte that is no
+  UTF-8;
 - ends with `.` or a space;
 - has a stem equal, ASCII case ignored, to a Windows device name.
 
@@ -309,6 +310,7 @@ compares candidates the same way (`E-ADOPT-CASE`).
 | What | Refused as |
 |---|---|
 | a storage path | `E-CONFIG-SCHEMA` at its key; two storage paths that collide, `E-CONFIG-SEMANTIC` under rule S3 (UGD-15) |
+| a folder or a file given to `tessr setup declare`, its name no UTF-8 | `E-DECLARE-PATH`, before anything is written |
 | a template | `E-CONFIG-SCHEMA`, naming T5 (section 1.1) |
 | a minted Locator | `E-MINT-TITLE` when not portable, `E-MINT-EXISTS` when it collides with a tracked path, before any number is allocated (section 1.3) |
 | a candidate or a bound Entry | `E-FORM-PORTABLE`, by `tessr check`, `tessr adopt`, and `tessr setup converge` when it creates a Ledger over files already there |
@@ -332,7 +334,23 @@ Ledger stays on your remote, at `refs/tessera/alloc/<key>`. What happens next de
 | holds an active row: an Entry minted or adopted, and not retired | refuses with `E-CONVERGE-REMOVED`, and so does every command that converges (UGD-15) | `undeclared ledger refs/tessera/alloc/decisions at counter 3` |
 | holds rows, and every one is retired, released or removed: the Registry is no longer declared | accepts it, and leaves it untouched | `ledger refs/tessera/alloc/decisions at counter 2, no longer declared (prefixes DEC)` |
 | owns no number | leaves it untouched; its prefix stays taken until you purge it | `undeclared ledger refs/tessera/alloc/design-notes at counter 0`, then `next: tessr ledger purge design-notes` |
+| is one no Registry of your default branch ever had, as another repository's | leaves it untouched, and refuses its prefix to a Registry that would take it | `undeclared ledger refs/tessera/alloc/notes at counter 2` |
+| is a copy of another Registry's Ledger, or stands under a name no Registry can have | the same, until the Ledger it copies holds all its numbers | `undeclared ref refs/tessera/alloc/dec-bak: a copy of the ledger of dec, left untouched` |
 | is no Ledger at all | leaves it untouched | `undeclared ref refs/tessera/alloc/junk: not a Tessera ledger, left untouched` |
+
+A copy that holds numbers its Registry's Ledger lacks reads `a copy of the ledger of dec, at counter 2, which holds
+numbers that no ledger here holds, left untouched`. Keep it until you know why. `tessr ledger reset dec --plan --include
+<commit>` shows what bringing its numbers back would do, and writes nothing.
+
+To delete a copy, name the commit you looked at, so that git refuses if the ref moved since:
+
+```
+git ls-remote origin 'refs/tessera/alloc/*'
+git push --force-with-lease='refs/tessera/alloc/dec-bak:<commit>' origin ':refs/tessera/alloc/dec-bak'
+```
+
+No command brings a deleted ref back, so delete only a ref that `tessr status` calls a copy, and never one that holds
+numbers no Ledger here holds. For a Ledger of its own name, use `tessr ledger purge` (UG-18.3).
 
 The refusal is located at the Ledger's ref. Its `found` lists the active ids, and its `next:` names the first of them.
 Here a mint in `wip` stops on `decisions`, which the configuration no longer declares:

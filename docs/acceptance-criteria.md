@@ -2283,17 +2283,17 @@ not hold, in a clone whose last fetch brought the ledgers and the floors:
 - `tessr setup converge` on a clone whose working tree is that commit writes `refs/tessera/alloc/notes` at
   exactly the commit `projected.notes.commit` named;
 - before that convergence, each of these makes the same run exit 2 with one `E-CHECK-LEDGER` naming
-  `refs/tessera/alloc/notes`, whose `found` names what the initialisation does not decide: a Citation of
-  `NOTE-2`; an unnumbered file `docs/notes/draft.md`; a second file stating the number 1 (the duplicate);
-  a floor `refs/tessera/floor/NOTE` at 3 (the floor); an undeclared Ledger recording the prefix `NOTE`
-  (the prefix). Its `next:` follows that item: for the unnumbered file, `tessr setup converge && tessr adopt
-  docs/notes/draft.md --plan`; for the Citation, `NOTE-2 is no number the initialisation adopts: converge, then check
-  again: tessr setup converge && tessr check`; for unnumbered rows of a File registry the default branch declares,
-  `tessr setup converge && tessr adopt <its file> --plan`; for the floor, `rename docs/notes/NOTE-1.md to a name
-  stating no number and land it, then converge and adopt the renamed file: tessr setup converge && tessr adopt <renamed
-  file> --plan`; for another refusal convergence would make, that refusal's own
-  `next:` (for the duplicate, `renumber or remove one file of each pair`; for the prefix, `E-CONVERGE-PREFIX`'s, which
-  names the declaration that resumes the Ledger, another prefix, or `tessr ledger purge <key> --plan`). No `next:` reads
+  `refs/tessera/alloc/notes`, whose `found` names what the initialisation does not decide: a Citation of `NOTE-2`; an
+  unnumbered file `docs/notes/draft.md`; a second file stating the number 1 (the duplicate); a floor
+  `refs/tessera/floor/NOTE` at 3 (the floor); the Ledger of a Registry the default branch declared before and no longer
+  does, recording the prefix `NOTE` (the prefix). Its `next:` follows that item: for the unnumbered file, `tessr setup
+  converge && tessr adopt docs/notes/draft.md --plan`; for the Citation, `NOTE-2 is no number the initialisation adopts:
+  converge, then check again: tessr setup converge && tessr check`; for unnumbered rows of a File registry the default
+  branch declares, `tessr setup converge && tessr adopt <its file> --plan`; for the floor, `rename docs/notes/NOTE-1.md
+  to a name stating no number and land it, then converge and adopt the renamed file: tessr setup converge && tessr adopt
+  <renamed file> --plan`; for another refusal convergence would make, that refusal's own `next:` (for the duplicate,
+  `renumber or remove one file of each pair`; for the prefix, `E-CONVERGE-PREFIX`'s, which names the declaration that
+  resumes the Ledger, another prefix, or `tessr ledger purge <key> --plan`). No `next:` reads
   `correct the judged tree, then tessr setup converge`;
 - with nothing in `docs/notes` and no Citation of `NOTE`, that Ledger line reads `  notes absent, judged as
   its initialisation: counter 0, adopted none`;
@@ -4981,7 +4981,7 @@ On the names fixture, with `Engine` written in `docs/a.md`, `tessr retire GLOBAL
 `supersede <m> GLOBAL-<n>`; then `tessr resolve GLOBAL-<m>` answers `retired` followed by `(superseded by "Ledger",
 bound)`, and `tessr brief GLOBAL-<m>` prints that chain and `next: tessr brief Ledger`, a global successor named by
 its name; with the row of "Engine" removed and staged, `tessr check --tree staged` exits 1 with `E-CITE-NAME-RETIRED`
-at `docs/a.md`, naming its successor "Ledger", and no number, its `next:` naming `tessr fix name "Engine" "Ledger"
+at `docs/a.md`, naming its successor "Ledger", and no number, its `next:` naming `tessr fix name Engine Ledger
 --plan`.
 
 `tessr retire --name` names the row to edit, and edits none. With `Read cache` declared at
@@ -5140,7 +5140,7 @@ On the names fixture of AC-252, built with its registry `dec` declaring `names =
 --plan` prints `dec: "Decisions" is a display string, no name; list it in names to declare it` and binds nothing. In
 a repository whose global ledger already binds "Decisions" to `dec`'s Entry from a title, a configuration whose `dec`
 lists no `names`: `check --tree HEAD` exits 1 with `E-NAME-UNBOUND` at the `title` line of `[registries.dec]`, its
-`next:` `list it in names to keep it (names = ["Decisions"]), or retire it: tessr retire --name "Decisions" --plan`;
+`next:` `list it in names to keep it (names = ["Decisions"]), or retire it: tessr retire --name Decisions --plan`;
 with `names = ["Decisions"]` added and no Ledger act, it exits 0, and "Decisions" stays bound to its number. A
 title changed while `names` does not list it needs no Ledger act and changes no verdict; the tree is still a
 declaration, its configuration line `(edits dec)`. The title-line finding covers every name the Ledger binds to
@@ -5156,7 +5156,7 @@ lines, the Entry's line is its primary name's.
 `docs/a.md` also writing `The Decisions hold it.` and `The DR holds it.` in two paragraphs:
 - a commit changing the first name of `dec` from "Decisions" to "Records", staged with no Ledger act: `tessr check --tree staged` exits 1
   with `E-NAME-UNREGISTERED` for "Records", at its line of `.tessera/registries.toml`, and `E-NAME-UNBOUND` naming
-  "Decisions", each `next:` naming `tessr retire --name "Decisions" --by "Records" --plan`, and no other error; its
+  "Decisions", each `next:` naming `tessr retire --name Decisions --by Records --plan`, and no other error; its
   configuration line reads `configuration: staged (edits dec)`;
 - the same commit with `tessr retire --name "Decisions" --by "Records"` run first: `tessr check --tree main` exits 0;
   `tessr check --tree staged` exits 1 with `E-CITE-NAME-RETIRED` at `The Decisions hold it.`, naming "Records", its
@@ -5219,7 +5219,7 @@ else, and `docs/a.md` writing `The Journal holds it.`:
   working tree declares it; your working tree's .tessera/registries.toml differs, and takes effect once it lands on
   main`; `tessr adopt .tessera/registries.toml#Journal` binds "Journal" and "JR" alone; `tessr check --tree staged`
   then exits 1 with `E-NAME-UNREGISTERED` for "Records", `E-NAME-UNBOUND` naming "Decisions" and `E-ENTRY-UNBOUND` for
-  `GLOBAL-1`, each `next:` naming `tessr retire --name "Decisions" --by "Records" --plan`, and no other error; `tessr
+  `GLOBAL-1`, each `next:` naming `tessr retire --name Decisions --by Records --plan`, and no other error; `tessr
   adopt .tessera/registries.toml#Records` then writes one Ledger commit whose op line is `bind 1 Records` alone, and
   the counter does not change; the staged tree then exits 1 with `E-NAME-UNBOUND` naming "Decisions" and no other
   error, and, after `tessr retire --name "Decisions" --by "Records"`, exits 0;
@@ -6880,7 +6880,7 @@ On a fixture declaring `adr` (prefix `ADR`), `design-notes` (prefix `DN`) and a 
 - `tessr mint Adr "Use PostgreSQL" --provisional` gives `Adr is registry adr written in another case: tessr mint adr
   "Use PostgreSQL" --provisional`;
 - `tessr mint TERM "Cache" --alias Caches --plan` gives `TERM is the prefix of registry lexicon: tessr mint lexicon
-  "Cache" --alias Caches --plan`;
+  Cache --alias Caches --plan`;
 - `tessr mint XYZ "Use PostgreSQL"` keeps the `next:` of today's refusal;
 - on a fixture where one Registry's key equals another's prefix under case folding (a Registry keyed `dn`, and
   `design-notes` whose prefix is `DN`), `tessr mint Dn "x"` keeps today's `next:`, since two registries match.
@@ -7160,7 +7160,8 @@ On a fixture with a File registry of heading rows at `docs/tasks.md`, where two 
 - the same conflict written with `merge.conflictStyle=diff3`, holding a `|||||||` line, is one finding; two conflicts
   in one file are two findings;
 - none of these is a finding: the three marker lines inside a fenced code block, or an indented one; a line of seven
-  `=` under a paragraph with no marker line around it; a `  eight `<`; the three marker lines in a tracked `notes.txt`; the three marker lines in a file `citations.exclude`
+  `=` under a paragraph with no marker line around it; a `<<<<<<< ` line with no `>>>>>>>` line after it; a line of
+  eight `<`; the three marker lines in a tracked `notes.txt`; the three marker lines in a file `citations.exclude`
   matches;
 - an ignore entry naming `E-CHECK-CONFLICT` is refused `E-IGNORE-CODE`;
 - in a file of a File registry of heading rows, the `next:` reads `keep both sides' rows, each heading with its own
@@ -9726,7 +9727,7 @@ In a clone of a remote whose working tree's configuration declares a Registry `n
 default branch's does not, with the folder `docs/notes`:
 - `tessr mint notes "First"` exits 1, its message holding `notes is declared in your working tree and not yet on
   origin/main`, nothing granted;
-- its `next:` lands the configuration and then names `tessr mint notes "First"`; run as printed, each command exits 0,
+- its `next:` lands the configuration and then names `tessr mint notes First`; run as printed, each command exits 0,
   and the last grants `NOTE-1`;
 - in Local mode, the message names `main`;
 - (decided, not built) with the working tree also declaring `names = ["Notes"]` for `notes`, and `docs/notes/NOTE-1.md`
@@ -9777,7 +9778,7 @@ In a project whose configuration declares no Global registry:
 - `tessr mint adr "Title" --alias "Other"` exits 1 with the same code and `next:`;
 - that `next:`, run as printed, exits 0;
 - with `adr` declared, `tessr mint ard "Title"` exits 1 with `E-MINT-REGISTRY`, its `did you mean:` naming `tessr mint
-  adr "Title"` and its `next:` naming that command, not the declaration of a global registry; so does `tessr mint
+  adr Title` and its `next:` naming that command, not the declaration of a global registry; so does `tessr mint
   ADR "Title"`, a declared prefix written as a key;
 - with a Global registry declared, `tessr mint lexicon "Ledger"` of an undeclared key names no `--global`
   declaration.
@@ -15295,7 +15296,6 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
 - A declared field of another kind, such as a `date`, stands in none of these answers.
 - Over an import of the fixture, each answer is the same. Where the view withholds the field's line, no value is.
 
-<<<<<<< HEAD
 ## AC-draft-dce5e6-1 — A withheld path stands nowhere in an exported file, and under redact no withheld Address, name or title does
 
 The property AC-569 states, over what cites nothing. On two committed trees of a generated repository that differ by
@@ -15345,7 +15345,9 @@ the withheld things alone, each form below written at each place below gives equ
   - under every policy but `redact`, a last name that a shown Entry's file has too; `old-001-acquire-initech.md`,
     `draft_001-acquire-initech.md` and `001-acquire-initech-old`, in which `redact` refuses the slug of the title
     `Acquire Initech`; and `ADR-002` in a code span, where the withheld file is `ADR-002.md` or `ADR-002/README.md`;
-  - under `redact`, a withheld title of one word, `falcon wing` in lower case, a title that a shown node has too, the
+  - under every policy, the title of a shown Registry that is also the name of a withheld Global entry;
+  - under `redact`, a withheld title of one word, `nodejs` in a sentence for a withheld title `Node.js`, which `#nodejs`
+    still refuses, `falcon wing` in lower case, a title that a shown node has too, the
     shown name `Falcon Wing Team`, `lib::PRIV-1` of another repository, and the words `Address` and `Entry` in the fixed
     paragraphs of `README.md` where a withheld Global entry has that name.
 - **The refusal says where and what to do.** Each place names its root; the file and its line, or the field, such as
@@ -15372,9 +15374,17 @@ the withheld things alone, each form below written at each place below gives equ
 - **A path that starts with `-`** is written `./-rf`, and the command names that file.
 - **A value no line can carry** is written in no command: with a file name that holds a line feed, U+001B, U+200F,
   U+202E or a byte that is no UTF-8, and with a value that starts with `-` and is no path, the `next:` starts with
-  prose, holds a placeholder in the value's place, stays on one line and passes the grammar of AC-467, and `found`
-  holds the value with that character as its escape. A `did you mean:` for a declared name that holds one names its
-  Address, and an undo is prose as a `next:` is.
+  prose, holds a placeholder in the value's place, stays on one line and passes the grammar of AC-467, and `found` holds
+  the value with that character as its escape. A suggested mint whose title holds one is in no `did you mean:`, and the
+  `next:` holds it with a placeholder. An undo is prose as a `next:` is.
+- **A refusal shows no such character.** With each of them in a file's name, a title, a folder and an argument, the
+  location, the message, `expected`, `found` and the places of every refusal of `check`, `adopt`, `setup declare`,
+  `mint`, `find`, `brief` and `kb export` hold its escape and never the character.
+- **A name that is no UTF-8 ends no engine.** With the byte 0xFF in it, `docs/adr/a\xffb.md` is refused
+  `E-FORM-PORTABLE` by `tessr adopt` and by `tessr check`, `tessr setup declare` of such a folder `E-DECLARE-PATH`, and
+  a title `E-MINT-TITLE`, each exit 1 with nothing written. A link to `a%FFb.txt` resolves to the file of that name
+  where it is tracked, and where it is ignored or absent, `E-LINK-TARGET` names it by its escape and no command holds
+  it.
 - **A stranger's ref runs nothing.** With a ref under the ledgers' namespace named `x;echo${IFS}INJECTED`, a remote and
   a Default branch named likewise, the `next:` of `status`, of `check`, of `setup clear` and of a mint, pasted in each
   shell, runs its own command alone.
@@ -15390,3 +15400,29 @@ under `refs/tessera/floor/`, and the head of a Ledger that granted no number und
   the name `x;y` in its place;
 - `status` names the ref as often as it names `x;y`, and every character it prints is printable;
 - the ref is on the remote after them, at the commit pushed.
+
+## AC-draft-5339d3-1 — One push stops nobody: a ref under refs/tessera/alloc/ is a Ledger only when its head says so
+
+On a remote whose default branch declares `dec` (prefix `DEC`, holding `DEC-1`) and `rulings`, one ref is pushed under
+`refs/tessera/alloc/`. `tessr system fetch`, `status`, `check`, `mint dec`, `mint rulings` and `setup converge` run in a
+clone that had fetched before the push, and in a new one.
+
+- **Each command exits 0**, and `status` names the ref once with no `next:` for it, when the ref is
+  - the head of `dec`'s Ledger under `x;y`, under `dec-bak`, or under `dec-bak` before `dec` grants another number;
+  - a copy ahead of `dec`'s Ledger, under `dec-bak` or `dec.bak`: `status` says that it holds numbers no Ledger here
+    holds;
+  - the Ledger of another repository, `decisions`, which granted `DEC-1` and `DEC-2`, or `notes`, prefix `NOTE`;
+  - any of these moved, once the clone has fetched it, to a commit that does not descend from it. Deleted instead,
+    `status` names it no more.
+- **A Registry's Ledger still stops.** With `notes` declared, holding an active Entry, then removed from the default
+  branch, `mint` and `setup converge` exit 1 with `E-CONVERGE-REMOVED`. The same holds where the commit that declared it
+  states an earlier schema. Once `tessr ledger purge notes` has left its floor, the same Ledger pushed again under its
+  name stops nothing.
+- **A prefix is not taken from a stranger's Ledger.** With another repository's `strange`, which granted `NOTE-1`, on
+  the remote, a branch that declares `notes` with the prefix `NOTE` is refused `E-CONVERGE-PREFIX` by
+  `check --tree staged`, at `registries.notes.prefix`. Once it has landed, `check --tree default` exits 0, `mint notes`
+  and `setup converge` exit 1 with that refusal, `mint dec` exits 0, and no Ledger of `notes` is written.
+- **A copy brings its Ledger back.** With `refs/tessera/alloc/dec` deleted and its copy left under `dec-bak`, in a new
+  clone `mint rulings` exits 0, and `setup converge` exits 1 with `E-CONVERGE-PREFIX` at `registries.dec.prefix`, no
+  Ledger written. Its `next:`, `tessr ledger reset dec --plan --include <commit>`, names the push that restores the ref.
+  After that push every command exits 0, `dec` mints `DEC-2`, and `status` calls `dec-bak` a copy alone.
