@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import errno
 import json
+import os
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -15,7 +16,9 @@ from typing import NamedTuple
 
 import pytest
 
-from support.world import SRC, Result, World, local_repo_with, padded_storage, path_first, write_sitecustomize
+from support.appending import APPEND
+from support.world import (SRC, Result, World, local_repo_with, padded_storage, path_first, write_lf,
+                           write_sitecustomize)
 
 REGISTRIES = padded_storage("""\
 schema = 15
@@ -49,7 +52,7 @@ WORDS = "".join(f"Line {number} of the user's own words, which no command may lo
 LOG = f"# Log\n\n{WORDS}"
 
 FAULT_ENV = "TESSR_TEST_WRITE_FAULT"
-FAULT_SHIM = """
+FAULT_SHIM = APPEND + """
 import errno as _errno, fnmatch as _fnmatch, json as _json, os as _os
 
 _open, _write, _fsync, _close, _replace = _os.open, _os.write, _os.fsync, _os.close, _os.replace
@@ -72,8 +75,7 @@ def _named(fault, path):
 
 
 def _refuse(fault):
-    with open(_os.environ["TESSR_TEST_WRITE_FAULT"] + ".hits", "a", encoding="utf-8") as hits:
-        hits.write(fault["step"] + "\\n")
+    _append(_os.environ["TESSR_TEST_WRITE_FAULT"] + ".hits", fault["step"] + "\\n")
     if fault["error"] is not None:
         code = getattr(_errno, fault["error"])
         raise OSError(code, _os.strerror(code))
@@ -163,7 +165,7 @@ class Clone:
         self.world.tessr(self.path, "system", "engine", "stop", env=self.env)
 
     def arm(self, file: str, step: Step) -> None:
-        self.fault.write_text(json.dumps({"file": file, "step": step.name, "error": step.error}), "utf-8")
+        write_lf(self.fault, json.dumps({"file": file, "step": step.name, "error": step.error}))
 
     def disarm(self) -> int:
         """The fault taken away; how many times it was met."""
@@ -277,7 +279,7 @@ def test_a_step_that_fails_leaves_the_file_as_it_was_and_is_told(clone, name, st
     before = held(one, command.file)
     one.arm(command.file, step)
     done = one.tessr(*command.argv)
-    assert one.disarm() == 1, "met once: a command refused is not sent again"
+    assert one.disarm() == 1, f"met once, since a command refused is not sent again: {done}"
     assert done.code != 0, done.out
     assert held(one, command.file) == before
     assert one.temporaries() == []
@@ -346,6 +348,7 @@ def test_the_clones_own_state_is_whole_after_a_step_that_failed(clone, file, ste
     assert len(set(ids)) == len(ids), ids
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows opens the endpoint's file by CreateFileW, which no os step sees")
 @pytest.mark.parametrize("step", [SHORT, *FAILING], ids=str)
 def test_an_engine_whose_endpoint_could_not_be_written_leaves_none_and_the_next_command_is_served(clone, step):
     one = clone()

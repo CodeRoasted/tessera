@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from support.smalldisk import BLOCK, mounts, small_disk
-from support.world import Result, local_repo_with, padded_storage, run_bounded
+from support.world import Result, local_repo_with, padded_storage, run_bounded, write_lf
 
 on_a_small_disk = pytest.mark.skipif(not mounts(), reason="this machine mounts no file system without a privilege")
 limits_a_file = pytest.mark.skipif(os.name == "nt", reason="Windows sets no limit on a file's size")
@@ -143,7 +143,7 @@ def test_a_mint_whose_entry_does_not_fit_leaves_no_file_and_its_next_finishes_it
     assert error["next"] == f"fix the cause, then write {path} by hand with the first line expected above", error
     line = re.fullmatch(f'a file at {path} whose first line is "(.+)"', error["expected"])[1]
     disk.empty()
-    (disk.tree / path).write_text(f"{line}\n", "utf-8")
+    write_lf(disk.tree / path, f"{line}\n")
     disk.git("add", path)
     judged = disk.tessr("check", "--json")
     assert [found for found in judged.json()["errors"] if "DEC-2" in json.dumps(found)] == [], judged.out
