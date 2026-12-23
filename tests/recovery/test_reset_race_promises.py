@@ -4,11 +4,12 @@ or let git repack the clone during a plan."""
 from __future__ import annotations
 
 import hashlib
+import os
 from pathlib import Path
 
 import pytest
 
-from support.world import run_bounded
+from support.world import run_bounded, write_lf
 from tessr.engine.service import Service
 from tessr.recovery import purge as purging
 from tessr.recovery import reset as resetting
@@ -40,6 +41,7 @@ path = "docs/plan"
 """
 ADR = "refs/tessera/alloc/adr"
 PLN = "refs/tessera/alloc/plan"
+FLOOR = "refs/tessera/floor/PLN"
 
 
 def ok(result):
@@ -82,9 +84,10 @@ def test_a_mint_that_lands_after_the_resets_last_read_and_before_its_push_is_kep
     assert [name for name in refs if name.startswith("refs/tessera/reset/")] == [], refs
 
 
-def test_a_ledger_that_moves_after_the_purges_last_read_and_before_its_push_is_not_deleted(world):
-    # refs: AC-130
-    remote, a, b = two_clones(world, CONFIG + PLAN)
+def withdrawn(world) -> tuple[Path, Path]:
+    """A remote whose registry `plan` granted `PLN-1`, retired since, and is no longer declared; and the clone that did
+    it, its engine stopped."""
+    remote, a, _ = two_clones(world, CONFIG + PLAN)
     first = minted(world, a, "plan", "First")
     ok(world.tessr(a, "retire", "--now", first, "--force", "--json"))
     world.write_config(a, CONFIG)
@@ -92,6 +95,12 @@ def test_a_ledger_that_moves_after_the_purges_last_read_and_before_its_push_is_n
     world.git(a, "push", "-q", "origin", "HEAD:main")
     ok(world.tessr(a, "setup", "converge"))
     ok(world.tessr(a, "system", "engine", "stop"))
+    return remote, a
+
+
+def test_a_ledger_that_moves_after_the_purges_last_read_and_before_its_push_is_not_deleted(world):
+    # refs: AC-130
+    remote, a = withdrawn(world)
     head = world.remote_refs(remote)[PLN]
     tree = world.git(remote, "rev-parse", f"{head}^{{tree}}")
     later = run_bounded(["git", "commit-tree", tree, "-p", head, "-m", "a later write"], cwd=remote, env=world.env,
@@ -109,7 +118,23 @@ def test_a_ledger_that_moves_after_the_purges_last_read_and_before_its_push_is_n
         service.purge({"registry": "plan", "confirm": "plan", "digest": digest}, False)
     assert raised.value.diagnostics[0].code == "E-PURGE-MOVED", raised.value
     refs = world.remote_refs(remote)
-    assert refs[PLN] == later and "refs/tessera/floor/PLN" not in refs, refs
+    assert refs[PLN] == later and FLOOR not in refs, refs
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the update hook is a shell script")
+def test_a_purge_whose_floor_the_remote_refuses_deletes_no_ledger(world):
+    # refs: AC-130
+    """The remote refuses the floor's ref alone, so a push that is not one transaction would delete the ledger and
+    leave no record of the numbers it granted."""
+    remote, a = withdrawn(world)
+    hook = remote / "hooks/update"
+    write_lf(hook, '#!/bin/sh\ncase "$1" in refs/tessera/floor/*) exit 1;; esac\nexit 0\n')
+    hook.chmod(0o755)
+    before = world.remote_refs(remote)
+    digest = ok(world.tessr(a, "ledger", "purge", "plan", "--plan", "--json")).json()["digest"]
+    refused = world.tessr(a, "ledger", "purge", "plan", "--confirm", "plan", "--digest", digest, "--json")
+    assert refused.code != 0 and world.remote_refs(remote) == before, (refused.out, before)
+    assert "nothing landed" in refused.error()["message"], refused.out
 
 
 def repack_due(world, clone: Path) -> None:
