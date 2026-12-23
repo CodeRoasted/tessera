@@ -320,7 +320,8 @@ def test_ac19_local_mode_then_publish(world, tmp_path):
     nxt = world.tessr(repo, "mint", "adr", "First remote", "--json").json()
     assert nxt["id"] == f"{PRESET_PREFIX}-101"
     assert world.remote_refs(remote)["refs/tessera/alloc/adr"] != local["refs/tessera/alloc/adr"]
-    assert world.git(repo, "rev-parse", "refs/tessera/alloc/adr") == local["refs/tessera/alloc/adr"]
+    assert world.git(remote, "rev-parse", "refs/tessera/alloc/adr~1") == local["refs/tessera/alloc/adr"]
+    assert world.git(repo, "for-each-ref", "refs/tessera/alloc/") == "", "a published Ledger waits no more (ADR-2.2)"
     assert world.ledger_file(remote, "refs/tessera/alloc/adr", "counter") == "101\n"
 
 

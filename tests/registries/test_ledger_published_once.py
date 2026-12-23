@@ -140,6 +140,27 @@ def test_what_ended_a_ledger_in_local_mode_counts_on_the_remote_it_is_given(worl
     assert "published" not in again, again
 
 
+@pytest.mark.parametrize("end, landed", [("a purge", "notes, floor DOC at 2"), ("a clear", "the clear's witness")],
+                         ids=["a purge", "a clear"])
+def test_a_convergence_refused_for_a_missing_ledger_names_what_it_published_first(world, end, landed):
+    # refs: AC-draft-32b49e-1
+    """`adr` ended in Local mode and nobody gives the word for its new Ledger; the Ledger of `notes` waits where a purge
+    left it."""
+    repo = local(world, "first", "One", "Two")
+    ended(world, repo, end)
+    remote = world.bare("shared.git", started=False)
+    given_a_remote(world, repo, remote)
+    said = world.tessr(repo, "setup", "converge")
+    refused = [line for line in said.err.splitlines() if "error[E-ALLOC-ABSENT]" in line]
+    assert said.code == 1 and len(refused) == 1, said.out + said.err
+    assert f"; already landed: {landed}; expected " in refused[0], refused[0]
+    held = world.remote_refs(remote)
+    assert ADR not in held and (FLOOR if end == "a purge" else CLEARED) in held, held
+    assert ("refs/tessera/alloc/notes" in held) == (end == "a purge"), held
+    again = world.tessr(repo, "setup", "converge")
+    assert again.code == 1 and "already landed" not in again.err, again.err
+
+
 @pytest.mark.parametrize("already, stands", [(1, 2), (3, 3)], ids=["below", "above"])
 def test_the_greatest_floor_stands_where_the_remote_holds_one(world, already, stands):
     # refs: AC-draft-32b49e-1

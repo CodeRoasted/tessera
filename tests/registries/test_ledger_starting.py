@@ -556,13 +556,14 @@ def drafting(world, clone: Path, policy: str, registry: str) -> None:
 
 @POLICY
 def test_a_validation_asks_for_the_ledgers_it_writes_in_and_grants_on_y(world, policy):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-draft-ac9003-1, AC-275
     remote, clone = lost(world, "adr", policy)
     drafting(world, clone, policy, "adr")
     asked = question(f"origin ({remote})", "adr")
     before = state_of(world, clone, remote)
     digest, planned = validation(world, clone)
     assert planned.out.count(f"would ask: {asked}\n") == 1, planned.out
+    assert "adr: computed against ledger (not created yet)" in planned.out.splitlines(), planned.out
     apply = ("draft", "stop", "--digest", digest)
     then = owner_starts("adr", command=STOP_PLAN)
     assert unstarted(world.tessr(clone, *apply), "adr", then=then) is None, world.tessr(clone, *apply).err
