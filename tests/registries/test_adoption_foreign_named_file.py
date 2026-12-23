@@ -45,11 +45,14 @@ def both_ways(path: str) -> str:
 
 
 def clone_of(world, registries: str = REGISTRIES, others: dict[str, str] = OTHERS) -> Path:
-    """A clone of a remote whose `ercs` Ledger binds ERC-20 and ERC-721, every file committed on `main`."""
+    """A clone of a remote whose `ercs` Ledger binds ERC-20 and ERC-721 alone, which its creation adopts (an adoption
+    starts no Ledger, ADR-2.2), every file committed on `main`."""
     remote = world.seeded_remote(registries, {**RECORDS, **others})
     clone = world.clone(remote, "clone")
-    adopted = world.tessr(clone, "adopt", "ERCS/erc-20.md", "ERCS/erc-721.md")
-    assert adopted.code == 0, f"the fixture's Ledger:\n{adopted.out}{adopted.err}"
+    created = world.tessr(clone, "setup", "converge")
+    assert created.code == 0, f"the fixture's Ledger:\n{created.out}{created.err}"
+    rows = world.ledger_file(remote, "refs/tessera/alloc/ercs", "entries").splitlines()
+    assert [row.split("\t")[:3] for row in rows] == [["20", "active", "erc-20.md"], ["721", "active", "erc-721.md"]], rows
     return clone
 
 
