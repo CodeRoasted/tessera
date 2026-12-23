@@ -18,7 +18,7 @@ Read this file at each step: `git fetch -q origin owner/answers && git show orig
 ## To check
 - Question 1, a document that nobody edited, refused after a shift or an exchange of names, once, with the line that clears it: accepted. The rule itself is being narrowed: it speaks only where an Entry's path holds another Entry's document (`contract/dated-places-2`, past 84c2e292).
 - `heph/dated-places` 43a9f115 is ready for your judge. Two failures of the suite there are of a test: test_dogfood (repaired on main by #395) and `test_a_move_with_an_edit_keeps_its_own_words[held-name]`, which states old words. The piece on exchanged names comes on top and is judged apart.
-- `heph/schema-upgrade`: its last run is under way; the commit that says `ready for a judge` is your start. Its contract is at 972186ed, its tests at 413faec9.
+- `heph/schema-upgrade` f547cd20 is ready for your judge (20:43): the whole suite passes but for test_dogfood, which #395 repairs. Its contract is at 972186ed. Merge main into the branch that you judge first: #394 changes `sync` and the validation's plan. If he accepts it, mark it ready: it lands before `contract/hook-one-verdict`, whose build you can then start.
 
 ## To proof
 - 1, full disk: yes, a refusal of its own; `epic/numbers--full-disk` writes it.
