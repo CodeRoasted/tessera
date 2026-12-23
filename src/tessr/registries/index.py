@@ -167,8 +167,6 @@ class RecordCache:
         self._requested: Counter[int] = Counter()
         """The bytes each request holds, by request, for the requests that still hold one."""
         self._lock = threading.Lock()
-        self.directory: tuple[int, int] | None = None
-        """The identity of the index directory these records came from (`DerivedIndex.begin_request`)."""
         self._begun: int | None = None
         """The request begun last on this cache."""
 
@@ -272,7 +270,9 @@ class DerivedIndex:
         self.root = self.folder / self.build
         self.persist = persist
         self.cache = RecordCache(cache_bytes if persist else 0)
-        self.cache.directory = self._identity()
+        self._directory = self._identity()
+        self._whole = self
+        """The index whose requests begin on this directory (`begin_request`): itself, or the one `read_through` bound."""
         # The background half of the last `prune`, which `clear` waits for: it writes under the build's directory.
         self._pruning: threading.Thread | None = None
 
@@ -288,10 +288,10 @@ class DerivedIndex:
         or replaced since the cache last saw it; whether it did."""
         self.cache.begin()
         identity = self._identity()
-        if identity == self.cache.directory:
+        if identity == self._directory:
             return False
         self.cache.clear()
-        self.cache.directory = identity
+        self._directory = identity
         return True
 
     def reading(self) -> "DerivedIndex":
@@ -309,6 +309,7 @@ class DerivedIndex:
         Scope's store for one, in place of its own."""
         index = copy.copy(self)
         index.through = repositories
+        index._whole = self
         return index
 
     def _file(self, kind: str, encoded: bytes) -> Path:
@@ -361,7 +362,7 @@ class DerivedIndex:
         since this index opened (the engine running). The cache adopts the directory it creates, so the next request
         that finds it gone again empties the cache."""
         directory.mkdir(parents=True, exist_ok=True)
-        self.cache.directory = self._identity()
+        self._whole._directory = self._identity()
 
     def sweep_temporaries(self) -> None:
         """Delete the temporary files a killed writer left under the build's directory; only the engine writes
@@ -465,7 +466,7 @@ class DerivedIndex:
         if self.root.exists():
             self.root.unlink()
         self.cache.clear()
-        self.cache.directory = self._identity()
+        self._directory = self._identity()
 
     # -- walks ---------------------------------------------------------------------------------------
 

@@ -17,11 +17,13 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cache, cached_property
 from pathlib import Path
-from typing import Any, NamedTuple, TypeVar
+from typing import TYPE_CHECKING, Any, NamedTuple, TypeVar
 
-from . import objectview
 from .errors import Diagnostic, TesseraError, fail, literal
 from .runtime import remove, remove_tree
+
+if TYPE_CHECKING:
+    from . import objectview
 
 INDEX_FILE_ENV = "GIT_INDEX_FILE"
 OBJECT_DIRECTORY_ENV = "GIT_OBJECT_DIRECTORY"
@@ -642,7 +644,8 @@ class Git:
     hook that may have started it."""
 
     def __init__(self, worktree: Path, options: tuple[str, ...] = (), index_file: str | None = None,
-                 extra_env: dict[str, str] | None = None, places: tuple | None = None, beside_view: bool = False):
+                 extra_env: dict[str, str] | None = None, places: tuple | None = None,
+                 packs: tuple[int, bool] | None = None, whole: bool = False, beside_view: bool = False):
         self.worktree = worktree
         self.options = options
         self.index_file = index_file
@@ -656,21 +659,27 @@ class Git:
         self._env = env
         self._places = places
         """Where this repository and its objects lie, the fields of an `objectview.Store`, once git was asked."""
+        self._whole = whole
+        self._packs = packs
+        """The modification time of the directory of packs when it was last listed, and whether it held a promised one."""
         self._beside_view = beside_view
         self._key = str(worktree)
 
     @staticmethod
     def bare(path: Path, object_format: str | None = None) -> "Git":
         """The bare repository at `path`, its own git directory named, whatever the environment says. Given its
-        `object_format`, no git is asked where it lies."""
+        `object_format`, no git is asked where it lies. Tessera's own fetch fills it, and promises nothing."""
+        from . import objectview  # the engine's alone: a CLI process, which reads no object, does not load it
+
         places = None if object_format is None else (path, path / "objects", path / objectview.SHALLOW,
                                                      path / objectview.GRAFTS, object_format)
-        return Git(path, extra_env={"GIT_DIR": str(path)}, places=places)
+        return Git(path, extra_env={"GIT_DIR": str(path)}, places=places, whole=True)
 
     def _derived(self, **changed: Any) -> "Git":
         """The same repository, run otherwise."""
         given = {"options": self.options, "index_file": self.index_file, "extra_env": self.extra_env,
-                 "places": self._places, "beside_view": self._beside_view, **changed}
+                 "places": self._places, "packs": self._packs,
+                 "whole": self._whole, "beside_view": self._beside_view, **changed}
         return Git(self.worktree, **given)
 
     def history(self) -> "Git":
@@ -684,6 +693,8 @@ class Git:
 
     def store(self) -> objectview.Store:
         """Where this repository and its objects lie, asked of git once: neither moves under its engine."""
+        from . import objectview  # the engine's alone: a CLI process, which reads no object, does not load it
+
         places = self._places
         if places is None:
             names = ("objects", objectview.SHALLOW, objectview.GRAFTS)
@@ -699,6 +710,8 @@ class Git:
     def view(self) -> objectview.View:
         """The object view this repository's objects are read through, one per request (`remembered`), chosen again
         after a command that may cut its history elsewhere (`CUTTING`)."""
+        from . import objectview  # the engine's alone: a CLI process, which reads no object, does not load it
+
         return remembered(self._view_key(), lambda: objectview.current(self.store()))
 
     def _view_key(self) -> tuple:
@@ -707,7 +720,7 @@ class Git:
     @property
     def reader_key(self) -> tuple:
         """What identifies this repository's object reader within a request (ADR-29.2.1): its view, its object
-        directory, and whether it reads in the clone, to fetch (`_promised`)."""
+        directory, and whether it reads in the clone, to fetch (`promised`)."""
         return (str(self.view().path), self._objects(), self._beside_view)
 
     def _objects(self) -> str:
@@ -730,18 +743,26 @@ class Git:
         In a partial clone, a command the view fails for an object the clone lacks is asked again once the clone has
         fetched it (`_fetched`)."""
         done = self._run(args, input_bytes)
-        if done.returncode > 1 and self._in_view(args) and self._promised():
+        if done.returncode > 1 and self._in_view(args) and self.promised():
             return self._fetched(args, input_bytes, done)
         return done
 
-    def _promised(self) -> bool:
+    def promised(self) -> bool:
         """Whether this is a partial clone: its object directory holds a pack its promisor remote gave, which git marks
-        by a file beside it."""
-        def marked() -> bool:
-            packs = self.store().objects / "pack"
-            return packs.is_dir() and any(name.endswith(".promisor") for name in os.listdir(packs))
-
-        return remembered((self._key, "promised"), marked)
+        by a file beside it. The directory is listed again only once it changed."""
+        if self._whole:
+            return False
+        packs = self.store().objects / "pack"
+        try:
+            changed = os.stat(packs).st_mtime_ns
+        except FileNotFoundError:
+            return False
+        listed = self._packs
+        if listed is None or listed[0] != changed:
+            listed = (changed, any(name.endswith(".promisor") for name in os.listdir(packs)))
+            if not failed():
+                self._packs = listed
+        return listed[1]
 
     def _fetched(self, args: tuple[str, ...], input_bytes: bytes | None, done: Completed) -> Completed:
         """The view's answer to `args`, which it failed (`done`) in a partial clone: the same command run in the clone,
@@ -868,6 +889,8 @@ class Git:
     def _place(self, args: tuple[str, ...]) -> tuple[list[str], dict[str, str]]:
         """What git is started with for `args`, and its environment, in the object view or in the clone."""
         if self._in_view(args):
+            from . import objectview  # the engine's alone: a CLI process, which reads no object, does not load it
+
             return list(args), objectview.environment(self._env, self.view(), self._objects())
         subcommand = _subcommand(args)
         after = args.index(subcommand) + 1
@@ -1013,7 +1036,7 @@ class Git:
         """What the request's reader answers, what it lacks in a partial clone fetched first by a reader of the clone."""
         found = scope.reader(self).ask(questions)
         lacked = [question for question, item in zip(questions, found) if item is None]
-        if not lacked or self._beside_view or not self._promised():
+        if not lacked or self._beside_view or not self.promised():
             return found
         fetched = [question for question, item in
                    zip(lacked, scope.reader(self._derived(beside_view=True)).ask(lacked)) if item is not None]

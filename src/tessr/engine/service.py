@@ -1818,7 +1818,9 @@ class Service:
         self.retry_seconds = retry_seconds
         self.pace: dict[str, Pace] = {}
         self.runtime = Runtime(self.git.git_dir())
+        self.history_git = self.git
         self.git.view()
+        self.git.promised()
         self.index = DerivedIndex(self.runtime.dir, cache_bytes=cache_bytes, through=(self.git,))
         self.limit = capacity()
         identity.POOL.size(self.limit.workers)
