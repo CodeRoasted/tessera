@@ -92,12 +92,12 @@ deterministic, and honest about its edges, with no markers to add to the documen
     **What breaks if (4) is wrong:** an agent that reads the path in its own working tree reads nothing, or a file that
     shares the path; the Scope written on the line, and `brief <scope>::<address>`, are how it reads the right one.
   - **A cited node shows the values its Entry declares** (RUL-198, AC-draft-6f2646-1). Its line in `== cites (n) ==`
-    ends, after the state, with each `enum` field that its Entry writes, `<name>: <value>`, as a hit of `tessr find` does (ADR-36.2.6).
-    A reader of a decision then sees which of its criteria are postponed (ADR-1.2) without opening them. The short
-    brief, which an agent reads first, counts each value on the Registry's line. The JSON, the MCP door and the hover
-    card carry the same values. Only an `enum` is shown: a date or a list of addresses would lengthen every line and
-    says nothing of the Entry's state. **What breaks if this is wrong:** a Registry with many `enum` fields gives long
-    lines.
+    ends, after the state, with each `enum` field that its Entry writes, `<name>: <value>`, as a hit of `tessr find`
+    does (ADR-36.2.6). A reader of a decision then sees which of its criteria are postponed (ADR-1.2) without opening
+    them. The short brief, which an agent reads first, counts each value on the Registry's line. The JSON, the MCP door
+    and the hover card carry the same values. Only an `enum` is shown: a date or a list of addresses would lengthen
+    every line and says nothing of the Entry's state. **What breaks if this is wrong:** a Registry with many `enum`
+    fields gives long lines.
 - **Resolution through the Global registry, never by guess.** An argument that parses as an Address of a
   declared prefix is that Address. Otherwise it is matched against the names of the Global registry (ADR-23): the
   same name, then a name with the same slug. Otherwise `E-BRIEF-TERM`, stating the Global registry searched and its
