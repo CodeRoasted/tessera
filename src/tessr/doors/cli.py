@@ -3757,6 +3757,11 @@ def _put_back_line(item: dict[str, Any], plan: bool) -> str:
     return f"{'would put back' if plan else 'put back'} ledger {item['registry']} at {item['ledger'][:12]}"
 
 
+def _known_lines(payload: dict[str, Any]) -> list[str]:
+    """Each drafted adoption a sync grants nothing, its number given to that document before (ADR-2.2)."""
+    return [f"already granted: {item['id']} {item['path']}" for item in payload.get("known", ())]
+
+
 def _bound_line(verb: str, row: dict[str, Any]) -> str:
     """One row of names a sync binds, or would bind under its plan (ADR-34.2.9), with the id of its Entry."""
     return f"{verb} {', '.join(chr(34) + item['name'] + chr(34) for item in row['names'])} to {row['id']}"
@@ -3775,6 +3780,7 @@ def _synced_text(payload: dict[str, Any]) -> str:
         lines.extend(f"  wrote {item['name']}: {item['day']} in {item['path']}" for item in mapping["days"])
         lines.extend(f"  link rewritten in {path}" for path in sorted(
             {link["path"] for link in mapping["links"]}, key=lambda path: path.encode("utf-8", "surrogateescape")))
+    lines.extend(_known_lines(payload))
     lines.extend(f"rewrote stale {item['from']} -> {item['to']} at {item['path']}:{item['line']}:{item['column']}"
                  for item in payload["stale"])
     lines.extend(f"relinked {item['id']} {item['path']} (line in .tessera/moves)" for item in payload["relinks"])
@@ -3861,6 +3867,7 @@ def _sync_plan_text(payload: dict[str, Any]) -> str:
     lines += [f"would grant {grant['draft'] if 'draft' in grant else 'adopt ' + grant['adopt']} -> {grant['id']} "
               f"{grant['path']}"
               for grant in payload["grants"]]
+    lines += _known_lines(payload)
     for gap in payload["gaps"]:
         prefix = gap["prefix"]
         lines.append(f"would leave {prefix}-{gap['from']} ungranted (a stated number skips it)" if gap["from"] == gap["to"]

@@ -1228,15 +1228,6 @@ class _Grant:
     """The Provisional id of a drafted adoption's `draft` line (ADR-34.2.9), which the grant records in the `map`."""
 
 
-class _Known(NamedTuple):
-    """A drafted adoption whose number the `map` already gives (ADR-2.2): a sync answers it as a grant and gives none."""
-
-    member: str
-    final: str
-    number: int
-    path: str
-
-
 @dataclass
 class _Edits:
     """The rewrites that give drafts their final ids (`Service._grant_edits`): the edits by path, in the shape
@@ -1263,7 +1254,9 @@ class _Layout:
     allocator: Allocator
     """What the layout read the view of the ledgers with, for the caller to read it once."""
     grants: dict[str, list[_Grant]]
-    known: dict[str, list[_Known]]
+    known: list[dict[str, str]]
+    """Each drafted adoption whose number the `map` already gives (ADR-2.2), `{"adopt", "id", "path"}`: a sync answers it
+    and grants nothing."""
     consumed: dict[str, set[int]]
     finals: dict[str, list[tuple[str, int, bool]]]
     edits: _Edits = field(default_factory=_Edits)
@@ -6287,8 +6280,8 @@ class Service:
             tree, heads, layout = self._act_layout(state, self.allocator(state).local_view())
             self._refuse_places(layout.allocator, tree, layout, heads)
         successors = self._bind_drafted_successors(state) if validate else []
-        mappings, written = self._sync_drafts(state, self.allocator(state).local_view() if landed.wrote or successors
-                                              else fetched)
+        mappings, known, written = self._sync_drafts(
+            state, self.allocator(state).local_view() if landed.wrote or successors else fetched)
         bound = successors + self._sync_drafted_names(state)
         stale, follows = self._stale_apply()
         written |= {item["path"] for item in stale}
@@ -6308,7 +6301,7 @@ class Service:
         if stopped is not None:
             written.add(movesfile.MOVES_FILE)
         endings = self._endings(state, self._heads(state, self.allocator(state).local_view()), set()) if validate else []
-        return {"mappings": mappings, "stale": stale, "relinks": relinks, "landing": landing,
+        return {"mappings": mappings, **({"known": known} if known else {}), "stale": stale, "relinks": relinks, "landing": landing,
                 "moves": landed.relinks + moves,
                 "removed": removed, "acts": landed.acts, "refused": landed.refused, "bound": bound,
                 "deleted_lines": deleted, **({"stopped": stopped} if stopped is not None else {}),
@@ -6805,7 +6798,7 @@ class Service:
                         grant.candidate = found[grant.name]
 
     def _grants(self, state: DesiredState, tree: WorktreeTree, judgements: dict[str, Judgement]
-                ) -> tuple[dict[str, list[_Grant]], dict[str, list[_Known]], dict[str, set[int]]]:
+                ) -> tuple[dict[str, list[_Grant]], list[dict[str, str]], dict[str, set[int]]]:
         """Each registry's grants in grant order, the registries in key order (UTF-8 bytes): first what the
         tree's moves file lists, in the order of its lines, a `draft` line naming a Provisional id the tree states and
         an `adopt` line naming an unregistered candidate; then the drafts no line lists, by clone part, then `k`. A
@@ -6816,7 +6809,7 @@ class Service:
         stated = drafts.stated(state, tree, self.index.rows)
         by_id = {draft.entry_id: draft for draft in stated}
         found: dict[str, dict[str, _Grant]] = {}
-        known: dict[str, list[_Known]] = {}
+        known: list[dict[str, str]] = []
         consumed: dict[str, set[int]] = {}
         named = {line.number: provisional for line, provisional, member in moves.named_drafts
                  if state.names is None or not state.names.declares_in(member.partition("#")[0])}
@@ -6838,8 +6831,8 @@ class Service:
                     final = drafts.given(judgement.head, named[number], name, state.as_declared)
                     inert = final is not None
                     if inert:
-                        known.setdefault(registry.key, []).append(_Known(
-                            name, final, int(final.rpartition("-")[2]), registry.path if registry.is_file else name))
+                        known.append({movesfile.ADOPT: name, "id": final,
+                                      "path": registry.path if registry.is_file else name})
                 else:
                     inert = name not in judgement.unregistered and judgement.owner_of(name) is not None
                 if inert:
@@ -6874,11 +6867,9 @@ class Service:
         layout = self._sync_layout(state, tree, judged)
         allocator = layout.allocator
         self._refuse_places(allocator, tree, layout, judged)
-        keys = sorted({*layout.grants, *layout.known}, key=lambda key: key.encode("utf-8"))
         grants = []
-        for key in keys:
-            grants += [{movesfile.ADOPT: one.member, "id": one.final, "path": one.path} for one in layout.known.get(key, [])]
-            for grant, (final, number, _) in zip(layout.grants.get(key, []), layout.finals.get(key, [])):
+        for key, items in layout.grants.items():
+            for grant, (final, number, _) in zip(items, layout.finals[key]):
                 grants.append({grant.kind: grant.name, "id": final, "path": layout.final_path(grant, number)})
         default = CommitTree(self.git, "default", state.coordinate)
         moves: list[dict[str, Any]] = []
@@ -6899,7 +6890,7 @@ class Service:
         endings = self._endings(state, heads, {item["line"] for item in inert}) if movesfile.VALIDATING.get() else []
         names = self._planned_names(state, fetched)
         plan = {**({"ledgers": created} if created else {}), **({"endings": endings} if endings else {}),
-                **({"bound": names} if names else {}),
+                **({"bound": names} if names else {}), **({"known": layout.known} if layout.known else {}),
                 "grants": grants, "gaps": layout.gaps({key: allocator.counter(state.registries[key], judged[key]) for key in layout.finals}), "relinks": self._branch_relinks(state, judged),
                 "landing": self._branch_landing(state, judged),
                 "acts": acts, "refused": refused, "moves": moves, "removed": removed, "deleted_lines": deleted + inert,
@@ -6907,7 +6898,7 @@ class Service:
                 "days": [{key: item[key] for key in ("draft", "name", "day", "path", "line")}
                          for item in layout.edits.days],
                 "links": [_link_json(link) for link in layout.edits.links], "stale": _rewrites_json(layout.stale),
-                "heads": {key: heads[key].commit if heads[key] is not None else None for key in keys},
+                "heads": {key: heads[key].commit if heads[key] is not None else None for key in layout.grants},
                 "above": [{"registry": key, "path": state.registries[key].path, "count": len(numbers)}
                           for key, numbers in above.items()],
                 "claim": resolution.claim(self.git, self.index, state, above,
@@ -6959,7 +6950,8 @@ class Service:
                                                                                     tree)).inert]
         return acts, [error.to_json() for error in overlay.errors()], inert
 
-    def _sync_drafts(self, state: DesiredState, fetched: dict[str, str]) -> tuple[list[dict[str, Any]], set[str]]:
+    def _sync_drafts(self, state: DesiredState, fetched: dict[str, str]
+                     ) -> tuple[list[dict[str, Any]], list[dict[str, str]], set[str]]:
         """Grant what the working tree drafts (AC-275): one ledger commit per registry, consecutive numbers in
         grant order, a draft the ledger's map records keeping its final id, so a draft is granted once whichever clone
         syncs it; the commits of every registry pushed in one push, and each registry landed or not on its own
@@ -6971,7 +6963,8 @@ class Service:
         order, before the ledgers that lost are built again: its draft files renamed, its rows' ids, every Citation of
         its drafts and every link to a renamed file rewritten, and the moves file's lines it consumed deleted. A write
         that fails then keeps every number of that commit granted, and the next sync renames each draft to its
-        recorded number. The mappings, in key order, and every path it wrote, removed or created."""
+        recorded number. The mappings, in key order, the drafted adoptions granted before (`_Layout.known`), and every
+        path it wrote, removed or created."""
         tree, heads, layout = self._act_layout(state, fetched)
         allocator = layout.allocator
         floors = allocator.floors(allocator.listed())
@@ -7024,11 +7017,8 @@ class Service:
             nonlocal deleted
             numbered, days = result
             items = layout.grants.get(key, [])
-            made, paths = self._write_grants(state, layout, state.registries[key], items, numbered,
-                                             {name: day for name, day in days.items() if day is not None})
-            mappings[key] = [{"provisional": None, "adopt": one.member, "id": one.final, "number": one.number,
-                              "path": one.path, "rewritten": [], "links": [], "days": []}
-                             for one in layout.known.get(key, [])] + made
+            mappings[key], paths = self._write_grants(state, layout, state.registries[key], items, numbered,
+                                                      {name: day for name, day in days.items() if day is not None})
             written.update(paths)
             deleted |= layout.consumed.get(key, set()) | {line for grant in items for line in grant.lines}
             if moves_bytes is not None and deleted:
@@ -7044,7 +7034,7 @@ class Service:
         if keys:
             allocator.write({key: partial(compute, key=key) for key in keys}, fetched, landed=landed,
                             ids=lambda _, result: [final for final, _, fresh in result[0] if fresh])
-        return [mapping for key in keys for mapping in mappings.get(key, [])], written
+        return [mapping for key in keys for mapping in mappings.get(key, [])], layout.known, written
 
     def _granted_row(self, layout: _Layout, grant: _Grant, final: str, number: int, day: str) -> tuple[str, str]:
         """The locator and the blob a grant's ledger row records: a draft file's final path and its bytes with the
