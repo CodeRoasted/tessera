@@ -13668,8 +13668,8 @@ hint --json` and to `tessr system hint --hook claude-code`, once the title table
 
 ## AC-559 — A Prompt hint that is not the whole answer says so, and why
 
-A partial or absent Prompt hint says so and why, and the hook waits within its deadline for the engine start it
-requests.
+A typed message's partial or absent Prompt hint says so and why, and the hook waits within its deadline for the engine
+start it requests.
 
 The fixture is a repository with a remote, whose directory Registry `doc`, prefix `DOC`, holds `DOC-1` titled `Notes`
 and `DOC-2` titled `Brief of a commit`, and whose Global registry, prefix `LEX`, declares `Ledger` (`LEX-1`), each
@@ -15253,9 +15253,9 @@ the command and by the engine at its start, holds the parts that may run native,
 makes every part run in Python. **Equal** is as in AC-601.
 
 - **The search and the hint.** 2 000 `find` queries drawn from this repository's own words, phrases, prefixes, filters
-  and misspellings, and 500 prompts of 10 to 32 768 bytes, some with emoji, combining marks, NUL and invalid UTF-8, the
-  seed printed: the native answer is equal to the Python one. The same runs under the address and undefined-behaviour
-  sanitizers report nothing.
+  and misspellings, and 500 prompts of 10 to 400 000 bytes (decided, not built: past 32 768 bytes, which the build does
+  not read), some with emoji, combining marks, NUL and invalid UTF-8, the seed printed: the native answer is equal to
+  the Python one. The same runs under the address and undefined-behaviour sanitizers report nothing.
 - **The command.** For each case below, the native `tessr` is equal to `python -m tessr`, on a terminal and on a pipe:
   the three reads with every option they have, `--json` and `--color` included; `--help` and an unknown option; a
   refused Address; an Address that makes `brief` fetch; no engine running; an engine of another build; a peer that does

@@ -86,14 +86,14 @@ are indicative only, taken under load; the budget below is judged by its own mea
   search; a project named like a term of its own lexicon (a project called `ledger`) loses that term's hint.
 - **What it cannot resolve, it names** (built on 2026-11-18; RUL-167.9). An address-shaped span whose prefix a Registry
   here declares is never dropped when the four classes leave it with no item. So is one whose prefix only a declared
-  Scope declares (section 2.7; decided, not built). Both hold in a typed message alone (section 2.6; decided, not built:
-  the build reads every message as typed). A span whose "did you mean" offers no candidate, and a padded span, `DN-003`,
-  whose unpadded reading resolves (that reading is then its near item, `did you mean, for "DN-003"`), are read as
-  `brief` would read them, and every span still without an item is named on one line of the note, after the items, in
-  prompt order, each with what it is. A span in a former prefix (ADR-1.2), `DN-2` once `dn`'s prefix is `NOTE`, is read
-  the same way, through its one rewrite: `NOTE-2` is its near item, `did you mean, for "DN-2"`, when `NOTE-2` resolves,
-  and otherwise the span is named with what its rewrite is, `DN-1 (reads as NOTE-1, removed by b0e0ed8d6882)`, as a
-  padded span is; a former prefix counts as declared (ADR-7.4):
+  Scope declares (section 2.7; decided, not built: the build names it as an undeclared prefix). Both hold in a typed
+  message alone (section 2.6; decided, not built: the build reads every message as typed). A span whose "did you mean"
+  offers no candidate, and a padded span, `DN-003`, whose unpadded reading resolves (that reading is then its near item,
+  `did you mean, for "DN-003"`), are read as `brief` would read them, and every span still without an item is named on
+  one line of the note, after the items, in prompt order, each with what it is. A span in a former prefix (ADR-1.2),
+  `DN-2` once `dn`'s prefix is `NOTE`, is read the same way, through its one rewrite: `NOTE-2` is its near item, `did
+  you mean, for "DN-2"`, when `NOTE-2` resolves, and otherwise the span is named with what its rewrite is, `DN-1 (reads
+  as NOTE-1, removed by b0e0ed8d6882)`, as a padded span is; a former prefix counts as declared (ADR-7.4):
 
   ```
   - not resolved here: DN-1 (removed by b0e0ed8d6882), ADR-77 (never granted in adr, counter 41), ADR-5 (released)
@@ -346,24 +346,21 @@ window. Four rules close it:
   is the complete one. Past the bound the answer is partial. The build pauses before each document while a hint is
   answered, and parses the titles before it records the token sets, so the prompt that finds the build complete pays for
   neither (measured 2026-11-04).
-- **A partial answer is the prefix of the complete one.** *Amended* on 2026-12-13: it is a
-  subsequence of the whole answer, and its note says it is partial and why (section 2.4). It holds the address and name
-  classes only, neither
-  the title class nor the near class. Near is left out because it reads the spans the title class matched. The
-  four classes come in the order address, name, title, near, and items are added in that order, so a partial
-  answer's items are the first items of the complete answer. It never names what the complete answer would not.
+- **A partial answer is a subsequence of the complete one**, and its note says that it is partial and why (section
+  2.4). Without the title table it holds the address and name classes only, neither the title class nor the near class.
+  Near is left out because it reads the spans the title class matched. It never names what the complete answer would not.
   The note and the notice keep their form (AC-202), with fewer items, and end with section 2.4's `reading` line.
   `--json` carries `"partial": true`, so a test tells a partial answer from a
   complete one. A last complete table is never used for a newer tree: any edit changes the counts, so it can
   change an anchor, and a stale anchor can name what the current tree would not (decided on 2026-11-04).
 
 The complete answer is the function ADR-22.2 names (*Deterministic*). Whether a prompt gets the complete answer or
-its prefix depends on the index and the clock, as whether it gets any answer depends on the deadline. Deleting
-the index changes answers into their prefix for a time, and never into a different answer.
+a partial one depends on the index and the clock, as whether it gets any answer depends on the deadline. Deleting
+the index makes answers partial for a time, and never names what the complete answer would not.
 
 Decided, not built: the complete table is part of the kept state of ADR-15, and a refresh brings it up to date after an
 edit. The counts are whole-number sums over documents, so replacing one document's tokens gives the full table's
-counts. A prompt that finds no complete table still gets the prefix, and waits for no build of it.
+counts. A prompt that finds no complete table still gets a partial answer, and waits for no build of it.
 
 **The first-ever start of a large repository** tokenises its whole corpus once, in the background, from its first
 prompt. Measured on 2026-11-04, on AC-225's reference machine, that window took 3 307 ms on this
@@ -433,7 +430,7 @@ configuration and no language data.
   - Where a score is sound, the rule is its limit: the score is a word's rarity, and the bar is the
     title's own highest score, so it needs no tuned constant.
 - **Matching title words anywhere in the prompt.** Pasted logs hold every common word, so an Entry's title keeps
-  contiguity and a section's its stretch.
+  contiguity and a section's its stretch (decided, not built).
 
 **Decided on 2026-11-04**: the three choices below, precision first.
 
@@ -736,9 +733,9 @@ clones per case, the first prompt meets three such answers:
   - *whole*: the answer section 2 defines; its note is unchanged, and a whole answer with no item prints nothing;
   - *partial*: some items of the whole answer, with the reason the rest is missing;
   - *absent*: no answer reached the door; the hook prints one line saying why.
-- **A partial answer's items are a subsequence of the whole answer's.** Each is an item of the whole answer at the
-  same inputs, with the same fields, in the same order. It never names what the whole answer would not. This
-  replaces "the prefix" of section 2.1: the classes left out need no longer be the last ones.
+- **A partial answer's items are a subsequence of the whole answer's.** Each is an item of the whole answer at the same
+  inputs, with the same fields, in the same order. It never names what the whole answer would not. The classes left out
+  need not be the last ones.
 - **Its reasons are a closed catalogue**, each with one fixed line in the note and one fixed part in the notice:
 
   | Reason | When | Items | Note's last line |
@@ -1118,7 +1115,7 @@ The trial shows that a hint is followed, not that the work is better for it.
   declared vocabulary, correct by construction; the 5-item bound caps the cost.
 - **The hint depends on Claude Code's hook contract** (its JSON fields and exit codes), recorded at the validated
   Claude Code version as the plugin's other files are (UG-6.2); the user notice's display is verified there. On an
-  agent's message it also depends on section 2.6's tags and transcript rows.
+  agent's message it also depends on section 2.6's tags and transcript rows (decided, not built).
 - **A message goes to the local engine alone**, over `127.0.0.1` and the engine's token (ADR-3); nothing leaves the
   machine and nothing is stored.
 - **No allowlist**: installing the plugin is the project's opt-in, as it is for the language server; disabling
