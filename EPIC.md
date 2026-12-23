@@ -21,7 +21,7 @@ Status: running
 | 1g. AC-515 to AC-609, guide in depth, knowledge base guide | to start when a worker ends | | |
 | 2. Mutation of every file: the campaign | first pass over 36,220 mutants of `1c8aa0b`; 1,813 lines of results at 20:35 UTC; its runner is being made faster, results in the container (`/opt/proof/mutation`) | `epic/proof--mutation-tool` | |
 | 2b. Judging the survivors, by domain | waits for 2 | | |
-| 3a. Generated search over clones, git and faults | every kind of step and of fault has happened, every assertion was seen red on a planted fault; the 6 counted hours start 21:00 UTC; two defects so far (3 and 4) | `epic/proof--search-team` | `30581e8a` |
+| 3a. Generated search over clones, git and faults | every kind of step and of fault has happened, every assertion was seen red on a planted fault; the 6 counted hours run since 20:58 UTC; two defects so far (3 and 4) | `epic/proof--search-team` | `30581e8a` |
 | 3b. Generated search with the editor and agent doors open | to start | | |
 | 4a. Model: numbers with reset, purge, clear | running | `epic/proof--model-numbers` | |
 | 4b. Model: a draft validated by two people | running | `epic/proof--model-validation` | |
@@ -73,7 +73,7 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
 
 3. **A killed engine leaves a copy of the document in the working tree, and `git add -A` commits it.** (found by `search-team`, not judged yet)
    - Steps: kill the engine between the write and the rename of a document (`src/tessr/foundation/runtime.py:131-145`). `.notes.md.<pid>.<thread>.tmp` stays beside it.
-   - Found (run): eight commands left it there; `git add -A` stages it, `check --tree staged` says 0 findings. No record speaks of it. No text is lost. Test: `tests/foundation/test_runtime_killed_write.py`. `heph/whole-writes` is the place to repair it.
+   - Found (run): eight commands left it there; `git add -A` stages it, `check --tree staged` says 0 findings. AC-190 and AC-194 forbid leftover temporary files for the index alone; no record covers the working tree. No text is lost. Test: `tests/foundation/test_runtime_killed_write.py`. `heph/whole-writes` is the place to repair it.
 4. **In a clone that has not fetched a purge, `next:` tells the user to take the number out of a document that the team retired.** (found by `search-team`, not judged yet)
    - Steps: a Registry is withdrawn and purged by one person; another, who has not fetched, mints in another Registry. Refused `E-ADOPT-FLOOR`, "drop the number it states and adopt it unnumbered".
    - Expected: `next: tessr system fetch`, after which the mint passes (run). The refusal itself is documented (ADR-1.2). Test: `tests/recovery/test_purge_stale_clone.py`.
