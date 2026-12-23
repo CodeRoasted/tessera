@@ -50,3 +50,18 @@ bar. Nothing is held "in part": peps is a no, with its reason. No answer frees a
 
 ## Found while answering
 Ids in prose no longer count for Enter. Under the earlier rule, mastg's `best-practices` would have been declared under another body's prefix, `MASWE`.
+
+## The nine points of the tester
+Settled in the record and the criteria; no test was touched. "Adds" is a case that a test may now hold, and no test fails for lack of it.
+
+| # | Settled | Where | What it changes in a test |
+|---|---|---|---|
+| 1 | Repeats are the documents read less the distinct numbers: a pair is one. Exactly one in ten is a no, as the printed line says | record 2.3, C3 | `repeat-under` and `repeat-over` stand. Adds: 2 in 20 is a no, 2 in 21 is not, three documents of one number are two repeats |
+| 2 | "N documents share M numbers": all the documents read, and all their distinct numbers | record 2.3, C3 | None. Adds: a tree where they differ, 20 and 18 |
+| 3 | `counts` has twelve named keys. `folder` is `.` for the root, the file's path for one document, null for none | record 2.5, C6 | None: 0 and 41 are `numbered` and `documents`. Adds: the key names, by equality |
+| 4 | The first in the byte order of the path | record 2.3, 2.4, C3 | None. Adds: `book/a` |
+| 5 | `-`, `_` and a space, the list ADR-5.2 has for another numbering; one separator at most before the digits | record 2.7, C9 | `STATED` and `SILENT` stand. Adds: the six names of C9 |
+| 6 | Every form of the yes is written, the root and one document included | record 2.2, C5 | None: each start and each part tested is kept. Adds: the whole lines, and the yes at the root |
+| 7 | As when every folder is declined today: `nothing declared`, today's `next:`, no file, exit 0 | record 2.8, C11 | None. Adds: the exit code and the line |
+| 8 | The first in byte order, read from the folder declared: `1/README.org` | record 2.7, C10 | `None` in the `jep` case may become `1/README.org` |
+| 9 | One list of endings, which a test can lengthen in its process, so no other build is needed | record 2.1, C3, C10 | None. Adds: `.txt` in the list. If `formats` makes the list depend on more than an ending, that case moves there |
