@@ -1,0 +1,208 @@
+{
+ "id": "gesetze",
+ "fit": "poor",
+ "fit_reason": "Acts are named by the legislator and cited by section sign. One configuration registers all 6636 and gives every section an address, but none of the 350937 section and article references is read, and no act keeps its own name.",
+ "documents": 0,
+ "adopted": 6636,
+ "init": {
+  "declared": [
+   "adr at a/adr"
+  ],
+  "right_by_enter": false,
+  "said": "a/adr: 0 files. Declare it as a registry? [Y/n] key [adr] prefix [ADR] title [Architecture decision records]. a/adr is the treaty on carrying dangerous goods by road",
+  "seconds": 144.0
+ },
+ "minutes_to_config": null,
+ "decisions": [
+  {
+   "question": "Is a/adr a registry of decision records?",
+   "guide_answers": false,
+   "settled_how": "No: it is an act whose abbreviation is ADR. UG\u002d1.2 says that init proposes the folders it recognises, not that it can be wrong"
+  },
+  {
+   "question": "How to register documents all named index.md?",
+   "guide_answers": true,
+   "settled_how": "UG\u002d15.4: include lists exact paths, so 6636 lines, one more for each new act"
+  },
+  {
+   "question": "One registry per act, or one for all?",
+   "guide_answers": false,
+   "settled_how": "Both tried. One per act keeps a readable prefix (BGB-1.433) and would need 6636 registries; one for all gives LAW-768.433"
+  },
+  {
+   "question": "How to address § 433?",
+   "guide_answers": true,
+   "settled_how": "UG\u002d16.3: syntax = \"§ {label} \". Its example, shape number, loses § 312a; shape section, only in UGD\u002d8.1.8.2, reads it"
+  },
+  {
+   "question": "How to address articles as well?",
+   "guide_answers": false,
+   "settled_how": "A second rule, Art {label}, gives Art 2 and § 2 one address: 271 findings in place of 210. Left out"
+  }
+ ],
+ "findings": {
+  "total": 210,
+  "true": 0,
+  "false": 204,
+  "noise": 0,
+  "undecided": 6,
+  "hidden": 0,
+  "by_code": {
+   "E-FORM-LABEL": {
+    "true": 0,
+    "false": 204,
+    "noise": 0,
+    "undecided": 6
+   }
+  }
+ },
+ "false_causes": [
+  {
+   "cause": "the act itself uses this section number twice, in two articles or two versions",
+   "count": 198,
+   "example": "a/abgg/index.md:1923"
+  },
+  {
+   "cause": "the act writes the letter apart (§ 22 a), and the label is read without it",
+   "count": 6,
+   "example": "s/sokasig/index.md:4138"
+  }
+ ],
+ "citations": [
+  {
+   "form": "section sign and number",
+   "example": "§ 31 des Bürgerlichen Gesetzbuchs",
+   "where": "s/sag/index.md:9538",
+   "occurrences": 317783,
+   "read": 0
+  },
+  {
+   "form": "article and number",
+   "example": "Artikel 29 Absatz 1",
+   "where": "b/baupg_2013/index.md:30",
+   "occurrences": 33154,
+   "read": 0
+  },
+  {
+   "form": "relative link to an image or annex",
+   "example": "](bgbl1_2012_j1275-1_0010.jpg)",
+   "where": "s/schwbawv/index.md",
+   "occurrences": 3559,
+   "read": 0
+  }
+ ],
+ "replay": {
+  "commits": 38,
+  "replayed": 38,
+  "passed": 38,
+  "refused": 0,
+  "not_judged": 0,
+  "refused_rightly": 0,
+  "refused_wrongly": 0,
+  "caught": [],
+  "unseen": [
+   "48 new acts, none listed in include: accepted without a word that they are not registered"
+  ],
+  "new_documents": 48,
+  "renames": 0
+ },
+ "needs": [
+  {
+   "code": "named",
+   "blocks_adoption": 6636,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "every act is keyed by its abbreviation (jurabk), unique over 6636 files",
+   "workaround": "one registry per act, for a few acts"
+  },
+  {
+   "code": "citation-form",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 350937,
+   "evidence": "§ 433, § 433 of a named act, Art 5: none read; about 89000 of the § are headings",
+   "workaround": "none"
+  },
+  {
+   "code": "own-heading-number",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "92711 numbered section and article headings; the § rule addresses them, the article rule collides with it",
+   "workaround": "syntax \"§ {label} \", shape section"
+  },
+  {
+   "code": "outside-number",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "section numbers and act names are set by the legislator",
+   "workaround": "none"
+  },
+  {
+   "code": "existing-duplicate",
+   "blocks_adoption": 20,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "20 acts use a section number twice; E-FORM-LABEL blocks each commit and debt does not cover a form defect",
+   "workaround": "leave the 20 acts out of include"
+  },
+  {
+   "code": "first-minutes",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "init proposes the dangerous-goods treaty as architecture decision records, by the folder name adr, after 144 s",
+   "workaround": "answer n"
+  },
+  {
+   "code": "false-alarm",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "204 of 210 findings",
+   "workaround": "none"
+  },
+  {
+   "code": "house-form",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "mint offers LAW-6637.md at the root; the project has <letter>/<slug>/index.md and front matter",
+   "workaround": "add the file and its include line by hand, then adopt"
+  },
+  {
+   "code": "no-fit",
+   "blocks_adoption": 6636,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "init does not say so",
+   "workaround": "none"
+  }
+ ],
+ "defects": [
+  {
+   "what": "the check of a first declaration passes, and the 210 form errors appear only once 6636 numbers are granted for good",
+   "command": "tessr check, before and after tessr adopt .",
+   "output": "✓ 0 findings; then 210 findings in 20 files, E-FORM-LABEL"
+  },
+  {
+   "what": "the answer bound of 90 s is shorter than the work on this corpus; the command must be repeated",
+   "command": "tessr adopt . --plan",
+   "output": "E-ENGINE-LOST: /v1/adopt: no answer within the answer bound ... found no answer within 90 seconds"
+  },
+  {
+   "what": "an engine busy this way does not stop when asked, and later commands cannot reach it",
+   "command": "tessr system engine stop",
+   "output": "E-ENGINE-STOP: the engine still holds its lock 15 seconds later; then E-ENGINE-UNREACHABLE"
+  },
+  {
+   "what": "init declares a folder from its name alone, with 0 files in it",
+   "command": "tessr init",
+   "output": "a/adr: 0 files. Declare it as a registry? [Y/n]"
+  }
+ ],
+ "first_check_s": 136.8,
+ "warm_check_s": 1.37,
+ "engine_mb": 1435
+}

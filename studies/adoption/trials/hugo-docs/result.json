@@ -1,0 +1,217 @@
+{
+ "id": "hugo-docs",
+ "fit": "none",
+ "fit_reason": "No document has a number, and the link check resolves site paths, glossary links and definition terms wrongly: 3207 findings, all false.",
+ "documents": 0,
+ "adopted": 0,
+ "init": {
+  "declared": [],
+  "right_by_enter": true,
+  "said": "79 folders of documents, none numbered or recognised. Create docs/adr as a registry of decision records? [y/N]; then E-INIT-EMPTY",
+  "seconds": 4.185
+ },
+ "minutes_to_config": null,
+ "decisions": [
+  {
+   "question": "Is any folder a registry?",
+   "guide_answers": "yes, UG\u002d1: a registry is a numbered collection",
+   "settled_how": "none is"
+  },
+  {
+   "question": "Can the link check be used alone?",
+   "guide_answers": "no",
+   "settled_how": "an empty docs/adr was declared"
+  },
+  {
+   "question": "Where do links that start with / resolve?",
+   "guide_answers": "yes, UGD\u002d7.1.3.1: the repository root; no key changes it",
+   "settled_how": "links.untracked with the top sections of the site"
+  },
+  {
+   "question": "What of [term](g)?",
+   "guide_answers": "no",
+   "settled_how": "links.untracked **/g"
+  },
+  {
+   "question": "What of anchors of definition terms and included fragments?",
+   "guide_answers": "by exclusion, UGD\u002d7.1.3.1",
+   "settled_how": "82 files in citations.debt"
+  }
+ ],
+ "findings": {
+  "total": 3207,
+  "true": 0,
+  "false": 3207,
+  "noise": 0,
+  "undecided": 0,
+  "hidden": 2993,
+  "by_code": {
+   "E-LINK-TARGET": {
+    "true": 0,
+    "false": 3030,
+    "noise": 0,
+    "undecided": 0
+   },
+   "E-LINK-ANCHOR": {
+    "true": 0,
+    "false": 177,
+    "noise": 0,
+    "undecided": 0
+   }
+  }
+ },
+ "false_causes": [
+  {
+   "cause": "path from the site's root",
+   "count": 1944,
+   "example": "content/en/_common/build-time-zone.md:14 /functions/time/format/"
+  },
+  {
+   "cause": "glossary link",
+   "count": 1049,
+   "example": "content/en/_common/build-time-zone.md:10 [time zone](g)"
+  },
+  {
+   "cause": "definition-list term as anchor (approximate split)",
+   "count": 145,
+   "example": "content/en/_common/image-processing-spec.md:11 #dimensions"
+  },
+  {
+   "cause": "shortcode as destination",
+   "count": 36,
+   "example": "content/en/_common/locale-setting.md:25 {{% eturl opengraph %}}"
+  },
+  {
+   "cause": "anchor from or to an included fragment (approximate split)",
+   "count": 31,
+   "example": "content/en/_common/image-processing-spec.md:64 #background-color"
+  },
+  {
+   "cause": "relative page path without .md",
+   "count": 1,
+   "example": "content/en/content-management/menus.md:11 multilingual/#menus"
+  },
+  {
+   "cause": "explicit heading id {#id}",
+   "count": 1,
+   "example": "content/en/contribute/documentation/index.md:851 #configuration-structure"
+  }
+ ],
+ "citations": [
+  {
+   "form": "reference definition by site path",
+   "example": "[`time.Now`]: /functions/time/now/",
+   "where": "content/en",
+   "occurrences": 1799,
+   "read": 0
+  },
+  {
+   "form": "inline link by site path",
+   "example": "](/commands/hugo_new/)",
+   "where": "content/en",
+   "occurrences": 118,
+   "read": 0
+  },
+  {
+   "form": "glossary link",
+   "example": "[context](g)",
+   "where": "content/en",
+   "occurrences": 1056,
+   "read": 0
+  },
+  {
+   "form": "same-page fragment",
+   "example": "](#cache-directory)",
+   "where": "content/en",
+   "occurrences": 2437,
+   "read": 177
+  },
+  {
+   "form": "include or glossary-term shortcode",
+   "example": "{{% include \"/_common/time-layout-string.md\" %}}",
+   "where": "content/en",
+   "occurrences": 340,
+   "read": 0
+  }
+ ],
+ "replay": {
+  "commits": 176,
+  "replayed": 150,
+  "passed": 121,
+  "refused": 8,
+  "not_judged": 0,
+  "refused_rightly": 0,
+  "refused_wrongly": 8,
+  "caught": [
+   "E-CHECK-CONFLICT in content/en/functions/images/QR.md:32, in the tree when the window opens (baseline, not a refusal); the project removed the markers on 2026-12-13 in 51b2600a, 26 days after e302e964 brought them"
+  ],
+  "unseen": [],
+  "new_documents": 0,
+  "renames": 0
+ },
+ "needs": [
+  {
+   "code": "no-fit",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 5248,
+   "evidence": "no numbered document; init offers docs/adr and a declare command and never says the tool does not fit",
+   "workaround": "none needed: do not adopt"
+  },
+  {
+   "code": "named",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 1056,
+   "evidence": "1029 pages known by path; the glossary by term",
+   "workaround": "none"
+  },
+  {
+   "code": "false-alarm",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "3207 of 3207 findings; 8 of 150 commits refused, all wrongly",
+   "workaround": "links.untracked for 18 sections and **/g, 82 files as debt"
+  },
+  {
+   "code": "other:site-root",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 1917,
+   "evidence": "1944 links resolve from content/en and are read from the repository root",
+   "workaround": "links.untracked per section, which also hides real breaks"
+  },
+  {
+   "code": "citation-form",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 2973,
+   "evidence": "site paths without extension and [term](g)",
+   "workaround": "none"
+  },
+  {
+   "code": "first-minutes",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "following the printed next: on the glossary drafts 2880 findings as debt in 609 files and drops template.md",
+   "workaround": "none"
+  }
+ ],
+ "defects": [
+  {
+   "what": "A heading's explicit id {#id}, the syntax tessr itself uses for an Anchor, is not accepted as the target of a link fragment",
+   "command": "tessr check --debt",
+   "output": "the link to #configuration-structure: content/en/contribute/documentation/index.md holds no anchor #configuration-structure (line 778: #### Structure {#configuration-structure})"
+  },
+  {
+   "what": "Renaming or deleting a page is refused for the debt list, and the pages that link it are not mentioned (they are under links.untracked)",
+   "command": "git commit (hook) after git rm content/en/functions/resources/GetRemote.md",
+   "output": "E-DEBT-STALE .tessera/registries.toml:104:3"
+  }
+ ],
+ "first_check_s": 5.576,
+ "warm_check_s": 0.55,
+ "engine_mb": 185
+}

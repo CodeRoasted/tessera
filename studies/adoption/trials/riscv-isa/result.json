@@ -1,0 +1,169 @@
+{
+ "id": "riscv-isa",
+ "fit": "poor",
+ "fit_reason": "The manual is one AsciiDoc book addressed by named anchors: nothing tessr can hold or read. One side file, marchid.md, is a Markdown table of 55 numbered rows and can be declared, but its ids match the numbers in its cells only because the rows are in order.",
+ "documents": 55,
+ "adopted": 55,
+ "init": {
+  "declared": [
+   "ADR at docs/adr, an empty folder it creates"
+  ],
+  "right_by_enter": false,
+  "said": "No folder of documents. Create docs/adr as a registry of decision records? [Y/n]",
+  "seconds": 2.483
+ },
+ "minutes_to_config": null,
+ "decisions": [
+  {
+   "question": "Can the .adoc chapters or their norm: anchors be a registry?",
+   "guide_answers": false,
+   "settled_how": "No: documents are Markdown and numbered; these are neither"
+  },
+  {
+   "question": "Can marchid.md, a table with its own numbers, be a registry?",
+   "guide_answers": false,
+   "settled_how": "UG\u002d12.5 says tessr numbers the rows; nothing says a bare number in a cell is ignored. Declared by hand; setup declare marchid.md proposes one document instead"
+  },
+  {
+   "question": "Which column is the key, Architecture ID or Project Name?",
+   "guide_answers": false,
+   "settled_how": "Architecture ID: with Project Name two rows holding the same ID pass the check"
+  },
+  {
+   "question": "Can the 4256 rule names be declared names?",
+   "guide_answers": true,
+   "settled_how": "No: a name may not hold ':', four are over 64 characters, and names are read in Markdown files only (UGD\u002d12)"
+  }
+ ],
+ "findings": {
+  "total": 0,
+  "true": 0,
+  "false": 0,
+  "noise": 0,
+  "undecided": 0,
+  "hidden": 0,
+  "by_code": {}
+ },
+ "false_causes": [],
+ "citations": [
+  {
+   "form": "<<norm:name>>",
+   "example": "<<norm:Sdtrig_priority_tbl>>",
+   "where": "src/**/*.adoc",
+   "occurrences": 111,
+   "read": 0
+  },
+  {
+   "form": "<<anchor>> (not norm:)",
+   "example": "<<litmus-rsw>>",
+   "where": "src/**/*.adoc",
+   "occurrences": 1932,
+   "read": 0
+  },
+  {
+   "form": "xref:...[]",
+   "example": "xref:unpriv:unpriv-index.adoc[]",
+   "where": "modules/, src/",
+   "occurrences": 157,
+   "read": 0
+  },
+  {
+   "form": "include::file[]",
+   "example": "include::connectors-preface.adoc[]",
+   "where": "src/, modules/",
+   "occurrences": 443,
+   "read": 0
+  },
+  {
+   "form": "marchid.md by link or path",
+   "example": "marchid.md",
+   "where": "README.md",
+   "occurrences": 3,
+   "read": 0
+  },
+  {
+   "form": "markdown relative link",
+   "example": "[CONTRIBUTING.md](CONTRIBUTING.md)",
+   "where": "README.md",
+   "occurrences": 2,
+   "read": 0
+  }
+ ],
+ "replay": {
+  "commits": 82,
+  "replayed": 82,
+  "passed": 82,
+  "refused": 0,
+  "not_judged": 0,
+  "refused_rightly": 0,
+  "refused_wrongly": 0,
+  "caught": [],
+  "unseen": [
+   "three commits whose titles say they repair wrong or broken references in the manual: 2904d3a5, 4e79be8d, b2048dbd"
+  ],
+  "new_documents": 0,
+  "renames": 0
+ },
+ "needs": [
+  {
+   "code": "other-format",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 2200,
+   "evidence": "The chapters are AsciiDoc and their cross-references are not read. The format alone keeps no numbered document out: there is none",
+   "workaround": "none"
+  },
+  {
+   "code": "named",
+   "blocks_adoption": 4256,
+   "blocks_mint": false,
+   "citations_unread": 111,
+   "evidence": "4256 distinct norm: anchors in src, 3119 at the window's start, no number. As declared names: refused for ':'; 4 over 64 characters",
+   "workaround": "none"
+  },
+  {
+   "code": "own-row-number",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "marchid.md states its number in a cell. Today 55 of 55 ids equal it because rows are in order. Replayed at 635f911c (2021), the row of ID 22 became MARCHID-20 and check passed",
+   "workaround": "adopt only while the rows are in order and without a hole"
+  },
+  {
+   "code": "fork-contributor",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "marchid.md: open-source project maintainers may make pull requests to request an ID",
+   "workaround": "a maintainer adopts at the merge"
+  },
+  {
+   "code": "first-minutes",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "init says No folder of documents, does not see marchid.md, and Enter creates an ADR registry",
+   "workaround": "answer n"
+  }
+ ],
+ "defects": [
+  {
+   "what": "A row whose cell states a number is given another one, in silence",
+   "command": "tessr adopt marchid.md (tree of 635f911c, then a5a4b760); tessr check",
+   "output": "adopted MARCHID-20 marchid.md#h22; adopted MARCHID-21 marchid.md#h20; 0 findings"
+  },
+  {
+   "what": "converge sets union merge on the file, so two pull requests that take one ID merge without git's conflict. Keyed by Project Name, adopt and check then accept both",
+   "command": "git merge pr2; tessr adopt marchid.md; tessr check",
+   "output": "adopted MARCHID-56 marchid.md#corea; adopted MARCHID-57 marchid.md#coreb; 0 findings (both cells say 56)"
+  },
+  {
+   "what": "Adopting many names in one call passes the engine's answer bound; the engine then did not stop when asked",
+   "command": "tessr adopt norms.md (4252 names; again with 300)",
+   "output": "E-ENGINE-LOST after 90 s; tessr system engine stop: E-ENGINE-STOP, the lock still held; the process was ended by hand, as its next: says"
+  }
+ ],
+ "first_check_s": 4.308,
+ "warm_check_s": 0.475,
+ "engine_mb": 163
+}

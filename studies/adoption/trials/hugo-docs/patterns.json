@@ -1,0 +1,6 @@
+[{"name":"[text]: /functions/x/ (reference definition, site path)","kind":"site-path","pattern":"^\\[[^\\]]+\\]:\\s+/(?!/)\\S*"},
+ {"name":"](/functions/x/) (inline link, site path)","kind":"site-path","pattern":"\\]\\(/(?!/)[^)\\s]*"},
+ {"name":"[term](g) (glossary)","kind":"named-link","pattern":"\\]\\(g\\)"},
+ {"name":"](#fragment) (same page)","kind":"anchor","pattern":"\\]\\(#[^)\\s]+"},
+ {"name":"include \"/_common/x.md\" and glossary-term \"x\" (shortcode)","kind":"shortcode","pattern":"\\{\\{%\\s*(?:include|glossary-term)\\s+\"[^\"]+\""},
+ {"name":"#1234 (issue)","kind":"tracker","pattern":"(?<![\\w&/(])#\\d{3,5}\\b"}]

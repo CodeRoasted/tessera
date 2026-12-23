@@ -1,0 +1,25 @@
+schema = 15
+
+[project]
+name = "gesetze"
+
+[allocator]
+remote = "origin"
+
+[registries.bgb]
+prefix = "BGB"
+title = "Bürgerliches Gesetzbuch"
+counter_start = 1
+
+[registries.bgb.storage]
+kind = "directory"
+path = "b/bgb"
+include = ["index.md"]
+
+[registries.bgb.document]
+kind = "markdown"
+
+[[registries.bgb.document.labels]]
+on = "heading"
+shape = "section"
+syntax = "§ {label} "

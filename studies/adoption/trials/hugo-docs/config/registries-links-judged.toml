@@ -1,0 +1,19 @@
+schema = 15
+
+[project]
+name = "hugodocs"
+scope = "hugodocs"
+
+[allocator]
+remote = "origin"
+
+# Declares nothing that exists: a registry must be declared, and no document of this project is one.
+[registries.adr]
+prefix = "ADR"
+title = "Architecture decision records"
+counter_start = 1
+
+[registries.adr.storage]
+kind = "directory"
+path = "docs/adr"
+

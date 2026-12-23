@@ -1,0 +1,9 @@
+[
+ {"name": "<<norm:name>>", "kind": "cross-reference", "pattern": "<<#?norm:[^<>,]+(?:,[^>]*)?>>"},
+ {"name": "<<anchor>> (not norm:)", "kind": "cross-reference", "pattern": "<<(?!#?norm:)[A-Za-z_#][^<>,]*(?:,[^>]*)?>>"},
+ {"name": "xref:...[]", "kind": "cross-reference", "pattern": "xref:[^\\[\\s]+\\["},
+ {"name": "include::file[]", "kind": "path", "pattern": "^include::[^\\[]+\\["},
+ {"name": "marchid.md by link or path", "kind": "path", "pattern": "[\\w./:-]*marchid\\.md"},
+ {"name": "marchid N in prose", "kind": "token", "prefix": "MARCHID", "pattern": "(?i)\\bmarchid[ -](?P<n>\\d+)\\b"},
+ {"name": "markdown relative link", "kind": "link", "pattern": "(?<=\\]\\()(?!https?:|mailto:|#)[^)\\s]+(?=\\))"}
+]

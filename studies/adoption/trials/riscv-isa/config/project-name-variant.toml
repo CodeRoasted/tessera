@@ -1,0 +1,21 @@
+schema = 15
+
+[project]
+name = "riscv-isa-manual"
+
+[allocator]
+remote = "origin"
+
+[registries.marchid]
+prefix = "MARCHID"
+title = "Open-source architecture IDs"
+counter_start = 1
+
+[registries.marchid.storage]
+kind = "file"
+path = "marchid.md"
+
+[registries.marchid.rows]
+on = "table"
+column = "Project Name"
+key = "text"

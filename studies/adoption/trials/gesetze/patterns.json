@@ -1,0 +1,7 @@
+[
+ {"name": "section with an abbreviated or named act after it", "kind": "legal", "prefix": "BGB", "pattern": "§§? ?(?P<n>\\d+)[a-z]?[^.;§\\n]{0,60}? (des|der|dem) ([A-ZÄÖÜ][\\wäöüß-]*(gesetz(es)?|gesetzbuch(e?s)?|ordnung|Gesetzbuch(e?s)?|[Bb]uch(es)?)|[A-Z][A-Za-z]{1,10}G\\b|Bürgerlichen|Grundgesetzes)"},
+ {"name": "section of the civil code, by its name", "kind": "legal", "prefix": "BGB", "pattern": "§§? ?(?P<n>\\d+)[a-z]?[^.;§\\n]{0,60}? des Bürgerlichen"},
+ {"name": "section sign and number, any act", "kind": "legal", "prefix": "BGB", "pattern": "§§? ?(?P<n>\\d+)[a-z]?\\b"},
+ {"name": "article and number, any act", "kind": "legal", "prefix": "BGB", "pattern": "\\bArt(\\.|ikels?) ?(?P<n>\\d+)[a-z]?\\b"},
+ {"name": "relative link", "kind": "link", "prefix": "BGB", "pattern": "\\]\\((?!https?:)[^)]+\\)"}
+]

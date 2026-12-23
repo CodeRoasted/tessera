@@ -1,0 +1,147 @@
+schema = 15
+
+[project]
+name = "hugodocs"
+scope = "hugodocs"
+
+[allocator]
+remote = "origin"
+
+# Declares nothing that exists: a registry must be declared, and no document of this project is one.
+[registries.adr]
+prefix = "ADR"
+title = "Architecture decision records"
+counter_start = 1
+
+[registries.adr.storage]
+kind = "directory"
+path = "docs/adr"
+
+# Site paths: each top section of content/en, which the site serves from its root; and [term](g), the glossary.
+[links]
+untracked = [
+  "about",
+  "about/**",
+  "build-hooks",
+  "build-hooks/**",
+  "commands",
+  "commands/**",
+  "configuration",
+  "configuration/**",
+  "content-management",
+  "content-management/**",
+  "contribute",
+  "contribute/**",
+  "functions",
+  "functions/**",
+  "getting-started",
+  "getting-started/**",
+  "host-and-deploy",
+  "host-and-deploy/**",
+  "hugo-modules",
+  "hugo-modules/**",
+  "hugo-pipes",
+  "hugo-pipes/**",
+  "installation",
+  "installation/**",
+  "methods",
+  "methods/**",
+  "quick-reference",
+  "quick-reference/**",
+  "render-hooks",
+  "render-hooks/**",
+  "shortcodes",
+  "shortcodes/**",
+  "templates",
+  "templates/**",
+  "troubleshooting",
+  "troubleshooting/**",
+  "**/g",
+]
+
+# Links to definition-list terms, to included fragments and to shortcodes: right on the site, refused here.
+[citations]
+debt = [
+  "content/en/_common/image-processing-spec.md",
+  "content/en/_common/locale-setting.md",
+  "content/en/_common/page-matcher.md",
+  "content/en/_common/pages-group-date-arguments.md",
+  "content/en/_common/permalink-tokens.md",
+  "content/en/configuration/all.md",
+  "content/en/configuration/build.md",
+  "content/en/configuration/deployment.md",
+  "content/en/configuration/http-cache.md",
+  "content/en/configuration/imaging.md",
+  "content/en/configuration/languages.md",
+  "content/en/configuration/markup.md",
+  "content/en/configuration/module.md",
+  "content/en/configuration/output-formats.md",
+  "content/en/configuration/permalinks.md",
+  "content/en/configuration/related-content.md",
+  "content/en/configuration/roles.md",
+  "content/en/configuration/search.md",
+  "content/en/configuration/segments.md",
+  "content/en/configuration/versions.md",
+  "content/en/content-management/content-adapters.md",
+  "content/en/content-management/diagrams.md",
+  "content/en/content-management/front-matter.md",
+  "content/en/content-management/mathematics.md",
+  "content/en/content-management/menus.md",
+  "content/en/content-management/urls.md",
+  "content/en/contribute/documentation/index.md",
+  "content/en/functions/css/Build.md",
+  "content/en/functions/css/ChromaStyles.md",
+  "content/en/functions/css/PostCSS.md",
+  "content/en/functions/css/TailwindCSS.md",
+  "content/en/functions/diagrams/Goat.md",
+  "content/en/functions/images/Dither.md",
+  "content/en/functions/images/Process.md",
+  "content/en/functions/images/Text.md",
+  "content/en/functions/js/Babel.md",
+  "content/en/functions/js/Batch.md",
+  "content/en/functions/js/Build.md",
+  "content/en/functions/openapi3/Unmarshal.md",
+  "content/en/functions/resources/GetRemote.md",
+  "content/en/functions/templates/Defer.md",
+  "content/en/functions/transform/Highlight.md",
+  "content/en/functions/transform/HighlightCodeBlock.md",
+  "content/en/functions/transform/ToMath.md",
+  "content/en/functions/transform/Unmarshal.md",
+  "content/en/functions/urls/Ref.md",
+  "content/en/functions/urls/RelRef.md",
+  "content/en/host-and-deploy/deploy-to-cloudflare/index.md",
+  "content/en/methods/page/Language.md",
+  "content/en/methods/pages/GroupByDate.md",
+  "content/en/methods/pages/GroupByExpiryDate.md",
+  "content/en/methods/pages/GroupByLastmod.md",
+  "content/en/methods/pages/GroupByParamDate.md",
+  "content/en/methods/pages/GroupByPublishDate.md",
+  "content/en/methods/resource/Crop.md",
+  "content/en/methods/resource/Fill.md",
+  "content/en/methods/resource/Fit.md",
+  "content/en/methods/resource/Process.md",
+  "content/en/methods/resource/Resize.md",
+  "content/en/methods/site/Language.md",
+  "content/en/render-hooks/blockquotes.md",
+  "content/en/render-hooks/code-blocks.md",
+  "content/en/render-hooks/images.md",
+  "content/en/render-hooks/introduction.md",
+  "content/en/render-hooks/links.md",
+  "content/en/render-hooks/passthrough.md",
+  "content/en/shortcodes/details.md",
+  "content/en/shortcodes/figure.md",
+  "content/en/shortcodes/highlight.md",
+  "content/en/shortcodes/instagram.md",
+  "content/en/shortcodes/param.md",
+  "content/en/shortcodes/qr.md",
+  "content/en/shortcodes/ref.md",
+  "content/en/shortcodes/relref.md",
+  "content/en/shortcodes/vimeo.md",
+  "content/en/shortcodes/x.md",
+  "content/en/shortcodes/youtube.md",
+  "content/en/templates/embedded.md",
+  "content/en/templates/pagination.md",
+  "content/en/templates/robots.md",
+  "content/en/templates/rss.md",
+  "content/en/templates/sitemap.md",
+]
