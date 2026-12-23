@@ -129,6 +129,7 @@ VALIDATE_WHY = "until this commit, the branch still drafts and cannot land"
 `drafting` is deleted in the working tree alone, and the hook and CI refuse a tree that lands it."""
 """The message of the commit the validation's `next` names (`tessr draft stop`, ADR-34.2.9)."""
 STOP = "tessr draft stop"
+STOP_PLAN = "tessr draft stop --plan"
 CONVERGE = "tessr setup converge"
 START_COMMIT = "Draft every act"
 """The message of the commit `tessr draft start` names (ADR-34.2.11.7)."""
@@ -1700,7 +1701,7 @@ class _Landings:
                     "ledger entry holds it: it is that document's number",
                     f"no number of {key} on {branch} above {counter}" if number > counter else
                     f"a number {branch} states in no other document", entry,
-                    f"if tessr gave {entry}, if it is a mistake, or if you do not know: tessr explain E-ALLOC-LANDED; "
+                    f"if tessr gave {entry}, if it is a mistake or if you do not know: tessr explain E-ALLOC-LANDED; "
                     f"{written}")
 
     @staticmethod
@@ -2315,7 +2316,7 @@ class Service:
     def _starting(self, keys: frozenset[str], word: converge.Word = NO_WORD) -> converge.Starting:
         """The ledgers `keys`, started on `word`; a tree that drafts refuses `tessr setup converge` (ADR-34.2.9), so its
         refusal names the validation's plan."""
-        return converge.Starting(keys, word, lambda: f"{STOP} --plan" if movesfile.VALIDATING.get()
+        return converge.Starting(keys, word, lambda: STOP_PLAN if movesfile.VALIDATING.get()
                                  or self._drafting() is not None else CONVERGE)
 
     def _creation(self, state: DesiredState) -> Callable[[int | None], naming_rows.Creation] | None:
@@ -6235,7 +6236,7 @@ class Service:
             if plan_only:
                 return planned
             if digest != planned["digest"]:
-                command, again = (STOP, f"{STOP} --plan") if validate else ("tessr sync", "tessr sync --plan")
+                command, again = (STOP, STOP_PLAN) if validate else ("tessr sync", "tessr sync --plan")
                 raise fail("E-SYNC-MOVED", command, "the plan changed since its digest was printed: a Ledger, the "
                            "Default branch or this tree moved; nothing is written", f"the plan of digest {digest}",
                            f"the plan of digest {planned['digest']}",
@@ -7874,7 +7875,7 @@ class Service:
         head = self._view(state).get(registry.key) if number is not None else None
         row = head.row(number) if head is not None else None
         if row is not None and converge.landed_instead(self.git, self.index, state, registry, row, path):
-            return f"{STOP} --plan"
+            return STOP_PLAN
         return f"tessr relink {operand(entry_id)} {operand(path)}"
 
     def _relink_bound(self, state: DesiredState, registry: Registry, head: ledger.LedgerHead | None, number: int,

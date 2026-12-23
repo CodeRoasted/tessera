@@ -2832,7 +2832,7 @@ def stated_holder_next(git: Git, index: DerivedIndex, state: DesiredState, regis
             return relink
         named = given[0].title if given else None
         return (f"if it is {pending.entry_id}{f', {quoted(named)}' if named else ''}: {relink}; if it is a new document: "
-                f"{_unnumbered(registry, pending.entry_id)}, then tessr adopt <its path> --plan")
+                f"{_unnumbered(registry, pending.entry_id)}, then adopt it: tessr adopt <its path> --plan")
     entry = judgement.entries.get(stated) if stated is not None else None
     if entry is None or not entry.resolves or not landed_instead(git, index, state, registry, entry.row, member):
         return None
