@@ -716,10 +716,7 @@ def test_ac479_the_validation_is_the_one_writer_on_a_branch_and_on_main(world):
 def test_ac479_a_registry_with_no_ledger_is_created_by_the_validation_alone(world):
     # refs: AC-479, AC-draft-ac9003-1
     remote, a = policy_repo(world)
-    config = a / ".tessera/registries.toml"
-    write_lf(config, config.read_text("utf-8").replace(
-        "\n[global]\n", '\n[registries.notes]\nprefix = "NOTE"\ntitle = "Notes"\ncounter_start = 1\n\n'
-        '[registries.notes.storage]\nkind = "directory"\npath = "docs/notes"\n\n[global]\n', 1))
+    declared_notes(world, a)
     land(world, a, "Declare notes")
     before = untouched(world, remote, a)
     refused = world.tessr(a, "setup", "converge", "--json")
@@ -734,11 +731,55 @@ def test_ac479_a_registry_with_no_ledger_is_created_by_the_validation_alone(worl
     assert untouched(world, remote, a) == before
     converging = ok(world.tessr(a, "setup", "converge", "--plan"), "converge --plan prints as ever").out.splitlines()
     (created,) = [line for line in converging if line.startswith("would create ledger notes ")]
+    for argv in (("--plan",), ()):
+        idle = ok(world.tessr(a, "draft", "stop", *argv), "a validation with no draft of notes")
+        assert "ledger notes" not in idle.out and "[y/N]" not in idle.out + idle.err, idle.out + idle.err
+        assert "refs/tessera/alloc/notes" not in world.remote_refs(remote), argv
     ok(world.tessr(a, "mint", "notes", "Drafted"), "a draft of notes, which the validation writes in")
     planned = ok(world.tessr(a, "draft", "stop", "--plan"), "the validation's plan").out.splitlines()
     assert created in planned, (created, planned)
     ok(world.tessr(a, "draft", "stop"), "the validation creates it")
     assert world.git(remote, "for-each-ref", "--format=%(refname)", "refs/tessera/").count("notes") >= 1
+
+
+def declared_notes(world, a) -> None:
+    config = a / ".tessera/registries.toml"
+    write_lf(config, config.read_text("utf-8").replace(
+        "\n[global]\n", '\n[registries.notes]\nprefix = "NOTE"\ntitle = "Notes"\ncounter_start = 1\n\n'
+        '[registries.notes.storage]\nkind = "directory"\npath = "docs/notes"\n\n[global]\n', 1))
+
+
+def test_ac479_a_landed_number_with_no_ledger_starts_by_the_written_route(world):
+    # refs: AC-479
+    remote, a = policy_repo(world)
+    declared_notes(world, a)
+    land(world, a, "Declare notes")
+    (a / "docs/notes").mkdir(parents=True, exist_ok=True)
+    write_lf(a / "docs/notes/NOTE-4.md", "# NOTE-4 — By hand\n")
+    land(world, a, "NOTE-4 lands past the hook")
+    world.git(a, "fetch", "-q", "origin")
+    before = world.remote_refs(remote)
+    start = ("setup", "converge", "--new-ledger", "notes")
+    refused = world.tessr(a, *start, "--json")
+    assert refused.code == 1 and refused.error()["code"] == "E-DRAFT-SHARED", refused.out
+    assert world.remote_refs(remote) == before
+    ok(world.tessr(a, "setup", "hooks"), "the hook")
+    set_policy(world, a, "endings")
+    world.git(a, "add", "-A")
+    commit = run_bounded(["git", "commit", "-q", "-m", "draft the endings alone"], cwd=a, env=world.env,
+                         capture_output=True, encoding="utf-8")
+    assert commit.returncode == 0, commit.stdout + commit.stderr
+    world.git(a, "push", "-q", "origin", "main")
+    world.git(a, "fetch", "-q", "origin")
+    ok(world.tessr(a, *start), "the word, typed")
+    assert "refs/tessera/alloc/notes" in world.remote_refs(remote)
+    set_policy(world, a, "all")
+    land(world, a, "draft every act")
+    world.git(a, "fetch", "-q", "origin")
+    assert ok(world.tessr(a, "mint", "notes", "Drafted", "--json"), "mint").json()["provisional"] is True
+    world.commit_all(a, "a draft")
+    ok(world.tessr(a, "draft", "stop"), "the validation")
+    assert ok(world.tessr(a, "resolve", "NOTE-5"), "NOTE-5").code == 0
 
 
 def test_ac479_the_policy_is_read_from_main_and_a_landing_turns_it_off(world):

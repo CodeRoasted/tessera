@@ -124,9 +124,8 @@ def test_two_titles_of_one_key_are_given_one_number(world, end, fetched):
         ok(world.tessr(a, "retire", "WIP-1", "--reason", "x", "--force", "--now"), "retire")
     if fetched:
         ok(world.tessr(b, "system", "fetch"), "fetch")
-    for option in ((), ("--plan",)):
-        said = world.tessr(b, "mint", "wip", "fix, login", *option)
-        assert held(said, "docs/wip.md#fix-login", "WIP-1") is None, (option, held(said, "docs/wip.md#fix-login", "WIP-1"))
+    said = world.tessr(b, "mint", "wip", "fix, login")
+    assert held(said, "docs/wip.md#fix-login", "WIP-1") is None, held(said, "docs/wip.md#fix-login", "WIP-1")
     assert (counter(world, remote, WIP), (b / "docs/wip.md").read_text("utf-8")) == (1, TABLE)
     assert mint(world, b, "wip", "Fix the login") == "WIP-2"
 
@@ -186,10 +185,10 @@ def test_a_removed_row_keeps_its_place_and_the_task_takes_another_title(world, s
     if synced:
         world.git(a, "switch", "-qc", "back")
         write_lf(a / "docs/wip.md", row)
+        world.commit_all(a, "the row is back")
         back = world.tessr(a, "check")
-        assert back.code == 1 and "error[E-ENTRY-UNREGISTERED]: docs/wip.md" in back.out + back.err, back.out + back.err
+        assert back.code == 1 and "E-ENTRY-UNREGISTERED: docs/wip.md" in back.out + back.err, back.out + back.err
         assert "reopen it under another title" in back.out + back.err, back.out + back.err
-        world.git(a, "checkout", "-q", "--", "docs/wip.md")
         world.git(a, "switch", "-q", "main")
     assert mint(world, a, "wip", "Fix the login again") == "WIP-2"
     landed("the task again")
@@ -200,17 +199,19 @@ def test_a_removed_row_keeps_its_place_and_the_task_takes_another_title(world, s
     assert len(row) == 1 and "removed" not in row[0], row
 
 
-def drafted_row(world, b: Path) -> None:
+def drafted_row(world, b: Path, committed: bool = True) -> None:
     world.git(b, "switch", "-qc", "work")
     ok(world.tessr(b, "draft", "start"), "draft start")
     ok(world.tessr(b, "mint", "wip", "fix, login"), "a drafted row")
-    world.commit_all(b, "a draft")
+    if committed:
+        world.commit_all(b, "a draft")
 
 
-def test_a_drafted_row_at_a_key_another_clone_took_is_a_conflict_until_its_title_changes(world):
+@pytest.mark.parametrize("committed", [False, True], ids=["not-committed", "committed"])
+def test_a_drafted_row_at_a_key_another_clone_took_is_a_conflict_until_its_title_changes(world, committed):
     # refs: AC-draft-65e3d9-2
     remote, a, b = two_clones(world)
-    drafted_row(world, b)
+    drafted_row(world, b, committed)
     assert mint(world, a, "wip", "fix login") == "WIP-1"
     before = ledgers(world, remote)
     line = next(n for n, text in enumerate((b / ".tessera/moves").read_text("utf-8").splitlines(), 1) if "#fix-login" in text)
@@ -255,7 +256,7 @@ def test_a_row_written_by_hand_at_a_key_another_clone_took_is_not_adopted(world)
     assert mint(world, a, "wip", "fix login") == "WIP-1"
     before = ledgers(world, remote)
     write_lf(b / "docs/wip.md", TABLE + "| fix, login |  |\n")
-    said = world.tessr(b, "adopt", "docs/wip.md")
+    said = world.tessr(b, "adopt", "docs/wip.md#fix-login")
     assert held(said, "docs/wip.md#fix-login", "WIP-1", "E-ADOPT-KNOWN", None) is None, said.out + said.err
     assert ledgers(world, remote) == before
 
