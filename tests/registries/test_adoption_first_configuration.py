@@ -154,7 +154,7 @@ def test_ac421_until_the_push_every_refusal_names_the_landing_and_a_provisional_
         assert refused_next(world, repo, *argv) == landing, argv
     drafted = world.tessr(repo, "mint", "adr", "Draft", "--provisional", "--json")
     assert drafted.code == 0, drafted.out + drafted.err
-    assert world.git(repo, "for-each-ref", "refs/tessera") == "", "a provisional mint wrote a ledger"
+    assert world.git(repo, "for-each-ref", "refs/tessera/alloc", "refs/tessera/fetched") == "", "a provisional mint wrote a ledger"
 
 
 def test_ac421_after_the_landing_the_registry_holds_both_documents_and_its_configuration_stays(world, tmp_path):

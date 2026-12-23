@@ -414,9 +414,9 @@ def test_ac272_init_then_converge_on_a_feature_branch_of_a_git_init_clone_writes
     world.git(b, "fetch", "-q", "origin")
     world.git(b, "remote", "set-head", "origin", "--delete", check=False)
     converge = world.tessr(b, "setup", "converge", "--json")
-    assert world.git(b, "ls-remote", str(fixture.remote), "refs/tessera/*") == "", \
+    assert world.remote_refs(fixture.remote) == {}, \
         f"convergence pushed ledgers for a declaration never merged to main: {converge.out}"
-    assert world.git(b, "for-each-ref", "refs/tessera") == "", converge.out
+    assert world.git(b, "for-each-ref", "refs/tessera/alloc", "refs/tessera/fetched") == "", converge.out
     assert converge.code == 1, converge.out + converge.err
 
 

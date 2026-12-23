@@ -58,7 +58,7 @@ def test_ac20_init_with_a_remote_writes_files_only(world):
     seed = world.repo("seed")
     write_lf(seed / "README.md", "# Fresh\n")
     world.commit_all(seed, "readme")
-    remote = world.bare()
+    remote = world.bare(started=False)
     world.git(seed, "push", "-q", str(remote), "main")
     repo = world.clone(remote, "fresh")
     before = (tree_bytes(repo), directories(repo))

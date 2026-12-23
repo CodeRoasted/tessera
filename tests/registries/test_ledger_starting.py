@@ -11,6 +11,7 @@ import ast
 import json
 import os
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -19,7 +20,7 @@ import pytest
 from support.mcp import CLIENT, Mcp
 from support.question import at_a_console, on_a_pty
 from support.view import ok
-from support.world import REPO, SRC, Result, run_bounded
+from support.world import REPO, SRC, Result, command_shim, path_first, run_bounded
 from support.world import write_lf as _write_lf
 
 ADR = "refs/tessera/alloc/adr"
@@ -279,12 +280,32 @@ def test_a_real_terminal_is_asked_with_the_output_sent_elsewhere(world, argv):
     assert BOTH <= set(world.remote_refs(copy)), world.remote_refs(copy)
 
 
+SECRET_URL = "https://ada:s3cret@example.invalid/r"
+SERVING_GIT = """import subprocess
+import shutil
+import sys
+
+argv = sys.argv[1:]
+network = {{"fetch", "push", "ls-remote"}} & set(argv)
+served = ["-c", "url.{copy}.insteadOf={url}"] if network else []
+sys.exit(subprocess.run(["{git}", *served, *argv]).returncode)
+"""
+"""A `git` that serves `url` from the folder `copy` to the commands that read or write a remote, and tells every other
+one the URL as the clone's configuration holds it."""
+
+
 def test_the_question_shows_the_url_without_its_credentials(world):
     copy, clone = copied(world, numbered(world))
-    world.git(clone, "config", f"url.{copy.as_posix()}.insteadOf", "https://ada:s3cret@example.invalid/r")
-    world.git(clone, "remote", "set-url", "origin", "https://ada:s3cret@example.invalid/r")
-    for result in (at_a_console(world, clone, "setup", "converge", typed="n\n"),
-                   world.tessr(clone, "setup", "converge", "--plan"), world.tessr(clone, "mint", "adr", "x")):
+    world.git(clone, "remote", "set-url", "origin", SECRET_URL)
+    real = shutil.which("git", path=world.env["PATH"])
+    shims = world.root / "serving-git"
+    command_shim(shims, "git", SERVING_GIT.format(copy=copy.as_posix(), url=SECRET_URL, git=Path(real).as_posix()))
+    env = {"PATH": path_first(shims, world.env["PATH"])}
+    asked = at_a_console(world, clone, "setup", "converge", typed="n\n", env=env)
+    assert asked.err.count("[y/N]") == 1 and "example.invalid/r" in asked.err, asked.err
+    planned = world.tessr(clone, "setup", "converge", "--plan", env=env)
+    assert "would ask: " in planned.out and "example.invalid/r" in planned.out, planned.out + planned.err
+    for result in (asked, planned, world.tessr(clone, "mint", "adr", "x", env=env)):
         assert "s3cret" not in result.out + result.err, result.err
 
 

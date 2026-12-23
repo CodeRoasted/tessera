@@ -257,7 +257,7 @@ def bare_repository(world, horizon: bool, local: bool = False) -> tuple[Path | N
     world.commit_all(seed, "configuration")
     if local:
         return None, seed, s1
-    remote = world.bare()
+    remote = world.bare(started=False)
     world.git(seed, "remote", "add", "origin", str(remote))
     world.git(seed, "push", "-q", "origin", "main")
     return remote, world.clone(remote, "a"), s1
@@ -320,7 +320,7 @@ def test_ac354_nothing_to_clear_applies_with_no_confirmation(world):
 
 def test_ac354_a_clone_left_with_only_its_views_is_cleared_under_its_folders_name(world):
     remote, repo, _ = bare_repository(world, horizon=True)
-    ok(world.tessr(repo, "setup", "converge"), "converge")
+    world.first_ledgers(repo, "adr")
     ok(world.tessr(repo, "setup", "hooks"), "hooks")
     other = world.clone(remote, "other")
     ok(world.tessr(other, "setup", "converge"), "converge in other")

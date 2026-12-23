@@ -125,8 +125,9 @@ def exact(world, repo: Path, injected: Injected) -> None:
 
 def held(world) -> tuple[Path, Path, Path, str]:
     """A remote, clone `a` that granted DEC-1 and DEC-2, whose head is `H`, and clone `b`."""
-    remote = world.seeded_remote()
+    remote = world.seeded_remote(started=False)
     a = world.clone(remote, "a")
+    world.first_ledgers(a, "dec")
     for title in ("One", "Two"):
         assert world.tessr(a, "mint", "dec", title).code == 0
     b = world.clone(remote, "b")
