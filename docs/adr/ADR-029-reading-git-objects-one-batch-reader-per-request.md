@@ -396,9 +396,11 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   - **An id alone, or with `^{<type>}`,** names an object that must be there, since a tree, the index or a ref named it.
     It is absent only where the object is there and is of another type. The text of the working tree can have an id that
     no store holds, so the engine takes that text from its file, and never reads it by its id.
-  - **A command** other than the reader has failed when it exits with another status than 0, or prints a line that
-    starts with `error:` or `fatal:`, whatever its status. `merge-base` alone can also exit 1 without such a line, which
+  - **An object command in the view, other than the reader,** has failed when it exits with another status than 0, or
+    prints a line that starts with `error:` or `fatal:` and names an object's id, whatever its status. An id that is
+    part of a path, as in the name of a pack, is none. `merge-base` alone can also exit 1 without such a line, which
     says that there is no such ancestor.
+  - **The reader, and any other command,** has failed by its status.
 - **A ref is read in the clone for its id alone, and its object must be there.** The engine gives `git rev-parse` the
   name of the ref or `HEAD`, with no `^{commit}` and no path after it, then asks the view for the object. Where
   `rev-parse` gives no id, the engine proves that the ref does not exist:
@@ -419,13 +421,14 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
     fetch <remote>` under `refs/remotes/`, `tessr system fetch` for a fetched ref of Tessera's and for a Scope's, and
     `git update-ref <ref> <id>` for any other, with the last id of its reflog, or of the High-water mark for a Ledger.
 - **Whether a store holds an id is a question of its own.** It fetches nothing, its `missing` is an answer, and that
-  answer serves the request alone. No read of an object is made this way. Five callers ask it, and each treats a no as a
+  answer serves the request alone. No read of an object is made this way. Six callers ask it, and each treats a no as a
   reason to write, to compute again, or to refuse:
   - the commit of uncommitted text and the converted blobs, for the trees and blobs that they need not write;
   - a plan or a sync, after its fetch, for each commit that the remote listed;
   - the reads of the High-water mark, of the clear's witness and of a purge, for a head that the clone may have pruned;
   - the reads of a Horizon and of a floor, for a commit that a shallow clone may not have;
-  - the Derived index, for the tip of an earlier record, and the reading of an id that the user gave.
+  - the Derived index, for the tip of an earlier record, and the reading of an id that the user gave;
+  - a refusal, for each id that git names in a failure.
 - **To fetch, the engine asks the same in the clone**, where git finds the promisor remote, if there is one. For a
   question, it asks a second reader for the id that the store lacks. For a command, it runs the same one. It drops what
   git prints there, and asks the view again. A setting of the clone can have kept the command from reading an object. So
@@ -433,8 +436,9 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   one.
 - **What the store still lacks makes the request `E-GIT`**, as a reader that fails does (section 2.2): that answer
   replaces the request's, and nothing that outlives the request is written. So no record is made from an object that was
-  not there. `found` names the id, or quotes what git says where git names none. `next:` repairs the store when it is
-  run as printed, with git 2.34.1 or later:
+  not there. `found` names the first id that git names and that the store lacks: git can also name a commit that is
+  there, whose tree is not. Where it names none, `found` quotes what git says. `next:` repairs the store when it is run
+  as printed, with git 2.34.1 or later:
   - **In the clone**, `git -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head <remote> <id>`. It
     brings the object in a partial clone and in a whole one, there with all that lies below it, and changes no ref and
     no setting. `<remote>` is the promisor remote, else the one that the configuration names, else `origin`. The line
@@ -444,7 +448,12 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
     refuses to write beside it.
   - **In a Scope's store**, the line says to delete the folder of the store, then `tessr system fetch`, which makes it
     again (ADR-33.2.3).
-  - **Where git names no id**, `git fsck --connectivity-only`, which lists each object that is missing.
+  - **Where git names a pack or its index**, beside an id or not, one of the two is damaged. The line says to move the
+    pack's files out of the store, then `git unpack-objects -r < <pack>`, which writes each object that can still be
+    read, then to send the request again.
+  - **Where git names neither a pack nor an id that the store lacks**, `git fsck`, then the first line above with each
+    id that it lists as missing. If the store has a `pack/multi-pack-index`, the line first says to delete it: a damaged
+    one stops `git fsck` too, and git can write it again.
 - AC-draft-5017b5-1 holds the rules above, from the object that a store lacks on.
 
 **What the view does not cover**: the program `git` itself, replaced or found by another `PATH`; what the object stores
@@ -492,10 +501,14 @@ no part of the index and stays.
   damaged clone is none of them. Read as absent, a cited document's blob makes a document with no Citation in it, and a
   Ledger's blob makes `check` propose `tessr ledger reset`. The proof costs no process: a `check` of this repository
   proves 113 absences by one tree each, in 25 to 34 ms (2026-12-23, 8 cores under load).
-- **The status of a command is not enough.** Each object of a small history was taken away in turn, then left as an
-  empty file, under 35 forms of the eight commands, with git 2.34.1 and 2.56.1 (2026-12-23). `git blame` alone gave a
-  wrong answer with status 0, when it could not read a commit, and `merge-base` of 2.34.1 a wrong 1. Each printed
-  `error: Could not read <id>`. No form gave a wrong answer without such a line.
+- **The status of a command is not enough, and not every error line is a failure.** Each object of a small history was
+  taken away in turn, then damaged in five ways, under 36 forms of the eight commands, with git 2.34.1 and 2.56.1
+  (2026-12-23). `git blame` gave a wrong answer with status 0, when it could not read a commit, and `merge-base` of
+  2.34.1 a wrong 1. Each printed `error: Could not read <id>`, and no form gave a wrong answer with a status that passes
+  and without a line that names an id. But git also prints `error:` in a clone that holds every object: for an alternate
+  whose folder is gone, for a damaged commit-graph, multi-pack-index or pack index that it does without, and for a
+  damaged copy of an object that it reads elsewhere. None of these lines names an id outside a path. Their words change
+  with git's version, so a list of them would not hold.
 - **The proof covers the refs.** `git rev-parse --verify --quiet <name>^{commit}` exits 1 in silence for a branch with
   no commit yet, for one whose commit is lost and for one whose file is empty. Read as the first, each of the others
   makes `check` judge a change as if there were no history. Without `^{commit}`, it gives the id of the lost commit.
