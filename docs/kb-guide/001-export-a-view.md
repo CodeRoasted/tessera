@@ -96,8 +96,10 @@ are listed up to the first withheld one. `dangling` decides what the file does w
 - `block`: nothing is written. The export is refused `E-KB-DANGLING` and lists every such Citation.
 - `remove`: an Address or a declared name stays as written, as plain words; a link keeps its text and loses its
   destination; a reference definition is cut with its line. No line of `citations.jsonl` names the target.
-- `allow`: the Citation stays as written, and its target is shown as a card, with its title and state and no text.
-- `redact`: the Citation's bytes become `[withheld]`. A withheld title written as plain words stays.
+- `allow`: an Address or a declared name stays as written, and its target is shown as a card, with its title and state
+  and no text. A link keeps its text and loses its destination, as under `remove`, and shows no card.
+- `redact`: the Citation's bytes become `[withheld]`, a link's words included. A withheld Address, name or title that
+  you also wrote elsewhere, in code or as plain words, refuses the export (section 6.7).
 
 A withheld section is cut from its Entry's text, its heading included, and replaced by one `[withheld]` line, whatever
 the policy.
@@ -122,11 +124,23 @@ A published file cannot be called back, and no policy hides everything about wha
 - **Which repository it comes from.** Its fingerprint and the commit are in every file, so two files of one repository
   can be matched.
 
-Under `remove` and `allow`, an Address and a name you wrote stay readable, and under `allow` each withheld Entry you
-cite shows its title.
+What else the file tells depends on `dangling`:
 
-Read the file before you send it: `tessr kb text <file>` prints its index and its whole text. The plan and the
-refusals name what the view withholds, so do not run an export in a job whose log is public.
+- **Unless the policy is `redact`, a withheld title stays.** Wherever you wrote the title of a withheld Entry as words,
+  it is in the file, and so are the words of a link to it.
+- **Under `remove` and `allow`, an Address and a name you wrote stay too.** Under `allow`, each withheld Entry you cite
+  by Address or by name also shows its title.
+- **`redact` misses some words.** It does not find a title of one word, a title written with other capitals, a title the
+  Entry had before, the name of a withheld Registry or of its folder, an Address joined to another word, such as
+  `feature-ADR-2`, or text inside an image or an encoded link.
+- **No policy stops someone who hides a word on purpose.** The export helps an author who forgot, and a look-alike
+  letter is enough to pass it.
+
+Read the whole file before you send it: unzip it and read its five members. `tessr kb text <file>` prints two of them,
+the index and the text. Why an Entry was retired, the header of a row's table and what a declared name declares are in
+`nodes.jsonl` alone, and what a Registry declares is in `manifest.json`.
+
+The plan and the refusals name what the view withholds, so do not run an export in a job whose log is public.
 
 ## 5. Citations of other repositories
 
@@ -187,11 +201,27 @@ targets, or choose `remove`.
 
 ### 6.7. `E-KB-RESIDUE`
 
-What the view withholds still stands in shown text where no cut reaches it: outside every Citation and every withheld
-section, a link or a raw HTML `href` or `src` whose destination resolves to a withheld Entry's file, or to its folder
-when that file is the folder's `README.md`, an `https` URL included when its path ends with either; or a title a cut
-stands in whose words its heading line does not hold. A file name written in prose is never read. Each place is listed
-with its Entry, file, line and destination. Rewrite those lines, or widen the view.
+Something the view withholds is still written where no Citation is cut. The export looks for words, wherever they stand:
+in a sentence, a link, a URL, code, a comment, a table's header, a reason.
+
+- **Under every policy, the path of a withheld file.** Its last name is enough, with its extension or without:
+  `001-acquire-initech.md`, `001-acquire-initech`. Of a file named `README.md`, it is the folder's name. A name that is
+  one word, or a prefix and a number, counts only with a `/` beside it, or with its extension: `docs/rulings`,
+  `rulings.md`. A path joined to another word by a `-` or a `_`, such as `old-001-acquire-initech.md`, is another
+  file's.
+- **Under `redact`, a withheld Address, name or title too**, a title when it holds two words or more. Under `block`, the
+  same in a table's header or a reason, where no Citation is listed.
+
+Each place is listed with its Entry, its file and line or its field, and what was found, under what to do about it:
+
+- a line of a file: rewrite it;
+- the history, such as a retirement's reason: set `history = false`, or exclude the Entry;
+- the name of a shown Entry or of its file: rename it, or exclude the Entry;
+- the configuration: rewrite the line and land it, or leave the Registry out of the view.
+
+`next:` gives the first place's way out. Do it, run its command, and go on until the plan lists no place. The export
+compares words and not their meaning, so it also refuses a line that only says where your rulings live: rewrite that
+line too, or show the Registry. What it does not find is in section 4.1.
 
 ### 6.8. `E-KB-MEMBER` and `E-KB-FORMAT`
 
