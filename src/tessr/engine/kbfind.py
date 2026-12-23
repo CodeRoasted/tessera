@@ -124,12 +124,12 @@ class Found:
         successor = chain[0]["address"] if chain else None
         if root.get("declaration") is not None:
             return _declared(number, address, root, successor)
-        if root.get("line") is None or root.get("text_at") is None:
+        if root.get("path") is None or root.get("text_at") is None:
             return find.Entry(number, address, root["state"], successor, None, None, (), {}, None, None)
         data = self.graph.served(root)
         stored = stored_resolve(root)
         source = stored.get("lines") if "error" not in stored else None
-        first = source[0] if source else root["line"]
+        first = source[0] if source else root.get("line") or 1
         lines = Numbered([replace(line, number=line.number + first - 1) for line in split_lines(data)], first)
         starts = [line.start for line in lines.lines]
         last = first + len(lines.lines) - 1
@@ -159,7 +159,7 @@ class Found:
                                 tuple(passages(lines, held[at])))
                       for at, node in enumerate(nodes))
         return find.Entry(number, address, root["state"], successor, title, root["path"], parts,
-                          self._fields(root, data, kinds), data, lines, located=bool(root["whole"]))
+                          self._fields(root, data, kinds), data, lines, located=_located(root))
 
     def _fields(self, root: dict[str, Any], data: bytes, kinds: dict[str, str]) -> dict[str, find.Field]:
         """The first line of each declared field the root's `fields` hold, read as a clone reads it."""
@@ -190,18 +190,23 @@ class Found:
         return self._weights
 
 
+def _located(root: dict[str, Any]) -> bool:
+    """Whether the lines of a root's text are its file's: the file states where it starts, and no cut stands in it."""
+    return bool(root["whole"]) and root.get("line") is not None
+
+
 def _declared(number: int, address: str, root: dict[str, Any], successor: str | None) -> find.Entry:
     """A Global entry the configuration declares, read as a clone reads it (`parts.Parts`): one part, the Entry's own,
     titled by its primary name, whose passages are cut from its `declaration`, the configuration's lines a clone's
     `find` reads, numbered from their first line."""
-    first, _ = root["declaration"]["lines"]
+    first, _ = root["declaration"]["lines"] or (1, None)
     data = root["declaration"]["text"].encode("utf-8")
     lines = Numbered([replace(line, number=line.number + first - 1) for line in split_lines(data)], first)
     title = root["title"]
     part = find.Part(address, find.ENTRY, 0, title, None, (title,), None, first,
                      tuple(passages(lines, range(first, first + len(lines.lines)))))
     return find.Entry(number, address, root["state"], successor, title, root["path"], (part,), {}, data, lines,
-                      located=bool(root["whole"]))
+                      located=_located(root))
 
 
 def _kinds(nodes: list[dict[str, Any]], data: bytes, first: int, lines: list[int]) -> list[str]:

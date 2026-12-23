@@ -6,17 +6,18 @@ replaced by one line, `[withheld]`. A Citation in shown text whose target is not
 view's `dangling` policy; a foreign one stays open when `open` names its scope and its verdict is `verified` or
 `unverified`, or when `open` names its scope and the view declares `foreign_broken = "mark"` for one `check` refuses,
 whatever `dangling` says. A root's cuts are applied from its last byte to its first, and every `within` of its sections and kept
-citations is recomputed from the cut list. A root that holds a cut serves no source coordinate, `lines`, `bytes` or
-`range`, since beside the served offsets they give each cut's length (ADR-30.2.5, amended on 2026-12-13); every other
-node keeps the source file's.
+citations is recomputed from the cut list. A file that withholds anything serves no source coordinate, a node's
+`line`, `lines` and `bytes` and a Citation's `range`, since a line counts what stands above it (ADR-30.2.5).
 
 The four policies (ADR-30.2.5): `block` writes nothing; `remove` keeps an Address or a name as written, a link its
-text, and drops every edge; `allow` keeps the text and every edge, and shows each withheld Entry a kept Citation names
-as a card; `redact` writes the marker in place of each Address, name and foreign Citation, keeps a link's text, and
-drops every edge. What no cut reaches is read by the residue gate (`residue`)."""
+text, and drops every edge; `allow` keeps each Address and name with its edge, and shows each withheld Entry one names
+as a card, and keeps the text of a link to a withheld file alone; `redact` writes the marker in place of each Address,
+name, foreign Citation and link, and drops every edge. What no cut reaches is read by the residue gate
+(`residue`)."""
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
@@ -24,8 +25,9 @@ from typing import Any
 from ..foundation.wire import ledger_digest
 from .container import KEYS
 from .edits import MARKER, Edit, Offsets, applied, link_edits
+from .gate import folder_of
 from .policy import STATES_CARDED, Selection
-from .residue import LINE, Read, Residue, ordered, residue
+from .residue import LINE, Read, Residue, ordered, residue, withheld_paths
 from .title import place, regions, titled
 
 REFUSED = "refused"
@@ -100,22 +102,37 @@ def known(item: dict[str, Any], keys: tuple[str, ...]) -> dict[str, Any]:
     return {key: item[key] for key in keys if key in item}
 
 
-def resolved(answer: Any, root_cut: bool, withholds: bool, history: bool) -> Any:
-    """A node's `resolve` as the file holds it (ADR-30.2.5): its known keys; a refusal without its suggestions; no
-    `lines` or `bytes` in a root that holds a cut; no `followed_from` while the file withholds anything; no `reason`
-    on a card."""
+PLACED = re.compile(r"(?::[0-9]+){1,2}\Z")
+"""The line, and the column, a refusal's location ends with."""
+
+
+def resolved(answer: Any, withholds: bool, history: bool) -> Any:
+    """A node's `resolve` as the file holds it (ADR-30.2.5): its known keys; a refusal without its suggestions; while
+    the file withholds anything, no `lines` nor `bytes`, no line in a refusal's `location`, and no former path or
+    locator; no `reason` on a card."""
     if not isinstance(answer, dict):
         return answer
     held = known(answer, RESOLVE_KEYS)
     if isinstance(held.get("error"), dict):
         held["error"] = known(held["error"], ERROR_KEYS)
-    if root_cut:
-        held.update({key: None for key in ("lines", "bytes") if key in held})
     if withholds:
-        held.pop("followed_from", None)
+        held.update({key: None for key in ("lines", "bytes") if key in held})
+        for key in ("followed_from", "recorded_as"):
+            held.pop(key, None)
+        if "error" in held and "location" in held["error"]:
+            held["error"]["location"] = PLACED.sub("", held["error"]["location"])
     if not history:
         held.pop("reason", None)
     return held
+
+
+def names_withheld(source: str, destination: str, withheld: set[str]) -> bool:
+    """Whether `destination`, written in the file `source`, resolves as a link does to a path of `withheld`: each
+    withheld root's file, and the folder a host shows its `README.md` for."""
+    from ..documents.destinations import resolve
+
+    target = resolve(source, destination)
+    return target is not None and target.path in withheld
 
 
 def declared_in(kind: dict[str, Any], shown_kinds: set[str]) -> dict[str, Any]:
@@ -169,10 +186,19 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
             sources[root] = by_address[root]["text"].encode("utf-8")
         return sources[root]
 
+    withheld = {place for path in withheld_paths(graph, shown) for place in (path, folder_of(path)) if place}
+
     def cuts(citation: dict[str, Any]) -> list[Edit]:
-        """What `dangling` makes in the text of a link that leaves the view."""
-        return [] if view.dangling == "allow" or citation["kind"] != "link" else \
-            link_edits(source(citation["root"]), citation["within"], citation["destination"])
+        """What `dangling` makes in the text of a link that leaves the view: `redact` writes over the whole link, the
+        others leave its text; `allow` leaves a link to a file that is no Entry's document as it is."""
+        if citation["kind"] != "link":
+            return []
+        text = source(citation["root"])
+        if view.dangling == "allow" and citation["to"] is None and not names_withheld(
+                by_address[citation["root"]]["path"], text[slice(*citation["destination"])].decode("utf-8"), withheld):
+            return []
+        made = link_edits(text, citation["within"], citation["destination"])
+        return [Edit(*citation["within"], MARKER)] if view.dangling == "redact" and len(made) > 1 else made
 
     def names_entry(citation: dict[str, Any]) -> bool:
         return citation["scope"] == own and citation["to"] in by_address
@@ -215,7 +241,7 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
         cut_edits.setdefault(root, []).extend(made)
         if citation["kind"] != "link" and view.dangling in ("redact", "block"):
             marks.setdefault(root, []).append(Edit(*citation["within"], MARKER))
-        if view.dangling == "allow":
+        if view.dangling == "allow" and not made:
             if root not in carded:
                 kept_citations[index] = citation
             if names_entry(citation):
@@ -245,6 +271,12 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
             ending = b"\r\n" if written.endswith(b"\r\n") else b"\n" if written.endswith(b"\n") else b""
             cut_edits.setdefault(roots_of[node["address"]], []).append(Edit(*node["within"], MARKER + ending))
 
+    if view.dangling == "allow":
+        for citation in graph["citations"]:
+            root = citation["root"]
+            if root in cards and citation["kind"] == "link" and not kept(citation) and in_title(citation):
+                cut_edits.setdefault(root, []).extend(cuts(citation))
+
     edits = {root: applied(source(root), found)[1] for root, found in cut_edits.items()}
     marked = {root: applied(source(root), [*cut_edits.get(root, []), *found])[1] for root, found in marks.items()}
     if view.dangling == "redact":
@@ -271,8 +303,6 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
         line["within"] = moved.range(citation["within"])
         if "destination" in line:
             line["destination"] = moved.range(citation["destination"])
-        if moved.edits:
-            line["range"] = None
         result.citations.append(line)
 
     titles: dict[str, str | None] = {}
@@ -291,6 +321,9 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
     result.withholds = (len(shown) != len(nodes) or bool(carded)
                         or any(offset.edits for offset in offsets.values())
                         or len(result.citations) != len(graph["citations"]))
+    if result.withholds:
+        for line in result.citations:
+            line["range"] = None
     for node in nodes:
         address = node["address"]
         if address in cards:
@@ -299,7 +332,6 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
         if address not in shown:
             continue
         root = roots_of[address]
-        root_cut = bool(offsets[root].edits) if root in offsets else False
         line = known(node, NODE_KEYS)
         line["title"] = titles[address]
         if address in carded:
@@ -307,29 +339,34 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
         if node["parent"] is None:
             served = texts.get(address, b"")
             line["text_bytes"] = len(served)
-            line["whole"] = address not in carded and not root_cut
+            line["whole"] = address not in carded and not (root in offsets and offsets[root].edits)
         else:
             moved = offsets[root]
             line["within"] = moved.range(node["within"])
             line["whole"] = not moved.touched(*node["within"])
-        line["resolve"] = resolved(line.get("resolve"), root_cut, result.withholds, view.history)
+        line["resolve"] = resolved(line.get("resolve"), result.withholds, view.history)
         if "equal_titles" in line:
             line["equal_titles"] = copied([item for item in line["equal_titles"] if item["address"] in shown])
         if "superseded_by" in line:
             line["superseded_by"] = hops(line["superseded_by"])
         if isinstance(line["resolve"], dict) and "superseded_by" in line["resolve"]:
             line["resolve"]["superseded_by"] = hops(line["resolve"]["superseded_by"])
-        if result.withholds and "outside_citers" in line:
-            line["outside_citers"] = None
+        if result.withholds:
+            line.update({key: None for key in ("line", "outside_citers") if key in line})
+            if line.get("table_header"):
+                line["table_header"] = {**line["table_header"], "lines": None}
         if "fields" in line:
             moved = offsets.get(root)
             line["fields"] = [] if moved is None else [
                 {**known(item, FIELD_KEYS), "within": moved.range(item["within"])} for item in node["fields"]
                 if item["node"] in shown and not moved.touched(*item["within"])]
         if address in named_entries:
-            line["names"], line["ended"] = named_entries[address]["names"], named_entries[address]["ended"]
-            if "declaration" in named_entries[address]:
-                line["declaration"] = named_entries[address]["declaration"]
+            named = named_entries[address]
+            line["names"] = named["names"]
+            line["ended"] = named["ended"] if view.history or not result.withholds else []
+            if "declaration" in named:
+                line["declaration"] = {**named["declaration"], "lines": None} if result.withholds else \
+                    named["declaration"]
         result.nodes.append(line)
     result.text = joined(result.nodes, texts)
 

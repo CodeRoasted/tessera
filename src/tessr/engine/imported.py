@@ -359,7 +359,7 @@ class Imported:
         if address not in self._spans:
             node = self.nodes.get(address)
             found = None
-            if node is not None and not self.is_global(address) and node.get("line") is not None \
+            if node is not None and not self.is_global(address) and node.get("path") is not None \
                     and self.nodes[self.roots[address]].get("text_at") is not None:
                 stored = stored_resolve(node)
                 lines = stored.get("lines") or [node["line"], None]
@@ -368,6 +368,12 @@ class Imported:
                              stored.get("kind", node["kind"]))
             self._spans[address] = found
         return self._spans[address]
+
+    def extent(self, span: Span) -> tuple[int, int]:
+        """The bytes a node covers in its root's served text, which a file that withholds its source places states."""
+        node = self.nodes[span.address]
+        start, end = node.get("within") or (0, node["text_bytes"])
+        return start, end
 
     def spans_holding(self, address: str) -> list[Span]:
         root = self.roots.get(address)
@@ -491,7 +497,7 @@ class Imported:
 
     def declaration_of(self, address: str) -> dict[str, Any] | None:
         node = self.nodes.get(address)
-        if node is None or node.get("line") is None:
+        if node is None or node.get("path") is None:
             return None
         return {"path": node["path"], "address": address, "range": {"line": node["line"], "start": 0, "end": 0}}
 
