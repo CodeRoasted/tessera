@@ -580,6 +580,11 @@ guessing which file a vanished one became.
     unbound, and its own finding restores its file or retires it by its successor. The choice is offered for one moved
     document alone, whose place was an active Entry's. It is the `git mv` alone in a Temporary Registry, and beside an
     unregistered file, which may be the document that `other.md` lost.
+  - **A restore never brings back another Entry's document.** Once such a rename has landed with no check, the default
+    branch holds the moved text at `other.md`. So the finding of an unbound Entry offers no `git checkout` of its path
+    where the default branch holds there the text of a file that the tree binds to another Entry, at a path that branch
+    lacks. It then says to put the file back, as where the default branch holds no file: the old text is in the commit
+    before the rename.
   - **When the default branch changed the names,** and not the judged branch since it forked, the `next:` is `git merge
     <default branch>`: a line written there would undo what landed. A branch that never merges it takes the exchanged
     files alone, by `git checkout <default branch> -- <their paths there>`, and deletes the file a shift left behind.
@@ -593,8 +598,7 @@ guessing which file a vanished one became.
       edited file renamed again in a later commit is followed as git proves it, and `tessr sync` writes that move;
     - a new text stands at a name that a moved document left: a page rewritten in place, its old text kept under another
       name, gives the same tree;
-    - an exchange landed with no check. A document put over another's and landed so is refused, but the default branch
-      no longer holds the other text: once the name is back, that text comes from an earlier commit;
+    - an exchange landed with no check;
     - an Entry that the default branch does not hold yet;
     - two moved documents whose texts are equal there, as two empty files or two copies of a template are: neither is
       told from the other. A document that stands at two paths has not moved either.
