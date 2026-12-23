@@ -741,11 +741,11 @@ is written. One request is one invocation, and every Address is taken before any
 
 The request is `{"plan": bool, "paths": [<path>…]}`. `paths` holds repository paths, `[]` or absent for none.
 
-The answer is `/v1/check`'s answer for the working tree with no list of findings (no `errors`, `ignored` or `drafting`),
-and these fields:
+The answer is `/v1/check`'s answer for the working tree with no list of findings (no `errors`, `ignored`, `unfinished`
+or `debt`), and these fields:
 
 - `"fix_plan"`, `{"diff", "planned", "not_planned", "shapes", "rewrites", "paths", "outside_left", "debt_left"}`. `diff`
-  is the diff of every finding whose `next` names exactly one rewrite in the run's scope, and of a drafting
+  is the diff of every finding whose `next` names exactly one rewrite in the run's scope, and of an unfinished
   `E-CITE-FROM` holding the identity judge's one. `rewrites` holds one `{"location", "code", "rewrites", "planned",
   "outside"}` per finding holding a rewrite, each rewrite `{"path", "line", "column", "old", "new"}` (`tessr help fix`).
 - `"plan"`, and `"written"`, the files written, empty on a plan.
@@ -1041,7 +1041,8 @@ The answer is `{"mappings": [{"provisional", "adopt", "id", "number", "path", "r
 With `"plan": true`, nothing is written. The answer lists every write of the apply: `{"grants": [{"draft" | "adopt",
 "id", "path"}], "gaps": [{"registry", "prefix", "from", "to"}], "relinks", "landing", "acts", "refused", "moves", "removed",
 "deleted_lines", "rewrites", "days": [{"draft", "name", "day", "path", "line"}], "links", "stale", "heads", "above":
-[{"registry", "path", "count"}], "claim", "digest", "fetch", "configuration"}`.
+[{"registry", "path", "count"}], "claim", "digest", "fetch", "configuration"}`. It adds `"bound": [{"path", "row",
+"id", "number", "names": [{"name"}]}]` when it would bind a name.
 
 | Field | Holds |
 |---|---|
@@ -1054,6 +1055,7 @@ With `"plan": true`, nothing is written. The answer lists every write of the app
 | `"gaps"` | the numbers a stated number makes sync skip |
 | `"path"` | the path after the sync |
 | `"heads"` | one key per Registry granted in, its Ledger head or null (UGD-3) |
+| `"bound"` | each drafted name the apply would bind, with the id it would get; in a tree that drafts, first the successor of each drafted rename, `"path"` and `"row"` those of its line of `.tessera/moves` (UGD-3) |
 
 ### 19.3. In a tree that drafts
 
