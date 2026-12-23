@@ -20,7 +20,7 @@ Status: running
 | 1f. AC-419 to AC-609, guide in depth, knowledge base guide | to start when a worker ends | | |
 | 2. Mutation of every file: the campaign | first pass over 36,220 mutants of `1c8aa0b`; 341 lines of results at 19:19 UTC, about 14 a minute, too slow, to be cut, results in the container (`/opt/proof/mutation`) | `epic/proof--mutation-tool` | |
 | 2b. Judging the survivors, by domain | waits for 2 | | |
-| 3a. Generated search over clones, git and faults | first form merged, the search runs since 17:20 UTC | `epic/proof--search-team` | `30581e8a` |
+| 3a. Generated search over clones, git and faults | 45 minutes of finished search by 19:22 UTC, 31 cases; no new defect; purge, clear and slow remotes have never really happened in it, and its assertion on `next:` lines is not proved able to fail | `epic/proof--search-team` | `30581e8a` |
 | 3b. Generated search with the editor and agent doors open | to start | | |
 | 4a. Model: numbers with reset, purge, clear | running | `epic/proof--model-numbers` | |
 | 4b. Model: a draft validated by two people | running | `epic/proof--model-validation` | |
