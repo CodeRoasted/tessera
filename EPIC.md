@@ -130,6 +130,7 @@ Trial merge at `6af0e69e` with `44e941ef`; seven files conflict. In `recovery/re
 
 ## Follow-ups
 
+- **Ledger contract, three printed instructions that lead nowhere**; no number is given twice (points 8, 9 and 11 of the list above; 8 run by the judge: `tessr check`, then `tessr sync`, in a loop until `tessr system fetch`). `next: tessr system fetch && tessr check` for 8; a merge that is not `--ff-only` on a branch with commits of its own for 9; the rename for 11.
 - **1b must also cure this:** the way back that a purge or a clear prints holds the counter of its day. After a later purge or clear of the same prefix, an older line gives a number twice (run by the judge of 1a). Stated in the guide; the cure is a reset that reads the floor and the witness itself.
 - Two clears with a Horizon move between them: `merged_counters` takes the freed counter again, so numbers are skipped, none given twice (read, not run; older than this work).
 - `tessr retire --name` as a draft, without `--plan`, still judges by the clone's last fetch. Recommendation: read the remote, as `retire <id>` does; it needs a line of contract first.
