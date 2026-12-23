@@ -42,7 +42,7 @@ See: [the first hour, to back out](../../../../docs/user-guide/001-start-here.md
 
 ## 6. I want Tessera off in my clone only
 
-Remove your hooks, and close the MCP door there if an agent uses it. Do not run a clear: while the team's configuration stands, a clear plans the removal of the team's ledgers too.
+Remove your hooks, and close the MCP door there if an agent uses it. Do not run a clear: it stages the removal of Tessera for the whole team, and the team's ledgers wait to be deleted once that commit lands.
 
 See: [the first hour, to back out](../../../../docs/user-guide/001-start-here.md), [closing the door at once](../../../../docs/user-guide/006-your-agent.md#5-cutting-an-agents-access), [what your clone keeps to itself](../../../../docs/user-guide-depth/015-configuration-keys.md).
 
@@ -70,7 +70,7 @@ See: [clearing Tessera, and what it removes](../../../../docs/user-guide/018-rec
 
 ## 10. I removed Tessera and want to come back. Do I keep my numbers?
 
-Mostly. A new setup rebuilds each Ledger from the files your Default branch ever held, so every number a file stated is taken again. It does not rebuild what no file states: retirements, successors, your declared names. A number whose file never reached your Default branch is forgotten too, and may be given again.
+Mostly. A new setup rebuilds each Ledger from the files your Default branch ever held, so every number a file stated is taken again. It does not rebuild what no file states: retirements, successors, your declared names. A number whose file never reached your Default branch stays taken too: once the file lands, adopt it under that number.
 
 See: [clearing Tessera, and what a clear frees](../../../../docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera), [which existing files a new Ledger adopts](../../../../docs/user-guide/002-existing-documents-and-debt.md#1-adopting-what-is-there).
 

@@ -16,7 +16,9 @@ In depth: UGD-18 (what a reset writes, its plan, its witnesses and its floor).
 - It applies once you type the Registry's key at the prompt, or pass `--confirm <registry> --digest <digest>` with
   the digest of the plan you read. For a clear, the key is the project's name.
 
-When the plan changed since you read it, the apply is refused and nothing is written.
+When the plan changed since you read it, the apply is refused and nothing is written. So it is after any commit that
+landed since the plan of a purge or a clear. When a commit lands while one of them runs, what it deleted is put back:
+plan it again.
 
 ## 2. Reset: an adoption gone wrong, or a Ledger with two histories
 
@@ -100,8 +102,9 @@ To change your mind, run the line the clear printed before its `next:`, before y
 new setup rebuilds each Ledger from the files your Default branch ever held. Retirements, successors and declared
 names are not rebuilt.
 
-To take Tessera off your own clone only, remove your hooks (UG-7). Do not run a clear: while the team's configuration
-stands, it plans the removal of the team's ledgers too.
+To take Tessera off your own clone only, remove your hooks (UG-7). Do not run a clear: it stages the removal of
+Tessera for the whole team, and lists the team's ledgers as waiting. Once that commit has landed, a second run deletes
+them.
 
 ## 7. What has no way back
 
