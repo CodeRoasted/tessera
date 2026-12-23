@@ -915,9 +915,8 @@ way, whatever number your tree states.
   `tessr retire`, `tessr adopt`, `tessr setup converge` and the `tessr ledger` commands exit 1 with `E-CONFIG-SCHEMA`
   at the Desired state's `schema` key, after any fetch they make. The staged adoption of the commit hook writes
   nothing (section 3.3.2).
-- **The refusal names the bump.** Its `next:` names both schemas and two routes: land the bump alone, judged by its
-  own configuration (`tessr check --tree staged`), or run the command with a tool of the Default branch's schema until
-  the bump lands.
+- **The refusal names the bump.** Its `next:` names both schemas and one route: land the bump alone, judged by its own
+  configuration (`tessr check --tree staged`).
 
 ### 1.15. An identity baseline
 

@@ -168,8 +168,7 @@ Until the bump lands on your Default branch, the new `tessr`:
 - judges the bump with its own configuration (UGD-7.1);
 - refuses every command that writes a Ledger or a tracked file, `E-CONFIG-SCHEMA` at the Default branch's `schema`
   key, after any fetch it makes: `tessr sync`, `tessr draft stop`, `tessr mint`, `tessr retire`, `tessr adopt`,
-  `tessr setup converge` and the `tessr ledger` commands. Land the bump first, or run the command with a `tessr` of
-  your Default branch's schema until the bump lands.
+  `tessr setup converge` and the `tessr ledger` commands. Land the bump first.
 
 More: `tessr help setup validate`, `tessr help setup declare`, `tessr help setup detect`, `tessr help setup
 converge`, `tessr explain UC-3.13`.
