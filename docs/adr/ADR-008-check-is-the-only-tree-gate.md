@@ -811,7 +811,8 @@ with, including on the commits that change the configuration itself.
       precondition holds for them as for `check`, and they read the projection, as the clause above says. Where the
       projection does not decide everything, or a Ledger the history shows granted elsewhere is not projected, they
       give the finding `check` gives for that Ledger, `E-CHECK-LEDGER` (exit 2), its `found` and its `next:`, for the
-      Registry of the Address asked alone. Where no fetch shows the ledgers were fetched (the MCP door, a fetch that
+      Registry of the Address asked alone. Through the MCP door, a clone that shows no fetch is refused in the words of
+      ADR-22.2.5.1. On the command line, where no fetch shows the ledgers were fetched (a fetch that
       failed), they give `E-CHECK-LEDGER` with `next: tessr system fetch && tessr resolve <the Address as typed>`
       (`brief` for `brief`): the command-line read that follows the fetch makes its own, so the line never leads back
       to itself, as `tessr system fetch` alone would. `E-RESOLVE-UNKNOWN` stays the answer for a number the Ledger, or
