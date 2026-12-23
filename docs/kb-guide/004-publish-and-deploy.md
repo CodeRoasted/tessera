@@ -88,15 +88,17 @@ KB_TRUST=/etc/tessera/trust.toml sh kb-deploy.sh "What do our decisions say abou
 ```
 
 It installs the `tessr` release `TESSR_VERSION` names, replaces the knowledge folder (`KB_DIR`, `$HOME/tessera-kb`
-by default) with the files your `download` step copies there, places the trust file `KB_TRUST` names, prints `tessr
-status` to standard error, and starts `claude -p` with Tessera's MCP server serving the folder, `tessr system mcp --kb
-<folder>`, and `TESSR_KB_DIR` naming it, so any `tessr` the agent runs, and the plugin's hook, read the same folder.
+by default) with the files your `download` step copies there, places the trust file `KB_TRUST` names, stops the
+folder's engine, `tessr system engine stop --kb <folder>`, prints `tessr status` to standard error, and starts
+`claude -p` with Tessera's MCP server serving the folder, `tessr system mcp --kb <folder>`, and `TESSR_KB_DIR` naming
+it, so any `tessr` the agent runs, and the plugin's hook, read the same folder.
 It needs Python 3.12 or later as `python3`, and Claude Code as `claude` with its credentials.
 
 The trust file is the deployment's own, never one downloaded with the files: whoever can write the storage would then
 choose the keys. A file in the storage named `trust.toml` is replaced by it. Fill in `TESSR_VERSION` and the
 `download` step, with your storage's own credentials, which Tessera never reads.
 
-Nothing refreshes the folder while the agent runs: the next start downloads the newer files, and the engine imports
-them when it starts (KBG-3, section 1). A file the engine leaves out is named in `tessr status` and in every answer's
+Nothing refreshes the folder while the agent runs. The next start downloads the newer files, places the trust file and
+stops the folder's engine, because an engine reads its folder once (KBG-3, section 1): the engine started after it
+serves the new files under the new trust. A file it leaves out is named in `tessr status` and in every answer's
 `knowledge_base.refused`; the others are served.

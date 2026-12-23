@@ -93,8 +93,9 @@ reaches the agent after the bytes are written; the same rule applied before the 
   over its byte cap), `E-SHAPE-SECTIONS` (more direct child sections than `max_sections`), `E-SHAPE-COUNT`, each located, each
   naming the rule, what was expected and what was found. Like an unregistered candidate, a shape finding is
   refused in a staged tree and a commit and allowed in the working tree, so a draft is never red; the
-  shape is read with the configuration C2–C4 use, so a commit that declares or tightens a shape is judged
-  by the one it replaces, and the shape lands in its own commit before the entries it governs.
+  shape is read with the configuration C2–C4 use, so a shape added or tightened is read from
+  the Judged tree and may land with the entries it governs, and any other change of a shape is judged by the one it
+  replaces (ADR-8.2).
 - **`mint` writes the skeleton**: after the heading it writes, in the declared order, one line per
   required field (a `granted` field filled, every other value empty) and one heading per required
   section, rendered through the form (a labelled section through the first heading label rule whose
