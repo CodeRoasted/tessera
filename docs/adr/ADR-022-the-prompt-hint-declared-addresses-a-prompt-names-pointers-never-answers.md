@@ -936,7 +936,7 @@ with addresses and names instead of the `unfetched` line.
 - **A slow engine start** past the door's 1 000 ms deadline queues no fetch for that session: the `unfetched` line
   still names `tessr system fetch`, and the next session start asks again.
 - **A remote that serves no ledger** (a mirror without `refs/tessera/*`) fetches nothing and stays `unfetched`; each
-  session start of a fresh engine asks again, once.
+  environment asks again, once on each engine.
 
 **Alternatives rejected.**
 
@@ -955,11 +955,11 @@ for it.** A clone made by `git clone` holds no Ledger, and the MCP door runs no 
 hosted agent session clones afresh every time, and a door its plugin starts by `uvx` has no `tessr` on the shell's
 `PATH` to run that line, so every such session met the refusal on its first question.
 - **When.** A request of the MCP door (`X-Tessera-Door: mcp`) to a read row, in a clone that shows no fetch of the
-  ledgers (section 2.4's `unfetched`), first asks for the session's fetch on the engine, as `POST /v1/session` does:
-  it queues the fetch where that row would queue it, under the same gates, at most one queued or running per engine,
-  none once one has succeeded on this engine, none while the lazy fetch's pause holds. Then the request waits for the
-  queued or running fetch to end, at most to that fetch's own 5 s deadline, and is served. In a clone that shows a
-  fetch, or in Local mode, it asks and waits for nothing.
+  ledgers (section 2.4's `unfetched`), first asks for the session's fetch on the engine, as `POST /v1/session` does: it
+  queues the fetch where that row would queue it, under the same gates, at most one queued or running per environment
+  (ADR-3.2.2), none once one has succeeded in this environment, none while its lazy fetch's pause holds. Then the
+  request waits for the queued or running fetch to end, at most to that fetch's own 5 s deadline, and is served. In a
+  clone that shows a fetch, or in Local mode, it asks and waits for nothing.
 - **What it fetches and writes** is the session's fetch, unchanged: the ledgers, the reset witnesses and the floors of
   the clone's own remote by name, non-interactive, into the clone's view of that remote under `refs/tessera/`. No
   tree, index, Ledger, branch or remote is written, so the door stays read-only in ADR-12's sense: every
@@ -968,10 +968,10 @@ hosted agent session clones afresh every time, and a door its plugin starts by `
   no lazy fetch: its `"fetched"` stays `null` and its texts are those of a read that fetched nothing (ADR-26.2.8), and
   ADR-8.2's precondition reads the view alone.
 - **Where it still refuses.** A fetch that fails, passes its deadline or falls in the pause (offline, no access) leaves
-  the view empty: the read answers as it does today, `E-CHECK-LEDGER` at `refs/tessera/alloc/<key>`, `next: tessr
-  system fetch && tessr brief <id>` (`resolve`, `check` alike), and the next read of the door asks again once the
-  60 s pause has passed. A remote that holds no Ledger yet, before its first convergence, is fetched once per engine
-  and refused as today.
+  the view empty: the read answers as it does today, `E-CHECK-LEDGER` at `refs/tessera/alloc/<key>`, `next: tessr system
+  fetch && tessr brief <id>` (`resolve`, `check` alike), and the next read of the door asks again once the 60 s pause
+  has passed. A remote that holds no Ledger yet, before its first convergence, is fetched once per environment and
+  refused as today.
 - **A door already running** follows a fetch made by anything else, a command line or another door, at its next
   request, with no restart: the engine reads the view at every request.
 

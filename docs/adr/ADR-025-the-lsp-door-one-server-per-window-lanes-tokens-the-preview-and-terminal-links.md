@@ -340,28 +340,27 @@ once the configuration's listing has named the remotes. No input leaves the key 
 
 **The graph belongs to one environment** (ADR-3.2.2): each has a slot of its own, and the key's git commands run in it,
 as the build's do. So no variable needs a row above. **Fixed for an engine's lifetime**, so out of the key: the engine's
-code and version (a client restarts an engine whose build digest differs from its own, UG-21.1), and the clone's working
-tree and git directory. **Outside every key**, as they are outside every derived-index record: the git binary and the
-programs git runs for a read (a filter driver's command is configuration, so in the key; the program it names is not).
-Where one is replaced on the disk, an editor can show the text of the earlier one until the file or another input
-changes. No gate reads the graph.
+code and version (a client restarts an engine whose build digest differs from its own, UG-21.1), and the clone's git
+directory. **Outside every key**, as they are outside every derived-index record: the git binary and the programs git
+runs for a read (a filter driver's command is configuration, so in the key; the program it names is not). Where one is
+replaced on the disk, an editor can show the text of the earlier one until the file or another input changes. No gate
+reads the graph.
 
-**Not inputs**: the clock (no module the build runs reads one); the network (the
-reads never fetch, and refs are read as last fetched); the Derived index and the record cache (keyed by content, so
-deleting them changes no answer); every other file of `$GIT_DIR/tessera/` (`doors.json`, `engine.json`, `clone-id`, and
-beside each store the record of its last failed fetch and of the tip it kept out, which `check`'s notice reads and no
-verdict does), which the build does not read; and the system temporary directory, where the build reads
-back only what it wrote there in the same call. `Git.committed_bytes` names the blob of each path it hashes (modified,
-untracked or buffered) with `hash-object`, which writes no object; for a blob git converted (its id is not the id of the
-bytes read) and the repository's store does not hold, it creates a scratch object directory there
-(`tempfile.TemporaryDirectory`, prefix `tessr-objects-`): new, empty and private to the engine's user, it holds only the objects that call's own `hash-object -w` writes from bytes the key
-covers (each path's bytes, under the attributes and the configuration in the key), which `cat-file --batch` reads back
-by their ids (one the repository's store already holds is read from there, as any object), and it is deleted before the
-call returns. So every byte read from it was written in the same call from inputs of the key, and no state survives from
-one call to the next. It lies in the temporary folder of the request (ADR-3.2.2), which is no input, since nothing else
-is read there. Moving the scratch under `$GIT_DIR/tessera/` would change where it lies, not what it is: it would still
-be written and read back within one call, and a killed engine would leave its debris in the clone instead of where the
-system cleans.
+**Not inputs**: the clock (no module the build runs reads one); the network (the reads never fetch, and refs are read as
+last fetched); the Derived index and the record cache (keyed by content, so deleting them changes no answer); every
+other file of `$GIT_DIR/tessera/` (`doors.json`, `engine.json`, `clone-id`, and beside each store the record of the tip
+it kept out, which `check`'s notice reads and no verdict does), which the build does not read; and the system temporary
+directory, where the build reads back only what it wrote there in the same call. `Git.committed_bytes` names the blob of
+each path it hashes (modified, untracked or buffered) with `hash-object`, which writes no object; for a blob git
+converted (its id is not the id of the bytes read) and the repository's store does not hold, it creates a scratch object
+directory there (`tempfile.TemporaryDirectory`, prefix `tessr-objects-`): new, empty and private to the engine's user,
+it holds only the objects that call's own `hash-object -w` writes from bytes the key covers (each path's bytes, under
+the attributes and the configuration in the key), which `cat-file --batch` reads back by their ids (one the repository's
+store already holds is read from there, as any object), and it is deleted before the call returns. So every byte read
+from it was written in the same call from inputs of the key, and no state survives from one call to the next. It lies in
+the temporary folder of the request (ADR-3.2.2), which is no input, since nothing else is read there. Moving the scratch
+under `$GIT_DIR/tessera/` would change where it lies, not what it is: it would still be written and read back within one
+call, and a killed engine would leave its debris in the clone instead of where the system cleans.
 
 - **One slot in an environment, under a key of every input, kept only when the build changed none.** The key is a digest
   of every input the build reads, enumerated in the table above. A request computes it first and answers from the kept

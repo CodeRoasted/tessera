@@ -15211,7 +15211,7 @@ document whole and closes it.
   `docs/adr`, in name order and starting again at the first, and one of the three is asked. The engine at rest, its
   resident memory (`VmRSS`) is at most 256 MiB above that of an engine started with `TESSR_KEPT_STATE_BYTES=0` and given
   the same run, and its highest (`VmHWM`) at most 512 MiB above. `TESSR_KEPT_STATE_BYTES`, read when the engine starts,
-  bounds one kept state, 268 435 456 by default.
+  bounds the kept states of all environments together (ADR-15.2.8), 268 435 456 by default.
 - **Processor time.** After one question, a writer saves a document of 90 KB every 50 ms for 9 minutes and nobody asks.
   The engine's processor time (`utime` and `stime` of `/proc/<pid>/stat`, its children's included) is at most 60 s in
   the first minute, and at most 12 % of one core over the 8 minutes after it.
@@ -15369,10 +15369,11 @@ that was never allocated.
   `check --tree staged` judges the index that git named.
 - **The engine's own environment reaches no program.** An engine is started with 200 random names, and each name of the
   form `GIT_…` that the real `git` holds. A `git` on `PATH` writes the names it gets, never a value, then runs the real
-  one: they are the command's, `GIT_AUTHOR_DATE` aside, and those that the engine sets for git. Once the engine serves,
-  a git started with no environment named is refused before any process starts. A test refuses each read of the
-  process's own variables, home folder or temporary folder in the engine's code, save those it lists, each with its
-  reason.
+  one: they are the command's, and those that the engine sets for git. `GIT_AUTHOR_DATE` reaches one call alone, the one
+  that names the signer of a Ledger act: no other call of any row has it, nor a clean filter, nor a pre-push hook. Once
+  the engine serves, a git started with no environment named is refused before any process starts. A test refuses each
+  read of the process's own variables, home folder or temporary folder in the engine's code, save those it lists, each
+  with its reason.
 - **What is remembered is one environment's.** A test lists what outlives a request in the engine's process: each
   module's containers, each memoised function and each field of an object that the engine keeps. It refuses one that is
   neither in an environment's memory nor declared to depend on content alone. It proves itself on a container that it
@@ -15381,42 +15382,72 @@ that was never allocated.
 - **What is declared depends on content.** The test makes each declared thing in two environments, with every row of the
   table changed between them, and finds the same bytes under the same key. The function that makes it fails when it asks
   git in the clone. The test fails on a declared thing that it does not make.
-- **Work under way is not shared.** While a refresh, a session's fetch or a cold scan of one environment is held, or
-  made to fail, a command of another gives its own answer. An early refresh, and the audit at the engine's idle stop,
-  start git with the variables of the state's environment.
-- **Sixteen environments are remembered.** After commands in 200 environments, the engine holds the memories of 16, and
-  each answer was its own. Where each of 100 commands has a new environment, the kept state of one that asked twice
-  still answers, and no more than the bound of ADR-15.2.6 is held.
+- **Work under way is not shared.** While a refresh, a session's fetch or a cold scan of one environment is held, a
+  command of another gives its own answer, before the first is let go. So it does when the first is made to fail. An
+  early refresh, and the audit at the engine's idle stop, start git with the variables of the state's environment.
+- **A Scope's lock orders, and shares nothing.** The fetch of a Scope is held for 10 s in an environment that cannot
+  reach it. A `tessr check` of one that can waits, fetches the Scope itself and verifies its Citation. A second check of
+  the first environment does not wait, and fetches nothing. No two fetches of one Scope run at once.
+- **Sixteen environments are remembered.** The test moves the engine's clock, and reads which memories the engine holds.
+  Each answer below is its command's own, and the kept states together never pass the bound of ADR-15.2.6.
+  - After commands in 200 environments, the engine at rest holds 16 memories.
+  - An environment that sent two requests is remembered after 100 commands within 10 minutes, each of a new environment,
+    and its kept state still answers.
+  - Of 17 environments that sent two requests in a row each, within 10 minutes, the one that asked least recently is
+    dropped, and no other.
+  - An environment sent two requests, then none for 10 minutes. Fifteen others then send one each. When one more asks,
+    the first is dropped, and no other.
+  - While a refresh of one environment is held, 20 others send two requests each. A second question of the first then
+    waits for that same refresh. Once it ends, the engine at rest holds 16 memories.
 - **A mint is the command's own.** Where only `GIT_SSH_COMMAND` reaches the remote, a mint without it is refused and
   pushes nothing, and one with it succeeds, each under a foreign engine, and when both wait in the queue at once. Two
   that wait there in one environment share one push, with one of another environment between them. The binding of a name
   records the `GIT_AUTHOR_DATE` of its own command, two in one environment with two dates included. With mints of six
-  environments waiting and each push held for 20 s, on an engine whose answer bound is 90 s, there are six pushes in
-  the order of arrival, each client is told of progress, and none fails. The author of a name's binding is the one of
-  the command's environment. `TESSR_MINT_RETRY_SECONDS=0` ends a mint, an adoption and a `tessr sync` at the eighth lost
-  attempt when the command has it, whatever the engine was started with. A value that is no number is refused
-  `E-CONFIG-ENV` by each.
+  environments waiting and each push held for 20 s, on an engine whose answer bound is 90 s, there are six pushes in the
+  order of arrival, each client that waits behind another's push is told of progress, and none fails. The author of a
+  name's binding is the one of the command's environment. `TESSR_MINT_RETRY_SECONDS=0` ends a mint, an adoption and a
+  `tessr sync` at the eighth lost attempt when the command has it, whatever the engine was started with. A value that is
+  no number is refused `E-CONFIG-ENV` by each.
 - **A pause is the command's own.** Within 60 s of a lazy fetch that failed, a command of another environment fetches,
-  and one of the same environment does not. Two commits of one shell are one environment: the hook of the second, with
-  another `GIT_AUTHOR_DATE`, fetches nothing.
+  and one of the same environment does not, even after two commands in each of 20 other environments. So it is within
+  ten minutes of a Scope's fetch that failed, and the answer of the other environment says nothing of that failure. Two
+  commits of one shell are one environment: the hook of the second, with another `GIT_AUTHOR_DATE`, fetches nothing.
 - **A session's fetch is its own.** In a clone that never fetched its ledgers, whose remote only `GIT_SSH_COMMAND`
   reaches, a session start without it fails to fetch. The MCP door's admission with it then fetches, and its first
-  `brief` gives its own answer. In the other order, the second fetches nothing, since the clone holds the ledgers. A
-  session start that starts the engine and is gone before it serves still has them fetched, in its environment.
+  `brief` gives its own answer. In the other order, the second fetches nothing, since the clone holds the ledgers. Where
+  the remote holds no Ledger, two reads of the MCP door in one environment fetch once, and one in another environment
+  fetches again. A session start that starts the engine and is gone before it serves still has them fetched, in its
+  environment.
 - **At once.** Two loops of 50 commands, each in its environment, give each its own answers, from one engine.
-- **Nothing is shown.** With a distinct random value in each variable, none is in a file under `.git/tessera/`, in the
-  engine's command line or in an output, save where a command refuses a setting. A peer that does not prove the key
-  receives none.
-- **A request says where it comes from.** One that lacks `environment` or `worktree` is refused `E-CLI-USAGE`, those that
-  run no git aside.
+- **Nothing is shown.** With a distinct random value in each variable, none is in a file under `.git/tessera/`, the
+  engine's log included, in the engine's command line or in the output of a command of another environment. A command's
+  own output holds one only where the command refuses a setting, or quotes git's text (`E-GIT`, or the notice of a Scope
+  whose fetch failed). A `git` on `PATH` writes such a value to its standard error in each call, and fails in turn a
+  command, a Scope's fetch and the exit of `git cat-file`. A peer that does not prove the key receives none.
+- **A request says where it comes from.** One that lacks `environment` or `worktree` is refused `E-CLI-USAGE`, those
+  that run no git aside. So is one whose `GIT_DIR` names another clone's git directory, and no git starts for it.
 - **A knowledge folder.** With one `XDG_CACHE_HOME`, `find` and `brief` give their own answer there under a foreign
   engine when `LC_ALL`, `TMPDIR` or `HOME` changes. With another, a second engine serves, and gives the same bytes.
-- **Another account**, on Linux and macOS, where the test may use two. With the user's engine running, root's `tessr
-  check` fails `E-ENGINE-UNREACHABLE` within 1 s, `found` naming the account of `engine.json`; it sends no variable, and
-  the engine goes on. So does a user's command where root's engine runs. With that engine killed and its `engine.json`
-  left, the user's command is answered. A file under `.git/tessera/` that the user may not open is named as fast. After
-  root's command in the user's clone, with root's engine running and once it has ended, the `next:` line run as printed
-  lets the user's command answer. In a clone that root owns, no `next:` line names `chown`.
+- **`sudo` is refused**, on Linux and macOS, where the test may be root. In a clone of the user's, with no engine
+  running, root's `tessr check`, `tessr mint` and `tessr system engine stop`, with the user's number in `SUDO_UID`, each
+  fail `E-ENGINE-UNREACHABLE` within 1 s, `next` being `run it as <account>, without sudo`. So does the hook of root's
+  `git commit`. No file under the git directory is new or changed by `tessr`, no engine starts, and a program that the
+  clone names in `core.fsmonitor` records no call by `tessr`. In a clone that root owns, each is served.
+- **Root without `sudo` is served.** With `SUDO_UID` unset, then `0`, and root's `safe.directory` naming the user's
+  clone, root's `tessr check` gives its own answer. Without `safe.directory`, it is refused, and leaves no file and no
+  engine.
+- **Another account's engine is left alone**, where the test may use two accounts. With the user's engine running, the
+  `tessr check` of root, served as above, fails `E-ENGINE-UNREACHABLE` within 1 s, `found` naming the account of
+  `engine.json`. It sends no variable, and the engine goes on. So does a user's command where root's engine runs. With
+  that engine killed and its `engine.json` left in a folder of the user's, the user's command is answered.
+- **The way out needs no right of root's.** Root's command, served as above, makes `.git/tessera/` in the user's clone.
+  In a second case, it leaves a log that the user may not write in the user's own `.git/tessera/`. Once root's engine
+  has ended, the user's command names what it may not open or write within 1 s. The user then runs the `mv` and `cp` of
+  its `next:` line as printed, in a clone whose path holds a space and a quote, and the command after it is answered. A
+  closed MCP door is still closed, and a Ledger behind its High-water mark is still refused.
+- **Nobody is asked to act as root.** No `next:` line in the code and no command in the guides starts with `sudo` or
+  runs `chown`. No `next:` line says to run a command as root: in a clone that root owns, the refusal of a user's
+  command says `work in a clone of your own`.
 - **It costs no process.** Each request of AC-309 starts no more git processes than its bound there.
 - **The other clients.** On 200 random environments, the native command sends the `environment` that Python sends. In a
   clone with a clean filter, the Claude Code mod draws the same links whichever engine runs.

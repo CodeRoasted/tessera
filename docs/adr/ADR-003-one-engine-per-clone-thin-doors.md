@@ -407,8 +407,8 @@ is one measured routine:
   tables and constants are generated from Python.
 - **`command` hands over in doubt.** It prints only an answer the engine gave whole. Otherwise it starts the Python
   command, with the same arguments and before it writes a byte. This is the case of any other command, a fetch, an
-  engine to start or replace, a peer that does not prove its key, or a folder where it finds no clone by reading `.git`,
-  a linked worktree's file included.
+  engine to start or replace, an engine of another account, `sudo`, a peer that does not prove its key, or a folder
+  where it finds no clone by reading `.git`, a linked worktree's file included.
 - **Python answers for a part** that is missing, does not load, was built for another `tessr`, was running when an
   engine died, or is not in `TESSR_NATIVE`, the list of the parts that may run native, all by default. `tessr system
   engine status` names each such part, and why.
@@ -428,8 +428,8 @@ is one measured routine:
 every program that git starts, in it. What the engine remembers from a command belongs to that environment, and only a
 command of the same environment finds it again. The one exception is a thing declared to depend on content alone.
 
-So a command's answer is the one of an engine that only its own environment had ever asked. No difference of environment
-stops or restarts an engine.
+So a command's answer is the one of an engine that only its own environment had ever asked, save where *Left out* says.
+No difference of environment stops or restarts an engine.
 
 **Nothing is sorted, and nothing is listed.** The variables that can change an answer cannot be listed: git alone reads
 more than sixty for these commands, and a clean filter may read any. Nor can the things that an engine remembers: it
@@ -441,6 +441,9 @@ wrong.
 - The client leaves out `PWD`, `OLDPWD`, `SHLVL` and `_`, which a shell changes at each step; `GIT_COMMITTER_DATE`,
   since Tessera's commits have a date of their own; and `GIT_INDEX_FILE`, which `index_file` stands for. It writes
   `GIT_DIR` and `GIT_WORK_TREE`, where set, as the absolute folders that git found.
+- **A `GIT_DIR` that is not the engine's own is refused.** No client sends one, since it asks the engine of the git
+  directory that git found. A `worktree` is not compared with anything: `GIT_WORK_TREE` ties any folder to a clone, and
+  git keeps no list of them.
 - **The engine sets `GIT_AUTHOR_DATE` aside.** Git gives each commit's hook a new one, and each commit would be a new
   environment. So it is no part of the environment, and one git alone gets it: the one that names the signer of a Ledger
   act, whose date the act records (UGD-17.9.1).
@@ -452,18 +455,31 @@ wrong.
 
 - **Two environments are the same** when they send the same names, values and working tree. The engine compares a
   digest, made in memory and never written.
-- **What is declared to depend on content alone** is shared by all. Its key names everything that it was made from: the
-  ids and digests of ADR-29.2.5, or the bytes themselves. The function that makes it is given its key and the object
-  view, no environment, and no way to ask git in the clone. The Derived index holds nothing else.
+- **What is declared to depend on content alone** is shared by all. Its key names everything that it was made from, the
+  program `git` aside (*Left out*): the ids and digests of ADR-29.2.5, or the bytes themselves. The function that makes
+  it is given its key and the object view, no environment, and no way to ask git in the clone. The Derived index holds
+  nothing else.
 - **What is under way is remembered too.** A command joins the work that another started, such as a fetch, a scan or a
-  refresh, only in the same environment. In another, it waits for no such work, and never receives its failure.
+  refresh, only in the same environment. In another, it does its own, and never receives the other's result or failure.
+- **A failure is its environment's**, with its text and the pause that follows it, for a Scope's fetch as for that of
+  the ledgers. No file holds them.
+- **Files have one writer at a time.** The serial queue orders the writers of the clone, and one lock those of a Scope's
+  store (ADR-33.2.3), whatever their environments: with a lock for each, two `git fetch` would write one store at once.
+  A command can wait there for its turn. Then it does its own work.
 - **Work that no command waits for** has the environment of what it serves: an early refresh and the audit that of their
   state (ADR-15), the cold build and the session's fetch that of the request that asked for them, a start that carries
   the session's request included (ADR-22.2.5).
 - **The files are the clone's.** Refs, the index and what lies under `$GIT_DIR/tessera/` are read as they stand,
   whichever command wrote them, as git reads them.
-- **The memory is bounded.** The engine keeps the memories of the 16 environments that asked last. One that is dropped
-  costs its environment the first question's time again.
+- **The memory is bounded.** The engine keeps the memories of 16 environments. To make room for another, it drops the
+  one that asked least recently among those that sent one request only, or none for 10 minutes. Where there is none, it
+  drops the one that asked least recently of all. The kept states make room in the same order (ADR-15.2.8).
+  - **Two things are not dropped.** The memory of an environment whose work is under way, such as an answer, a fetch or
+    a mint in the queue, stays until that work ends, even as a seventeenth. A pause stays until it ends, its
+    environment's memory dropped or not: it is a digest, a time and, for a Scope, one line of git's.
+  - **Why this order.** A shell that changes a variable at each command does not push out the memory of an agent, and an
+    environment that nobody uses any more does not hold a place.
+  - **What it costs.** A dropped memory costs its environment the first question's time again, and changes no answer.
 - The engine's log and its status speak of the engine, and are no answer: a line that it writes once stays so.
 
 The model `models/engine-environment/EngineEnvironment.tla` checks the rule, and shows the wrong answer that follows
@@ -478,23 +494,39 @@ files go in the request's temporary folder, and what outlives a request in the s
 **A write is its own environment's.** One push serves the mints of one environment. The queue serves the environment
 whose request waits first, with every mint that then waits in it.
 
-**Another account**, on Linux and macOS. While the lock is held and `engine.json` belongs to another account, a command
-fails `E-ENGINE-UNREACHABLE` at once and sends nothing: `sudo tessr check` gives no variable of root's to the user's
-engine, and does not stop it. With the lock free, the command starts its own engine, which replaces the file. A file
-under `$GIT_DIR/tessera/` that the account may not open, such as one that `sudo` left, is refused at once too. `found`
-names the other account. `next` depends on who asks:
+**Another account**, on Linux and macOS.
 
-- where the git directory is the caller's own and the other account is root, as after a `sudo tessr`: `sudo <tessr>
-  system engine stop && sudo chown -R "$(id -u):$(id -g)" <git dir>/tessera`, then the command again. `<tessr>` is the
-  absolute path of the program that runs, since `sudo` has a `PATH` of its own, and `<git dir>` that of the clone's git
-  directory. With no engine running, the stop succeeds and changes nothing;
-- where root asks: `run it as <account>, without sudo`;
-- otherwise, a clone that the other account owns included: `run it as <account>, or ask <account> to run tessr system
-  engine stop`.
+- **`sudo` is refused in a clone that is not root's.** Root's command fails `E-ENGINE-UNREACHABLE` where `SUDO_UID`,
+  which `sudo` sets, names another account than root, and where the git directory is not root's. Its `next` is `run it
+  as <account>, without sudo`. It fails once git has named the git directory, before `tessr` runs another git, writes a
+  file or starts an engine. So does the hook of a `sudo git commit`. Under `sudo`, git trusts the clone of the account
+  that `SUDO_UID` names, and runs as root each program that its configuration names, such as `core.fsmonitor`. Any
+  process of that account can write that configuration.
+- **Root without `sudo` is served as any account**, as in a container or a CI job that runs as root on a checkout of
+  another account. Git itself refuses that clone, unless root's `safe.directory` names it.
+- **An engine of another account is left alone.** While the lock is held and `engine.json` belongs to another account, a
+  command fails `E-ENGINE-UNREACHABLE` at once. It sends that engine nothing, and does not stop it. With the lock free,
+  the command starts its own engine, which replaces the file. What the account may not open or write under
+  `$GIT_DIR/tessera/` is refused the same way, as soon as a command meets it. What git left elsewhere for another
+  account, such as an object, git refuses itself (`E-GIT`). `found` names the other account, by its number where it has
+  no name.
+- **No `next` asks anyone to act as root.** The account can write the program `tessr` and the files of the clone, so
+  root would run, or give away, what any process of the account had put there. `next` is:
+  - in a git directory of the caller's own, where the lock is held: `run the command again once that engine has ended,
+    by default 10 minutes after its last request`;
+  - there, where a file or a folder may not be opened or written: `once no tessr engine of <account> runs, by default 10
+    minutes after its last request: mv <git dir>/tessera <aside> && cp -RP <aside> <git dir>/tessera, then run the
+    command again`. The owner of the git directory needs no other right for it. `<aside>` is the first free name of
+    `<git dir>/tessera.1`, `tessera.2` and so on, and each path is quoted for a POSIX shell. `cp` names each file that
+    it may not read. The engine writes its own again, and the High-water marks and the MCP door's state are kept where
+    `cp` could read them;
+  - in the git directory of another: `run it as <owner>`, or, where the owner is root, `work in a clone of your own`.
 
-**Secrets.** The values can hold tokens. They go only to a peer that proved the key, over `127.0.0.1`, and the engine
-writes none to a file, its log or an answer. It drops them with the answer, save those that a kept state was made with,
-which an early refresh needs. The boundary stays the account.
+**Secrets.** The values can hold tokens. They go only to a peer that proved the key, over `127.0.0.1`. The engine writes
+none to its log, nor to a file that outlives the request. Git's text can hold one: the engine quotes it only to the
+environment whose git wrote it, in `E-GIT` or in the notice of a Scope. It drops them once the request's work is done,
+save those that a kept state was made with, which an early refresh needs: they go with that state. The boundary stays
+the account.
 
 **The other clients.** The native command sends every variable too. The Claude Code mod can only ask its host for one by
 name: it sends `PATH`, `HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL`, and on Windows `USERPROFILE`, `HOMEDRIVE`,
@@ -502,13 +534,23 @@ name: it sends `PATH`, `HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL`, and on Wi
 
 **Left out.** None of these gives an account more than it has.
 
+- **A sandbox that lets the engine be reached.** A process of the same account, confined, that can read `engine.json`
+  and connect to `127.0.0.1` makes the engine run any program, in any folder, outside its sandbox: a variable names one,
+  such as `GIT_SSH_COMMAND`. The account has these rights, and the sandbox meant to withhold them. One that must hold
+  denies the file or the connection.
+- **The `git` that made a shared thing.** A key names contents, not the program that read them (ADR-29.2.5). Where two
+  environments find two programs `git` that answer otherwise about one object, the answer that came first serves both,
+  that of `check` included. The key cannot name the program: a `git` on `PATH` can be a script or a launcher that starts
+  another.
 - What a process inherits beside its variables: an engine started in a sandbox that has no network cannot push for a
   command outside it. Nor does the Python that runs the engine count, between two installs of one build.
 - `GIT_COMMON_DIR`, `GIT_OBJECT_DIRECTORY` and `GIT_ALTERNATE_OBJECT_DIRECTORIES`. The engine finds once where git keeps
   its files, and what is declared stays true of its id. So a command can be answered from an object that git, alone,
   would say is missing.
-- Time. A command can wait behind another's work, and a fetch whose 5 s pass in the queue then fails.
-- A clean filter that reads the author's date, or one of the variables that the client leaves out.
+- Time. A command can wait behind another's work, and a fetch whose time passes in the queue or at a Scope's lock then
+  fails.
+- Any program that git starts and that reads the author's date, or one of the variables that the client leaves out: a
+  clean filter or a pre-push hook, for example.
 
 **What it costs.** Measured on 2026-12-23, on an AMD Ryzen 7 7800X3D under WSL2 at load 37 to 39, save where a line says
 inferred.
@@ -535,6 +577,12 @@ inferred.
   `git-lfs` outside the system's folders is not found.
 - Programs started by the client. A push would wait for its client under the engine's lock.
 - One engine for each environment: two would write in one clone (RUL-4).
+- A refusal of every account that does not own the git directory. It refuses root in a container on a mounted checkout,
+  and a volume that belongs to root and that a group may write. Git already asks for a `safe.directory` there.
+- Root served with no engine and no file left behind. A mint needs the clone's one writer, so this is a second way to
+  run every command. Under `sudo`, the clone's configuration would still name programs that run as root.
+- A `next` that repairs with `sudo`, by a stop of root's engine and a `chown -R`. It runs as root a program that the
+  account can write. On a system that lets an account link to a file of root's, it can also give that file away.
 
 **What breaks if this is wrong.** A git that runs in the engine's own environment, or a thing declared that an
 environment changes, brings back a gate that passes because of who asked first.
@@ -724,11 +772,12 @@ request is a read, as the endpoint table declares it.
 Once connected, a client waits at most the engine's **answer bound** for each operation of its socket: twice the sum
 of the mint retry budget the engine was started with and 15 s, 90 s at the default budget, written to `engine.json`. A
 client whose own environment names a larger budget waits by that one.
-- **Why twice.** A side effect waits on the serial queue for at most the operation running ahead of it, the mints that
-  arrive meanwhile in its environment being served together by the next one (UG-10.2), then for its own; a read waits
-  behind at most one operation too. Each operation is counted as one Ledger write that waits out the budget, plus 15 s
-  for what the budget does not count: the cycle that crosses it, the yield wait of at most one cycle, and the Entry's
-  write, about four cycles of the 3.3 s one takes on GitHub (ADR-2.4).
+- **Why twice.** Where one environment mints, a side effect waits on the serial queue for at most the operation running
+  ahead of it, the mints that arrive meanwhile being served together by the next one (UG-10.2), then for its own; a read
+  waits behind at most one operation too. Where several do, it can wait for more, and progress keeps its client waiting
+  (*An operation that ends is progress too*, below). Each operation is counted as one Ledger write that waits out the
+  budget, plus 15 s for what the budget does not count: the cycle that crosses it, the yield wait of at most one cycle,
+  and the Entry's write, about four cycles of the 3.3 s one takes on GitHub (ADR-2.4).
 - **Why the larger of two.** Each mint retries by the budget of its own command (section 2.2). A client that waits behind
   another's mint needs no longer bound: each lost attempt sends it an interim answer, which starts its wait again.
 - **Why a bound and not a liveness signal.** An engine whose `git push` hangs and one whose push is slow send the same

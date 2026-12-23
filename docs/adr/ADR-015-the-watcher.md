@@ -156,8 +156,8 @@ the same `S` the same way, moved by an offset.
   - They write no file and are no activity: the engine still stops 10 minutes after its last request.
   - One gives way to questions until a question waits for it.
 - **Memory.** The kept states hold at most 256 MiB together, by the engine's own count (`TESSR_KEPT_STATE_BYTES`). A
-  larger one is not kept. The engine holds the current state, the one being built and those that answers under way still
-  read.
+  state that alone is larger is not kept. Beside them, the engine holds the states being built and those that answers
+  under way still read.
 
 ### 2.7. The audit
 
@@ -174,8 +174,8 @@ that wait for it.
 - **A state holds its environment**, in which its early refreshes and its audit run. Early refreshes are made for each
   environment that asked in the last 60 s, then for the one that asked last. The tenth of a core of section 2.6 is for
   all of them together. The audit takes the state of the environment that asked last.
-- **To make room**, the engine drops first the state of an environment that asked only once, then the one that asked
-  least recently. So a shell whose environment changes at each command does not push out the state of an agent.
+- **To make room**, the engine drops states in the order that ADR-3.2.2 gives for memories. It drops the state alone,
+  and the rest of that environment's memory stays.
 - **What it costs** (inferred). Three environments, such as an agent's shell, its MCP door and its hook, build three
   states and refresh three after a write. What is keyed by content, a document's blocks among it, is made once for all.
 - **What breaks if this is wrong.** Shared, a state gives one command the documents that another's ignore rules or

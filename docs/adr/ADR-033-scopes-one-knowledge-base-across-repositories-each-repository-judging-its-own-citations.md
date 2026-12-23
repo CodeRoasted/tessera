@@ -233,10 +233,11 @@ public repository exists.
   never `fetched`, for a scope whose new tip they kept out: `scope <scope>: kept at <tip, 12 hex>: its configuration at
   <new tip, 12 hex> is schema <n>, which this build does not read`.
 - **A failed fetch is not retried at once.** The lazy fetch of a command-line `check`, `brief` or `resolve` skips a
-  scope whose last fetch failed less than ten minutes ago, as recorded beside its store
-  (`$GIT_DIR/tessera/scopes/<scope>.failed`, its time and git's first line), and says so in the notice, `not fetched
-  again until <time>`; `tessr system fetch` and `tessr sync` always try, since a person asked for them. The record is
-  runtime state, never an input of a verdict: the stamp's line for the scope already names the coordinate judged.
+  scope whose last fetch failed less than ten minutes ago in the same environment (ADR-3.2.2), and says so in the
+  notice, `not fetched again until <time>`; `tessr system fetch` and `tessr sync` always try, since a person asked for
+  them. The engine holds the failure in that environment's memory, its time and git's first line, and in no file:
+  another environment may reach the remote, and git's text can hold a value of the one that failed. It is never an input
+  of a verdict: the stamp's line for the scope already names the coordinate judged.
 - **What a fetch waits for.** The remote's first answer, the connection and its first byte, is awaited 5 s at most: a
   remote that does not answer within it fails the attempt. Once bytes flow, the transfer fails only when none arrives
   for 30 s. A lazy fetch, which a command-line `check`, `brief` or `resolve` makes on its way, also stops after 60 s in
@@ -253,12 +254,13 @@ public repository exists.
     status still says, once sent, whether the request was served. It is progress, not liveness: an engine or a
     remote that hangs sends none, and the bound fires as before. The CLI client honours it on `tessr system fetch`
     and `tessr sync`; a lazy fetch, bounded at 60 s inside its request, needs none.
-- **A scope's fetch is not a side effect of the serial queue**. It writes its scope's store and
-  nothing else, no Ledger, no tree and no index, so it runs beside the queue, under a lock per scope that lets one
-  fetch of a scope run at a time. A `mint` or a `sync` queued behind a `check` never waits for that check's lazy
-  fetch; a lazy fetch that finds its scope's lock held does not wait: it judges at the store as it stands, and the
-  stamp's line for the scope names that coordinate. The 60 s of a lazy fetch stays: it bounds a `check`, not the
-  queue.
+- **A scope's fetch is not a side effect of the serial queue**. It writes its scope's store and nothing else, no Ledger,
+  no tree and no index, so it runs beside the queue, under a lock per scope that lets one fetch of a scope run at a
+  time. A `mint` or a `sync` queued behind a `check` never waits for that check's lazy fetch; a lazy fetch that finds
+  its scope's lock held by a fetch of its own environment does not wait: it judges at the store as it stands, and the
+  stamp's line for the scope names that coordinate. Held by another environment's, it waits for the lock within its 60
+  s, then fetches, since that other fetch may have no access where this one has. The 60 s of a lazy fetch stays: it
+  bounds a `check`, not the queue.
 - **A store holds only what its refs reach.** After a fetch that moved a store's refs, the objects no ref of the store
   reaches are pruned, `git gc --prune=now` on that store alone, which holds one tree and its Ledgers. Its refs
   include the previous fetch's: before a fetch moves `refs/tessera/tip` and the foreign Ledger

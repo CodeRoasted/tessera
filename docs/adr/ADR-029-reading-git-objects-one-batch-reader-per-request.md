@@ -76,11 +76,12 @@ A full `check`'s ancestry questions are asked for the commits after the identity
   running then is ended with every process it started, as a failing reader is, and reaped before the request
   answers. Nothing is recorded in the request's scope, so its answer and its writes are those of a reader that exited
   0. A status the reader would have exited with after that second is never read.
-  - **What is logged.** In the engine, one line in the engine log names `git cat-file --batch`, the request's method
-    and path, the 1 s it waited and git's standard error, or that it wrote none. A second such line is written no
-    sooner than 60 s after the one before it and counts the readers ended since, so a git that is late every time adds
-    at most one line a minute. The answer carries no notice, since nothing in it is less true. A reader in a process
-    with no engine log is ended the same way, and nothing is written.
+  - **What is logged.** In the engine, one line in the engine log names `git cat-file --batch`, the request's method and
+    path, the 1 s it waited and whether git wrote to its standard error, never what: git's text can hold a value of the
+    command's environment (ADR-3.2.2). A second such line is written no sooner than 60 s after the one before it and
+    counts the readers ended since, so a git that is late every time adds at most one line a minute. The answer carries
+    no notice, since nothing in it is less true. A reader in a process with no engine log is ended the same way, and
+    nothing is written.
   - **Nothing outlives the request.** The reader is ended and reaped inside the request, so no git process of a
     request is running when its answer reaches the client (AC-306), and there is no reaper and no process left
     behind. The engine's process budget (AC-244) is unchanged: a late reader holds its processes for at most 1 s

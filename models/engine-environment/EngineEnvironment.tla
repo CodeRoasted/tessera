@@ -25,8 +25,11 @@
 (* Git answers in one step: a question that reads while a file changes is   *)
 (* the matter of models/kept-answer. The engine never stops here, since no  *)
 (* setting makes it stop. Time is left out: how long a command waits behind *)
-(* another is no part of this file. That no program reads the engine's own  *)
-(* settings is taken as true: a test holds it.                              *)
+(* another, in the queue or at the lock of a Scope's files, is no part of   *)
+(* this file. The bound on how many settings are remembered is left out:    *)
+(* where a memory is dropped, the next command finds what the first one of  *)
+(* those settings found. Accounts are left out. That no program reads the   *)
+(* engine's own settings is taken as true: a test holds it.                 *)
 EXTENDS Naturals, FiniteSets, Sequences
 
 CONSTANTS
