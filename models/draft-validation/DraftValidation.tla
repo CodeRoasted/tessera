@@ -175,7 +175,7 @@ VARIABLES
 (* A person's fields.                                                       *)
 (*   pc      idle, planned, judged, fetched, granting, writing, tail        *)
 (*   wt      the files on the disk     head  the last commit                *)
-(*   base    the remote's branch as last fetched                            *)
+(*   base    the last commit of the remote's branch that head contains      *)
 (*   plan    the plan whose digest was reviewed                             *)
 (*   seen    the length of each Ledger as last read                         *)
 (*   lines   main's Moves file as last read                                 *)
@@ -183,7 +183,8 @@ VARIABLES
 (*   again   the Ledgers whose push lost a race                             *)
 (*   num     the numbers this validation was given                          *)
 (*   cut     the files are those of a stopped validation                    *)
-(*   merging a merge the commit hook refused, not committed yet             *)
+(*   merging a merge that is not committed yet                              *)
+(*   theirs  the other side of that merge                                   *)
 
 vars == <<rows, map, acts, given, main, tip, joined, late, landed, at, stops, astray>>
 ledgers == <<rows, map, acts, given>>
@@ -217,7 +218,8 @@ Drafted(b) ==
 NoPlan == [grants |-> {}, acts |-> {}, heads |-> <<>>]
 Zero == [d \in Drafts |-> 0]
 Fresh(t) == [pc |-> "idle", wt |-> t, head |-> t, base |-> t, plan |-> NoPlan, seen |-> [r \in Regs |-> 0],
-             lines |-> {}, left |-> {}, again |-> {}, num |-> Zero, cut |-> FALSE, merging |-> FALSE]
+             lines |-> {}, left |-> {}, again |-> {}, num |-> Zero, cut |-> FALSE, merging |-> FALSE,
+             theirs |-> Fork]
 Rest(a) == [a EXCEPT !.pc = "idle", !.plan = NoPlan, !.seen = [r \in Regs |-> 0], !.lines = {}, !.left = {},
                      !.again = {}, !.num = Zero]
 
@@ -319,7 +321,7 @@ Mint(r) ==   \* somebody else takes the next number
 Set(v, a) == at' = [at EXCEPT ![v] = a]
 
 Plan(v) ==
-  /\ at[v].pc = "idle" /\ ~at[v].merging /\ "drafting" \in at[v].wt.lines /\ ~Refused(at[v].wt)
+  /\ at[v].pc = "idle" /\ "drafting" \in at[v].wt.lines /\ ~Refused(at[v].wt)
   /\ Set(v, [at[v] EXCEPT !.pc = "planned", !.plan = PlanOf(at[v].wt)])
   /\ UNCHANGED <<ledgers, trees, stops, astray>>
 
@@ -422,6 +424,10 @@ Stop(v) ==
 
 Idle(v) == at[v].pc = "idle" /\ ~IsApp(v)
 
+(* The commit of a merge has two parents. The hook reads the line           *)
+(* "drafting" of HEAD, which is the person's own side, and of no other.     *)
+Parents(a) == IF a.merging /\ "own side" \notin Departs THEN {a.head, a.theirs} ELSE {a.head}
+
 (* `tessr fix`, and the link that it leaves to the hand.                    *)
 Repaired(t) == [t EXCEPT !.cite = [s \in Spots |->
   IF @[s] = 0 /\ map[Means(s)] > 0 /\ (IsLink(s) => map[Means(s)] \in t.name[Means(s)]) THEN map[Means(s)] ELSE @[s]]]
@@ -433,9 +439,9 @@ MoveAway(v) ==   \* the next: line of E-SYNC-CONFLICT
   /\ Idle(v) /\ at[v].cut /\ Twice(at[v].wt) /\ "half tree" \in Departs
   /\ Set(v, [at[v] EXCEPT !.wt.name = [d \in Drafts |-> IF 0 \in @[d] THEN {0} ELSE @[d]]])
   /\ UNCHANGED <<ledgers, trees, stops, astray>>
-Discard(v) ==    \* git gives the files of the last commit back
-  /\ Idle(v) /\ at[v].cut
-  /\ Set(v, [at[v] EXCEPT !.wt = at[v].head, !.cut = FALSE])
+Discard(v) ==    \* git gives the files of the last commit back, or gives the merge up
+  /\ Idle(v) /\ (at[v].cut \/ (at[v].merging /\ ~Committable(at[v].wt, Parents(at[v]))))
+  /\ Set(v, [at[v] EXCEPT !.wt = at[v].head, !.cut = FALSE, !.merging = FALSE, !.theirs = Fork])
   /\ UNCHANGED <<ledgers, trees, stops, astray>>
 Rename(v) ==     \* `tessr sync` in a tree that does not draft: a draft that has its number takes it (AC-275)
   LET t == at[v].wt IN
@@ -447,12 +453,10 @@ StartAgain(v) == \* `tessr draft start`, the next: line of E-MOVES-DRAFTING
   /\ Set(v, [at[v] EXCEPT !.wt.lines = @ \cup {"drafting"}])
   /\ UNCHANGED <<ledgers, trees, stops, astray>>
 
-(* The commit of a merge has two parents. The hook reads the line           *)
-(* "drafting" of HEAD, which is the person's own side, and of no other.     *)
-Parents(a) == IF a.merging /\ "own side" \notin Departs THEN {a.head, a.base} ELSE {a.head}
 Commit(v) ==
   /\ Idle(v) /\ (at[v].wt # at[v].head \/ at[v].merging) /\ Committable(at[v].wt, Parents(at[v]))
-  /\ Set(v, [at[v] EXCEPT !.head = at[v].wt, !.merging = FALSE])
+  /\ Set(v, [at[v] EXCEPT !.head = at[v].wt, !.merging = FALSE, !.theirs = Fork,
+                         !.base = IF at[v].merging THEN at[v].theirs ELSE @])
   /\ UNCHANGED <<ledgers, trees, stops, astray>>
 
 Settled(v) == at[v].wt = at[v].head /\ ~at[v].merging /\ ~at[v].cut
@@ -466,8 +470,8 @@ Pull(v) ==       \* the branch moved: a fast-forward, or a merge that Commit the
   /\ Idle(v) /\ Settled(v) /\ tip[On(v)] # at[v].base
   /\ \E t \in Merged(at[v].base, at[v].head, tip[On(v)]) :
        Set(v, IF at[v].head = at[v].base THEN Fresh(tip[On(v)])
-              ELSE [at[v] EXCEPT !.wt = t, !.base = tip[On(v)], !.merging = t # tip[On(v)], !.head =
-                     IF t = tip[On(v)] THEN t ELSE @])
+              ELSE IF t = tip[On(v)] THEN Fresh(t)
+              ELSE [at[v] EXCEPT !.wt = t, !.merging = TRUE, !.theirs = tip[On(v)]])
   /\ UNCHANGED <<ledgers, trees, stops, astray>>
 
 (* The App commits and pushes in one step, only while the branch is at the  *)
