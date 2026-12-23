@@ -247,7 +247,8 @@ working tree), and each read must answer the same question the same way whicheve
   beside it, to its last byte, syncs it, then renames it over the file. `os.write` may take fewer bytes than it was
   given and raise nothing, as a nearly full disk makes it do, so the write goes on until every byte is taken. A step
   that fails deletes the temporary file and is raised: the command never reports a write that did not happen. The rule
-  holds for the files of the working tree and for the clone's own state. A log, which is appended to, is outside it.
+  holds for the files of the working tree and for the clone's own state. A log, which is appended to, is outside it, and
+  the Derived index, a cache, is renamed without the sync (AC-194).
   - **A file created where none may stand** never replaces one that appeared meanwhile, and a write of it that fails
     leaves nothing at its path. A process killed there leaves an empty file at most, never a part of a document.
   - **The directory is not synced.** The rule holds when a step fails and when the process dies. After a power cut, the

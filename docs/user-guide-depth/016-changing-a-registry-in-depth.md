@@ -213,7 +213,8 @@ moves past it (UG-17.2):
 - another clone took the number the mint expected, and a file sits at the path of the number it won: `E-MINT-EXISTS`.
   That file is the Entry's document, bound, so there is nothing to close;
 - the Entry's file, or its row, cannot be written, on a full disk for instance: `E-MINT-WRITE`. The Entry reads pending
-  until you write by hand what the `next:` line names. A second `tessr mint` would take another number.
+  until you write by hand the line or the row that the message expects. Do not mint again: a second `tessr mint` takes
+  another number, or is refused where the name or the row's key is already held.
 
 An id never carries padding: only `DEC-1` is an Address.
 
