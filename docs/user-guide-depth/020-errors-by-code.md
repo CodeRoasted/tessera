@@ -390,8 +390,8 @@ sends such a request again on its own.
 The engine also answers it when the disk has no room for a file it writes (`ENOSPC`, `EDQUOT`; on Windows
 `ERROR_DISK_FULL` or `ERROR_HANDLE_DISK_FULL`). The file named keeps the bytes it had, and each file written before it
 is whole. The refusal is located at `engine`. Its message is `the disk has no room for a file the request writes`;
-`expected` is `room for the whole file`; `found` is `<path>: <OS error> (<its name>), <phase>`. Its `next:` is the same
-on each platform:
+`expected` is `room for the whole file`; `found` is `<path>: <OS error> (<its name>), <phase>`, `<path>` the file's
+from the repository's root. Its `next:` is the same on each platform:
 
 | The request | `next:` |
 |---|---|

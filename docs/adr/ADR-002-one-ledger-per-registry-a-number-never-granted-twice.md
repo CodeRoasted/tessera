@@ -590,10 +590,12 @@ discover it at merge.
     its own work: it completes the file, goes on, and deletes the draft file. The two are compared once every
     Provisional id that a `map` file gives one final id, and every link to a file named after one, is rewritten in both,
     so a draft already deleted changes nothing. Any other file there is `E-SYNC-CONFLICT`.
-    - **The validation's judgement leaves out what the run finishes**: a finding located in a draft file is not counted
-      by `E-DRAFT-FINDINGS` (ADR-34.2.11.1) where its final file is such work and not empty, since that file holds the
-      same text and is judged in its place. Beside an empty final file, the draft is judged. A draft left behind cites
-      and links to one already deleted, so its validation would otherwise be refused before it could go on.
+    - **The validation judges one copy of each document.** Where a draft file and a final file that is such work both
+      stand, `E-DRAFT-FINDINGS` (ADR-34.2.11.1) counts the findings of one: the final file's once every final file of
+      the drafts that the tree still states in that Registry is whole, else the draft file's. The two hold the same
+      text, so no finding is lost. Until every final file is whole, no draft file is deleted, so the draft files agree
+      with one another; from then on, the final files do. The copy left out may cite or link to a file not written yet,
+      or already deleted, which would refuse the validation before it could go on.
   - A Citation of a Provisional id the `map` file holds is `E-CITE-STALE` in every tree, with the rewrite to
     its final id.
   - **A Provisional id is written in its Registry's declared prefix**, the one `mint --provisional` uses. A
