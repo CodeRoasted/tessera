@@ -4,6 +4,7 @@ out."""
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,7 @@ import pytest
 from support.caused import (CONFIGURATION, IGNORE, MOVES, ONE, OTHER, README, REC_1, REC_2, REGISTRIES,
                             assert_left_out, assert_refused_alike, clean, committed, configure, ignoring, item, judged,
                             landed, listed_debt, staged, write)
+from support.world import run_bounded
 
 SHIFTED = "# REC-1 — One\n\n## 1. Before\n\nPut first.\n\n## 2. First\n\nText.\n"
 """`REC-1` once a section stands before its first, which moved from `REC-1.1` to `REC-1.2` unchanged."""
@@ -47,11 +49,15 @@ def test_ac74_an_ignored_stale_citation_whose_section_the_change_edits_is_refuse
 
 @EDITED
 def test_ac74_a_stale_citation_held_as_debt_whose_section_the_change_edits_passes(world, edit):
-    """The new finding is debt too, and the entry that holds it is not stale."""
+    """The new finding is debt too, and the entry that holds it is not stale. The hook may say that the debt grew
+    (AC-389)."""
     repo = moved_and_accepted(world, "debt")
     clean(world, repo)
     staged(world, repo, {REC_1: section_two(edit)})
-    assert_left_out(world, repo, [])
+    assert judged(world, repo) == judged(world, repo, "--changed") == (0, [])
+    hook = run_bounded([sys.executable, "-m", "tessr", "system", "pre-commit"], cwd=repo, env=world.env,
+                       capture_output=True, encoding="utf-8")
+    assert hook.returncode == 0 and "error[" not in hook.stdout + hook.stderr, hook.stdout + hook.stderr
 
 
 @EDITED
@@ -100,17 +106,18 @@ def test_ac74_a_pattern_added_over_an_ignore_item_makes_the_item_stale(world, ke
     assert_refused_alike(world, repo, [("E-IGNORE-STALE", IGNORE)])
 
 
-def test_ac74_a_debt_entry_that_waits_to_land_and_turns_stale_by_the_lists_alone_passes(world):
+@pytest.mark.parametrize("edited", [OTHER, "d/a.md"], ids=["another-file", "the-listed-file"])
+def test_ac74_a_debt_entry_that_waits_to_land_and_turns_stale_by_the_lists_alone_passes(world, edited):
     """The control: a branch narrows a landed pattern and lists as debt the file it no longer covers, alone. The next
-    commit, of another file, ends that change, so the landed pattern covers the file again: the entry is stale by the
-    lists that judge the tree, which the commit does not touch."""
+    commit, which touches no list, ends that change, so the landed pattern covers the file again: the entry is stale by the
+    lists that judge the tree, and the base judged with them gives the same finding."""
     excluding = REGISTRIES + "\n[citations]\nexclude = "
     repo = landed(world, {"d/a.md": "See REC-9.\n", "d/b.md": "See REC-8.\n"}, excluding + '["d/**"]\n')
     world.git(repo, "checkout", "-q", "-b", "topic")
     configure(world, repo, excluding + '["d/b.md"]\ndebt = ["d/a.md"]\n')
     committed(world, repo, {}, "the pattern narrowed, the file listed as debt")
     clean(world, repo)
-    staged(world, repo, {OTHER: "Any other file.\n"})
+    staged(world, repo, {edited: "See REC-9.\n\nOne line more.\n"})
     assert_left_out(world, repo, [("E-DEBT-STALE", CONFIGURATION)])
 
 
