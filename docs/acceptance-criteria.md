@@ -10873,6 +10873,12 @@ clear's order) and installs it again:
 - the plan of the run that deletes the ledgers ends its witness line with `recording no horizon and the counter ADR
   3`, and lists `ADR-3 pending, its file never on main: the number stays taken; once its file lands after a reinstall:
   tessr adopt docs/adr/ADR-3.md --plan` among the rows a reinstall cannot rebuild;
+- with a Global registry `lexicon` (prefix `WORD`, file `docs/names.md`) whose `WORD-1` stays active as `Portal`, its
+  name `Gate` retired by it, and whose `Alcove`, `WORD-6`, was minted and never landed, that plan lists `the name "Gate"
+  of WORD-1 retired, it can be granted again; its successor "Portal" is forgotten`, holds no `WORD-1 retired`, and lists
+  `WORD-6 pending, its name "Alcove" never on main: the number stays taken; once its row lands after a reinstall, it
+  takes a new number: tessr adopt docs/names.md#Alcove --plan`. In its `--json`, the first item holds `"id": "WORD-1"`
+  and `"name": "Gate"`;
 - the witness commit holds a file `counters` of exactly one line, `ADR`, a tab, `3`, a tab, and the 40 hexadecimal
   digits of the default-branch commit that run read; it is byte-deterministic;
 - after the reinstall, the convergence prints `created ledger adr refs/tessera/alloc/adr, counter 3 from
@@ -15283,3 +15289,31 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
   declared field.
 - A declared field of another kind, such as a `date`, stands in none of these answers.
 - Over an import of the fixture, each answer is the same. Where the view withholds the field's line, no value is.
+
+## AC-draft-ec0212-1 — A landing that overtakes a clear or a purge undoes it: each Ledger it deleted is put back, or named with the command that recovers it
+
+A remote's `main` no longer declares `adr`, by a commit whose revert a colleague holds unpushed, and the Ledger of `adr`
+stands at the head `H`, `ADR-1` retired by `ADR-2` in it. Each clause runs for `tessr setup clear`, in its second run,
+and for `tessr ledger purge adr`, planned and confirmed; the code is `E-CLEAR-MOVED` for the first and `E-PURGE-MOVED`
+for the second.
+
+- **While git pushes.** With the revert landed by the clone's own `pre-push` hook, the command exits 1 with the code at
+  `refs/heads/main`, its message holding `each ref it deleted is put back`, its `next:` ending on the command's
+  `--plan`. The remote's Ledger ref is at `H`, and so is each reset ref and floor that a clear deleted. The clone's
+  refs, its marks and `$GIT_DIR/tessera/` stand. `tessr mint adr "x"` there, once it fetched, gives the number after the
+  counter, and `tessr resolve ADR-1` names `ADR-2`.
+- **What stays.** `refs/tessera/cleared` after the clear, and the floor of `ADR` after the purge, stay on the remote.
+  With the configuration removed again, a second plan and its apply exit 0.
+- **An unrelated landing** does the same, and so does one between the plan and the apply, where nothing is deleted.
+- **Another Ledger arrived.** With the hook also pushing the Ledger that a fresh clone starts after the deletion, the
+  message names `refs/tessera/alloc/adr`, `H` and the head that stands there, and that head is not moved. The `next:`
+  is `git fetch origin && tessr ledger reset adr --plan --include <H>`, and that reset, applied, brings back `ADR-1` and
+  its successor. With a second Ledger deleted by the same clear, that one is put back.
+- **A put-back that fails.** With a remote that refuses the second push, the message names the ref and `H`, and the
+  `next:` is `git push origin <H>:refs/tessera/alloc/adr`, which runs as printed once the remote accepts it.
+- **A remote that no longer answers** after the first push: exit 2 with `E-ALLOC-REMOTE`, its message naming each
+  deleted ref and its old head.
+- **In Local mode**, a commit made on the default branch before the transaction makes the command exit 1 with the code,
+  and no ref has moved.
+- **No landing.** The command answers as before, and its push and the one `git ls-remote` after it are its only network
+  calls once the plan is computed.
