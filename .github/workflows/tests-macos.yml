@@ -5,7 +5,7 @@
 # What runs, by event (the Founder's decision of 2026-12-08): the schedule, every 6 hours, runs `all`, and a dispatch
 # runs what it is given, on the branch it names (`gh workflow run tests-macos --ref <branch>`), which is how a pull
 # request's author tests it on macOS. Neither a pull request nor a push starts a run: the parallel half is 5 jobs of
-# 25 to 40 min on runners of which an account runs at most 5 at once, so on every pull request push they held every
+# 37 to 58 min on runners of which an account runs at most 5 at once, so on every pull request push they held every
 # macOS slot. No run is of the event `pull_request`, so `verdict` never runs after this workflow (verdict.yml), and no
 # head drafts here: the job `drafting` that tests.yml holds answers only a pull request.
 # The schedule starts at minute 37 of 00, 06, 12 and 18 UTC: off the hour that GitHub's scheduler delays, and 20 min
@@ -18,8 +18,9 @@
 # the most that run together; the nightly's slow part waits for a free one.
 # Measured on macos-26 (macOS 26.7.2, arm64, 3 vCPUs, Python 3.12.10), the parallel half in 5 slices (runs 47686641146
 # and 47690634957, 2026-12-06): the slices' pytest times 1453 s to 2310 s, their jobs 25 min 22 s to 39 min 28 s from
-# start to end, each job's tools about 2 min. Each part's `timeout-minutes` is 60, the longest job measured and a half
-# again. The slow part has not run on macOS yet; the Linux one takes 522 s to 638 s.
+# start to end, each job's tools about 2 min. The parts have grown since: the longest that ended by itself took 58 min
+# 10 s (run 51102178888, part 1, 2026-12-22), and the slow part takes 25 to 31 min. Each part's `timeout-minutes` is 90,
+# the longest job measured and a half again (87 min 15 s), rounded up to 5 min.
 # No self-hosted runner, ever: this repository is public, and a fork's pull request would run on the box.
 name: tests-macos
 on:
@@ -59,7 +60,7 @@ jobs:
   macos-part:
     name: macos part ${{ matrix.part }}
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -179,16 +180,17 @@ jobs:
             set -- -n auto --dist worksteal -m "not slow" --shard "$PART/$SHARDS"
           fi
           python -m pytest -p no:cacheprovider -rfEs --durations=25 --junitxml="$RUNNER_TEMP/junit.xml" "$@"
-      # A failed part's engine logs, for a failure no run reproduces (ci/engine_logs.py): bounded, read for a
-      # credential first, and uploaded only if none was found.
+      # The engine logs of a part that failed or was cancelled, for a failure no run reproduces (ci/engine_logs.py):
+      # bounded, read for a credential first, and uploaded only if none was found. A part that reaches its
+      # `timeout-minutes` is cancelled, not failed, and GitHub then gives these steps 5 min before it ends the job.
       - name: gather the engine logs
         id: engine-logs
-        if: failure()
+        if: failure() || cancelled()
         shell: bash
         env:
           JOB_TOKEN: ${{ github.token }}
         run: python ci/engine_logs.py "$RUNNER_TEMP/engine-logs"
-      - if: failure() && steps.engine-logs.outcome == 'success'
+      - if: (failure() || cancelled()) && steps.engine-logs.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: engine-logs-macos-part-${{ matrix.part }}

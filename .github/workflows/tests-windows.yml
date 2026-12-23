@@ -4,7 +4,7 @@
 # What runs, by event (the Founder's decision of 2026-12-08): the schedule, every 6 hours, runs `all`, and a dispatch
 # runs what it is given, on the branch it names (`gh workflow run tests-windows --ref <branch>`), which is how a pull
 # request's author tests it on Windows. Neither a pull request nor a push starts a run: the parallel half is 10 jobs of
-# 16 to 38 min, and on every pull request push it held the runners that the other pull requests waited for. No run is
+# 17 to 54 min, and on every pull request push it held the runners that the other pull requests waited for. No run is
 # of the event `pull_request`, so `verdict` never runs after this workflow and never judges `windows` (verdict.yml,
 # ci/validator.py `required_jobs`, which refuses a required check no pull request runs), and no head drafts here: the
 # job `drafting` that tests.yml holds answers only a pull request.
@@ -15,9 +15,10 @@
 # the slices' pytest times 904 s to 2209 s, their jobs 16 min 21 s to 38 min 0 s from start to end. Two slices take
 # 37 and 38 min, each holding one of the two longest tests, AC-8's two clones on two branches (2110 s) and AC-473's
 # two clones each pushing on its own head (1612 s): no slice ends before its longest test, so more slices would not
-# shorten the run, and the count stays 10 (the other eight end in 16 to 21 min). Each part's `timeout-minutes` is
-# 60, the longest job measured and a half again, so a hung part fails within the hour (the first run of this leg,
-# 47389098253, on Python 3.11, ran parts for up to 41 min, and run 47398722702's part 1 hung past 90 min).
+# shorten the run, and the count stays 10 (the other eight end in 16 to 21 min). The parts have grown
+# since: the longest that ended by itself took 53 min 48 s (run 51114333147, part 1, 2026-12-22). Each part's
+# `timeout-minutes` is 85, the longest job measured and a half again (80 min 42 s), rounded up to 5 min, so a hung part
+# is cancelled there (run 47398722702's part 1 hung past 90 min).
 # No self-hosted runner, ever: this repository goes public, and a fork's pull request would run on the box.
 name: tests-windows
 on:
@@ -59,7 +60,7 @@ jobs:
   windows-part:
     name: windows part ${{ matrix.part }}
     runs-on: windows-2025
-    timeout-minutes: 60
+    timeout-minutes: 85
     strategy:
       fail-fast: false
       matrix:
@@ -158,16 +159,17 @@ jobs:
             set -- -n auto --dist worksteal -m "not slow" --shard "$PART/$SHARDS"
           fi
           python -m pytest -p no:cacheprovider -rfEs --durations=25 --junitxml="$RUNNER_TEMP/junit.xml" "$@"
-      # A failed part's engine logs, for a failure no run reproduces (ci/engine_logs.py): bounded, read for a
-      # credential first, and uploaded only if none was found.
+      # The engine logs of a part that failed or was cancelled, for a failure no run reproduces (ci/engine_logs.py):
+      # bounded, read for a credential first, and uploaded only if none was found. A part that reaches its
+      # `timeout-minutes` is cancelled, not failed, and GitHub then gives these steps 5 min before it ends the job.
       - name: gather the engine logs
         id: engine-logs
-        if: failure()
+        if: failure() || cancelled()
         shell: bash
         env:
           JOB_TOKEN: ${{ github.token }}
         run: python ci/engine_logs.py "$RUNNER_TEMP/engine-logs"
-      - if: failure() && steps.engine-logs.outcome == 'success'
+      - if: (failure() || cancelled()) && steps.engine-logs.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: engine-logs-windows-part-${{ matrix.part }}
