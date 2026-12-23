@@ -15328,7 +15328,7 @@ working tree that an undisturbed `tessr sync` makes after its push, and keeps th
 - **The validation.** Each clause holds for `tessr draft stop` in a tree that drafts, run again in place of `tessr
   sync`: every stop leaves the line `drafting`, and the next run ends as the undisturbed validation. With one draft
   left, it is not refused `E-DRAFT-FINDINGS` for the Citation of the deleted draft or the link to it; with a dead link
-  added to `notes.md`, it is.
+  added to `notes.md`, it is. With an empty final file and a dead link added to its draft, it is refused too.
 
 ## AC-draft-fd2ea1-3 — A mint whose Entry cannot be written says which number was granted and what to write
 
@@ -15374,12 +15374,15 @@ then `EIO`, inside the engine, from the push on.
   message names `ADR-4` as granted, its path, and the mark as not written; its `found` names the OS error; its `next:`
   is `fix the cause, then write the mark: tessr system fetch`. The mark keeps the bytes it had. Of two mints granted in
   one Ledger commit, each answer names its own number.
-- With the Entry's file unwritable too, `E-MINT-WRITE` and `E-ALLOC-MARK` are both printed, and the exit is 2.
+- With the Entry's file unwritable too, `E-MINT-WRITE` and `E-ALLOC-MARK` are both printed, and the exit is 2. For a
+  sync, `E-SYNC-CONFLICT` and `E-ALLOC-MARK` are both printed, and the exit is 1.
 - `tessr sync`, `tessr draft stop` and `tessr adopt` write the files of what landed, then exit 1 with `E-ALLOC-MARK`
-  naming each id given; the validation leaves the line `drafting`. Run again once the write works, each ends as an
-  undisturbed run and gives no second number.
+  naming each id given; the `next:` is `fix the cause, then sync again: tessr sync` for a sync, and `fix the cause,
+  then validate again: tessr draft stop --plan` for a validation; the validation leaves the line `drafting`. Run again
+  once the write works, each ends as an undisturbed run and gives no second number.
 - While the write still fails, the next `tessr mint` and `tessr system fetch` are refused before any fetch or push,
-  `E-ENGINE-EXHAUSTED` for `ENOSPC`, and the remote's refs and the clone's view are byte-unchanged.
+  `E-ENGINE-EXHAUSTED` for `ENOSPC` and `E-ENGINE-INTERNAL` for `EIO`, and the remote's refs and the clone's view are
+  byte-unchanged.
 - Once the write works, `tessr system fetch` moves the mark to the head of `ADR-4`.
 - With the remote's ref of `adr` forced back to the head of `ADR-3` after the first mint, once the write works, the next
   `tessr mint` and `tessr system fetch` each exit 1 with `E-ALLOC-REGRESSION`: no number is given, and `ADR-4` is not

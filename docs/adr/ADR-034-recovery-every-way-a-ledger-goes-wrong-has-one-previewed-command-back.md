@@ -713,7 +713,7 @@ User guide gains no chapter for it.
    | `E-ALLOC-REGRESSION`, `carries another history` or `not a Tessera ledger commit` | any command that writes | `tessr ledger reset <registry> --plan` |
    | `E-ALLOC-PUBLISH` | `tessr setup converge` | `tessr ledger reset <registry> --plan` |
    | `notice[view]: … above this clone's ledger view` | `tessr status` | `tessr system fetch` |
-   | `E-ALLOC-MARK` | any command that writes | `tessr system fetch --rebuild-marks` |
+   | `E-ALLOC-MARK` | any command that writes | `tessr system fetch --rebuild-marks`; after a grant, `tessr system fetch` |
    | `E-ADOPT-FLOOR` or `E-CHECK-LEDGER` after a purge you regret | `tessr setup converge`, `tessr check` | `tessr ledger reset <registry> --plan --include <deleted head>` |
    | a clear you regret, not yet committed | the last lines of `tessr setup clear` | the `git restore` and the push those lines print |
    | `E-SYNC-CONFLICT` | `tessr sync` | restore the first line or move the file away, then `tessr sync` |

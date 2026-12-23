@@ -391,18 +391,24 @@ discover it at merge.
   lost commits leaves no other grant trustworthy. `tessr ledger reset` does not converge, so it stays the
   way out. A declared Registry's ref holding anything but a Ledger, in a clone that never saw that
   Registry's Ledger, refuses only that Registry's side effects.
-  - **A mark that cannot be written never hides a number, and is never passed over in silence** (AC-draft-fd2ea1-5). The
-    read-back that judges a push also moves the mark. Where the mark cannot be written, on a full disk for instance, the
-    push is judged all the same and the files of what landed are written. The command then stops at `E-ALLOC-MARK`,
-    which names each number given and says that the mark is not written. The number is read in the refusal, so nobody
-    asks for a second one, and an exit 0 would tell the user that a rewind past that number is refused, which nothing on
-    the disk holds yet.
+  - **A mark that cannot be written never hides a number, and is never passed over in silence** (AC-draft-fd2ea1-5).
+    The read-back that judges a push also moves the mark. Where the mark cannot be written, on a full disk for
+    instance, the push is judged all the same and the files of what landed are written. The command then stops at
+    `E-ALLOC-MARK`, which names each number given and says that the mark is not written. A Ledger that lost the race is
+    not built again: the refusal names it as not landed. Where nothing landed, the command is refused as the next one
+    is, below. Where a file cannot be written either, both refusals are printed. The number is read in the refusal, so
+    nobody asks for a second one, and an exit 0 would tell the user that a rewind past that number is refused, which
+    nothing on the disk holds yet.
     - **The next command moves the mark before it fetches.** The read-back left the head in the clone's view, on the
-      disk. A command that fetches first moves each mark to the view's head where that head descends from it, and while
-      it cannot, it refuses before any fetch or push. So the clone gives no other number until the mark stands, and a
-      Ledger rewound meanwhile is refused.
+      disk. A command that fetches first moves each mark to the view's head where that head descends from it, or where
+      there is no mark, and while it cannot, it refuses before any fetch or push. So the clone gives no other number
+      until the mark stands, and a Ledger rewound meanwhile is refused. The lazy fetch of `check`, `brief` and
+      `resolve` is skipped instead, as one past its deadline is, and the read answers from the view.
     - **What is left.** Until then, a fetch of git's own, by the lines `tessr setup hooks` writes, can bring a rewound
       head over the view, and the clone then remembers neither. The `next:`, `tessr system fetch`, closes it at once.
+      In Local mode the view is the Ledger's own ref, so a rewind of it before the next command is not seen. Where the
+      read-back itself fails, git's own write of the view on a full disk among the causes, the clone does not know what
+      landed and the refusal names no number: `tessr status` shows it pending once a fetch works.
     - **Not chosen: exit 0 with a line in the engine's log.** Nobody reads that line, and the protection against a
       number given twice would be off with no word of it.
 - **`tessr system fetch` fetches the ledgers and the default branch in one run** (from a review of UG-20.1
@@ -584,10 +590,10 @@ discover it at merge.
     its own work: it completes the file, goes on, and deletes the draft file. The two are compared once every
     Provisional id that a `map` file gives one final id, and every link to a file named after one, is rewritten in both,
     so a draft already deleted changes nothing. Any other file there is `E-SYNC-CONFLICT`.
-    - **The validation's judgement leaves out what the run finishes**: a finding located in a draft file whose final
-      file is such work is not counted by `E-DRAFT-FINDINGS` (ADR-34.2.11.1), since the run deletes that file. A draft
-      left behind cites and links to one already deleted, so its validation would otherwise be refused before it could
-      go on.
+    - **The validation's judgement leaves out what the run finishes**: a finding located in a draft file is not counted
+      by `E-DRAFT-FINDINGS` (ADR-34.2.11.1) where its final file is such work and not empty, since that file holds the
+      same text and is judged in its place. Beside an empty final file, the draft is judged. A draft left behind cites
+      and links to one already deleted, so its validation would otherwise be refused before it could go on.
   - A Citation of a Provisional id the `map` file holds is `E-CITE-STALE` in every tree, with the rewrite to
     its final id.
   - **A Provisional id is written in its Registry's declared prefix**, the one `mint --provisional` uses. A
