@@ -1403,9 +1403,11 @@ is `-`, it ends dropped.
 
 ### 3.6. Git settings that never change a verdict
 
-Each git input that changes blame's answer is fixed on the command line, so a verdict depends on the repository
-alone. A `.git-blame-ignore-revs` file that lists your formatting commits is not read, and there is nothing to do: a
-commit that rewraps a citing line re-affirms its Citation at that commit (section 3.2.1).
+Each git input that changes the judgement's answer is fixed on the command line, or in the environment of the git
+processes Tessera starts, so a verdict depends on the repository alone, however you set yours: in a file git reads, by
+`GIT_CONFIG_COUNT`, or by `git -c <setting> commit`, which reaches the commit hook. A `.git-blame-ignore-revs` file that
+lists your formatting commits is not read, and there is nothing to do: a commit that rewraps a citing line re-affirms
+its Citation at that commit (section 3.2.1).
 
 | Your setting | What the judgement does | Pinned by |
 |---|---|---|
@@ -1415,6 +1417,10 @@ commit that rewraps a citing line re-affirms its Citation at that commit (sectio
 | a `textconv` driver on the citing files | not applied | `--no-textconv` |
 | `blame.showRoot` | not applied | `--no-root`: `true` would attribute every shallow-boundary line to the cut commit |
 | replace refs, `git replace` | ignored by every git call that reads an object | `--no-replace-objects`, a git-level option |
+| `log.showSignature` | pinned to `false`: `true` would print a signed commit's verification among the fields read | the environment |
+| `log.diffMerges` | pinned to `separate`, git's default | the environment, and `--diff-merges` where a merge's files are listed |
+| `i18n.logOutputEncoding`, `i18n.commitEncoding` | pinned to `UTF-8`, git's default: another one changes the author's name a finding gives | the environment |
+| the pathspec modes, `GIT_LITERAL_PATHSPECS`, `GIT_GLOB_PATHSPECS`, `GIT_NOGLOB_PATHSPECS` and `GIT_ICASE_PATHSPECS`, which `git --literal-pathspecs commit` and its like also set | not applied | the environment, which holds none of them |
 | `blame.blankBoundary`, `blame.showEmail`, `blame.date`, `blame.markUnblamableLines`, `blame.markIgnoredLines`, `diff.renames`, `diff.renameLimit`, `core.autocrlf` | no effect on an attribution | nothing |
 
 A shallow clone is refused (section 3.2.7). A repository holding a non-empty `$GIT_DIR/info/grafts` is not judged

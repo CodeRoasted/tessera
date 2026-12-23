@@ -91,9 +91,12 @@ A conflict is three lines in order:
 A `|||||||` line between the first two, git's `diff3` style, belongs to the conflict. Each conflict is one finding, at
 its first line.
 
-Only markdown files of the Citation scope are read, outside markdown code. A conflict shown in a code block, as a
-guide to merging shows one, is text. A test fixture or a source file that holds markers is not read. A line of seven
-`=` under a paragraph, with no marker around it, is a heading's underline and no conflict.
+Only markdown files of the Citation scope are read, whole, code included. A conflict is text only where one fenced code
+block, or one raw HTML block, holds its three marker lines, as a guide to merging shows one. A conflict with a marker
+outside that block, or in another one, is refused: git writes its markers on a line that opens or closes a fence as on
+any other. Where one of the markers stands in a code block, the `next:` begins `if the markers are text, show all three
+in one code block, or indent each by one space; else `. A test fixture or a source file that holds markers is not read. A
+line of seven `=` under a paragraph, with no marker around it, is a heading's underline and no conflict.
 
 In the file of a File registry of heading rows, each side's rows are many lines. The `next:` then reads `keep both
 sides' rows, each heading with its own lines, delete the marker lines, then stage the file: git add docs/tasks.md`.
@@ -2675,7 +2678,8 @@ Every other code is refused `E-IGNORE-CODE`, at the item's `code` key:
 - a configuration code (`E-CONFIG-*`, C1);
 - a code of a cannot-judge exit 2 (`E-CHECK-LEDGER`, `E-CHECK-SHALLOW`, `E-RESOLVE-SHALLOW`, `E-GIT-VERSION`);
 - `E-CHECK-BUMP`;
-- `E-CHECK-CONFLICT`: a conflict is never a false positive, and markers meant as text belong in a code block;
+- `E-CHECK-CONFLICT`: a conflict is never a false positive, and markers meant as text belong in one code
+  block that holds them all;
 - `E-FORM-PORTABLE`: a name that is not portable, or that collides, breaks a checkout on another system, so it is never
   a false positive (UGD-16.1);
 - a code of C5 or C6;
