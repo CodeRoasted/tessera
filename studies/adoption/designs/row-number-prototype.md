@@ -54,7 +54,7 @@ the final code. The seven red:
 - `test_no_criterion_marked_not_built_has_a_test`: criteria 2, 4, 5 and 6, which wait for the key;
 - two that build a wheel: `No module named pip`, red on main too (`S/work/base`, the same command).
 
-Not run to the end: `test_entries.py`, whose test of 1,000 edits passed 600 s under this load, and the whole suite.
+`test_entries.py`: 61 pass; its test of 1,000 edits (`test_ac31_derived_index`) was stopped past 600 s under this load. The whole suite was not run.
 
 ## Guesses
 
