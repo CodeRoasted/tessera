@@ -2332,12 +2332,6 @@ class CitationJudge:
         if now is not None and now.title == start.title:
             return Verdict(citation, RESOLVES, start.title, start.title)
         lineage = self._lineage(entry, start, (attribution, reader), labelled, sections)
-        return self._told(citation, entry, start, lineage, now)
-
-    def _told(self, citation: Citation, entry: _Entry, start: NodeFacts, lineage: Lineage, now: NodeFacts | None
-              ) -> Verdict:
-        """The verdict `lineage`, the lineage of the node `start` the Citation means, gives it."""
-        address = citation.address
         if lineage.followed and lineage.address == address:
             return Verdict(citation, RESOLVES, start.title, lineage.title)
         step = self._step_name(lineage.step) if lineage.step else ""
@@ -2407,9 +2401,8 @@ class CitationJudge:
         """A Citation whose introducing commit the Entry's chain does not reach (ADR-6.2): its meaning is read at that
         commit, in the configuration it declares, at the Entry's file there. When that file holds a node at the
         Address, the lineage breaks at the chain's oldest step: the Citation resolves if the node at its Address now has
-        the title it had then, or a `confirm` line covers the break; a `section` line that covers it gives the verdict of
-        the lineage it continues (`_continued`); it is `E-CITE-IDENTITY` otherwise. An Address that held no node then
-        keeps the rule for an Address that never held (`OUTSIDE`)."""
+        the title it had then, or a `confirm` line covers the break, and is `E-CITE-IDENTITY` otherwise; an Address that
+        held no node then keeps the rule for an Address that never held (`OUTSIDE`)."""
         address = citation.address
         changes = entry.timeline.changes
         then = self._node_in_commit(entry, attribution, address)
@@ -2421,47 +2414,11 @@ class CitationJudge:
                 and (move.address, move.source_title, move.target_title, move.source_body) == key
                 for move in sections)):
             return Verdict(citation, RESOLVES, then.title, now.title)
-        continued = self._continued(entry, then, sections)
-        if continued is not None:
-            return self._told(citation, entry, then, continued, now)
         lineage = Lineage(False, address, then.title, changes[-1].commit, None, now.title if now else None,
                           then.body, found_body=now.rooted_body if now else None, rooted_body=then.rooted_body,
                           found_line=now.rooted_line if now else None, rooted_line=then.rooted_line,
                           untitled=then.title == "" and then.empty)
         return self._broken(citation, then.title, lineage, now)
-
-    def _continued(self, entry: _Entry, then: NodeFacts, sections: tuple[SectionMove | Confirmation, ...]
-                   ) -> Lineage | None:
-        """The lineage of `then`, a node the Entry's chain does not reach, past the break at the chain's oldest step, as
-        the section move that covers the break continues it (ADR-6.2): from the first state of the chain, or of the
-        judged tree's own steps, that holds the move's target titled as recorded; None when no move covers the break."""
-        moves = [move for move in sections if isinstance(move, SectionMove)
-                 and move.covers(then.address, move.source_title, then.body)]
-        if not moves:
-            return None
-        granted = Granted(lambda: drafts.granted_all(self.state, self.heads), self.state.as_declared)
-        lines = tuple(replace(move, source_title=granted(move.source_title), target_title=granted(move.target_title))
-                      for move in moves)
-        oldest = entry.timeline.changes[-1].commit
-        state, steps, owner = self._start(entry, self._origin(entry, oldest, ()))
-        reader = self._reader(owner, self._declared_by(entry, oldest))
-        states = [(oldest, state[1], reader), *self._read_steps(entry, (oldest, state[1], owner, reader), steps)]
-        moved = (then.address, then.title, then.body)
-        for index, (label, blob, step_reader) in enumerate(states):
-            nodes = {fact.address: fact for fact in self.read_facts(blob, entry.entry_id, step_reader) or []}
-            paired = _paired(then, nodes, lines, entry.entry_id, granted)
-            if paired == DROPPED_TARGET:
-                return Lineage(False, then.address, then.title, label, DROPPED, body=then.body, moved=moved)
-            if isinstance(paired, str):
-                return Lineage(True, paired, then.title, label, PAIRED, moved=moved)
-            if paired is not None:
-                lineage = self._lineage(entry, paired, (label, step_reader), states[index + 1:], sections)
-                if not lineage.followed:
-                    return lineage
-                if lineage.step is None:
-                    lineage = replace(lineage, step=label, kind=PAIRED)
-                return replace(lineage, moved=lineage.moved or moved)
-        return None
 
     def _node_in_commit(self, entry: _Entry, commit: str, address: str) -> NodeFacts | None:
         """The node at `address` of the Entry's file in `commit`'s tree, found and read in the configuration `commit`
