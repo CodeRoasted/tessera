@@ -1628,5 +1628,8 @@ def with_ending(text: str, ending: str) -> str:
 
 
 def unified_diff(path: str, before: str, after: str) -> str:
-    return "".join(difflib.unified_diff(before.splitlines(keepends=True), after.splitlines(keepends=True),
-                                        f"a/{path}", f"b/{path}"))
+    """The unified diff of the file `path`, as git reads one: LF alone ends a line, and a last line without one is
+    followed by git's marker."""
+    lines = difflib.unified_diff(*(re.findall("[^\n]*\n|[^\n]+", text) for text in (before, after)),
+                                 f"a/{path}", f"b/{path}")
+    return "".join(line if line.endswith("\n") else f"{line}\n\\ No newline at end of file\n" for line in lines)
