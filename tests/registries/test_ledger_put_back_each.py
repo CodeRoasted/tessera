@@ -8,6 +8,7 @@ document states no number."""
 from __future__ import annotations
 
 import re
+import shutil
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -214,6 +215,54 @@ def test_in_a_tree_that_drafts_the_validation_asks_and_puts_it_back(world, draft
         assert case.ref("adr") == case.heads["adr"]
 
 
+def drafting(world, case: Seen, *keys: str) -> None:
+    """A's branch, a draft of each Registry named."""
+    world.git(case.a, "switch", "-qc", "work")
+    ok(world.tessr(case.a, "draft", "start"), "draft start")
+    for key in keys:
+        ok(world.tessr(case.a, "mint", key, "Drafted"), f"a draft of {key}")
+    world.commit_all(case.a, "the drafts")
+
+
+def digest(world, case: Seen) -> tuple[str, ...]:
+    planned = ok(world.tessr(case.a, "draft", "stop", "--plan"), "the validation's plan")
+    return ("draft", "stop", "--digest", re.search(r"^digest:? ([0-9a-f]{16})$", planned.out, re.M)[1])
+
+
+def test_a_validation_beside_two_deleted_ledgers_asks_one_question(world):
+    # refs: AC-draft-ac9003-1
+    case = seen(world)
+    drafting(world, case, "adr", "notes")
+    case.lose("adr", "notes")
+    refused = at_a_console(world, case.a, *digest(world, case), typed="n\n")
+    assert refused.code == 1 and "error[E-ALLOC-REGRESSION]" in refused.err and moves_no_ledger(refused), told(refused)
+    assert (case.ref("adr"), case.ref("notes")) == (None, None)
+    said = at_a_console(world, case.a, *digest(world, case), typed="y\n")
+    question = said.err[:said.err.find("[y/N]")]
+    assert said.code == 0 and said.err.count("[y/N]") == 1 and moves_no_ledger(said), told(said)
+    for word in ("no longer holds", "DOC-4", "NOT-4", "tessr ledger reset <registry> --floor"):
+        assert word in question, (word, question)
+    for key, path in (("adr", "docs/adr/DOC-5.md"), ("notes", "docs/notes/NOT-5.md")):
+        assert (case.a / path).is_file(), told(said)
+        assert world.git(case.remote, "rev-parse", f"{ALLOC}{key}~1") == case.heads[key], key
+
+
+def test_a_validation_asks_about_a_deleted_ledger_before_one_never_started(world):
+    # refs: AC-draft-ac9003-1
+    case = seen(world)
+    declared = (case.a / CONFIG).read_text("utf-8").replace("\n[global]", LATER + "\n[global]")
+    land(world, case.a, "declare later", {CONFIG: declared})
+    drafting(world, case, "adr", "later")
+    case.lose("adr")
+    said = at_a_console(world, case.a, *digest(world, case), typed="y\ny\n")
+    assert said.code == 0 and said.err.count("[y/N]") == 2, told(said)
+    first, second = said.err.split("[y/N]")[:2]
+    assert f"{first}[y/N]".endswith(case.question("adr")), first
+    assert "holds no ledger of later. Start " in second and "adr" not in second, second
+    assert world.git(case.remote, "rev-parse", f"{ALLOC}adr~1") == case.heads["adr"]
+    assert (case.a / "docs/adr/DOC-5.md").is_file() and (case.a / "docs/later/LAT-1.md").is_file(), told(said)
+
+
 def test_the_convergences_plan_in_a_tree_that_drafts_says_what_it_saw_and_writes_nothing(world):
     # refs: AC-draft-ac9003-1
     case = seen(world)
@@ -351,3 +400,39 @@ def test_what_was_given_after_this_clones_head_is_told_by_its_citations(world, k
     else:
         assert not re.search(r"adopted WIP-[34]\b", adopted) and "adopted WIP-41\t" in adopted, adopted
         assert unknown() == {at_three, *at_four}
+
+
+def test_in_local_mode_what_was_given_after_the_mark_is_told_by_its_citations(world):
+    # refs: AC-draft-ac9003-1
+    """`behind` is a copy of the repository made at DOC-2, its branch brought level since; its Ledger is deleted."""
+    a = world.repo("local")
+    world.write_config(a, REGISTRIES, remote="")
+    for name, text in FILES.items():
+        write_lf(a / name, text)
+    world.commit_all(a, "configuration")
+    ok(world.tessr(a, "setup", "converge"), "converge")
+    fill(world, a, TITLES[:2])
+    world.commit_all(a, "two of each")
+    world.tessr(a, "system", "engine", "stop")
+    b = world.root / "behind"
+    shutil.copytree(a, b)
+    world.clones.append(b)
+    ok(world.tessr(b, "mint", "notes", "Here"), "the copy runs on its own")
+    world.git(b, "checkout", "-q", "--", ".")
+    world.git(b, "clean", "-qfd")
+    fill(world, a, TITLES[2:])
+    write_lf(a / NOTE, "# Note\n\nSee DOC-3.\nSee DOC-4.\n")
+    world.commit_all(a, "four of each")
+    world.git(b, "pull", "-q", "--ff-only", str(a), "main")
+    world.git(b, "update-ref", "-d", f"{ALLOC}adr")
+    planned = ok(world.tessr(b, "ledger", "reset", "adr", "--floor", "40", "--plan"), "the plan").out
+    lines = planned.splitlines()
+    at = lines.index("not listed: any entry given after DOC-2, the last number this reset knows; one whose document states "
+                     "no number loses it")
+    assert lines[at + 1:at + 4] == ["citations on the default branch of numbers with no row: 2", f"{NOTE}:3:5\tDOC-3",
+                                    f"{NOTE}:4:5\tDOC-4"], planned
+    ok(reset(world, b, "adr", "--floor", "40"), "the reset")
+    adopted = ok(world.tessr(b, "adopt", "docs/adr"), "the adoption").out
+    assert "adopted DOC-3\tdocs/adr/DOC-3.md" in adopted and f"adopted DOC-41\t{LOOSE}" in adopted, adopted
+    judged = world.tessr(b, "check", "--json").json()
+    assert {one["location"] for one in judged["errors"] if one["code"] == "E-CITE-UNKNOWN"} == {f"{NOTE}:4:5"}, judged

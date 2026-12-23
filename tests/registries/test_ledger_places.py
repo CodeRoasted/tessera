@@ -474,22 +474,30 @@ def test_a_mint_never_writes_the_path_another_entry_was_moved_to(world):
     assert not (b / "docs/dec/DEC-2.md").exists()
 
 
-def test_a_tracked_file_equal_but_for_case_stops_a_validation_as_it_stops_a_mint(world):
-    # refs: AC-draft-65e3d9-2
+@pytest.mark.parametrize("tracked", [True, False], ids=["tracked", "untracked"])
+def test_a_file_equal_but_for_case_stops_a_validation_as_it_stops_a_mint(world, tracked):
+    # refs: AC-draft-65e3d9-2, AC-275
     registries = REGISTRIES.replace('path = "docs/dec"\n', 'path = "docs/dec"\nfile_name = "{PREFIX}-{n:03}-{title}.md"\nexclude = ["dec-*.md"]\n')
     remote, a, b = two_clones(world, registries)
     assert mint(world, a, "dec", "One") == "DEC-1"
     land(world, a)
     pull(world, b)
     world.git(b, "switch", "-qc", "work")
-    write_lf(b / "docs/dec/dec-002-five.md", "Five, in small letters.\n")
-    world.commit_all(b, "a file")
+    small = b / "docs/dec/dec-002-five.md"
+    write_lf(small, "Five, in small letters.\n")
+    if tracked:
+        world.commit_all(b, "a file")
     before = ledgers(world, remote)
-    minted = world.tessr(b, "mint", "dec", "Five")
-    assert minted.code == 1 and "error[E-MINT-EXISTS]" in minted.err, minted.out + minted.err
+    if tracked:
+        minted = world.tessr(b, "mint", "dec", "Five")
+        assert minted.code == 1 and "error[E-MINT-EXISTS]" in minted.err, minted.out + minted.err
     ok(world.tessr(b, "draft", "start"), "draft start")
     ok(world.tessr(b, "mint", "dec", "Five"), "a draft")
-    world.commit_all(b, "a draft")
+    world.git(b, "add", "-A")
+    if not tracked:
+        world.git(b, "reset", "-q", "--", str(small.relative_to(b)))
+    world.git(b, "commit", "-q", "-m", "a draft")
+    assert (small.name in world.git(b, "ls-files", "docs/dec")) == tracked, "the premise"
     said = validated(world, b)
     assert said.code == 1 and "error[E-SYNC-CONFLICT]" in said.err, said.out + said.err
     assert ledgers(world, remote) == before

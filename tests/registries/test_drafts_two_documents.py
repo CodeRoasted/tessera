@@ -95,7 +95,7 @@ class Two:
     draft: str
 
     def map(self, ref: str = DEC) -> list[str]:
-        return [line for line in self.world.ledger_file(self.remote, ref, "map").splitlines() if self.draft in line]
+        return [line for line in (self.world.ledger_file(self.remote, ref, "map") or "").splitlines() if self.draft in line]
 
     def counter(self) -> int:
         return int(self.world.ledger_file(self.remote, DEC, "counter"))
@@ -187,6 +187,31 @@ def test_a_draft_retitled_in_a_later_commit_keeps_its_number(world, merged):
     assert (third / "docs/dec/DEC-1.md").is_file() and two.counter() == 1 and len(two.map()) == 1, two.map()
 
 
+def test_a_draft_validated_again_after_a_reset_joined_the_histories_keeps_its_number(world):
+    # refs: AC-draft-65e3d9-1
+    """The remote loses the grant of DEC-1 and gives DEC-5 meanwhile; `a`, which saw it, joins both by a reset."""
+    two = begun(world)
+    validate(world, two.a)
+    world.git(two.remote, "update-ref", DEC, f"{world.git(two.remote, 'rev-parse', DEC)}^")
+    other = world.clone(two.remote, "other")
+    write_lf(other / "docs/dec/DEC-5.md", "# DEC-5 — Five\n")
+    ok(world.tessr(other, "adopt", "docs/dec/DEC-5.md"), "DEC-5, given while DEC-1 was lost")
+    assert two.map() == [], "the premise: the remote lost the grant"
+    assert world.tessr(two.a, "system", "fetch").code == 1, "the premise: `a` saw a head the remote lost"
+    argv = ("ledger", "reset", "dec")
+    digest = ok(world.tessr(two.a, *argv, "--plan", "--json"), "the reset's plan").json()["digest"]
+    ok(world.tessr(two.a, *argv, "--confirm", "dec", "--digest", digest), "the reset")
+    joined = world.git(two.remote, "rev-list", "--parents", "-1", DEC).split()
+    assert len(joined) == 3, "the premise: both histories are joined"
+    before = [line.split("\t")[0] for line in rows(world, two.remote)]
+    third = world.clone(two.remote, "third")
+    world.git(third, "switch", "-qc", "cache-again", "--no-track", "origin/cache")
+    done = validate(world, third)
+    assert [path.name for path in (third / "docs/dec").glob("DEC-*.md")] == ["DEC-1.md"], done.out + done.err
+    assert (third / "notes/a.md").read_text("utf-8") == "See DEC-1.\n"
+    assert [line.split("\t")[0] for line in rows(world, two.remote)] == before == ["1", "5"], before
+
+
 def test_a_draft_retitled_before_its_first_commit_takes_a_second_number_elsewhere(world):
     # refs: AC-draft-65e3d9-1
     """The commit pushed as `cache` holds `Cache reads`; `a` validates it as `Cache every read`, never committed so."""
@@ -234,8 +259,8 @@ def loose(world) -> tuple[Path, Path, str]:
     return remote, third, line.split("\t")[1]
 
 
-def rows(world, remote: Path) -> list[str]:
-    return [line for line in world.ledger_file(remote, DEC, "entries").splitlines() if line[:1].isdigit()]
+def rows(world, remote: Path, ref: str = DEC) -> list[str]:
+    return [line for line in world.ledger_file(remote, ref, "entries").splitlines() if line[:1].isdigit()]
 
 
 @pytest.mark.parametrize("moved", ["", "moved", "moved-and-edited"], ids=["as-it-stands", "moved", "moved-and-edited"])
@@ -263,6 +288,37 @@ def test_a_drafted_adoption_is_granted_once(world, moved):
     ok(world.tessr(third, "check"), "check")
     where = "docs/dec/other.md" if moved else "docs/dec/loose.md"
     assert where in ok(world.tessr(third, "resolve", "DEC-1"), "DEC-1").out
+
+
+def test_a_drafted_row_whose_title_and_line_changed_in_one_commit_is_granted_once(world):
+    # refs: AC-draft-65e3d9-1
+    remote = world.seeded_remote(REGISTRIES, {"docs/wip.md": TABLE})
+    a = world.clone(remote, "a")
+    ok(world.tessr(a, "setup", "converge"), "converge")
+    branch(world, a, "cache-work")
+    write_lf(a / "docs/wip.md", TABLE + "| Cache reads |  |\n")
+    ok(world.tessr(a, "adopt", "docs/wip.md#cache-reads"), "a drafted adoption")
+    world.commit_all(a, "a drafted adoption")
+    world.git(a, "push", "-q", "origin", "HEAD:refs/heads/cache")
+    validate(world, a)
+    assert [line.split("\t")[:3] for line in rows(world, remote, WIP)] == [["1", "active", "#cache-reads"]]
+    third = world.clone(remote, "third")
+    world.git(third, "switch", "-qc", "again", "--no-track", "origin/cache")
+    for path, old, new in (("docs/wip.md", "Cache reads", "Keep every answer"),
+                           (".tessera/moves", "#cache-reads", "#keep-every-answer")):
+        text = (third / path).read_text("utf-8")
+        assert text.count(old) == 1, text
+        write_lf(third / path, text.replace(old, new))
+    world.commit_all(third, "another title")
+    ran = world.tessr(third, "draft", "stop", "--plan")
+    if ran.code == 0:
+        ran = validate(world, third)
+    assert len(rows(world, remote, WIP)) == 1, (rows(world, remote, WIP), ran.out + ran.err)
+    checked = world.tessr(third, "check")
+    assert checked.code == 1 and "E-ENTRY-UNBOUND" in checked.out + checked.err, checked.out + checked.err
+    ok(world.tessr(third, "relink", "WIP-1", "docs/wip.md#keep-every-answer"), "relink")
+    ok(world.tessr(third, "check"), "check")
+    assert "Keep every answer" in ok(world.tessr(third, "brief", "WIP-1"), "WIP-1").out
 
 
 def test_another_file_drafted_under_the_id_of_an_adoption_is_given_a_new_number(world):
