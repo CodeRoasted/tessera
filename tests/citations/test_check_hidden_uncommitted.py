@@ -11,7 +11,8 @@ from pathlib import Path
 import pytest
 
 from support.hiding import NAME_GONE, NO_SECTION, RETITLED_SINCE, RETITLED_SINCE_MERGED, UNKNOWN, hiding_fixture
-from support.identity import PLAN, SPEC_DOC, commit
+from support.identity import PLAN, RETITLED, SPEC_DOC, commit
+from support.lacking import stored
 from support.world import FORMS_REGISTRIES, World, removed, run_bounded, write_lf
 
 ENTRY_GONE = ("E-ENTRY-UNBOUND", "docs/names.md")
@@ -31,11 +32,6 @@ def fresh(world: World, repo: Path) -> None:
     """The next command starts an engine that remembers nothing."""
     world.tessr(repo, "system", "engine", "stop")
     removed(repo / ".git/tessera/index")
-
-
-def stored(repo: Path) -> set[str]:
-    objects = repo / ".git/objects"
-    return {path.relative_to(objects).as_posix() for path in objects.rglob("*") if path.is_file()}
 
 
 def strays(world: World, repo: Path) -> list[str]:
@@ -253,3 +249,24 @@ def test_a_repository_with_no_commit_yet_starts_no_blame(world):
     assert "git ls-files" in asked, "the trace holds no git command of the engine"
     assert " blame " not in asked, [line for line in asked.splitlines() if " blame " in line]
     assert stored(repo) == before and strays(world, repo) == []
+
+
+def test_a_new_file_of_the_text_of_one_beside_a_folder_of_its_name_is_new(world):
+    # refs: AC-draft-81b0f7-1
+    """In a tree of git `docs/a.md` comes before the folder `docs/a`, whose name git reads as `a/`. In a tree out of that
+    order, git reads `docs/a.md` as gone from its place, and takes a new file of its text for that file renamed: the new
+    Citation would then have the older commit, before the section was retitled."""
+    repo = hiding_fixture(world)
+    world.git(repo, "reset", "-q", "--hard", "HEAD~2")
+    commit(world, repo, {"docs/a.md": PLAN + "Of its own.\n", "docs/a/one.md": "# One\n"}, "a beside a.md")
+    commit(world, repo, {"docs/spec/SPEC-1.md": RETITLED}, "a section retitled")
+    new = ("docs/0.md", "docs/z.md")
+    for path in new:
+        write_lf(repo / path, PLAN + "Of its own.\n")
+    world.git(repo, "add", *new)
+    for path in new:
+        assert committed_lines(world, repo, path) == {"0" * 40}, f"git gives {path} the lines of another file"
+    for tree in TREES:
+        found = {location.split(":")[0] for code, location in refused(world, repo, tree) if code == "E-CITE-IDENTITY"}
+        assert "docs/a.md" in found, f"check --tree {tree}: the fixture retitles nothing: {found}"
+        assert not found & set(new), f"check --tree {tree}: {found}"

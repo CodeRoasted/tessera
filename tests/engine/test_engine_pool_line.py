@@ -24,7 +24,7 @@ import pytest
 
 from support.identity import DEC_DOC, PLAN, SPEC_DOC, commit
 from support.limited import limited_engine, log_lines
-from support.world import REPO, local_repo_with, removed, write_lf
+from support.world import REPO, WAIT_SECONDS, local_repo_with, removed, write_lf
 
 HOLD_SECONDS = 30.0
 STAGGER_SECONDS = 0.3
@@ -254,7 +254,8 @@ def _of_a_commit_lacked(repo: Path, argv: list[str]) -> bool:
     if argv[:1] != ["blame"]:
         return False
     end = argv[argv.index("--") - 1]
-    held = subprocess.run(["git", "cat-file", "-e", f"{end}^{{commit}}"], cwd=repo, capture_output=True)
+    held = subprocess.run(["git", "cat-file", "-e", f"{end}^{{commit}}"], cwd=repo, capture_output=True,
+                          timeout=WAIT_SECONDS)
     return re.fullmatch(r"[0-9a-f]{40}", end) is not None and held.returncode != 0
 
 

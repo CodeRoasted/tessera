@@ -226,14 +226,17 @@ def test_an_object_name_is_resolved_by_the_reader_and_a_ref_by_rev_parse(world, 
     git = Git(repo)
     logged.clear()
     found = gitio.serve(lambda: (git.resolve(child), git.resolve(f"{child}^"), git.has_parent(child),
-                                 git.has_parent(root), git.resolve(f"{root}^"), git.resolve("0" * 40)))
+                                 git.has_parent(root), git.resolve(f"{root}^"), git.resolve(tree)))
     assert found == (child, root, True, False, None, None), found
     calls = logged.calls(os.getpid())
     assert named_to_rev_parse(calls) == [], calls
     assert len(batches(logged)) == 1, calls
+    with pytest.raises(gitio.ReaderFailed):
+        gitio.serve(lambda: git.resolve("0" * 40))
     logged.clear()
-    assert git.resolve("main") == child
-    assert [call["argv"][-1] for call in logged.calls(os.getpid())] == ["main^{commit}"]
+    assert git.resolve("refs/heads/main") == child
+    assert [call["argv"][-1] for call in logged.calls(os.getpid()) if "rev-parse" in call["argv"]
+            and "--verify" in call["argv"]] == ["refs/heads/main"]
 
 
 def test_a_chain_of_operators_after_a_full_id_is_an_object_name(world, logged):

@@ -3,24 +3,27 @@
 
 from __future__ import annotations
 
+import contextlib
+import http.client
 import json
 import os
 import re
 import shutil
 import sys
+from collections import Counter
 from pathlib import Path
 
-from support.world import SRC, World, removed, run_bounded
+from support.appending import APPEND
+from support.serving import credential
+from support.world import SRC, WAIT_SECONDS, World, clone_of, command_shim, path_first, removed, run_bounded
+
+from tessr import API_VERSION, product_version
+from tessr.foundation.wire import build_digest
 
 CHECKS = (("check", "--tree", "worktree"), ("check", "--tree", "staged"), ("check", "--tree", "default"))
 ASKS = (*CHECKS, ("brief", "SPEC-1"), ("find", "spec", "body"), ("status",))
 Answers = dict[tuple[str, ...], tuple[int, str]]
 ID = r"(?:[0-9a-f]{64}|[0-9a-f]{40})"
-FETCH = re.compile(r"git -c fetch\.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head (\S+) "
-                   rf"({ID}|<id>)")
-COMMANDS = re.compile(rf"{FETCH.pattern}|git unpack-objects -r < [^\s,;]+|git fsck(?! ?--)|git fetch [\w-]+"
-                      rf"|git update-ref \S+ {ID}|tessr system fetch")
-"""The commands a `next:` of the object view gives, as ADR-29.2.5 words them."""
 
 
 def ask(world: World, repo: Path, asks: tuple[tuple[str, ...], ...] = ASKS, env: dict[str, str] | None = None) -> Answers:
@@ -87,61 +90,87 @@ def emptied(path: Path) -> None:
     path.write_bytes(b"")
 
 
-def fsck(world: World, repo: Path) -> list[str]:
-    """The ids that `git fsck` lists as missing."""
-    done = run_bounded(["git", "fsck"], cwd=repo, env=world.env, capture_output=True, encoding="utf-8", errors="replace")
-    return re.findall(rf"^missing \w+ ({ID})$", done.stdout + done.stderr, re.MULTILINE)
+def commands(line: str) -> list[str]:
+    """The command lines that a `next:` prints, as they stand: each clause, or what follows its last `: `, that starts
+    with a program. Nothing between quotes ends a clause, and the apostrophe of a word opens no quote."""
+    ends, quote, at = [0], "", 0
+    while at < len(line):
+        char = line[at]
+        if quote:
+            quote = "" if char == quote else quote
+        elif char in "'\"" and not line[at - 1:at].isalnum():
+            quote = char
+        elif line.startswith(("; ", ": "), at):
+            ends += [at, at + 2]
+        at += 1
+    ends.append(len(line))
+    clauses = [line[start:end].strip() for start, end in zip(ends[::2], ends[1::2])]
+    return [clause for clause in clauses if re.match(r"(?:[A-Z_]+=\S+ )*(git|cd|mkdir|mv|rm|tessr) ", clause)
+            and not clause.startswith("git fsck --no-reflogs")]  # said of a lost commit, to find its id: no repair
 
 
-def repaired(world: World, repo: Path, line: str, lent: str | None = None) -> list[str]:
-    """The repair that the `next:` `line` prints, run in `repo`: each file or folder it names is deleted, a pack's files
-    moved out of the store, then its commands run in their order. `lent` stands where the line says that another
-    repository can. The commands run, as they were."""
-    ran, named = [], []
-    commands = list(COMMANDS.finditer(line))
-    assert commands, f"no command to run in: {line}"
-    prose = line[:commands[0].start()]
-    for word in re.findall(r"[^\s,;'\"`]+", prose):
-        path = Path(os.path.normpath(repo / word.rstrip(".:")))
-        if (path.is_relative_to(repo / ".git") or path.is_relative_to(repo / "..")) and path != repo and path.exists():
-            named.append(path)
-    pack = next((command[0].split("< ")[1] for command in commands if "unpack-objects" in command[0]), None)
-    for path in named if pack is None else [path for path in named if not path.is_dir()]:
-        assert path.is_relative_to(repo / ".git") and path != repo / ".git", f"told to delete {path}: {line}"
-        if pack is not None and "/objects/pack/pack-" in path.as_posix():
-            out = Path(os.path.normpath(repo / pack)).parent if "<" not in pack else repo / ".git"
-            for file in path.parent.glob(f"{path.stem}.*"):
-                file.rename(out / file.name)
-        elif path.is_dir():
-            assert path.is_relative_to(repo / ".git/tessera/scopes"), f"told to delete the folder {path}: {line}"
-            shutil.rmtree(path)
-        elif path.exists() and "/objects/pack/pack-" not in path.as_posix():
-            path.unlink()
+def held_files(folder: Path) -> dict[Path, bytes]:
+    """What each file under `folder` holds, save an index of a pack, a lock and what git writes while this reads: a
+    fetch leaves its maintenance running behind it."""
+    found = {}
+    for path in folder.rglob("*"):
+        if path.suffix not in (".idx", ".lock") and not path.name.startswith("tmp_"):
+            with contextlib.suppress(FileNotFoundError, IsADirectoryError, PermissionError):
+                found[path] = path.read_bytes()
+    return found
+
+
+def kept_files(repo: Path) -> Counter[bytes]:
+    """How many files of the git directory hold each text, wherever they lie, Tessera's own aside: a Scope's store is
+    made again."""
+    git_dir = repo / ".git"
+    return Counter(data for path, data in held_files(git_dir).items() if not path.is_relative_to(git_dir / "tessera"))
+
+
+def standing(repo: Path) -> dict[Path, bytes]:
+    return {**held_files(repo / ".git/objects"), **held_files(repo / ".git/refs")}
+
+
+def repaired(world: World, repo: Path, line: str, lent: str | None = None, branch: str = "", shell: str = "sh",
+             where: Path | None = None) -> list[str]:
+    """The commands of the `next:` `line`, run by `shell` in `where`, or `repo`, each as it is printed. `lent` stands
+    where the line says that another repository can, `branch` for `<branch>`, and for `<id>` what the command before it
+    says is missing, or the commit that `git fsck` finds dangling. Of each file that stands no more as it did, the git
+    directory still holds the bytes. The commands run, as they were."""
+    ran: list[str] = []
+    before, kept = standing(repo), kept_files(repo)
     missing: list[str] = []
-    for command in commands:
-        words = command[0]
-        if words == "git fsck":
-            missing = fsck(world, repo)
-            ran.append(words)
-            continue
-        if words == "tessr system fetch":
-            result = world.tessr(repo, "system", "fetch")
-            assert result.code == 0, f"{words}: {result.out}{result.err}"
-            ran.append(words)
-            continue
-        fetch = FETCH.fullmatch(words)
-        if lent is not None and fetch:
-            words = words.replace(f" {fetch[1]} ", f" {lent} ")
-        for oid in missing if "<id>" in words else [""]:
-            one = words.replace("<id>", oid)
-            done = run_bounded(["sh", "-c", one], cwd=repo, env=world.env, capture_output=True)
-            stopped = "unpack-objects" in one and done.returncode == 128  # at the damage: what it lost is fetched next
-            assert done.returncode == 0 or stopped, f"{one}: {done.stderr.decode('utf-8', 'replace')[-300:]}"
+    store = re.match(r"delete the folder (\S+), then run: tessr system fetch$", line)
+    if store:  # the one thing said in words: what it names is a Scope's store, and nothing else
+        folder = Path(store[1].strip("'\""))
+        assert folder.is_relative_to(repo / ".git/tessera/scopes") and folder != repo / ".git/tessera/scopes", line
+        shutil.rmtree(folder)
+    found = commands(line)
+    assert found, f"no command to run in: {line}"
+    for command in found:
+        if lent is not None:
+            command = re.sub(r"(?<= )(<repository>|origin)(?= |$)", lent, command)
+        command = command.replace("<branch>", branch)
+        if "<id>" in command and "update-ref" in command:
+            assert "git fsck --no-reflogs" in line and "dangling commit" in line, line
+            told = run_bounded(["git", "fsck", "--no-reflogs"], cwd=repo, env=world.env, capture_output=True)
+            missing = re.findall(rf"^dangling commit ({ID})$", told.stdout.decode("utf-8", "replace"), re.MULTILINE)
+        for oid in missing if "<id>" in command else [""]:
+            one = command.replace("<id>", oid)
+            done = run_bounded([shell, "-c", one], cwd=where or repo, env=world.env, capture_output=True)
+            words = done.stdout.decode("utf-8", "replace") + done.stderr.decode("utf-8", "replace")
+            if one.endswith("git fsck"):  # it exits with the kinds of damage it found
+                missing = re.findall(rf"^missing \w+ ({ID})$", words, re.MULTILINE)
+            elif "<id>" not in command:  # a file that git calls missing where it cannot read it, the answers judge
+                assert done.returncode == 0, f"{one}: {words[-300:]}"
             ran.append(one)
+    after, now = standing(repo), kept_files(repo)
+    gone = [str(path) for path, data in before.items() if after.get(path) != data and now[data] < kept[data]]
+    assert gone == [], f"taken away for good by {ran}: {gone}"
     return ran
 
 
-GIT_FIRST = '''import os, subprocess, sys
+GIT_FIRST = APPEND + '''import os, subprocess, sys
 OBJECT = {"blame", "cat-file", "diff-tree", "log", "ls-tree", "merge-base", "rev-list", "show"}
 REAL = os.environ["KLEIO_REAL_GIT"]
 argv = sys.argv[1:]
@@ -152,16 +181,14 @@ command = argv[at] if at < len(argv) else ""
 in_view = "/tessera/view/" in os.environ.get("GIT_DIR", "").replace(os.sep, "/")
 line, only = os.environ.get("KLEIO_LINE"), os.environ.get("KLEIO_ONLY")
 if line and in_view and command in OBJECT and command == only:
-    with open(os.environ["KLEIO_MARK"], "a") as out:
-        out.write(command + "\\n")
+    _append(os.environ["KLEIO_MARK"], command + "\\n")
     code = subprocess.run([REAL, *argv]).returncode
     sys.stderr.write(line + "\\n")
     sys.exit(code)
 if os.environ.get("KLEIO_SPOIL") and not in_view and command in OBJECT:
     done = subprocess.Popen([REAL, *argv], stdout=subprocess.PIPE)
     spoilt = done.stdout
-    with open(os.environ["KLEIO_MARK"], "a") as out:
-        out.write(command + "\\n")
+    _append(os.environ["KLEIO_MARK"], command + "\\n")
     batch = "--batch" in argv or "--batch-check" in argv
     while True:
         header = spoilt.readline()
@@ -184,8 +211,6 @@ Each command it altered is appended to `KLEIO_MARK`."""
 
 def git_first(world: World, **settings: str) -> dict[str, str]:
     """The environment that puts `GIT_FIRST` before git, with `settings`; `KLEIO_MARK` names the file it marks."""
-    from support.world import command_shim, path_first
-
     real = shutil.which("git")
     assert real is not None
     folder = world.root / "git-first"
@@ -220,3 +245,24 @@ def asked_of_the_door(world: World, repo: Path, questions: list[str], env: dict[
                        env={**world.env, "PYTHONPATH": str(SRC), **(env or {})}, capture_output=True)
     assert done.returncode == 0, done.stderr.decode("utf-8", "replace")
     return json.loads(done.stdout)
+
+
+def of_the_engine(world: World, repo: Path, path: str, body: dict, env: dict[str, str] | None = None) -> tuple[int, dict]:
+    """The status and the answer of one request with editor buffers, to the clone's engine, started in `env`."""
+    assert world.tessr(repo, "status", env=env).code == 0
+    info = json.loads((repo / ".git/tessera/engine.json").read_text("utf-8"))
+    conn = http.client.HTTPConnection("127.0.0.1", info["port"], timeout=WAIT_SECONDS)
+    try:
+        conn.request("POST", path, body=json.dumps(body).encode("utf-8"), headers={
+            **credential(info["key"], clone_of(repo), "POST", path), "X-Tessera-API": str(API_VERSION),
+            "X-Tessera-Engine": product_version(), "X-Tessera-Build": build_digest(), "Content-Type": "application/json"})
+        response = conn.getresponse()
+        return response.status, json.loads(response.read())
+    finally:
+        conn.close()
+
+
+def stored(repo: Path) -> set[str]:
+    """The files of the clone's object store."""
+    objects = repo / ".git/objects"
+    return {path.relative_to(objects).as_posix() for path in objects.rglob("*") if path.is_file()}
