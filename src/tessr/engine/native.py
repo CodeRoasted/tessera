@@ -39,7 +39,7 @@ class Reads(Protocol):
 
 @dataclass(frozen=True)
 class Question:
-    """A program's request body, read: `terminals`, the bits of `wire.TERMINALS`, `folder`, and what follows them."""
+    """A program's request body, read: `terminals`, bits of `wire.OUT_IS_TERMINAL` and the two after it, `folder`, and what follows them."""
 
     terminals: int
     folder: bytes
