@@ -432,7 +432,7 @@ def write_one(rule: FieldRule, facts: EntryFacts) -> str:
             f"{prefix or facts.prefix_of(facts.registry)}-<n>")
 
 
-def _written(address: str, width: int) -> str:
+def _token(address: str, width: int) -> str:
     """The token of `width` characters that a citation of `address` is written with: what it holds beyond the Address
     is its number's leading zeros (ADR-7.2)."""
     prefix, dash, rest = address.partition("-")
@@ -441,7 +441,7 @@ def _written(address: str, width: int) -> str:
 
 def _value_error(rule: FieldRule, field: FieldLine, facts: EntryFacts) -> tuple[str, str] | None:
     """(expected, found) when the field's value does not fit its kind or its `cites`, else None."""
-    cited = [(address, _written(address, end - start)) for line, start, end, address in facts.citations
+    cited = [(address, _token(address, end - start)) for line, start, end, address in facts.citations
              if field.holds(line, start, end)]
     if rule.value == DATE and not is_date(field.value):
         return KINDS[DATE], _quoted(field.value)
