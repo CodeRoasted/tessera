@@ -359,8 +359,8 @@ commit the Entry's document is read at the path the tip gives, at every path the
 Moves file recorded for it, under each folder that a configuration of the history declared for the prefix, and at each
 path that an exact move links to one of those.
 
-**When two versions are one section.** The Address is compared from each commit to its parent. The two versions hold one
-section when the first of these that applies says so:
+**When two versions are one section.** The Address is compared from each commit to each of its parents. The first of these
+that applies decides:
 
 1. Title and body are the same: one section.
 2. A `section` line that records its body takes that title and that body away from the Address: two sections, whatever
@@ -371,6 +371,7 @@ section when the first of these that applies says so:
    before it: one section.
 6. Anything else: two sections.
 
+One section ever stood at the Address where these steps join every version that holds it.
 Titles and bodies compare as rules R1 to R3 compare them (ADR-6.2). Equality alone decides, never a likeness (RUL-13).
 A section that left the Address and came back is two sections, unless the whole document returned to the same bytes.
 
