@@ -22,7 +22,7 @@ LONGEST = (
     "tests/engine/test_engine_reader.py::test_ac307_a_mint_whose_reader_fails_names_its_phase",
     "tests/recovery/test_reset.py::test_ac106_never_twice_across_clones_after_a_lost_history",
     "tests/doors/test_cli_next_paste.py::test_the_scan_reads_the_templates_it_was_written_against",
-    "tests/citations/test_check.py::test_ac74_changed_is_the_full_verdict_restricted",
+    "tests/citations/test_check.py::test_ac74_changed_is_the_full_verdict_less_what_was_there_before",
     "tests/engine/test_engine.py::test_ac14a_build_handshake",
     "tests/system/test_dogfood.py::test_ac88_brief_registry_resolves_through_the_lexicon",
     "tests/system/test_dogfood.py::test_ac88_every_migrated_document_resolves_by_path",

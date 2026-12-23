@@ -749,24 +749,6 @@ def test_ac73_determinism(world):
     assert json.loads(outputs[0])["errors"][0]["code"] == "E-CITE-UNKNOWN"
 
 
-def cited_address(repo: Path, tree: str, location: str) -> str | None:
-    path, line, column = location.rsplit(":", 2)
-    data = run_bounded(["git", "show", f"{':' if tree == 'staged' else 'HEAD:'}{path}"], cwd=repo,
-                       capture_output=True).stdout.decode("utf-8")
-    text = data.splitlines()[int(line) - 1][int(column) - 1:]
-    return re.match(r"[A-Z][A-Z0-9]*-[^\s,;!?()]*[^\s,;!?().]", text).group(0)
-
-
-def node_bytes(world, repo: Path, tree: str, address: str) -> bytes | None:
-    result = world.tessr(repo, "resolve", address, "--tree", tree, "--json")
-    if result.code != 0 or "bytes" not in result.json():
-        return None
-    payload = result.json()
-    spec = f":{payload['path']}" if tree == "staged" else f"HEAD:{payload['path']}"
-    data = run_bounded(["git", "show", spec], cwd=repo, capture_output=True).stdout
-    return data[payload["bytes"][0]:payload["bytes"][1]]
-
-
 EDITS = [
     ("docs/plan.md", lambda text: text + "New DEC-60 citation.\n"),
     ("docs/plan.md", lambda text: text.replace("DEC-60", "DEC-3")),
@@ -810,7 +792,9 @@ name = "Owner"
 """A shape no decision of the sequence satisfies, so every staged check of a decision holds its C6 finding (AC-294)."""
 
 
-def test_ac74_changed_is_the_full_verdict_restricted(world):
+def test_ac74_changed_is_the_full_verdict_less_what_was_there_before(world):
+    """The reference reads the base's findings from the full check of the staged tree while nothing is staged: the same
+    commit, judged under the staged tree's name."""
     repo, rev = every_arm_commit(world)
     world.git(repo, "checkout", "-q", "main")
     world.git(repo, "merge", "-q", "--no-ff", "-m", "land the defects branch", "defects")
@@ -818,6 +802,16 @@ def test_ac74_changed_is_the_full_verdict_restricted(world):
     write_lf(repo / "docs/dec/DEC-3.md", DEC_DOC)
     world.commit_all(repo, "restore the configuration and DEC-3")
     assert len(EDITS) == 30
+
+    def given(error: dict) -> tuple[str, str, str]:
+        return error["code"], error["location"], error["message"]
+
+    def at_head() -> set[tuple[str, str, str]]:
+        assert world.git(repo, "status", "--porcelain") == "", "nothing is staged"
+        return {given(error) for error in check(world, repo, "--tree", "staged", "--json").json()["errors"]}
+
+    old = at_head()
+    kept_elsewhere = left_out = 0
     for step, (rel, edit) in enumerate(EDITS, start=1):
         path = repo / rel
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -828,17 +822,18 @@ def test_ac74_changed_is_the_full_verdict_restricted(world):
         files = set(world.git(repo, "diff", "--cached", "--name-only").split())
         expected = []
         for error in full.json()["errors"]:
-            where = error["location"].split("#", 1)[0].split(":", 1)[0]
-            if where in files:
+            inside = error["location"].split("#", 1)[0].split(":", 1)[0] in files
+            if inside or given(error) not in old:
                 expected.append(error)
-            elif error["code"].startswith("E-CITE-"):
-                address = cited_address(repo, "staged", error["location"])
-                if node_bytes(world, repo, "HEAD", address) != node_bytes(world, repo, "staged", address):
-                    expected.append(error)
+                kept_elsewhere += not inside
+            else:
+                left_out += 1
         assert changed.json()["errors"] == expected, (step, rel, changed.json()["errors"], expected)
         assert changed.code == (1 if expected else 0), (step, changed.out)
         if step % 3 == 0:
             world.git(repo, "commit", "-q", "-m", f"edits up to {step}")
+            old = at_head()
+    assert kept_elsewhere and left_out, f"the sequence decides nothing: {kept_elsewhere} kept, {left_out} left out"
 
 
 HOOK_LINES = [hook_guard("pre-commit", INSTALL_LINE).encode("utf-8"), b"exec tessr system pre-commit"]

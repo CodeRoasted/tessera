@@ -1,6 +1,6 @@
 """AC-392 (ADR-8.2): an entry of the judged tree's own `citations.debt` naming a file that holds no finding counted as
-debt is `E-DEBT-STALE`, located at the entry's string, judged on the full check and under `--changed` when the change set
-holds the configuration or the file; an entry removed is read from the tree as a tightening; a debt file moved whole,
+debt is `E-DEBT-STALE`, located at the entry's string, judged on the full check and under `--changed` alike, where the change
+makes it stale; an entry removed is read from the tree as a tightening; a debt file moved whole,
 its entry rewritten in the same commit, keeps its debt; the code is never ignorable; `registry move` rewrites the
 entry."""
 
@@ -138,18 +138,35 @@ def test_ac392_an_entry_history_matches_is_stale(world, tmp_path):
                                      "a file citations.history matches", FIXED_NEXT)], payload["errors"]
 
 
-def test_ac392_an_entry_made_stale_elsewhere_is_judged_by_the_full_check_alone(world, tmp_path):
+def test_ac392_an_entry_made_stale_by_the_file_its_link_missed_is_refused_by_the_hook(world, tmp_path):
     clone = stale_clone(world, tmp_path, "elsewhere")
     write_lf(clone / "target.md", "The target.\n")
     world.git(clone, "add", "target.md")
-    changed = world.tessr(clone, "check", "--tree", "staged", "--changed", "--json").json()
-    assert stale_items(changed) == [], changed["errors"]
     full = world.tessr(clone, "check", "--tree", "staged", "--json").json()
     assert stale_items(full) == [(B_AT, STALE.format(path="b.md").split(";")[0], "a file with no such finding",
                                   FIXED_NEXT)], full["errors"]
-    passed = commit(world, clone, tmp_path, "target.md added")
+    changed = world.tessr(clone, "check", "--tree", "staged", "--changed", "--json").json()
+    assert changed["errors"] == full["errors"], changed["errors"]
+    refused = commit(world, clone, tmp_path, "target.md added")
+    printed = refused.stdout + refused.stderr
+    assert refused.returncode == 1 and f"tessr: error[E-DEBT-STALE]: {B_AT}: " in printed, printed
+    relisted(clone, 'debt = ["a.md"]\n')
+    world.git(clone, "add", CONFIG)
+    passed = commit(world, clone, tmp_path, "target.md added, the entry removed")
     assert passed.returncode == 0, passed.stdout + passed.stderr
-    assert stale_items(world.tessr(clone, "check", "--tree", "HEAD", "--json").json()) != []
+
+
+@pytest.mark.parametrize("edited,text", [("target.md", "The target, edited.\n"), ("b.md", B_LINE + "One more line.\n")])
+def test_ac392_an_entry_stale_at_head_stops_no_commit_to_either_file(world, tmp_path, edited, text):
+    clone = stale_clone(world, tmp_path, "before")
+    write_lf(clone / "target.md", "The target.\n")
+    world.git(clone, "add", "target.md")
+    world.git(clone, "commit", "-q", "--no-verify", "-m", "target.md added past the hook")
+    assert stale_items(world.tessr(clone, "check", "--tree", "HEAD", "--json").json()) != [], "stale at HEAD"
+    write_lf(clone / edited, text)
+    world.git(clone, "add", edited)
+    passed = commit(world, clone, tmp_path, f"{edited} edited")
+    assert passed.returncode == 0, passed.stdout + passed.stderr
 
 
 def test_ac392_an_ignore_entry_for_a_stale_entry_is_refused(world, tmp_path):
