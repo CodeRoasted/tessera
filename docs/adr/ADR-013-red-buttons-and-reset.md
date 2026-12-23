@@ -305,7 +305,9 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
     that the Horizon freed is left out: with it, a sound head would read as too low, and the reset would release the
     numbers of documents in use. The Ledger's own can be lower, where the remote was rewound before the command, and a
     head pushed back alone then gives a number twice. The old head is in the floor's `purged` line or in the witness's
-    `cleared` file, so the line can be rebuilt.
+    `cleared` file, so the line can be rebuilt. If another purge or clear came after that line was printed, its counter
+    can be too low, and a number would be given twice: after `--floor`, write the counter that the remote keeps now,
+    where it is higher.
     - Where no Ledger stands and the old head is at the recorded counter, the plan releases nothing, whatever the
       documents state, and ends on the push that puts the Ledger back.
     - Where a new Ledger started, or the old head is lower, its apply writes an epoch that joins what each holds. A

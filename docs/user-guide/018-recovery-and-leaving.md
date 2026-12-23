@@ -22,9 +22,10 @@ landed since the plan of a purge or a clear. Plan it again.
 One landing is not seen: a configuration that reaches your remote while git pushes, your `pre-push` hook included, loses
 its Ledger. After a purge or a clear, pull your Default branch. If it declares a Registry whose Ledger the command
 printed as deleted, that Ledger is lost, even where `git ls-remote origin 'refs/tessera/*'` lists a new one. Run the
-line the command printed for it, in a clone that holds the old Ledger (`tessr explain UC-6.31`). Read `released` in the
-plan first: where a new Ledger started, or where the old Ledger stood below the counter, a document whose file states no
-number loses its number.
+line the command printed for it, in a clone that holds the old Ledger (`tessr explain UC-6.31`). If another purge or
+clear came after that line was printed, its counter can be too low, and a number would be given twice: after `--floor`,
+write the counter that your remote keeps now, where it is higher. Read `released` in the plan first: where a new Ledger
+started, or where the old Ledger stood below the counter, a document whose file states no number loses its number.
 
 Once that terminal is closed, your remote still keeps the old head and the counter that the line holds:
 
