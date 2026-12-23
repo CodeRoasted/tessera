@@ -1,0 +1,6672 @@
+[
+ {
+  "id": 0,
+  "file": "engine/engine.py",
+  "line": 663,
+  "inside": "Engine.admit",
+  "kind": "raise-removed",
+  "old": "raise _closed_error()",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 1,
+  "file": "engine/connections.py",
+  "line": 232,
+  "inside": "Connections.watch",
+  "kind": "bound",
+  "old": "now - self._written < LINE_SECONDS",
+  "new": "(now - self._written <= LINE_SECONDS)",
+  "verdict": "equivalent",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 2,
+  "file": "doors/hint.py",
+  "line": 62,
+  "inside": "_answer",
+  "kind": "negate",
+  "old": "slow",
+  "new": "(not (slow))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 3,
+  "file": "engine/connections.py",
+  "line": 193,
+  "inside": "Connections.refuse",
+  "kind": "bool",
+  "old": "not self.stopping or connection.admitted or connection.closed is not None",
+  "new": "((not self.stopping) and (connection.admitted) and (connection.closed is not None))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 4,
+  "file": "engine/service.py",
+  "line": 1020,
+  "inside": "_plannable",
+  "kind": "constant",
+  "old": "1",
+  "new": "2",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 5,
+  "file": "engine/folder.py",
+  "line": 70,
+  "inside": "_rewritten",
+  "kind": "constant",
+  "old": "True",
+  "new": "False",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 6,
+  "file": "config/wildmatch.py",
+  "line": 28,
+  "inside": "_bracket",
+  "kind": "bool",
+  "old": "char == \"]\" and not first",
+  "new": "((char == \"]\") or (not first))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 7,
+  "file": "foundation/gitio.py",
+  "line": 1147,
+  "inside": "ReaderFailed.__init__",
+  "kind": "call-removed",
+  "old": "super().__init__(Diagnostic(\n            \"E-GIT\", \"git cat-file\", \"a git cat-file --batch read failed\",\n            \"every question answered in protocol, then exit status 0 within 1 s of its input being closed\", found,\n            \"see why git cannot read the objects of this clone, then send the request again: git fsck\"))",
+  "new": "pass",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 8,
+  "file": "foundation/runtime.py",
+  "line": 253,
+  "inside": "_create_private",
+  "kind": "raise-removed",
+  "old": "raise FileExistsError(17, \"the file exists\", str(path))",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 9,
+  "file": "engine/engine.py",
+  "line": 838,
+  "inside": "_adopt",
+  "kind": "constant",
+  "old": "True",
+  "new": "False",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 10,
+  "file": "doors/manual.py",
+  "line": 484,
+  "inside": "explained_case",
+  "kind": "negate",
+  "old": "question is not None",
+  "new": "(not (question is not None))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 11,
+  "file": "config/template.py",
+  "line": 378,
+  "inside": "after_lead",
+  "kind": "constant",
+  "old": "0",
+  "new": "1",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 12,
+  "file": "config/config.py",
+  "line": 1919,
+  "inside": "ask_remote.asked",
+  "kind": "constant",
+  "old": "0",
+  "new": "1",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 13,
+  "file": "engine/kbtrust.py",
+  "line": 27,
+  "inside": "mcp_policy",
+  "kind": "swap",
+  "old": "(client,), trust.mcp.get(\"max_results\", MCP_MAX_RESULTS)",
+  "new": "trust.mcp.get(\"max_results\", MCP_MAX_RESULTS), (client,)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 14,
+  "file": "doors/client.py",
+  "line": 886,
+  "inside": "Client._can_reach",
+  "kind": "constant",
+  "old": "False",
+  "new": "True",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 15,
+  "file": "engine/service.py",
+  "line": 314,
+  "inside": "_misnamed",
+  "kind": "constant",
+  "old": "1",
+  "new": "2",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 16,
+  "file": "config/template.py",
+  "line": 107,
+  "inside": "_broken_rule",
+  "kind": "bound",
+  "old": "count > 1",
+  "new": "(count >= 1)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 17,
+  "file": "engine/kbservice.py",
+  "line": 933,
+  "inside": "KnowledgeService._find_every",
+  "kind": "constant",
+  "old": "2",
+  "new": "3",
+  "verdict": "unjudged",
+  "runs": [
+   [
+    "resg",
+    "timeout"
+   ],
+   [
+    "resr",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 18,
+  "file": "foundation/errors.py",
+  "line": 1347,
+  "inside": "Diagnostic",
+  "kind": "constant",
+  "old": "False",
+  "new": "True",
+  "verdict": "equivalent",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 19,
+  "file": "engine/service.py",
+  "line": 5063,
+  "inside": "Service.adopt_names",
+  "kind": "bound",
+  "old": "len(refusals) > 1",
+  "new": "(len(refusals) >= 1)",
+  "verdict": "unjudged",
+  "runs": [
+   [
+    "resg",
+    "timeout"
+   ],
+   [
+    "resr",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 20,
+  "file": "config/positions.py",
+  "line": 177,
+  "inside": "string_positions",
+  "kind": "negate",
+  "old": "reader.at >= len(reader.text)",
+  "new": "(not (reader.at >= len(reader.text)))",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 21,
+  "file": "doors/cli.py",
+  "line": 683,
+  "inside": "_Parser.known",
+  "kind": "bool",
+  "old": "joined and name in options",
+  "new": "((joined) or (name in options))",
+  "verdict": "hole-test",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 22,
+  "file": "engine/bounds.py",
+  "line": 190,
+  "inside": "requested",
+  "kind": "negate",
+  "old": "path == \"/v1/brief\"",
+  "new": "(not (path == \"/v1/brief\"))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 23,
+  "file": "engine/imported.py",
+  "line": 549,
+  "inside": "Imported.cites_on",
+  "kind": "call-removed",
+  "old": "held.append((line[\"within\"][0], item[\"address\"], item))",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 24,
+  "file": "engine/service.py",
+  "line": 4214,
+  "inside": "Service.converge",
+  "kind": "raise-removed",
+  "old": "raise fail(\"E-CLI-USAGE\", \"--new-ledger\", \"--new-ledger names a declared registry by its key\",\n                       \"a key the configuration declares\", unknown[0],\n                       \"name a declared registry; to list the keys: tessr status\")",
+  "new": "pass",
+  "verdict": "unjudged",
+  "runs": [
+   [
+    "resg",
+    "timeout"
+   ],
+   [
+    "resr",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 25,
+  "file": "config/debt.py",
+  "line": 62,
+  "inside": "pattern_problem",
+  "kind": "negate",
+  "old": "not wildmatch.matches(value, path)",
+  "new": "(not (not wildmatch.matches(value, path)))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 26,
+  "file": "foundation/pattern.py",
+  "line": 688,
+  "inside": "compiled",
+  "kind": "negate",
+  "old": "start is None",
+  "new": "(not (start is None))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 27,
+  "file": "foundation/lock.py",
+  "line": 66,
+  "inside": "try_lock",
+  "kind": "constant",
+  "old": "False",
+  "new": "True",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 28,
+  "file": "config/template.py",
+  "line": 107,
+  "inside": "_broken_rule",
+  "kind": "negate",
+  "old": "count > 1",
+  "new": "(not (count > 1))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 29,
+  "file": "engine/kbservice.py",
+  "line": 480,
+  "inside": "KnowledgeService._hand_name",
+  "kind": "constant",
+  "old": "1",
+  "new": "2",
+  "verdict": "unjudged",
+  "runs": [
+   [
+    "resg",
+    "timeout"
+   ],
+   [
+    "resr",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 30,
+  "file": "foundation/slug.py",
+  "line": 88,
+  "inside": "_decomposed",
+  "kind": "call-removed",
+  "old": "_decompose(ord(char), compatibility, codes)",
+  "new": "pass",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 31,
+  "file": "foundation/slug.py",
+  "line": 99,
+  "inside": "_compose_pair",
+  "kind": "bool",
+  "old": "0 <= l_index < _HANGUL_L_COUNT and 0 <= v_index < _HANGUL_V_COUNT",
+  "new": "((0 <= l_index < _HANGUL_L_COUNT) or (0 <= v_index < _HANGUL_V_COUNT))",
+  "verdict": "hole-test",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 32,
+  "file": "config/positions.py",
+  "line": 144,
+  "inside": "_escaped",
+  "kind": "constant",
+  "old": "2",
+  "new": "3",
+  "verdict": "hole-test",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 33,
+  "file": "foundation/runtime.py",
+  "line": 288,
+  "inside": "_recorded_clone_id",
+  "kind": "bool",
+  "old": "len(fields) != 2 or not all(field.isdigit() for field in fields)",
+  "new": "((len(fields) != 2) and (not all(field.isdigit() for field in fields)))",
+  "verdict": "equivalent",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 34,
+  "file": "foundation/spelling.py",
+  "line": 44,
+  "inside": "one_apart",
+  "kind": "negate",
+  "old": "left[at:at + 2] == right[at:at + 2][::-1]",
+  "new": "(left[at:at + 2] != right[at:at + 2][::-1])",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 35,
+  "file": "engine/service.py",
+  "line": 1355,
+  "inside": "_day_edits",
+  "kind": "return-none",
+  "old": "return out",
+  "new": "return None",
+  "verdict": "not reached",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 36,
+  "file": "doors/manual.py",
+  "line": 547,
+  "inside": "index_text",
+  "kind": "return-none",
+  "old": "return \"\\n\".join([*sorted((word.name for word in every), key=lambda name: (slug(name), name)),\n                      *sorted(CATALOG), *(line for case in cases() for line in _continued(f\"{case.id} {case.title}\"))\n                      ]) + \"\\n\"",
+  "new": "return None",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 37,
+  "file": "doors/manual.py",
+  "line": 96,
+  "inside": "written_names",
+  "kind": "bool",
+  "old": "at == 0 or not word_character(bare[at - 1])",
+  "new": "((at == 0) and (not word_character(bare[at - 1])))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 38,
+  "file": "config/positions.py",
+  "line": 177,
+  "inside": "string_positions",
+  "kind": "bound",
+  "old": "reader.at >= len(reader.text)",
+  "new": "(reader.at > len(reader.text))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 39,
+  "file": "config/declare.py",
+  "line": 243,
+  "inside": "undeclarable",
+  "kind": "bool",
+  "old": "folder == \"..\" or folder.startswith(\"../\")",
+  "new": "((folder == \"..\") and (folder.startswith(\"../\")))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 40,
+  "file": "foundation/gitio.py",
+  "line": 777,
+  "inside": "Git.remotes",
+  "kind": "return-none",
+  "old": "return self._remotes()",
+  "new": "return None",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 41,
+  "file": "engine/connections.py",
+  "line": 548,
+  "inside": "_Reader._unwatch",
+  "kind": "call-removed",
+  "old": "self._count(-1)",
+  "new": "pass",
+  "verdict": "hole-test",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 42,
+  "file": "doors/cli.py",
+  "line": 4252,
+  "inside": "_coverage",
+  "kind": "bound",
+  "old": "len(numbered) > 1",
+  "new": "(len(numbered) >= 1)",
+  "verdict": "hole-question",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 43,
+  "file": "foundation/runtime.py",
+  "line": 207,
+  "inside": "_create_private.checked",
+  "kind": "raise-removed",
+  "old": "raise ctypes.WinError(ctypes.get_last_error(), f\"{call} for {path}\")",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 44,
+  "file": "engine/kbfind.py",
+  "line": 108,
+  "inside": "Found.holds_path",
+  "kind": "negate",
+  "old": "text.rstrip(\"/\") in self._paths",
+  "new": "(text.rstrip(\"/\") not in self._paths)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "resh",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 45,
+  "file": "engine/kbfind.py",
+  "line": 77,
+  "inside": "Numbered.__getitem__",
+  "kind": "raise-removed",
+  "old": "raise IndexError(f\"line {at + 1} is before line {self.before + 1}\")",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 46,
+  "file": "config/config.py",
+  "line": 2399,
+  "inside": "load_desired",
+  "kind": "negate",
+  "old": "state.default_branch != branch",
+  "new": "(state.default_branch == branch)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 47,
+  "file": "config/detect.py",
+  "line": 870,
+  "inside": "_edit_inline",
+  "kind": "constant",
+  "old": "1",
+  "new": "2",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 48,
+  "file": "engine/service.py",
+  "line": 8359,
+  "inside": "Service._migrate_rows",
+  "kind": "raise-removed",
+  "old": "raise _occupied([target.path])",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 49,
+  "file": "foundation/gitio.py",
+  "line": 233,
+  "inside": "scope_url_fault",
+  "kind": "bound",
+  "old": "colon <= 0",
+  "new": "(colon < 0)",
+  "verdict": "equivalent",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 50,
+  "file": "doors/lsp.py",
+  "line": 932,
+  "inside": "Server._prefixed",
+  "kind": "bound",
+  "old": "len({*self.folder_clones(), *self.shown_clones()}) > 1",
+  "new": "(len({*self.folder_clones(), *self.shown_clones()}) >= 1)",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 51,
+  "file": "foundation/pattern.py",
+  "line": 250,
+  "inside": "_Parser.literal",
+  "kind": "raise-removed",
+  "old": "raise self.fail(\"a character that is no UTF-8 text\", start) from None",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 52,
+  "file": "engine/kbtrust.py",
+  "line": 27,
+  "inside": "mcp_policy",
+  "kind": "return-none",
+  "old": "return McpPolicy((client,), trust.mcp.get(\"max_results\", MCP_MAX_RESULTS),\n                     trust.mcp.get(\"max_bytes\", MCP_MAX_BYTES),\n                     trust.mcp.get(\"max_calls_per_minute\", MCP_MAX_CALLS_PER_MINUTE))",
+  "new": "return None",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 53,
+  "file": "engine/limits.py",
+  "line": 159,
+  "inside": "Shortages.refused",
+  "kind": "call-removed",
+  "old": "_write(f\"out of {refused.resource} ({refused.name}; {limits()}); accepting again every \"\n                           f\"{self._retry * 1000:.0f} ms\")",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 54,
+  "file": "engine/service.py",
+  "line": 5160,
+  "inside": "Service.adopt_registries",
+  "kind": "bool",
+  "old": "desired.names is None and not plan_only",
+  "new": "((desired.names is None) or (not plan_only))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 55,
+  "file": "foundation/wire.py",
+  "line": 513,
+  "inside": "withheld_reason",
+  "kind": "negate",
+  "old": "\"pending\" in item",
+  "new": "(not (\"pending\" in item))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 56,
+  "file": "engine/engine.py",
+  "line": 1337,
+  "inside": "make_handler.Handler._drain",
+  "kind": "bound",
+  "old": "(left := until - time.monotonic()) > 0",
+  "new": "(left := until - time.monotonic() >= 0)",
+  "verdict": "hole-untested",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 57,
+  "file": "foundation/spelling.py",
+  "line": 40,
+  "inside": "one_apart",
+  "kind": "negate",
+  "old": "len(left) != len(right)",
+  "new": "(not (len(left) != len(right)))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 58,
+  "file": "doors/client.py",
+  "line": 903,
+  "inside": "Client.glance",
+  "kind": "negate",
+  "old": "endpoint is None or not keyed(endpoint) or remaining <= 0",
+  "new": "(not (endpoint is None or not keyed(endpoint) or remaining <= 0))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 59,
+  "file": "foundation/errors.py",
+  "line": 1459,
+  "inside": "literal",
+  "kind": "bool",
+  "old": "char.isprintable() and char not in '\\\\\"'",
+  "new": "((char.isprintable()) or (char not in '\\\\\"'))",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "timeout"
+   ]
+  ]
+ },
+ {
+  "id": 60,
+  "file": "config/declare.py",
+  "line": 648,
+  "inside": "_read_folder",
+  "kind": "swap",
+  "old": "prefix, folder",
+  "new": "folder, prefix",
+  "verdict": "hole-test",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 61,
+  "file": "foundation/notes.py",
+  "line": 149,
+  "inside": "unresolved_line",
+  "kind": "bound",
+  "old": "len(line.encode(\"utf-8\")) <= room",
+  "new": "(len(line.encode(\"utf-8\")) < room)",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 62,
+  "file": "foundation/pattern.py",
+  "line": 684,
+  "inside": "compiled",
+  "kind": "bound",
+  "old": "size > SIZE_MAX",
+  "new": "(size >= SIZE_MAX)",
+  "verdict": "hole-test",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 63,
+  "file": "engine/service.py",
+  "line": 8277,
+  "inside": "Service._mentions.covered",
+  "kind": "bound",
+  "old": "start + len(name) <= high",
+  "new": "(start + len(name) < high)",
+  "verdict": "unjudged",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 64,
+  "file": "doors/mcp.py",
+  "line": 728,
+  "inside": "Server._answer",
+  "kind": "raise-removed",
+  "old": "raise ProtocolError(METHOD_NOT_FOUND, f\"tessr system mcp does not serve {method}\")",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 65,
+  "file": "engine/service.py",
+  "line": 3515,
+  "inside": "Service._hooked",
+  "kind": "bool",
+  "old": "script.startswith(_hook_marker(HOOKS[0])) or _gate(script, HOOKS[0]).recognised",
+  "new": "((script.startswith(_hook_marker(HOOKS[0]))) and (_gate(script, HOOKS[0]).recognised))",
+  "verdict": "unjudged",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "resh",
+    "timeout"
+   ],
+   [
+    "resr",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 66,
+  "file": "doors/hint.py",
+  "line": 49,
+  "inside": "_answer",
+  "kind": "negate",
+  "old": "session",
+  "new": "(not (session))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 67,
+  "file": "doors/cli.py",
+  "line": 183,
+  "inside": "_checked",
+  "kind": "bound",
+  "old": "len(_action_line(name, line)) > HELP_WIDTH",
+  "new": "(len(_action_line(name, line)) >= HELP_WIDTH)",
+  "verdict": "equivalent",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 68,
+  "file": "doors/client.py",
+  "line": 543,
+  "inside": "_is_clone",
+  "kind": "bool",
+  "old": "stat.S_ISREG(config) and (stat.S_ISDIR(git) or stat.S_ISREG(git))",
+  "new": "((stat.S_ISREG(config)) or (stat.S_ISDIR(git) or stat.S_ISREG(git)))",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 69,
+  "file": "engine/folder.py",
+  "line": 55,
+  "inside": "_citers",
+  "kind": "negate",
+  "old": "key == \"citers\"",
+  "new": "(not (key == \"citers\"))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 70,
+  "file": "foundation/wire.py",
+  "line": 610,
+  "inside": "_digest_of",
+  "kind": "call-removed",
+  "old": "digest.update(relative + b\"\\0\" + str(len(data)).encode(\"ascii\") + b\"\\0\")",
+  "new": "pass",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 71,
+  "file": "foundation/words.py",
+  "line": 59,
+  "inside": "read_words",
+  "kind": "call-removed",
+  "old": "found.append(Word(cells[name], tuple(alias.strip() for alias in cells[aliases].split(\",\") if alias.strip()),\n                              cells[meaning]))",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 72,
+  "file": "doors/found.py",
+  "line": 127,
+  "inside": "find_text",
+  "kind": "call-removed",
+  "old": "lines.append(next_line(payload[\"next\"]))",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 73,
+  "file": "foundation/gitio.py",
+  "line": 137,
+  "inside": "git_program",
+  "kind": "raise-removed",
+  "old": "raise _unrunnable(f\"no git in an absolute directory of the PATH {literal(key)}\")",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 74,
+  "file": "config/declare.py",
+  "line": 160,
+  "inside": "root_prefix",
+  "kind": "constant",
+  "old": "1",
+  "new": "2",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 75,
+  "file": "foundation/gitio.py",
+  "line": 1412,
+  "inside": "serve",
+  "kind": "negate",
+  "old": "scope.failure is not None",
+  "new": "(not (scope.failure is not None))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 76,
+  "file": "config/config.py",
+  "line": 1060,
+  "inside": "validate_documents",
+  "kind": "call-removed",
+  "old": "diagnostics.extend(_semantic(documents.get(REGISTRIES_FILE), schema_errors))",
+  "new": "pass",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 77,
+  "file": "config/detect.py",
+  "line": 442,
+  "inside": "propose_exclude",
+  "kind": "swap",
+  "old": "\"/\", 1",
+  "new": "1, \"/\"",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 78,
+  "file": "engine/connections.py",
+  "line": 178,
+  "inside": "Connections.of",
+  "kind": "negate",
+  "old": "found is not None",
+  "new": "(not (found is not None))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 79,
+  "file": "doors/cli.py",
+  "line": 169,
+  "inside": "_checked",
+  "kind": "bound",
+  "old": "len(command.name) > NAME_WIDTH",
+  "new": "(len(command.name) >= NAME_WIDTH)",
+  "verdict": "equivalent",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 80,
+  "file": "engine/connections.py",
+  "line": 548,
+  "inside": "_Reader._unwatch",
+  "kind": "constant",
+  "old": "1",
+  "new": "2",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 81,
+  "file": "foundation/gitio.py",
+  "line": 508,
+  "inside": "_joined",
+  "kind": "raise-removed",
+  "old": "raise ctypes.WinError(ctypes.get_last_error())",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 82,
+  "file": "foundation/slug.py",
+  "line": 234,
+  "inside": "token_set",
+  "kind": "raise-removed",
+  "old": "raise ValueError(f\"unknown slug policy {policy!r}\")",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 83,
+  "file": "doors/manual.py",
+  "line": 479,
+  "inside": "explained_case",
+  "kind": "swap",
+  "old": "(each for each in every if each.id == case_id), None",
+  "new": "None, (each for each in every if each.id == case_id)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 84,
+  "file": "engine/service.py",
+  "line": 4572,
+  "inside": "Service._mint_units",
+  "kind": "call-removed",
+  "old": "self._check_count(reg, groups.get(request.registry, []) + members[:count])",
+  "new": "pass",
+  "verdict": "timeout",
+  "runs": [
+   [
+    "results",
+    "timeout"
+   ],
+   [
+    "resr",
+    "timeout"
+   ]
+  ]
+ },
+ {
+  "id": 85,
+  "file": "config/template.py",
+  "line": 164,
+  "inside": "parse_template",
+  "kind": "raise-removed",
+  "old": "raise TemplateError(broken)",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 86,
+  "file": "foundation/wire.py",
+  "line": 158,
+  "inside": "_table",
+  "kind": "bool",
+  "old": "row.doors and row.cls != READ",
+  "new": "((row.doors) or (row.cls != READ))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 87,
+  "file": "engine/service.py",
+  "line": 3542,
+  "inside": "Service.renumber",
+  "kind": "call-removed",
+  "old": "self._renumber_target(state, heads, tree, target, adoption)",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "resh",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 88,
+  "file": "foundation/created.py",
+  "line": 89,
+  "inside": "_darwin_age",
+  "kind": "negate",
+  "old": "libc.sysctl(name, 4, buffer, ctypes.byref(size), None, ctypes.c_size_t(0)) != 0 or size.value < 16",
+  "new": "(not (libc.sysctl(name, 4, buffer, ctypes.byref(size), None, ctypes.c_size_t(0)) != 0 or size.value < 16))",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 89,
+  "file": "doors/cli.py",
+  "line": 5185,
+  "inside": "_run",
+  "kind": "bool",
+  "old": "command == \"init\" and not (args.json or args.plan or args.defaults) and is_terminal(sys.stdin) \\\n                and is_terminal(sys.stdout)",
+  "new": "((command == \"init\") or (not (args.json or args.plan or args.defaults)) or (is_terminal(sys.stdin)) or (is_terminal(sys.stdout)))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 90,
+  "file": "config/config.py",
+  "line": 1055,
+  "inside": "validate_documents",
+  "kind": "call-removed",
+  "old": "schema_errors.extend(validator.validate(schema[\"$defs\"][\"registries\"], document, ()))",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 91,
+  "file": "foundation/runtime.py",
+  "line": 356,
+  "inside": "Runtime.clone_id",
+  "kind": "negate",
+  "old": "recorded[1] == place",
+  "new": "(recorded[1] != place)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 92,
+  "file": "engine/engine.py",
+  "line": 453,
+  "inside": "Engine.stop_if_displaced",
+  "kind": "bool",
+  "old": "not self.displaced or self.stopping",
+  "new": "((not self.displaced) and (self.stopping))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 93,
+  "file": "engine/service.py",
+  "line": 9245,
+  "inside": "Service._drafted",
+  "kind": "swap",
+  "old": "reg, row[\"path\"]",
+  "new": "row[\"path\"], reg",
+  "verdict": "hole-test",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 94,
+  "file": "engine/kbfind.py",
+  "line": 97,
+  "inside": "Found.__init__",
+  "kind": "call-removed",
+  "old": "held.sort(key=lambda node: grammar.parse(node[\"address\"]).number)",
+  "new": "pass",
+  "verdict": "unjudged",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "resh",
+    "timeout"
+   ],
+   [
+    "resr",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 95,
+  "file": "engine/kbtrust.py",
+  "line": 25,
+  "inside": "mcp_policy",
+  "kind": "raise-removed",
+  "old": "raise refused(\"E-KB-TRUST\", location, f\"mcp.{key}: {defect.message}\", defect.expected, defect.found,\n                          defect.next)",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 96,
+  "file": "engine/limits.py",
+  "line": 105,
+  "inside": "next_step",
+  "kind": "negate",
+  "old": "resend",
+  "new": "(not (resend))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 97,
+  "file": "engine/connections.py",
+  "line": 152,
+  "inside": "Connections.make_room",
+  "kind": "bound",
+  "old": "len(self._open) < self.limit.connections",
+  "new": "(len(self._open) <= self.limit.connections)",
+  "verdict": "unjudged",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "resh",
+    "timeout"
+   ],
+   [
+    "resr",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 98,
+  "file": "doors/cli.py",
+  "line": 842,
+  "inside": "_operand_name",
+  "kind": "bool",
+  "old": "positional.metavar or positional.dest",
+  "new": "((positional.metavar) and (positional.dest))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 99,
+  "file": "doors/doorlog.py",
+  "line": 132,
+  "inside": "DoorLog.event",
+  "kind": "negate",
+  "old": "self.path is None",
+  "new": "(not (self.path is None))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "timeout"
+   ],
+   [
+    "resr",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 100,
+  "file": "engine/service.py",
+  "line": 3806,
+  "inside": "Service.readdress",
+  "kind": "negate",
+  "old": "bound is None",
+  "new": "(bound is not None)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "resg",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 101,
+  "file": "doors/cli.py",
+  "line": 3242,
+  "inside": "_text",
+  "kind": "negate",
+  "old": "chain",
+  "new": "(not (chain))",
+  "verdict": "not reached",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 102,
+  "file": "doors/cli.py",
+  "line": 1614,
+  "inside": "_request",
+  "kind": "constant",
+  "old": "True",
+  "new": "False",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 103,
+  "file": "engine/kbservice.py",
+  "line": 290,
+  "inside": "KnowledgeService._trust_file",
+  "kind": "raise-removed",
+  "old": "raise self.restarted(fail(\"E-KB-TRUST\", location, \"the knowledge folder holds no trust file, so no key is \"\n                                      \"pinned and no file is trusted\", \"a trust.toml\", \"no file\",\n                                      \"place the deployment's trust file there\"))",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 104,
+  "file": "config/detect.py",
+  "line": 1355,
+  "inside": "_lines",
+  "kind": "constant",
+  "old": "1",
+  "new": "2",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 105,
+  "file": "doors/completion.py",
+  "line": 451,
+  "inside": "run_callback",
+  "kind": "call-removed",
+  "old": "sys.stdout.buffer.write(text.encode(\"utf-8\", \"surrogateescape\"))",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 106,
+  "file": "foundation/continuation.py",
+  "line": 28,
+  "inside": "continued",
+  "kind": "constant",
+  "old": "0",
+  "new": "1",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 107,
+  "file": "engine/service.py",
+  "line": 4385,
+  "inside": "Service._fetched_configuration",
+  "kind": "raise-removed",
+  "old": "raise refused from None",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 108,
+  "file": "doors/client.py",
+  "line": 408,
+  "inside": "survey",
+  "kind": "negate",
+  "old": "below is not None and len(below) == 1",
+  "new": "(not (below is not None and len(below) == 1))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 109,
+  "file": "doors/doorlog.py",
+  "line": 328,
+  "inside": "Answers.line",
+  "kind": "constant",
+  "old": "0",
+  "new": "1",
+  "verdict": "unjudged",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ],
+   [
+    "resr",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 110,
+  "file": "config/detect.py",
+  "line": 1085,
+  "inside": "append_registry",
+  "kind": "call-removed",
+  "old": "_refuse_inline_registry(text, _statements(text), key)",
+  "new": "pass",
+  "verdict": "hole-question",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 111,
+  "file": "doors/lsp.py",
+  "line": 1430,
+  "inside": "Server._publish",
+  "kind": "call-removed",
+  "old": "self.log.event(f\"check {clone.as_posix()}: {outcome_text(kind, codes)}, \"\n                               f\"{milliseconds(time.monotonic() - began)} ms\")",
+  "new": "pass",
+  "verdict": "unjudged",
+  "runs": [
+   [
+    "resg",
+    "timeout"
+   ],
+   [
+    "resr",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 112,
+  "file": "foundation/errors.py",
+  "line": 1526,
+  "inside": "TesseraError.to_json",
+  "kind": "constant",
+  "old": "0",
+  "new": "1",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 113,
+  "file": "foundation/settings.py",
+  "line": 48,
+  "inside": "",
+  "kind": "bound",
+  "old": "value >= 0",
+  "new": "(value > 0)",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 114,
+  "file": "engine/limits.py",
+  "line": 51,
+  "inside": "_of_os_error",
+  "kind": "negate",
+  "old": "exc.errno in _DESCRIPTOR_ERRNOS",
+  "new": "(not (exc.errno in _DESCRIPTOR_ERRNOS))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 115,
+  "file": "foundation/notes.py",
+  "line": 149,
+  "inside": "unresolved_line",
+  "kind": "negate",
+  "old": "len(line.encode(\"utf-8\")) <= room",
+  "new": "(not (len(line.encode(\"utf-8\")) <= room))",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 116,
+  "file": "engine/kbservice.py",
+  "line": 322,
+  "inside": "KnowledgeService._built",
+  "kind": "swap",
+  "old": "\"utf-8\", \"surrogateescape\"",
+  "new": "\"surrogateescape\", \"utf-8\"",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 117,
+  "file": "config/detect.py",
+  "line": 625,
+  "inside": "_identity",
+  "kind": "negate",
+  "old": "claimed is not None",
+  "new": "(not (claimed is not None))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 118,
+  "file": "doors/lsp.py",
+  "line": 491,
+  "inside": "Server.run",
+  "kind": "constant",
+  "old": "True",
+  "new": "False",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 119,
+  "file": "engine/kbservice.py",
+  "line": 534,
+  "inside": "KnowledgeService.tree",
+  "kind": "negate",
+  "old": "label in (None, DEFAULT_TREE, commit, serving.graph.part.identity) or (\n                self.served().several and label == merge[\"identity\"])",
+  "new": "(not (label in (None, DEFAULT_TREE, commit, serving.graph.part.identity) or (\n                self.served().several and label == merge[\"identity\"])))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 120,
+  "file": "foundation/runtime.py",
+  "line": 420,
+  "inside": "Runtime.high_water_found",
+  "kind": "bound",
+  "old": "mark[\"counter\"] < 0",
+  "new": "(mark[\"counter\"] <= 0)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 121,
+  "file": "engine/limits.py",
+  "line": 184,
+  "inside": "Shortages.watch",
+  "kind": "bound",
+  "old": "now - self._written < LINE_SECONDS",
+  "new": "(now - self._written <= LINE_SECONDS)",
+  "verdict": "equivalent",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 122,
+  "file": "engine/service.py",
+  "line": 9023,
+  "inside": "Service._local_branch",
+  "kind": "negate",
+  "old": "f\"refs/heads/{branch}\" in held",
+  "new": "(f\"refs/heads/{branch}\" not in held)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "resh",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 123,
+  "file": "engine/bounds.py",
+  "line": 223,
+  "inside": "_position",
+  "kind": "raise-removed",
+  "old": "raise _usage(\"offset\", \"offset is not a position\", \"an integer >= 0\", sent(offset), \"send offset >= 0\")",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 124,
+  "file": "foundation/notes.py",
+  "line": 179,
+  "inside": "fitted",
+  "kind": "negate",
+  "old": "len(note([*items[:candidate], *unresolved], len(items) - candidate + beyond, clone, partial).encode(\"utf-8\")) \\\n                > MAX_BYTES",
+  "new": "(not (len(note([*items[:candidate], *unresolved], len(items) - candidate + beyond, clone, partial).encode(\"utf-8\")) \\\n                > MAX_BYTES))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 125,
+  "file": "engine/imported.py",
+  "line": 267,
+  "inside": "Imported.resolve",
+  "kind": "raise-removed",
+  "old": "raise TesseraError(Diagnostic.from_json(stored[\"error\"]))",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 126,
+  "file": "engine/service.py",
+  "line": 1319,
+  "inside": "_declaring_rows",
+  "kind": "raise-removed",
+  "old": "raise fail(\"E-ADOPT-KNOWN\", path, f\"every name of the rows of {path} is bound\",\n                           \"a row holding a name no ledger row binds\", \"every name bound\",\n                           \"nothing to do: the file's names are bound\")",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 127,
+  "file": "config/config.py",
+  "line": 1257,
+  "inside": "Registry.never_entry",
+  "kind": "constant",
+  "old": "1",
+  "new": "2",
+  "verdict": "equivalent",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 128,
+  "file": "engine/imported.py",
+  "line": 410,
+  "inside": "Imported.numbers_a_name",
+  "kind": "bool",
+  "old": "item.kind == ADDRESSED and self.is_global(item.address)",
+  "new": "((item.kind == ADDRESSED) or (self.is_global(item.address)))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "timeout"
+   ],
+   [
+    "resh",
+    "timeout"
+   ],
+   [
+    "resr",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 129,
+  "file": "engine/engine.py",
+  "line": 606,
+  "inside": "Engine.door_closed",
+  "kind": "negate",
+  "old": "self.mcp_door == CLOSED",
+  "new": "(self.mcp_door != CLOSED)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 130,
+  "file": "doors/cli.py",
+  "line": 1371,
+  "inside": "_refuse_operands",
+  "kind": "raise-removed",
+  "old": "raise _usage(\"tessr status\", f\"{given} lists one registry's entries\", \"<registry>\", \"none\")",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 131,
+  "file": "config/config.py",
+  "line": 742,
+  "inside": "_label_rules",
+  "kind": "negate",
+  "old": "rule.get(\"required\") is True or any(f\"{REGISTRIES_FILE}#{dotted(path + (name,))}\" in flagged\n                                                   for name in (\"on\", \"required\"))",
+  "new": "(not (rule.get(\"required\") is True or any(f\"{REGISTRIES_FILE}#{dotted(path + (name,))}\" in flagged\n                                                   for name in (\"on\", \"required\"))))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 132,
+  "file": "engine/service.py",
+  "line": 4981,
+  "inside": "Service.declare",
+  "kind": "call-removed",
+  "old": "self._refuse_floors(state, [registry])",
+  "new": "pass",
+  "verdict": "unjudged",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 133,
+  "file": "doors/cli.py",
+  "line": 1946,
+  "inside": "_declare_body",
+  "kind": "swap",
+  "old": "args.path, worktree",
+  "new": "worktree, args.path",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 134,
+  "file": "foundation/logstamp.py",
+  "line": 48,
+  "inside": "Stamped.write",
+  "kind": "call-removed",
+  "old": "self._stream.write(\"\".join(out))",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 135,
+  "file": "doors/mcp.py",
+  "line": 656,
+  "inside": "Server._error",
+  "kind": "call-removed",
+  "old": "self.log.event(f\"error {rendered(error)}\", error=True)",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 136,
+  "file": "config/config.py",
+  "line": 2205,
+  "inside": "first_committed",
+  "kind": "bool",
+  "old": "remote == \"\" and current == branch",
+  "new": "((remote == \"\") or (current == branch))",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "timeout"
+   ]
+  ]
+ },
+ {
+  "id": 137,
+  "file": "config/detect.py",
+  "line": 246,
+  "inside": "renames",
+  "kind": "call-removed",
+  "old": "withheld.update((other, Withheld(other, number, DUPLICATE)) for other in stating[number])",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 138,
+  "file": "config/config.py",
+  "line": 2474,
+  "inside": "registries_at_many",
+  "kind": "bound",
+  "old": "len(_declared_at) >= DECLARED_CACHE_ENTRIES",
+  "new": "(len(_declared_at) > DECLARED_CACHE_ENTRIES)",
+  "verdict": "equivalent",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 139,
+  "file": "engine/kbservice.py",
+  "line": 305,
+  "inside": "KnowledgeService._import",
+  "kind": "return-none",
+  "old": "return self._built(trust, trust_bytes, self._inputs)",
+  "new": "return None",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 140,
+  "file": "doors/cli.py",
+  "line": 557,
+  "inside": "_Parser.add_argument",
+  "kind": "return-none",
+  "old": "return action",
+  "new": "return None",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 141,
+  "file": "doors/cli.py",
+  "line": 4534,
+  "inside": "_init_printed",
+  "kind": "constant",
+  "old": "0",
+  "new": "1",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 142,
+  "file": "doors/cli.py",
+  "line": 2841,
+  "inside": "_status_text",
+  "kind": "call-removed",
+  "old": "lines.append(f\"ledger {ref['ref']} at counter {ref['counter']}, no longer declared \"\n                         f\"(prefixes {', '.join(ref['prefixes'])})\")",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 143,
+  "file": "engine/engine.py",
+  "line": 841,
+  "inside": "_adopt",
+  "kind": "constant",
+  "old": "True",
+  "new": "False",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 144,
+  "file": "engine/engine.py",
+  "line": 653,
+  "inside": "Engine.gate",
+  "kind": "raise-removed",
+  "old": "raise _closed_error()",
+  "new": "pass",
+  "verdict": "hole-test",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 145,
+  "file": "config/detect.py",
+  "line": 549,
+  "inside": "propose_form",
+  "kind": "bool",
+  "old": "not texts or 2 * count < len(texts) or (best is not None and count <= best[0])",
+  "new": "((not texts) and (2 * count < len(texts)) and (best is not None and count <= best[0]))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 146,
+  "file": "doors/cli.py",
+  "line": 2039,
+  "inside": "_purge_text",
+  "kind": "call-removed",
+  "old": "lines.append(f\"no ledger held: raise the floor to this clone's mark, {raised['head']} at counter \"\n                     f\"{raised['counter']}\")",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 147,
+  "file": "doors/client.py",
+  "line": 418,
+  "inside": "_knowledge",
+  "kind": "negate",
+  "old": "not folder.is_dir()",
+  "new": "(not (not folder.is_dir()))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 148,
+  "file": "config/declare.py",
+  "line": 616,
+  "inside": "_read_folder",
+  "kind": "bound",
+  "old": "distinct <= set(held_there.values())",
+  "new": "(distinct < set(held_there.values()))",
+  "verdict": "hole-test",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 149,
+  "file": "foundation/created.py",
+  "line": 93,
+  "inside": "_darwin_age",
+  "kind": "bound",
+  "old": "seconds <= 0",
+  "new": "(seconds < 0)",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 150,
+  "file": "doors/hint.py",
+  "line": 116,
+  "inside": "_session",
+  "kind": "bound",
+  "old": "time.monotonic() >= started + DEADLINE_SECONDS",
+  "new": "(time.monotonic() > started + DEADLINE_SECONDS)",
+  "verdict": "equivalent",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 151,
+  "file": "foundation/gitio.py",
+  "line": 292,
+  "inside": "real_binary",
+  "kind": "constant",
+  "old": "True",
+  "new": "False",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 152,
+  "file": "foundation/logstamp.py",
+  "line": 41,
+  "inside": "Stamped.write",
+  "kind": "negate",
+  "old": "self._at_line_start and (piece or ended)",
+  "new": "(not (self._at_line_start and (piece or ended)))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 153,
+  "file": "engine/service.py",
+  "line": 5020,
+  "inside": "Service.declare",
+  "kind": "constant",
+  "old": "False",
+  "new": "True",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 154,
+  "file": "doors/cli.py",
+  "line": 895,
+  "inside": "_refuse_missing",
+  "kind": "raise-removed",
+  "old": "raise _usage(at, f\"{extra} is no operand of {at}\", \" \".join(taken_operands) or \"no operand\", extra,\n                     help_of=command)",
+  "new": "pass",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 155,
+  "file": "doors/manual.py",
+  "line": 404,
+  "inside": "cases",
+  "kind": "negate",
+  "old": "not directory.is_dir()",
+  "new": "(not (not directory.is_dir()))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 156,
+  "file": "config/detect.py",
+  "line": 541,
+  "inside": "propose_form",
+  "kind": "constant",
+  "old": "0",
+  "new": "1",
+  "verdict": "hole-question",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 157,
+  "file": "engine/bounds.py",
+  "line": 108,
+  "inside": "Measure.address",
+  "kind": "negate",
+  "old": "shaped is not None",
+  "new": "(shaped is None)",
+  "verdict": "unjudged",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "resh",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 158,
+  "file": "doors/doorlog.py",
+  "line": 334,
+  "inside": "Answers._decoded",
+  "kind": "bool",
+  "old": "getattr(stream, \"encoding\", None) or \"utf-8\"",
+  "new": "((getattr(stream, \"encoding\", None)) and (\"utf-8\"))",
+  "verdict": "hole-question",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 159,
+  "file": "config/config.py",
+  "line": 2395,
+  "inside": "load_desired",
+  "kind": "raise-removed",
+  "old": "raise DesiredRefused(diagnostics, commit, branch, remote,\n                             bump_next(schema) if type(schema) is int and schema != SCHEMA_VERSION else REPAIR_NEXT)",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 160,
+  "file": "engine/service.py",
+  "line": 7998,
+  "inside": "Service._migrate",
+  "kind": "negate",
+  "old": "state.in_history(citation.path)",
+  "new": "(not (state.in_history(citation.path)))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "killed"
+   ],
+   [
+    "resh",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 161,
+  "file": "engine/kbservice.py",
+  "line": 582,
+  "inside": "KnowledgeService._across_citers",
+  "kind": "bool",
+  "old": "target != serving.scope or not (to == address or to.startswith(address + \".\"))",
+  "new": "((target != serving.scope) and (not (to == address or to.startswith(address + \".\"))))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "resg",
+    "timeout"
+   ],
+   [
+    "resr",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 162,
+  "file": "foundation/continuation.py",
+  "line": 15,
+  "inside": "continued",
+  "kind": "negate",
+  "old": "len(candidates) <= LIMIT",
+  "new": "(not (len(candidates) <= LIMIT))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 163,
+  "file": "doors/mcp.py",
+  "line": 445,
+  "inside": "launch_name",
+  "kind": "raise-removed",
+  "old": "raise fail(\"E-MCP-LAUNCH\", \"tessr system mcp --client\", \"the door was launched without a valid client name\",\n                   \"1 to 64 characters of [A-Za-z0-9._-]\", \"no --client\" if client is None else sent(client),\n                   f\"to launch it as {PLUGIN_MANIFEST} declares, a file this writes: tessr setup agents; to launch it by \"\n                   \"hand: tessr system mcp --client <name>\")",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 164,
+  "file": "foundation/wire.py",
+  "line": 367,
+  "inside": "names_view_of",
+  "kind": "negate",
+  "old": "to.startswith(FETCHED_CLEARED_PREFIX)",
+  "new": "(not (to.startswith(FETCHED_CLEARED_PREFIX)))",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "timeout"
+   ]
+  ]
+ },
+ {
+  "id": 165,
+  "file": "doors/manual.py",
+  "line": 96,
+  "inside": "written_names",
+  "kind": "constant",
+  "old": "1",
+  "new": "2",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 166,
+  "file": "doors/client.py",
+  "line": 665,
+  "inside": "Client._send",
+  "kind": "raise-removed",
+  "old": "raise NotSent(_failed(\"the connection\", \"to open\", exc)) from exc",
+  "new": "pass",
+  "verdict": "hole-test",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 167,
+  "file": "doors/lsp.py",
+  "line": 385,
+  "inside": "_is_position",
+  "kind": "bound",
+  "old": "arguments[1][key] >= 0",
+  "new": "(arguments[1][key] > 0)",
+  "verdict": "hole-test",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 168,
+  "file": "engine/bounds.py",
+  "line": 388,
+  "inside": "_fill",
+  "kind": "bound",
+  "old": "grown + grown_record > limit",
+  "new": "(grown + grown_record >= limit)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 169,
+  "file": "config/wildmatch.py",
+  "line": 42,
+  "inside": "_bracket",
+  "kind": "constant",
+  "old": "1",
+  "new": "2",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 170,
+  "file": "doors/doorlog.py",
+  "line": 322,
+  "inside": "Answers.line",
+  "kind": "negate",
+  "old": "received",
+  "new": "(not (received))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 171,
+  "file": "engine/service.py",
+  "line": 6686,
+  "inside": "Service.adopt",
+  "kind": "constant",
+  "old": "False",
+  "new": "True",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 172,
+  "file": "doors/manual.py",
+  "line": 180,
+  "inside": "_example",
+  "kind": "constant",
+  "old": "0",
+  "new": "1",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 173,
+  "file": "doors/mcp.py",
+  "line": 309,
+  "inside": "_fits",
+  "kind": "bound",
+  "old": "value < rule[\"minimum\"]",
+  "new": "(value <= rule[\"minimum\"])",
+  "verdict": "hole-test",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 174,
+  "file": "config/detect.py",
+  "line": 1388,
+  "inside": "_merged",
+  "kind": "return-none",
+  "old": "return out",
+  "new": "return None",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 175,
+  "file": "engine/service.py",
+  "line": 6638,
+  "inside": "Service.adopt",
+  "kind": "return-none",
+  "old": "return self.adopt_registries(configured, plan_only)",
+  "new": "return None",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 176,
+  "file": "foundation/spelling.py",
+  "line": 42,
+  "inside": "one_apart",
+  "kind": "constant",
+  "old": "1",
+  "new": "2",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 177,
+  "file": "foundation/words.py",
+  "line": 87,
+  "inside": "holds",
+  "kind": "constant",
+  "old": "1",
+  "new": "2",
+  "verdict": "equivalent",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 178,
+  "file": "doors/lsp.py",
+  "line": 383,
+  "inside": "_is_position",
+  "kind": "constant",
+  "old": "1",
+  "new": "2",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ],
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 179,
+  "file": "foundation/pattern.py",
+  "line": 690,
+  "inside": "compiled",
+  "kind": "call-removed",
+  "old": "program.patch(dangling, program.add(_MATCH))",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 180,
+  "file": "engine/engine.py",
+  "line": 772,
+  "inside": "_read_from_folder",
+  "kind": "swap",
+  "old": "\"E-ROOT-WRITE\", path",
+  "new": "path, \"E-ROOT-WRITE\"",
+  "verdict": "killed",
+  "runs": [
+   [
+    "resg",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 181,
+  "file": "doors/completion.py",
+  "line": 260,
+  "inside": "_owner",
+  "kind": "raise-removed",
+  "old": "raise ValueError(\"an action no parser declares\")",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 182,
+  "file": "engine/bounds.py",
+  "line": 192,
+  "inside": "requested",
+  "kind": "raise-removed",
+  "old": "raise _usage(\"units\", \"a bounded check takes no units\", \"bounds without units, or units without bounds\",\n                     \"bounds and units\", \"remove units: their ranges list follows errors one for one\")",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 183,
+  "file": "config/config.py",
+  "line": 1995,
+  "inside": "checked_remote",
+  "kind": "negate",
+  "old": "remote not in configured",
+  "new": "(not (remote not in configured))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 184,
+  "file": "doors/found.py",
+  "line": 107,
+  "inside": "_cut_line",
+  "kind": "negate",
+  "old": "record[\"next_offset\"] is None",
+  "new": "(not (record[\"next_offset\"] is None))",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 185,
+  "file": "foundation/notes.py",
+  "line": 266,
+  "inside": "hook_output",
+  "kind": "bool",
+  "old": "partial is None and all(item.get(\"class\") == UNRESOLVED for item in items) and not declared_unresolved(items)",
+  "new": "((partial is None) or (all(item.get(\"class\") == UNRESOLVED for item in items)) or (not declared_unresolved(items)))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 186,
+  "file": "doors/completion.py",
+  "line": 225,
+  "inside": "walk",
+  "kind": "constant",
+  "old": "1",
+  "new": "2",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 187,
+  "file": "config/debt.py",
+  "line": 59,
+  "inside": "pattern_problem",
+  "kind": "negate",
+  "old": "why is not None",
+  "new": "(not (why is not None))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 188,
+  "file": "config/declare.py",
+  "line": 149,
+  "inside": "root_records",
+  "kind": "negate",
+  "old": "len(stated) < NUMBERED_LEAST",
+  "new": "(not (len(stated) < NUMBERED_LEAST))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 189,
+  "file": "doors/client.py",
+  "line": 327,
+  "inside": "_EngineProcess.__init__",
+  "kind": "swap",
+  "old": "pid, bool",
+  "new": "bool, pid",
+  "verdict": "equivalent",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 190,
+  "file": "foundation/notes.py",
+  "line": 245,
+  "inside": "notice",
+  "kind": "call-removed",
+  "old": "groups.setdefault(item[\"span\"], []).append(shown_as(item) or item[\"why\"])",
+  "new": "pass",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "timeout"
+   ]
+  ]
+ },
+ {
+  "id": 191,
+  "file": "engine/service.py",
+  "line": 7356,
+  "inside": "Service._retire",
+  "kind": "bool",
+  "old": "release and not releasing",
+  "new": "((release) or (not releasing))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 192,
+  "file": "engine/imported.py",
+  "line": 496,
+  "inside": "Imported.declaration_of",
+  "kind": "constant",
+  "old": "0",
+  "new": "1",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 193,
+  "file": "doors/mcp.py",
+  "line": 310,
+  "inside": "_fits",
+  "kind": "constant",
+  "old": "False",
+  "new": "True",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 194,
+  "file": "engine/engine.py",
+  "line": 592,
+  "inside": "Engine.body_cut",
+  "kind": "call-removed",
+  "old": "print(f\"tessr engine {os.getpid()}: the body of a request to {method} {path} was not read whole ({error}); \"\n              \"it was not served\", file=sys.stderr, flush=True)",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 195,
+  "file": "engine/kbservice.py",
+  "line": 498,
+  "inside": "KnowledgeService._part",
+  "kind": "bound",
+  "old": "version_key(stamp[\"tessera_version\"]) > version_key(product_version())",
+  "new": "(version_key(stamp[\"tessera_version\"]) >= version_key(product_version()))",
+  "verdict": "hole-test",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 196,
+  "file": "doors/client.py",
+  "line": 1283,
+  "inside": "_code",
+  "kind": "bound",
+  "old": "len(parts) > 1",
+  "new": "(len(parts) >= 1)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 197,
+  "file": "foundation/gitio.py",
+  "line": 582,
+  "inside": "_of_ref",
+  "kind": "bound",
+  "old": "len(fields) > 1",
+  "new": "(len(fields) >= 1)",
+  "verdict": "equivalent",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 198,
+  "file": "foundation/logstamp.py",
+  "line": 40,
+  "inside": "Stamped.write",
+  "kind": "bound",
+  "old": "index < len(pieces) - 1",
+  "new": "(index <= len(pieces) - 1)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 199,
+  "file": "foundation/wire.py",
+  "line": 156,
+  "inside": "_table",
+  "kind": "raise-removed",
+  "old": "raise ValueError(f\"the endpoint table declares {row.method} {row.path} of class {row.cls!r}, not one of \"\n                             f\"{READ}, {PLAN} or {EFFECT}\")",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 200,
+  "file": "config/config.py",
+  "line": 2250,
+  "inside": "locate_coordinate",
+  "kind": "raise-removed",
+  "old": "raise DesiredAbsent(absent.diagnostics[0], branch, None) if unborn else absent",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 201,
+  "file": "doors/lsp.py",
+  "line": 350,
+  "inside": "_card_markdown",
+  "kind": "return-none",
+  "old": "return \"\\n\".join(lines)",
+  "new": "return None",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 202,
+  "file": "config/positions.py",
+  "line": 72,
+  "inside": "_Reader.string",
+  "kind": "bool",
+  "old": "not raw and _escaped(self.text, end)",
+  "new": "((not raw) or (_escaped(self.text, end)))",
+  "verdict": "never ends",
+  "runs": [
+   [
+    "results",
+    "timeout"
+   ]
+  ]
+ },
+ {
+  "id": 203,
+  "file": "foundation/gitio.py",
+  "line": 1493,
+  "inside": "_Reader._answer",
+  "kind": "bound",
+  "old": "len(data) < size + 1",
+  "new": "(len(data) <= size + 1)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 204,
+  "file": "engine/service.py",
+  "line": 297,
+  "inside": "_misnamed",
+  "kind": "negate",
+  "old": "given in keys",
+  "new": "(not (given in keys))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 205,
+  "file": "config/declare.py",
+  "line": 384,
+  "inside": "title_problem",
+  "kind": "bound",
+  "old": "len(value) > longest",
+  "new": "(len(value) >= longest)",
+  "verdict": "hole-question",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 206,
+  "file": "doors/cli.py",
+  "line": 5188,
+  "inside": "_run",
+  "kind": "negate",
+  "old": "command == \"setup agents\"",
+  "new": "(command != \"setup agents\")",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 207,
+  "file": "engine/service.py",
+  "line": 1486,
+  "inside": "_reset_floor",
+  "kind": "bound",
+  "old": "value < 0",
+  "new": "(value <= 0)",
+  "verdict": "hole-question",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 208,
+  "file": "engine/service.py",
+  "line": 9381,
+  "inside": "Service._records",
+  "kind": "call-removed",
+  "old": "out.append((item.number, item.locators[int(answer) - 1]))",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 209,
+  "file": "foundation/wire.py",
+  "line": 80,
+  "inside": "is_hex",
+  "kind": "bound",
+  "old": "set(value) <= _HEX_DIGITS",
+  "new": "(set(value) < _HEX_DIGITS)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 210,
+  "file": "foundation/settings.py",
+  "line": 47,
+  "inside": "",
+  "kind": "constant",
+  "old": "0",
+  "new": "1",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 211,
+  "file": "foundation/words.py",
+  "line": 48,
+  "inside": "read_words",
+  "kind": "negate",
+  "old": "not line.startswith(\"|\")",
+  "new": "(not (not line.startswith(\"|\")))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 212,
+  "file": "engine/imported.py",
+  "line": 487,
+  "inside": "Imported.token_range.column",
+  "kind": "bound",
+  "old": "end >= 0",
+  "new": "(end > 0)",
+  "verdict": "timeout",
+  "runs": [
+   [
+    "resg",
+    "timeout"
+   ]
+  ]
+ },
+ {
+  "id": 213,
+  "file": "foundation/errors.py",
+  "line": 13,
+  "inside": "",
+  "kind": "constant",
+  "old": "1",
+  "new": "2",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 214,
+  "file": "foundation/created.py",
+  "line": 58,
+  "inside": "_windows_age",
+  "kind": "call-removed",
+  "old": "kernel32.GetSystemTimePreciseAsFileTime(ctypes.byref(now))",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 215,
+  "file": "engine/bounds.py",
+  "line": 265,
+  "inside": "_Field.__init__",
+  "kind": "call-removed",
+  "old": "self.returned.append(self.returned[-1] + len(unit.encode(\"utf-8\")))",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 216,
+  "file": "config/template.py",
+  "line": 133,
+  "inside": "_broken_rule",
+  "kind": "return-none",
+  "old": "return Broken(\"T5\", \"a `.` or `..` path component\")",
+  "new": "return None",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 217,
+  "file": "config/template.py",
+  "line": 70,
+  "inside": "_tokenize",
+  "kind": "negate",
+  "old": "source.startswith(\"{{\", index) or source.startswith(\"}}\", index)",
+  "new": "(not (source.startswith(\"{{\", index) or source.startswith(\"}}\", index)))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 218,
+  "file": "engine/engine.py",
+  "line": 1599,
+  "inside": "_Server.get_request",
+  "kind": "call-removed",
+  "old": "self.RequestHandlerClass.shortages.refused(refused, ACCEPT)",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 219,
+  "file": "config/detect.py",
+  "line": 1250,
+  "inside": "_set_registry_table",
+  "kind": "negate",
+  "old": "statement.header",
+  "new": "(not (statement.header))",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 220,
+  "file": "foundation/pattern.py",
+  "line": 308,
+  "inside": "_Parser.bracket",
+  "kind": "swap",
+  "old": "\"a [ that no ] closes\", start",
+  "new": "start, \"a [ that no ] closes\"",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 221,
+  "file": "engine/service.py",
+  "line": 6471,
+  "inside": "Service._final_path_refusal",
+  "kind": "negate",
+  "old": "path != grant.draft.path and (full.exists() or full.is_symlink())",
+  "new": "(not (path != grant.draft.path and (full.exists() or full.is_symlink())))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 222,
+  "file": "engine/service.py",
+  "line": 2295,
+  "inside": "Service._age_notices",
+  "kind": "negate",
+  "old": "heads[key] is not None",
+  "new": "(heads[key] is None)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 223,
+  "file": "doors/mcp.py",
+  "line": 900,
+  "inside": "main",
+  "kind": "bool",
+  "old": "client or \"\"",
+  "new": "((client) and (\"\"))",
+  "verdict": "equivalent",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 224,
+  "file": "config/detect.py",
+  "line": 901,
+  "inside": "_read_back",
+  "kind": "raise-removed",
+  "old": "raise fail(\"E-ENGINE-INTERNAL\", f\"{label}#{location}\", \"the declaration edit did not produce the planned value\",\n                   planned, \"a different document after the edit\", next_action)",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 225,
+  "file": "engine/service.py",
+  "line": 8378,
+  "inside": "Service._dirty",
+  "kind": "bound",
+  "old": "len(record) > 3",
+  "new": "(len(record) >= 3)",
+  "verdict": "equivalent",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 226,
+  "file": "engine/service.py",
+  "line": 3479,
+  "inside": "Service.hooks_install",
+  "kind": "constant",
+  "old": "True",
+  "new": "False",
+  "verdict": "unjudged",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "resh",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 227,
+  "file": "config/detect.py",
+  "line": 1006,
+  "inside": "drop_citation_entries",
+  "kind": "raise-removed",
+  "old": "raise fail(\"E-ENGINE-INTERNAL\", f\"{REGISTRIES_FILE}#citations.{name}\", \"an entry to drop shares its \"\n                           \"line with another\", \"each entry of a multi-line list on a line of its own\",\n                           text[line_start:line_end], f\"edit citations.{name} by hand; report this defect\")",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 228,
+  "file": "engine/service.py",
+  "line": 2482,
+  "inside": "Service._check",
+  "kind": "raise-removed",
+  "old": "raise fail(\"E-CLI-USAGE\", \"--propose\", \"a proposed write is judged on the working tree alone, scoped \"\n                           \"as --changed\", '\"tree\": \"worktree\" and \"changed\": true, without editor buffers or an '\n                           \"index file\", f\"tree {tree_label}, changed {str(changed).lower()}\"\n                           + (\", editor buffers\" if overlay else \"\") + (\", an index file\" if index_file else \"\"),\n                           \"drop --tree: --propose judges the working tree with the proposed file, as a commit would\")",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 229,
+  "file": "doors/cli.py",
+  "line": 1636,
+  "inside": "_request",
+  "kind": "raise-removed",
+  "old": "raise fail(\"E-CLI-USAGE\", \"tessr fix name\", \"fix name takes no name or exactly two\",\n                       '\"<old name>\" \"<new name>\", or nothing', \" \".join(args.names),\n                       'to rewrite one name\\'s citations: tessr fix name --plan \"<old name>\" \"<new name>\"; to rewrite every '\n                       \"retired name's: tessr fix name --plan\")",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 230,
+  "file": "foundation/slug.py",
+  "line": 103,
+  "inside": "_compose_pair",
+  "kind": "constant",
+  "old": "0",
+  "new": "1",
+  "verdict": "hole-test",
+  "runs": [
+   [
+    "results",
+    "timeout"
+   ]
+  ]
+ },
+ {
+  "id": 231,
+  "file": "doors/doorlog.py",
+  "line": 200,
+  "inside": "DoorLog.exited",
+  "kind": "call-removed",
+  "old": "self.event(f\"exit {status}, {cause}; {quantity(total, 'request', 'requests')}\"\n                   + (f\": {served}\" if served else \"\"))",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 232,
+  "file": "doors/lsp.py",
+  "line": 879,
+  "inside": "Server.engine",
+  "kind": "raise-removed",
+  "old": "raise error",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 233,
+  "file": "config/wildmatch.py",
+  "line": 76,
+  "inside": "translate",
+  "kind": "call-removed",
+  "old": "out.append(\"[^/]*\")",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 234,
+  "file": "foundation/lock.py",
+  "line": 36,
+  "inside": "unlock",
+  "kind": "call-removed",
+  "old": "os.lseek(fd, _REGION, os.SEEK_SET)",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 235,
+  "file": "engine/service.py",
+  "line": 7750,
+  "inside": "Service._name_retirement",
+  "kind": "negate",
+  "old": "bound.state == ledger.RETIRED",
+  "new": "(bound.state != ledger.RETIRED)",
+  "verdict": "unjudged",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "timeout"
+   ],
+   [
+    "resr",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 236,
+  "file": "engine/service.py",
+  "line": 7562,
+  "inside": "Service.retire_name.compute",
+  "kind": "negate",
+  "old": "head.binding(name).state == ledger.ACTIVE",
+  "new": "(head.binding(name).state != ledger.ACTIVE)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 237,
+  "file": "engine/bounds.py",
+  "line": 108,
+  "inside": "Measure.address",
+  "kind": "constant",
+  "old": "1",
+  "new": "2",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "resh",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 238,
+  "file": "engine/engine.py",
+  "line": 453,
+  "inside": "Engine.stop_if_displaced",
+  "kind": "negate",
+  "old": "not self.displaced or self.stopping",
+  "new": "(not (not self.displaced or self.stopping))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 239,
+  "file": "engine/service.py",
+  "line": 7559,
+  "inside": "Service.retire_name.compute",
+  "kind": "constant",
+  "old": "True",
+  "new": "False",
+  "verdict": "unjudged",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "resh",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 240,
+  "file": "foundation/gitio.py",
+  "line": 811,
+  "inside": "Git.is_shallow",
+  "kind": "swap",
+  "old": "(self.reader_key, \"shallow\"), asked",
+  "new": "asked, (self.reader_key, \"shallow\")",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 241,
+  "file": "engine/kbfind.py",
+  "line": 221,
+  "inside": "_kinds",
+  "kind": "negate",
+  "old": "line in items",
+  "new": "(not (line in items))",
+  "verdict": "unjudged",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 242,
+  "file": "config/positions.py",
+  "line": 143,
+  "inside": "_escaped",
+  "kind": "constant",
+  "old": "1",
+  "new": "2",
+  "verdict": "hole-test",
+  "runs": []
+ },
+ {
+  "id": 243,
+  "file": "engine/connections.py",
+  "line": 162,
+  "inside": "Connections.make_room",
+  "kind": "raise-removed",
+  "old": "raise NoRoomYet(\"a connection that gave way still holds its place\")",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 244,
+  "file": "doors/cli.py",
+  "line": 1858,
+  "inside": "_restore_body",
+  "kind": "negate",
+  "old": "args.plan and args.now",
+  "new": "(not (args.plan and args.now))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 245,
+  "file": "foundation/slug.py",
+  "line": 222,
+  "inside": "all_digits",
+  "kind": "negate",
+  "old": "char in \"0123456789\"",
+  "new": "(char not in \"0123456789\")",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 246,
+  "file": "doors/mcp.py",
+  "line": 337,
+  "inside": "_expected",
+  "kind": "negate",
+  "old": "rule[\"type\"] == \"array\"",
+  "new": "(not (rule[\"type\"] == \"array\"))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 247,
+  "file": "doors/cli.py",
+  "line": 1527,
+  "inside": "_request",
+  "kind": "constant",
+  "old": "False",
+  "new": "True",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 248,
+  "file": "config/config.py",
+  "line": 374,
+  "inside": "SchemaValidator.validate",
+  "kind": "bound",
+  "old": "value < node[\"minimum\"]",
+  "new": "(value <= node[\"minimum\"])",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 249,
+  "file": "doors/manual.py",
+  "line": 94,
+  "inside": "written_names",
+  "kind": "bound",
+  "old": "at < len(bare)",
+  "new": "(at <= len(bare))",
+  "verdict": "equivalent",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 250,
+  "file": "doors/lsp.py",
+  "line": 901,
+  "inside": "Server._engine_seen",
+  "kind": "negate",
+  "old": "seen[0] == pid",
+  "new": "(seen[0] != pid)",
+  "verdict": "hole-test",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 251,
+  "file": "foundation/errors.py",
+  "line": 199,
+  "inside": "",
+  "kind": "swap",
+  "old": "EXIT_REFUSED,\n        (\n         \"tessr init has a question to ask and no terminal to ask it on, or its input ended before the last \"\n         \"answer. Nothing is written.\"",
+  "new": "\"tessr init has a question to ask and no terminal to ask it on, or its input ended before the last \"\n         \"answer. Nothing is written.\",\n        (\n         EXIT_REFUSED",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 252,
+  "file": "doors/cli.py",
+  "line": 1573,
+  "inside": "_request",
+  "kind": "raise-removed",
+  "old": "raise fail(\"E-CLI-USAGE\", \"tessr setup declare\", \"--column names the global registry's column of names\",\n                       \"--column with --global\", \"--column without --global\",\n                       \"add --global to declare the global registry, or drop --column\")",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 253,
+  "file": "foundation/pattern.py",
+  "line": 259,
+  "inside": "_Parser.cased",
+  "kind": "bool",
+  "old": "65 <= (byte & ~0x20) <= 90 and byte < 128",
+  "new": "((65 <= (byte & ~0x20) <= 90) or (byte < 128))",
+  "verdict": "hole-test",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 254,
+  "file": "engine/service.py",
+  "line": 9815,
+  "inside": "Service._declare_registry",
+  "kind": "bound",
+  "old": "len(found[\"duplicates\"]) > len(records[chosen])",
+  "new": "(len(found[\"duplicates\"]) >= len(records[chosen]))",
+  "verdict": "unjudged",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 255,
+  "file": "foundation/pattern.py",
+  "line": 193,
+  "inside": "_Parser.quantifier",
+  "kind": "negate",
+  "old": "character == \"+\"",
+  "new": "(not (character == \"+\"))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 256,
+  "file": "config/declare.py",
+  "line": 200,
+  "inside": "move_command",
+  "kind": "negate",
+  "old": "homed is None",
+  "new": "(not (homed is None))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 257,
+  "file": "engine/engine.py",
+  "line": 811,
+  "inside": "_object",
+  "kind": "return-none",
+  "old": "return body",
+  "new": "return None",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 258,
+  "file": "config/wildmatch.py",
+  "line": 42,
+  "inside": "_bracket",
+  "kind": "bound",
+  "old": "position + 2 < len(pattern)",
+  "new": "(position + 2 <= len(pattern))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 259,
+  "file": "foundation/notes.py",
+  "line": 193,
+  "inside": "_label",
+  "kind": "constant",
+  "old": "0",
+  "new": "1",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 260,
+  "file": "foundation/continuation.py",
+  "line": 15,
+  "inside": "continued",
+  "kind": "bound",
+  "old": "len(candidates) <= LIMIT",
+  "new": "(len(candidates) < LIMIT)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 261,
+  "file": "foundation/words.py",
+  "line": 51,
+  "inside": "read_words",
+  "kind": "bound",
+  "old": "{\"Name\", \"Aliases\", \"Meaning\"} <= set(header)",
+  "new": "({\"Name\", \"Aliases\", \"Meaning\"} < set(header))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 262,
+  "file": "doors/lsp.py",
+  "line": 1201,
+  "inside": "Server._brief",
+  "kind": "raise-removed",
+  "old": "raise ResponseError(INVALID_REQUEST, f\"{BRIEF_COMMAND} takes [{{\\\"address\\\": string}}] or \"\n                                                 f\"[uri string, {{\\\"line\\\": int, \\\"character\\\": int}}]\")",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ],
+   [
+    "resg",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 263,
+  "file": "foundation/continuation.py",
+  "line": 27,
+  "inside": "continued",
+  "kind": "negate",
+  "old": "key in lines",
+  "new": "(not (key in lines))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 264,
+  "file": "foundation/errors.py",
+  "line": 1365,
+  "inside": "Diagnostic.as_fetched",
+  "kind": "negate",
+  "old": "self.found == form.built_found",
+  "new": "(not (self.found == form.built_found))",
+  "verdict": "hole-test",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 265,
+  "file": "engine/folder.py",
+  "line": 73,
+  "inside": "_rewritten",
+  "kind": "bool",
+  "old": "key == \"label\" and \"prefix\" in value and value[\"prefix\"] is None and isinstance(item, str)",
+  "new": "((key == \"label\") or (\"prefix\" in value) or (value[\"prefix\"] is None) or (isinstance(item, str)))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 266,
+  "file": "config/wildmatch.py",
+  "line": 34,
+  "inside": "_bracket",
+  "kind": "negate",
+  "old": "pattern[position + 2:end] not in _CLASSES",
+  "new": "(pattern[position + 2:end] in _CLASSES)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 267,
+  "file": "engine/service.py",
+  "line": 5006,
+  "inside": "Service.declare.compute",
+  "kind": "swap",
+  "old": "\"blob\", row",
+  "new": "row, \"blob\"",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 268,
+  "file": "config/detect.py",
+  "line": 827,
+  "inside": "_statements",
+  "kind": "bound",
+  "old": "at >= len(text)",
+  "new": "(at > len(text))",
+  "verdict": "hole-test",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 269,
+  "file": "config/declare.py",
+  "line": 504,
+  "inside": "link_tokens",
+  "kind": "return-none",
+  "old": "return out",
+  "new": "return None",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 270,
+  "file": "config/config.py",
+  "line": 676,
+  "inside": "_among",
+  "kind": "constant",
+  "old": "0",
+  "new": "1",
+  "verdict": "killed by hand",
+  "runs": []
+ },
+ {
+  "id": 271,
+  "file": "config/config.py",
+  "line": 77,
+  "inside": "_check_schema_node",
+  "kind": "raise-removed",
+  "old": "raise ValueError(f\"schema uses unsupported format: {node['format']}\")",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 272,
+  "file": "foundation/wire.py",
+  "line": 811,
+  "inside": "fix_path_refusal",
+  "kind": "constant",
+  "old": "1",
+  "new": "2",
+  "verdict": "not reached",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 273,
+  "file": "config/wildmatch.py",
+  "line": 109,
+  "inside": "check",
+  "kind": "negate",
+  "old": "\"\\n\" in pattern",
+  "new": "(\"\\n\" not in pattern)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 274,
+  "file": "config/config.py",
+  "line": 1714,
+  "inside": "worktree_files",
+  "kind": "constant",
+  "old": "0",
+  "new": "1",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 275,
+  "file": "foundation/gitio.py",
+  "line": 367,
+  "inside": "started_by",
+  "kind": "bool",
+  "old": "not _REPORT or os.name != \"nt\" or scope == REMOTE_REACH",
+  "new": "((not _REPORT) and (os.name != \"nt\") and (scope == REMOTE_REACH))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 276,
+  "file": "config/detect.py",
+  "line": 549,
+  "inside": "propose_form",
+  "kind": "negate",
+  "old": "not texts or 2 * count < len(texts) or (best is not None and count <= best[0])",
+  "new": "(not (not texts or 2 * count < len(texts) or (best is not None and count <= best[0])))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 277,
+  "file": "foundation/spelling.py",
+  "line": 33,
+  "inside": "one_apart",
+  "kind": "bound",
+  "old": "abs(len(left) - len(right)) > 1",
+  "new": "(abs(len(left) - len(right)) >= 1)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 278,
+  "file": "foundation/runtime.py",
+  "line": 410,
+  "inside": "Runtime.high_water_found",
+  "kind": "negate",
+  "old": "not path.exists()",
+  "new": "(not (not path.exists()))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 279,
+  "file": "config/detect.py",
+  "line": 1192,
+  "inside": "add_citation_entries",
+  "kind": "raise-removed",
+  "old": "raise _layout(REGISTRIES_FILE, \"citations\", \"a [citations] table or dotted citations.<name> keys\")",
+  "new": "pass",
+  "verdict": "hole-question",
+  "runs": []
+ },
+ {
+  "id": 280,
+  "file": "doors/mcp.py",
+  "line": 725,
+  "inside": "Server._answer",
+  "kind": "constant",
+  "old": "False",
+  "new": "True",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 281,
+  "file": "config/config.py",
+  "line": 2104,
+  "inside": "recorded_head",
+  "kind": "raise-removed",
+  "old": "raise fail(\"E-CONFIG-SOURCE\", ref, f\"the clone records no HEAD for the remote {remote}, which names its default \"\n               f\"branch{why}\", f\"a symbolic ref to a branch under {prefix}\", describe(target) if target else \"nothing\",\n               next_action)",
+  "new": "pass",
+  "verdict": "killed by hand",
+  "runs": []
+ },
+ {
+  "id": 282,
+  "file": "doors/found.py",
+  "line": 17,
+  "inside": "_form",
+  "kind": "negate",
+  "old": "form[\"form\"] != \"label\"",
+  "new": "(not (form[\"form\"] != \"label\"))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 283,
+  "file": "engine/folder.py",
+  "line": 61,
+  "inside": "_rewritten",
+  "kind": "negate",
+  "old": "isinstance(value, list)",
+  "new": "(not (isinstance(value, list)))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 284,
+  "file": "config/config.py",
+  "line": 1052,
+  "inside": "validate_documents",
+  "kind": "bool",
+  "old": "type(document[\"schema\"]) is int and document[\"schema\"] == SCHEMA_VERSION",
+  "new": "((type(document[\"schema\"]) is int) or (document[\"schema\"] == SCHEMA_VERSION))",
+  "verdict": "hole-test",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 285,
+  "file": "config/detect.py",
+  "line": 722,
+  "inside": "_string_end",
+  "kind": "bound",
+  "old": "found < 0",
+  "new": "(found <= 0)",
+  "verdict": "equivalent",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 286,
+  "file": "config/debt.py",
+  "line": 49,
+  "inside": "units",
+  "kind": "constant",
+  "old": "1",
+  "new": "2",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 287,
+  "file": "foundation/runtime.py",
+  "line": 361,
+  "inside": "Runtime.clone_id",
+  "kind": "call-removed",
+  "old": "write_atomic(path, f\"{drawn}\\n{place}\\n\".encode(\"ascii\"))",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 288,
+  "file": "foundation/errors.py",
+  "line": 1421,
+  "inside": "Diagnostic.render",
+  "kind": "call-removed",
+  "old": "lines.append(f\"  next: {self.next}\")",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 289,
+  "file": "doors/cli.py",
+  "line": 2014,
+  "inside": "_prompted_purge",
+  "kind": "negate",
+  "old": "typed is None",
+  "new": "(not (typed is None))",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 290,
+  "file": "doors/hint.py",
+  "line": 158,
+  "inside": "hook",
+  "kind": "constant",
+  "old": "0",
+  "new": "1",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 291,
+  "file": "doors/client.py",
+  "line": 1066,
+  "inside": "Client._request",
+  "kind": "call-removed",
+  "old": "self.refuse_directory()",
+  "new": "pass",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 292,
+  "file": "doors/lsp.py",
+  "line": 770,
+  "inside": "Server.serves",
+  "kind": "bool",
+  "old": "clone.is_relative_to(folder) or self.toplevel(folder) == clone",
+  "new": "((clone.is_relative_to(folder)) and (self.toplevel(folder) == clone))",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 293,
+  "file": "doors/client.py",
+  "line": 1248,
+  "inside": "_go_ahead",
+  "kind": "raise-removed",
+  "old": "raise Unproven(f\"{_named(status_line)} from port {port} without the engine's proof; the body was not \"\n                               \"sent\", port)",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 294,
+  "file": "foundation/runtime.py",
+  "line": 285,
+  "inside": "_recorded_clone_id",
+  "kind": "constant",
+  "old": "0",
+  "new": "1",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 295,
+  "file": "foundation/gitio.py",
+  "line": 1112,
+  "inside": "_session",
+  "kind": "constant",
+  "old": "True",
+  "new": "False",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 296,
+  "file": "engine/engine.py",
+  "line": 1855,
+  "inside": "LateReaders.ended",
+  "kind": "bound",
+  "old": "now - self._written < limits.LINE_SECONDS",
+  "new": "(now - self._written <= limits.LINE_SECONDS)",
+  "verdict": "not reached",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 297,
+  "file": "engine/kbtrust.py",
+  "line": 24,
+  "inside": "mcp_policy",
+  "kind": "swap",
+  "old": "node[key], value",
+  "new": "value, node[key]",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 298,
+  "file": "engine/kbfind.py",
+  "line": 76,
+  "inside": "Numbered.__getitem__",
+  "kind": "bound",
+  "old": "at < self.before",
+  "new": "(at <= self.before)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 299,
+  "file": "engine/service.py",
+  "line": 3462,
+  "inside": "Service.hooks_install",
+  "kind": "bool",
+  "old": "before is not None and not before.startswith(_hook_marker(hook))",
+  "new": "((before is not None) or (not before.startswith(_hook_marker(hook))))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 300,
+  "file": "engine/service.py",
+  "line": 5779,
+  "inside": "Service.sync",
+  "kind": "swap",
+  "old": "drafting, \"tessr sync\"",
+  "new": "\"tessr sync\", drafting",
+  "verdict": "not reached",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 301,
+  "file": "doors/mcp.py",
+  "line": 832,
+  "inside": "meta_of",
+  "kind": "negate",
+  "old": "isinstance(meta, dict)",
+  "new": "(not (isinstance(meta, dict)))",
+  "verdict": "hole-question",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 302,
+  "file": "config/template.py",
+  "line": 287,
+  "inside": "BoundTemplate.names_component",
+  "kind": "call-removed",
+  "old": "pieces.append(\"[^/]+\")",
+  "new": "pass",
+  "verdict": "killed by hand",
+  "runs": []
+ },
+ {
+  "id": 303,
+  "file": "engine/connections.py",
+  "line": 442,
+  "inside": "_watched_by",
+  "kind": "negate",
+  "old": "connection.closed is not None",
+  "new": "(connection.closed is None)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 304,
+  "file": "engine/kbservice.py",
+  "line": 608,
+  "inside": "KnowledgeService._across_bindings",
+  "kind": "call-removed",
+  "old": "out.append({\"address\": span if \"::\" in span else f\"{line['scope']}::{span}\", \"scope\": line[\"scope\"],\n                        \"entry\": grammar.entry_of(target) if target is not None else None,\n                        \"verdict\": line[\"verdict\"], \"reason\": line[\"reason\"], \"target\": target,\n                        \"title\": (served.by_scope[line[\"target\"]].graph.brief_title(line[\"to\"])\n                                  if line[\"target\"] is not None else None),\n                        \"cited_commit\": line[\"cited_commit\"], \"target_commit\": line[\"target_commit\"]})",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 305,
+  "file": "foundation/errors.py",
+  "line": 1364,
+  "inside": "Diagnostic.as_fetched",
+  "kind": "return-none",
+  "old": "return replace(self, message=form.message if self.message == form.built_message else self.message,\n                       found=form.found if self.found == form.built_found else self.found,\n                       next=form.next if self.next == form.built_next else self.next, then=then, after_fetch=None)",
+  "new": "return None",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 306,
+  "file": "config/positions.py",
+  "line": 62,
+  "inside": "_Reader.string",
+  "kind": "negate",
+  "old": "self.text.startswith(quote, self.at)",
+  "new": "(not (self.text.startswith(quote, self.at)))",
+  "verdict": "never ends",
+  "runs": [
+   [
+    "results",
+    "timeout"
+   ]
+  ]
+ },
+ {
+  "id": 307,
+  "file": "engine/service.py",
+  "line": 214,
+  "inside": "_shell_line",
+  "kind": "constant",
+  "old": "1",
+  "new": "2",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 308,
+  "file": "engine/imported.py",
+  "line": 536,
+  "inside": "Imported.cites_on",
+  "kind": "negate",
+  "old": "own is None",
+  "new": "(not (own is None))",
+  "verdict": "unjudged",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 309,
+  "file": "doors/cli.py",
+  "line": 4396,
+  "inside": "duration",
+  "kind": "constant",
+  "old": "60",
+  "new": "61",
+  "verdict": "hole-question",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 310,
+  "file": "doors/client.py",
+  "line": 1253,
+  "inside": "_go_ahead",
+  "kind": "return-none",
+  "old": "return _begun(conn, method, status_line)",
+  "new": "return None",
+  "verdict": "not reached",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 311,
+  "file": "doors/client.py",
+  "line": 843,
+  "inside": "Client._released",
+  "kind": "raise-removed",
+  "old": "raise Superseded(time.monotonic() - since)",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 312,
+  "file": "doors/lsp.py",
+  "line": 153,
+  "inside": "_moves_ledger_view",
+  "kind": "negate",
+  "old": "parts[:2] == (\"refs\", \"tessera\")",
+  "new": "(parts[:2] != (\"refs\", \"tessera\"))",
+  "verdict": "not reached",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 313,
+  "file": "engine/kbservice.py",
+  "line": 537,
+  "inside": "KnowledgeService.tree",
+  "kind": "raise-removed",
+  "old": "raise fail(\"E-KB-TREE\", str(label), \"an imported knowledge base holds one tree, the commit it was exported \"\n                   f\"at, {commit}\", f\"default, or {commit}\", str(label), \"leave tree out, or name that commit\")",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 314,
+  "file": "config/detect.py",
+  "line": 82,
+  "inside": "_width",
+  "kind": "negate",
+  "old": "width is not None and width <= WIDTH_MAX",
+  "new": "(not (width is not None and width <= WIDTH_MAX))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 315,
+  "file": "engine/imported.py",
+  "line": 664,
+  "inside": "Imported.rewrite",
+  "kind": "constant",
+  "old": "1",
+  "new": "2",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 316,
+  "file": "engine/engine.py",
+  "line": 851,
+  "inside": "_mint",
+  "kind": "negate",
+  "old": "body[\"plan\"]",
+  "new": "(not (body[\"plan\"]))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 317,
+  "file": "engine/engine.py",
+  "line": 1333,
+  "inside": "make_handler.Handler._drain",
+  "kind": "bound",
+  "old": "length > REFUSED_BODY_BYTES",
+  "new": "(length >= REFUSED_BODY_BYTES)",
+  "verdict": "hole-question",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 318,
+  "file": "engine/imported.py",
+  "line": 249,
+  "inside": "Imported.clause",
+  "kind": "negate",
+  "old": "self.scope_written is None",
+  "new": "(not (self.scope_written is None))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 319,
+  "file": "engine/bounds.py",
+  "line": 134,
+  "inside": "Measure._hits",
+  "kind": "bool",
+  "old": "isinstance(hit, dict) and isinstance(hit.get(\"registry\"), str)",
+  "new": "((isinstance(hit, dict)) or (isinstance(hit.get(\"registry\"), str)))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 320,
+  "file": "config/config.py",
+  "line": 1354,
+  "inside": "row_form",
+  "kind": "return-none",
+  "old": "return RowForm(declaration[\"on\"], declaration.get(\"level\", 0), declaration.get(\"syntax\", DEFAULT_ROW_SYNTAX),\n                   declaration.get(\"column\", \"\"), declaration.get(\"key\", \"\"), declaration.get(\"title_column\"))",
+  "new": "return None",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 321,
+  "file": "config/positions.py",
+  "line": 113,
+  "inside": "_Reader.value",
+  "kind": "call-removed",
+  "old": "self.blank(True)",
+  "new": "pass",
+  "verdict": "hole-test",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 322,
+  "file": "config/template.py",
+  "line": 140,
+  "inside": "_broken_rule",
+  "kind": "constant",
+  "old": "1",
+  "new": "2",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 323,
+  "file": "foundation/pattern.py",
+  "line": 150,
+  "inside": "_Parser.parse",
+  "kind": "raise-removed",
+  "old": "raise self.fail(\"an empty pattern, which every line would match\")",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 324,
+  "file": "doors/mcp.py",
+  "line": 734,
+  "inside": "Server._start_refused",
+  "kind": "return-none",
+  "old": "return _refused(self.refusal)",
+  "new": "return None",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 325,
+  "file": "doors/completion.py",
+  "line": 282,
+  "inside": "answer",
+  "kind": "constant",
+  "old": "200",
+  "new": "201",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 326,
+  "file": "foundation/pattern.py",
+  "line": 629,
+  "inside": "Pattern._state",
+  "kind": "return-none",
+  "old": "return len(self._kernels) - 1",
+  "new": "return None",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 327,
+  "file": "config/declare.py",
+  "line": 637,
+  "inside": "_read_folder",
+  "kind": "call-removed",
+  "old": "held.append(_held(prefix, folder, f\"{_tokens_phrase(prefix, unanchored[prefix], numbers)}; \"\n                                                  f\"{others} has evidence too, so neither is proposed\",\n                                  _counts(0, 0, unanchored[prefix], numbers)))",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 328,
+  "file": "engine/service.py",
+  "line": 7034,
+  "inside": "Service._cloned_empty",
+  "kind": "constant",
+  "old": "0",
+  "new": "1",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 329,
+  "file": "engine/service.py",
+  "line": 8981,
+  "inside": "Service._untracked_folders",
+  "kind": "return-none",
+  "old": "return untracked_folders(self.git, text, remote, branch)",
+  "new": "return None",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 330,
+  "file": "doors/hint.py",
+  "line": 117,
+  "inside": "_session",
+  "kind": "call-removed",
+  "old": "client.request_start(session=True)",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 331,
+  "file": "doors/cli.py",
+  "line": 1716,
+  "inside": "_pre_commit",
+  "kind": "constant",
+  "old": "True",
+  "new": "False",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 332,
+  "file": "engine/bounds.py",
+  "line": 233,
+  "inside": "_lines",
+  "kind": "constant",
+  "old": "1",
+  "new": "2",
+  "verdict": "unjudged",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "resh",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 333,
+  "file": "doors/completion.py",
+  "line": 163,
+  "inside": "walk",
+  "kind": "negate",
+  "old": "parser is root and not helping and current == cli.HELP",
+  "new": "(not (parser is root and not helping and current == cli.HELP))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 334,
+  "file": "foundation/settings.py",
+  "line": 71,
+  "inside": "engine_settings",
+  "kind": "raise-removed",
+  "old": "raise fail(\"E-CONFIG-ENV\", variable, \"a setting the engine reads holds no value of its kind\", kind, text,\n                       f\"set {variable} to {kind}, or unset it for the default ({_shown(default)})\")",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 335,
+  "file": "doors/lsp.py",
+  "line": 274,
+  "inside": "Frames._complete",
+  "kind": "bound",
+  "old": "len(self.buffer) - cursor < length",
+  "new": "(len(self.buffer) - cursor <= length)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 336,
+  "file": "foundation/settings.py",
+  "line": 57,
+  "inside": "_shown",
+  "kind": "negate",
+  "old": "isinstance(default, float)",
+  "new": "(not (isinstance(default, float)))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 337,
+  "file": "doors/completion.py",
+  "line": 226,
+  "inside": "walk",
+  "kind": "negate",
+  "old": "word",
+  "new": "(not (word))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 338,
+  "file": "doors/cli.py",
+  "line": 4656,
+  "inside": "_print",
+  "kind": "call-removed",
+  "old": "print(first_config_notice(payload[\"first\"][\"next\"], payload[\"first\"].get(\"cleared\"), colour.out))",
+  "new": "pass",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 339,
+  "file": "foundation/gitio.py",
+  "line": 1487,
+  "inside": "_Reader._answer",
+  "kind": "negate",
+  "old": "len(fields) == 3",
+  "new": "(len(fields) != 3)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 340,
+  "file": "foundation/gitio.py",
+  "line": 733,
+  "inside": "Git.popen",
+  "kind": "raise-removed",
+  "old": "raise SpawnRefused(exc) from exc",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 341,
+  "file": "foundation/pattern.py",
+  "line": 259,
+  "inside": "_Parser.cased",
+  "kind": "constant",
+  "old": "128",
+  "new": "129",
+  "verdict": "equivalent",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 342,
+  "file": "config/config.py",
+  "line": 1332,
+  "inside": "states_foreign",
+  "kind": "bound",
+  "old": "number < 1",
+  "new": "(number <= 1)",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 343,
+  "file": "foundation/lock.py",
+  "line": 57,
+  "inside": "wait_lock",
+  "kind": "raise-removed",
+  "old": "raise ctypes.WinError(ctypes.get_last_error())",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 344,
+  "file": "doors/lsp.py",
+  "line": 1440,
+  "inside": "Server._publish",
+  "kind": "swap",
+  "old": "\"debt\", []",
+  "new": "[], \"debt\"",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 345,
+  "file": "foundation/notes.py",
+  "line": 126,
+  "inside": "header",
+  "kind": "constant",
+  "old": "1",
+  "new": "2",
+  "verdict": "equivalent",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 346,
+  "file": "engine/kbservice.py",
+  "line": 131,
+  "inside": "Served.__init__",
+  "kind": "bound",
+  "old": "len(self.parts) > 1",
+  "new": "(len(self.parts) >= 1)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 347,
+  "file": "doors/cli.py",
+  "line": 1573,
+  "inside": "_request",
+  "kind": "swap",
+  "old": "\"E-CLI-USAGE\", \"tessr setup declare\"",
+  "new": "\"tessr setup declare\", \"E-CLI-USAGE\"",
+  "verdict": "not reached",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 348,
+  "file": "config/template.py",
+  "line": 79,
+  "inside": "_tokenize",
+  "kind": "bool",
+  "old": "end < 0 or 0 <= opened < end",
+  "new": "((end < 0) and (0 <= opened < end))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 349,
+  "file": "foundation/gitio.py",
+  "line": 381,
+  "inside": "started_by",
+  "kind": "negate",
+  "old": "real == launcher",
+  "new": "(not (real == launcher))",
+  "verdict": "not reached",
+  "runs": [
+   [
+    "resg",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 350,
+  "file": "doors/cli.py",
+  "line": 885,
+  "inside": "_refuse_missing",
+  "kind": "raise-removed",
+  "old": "raise _usage(command, \"an operand is missing\", \" \".join(missing), \"none\")",
+  "new": "pass",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 351,
+  "file": "engine/service.py",
+  "line": 1006,
+  "inside": "_single",
+  "kind": "bound",
+  "old": "len(errors) > 1",
+  "new": "(len(errors) >= 1)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 352,
+  "file": "doors/lsp.py",
+  "line": 497,
+  "inside": "Server.run",
+  "kind": "negate",
+  "old": "\"method\" not in message",
+  "new": "(not (\"method\" not in message))",
+  "verdict": "timeout",
+  "runs": [
+   [
+    "results",
+    "timeout"
+   ],
+   [
+    "resr",
+    "timeout"
+   ]
+  ]
+ },
+ {
+  "id": 353,
+  "file": "doors/cli.py",
+  "line": 748,
+  "inside": "_levels",
+  "kind": "bound",
+  "old": "at < len(words)",
+  "new": "(at <= len(words))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 354,
+  "file": "doors/completion.py",
+  "line": 187,
+  "inside": "walk",
+  "kind": "bound",
+  "old": "taken >= len(operands)",
+  "new": "(taken > len(operands))",
+  "verdict": "hole-question",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 355,
+  "file": "foundation/errors.py",
+  "line": 1460,
+  "inside": "literal",
+  "kind": "negate",
+  "old": "char in '\\\\\"'",
+  "new": "(not (char in '\\\\\"'))",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 356,
+  "file": "engine/kbservice.py",
+  "line": 357,
+  "inside": "KnowledgeService._cached",
+  "kind": "negate",
+  "old": "held.get(\"key\") != key",
+  "new": "(held.get(\"key\") == key)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 357,
+  "file": "doors/doorlog.py",
+  "line": 323,
+  "inside": "Answers.line",
+  "kind": "raise-removed",
+  "old": "raise KeyboardInterrupt",
+  "new": "pass",
+  "verdict": "timeout",
+  "runs": [
+   [
+    "results",
+    "timeout"
+   ],
+   [
+    "resr",
+    "timeout"
+   ]
+  ]
+ },
+ {
+  "id": 358,
+  "file": "config/template.py",
+  "line": 79,
+  "inside": "_tokenize",
+  "kind": "bound",
+  "old": "end < 0",
+  "new": "(end <= 0)",
+  "verdict": "equivalent",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 359,
+  "file": "engine/service.py",
+  "line": 1494,
+  "inside": "_reset_unknown",
+  "kind": "raise-removed",
+  "old": "raise fail(\"E-CLI-USAGE\", \"unknown\", \"unknown numbers are only ever released\", '\"released\"', sent(value),\n                   \"pass --unknown released\")",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 360,
+  "file": "doors/manual.py",
+  "line": 356,
+  "inside": "read_case",
+  "kind": "call-removed",
+  "old": "defects.append(f\"{address}: numbered {number}, expected {index + 1}: questions are numbered from 1 with \"\n                           \"no gap\")",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 361,
+  "file": "config/detect.py",
+  "line": 411,
+  "inside": "propose",
+  "kind": "bound",
+  "old": "judged.numbered > kept.numbered",
+  "new": "(judged.numbered >= kept.numbered)",
+  "verdict": "hole-test",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 362,
+  "file": "config/config.py",
+  "line": 2546,
+  "inside": "rewrite_prefix",
+  "kind": "negate",
+  "old": "old != ROOT",
+  "new": "(old == ROOT)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 363,
+  "file": "foundation/errors.py",
+  "line": 1363,
+  "inside": "Diagnostic.as_fetched",
+  "kind": "negate",
+  "old": "then != self.then",
+  "new": "(not (then != self.then))",
+  "verdict": "equivalent",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 364,
+  "file": "doors/cli.py",
+  "line": 3758,
+  "inside": "_ending_line",
+  "kind": "negate",
+  "old": "act == \"restore\"",
+  "new": "(not (act == \"restore\"))",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 365,
+  "file": "config/debt.py",
+  "line": 90,
+  "inside": "Answered.take",
+  "kind": "call-removed",
+  "old": "self.history.append(pattern)",
+  "new": "pass",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 366,
+  "file": "foundation/wire.py",
+  "line": 153,
+  "inside": "_table",
+  "kind": "raise-removed",
+  "old": "raise ValueError(f\"the endpoint table declares {row.method} {row.path} twice\")",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 367,
+  "file": "doors/found.py",
+  "line": 105,
+  "inside": "_cut_line",
+  "kind": "constant",
+  "old": "1",
+  "new": "2",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 368,
+  "file": "engine/service.py",
+  "line": 7301,
+  "inside": "Service.retire",
+  "kind": "raise-removed",
+  "old": "raise fail(\"E-CLI-USAGE\", \"--now\", \"--plan writes nothing and --now writes the ledger at once\",\n                       \"--plan or --now\", \"both\", \"plan it first: \" + _retire_command(\n                           operand(entry_id), operand(by) if by is not None else None, reason, release, force, True))",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 369,
+  "file": "doors/client.py",
+  "line": 903,
+  "inside": "Client.glance",
+  "kind": "bound",
+  "old": "remaining <= 0",
+  "new": "(remaining < 0)",
+  "verdict": "equivalent",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 370,
+  "file": "config/detect.py",
+  "line": 347,
+  "inside": "dated",
+  "kind": "bool",
+  "old": "template.parse(locator).dated or any(parse_template(candidate).bind(template.prefix).parse(locator).dated\n                                                for candidate in candidates([locator], template.prefix))",
+  "new": "((template.parse(locator).dated) and (any(parse_template(candidate).bind(template.prefix).parse(locator).dated\n                                                for candidate in candidates([locator], template.prefix))))",
+  "verdict": "hole-test",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 371,
+  "file": "engine/imported.py",
+  "line": 406,
+  "inside": "Imported._edges",
+  "kind": "return-none",
+  "old": "return out",
+  "new": "return None",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 372,
+  "file": "engine/imported.py",
+  "line": 299,
+  "inside": "Imported.resolution",
+  "kind": "raise-removed",
+  "old": "raise absent(argument, self.clause(address))",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 373,
+  "file": "foundation/pattern.py",
+  "line": 251,
+  "inside": "_Parser.literal",
+  "kind": "constant",
+  "old": "1",
+  "new": "2",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 374,
+  "file": "foundation/wire.py",
+  "line": 255,
+  "inside": "is_read",
+  "kind": "constant",
+  "old": "False",
+  "new": "True",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 375,
+  "file": "foundation/created.py",
+  "line": 61,
+  "inside": "_windows_age.units",
+  "kind": "constant",
+  "old": "32",
+  "new": "33",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 376,
+  "file": "doors/cli.py",
+  "line": 860,
+  "inside": "_refuse_missing",
+  "kind": "raise-removed",
+  "old": "raise _nearest(_usage(\"tessr\", f\"{place} is no command of tessr\", \"a command\", place), root, place)",
+  "new": "pass",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 377,
+  "file": "foundation/logstamp.py",
+  "line": 64,
+  "inside": "stamp_standard_streams",
+  "kind": "constant",
+  "old": "True",
+  "new": "False",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 378,
+  "file": "doors/cli.py",
+  "line": 2965,
+  "inside": "_text",
+  "kind": "return-none",
+  "old": "return _fetch_text(payload)",
+  "new": "return None",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 379,
+  "file": "foundation/lock.py",
+  "line": 56,
+  "inside": "wait_lock",
+  "kind": "negate",
+  "old": "not kernel32.LockFileEx(msvcrt.get_osfhandle(fd), _LOCKFILE_EXCLUSIVE_LOCK, 0, 1, 0, ctypes.byref(at))",
+  "new": "(not (not kernel32.LockFileEx(msvcrt.get_osfhandle(fd), _LOCKFILE_EXCLUSIVE_LOCK, 0, 1, 0, ctypes.byref(at))))",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 380,
+  "file": "config/declare.py",
+  "line": 706,
+  "inside": "labelled_nodes",
+  "kind": "constant",
+  "old": "0",
+  "new": "1",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 381,
+  "file": "doors/mcp.py",
+  "line": 826,
+  "inside": "_failure",
+  "kind": "bound",
+  "old": "status >= 500",
+  "new": "(status > 500)",
+  "verdict": "hole-question",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 382,
+  "file": "doors/lsp.py",
+  "line": 960,
+  "inside": "Server._request",
+  "kind": "raise-removed",
+  "old": "raise ResponseError(SERVER_NOT_INITIALIZED, \"the server is not initialized\")",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 383,
+  "file": "config/config.py",
+  "line": 71,
+  "inside": "_check_schema_node",
+  "kind": "swap",
+  "old": "node, dict",
+  "new": "dict, node",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 384,
+  "file": "engine/service.py",
+  "line": 8388,
+  "inside": "Service._unstaged",
+  "kind": "bound",
+  "old": "len(record) > 3",
+  "new": "(len(record) >= 3)",
+  "verdict": "equivalent",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 385,
+  "file": "engine/engine.py",
+  "line": 271,
+  "inside": "_is_mint",
+  "kind": "constant",
+  "old": "0",
+  "new": "1",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 386,
+  "file": "doors/manual.py",
+  "line": 168,
+  "inside": "_example",
+  "kind": "bound",
+  "old": "kinds.count(kind) > 1",
+  "new": "(kinds.count(kind) >= 1)",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 387,
+  "file": "foundation/slug.py",
+  "line": 262,
+  "inside": "words",
+  "kind": "raise-removed",
+  "old": "raise ValueError(f\"unknown slug policy {policy!r}\")",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 388,
+  "file": "foundation/spelling.py",
+  "line": 44,
+  "inside": "one_apart",
+  "kind": "bool",
+  "old": "left[at:at + 2] == right[at:at + 2][::-1] and left[at + 2:] == right[at + 2:]",
+  "new": "((left[at:at + 2] == right[at:at + 2][::-1]) or (left[at + 2:] == right[at + 2:]))",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 389,
+  "file": "doors/cli.py",
+  "line": 3027,
+  "inside": "_text",
+  "kind": "negate",
+  "old": "payload[\"questions\"]",
+  "new": "(not (payload[\"questions\"]))",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 390,
+  "file": "doors/cli.py",
+  "line": 3028,
+  "inside": "_text",
+  "kind": "constant",
+  "old": "True",
+  "new": "False",
+  "verdict": "killed by hand",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 391,
+  "file": "foundation/pattern.py",
+  "line": 319,
+  "inside": "_Parser.bracket",
+  "kind": "bound",
+  "old": "high < low",
+  "new": "(high <= low)",
+  "verdict": "hole-question",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 392,
+  "file": "engine/engine.py",
+  "line": 1859,
+  "inside": "LateReaders.ended",
+  "kind": "negate",
+  "old": "first",
+  "new": "(not (first))",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 393,
+  "file": "doors/doorlog.py",
+  "line": 56,
+  "inside": "bare",
+  "kind": "bound",
+  "old": "ord(char) < 0x20",
+  "new": "(ord(char) <= 0x20)",
+  "verdict": "hole-question",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 394,
+  "file": "doors/lsp.py",
+  "line": 495,
+  "inside": "Server.run",
+  "kind": "constant",
+  "old": "True",
+  "new": "False",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 395,
+  "file": "engine/kbfind.py",
+  "line": 181,
+  "inside": "Found.weights",
+  "kind": "constant",
+  "old": "0",
+  "new": "1",
+  "verdict": "unjudged",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 396,
+  "file": "engine/service.py",
+  "line": 9826,
+  "inside": "Service._numberings_below",
+  "kind": "bound",
+  "old": "found.numbered >= declaring.NUMBERED_LEAST",
+  "new": "(found.numbered > declaring.NUMBERED_LEAST)",
+  "verdict": "unjudged",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ],
+   [
+    "resh",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 397,
+  "file": "engine/engine.py",
+  "line": 242,
+  "inside": "_agents",
+  "kind": "raise-removed",
+  "old": "raise TesseraError(Diagnostic(\"E-CLI-USAGE\", \"/v1/init\", \"plan, when sent, is true or false\",\n                                      '\"plan\": true or false', json.dumps(body[\"plan\"], ensure_ascii=False),\n                                      'send \"plan\": true or false'))",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": []
+ },
+ {
+  "id": 398,
+  "file": "engine/imported.py",
+  "line": 402,
+  "inside": "Imported._edges",
+  "kind": "bound",
+  "old": "item.within[0] <= other.within[0]",
+  "new": "(item.within[0] < other.within[0])",
+  "verdict": "unjudged",
+  "runs": [
+   [
+    "results",
+    "timeout"
+   ],
+   [
+    "resr",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 399,
+  "file": "foundation/slug.py",
+  "line": 233,
+  "inside": "token_set",
+  "kind": "negate",
+  "old": "policy not in POLICIES",
+  "new": "(not (policy not in POLICIES))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 400,
+  "file": "engine/limits.py",
+  "line": 31,
+  "inside": "",
+  "kind": "constant",
+  "old": "1450",
+  "new": "1451",
+  "verdict": "unjudged",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 401,
+  "file": "doors/mcp.py",
+  "line": 700,
+  "inside": "Server._answer",
+  "kind": "swap",
+  "old": "meta, dict",
+  "new": "dict, meta",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 402,
+  "file": "doors/client.py",
+  "line": 462,
+  "inside": "_toplevel",
+  "kind": "constant",
+  "old": "2",
+  "new": "3",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 403,
+  "file": "doors/completion.py",
+  "line": 224,
+  "inside": "walk",
+  "kind": "bool",
+  "old": "operands and operands[-1].nargs in (\"*\", \"+\")",
+  "new": "((operands) or (operands[-1].nargs in (\"*\", \"+\")))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 404,
+  "file": "doors/hint.py",
+  "line": 109,
+  "inside": "_session",
+  "kind": "bool",
+  "old": "isinstance(found, Below) and (found.clones is None or found.clones)",
+  "new": "((isinstance(found, Below)) or (found.clones is None or found.clones))",
+  "verdict": "killed",
+  "runs": [
+   [
+    "results",
+    "killed"
+   ]
+  ]
+ },
+ {
+  "id": 405,
+  "file": "engine/connections.py",
+  "line": 232,
+  "inside": "Connections.watch",
+  "kind": "constant",
+  "old": "0",
+  "new": "1",
+  "verdict": "hole-question",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 406,
+  "file": "foundation/slug.py",
+  "line": 302,
+  "inside": "word_class",
+  "kind": "bound",
+  "old": "index + 1 < len(starts)",
+  "new": "(index + 1 <= len(starts))",
+  "verdict": "equivalent",
+  "runs": [
+   [
+    "results",
+    "survived"
+   ]
+  ]
+ },
+ {
+  "id": 407,
+  "file": "engine/service.py",
+  "line": 8094,
+  "inside": "Service._move",
+  "kind": "raise-removed",
+  "old": "raise fail(\"E-MIGRATE-STATE\", key,\n                       \"the registry holds unbound entries or tracked unregistered candidates in the working tree\",\n                       \"every entry bound and every tracked candidate registered\",\n                       \", \".join([*broken, *unregistered]), BIND_FIRST)",
+  "new": "pass",
+  "verdict": "not reached",
+  "runs": []
+ }
+]
