@@ -467,8 +467,9 @@ wrong.
   the ledgers. No file holds them.
 - **Files have one writer at a time.** The serial queue orders the writers of the clone, and one lock those of a Scope's
   store (ADR-33.2.3), whatever their environments: with a lock for each, two `git fetch` would write one store at once.
-  A command can wait there for its turn, one that must fetch behind another's fetch for example. Then it does its own
-  work. One that has nothing to write or to fetch does not wait there.
+  A command can wait there for its turn, one that must fetch behind another's fetch for example. Then it
+  reads the files as they stand, and does its own work if any is left: an MCP door that finds the ledgers there fetches
+  nothing. One that has nothing to write or to fetch does not wait there.
 - **Work that no command waits for** has the environment of what it serves: an early refresh and the audit that of their
   state (AC-draft-7f91a5-1), the cold build and the session's fetch that of the request that asked for them, a start
   that carries the session's request included (ADR-22.2.5).
@@ -505,18 +506,22 @@ argument and a variable alike everywhere.
   encoding, it first starts itself again with `-X utf8`, in the same process, before it reads an argument or its input.
   Without it, a client under a Latin-1 locale asks the engine for `Ã©tÃ©` where its caller typed `été`, and reaches no
   engine in a clone whose path has an accent.
+- It starts again by the command line that started it, with the option added. Written anew with `-m`, that line would
+  have Python look for modules in the current directory first, and run a `json.py` of the checkout.
 - The option is on the command line, not in a variable, so what the client sends stays its caller's.
 
 **A write is its own environment's.** The queue serves the environment whose request waits first, with every mint that
 then waits in it. One push serves the entries among them. Each name makes its own, since the commit that binds it is
 signed by one author, at one date.
 
-**Another account**, on Linux and macOS.
+**Another account**, on Linux and macOS. A command is root's where its effective account is root, as git reads it. So a
+setuid program of root's runs root's commands, whichever account started it.
 
-- **`sudo` is refused in every clone.** Root's command fails `E-ENGINE-UNREACHABLE` where `SUDO_UID`, which `sudo` sets,
-  holds anything but `0`. Its `next` is `run it without sudo`. It fails before `tessr` starts a git, writes a file or
-  starts an engine, and so does the hook of a `sudo git commit`. An engine of root's refuses such a request too, so it
-  never remembers such an environment.
+- **`sudo` is refused everywhere.** Root's command that needs a clone or a knowledge folder fails `E-ENGINE-UNREACHABLE`
+  where `SUDO_UID`, which `sudo` sets, holds anything but `0`. Its `next` is `run it without sudo`. It fails before
+  `tessr` starts a git, writes a file or starts an engine. So do the hook of a `sudo git commit` and each request of a
+  door. An engine of root's refuses such a request too, so it never remembers such an environment. In a command of any
+  other account, the variable says nothing.
   - **Why.** With that variable, a git of root's trusts a clone of the account that it names, and runs as root each
     program that the clone's configuration names, such as `core.fsmonitor`. Any process of that account can write that
     configuration. Where the clone is root's but its folder is the account's, it can also put a clone of its own at the
@@ -524,13 +529,21 @@ signed by one author, at one date.
   - **What it costs.** A clone that root owns, such as one of `/etc`, is served to a login of root's, not to `sudo`.
 - **Root without `sudo` is served as any account**, as in a container or a CI job that runs as root on a checkout of
   another account. Git itself refuses that clone, unless root's `safe.directory` names it.
+  - **Where `SUDO_UID` is missing, every other rule here holds.** It is after `su`, `doas`, `pkexec` or `runuser`, in a
+    cron job, in a setuid program, and under a `sudo` that is told to drop it. The variable is what makes git trust the
+    account's clone. Without it, git trusts root's clones alone, and nothing is left to refuse.
+  - **What it leaves.** Root's command can hold the account's `HOME`, `PATH` or `GIT_CONFIG_GLOBAL`, as after `su -m`.
+    The account then chooses root's `git`, or the settings that it reads: they can name a program, and name the clone in
+    `safe.directory`. So the account's programs run as root, as they do at any `git status` that root types there.
+    `tessr` does not refuse it: a CI job in a container can run as root with a `HOME` that belongs to another account.
 - **For root, git finds the git directory itself.** Git checks the owner of one that it finds, not of one that `GIT_DIR`
-  names. So an engine of root's gives `GIT_DIR` to no git, that of the command included. It starts git in the working
-  tree, in a Scope's store or in an object view (ADR-29.2.5), with `GIT_CEILING_DIRECTORIES` naming the folder above, or
-  git would go up from an empty store to the clone. So git checks the owner at each call, those of the audit and of an
-  early refresh included, whatever stands at the path by then.
-  - Root's command whose `GIT_DIR` is not what git finds from its working tree fails `E-ENGINE-UNREACHABLE`, `next`
-    being `unset GIT_DIR and GIT_WORK_TREE, and run it in the clone's working tree`.
+  names. So a `tessr` of root's, its engine or not, gives neither `GIT_DIR` nor `GIT_WORK_TREE` to any git, though the
+  command holds them. It starts git in the working tree, in a Scope's store or in an object view (ADR-29.2.5), with
+  `GIT_CEILING_DIRECTORIES` naming the folder above, or git would go up from an empty store to the clone. So git checks
+  the owner at each call, those of the audit and of an early refresh included, whatever stands at the path by then.
+  - Where root's command holds `GIT_DIR`, `GIT_WORK_TREE` or both, they must tie the working tree to the git directory
+    that git finds from it. Otherwise it fails `E-ENGINE-UNREACHABLE`, `next` being `unset GIT_DIR and GIT_WORK_TREE,
+    and run it in the clone's working tree`.
   - **What it costs.** Root's `safe.directory` must also name each Scope's store that another account made. Where the
     file system gives root's files to another account, git refuses the views, and `tessr` does not serve root.
 - **Root's `tessr` writes in the clone that it opened.** The engine, a client and a door each open the git directory
@@ -543,7 +556,9 @@ signed by one author, at one date.
     fails `E-ENGINE-UNREACHABLE`, `found` naming the owner, `next` being `run the command again`.
   - **No link is followed below it.** Root's command that meets one in the place of a folder, on the way to a file that
     it writes, fails `E-ENGINE-UNREACHABLE`, `found` naming the link, `next` being `make <path> a folder of the clone,
-    not a link, then run the command again`. A mint opens the folder of its Entry before it takes a number.
+    not a link, then run the command again`. A mint opens the folder of its Entry before it takes a number. One place is
+    apart: an engine that starts deletes whatever stands in the place of the folder of views, the link and not what it
+    names (ADR-29.2.5).
   - **A file is replaced, never written in place**, save a log and a lock. The new file is made under a name that no
     file has, then renamed over the old one. A link in the place of the old one is replaced too.
   - **A log or a lock is written only where it is a regular file with one name**, since another name can lie outside the
@@ -558,11 +573,24 @@ signed by one author, at one date.
   - **What it needs of Python**: `os.supports_dir_fd` holding `open`, `mkdir`, `rename`, `rmdir`, `stat` and `unlink`,
     and `os.O_NOFOLLOW`. Linux has them, and so has macOS since 10.10. Where one is missing, root's command fails
     `E-ENGINE-UNREACHABLE`, `found` naming it, `next` being `run it as an account that is not root`.
-  - **What it leaves.** Scratch files go in the temporary folder that root's environment names, and a file outside the
-    clone that root itself names, such as the call log of the MCP door, stands where root says. A link to another clone
-    of root's, put in the place of a folder just before a git starts there, leads that git to the other clone. In the
-    place of a Scope's store, its fetch then moves the refs under `refs/tessera/` there and prunes objects that no ref
-    reaches.
+  - **A scratch file goes in the system's folder**, `/tmp`, then `/var/tmp`. The one that a variable names serves only
+    where root can write in neither. `su` keeps the account's `TMPDIR`: in a folder of its own, the account can put a
+    link at the path by which git opens a trace.
+  - **A git that serves a notice alone fails nothing.** After a mint, the command asks git where the hooks are
+    (ADR-26.2.16), and git refuses a clone that was put there meanwhile. The number is granted by then, so the command
+    prints it and exits 0, without the notice.
+  - **What it leaves.** A file outside the clone that root itself names, such as the call log of the MCP door, stands
+    where root says. A link to another clone of root's, put in the place of a folder just before a git starts there,
+    leads that git to the other clone. In the place of a Scope's store, its fetch then moves the refs under
+    `refs/tessera/` there and prunes objects that no ref reaches. A document is read by its path. So where the clone is
+    replaced while a command runs, a link in the place of a folder of documents can lead that command to a file that
+    root alone may read. Its headings and its citations then go into records that the account can read.
+- **A knowledge folder has no git, and the same rules.** Its engine's files lie in the cache folder that the command's
+  environment names (ADR-30.2.7), which is the account's where root holds the account's `HOME`. So for root,
+  `tessera/kb/<id>/` in that cache folder stands for `.git/tessera/` in the rules above. The cache folder must be root's
+  own, since no `safe.directory` names one. Where it does not exist, the nearest folder above it that does must be.
+  Otherwise root's command fails `E-ENGINE-UNREACHABLE` and writes nothing there, `found` naming the owner, `next` being
+  `set XDG_CACHE_HOME to a folder of root's, then run the command again`.
 - **An engine of another account is left alone.** While the lock is held and `engine.json` belongs to another account, a
   command fails `E-ENGINE-UNREACHABLE` at once. The account is the owner of the file that the command read, and not of
   what stands at its path before or after. The command sends that engine nothing, and does not stop it. With the lock
@@ -576,10 +604,10 @@ signed by one author, at one date.
     by default 10 minutes after its last request`;
   - there, where a file or a folder may not be opened or written: `once no tessr engine of <account> runs, by default 10
     minutes after its last request: mv <git dir>/tessera <aside> && cp -RP <aside> <git dir>/tessera, then run the
-    command again`. The owner of the git directory needs no other right for it. `<aside>` is the first free name of
-    `<git dir>/tessera.1`, `tessera.2` and so on, and each path is quoted for a POSIX shell. `cp` names each file that
-    it may not read. The engine writes its own again, and the High-water marks and the MCP door's state are kept where
-    `cp` could read them;
+    command again, whatever cp could not read`. The owner of the git directory needs no other right for it. `<aside>` is
+    the first free name of `<git dir>/tessera.1`, `tessera.2` and so on, and each path is quoted for a POSIX shell. `cp`
+    names each file that it may not read, and then exits 1, so the line says to go on. The engine writes its own again,
+    and the High-water marks and the MCP door's state are kept where `cp` could read them;
   - in the git directory of another: `run it as <owner>`, or, where the owner is root, `work in a clone of your own`.
 
 **Secrets.** The values can hold tokens. They go only to a peer that proved the key, over `127.0.0.1`. The engine writes
@@ -915,11 +943,11 @@ client whose own environment names a larger budget waits by that one.
     bound fails `E-ENGINE-LOST`. On `tessr draft stop`, that error comes on a request that grants numbers, so its
     owner cannot tell whether the validation was served.
 - **An operation that ends is progress too.** Mints of several environments wait for several pushes (section 2.2). A
-  request on the serial queue receives `102 Processing` each time an operation ahead of it has ended since the last
-  one, at most every 10 s, and each resets the client's wait. So the bound covers one operation ahead and its own,
-  however many wait. It ends: the queue takes first the environment whose request waits first, so a request that
-  comes later adds nothing ahead of it but a mint to a push that was due. An operation that hangs ends nothing and
-  sends nothing.
+  request on the serial queue receives `102 Processing` each time an operation ahead of it has ended since the last one,
+  at most every 10 s, and each resets the client's wait. One that ends sooner is told when the 10 s are over, as a
+  record is. So the bound covers one operation ahead and its own, however many wait. It ends: the queue takes first the
+  environment whose request waits first, so a request that comes later adds nothing ahead of it but a mint to a push
+  that was due. An operation that hangs ends nothing and sends nothing.
 - **What it does not bound.** A side effect whose own operation holds several Ledger writes that each wait out the
   budget (a group of mints to several registries, a `sync` of several drafts) can outlast the bound; its client then
   fails `E-ENGINE-LOST` while the engine serves it, a false alarm the stop and the state read clear. Once a write that

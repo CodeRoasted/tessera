@@ -78,13 +78,13 @@ See: [what setup declare takes, prints and refuses](../../../../docs/user-guide/
 
 ## 10. Does Tessera need a server or an account?
 
-No. It uses your own git remote and nothing else: the numbers live there, beside your branches. The guide lists everything that leaves your machine.
+No. It uses your own git remote, where the numbers live beside your branches, and fetches from another repository only when you declare that repository's Scope. The guide lists everything that leaves your machine.
 
 See: [what leaves the machine](../../../../docs/user-guide/017-the-ledger.md#3-what-leaves-your-machine), [where numbers live](../../../../docs/user-guide/017-the-ledger.md#1-where-numbers-live).
 
 ## 11. What does init write into my repository and my clone?
 
-It writes one configuration file that you commit, and the two hooks that check each commit and each merge in your clone. The second run adds each Registry's folder, and its Ledger on your remote. The guide lists every file, and what your clone keeps to itself.
+It writes one configuration file that you commit, and the three hooks that check each commit and each merge in your clone. The second run adds each Registry's folder, and its Ledger on your remote. The guide lists every file, and what your clone keeps to itself.
 
 See: [what init writes](../../../../docs/user-guide/001-start-here.md#2-the-first-minutes), [what your clone keeps to itself](../../../../docs/user-guide-depth/015-configuration-keys.md), [what stays when you remove Tessera](../../../../docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera).
 
@@ -130,7 +130,7 @@ See: [the completion script](../examples/EX-037-tessr-system-completion.md), [th
 
 ## 16. I upgraded tessr. What do I do in my repositories?
 
-`tessr` has no command that upgrades it: install the new commit the way you installed the first. Then, in each repository, run `tessr setup agents` again and commit what it changes; in each clone, run `tessr setup hooks`, which rewrites a hook another version wrote; and move your CI's pin to the same commit. Keep one version across a team, or two people rewrite each other's files.
+`tessr` has no command that upgrades it: install the new commit over the one you have, with the line the guide gives for `uv` or for `pip`. Then, in each repository, run `tessr setup agents` again and commit what it changes; in each clone, run `tessr setup hooks`, which rewrites a hook another version wrote; and move your CI's pin to the same commit. Keep one version across a team, or two people rewrite each other's files.
 
 See: [upgrading tessr](../../../../docs/user-guide/001-start-here.md#6-upgrading-and-uninstalling), [one tessr version across your team](../../../../docs/user-guide/006-your-agent.md#2-the-claude-code-plugin), [pinning the Action](../../../../docs/user-guide/011-ci.md#1-adding-the-check), [the commit hook](../../../../docs/user-guide/007-a-commit-refused.md#5-the-hooks).
 

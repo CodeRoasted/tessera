@@ -125,13 +125,14 @@ The engine sends a request an interim answer, `102 Processing`, while it makes p
   waiting behind it on the engine's queue;
 - while a judgement writes records the Derived index did not hold, to the request it serves and, when it serves a
   side effect, every request waiting behind it on the engine's queue;
-- while a request waits on the engine's queue, after each operation ahead of it that has ended. The queue serves in one
-  push the entries minted in one environment, and those of another in the next. Each name has a push of its own.
+- while a request waits on the engine's queue and an operation ahead of it ends. The queue serves in one push the
+  entries minted in one environment, and those of another in the next. Each name has a push of its own.
 
 Each way the engine sends one at most every 10 s, only when progress was made since the last one, and the first no
-sooner than 10 s after the go-ahead. A fetch that receives nothing sends none, and neither does a push that hangs, a
-write that wins its first attempt, or a judgement that writes no record the Derived index did not hold. An interim
-answer commits no final status.
+sooner than 10 s after the go-ahead. So one answer can tell of several operations that ended, and a request that is
+served sooner receives none. A fetch that receives nothing sends none, and neither does a push that hangs, nor a
+judgement that writes no record the Derived index did not hold. A write that wins its first attempt sends none to its
+own request. An interim answer commits no final status.
 
 Every client reads and skips an interim answer other than the go-ahead, whatever the request and wherever it comes,
 before the go-ahead or before the final status. It first checks the interim answer's `X-Tessera-Proof` as it checks a
@@ -769,11 +770,11 @@ is written. One request is one invocation, and every Address is taken before any
 
 The request is `{"plan": bool, "paths": [<path>…]}`. `paths` holds repository paths, `[]` or absent for none.
 
-The answer is `/v1/check`'s answer for the working tree with no list of findings (no `errors`, `ignored` or `drafting`),
-and these fields:
+The answer is `/v1/check`'s answer for the working tree with no list of findings (no `errors`, `ignored`, `unfinished`
+or `debt`), and these fields:
 
 - `"fix_plan"`, `{"diff", "planned", "not_planned", "shapes", "rewrites", "paths", "outside_left", "debt_left"}`. `diff`
-  is the diff of every finding whose `next` names exactly one rewrite in the run's scope, and of a drafting
+  is the diff of every finding whose `next` names exactly one rewrite in the run's scope, and of an unfinished
   `E-CITE-FROM` holding the identity judge's one. `rewrites` holds one `{"location", "code", "rewrites", "planned",
   "outside"}` per finding holding a rewrite, each rewrite `{"path", "line", "column", "old", "new"}` (`tessr help fix`).
 - `"plan"`, and `"written"`, the files written, empty on a plan.

@@ -164,8 +164,8 @@ tessr: error[E-SHAPE-FIELD]: docs/tasks.md:5:1: TK-1's field Size holds no value
 | your working tree | unfinished: listed as `notice[unfinished]`, never an error, but `check` prints no `✓` and exits 1, since a commit of those bytes would be refused (UGD-7.2) |
 | a staged tree, a commit | refused |
 
-`--changed` judges an Entry whose bytes changed and, for `E-SHAPE-COUNT`, every change to the Registry's set of
-entries.
+`--changed` judges the entries of each file whose bytes changed, every row of a File registry's file, and, for
+`E-SHAPE-COUNT`, every change to the Registry's set of entries.
 
 ### 3.1. With which configuration
 

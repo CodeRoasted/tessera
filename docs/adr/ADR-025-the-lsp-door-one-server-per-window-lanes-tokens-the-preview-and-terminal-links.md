@@ -132,9 +132,9 @@ record states why the door is built as it is, where a choice was made between de
 - **A Citation takes the theme's enum-member colour, with no hex default**, since a hex value cannot follow light,
   dark and high-contrast themes. The underline is the VS Code manifest's.
 - **A retired Citation is `deprecated`**, LSP 3.17's standard modifier for a symbol no longer to be used: a retired
-  id stays valid and is never reused. It marks only a Citation that opens nothing. A Citation of a retired Entry whose
-  file is still there opens and keeps its link, because a rule styles a modifier wherever it stands, and the colour
-  says where a click leads.
+  id stays valid, and is reused only once the Horizon has moved past it (ADR-6.2). It marks only a Citation that opens
+  nothing. A Citation of a retired Entry whose file is still there opens and keeps its link, because a rule styles a
+  modifier wherever it stands, and the colour says where a click leads.
 - **A refused Citation is `refused`, a modifier of Tessera's own.** No standard modifier says that a reference leads
   nowhere, and reusing one would be false. The name is `check`'s word for its verdict, and is false of every Citation
   left without a token; `unresolved` would be true of some of them. A client that does not know the modifier keeps

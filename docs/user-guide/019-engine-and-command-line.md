@@ -1,7 +1,8 @@
 # UG-19 — The engine, the command line and determinism
 
 Every `tessr` command, the commit hook, your editor and the MCP door are served by one background process per clone,
-the Tessera engine. You never start it. This chapter says what you see of it, and what a script can rely on.
+the Tessera engine. A linked working tree (`git worktree`) has an engine of its own. You never start one. This chapter
+says what you see of it, and what a script can rely on.
 
 In depth: UGD-19 (the Derived index, the record cache, what is byte-identical).
 
@@ -45,15 +46,19 @@ Each command is answered with its own environment, whichever commands the engine
 its access to the remote. One thing is shared: what git says of an object. If two different `git` programs serve your
 clone, the answer of the first can serve both.
 
-Run `tessr` as the account that owns the clone. `sudo tessr` is refused `E-ENGINE-UNREACHABLE` in every clone, and so is
-`sudo git commit` by the commit hook: run the command without `sudo`.
+Run `tessr` as the account that owns the clone. `sudo tessr` is refused `E-ENGINE-UNREACHABLE` in every clone and
+knowledge folder, and so is `sudo git commit` by the commit hook: run the command without `sudo`.
 
-A container or a CI job can run as root on a checkout of yours. `tessr` serves it there once root's git configuration
-names the checkout in `safe.directory`, and with it each folder of `.git/tessera/scopes/` that is yours. While its
-engine runs, and where it leaves a file in `.git/tessera/` that you may not open or write, your own commands are refused
-`E-ENGINE-UNREACHABLE`. The `next:` line needs none of root's rights. It says to wait until that engine has ended. Where
-a file is in the way, it then sets `.git/tessera/` aside and copies back what you may read. If `cp` names
-`high-water.json` or `doors.json`, your clone has lost that file (UGD-15.13).
+A container, a CI job or a cron job can run as root on a checkout of yours. `tessr` serves it there once root's git
+configuration names the checkout in `safe.directory`, and with it each folder of `.git/tessera/scopes/` that is yours.
+From then on, git and `tessr` run as root any program that the checkout's git configuration names. So name a checkout
+there only where everyone who can write it may act as root.
+
+While root's engine runs, and where it leaves a file in `.git/tessera/` that you may not open or write, your own
+commands are refused `E-ENGINE-UNREACHABLE`. The `next:` line needs none of root's rights. It says to wait until that
+engine has ended. Where a file is in the way, it then sets `.git/tessera/` aside and copies back what you may read. `cp`
+ends with an error when it skips a file: run your command again all the same. If `cp` names `high-water.json` or
+`doors.json`, your clone has lost that file (UGD-15.13).
 
 When a code starts with `E-ENGINE-`, your files are not at fault. Do what its `next:` line says. If the code comes
 back, run `tessr system engine status`, then `tessr system engine stop`: the next command starts a new one. After an
@@ -97,9 +102,10 @@ deterministically.
 
 - `tessr help` lists the commands, `tessr help --all` every one, and `tessr <command> -h` describes one with its
   examples.
-- Every command takes `--json`, which prints one object. The `exit` field holds the exit code. A refusal holds an
-  `error` object, with `code`, `location`, `message`, `expected`, `found`, `next` and `suggestions`; `check` lists its
-  findings under `errors` (UG-20).
+- Every command takes `--json`, which prints one object, but `explain`, `help`, and `lsp`, `completion` and `pre-commit`
+  under `tessr system`. `check`, `fix` and every refusal hold
+  the exit code in the `exit` field. A refusal holds an `error` object, with `code`, `location`, `message`, `expected`,
+  `found`, `next` and `suggestions`; `check` lists its findings under `errors` (UG-20).
 - Most commands that write take `--plan`.
 - `--verbose` on `check`, `brief`, `resolve` and `status <registry>` prints the stamp in full.
 - A title that starts with `-` goes after `--`: `tessr mint decisions -- -Retry`.
