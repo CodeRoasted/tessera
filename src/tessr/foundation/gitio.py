@@ -176,6 +176,8 @@ COMMANDS: dict[str, Runs] = {
 SUBCOMMANDS: dict[str, str] = {name: runs.reach for name, runs in COMMANDS.items()}
 CUTTING = frozenset({"fetch", "gc"})
 """The subcommands that may rewrite `shallow`: the request's view is chosen again after one."""
+SYMREF_DEPTH = 5
+"""How many refs git reads one after another, each naming the next, before it gives up."""
 CLONE_OPTIONS = ("--no-replace-objects",)
 """What every command run in the clone starts with."""
 CLONE_ARGUMENTS = {"diff-index": ("--ignore-submodules=none",)}
@@ -790,7 +792,7 @@ class Git:
         if subcommand == "for-each-ref" and (broken := broken_ref(done)) is not None:
             raise self._broken(broken, _words(done))
         if subcommand == "symbolic-ref" and done.returncode not in (0, 1):
-            raise self._broken(self._target(args[-1]), _words(done))
+            raise self._broken(args[-1], _words(done))
         return done
 
     def _fetched(self, args: tuple[str, ...], input_bytes: bytes | None) -> Completed:
@@ -1045,9 +1047,9 @@ class Git:
         """No id and the branch that `HEAD` names, where git gives no id for `HEAD`: proved to have no commit yet. The id
         of a commit made meanwhile."""
         branch = self.run("symbolic-ref", "--quiet", "HEAD")
-        if branch.returncode != 0:
-            raise self._broken("HEAD", "")
         name = branch.text.strip()
+        if branch.returncode != 0 or not self._ref_name(name):
+            raise self._broken("HEAD", "")
         return self._listed(name).get(name), name
 
     def head_and_branch(self) -> tuple[str | None, str | None]:
@@ -1077,18 +1079,18 @@ class Git:
 
     def head_holds(self, path: str) -> bool:
         """Whether the commit of `HEAD` holds `path`, asked of the clone with one git process: the question of a client,
-        which has no engine and so no object view yet (ADR-29.2.5). False with no commit yet."""
+        which has no engine and so no object view yet (ADR-29.2.5). False with no commit yet. A failure names the object
+        that git names and the store lacks, else the commit where the store lacks it."""
         args = ("ls-tree", "--name-only", "HEAD", "--", path)
-        done = self._derived(beside_view=True)._run(args, None)
+        clone = self._derived(beside_view=True)
+        done = clone._run(args, None)
         if done.returncode == 0:
             return done.stdout != b""
         commit = self._named("HEAD")
         if commit is None:
             return False
-        named = _named_objects(_words(done))
-        if self.run("rev-parse", "--verify", "--quiet", "HEAD^0").returncode != 0:
-            named = [commit]
-        raise self._unread("git ls-tree", _words(done), named[:1])
+        raise self._unread("git ls-tree", _words(done),
+                           clone._lacking([*_named_objects(_words(done)), commit])[:1])
 
     def refs(self, prefix: str, *more: str) -> dict[str, str]:
         """Every ref under `prefix` and each of `more`, by full name, in one `git for-each-ref`; within a plan that
@@ -1248,6 +1250,14 @@ class Git:
         """Whether this store holds the commit `oid` (`stored`)."""
         return bool(self.stored([f"{oid}^{{commit}}"]))
 
+    def obtained(self, oid: str) -> bool:
+        """Whether this store holds the object `oid`, once the clone has been asked to fetch it where the store does
+        not: for an object that may be in no repository, whose no is an answer (ADR-29.2.5)."""
+        if self.stored([oid]):
+            return True
+        self._bring([oid])
+        return bool(self.stored([oid]))
+
     def merge_base(self, left: str, right: str) -> str | None:
         """The best common ancestor of two commits; of several, the newest, then the one of the smallest id: git alone
         names one or another as a commit-graph comes or goes (ADR-29.2.5). None when they share none."""
@@ -1383,16 +1393,17 @@ class Git:
         if self._of_scope:
             return f"delete the folder {operand(str(self.worktree))}, then run: tessr system fetch"
         folder = self.objects_dir()
-        listing = folder / "pack" / "multi-pack-index"
-        listed = f"delete the file {operand(str(listing))}, which git can write again, then " if listing.is_file() else ""
+        moves = [self._aside(path, path.name) for name in ("multi-pack-index", "multi-pack-index.d")
+                 if os.path.lexists(path := folder / "pack" / name)]
         packed = _NAMED_PACK.search(said)
         if packed is not None:
             name = f"pack-{packed.group(2)}"
             kept = folder / "pack" if any((folder / "pack").glob(f"{name}.*")) else Path(packed.group(1) or folder / "pack")
             aside = self.git_dir()
-            return (f"{operand(str(kept / name))}.pack or its index is damaged: {listed}move the pack's files out of the store and write "
-                    "again each object that can be read, then send the request again: "
-                    f"mv {operand(str(kept))}/{name}.* {operand(str(aside))}/ && git unpack-objects -r < "
+            first = "".join(f"{move} && " for move in moves)
+            return (f"{operand(str(kept / name))}.pack or its index is damaged: move the pack's files out of the store and "
+                    "write again each object that can be read, then send the request again: "
+                    f"{first}mv {operand(str(kept))}/{name}.* {operand(str(aside))}/ && git unpack-objects -r < "
                     f"{operand(str(aside / name))}.pack")
         remote = self._bringing()
         source = "<repository>" if remote is None else operand(remote)
@@ -1401,9 +1412,20 @@ class Git:
                  f"where {remote} does not hold the object, put in its place the path or URL of a repository that does")
         if lacked:
             stands = folder / lacked[0][:2] / lacked[0][2:]
-            unread = f"delete the file {operand(str(stands))}, which git cannot read, then " if stands.is_file() else ""
-            return f"{listed}{unread}fetch the object: {fetch} {lacked[0]}; {other}"
-        return f"{listed}list the objects that are missing: git fsck; then fetch each: {fetch} <id>; {other}"
+            if os.path.lexists(stands):
+                moves.append(self._aside(stands, lacked[0]))
+        first = "".join(f"{move} && " for move in moves)
+        why = "move aside what can keep git from reading its objects, then " if moves else ""
+        if lacked:
+            return f"{why}fetch the object: {first}{fetch} {lacked[0]}; {other}"
+        return f"{why}list the objects that are missing: {first}git fsck; then fetch each: {fetch} <id>; {other}"
+
+    def _aside(self, path: Path, name: str) -> str:
+        """The command that moves `path` out of git's way, to `<name>.aside` in the git directory that the worktrees
+        share, where what it holds is kept (ADR-29.2.5)."""
+        shared = Path(self.check("rev-parse", "--git-common-dir").text.removesuffix("\n"))
+        kept = Path(os.path.abspath(Path(self.worktree) / shared)) / f"{name}.aside"
+        return f"mv {operand(str(path))} {operand(str(kept))}"
 
     def _bringing(self) -> str | None:
         """The remote an object that this clone lacks is fetched from: its promisor remote, else the one that the
@@ -1431,34 +1453,64 @@ class Git:
             return None
         return allocator.get("remote") if isinstance(allocator, dict) else None
 
-    def _target(self, ref: str) -> str:
-        """The ref that the symbolic `ref` names, from its file, where git cannot say it; `ref` itself where it names
-        none."""
-        held = (self.private_file(ref) or b"").decode("utf-8", "replace")
-        return held.removeprefix("ref:").strip() if held.startswith("ref:") else ref
+    def _ref_name(self, name: str) -> bool:
+        """Whether `name` is a full ref name, which git keeps under `refs/`."""
+        return name.startswith("refs/") and "\0" not in name and self.run("check-ref-format", name).returncode == 0
 
-    def _broken(self, ref: str, said: str) -> ReaderFailed:
-        """The request's failure for `ref`, which git cannot read, as a crash leaves it with an empty file."""
+    def _target(self, ref: str) -> str:
+        """The ref that `ref` leads to, read as git reads it from the `ref:` line of each file, `SYMREF_DEPTH` refs at
+        most: a line that gives no ref name (`_ref_name`) is a broken line of the ref that holds it."""
+        for _ in range(SYMREF_DEPTH - 1):
+            held = (self.private_file(ref) or b"").decode("utf-8", "replace")
+            named = held.removeprefix("ref:").strip()
+            if not held.startswith("ref:") or not self._ref_name(named):
+                break
+            ref = named
+        return ref
+
+    def _broken(self, asked: str, said: str) -> ReaderFailed:
+        """The request's failure for the ref that `asked` leads to (`_target`), which git cannot read, as a crash leaves it
+        with an empty file. No line names the file of `HEAD`."""
+        ref = self._target(asked)
+        found = f"a broken ref; git said: {said}" if said else "a broken ref"
+        return _refused(Diagnostic("E-GIT", ref, "git cannot read a ref", "the id of an object", found,
+                                   self._rewritten(ref)))
+
+    def _rewritten(self, ref: str) -> str:
+        """The `next:` that writes the broken `ref` again, its file moved aside first (ADR-29.2.5)."""
+        if ref == "HEAD" and not self._of_scope:
+            return "name the branch of this worktree again: git symbolic-ref HEAD refs/heads/<branch>"
+        find = ""
         if self._of_scope or ref.startswith((*VIEW_PREFIXES, FETCHED_IDENTITY_PREFIX)):
             again = "tessr system fetch"
         elif ref.startswith("refs/remotes/"):
             remotes = [remote for remote in self._remotes() if ref.startswith(f"refs/remotes/{remote}/")]
             again = f"git fetch {operand(max(remotes, key=len)) if remotes else '<remote>'}"
         else:
-            again = f"git update-ref {operand(ref)} {self._last_known(ref) or '<id>'}"
-        return _refused(Diagnostic(
-            "E-GIT", ref, "git cannot read a ref", "the id of an object", f"a broken ref; git said: {said}" if said
-            else "a broken ref", f"delete the file {operand(str(self.git_path(ref)))}, then write the ref again: {again}"))
+            known = self._last_known(ref)
+            again = f"git update-ref {operand(ref)} {known or '<id>'}"
+            if known is None:
+                find = "; <id> the lost commit, listed as `dangling commit` by: git fsck --no-reflogs"
+        file = self.git_path(ref)
+        if ref == "HEAD" or not os.path.lexists(file):
+            return f"write the ref again: {again}{find}"
+        return f"move the ref's file aside, then write the ref again: {self._aside(file, ref.replace('/', '-'))} && {again}{find}"
 
     def _last_known(self, ref: str) -> str | None:
-        """The id `ref` last named: a Ledger's by its High-water mark, any other by its reflog."""
+        """The id `ref` last named: a Ledger's by its High-water mark, any other by its reflog, else, for the branch of
+        `HEAD`, by `HEAD`'s."""
         if ref.startswith(LEDGER_PREFIX):
             mark = (Runtime(self.git_dir()).high_water_read() or {}).get(ref[len(LEDGER_PREFIX):])
             if mark is not None:
                 return mark["ledger"]
+        known = self._last_logged(ref)
+        return self._last_logged("HEAD") if known is None and self._target("HEAD") == ref else known
+
+    def _last_logged(self, ref: str) -> str | None:
+        """The id that the last line of `ref`'s reflog gives it."""
         lines = (self.private_file(f"logs/{ref}") or b"").decode("utf-8", "replace").splitlines()
         fields = lines[-1].split(" ", 2) if lines else []
-        return fields[1] if len(fields) > 1 and fields[1].strip("0") else None
+        return fields[1] if len(fields) > 1 and _NAMED_ID.fullmatch(fields[1]) and fields[1].strip("0") else None
 
     # -- object writes ------------------------------------------------------
 
