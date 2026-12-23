@@ -12,9 +12,9 @@ Status: running
 | Piece | State | Branch | Commit |
 |---|---|---|---|
 | 1. Schema upgrade, judge | interim: to be sent back. Its three `next:` lines are repaired upstream (f14a5a71); open: two readers of history that know this build's schema alone (a repair refused after the upgrade; `setup clear` that leaves out the deletion of the Ledger in silence), and a CR byte in a fixture. Red tests being written, then a builder of this epic | `heph/schema-upgrade`, `epic/check--upgrade-tests` | f14a5a71 |
-| 2. Renamed files, judge | the judge is at work (report in the container, `/home/user/lab/verdict2/REPORT.md`); whole suite on GitHub: run 51407786276, not started by this epic; the branch holds main, its contract and all its tests | `heph/dated-places` | 5dad3b1e |
+| 2. Renamed files, judge | the judge ends his verdict on 5dad3b1e; the contract grew since (54651ab3, 84c2e292) and the build must follow it; whole suite on GitHub: run 51407786276 | `heph/dated-places` | 5dad3b1e |
 | 3. What falsifies a citation | contract written (`epic/check--falsified`, 81279967), with its reviewer; a builder on findings 4, 31, 38 (`epic/check--falsified-build-a`); then the missing tests, then 1, 3 and 6 | `epic/check--falsified` | 81279967 |
-| 3b. A rename that exchanges two numbers in silence | contract being decided, on top of `contract/dated-places-2` | `epic/check--binding` | |
+| 3b. A rename that exchanges two numbers in silence | written upstream, `contract/dated-places-2` 84c2e292: it is part of piece 2 again; a reviewer of this epic reads that text | | |
 | 4. The hook's one verdict | red tests being written from `contract/hook-one-verdict` | `epic/check--hook-tests` | c6888580 |
 | 5. The rest of the audits | contract corrected after its review, being reread; a tester on ten findings; the key classes (r2675g 14, 15) to be tested next | `epic/check--audits`, `epic/check--audits-tests` | 4d27b791 |
 | 5b. The line of `setup declare` | contract written on `contract/ledger-trust-2`, its line not run yet; not for dev7 | `epic/check--declaration` | 8ffb30a7 |
@@ -69,7 +69,7 @@ On `heph/dated-places` 5dad3b1e; the verdict is not given yet. **Its builder may
 
 A question is written here with its recommendation and never waited for.
 
-1. **Pieces 2 and 3b: a chain or a swap of renames exchanges two numbers.** `ADR-6` leaves `other.md` and `ADR-5` takes that name in one branch: both files are refused, and the printed `tessr relink` binds `ADR-5` to `ADR-6`'s document; followed, it lands with 0 findings and plain citations of both mean the other document. A pure swap of two files gives no finding at all. Reported with its commands by the judge of piece 2, who says that `main` prints and binds the same; the lead's own trial on dev6 and on the build is queued. My earlier recommendation to accept it if the `next:` were right falls: it is wrong. Recommendation: piece 2 does not bring this defect and may land without it; the wrong offer is repaired before dev7 as piece 3b.
+1. None open. (The one on renames that exchange two numbers is settled by `contract/dated-places-2` 84c2e292: a number stays with its document. The judge's transcripts stand as its evidence; the lead's own trial was dropped, never run.)
 
 **Answered on 2026-12-23:**
 
