@@ -86,7 +86,7 @@ def test_the_order_on_this_repository_is_the_reference_s(itself, seed):
     differing = []
     for at, text in enumerate(asked):
         expected = tree.asked(text)
-        later = rng.randrange(0, len(expected.hits), 100)
+        later = rng.randrange(0, max(1, len(expected.hits)), 100)
         for offset in {0, later} if at % 5 == 0 else {0}:
             found = json.loads(run_in(clone, "find", *ALL, "--json", "--offset", str(offset), "--", text))
             window = expected.places[offset:offset + 100]
@@ -181,6 +181,16 @@ def test_ties_stand_in_address_order(world):
     assert [hit["address"] for hit in found["hits"]] == [f"{ADR}-3.2", f"{ADR}-3.2", f"{ADR}-4.2", f"{RULE}-1"]
     first, second = (hit["lines"][0] for hit in found["hits"][:2])
     assert first < second, "in one Entry the earlier lines"
+
+
+def test_a_tie_in_one_entry_stands_by_its_lines_whatever_node_holds_them(world):
+    # refs: AC-draft-5a42b7-2
+    """Green control: a list item, then a passage of the Entry's own after the list: the item's line is the earlier, though its node
+    comes after the Entry's."""
+    repo = finding_repo(world)
+    write_lf(repo / NOTE_PATHS[2], "- so quill, x\n\nso quill, xyz\n")
+    found = answer(world, repo, "notes", "quill")
+    assert places(found["hits"]) == [(f"{NOTE}-2.1", 1, 1), (f"{NOTE}-2", 3, 3)]
 
 
 # -- the filters -------------------------------------------------------------------------------------------------------

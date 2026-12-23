@@ -3,7 +3,7 @@ from the text of ADR-36.2.3, ADR-36.2.6, ADR-36.2.7 and ADR-36.2.12 alone. It im
 none of its code: a test compares the two, so a rule read wrong by one is a difference, and never an agreement.
 
 It is written to be read against the decision, slowly where that is plainer. What it leaves to its caller is the list
-of passages, in Address order, each with its text as it is served: `support.rankedrepo` reads them from files."""
+of passages, each with its text as it is served: `support.rankedrepo` reads them from files."""
 
 from __future__ import annotations
 
@@ -158,10 +158,13 @@ class Hit:
 
 
 class Tree:
-    """The passages of every declared document of one tree, in Address order: what a word's weight is counted over."""
+    """The passages of every declared document of one tree: what a word's weight is counted over. They are put here in
+    Address order: the registries as `passages` names them first, then the numbers, then the bytes of the document,
+    whatever the nodes that hold them, so a passage a list or a section stands before comes after it."""
 
     def __init__(self, passages: Sequence[Passage]):
-        self.passages = list(passages)
+        registries = {key: at for at, key in enumerate(dict.fromkeys(passage.registry for passage in passages))}
+        self.passages = sorted(passages, key=lambda item: (registries[item.registry], item.entry, item.first))
         self._held: dict[Word, frozenset[int]] = {}
 
     def holding(self, word: Word) -> frozenset[int]:

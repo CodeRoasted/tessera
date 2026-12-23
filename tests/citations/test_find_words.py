@@ -25,8 +25,10 @@ READ = [
     ('"cache" cache Cache', ["cache"]),
     ('".tessera" .tessera', [".tessera", "tessera"]),
     ("é", ["é"]),
+    ('say "never stop', ["say", "never", "stop"]),
 ]
-"""A text asked and the words read of it: the eight of the criterion, then five more."""
+"""A text asked and the words read of it: the eight of the criterion, then six more, the last one since a quote that
+nothing closes would open a phrase of two words, which the criterion's own text, with one word after it, cannot tell."""
 
 
 @pytest.mark.parametrize("text,words", READ, ids=[str(at) for at in range(len(READ))])
