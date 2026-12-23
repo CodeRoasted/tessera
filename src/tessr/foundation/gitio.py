@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple, TypeVar
 
 from . import environment as environments
+from . import opened
 from .environment import Environment
 from .errors import Diagnostic, TesseraError, fail, literal, operand
 from .runtime import Runtime, read_bytes, remove, remove_tree, write_atomic
@@ -679,7 +680,8 @@ class Git:
 
     def __init__(self, worktree: Path, options: tuple[str, ...] = (), index_file: str | None = None,
                  extra_env: dict[str, str] | None = None, places: tuple | None = None,
-                 of_scope: bool = False, beside_view: bool = False, environment: Environment | None = None):
+                 of_scope: bool = False, beside_view: bool = False, environment: Environment | None = None,
+                 finding: bool = False):
         self.worktree = worktree
         self.options = options
         self.index_file = index_file
@@ -689,6 +691,8 @@ class Git:
         """Where this repository and its objects lie, the fields of an `objectview.Store`, once git was asked."""
         self._of_scope = of_scope
         self._beside_view = beside_view
+        self._finding = finding
+        """Whether git is asked which clone `worktree` lies in, so that it looks in the folders above too."""
         self._key = str(worktree)
 
     @property
@@ -717,14 +721,19 @@ class Git:
 
         places = None if object_format is None else (path, path / "objects", path / objectview.SHALLOW,
                                                      path / objectview.GRAFTS, object_format)
+        trust_store(path)
         return Git(path, extra_env={"GIT_DIR": str(path)}, places=places, of_scope=True)
 
     def _derived(self, **changed: Any) -> "Git":
         """The same repository, run otherwise."""
         given = {"options": self.options, "index_file": self.index_file, "extra_env": self.extra_env,
-                 "places": self._places, "of_scope": self._of_scope, "beside_view": self._beside_view,
+                 "places": self._places, "of_scope": self._of_scope, "beside_view": self._beside_view, "finding": self._finding,
                  "environment": self.environment, **changed}
         return Git(self.worktree, **given)
+
+    def tracing(self, traces: dict[str, str]) -> "Git":
+        """The same repository, whose gits write the `traces`, a file for each of git's variables."""
+        return self._derived(extra_env={**self.extra_env, **traces})
 
     def beside(self, objects: str) -> "Git":
         """The same repository, whose object view also reads the objects of the directory `objects`."""
@@ -906,11 +915,11 @@ class Git:
         cannot be found or no longer starts is `E-GIT` naming its file, the files found forgotten (`forget_git`); any
         other refusal of its start is `SpawnRefused`, which the engine answers as a limit when it is one."""
         args = operands_marked(args)
-        placed, env = self._place(args)
+        placed, env, folder = self._place(args)
         path = env.get("PATH")
         program, env = started_by(path, args, env)
         try:
-            proc = subprocess.Popen([program, "-C", str(self.worktree), *placed], stdin=stdin,
+            proc = subprocess.Popen([program, "-C", folder, *placed], stdin=stdin,
                                     stdout=stdout, stderr=stderr, env=env, **(_session() if session else {}))
         except FileNotFoundError as exc:
             forget_git(path, _GIT_PROGRAMS.get(path or ""))
@@ -927,15 +936,39 @@ class Git:
     def _in_view(self, args: tuple[str, ...]) -> bool:
         return declared(args).where == IN_VIEW and not self._beside_view
 
-    def _place(self, args: tuple[str, ...]) -> tuple[list[str], dict[str, str]]:
-        """What git is started with for `args`, and its environment, in the object view or in the clone."""
+    def _place(self, args: tuple[str, ...]) -> tuple[list[str], dict[str, str], str]:
+        """What git is started with for `args`, its environment and the folder it starts in, for the object view or for the
+        clone."""
+        options, env, view = self._placed(args)
+        if not opened.is_root():
+            return options, env, str(self.worktree)
+        return self._unplaced(options, env, str(self.worktree) if view is None else str(view))
+
+    def _unplaced(self, options: list[str], env: dict[str, str], folder: str) -> tuple[list[str], dict[str, str], str]:
+        """The same git, for root: it finds the git directory itself in `folder`, and so checks its owner (ADR-3.2.2). A
+        store of the clone is named from there, never from the root of the disk."""
+        from . import trust  # root's alone
+
+        trust.refuse_sudo(self.environment.variables)
+        env = {name: value for name, value in env.items() if name not in ("GIT_DIR", "GIT_WORK_TREE")}
+        real = os.path.realpath(folder)
+        if not self._finding and real != "/":
+            env["GIT_CEILING_DIRECTORIES"] = os.path.dirname(real)
+        for name in (OBJECT_DIRECTORY_ENV, ALTERNATES_ENV):
+            if name in env:
+                env[name] = os.pathsep.join(opened.from_folder(item, real) for item in env[name].split(os.pathsep))
+        bare = ["-c", "safe.bareRepository=all"] if self._of_scope else []
+        return [*bare, *options], env, folder
+
+    def _placed(self, args: tuple[str, ...]) -> tuple[list[str], dict[str, str], Path | None]:
         if self._in_view(args):
             from . import objectview  # the engine's alone: a CLI process, which reads no object, does not load it
 
-            return list(args), objectview.environment(self._env, self.view(), self._objects())
+            view = self.view()
+            return list(args), objectview.environment(self._env, view, self._objects()), view.path
         subcommand = _subcommand(args)
         after = args.index(subcommand) + 1
-        return [*CLONE_OPTIONS, *self.options, *args[:after], *CLONE_ARGUMENTS.get(subcommand, ()), *args[after:]], self._env
+        return [*CLONE_OPTIONS, *self.options, *args[:after], *CLONE_ARGUMENTS.get(subcommand, ()), *args[after:]], self._env, None
 
     @staticmethod
     def finish(proc: subprocess.Popen, input_bytes: bytes | None = None) -> Completed:
@@ -1481,6 +1514,12 @@ class Git:
         oid = self.object_oid(kind, data)
         directory = self.objects_dir() / oid[:2]
         path = directory / oid[2:]
+        data = zlib.compress(kind.encode("ascii") + b" %d\0" % len(data) + data)
+        if opened.is_root():
+            opened.make_folder(directory)
+            if not opened.stands(path):
+                write_atomic(path, data, mode=0o444, sync=False)
+            return oid
         if path.exists():
             return oid
         directory.mkdir(exist_ok=True)
@@ -1495,7 +1534,7 @@ class Git:
                     raise
                 tmp.unlink()
 
-        write_atomic(path, zlib.compress(kind.encode("ascii") + b" %d\0" % len(data) + data), sync=False, place=stored)
+        write_atomic(path, data, sync=False, place=stored)
         return oid
 
 
@@ -1575,6 +1614,14 @@ def read_private(path: Path) -> bytes | None:
     except OSError as exc:
         raise _refused(Diagnostic("E-GIT", str(path), "a file of the git directory cannot be read", "its bytes",
                                   str(exc), f"make it a file that you can read: {operand(str(path))}")) from exc
+
+
+def trust_store(path: Path) -> None:
+    """For root, the Scope's store at `path` is root's or one that its `safe.directory` names (`trust.store`)."""
+    if opened.is_root():
+        from . import trust  # root's alone
+
+        trust.store(path)
 
 
 @contextmanager

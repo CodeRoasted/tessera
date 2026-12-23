@@ -11,6 +11,9 @@ import hashlib
 import os
 from pathlib import Path
 
+from ..foundation import trust
+from ..foundation.opened import is_root
+
 ENV = "TESSR_KB_DIR"
 DEFAULT = ".tessera/kb"
 """The knowledge folder a directory holds when no option and no variable names one."""
@@ -52,6 +55,12 @@ def cache_dir(folder: Path, environ: dict[str, str]) -> Path:
     cache directory, `<id>` the first 16 hexadecimal digits of the SHA-256 of the folder's resolved path."""
     identity = hashlib.sha256(resolved(folder).encode("utf-8", "surrogateescape")).hexdigest()[:ID_DIGITS]
     return cache_root(environ) / "tessera" / "kb" / identity
+
+
+def opened_cache(folder: Path, environ: dict[str, str]) -> Path:
+    """`cache_dir`, for the client and the engine that write there: root's process opens it first (ADR-3.2.2)."""
+    whole = cache_dir(folder, environ)
+    return Path(os.path.realpath(trust.enter_cache(cache_root(environ)))) / whole.relative_to(cache_root(environ)) if is_root() else whole
 
 
 def files(folder: Path) -> list[Path]:

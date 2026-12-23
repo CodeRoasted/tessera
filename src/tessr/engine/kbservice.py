@@ -235,7 +235,7 @@ class KnowledgeService:
         environ = dict(os.environ) if environ is None else environ
         self.folder = folder
         self.worktree = folder
-        self.runtime = Runtime.at(folders.cache_dir(folder, environ), folders.resolved(folder))
+        self.runtime = Runtime.at(folders.opened_cache(folder, environ), folders.resolved(folder))
         self.limit = capacity()
         self.lost: Callable[[], None] = lambda: None
         self._lock = threading.Lock()

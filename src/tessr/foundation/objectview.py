@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import stat
 import threading
 from collections.abc import Mapping
 from pathlib import Path
@@ -14,7 +15,8 @@ from typing import NamedTuple
 
 from .errors import fail
 from .gitio import read_private
-from .runtime import remove, remove_tree, rename
+from .opened import is_root, make_folder, spot
+from .runtime import remove, remove_tree, rename, write_fresh
 
 FOLDER = ("tessera", "view")
 """Where a repository's views lie, under its git directory."""
@@ -69,14 +71,16 @@ def _digest(files: dict[str, bytes]) -> str:
     return digest.hexdigest()
 
 
-def _write(path: Path, files: dict[str, bytes]) -> None:
-    """The view written beside `path`, then renamed into place; one written there meanwhile is kept."""
+def write(path: Path, files: dict[str, bytes], folders: tuple[str, ...] = ("refs",)) -> None:
+    """The view, or the empty store, written beside `path`, then renamed into place; one written there meanwhile is kept."""
     made = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}")
-    for directory in (made, made / "refs"):
-        directory.mkdir()
+    if is_root():
+        remove_tree(made, quiet=True)
+    for directory in (made, *(made / name for name in folders)):
+        make_folder(directory, parents=False)
     for name, data in files.items():
-        (made / name).parent.mkdir(exist_ok=True)
-        (made / name).write_bytes(data)
+        make_folder((made / name).parent, parents=False)
+        write_fresh(made / name, data)
     try:
         rename(made, path)
     except OSError:
@@ -93,16 +97,31 @@ def current(store: Store) -> View:
     digest = _digest(files)
     folder = store.git_dir.joinpath(*FOLDER)
     view = View(folder / digest, digest, shallow, grafts)
-    if view.path.is_dir():
+    if _is_there(view.path):
         return view
     try:
         for parent in (folder.parent, folder):
-            parent.mkdir(exist_ok=True)
+            make_folder(parent, parents=False)
     except FileNotFoundError as exc:
         raise fail("E-GIT", str(store.git_dir), "the git directory of this repository is gone",
                    "a git directory", "nothing", "run the command inside the clone, where it is now") from exc
-    _write(view.path, files)
+    write(view.path, files)
     return view
+
+
+def _is_there(path: Path) -> bool:
+    """Whether the view at `path` is written. Root uses one of its own alone: another account's is deleted."""
+    if not is_root():
+        return path.is_dir()
+    try:
+        with spot(path) as at:
+            found = at.stat()
+    except FileNotFoundError:
+        return False
+    if found is None or stat.S_ISDIR(found.st_mode) and found.st_uid == 0:
+        return found is not None
+    remove_tree(path) if stat.S_ISDIR(found.st_mode) else remove(path)
+    return False
 
 
 def clear(git_dir: Path) -> None:

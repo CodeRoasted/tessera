@@ -69,7 +69,6 @@ import json
 import os
 import secrets
 import itertools
-import shutil
 import sys
 import threading
 import time
@@ -80,7 +79,8 @@ from typing import Any, Callable, Iterator
 from ..documents.forms import DocumentForm, FormError, form_key, node_table
 from ..documents.rows import FileRow, RowTable, read_rows
 from ..foundation.gitio import Git, failed, remembered
-from ..foundation.runtime import read_bytes, rename, write_atomic
+from ..foundation.runtime import read_bytes, remove, remove_tree, rename, touch, write_atomic
+from ..foundation.opened import make_folder
 from ..foundation.wire import build_digest, canonical_json
 from .history import Track
 
@@ -330,7 +330,7 @@ class DerivedIndex:
             return cached
         path = self._file(kind, slot[1])
         try:
-            data = read_bytes(path)
+            data = read_bytes(path, anew=True)
         except FileNotFoundError:
             return None
         value = _value(data, key)
@@ -368,7 +368,7 @@ class DerivedIndex:
         """A record kind's directory, created on its first record, with the build's directory when it was deleted
         since this index opened (the engine running). The cache adopts the directory it creates, so the next request
         that finds it gone again empties the cache."""
-        directory.mkdir(parents=True, exist_ok=True)
+        make_folder(directory)
         self._whole._directory = self._identity()
 
     def sweep_temporaries(self) -> None:
@@ -379,7 +379,7 @@ class DerivedIndex:
             return
         for pattern in (f".*{TEMPORARY_SUFFIX}", f"*/.*{TEMPORARY_SUFFIX}"):
             for path in self.root.glob(pattern):
-                path.unlink(missing_ok=True)
+                remove(path)
 
     def prune(self, started: int) -> threading.Thread | None:
         """Prune the index (ADR-6.2), run by the engine at its start, once it holds the clone's engine lock and before
@@ -434,16 +434,16 @@ class DerivedIndex:
         age pass when it is due, `PRUNED` written last (`_mark_pruned`)."""
         for path in doomed:
             if path.is_dir() and not path.is_symlink():
-                shutil.rmtree(path, ignore_errors=True)
+                remove_tree(path, quiet=True)
             else:
-                path.unlink(missing_ok=True)
+                remove(path)
         if not due:
             return
         cutoff = min(started, time.time_ns()) - PRUNE_AGE_SECONDS * 1_000_000_000
         for record in self.root.glob("*/*.json"):
             try:
                 if record.stat().st_mtime_ns < cutoff:
-                    record.unlink()
+                    remove(record)
             except FileNotFoundError:
                 continue
         self._mark_pruned()
@@ -456,8 +456,8 @@ class DerivedIndex:
         start runs it again, and no answer depends on it. Made again at the old path, the runtime directory would
         plant a `.git` there, in the moved clone's copy or where no clone is."""
         try:
-            self.folder.mkdir(exist_ok=True)
-            self.root.mkdir(exist_ok=True)
+            make_folder(self.folder, parents=False)
+            make_folder(self.root, parents=False)
             _write(self.root / PRUNED_FILE, b"")
         except FileNotFoundError as exc:
             print(f"tessr engine {os.getpid()}: index/{self.build}/{PRUNED_FILE} not written, its directory gone "
@@ -469,9 +469,9 @@ class DerivedIndex:
         deletion it overlapped would find there (a first request reaches an engine as soon as it serves)."""
         if self._pruning is not None:
             self._pruning.join()
-        shutil.rmtree(self.root, ignore_errors=True)
+        remove_tree(self.root, quiet=True)
         if self.root.exists():
-            self.root.unlink()
+            remove(self.root)
         self.cache.clear()
         self._directory = self._identity()
 
@@ -617,10 +617,7 @@ def _write(path: Path, data: bytes) -> None:
 def _touch(path: Path) -> None:
     """`path`'s modification time set to now (ADR-6.2, a read refreshes its record); a record deleted since its read,
     by a prune racing the request, is no failure: the read already holds its value."""
-    try:
-        os.utime(path)
-    except FileNotFoundError:
-        pass
+    touch(path)
 
 
 def _value(data: bytes, key: dict[str, Any]) -> Any:

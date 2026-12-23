@@ -11,6 +11,8 @@ from typing import Any
 
 from ..foundation.environment import AUTHOR_DATE, LEFT_OUT, Caller, Environment, caller, digest
 from ..foundation.errors import Diagnostic, TesseraError
+from ..foundation import trust
+from ..foundation.opened import is_root
 from .service import Service
 
 KEPT = 16
@@ -72,6 +74,7 @@ class Environments:
         if named is not None and not self._own(named):
             raise _refused(path, "a GIT_DIR that is the engine's own", "another git directory",
                            "ask the engine of the git directory that GIT_DIR names")
+        trust.refuse_sudo(variables)
         author_date = variables.pop(AUTHOR_DATE, None)
         identity = digest(variables, worktree)
         with self._lock:
@@ -88,6 +91,9 @@ class Environments:
     @contextmanager
     def asking(self, asked: Caller) -> Iterator[Caller]:
         """The request of `asked`, its environment's memory found or made, and kept while the request is at work."""
+        if is_root():
+            with asked.asking():
+                asked.tree = trust.open_tree(asked.environment.worktree)
         now = time.monotonic()
         with self._lock:
             found = self._kept.get(asked.environment.identity)

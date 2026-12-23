@@ -24,9 +24,12 @@ from pathlib import Path
 from typing import Any, Callable, NoReturn
 
 from .. import product_version, quantity
+from ..foundation import trust
+from ..foundation.errors import TesseraError
 from ..foundation.gitio import Git
 from ..foundation.lock import exclusive, open_lock
 from ..foundation.logstamp import stamp
+from ..foundation.opened import is_root, make_folder, open_private, spot
 from ..foundation.runtime import BINARY, rename, write_all
 from ..foundation.wire import build_digest
 
@@ -65,6 +68,15 @@ def outcome_text(kind: str, codes: str | None) -> str:
     return kind if codes is None else f"{kind} {codes}"
 
 
+def _of_clone(cwd: Path) -> tuple[Path, Path] | None:
+    """The working tree that `cwd` is in and its git directory; None in none."""
+    if is_root():
+        return trust.found(cwd)
+    found = Git(cwd).run("rev-parse", "--absolute-git-dir", "--show-toplevel")
+    lines = found.text.splitlines() if found.returncode == 0 else []
+    return (Path(lines[1]), Path(lines[0])) if len(lines) == 2 else None
+
+
 class DoorLog:
     """The log of one door process. `path` is None when it has none: started in no git working tree (`absent` says
     so), or a log it cannot write (`absent` names the path and the reason). `terminal`: whether the door's standard
@@ -90,20 +102,23 @@ class DoorLog:
     def opened(cls, door: str, cwd: Path, terminal: bool) -> tuple[DoorLog, Path | None]:
         """The log of the clone `cwd` is in, `$GIT_DIR/tessera/<door>.log`, with its lock file opened, and that clone;
         no log and no clone for a `cwd` in no git working tree."""
-        found = Git(cwd).run("rev-parse", "--absolute-git-dir", "--show-toplevel")
-        lines = found.text.splitlines() if found.returncode == 0 else []
-        if len(lines) != 2:
-            return cls(door, None, f"{cwd.as_posix()} is in no git working tree", None, terminal), None
-        path = Path(lines[0]) / "tessera" / f"{door}.log"
         try:
-            path.parent.mkdir(exist_ok=True)
+            found = _of_clone(cwd)
+        except TesseraError as refusal:
+            return cls(door, None, refusal.diagnostics[0].message, None, terminal), None
+        if found is None:
+            return cls(door, None, f"{cwd.as_posix()} is in no git working tree", None, terminal), None
+        clone, git_dir = found
+        path = git_dir / "tessera" / f"{door}.log"
+        try:
+            make_folder(path.parent, parents=False)
             lock_fd = open_lock(path.with_name(f"{path.name}.lock"))
-        except OSError as exc:
+        except (OSError, TesseraError) as exc:
             log = cls(door, None, None, None, terminal)
             log._unwritable(path, exc)
             log.tell()
-            return log, Path(lines[1])
-        return cls(door, path, None, lock_fd, terminal), Path(lines[1])
+            return log, clone
+        return cls(door, path, None, lock_fd, terminal), clone
 
     def start(self, where: str) -> None:
         """The `start` line: the package's version, its build, whether standard input is a terminal or a pipe, and
@@ -134,7 +149,7 @@ class DoorLog:
             try:
                 self._append(data.encode("utf-8"))
                 self.wrote = True
-            except OSError as exc:
+            except (OSError, TesseraError) as exc:
                 self._unwritable(self.path, exc)
                 self.path = None
                 self.tell()
@@ -143,21 +158,22 @@ class DoorLog:
         assert self.path is not None and self.lock_fd is not None
         with exclusive(self.lock_fd):
             try:
-                size = os.stat(self.path).st_size
+                with spot(self.path) as at:
+                    size = os.stat(at.name, dir_fd=at.folder).st_size
             except FileNotFoundError:
                 size = 0
             if size and size + len(data) > LOG_LIMIT:
                 rename(self.path, self.path.with_name(f"{self.path.name}.1"))
-            fd = os.open(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | BINARY, 0o644)
+            fd = open_private(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | BINARY)
             try:
                 write_all(fd, data)
             finally:
                 os.close(fd)
 
-    def _unwritable(self, path: Path, exc: OSError) -> None:
+    def _unwritable(self, path: Path, exc: OSError | TesseraError) -> None:
         """The log at `path` cannot be written: the door goes on without it and never writes it again, the failure told
         once (`tell`), `, from now on` once the log has taken a line of this process (UGD-5)."""
-        reason = exc.strerror or type(exc).__name__
+        reason = (exc.strerror or type(exc).__name__) if isinstance(exc, OSError) else exc.diagnostics[0].expected + " is needed"
         self.absent = f"{path.as_posix()} cannot be written ({reason})"
         self.untold = f"{self.absent}, from now on" if self.wrote else self.absent
 

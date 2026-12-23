@@ -98,10 +98,14 @@ class Caller:
         self.environment = environment
         self.variables = variables
         self.author_date = author_date
+        self.tree: Any = None
+        """The working tree of root's command, the `opened.Folder` that names what it writes there."""
 
     def of(self, environment: Environment) -> "Caller":
         """The same request, of the environment the engine remembers in place of an equal one."""
-        return Caller(environment, self.variables, self.author_date)
+        same = Caller(environment, self.variables, self.author_date)
+        same.tree = self.tree
+        return same
 
     @contextmanager
     def asking(self) -> Iterator[None]:
@@ -123,6 +127,10 @@ _CALLER: contextvars.ContextVar[Caller | None] = contextvars.ContextVar("tessr_c
 def serve_callers(serving: bool) -> None:
     """From here on, this process runs nothing in its own environment; or, its serving ended, does again."""
     _SERVING.set() if serving else _SERVING.clear()
+
+
+def serving() -> bool:
+    return _SERVING.is_set()
 
 
 def caller() -> Caller | None:
@@ -153,20 +161,26 @@ def expanded(path: str) -> Path:
 
 def temporary_folder() -> str:
     """Where a request's scratch files go: the first folder its variables name that this process can write in, else the
-    system's."""
+    system's. For root, the system's first: a variable can name another account's folder (ADR-3.2.2)."""
+    if os.name != "nt" and os.geteuid() == 0 and _writable(found := system_temporary_folder()):
+        return found
     variables = current().variables
     for name in TEMPORARY:
         folder = variables.get(name)
-        if folder and os.path.isabs(folder) and os.path.isdir(folder) and os.access(folder, os.W_OK | os.X_OK):
+        if folder and os.path.isabs(folder) and _writable(folder):
             return folder
     return system_temporary_folder()
+
+
+def _writable(folder: str) -> bool:
+    """Whether the account this process acts as, its effective one, may make a file in `folder`."""
+    return os.path.isdir(folder) and os.access(folder, os.W_OK | os.X_OK, effective_ids=os.access in os.supports_effective_ids)
 
 
 def system_temporary_folder() -> str:
     """The system's temporary folder, whatever a variable says: what outlives a request goes there."""
     folders = ("C:\\Windows\\Temp", "C:\\Temp") if os.name == "nt" else ("/tmp", "/var/tmp")
-    return next((folder for folder in folders if os.path.isdir(folder) and os.access(folder, os.W_OK | os.X_OK)),
-                folders[0])
+    return next(filter(_writable, folders), folders[0])
 
 
 def sent(own: Mapping[str, str], worktree: str, git_dir: str) -> dict[str, Any]:

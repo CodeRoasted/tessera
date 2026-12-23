@@ -35,7 +35,8 @@ from ..config.config import (REGISTRIES_FILE, DesiredState, checked_out, cleared
 from ..foundation import objectview
 from ..foundation.errors import TesseraError, fail, operand
 from ..foundation.gitio import Completed, Git, push_refusal
-from ..foundation.runtime import write_atomic
+from ..foundation.opened import reach
+from ..foundation.runtime import remove, remove_folder, rewrite_text
 from ..foundation.wire import HOOK_CHECKS, hook_guards
 from ..registries import agents, attributes, fetchlines, ledger, moves
 from ..registries.converge import granted_nothing
@@ -70,10 +71,11 @@ def hook_script(hook: str) -> re.Pattern[str]:
 
 @dataclass(frozen=True)
 class Edit:
-    """One working-tree file the clear changes: `after` its new text, None to delete it; `tracked`, whether the index
+    """One working-tree file the clear changes: `before` its text as the plan read it, `after` its new text, None to delete it; `tracked`, whether the index
     holds it, so the change is staged."""
 
     path: str
+    before: str | None
     after: str | None
     tracked: bool
 
@@ -235,7 +237,7 @@ class Clear:
         listed = self.git.check("ls-files", "-z", "--", TESSERA_DIR).stdout
         return sorted(name.decode("utf-8", "surrogateescape") for name in listed.split(b"\0") if name)
 
-    def _attributes(self, kept: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[tuple[str, str | None]]]:
+    def _attributes(self, kept: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[tuple[str, str, str | None]]]:
         """The block of `.gitattributes`, removed when every line inside it is a `merge=union` line, the form `tessr
         setup converge` writes; kept otherwise."""
         text = self._read(attributes.ATTRIBUTES_FILE)
@@ -255,16 +257,16 @@ class Clear:
         after = _without_block(text, start, end)
         return ([{"path": attributes.ATTRIBUTES_FILE, "first": _line_of(text, start), "last": _line_of(text, end),
                   "by": "tessr setup converge", "whole": not after.strip()}],
-                [(attributes.ATTRIBUTES_FILE, after if after.strip() else None)])
+                [(attributes.ATTRIBUTES_FILE, text, after if after.strip() else None)])
 
     def _agents(self, kept: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[str],
-                                                           list[tuple[str, str | None]]]:
+                                                           list[tuple[str, str, str | None]]]:
         """The blocks and the whole files of `tessr setup agents`: a block removed when its text is one this build
         writes, the lines outside it named as kept; a whole file deleted when its bytes are."""
         states = self._rendered()
         blocks: list[dict[str, Any]] = []
         whole: list[str] = []
-        changes: list[tuple[str, str | None]] = []
+        changes: list[tuple[str, str, str | None]] = []
         expected: dict[str, set[str]] = {}
         for state in states:
             for name in agents.INSTRUCTION_FILES:
@@ -285,11 +287,11 @@ class Clear:
             if not after.strip() or (name == agents.LLMS_PATH and any(
                     after == f"# {state.project}\n\n" for state in states)):
                 whole.append(name)
-                changes.append((name, None))
+                changes.append((name, text, None))
                 continue
             first, last = _line_of(text, start), _line_of(text, end)
             blocks.append({"path": name, "first": first, "last": last, "by": "tessr setup agents", "whole": False})
-            changes.append((name, after))
+            changes.append((name, text, after))
             kept.extend({"path": name, "line": number, "text": line}
                         for number, line in enumerate(text.splitlines(), 1)
                         if line.strip() and not first <= number <= last)
@@ -304,7 +306,7 @@ class Clear:
                 continue
             if text in written[path]:
                 whole.append(path)
-                changes.append((path, None))
+                changes.append((path, text, None))
             else:
                 kept.append({"path": path, "why": "edited since tessr setup agents wrote it"})
         return blocks, whole, changes
@@ -501,9 +503,9 @@ class Clear:
         body["waiting"] = [{"ref": name, "head": oid} for name, oid in sorted(waiting.items())]
         body["until"] = (UNTIL.format(branch=state.default_branch)
                          if self.phase == TREE and nothing and state is not None else None)
-        tracked = self._tracked([path for path, _ in changes])
-        edits = (*(Edit(path, None, True) for path in files),
-                 *(Edit(path, after, path in tracked) for path, after in changes))
+        tracked = self._tracked([path for path, _, _ in changes])
+        edits = (*(Edit(path, None, None, True) for path in files),
+                 *(Edit(path, before, after, path in tracked) for path, before, after in changes))
         return Plan(body, edits, tuple(hooks), tuple(sorted(local.items())), tuple(sorted(remote_refs.items())),
                     built, witness_head, self.phase, tuple(lines))
 
@@ -540,7 +542,8 @@ class Clear:
                 f"delete {name} {oid}\n" for name, oid in plan.local_refs).encode("utf-8"))
         self._worktree_part(plan)
         for path in plan.hooks:
-            path.unlink()
+            reach(path.parent)
+            remove(path)
         state = self.state
         then = None
         if any(edit.tracked for edit in plan.edits):
@@ -646,10 +649,10 @@ class Clear:
             path = self.worktree / edit.path
             if edit.after is None:
                 if path.is_file():
-                    path.unlink()
+                    remove(path)
                 self._prune(path.parent)
             else:
-                write_atomic(path, edit.after.encode("utf-8"))
+                rewrite_text(path, edit.before or "", edit.after)
                 if edit.tracked:
                     staged.append(edit.path)
         if staged:
@@ -658,5 +661,5 @@ class Clear:
     def _prune(self, folder: Path) -> None:
         while folder != self.worktree and folder.is_relative_to(self.worktree) and folder.is_dir() \
                 and not any(folder.iterdir()):
-            folder.rmdir()
+            remove_folder(folder)
             folder = folder.parent

@@ -19,9 +19,10 @@ from ..config.config import (REGISTRIES_FILE, SCHEMA_VERSION, STRICT, DesiredSta
 from ..documents import address as grammar
 from ..foundation.errors import Diagnostic, Rewrite, TesseraError, fail, from_folder
 from ..foundation import environment as environments
-from ..foundation import gitio
+from ..foundation import gitio, objectview
 from ..foundation.gitio import Git, scope_repository
-from ..foundation.runtime import remove_tree, write_atomic
+from ..foundation.runtime import read_bytes, remove, remove_tree, write_atomic
+from ..foundation.opened import is_root, make_folder
 from ..foundation.slug import casefold
 from ..foundation.wire import SCOPE_TOO_LONG, ledger_digest
 from ..registries import drafted, ledger, moves as moving
@@ -357,15 +358,57 @@ def _fetch(git: Git, scope: str, url: str, until: float | None, held_slot: Slot,
     if until is not None and time.monotonic() >= until:
         return _failed(git, scope, TOO_LONG)
     if not (path / "HEAD").is_file():
-        path.parent.mkdir(parents=True, exist_ok=True)
+        make_folder(path.parent)
+        if is_root():
+            _empty_store(path)
+    if not (path / "HEAD").is_file():
         made = Git(path.parent, extra_env={"GIT_DIR": str(path)}).run("init", "--bare", "-q", str(path))
         if made.returncode != 0:
             return _failed(git, scope, first_error(made.stderr))
     held = store_git(path)
     _drop_incoming(held)
-    packet, pack = path / TRACE_PACKET, path / TRACE_PACK
-    traced = Git(path, extra_env={"GIT_DIR": str(path), "GIT_TRACE_PACKET": str(packet),
-                                  "GIT_TRACE_PACKFILE": str(pack)})
+    with gitio.scratch_directory() as scratch:
+        failed = _brought(git, scope, url, until, held_slot, pulse, held, Path(scratch))
+    if failed is not None:
+        return failed
+    environments.PAUSES.end(_pause_of(git, scope))
+    environments.current().kept.pop(_pause_of(git, scope), None)
+    incoming = held.refs(INCOMING)
+    tip = incoming.get(_incoming(TIP_REF))
+    schema = unread_schema(store_git(path, tip), tip) if tip is not None else None
+    unread = beside(git, scope, UNREAD)
+    before = held.refs(*HELD)
+    moved = False
+    kept_out = Unread(tip, schema) if schema is not None else None
+    if schema is not None:
+        write_atomic(unread, f"{tip} {schema}\n".encode("utf-8"))
+    else:
+        remove(unread)
+        after = {name: oid for name, oid in (("refs/" + name[len(INCOMING):], oid) for name, oid in incoming.items())
+                 if name == ledger.IDENTITY_REF or not name.startswith(ledger.IDENTITY_REF)}
+        moves = [f"update {name} {oid}" for name, oid in sorted(after.items()) if before.get(name) != oid]
+        moves += [f"delete {name}" for name in sorted(before) if name not in after]
+        if moves:
+            kept = {_previous(name): oid for name, oid in before.items()}
+            earlier = held.refs(PREVIOUS)
+            moves = ([f"update {name} {oid}" for name, oid in sorted(kept.items()) if earlier.get(name) != oid]
+                     + [f"delete {name}" for name in sorted(earlier) if name not in kept] + moves)
+            held.check("update-ref", "--stdin", input_bytes="".join(line + "\n" for line in moves).encode("utf-8"))
+        moved = bool(moves)
+    _drop_incoming(held)
+    gitio.forget(_held_key(path))
+    if moved or schema is not None:
+        held.check("gc", "--quiet", "--prune=now")
+    return Fetch(scope, unread=kept_out, kept=before.get(TIP_REF) if kept_out is not None else None)
+
+
+def _brought(git: Git, scope: str, url: str, until: float | None, held_slot: Slot, pulse: Pulse | None, held: Git,
+             traces: Path) -> Fetch | None:
+    """The refs of `scope` fetched under `INCOMING`, git's traces written in `traces`; None, or the failure. A trace is a
+    scratch file: git opens it by its path, with no check of who owns the folder it is in (ADR-3.2.2)."""
+    path = store(git, scope)
+    packet, pack = traces / TRACE_PACKET, traces / TRACE_PACK
+    traced = held.tracing({"GIT_TRACE_PACKET": str(packet), "GIT_TRACE_PACKFILE": str(pack)})
     quiet = ("--quiet", "--no-tags", "--no-write-fetch-head", "--no-auto-maintenance", "--no-write-commit-graph")
     repository = scope_repository(url)
     for argv in (("fetch", *quiet, repository, *(f"+{prefix}*:{_incoming(prefix)}*" for prefix in LEDGER_PREFIXES),
@@ -383,35 +426,19 @@ def _fetch(git: Git, scope: str, url: str, until: float | None, held_slot: Slot,
         if result is None or result.returncode != 0:
             _drop_incoming(held)
             return _failed(git, scope, reason if result is None else first_error(result.stderr))
-    environments.PAUSES.end(_pause_of(git, scope))
-    environments.current().kept.pop(_pause_of(git, scope), None)
-    incoming = held.refs(INCOMING)
-    tip = incoming.get(_incoming(TIP_REF))
-    schema = unread_schema(store_git(path, tip), tip) if tip is not None else None
-    unread = beside(git, scope, UNREAD)
-    before = held.refs(*HELD)
-    moved = False
-    kept_out = Unread(tip, schema) if schema is not None else None
-    if schema is not None:
-        write_atomic(unread, f"{tip} {schema}\n".encode("utf-8"))
-    else:
-        unread.unlink(missing_ok=True)
-        after = {name: oid for name, oid in (("refs/" + name[len(INCOMING):], oid) for name, oid in incoming.items())
-                 if name == ledger.IDENTITY_REF or not name.startswith(ledger.IDENTITY_REF)}
-        moves = [f"update {name} {oid}" for name, oid in sorted(after.items()) if before.get(name) != oid]
-        moves += [f"delete {name}" for name in sorted(before) if name not in after]
-        if moves:
-            kept = {_previous(name): oid for name, oid in before.items()}
-            earlier = held.refs(PREVIOUS)
-            moves = ([f"update {name} {oid}" for name, oid in sorted(kept.items()) if earlier.get(name) != oid]
-                     + [f"delete {name}" for name in sorted(earlier) if name not in kept] + moves)
-            held.check("update-ref", "--stdin", input_bytes="".join(line + "\n" for line in moves).encode("utf-8"))
-        moved = bool(moves)
-    _drop_incoming(held)
-    gitio.forget(_held_key(path))
-    if moved or schema is not None:
-        held.check("gc", "--quiet", "--prune=now")
-    return Fetch(scope, unread=kept_out, kept=before.get(TIP_REF) if kept_out is not None else None)
+    return None
+
+
+def _empty_store(path: Path) -> None:
+    """An empty store at `path`, written by root's `tessr` as it writes an object view: `git init` would make one by its
+    path, whatever stands there by then."""
+    gitio.trust_store(path)
+    remove_tree(path, quiet=True)
+    sha256 = environments.current().variables.get("GIT_DEFAULT_HASH") == "sha256"
+    config = f"[core]\n\trepositoryformatversion = {int(sha256)}\n\tfilemode = true\n\tbare = true\n"
+    objectview.write(path, {"HEAD": b"ref: refs/heads/main\n",
+                            "config": (config + ("[extensions]\n\tobjectFormat = sha256\n" if sha256 else "")).encode("ascii")},
+                     ("objects", "refs"))
 
 
 def _previous(ref: str) -> str:
@@ -440,7 +467,7 @@ def _unlocked(path: Path) -> None:
     file's, its packed refs' and its refs': the store is this clone's own, and its fetches run one at a time (`Slot`), so a lock
     no git holds would refuse every later fetch. Its partial pack is pruned with the next fetch that moves the store."""
     for lock in (path / "shallow.lock", path / "packed-refs.lock", *(path / "refs").rglob("*.lock")):
-        lock.unlink(missing_ok=True)
+        remove(lock)
 
 
 def _drop_incoming(held: Git) -> None:
@@ -489,7 +516,7 @@ class Unread:
 def last_unread(git: Git, scope: str) -> Unread | None:
     """The tip the last fetch of `scope` kept out for its schema; None when the last fetch brought a readable one."""
     try:
-        tip, schema = beside(git, scope, UNREAD).read_text("utf-8").split()
+        tip, schema = read_bytes(beside(git, scope, UNREAD), anew=True).decode("utf-8").split()
         return Unread(tip, int(schema))
     except (FileNotFoundError, ValueError):
         return None
@@ -518,7 +545,7 @@ def undeclared_stores(git: Git, state: DesiredState) -> list[str]:
         with slot(store(git, scope)).lock:
             remove_tree(store(git, scope))
             for suffix in (UNREAD,):
-                beside(git, scope, suffix).unlink(missing_ok=True)
+                remove(beside(git, scope, suffix))
     return gone
 
 

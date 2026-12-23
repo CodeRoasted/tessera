@@ -1,0 +1,234 @@
+"""Which clones root's `tessr` serves (ADR-3.2.2, "Another account"): one of root's, or one that root's own
+`safe.directory` names, whose owner then chooses programs that run with root's rights. It reads the owners itself, from
+the folders that it opened, since a git of an old release checks none."""
+from __future__ import annotations
+
+import os
+import stat
+from collections.abc import Mapping
+from pathlib import Path
+from typing import NamedTuple
+
+from . import environment as environments
+from . import opened
+from .errors import TesseraError, fail, operand
+from .gitio import Git, remembered
+from .opened import ROOT, UNREACHABLE, Folder, account, is_root
+
+SETTING = "safe.directory"
+_NEEDED = ("open", "mkdir", "rename", "rmdir", "stat", "unlink")
+_OF_THE_CLONE = frozenset({"local", "worktree"})
+
+
+class Place(NamedTuple):
+    """A folder that holds a `.git`, and the git directory that it leads to."""
+
+    top: Path
+    git_dir: Path
+
+
+def refuse_sudo(variables: Mapping[str, str]) -> None:
+    """Root's command under `sudo` is refused before it starts a git or writes a file: with `SUDO_UID`, a git of root's
+    trusts the clones of that account."""
+    if is_root() and variables.get("SUDO_UID", "0") != "0":
+        raise fail(UNREACHABLE, "SUDO_UID", "sudo tessr is refused: git would run with root's rights each program that "
+                   "the clone's owner names", "a command run without sudo", "a command run by sudo", "run it without sudo")
+
+
+def _python() -> None:
+    lacking = [name for name in _NEEDED if getattr(os, name) not in os.supports_dir_fd]
+    lacking += [] if hasattr(os, "O_NOFOLLOW") else ["O_NOFOLLOW"]
+    if lacking:
+        raise fail(UNREACHABLE, "python", "this Python cannot name a file from an open folder",
+                   "a Python whose os.supports_dir_fd holds " + ", ".join(_NEEDED), "none for " + ", ".join(lacking),
+                   "run it as an account that is not root")
+
+
+def named(place: str) -> bool:
+    """Whether root's own `safe.directory` names the folder `place`, by the forms of the newest git: git reads the setting,
+    in `/`, and what a clone holds of it counts for nothing."""
+    done = Git(Path("/")).run("config", "--show-scope", "--type=path", "-z", "--get-all", SETTING)
+    if done.returncode not in (0, 1):
+        raise fail("E-GIT", "git config", "git cannot read the setting safe.directory", "its values, or none",
+                   f"exit status {done.returncode}: {done.stderr.decode('utf-8', 'replace').strip()}",
+                   f"repair root's git configuration: git config --show-origin --get-all {SETTING}")
+    fields = [os.fsdecode(field) for field in done.stdout.split(b"\0")[:-1]]
+    found, here = False, os.path.realpath(place)
+    for scope, value in zip(fields[::2], fields[1::2]):
+        if scope in _OF_THE_CLONE:
+            continue
+        found = value != "" and (found or _names(value, here))
+    return found
+
+
+def _names(value: str, place: str) -> bool:
+    if value in ("*", "."):
+        return True
+    if not value.startswith("/"):
+        return False
+    if value.endswith("/*"):
+        return place.startswith(os.path.realpath(value[:-2] or "/").rstrip("/") + "/")
+    return os.path.realpath(value) == place
+
+
+def untrusted(place: str, found: str, owner: int) -> TesseraError:
+    """The refusal of the clone or the store `place`, whose folder `found` belongs to `owner`."""
+    who, path = account(owner), operand(place)
+    alone = f"run it as {who}"
+    grant = (f"{alone}; or, only if everyone who can write in {path} may have root's rights, since git runs with them "
+             f"each program that the configuration there names: git config --global --add {SETTING} {path}, then run the "
+             "command again")
+    return fail(UNREACHABLE, place, "root's command in the clone of another account", f"a folder of root's, or one that "
+                f"root's {SETTING} names", f"{found}, which belongs to {who}",
+                alone if os.path.basename(place) == "*" else grant)
+
+
+def enter(worktree: Path, git_dir: Path) -> None:
+    """Root's process opens the clone: its working tree, its git directory and the one that a linked worktree shares, each
+    root's or named by `safe.directory`. From here on it writes there alone (`opened`). Pre: neither path holds a link,
+    as git gives them. Any other account's process opens nothing."""
+    if not is_root():
+        return
+    _python()
+    tree = opened.open_folder(str(worktree), gives=True)
+    own = opened.open_folder(str(git_dir))
+    folders = [tree, own, *_shared(own)]
+    _allowed(str(worktree), [(folder.path, folder.owner) for folder in folders] + _git_file(tree))
+    opened.hold(folders, own.owner)
+
+
+def open_tree(worktree: str) -> Folder | None:
+    """The working tree of one command, open as `enter` opens it: root's, or named by `safe.directory`."""
+    if not is_root():
+        return None
+    tree = opened.open_folder(worktree, gives=True)
+    _allowed(worktree, [(tree.path, tree.owner), *_git_file(tree)])
+    return tree
+
+
+def _shared(own: Folder) -> list[Folder]:
+    try:
+        fd = os.open("commondir", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=own.fd)
+    except FileNotFoundError:
+        return []
+    with open(fd, "rb") as file:
+        told = os.fsdecode(file.read()).rstrip("\n")
+    return [opened.open_folder(os.path.realpath(os.path.join(own.path, told)))]
+
+
+def _git_file(tree: Folder) -> list[tuple[str, int]]:
+    """The file `.git` of a linked worktree or a submodule, and its owner: git checks that one too."""
+    try:
+        found = os.stat(".git", dir_fd=tree.fd, follow_symlinks=False)
+    except FileNotFoundError:
+        return []
+    return [(f"{tree.path}/.git", found.st_uid)]
+
+
+def _allowed(place: str, owners: list[tuple[str, int]]) -> None:
+    others = [(path, owner) for path, owner in owners if owner != ROOT]
+    if others and not named(place):
+        raise untrusted(place, *others[0])
+
+
+def enter_cache(root: Path) -> str:
+    """Root's process opens the cache folder `root` of a knowledge folder, whose engine writes below it; its path, with no
+    link in it. It must be root's own, or, where it is not there, the nearest folder above it that is."""
+    _python()
+    whole = os.path.realpath(root)
+    near = whole
+    while not os.path.lexists(near):
+        near = os.path.dirname(near)
+    above = opened.open_folder(near, own=True)
+    if above.owner != ROOT:
+        raise opened.foreign_cache(near, above.owner)
+    opened.hold([above], ROOT)
+    return whole
+
+
+def store(path: Path) -> None:
+    """The Scope's store at `path`, where it is there, is root's or one that `safe.directory` names."""
+    if not is_root():
+        return
+    try:
+        with opened.spot(path) as at:
+            found = at.stat()
+    except FileNotFoundError:
+        return
+    if found is not None and stat.S_ISDIR(found.st_mode) and found.st_uid != ROOT:
+        remembered(("trusted store", str(path), found.st_ino), lambda: _allowed(str(path), [(str(path), found.st_uid)]) or True)
+
+
+def nearest(folder: Path) -> Place | None:
+    """The nearest folder, from `folder` up, that holds a `.git`, and the git directory it leads to."""
+    for top in (folder, *folder.parents):
+        held = top / ".git"
+        if not os.path.lexists(held):
+            continue
+        try:
+            told = "" if held.is_dir() else os.fsdecode(held.read_bytes()).partition("gitdir:")[2].strip()
+        except OSError:
+            told = ""
+        return Place(top, Path(os.path.realpath(top / told if told else held)))
+    return None
+
+
+def found(cwd: Path) -> tuple[Path, Path] | None:
+    """The working tree that root's command runs in and its git directory, as git finds them itself, open (`enter`). None
+    where git finds none, or one that root is not served in, which `unfound` then says."""
+    variables = environments.current().variables
+    refuse_sudo(variables)
+    _python()
+    tree = asked_from(cwd, variables)
+    placed = "GIT_DIR" in variables or "GIT_WORK_TREE" in variables
+    near = nearest(tree)
+    if placed and not _tied(cwd, tree, near, variables):
+        raise fail(UNREACHABLE, str(tree), "GIT_DIR or GIT_WORK_TREE ties a working tree to another git directory than the "
+                   "one that git finds from it", "the git directory of the working tree", "another one, or none",
+                   "unset GIT_DIR and GIT_WORK_TREE, and run it in the clone's working tree")
+    done = Git(tree, finding=True).run("rev-parse", "--show-toplevel", "--absolute-git-dir")
+    lines = os.fsdecode(done.stdout).splitlines() if done.returncode == 0 else []
+    if len(lines) != 2:
+        return None
+    try:
+        enter(Path(lines[0]), Path(lines[1]))
+    except TesseraError as refusal:
+        if refusal.diagnostics[0].code == UNREACHABLE:
+            return None
+        raise
+    return Path(lines[0]), Path(lines[1])
+
+
+def asked_from(cwd: Path, variables: Mapping[str, str]) -> Path:
+    return Path(os.path.realpath(os.path.join(cwd, variables.get("GIT_WORK_TREE") or ".")))
+
+
+def _tied(cwd: Path, tree: Path, near: Place | None, variables: Mapping[str, str]) -> bool:
+    if near is None or near.top != tree:
+        return False
+    if "GIT_DIR" in variables:
+        told = Path(os.path.realpath(os.path.join(cwd, variables["GIT_DIR"])))
+    else:
+        here = nearest(Path(os.path.realpath(cwd)))
+        told = None if here is None else here.git_dir
+    return told == near.git_dir
+
+
+def unfound(cwd: Path) -> TesseraError | None:
+    """Why root's command finds no clone from `cwd`: one is there, which another account owns, or which git itself refuses though
+    a form of `safe.directory` that it does not know names it."""
+    if not is_root():
+        return None
+    place = nearest(asked_from(cwd, environments.current().variables))
+    if place is None:
+        return None
+    try:
+        enter(*place)
+    except TesseraError as refusal:
+        return refusal
+    except OSError:
+        return None
+    for path in (place.top, place.top / ".git", place.git_dir):
+        if (owner := os.lstat(path).st_uid) != ROOT:
+            return untrusted(str(place.top), str(path), owner)
+    return None

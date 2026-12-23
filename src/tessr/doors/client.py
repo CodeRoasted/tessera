@@ -22,6 +22,8 @@ from ..foundation import environment as environments
 from ..foundation.errors import TesseraError, fail, operand
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.lock import held
+from ..foundation.opened import is_root, open_private, read
+from ..foundation import trust
 from ..foundation.runtime import (Runtime, Unwritten, leads_to_file, lock_holder_step, log_holder_step, no_room,
                                   no_room_refusal)
 from ..foundation.settings import answer_seconds, engine_settings, mint_retry_seconds
@@ -459,12 +461,17 @@ def clone_header(clone: str | None) -> dict[str, str]:
 def _toplevel(cwd: Path) -> tuple[Path, Path] | None:
     """The git working tree `cwd` lies in and its git directory, both from one `git rev-parse` (ADR-22.2); None
     outside any working tree."""
+    if is_root():
+        return trust.found(cwd)
     result = Git(cwd).run("rev-parse", "--show-toplevel", "--absolute-git-dir")
     lines = result.text.splitlines() if result.returncode == 0 else []
     return (Path(lines[0]), Path(lines[1])) if len(lines) == 2 else None
 
 
 def _no_repository(cwd: Path) -> TesseraError:
+    refused = trust.unfound(cwd)
+    if refused is not None:
+        return refused
     return fail("E-GIT", str(cwd), "not inside a git working tree", "a git repository", "no repository",
                 "if the project has a clone elsewhere: run the command inside it; if this directory is the project: "
                 "git init")
@@ -545,6 +552,14 @@ def _is_clone(directory: Path) -> bool:
     return stat.S_ISREG(config) and (stat.S_ISDIR(git) or stat.S_ISREG(git))
 
 
+def _entered(worktree: Path) -> Path:
+    """The git directory of `worktree`, for root, both open (`trust.found`)."""
+    found = trust.found(worktree)
+    if found is None:
+        raise _no_repository(worktree)
+    return found[1]
+
+
 class Client:
     """`headers` are sent on every request: a door's name and its client's, none for the CLI."""
 
@@ -557,8 +572,13 @@ class Client:
         self.worktree = worktree
         self.kb = kb
         self.headers = dict(headers or {})
-        self.runtime = (Runtime(git_dir if git_dir is not None else Git(worktree).git_dir()) if kb is None
-                        else Runtime.at(folders.cache_dir(kb, dict(os.environ)), folders.resolved(kb)))
+        trust.refuse_sudo(os.environ)
+        if kb is not None:
+            self.runtime = Runtime.at(folders.opened_cache(kb, dict(os.environ)), folders.resolved(kb))
+        else:
+            if is_root():
+                git_dir = _entered(worktree)
+            self.runtime = Runtime(git_dir if git_dir is not None else Git(worktree).git_dir())
         # The engines this client started (`_start`), and the pid of the engine whose answer it last returned
         # (`request`): what a door's log reads to say which engine serves it (UGD-5, the log's `engine` line).
         self.engines_started = 0
@@ -604,7 +624,7 @@ class Client:
         """The bytes of `engine.json` now; None when there is none, or it cannot be read, a directory or a link to one
         included."""
         try:
-            return self.runtime.endpoint_path.read_bytes()
+            return read(self.runtime.endpoint_path, anew=True)[0]
         except (FileNotFoundError, PermissionError, IsADirectoryError):
             return None
 
@@ -1185,7 +1205,7 @@ def _appending(path: Path) -> BinaryIO:
     duplicates the handle, its access unchanged, into the inheritable one an engine is given. A refusal is the OS's
     `OSError`."""
     if os.name != "nt":
-        return open(path, "ab")
+        return open(open_private(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_CLOEXEC", 0)), "ab")
     import ctypes  # Windows only, at an engine start: no other process loads it for this
     import msvcrt
     from ctypes import wintypes

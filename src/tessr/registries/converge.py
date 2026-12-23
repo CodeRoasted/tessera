@@ -15,6 +15,7 @@ from ..documents.markdown import canonical_body, masked_form
 from ..documents.rows import read_rows
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
 from ..foundation.gitio import Git
+from ..foundation.opened import make_folder
 from . import ledger
 from .adoption import floor_error, portability_error, refused_name_error
 from .allocator import Allocator, ConvergenceRefusal, converging
@@ -1041,7 +1042,7 @@ def apply(git: Git, allocator: Allocator, actions: list[Action], heads: dict[str
 def _apply_one(git: Git, allocator: Allocator, action: Action, heads: dict[str, str]) -> dict[str, str]:
     if action.kind == "create-directory":
         try:
-            (Path(git.worktree) / action.detail["path"]).mkdir(parents=True, exist_ok=True)
+            make_folder(Path(git.worktree) / action.detail["path"])
         except OSError as exc:
             raise fail("E-CONVERGE-PATH", action.registry, "the storage directory cannot be created",
                        f"a directory at {action.detail['path']}", str(exc),
