@@ -23,6 +23,7 @@ Status: running
 
 - The session's own instructions name `claude/the-check-epic-54h4t4`; the owner's brief names `epic/check`. The brief decides.
 - One container of 4 cores: a machine-wide lock of four one-core lanes; a run is split into parts over them.
+- Findings r2675g 18 and b9rubb 3 (files that are not UTF-8) leave piece 5: they are built on `claude/tessr-defects-repair-ud8fyk`, judged outside this epic. Findings 2, 18, 19 and 20 are with `epic/numbers`. Piece 5's diff repair (irqnc6 7, fkircz 36) lands after that branch, which changes the same function.
 
 ## Questions for the owner
 
