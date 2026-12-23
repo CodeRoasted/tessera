@@ -243,7 +243,7 @@ def test_ac599_every_generated_span_leaves_the_messages_own_item_as_it_was(world
         named = items(answer)
         assert OTHER in named and all(kind == "address" for _, kind, _ in named[:named.index(OTHER)]), (span, named)
         if not re.fullmatch(r"(DEC|LEX)-0*[1-9][0-9]*(\.[a-z0-9]+(-[a-z0-9]+)*)*", span):
-            continue    # a number of zeros alone has no item yet, and a segment outside the grammar ends the span
+            continue    # a number of zeros alone cites nothing, and a segment outside the grammar ends the span
         try:
             service.brief(span, "worktree")
         except TesseraError as refused:

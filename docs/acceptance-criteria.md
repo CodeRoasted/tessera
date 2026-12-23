@@ -15022,8 +15022,8 @@ hint for every `<span>` of the form `<letters>-<digits>[.<sections>]`, whatever 
   its place, as far as the note's bounds reach;
 - a span of a declared prefix that names no node gives the items "did you mean" offers `tessr brief <span>`, of class
   `near`, and with none offered it is one item of class `unresolved`. `DEC-001.nowhere` gives `DEC-1.alpha` and
-  `DEC-1.beta`, `DEC-022` gives `DEC-12`, and `DEC-0777` and `LEX-01.x` are each `unresolved`; so is (decided, not
-  built) a span whose number is zeros alone, as `DEC-0` and `DEC-00.alpha`;
+  `DEC-1.beta`, `DEC-022` gives `DEC-12`, and `DEC-0777` and `LEX-01.x` are each `unresolved`. A
+  span whose number is zeros alone, as `DEC-0` and `DEC-00.alpha`, cites nothing and may have no item;
 - a span the tool cannot read is `unresolved`, never an error: `DEC-` and `DEC-0` followed by 4 300, 4 301 and 20 000
   digits, and `LEX-` followed by 4 300;
 - the rest of the message is answered the same through `tessr system hint --json`, the hook, the MCP door's `hint` tool
