@@ -38,4 +38,4 @@ None yet.
 
 ## Next step
 
-Seven workers run since 18:10 UTC: two designers (3, 5), testers (4, 6), a builder (3a), the instruments of the judges (1, 2; kept in the container only, `/home/user/lab/judge1` and `judge2`). As each contract ends: a reviewer of the knowledge, then testers for the clauses with no test, then builders. When `heph/schema-upgrade` or `heph/dated-places` stops moving: its judge. Piece 4 is built on top of piece 1.
+Seven workers run since 17:49 UTC: two designers (3, 5), testers (4, 6), a builder (3a), the instruments of the judges (1, 2; kept in the container only, `/home/user/lab/judge1` and `judge2`). As each contract ends: a reviewer of the knowledge, then testers for the clauses with no test, then builders. When `heph/schema-upgrade` or `heph/dated-places` stops moving: its judge. Piece 4 is built on top of piece 1.
