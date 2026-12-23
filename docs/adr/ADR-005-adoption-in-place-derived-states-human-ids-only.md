@@ -524,7 +524,8 @@ guessing which file a vanished one became.
     that is not the same Entry as its file at the recorded locator on the default branch: a squash merge folds the
     branch into one step, which the move rule cannot follow, and the line lands with it. It writes one too where the
     default branch still holds a file at the new path, whatever that file is: in one step that path is changed, not
-    added, and the move rule follows a move to an added path alone.
+    added, and the move rule follows a move to an added path alone. A path the Ledger records for another Entry stays
+    that Entry's: a move to it is followed only once the other Entry's own move has landed and `sync` has recorded it.
   - Two lines that relink one Entry to two paths, as a union merge of two branches can leave them, are
     `E-MOVES-CONFLICT` and neither is followed; while they stand, every finding of that Entry or of a file a line
     names gives the conflict's `next:`, keep one line, never `relink`, which would add a third; a line whose Entry

@@ -434,9 +434,15 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   one commit and moves `docs/adr/old.md` there, unedited, in the next: `tessr check --tree staged` exits 0 and prints
   `tessr: notice[move]: branch refactor moves ADR-5 to a name main still holds: a merge or a squash will not follow it
   until tessr sync writes its relink line` then `  next: tessr sync`, and its item of `"unfollowed"` also holds
-  `"held": true`. Landed without the line by a merge or a squash, `ADR-5` is refused `E-ENTRY-UNBOUND`. After `tessr
-  sync` on the branch, or the validation of a branch that drafts, the notice is gone and both bind `ADR-5` at
-  `docs/adr/other.md`. A fast-forward or a rebase needs no line.
+  `"held": true`. The `--json` then also holds a top-level `"default_branch": "main"`, absent when no item is held.
+  Edited too, in a later commit, the move gets the same notice and the same item. Landed without the line by a merge or
+  a squash, `ADR-5` is refused `E-ENTRY-UNBOUND`. After `tessr sync` on the branch, or the validation of a branch that
+  drafts, the notice is gone and both bind `ADR-5` at `docs/adr/other.md`. A fast-forward or a rebase needs no line.
+- **Moved to a name another Entry leaves.** `main` binds `ADR-6` at `docs/adr/other.md`. A branch moves that file to
+  `docs/adr/third.md` and `docs/adr/old.md` to `docs/adr/other.md`, in one commit or in two: `check` refuses `ADR-5`
+  `E-ENTRY-UNBOUND` and `docs/adr/third.md` `E-ENTRY-UNREGISTERED`. With the first move landed alone and recorded by
+  `tessr sync`, a new branch that makes the second passes with no notice, and once it has landed, `ADR-5` is bound at
+  `docs/adr/other.md` and `ADR-6` at `docs/adr/third.md`.
 - **Left pending by an earlier build.** In a repository whose Ledger records `ADR-5` at `docs/adr/new.md`, a file
   `main` never held (a relink written to the Ledger from a branch since abandoned), `check --tree default` refuses
   each Citation of `ADR-5` `E-CITE-PENDING`, its message naming `docs/adr/new.md` and saying it was minted or
