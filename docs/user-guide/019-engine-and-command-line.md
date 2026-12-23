@@ -41,8 +41,13 @@ engine running for <root>/work/acme
 Each working tree has its own engine, lock and log. After an upgrade, the first command stops the engine of the old
 build and starts one of the new.
 
-Each command is answered with its own environment, whichever command started the engine: its git, its settings, its
-access to the remote. Run `tessr` as the account that owns the clone. While your engine runs, `sudo tessr` is refused.
+Each command is answered with its own environment, whichever commands the engine served before: its git, its settings,
+its access to the remote.
+
+Run `tessr` as the account that owns the clone. While your engine runs, `sudo tessr` is refused. After a `sudo tessr`
+that ran first, your own commands can be refused `E-ENGINE-UNREACHABLE`. Run the `next:` line, then your command again.
+It stops root's engine and gives you back the files that it left: `sudo <tessr> system engine stop && sudo chown -R
+"$(id -u):$(id -g)" <git dir>/tessera`, with the two paths filled in.
 
 When a code starts with `E-ENGINE-`, your files are not at fault. Do what its `next:` line says. If the code comes
 back, run `tessr system engine status`, then `tessr system engine stop`: the next command starts a new one. After an
@@ -57,7 +62,8 @@ Three environment variables, set per user:
 | `TESSR_MINT_RETRY_SECONDS` | `30` | how long a mint retries when other clones keep winning, at least eight attempts; `0` refuses at the eighth lost attempt |
 | `TESSR_RECORD_CACHE_BYTES` | `67108864` | the memory the engine's cache of records may use |
 
-A mint reads the second one itself. Run `tessr system engine stop` after you change either of the others.
+Each command that writes a number, `tessr mint` or `tessr sync` for example, reads the second one itself. Run `tessr
+system engine stop` after you change either of the others.
 
 ## 2. The cache
 

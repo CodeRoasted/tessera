@@ -124,7 +124,9 @@ The engine sends a request an interim answer, `102 Processing`, while it makes p
 - while a Ledger write retries, after each attempt that lost, to every request the write serves and every request
   waiting behind it on the engine's queue;
 - while a judgement writes records the Derived index did not hold, to the request it serves and, when it serves a
-  side effect, every request waiting behind it on the engine's queue.
+  side effect, every request waiting behind it on the engine's queue;
+- while a request waits on the engine's queue, after each operation ahead of it that has ended. The queue serves the
+  mints of one environment in one push, and those of another in the next.
 
 Each way the engine sends one at most every 10 s, only when progress was made since the last one, and the first no
 sooner than 10 s after the go-ahead. A fetch that receives nothing sends none, and neither does a push that hangs, a
@@ -161,11 +163,16 @@ two fields more. Without one of them it is refused `E-CLI-USAGE`.
 | Field | Value |
 |---|---|
 | `environment` | An object: each variable's name, and its value as a string. A byte that is not UTF-8 is one escape, `\udc80` to `\udcff`, as Python's `surrogateescape` writes it. |
-| `worktree` | The absolute path of the client's working tree. When it is not the engine's, by device and inode, the request is refused `E-ENGINE-VERSION`, 409, and the client replaces the engine (section 5). |
+| `worktree` | The absolute path of the client's working tree, in which git runs. `GIT_DIR` can tie one git directory to several: one engine serves them all. |
 
-- `environment` leaves out `PWD`, `OLDPWD`, `SHLVL`, `_` and `GIT_INDEX_FILE`: `index_file` names the index (UGD-7.3).
+- `environment` leaves out `PWD`, `OLDPWD`, `SHLVL`, `_`, `GIT_AUTHOR_DATE`, `GIT_COMMITTER_DATE` and `GIT_INDEX_FILE`:
+  `index_file` names the index (UGD-7.3).
 - `GIT_DIR` and `GIT_WORK_TREE`, where they are set, hold the absolute folders that git found.
-- `shutdown`, `GET /v1/engine`, `/v1/door`, `/v1/door/admit` and a knowledge folder's engine run no git.
+- `shutdown`, `GET /v1/engine`, `/v1/door` and a knowledge folder's engine run no git. `/v1/door/admit` does.
+
+Two requests are of one environment when both fields are the same. What the engine remembers from a request serves its
+environment alone, save what depends on content alone, such as the Derived index. It remembers the 16 environments that
+asked last.
 
 ## 5. One build per engine
 
@@ -219,7 +226,7 @@ plan`.
 
 A `check`, `brief` or `resolve` asks for the lazy fetch with `"lazy_fetch": true`. The engine fetches the ledgers on the
 serial queue as a job of its own, and the read waits for it no longer than 5 s from its ask. After a lazy fetch that
-failed or ran out of time, none runs for 60 s (UGD-7.1). The request stays a read.
+failed or ran out of time, none runs for 60 s in that environment (UGD-7.1). The request stays a read.
 
 A foreign Scope's fetch writes its store alone. So it runs beside the serial queue, on the request's thread, under a
 lock that lets one fetch of a Scope run at a time. This covers the lazy fetch's scopes, within 60 s of their own, and
@@ -289,7 +296,7 @@ or the command again, for a read. The stop comes first because a mint still bein
 | Bound | Value |
 |---|---|
 | Start deadline | A request that has to start an engine waits at most 15 s from its first start; no later start moves it. It starts at most one engine every 2 s, and only while that whole interval fits before the deadline: no engine starts in its last 2 s. The time spent waiting for an answer, or for a stopped engine to release its lock, is not counted against it. |
-| Answer bound | The engine writes it to `engine.json` as `answer_seconds`: twice the sum of the mint retry budget it was started with (UG-19.1) and 15 s, so 90 s at the default budget. A client whose own environment names a larger budget waits by that one. A client waits at most that long for each operation of the connection's socket, so each interim answer starts the wait again. The engine serves a request to the end even when its client stopped waiting. |
+| Answer bound | The engine writes it to `engine.json` as `answer_seconds`: twice the sum of the mint retry budget it was started with (UG-19.1) and 15 s, so 90 s at the default budget. A client whose own environment names a larger budget waits by the same sum for that one. A client waits at most that long for each operation of the connection's socket, so each interim answer starts the wait again. The engine serves a request to the end even when its client stopped waiting. |
 | Lock after a stop | A client that asked for a stop waits for the shutdown's answer within the answer bound, then for the engine lock 15 s from the answer, its loss or the bound. The wait also ends when `engine.json` is there and its bytes differ from those the client read before the stop: that stop reached no engine of the file's, and is counted as not sent. |
 | An admitted connection | The engine waits at most 5 s for each next byte of a request, and at most 5 s to write its answer. Past either, it closes the connection unanswered. The time a request takes to be served is not bounded by it. |
 | An unadmitted connection | Its whole head, request line and headers, must arrive within 5 s of its acceptance and within 8,192 bytes, before its credential is read; otherwise it is closed unanswered. |
