@@ -236,9 +236,10 @@ A command that would create a missing Ledger decides by the first row that appli
 | What your clone finds | What the command does |
 |---|---|
 | it saw a head of that Ledger before | refuses `E-ALLOC-REGRESSION` (UG-17.5) |
-| a number that another Ledger gave: landed after the Registry's declaration, or cited above the counter the new Ledger would start at | refuses `E-ALLOC-ABSENT`, and names the number |
+| a number that another Ledger gave: landed after the Registry's declaration, or cited above the counter the new Ledger would start at in a file that no list below covers | refuses `E-ALLOC-ABSENT`, and names the number |
 | no trace of a Ledger on the remote | `tessr init` and `tessr setup converge` ask at a terminal; everywhere else, refuses `E-ALLOC-ABSENT` |
-| a trace of one | creates the Ledger |
+| a trace of one, and a number of this Registry cited only in files that `citations.debt`, `citations.history` or `citations.exclude` covers | the same two commands ask whether the Registry is new; everywhere else, refuses `E-ALLOC-ABSENT`, and names the number |
+| none of these | creates the Ledger |
 
 A trace is another Registry's Ledger, a reset ref, a floor ref or a clear's witness. The fingerprint that `tessr system
 identity` writes is none, since a copy can have one of its own.
@@ -249,8 +250,13 @@ either: no other Ledger gave the number, so the Ledger is created and `tessr che
 
 For the second row, your clone reads your Default branch's history. It looks for a number of the Registry that a
 commit added after the Registry's declaration, and that is above every counter a floor ref or a clear's witness
-records. Such a number was granted by a Ledger this clone cannot read. In a fork, that is the upstream's Ledger. A
-Citation in a file that `citations.debt` lists, or that `citations.history` matches, is not read here.
+records. Such a number was granted by a Ledger this clone cannot read. In a fork, that is the upstream's Ledger.
+
+You meet the fourth row when you declare a Registry whose numbers an old file already cites, such as a changelog or
+your debt. Run `tessr setup converge` at a terminal, and answer `y` if no Ledger ever gave those numbers. You are asked
+once, and one question names every such Registry. If a Ledger did give them, answer no and run `tessr explain
+E-ALLOC-ABSENT`: a new Ledger would give them again. In your first installation, the third row's question is the only
+one.
 
 A new Ledger would give again every number granted there and never landed. So every command that would create it
 refuses and writes nothing, and its `next:` brings the ledgers first. `tessr mint --provisional` and `tessr draft
