@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 
 from support.caused import (CONFIGURATION, IGNORE, MOVES, ONE, OTHER, README, REC_1, REC_2, REGISTRIES, TWO,
-                            assert_refused_alike, clean, committed, configure, ignoring, item, judged, landed, listed_debt,
-                            staged, write)
+                            assert_left_out, assert_refused_alike, clean, committed, configure, ignoring, item, judged,
+                            landed, listed_debt, staged, write)
 from tessr.citations.directives import IGNORE as DIRECTIVE
 
 Refused = list[tuple[str, str]]
@@ -179,17 +179,40 @@ def test_ac74_a_draft_or_a_section_of_it_removed_is_refused_at_the_citing_file(w
 
 # -- an accepted finding -------------------------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("accepted", ["item", "debt"])
-def test_ac74_a_file_added_over_a_branch_whose_one_change_accepts_a_finding_is_refused(world, accepted):
-    """A list changed alone is judged by its own; the next file ends that, and the finding is an error again."""
+ACCEPTED = pytest.mark.parametrize("accepted", ["item", "debt", "history", "exclude"])
+
+
+def accepting(world, accepted: str) -> Path:
+    """A branch whose one commit, not landed, accepts the finding the default branch holds in `README.md`."""
     repo = landed(world, {README: "See REC-9.\n"})
     world.git(repo, "checkout", "-q", "-b", "topic")
     if accepted == "item":
         write(repo, {IGNORE: ignoring(UNKNOWN)})
     else:
-        configure(world, repo, REGISTRIES + listed_debt(README))
+        configure(world, repo, f'{REGISTRIES}\n[citations]\n{accepted} = ["{README}"]\n')
     committed(world, repo, {}, "accept the finding")
-    alone(world, repo, {OTHER: "Any other file.\n"}, [("E-CITE-UNKNOWN", README)])
+    clean(world, repo)
+    return repo
+
+
+@ACCEPTED
+def test_ac74_a_file_added_over_a_branch_whose_one_change_accepts_a_finding_passes(world, accepted):
+    """A list changed alone is judged by its own; the next file ends that, and the full check gives the finding again. Both
+    trees hold it, and only the lists that judge them differ, so the commit did not cause it."""
+    repo = accepting(world, accepted)
+    staged(world, repo, {OTHER: "Any other file.\n"})
+    assert_left_out(world, repo, [("E-CITE-UNKNOWN", README)])
+
+
+@ACCEPTED
+def test_ac74_an_acceptance_removed_beside_another_file_is_refused_with_the_finding(world, accepted):
+    repo = accepting(world, accepted)
+    if accepted == "item":
+        write(repo, {IGNORE: None})
+    else:
+        configure(world, repo, REGISTRIES)
+    staged(world, repo, {OTHER: "Any other file.\n"})
+    assert_refused_alike(world, repo, [("E-CITE-UNKNOWN", README)])
 
 
 SECOND = ONE + "\n## 2. Second\n\nAdded.\n"
