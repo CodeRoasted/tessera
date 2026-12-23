@@ -1640,8 +1640,11 @@ def _waiting(refused: dict[str, TesseraError]) -> converge.Waiting | None:
 
 
 def _refusal(refused: dict[str, TesseraError]) -> TesseraError:
-    """The refusals of a convergence as one, each once."""
-    return _single(list(dict.fromkeys(diagnostic for refusal in refused.values() for diagnostic in refusal.diagnostics)))
+    """The refusals of a convergence as one, each once, with what the first that holds more than findings adds."""
+    found = _single(list(dict.fromkeys(diagnostic for refusal in refused.values() for diagnostic in refusal.diagnostics)))
+    fuller = next((refusal for refusal in refused.values() if refusal.extra), None)
+    return found if fuller is None else TesseraError(found.diagnostics if found.is_list else found.diagnostics[0],
+                                                     fuller.extra, fuller.listing)
 
 
 def _noticed(answer: dict[str, Any], waiting: converge.Waiting | None) -> dict[str, Any]:

@@ -993,7 +993,7 @@ class Waiting(TesseraError):
     their numbers are taken."""
 
     def __init__(self, refused: TesseraError, keys: list[str], question: str | None = None):
-        super().__init__(refused.diagnostics if refused.is_list else refused.diagnostics[0])
+        super().__init__(refused.diagnostics if refused.is_list else refused.diagnostics[0], refused.extra, refused.listing)
         self.keys, self.question = keys, question
 
     def asked(self) -> dict[str, list[str]]:
@@ -1035,7 +1035,8 @@ def require_word(git: Git, index: DerivedIndex, state: DesiredState, allocator: 
     A floor ref that refuses one (`Allocator.floor_refusal`) comes first, since no word lifts it; then
     `E-RESOLVE-SHALLOW` in a clone that lacks history down to the start in force, where a landed number may lie. Refused `E-ALLOC-ABSENT` where the history shows that another Ledger granted a number of one (`absent_evidence`) and
     nobody typed its word, before anybody is asked; so is a clone whose record of the remote's default branch is stale
-    (`Allocator.confirm_default_branch`); then those nobody gave a word for. Each refusal is `Waiting`. Returned, the evidence of
+    (`Allocator.confirm_default_branch`); then those nobody gave a word for, what their initialisation would be refused for
+    first (`initial`), since a word that leads to a refusal is not worth asking for. Each refusal is `Waiting`. Returned, the evidence of
     each, for the notice of a word typed over it."""
     floor_refs = allocator.floor_refs()
     prefixes = _prefixes(state)
@@ -1059,6 +1060,14 @@ def require_word(git: Git, index: DerivedIndex, state: DesiredState, allocator: 
             raise Waiting(absent_refusal(git, state, registry, evidences[key]), missing)
     waiting = [key for key in missing if key not in starting.word.typed | starting.word.answered]
     if waiting:
+        committed = CommitTree(git, DEFAULT, state.coordinate)
+        for registry in [state.registries[key] for key in waiting if key in state.registries]:
+            floor = floors.get(registry.prefix)
+            try:
+                initial(git, index, registry, committed, floor.counter if floor is not None else None, state.coordinate,
+                        state.horizon, ledger.held_purge(git, floor, registry.key), cleared_counter(git, state, registry.prefix))
+            except TesseraError as refused:
+                raise Waiting(refused, missing) from refused
         if not state.local_mode:
             allocator.confirm_default_branch()
         raise _unworded(git, state, waiting, starting.asks())
