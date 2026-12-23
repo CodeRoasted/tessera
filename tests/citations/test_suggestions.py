@@ -3,6 +3,7 @@ global registry), and the prefix refusal of the same table. A suggestion names a
 
 from __future__ import annotations
 
+import itertools
 import json
 import os
 import select
@@ -17,7 +18,7 @@ from support.appending import APPEND
 from support.mcp import Mcp, declare_mcp
 from support.world import command_shim, local_repo_with, windows_environment, write_lf
 from tessr.citations import suggestions as suggesting
-from tessr.foundation.spelling import distance
+from tessr.foundation.spelling import distance, one_apart
 
 REGISTRIES = """\
 schema = 15
@@ -570,3 +571,27 @@ def test_one_edit_spells_exactly_the_numbers_at_distance_one():
             wrong[number] = (sorted(spelled - measured), sorted(measured - spelled))
     assert wrong == {}, "\n".join(f"{number}: spelled but not at distance 1 {extra}; at distance 1 but not spelled "
                                   f"{missing}" for number, (extra, missing) in wrong.items())
+
+
+def test_near_entries_of_a_long_number_are_those_one_edit_away_however_long_the_longest_held():
+    """A Registry holding a number of 25 digits: a number of 24, 25 or 26 digits that one edit makes of it finds it, as
+    a short one would; one of 27 digits finds nothing."""
+    from tessr.registries.entries import BOUND, EntryState
+
+    held = int("1234567890" * 2 + "12345")
+    entries = {held: EntryState(None, f"DEC-{held}", BOUND, "docs/dec/long.md")}
+    near = {written: [number for number, _ in suggesting.near_entries(entries, int(written))]
+            for written in (f"{held}"[1:], f"2{held}"[:-1], f"{held}"[:-1] + "9", f"{held}0", f"9{held}", f"{held}00")}
+    assert near == {written: [held] if distance(written, str(held)) == 1 else [] for written in near}
+    assert sorted(map(len, near.values())) == [0, 0, 1, 1, 1, 1], near
+
+
+def test_one_apart_is_the_distance_of_one():
+    """`one_apart`, which answers for a pair without the table `distance` fills, says what `distance` says: of every pair
+    of words of up to 5 letters out of 2, bare and between two long runs of letters they share."""
+    drawn = ["".join(letters) for size in range(6) for letters in itertools.product("ab", repeat=size)]
+    wrong = [(f"{before}{left}{after}", f"{before}{right}{after}") for left in drawn for right in drawn
+             for before, after in (("", ""), ("harbor", "master"))
+             if one_apart(f"{before}{left}{after}", f"{before}{right}{after}") != (
+                 distance(f"{before}{left}{after}", f"{before}{right}{after}") == 1)]
+    assert wrong == [], wrong[:5]

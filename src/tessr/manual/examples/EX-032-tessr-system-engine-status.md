@@ -24,6 +24,8 @@ engine running for <root>/acme
   started   <started>, up 0 s
   stops     after 10 min with no request; the next command starts it again
   log       <root>/acme/.git/tessera/engine.log
+  kept      nothing asked yet
+  native    none; in Python: command (no native build for this platform), search (no native build for this platform), hint (no native build for this platform)
 ```
 
 ## 3. See that no engine runs, once it is stopped

@@ -1,60 +1,217 @@
-# ADR-15 — The watcher
+# ADR-15 — The kept state and its watch
 
 ## 1. Context
 
-The Derived index is filled on demand and keyed by content, so it is never stale, only cold. A watcher, a
-background part of the engine computing as inputs change the records the next request would compute, was
-decided and its design accepted, both since withdrawn (RUL-119), when the measured trigger fired: `check --tree worktree
---changed` after a one-file edit with the index deleted took 2 237 ms at the 95th percentile against a 2 s
-budget on the reference machine, while the same edit with the index warm took 365 ms. It was never built.
+`tessr find`, `tessr brief` and the Prompt hint each build their view of the clone again at every question: 500 to
+900 ms for a command on this repository (2026-12-22, AMD Ryzen 7 7800X3D under WSL2). ADR-3.2.1 states the time asked of
+them.
 
-The performance audit (2026-10-28) then profiled that cold row. On this repository it spends 2.3 s of its
-4.1 s in 734 `fsync` calls, one per index record written (2.9 ms each against 0.1 ms without), which alone accounts for
-the 1 853 ms the rebuild cost on a quiet machine; the scan and parse a watcher would move earlier are 0.9 s. A watcher
-performs the same writes in the background, so a fresh clone still pays them, and of the twelve measured gaps over 2 s
-it closes one, which removing the per-record `fsync` closes with no watcher.
+An answer from memory meets that time only if the engine can prove at once that nothing it read has changed. Reading
+every input again, as the editor's warm graph does (ADR-25.2.10), takes 14 ms here and grows with the tree. On Linux the
+kernel can tell the engine what changed instead.
 
 ## 2. Decision
 
-- **WITHDRAWN** (2026-10-28, RUL-119). No watcher is built: the Derived index stays filled on demand, by the
-  request that needs a record, and nothing in the engine watches files or refs.
-- **What would bring it back, as a new decision and never as a revival of this one**: a row of the performance audit,
-  re-measured after the four fixes that come next (index records without `fsync`, Entry reads in one batch,
-  one history pass for every timeline, a record cache in the engine), that still needs a warm index: a
-  warm-against-cold gap on the worktree row (V against I) or a cost after a `HEAD` move (row P) that misses its
-  budget once the per-tip records are incremental. Such a decision starts from that measurement,
-  not from the design withdrawn here.
-- **Watch, never mint** (RUL-14) stays a rule of the index writer that exists: no `refs/tessera/*` ref moves
-  across 1 000 edits each followed by a query (AC-31).
+Decided, not built: this whole section, the line `kept` of section 2.4 aside.
+
+- **The engine keeps one state for three reads** (RUL-119). `tessr find`, `tessr brief` and the Prompt hint of the
+  working tree, asked from the command line, the hook or the MCP door, answer from a **kept state**: the judged working
+  tree with every table the three read. At each question the engine proves that state, or refreshes it first.
+- **Nothing else reads it.** `tessr check`, every command that writes, every plan and every other read build afresh. A
+  `brief` asked over an editor's buffers does too, since a buffer is on no disk.
+- **Watch, never mint** (RUL-14). No event and no refresh moves a `refs/tessera/*` ref, and none writes a Derived index
+  record that no request asked for (AC-31).
+
+### 2.1. What an answer guarantees
+
+- **Fresh, input by input.** Let a question be sent at instant `s` and answered at instant `r`. For every input, the
+  answer uses what an engine started afresh would read of it at some instant between `s` and `r`. So a write that
+  returned before `s` is in the answer. Two inputs may be taken at two instants, as by any engine that reads its files
+  one after another.
+- **One state per answer.** An answer reads one kept state from its first step to its last.
+- **The same bytes.** On a tree that nobody writes, the answer is a fresh engine's, refusals and exit codes included.
+  One exception: in a clone that shows no fetch of its ledgers, the MCP door's refusal, and what its hint says of the
+  fetch, come from the engine's memory of that fetch.
+- **Slower, never different.** An engine that cannot prove its state reads again. The answer says nothing of it.
+
+**One limit is the watch's own.** A write through a shared memory mapping counts once its writer has unmapped and
+closed the file: until then neither the kernel's events nor the file's times show a second store to a page.
+
+**What git does not see, no read of `tessr` sees**, a fresh one included: an edit of a file marked `assume-unchanged` or
+`skip-worktree`, or a rewrite that keeps the length and every time of the file (ADR-25.2.10).
+
+### 2.2. The inputs, and how each change is seen
+
+An input is a path whose bytes, listing or absence can change one of the three answers. The engine lists its inputs at
+each full refresh, from three sources:
+
+- **the working tree**, as git lists it: each tracked file, each untracked file not ignored, and each directory, save
+  one that git ignores and that holds no tracked file;
+- **the git directories**, the worktree's own, the common one and each Scope's store: every name in them, and everything
+  under `refs/` and `reftable/`. Only these are left out: `objects/` save `info/alternates`, `logs/`, `hooks/`,
+  `worktrees/`, lock files, and the files under `tessera/` that no answer reads;
+- **what is named elsewhere**: each file git's configuration names, by `include.path` whether its condition holds or
+  not, by `core.excludesFile` or by `core.attributesFile`; the files git reads where none is named; the target of a
+  linked `.tessera/registries.toml`; and the installed package (ADR-3.3.15).
+
+**One rule says how a change of an input is seen**, the first case that holds:
+
+1. **It is watched.** The engine watches each directory from the input's root down to it. No link is on that path, the
+   input included: a symbolic link, dangling or not, or a nested repository's `.git` file. The roots are the working
+   tree, each git directory, and the folder two above the package. A file has a watch of its own too, the only one that
+   sees a write through a hard link elsewhere. An absent path is watched at the deepest directory that exists.
+2. **It is read again at each question**: a file, through any link, by its bytes or its absence, the package by
+   ADR-3.3.15's witness.
+3. **Otherwise the watch proves nothing**, and the engine uses the digest (section 2.4). This is the case of a directory
+   behind a link or on a disk that is not watched, or of a path the engine may not read.
+
+A folder above a root can be renamed with no event below it. So one `stat` at each question checks that each root's path
+still leads to the directory watched. If not, the refresh is full and sets every watch again.
+
+A repository inside the working tree that git lists as one untracked folder is watched at its `.git` alone, which
+decides that listing. A file system mounted over a path is seen in the kernel's mount table, polled at each question.
+
+**An input that no source names is a defect, and a test looks for it.** AC-601 traces every file that the
+engine and each git it starts open during the three reads, and refuses one that this section does not place. What is
+no input, and what is fixed for the engine's life, is as ADR-25.2.10 states.
+
+### 2.3. The proof, the refresh and the question
+
+The engine holds an **epoch**, a counter that goes up by one each time it reads events from the kernel's queue; for each
+path, the epoch of its last event, never cleared; and the kept state, with the epoch at which its reading began and the
+bytes, or the witness, that case 2 read.
+
+**The proof.** Under one short lock, the engine reads every queued event. It then accepts the state when no path has an
+event later than the state's epoch, case 2 reads the same, and the roots and the mount table have not changed. The
+question takes a reference to the state and answers from it. An overflow of the queue marks every path.
+
+This is sound because Linux queues the event inside the writer's call, once the bytes can be read: a queue read and
+found empty means that no write returned since the last reading.
+
+**The refresh.** One runs at a time:
+
+1. Read the queue and note the epoch.
+2. Watch a file or a directory before reading or listing it, until a listing names nothing unwatched. A directory that
+   was renamed is watched again under its new name.
+3. Read each changed input once, and derive everything from those bytes. A table computed later reads the state's own
+   bytes and git's objects, never the disk.
+4. Publish the state under the epoch of step 1, whatever came meanwhile. A later event makes it unproven by itself.
+
+A published state never changes. A refresh makes a new one, shares the unchanged parts and replaces the old one in a
+single assignment.
+
+**A question waits for two refreshes at most**, and every question ends. A refresh serves each question that came before
+it began: the question takes its result with no new proof, since each input was read, or proved unchanged, after the
+question was sent. A question that came later waits for the end of the one under way and proves again. If that fails,
+the next refresh began after the question came, so it serves it.
+
+**After an error, nobody tries the refresh again.** It publishes nothing, and the old state stays unproven. Each
+question that was waiting for it reads the disk for itself, as an engine that keeps no state, and ends with that
+reading's answer or refusal. The next early refresh waits for a new event.
+
+### 2.4. When the watch cannot prove
+
+| Proof | Used when | Cost at each question |
+|---|---|---|
+| The watch | on Linux, WSL included, every watched path on ext4, tmpfs or overlayfs, no submodule checked out, no input in case 3, and every watch granted within a quarter of the user's limit | about 0.1 ms, and 0.8 ms more where the package is in case 2 |
+| The digest: ADR-25.2.10's, over every input read again, with no buffer and with the name of the branch `HEAD` names, on which a refusal's `next:` line can depend | anywhere else: macOS, Windows, `/mnt/c`, a network disk, a refused watch | 14 ms here, and more with the tree |
+| None: a fresh build | the digest cannot be taken, or the state is over its memory bound | a build |
+
+Under the digest, a state is kept only when the digest taken after its build equals the one taken before. A file system
+or a platform joins the watch when it passes AC-601. `TESSR_WATCH=0`, read when the engine starts, turns the
+watch off. `tessr system engine status` names the proof on its line `kept`, and the engine's log says when it changes.
+
+### 2.5. The refresh, full or narrow
+
+A **full** refresh judges the tree and reuses each part whose bytes, and whose facts read from the rest of its document,
+are unchanged. A **narrow** one reads one piece of one document again. It gives, table by table, what a full one gives.
+
+Call `W` the piece that changed, `W'` its new text, `P` everything before it and `S` everything after it. A narrow
+refresh applies when all of these hold:
+
+1. `P` and `S` are the same bytes in the old and the new document, and each of `P`, `W` and `W'` is empty or ends with a
+   line feed.
+2. `W'` starts and ends between two blocks. Its first line, parsed after the piece before it, opens a block at the top
+   level or an item of a top-level list. So does the first line of `S`, parsed directly after `W'`, and it opens the
+   same kind of block as before.
+3. The facts of the whole document are the same in the old and the new: its link reference definitions, its front
+   matter, its headings and item numbers, the names it declares and its declared field values. Neither `W` nor `W'`
+   holds a directive, whose effect can reach the line after it.
+4. Git reads the file as the disk holds it: `git diff-files` lists it, its index entry has neither `assume-unchanged`
+   nor `skip-worktree`, and git converts nothing in it, by an attribute or by `core.autocrlf`.
+5. Nothing else moved: one regular file's bytes, a document's, and no other input.
+
+**Why this is enough.** The parser reads line by line, and its state decides how it reads the next line. A block that
+opens at the top level closes every block before it. So the parser meets `S` in one state in both documents, and reads
+the same `S` the same way, moved by an offset.
+
+### 2.6. When a refresh runs, and what it may cost
+
+- **At a question** that waits, at once, whatever was spent before.
+- **Early, after a write**, once the writer has closed the file or renamed it into place.
+  - For 60 s after a question, an early refresh follows each write.
+  - After that, early refreshes take at most a tenth of one core: one that used `c` ms is followed by a pause of
+    `9c` ms. When the pause ends with something changed, a refresh runs, so the state always catches up with the
+    writers.
+  - They write no file and are no activity: the engine still stops 10 minutes after its last request.
+  - One gives way to questions until a question waits for it.
+- **Memory.** One kept state holds at most 256 MiB, by the engine's own count (`TESSR_KEPT_STATE_BYTES`). A larger one
+  is not kept. The engine holds the current state, the one being built and those that answers under way still read.
+
+### 2.7. The audit
+
+An engine about to stop for idleness proves its state, builds a fresh one and compares the two. If they differ, it logs
+both, and the next engines of that build use the digest in that clone. It costs one build per engine life.
 
 ## 3. Why
 
-- The trigger was the cold rebuild, and the cold rebuild is an I/O cost of the index writer: a durability
-  guarantee a derived, rebuildable record does not need. Removing it removes the trigger itself.
-- The cost a watcher could still hide, re-warming per-tip records after each commit, is the one it cannot
-  keep up with: one full history log per cited Entry, 84 s per commit on a 1 000-commit corpus and about 2 h on
-  a 5 000-commit one (on 2026-10-28). One history pass for every timeline fixes it for every caller.
-- A watcher is a second writer of the index with its own event semantics, platform code (inotify, polling,
-  `ReadDirectoryChangesW`) and ref hygiene to keep correct for good; withdrawn, none of it exists to maintain.
+- **No other exact proof fits the time.** Comparing the times of every path takes 1.2 ms at best here, in C, and at
+  least 90 ms for 68 000 paths.
+- **A proof at each question, not a flag.** A flag set by an event and cleared by a refresh is wrong as soon as a
+  refresh fails or an event comes during it.
+- **One rule for the inputs, not a list of files.** A list misses names, such as `commondir`. Under the rule, a name
+  nobody foresaw in a git directory costs a refresh, not a stale answer.
+- **The protocol of section 2.3 is checked by a model**, `models/kept-answer/KeptAnswer.tla`, in TLA+. A change to
+  section 2.1 or 2.3 changes the model in the same commit. Its bounds: one input of each kind; two clients with one
+  question each and three writes, or one client with two questions and four writes, or either with a restart and one
+  write less; a queue of one event, or of two in the run with four writes; any number of errors. That every question
+  ends is checked with two writes. Nothing is proved beyond these bounds, and the file says what it leaves out.
+- **The kernel was measured** (2026-12-22, Linux 6.18 under WSL2): 20 000 writes and renames by another process on each
+  of ext4, tmpfs and overlayfs, none without its event when the call returned. Then 20 000 through a hard link
+  elsewhere: the file's own watch saw each, the directory's none.
+- **The rule of the narrow refresh was checked** with the product's own parser on every document of up to three lines
+  before the cut and three after it, from 15 kinds of line: 2 496 142 cases accepted, none wrong. That check covers
+  condition 2 and the front matter. AC-603 proves the others.
+- **Why early work follows each write near a question.** A full refresh costs about half a second. In a simulated clone
+  where agents write every 5 s and ask every 30 s, a flat tenth of a core with a cap on the total makes 40 % of the
+  questions wait for a refresh, and section 2.6's rule 13 %.
 
 ## 4. Consequences
 
-- **A fresh clone pays its cold rebuild at its first request**, as before; the four fixes are what make that
-  row cheap, and their re-measurement says whether it meets its budget.
-- **The editor's steady state across fetches and `HEAD` moves** is warm only through the records' own keys and
-  the incremental walks and attributions; the cost after a `HEAD` move is row P, re-measured with the fixes.
-- **AC-77's edit-time budget** is decided with the engine's language (ADR-3), not here.
+- **The first question of an engine still builds a state**, and a change of `HEAD`, of a ref, of the configuration or of
+  the ignore rules costs a full refresh.
+- **Each watched file takes a watch of its own**: an engine holds about 1 400 here, 207 of them for the package. A user
+  with many clones or worktrees can reach the system's limit: the engines started last then use the digest.
+- **What breaks if section 2.2 misses an input**: a stale answer until another input changes. The trace of
+  AC-601 stops a new read from joining unlisted, the audit finds what the trace missed, and `tessr check`
+  never depends on either.
 
 ## 5. Alternatives rejected
 
-- **Build the watcher as designed** (the design RUL-119 withdrew). It moves the cold rebuild's writes earlier instead of removing
-  them, and cannot keep per-tip records warm while each costs one history log per Entry.
-- **Defer it until after the fixes**, keeping this decision open. A design that no measured row needs is
-  dormant plumbing; a new need starts from its measurement.
-- **Restate the trigger to the warm steady state**, with a separate cold budget. Overtaken: the profile this
-  record once declined to run, the performance audit's, located the cold cost.
+- **A watcher that fills the Derived index** stays withdrawn. The index is filled on demand, and the cost that watcher
+  was meant for, the cold rebuild, came from the `fsync` of every index record.
+- **Writers that tell the engine**, by hooks: an editor tells nobody.
+- **An answer marked as perhaps stale.** An agent acts on it all the same.
+- **Git's own `fsmonitor`**: a second daemon and a setting in the user's repository, for the listing alone.
+- **One state edited in place under a lock.** An edit waits for the longest answer under way, every question waits
+  behind the edit, and one forgotten lock gives a mixed answer.
+- **Every waiting question proves again after each refresh.** A writer can then make one question wait without end.
+- **Refreshing only at a question.** The question after each edit pays the whole refresh.
 
 ## 6. Acceptance criteria
 
-None. `AC-124`, the watcher's criterion, is retired with it, and AC-77, the edit-time budget, has its home in
-ADR-3.
+- AC-601 — find, brief and the Prompt hint answer from the kept state what a fresh engine answers, a write that returned before the question included
+- AC-602 — Where no watch proves the kept state, find, brief and the Prompt hint give the same bytes more slowly, and the engine's status names the proof
+- AC-603 — A narrow refresh of the kept state equals a full one, and is taken only where its conditions hold
+- AC-604 — The kept state is bounded in memory, processor time, watches and files
+- AC-607 — The model of the kept state is checked by CI when it or its record changes, and one broken variant must fail

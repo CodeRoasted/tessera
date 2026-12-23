@@ -2983,7 +2983,8 @@ reads `no answer within 15 seconds after <k> engine starts` with k from 2 to 7, 
 `engine.log` holds exactly k
 start failures, and its `next` names `.git/tessera/engine.log`; 2 s after it exits no engine process of the clone
 runs. A client whose engines each start, take the lock and die within 1 s fails at the same deadline, the first
-start plus 15 s, never later. With the engine's own start, the same command starts exactly one engine and exits 0.
+start plus 15 s, never later. With the engine's own start, the same command leaves exactly one engine serving and
+exits 0.
 
 A setting the engine reads that is not a value of its kind is refused before any engine starts: with
 `TESSR_ENGINE_IDLE_SECONDS` set to `bogus`, to `inf`, to `nan` and to `0`, with `TESSR_MINT_RETRY_SECONDS` set to `-1`
@@ -5478,22 +5479,25 @@ fields where they vary:
   `{"engine":"not running","worktree":"<working tree>"}`;
 - with a directory at `.git/tessera/engine.json`, `tessr system engine status` is refused as AC-183 says, whether or not
   an engine runs;
-- after `tessr status`, `tessr system engine status` exits 0 and prints `engine running for <working tree>`, then the lines
-  `pid`, `version`, `started`, `stops` and `log`, labels padded to 10 characters after two spaces: `pid` the number
-  the engine log's lines from that engine carry; `version` the product's version, the `version` of the package's
-  metadata, which `ENGINE_VERSION` equals, `, API `, its `API_VERSION`,
-  `, build ` and the first 12 characters of the `build` `engine.json` names; `started` a UTC time
-  `YYYY-MM-DDTHH:MM:SS.mmmZ` no later than the first line that engine logged, then `, up ` and a duration;
-  `stops` `after 10 min with no request; the next command starts it again`; `log` the absolute path of the engine log,
-  written with `/`; the duration after `up` matches the duration format below;
+- after `tessr status`, `tessr system engine status` exits 0 and prints `engine running for <working tree>`, then the
+  lines `pid`, `version`, `started`, `stops`, `log`, `kept` and `native`, labels padded to 10 characters after two
+  spaces: `pid` the number the engine log's lines from that engine carry; `version` the product's version, the `version`
+  of the package's metadata, which `ENGINE_VERSION` equals, `, API `, its `API_VERSION`, `, build ` and the first 12
+  characters of the `build` `engine.json` names; `started` a UTC time `YYYY-MM-DDTHH:MM:SS.mmmZ` no later than the first
+  line that engine logged, then `, up ` and a duration; `stops` `after 10 min with no request; the next command starts
+  it again`; `log` the absolute path of the engine log, written with `/`; `kept` `nothing asked yet`, and after a
+  question (AC-601) `not kept: this build keeps no state and reads the working tree again at each question`,
+  or, in a knowledge folder, `not kept: ` and the reason that AC-602 gives for one; `native` `none; in
+  Python: `, then `command`, `search` and `hint`, each followed by ` (no native build for this platform)`; the duration
+  after `up` matches the duration format below;
 - a duration is written, for an integer number of seconds: 0 as `0 s`, 38 as `38 s`, 90 as `1 min 30 s`, 302 as
   `5 min 2 s`, 600 as `10 min`, 3 600 as `1 h`, 8 040 as `2 h 14 min`, 8 059 as `2 h 14 min`, 86 400 as `1 d` and
   273 600 as `3 d 4 h`; a duration of a fraction of seconds is the duration of the integer below it;
 - with `TESSR_ENGINE_IDLE_SECONDS=90` set for the command that starts the engine, `stops` reads `after 1 min 30 s with
   no request; the next command starts it again`;
 - `--json` prints the engine's answer, holding `"engine": "running"`, the `worktree`, `log`, `pid`, `pid_space`,
-  `api`, `build` (64 hexadecimal characters, equal to `engine.json`'s), `started`, `up_seconds` and `idle_seconds`
-  fields;
+  `api`, `build` (64 hexadecimal characters, equal to `engine.json`'s), `started`, `up_seconds`, `idle_seconds`, `kept`
+  and `in_python` fields;
 - in a linked working tree of the same repository, with both engines running, `tessr system engine status` names the
   linked working tree and a log under its own `$GIT_DIR`, and a pid other than the main working tree's engine;
 - on Linux, run in a new pid namespace that shares the network (`unshare --user --pid --fork --mount-proc`), it
@@ -14825,26 +14829,24 @@ no `origin/main` and no record of `origin`'s `HEAD`, as a hosted agent session's
 
 A count is the bytes of the range `max_lines` reads, from a heading to its last non-blank line: the UTF-8 bytes of
 each line without its line ending, plus one byte for each line break between two of its lines. On a fixture whose
-directory registry `notes` declares `[registries.notes.shape]` with `max_bytes = 400`, `section_max_bytes = 120`
-and `max_sections = 3`, and a section `title = "Context"`, `required = false`, with `max_bytes = 200`, each clause
-below judging an Entry that meets every other cap:
+directory registry `notes` declares `[registries.notes.shape]` with `max_bytes = 400` and `max_sections = 3`, and a
+section `title = "Context"`, `required = false`, with `max_bytes = 200`, each clause below judging an Entry that meets
+every other cap:
 
 - **The Entry.** `NOTE-1` of 401 bytes is refused `E-SHAPE-BYTES` in a staged tree, located at its title, naming
   `max_bytes`, 400 and 401. Of 400 bytes followed by blank lines, it passes. In the working tree the 401 bytes are
   an unfinished finding, printed as `notice[unfinished]`, and `tessr check` exits 1, as AC-298 rules for every
   finding a commit refuses.
-- **A section.** A section `## Notes` of 121 bytes, its subsections' bytes included, is refused `E-SHAPE-BYTES` at
-  its heading, naming `section_max_bytes`, 120 and 121, and one of 120 passes. A `## Context` section of 200 bytes
-  passes and one of 201 is refused at its heading, naming its own `max_bytes`, 200 and 201; a second `## Context`
-  heading of 201 bytes is refused at its own heading the same way, by the declared `max_bytes`, not by
-  `section_max_bytes`.
+- **A declared section.** A `## Context` section of 200 bytes, its subsections' bytes included, passes, and one of 201
+  is refused `E-SHAPE-BYTES` at its heading, naming its own `max_bytes`, 200 and 201. A second `## Context` heading of
+  201 bytes is refused at its own heading the same way.
 - **The sections.** `NOTE-1` holding four direct child headings is refused `E-SHAPE-SECTIONS` at its title, naming
   `max_sections`, 3 and 4. Three pass, whatever headings they hold below them.
 - **The unit.** A line holding `é` counts it as 2 bytes. `NOTE-1` of 400 bytes written with `\r\n` line endings in
   the working tree counts 400, as its twin with `\n` does, and the working tree, the staged tree and the commit give
   one verdict. `NOTE-1` of three lines, its title, a blank line and a paragraph written on one line, 401 bytes in
   all, is refused under `max_bytes = 400` where `max_lines = 3` passes it.
-- **A heading row.** On a heading-row registry `tasks` declaring the same three keys, the row is the Entry, rooted at
+- **A heading row.** On a heading-row registry `tasks` declaring the same keys, the row is the Entry, rooted at
   its heading, and a section is a child heading of the row: each count above is refused the same way.
 - **A table row.** On a table-row registry declaring `max_bytes = 80`, a row whose line holds 81 bytes, its line
   ending excluded, is refused `E-SHAPE-BYTES` at the row, and one of 80 passes.
@@ -14853,32 +14855,33 @@ below judging an Entry that meets every other cap:
   refused `E-CONFIG-SCHEMA` at its key: a value of 0, a value past its bound, a string, `max_sections` or
   `section_max_bytes` on a section, and `section_max_bytes` or `max_sections` on a Registry of table rows.
 - **Who reads them.** `tessr mint notes "<title>"` reads none of the three before it allocates, and allocates with
-  `NOTE-1` over every cap. `tessr setup detect --shape` proposes none of them and prints each observed maximum: the
-  most bytes of an Entry, the most bytes of a direct child section, and the most direct child sections.
+  `NOTE-1` over every cap. `tessr setup detect --shape` proposes none of them and prints the observed maxima, among
+  them the most bytes of an Entry and the most direct child sections.
 - **With the line caps.** An Entry over both its `max_lines` and its `max_bytes` is refused `E-SHAPE-LINES` and
   `E-SHAPE-BYTES`, each at its title.
 
-## AC-592 — Under enforce new, a cap judges an old Entry against the larger of the cap and its size at the baseline
+## AC-592 — Under enforce new, each cap but section_max_bytes judges an old Entry against the larger of the cap and its size at the baseline
 
 On a default branch whose history is commit P, where `NOTE-1` holds 600 bytes in 30 lines with two direct child
 sections, `## Context` of 300 bytes and `## Notes` of 250 bytes, and `NOTE-2` holds four direct child sections,
-then commit B declaring `[registries.notes.shape]` with `enforce = "new"`, `max_bytes = 400`, `section_max_bytes =
-200`, `max_sections = 3`, `max_lines = 20` and a required field `Owner` that neither Entry holds:
+then commit B declaring `[registries.notes.shape]` with `enforce = "new"`, `max_bytes = 400`, `max_sections = 3`,
+`max_lines = 20`, two sections `title = "Context"` and `title = "Notes"`, each with `required = false` and `max_bytes =
+200`, and a required field `Owner` that neither Entry holds:
 
 - **Old entries stay as they were.** `tessr check --tree default` exits 0. P is the baseline, as AC-180 names it.
 - **An old Entry does not grow.** A commit adding one byte to the body of `NOTE-1`'s `## Notes` is refused
   `E-SHAPE-BYTES` twice: at the title, naming `max_bytes`, 400, the size at the baseline, 600, and 601; and at `##
-  Notes`, naming `section_max_bytes`, 200, the size at the baseline, 250, and 251. A commit moving one byte from
+  Notes`, naming its own `max_bytes`, 200, the size at the baseline, 250, and 251. A commit moving one byte from
   `## Context` into `## Notes` is refused at `## Notes` alone.
 - **An old Entry may shrink.** A commit removing any count of bytes from `NOTE-1` passes, and a later commit growing
   it back to 600 bytes, each section within its size at the baseline, passes too: the bound is the size at the
   baseline.
-- **Every cap ratchets.** A space of `NOTE-1` replaced by a line break, its bytes unchanged and its lines 31, is
-  refused `E-SHAPE-LINES` naming 20, 30 and 31. `NOTE-2` given a fifth direct child section is refused
+- **The caps on lines and sections ratchet too.** A space of `NOTE-1` replaced by a line break, its bytes
+  unchanged and its lines 31, is refused `E-SHAPE-LINES` naming 20, 30 and 31. `NOTE-2` given a fifth direct child section is refused
   `E-SHAPE-SECTIONS` naming 3, 4 and 5.
-- **A new section takes the plain cap.** A section `## Appendix` of 201 bytes added to `NOTE-1`, which `NOTE-1` did
-  not hold at the baseline, is refused at `## Appendix`, naming 200 and 201 and no size at the baseline. `## Notes`
-  retitled `## Ideas`, the Entry's bytes unchanged, is refused at `## Ideas` the same way, naming 200 and 250.
+- **A new section takes the plain cap.** A second `## Notes` of 201 bytes, which `NOTE-1` did not hold at the
+  baseline, added with the Entry's 600 bytes unchanged and its lines within 30, is refused at its own heading alone,
+  naming `max_bytes`, 200 and 201 and no size at the baseline.
 - **A table row ratchets on its line.** On a table-row registry where `ROW-1` holds 100 bytes and `ROW-2` 60 at P, its
   shape declared at B with `enforce = "new"` and `max_bytes = 80`, `tessr check --tree default` exits 0. `ROW-1` grown
   to 101 bytes is refused `E-SHAPE-BYTES` at the row, naming `max_bytes`, 80, the size at the baseline, 100, and 101.
@@ -14898,7 +14901,7 @@ then commit B declaring `[registries.notes.shape]` with `enforce = "new"`, `max_
 - **It fails on the code before it.** On the build before it, the commit adding one byte to `NOTE-1` passes with no
   finding.
 
-## AC-593 — Schema 15 is schema 14 with the ratchet, and a repository at schema 14 bumps once no old Entry exceeds both bounds
+## AC-593 — Schema 15 is schema 14 with the ratchet and with section_max_bytes counting each heading's own text, and a repository at schema 14 bumps once no Entry exceeds what schema 15 allows
 
 With a build reading schema 15:
 
@@ -14906,8 +14909,8 @@ With a build reading schema 15:
   each report one error, `E-CONFIG-SCHEMA` at `.tessera/registries.toml#schema`, expecting 15, its `next:` `set
   schema = 15`. The same configuration with `schema = 15` validates, and every key schema 14 accepts is accepted.
 - **The bump with no cap under `"new"`.** On a default branch at schema 14 whose shapes declare no cap under
-  `enforce = "new"`, the bump of AC-119, the `schema` line alone changed to 15, passes, and `tessr check --tree
-  default --json` lists the same findings, by code and location, before and after it lands.
+  `enforce = "new"` and no `section_max_bytes`, the bump of AC-119, the `schema` line alone changed to 15, passes, and
+  `tessr check --tree default --json` lists the same findings, by code and location, before and after it lands.
 - **The bump over an old Entry that grew.** On a default branch at schema 14 whose history is P and B of AC-592,
   then a commit C that grows `NOTE-1` from 600 to 650 bytes, which the build before the bump passes, since a build
   of schema 14 grandfathers an old Entry whole and the ratchet lands in the bump's own commit, the bump
@@ -14958,6 +14961,395 @@ after, before, each row started with the one-minute load average below 2: the ro
 row V is. A row passes when the median of the build after is at most 3 % above the median of the build before, or
 lies between the two medians of the build before. The measurement publishes every row with its samples, median and
 95th percentile, the commit, the two builds and the load at each row's start.
+
+## AC-597 — section_max_bytes caps each heading's own text, up to the next heading of any level
+
+A heading's own text runs from its first line to the last non-blank line before the next heading of any level or the
+Entry's end, its bytes counted as AC-591 counts a range. On a fixture whose directory registry `notes` declares
+`[registries.notes.shape]` with `section_max_bytes = 120` and nothing else, in a staged tree:
+
+- **Every depth.** `## Notes` with an own text of 121 bytes is refused `E-SHAPE-BYTES` at its heading, naming
+  `section_max_bytes`, 120 and 121, and one of 120 passes, whatever stands under its subheadings. So it is for a `###`
+  heading, for a `####` one directly below a `##`, for the title, with or without a heading below it, and for the
+  heading of a heading row, on a registry declaring the same key.
+- **Above the headings.** A line of 121 bytes above the title passes. With no title heading, the opening text, from the
+  document's first line to its first heading, is refused at line 1 at 121 bytes and passes at 120.
+- **What counts**: every line, code fences, comments, link definitions and declared fields included. A line `## Aside`
+  inside a fenced code block, a block quote, a list item or an HTML comment is text. A heading underlined with `---`
+  ends the text above it, and all its lines count in its own text.
+- **Beside a declared section's cap.** With a section `Context` declared, `max_bytes = 200`, `## Context` with an own
+  text of 121 bytes and a subsection that brings it to 201 is refused twice at its heading, once by each key.
+- **The refusal.** For `## Notes` of 121 bytes at line 9 of `docs/notes/NOTE-1.md`, `tessr check --tree staged` prints:
+
+  ```
+  tessr: error[E-SHAPE-BYTES]: docs/notes/NOTE-1.md:9:4: the own text of "Notes" in NOTE-1 holds 121 bytes, over its shape's section_max_bytes; expected at most 120 bytes up to the next heading of any level, found 121 bytes.
+    next: shorten "Notes" and the text under it to at most 120 bytes
+  ```
+
+  At a title, `"Notes" in NOTE-1` and `"Notes"` read `the title of NOTE-1`. An opening text is `the opening text of
+  NOTE-1`, and its `next:` is `shorten the opening text of NOTE-1 to at most 120 bytes`.
+- **The way out.** This cap passes the tree after each edit:
+  - Shortened, as the `next:` says, an own text of 121 bytes, one byte taken out: of a code block, a table or a list
+    item under `## Notes`; of a `##` heading with nothing under it; of a paragraph under the title, under `headings =
+    "closed"`; of a required field's value.
+  - Divided, `## Notes` over two lines of 80 bytes, 170 in all: `### One` put above the first and `### Two` above the
+    second, also under `headings = "closed"` with a section `Notes` declared.
+- **A line longer than the cap.** On the line directly below `# NOTE-1 — One`, a required `enum` field whose one value
+  makes its line 121 bytes is refused, 138 in all, and stays refused however short the title is made. A cap of 138
+  passes it. A blank line between the two makes 139.
+- **`tessr explain E-SHAPE-BYTES`** names dividing the text with headings, then raising the cap.
+- **`tessr setup detect --shape`** prints `the largest own text of a heading <n> bytes`, and no `the largest direct
+  child section`.
+- **No other key changes.** Under schema 15 with every other cap and no `section_max_bytes`, the first build that passes
+  a `## Notes` with an own text of 120 bytes and a subsection below it, and the build of its parent commit, print the
+  same `tessr check --json`, the build's stamp aside, in each tree and under each value of `enforce`.
+
+## AC-598 — Under enforce new, an old text over section_max_bytes passes only while it is unchanged
+
+Commit P of a default branch holds `NOTE-1`, its headings in order `# NOTE-1 — One`, `## Alpha`, `### Why`, `## Beta`
+and `### Why`, with own texts of 47, 309, 158, 48 and 258 bytes. Alpha's text is two lines of 159 and 140 bytes, and no
+two texts are alike. P also holds `NOTE-2`, one line of 150 bytes and no heading. Commit B, after it, declares
+`[registries.notes.shape]` with `enforce = "new"`, `section_max_bytes = 100` and nothing else. Each clause starts from B
+and names every finding it gives, each a new Entry's (AC-597), with no size at the baseline.
+
+- **What passes**: both as they are, with the cap at each value from 1 to 309; `NOTE-1` with Beta's text edited within
+  the cap, with `\r\n` line endings, with the two `##` sections swapped, with `## Alpha` retitled, with Beta's `### Why`
+  made `####`, or with a new heading put between `## Alpha` and its text.
+- **A changed text is refused**, at Alpha alone: a letter added to its text, a letter taken out, its two lines swapped,
+  a blank line added between them, its second line deleted, or the `### Why` line below it deleted, 460 in all. A letter
+  added to `NOTE-2` is refused at line 1. A later commit that puts the text back passes.
+- **Divided part of the way is refused.** `### More` between Alpha's two lines gives a finding at `## Alpha`, 168, and
+  one at `### More`, 149. Alpha divided in one commit into parts within 100 passes.
+- **A copy is refused.** Alpha's text also put under a new `## Gamma`, before Alpha or after it, is refused at `##
+  Gamma`, and under a new `### Alpha` before `## Alpha`, at `### Alpha`. Of two `## Alpha` with that text, the second is
+  refused. With `## Alpha` retitled `## Omega` and copies under `## Gamma` and `## Delta`
+  after it, both copies are refused.
+- **A text within the cap uses up no excuse.** Beta's text also put under a new heading of 100 bytes, 141 in all,
+  passes.
+- **The heading is free up to 300 bytes.** Alpha's heading made 300 bytes long passes, and 301 is refused at Alpha. With
+  `Alpha` underlined, a blank line above it, 294 dashes pass and 295 are refused. An Entry that holds a heading of 301
+  bytes, or one text twice, at P passes untouched.
+- **A new text takes the cap.** `## Gamma` with an own text of 101 is refused, and of 100 passes.
+- **A larger cap refuses nothing more.** Each tree above that passes also passes at each cap from 100 to 309.
+- **New entries, drafts and `"all"`.** `NOTE-3`, added after B with the text of `NOTE-1`, and a draft holding it, are
+  each refused at Alpha and at the two `### Why`. Under `enforce = "all"`, so is `NOTE-1`, and `NOTE-2` at line 1.
+
+## AC-599 — No address-shaped span makes the Prompt hint fail or changes its other items
+
+On a fixture that declares `DEC-1` with sections `alpha` and `beta`, `DEC-2` to `DEC-12` and two names of the Global
+registry, `LEX-1` and `LEX-2`, under the cite policy `relaxed`, the message `what does <span> say about DEC-2?` gets a
+hint for every `<span>` of the form `<letters>-<digits>[.<sections>]`, whatever its length. In each answer:
+
+- `DEC-2` is an item of class `address`, and every item the message without the span has keeps its class, its `why` and
+  its place, as far as the note's bounds reach;
+- a span of a declared prefix that names no node gives the items "did you mean" offers `tessr brief <span>`, of class
+  `near`, and with none offered it is one item of class `unresolved`. `DEC-001.nowhere` gives `DEC-1.alpha` and
+  `DEC-1.beta`, `DEC-022` gives `DEC-12`, and `DEC-0777` and `LEX-01.x` are each `unresolved`. A
+  span whose number is zeros alone, as `DEC-0` and `DEC-00.alpha`, cites nothing and may have no item;
+- a span the tool cannot read is `unresolved`, never an error: `DEC-` and `DEC-0` followed by 4 300, 4 301 and 20 000
+  digits, and `LEX-` followed by 4 300;
+- the rest of the message is answered the same through `tessr system hint --json`, the hook, the MCP door's `hint` tool
+  and an imported Knowledge base.
+
+A generated test draws at least 150 spans with a recorded seed: declared, undeclared and recased prefixes, up to 5
+leading zeros, up to 3 sections that are empty, long, of another script or outside the grammar, bare, in code, in
+quotes, in a path and after a scope. For each, the hint returns without an error and `DEC-2` is an item. A span whose
+prefix no Registry declares may have no item of its own.
+
+## AC-600 — What a longer message adds to the Prompt hint's work does not depend on how many titles, sections or quoted spans it holds
+
+Work is counted, never timed: the steps the interpreter runs, the characters read by patterns, and the runs of a
+pattern. On a fixture whose title table is already built:
+
+- **Titles.** Add 200 words to a message that holds a run of each of 40 titles, and to the same message over a
+  repository that has none of those titles. The first addition costs at most 1.2 times the second. Test it with words
+  no title holds, then with a word every title holds.
+- **Sections.** The same bound holds between a message that holds every word of 40 section titles and one over 5, the
+  most items a note shows.
+- **Spans.** For a message of n, 2n and 4n quoted spans, and one of as many addresses, absent addresses, names or
+  misspellings, alone or mixed, the step from 2n to 4n costs at most 2.2 times the step from n to 2n.
+- **Numbers.** 300 more digits in one address-shaped span cost at most twice what 300 more letters in one word cost,
+  in steps, in runs of a pattern and (decided, not built) in characters read by patterns.
+- No pattern is run over the message once for each title.
+
+## AC-601 — find, brief and the Prompt hint answer from the kept state what a fresh engine answers, a write that returned before the question included
+
+Decided, not built: the kept state.
+
+The **three reads** are `tessr find`, `tessr brief` and the Prompt hint, asked through the command line, the hook door
+and the MCP door. A **question** is one of them over the working tree or, in a knowledge folder, over that folder,
+whether it is answered or refused. A **fresh answer** is the one an engine started with `TESSR_KEPT_STATE_BYTES=0`,
+after the change, gives to the same request on the same clone. **Equal** means the same standard output, standard error
+and exit code, or the same body, refusals included. Each test runs on Linux, in a clone on ext4 that holds its ledgers.
+It asks once so that a state is kept, makes its change, asks as soon as the change's last system call returns, and
+compares the answer with the fresh one.
+
+- **One test per input.** Each change below leaves the three reads equal to the fresh answers. *Differs* means that the
+  fixture makes the fresh answer change, so a stale answer fails the test:
+  1. a tracked document's text: appended to; rewritten with the same length and its modification time restored;
+     replaced by a rename; truncated, then written; written through a hard link that lies outside the working tree
+     (*differs*, each);
+  2. an untracked document made in a directory that was empty, and a directory moved in with a document inside
+     (*differs*, both);
+  3. a directory removed; and one renamed, then a document in it edited (*differs*, both);
+  4. the index alone: `git add`; and `git update-index --assume-unchanged` on a document that is then edited, an edit
+     the fresh answer does not hold;
+  5. `HEAD`: another commit; and another branch at the same commit, asked with a refusal whose `next:` line depends on
+     the branch checked out (*differs*, both);
+  6. a Ledger ref moved, `git pack-refs --all`, a replace ref, and `git remote set-head`; the first again in a clone
+     made with `git init --ref-format=reftable` (*differs*, both times the Ledger ref moves);
+  7. in the git directory: a pattern that ignores an untracked document written to `info/exclude`, once with `info/`
+     absent before, and once through a hard link that lies elsewhere; `core.excludesFile` set, in `config` and in
+     `config.worktree`, to a file that ignores it (*differs*, each); `*.md text eol=crlf` in `info/attributes`; the id
+     of `HEAD` in `shallow` and in `info/grafts`; and another repository's object directory in
+     `objects/info/alternates`;
+  8. a file that git's configuration names, made to ignore the untracked document, or to name a file that does: the
+     user's configuration; an `include.path` that did not exist; `$XDG_CONFIG_HOME/git/ignore`, which no configuration
+     names; and an excludes file in `.git/`, in a new directory under `.git/`, and in an ignored directory of the
+     working tree (*differs*, each);
+  9. `.gitignore`, `.gitattributes`, `.tessera/moves` and `.tessera/registries.toml`, one line added to each;
+  10. a symbolic link in the place of `.git/info/exclude`, of `.git/config` and of `.tessera/registries.toml`, its
+      target then edited, and its target's folder then replaced by another, in an ignored directory of the working tree
+      and outside it; and a dangling link there, whose target then appears (*differs*, each);
+  11. a folder that holds an untracked document becomes a repository: the files `git init` writes are created one at a
+      time, in its order, and the question is asked after each (*differs* once); and one whose `.git` is a file, the
+      git directory it names then moved (*differs*);
+  12. a Scope's store fetched for the first time, then its tip moved, then its Ledger ref moved (*differs*, each);
+  13. a mark raised above the Ledger's tip in the clone's `high-water.json`;
+  14. a file system mounted over a storage folder, where the test may use `sudo` (*differs*).
+- **The same tests in a linked worktree**, with both git directories changed. Then the folder above it is renamed, and a
+  copy with one document changed put in its place (*differs*).
+- **The package**, from a wheel, from one that `uv` hard-links and from an editable checkout. A module is changed in
+  place, through a hard link elsewhere, and by a rename; the version alone changes; the folder above is renamed and
+  another build put in its place. Each time, a door started before is refused the three reads as AC-522 states. So it is
+  with the package on a disk that is not watched, where the test may use `sudo`.
+- **A session.** 1 000 random steps, each one change of the list, the seed printed: every step's three answers are
+  equal to the fresh ones.
+- **The watch's one limit.** A document changed through a shared memory mapping is in the answer to any question asked
+  after its writer has unmapped and closed it.
+- **Fresh, input by input.** One writer puts the numbers 1, 2, 3… into the titles of ten entries, the next number into
+  the next title, 20 times a second for ten minutes, and records when each write starts and returns. Eight threads run
+  `tessr find` on a word the ten titles share. Each title an answer shows holds a number that was there between the
+  question's sending and its answer, by the recorded instants.
+- **Two refreshes at most.** In that run, and in one where the writer never pauses, the test also asks the engine over
+  HTTP. No answer's `Server-Timing` header states more than two refreshes (AC-608), and every question ends.
+- **After an error.** With every refresh made to raise, each question waits for one, then gets the fresh answer. With
+  `git` made to fail, it gets the fresh refusal. The errors ended, the next answer is equal and the state is kept again.
+  The same holds after a queue of events overflows (20 000 files written while a signal stops the engine), and after an
+  engine is killed.
+- **The gate is apart.** With a false state put there by the test, `tessr check`, `tessr status`, `tessr resolve`,
+  `tessr mint --plan` and `tessr fix --plan` answer as an engine that keeps none. With the package's files changed under
+  an engine whose watch the test silences, `check` is refused `E-ENGINE-VERSION`.
+- **The trace.** `strace` records every file that the engine, and each git it starts, opens or looks for while each of
+  the three reads is answered. Each lies under a path the test declares, beside the item above that changes it or the
+  reason why it cannot change an answer.
+
+## AC-602 — Where no watch proves the kept state, find, brief and the Prompt hint give the same bytes more slowly, and the engine's status names the proof
+
+Decided, not built: the proofs of the kept state.
+
+The **digest** is taken over every input of the three reads, read again at each question. `tessr system engine status`,
+on a running engine, prints after its line `log` the line `kept`. With `--json` the answer holds `"kept"`, an object of
+`proof` (`watch`, `digest`, `none`, or null before the first question) and `why`, null or the reason. The three reads, a
+question and the fresh answer are those of AC-601.
+
+- **The line's texts.** `proved by the watch`; `proved by the digest: <why>`; `not kept: <why>`; and `nothing asked
+  yet`. A test meets each reason:
+
+  | Reason | Made by |
+  |---|---|
+  | `no watch on this platform` | macOS, Windows |
+  | `<path> is on <file system>, which is not watched` | the clone on a mounted vfat image, with `sudo` |
+  | `<path> is a link to a directory` | `.git/refs/heads` moved away and linked; a nested repository whose `.git` is a file |
+  | `<path> cannot be read: <error>` | an untracked directory of mode 0 in the working tree |
+  | `a submodule is checked out at <path>` | `git submodule update --init` |
+  | `the watch needs <n> places, over a quarter of this user's limit of <m>` | `fs.inotify.max_user_watches` lowered, with `sudo` |
+  | `the system refused the watch: <error>` | `fs.inotify.max_user_instances` used up by the test |
+  | `TESSR_WATCH=0` | that variable set where the engine starts |
+  | `the engine's last audit found a difference` | the audit below |
+  | `the kept state is over <n> bytes` | `TESSR_KEPT_STATE_BYTES=1000000` on this repository |
+  | `TESSR_KEPT_STATE_BYTES=0` | that variable |
+  | `git could not list the clone's inputs: <first line>` | a `git` on `PATH` whose `config --list` fails |
+  | `the engine reads a knowledge folder once, when it starts` | a question in a knowledge folder |
+
+  The last four reasons follow `not kept:`, the others `proved by the digest:`.
+- **The same bytes.** Under each reason but the last, the tests of AC-601 pass, those of the watch's limit
+  and of the trace aside. Where the line reads `not kept`, the clauses that need a kept state do not apply. On macOS and
+  Windows its items 6 and 14 run where the platform has them.
+- **No noise.** No output of the three reads mentions the watch, the digest or the kept state. The engine's log gains
+  one line each time the proof changes, with its reason. A submodule removed, the next question is `proved by the
+  watch` again.
+- **The audit**, run by an engine that stops because it was idle, compares its state with a fresh one and logs one line.
+  With a false state put there by the test, the line says so, and the next engine of that build in that clone answers
+  under the digest, with the reason above. A request that comes during the audit ends it and is answered by the same
+  engine. `tessr system engine stop` runs none.
+
+## AC-603 — A narrow refresh of the kept state equals a full one, and is taken only where its conditions hold
+
+Decided, not built: the narrow refresh.
+
+A **full** refresh judges the tree again and reuses what did not change. A **narrow** one reads one piece of one
+document again. `GET /v1/engine` counts both since the engine's start, under `"refreshes"`: `narrow` and `full`.
+
+- **Equal after any edit.** On this repository, 2 000 random edits of random documents, the seed printed: a word added
+  or cut, a line added or dropped, a block dropped, a heading added, dropped or reworded, a list item added or dropped,
+  a table row changed, a declared field changed. After each, `find` on ten words, `find` on three words near the edit,
+  and `brief` of five addresses, two of them near the edit, are equal to the fresh answers of AC-601. At
+  least 1 000 of the edits are counted `narrow`.
+- **Equal on small documents.** The lines are of 15 kinds: a paragraph, a blank line, a heading, two bullets, a
+  numbered item, an indented line, a fence, `<div>`, `<pre>`, `---`, `===`, indented code, a quote, a table rule. For
+  every document of one to three lines, each line is replaced in turn by each other kind, 148 260 changes in all. Then
+  100 000 random changes of one line in documents of four to twelve lines, the seed printed. After each, the refresh
+  through the engine's own code gives what a full one gives.
+- **Cases that must be `full`**, each equal to the fresh answer:
+  1. the last line of a paragraph directly above a heading, or above a list, changed to `<div> text`;
+  2. the line break before a heading removed;
+  3. a first line changed to `---`;
+  4. a link reference definition, a declared name's row, a heading, a numbered item or a declared field changed;
+  5. a line edited in a piece that holds a `tessr:` directive, before the edit or after it;
+  6. a document marked `--assume-unchanged` or `--skip-worktree`, then edited;
+  7. a document that an attribute converts, and one with CR LF line ends under `core.autocrlf` set to `input` with no
+     attribute;
+  8. two documents edited before one question.
+- **A failure of the narrow refresh is no error.** The narrow refresh made to raise, the question is answered by a full
+  one, with exit 0.
+
+## AC-604 — The kept state is bounded in memory, processor time, watches and files
+
+Decided, not built: the bounds of the kept state.
+
+On the machine of AC-606, on this repository, the engine started by the test. A **save** rewrites one
+document whole and closes it.
+
+- **Memory.** One `find`, one `brief` and one hint are asked, then 200 times a save adds a word to the next file of
+  `docs/adr`, in name order and starting again at the first, and one of the three is asked. The engine at rest, its
+  resident memory (`VmRSS`) is at most 256 MiB above that of an engine started with `TESSR_KEPT_STATE_BYTES=0` and given
+  the same run, and its highest (`VmHWM`) at most 512 MiB above. `TESSR_KEPT_STATE_BYTES`, read when the engine starts,
+  bounds one kept state, 268 435 456 by default.
+- **Processor time.** After one question, a writer saves a document of 90 KB every 50 ms for 9 minutes and nobody asks.
+  The engine's processor time (`utime` and `stime` of `/proc/<pid>/stat`, its children's included) is at most 60 s in
+  the first minute, and at most 12 % of one core over the 8 minutes after it.
+  A question asked 10 s after the last save waits for no refresh, and the engine stops for idleness 10 minutes after the
+  last question, the audit's time aside.
+- **Early refreshes** run one at a time, and start only once the writer has closed the file or renamed it into place: a
+  writer that holds a file open and writes to it for 30 s starts none.
+- **Files.** Early refreshes write no file but lines of the engine's log: the files under the git directory and the
+  working tree are the same bytes before and after 1 000 saves of unchanged text with no question.
+- **Watches.** The engine holds one inotify instance, and at most a quarter of `fs.inotify.max_user_watches`, counted
+  in `/proc/<pid>/fdinfo`.
+- **Idle cost.** With no write and no question for 5 minutes, the engine uses less than 0.5 s of processor time.
+
+## AC-605 — The native parts give the Python path's bytes, and a part that runs in Python is named
+
+Decided, not built: the native parts.
+
+The native parts are `command`, which runs the three reads of the command line and the hook, `search`, which matches and
+scores for `find`, and `hint`, which matches a prompt, less any that AC-606 removes. `TESSR_NATIVE`, read by
+the command and by the engine at its start, holds the parts that may run native, joined by commas, all by default; `0`
+makes every part run in Python. **Equal** is as in AC-601.
+
+- **The search and the hint.** 2 000 `find` queries drawn from this repository's own words, phrases, prefixes, filters
+  and misspellings, and 500 prompts of 10 to 32 768 bytes, some with emoji, combining marks, NUL and invalid UTF-8, the
+  seed printed: the native answer is equal to the Python one. The same runs under the address and undefined-behaviour
+  sanitizers report nothing.
+- **The command.** For each case below, the native `tessr` is equal to `python -m tessr`, on a terminal and on a pipe:
+  the three reads with every option they have, `--json` and `--color` included; `--help` and an unknown option; a
+  refused Address; an Address that makes `brief` fetch; no engine running; an engine of another build; a peer that does
+  not prove the engine's key; a folder that is no clone, one above a clone and one in a linked worktree; a closed
+  standard output; an argument that is not UTF-8; and every other command of `tessr`. Where the native command hands
+  over to Python, it has written no byte before.
+- **Named, not silent.** `tessr system engine status` prints after `kept` the line `native`: the native parts in the
+  order above, or `none`, then those in Python, each with its reason. For example: `native    search; in Python: command
+  (<why>), hint (<why>)`. With `--json`, `"in_python"`, beside `"kept"`, holds one key for each part in Python, its
+  value the reason. A knowledge folder's engine prints both lines too. The reasons are `no native build for this
+  platform`, `built for another tessr`, `it does not load: <the system's error>`, `TESSR_NATIVE=<value>` and `it ended
+  an engine`.
+- **A part that does not load.** With the `search` part cut to its first 100 bytes, and again with one that needs a
+  library the machine lacks, `find` exits 0 and its answer is equal, with no word of the part. `tessr status` then
+  prints `notice[native]: search runs in Python: it does not load: <the system's error>`, once, with `next: install this
+  version of tessr again, with the installer that put it here`, and the engine's log gains one line.
+- **No part, or another build's.** Installed from source on a machine with no C compiler, `tessr` works and names every
+  part `no native build for this platform`, with no notice. A part taken from another build's package is named `built
+  for another tessr`. The answers are equal in both cases.
+- **A part that ends an engine is not run again.** With a `search` part made to abort, the command that met it is sent
+  again and answered by the next engine, exit 0, which runs `search` in Python and names it `it ended an engine`.
+- **No dependency.** `search` and `hint` link to the platform's C library alone, `command` on Linux to no shared library
+  at all, and the package declares no new requirement.
+
+## AC-606 — find, brief and the Prompt hint take 1 ms in the engine and 10 ms for the whole command, warm
+
+Decided, not built: the times of the three reads, a measurement published with each part that changes them.
+
+**The machine.** An AMD Ryzen 7 7800X3D with 8 CPUs usable, Linux under WSL2, CPython 3.12, the clone and the package on
+ext4, this repository at the commit measured, the parts native and the state `proved by the watch`. Each row starts
+with a one-minute load average below 2, which the measurement publishes with the commit and the build.
+
+**The two times.** The *command* time runs from just before the process is created to its exit, its output read from a
+pipe. The *engine* time and the *refresh* time are those the answer states (AC-608), the proof of the kept
+state counted in the first. The engine's bound is judged on the engine time, which the measurement checks against its
+own, taken from outside.
+
+**The rows.** Each is run 200 times after 5 that are discarded, the rows taking turns:
+
+- `tessr find` with the words `engine`; `engine index record commit tree read request keeps build never`; and `how long
+  does the engine stay alive with no request before it stops and what starts it again`;
+- `tessr brief` of `AC-31`, of `ADR-15.6` and of `ADR-26.2.24`, the long brief of a long section;
+- `tessr system hint --hook claude-code` with a prompt of 56, 2 000, 10 000 and 32 000 characters: the sentence `what
+  does ADR-15 say of the Ledger, and when is it read?`, then for the longer three a line feed and the start of
+  `docs/acceptance-criteria.md`, cut at that length.
+
+**Warm.** With nothing changed since the row's last run, each row's median engine time is at most 1 ms, and its 95th
+percentile command time at most 10 ms, in the clone and in a linked worktree of it.
+
+**Just after an edit.** Each row is run 50 times, each as soon as a save has returned, for each of four edits: a word in
+`ADR-15`'s file, a word in `ADR-3`'s file, a word in `docs/acceptance-criteria.md`, and a heading added to `ADR-3`'s
+file. The command time less its `refresh` time is at most 10 ms at the 95th percentile. The refresh times are published
+for each edit, with no bound.
+
+**What each part gains.** For each native part, the warm rows are run with that part alone turned off by `TESSR_NATIVE`,
+taking turns with all three on. The part passes when, for at least one row, the time without it misses the bound above
+and the time with it is at most half the time without it: the median engine time for `search` and `hint`, the 95th
+percentile command time for `command`. A part that does not pass is removed from the package.
+
+**Elsewhere.** The warm rows are published, with no bound, for: the same machine with `TESSR_NATIVE=0`, with
+`TESSR_WATCH=0`, and with both; one macOS and one Windows machine; and rust-lang/rust.
+
+## AC-607 — The model of the kept state is checked by CI when it or its record changes, and one broken variant must fail
+
+Decided, not built: the job that checks the model.
+
+The model is the folder `models/kept-answer`: `KeptAnswer.tla`, and one configuration file a run. The first line of a
+file `pass-<name>.cfg` states the distinct states the run finds, and that of a file `broken-<name>.cfg` the property it
+violates.
+
+- **When it runs.** A pull request that changes a file of `models/kept-answer`, the record that decides it or the job's own workflow
+  alone runs the job.
+- **What must pass.** Every `pass-live-*.cfg` ends with exit code 0, no error, and the count of distinct states its
+  first line states.
+- **What must fail.** `broken-no-proof.cfg` ends with a violation of the property its first line names. A run that ends
+  in any other way fails the job.
+- **Started by hand**, the job runs every configuration under the same rules.
+- **The checker is pinned.** The job downloads TLC 1.7.4 and a Java by version and refuses either when its SHA-256 is
+  not the one the workflow holds.
+- **What it does not prove.** The job's last line is `TLC 1.7.4 can miss a violation (tlaplus/tlaplus issue 1515): run a
+  changed model on 1.8.0 too`. A pull request that changes the model states every configuration's result on both.
+- **It reads only.** The job has `contents: read`, and no secret.
+- **It fails on a broken model**: on a branch where `Proven` in `KeptAnswer.tla` is replaced by `kept.ok`.
+
+## AC-608 — A read's answer states what it cost the engine, in its Server-Timing header
+
+The answer to a read, a refusal included, carries the header `Server-Timing: engine;dur=<ms>`. The answer to a question
+(AC-601) adds `, refresh;dur=<ms>;desc="<n>"`: the time the question waited for refreshes, and how many it
+waited for, both 0 in an engine that keeps no state. The answer to any other request, and to one refused before the
+engine serves it, carries no such header.
+
+- **The engine's time** is all the engine's work for the request, its admission included: from the moment the engine has
+  the request's head to the first byte of the answer written, less its waits for the client. A delay that the test puts
+  in the admission, in the answer's building or in its encoding is in the time. A wait for the request's body, or for
+  the next request of an open connection, is not. The time never exceeds what the client measures.
+- **Two questions at once** are each told their own time.
+- **Telling costs nothing.** It starts no process, opens no file, adds no line to the engine's log and changes no byte
+  of the answer's body.
 
 ## AC-draft-ac9003-1 — A remote that holds no ref of Tessera's gets its first Ledger on somebody's word alone, and no message starts one for a reader
 
