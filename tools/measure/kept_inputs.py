@@ -62,6 +62,8 @@ STORAGE = "docs/dec"
 FIRST = f"{STORAGE}/{PREFIX}-1.md"
 SECOND = f"{STORAGE}/{PREFIX}-2.md"
 NOTES = "docs/notes.md"
+LEDGER = "refs/tessera/fetched/origin/dec"
+"""The Registry's Ledger, as this clone last fetched it."""
 LOOSE = f"{STORAGE}/loose.md"
 """An untracked document in the Registry's folder: `check` refuses it as long as git lists it."""
 EDITED = "docs/edited.md"
@@ -96,7 +98,6 @@ class Input:
     prepare: Callable[["Place"], None] = lambda place: None
     env: Callable[["Place"], dict[str, str]] | None = None
     accepted: str = ""
-    engine_ends: bool = False
 
 
 class Place:
@@ -292,12 +293,7 @@ def ref_moved(ref: str) -> Callable[[Place], None]:
 
 
 def ledger_behind(place: Place) -> None:
-    ref = "refs/tessera/alloc/dec"
-    names = place.git("for-each-ref", "--format=%(refname)", "refs/tessera/").splitlines()
-    assert names, "the clone holds no ledger"
-    name = next(name for name in names if name.endswith("alloc/dec"))
-    assert ref or name
-    place.git("update-ref", name, f"{name}~1")
+    place.git("update-ref", LEDGER, f"{LEDGER}~1")
 
 
 def fetched_mint(place: Place) -> None:
@@ -308,9 +304,7 @@ def fetched_mint(place: Place) -> None:
     there.repo, there.git_dir = other, other / ".git"
     there.tessr("mint", "dec", "From elsewhere")
     there.stop()
-    names = place.git("for-each-ref", "--format=%(refname)", "refs/tessera/").splitlines()
-    name = next(name for name in names if name.endswith("alloc/dec"))
-    place.git("fetch", "-q", "origin", f"+refs/tessera/alloc/dec:{name}")
+    place.git("fetch", "-q", "origin", f"+refs/tessera/alloc/dec:{LEDGER}")
 
 
 def replace_head(place: Place) -> None:
