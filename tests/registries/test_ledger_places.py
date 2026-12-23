@@ -5,6 +5,7 @@ directory; clones `a` and `b` are level with the remote unless a test says so.""
 from __future__ import annotations
 
 import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -261,8 +262,151 @@ def test_a_row_written_by_hand_at_a_key_another_clone_took_is_not_adopted(world)
     assert ledgers(world, remote) == before
 
 
+GLOBAL = """
+[global]
+key = "lexicon"
+prefix = "WORD"
+title = "Names"
+files = ["docs/lexicon.md"]
+
+[global.rows]
+on = "table"
+column = "Name"
+aliases = "Aliases"
+"""
+NAMES = {"docs/lexicon.md": "# Names\n\n| Name | Aliases | Meaning |\n|---|---|---|\n"}
+MOVES = ".tessera/moves"
+LOOSE, OTHER = "docs/dec/loose.md", "docs/dec/other.md"
+TAKEN = {"wip": ("WIP", "docs/wip.md"), "lexicon": ("WORD", "docs/lexicon.md"), "dec": ("DEC", LOOSE)}
+TYPED = {"wip": "fix, login", "lexicon": "fix-login"}
+"""What `b` types, its key the `fix-login` of the `fix login` that `a` types."""
+
+
+def drafts(world, b: Path, key: str) -> None:
+    """`b`'s draft at the place, committed on its branch."""
+    world.git(b, "switch", "-qc", "work")
+    ok(world.tessr(b, "draft", "start"), "draft start")
+    if key == "dec":
+        write_lf(b / LOOSE, "# The loose document of b\n\nIts text.\n")
+        ok(world.tessr(b, "adopt", LOOSE), "a drafted adoption")
+    else:
+        ok(world.tessr(b, "mint", key, TYPED[key]), "a drafted row")
+    world.commit_all(b, "a draft")
+
+
+def takes(world, a: Path, key: str) -> None:
+    """`a` is given number 1 for a document of its own at the same place."""
+    if key == "dec":
+        write_lf(a / LOOSE, "# Loose, of a\n\nAnother document.\n")
+        assert "adopted DEC-1\t" in ok(world.tessr(a, "adopt", LOOSE), "adopt").out
+    else:
+        assert mint(world, a, key, "fix login") == f"{TAKEN[key][0]}-1"
+
+
+def replace_in(path: Path, old: str, new: str) -> None:
+    text = path.read_text("utf-8")
+    assert text.count(old) == 1, text
+    write_lf(path, text.replace(old, new))
+
+
+def changes_place(world, b: Path, key: str, edited: bool = False) -> None:
+    """What the `next:` of the conflict says: another title, or another path, and the line of the Moves file edited."""
+    if key == "dec":
+        world.git(b, "mv", LOOSE, OTHER)
+        replace_in(b / MOVES, LOOSE, OTHER)
+        if edited:
+            write_lf(b / OTHER, "# Another document of b\n\nNo line of the first text stands.\n")
+    else:
+        replace_in(b / TAKEN[key][1], TYPED[key], "fix the login")
+        replace_in(b / MOVES, "#fix-login", "#fix-the-login")
+    world.commit_all(b, "another place")
+
+
+@pytest.mark.parametrize("key, edited", [("wip", False), ("dec", False), ("dec", True), ("lexicon", False)],
+                         ids=["a-row", "a-file-moved", "a-file-moved-and-edited", "a-name"])
+def test_a_draft_committed_before_its_place_changed_is_never_the_other_clones_entry(world, key, edited):
+    # refs: AC-draft-65e3d9-2
+    remote, a, b = two_clones(world, REGISTRIES + GLOBAL, NAMES)
+    drafts(world, b, key)
+    takes(world, a, key)
+    ok(world.tessr(b, "system", "fetch"), "fetch")
+    refused = world.tessr(b, "check")
+    assert refused.code == 1 and "error[E-DRAFT-CONFLICT]" in refused.err, refused.out + refused.err
+    changes_place(world, b, key, edited)
+    first, second = (f"{TAKEN[key][0]}-{number}" for number in (1, 2))
+
+    def judged(when: str) -> None:
+        ok(world.tessr(b, "check"), f"check {when}")
+        resolved = world.tessr(b, "resolve", first)
+        assert resolved.code == 1 and "error[E-RESOLVE-PENDING]" in resolved.err, (when, resolved.out + resolved.err)
+
+    judged("before the validation")
+    ok(validated(world, b), "the validation")
+    world.commit_all(b, "validated")
+    judged("after the validation's commit")
+    place = OTHER if key == "dec" else TAKEN[key][1]
+    assert place in ok(world.tessr(b, "resolve", second), second).out
+    given = world.ledger_file(remote, f"{ALLOC}{key}", "entries").splitlines()
+    assert [row.split("\t")[0] for row in given] == ["1", "2"], given
+
+
+def test_the_row_of_the_other_clone_merged_then_deleted_is_unbound(world):
+    # refs: AC-draft-65e3d9-2
+    remote, a, b = two_clones(world)
+    drafts(world, b, "wip")
+    takes(world, a, "wip")
+    world.commit_all(a, "WIP-1")
+    world.git(a, "push", "-q", "origin", "HEAD:refs/heads/a-work")
+    ok(world.tessr(b, "system", "fetch"), "fetch")
+    changes_place(world, b, "wip")
+    world.git(b, "fetch", "-q", "origin", "a-work")
+    world.git(b, "merge", "-q", "--no-edit", "FETCH_HEAD", check=False)  # both added a row at one line
+    both = TABLE + "| fix login |  |\n| fix the login |  |\n"
+    write_lf(b / "docs/wip.md", both)
+    world.commit_all(b, "both rows")
+    assert len(world.git(b, "rev-list", "--parents", "-1", "HEAD").split()) == 3, "the premise: a merge commit"
+    ok(world.tessr(b, "check"), "check with both rows")
+    write_lf(b / "docs/wip.md", both.replace("| fix login |  |\n", ""))
+    world.commit_all(b, "the row of WIP-1 is deleted")
+    said = world.tessr(b, "check")
+    assert said.code == 1 and re.search(r"error\[E-ENTRY-UNBOUND\]: [^\n]*WIP-1\b", said.err), said.out + said.err
+
+
+@pytest.mark.parametrize("act, code", [("mint", "E-MINT-EXISTS"), ("adopt", "E-ADOPT-KNOWN")])
+def test_a_plan_at_a_held_place_is_refused_with_the_lines_of_its_act(world, act, code):
+    # refs: AC-draft-65e3d9-2
+    remote, a, b = two_clones(world)
+    takes(world, a, "wip")
+    if act == "adopt":
+        write_lf(b / "docs/wip.md", TABLE + "| fix, login |  |\n")
+    argv = ("mint", "wip", "fix, login") if act == "mint" else ("adopt", "docs/wip.md#fix-login")
+    before = ledgers(world, remote)
+    planned, done = world.tessr(b, *argv, "--plan"), world.tessr(b, *argv)
+    for said in (planned, done):
+        assert held(said, "docs/wip.md#fix-login", "WIP-1", code, "take another title" if act == "mint" else None) is None, \
+            said.out + said.err
+        assert "WIP-2" not in said.out + said.err, said.out + said.err
+    assert (planned.code, planned.out, planned.err) == (done.code, done.out, done.err)
+    assert ledgers(world, remote) == before
+
+
+def test_in_a_tree_that_drafts_neither_the_mint_nor_its_plan_is_refused(world):
+    # refs: AC-draft-65e3d9-2
+    remote, a, b = two_clones(world)
+    takes(world, a, "wip")
+    before = ledgers(world, remote)
+    world.git(b, "switch", "-qc", "work")
+    ok(world.tessr(b, "draft", "start"), "draft start")
+    ok(world.tessr(b, "mint", "wip", "fix, login", "--plan"), "the plan")
+    assert "WIP-draft-" in ok(world.tessr(b, "mint", "wip", "fix, login"), "the mint").out
+    assert ledgers(world, remote) == before
+
+
 # One key, `strasse-plan`: the key of a row is folded already, so no two keys differ and fold alike.
 FOLDED = ("Straße plan", "STRASSE plan")
+FILES_ALIKE = [("docs/dec/Straße.md", "docs/dec/STRASSE.md"),
+               pytest.param(("docs/dec/caf\u00e9.md", "docs/dec/cafe\u0301.md"),
+                            marks=pytest.mark.skipif(sys.platform == "darwin", reason="one file on a file system that normalises"))]
 
 
 @pytest.mark.parametrize("act", ["adoption", "validation"])
@@ -273,11 +417,43 @@ def test_two_rows_of_one_commit_with_one_folded_key_are_given_no_number(world, a
     write_lf(b / "docs/wip.md", TABLE + "".join(f"| {title} |  |\n" for title in FOLDED))
     if act == "validation":
         world.git(b, "switch", "-qc", "work")
-        write_lf(b / ".tessera/moves", "".join(f"draft\tWIP-draft-abcdef-{k}\tdocs/wip.md#strasse-plan\n" for k in (1, 2)))
+        write_lf(b / MOVES, "".join(f"draft\tWIP-draft-abcdef-{k}\tdocs/wip.md#strasse-plan\n" for k in (1, 2)))
         world.commit_all(b, "two drafts")
     said = world.tessr(b, *(("adopt", "docs/wip.md") if act == "adoption" else ("sync",)))
-    assert said.code == 1 and "error[E-" in said.err, said.out + said.err
+    assert said.code == 1 and said.err.count("error[E-ADOPT-DUPLICATE]: docs/wip.md") == 2, said.out + said.err
+    assert said.err.count("error[") == 2 and ledgers(world, remote) == before, said.err
+
+
+@pytest.mark.parametrize("act", ["adoption", "validation"])
+@pytest.mark.parametrize("paths", FILES_ALIKE, ids=["case", "accents"])
+def test_two_files_of_one_commit_whose_paths_fold_alike_are_given_no_number(world, act, paths):
+    # refs: AC-draft-65e3d9-2
+    remote, _, b = two_clones(world)
+    before = ledgers(world, remote)
+    for path in paths:
+        write_lf(b / path, f"# A document\n\nAt {path}.\n")
+    if act == "validation":
+        world.git(b, "switch", "-qc", "work")
+        write_lf(b / MOVES, "".join(f"draft\tDEC-draft-abcdef-{k}\t{path}\n" for k, path in enumerate(paths, 1)))
+        world.commit_all(b, "two drafts")
+    said = world.tessr(b, *(("adopt", *paths) if act == "adoption" else ("sync",)))
+    assert said.code == 1 and said.err.count("error[E-ADOPT-CASE]: ") == said.err.count("error[") == 2, said.out + said.err
+    assert all(f"error[E-ADOPT-CASE]: {path}: " in said.err for path in paths), said.err
     assert ledgers(world, remote) == before
+
+
+@pytest.mark.parametrize("paths", FILES_ALIKE, ids=["case", "accents"])
+def test_a_file_whose_path_folds_as_one_another_clone_adopted_is_given_no_number(world, paths):
+    # refs: AC-draft-65e3d9-2
+    remote, a, b = two_clones(world)
+    write_lf(a / paths[0], "# A document of a\n")
+    assert "adopted DEC-1\t" in ok(world.tessr(a, "adopt", paths[0]), "adopt").out
+    before = ledgers(world, remote)
+    write_lf(b / paths[1], "# Another document, of b\n")
+    for argv in (("adopt", paths[1], "--plan"), ("adopt", paths[1])):
+        said = world.tessr(b, *argv)
+        assert said.code == 1 and "error[E-ADOPT-KNOWN]: " in said.err and "DEC-1" in said.err, said.out + said.err
+        assert "DEC-2" not in said.out + said.err and ledgers(world, remote) == before
 
 
 def test_a_mint_never_writes_the_path_another_entry_was_moved_to(world):

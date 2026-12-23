@@ -9,8 +9,11 @@ import json
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from support.check import shim
 from support.paste import printed_nexts
+from support.view import ok
 from support.world import git_shell, local_repo_with, run_bounded, write_lf
 
 DECISIONS = """\
@@ -81,16 +84,64 @@ def test_ac30_a_file_whose_first_line_states_a_pending_id_is_told_to_relink_it(w
     assert (resolved.code, resolved.json()["path"]) == (0, SHARD), resolved.out
 
 
-def test_ac30_a_name_stating_the_pending_number_is_told_to_relink_never_adopt(world):
-    """Renamed to `DEC-2-sharding.md`, its first line removed: the relink, never an adoption `E-ADOPT-NUMBER-TAKEN`
-    would refuse."""
-    repo = minted_shard(world)
-    world.git(repo, "mv", SHARD, "docs/decisions/DEC-2-sharding.md")
-    write_lf(repo / "docs/decisions/DEC-2-sharding.md", "Sharding, with no id line.\n")
+def choice(path: str, title: str | None = "Shard") -> str:
+    named = f', "{title}"' if title else ""
+    return (f"if it is DEC-2{named}: tessr relink DEC-2 {path}; if it is a new document: take DEC-2 out of its name and its "
+            "first line, then tessr adopt <its path> --plan")
+
+
+@pytest.mark.parametrize("text", ["Sharding, with no id line.\n", "# DEC-2 — Partition\n\nBody.\n"],
+                         ids=["no-first-line", "another-title"])
+def test_a_name_stating_the_pending_number_under_no_title_or_another_is_a_choice(world, text):
+    # refs: AC-30
+    repo, path = minted_shard(world), "docs/decisions/DEC-2-sharding.md"
+    world.git(repo, "mv", SHARD, path)
+    write_lf(repo / path, text)
     world.git(repo, "add", "-A")
     found = unregistered(world, repo)
-    assert {location: error["next"] for location, error in found.items()} == {
-        "docs/decisions/DEC-2-sharding.md": "tessr relink DEC-2 docs/decisions/DEC-2-sharding.md"}, found
+    assert {location: error["next"] for location, error in found.items()} == {path: choice(path)}, found
+
+
+def second_clone(world, adopted: bool = False) -> Path:
+    """A clone that fetched DEC-2, which another clone minted as `Shard`, or adopted from a file that states no number,
+    and never landed."""
+    remote = world.seeded_remote(DECISIONS, {"docs/decisions/DEC-1-first.md": "# DEC-1 — First\n\nBody.\n"})
+    first = world.clone(remote, "first")
+    ok(world.tessr(first, "setup", "converge"), "converge")
+    if adopted:
+        write_lf(first / SHARD, "# Shard\n\nBody.\n")
+        given = ok(world.tessr(first, "adopt", SHARD), "adopt").out
+        assert f"adopted DEC-2\t{SHARD}" in given, given
+    else:
+        assert ok(world.tessr(first, "mint", "decisions", "Shard", "--json"), "mint").json()["id"] == "DEC-2"
+    second = world.clone(remote, "second")
+    ok(world.tessr(second, "system", "fetch"), "fetch")
+    world.git(second, "switch", "-qc", "work")
+    return second
+
+
+@pytest.mark.parametrize("title", ["Cache", "Shard"])
+def test_a_pending_number_written_by_hand_in_another_clone_is_a_choice_and_its_second_action_gives_a_new_one(world, title):
+    # refs: AC-30
+    second, path = second_clone(world), "docs/decisions/DEC-2-cache.md"
+    write_lf(second / path, f"# DEC-2 — {title}\n\nWritten by hand.\n")
+    world.git(second, "add", "-A")
+    found = unregistered(world, second)
+    assert {location: error["next"] for location, error in found.items()} == {path: choice(path)}, found
+    (second / path).unlink()
+    write_lf(second / CACHE, f"# {title}\n\nWritten by hand.\n")
+    world.git(second, "add", "-A")
+    assert f"adopted DEC-3\t{CACHE}" in ok(world.tessr(second, "adopt", CACHE), "the second action").out
+    assert unregistered(world, second) == {}
+
+
+def test_the_choice_names_no_title_for_a_pending_adoption(world):
+    # refs: AC-30
+    second, path = second_clone(world, adopted=True), "docs/decisions/DEC-2-cache.md"
+    write_lf(second / path, "# DEC-2 — Cache\n\nWritten by hand.\n")
+    world.git(second, "add", "-A")
+    found = unregistered(world, second)
+    assert {location: error["next"] for location, error in found.items()} == {path: choice(path, None)}, found
 
 
 def test_ac30_a_file_stating_no_id_keeps_the_adoption_alone_beside_pending_entries(world):
