@@ -9,6 +9,7 @@ import os
 import stat
 from collections.abc import Callable, Iterable
 from pathlib import Path
+from typing import BinaryIO
 from types import TracebackType
 
 from . import environment as environments
