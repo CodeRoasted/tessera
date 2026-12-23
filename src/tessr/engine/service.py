@@ -10458,13 +10458,16 @@ class Service:
     def reset(self, body: dict[str, Any], plan_only: bool) -> dict[str, Any]:
         """`tessr ledger reset <registry> [--plan]`: the plan, which writes nothing, or the confirmed apply; the
         Global registry's key joins its histories by their names (ADR-34.2.4). The git floor is checked before any
-        other git call (UGD-18)."""
+        other git call (UGD-18), then, in Remote mode, that the remote's default branch is the one the clone records
+        (`_default_tip`)."""
         from ..recovery import reset as resetting
 
         identity.check_git_version(self.git, resetting.GIT_NEEDS)
         request = resetting.Request(str(body.get("registry", "")), _reset_includes(body.get("include")),
                                     _reset_floor(body.get("floor")), _reset_unknown(body.get("unknown")))
         state = self.desired()
+        if not state.local_mode:
+            self._default_tip(state.remote, state.default_branch, f"tessr ledger reset {operand(request.registry)} --plan")
         registry = state.names if state.names is not None and request.registry == state.names.key else \
             self._registry(state, request.registry,
                            f"tessr ledger reset {operand(request.registry)}{' --plan' if plan_only else ''}")
@@ -10517,15 +10520,7 @@ class Service:
             return {}
         name = f"refs/heads/{branch}"
         what = "reading the default branch failed"
-        listed = self.git.run("ls-remote", remote, name)
-        if listed.returncode != 0:
-            raise _unreached(remote, what, listed, again)
-        tip = next((oid for oid, _, found in (line.partition("\t") for line in listed.text.splitlines())
-                    if found == name), None)
-        if tip is None:
-            raise fail("E-CONFIG-SOURCE", head_ref(remote), f"the clone's record of the remote's HEAD names {branch}, a "
-                       "branch the remote no longer holds", f"{name} on {operand(remote)}", "no ref",
-                       fetch_and_record_next(self.git, remote))
+        tip = self._default_tip(remote, branch, again)
         if not self.git.has_commit(tip):
             brought = self.git.run("fetch", "--no-auto-maintenance", "--no-write-fetch-head", "--refmap=", remote, name)
             if brought.returncode != 0:
@@ -10534,6 +10529,26 @@ class Service:
                 raise fail("E-ALLOC-REMOTE", name, "the default branch moved while the plan read it", tip,
                            "another commit after the fetch", f"plan it again: {again}")
         return {_tracking(remote, branch): tip}
+
+    def _default_tip(self, remote: str, branch: str, again: str) -> str:
+        """The commit `branch` stands at on `remote`, whose HEAD must name it, both asked in one `git ls-remote`, before
+        a purge, a clear or a reset reads anything else (ADR-13.2): where the HEAD names another branch than the clone
+        records, or none that the remote holds, the answer of `branch` says nothing of the registries that are declared,
+        and the button is refused `E-CONFIG-SOURCE` (`Allocator.refuse_other_default`); a remote that does not answer,
+        `E-ALLOC-REMOTE`, its `next:` naming `again`. The apply asks again, but no lease of its push can hold a HEAD: one
+        that is changed between that answer and the push is not seen."""
+        name = f"refs/heads/{branch}"
+        listed = self.git.run("ls-remote", "--symref", remote, "HEAD", name)
+        if listed.returncode != 0:
+            raise _unreached(remote, "reading the default branch failed", listed, again)
+        repoint = fetch_and_record_next(self.git, remote)
+        Allocator.refuse_other_default(listed.text, remote, branch, repoint)
+        tip = next((oid for oid, _, found in (line.partition("\t") for line in listed.text.splitlines())
+                    if found == name), None)
+        if tip is None:
+            raise fail("E-CONFIG-SOURCE", head_ref(remote), f"the clone's record of the remote's HEAD names {branch}, a "
+                       "branch the remote no longer holds", f"{name} on {operand(remote)}", "no ref", repoint)
+        return tip
 
     def clear(self, body: dict[str, Any], plan_only: bool) -> dict[str, Any]:
         """`tessr setup clear [--plan]` (ADR-13, ADR-26.2.22): the plan, which writes nothing, or the confirmed apply,
