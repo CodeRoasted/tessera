@@ -203,7 +203,16 @@ Tried, and sound:
 
 ## 5. Checks on this branch
 
-The checks of the whole test files are still running; this section is filled in by the next commit.
+Verified, with the output:
+
+- The 20 new tests alone: `28 failed, 1 skipped in 55.88s`. The one skipped is number 12's, under root.
+- Every other test of the 14 files touched, with `system/test_layout.py` and `system/test_criteria_coverage.py`:
+  `459 passed in 738.12s (0:12:18)`.
+- `python3 -m ruff check src tests tools ci`, version 0.17.3: `All checks passed!`
+- `tessr check --tree staged` on these tests and this report, in a throwaway clone with a local bare remote:
+  `✓ 0 findings`.
+
+The full suite was not run.
 
 ## 6. Not covered
 
