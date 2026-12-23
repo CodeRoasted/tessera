@@ -11,13 +11,13 @@
   judged tree that does not contain it, the tree declaring the registry before it lands, or the first commit of a
   default branch that has none, stands for it: B is the judged tree (`JUDGED`), every entry it holds old. Nothing is
   stored: A_K is derived from the same steps.
-- **Grandfathered entries**: the entries bound or followed in B's tree, by number, judged where B's configuration
-  places the registry (`placed_at`), whatever schema that configuration states, or where the judging state places it
-  when that declaration holds a defect; C6 judges them by their caps alone, and not at all when the shape declares
-  none. `E-SHAPE-COUNT` is never grandfathered.
-- **The ratchet** (ADR-21.2): each cap holds a grandfathered entry to the larger of the cap and the entry's size in B's
-  tree (`baseline_sizes`), measured once from the blob that holds it and kept in the derived index (`sizes` records).
-  Where B is the judged tree, every entry is its own bound, and nothing is measured.
+- **Unchanged texts and grandfathered entries**: what B's tree held passes while it is unchanged, and an Entry is
+  grandfathered when a document there was that Entry (`held.Held`), read where B's configuration places the registry
+  (`placed_at`), whatever schema that configuration states, or where the judging state places it when that declaration
+  holds a defect. C6 judges a grandfathered Entry by its caps alone, and not at all when the shape declares none.
+  `E-SHAPE-COUNT` is never grandfathered.
+- **The ratchet** (ADR-21.2): each cap holds a grandfathered entry to the larger of the cap and the size of that
+  document (`held.Held.sizes`). Where B is the judged tree, every entry is its own bound, and nothing is measured.
 - **Grandfathered citations**: for a registry declaring both `enforce = "new"` and `shape.cited_from`, a citation C4
   would refuse `E-CITE-FROM` whose line plain blame attributes to B or an ancestor of B (the identity judge's
   attribution), every one where B is the judged tree; else a line not yet committed is never
@@ -25,24 +25,22 @@
 
 from __future__ import annotations
 
-import hashlib
 import tomllib
 from dataclasses import dataclass, replace
 from typing import Any, Callable
 
 from ..config.config import CANDIDATES_ALL, REGISTRIES_FILE, DesiredState, Registry, placement_of, row_form
 from ..config.template import DEFAULT_TEMPLATE, parse_template
-from ..documents.forms import form_key, outline
-from ..documents.rows import TABLE
-from ..documents.shapes import ENFORCE_NEW, Sizes, measure, row_sizes
+from ..documents.shapes import ENFORCE_NEW
 from ..foundation.gitio import Git, failed
-from ..registries.entries import Judgement, judge
+from ..registries.entries import Judgement
 from ..registries.index import DerivedIndex
 from ..registries.ledger import LedgerHead
 from ..registries.trees import CommitTree, Tree
 from . import identity
 from .baseline import contents_at, plain
 from .citations import Citation, CitationTable
+from .held import Held
 
 BASELINES_KEPT = 64
 _baselines: dict[tuple[str, str, str], str] = {}
@@ -144,15 +142,6 @@ def _baseline(git: Git, coordinate: str, key: str) -> str:
     return found
 
 
-@dataclass(frozen=True)
-class Grandfathered:
-    """A registry's grandfathered entries: their numbers, and the judgement of B's tree that binds them, None where B
-    is the judged tree (`JUDGED`)."""
-
-    numbers: frozenset[int]
-    judged: Judgement | None
-
-
 def placed_at(git: Git, registry: Registry, document: dict[str, Any]) -> Registry:
     """`registry` where the configuration `document` places its entries: its storage, its Row form and its prefix there,
     read as plain TOML (`placement_of`), so that no schema number is read and none is needed. `registry` itself when
@@ -167,67 +156,54 @@ def placed_at(git: Git, registry: Registry, document: dict[str, Any]) -> Registr
                    candidates=where.get("candidates", CANDIDATES_ALL), include=tuple(where.get("include", ())))
 
 
+def held_at(git: Git, index: DerivedIndex, registry: Registry, head: LedgerHead | None, base: str) -> Held:
+    """What `registry` held in the tree of its baseline `base`, a commit, where B places it (`placed_at`)."""
+    at_base = placed_at(git, registry, plain(contents_at(git, base)[REGISTRIES_FILE]))
+    return Held(git, index, registry, at_base, head, CommitTree(git, "baseline", base))
+
+
+@dataclass(frozen=True)
+class Grandfathered:
+    """The entries of `judgement`, a judged tree's, against what the registry held at its baseline: `held`, None where
+    B is the judged tree (`JUDGED`), whose every Entry is old and its own bound."""
+
+    judgement: Judgement
+    held: Held | None
+
+    def stated(self, numbers: set[int]) -> set[int]:
+        """Those of `numbers` that one document of B alone states."""
+        return numbers & self.held.stated.keys()
+
+    def same_files(self, numbers: set[int]) -> set[int]:
+        """Those of `numbers` whose file is, blob for blob, one B's tree held: unchanged, with no text read."""
+        if self.judgement.registry.is_file:
+            return set()
+        paths = {number: self.judgement.entries[number].path for number in numbers}
+        blobs = self.judgement.tree.blobs(sorted(set(paths.values())))
+        return {number for number, path in paths.items() if blobs.get(path) in self.held.blobs}
+
+    def unchanged(self, numbers: set[int]) -> set[int]:
+        """Those of `numbers` whose document or row B's tree held as it is."""
+        entries = {number: self.judgement.entries[number] for number in numbers}
+        if self.judgement.registry.is_file:
+            rows = {number: self.judgement.rows.find(entry.key) for number, entry in entries.items()}
+            texts = {number: self.judgement.data[row.start:row.end] for number, row in rows.items() if row is not None}
+        else:
+            read = self.judgement.tree.read_many(sorted({entry.path for entry in entries.values()}))
+            texts = {number: read[entry.path] for number, entry in entries.items()}
+        return {number for number, text in texts.items() if text is not None and self.held.unchanged(text)}
+
+    def documents(self, numbers: set[int]) -> dict[int, str]:
+        """The document of B's tree that each of `numbers` was, by its locator there, those that were none left out. The
+        Ledger's history is read only when a number is stated by none."""
+        records = self.held.records() if numbers - self.held.stated.keys() else {}
+        found = {number: self.held.document(number, records.get(number, ())) for number in sorted(numbers)}
+        return {number: locator for number, locator in found.items() if locator is not None}
+
+
 def grandfathered_entries(git: Git, index: DerivedIndex, registry: Registry, head: LedgerHead | None,
                           base: str, judgement: Judgement) -> Grandfathered:
-    """The registry's entries bound or followed in B's tree, judged where B places it (`placed_at`); where B is the
-    judged tree (`JUDGED`), every entry `judgement`, that tree's, resolves."""
-    if base == JUDGED:
-        return Grandfathered(frozenset(number for number, entry in judgement.entries.items() if entry.resolves), None)
-    at_base = placed_at(git, registry, plain(contents_at(git, base)[REGISTRIES_FILE]))
-    judged = judge(git, at_base, head, CommitTree(git, "baseline", base), index)
-    return Grandfathered(frozenset(number for number, entry in judged.entries.items() if entry.resolves), judged)
-
-
-SIZES = "sizes"
-"""The derived index's record of an entry's sizes (`shapes.Sizes`), by the blob of its document, or by the bytes of a
-heading row, and the form that reads it."""
-
-
-def baseline_sizes(git: Git, index: DerivedIndex, registry: Registry, held: Grandfathered,
-                   numbers: set[int]) -> dict[int, Sizes]:
-    """The sizes in B's tree of the grandfathered entries `numbers` (a subset of `held.numbers`), read through the
-    judging registry's form, so a section is followed as the judged tree reads it, and from the storage B declares, so
-    an entry is measured across a change of storage kind; empty where B is the judged tree. A document's sizes are kept
-    by its blob, so a blob measured once is never read again."""
-    judged = held.judged
-    if judged is None or not numbers:
-        return {}
-    out: dict[int, Sizes] = {}
-    entries = {number: judged.entries[number] for number in sorted(numbers) if number in judged.entries}
-    if judged.registry.is_file:
-        table = judged.registry.rows.on == TABLE
-        for number, entry in entries.items():
-            row = judged.rows.find(entry.key) if judged.rows is not None else None
-            if row is None:
-                continue
-            piece = judged.data[row.start:row.end]
-            if table:
-                out[number] = row_sizes(piece)
-                continue
-            key = {"bytes": hashlib.sha256(piece).hexdigest(), "form": form_key(registry.form, registry.slugs, True)}
-            found = index.get(SIZES, key, Sizes.from_json)
-            out[number] = found if found is not None else _kept(index, key, measure(outline(piece, registry.form,
-                                                                                            row=True)))
-        return out
-    blobs = judged.tree.blobs(sorted({entry.path for entry in entries.values()}))
-    keys = {number: {"blob": blobs[entry.path], "form": form_key(registry.form, registry.slugs)}
-            for number, entry in entries.items() if entry.path in blobs}
-    for number, key in keys.items():
-        found = index.get(SIZES, key, Sizes.from_json)
-        if found is not None:
-            out[number] = found
-    contents = judged.tree.read_many(sorted({entries[number].path for number in keys if number not in out}))
-    for number, key in keys.items():
-        data = contents.get(entries[number].path)
-        if number not in out and data is not None:
-            out[number] = _kept(index, key, measure(outline(data, registry.form)))
-    return out
-
-
-def _kept(index: DerivedIndex, key: dict[str, str], sizes: Sizes) -> Sizes:
-    """`sizes`, written to the index as the `sizes` record of `key`."""
-    index.put(SIZES, key, sizes.to_json(), sizes)
-    return sizes
+    return Grandfathered(judgement, held_at(git, index, registry, head, base) if base != JUDGED else None)
 
 
 def grandfathered_citations(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str, LedgerHead | None],
