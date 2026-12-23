@@ -385,3 +385,27 @@ def test_one_title_in_both_clones_is_the_stated_limit(world):
     world.git(two.b, "fetch", "-q", str(two.a), "cache-work")
     world.git(two.b, "merge", "-q", "FETCH_HEAD", check=False)
     assert "AA docs/dec/DEC-1.md" in world.git(two.b, "status", "--porcelain"), "git refuses the second merge"
+
+
+def test_one_path_adopted_in_both_clones_is_the_stated_limit(world):
+    # refs: AC-draft-65e3d9-1
+    remote = world.seeded_remote(REGISTRIES, {"docs/wip.md": TABLE})
+    a, b = world.clone(remote, "a"), world.clone(remote, "b")
+    ok(world.tessr(a, "setup", "converge"), "converge")
+    share(world, a, b)
+    ids = []
+    for repo, text in ((a, "# Loose, of a\n\nIts text.\n"), (b, "# Loose, of b\n\nOther words.\n")):
+        branch(world, repo, "work")
+        write_lf(repo / "docs/dec/loose.md", text)
+        ok(world.tessr(repo, "adopt", "docs/dec/loose.md"), "a drafted adoption")
+        ids.append(next(line.split("\t")[1] for line in (repo / ".tessera/moves").read_text("utf-8").splitlines()
+                        if line.startswith("draft\t")))
+        world.commit_all(repo, "a drafted adoption")
+    assert ids[0] == ids[1], "the premise: one Provisional id"
+    validate(world, a)
+    done = validate(world, b)
+    assert "DEC-1" in done.out and "DEC-2" not in done.out + done.err, done.out + done.err
+    assert [line.split("\t")[0] for line in rows(world, remote)] == ["1"]
+    world.git(b, "fetch", "-q", str(a), "work")
+    world.git(b, "merge", "-q", "FETCH_HEAD", check=False)
+    assert "AA docs/dec/loose.md" in world.git(b, "status", "--porcelain"), "git refuses the second merge"
