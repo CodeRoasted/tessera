@@ -14,7 +14,7 @@ Status: running
 | 0. Which test reaches which line, whole suite | done 20:49 UTC: all 9,651 parallel tests of `1c8aa0b`; the slow ones are being added | none, in the container (`/opt/proof/cov`) | |
 | 1a. Map of the promises, AC-1 to AC-102: 412 promises, 411 held by a test seen red (AC-16, `uv`, cannot be judged behind this proxy); 6 new tests | done by its author, being judged | `epic/proof--map-ac-1` | `cc93f2a3` |
 | 1b. AC-103 to AC-221: 517 promises, 513 held by a test seen red, 4 of Windows alone not; 22 new tests | done by its author, being judged | `epic/proof--map-ac-2` | `60343de4` |
-| 1c. AC-222 to AC-321 | running | `epic/proof--map-ac-3` | |
+| 1c. AC-222 to AC-321: 498 promises, 475 held by a test seen red, 23 weak (output and time alone); 14 new tests | done by its author, being judged | `epic/proof--map-ac-3` | `ea7ec64e` |
 | 1d. README, user guide, cases: 260 promises, 9 weak and 17 with nothing behind them, 13 new tests | judged, repaired on every point, back with its judge | `epic/proof--map-guide` | `b9de4078` |
 | 1e. AC-322 to AC-418: 429 promises; the 207 of data and citation all held by a test seen red; 106 of output and time judged by reading; 10 new tests | done by its author, being judged | `epic/proof--map-ac-4` | `02a8bee0` |
 | 1f. AC-419 to AC-514 | running | `epic/proof--map-ac-5` | |
@@ -115,6 +115,7 @@ Each has a strict expected failure on its branch. A fresh judge replays each bef
   - **C.** A purge's line drops a later mark of the same Registry (`allocator.py:578`, `587`). 3 tests. Still red on Trust. Needs a rewind by hand.
   - **D.** Publishing Local mode leaves the floors in the clone (`allocator.py:776`). 1 test. Still red on Trust.
   - **E.** The clone's part of a clear drops a mark that no witness covers. 1 test. Still red on Trust. Very rare.
+- `epic/proof--map-ac-3`, one test: the engine's refusal of a body with a bad `plan` is located at the endpoint, where AC-237 says at the field. Nothing is lost: question 17.
 - `epic/proof--map-ac-4`, one test: `tessr status --json` dates a debt from a commit older than the horizon (AC-391). Harm: a wrong statement, nothing lost.
 - `epic/proof--model-validation`, three claims, each red on `main` and on `heph/ledger-trust`:
   - `draft stop --digest` judges its digest, then fetches again (`service.py:5795`, `:5807`): it can grant other numbers than the plan, or record a retirement that no plan listed (ADR-34.2.9).
@@ -157,6 +158,8 @@ Answers are read at each step: `git fetch -q origin owner/answers && git show or
 14. Answer 5, the sentences to change with the code. AC-272, init: "each of the three runs exits 1 with `E-CONFIG-SOURCE`" becomes "exits 2 with"; AC-272, no HEAD recorded: "each exits 1 with" becomes "each exits 2 with"; UGD-20, the row `E-CONFIG-SOURCE`: "1" becomes "1; 2 when the remote, asked, does not answer". `tests/config/test_config_remote_head.py:205` asserts 1 and changes too. **And** `fix`, `fix renumber`, `fix confirm` and `relink` exit 1 when the ledgers were never fetched and the remote is out of reach. **Recommendation:** 2 there too.
 15. In a drafting tree whose ledgers were never created, `tessr draft stop` refuses with `next: tessr check`, and `tessr check` says 0 findings (seen once, no test). **Recommendation:** its `next:` names `tessr setup converge`.
 16. A branch rebased or squash-merged onto a renumbering of the sections that it cites ends green with the wrong section, for final numbers too (run by the designer for one commit and for a rebase). **Recommendation:** a question of its own, for every id, after the release.
+
+17. AC-237 says that a body with a missing or wrong `plan` is refused "located at the field", its `found` the JSON type or `missing`. The engine locates it at the endpoint and shows the value sent, and an older test asserts that. **Recommendation:** amend AC-237: the value helps more than its type.
 
 ## Changes outside the files owned
 
