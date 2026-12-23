@@ -84,7 +84,8 @@ The codes of the configuration, of convergence and allocation, of the command li
 | `E-MINT-TITLE` | title empty, too long, or contains a newline; or a rendered path component exceeds 255 bytes, or the rendered Locator is not portable (UGD-16.1) | 1 |
 | `E-MINT-NUMBERING` | the first grant of a directory Registry whose Ledger holds no row, while the working tree, as its own configuration classifies it, holds another numbering of the prefix: two or more numbered files stating it outside the storage or under a name the template does not number, or padded ids of it the Citation scope reads; nothing is granted, and the `next:` numbers those records in the Registry (UG-1.2) | 1 |
 | `E-MINT-EXISTS` | the target file already exists, or a tracked path equals it under case folding and NFC (UGD-16.1); found before the grant, nothing granted; found at the number the mint won, the number is granted and that file is its document (UG-1.2) | 1 |
-| `E-SYNC-CONFLICT` | a draft file's first line no longer carries the Provisional id its name states (nothing granted in any Registry); or a final path the Registry's grant would give is held by another file, found before that grant is pushed (nothing granted in that Registry or after it); or that path is taken between the check and the rename, after the push (the numbers stay granted and recorded in the `map`) (UGD-3) | 1 |
+| `E-MINT-WRITE` | the number is granted, and the file at its path, or the row of its file, cannot be written: a full disk, or a folder that cannot be written; location = the path; `found` the OS error; `next` what to write there by hand once the cause is fixed (UGD-16) | 2 |
+| `E-SYNC-CONFLICT` | a draft file's first line no longer carries the Provisional id its name states (nothing granted in any Registry); or a final path the Registry's grant would give is held by another file, found before that grant is pushed (nothing granted in that Registry or after it); or, after the push, that path is taken meanwhile or a file cannot be written, on a full disk for instance (the numbers stay granted and recorded in the `map`, and each document stays whole in its draft file) (UGD-3) | 1 |
 | `E-SYNC-MOVED` | `sync --digest <digest>` whose plan, read again from the remote before any fetch, has another digest: a Ledger, the Default branch or the working tree moved since `sync --plan` printed it; no ref and no file moves (UGD-3) | 1 |
 | `E-CLI-USAGE` | the command line is malformed (UG-19.4); a request body the engine cannot read, or a field that classes a request with another value (UGD-21); an unknown endpoint | 1 |
 | `E-ROOT-CLONES` | a command that needs a clone, run in a folder that is no Tessera clone, finds several 1 or 2 levels below it (UG-19.5); location = the folder; `found` their paths from the folder in byte order, at most 10, then `(+<k> more)`; `next` `run the command inside the clone it is about, one of: <the same names>` | 1 |
@@ -97,7 +98,7 @@ The codes of the configuration, of convergence and allocation, of the command li
 | `E-ENGINE-STOP` | `tessr system engine stop` asked the engine to stop and it still holds its lock 15 s after the stop's answer, its loss, or the answer bound with no answer, or on Windows its process still runs then; `next` as for `E-ENGINE-VERSION`, or the step that finds the log's holder (section 4) | 2 |
 | `E-CLIENT-STALE` | the client's package changed on disk after the client started, so no engine it can start is of its build; it stopped and started none (UG-19.1); `next`: start the command again | 2 |
 | `E-INSTALL` | a copy of the tessr package with no version metadata: never installed, and not in a source tree whose `pyproject.toml` names tessr; every door refuses it, the command line, the language server and the MCP door alike, located at the package directory, `expected` `an installed package`, `found` `a copy of the package with no metadata`, `next` `install it: pip install <the project directory>; for a checkout you edit: pip install -e <the project directory>` | 2 |
-| `E-ENGINE-EXHAUSTED` | the engine admitted the request, then could not get a descriptor, a thread or a process to serve it; `found` the OS error, the phase and the limits; `next` how to raise the limits or free them, then to send the request again, or, for a side effect whose operation had begun, to read the state first; never sent again by the client on its own (section 4) | 2 |
+| `E-ENGINE-EXHAUSTED` | the engine admitted the request, then could not get a descriptor, a thread, a process or the disk space to serve it; `found` the OS error, the phase and the limits, or the file the disk had no room for; `next` how to raise the limits or free them, then to send the request again, or, for a side effect whose operation had begun, to read the state first; never sent again by the client on its own (section 4) | 2 |
 | `E-ENGINE-INTERNAL` | the engine hit an unexpected internal failure, a defect; `found` names the phase, below | 2 |
 
 `E-ENGINE-INTERNAL` is located at `engine`, its message `the engine failed unexpectedly`, `expected` `a completed
@@ -385,3 +386,16 @@ For a side effect whose operation had begun, the state is read before the reques
 
 A git process that cannot start for want of a descriptor or a process is this refusal, not `E-GIT`. The client never
 sends such a request again on its own.
+
+The engine also answers it when the disk has no room for a file it writes (`ENOSPC`, `EDQUOT`; on Windows
+`ERROR_DISK_FULL` or `ERROR_HANDLE_DISK_FULL`). The file named keeps the bytes it had, and each file written before it
+is whole. The message is `the disk has no room for a file the request writes`; `expected` is `room for the whole
+file`; `found` is `<path>: <OS error> (<its name>), <phase>`. Its `next:` is the same on each platform:
+
+| The request | `next:` |
+|---|---|
+| a read, or a request refused before its operation began | `free space on the disk that holds <path>, then send the request again` |
+| a side effect begun | `free space on the disk that holds <path>, then read the state before sending it again: tessr status && git status` |
+
+A git process that finds the disk full is `E-GIT`, git's words quoted. A file that cannot be written for a number
+already granted is `E-SYNC-CONFLICT` or `E-MINT-WRITE`.

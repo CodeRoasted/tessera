@@ -307,8 +307,11 @@ that moved backwards or a read of the remote that failed: then no file is writte
 
 Fix the cause, then run `tessr sync` again. It grants only what did not land: a draft whose number a Ledger
 records is renamed to that number and granted no other. A write can also fail after a Registry's numbers are
-granted, by a file system error or a file that appeared at a final path meanwhile. Those numbers stay its drafts'
-the same way.
+granted, by a full disk, another file system error or a file that appeared at a final path meanwhile:
+`E-SYNC-CONFLICT`. Those numbers stay its drafts' the same way. `tessr sync` deletes the draft files last, so each
+document is still whole in its draft file. A final file it had already written stands beside its draft: leave both, and
+the next sync deletes the draft. If you edit either one first, the next sync refuses `E-SYNC-CONFLICT` rather than
+choose between them.
 
 A drafted line the Ledger contradicts, `E-DRAFT-CONFLICT`, does not refuse the sync, which exits 0 (section 10).
 

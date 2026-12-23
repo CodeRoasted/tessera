@@ -54,7 +54,10 @@ discover it at merge.
   from it is another clone's write, made on top of it between the push and the read-back: the grant is in the
   remote's Ledger, and the mint returns it. The push's exit status never decides. Only after a won
   mint is the Entry written, so a number is never on disk before it is owned; a won number whose
-  Entry is never committed is a gap, never a reuse.
+  Entry is never committed is a gap, never a reuse. A won number whose Entry cannot be written, on a full disk for
+  instance, is refused `E-MINT-WRITE`, which names the number and what to write by hand (AC-draft-fd2ea1-3): said
+  as an engine failure, it would leave its user a number they never saw, and a name bound to a row that no second mint
+  can write.
 - **Contention** (RUL-19, RUL-201): every request waiting in the engine's queue when a cycle starts is
   granted in one Ledger commit (group commit), so a burst of mints costs one push; a lost race is
   retried at once, and refused `E-ALLOC-CONTENTION` only once the retry budget has passed (30 s by default) and
@@ -555,6 +558,20 @@ discover it at merge.
     whatever the plan is then, and prints each grant it makes (ADR-26.2.7).
   - A Provisional id the `map` file already holds keeps its recorded number. A draft is therefore granted
     once, whichever clone syncs it and on whichever branch.
+  - **A draft file is deleted last** (AC-draft-fd2ea1-2). The grant is on the remote before any file is written, so the
+    draft file is the only copy of its document until its final file is whole. Once a Registry's commit landed, sync
+    writes in this order: every final file, then every file whose Citations or links it rewrites, then the moves file,
+    then it deletes the draft files. A step that fails stops it there, `E-SYNC-CONFLICT`, before any deletion.
+    - **The next sync resumes from the draft files.** While they stand, it computes every rewrite again. At the final
+      path of a draft the `map` file records, a file that is empty, or that holds exactly the bytes sync would write,
+      is sync's own: sync completes it and goes on. Any other file there is refused `E-SYNC-CONFLICT` before the push,
+      as ever.
+    - **Not closed.** A process killed between two deletions leaves drafts that cite or link to one already deleted.
+      The next sync may find their final files different from what it would write, and refuse `E-SYNC-CONFLICT`. Both
+      files are then whole, and nothing is lost.
+    - **What breaks if this is wrong.** Deleted as soon as its final file is created, a draft whose final file was cut
+      short is in no file. Deleted before the links to it are rewritten, it leaves links no later sync can repair,
+      since only the draft file's path says what they meant.
   - A Citation of a Provisional id the `map` file holds is `E-CITE-STALE` in every tree, with the rewrite to
     its final id.
   - **A Provisional id is written in its Registry's declared prefix**, the one `mint --provisional` uses. A
@@ -847,6 +864,8 @@ discover it at merge.
 - AC-273 — A Ledger that moved backwards stops every side effect of a clone that saw it, and a reset still runs
 - AC-274 — A mint never finalises a draft, and a draft never blocks a mint
 - AC-275 — sync grants each Provisional id its number once, from the working tree, and records it in the Ledger's map
+- AC-draft-fd2ea1-2 — A sync stopped after a grant, at any step, loses no document, and the next sync finishes what it began
+- AC-draft-fd2ea1-3 — A mint whose Entry cannot be written says which number was granted and what to write
 - AC-276 — sync rewrites every Citation of the drafts it grants, and every stale Citation
 - AC-277 — A draft's verdict in every tree: stale once the Ledger maps it, a notice on a branch, refused where it lands
 - AC-246 — A publish is judged by its read-back, and a publish that lands in part says what landed and what to do

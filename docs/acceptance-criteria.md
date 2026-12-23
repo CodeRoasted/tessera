@@ -15283,3 +15283,76 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
   declared field.
 - A declared field of another kind, such as a `date`, stands in none of these answers.
 - Over an import of the fixture, each answer is the same. Where the view withholds the field's line, no value is.
+
+## AC-draft-fd2ea1-1 — A file Tessera writes holds its old bytes or all of its new ones, whatever step of the write fails
+
+Each failure is caused inside the engine, by a function of the `os` module that a test replaces for one named file and
+its temporary file; no small disk is needed. The steps are: `os.write` that takes half of the bytes once and raises
+nothing; `os.write` that takes half, then raises `ENOSPC`; `os.write` that raises `ENOSPC` or `EIO` at once; `os.fsync`
+that raises `EIO`; `os.replace` that raises `EIO`.
+
+- For the short write that raises nothing, the command does what it does with no failure: the same exit code, and the
+  same bytes in every file.
+- For each other step, the command exits other than 0. The file holds the bytes it had, or does not exist if it did
+  not, and no temporary file is left.
+- Both hold for `tessr fix` on a tracked file of 40,000 bytes with one stale Citation and an uncommitted edit; `tessr
+  mint` into a File registry; `tessr mint --provisional` of a new file and into a File registry; `tessr registry move`,
+  for `.tessera/registries.toml`; a drafted `tessr retire`, for `.tessera/moves`; and `tessr init --defaults`, for
+  `.tessera/registries.toml`.
+- Both hold for the clone's `provisional.json`, `high-water.json`, `clone-id` and `engine.json`: once the failure is
+  gone, the next command reads each of them, and no `mint --provisional` returns a Provisional id twice.
+
+## AC-draft-fd2ea1-2 — A sync stopped after a grant, at any step, loses no document, and the next sync finishes what it began
+
+A clone holds two drafts of a Directory registry, `DEC-draft-<a6>-1`, which cites the second, and `DEC-draft-<a6>-2`,
+each with 6,000 bytes of prose; a `notes.md` that cites the first and links to its file; and a Moves file whose `draft`
+lines name both. The test numbers each write, sync, rename and deletion of a file of the working tree that an
+undisturbed `tessr sync` makes after its push, and keeps the tree it ends with.
+
+- **The order.** In that run, every final file is whole and synced, `notes.md` rewritten and the Moves file rewritten or
+  deleted before the first draft file is deleted.
+- **A process that dies.** The run is made again for each step, the engine ended (`os._exit`) just before it. After
+  each, the prose of each draft is whole in at least one file, and no file but a temporary one holds a cut part of it.
+  For each stop before the first deletion, the next `tessr sync` exits 0, pushes no Ledger commit, and leaves the tree
+  of the undisturbed run, temporary files aside, the link of `notes.md` included.
+- **Between two deletions.** The next `tessr sync` ends as above, or exits 1 with `E-SYNC-CONFLICT` at a final path and
+  changes no file. In both cases no prose is lost.
+- **A step that fails.** The run is made again with each step before the first deletion raising `ENOSPC`, then `EIO`,
+  in turn. Sync exits 1 with `E-SYNC-CONFLICT`, its `found` naming the OS error and its `next:` `tessr sync`. Both
+  draft files hold the bytes they had, and neither final path holds a part of a document. Once the failure is gone, the
+  next `tessr sync` ends as above.
+- **A deletion that fails** is refused the same way, and no prose is lost.
+- **A file that is not sync's.** After a stop that left a final file beside its draft, one byte of either is changed.
+  The next `tessr sync` exits 1 with `E-SYNC-CONFLICT` at the final path, and both files keep their bytes.
+- **The validation.** With the same failures, `tessr draft stop` loses no prose and leaves the line `drafting`; run
+  again, it ends as the undisturbed validation.
+
+## AC-draft-fd2ea1-3 — A mint whose Entry cannot be written says which number was granted and what to write
+
+The Ledger of `adr` has granted three numbers. The write of the Entry raises `ENOSPC`, then `EACCES`, inside the engine,
+once the Ledger commit landed.
+
+- `tessr mint adr "Use Postgres"` exits 2 with `E-MINT-WRITE` at the Entry's path. Its message names the number:
+  `DEC-4 is granted, and docs/adr/DEC-4.md could not be written`; its `found` names the OS error; its
+  `next:` is `fix the cause, then write docs/adr/DEC-4.md by hand, its first line: # DEC-4 — Use Postgres`. No file
+  stands at the path, and `tessr status adr` shows `DEC-4` pending.
+- For a File registry and for the Global registry, the file keeps the bytes it had, and the `next:` is `fix the cause,
+  then write this row in <path> by hand: <the row's first line>`.
+- With what the `next:` names written by hand, `tessr status` shows the Entry bound under its number, and `tessr brief`
+  of a name declared so resolves. No Ledger commit is made.
+- Of two mints granted in one Ledger commit, the first unwritable, the second is written and answered as if alone.
+
+## AC-draft-fd2ea1-4 — A full disk is refused E-ENGINE-EXHAUSTED naming the file, never as a defect
+
+`os.write` raises `ENOSPC` inside the engine for one named file; no small disk is needed.
+
+- `tessr fix`, a drafted `tessr retire`, `tessr mint --provisional` and `tessr registry move` each exit 2 with
+  `E-ENGINE-EXHAUSTED`. The message is `the disk has no room for a file the request writes`. `found` names the file, the
+  OS error with its name, `ENOSPC`, and the phase. The `next:` is `free space on the disk that holds <path>, then read
+  the state before sending it again: tessr status && git status`. The client does not send the request again.
+- With two files to rewrite and the second refused, `tessr fix` leaves the first whole and rewritten and the second
+  as it was. Once there is room, `tessr fix` rewrites the second and exits 0.
+- `EDQUOT` gives the same refusal; on Windows, so do `ERROR_DISK_FULL` and `ERROR_HANDLE_DISK_FULL`.
+- `EIO` in the same place gives `E-ENGINE-INTERNAL`, whose `found` names the file.
+- The same failure on a file written for a number already granted gives `E-SYNC-CONFLICT` for a sync and `E-MINT-WRITE`
+  for a mint, never `E-ENGINE-EXHAUSTED`.
