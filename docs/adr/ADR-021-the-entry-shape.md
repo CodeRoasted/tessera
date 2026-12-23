@@ -126,14 +126,46 @@ reaches the agent after the bytes are written; the same rule applied before the 
   this is wrong:** with B the commit that set it, a tree that newly declares `"new"` has no B and judges every Entry,
   so the rollout takes two commits, the shape first; and an Entry added in the commit that set it is grandfathered,
   never judged by the shape that commit declared. This repository's one such commit, made on 2026-10-29 for its registry of tasks,
-  touched the configuration alone, so its grandfathered entries are the same under either B. An Entry bound or followed in B's
-  tree is **grandfathered**: C6 judges it by its caps alone, under the ratchet below, and by no section, field or
-  heading rule; a Citation of the Registry whose line `git blame` attributes to B
+  touched the configuration alone, so its grandfathered entries are the same under either B. An Entry whose document B's
+  tree held is **grandfathered** (the next rule): C6 judges it by its caps alone, under the ratchet below, and by no
+  section, field or heading rule; a Citation of the Registry whose line `git blame` attributes to B
   or an ancestor of B is grandfathered from `cited_from`. Everything else is judged. B is a function of the default
   branch's history, so every clone at one coordinate grandfathers the same entries. `tessr status` prints one
   `notice[shape]` per Registry under `"new"`, with the count of grandfathered entries and citations the shape would
   refuse at the default branch's commit, until `enforce = "all"` lands: a staged rollout is a debt the state verb
   shows, never a silence (ADR-1).
+- **An Entry is old when its document stood in B's tree.** The document is the file or row, not its number. Each file
+  or row of the Registry in B's tree is followed forward, along the default branch's first-parent history, from B to
+  the Desired state's commit. An Entry that resolves there to one of them is old, and that document's size in B's
+  tree is its size there. So a file with no number in B's tree and adopted since is old, and an Entry whose file B's
+  tree lacks is new, though its number is older than B.
+  - **Four facts carry a document to its next place**, in this order:
+    1. The id its place states, across any change of folder, name or storage kind.
+    2. An exact move (ADR-5.2). A place that takes, byte for byte, the text another place loses in the same commit is
+       the target of one too.
+    3. A relink, from the Ledger's `relink` commits and from the lines of the Desired state's commit not recorded yet.
+    4. The place itself: a file or row deleted, then put back at the place it left, is the same document, under its
+       number or a later one, unless a relink says that it went elsewhere. So is one moved and edited in one commit
+       back to a place it had held.
+  - **Where these say nothing, the recorded place answers.** The Entry takes the document that a chain of relinks
+    leads back to, else the one B's tree binds or follows from the place the Ledger records for the Entry. That
+    document had left before the Entry's file or row arrived, and no other active or retired number accounts for it.
+  - **One document of B's tree makes one Entry old**, never two. The old entries' sizes in B's tree never add up to
+    more than that tree held.
+  - **Nothing is recorded for it.** `check` refuses a clone that lacks the history down to B, so every clone it judges
+    in has the facts. A move that `sync` records changes no verdict, and a repository already under schema 15 has
+    nothing to do.
+  - **An undecidable text is old.** When a document of B's tree was deleted and a text of other bytes stands, under
+    another number, at a place the document had held, no fact says whether the document came back edited or another
+    took its place. The text is old, at the deleted document's size. The other choice refuses a document put back.
+    This one lets in a text no larger than the one deleted, once, free of the shape's fields and sections.
+    When the deleted document is put back after the other text has moved on, the first text is old and the document
+    is new.
+  - **A move that no fact shows is new.** A file moved and edited while it had no number, or a row given another key
+    then, reads as a deletion and a new text, as ADR-5.2 reads it.
+  - **What breaks if this is wrong.** An old Entry read as new is refused on a commit that did not touch it, and its
+    author can only cut it to the cap. A new Entry read as old escapes the shape's fields and sections, up to the size
+    of the document it is taken for.
 - **The ratchet: under `"new"`, an old Entry may shrink and never grow** (schema 15, ADR-1.2). Each cap judges a
   grandfathered Entry against the larger of the cap and what that Entry measured in B's tree, and each section of
   it against the larger of the section's cap and what the same section measured there. So the Entry may stay as large
@@ -147,8 +179,8 @@ reaches the agent after the bytes are written; the same rule applied before the 
   - **A section is followed by its label, else its title**, as the shape reads sections, the k-th section of one
     label or title matched to the k-th in B's tree. A section that B's tree does not hold under that label or title
     is new and takes the plain cap, so a retitled section is judged as new and a rename escapes no cap.
-  - **What is new takes the plain caps**: an Entry bound after B, and a draft (ADR-34.2.11), which its grant makes
-    an Entry bound after B, whatever bytes it holds. In the tree that stands for a Registry's adoption commit, every
+  - **What is new takes the plain caps**: an Entry whose document B's tree did not hold, and a draft (ADR-34.2.11),
+    whatever bytes it holds. In the tree that stands for a Registry's adoption commit, every
     Entry is old and B's tree is that tree, so its sizes there are its sizes now.
   - **Under `"all"` there is no ratchet**: every Entry is judged by the plain caps.
   - **A shape that declares no cap pays nothing for the caps.** It reads no size in B's tree and counts no byte, so
@@ -204,6 +236,12 @@ reaches the agent after the bytes are written; the same rule applied before the 
   (ADR-5), so an old Entry over a cap stays as it is. Grandfathered whole, it grew with no bound; under the ratchet
   it keeps its size, for one size read per old Entry in B's tree. The bound is the size in B's tree, a tree every
   clone holds, where the smallest size since B would be a walk of the history for every Entry.
+- **Old is followed forward from B, never back from the Ledger.** The Ledger says where an Entry stands now, and no
+  Ledger commit names the commit of the default branch it read. Read backwards, a recorded place has no date: it may
+  have been another document's in B's tree. Read forward, git dates every step, and a walk that ends at one commit
+  goes on from there at the next.
+- **The document, not the number**, because the ratchet measures text. A document put back after its number ended is
+  adopted under another one (ADR-16.4), and its text is no longer than it was.
 - **Allowed while drafting, refused at commit**, as an unregistered candidate is: an agent or a person
   writing an Entry passes through states that break its shape, and only the committed state must hold it.
 - **The staged rollout is how a shape lands on a corpus that violates it**: adoption in place (ADR-5)
@@ -273,6 +311,12 @@ reaches the agent after the bytes are written; the same rule applied before the 
   shape; a tree can.
 - **Debt for the old entries over a cap**, as for citations. Debt lists the files whose old text cites badly, a
   shape's findings belong to an Entry (ADR-7.2), and the ratchet bounds the Entry where debt would only count it.
+- **An Entry traced back from the place the Ledger records**, by its earlier places or by the default branch's steps.
+  Both readings give an old Entry another document's size, or call it new, once a place has held two documents.
+- **The commit `sync` read, recorded in each Ledger commit**, so that the Ledger as it stood at B can be read. It
+  dates no Ledger commit already written, so a repository whose baseline is older would keep the wrong verdicts.
+- **A document put back only when its bytes are equal**, as ADR-5.2 compares two documents that held one number. An
+  Entry restored with an edit under its own number is the same Entry, and no fact tells it from a new text there.
 - **Whole grandfathering under `"new"`**, as before schema 15. An old Entry was never judged, so the entries a cap
   was declared for were the ones it never bounded.
 - **The smallest size since B as the bound.** Tighter, and a walk of the default branch's history for every old
@@ -299,3 +343,4 @@ reaches the agent after the bytes are written; the same rule applied before the 
 - AC-594 — A draft is held to its Registry's caps as a new Entry, never to a size at the baseline
 - AC-595 — A configuration that declares no cap is judged as the build before the byte caps judged it, with the same git processes
 - AC-596 — With no cap declared, each timed row of the build with the byte caps stays within 3 % of the build before them
+- AC-draft-72bbc3-1 — Under enforce new, an Entry is old when the document it resolves to stood in the baseline's tree, whatever moved, ended or was restored since

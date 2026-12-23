@@ -14940,3 +14940,42 @@ after, before, each row started with the one-minute load average below 2: the ro
 row V is. A row passes when the median of the build after is at most 3 % above the median of the build before, or
 lies between the two medians of the build before. The measurement publishes every row with its samples, median and
 95th percentile, the commit, the two builds and the load at each row's start.
+
+## AC-draft-72bbc3-1 — Under enforce new, an Entry is old when the document it resolves to stood in the baseline's tree, whatever moved, ended or was restored since
+
+The registry `notes` stores one file per Entry, and its file names state no number. P, the baseline, holds `NOTE-1`
+of 600 bytes at `a.md` and `NOTE-2` of 500 bytes at `b.md`. The commit after P declares `enforce = "new"` and
+`max_bytes = 400`. In each history below, each change is one commit of the default branch, and `tessr sync` runs, or
+does not run, after any of them. `tessr check --tree default` gives the same verdict in both cases.
+
+- **Moved.** `a.md` renamed to `c.md`, then to `d.md`, then back to `a.md`: after each commit, no `E-SHAPE-BYTES`. One
+  byte more in `NOTE-1` is refused, naming 400, 600 and 601.
+- **Moved and edited in one commit**, 600 bytes before and after, then relinked: old at 600 bytes, before `sync`
+  records the relink and after it. A table row given another key and relinked is old the same way.
+- **Names exchanged.** `NOTE-1` and `NOTE-2` exchange their file names through a third one, one rename per commit. Each
+  keeps its own size: one byte more names 600 for `NOTE-1` and 500 for `NOTE-2`.
+- **A name taken by a new Entry.** `a.md` is renamed to `c.md`, and `NOTE-3` of 401 bytes is adopted at `a.md`. `NOTE-3`
+  is refused at 400 and names no size at the baseline. `NOTE-1` is old.
+- **An old name taken after a relink.** `a.md` is renamed to `c.md` with an edit, renamed to `d.md`, and relinked, and
+  another text is then put at `a.md`. `NOTE-1` is old at 600 bytes, and the other text is new.
+- **Renamed before the baseline.** P holds `NOTE-1` at `c.md`, a rename that `sync` had not recorded. After P,
+  `NOTE-1` is renamed back to `a.md`, and `NOTE-3` of 401 bytes is adopted at `c.md`. `NOTE-1` is old at 600 bytes, and
+  `NOTE-3` is refused.
+- **Deleted, then put back** at the place it left: old at its size at the baseline, whatever text took one of its
+  earlier names meanwhile.
+- **Absent from the baseline.** The file of an Entry minted before P is deleted before P and put back after it: the
+  Entry is new, whatever P holds at its earlier names.
+- **Its number ended.** `a.md` is deleted, `tessr ledger reset` releases `NOTE-1`, and `a.md` is put back and adopted
+  under another number: old at 600 bytes.
+- **No number at the baseline.** P also holds `e.md` of 600 bytes with no number. Renamed to `f.md`, then adopted, it is
+  old at 600 bytes.
+- **Two texts exchanged in one commit.** One commit gives `a.md` and `b.md` each other's bytes: neither is refused.
+- **A text at the place of a deleted document.** `a.md` is deleted and its number released, and another text is
+  adopted at `a.md`. The text is old at 600 bytes: it passes at 600 and is refused at 601.
+- **One verdict.** A clone fetched down to the Horizon, a clone whose Ledger view is one `record-move` behind and a
+  full clone print the same findings.
+- **It costs the steps not read yet.** The followed documents are kept in the Derived index by the commit they were
+  followed to. With 10,000 commits since P, a check after one more commit on the default branch reads that commit's
+  step and none before it.
+- **It fails on the code before it.** On the build before it, `a.md` renamed to `c.md` and recorded by `tessr sync` is
+  refused `E-SHAPE-BYTES`, naming no size at the baseline.
