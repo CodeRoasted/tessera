@@ -30,8 +30,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ..config.config import (REGISTRIES_FILE, DesiredState, checked_out, cleared_on, format_context, recorded_head,
-                             source_ref, state_from, validate_documents, validate_worktree)
+from ..config.config import (REGISTRIES_FILE, DesiredState, GlobalRegistry, checked_out, cleared_on, format_context,
+                             recorded_head, source_ref, state_from, validate_documents, validate_worktree)
 from ..foundation.errors import TesseraError, fail, operand, quoted
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation.runtime import write_atomic
@@ -40,8 +40,9 @@ from ..registries import agents, attributes, fetchlines, ledger, moves
 from ..registries.converge import granted_nothing
 from ..registries.entries import PENDING, judge, stated_numbers
 from ..registries.index import PRUNED_FILE, DerivedIndex
+from ..registries.names import ledger_primary, names_seen, registries_seen
 from ..registries.trees import DEFAULT, CommitTree
-from .reset import branch_moved, digest_of, read_back, remote_error, unmoved
+from .reset import branch_moved, digest_of, pulling, read_back, remote_error, unmoved, verified
 
 TESSERA_DIR = ".tessera"
 HOOKS = tuple(HOOK_CHECKS)
@@ -87,6 +88,7 @@ class Plan:
     witness: ledger.BuiltCommit | None
     witness_parent: str | None
     phase: str
+    returns: tuple[Return, ...] = ()
     fetch: tuple[fetchlines.Line, ...] = ()
     """The lines of Tessera's in git's fetch configuration the clone's part removes (ADR-2.2): left in place, the next
     `git fetch` would bring the clear's witness back under `refs/tessera/`, into a clone that was cleared. They are
@@ -98,6 +100,17 @@ class Plan:
     @property
     def digest(self) -> str:
         return self.json["digest"]
+
+
+@dataclass(frozen=True)
+class Return:
+    """The way back of a Ledger the second run deletes (ADR-34.2.6): `command`, the reset that joins its head above its
+    recorded counter; `low`, whether the head stands below that counter, so that pushed back alone it could give a
+    number twice."""
+
+    key: str
+    command: str
+    low: bool
 
 
 TREE = "tree"
@@ -380,16 +393,18 @@ class Clear:
                 raise remote_error(state.remote, f"fetching {', '.join(missing)} failed", fetched)
         return refs, witness
 
-    def _counters(self, refs: dict[str, str]) -> dict[str, int]:
+    def _counters(self, refs: dict[str, str]) -> tuple[dict[str, int], dict[str, tuple[int, frozenset[str]]]]:
         """The counter each prefix reached in the refs the clear deletes (ADR-13.2): the greatest of each Ledger's
         counter, its reset refs', the counter the clone's High-water mark holds for it, for each prefix its `prefixes`
         record names, or the head the mark names does, and each floor's for its prefix. A Ledger that granted no
         number, by the purge's test (`converge.granted_nothing`, and no mark at another head, which a Ledger rewound to
         its first commit leaves) or at counter 0, adds none. A mark whose Ledger the remote no longer holds is the last
-        record of the numbers it granted, and the clear deletes the marks too, so it counts as well."""
+        record of the numbers it granted, and the clear deletes the marks too, so it counts as well. Then, for each key
+        that adds one, the counter its own Ledger, reset refs and mark reached, and its prefixes."""
         state = self.state
         assert state is not None
         found: dict[str, int] = {}
+        own: dict[str, tuple[int, frozenset[str]]] = {}
         heads: dict[str, ledger.LedgerHead | None] = {}
         for name, oid in sorted(refs.items()):
             if name.startswith(ledger.FLOOR_PREFIX):
@@ -425,7 +440,31 @@ class Clear:
                 continue
             for prefix in prefixes:
                 found[prefix] = max(found.get(prefix, 0), *counters)
-        return found
+            own[key] = max(counters), frozenset(prefixes)
+        return found, own
+
+    def _returns(self, refs: dict[str, str], own: dict[str, tuple[int, frozenset[str]]],
+                 earlier: ledger.Cleared | None) -> tuple[Return, ...]:
+        """The way back of each Ledger of `refs` that granted a number, in key order (`Return`): its recorded counter is
+        the greatest of what `own` says its refs and mark reached (`_counters`), and of each floor of `refs` and each
+        line of the witness `earlier` of a prefix of it that the horizon in force reads (ADR-13.2)."""
+        assert self.state is not None
+        behind = ledger.behind(self.git, self.state.horizon)
+        out = []
+        for key, (reached, prefixes) in sorted(own.items()):
+            oid = refs.get(ledger.ledger_ref(key))
+            head = ledger.read_head(self.git, oid) if oid is not None else None
+            if head is None or head.registry != key:  # a reset of `key` joins no Ledger of another Registry
+                continue
+            holding = [reached]
+            for prefix in prefixes:
+                held = refs.get(ledger.floor_ref(prefix))
+                floor = ledger.read_floor(self.git, held) if held is not None else None
+                floor = floor.in_force(behind) if floor is not None else None
+                holding += [floor.counter if floor is not None else 0,
+                            (earlier.in_force(prefix, behind) if earlier is not None else None) or 0]
+            out.append(Return(key, ledger.way_back(key, head.commit, max(holding)), head.counter < max(holding)))
+        return tuple(out)
 
     def _not_rebuilt(self, refs: dict[str, str]) -> list[dict[str, Any]]:
         """The rows a reinstall cannot rebuild, read from the Ledgers `refs` names, those the clear deletes: each
@@ -433,7 +472,7 @@ class Clear:
         which a reinstall then adopts active again, or is gone; each retired or released name of the Global registry,
         which a reinstall can bind again; and each active row whose number no commit of the Default branch's history
         states (`PENDING` there, ADR-13.2), which the witness's counter keeps taken and an adoption binds once its
-        file lands."""
+        file lands, or, for a Global entry, none of whose names it declares."""
         state = self.state
         if state is None or state.coordinate is None:
             return []
@@ -450,7 +489,7 @@ class Clear:
                 continue
             registry = state.registries.get(key)
             if registry is None:
-                out.extend(self._ended(key, head))
+                out.extend(self._ended(key, head, tree))
                 continue
             what = "row" if registry.is_file else "file"
             standing = (stated_numbers(self.git, self.index, registry, *stored[specs[key]])
@@ -473,9 +512,10 @@ class Clear:
                                          f"{operand(registry.repo_path(entry.row.locator))} --plan"})
         return out
 
-    def _ended(self, key: str, head: ledger.LedgerHead) -> list[dict[str, Any]]:
+    def _ended(self, key: str, head: ledger.LedgerHead, tree: CommitTree) -> list[dict[str, Any]]:
         """`_not_rebuilt`'s rows of a Ledger no Registry of the configuration holds as documents: the Global
-        registry's, each ended name, then each ended Entry with no such name; or one no longer declared."""
+        registry's, each ended name, listed by itself with its `name` where its Entry stays active, then each ended
+        Entry with no such name, and each active one never landed (`_unlanded`); or one no longer declared."""
         names = self.state.names if self.state is not None else None
         prefix = names.prefix if names is not None and names.key == key else head.prefixes[-1] if head.prefixes else key
         out = []
@@ -483,8 +523,12 @@ class Clear:
             if bound.state in (ledger.RETIRED, ledger.RELEASED):
                 successor = quoted(bound.successor) if bound.successor else head.successor(bound.number)
                 by = f"; its successor {successor} is forgotten" if successor else ""
-                out.append({"id": f"{prefix}-{bound.number}", "state": bound.state,
-                            "after": f"its name {quoted(bound.name)} can be granted again{by}"})
+                row = head.row(bound.number)
+                alone = row is not None and row.state == ledger.ACTIVE
+                out.append({"id": f"{prefix}-{bound.number}", **({"name": bound.name} if alone else {}),
+                            "state": bound.state,
+                            "after": f"it can be granted again{by}" if alone else
+                            f"its name {quoted(bound.name)} can be granted again{by}"})
         named = {bound.number for bound in head.names if bound.state in (ledger.RETIRED, ledger.RELEASED)}
         for row in head.rows:
             if row.state in (ledger.RETIRED, ledger.RELEASED) and row.number not in named:
@@ -492,7 +536,30 @@ class Clear:
                 out.append({"id": f"{prefix}-{row.number}", "state": row.state,
                             "after": f"its successor {by} is forgotten" if by is not None else
                             f"its number stays taken, and that it was {row.state} is forgotten"})
+        if names is not None and names.key == key:
+            out.extend(self._unlanded(names, head, tree))
         return sorted(out, key=lambda item: int(item["id"].rsplit("-", 1)[1]))
+
+    def _unlanded(self, registry: GlobalRegistry, head: ledger.LedgerHead, tree: CommitTree) -> list[dict[str, Any]]:
+        """Each active Global entry none of whose names the history of `tree`, the Default branch's, declares."""
+        assert self.state is not None
+        held: dict[int, list[ledger.NameBinding]] = {}
+        for bound in head.names:
+            held.setdefault(bound.number, []).append(bound)
+        seen = {*names_seen(self.git, registry, tree, self.index), *registries_seen(self.git, tree, self.index, head)}
+        out = []
+        for row in head.rows:
+            bindings = held.get(row.number, [])
+            active = {bound.name: bound for bound in bindings if bound.state == ledger.ACTIVE}
+            if row.state != ledger.ACTIVE or not active or any(bound.name in seen for bound in bindings):
+                continue
+            name = ledger_primary(row, active, self.state.slugs) or next(iter(active))
+            path = row.locator.rpartition("#")[0]
+            out.append({"id": registry.entry_id(row.number), "state": PENDING,
+                        "after": f"its name {quoted(name)} never on {self.state.default_branch}: the number stays taken; "
+                                 "once its row lands after a reinstall, it takes a new number: tessr adopt "
+                                 f"{operand(f'{path}#{name}')} --plan"})
+        return out
 
     # -- the plan ----------------------------------------------------------------------------------------------
 
@@ -528,7 +595,8 @@ class Clear:
         earlier = ledger.read_cleared(self.git, witness_head) if witness_head is not None else None
         start = state.horizon if state is not None and self.phase == LEDGERS else None
         recorded = earlier.start if earlier is not None else None
-        reached = self._counters(remote_refs) if self.phase == LEDGERS else {}
+        reached, own = self._counters(remote_refs) if self.phase == LEDGERS else ({}, {})
+        returns = self._returns(remote_refs, own, earlier) if remote_refs else ()
         held = {prefix: counter for prefix, counter, _ in (earlier.counters if earlier is not None else ())}
         outrun = any(counter > held.get(prefix, 0) for prefix, counter in reached.items())
         if self.phase == LEDGERS and (remote_refs or outrun or (start is not None and start != recorded)):
@@ -559,6 +627,7 @@ class Clear:
             "kept": kept,
         }
         body["digest"] = digest_of(body)
+        body["returns"] = [{"registry": item.key, "command": pulling(state) + item.command} for item in returns]
         body["waiting"] = [{"ref": name, "head": oid} for name, oid in sorted(waiting.items())]
         body["until"] = (UNTIL.format(branch=state.default_branch)
                          if self.phase == TREE and nothing and state is not None else None)
@@ -566,17 +635,23 @@ class Clear:
         edits = (*(Edit(path, None, True) for path in files),
                  *(Edit(path, after, path in tracked) for path, after in changes))
         return Plan(body, edits, tuple(hooks), tuple(sorted(local.items())), tuple(sorted(remote_refs.items())),
-                    built, witness_head, self.phase, tuple(lines))
+                    built, witness_head, self.phase, returns, tuple(lines))
 
     # -- the apply ---------------------------------------------------------------------------------------------
 
     def apply(self, confirm: str | None, digest: str | None) -> dict[str, Any]:
         """The confirmed clear (ADR-13.2). A plan that finds nothing to clear is answered so, with nothing to confirm
-        and nothing written. The first run stages the tree part and removes the hooks, its way back the restore of the
+        and nothing written, unless a digest is given and the default branch declares a Registry: the ledgers a plan
+        listed for deletion are live again, so another plan's digest is refused `E-CLEAR-MOVED`, before the name, which
+        the two runs may read apart. The first run stages the tree part and removes the hooks, its way back the restore of the
         tree and the hooks, its `next:` the landing then the second plan; the second deletes the ledgers, leased, then
         the clone's part, its way back the push that puts every ref back before the configuration lands again, then
         the move of the horizon that frees the numbers it recorded (ADR-34.2.6)."""
         plan = self.plan()
+        moved = fail("E-CLEAR-MOVED", "digest", "the plan changed since it was confirmed", f"digest {digest}",
+                     plan.digest, "plan it again, read it, and confirm the new digest: tessr setup clear --plan")
+        if self.phase == TREE and digest is not None and confirm is not None and digest != plan.digest:
+            raise moved
         if plan.json["nothing"]:
             return {"plan": False, "nothing": True, "until": plan.json["until"], "runtime": None, "next": None,
                     "digest": plan.digest}
@@ -590,8 +665,7 @@ class Clear:
             raise fail("E-CLEAR-CONFIRM", "digest", "a clear is applied only with the digest of the plan it confirms",
                        "the digest tessr setup clear --plan printed", "no digest", again)
         if digest != plan.digest:
-            raise fail("E-CLEAR-MOVED", "digest", "the plan changed since it was confirmed", f"digest {digest}",
-                       plan.digest, "plan it again, read it, and confirm the new digest: tessr setup clear --plan")
+            raise moved
         body = plan.json
         fetchlines.remove(self.git, list(plan.fetch))
         if plan.remote_refs or plan.witness is not None:
@@ -611,7 +685,8 @@ class Clear:
             if plan.phase == TREE:
                 then += " && tessr setup clear --plan"
         return {"plan": False, "nothing": False, "project": body["project"], "phase": plan.phase,
-                "undo": self._undo(plan),
+                "branch": body["branch"],
+                "returns": body["returns"], "undo": self._undo(plan),
                 "free": (f"to free these numbers when Tessera is installed again, once tessr init has drafted its "
                          f"configuration: tessr setup horizon {state.coordinate}"
                          if plan.phase == LEDGERS and state is not None and state.coordinate is not None else None),
@@ -630,8 +705,9 @@ class Clear:
         Ledger, reset ref and floor it deleted is pushed back at the head the plan read, by one plain push git refuses
         for a ref that arrived meanwhile, then the commit that removed the configuration reverted and pushed, so the
         ledgers stand again before the configuration lands; in Local mode each deleted ref is created again by `git
-        update-ref`, which refuses a ref that exists, then the revert. None when the run deleted no ref and staged
-        nothing."""
+        update-ref`, which refuses a ref that exists, then the revert. A Ledger that stands below its recorded counter
+        is in neither: the line ends on its reset (`Return`), once the configuration has landed. None when the run
+        deleted no ref and staged nothing."""
         if plan.phase == TREE:
             return "git restore --staged --worktree . && tessr setup hooks"
         if not plan.remote_refs:
@@ -639,17 +715,20 @@ class Clear:
         state = self.state
         assert state is not None
         revert = f"git revert --no-edit {self.removed}" if self.removed is not None else None
+        low = {ledger.ledger_ref(item.key): item.command for item in plan.returns if item.low}
+        whole = [(name, oid) for name, oid in plan.remote_refs if name not in low]
         if state.local_mode:
-            return " && ".join([*(f"git update-ref {name} {oid} ''" for name, oid in plan.remote_refs),
-                                *([revert] if revert else [])])
-        pushed = " ".join(f"{oid}:{name}" for name, oid in plan.remote_refs)
-        tail = f" && {revert} && git push {state.remote} {state.default_branch}" if revert else ""
-        return f"git push {state.remote} {pushed}{tail}"
+            steps = [f"git update-ref {name} {oid} ''" for name, oid in whole]
+        else:
+            steps = [" ".join([f"git push {state.remote}", *(f"{oid}:{name}" for name, oid in whole)])] if whole else []
+        if revert:
+            steps += [revert, *([] if state.local_mode else [f"git push {state.remote} {state.default_branch}"])]
+        return " && ".join([*steps, *low.values()])
 
     def _remote_part(self, plan: Plan) -> None:
         """Every Ledger, reset ref and floor deleted, each leased to the head the plan read, and the witness written,
         a child of the one the plan read, in one transaction that lands only while the default branch stands where the
-        plan read it (`unmoved`), judged by the read-back; refused `E-DRAFT-SHARED` in a
+        plan read it (`unmoved`, in Local mode `verified`), judged by the read-back; refused `E-DRAFT-SHARED` in a
         drafting tree before anything is written (`moves.guard_shared`)."""
         moves.guard_shared(self.git, "tessr setup clear", self.state)
         state = self.state
@@ -662,7 +741,7 @@ class Clear:
         before: dict[str, str | None] = dict(plan.remote_refs)
         before[ledger.CLEARED_REF] = plan.witness_parent
         if state.local_mode:
-            lines = [f"delete {name} {oid}\n" for name, oid in plan.remote_refs]
+            lines = [verified(state), *(f"delete {name} {oid}\n" for name, oid in plan.remote_refs)]
             lines.append(f"update {ledger.CLEARED_REF} {built.commit} {plan.witness_parent}\n"
                          if plan.witness_parent else f"create {ledger.CLEARED_REF} {built.commit}\n")
             result = self.git.run("update-ref", "--stdin", input_bytes="".join(lines).encode("utf-8"))

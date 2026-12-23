@@ -290,11 +290,11 @@ A shallow boundary is fixed by fetching the full history, never by a partial dee
 | `E-RESTORE-UNBOUND` | `ledger restore` of a numbered Entry whose document the Default branch, just fetched, holds neither at its recorded path nor at a path it followed; `next:` the commit that puts the file back, its landing, then the plan again (UG-9.6) | 1 |
 | `E-RESTORE-TREE` | `ledger restore` of a name, or of a Global entry, that the working tree declares no row of; `next:` put the row back, then the plan again (UG-9.6) | 1 |
 | `E-PURGE-CONFIRM` | a purge apply without the typed Registry name, or with another name (UG-18.1, UG-18.3) | 1 |
-| `E-PURGE-MOVED` | the purge plan recomputed at apply differs from the confirmed digest, or a ref moved before the push landed; or a ref the plan listed was forced to another history before its fetch (UG-18.3) | 1 |
+| `E-PURGE-MOVED` | the purge plan recomputed at apply differs from the confirmed digest, or a ref or the Default branch moved before the push; or a ref the plan listed was forced to another history before its fetch (UG-18.1, UG-18.3) | 1 |
 | `E-PURGE-DECLARED` | `ledger purge` names a Registry the Desired state declares, the Global registry included (UG-18.3); `next:` `remove [registries.<key>] from the configuration on the default branch first, or reset it and keep it declared`, and for the Global registry `remove [global] from the configuration on the default branch first`, naming no guide section | 1 |
 | `E-PURGE-PREFIX` | `ledger purge` names a Ledger that granted numbers and whose head records no prefix, so neither a floor ref nor the freed ids can be named (UG-18.3) | 1 |
 | `E-CLEAR-CONFIRM` | `tessr setup clear` applied without the project's name typed, with another name, or without `--digest` (UG-18.6) | 1 |
-| `E-CLEAR-MOVED` | `tessr setup clear` applied with a digest other than the recomputed plan's (UG-18.6) | 1 |
+| `E-CLEAR-MOVED` | `tessr setup clear` applied with a digest other than the recomputed plan's, or a ref or the Default branch moved before the push (UG-18.1, UG-18.6) | 1 |
 
 ### 3.12. The knowledge base
 

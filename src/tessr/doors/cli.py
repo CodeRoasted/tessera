@@ -2017,6 +2017,12 @@ def _prompted_purge(client: Client, args: argparse.Namespace, colour: _Colour) -
     return _print(payload, "ledger purge", False, colour)
 
 
+def _purge_mistaken(payload: dict[str, Any]) -> str:
+    """The way back from a purge made by mistake, which its plan and its landing both print (ADR-34.2.6)."""
+    return (f"if this purge was a mistake: declare {payload['registry']} again and land it; then, in a clone that holds "
+            f"this Ledger: {payload['undo']}")
+
+
 def _purge_text(payload: dict[str, Any], paint: _Paint) -> str:
     """The plan, or the landed purge, the way back from a purge made by mistake (ADR-34.2.6), then
     its `next:`, the route that restarts its numbers, last."""
@@ -2026,7 +2032,7 @@ def _purge_text(payload: dict[str, Any], paint: _Paint) -> str:
         lines += [f"floor {item['prefix']} at {item['counter']}: {item['ref']} at {item['commit']}"
                   for item in payload["floors"]]
         if payload.get("undo") is not None:
-            lines.append(f"if this purge was a mistake: declare {name} again, then {payload['undo']}")
+            lines.append(_purge_mistaken(payload))
         if payload["next"] is not None:
             lines.append(paint.next(payload["next"]))
         return "\n".join(lines)
@@ -2047,6 +2053,8 @@ def _purge_text(payload: dict[str, Any], paint: _Paint) -> str:
     lines.append(f"forgets {quantity(len(payload['forgotten']), 'row', 'rows')}"
                  + (":" if payload["forgotten"] else ""))
     lines += [f"  {item['id']}\t{item['state']}\t{item['locator']}" for item in payload["forgotten"]]
+    if payload.get("undo") is not None:
+        lines.append(_purge_mistaken(payload))
     lines.append(f"digest {payload['digest']}")
     return "\n".join(lines)
 
@@ -2142,6 +2150,12 @@ def _cleared(client: Client, payload: dict[str, Any], as_json: bool, colour: _Co
     return _print(payload, "setup clear", as_json, colour)
 
 
+def _declared_again(payload: dict[str, Any]) -> list[str]:
+    """The way back of each Ledger a clear deletes, which its plan and its landing both print (ADR-34.2.6)."""
+    return [f"if {payload['branch']} declares {item['registry']} again: {item['command']}"
+            for item in payload.get("returns", ())]
+
+
 def _clear_text(payload: dict[str, Any], paint: _Paint) -> str:
     """The clear's plan in ADR-13's order, its digest, then each ref the first run leaves waiting for the second
     (ADR-13.2); or the applied clear, its way back, the move that frees the numbers the second run recorded, and its
@@ -2161,6 +2175,7 @@ def _clear_text(payload: dict[str, Any], paint: _Paint) -> str:
         lines += [f"removed remote.{item['remote']}.fetch {item['value']}" for item in payload["fetch"]]
         if payload["runtime"] is not None:
             lines.append("deleted the runtime state once the engine stopped")
+        lines += _declared_again(payload)
         if payload.get("undo") is not None:
             lines.append(f"if this clear was a mistake: {payload['undo']}")
         if payload.get("free") is not None:
@@ -2194,10 +2209,12 @@ def _clear_text(payload: dict[str, Any], paint: _Paint) -> str:
             start += (f" and the counter{'s' if len(counted) > 1 else ''} "
                       + ", ".join(f"{item['prefix']} {item['counter']}" for item in counted))
         lines.append(f"{made}{on} to {witness['commit']}, {start}")
-    lines += [f"{item['id']} {item['state']}, {item['after']}" for item in payload["not_rebuilt"]]
+    lines += [(f"the name \"{item['name']}\" of " if "name" in item else "") + f"{item['id']} {item['state']}, "
+              f"{item['after']}" for item in payload["not_rebuilt"]]
     for item in payload["kept"]:
         lines.append(f"keep {item['path']}:{item['line']}: {item['text']}" if "line" in item
                      else f"keep {item['path']}: {item['why']}")
+    lines += _declared_again(payload)
     lines.append(f"digest {payload['digest']}")
     after = f"after {payload['branch']} declares no registry: delete"
     lines += [f"{after} {item['ref']} at {item['head']}{on}" for item in payload.get("waiting", ())]

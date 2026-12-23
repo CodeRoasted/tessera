@@ -156,13 +156,7 @@ def cleared_counter(git: Git, state: DesiredState, prefix: str) -> int | None:
     in force reads it: None when it records none, or when the Default branch commit its clear read is at or behind
     `state.horizon`, since a horizon moved past a clear frees its numbers (RUL-158)."""
     witness = ledger.cleared_at(git, state.remote)
-    line = witness.counter(prefix) if witness is not None else None
-    if line is None:
-        return None
-    counter, read = line
-    if state.horizon is not None and (read == state.horizon or git.is_ancestor(read, state.horizon)):
-        return None
-    return counter
+    return witness.in_force(prefix, ledger.behind(git, state.horizon)) if witness is not None else None
 
 
 def initial(git: Git, index: DerivedIndex, registry: Registry, tree: Tree, floor: int | None,
@@ -953,7 +947,7 @@ def plan(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocato
                 if evidence is not None and key not in new_ledgers:
                     raise absent_refusal(git, state, registry, evidence)
                 first = initial(git, index, registry, committed, floors.get(registry.prefix), state.coordinate,
-                                state.horizon, ledger.held_purge(git, held.get(registry.prefix), key), cleared)
+                                state.horizon, ledger.held_purge(git, held, registry.prefix, key, cleared), cleared)
                 detail = {"ref": ledger.ledger_ref(key), "commit": first.built.commit, "counter": first.counter,
                           "adopted": [{"id": registry.entry_id(row.number), "path": registry.repo_path(row.locator),
                                        "blob": row.blob} for row in first.rows if row.state == ledger.ACTIVE]}

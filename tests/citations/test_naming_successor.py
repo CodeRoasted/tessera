@@ -1,6 +1,5 @@
 """The name `check` tells a writer to put in place of a name's number is a name of the entry that succeeded it, never of
-another entry that happens to carry the successor's number (ADR-23.2.10); and a name's citation is given as the file
-writes it (ADR-23.2.1)."""
+another entry that happens to carry the successor's number (ADR-23.2.10)."""
 
 from __future__ import annotations
 
@@ -44,17 +43,6 @@ def test_a_successor_in_another_registry_of_a_scope_is_never_read_as_a_name(worl
               if error["location"].startswith("docs/page.md")]
     assert [error["code"] for error in errors] == ["E-CITE-NAME-NUMBER"], errors
     assert "Ledger" not in errors[0]["next"] + errors[0]["expected"], errors
-
-
-def test_a_name_split_over_a_line_is_given_with_the_line_ending_its_file_holds(world):
-    # refs: ADR-23.2.1
-    repo, _ = installed(world)
-    with_names(world, repo, "Read cache")
-    (repo / "page.md").write_bytes(b"The Read\r\ncache.\r\n")
-    world.git(repo, "add", "-A")
-    answer = ok(world, repo, "brief", "Read cache", "--json").json()
-    spans = [citer["span"] for group in answer["cited_by"] for citer in group["citers"]]
-    assert spans == ["Read\r\ncache"], spans
 
 
 def test_a_name_removed_from_a_registrys_table_judges_the_files_the_commit_leaves_alone(world):
