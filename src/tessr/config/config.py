@@ -614,11 +614,15 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
                             "move the file registry's file out of the directory registry")
                         continue
                     outer = other_key if _below(folded, other_folded) else key
+                    listing = next((name for name in (key, other_key) if both and any(
+                        fold_key(both) == fold_key(line if held[name].path == ROOT else f"{held[name].path}/{line}")
+                        for line in held[name].include)), None)
                     every = folded != other_folded and storage[outer].get("candidates", CANDIDATES_ALL) != CANDIDATES_NAMED
                     sem(REGISTRIES_FILE, _storage_path(key, "path"), "S3", "storage paths overlap",
                         "two storages that no path can belong to both of",
                         f"{describe(path)}, which {relation} {dotted(_storage_path(other_key, 'path'))} "
                         f"{describe(other_path)}{shown}",
+                        f"remove that file from {dotted(_storage_path(listing, 'include'))}" if listing is not None else
                         f"give each registry its own directory, or have {dotted(('registries', outer))} hold only the "
                         'files its template names: candidates = "named" in its storage table' if every
                         else "give each registry its own directory, or file names that the other's template does not "

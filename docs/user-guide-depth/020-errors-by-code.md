@@ -260,6 +260,7 @@ A shallow boundary is fixed by fetching the full history, never by a partial dee
 | `E-SHAPE-SECTIONS` | a staged or committed Entry holding more direct child sections than its `max_sections` (UGD-14, UG-14.4) | 1 |
 | `E-SHAPE-COUNT` | a staged or committed tree holding more entries than `shape.max_entries` (UG-14.4) | 1 |
 | `E-MINT-COUNT` | a mint into a Registry whose working tree already holds `shape.max_entries` entries; nothing is allocated (UG-14.4) | 1 |
+| `E-MINT-FOLDER` | a mint into a Registry whose template opens with `**/` that names no folder with `--in`, or one outside its storage, one that is not portable, differs from a folder of the tree by its letter case or its Unicode form alone, is a file or lies behind a symbolic link, or whose new file `storage.exclude` leaves out; nothing is allocated | 1 |
 
 ### 3.10. `brief`, `explain`, the doors and the Prompt hint
 

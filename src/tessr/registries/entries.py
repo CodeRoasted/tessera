@@ -503,7 +503,7 @@ def _tracks(git: Git, registry: Registry, rows: tuple[Row, ...], wanted: list[Ro
     locators = sorted({declaration.repo_path(row.locator) for declaration in declarations for row in plain})
 
     def is_candidate(path: str) -> bool:
-        return any(declaration.follows(path) for declaration in declarations)
+        return not registry.held_beside(path) and any(declaration.follows(path) for declaration in declarations)
 
     tracks = {locator: history.Track() for locator in locators}
     forms = history.BlobForms(git)

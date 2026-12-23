@@ -1103,7 +1103,7 @@ CATALOG: dict[str, Code] = {
         (
          "The Registry's template opens with **/, so its entries lie in several folders, and the mint names none, or "
          "one that cannot hold the entry. Nothing is allocated."),
-        "docs/user-guide/015-configuration.md"),
+        "docs/user-guide/016-changing-a-registry.md#1-how-files-are-named"),
     "E-MINT-COUNT": Code(
         EXIT_REFUSED,
         (

@@ -8285,7 +8285,7 @@ class Service:
             [record.decode("utf-8", "surrogateescape") for record in self.git.check("ls-files", "-z").stdout.split(b"\0")
              if record])
         entries = {entry.path for entry in judgement.entries.values() if entry.resolves}
-        links, contents = self._link_rewrites(current, planned, tree)
+        links, contents = self._link_rewrites(current, planned, tree) if not widened else ([], {})
         edited = sorted({link.path for link in links if link.rewritten},
                         key=lambda path: path.encode("utf-8", "surrogateescape"))
         moved_from = {move.source for move in planned}
