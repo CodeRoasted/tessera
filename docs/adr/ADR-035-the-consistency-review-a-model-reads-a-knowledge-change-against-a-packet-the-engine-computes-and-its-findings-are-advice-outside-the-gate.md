@@ -9,7 +9,8 @@ A model can read a change against its neighbours and point at such pairs. Three 
 true when one does:
 
 - the README: every answer derives from the repository, the same bytes on every machine, with no model in the gate;
-- the README: Tessera sends nothing anywhere but the user's own git remote;
+- the README: Tessera uses the user's own git remote, fetches from another repository only when its Scope is declared,
+  and sends nothing anywhere else;
 - the Knowledge base's definition: every byte it serves is a declared document's own text or a deterministic function
   of the tree, and none is written by a model.
 

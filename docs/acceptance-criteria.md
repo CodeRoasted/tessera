@@ -199,23 +199,23 @@ repository yields a working `tessr` whose `status` succeeds in a configured repo
 ## AC-17 — Dogfooding
 
 Tessera's repository holds `.tessera/registries.toml`, its one configuration file, declaring nine
-registries, with the prefixes `AC`, `ADR`, `AUD`, `BASE`, `TERM`, `MEAS`, `RUL`, `TASK` and `UG` (the `spec`
+registries, with the prefixes `AC`, `ADR`, `EX`, `KBG`, `RUL`, `TERM`, `UC`, `UG` and `UGD` (the `spec`
 and `design-notes` registries, prefixes `SPEC` and `DN`, are withdrawn). For the three minted directory
-registries, `adr` (`docs/adr`), `audit` (`docs/audit`) and `user-guide` (`docs/user-guide/registries`): the
-storage names their numbering `file_name`, `{PREFIX}-{n:03}-{title}.md` for `adr`,
-`{PREFIX}-{n:03}-{title}/README.md` for `audit` and `{n:03}-{title}.md` for `user-guide`; every name in the
+registries, `adr` (`docs/adr`), `user-guide` (`docs/user-guide`) and `user-guide-depth` (`docs/user-guide-depth`): the
+storage names their numbering `file_name`, `{PREFIX}-{n:03}-{title}.md` for `adr` and `{n:03}-{title}.md` for the two
+guides; every name in the
 storage directory is an Entry file so named, or, under a template with a directory part, an Entry's folder
 holding its `README.md` (the folder's other files are that Entry's own); an Entry file is one
 whose locator has an active row in that Registry's Ledger, or to which such a row is followed through an
 exact move that `tessr sync` has not recorded yet (the file resolves bound or followed, at its own path,
 on the default branch); and the Ledger's counter is ≥ the highest
-id among those files. For the three file registries of heading rows, `acceptance`
-(`docs/acceptance-criteria.md`), `rulings` (`docs/rulings.md`) and `tasks` (`docs/tasks.md`): the
+id among those files. For the two file registries of heading rows, `acceptance`
+(`docs/acceptance-criteria.md`) and `rulings` (`docs/rulings.md`): the
 storage is exactly that one file; every row `## <PREFIX>-<n> — <title>` is an Entry with an active
 Ledger row; the rows are in id order; and the Ledger's counter is ≥ the highest row id. In every one of these
 registries, a row or Entry file whose Entry the judged commit's `.tessera/moves` holds a `retire` line for is a
-finding that names the Entry and the line, so an ending lands in the pull request that removes its row or file
-(decided, not built). (Ledger ids
+finding that names the Entry and the line, so an ending lands in the pull request that removes its row or file.
+(Ledger ids
 without a landed file or row are allowed gaps.) The adopted documents of the other registries are
 judged by AC-88.
 
@@ -233,7 +233,7 @@ the one that sets `allocator.remote` and removes `project.default_branch` includ
 From an empty repository, `tessr init --defaults --preset decisions` followed by one
 `tessr mint adr "<title>"` produces a valid configuration and one Entry, with no file
 written by hand and no commit made by Tessera. `init`
-writes only `.tessera/registries.toml` and the two commit hooks (AC-421): after it, `git
+writes only `.tessera/registries.toml` and the three hooks (AC-421): after it, `git
 for-each-ref refs/tessera` is empty in the repository (and, with a remote, `git ls-remote <remote> 'refs/tessera/*'`
 is empty), no storage directory exists that did not exist before, its `--json` response has no
 `actions`, and its `next` is `git add .tessera && git commit -m "Declare Tessera registries" && tessr
@@ -399,10 +399,10 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   next, `tessr sync --plan` lists `would relink ADR-5 docs/adr/new.md` and `tessr sync` appends that line, printing
   `relinked ADR-5 docs/adr/new.md (line in .tessera/moves)` and listing `{"id": "ADR-5", "path":
   "docs/adr/new.md"}` under its JSON `"relinks"`; the branch
-  squash-merged onto `main` binds `ADR-5` at `docs/adr/new.md`. A branch whose move needs no line, or whose moved
-  file is the same Entry as its file on `main`, gets none. Squashed without the line, `main` reads `ADR-5` unbound and
-  `docs/adr/new.md` unregistered, and `tessr relink ADR-5 docs/adr/new.md` on `main` writes the line whose commit
-  binds it.
+  squash-merged onto `main` binds `ADR-5` at `docs/adr/new.md`. A branch whose move needs no line gets none: its moved
+  file is the same Entry as its file on `main`, and `main` holds no file at the new path. Squashed without the line,
+  `main` reads `ADR-5` unbound and `docs/adr/new.md` unregistered, and `tessr relink ADR-5 docs/adr/new.md` on `main`
+  writes the line whose commit binds it.
 - **Two branches.** Two branches relinking `ADR-5` to `docs/adr/new.md` and to `docs/adr/other.md`, merged into one
   tree, make `check` exit 1 with two `E-MOVES-CONFLICT`, at `.tessera/moves:<line>:1` of each line, and `ADR-5`
   judged as with neither line; two identical lines count as one. `tessr relink ADR-5 docs/adr/other.md` on a tree
@@ -430,6 +430,13 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   Entry as its file on `main` under the move rule's two forms, canonical and masked: a move whose only other
   change flips line endings or rewrites link destinations gets no notice and no line. Several notices come in the
   order of their Registry's prefix (UTF-8 bytes), then of the number.
+- **Moved to a name `main` still holds.** `main` holds `docs/adr/other.md`, which is no Entry. A branch deletes it in
+  one commit and moves `docs/adr/old.md` there, unedited, in the next: `tessr check --tree staged` exits 0 and prints
+  `tessr: notice[move]: branch refactor moves ADR-5 to a name main still holds: a merge or a squash will not follow it
+  until tessr sync writes its relink line` then `  next: tessr sync`, and its item of `"unfollowed"` also holds
+  `"held": true`. Landed without the line by a merge or a squash, `ADR-5` is refused `E-ENTRY-UNBOUND`. After `tessr
+  sync` on the branch, or the validation of a branch that drafts, the notice is gone and both bind `ADR-5` at
+  `docs/adr/other.md`. A fast-forward or a rebase needs no line.
 - **Left pending by an earlier build.** In a repository whose Ledger records `ADR-5` at `docs/adr/new.md`, a file
   `main` never held (a relink written to the Ledger from a branch since abandoned), `check --tree default` refuses
   each Citation of `ADR-5` `E-CITE-PENDING`, its message naming `docs/adr/new.md` and saying it was minted or
@@ -1154,8 +1161,9 @@ finding and 2 when it cannot judge; with the policy `true`, the adoption step's 
 
 ## AC-76 — No Ledger, no verdict
 
-In a fresh clone that did not fetch `refs/tessera/alloc/*`,
-`check --tree default` exits 2 with `E-CHECK-LEDGER`, never 0 or 1.
+In a fresh clone that did not fetch `refs/tessera/alloc/*` and whose remote does not answer,
+`check --tree default` exits 2 with `E-CHECK-LEDGER`, never 0 or 1. Where the remote answers, the run fetches the
+ledgers once and judges against them.
 
 ## AC-78 — The long brief
 
@@ -1377,24 +1385,24 @@ acceptance criterion is a row `## AC-<n> — <title>` of `docs/acceptance-criter
 stands alone (it cites no Address of the ADR, user-guide, measurement, baseline, rulings or tasks
 registries, only names of the Global registry and other criteria; a mention inside a code span or a fenced block is
 not a Citation, by tessr's Citation rule), and exactly one criteria-list item (`- AC-<n> — `) under
-`docs/adr/` or `docs/user-guide/registries/` cites it, sub-criteria included; `tessr check --tree default` exits 0; `tessr brief registry` exits 0 through the
-Global registry.
+`docs/adr/`, `docs/user-guide/` or `docs/user-guide-depth/` cites it, sub-criteria included; `tessr check --tree
+default` exits 0; `tessr brief registry` exits 0 through the Global registry.
 
 ## AC-93 — Thin door
 
 `tessr system mcp` imports no module outside those the CLI and the LSP door import
 (the LSP door's import test's method); over a scripted session calling each tool once, the engine receives
-exactly one request per tool call, to its endpoint (`resolve` → `POST /v1/resolve`, `cites` →
+exactly one request per tool call, to its endpoint (`hint` → `POST /v1/hint`, `resolve` → `POST /v1/resolve`, `cites` →
 `POST /v1/cites`, `citers` → `POST /v1/citers`, `brief` → `POST /v1/brief`, `check` → `POST
-/v1/check`). `initialize` answers the pinned revision, capabilities `tools` only, and the fixed
-`instructions`; `tools/list` returns exactly the five tools in that order, `resolve`, `cites`,
-`citers`, `brief`, `check`, with their schemas and the four annotations (`readOnlyHint: true`,
-`destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`).
+/v1/check`, `list` → `POST /v1/list`, `kinds` → `GET /v1/kinds`, `find` → `POST /v1/find`). `initialize` answers the
+pinned revision, capabilities `tools` only, and the fixed `instructions`; `tools/list` returns exactly the nine tools in
+that order, `hint`, `resolve`, `cites`, `citers`, `brief`, `check`, `list`, `kinds`, `find`, with their schemas and the
+four annotations (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`).
 
 In a modern session
 (`2026-07-28`), `server/discover` answers `supportedVersions` `["2026-07-28", "2025-11-25",
 "2025-06-18"]`, capabilities `tools` only, the fixed `instructions` and the `serverInfo` `_meta` key;
-`tools/list` returns the same five tools with `resultType: "complete"`. In a legacy session,
+`tools/list` returns the same nine tools with `resultType: "complete"`. In a legacy session,
 `initialize` answers the client's requested revision when it is `2025-11-25` or `2025-06-18`, else
 `2025-11-25`. In both, the engine receives exactly one request to the tool's endpoint per tool call; in the modern era each `tools/list` and `tools/call` is also preceded by its own admission, and so is the session's first `server/discover` (amended on 2026-12-16). An unversioned `ping` before `initialize` is answered with an empty result and does not fix the era.
 
@@ -3584,7 +3592,7 @@ origin`, which moves the default branch's commit C and no ref under `refs/tesser
   order); that claim, run as printed and followed by the apply its plan names, adopts the number, and `tessr status`
   then prints no view notice;
 - a number minted on the remote and not landed on C, with B's view level with the old C, prints no notice: `status`
-  never touches the network, and the remote is unreachable in that run;
+  asks no remote in a clone that fetched its ledgers, and the remote is unreachable in that run;
 - `check`, `setup validate`, the hook and the Action print no view notice and their exit codes are unchanged.
 
 ## AC-217 — Citations read as links
@@ -4380,7 +4388,7 @@ offered no code span anywhere. In a YAML file and in a markdown
 file's front matter, a padded lookalike with a section, `ADR-001.2`, is reported `E-CITE-PADDED`, and its `next:` and
 its `rewrites`, as `tessr fix --plan --json`'s `fix_plan.rewrites` lists them, name the Address `ADR-1.2` and the Entry `ADR-1` alone, and its `next:` says the text is read whole,
 offering no code span; in a markdown file's body they also offer the code span only when git tracks a file named
-`ADR-001.2`, and `ADR-001.md` is offered it when git tracks `docs/adr/ADR-001.md`.
+`ADR-001.2` (decided, not built), and `ADR-001.md` is offered it when git tracks `docs/adr/ADR-001.md`.
 
 ## AC-236 — A refused engine start retries the lock before it reports another engine
 
@@ -6236,8 +6244,8 @@ In a repository with one Registry `adr` declared, whose working tree, index and 
 In a clone of a repository with a remote `origin` whose default branch `main` the remote's HEAD names, and no
 `.tessera/` folder:
 - `tessr init --defaults --preset decisions` writes `.tessera/registries.toml`, exits 0, creates no ref on the remote,
-  and its last line is a `next:` naming the commit of `.tessera`, its push to `main` and `tessr init`; it writes both
-  commit hooks before that `next:` (AC-421);
+  and its last line is a `next:` naming the commit of `.tessera`, its push to `main` and `tessr init`; it writes the
+  three hooks before that `next:` (AC-421);
 - with that file in the working tree and on no commit of `main`, `tessr init` exits 1, writes nothing, prints the line
   `unchanged .tessera/registries.toml`, and the same `next:`;
 - with that file committed on `main` and not pushed, `tessr init` exits 1, and its `next:` is `git push origin main &&
@@ -6809,8 +6817,8 @@ No tick, and no exit 0, over a finding a commit refuses. On the same fixture:
   declaration's `next:` reads `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git
   push origin main && tessr init` (amended on 2026-12-07); run as one shell command, it exits 0,
   `.git/hooks/pre-commit` and `.git/hooks/pre-merge-commit` hold Tessera's scripts, and its last line is `next: tessr
-  setup agents`. That declaration, which creates the configuration file, writes both hooks, and its `next:` still ends
-  `&& tessr init`, since the default branch holds no configuration (AC-421); once the configuration has landed, a
+  setup agents`. That declaration, which creates the configuration file, writes the three hooks, and its `next:` still
+  ends `&& tessr init`, since the default branch holds no configuration (AC-421); once the configuration has landed, a
   further declaration's `next:` ends `&& tessr adopt <path> --plan` in a clone whose hook Tessera wrote, and `&& tessr
   adopt <path> --plan; then, once adopted: tessr init` in a clone with no hook.
 - In a repository made by `git init` with no commit and no remote, holding untracked `technical_docs/adr/001-a.md`,
@@ -6912,10 +6920,9 @@ On a fixture cloned from a remote `origin` whose HEAD is `main`, its configurati
 - after the remote's HEAD is moved to `trunk`, which holds the same configuration, and `git remote set-head origin
   --auto`, `tessr status` prints `configuration: default branch at <trunk's first 12 hex>`, with no change to any
   configuration;
-- with `refs/remotes/origin/HEAD` deleted, every command that reads the Desired state refuses `E-CONFIG-SOURCE` at
-  `refs/remotes/origin/HEAD`, with the `next:` it has today;
+- with `refs/remotes/origin/HEAD` deleted, each command answers as AC-272's clause "No HEAD recorded" says;
 - `tessr init --defaults` in a fresh repository with that remote writes no `default_branch` key and prints `default branch:
-  main`; in Local mode it writes `default_branch` as the branch checked out;
+  main`; in Local mode it writes the `default_branch` that AC-272 gives;
 - no command refuses `E-CONFIG-SOURCE` located at `.tessera/registries.toml#project.default_branch`.
 
 ## AC-305 — tessr retire fetches the default branch first and refuses a bare retire of an entry it binds unless given --force, and no next line offers a bare retire of an entry the default branch binds
@@ -7537,7 +7544,7 @@ On the view fixture, each policy below exported with `dangling = "remove"` unles
   `E-KB-POLICY` the same way, and no file written; so is `open = ["adrs"]`, where `[scopes.adrs]` declares
   `judged = false`;
 - `include = ["*"]` after a fourth Registry is declared and minted in: that Registry's nodes are shown;
-- `ADR-3`, retired and removed: with `history` unset, its line holds its title, `state`, `reason` and `superseded_by`,
+- `ADR-3`, retired and removed: with `history` unset, its line holds its title, `state` and `superseded_by`,
   `text_bytes` 0; with `history = true`, its text is the brief's `node.text`.
 
 ## AC-329 — A Citation or a link that leaves a view is blocked, removed, allowed or redacted as the view declares, and blocked when it declares nothing
@@ -7643,14 +7650,15 @@ On the view fixture, with `public.toml` changed to `include = ["ADR-1"]` and no 
 - the same view without `--plan` exits 1, `E-KB-DANGLING`, and lists the same groups in the same order;
 - with `dangling = "remove"`, `tessr kb export public` exits 0 and prints its record; with `--json` the record is one
   object holding `file`, `sha256` equal to `sha256sum` of the file written, `identity` equal to what `tessr kb verify`
-  prints (decided, not built: equal to the SHA-256 of `manifest.json`), `commit`, `committed` (the commit's committer date in UTC), `configuration`, `ledger_digest`,
-  `tessera_version`, `view`, `counts`, and `policy_sha256` equal to `sha256sum` of the policy file.
+  prints and to the SHA-256 of `manifest.json`, `commit`, `committed` (the commit's committer date in UTC),
+  `configuration`, `ledger_digest`, `tessera_version`, `view`, `counts`, and `policy_sha256` equal to `sha256sum` of the
+  policy file.
 
 ## AC-332 — Over an import, an Address its view withholds is answered with the same bytes as an Address never allocated
 
 A tool **called** below is a `tools/call` request sent to `tessr system mcp --kb <folder>` on standard input, at
 revision `2026-07-28`, its result's text item read, `<folder>` holding the file that a view of the view fixture with
-`dangling = "remove"` writes (the exporter refuses `dangling = "redact"` with `E-KB-POLICY`), whose `adr` counter is
+`dangling = "remove"` writes, whose `adr` counter is
 3, and a `trust.toml` that pins the key that signed it:
 
 - `resolve` called with `ADR-2` and with `ADR-7` gives `isError: true`, `E-KB-ABSENT`, and texts equal once
@@ -7918,9 +7926,10 @@ On a directory registry `adr` (`file_name = "{n:03}-{title}.md"`) holding `006-a
 - refused `E-CONFIG-SCHEMA` too: `"{PREFIX}.{label}.{n}"`, a `{label}` between two identity fields;
 - with an Entry shape requiring the section `D1` and the rule `syntax = "{PREFIX}-{n:03}.{label} — "`, `tessr mint adr
   --provisional "C"` writes a skeleton whose heading is `## ADR-draft-<clone6>-<k>.D1 — `, and `check` reports no
-  `E-FORM-LABEL` on it; `tessr sync` granting the draft `ADR-8` rewrites that heading to `## ADR-008.D1 — ` and the
-  first line to `# ADR-8 — C`, and a Citation of `ADR-draft-<clone6>-<k>.D1` in another file to `ADR-8.D1`; under
-  `"{id}.{label} — "` the heading becomes `## ADR-8.D1 — `; `tessr mint adr "D"` writes `## ADR-009.D1 — ` at once.
+  `E-FORM-LABEL` on it; `tessr sync` granting the draft `ADR-8` rewrites that heading to `## ADR-008.D1 — ` (decided,
+  not built) and the first line to `# ADR-8 — C`, and a Citation of `ADR-draft-<clone6>-<k>.D1` in another file to
+  `ADR-8.D1`; under `"{id}.{label} — "` the heading becomes `## ADR-8.D1 — ` (decided, not built); `tessr mint adr "D"`
+  writes `## ADR-009.D1 — ` at once.
 
 ## AC-340 — setup detect proposes a heading rule holding the Entry's own id, and the proposal drops no Address
 
@@ -8373,7 +8382,7 @@ agents` and `tessr setup hooks` run and committed, and a user's own line appende
 block:
 - `tessr setup clear --plan` exits 0 and prints, each on its line, every tracked file under `.tessera/` to delete, the
   `.gitattributes` block, the blocks of `AGENTS.md`, `CLAUDE.md` and `llms.txt`, every file `tessr setup agents` wrote
-  whole, both hooks, `$GIT_DIR/tessera/`, every ref under `refs/tessera/` of the clone and of the remote with its
+  whole, the three hooks, `$GIT_DIR/tessera/`, every ref under `refs/tessera/` of the clone and of the remote with its
   head, the witness `refs/tessera/cleared` it would create, the rows a reinstall cannot rebuild (`ADR-3 retired, its
   file stands: adopted active again`), the kept user line of `CLAUDE.md` as kept, and a digest; it writes nothing: the
   working tree, the git index, every ref and the runtime state are byte-unchanged;
@@ -9726,10 +9735,10 @@ default branch's does not, with the folder `docs/notes`:
 - its `next:` lands the configuration and then names `tessr mint notes "First"`; run as printed, each command exits 0,
   and the last grants `NOTE-1`;
 - in Local mode, the message names `main`;
-- with the working tree also declaring `names = ["Notes"]` for `notes`, and `docs/notes/NOTE-1.md` written by hand:
-  `tessr resolve NOTE-1` exits 1, its message holding `NOTE is declared in your working tree and not yet on
-  origin/main`, and `tessr brief Notes` exits 1, its message holding `Notes is declared in your working tree and not
-  yet on origin/main`; each `next:` lands the configuration and then names the command again, and run as printed
+- (decided, not built) with the working tree also declaring `names = ["Notes"]` for `notes`, and `docs/notes/NOTE-1.md`
+  written by hand: `tessr resolve NOTE-1` exits 1, its message holding `NOTE is declared in your working tree and not
+  yet on origin/main`, and `tessr brief Notes` exits 1, its message holding `Notes is declared in your working tree and
+  not yet on origin/main`; each `next:` lands the configuration and then names the command again, and run as printed
   after the landing and the name's adoption, each exits 0;
 - a key, a prefix or a name that neither configuration declares is refused as before, never with that message.
 
@@ -9893,8 +9902,8 @@ hook reads `legacy` as every command does: a commit on `old` passes, and `git re
 as printed, makes it refused as above.
 
 In a repository with no remote and three commits on `main`, holding the same two documents:
-- `tessr init --defaults` writes both hooks; before the commit, `tessr mint adr "X"` is refused, its `next:` `git add
-  .tessera && git commit -m "Declare Tessera registries" && tessr init`;
+- `tessr init --defaults` writes the three hooks; before the commit, `tessr mint adr "X"` is refused, its `next:` `git
+  add .tessera && git commit -m "Declare Tessera registries" && tessr init`;
 - with a branch `feature` checked out and `.tessera` not committed, its `next:` is `git add .tessera && git commit -m
   "Declare Tessera registries"; then land that commit on main (merge or cherry-pick), and set up this clone: tessr
   init`; once the configuration is committed on `feature` through the hook, which exits 0 and prints the
@@ -9903,14 +9912,14 @@ In a repository with no remote and three commits on `main`, holding the same two
 
 In an unborn Local-mode repository, the first commit keeps the judgement AC-19 proves: its own configuration, its
 absent Ledger projected with the day of the commit. In such a repository holding untracked `docs/adr/0001-a.md` and
-`docs/adr/notes.md`, `tessr init --defaults` writes both hooks and prints `next: git add .tessera docs/adr && git
+`docs/adr/notes.md`, `tessr init --defaults` writes the three hooks and prints `next: git add .tessera docs/adr && git
 commit -m "Declare Tessera registries" && tessr init`; run as printed, it exits 0, the hook refusing nothing, `adr`
 holds `ADR-1` bound, and `docs/adr/notes.md` is unregistered until `tessr adopt docs/adr/notes.md` numbers it
 `ADR-2`.
 
 A clone of a remote created empty. With a bare remote whose `HEAD` names `refs/heads/main` and
 which holds no commit, cloned, then `docs/adr/0001-a.md` and `docs/adr/notes.md` written in the clone:
-- `tessr init --defaults` exits 0, writes the draft and both hooks, and its last line is `next: git add .tessera
+- `tessr init --defaults` exits 0, writes the draft and the three hooks, and its last line is `next: git add .tessera
   docs/adr && git commit -m "Declare Tessera registries" && git push origin main && git remote set-head origin
   --auto && tessr init`; run as printed, it exits 0, the hook refusing nothing, `adr` holds `ADR-1` bound on the
   remote's Ledger, and `docs/adr/notes.md` is unregistered;
@@ -10894,9 +10903,9 @@ On the fixture of AC-354, with a clone B that minted `ADR-6` and never committed
 - in the clearing clone A, the first `tessr setup clear --plan` lists the tree part as AC-354 does, then one line per
   ref of the remote, `after main declares no registry: delete <ref> at <head> on origin`, outside its digest, and no
   `to also free the numbers behind this commit` line;
-- confirmed, it stages every removal and removes both hooks; `git ls-remote origin 'refs/tessera/*'`, A's refs under
-  `refs/tessera/` and A's `$GIT_DIR/tessera/` are byte-unchanged; its first line is `clear: staged`, since nothing has
-  landed, and its last lines are `if this clear was a mistake: git
+- confirmed, it stages every removal and removes the three hooks; `git ls-remote origin 'refs/tessera/*'`, A's refs
+  under `refs/tessera/` and A's `$GIT_DIR/tessera/` are byte-unchanged; its first line is `clear: staged`, since nothing
+  has landed, and its last lines are `if this clear was a mistake: git
   restore --staged --worktree . && tessr setup hooks` and `next: git commit -m "Clear Tessera" && git push origin main
   && tessr setup clear --plan`;
 - before that commit lands, N's `tessr mint adr "Seven"` grants `ADR-7` on the Ledger that still stands, never
@@ -13815,7 +13824,7 @@ identity` run, and a policy `[views.all] include = ["*"]`:
 - in a clone made by `git clone --depth 1`, and in one cut at the horizon its configuration declares, `tessr system
   graph --tree default --json` exits as `check` refuses, `E-CHECK-SHALLOW`, and answers no graph, and the export
   writes no file;
-- (decided, not built) the printed record, in text and with `--json`, holds `committed` equal to the stamp's, and
+- the printed record, in text and with `--json`, holds `committed` equal to the stamp's, and
   `identity` equal to the SHA-256 of the written `manifest.json` and to the `identity` `tessr kb verify --json` prints
   of the file, not the stamp's `{"repository", "fingerprint"}` (amended on 2026-12-16), and the export writes beside
   the file `all.kb.manifest.json`, the bytes of its `manifest.json`;
@@ -15311,8 +15320,10 @@ adopted, and each edit keeps every heading's own text as the baseline held it or
   place.
 - **No Ledger refuses it.** The clause above holds where every ref of Tessera was deleted after B and the Ledger begun
   again.
-- **Its number alone makes it old.** Where every ref of Tessera was deleted after B and no Ledger begun, `NOTE-1.md`
-  edited to 600 bytes passes `tessr check --tree default`, and at 601 is refused naming 600.
+- **Its number alone makes it old.** `a.md` and `loose.md` are deleted after B. In a new clone that holds no ref of
+  Tessera, where no Ledger is begun, `NOTE-1.md` edited to 600 bytes passes `tessr check --tree default`, and at 601 is
+  refused naming 600. With either file still there, `check` gives no verdict: its name states no number, so the run
+  stops at `E-CHECK-LEDGER`.
 - **Old by its number.** `NOTE-1` and `NOTE-2`, edited to 600 bytes, pass. At 601, each is refused `E-SHAPE-BYTES`
   naming 400, 600 and 601. So it is once its file was moved with its bytes unchanged and `tessr sync` recorded the move.
   So it is for `NOTE-1` deleted in one commit and put back, edited, in a later one.
@@ -15333,7 +15344,8 @@ adopted, and each edit keeps every heading's own text as the baseline held it or
 - **The baseline moved.** From the tree where `m.md` is refused, a commit that removes the shape and the next one that
   declares it again are each landed with no finding of the shape. `m.md` is then old at the size it has there.
 - **What it lets pass.** Another text of 600 bytes written over the file of `NOTE-1` passes, and one of 601 is refused
-  naming 600. So it is for a new document adopted at `a.md`, once `NOTE-2` moved to `z.md`.
+  naming 600. So it is for a new document adopted at `a.md`, once `NOTE-2` moved to `z.md` and `tessr sync` recorded the
+  move.
 - **Rows.** On a heading-row Registry and on a table-row one, each row at P over the caps: a row moved in its file
   passes; edited within its size it passes, and past it, it is refused naming that size; a row whose id changed is
   refused as new, its text holding its id.
@@ -15361,24 +15373,27 @@ and no size at the baseline, and passing with its text put back.
   `loose.md`. `NOTE-1` is old at 600 on the branch that then edits it, once that branch has landed, and once `tessr
   sync` has recorded `loose.md`.
 - **A name that another document had.** After B, `loose.md` is deleted, and the next commit moves `a.md` to `loose.md`.
-  `NOTE-1` is old at 600 on the branch that makes the move, once it has landed, and once it is recorded. An Entry
-  adopted after B at `n.md`, then moved to `loose.md` instead, is new until that move is recorded, and old at 500 after.
+  `NOTE-1` is old at 600 on the branch that makes the move, once it has landed, and once it is recorded. A merge or a
+  squash needs the relink line that `tessr sync` writes on that branch (AC-28). An Entry adopted after B at `n.md`, then
+  moved to `loose.md` instead, is new until that move is recorded, and old at 500 after.
 - **A place used twice before the baseline.** Before P, `NOTE-1` is moved to `b.md` and recorded, then a second document
   of 500 bytes stands at `a.md`. `NOTE-1` is held to 500, before that document is adopted after B, and after. That
-  document, adopted as `NOTE-3` before P or after B and edited, is old at 500. With `NOTE-1` never edited, it is old at
-  600 and `NOTE-3` at 500.
+  document, adopted as `NOTE-2` before P or after B and edited, is old at 500. With `NOTE-1` never edited, it is old at
+  600 and `NOTE-2` at 500.
 - **A draft that waits.** On a branch, `loose.md` is edited and drafted. It is old at 500, before the validation and
   after it. So it is when another clone has adopted, on the Default branch, a copy of the text that P holds there.
-- **Two files that state one number.** With `NOTE-1-x.md` of 450 bytes and `NOTE-1-y.md` of 550 beside `a.md` at P,
-  `NOTE-1` is old at 600.
+- **Two files that state one number.** Under `file_name = "{PREFIX}-{n}-{title}.md"`, by which `NOTE-1-x.md` states 1:
+  with that file of 450 bytes and `NOTE-1-y.md` of 550 beside `a.md` at P, `NOTE-1` is old at 600.
 - **A file name that states another number.** Never edited, in `NOTE-80.md` at P by a recorded move, and moved to `c.md`
   after B, `NOTE-1` is old at 600, whether the Ledger granted 80 since or not.
 - **The storage moved.** With the Registry's storage moved to another folder after B, every file with it, `NOTE-1` is old
   at 600.
 - **A reset that joins two histories.** Before P, `NOTE-1` is moved to `b.md` after its edit, and one parent alone of
-  the reset recorded that move. After a reset that keeps `NOTE-1`, it is old at 600, whichever parent its commit names
-  first, and new on the other parent's Ledger. After one that releases its number, its document adopted again as P holds
-  it is old at 600. Edited between the reset and its adoption at `c.md`, it is new.
+  the reset recorded that move. A reset keeps a number only where every history records it at one place, whose name
+  states it. So after B the file is moved to `NOTE-1.md` with another text, and each parent records that place: the
+  reset keeps `NOTE-1`, which is then old at 600, whichever parent its commit names first, and new on the other parent's
+  Ledger. With the file left at `b.md`, the reset releases the number, and its document adopted again as P holds it is
+  old at 600. Edited between the reset and its adoption at `c.md`, it is new.
 - **The order of the commits.** P holds no document at `a.md`, and two others, of 450 and 550 bytes. Each of the two
   parents of a reset records a move of `NOTE-1` with the text of one of them, at one distance from the start. `NOTE-1`
   is old at the size of the one whose record's commit id sorts first. In a Ledger with no reset, a commit that is no

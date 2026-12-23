@@ -47,7 +47,7 @@ configuration: default branch at 3c75d7b3321f
 
 ## 3. Apply it: delete the Registry's Ledger and keep a floor ref for its prefix
 
-The digest typed is the one the plan printed. Its last line names the way back from a purge made by mistake.
+The digest typed is the one the plan printed. The line that begins `if this purge was a mistake` names the way back.
 
 ```console
 $ tessr ledger purge notes --confirm notes --digest d2136f836ad4a6f7

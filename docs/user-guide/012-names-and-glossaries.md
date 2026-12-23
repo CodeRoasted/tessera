@@ -146,6 +146,11 @@ of one level or the rows of a table with one named column, and Tessera numbers t
 <!-- replay: not run: a configuration the reader writes -->
 
 ```toml
+[registries.rulings]
+prefix = "RUL"
+title = "Rulings"
+counter_start = 1
+
 [registries.rulings.storage]
 kind = "file"
 path = "docs/rulings.md"

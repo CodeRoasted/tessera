@@ -219,7 +219,7 @@ guessing which file a vanished one became.
     not hold. The template follows, `or declare <template> as registries.<key>.storage.file_name, which takes effect
     once .tessera/registries.toml lands on the default branch`, then `or exclude it (…)`. The template is also withheld
     when a Ledger row, as last fetched, holds the number it would read, which would lead to `E-ADOPT-NUMBER-TAKEN`.
-  - *Amended* on 2026-12-07 (to sign; not built): **a name that states an id of another numbering is adopted only by
+  - *Amended* on 2026-12-07 (to sign): **a name that states an id of another numbering is adopted only by
     its own path.** From the adoption of a public proposals repository on 2026-12-07, whose folder `ERCS` held 699
     records named `erc-{n}.md` and `eip-1.md`, its own copy of a document of another numbering: the plan of `tessr adopt
     ERCS` listed `would adopt ERC-8528 ERCS/eip-1.md` among 700 lines, with no word, and the `next:` that ends the plan
@@ -432,8 +432,8 @@ guessing which file a vanished one became.
     with B the newest commit of the default branch's first-parent chain that the Judged tree contains (the Judged
     tree's own commit when it is on that chain) and the Judged tree's files in place of B's. A Citation of a removed
     number is then decided, its verdict `E-CITE-REMOVED` or a listing in history, and only a Citation of a number no
-    commit of that history ever stated stays `E-CHECK-LEDGER`. A number a branch added and deleted before landing is
-    in neither history: it was never on the default branch, so no Ledger can have granted it.
+    commit of that history ever stated is `E-CITE-UNKNOWN` (ADR-8.2). A number a branch added and deleted before landing
+    is in neither history: it was never on the default branch, so no Ledger can have granted it.
   - **Deterministic.** The rows are a function of B, of the Judged tree and of the declaring configuration, which the
     Coordinate stamp names; every past commit is read under that configuration, so no commit of the history is one
     whose configuration this build must read (ADR-6.2), and two clones write the same initial commit byte for byte.
@@ -507,8 +507,8 @@ guessing which file a vanished one became.
     commit.
 - **The only transitions are explicit**: `adopt`; `relink <id> <path>` ("this file is that id",
   which keeps every Citation through a refactor); `retire <id>` (the number is never given to
-  another, the file is not touched, and only `tessr ledger restore` returns the Entry, to the same number: RUL-180,
-  ADR-34.2.3); and the exact move, which git proves. Nothing else is
+  another unless the Horizon moves past it, ADR-6.2, the file is not touched, and only `tessr ledger restore` returns
+  the Entry, to the same number: RUL-180, ADR-34.2.3); and the exact move, which git proves. Nothing else is
   inferred: no similarity matching, no automatic retire. Proven moves on the default branch are
   recorded by `sync` (RUL-29); a feature branch's moves stay derived.
 - **A relink travels with its branch** (decided on 2026-11-11, from the review of UG-2.1). `relink <id> <path>` writes the
@@ -522,7 +522,9 @@ guessing which file a vanished one became.
     the moves file keeps no line the Ledger holds (ADR-6.2).
   - `sync` run on a branch also writes a `relink` line for each Entry the branch binds by a proven move to a file
     that is not the same Entry as its file at the recorded locator on the default branch: a squash merge folds the
-    branch into one step, which the move rule cannot follow, and the line lands with it.
+    branch into one step, which the move rule cannot follow, and the line lands with it. It writes one too where the
+    default branch still holds a file at the new path, whatever that file is: in one step that path is changed, not
+    added, and the move rule follows a move to an added path alone.
   - Two lines that relink one Entry to two paths, as a union merge of two branches can leave them, are
     `E-MOVES-CONFLICT` and neither is followed; while they stand, every finding of that Entry or of a file a line
     names gives the conflict's `next:`, keep one line, never `relink`, which would add a third; a line whose Entry
@@ -668,10 +670,10 @@ guessing which file a vanished one became.
 - Following only what git proves keeps every id honest: a deletion can be an accident or a
   half-done refactor, and only a human or an agent can say "same document". Auto-retiring would
   break citations of a document that merely moved and was edited.
-- In Tessera the human id is already stable: allocated atomically, never reused, never written into
-  the document by adoption, and mapped to its file by the Ledger. Everything a machine identity
-  gives (renaming, retitling, moving, refactoring through `relink`) is already free; what it would
-  add is freedom to renumber, which Tessera forbids.
+- In Tessera the human id is already stable: allocated atomically, reused only where the
+  Horizon has moved past it (ADR-6.2), never written into the document by adoption, and mapped to its file by the
+  Ledger. Everything a machine identity gives (renaming, retitling, moving, refactoring through `relink`) is already
+  free; what it would add is freedom to renumber, which Tessera forbids.
 - A first Ledger read from a working tree depends on which clone converged first and on what that
   clone held untracked: a scratch file named like an Entry would take a number for good. The files a
   first convergence adopts must be the files every clone sees.
@@ -762,6 +764,8 @@ guessing which file a vanished one became.
   them poorly, a symlink gives one document two paths; front matter edits every file.
 - **Tombstoning a vanished file automatically.** Breaks the citations of a document that moved.
 - **Similarity matching** to follow a moved and edited file. A guess presented as a fact.
+- **Following a move onto a file that the same step replaces.** It would need no line. The walk of moves and the citation
+  identity's reading of them would both change, for a branch that one line already lands.
 - **The hook relinking the one candidate beside the one unbound Entry.** A guess written to the Ledger, where
   `check`'s `next:` only proposes it to the person who knows.
 - **The hook adopting, and the two ids joined by `retire --by`.** Every Citation of the old id then reads retired,
