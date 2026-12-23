@@ -46,8 +46,11 @@ each of those.
 The language server keeps the last graph it built in the engine's memory. It reuses that graph while nothing it reads
 has changed: your files, your git index, your refs, your git configuration, your open buffers.
 
-If a hover, a definition or a colour ever lags your tree while `check` is current, that is a defect. `tessr system
-index rebuild` or `tessr system engine stop` clears it, and the engine log helps report it.
+One change escapes it: an edit that git does not see, of a file marked `assume-unchanged` or `skip-worktree`, or one
+that keeps the file's length and times. A hover then shows the old text until something else changes.
+
+If a hover, a definition or a colour lags your tree in any other case while `check` is current, that is a defect. `tessr
+system index rebuild` or `tessr system engine stop` clears it, and the engine log helps report it.
 
 ## 5. What is byte-identical across clones
 
