@@ -192,7 +192,8 @@ def test_init_proposes_existing_folders(world):
 
 def test_init_leaves_an_unnumbered_file_unregistered(world):
     """An unnumbered file in a preset folder no longer refuses init; it stays unregistered
-    until `tessr adopt`, and the numbered ones are adopted when the ledger is created."""
+    until `tessr adopt`, and the numbered ones are adopted when the ledger is created, by a convergence and on a
+    person's word (ADR-2.2), never by the adoption."""
     repo = world.repo("fresh")
     (repo / "docs/adr").mkdir(parents=True)
     write_lf(repo / "docs/adr/0001-first.md", "# first\n")
@@ -203,11 +204,16 @@ def test_init_leaves_an_unnumbered_file_unregistered(world):
     rows = {row["path"]: row["outcome"] for row in result.drafted()["proposals"][0]["files"]}
     assert rows == {"docs/adr/0001-first.md": "numbered", "docs/adr/notes.md": "not-numbered"}, rows
     declare_and_commit(world, repo, "docs/adr")
+    created = world.tessr(repo, "setup", "converge", "--json")
+    assert created.code == 0, created.out
+    assert [(row["id"], row["path"]) for action in created.json()["actions"] if action["action"] == "init-ledger"
+            and action["registry"] == "adr" for row in action["adopted"]] == [
+        (f"{PRESET_PREFIX}-1", "docs/adr/0001-first.md")], created.out
+    assert world.tessr(repo, "resolve", f"{PRESET_PREFIX}-2").code == 1, "the creation leaves notes.md unregistered"
     adopted = world.tessr(repo, "adopt", "docs/adr/notes.md", "--json")
     assert adopted.code == 0, adopted.out
     assert adopted.json()["registries"][0]["adopted"] == [
-        {"id": f"{PRESET_PREFIX}-1", "number": 1, "path": "docs/adr/0001-first.md", "at": "creation"},
-        {"id": f"{PRESET_PREFIX}-2", "number": 2, "path": "docs/adr/notes.md"}], "the creation's row is listed first"
+        {"id": f"{PRESET_PREFIX}-2", "number": 2, "path": "docs/adr/notes.md"}], adopted.out
 
 
 def test_ac21_agents_block_and_skill_idempotent(world):
