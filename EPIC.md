@@ -17,7 +17,7 @@ Status: running
 | 1c. AC-222 to AC-321 | running | `epic/proof--map-ac-3` | |
 | 1d. README, user guide, cases | running | `epic/proof--map-guide` | |
 | 1e. AC-322 to AC-609, guide in depth, knowledge base guide | to start when a worker ends | | |
-| 2. Mutation of every file: the tool, then the campaign | tool being built | `epic/proof--mutation-tool` | |
+| 2. Mutation of every file: the campaign | first pass started 18:28 UTC, 36,220 mutants of `1c8aa0b`, results in the container (`/opt/proof/mutation`) | `epic/proof--mutation-tool` | |
 | 2b. Judging the survivors, by domain | waits for 2 | | |
 | 3a. Generated search over clones, git and faults | first form merged, the search runs since 17:20 UTC | `epic/proof--search-team` | `30581e8a` |
 | 3b. Generated search with the editor and agent doors open | to start | | |
@@ -34,6 +34,8 @@ Status: running
 
 - `tools/mutation/plant.py` plants a named fault and is the one form of evidence that a test can fail. Seen: red, survived, broken.
 - The model of the numbers on `claude/tlaplus-number-grants-hl62wr` lands by itself; ours models what it leaves out.
+
+- `origin/main` at `0e2b496` was merged at 18:30 UTC. It holds the tests of the three earlier campaigns and changes `documents/markdown.py` and `citations/citations.py`. The campaign goes on from `1c8aa0b`: a survivor is tried again with main's tests before anyone judges it.
 
 ## Defects found
 
