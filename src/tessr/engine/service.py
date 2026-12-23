@@ -1125,6 +1125,20 @@ def _unwritten(registry: Registry, source: str, target: str, found: str) -> Tess
                 found, "fix the cause, then sync again, which renames each draft to its recorded number: tessr sync")
 
 
+def _section_left(line: str, moved: dict[str, str], finals: dict[str, str]) -> str:
+    """The `section` line `line`, computed before a sync writes, with its target as the sync leaves it: in its title,
+    each stale Address the sync rewrites (`moved`); in its Address and its title, each Provisional id it grants
+    (`finals`)."""
+    def written(text: str, new: dict[str, str], end: str) -> str:
+        old = "|".join(re.escape(token) for token in sorted(new, key=len, reverse=True))
+        return re.sub(rf"(?<![A-Za-z0-9_-])({old}){end}", lambda found: new[found[1]], text) if new else text
+
+    kind, source, source_title, target, title, body = line.split("\t")
+    title = written(title, moved, r"(?![A-Za-z0-9_-]|\.[A-Za-z0-9])")
+    return "\t".join([kind, source, source_title, *(written(text, finals, r"(?![A-Za-z0-9_-])")
+                                                    for text in (target, title)), body])
+
+
 def _moves_conflict(line: int, source: str, target: str, verb: str = "renumber") -> TesseraError:
     """`renumber`'s refusal of a pair, or `confirm`'s of a confirmation, whose line would conflict with line `line` of
     the moves file: one address, title and body, another target."""
@@ -3887,6 +3901,7 @@ class Service:
                    if item["address"] in confirming and item["kind"] == "confirm"]
         lines = list(dict.fromkeys([*lines, *(item["line"] + "\n" for address, _, _ in taken for item in landing
                                               if item["address"] == address)]))
+        self._refuse_clash(held, lines, "confirm")
         if not plan_only:
             self._append_moves(lines)
         return {"plan": plan_only,
@@ -5799,17 +5814,21 @@ class Service:
         reach = {"fetch": fetch, "configuration": self._configuration(state), **ledger.floor_notices(floors)}
         _, fetched = self._converge(state, apply=True, fetched=fetch is not None, record=False)
         landed = self._record_landed(state)
-        successors = self._bind_drafted_successors(state) if validate else False
-        mappings, written = self._sync_drafts(state, self.allocator(state).local_view() if landed.wrote or successors
-                                              else fetched)
+        refs = self.allocator(state).local_view() if landed.wrote else fetched
+        tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
+        # note: judged before any number is granted, so what it is refused for refuses the sync whole (ADR-6.2).
+        layout = self._sync_layout(state, tree, self._act_heads(state, refs))
+        relinks, landing = self._branch_lines(state, self._act_heads(state, fetched), tree, layout)
+        if validate and self._bind_drafted_successors(state):
+            refs = self.allocator(state).local_view()
+            layout = self._sync_layout(state, tree, self._act_heads(state, refs))
+        mappings, written = self._sync_drafts(state, refs, layout)
         bound = self._sync_drafted_names(state)
         stale, follows = self._stale_apply()
         written |= {item["path"] for item in stale}
-        relinks = self._branch_relinks(state, self._heads(state, fetched))
         if relinks:
             written |= {movesfile.MOVES_FILE, *self._append_moves([movesfile.relink_line(item["id"], item["path"])
                                                                    for item in relinks])}
-        landing = self._branch_landing(state, self._heads(state, fetched))
         if landing:
             written |= {movesfile.MOVES_FILE, *self._append_moves([item["line"] + "\n" for item in landing])}
         moves, removed = self._record_moves(state), self._record_removals(state)
@@ -5992,13 +6011,65 @@ class Service:
                                          False, drafted)["names"]
         return bound
 
-    def _branch_relinks(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None]) -> list[dict[str, str]]:
+    def _branch_lines(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: WorktreeTree,
+                      layout: _Layout) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+        """The `relink` lines (`_branch_relinks`) and the landing's lines (`_branch_landing`) a sync writes on a branch
+        other than the default, for its plan and its apply alike, computed before it writes anything (ADR-6.2): judged
+        on `tree` as `layout`'s rewrites of Citations and links leave it, the landing's with the `relink` lines in the
+        moves file. A line that rewriting introduces again needs none: the `section` line of a stale Citation it
+        rewrites is judged on `tree` as it stands, its target written as the sync leaves it. A landing's line that
+        gives a line of the moves file another target is refused `E-MOVES-CONFLICT`."""
+        if checking.checked_out_branch(self.git, state) is None:
+            return [], []
+        edits = _citation_edits(layout.stale)
+        cited = {(citation.path, citation.line, citation.start) for citation, _ in layout.edits.citations}
+        cited |= {(link.path, link.destination_line, link.start) for link in layout.edits.links}
+        for path, changes in layout.edits.edits.items():
+            # note: a draft's own id stays, so that a `section` line leading to the draft still finds it.
+            kept = [change for change in changes if (path, change[0], change[1]) in cited]
+            if kept:
+                edits.setdefault(path, []).extend(kept)
+        rewritten = {path: rewrite(tree.shown(path), changes) for path, changes in edits.items()}
+        relinks = self._branch_relinks(state, heads, WorktreeTree(self.git, "worktree", tree.commit, rewritten))
+        held = tree.shown(movesfile.MOVES_FILE)
+        moves = {movesfile.MOVES_FILE: movesfile.appended(held, [movesfile.relink_line(item["id"], item["path"])
+                                                                 for item in relinks])} if relinks else {}
+        created = movesfile.MOVES_FILE if relinks and held is None else None
+
+        def judged(overlay: dict[str, bytes]) -> list[dict[str, str]]:
+            return self._branch_landing(state, heads, WorktreeTree(self.git, "worktree", tree.commit,
+                                                                   {**overlay, **moves}, created))
+
+        landing = judged(rewritten)
+        if layout.stale:
+            finals = {grant.name: final for grant, final, _ in layout.drafted()}
+            moved = {citation.address: new for citation, new in layout.stale}
+            landing += [{**item, "line": _section_left(item["line"], moved, finals)} for item in judged({})
+                        if item["kind"] == movesfile.SECTION]
+            landing = sorted({tuple(item.values()): item for item in landing}.values(),
+                             key=lambda item: (item["address"].encode("utf-8"), item["location"].encode("utf-8")))
+        self._refuse_clash(movesfile.read(tree, state.as_declared), [item["line"] + "\n" for item in landing], "sync")
+        return relinks, landing
+
+    @staticmethod
+    def _refuse_clash(held: movesfile.Moves, lines: list[str], verb: str) -> None:
+        """Refuse `E-MOVES-CONFLICT` the first of `lines`, the `section` and `confirm` lines `verb` would append to the
+        moves file `held`, that gives a line of it another target (`movesfile.clashes`)."""
+        for _, record in movesfile.parse("".join(lines).encode("utf-8")).keyed_lines():
+            clash = next((line for line, move in held.keyed_lines() if movesfile.clashes(record, move)), None)
+            if clash is not None:
+                section = isinstance(record, movesfile.SectionMove)
+                raise _moves_conflict(clash.number, record.source if section else record.address,
+                                      f'{record.target if section else record.address} titled "{record.target_title}"',
+                                      verb)
+
+    def _branch_relinks(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None],
+                        tree: WorktreeTree) -> list[dict[str, str]]:
         """The `relink` lines sync writes on a branch other than the default (ADR-5.2): one per entry the working
-        tree follows by a proven move to a file that is not the same entry as its file on the default branch
+        tree `tree` follows by a proven move to a file that is not the same entry as its file on the default branch
         (`check.unfollowed`), so the line lands with a squash; none on the default branch or a detached `HEAD`."""
         if checking.checked_out_branch(self.git, state) is None:
             return []
-        tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         return checking.unfollowed(self.git, state, self._judge(state, heads, tree))
 
     def _branch_landing(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: Tree | None = None,
@@ -6268,6 +6339,7 @@ class Service:
                   for key, head in self._act_heads(state, fetched).items()}
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         layout = self._sync_layout(state, tree, judged)
+        relinks, landing = self._branch_lines(state, judged, tree, layout)
         grants = []
         for key, items in layout.grants.items():
             for grant, (final, number, _) in zip(items, layout.finals[key]):
@@ -6290,8 +6362,8 @@ class Service:
         above = self._stated_above(state, heads)
         endings = self._endings(state, heads, {item["line"] for item in inert}) if movesfile.VALIDATING.get() else []
         plan = {**({"ledgers": created} if created else {}), **({"endings": endings} if endings else {}),
-                "grants": grants, "gaps": layout.gaps({key: judged[key].counter for key in layout.grants}), "relinks": self._branch_relinks(state, judged),
-                "landing": self._branch_landing(state, judged),
+                "grants": grants, "gaps": layout.gaps({key: judged[key].counter for key in layout.grants}),
+                "relinks": relinks, "landing": landing,
                 "acts": acts, "refused": refused, "moves": moves, "removed": removed, "deleted_lines": deleted + inert,
                 "rewrites": _rewrites_json(layout.edits.citations),
                 "days": [{key: item[key] for key in ("draft", "name", "day", "path", "line")}
@@ -6349,22 +6421,21 @@ class Service:
                                                                                     tree)).inert]
         return acts, [error.to_json() for error in overlay.errors()], inert
 
-    def _sync_drafts(self, state: DesiredState, fetched: dict[str, str]) -> tuple[list[dict[str, Any]], set[str]]:
-        """Grant what the working tree drafts (AC-275): one ledger commit per registry, consecutive numbers in
-        grant order, a draft the ledger's map records keeping its final id, so a draft is granted once whichever clone
-        syncs it; the commits of every registry pushed in one push, and each registry landed or not on its own
-        read-back (`Allocator.write`, ADR-2.2, *One push for several ledgers*). Every refusal found before any grant
-        refuses all (`_sync_layout`); inside each registry's commit computation, before the push and again on each
-        retry, a final path held by another file (`E-SYNC-CONFLICT`) or holding a component over 255 bytes
-        (`E-MINT-TITLE`), a candidate `adopt` refuses against that head, refuse that registry and stop the sync, the
-        registries that landed granted and written. Each registry's files are written once its commit landed, in key
-        order, before the ledgers that lost are built again: its draft files renamed, its rows' ids, every Citation of
-        its drafts and every link to a renamed file rewritten, and the moves file's lines it consumed deleted. A write
-        that fails then keeps every number of that commit granted, and the next sync renames each draft to its
-        recorded number. The mappings, in key order, and every path it wrote, removed or created."""
-        heads = self._act_heads(state, fetched)
-        tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
-        layout = self._sync_layout(state, tree, heads)
+    def _sync_drafts(self, state: DesiredState, fetched: dict[str, str],
+                     layout: _Layout) -> tuple[list[dict[str, Any]], set[str]]:
+        """Grant what the working tree drafts (AC-275): one ledger commit per registry, consecutive numbers in grant
+        order, a draft the ledger's map records keeping its final id, so a draft is granted once whichever clone syncs
+        it; the commits of every registry pushed in one push, and each registry landed or not on its own read-back
+        (`Allocator.write`, ADR-2.2, *One push for several ledgers*). Every refusal found before any grant refuses all
+        (`_sync_layout`, whose answer against the heads among `fetched` is `layout`); inside each registry's commit
+        computation, before the push and again on each retry, a final path held by another file (`E-SYNC-CONFLICT`) or
+        holding a component over 255 bytes (`E-MINT-TITLE`), a candidate `adopt` refuses against that head, refuse that
+        registry and stop the sync, the registries that landed granted and written. Each registry's files are written
+        once its commit landed, in key order, before the ledgers that lost are built again: its draft files renamed,
+        its rows' ids, every Citation of its drafts and every link to a renamed file rewritten, and the moves file's
+        lines it consumed deleted. A write that fails then keeps every number of that commit granted, and the next sync
+        renames each draft to its recorded number. The mappings, in key order, and every path it wrote, removed or
+        created."""
         allocator = self.allocator(state)
         floors = allocator.floors()
         moves_bytes = (self.worktree / movesfile.MOVES_FILE).read_bytes() if (
