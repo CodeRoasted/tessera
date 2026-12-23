@@ -175,8 +175,8 @@ A full `check`'s ancestry questions are asked for the commits after the identity
     process snapshots ends the wrong process when a child's number is given again between the snapshot and the end.
 - **One file is git, on every platform** (RUL-195; built on 2026-12-05). Each Tessera process starts git
   by an absolute path: the first `git`, on Windows the first `git.exe`, among the absolute directories that the
-  `PATH` of the git view's environment names, in the order `PATH` gives them. It is found once per process and `PATH`
-  value. A relative or an empty entry of `PATH` is skipped, so the current directory, which is the clone's root for
+  `PATH` of the git view's environment names, in the order `PATH` gives them. In the engine, it is found once in each
+  environment (ADR-3.2.2). A relative or an empty entry of `PATH` is skipped, so the current directory, which is the clone's root for
   the engine, is never searched; on Windows a `git.bat` or a `git.cmd` is never git. No git found is `E-GIT`, and so
   is a file that no longer starts, and each is looked up again at the next git call.
   - **What breaks if this is wrong.** Started by its bare name, `git` on Windows is looked up in the current
@@ -191,8 +191,8 @@ A full `check`'s ancestry questions are asked for the commits after the identity
   started with its output piped and read to the end, 100 calls on one thread: 17.3 ms at the median through either
   launcher, 9.0 ms by the real binary. Under two doors a refused `resolve` took 359 to 406 ms at the median through
   the launcher and 187 ms by the real binary.
-  - **Found by asking, never by naming a layout.** Call L the file the rule above finds. Once for each L, before it
-    starts a git by it, the engine asks L for `--exec-path`; call the answer E. The real binary is
+  - **Found by asking, never by naming a layout.** Call L the file the rule above finds. Once in each environment, before
+    it starts a git by L, the engine asks L for `--exec-path`, whose answer a variable can change; call the answer E. The real binary is
     `R = E\..\..\bin\git.exe` when all four of these hold, and R is L otherwise:
     1. E is an absolute path with a drive or a UNC root;
     2. R is a file, and is not L;
@@ -210,7 +210,7 @@ A full `check`'s ancestry questions are asked for the commits after the identity
     condition 1 leaves alone.
   - **The engine starts R with `MSYSTEM` removed from its environment.** The launcher sets `MSYSTEM` and prepends
     its directories whatever the environment holds. The real binary does both only when `MSYSTEM` is unset or empty
-    (read in both sources). An engine started from a session that exports `MSYSTEM`, Git Bash among them, hands it
+    (read in both sources). A command sent from a session that exports `MSYSTEM`, Git Bash among them, hands it
     on to every git. Measured on 2026-12-05 on the same machine, two runs: started with `MSYSTEM` set and a `PATH`
     that names none of Git's folders, the real binary cannot run a shell (`cannot spawn`, exit 128, where both
     launchers succeed), so a filter, a hook or a `textconv` fails there; started with `MSYSTEM` removed, under that
@@ -225,9 +225,9 @@ A full `check`'s ancestry questions are asked for the commits after the identity
   engine starts a `clone` subcommand by R and a `remote` subcommand by L. How a fetch or a push finds `ssh`, a
   credential helper, a proxy or a company's wrapper is then how a user's own `git` finds them, since it is the same
   process tree.
-- **L and R are facts of the engine process**, as its build is. The engine's log names both when it resolves them.
+- **L and R are facts of one environment**, and the engine remembers them for it alone. The engine's log names both when it resolves them.
   When the file of L or of R no longer starts, the request answers `E-GIT` naming that path, the engine forgets both,
-  and its next git call resolves them again.
+  and the next git call of that environment resolves them again.
 - **Only the engine looks behind the launcher.** A door or a command that runs a handful of gits would pay the two
   questions to save fewer process starts. The first rule above holds for every process, since it starts none.
 - **What the reach does not cover.** A transport that git starts by itself inside a `clone` subcommand: in a
@@ -339,7 +339,7 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   attribute of the clone.
 - **Git starts in it with an environment of its own.** `GIT_DIR` names the view, and `GIT_OBJECT_DIRECTORY` the store's
   objects. `GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_GLOBAL` and `GIT_ATTR_NOSYSTEM` leave out the files of the system and the
-  user. The engine drops every other variable it inherited whose name starts with `GIT_`, save
+  user. The engine drops every other variable of the command's (ADR-3.2.2) whose name starts with `GIT_`, save
   `GIT_ALTERNATE_OBJECT_DIRECTORIES`, which says only where objects are, and those that start with `GIT_TRACE`, which
   change no answer.
 - **Eight commands always run in it**: `blame`, `cat-file`, `diff-tree`, `log`, `ls-tree`, `merge-base`, `rev-list` and
@@ -507,9 +507,9 @@ Inferred from the census of section 1, each `git cat-file` counted as one reader
 - **Setting the launcher's environment in the engine** (`MSYSTEM`, `PATH`, `MSYS`), so that both process trees are
   equal today. It is a second producer of an environment Git for Windows owns, and it drifts silently at the
   launcher's next change. Removing `MSYSTEM` for the real binary (section 2.3) computes none of those values.
-- **The launcher whenever the engine's environment holds `MSYSTEM`.** It is correct, and it gives up the gain in
-  every session started from Git Bash. Which process tree serves a request would then depend on the terminal that
-  happened to start the engine.
+- **The launcher whenever the command's environment holds `MSYSTEM`.** It is correct, and it gives up the gain in
+  every session started from Git Bash. Which process tree serves a request would then depend on the terminal it
+  is sent from.
 
 ## 6. Acceptance criteria
 

@@ -295,9 +295,9 @@ working tree), and each read must answer the same question the same way whicheve
   8 CPUs, the MCP door's first `brief` answers within 4 s of the door's start and the same `brief` warm within 1 s,
   byte for byte the answer one worker gives.
   - **The cold build starts with the session.** In a clone that never fetched its ledgers, the door's first admission
-    (and the session hook's `POST /v1/session`) starts, beside the ledger fetch (ADR-22.2.5), the cold Citation scan
+    (and the session hook's `POST /v1/session`) starts, in the environment that the request brings (section 2.2), beside the ledger fetch (ADR-22.2.5), the cold Citation scan
     of the working tree and every other record the first read derives without reading a Ledger, and waits for none
-    of them. A read that needs one joins its derivation in flight; it never starts a second one.
+    of them. A read of that environment that needs one joins its derivation in flight; it never starts a second one.
   - **The scan runs in a pool of processes.** A file's scan record is a pure function of its bytes and of the
     configuration's scan inputs, its key in the Derived index (prefixes, slugs, the object's id). The engine scans
     the files no record holds in a pool of worker processes, as many as the attribution pool has workers, w (section
@@ -423,52 +423,73 @@ is one measured routine:
 
 ### 2.2. The environment of a command
 
-**The rule.** Git, and every program that git starts, run for a command in that command's own environment. The command
-sends it with its question, and the engine uses it for that question alone. So the answer is the one that an engine
-started by this same command would give, and no change of environment stops an engine.
+**The rule.** Each command brings its environment, which is its variables and its working tree. The engine runs git, and
+every program that git starts, in it. What the engine remembers from a command belongs to that environment, and only a
+command of the same environment finds it again. The one exception is a thing declared to depend on content alone.
 
-**Nothing is sorted.** The variables that can change an answer cannot be listed: git alone reads more than sixty for
-these commands, and a clean filter may read any. Git gets them all, so no list can forget one.
+So a command's answer is the one of an engine that only its own environment had ever asked. No difference of environment
+stops or restarts an engine.
+
+**Nothing is sorted, and nothing is listed.** The variables that can change an answer cannot be listed: git alone reads
+more than sixty for these commands, and a clean filter may read any. Nor can the things that an engine remembers: it
+holds more than twenty. A thing that nobody declared is made again in each environment. That costs time, and is never
+wrong.
 
 **What travels.** The body of a request holds `environment`, the client's variables, and `worktree`, its working tree.
 
-- The client leaves out `PWD`, `OLDPWD`, `SHLVL` and `_`, which a shell changes at each step, and `GIT_INDEX_FILE`, which
-  `index_file` stands for. It writes `GIT_DIR` and `GIT_WORK_TREE`, where set, as the absolute folders that git found.
-- A request that needs them and lacks one is refused. `shutdown`, the engine's status, the door's switch and a knowledge
-  folder's engine run no git, and need neither.
+- The client leaves out `PWD`, `OLDPWD`, `SHLVL` and `_`, which a shell changes at each step; `GIT_AUTHOR_DATE` and
+  `GIT_COMMITTER_DATE`, since git gives each commit's hook a new date and nothing that Tessera writes holds one; and
+  `GIT_INDEX_FILE`, which `index_file` stands for. It writes `GIT_DIR` and `GIT_WORK_TREE`, where set, as the absolute
+  folders that git found.
+- A request that needs them and lacks one is refused. `shutdown`, the engine's status, reading or setting the MCP
+  door's switch, and a knowledge folder's engine run no git, and need neither. The door's admission needs both: it reads
+  the configuration, and starts the session's fetch.
+
+**What the engine remembers.** It keeps one memory for each environment, and one for what is declared.
+
+- **Two environments are the same** when they send the same names, values and working tree. The engine compares a digest,
+  made in memory and never written.
+- **What is declared to depend on content alone** is shared by all. Its key names everything that it was made from: the
+  ids and digests of ADR-29.2.5, or the bytes themselves. The function that makes it is given its key and the object
+  view, no environment, and no way to ask git in the clone. The Derived index holds nothing else.
+- **What is under way is remembered too.** A command joins the work that another started, such as a fetch, a scan or a
+  refresh, only in the same environment. In another, it waits for no such work, and never receives its failure.
+- **Work that no command waits for** has the environment of what it serves: an early refresh and the audit that of their
+  state (ADR-15), the cold build and the session's fetch that of the request that asked for them, a start that carries
+  the session's request included (ADR-22.2.5).
+- **The files are the clone's.** Refs, the index and what lies under `$GIT_DIR/tessera/` are read as they stand,
+  whichever command wrote them, as git reads them.
+- **The memory is bounded.** The engine keeps the memories of the 16 environments that asked last. One that is dropped
+  costs its environment the first question's time again.
+- The engine's log and its status speak of the engine, and are no answer: a line that it writes once stays so.
+
+The model `models/engine-environment/EngineEnvironment.tla` checks the rule, and shows the wrong answer that follows
+where it is left out: for the kept state, a refresh, a pause, a push, or a thing declared by mistake.
 
 **The engine's own environment reaches no answer.** One function starts git. Once the engine serves, it refuses to start
-one for which no request gave an environment. The engine reads in its own only where its clone is, and settings that
-change a time or a size. `TESSR_MINT_RETRY_SECONDS` decides whether a mint is refused, so it is read in the request.
-Python runs with `-X utf8`, so no locale changes how it reads a file's name. Scratch files go in the request's temporary
-folder, and what outlives a request in the system's.
+one for which no environment is named. The engine reads in its own only where its clone is, and settings that change a
+time or a size. `TESSR_MINT_RETRY_SECONDS` decides whether a write is refused, so it is read in the request. A `~` in a
+setting is the request's `HOME`. Python runs with `-X utf8`, so no locale changes how it reads a file's name. Scratch
+files go in the request's temporary folder, and what outlives a request in the system's.
 
-**What the engine keeps from one command to the next** is used again only where it holds for the command that asks. Two
-environments are the same when they send the same names and values.
-
-| Kept | Used again |
-|---|---|
-| what git says of an object named by its full id, in memory and in the Derived index | in every environment, since git says it where it finds no setting and no ref (ADR-29) |
-| the warm graph | when git, asked in the command's environment, gives the same key (ADR-25.2.10) |
-| the kept state (ADR-15) | when git, asked in the command's environment, gives the same answers. The watch then covers that environment's files too, and proves the state for it without git |
-| the pause after a failed fetch (ADR-26.2.8) | for the environment whose fetch failed |
-| the mints that wait in the queue | one push serves those of one environment |
-
-The model `models/engine-environment/EngineEnvironment.tla` checks these rules, and shows the wrong answer that follows
-when one is left out.
-
-**Another working tree.** `GIT_DIR` can tie the clone's git directory to another folder. An engine serves one working
-tree, judged by device and inode. It refuses a request of another `E-ENGINE-VERSION`, and the client replaces it as it
-replaces one of another build (RUL-68).
+**A write is its own environment's.** One push serves the mints of one environment. The queue serves the environment
+whose request waits first, with every mint that then waits in it.
 
 **Another account**, on Linux and macOS. While the lock is held and `engine.json` belongs to another account, a command
 fails `E-ENGINE-UNREACHABLE` at once and sends nothing: `sudo tessr check` gives no variable of root's to the user's
 engine, and does not stop it. With the lock free, the command starts its own engine, which replaces the file. A file
-under `$GIT_DIR/tessera/` that the account may not open, such as one that `sudo` left, is refused at once too: `next`
-stops the engine as that account, then gives the folder back.
+under `$GIT_DIR/tessera/` that the account may not open, such as one that `sudo` left, is refused at once too. `found`
+names the other account. `next` depends on who asks:
+
+- where the git directory is the caller's own and the other account is root, as after a `sudo tessr`: `sudo <tessr> system engine stop && sudo chown -R "$(id
+  -u):$(id -g)" <git dir>/tessera`, then the command again. `<tessr>` is the absolute path of the program that runs,
+  since `sudo` has a `PATH` of its own, and `<git dir>` that of the clone's git directory. With no engine running, the
+  stop succeeds and changes nothing;
+- where root asks: `run it as <account>, without sudo`;
+- otherwise, a clone that the other account owns included: `run it as <account>, or ask <account> to run tessr system engine stop`.
 
 **Secrets.** The values can hold tokens. They go only to a peer that proved the key, over `127.0.0.1`, and the engine
-writes none to a file, its log or an answer. It drops them with the answer, save those that its kept state was made with,
+writes none to a file, its log or an answer. It drops them with the answer, save those that a kept state was made with,
 which an early refresh needs. The boundary stays the account.
 
 **The other clients.** The native command sends every variable too. The Claude Code mod can only ask its host for one by
@@ -480,17 +501,30 @@ name: it sends `PATH`, `HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL`, and on Wi
 - What a process inherits beside its variables: an engine started in a sandbox that has no network cannot push for a
   command outside it. Nor does the Python that runs the engine count, between two installs of one build.
 - `GIT_COMMON_DIR`, `GIT_OBJECT_DIRECTORY` and `GIT_ALTERNATE_OBJECT_DIRECTORIES`. The engine finds once where git keeps
-  its files, and what it learned of an object stays true of its id. So a command can be answered where git alone would
-  say that the object is missing.
-- An MCP read that waits for a session's fetch queued with other credentials. If it fails, the read is refused as
-  unfetched, never answered.
+  its files, and what is declared stays true of its id. So a command can be answered from an object that git, alone,
+  would say is missing.
+- Time. A command can wait behind another's work, and a fetch whose 5 s pass in the queue then fails.
+- A clean filter that reads one of the variables that the client leaves out.
 
-**What it costs.** No process and no restart. On 2026-12-23, on an AMD Ryzen 7 7800X3D under WSL2 at load 39, the 77
-variables of an agent's shell, 7 KB, took 36 µs at the median to copy and write, and 11 µs to read. Where a variable
-changes at each command, as some shell histories set, the kept state is reread at each, 3 ms at best.
+**What it costs.** Measured on 2026-12-23, on an AMD Ryzen 7 7800X3D under WSL2 at load 37 to 39, save where a line says
+inferred.
+
+- **To send**: the 77 variables of an agent's shell, 7 KB, took 36 µs at the median to copy and write, and 11 µs to
+  read.
+- **A new environment**, on this repository, with one `Service` for each and one Derived index: 7 MB for each, and a
+  first Prompt hint of 0.4 s where the next takes 0.1 s. A first `check` took no longer than a repeated one. A kept
+  state is more (ADR-15.2.8).
+- **How many there are.** Two commit hooks of one shell differ in `GIT_AUTHOR_DATE` alone, so without it they are one
+  environment. Two commands of one agent's shell were one too, and its MCP door another. A shell history that sets a
+  variable at each command makes each a new one: nothing is remembered between them.
+- **A remote that does not answer** is asked again by each environment, 5 s at most for a lazy fetch, once a minute.
+- **Mints.** `k` environments that wait together make `k` pushes, 3.3 s each on GitHub (ADR-2.4), where one push served
+  them all. So the last of four waits about 13 s (inferred).
 
 **Not chosen.**
 
+- A table of what the engine remembers, with a rule for each row. It had five rows, and missed the branch that the
+  remote's `HEAD` names, the session's fetch and the binary behind Git for Windows' launcher.
 - Comparing environments, and replacing the engine where they differ. Two terminals differ, so it needs a list of the
   variables that count, and a wait, or two commands can stop each other's engine for ever.
 - A fixed environment for git, save to reach the remote. A container that sets `HOME` loses its `safe.directory`, and a
@@ -498,8 +532,8 @@ changes at each command, as some shell histories set, the kept state is reread a
 - Programs started by the client. A push would wait for its client under the engine's lock.
 - One engine for each environment: two would write in one clone (RUL-4).
 
-**What breaks if this is wrong.** A git that runs in the engine's own environment, or a new thing kept with no row in the
-table above, brings back a gate that passes because of who asked first.
+**What breaks if this is wrong.** A git that runs in the engine's own environment, or a thing declared that an
+environment changes, brings back a gate that passes because of who asked first.
 
 ## 3. Why
 
@@ -687,7 +721,7 @@ Once connected, a client waits at most the engine's **answer bound** for each op
 of the mint retry budget the engine was started with and 15 s, 90 s at the default budget, written to `engine.json`. A
 client whose own environment names a larger budget waits by that one.
 - **Why twice.** A side effect waits on the serial queue for at most the operation running ahead of it, the mints that
-  arrive meanwhile being served together by the next one (UG-10.2), then for its own; a read waits behind at most one
+  arrive meanwhile in its environment being served together by the next one (UG-10.2), then for its own; a read waits behind at most one
   operation too. Each operation is counted as one Ledger write that waits out the budget, plus 15 s for what the
   budget does not count: the cycle that crosses it, the yield wait of at most one cycle, and the Entry's write, about
   four cycles of the 3.3 s one takes on GitHub (ADR-2.4).
@@ -762,10 +796,16 @@ client whose own environment names a larger budget waits by that one.
     holds a stalled judgement that writes no record to the bound. Without it, every cold judgement longer than the
     bound fails `E-ENGINE-LOST`. On `tessr draft stop`, that error comes on a request that grants numbers, so its
     owner cannot tell whether the validation was served.
-- **What it does not bound.** A side effect behind more than one long operation, or whose own operation holds several
-  Ledger writes that each wait out the budget (a group of mints to several registries, a `sync` of several drafts),
+- **An operation that ends is progress too.** Mints of several environments wait for several pushes (section 2.2). A
+  request on the serial queue receives `102 Processing` each time an operation ahead of it has ended since the last
+  one, at most every 10 s, and each resets the client's wait. So the bound covers one operation ahead and its own,
+  however many wait. It ends: the queue takes first the environment whose request waits first, so a request that
+  comes later adds nothing ahead of it but a mint to a push that was due. An operation that hangs ends nothing and
+  sends nothing.
+- **What it does not bound.** A side effect whose own operation holds several
+  Ledger writes that each wait out the budget (a group of mints to several registries, a `sync` of several drafts)
   can outlast the bound; its client then fails `E-ENGINE-LOST` while the engine serves it, a false alarm the stop and
-  the state read clear. Once a write that retries sends its interim answers, neither case outlasts the bound by
+  the state read clear. Once a write that retries sends its interim answers, it does not outlast the bound by
   losing races: what stays unbounded is an operation that is long without losing an attempt.
 - **What breaks if this is wrong.** Unbounded, a client waits for ever on an engine that hangs; bounded below the
   queue's worst case, a client reports lost a side effect the engine is about to serve.
@@ -1002,8 +1042,8 @@ client's build, its own and the package's. `shutdown` is served as before.
 ## 4. Consequences
 
 - **Every command works with no engine running**: the first call starts one.
-- **Two builds of tessr used on one clone restart each other** on every alternation, and so do two working trees tied to
-  one git directory: correct, and costly only in engine starts, each logged.
+- **Two builds of tessr used on one clone restart each other** on every alternation: correct,
+  and costly only in engine starts, each logged.
 - **Not authentication against the user's own processes**: the owner-only `engine.json` protects the engine
   from other users and from browsers, not from a program the same user runs.
 - **Not a repair of the clone's permissions**: a clone that other accounts can write (below `C:\`
@@ -1117,7 +1157,7 @@ client's build, its own and the package's. `shutdown` is served as before.
 - AC-234 — A client whose package changed on disk stops no engine and fails once
 - AC-236 — A refused engine start retries the lock before it reports another engine
 - AC-237 — A lost answer is sent again only for a read, and a silent connection holds the stop 5 s at most
-- AC-238 — A client waits for an engine's answer no longer than the bound its engine names, and a stop reports only a released lock
+- AC-238 — A client waits for an engine's answer no longer than its bound, the longer of its engine's and its own, and a stop reports only a released lock
 - AC-240 — A side effect's body waits for the engine's go-ahead, and an engine's stop names its cause
 - AC-241 — A client sends no body to and takes no answer from a peer that does not prove its engine's key
 - AC-242 — No refusal names a pid; an engine that keeps its lock is reported by the step that finds the lock's holder

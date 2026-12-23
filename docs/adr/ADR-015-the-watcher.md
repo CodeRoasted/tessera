@@ -155,13 +155,30 @@ the same `S` the same way, moved by an offset.
     writers.
   - They write no file and are no activity: the engine still stops 10 minutes after its last request.
   - One gives way to questions until a question waits for it.
-- **Memory.** One kept state holds at most 256 MiB, by the engine's own count (`TESSR_KEPT_STATE_BYTES`). A larger one
-  is not kept. The engine holds the current state, the one being built and those that answers under way still read.
+- **Memory.** The kept states hold at most 256 MiB together, by the engine's own count (`TESSR_KEPT_STATE_BYTES`). A
+  larger one is not kept. The engine holds the current state, the one being built and those that answers under way still read.
 
 ### 2.7. The audit
 
 An engine about to stop for idleness proves its state, builds a fresh one and compares the two. If they differ, it logs
 both, and the next engines of that build use the digest in that clone. It costs one build per engine life.
+
+### 2.8. One state for each environment
+
+A kept state belongs to the environment that it was made in (ADR-3.2.2), with its proof, its refresh and the questions
+that wait for it.
+
+- **A refresh serves the questions of its environment alone**, and one runs at a time in each. So a question waits for
+  two refreshes of its own environment at most, and never for another's.
+- **A state holds its environment**, in which its early refreshes and its audit run. Early refreshes are made for each
+  environment that asked in the last 60 s, then for the one that asked last. The tenth of a core of section 2.6 is for
+  all of them together. The audit takes the state of the environment that asked last.
+- **To make room**, the engine drops first the state of an environment that asked only once, then the one that asked
+  least recently. So a shell whose environment changes at each command does not push out the state of an agent.
+- **What it costs** (inferred). Three environments, such as an agent's shell, its MCP door and its hook, build three
+  states and refresh three after a write. What is keyed by content, a document's blocks among it, is made once for all.
+- **What breaks if this is wrong.** Shared, a state gives one command the documents that another's ignore rules or
+  clean filter show.
 
 ## 3. Why
 

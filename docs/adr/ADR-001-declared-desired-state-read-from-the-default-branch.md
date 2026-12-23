@@ -171,8 +171,8 @@ about which registries exist, and so about which numbers they own.
       remote set-head <remote> <branch>, <branch> the branch <remote>'s HEAD names`.
 
     The answer that names a branch the clone holds is kept by the process that asked, the engine for every door,
-    while the clone's refs under `refs/remotes/<remote>/` stay as they were when it asked: one ask per fetch, and two
-    requests over the same refs read one default branch. A refused answer is not kept. A record, once present, is
+    for the commands of the environment that asked (ADR-3.2.2), while the clone's refs under `refs/remotes/<remote>/` stay as they were when it asked: one ask per fetch in each
+    environment, and two of its requests over the same refs read one default branch. A refused answer is not kept. A record, once present, is
     read first, and the remote is not asked. Convergence's own question before a Ledger ref's write (above) compares
     the remote's HEAD with the kept answer as it compares it with a record. The commit hook's reading of a clone
     with no configuration, every remote's record, is unchanged (ADR-8.2). **What breaks if this is wrong:**

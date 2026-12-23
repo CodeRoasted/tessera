@@ -319,13 +319,13 @@ column says:
 |---|---|---|
 | `HEAD` and every ref: the default branch, the ledgers and floors as last fetched, replace refs | `head_commit`, `load_desired`, `Allocator.local_view` and `floors` | the object id each resolves to: `git show-ref --head` |
 | objects: commits, trees, blobs, Ledger files | `cat-file`, `log`, `rev-list`, `ls-tree`, blame | not themselves: an object never changes under its id, and the build reaches one only from a ref or `HEAD`; what makes an object read differently with no ref moving is a file named below |
-| the index: each tracked path's mode and blob id at stage 0 | `WorktreeTree._index` (`ls-files -s`) and `modified` (`diff-files`) | the bytes of the index file (`git rev-parse --git-path index`, located once per engine), stat data included, so that an index refresh is a miss, never a stale answer |
+| the index: each tracked path's mode and blob id at stage 0 | `WorktreeTree._index` (`ls-files -s`) and `modified` (`diff-files`) | the bytes of the index file (`git rev-parse --git-path index`, located once per environment), stat data included, so that an index refresh is a miss, never a stale answer |
 | a tracked working-tree file `git diff-files` lists, its content changed or not (one whose stat data differs from its index entry: deleted, changed in type or only touched; an unmerged path; a submodule it reports), or an untracked file not ignored | `WorktreeTree.modified` (`diff-files`), `WorktreeTree._list` (`ls-files --others --exclude-standard`), `blobs` and `read_many` (`hash-object`, `committed_bytes`), `shown` | the build's own listing `git diff-files --name-only -z`, then the listing `git ls-files -z -o --exclude-standard`, then, for each path the two listings name, in their order: its bytes, its link's target, its absence, or the kind of anything else (a directory where a submodule stands) |
 | a tracked file `diff-files` does not list | the index's blob, for every judgement; for `shown` text, the disk's bytes where they hash, unconverted, to that blob, else the blob (`read_many`) | the index, above: every answer the build gives of such a file is a function of its blob, so a write that git's stat check cannot see (same length, same modification and change times) is invisible to git, to `check` and to the build alike |
 | which paths are ignored: the `.gitignore` files, `info/exclude`, `core.excludesFile` | `ls-files --others --exclude-standard` | by its effect: a path whose ignored state changes enters or leaves the listing |
 | attributes: the `.gitattributes` files, `info/attributes`, the global and the system attributes files (filters, `text`, `eol`, `working-tree-encoding`) | `hash-object` and `committed_bytes` of a modified, untracked or buffered path | by their effect: `git check-attr -a -z --stdin` over every path whose bytes the key reads, listed or buffered; an unmodified tracked path is read from the index, where no attribute applies |
 | git's configuration, every scope and every include (`core.autocrlf`, `core.symlinks`, `core.ignoreCase`, filter drivers, `blame.*`, …) | every git process | the configuration as git resolves it: `git config --list -z` |
-| `shallow`, `info/grafts`, `objects/info/alternates` | `is_shallow` and every history read | the bytes of each, or its absence (located once per engine with `git rev-parse --git-path`) |
+| `shallow`, `info/grafts`, `objects/info/alternates` | `is_shallow` and every history read | the bytes of each, or its absence (located once per environment with `git rev-parse --git-path`) |
 | the remote's HEAD record, in remote mode: the branch `refs/remotes/<remote>/HEAD` names | `config.recorded_head` (`symbolic-ref --quiet`) | for each remote git's configuration declares (a `remote.<name>.url` key of the listing above), in name order (UTF-8 bytes), the output of `git symbolic-ref --quiet refs/remotes/<name>/HEAD`: the branch it names, empty when the clone records none, and a record always names a ref, so an empty output means no record. The refs' row holds only the object id the record resolves to, the same for two branches at one commit |
 | the moves file, whose `section` lines the identity of cited sections follows and whose `adopt` lines make a candidate a draft | the Judged tree's `.tessera/moves`, outside the Citation scope | its bytes, or its absence |
 | the configuration file, as C1 opens it: a symbolic link followed, so a link's target the listings never name (a file git ignores, a file outside the working tree) is read | `WorktreeTree.followed`, from C1 (`config.worktree_files`) | the bytes of the regular file the path leads to, or its absence where it leads to none (a dangling link, a directory): the listings above name a link and the key reads its target's path, which an edit or a removal of the target leaves unchanged |
@@ -338,13 +338,12 @@ of inputs never give one key. The key's first five git processes start together 
 changes nothing; each store's two git processes start with them. The `symbolic-ref` reads start
 once the configuration's listing has named the remotes. No input leaves the key to save time.
 
-**The environment is in the key by its effect.** The key's git commands run in the environment of the request, as the
-build's do (ADR-3.2.2). So a request of another environment reuses the graph only where git gives it the same key.
-**Fixed for an engine's lifetime**, so out of the key: the engine's code and version (a client restarts an engine whose
+**The graph belongs to one environment** (ADR-3.2.2): each has a slot of its own, and the key's git commands run in it, as
+the build's do. So no variable needs a row above. **Fixed for an engine's lifetime**, so out of the key: the engine's code and version (a client restarts an engine whose
 build digest differs from its own, UG-21.1), and the clone's working tree and git directory. **Outside every key**, as
-they are outside every derived-index record: the git binary and the programs git runs for a read, with the variables
-that these read (a filter driver's command is configuration, so in the key; the program it names is not). An editor can
-then show the text of an earlier filter until the file or another input changes. No gate reads the graph.
+they are outside every derived-index record: the git binary and the programs git runs for a read (a filter driver's
+command is configuration, so in the key; the program it names is not). Where one is replaced on the disk, an editor can
+show the text of the earlier one until the file or another input changes. No gate reads the graph.
 
 **Not inputs**: the clock (no module the build runs reads one); the network (the
 reads never fetch, and refs are read as last fetched); the Derived index and the record cache (keyed by content, so
@@ -363,7 +362,7 @@ is read there. Moving the scratch under `$GIT_DIR/tessera/` would change where i
 be written and read back within one call, and a killed engine would leave its debris in the clone instead of where the
 system cleans.
 
-- **One slot, under a key of every input, kept only when the build changed none.** The key is a digest of every
+- **One slot in an environment, under a key of every input, kept only when the build changed none.** The key is a digest of every
   input the build reads, enumerated in the table above. A request computes it first and answers from the kept graph
   when it matches; otherwise it builds, answers from its own graph, and keeps it only when the key computed again
   after the build equals the one computed before. An input that changes during a build can leave the build reading
@@ -399,10 +398,10 @@ system cleans.
   without immutable publication, a reader on another lane reads a member half filled.
 - **One slot, not one per editor.** The five reads of one editor send the same buffers, so they share a key until a
   buffer, the disk or a ref changes; an edit is a miss the next request pays, in practice the semantic tokens that
-  follow every edit, and the hover after it hits. Two editors serving one clone with different buffers take the slot
+  follow every edit, and the hover after it hits. Two editors of one environment serving one clone with different buffers take the slot
   in turn, and each such miss costs what every request cost before the slot, plus its two keys. A second slot waits
   for a measurement of that case. One graph of this repository held 6.1 MB beyond the record cache (`tracemalloc`, in
-  the same copy, 4 348 citations); the engine holds at most one graph more than its requests in flight, so no byte
+  the same copy, 4 348 citations); the engine holds at most one graph for each environment that an editor uses, beside its requests in flight, so no byte
   budget applies. **What breaks if this is wrong:** if two editors on one clone are common, each alternation pays a
   full build, and the answer is a second slot, measured first.
 - **`check` never reads the slot, nor does any read whose answer is acted on.** Diagnostics, rename, `brief`,
