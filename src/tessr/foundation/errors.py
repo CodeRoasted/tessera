@@ -763,7 +763,7 @@ CATALOG: dict[str, Code] = {
         "docs/user-guide/008-citing.md#1-where-an-id-is-a-citation"),
     "E-SCOPE-UNFETCHED": Code(
         EXIT_REFUSED,
-        "A read of another repository's Address or name, <scope>::<Address>, names a declared scope whose store was never fetched, or whose configuration this build does not read at its tip. Fetch it.",
+        "A read of another repository's Address or name, <scope>::<Address>, names a declared scope whose store was never fetched, or holds no tip whose configuration this build reads. Its next: brings one: the fetch, a newer tessr, or the scope's own move to this build's schema.",
         "docs/user-guide/008-citing.md#1-where-an-id-is-a-citation"),
     "E-CITE-UNKNOWN": Code(
         EXIT_REFUSED,

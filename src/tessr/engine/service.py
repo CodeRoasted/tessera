@@ -2696,7 +2696,7 @@ class Service:
                 global_.append(state.names)
                 judging.append(view.state)
                 return {**foreign_scopes.briefed(view, foreign[1], fetched, short, graph),
-                        "configuration": configuration}
+                        **foreign_scopes.read_notice(self.git, view), "configuration": configuration}
             bare = foreign_scopes.own_argument(argument, state)
             heads = self._read_view(reach, bare, f"tessr brief {operand(argument)}")
             refused = resolution.former_refusal(state, bare, "brief", lambda: drafts.granted_all(state, heads),
@@ -2715,9 +2715,10 @@ class Service:
 
         global_: list[GlobalRegistry | None] = []
         judging: list[DesiredState] = []
-        answer = self._lazily(tree_label, _buffers(overlay), refresh, True, built)
-        answer = brief_shaped(answer, listed, short, offset,
-                              lambda key: briefing.row_node(judging[-1], key))
+        answer = self._lazily(argument, tree_label, _buffers(overlay), refresh, True, built)
+        noticed = {"scopes": answer["scopes"]} if "scopes" in answer else {}
+        answer = {**brief_shaped(answer, listed, short, offset,
+                                 lambda key: briefing.row_node(judging[-1], key)), **noticed}
         names = global_[-1] if global_ else None
         if named and names is not None:
             answer = {**answer, "global": {"key": names.key, "prefixes": [names.prefix, *names.former]}}
@@ -3927,16 +3928,18 @@ class Service:
     def resolve(self, address: str, tree_label: str, refresh: Refresh | None = None) -> dict[str, Any]:
         """One address against one judged tree; reads the ledgers as last fetched, or as the CLI door's lazy
         fetch brings them (`_lazily`), writes nothing."""
-        return self._lazily(tree_label, None, refresh, False,
+        return self._lazily(address, tree_label, None, refresh, False,
                             lambda reach, configuration, fetched: {
                                 **self._resolved(reach, address, fetched), "configuration": configuration})
 
-    def _lazily(self, tree_label: str, overlay: dict[str, bytes] | None, refresh: Refresh | None, stamped: bool,
+    def _lazily(self, argument: str, tree_label: str, overlay: dict[str, bytes] | None, refresh: Refresh | None,
+                stamped: bool,
                 answer: Callable[[checking.Reach, dict[str, Any], bool], dict[str, Any]]) -> dict[str, Any]:
-        """`brief`'s or `resolve`'s answer (ADR-26.2.8): `answer` of what `check` reads of the judged tree
+        """`brief`'s or `resolve`'s answer of `argument` (ADR-26.2.8): `answer` of what `check` reads of the judged tree
         (`checking.Reach`), the configuration's line, and whether the ledgers were just fetched, the second reading
         counting the fetch as observed (`observed`, ADR-8.2). When it refuses with a finding whose `next:` names the
-        refresh (`checking.asks_fetch`) and `refresh`, the CLI door's lazy fetch, fetched them, the same tree is
+        refresh (`checking.asks_fetch`), or `argument` names a scope whose record of a tip kept out this build has
+        outlived (`scopes.outlived`, ADR-33.2.3), and `refresh`, the CLI door's lazy fetch, fetched them, the same tree is
         judged again, as an answer after a fetch, and that answer alone is given; else the first. Never for the staged
         tree; and a stamped answer's tree is judged again only when no write changed it during the fetch
         (`checking.unwritten`), else the first is given.
@@ -3945,16 +3948,20 @@ class Service:
         reach = self._reach(tree_label, overlay, read=True)
         tree, state, configuration = self._configured(reach)
         coordinate = {"coordinate": checking.stamp(self.git, tree, state)} if stamped else {}
+        foreign = foreign_scopes.foreign_argument(argument, state)
+        wants = foreign is not None and foreign[0] in state.scopes and foreign_scopes.outlived(self.git, foreign[0])
+        found, refused = {}, None
         try:
             found = answer(reach, configuration, False)
         except TesseraError as refusal:
-            if (refresh is None or overlay or not checking.asks_fetch(refusal.diagnostics)
-                    or refresh() is None or stamped and not checking.unwritten(self.git, tree, state,
-                                                                           coordinate["coordinate"])):
-                raise
+            refused, wants = refusal, wants or checking.asks_fetch(refusal.diagnostics)
+        if (wants and refresh is not None and not overlay and refresh() is not None
+                and (not stamped or checking.unwritten(self.git, tree, state, coordinate["coordinate"]))):
             reach = self._reach(tree_label, overlay, opened=tree, observed=True, read=True)
             _, state, configuration = self._configured(reach)
             return {**coordinate, **answer(reach, configuration, True), **self._ledger_stamp(state, True)}
+        if refused is not None:
+            raise refused
         return {**coordinate, **found, **self._ledger_stamp(state, False)}
 
     def _ledger_stamp(self, state: DesiredState, fetched: bool) -> dict[str, Any]:
@@ -4178,7 +4185,8 @@ class Service:
         foreign = foreign_scopes.foreign_argument(address, state)
         if foreign is not None:
             view = foreign_scopes.read_view(self.git, self.index, state, foreign[0])
-            return foreign_scopes.resolved(view, foreign[1], fetched)
+            return {**foreign_scopes.resolved(view, foreign[1], fetched),
+                    **foreign_scopes.read_notice(self.git, view)}
         heads = self._read_view(reach, bare, f"tessr resolve {operand(typed)}")
         try:
             found = resolve_address(
