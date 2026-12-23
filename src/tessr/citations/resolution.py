@@ -33,14 +33,20 @@ _PADDED = re.compile(r"([^.\-]+)-(0+[0-9]+)((?:[.].+)?)\Z")
 """An argument shaped as an address but for the leading zeros of its number: its prefix, its digits, its segments."""
 
 
+def without_zeros(padded: re.Match[str]) -> str | None:
+    """The Address a match of `_PADDED` reads as, its number written without its leading zeros; None when that is no
+    Address."""
+    address = f"{padded.group(1)}-{padded.group(2).lstrip('0')}{padded.group(3)}"
+    return address if grammar.parse(address) is not None else None
+
+
 def unpadded(state: DesiredState, text: str) -> str | None:
     """The Address `text` reads as but for the zeros of its number, when its prefix is declared (ADR-26.2.24.2): what
     `check` reads a padded lookalike as (`E-CITE-PADDED`); None for any other text."""
     match = _PADDED.match(text)
     if match is None or match.group(1) not in state.prefixes():
         return None
-    address = f"{match.group(1)}-{int(match.group(2))}{match.group(3)}"
-    return address if grammar.parse(address) is not None else None
+    return without_zeros(match)
 
 
 def relaxed_reading(state: DesiredState, text: str) -> str | None:
@@ -49,8 +55,7 @@ def relaxed_reading(state: DesiredState, text: str) -> str | None:
     match = _PADDED.match(text)
     if match is None or match.group(1) not in state.relaxed():
         return None
-    address = f"{match.group(1)}-{int(match.group(2))}{match.group(3)}"
-    return address if grammar.parse(address) is not None else None
+    return without_zeros(match)
 
 
 def padded_error(text: str, address: str) -> TesseraError:
