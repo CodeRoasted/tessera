@@ -7881,7 +7881,8 @@ class Service:
         """The successor `--by` names, as the address it resolves to: bound in the default branch's tree, of
         any declared registry, the global registry's included (judged in that tree against its head in `heads`),
         neither the entry nor an address inside it; otherwise E-RETIRE-BY. Since a retired entry is never bound, no
-        chain of successors can close on itself."""
+        chain of successors can close on itself: the retirements that tree's own Moves file drafts count, landed and
+        not recorded in a Ledger yet (`checking.drafted_acts`, ADR-34.2.9)."""
         entry_id = registry.entry_id(number)
         expected = f"an address bound in the default branch's tree, other than {entry_id} and its sections"
 
@@ -7893,6 +7894,7 @@ class Service:
             raise refused(f"{by}, the entry itself" if not parsed.segments else f"{by}, an address inside {entry_id}",
                           "name another entry as the successor")
         tree = CommitTree(self.git, DEFAULT, state.coordinate)
+        heads = checking.drafted_acts(self.git, self.index, state, tree, heads).heads
         try:
             found = resolve_address(
                 state, tree, by, self.index,
