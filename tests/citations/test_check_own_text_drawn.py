@@ -1,4 +1,4 @@
-"""The rule of `section_max_bytes` over drawn entries (ADR-21.2): what the build refuses is what
+"""The rule of `section_max_bytes` over drawn entries (AC-597, AC-598, ADR-21.2): what the build refuses is what
 `support.owntext.refused`, the contract's judge, refuses, at each cap, for new entries and for old ones edited; and the
 three laws the rule keeps: an old Entry nobody edited passes at any cap, a larger cap refuses nothing more, and a text
 divided within the cap passes this cap. Every draw is seeded, and one check judges every note of a tree."""
@@ -132,7 +132,7 @@ def expected(notes: dict[int, str], cap: int, old: dict[int, str] | None = None)
 
 
 @pytest.mark.parametrize("seed", [1, 2])
-def test_an_old_entry_nobody_edited_passes_at_any_cap(world, seed):
+def test_ac598_an_old_entry_nobody_edited_passes_at_any_cap(world, seed):
     old, _, _ = drawn(seed)
     repo = grandfathering(world, old, 1)
     for cap in (1, 20, *CAPS):
@@ -141,7 +141,7 @@ def test_an_old_entry_nobody_edited_passes_at_any_cap(world, seed):
 
 
 @pytest.mark.parametrize("seed", [1, 2])
-def test_new_entries_are_refused_at_each_own_text_over_the_cap(world, seed):
+def test_ac597_new_entries_are_refused_at_each_own_text_over_the_cap(world, seed):
     _, new, _ = drawn(seed)
     repo = grandfathering(world, new, CAPS[0])
     for cap in CAPS:
@@ -152,7 +152,7 @@ def test_new_entries_are_refused_at_each_own_text_over_the_cap(world, seed):
 
 
 @pytest.mark.parametrize("seed", [1, 2, 3])
-def test_edited_old_entries_are_refused_as_the_rule_says_and_a_larger_cap_refuses_nothing_more(world, seed):
+def test_ac598_edited_old_entries_are_refused_as_the_rule_says_and_a_larger_cap_refuses_nothing_more(world, seed):
     old, new, acts = drawn(seed)
     assert len(acts) >= 11, f"the draws make nearly every edit: {sorted(acts)}"
     repo = grandfathering(world, old, CAPS[0])
@@ -171,7 +171,7 @@ def test_edited_old_entries_are_refused_as_the_rule_says_and_a_larger_cap_refuse
 
 
 @pytest.mark.parametrize("cap", [100, 170])
-def test_each_refused_text_divided_within_the_cap_passes_this_cap(world, cap):
+def test_ac597_ac598_each_refused_text_divided_within_the_cap_passes_this_cap(world, cap):
     old, new, _ = drawn(4)
     repo = grandfathering(world, old, cap)
     write_notes(repo, new)

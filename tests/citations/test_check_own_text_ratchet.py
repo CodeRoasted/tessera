@@ -1,7 +1,7 @@
 """Under `enforce = "new"`, an old text over `section_max_bytes` passes only while it is unchanged; once changed, it meets
-the cap as new text does (ADR-21.2).
+the cap as new text does (AC-598, ADR-21.2).
 
-Every clause starts from the criterion's history (`support.owntext`): P, where NOTE-1 holds own texts of 47, 309, 158, 48
+Every clause starts from AC-598's history (`support.owntext`): P, where NOTE-1 holds own texts of 47, 309, 158, 48
 and 258 bytes and NOTE-2 one line of 150 bytes; then B, `section_max_bytes = 100` under `enforce = "new"` and nothing
 else. An edit is staged on B, and every finding of the tree is read: `support.owntext.read` refuses one that names a
 baseline."""
@@ -15,11 +15,12 @@ import pytest
 
 from support.capped import count
 from support.drafted import drafted_fixture
-from support.owntext import (ALPHA, BETA, ONE, REGISTRIES, SIZES, TITLE, TWO, WHY_ALPHA, WHY_BETA, declare, default,
+from support.owntext import (ALPHA, BETA, ONE, REGISTRIES, TITLE, TWO, WHY_ALPHA, WHY_BETA, declare, default,
                              errors_of, filled, grandfathering, note, read, shape, staged, words, write_notes)
 from support.restore import land
 from support.view import ok
 from support.world import write_lf
+from tessr.engine.service import Service
 
 CAP = 100
 TEXT = "\n".join(ALPHA)
@@ -44,15 +45,19 @@ def notes_at_p(world, cap: int = CAP, one: str = ONE) -> Path:
 
 # -- What passes ------------------------------------------------------------------------------------------------------------
 
-EDGES = sorted({cap for size in (*SIZES, 150) for cap in (size - 1, size, size + 1)} & set(range(1, 310)) | {1, 100, 309})
-"""Each side of every own text's size, where a verdict on a size can change, with the first cap and the last."""
+def refused_at(service: Service, world, repo: Path, cap: int, enforce: str = "new") -> list[str]:
+    """Where the default branch is refused once it declares `cap`. Asked in this process, so that a test can ask at
+    each cap of a range."""
+    declare(world, repo, cap, enforce)
+    return [error["location"] for error in service.check("default", False, None)["errors"]]
 
 
-def test_both_old_notes_pass_as_they_are_at_each_cap(world):
+def test_ac598_both_old_notes_pass_as_they_are_at_each_cap_below_100(world):
+    """From 100 to 309, `test_ac598_every_tree_that_passes_at_100_passes_at_each_larger_cap` holds both as well."""
     repo = notes_at_p(world, 1)
-    for cap in EDGES:
-        declare(world, repo, cap)
-        assert read(default(world, repo), cap) == {}, f"section_max_bytes = {cap}"
+    service = Service(repo)
+    assert {cap: found for cap in range(1, CAP) if (found := refused_at(service, world, repo, cap))} == {}
+    assert refused_at(service, world, repo, 1, "all") != [], "the same question finds what the cap refuses"
 
 
 PART_ALPHA = f"## Alpha\n{TEXT}\n### Why\n{WHY_ALPHA}\n"
@@ -74,7 +79,7 @@ ALLOWED: dict[str, Callable[[], str]] = {
     "alpha-underlined-with-294-dashes": lambda: edited("## Alpha\n", SETEXT),
     "a-new-text-of-100-bytes": lambda: ONE + filled("## Gamma\n@", 100) + "\n",
 }
-"""Every edit of NOTE-1 the criterion passes."""
+"""Every edit of NOTE-1 that AC-598 passes."""
 
 
 def divided() -> str:
@@ -92,7 +97,7 @@ def divided() -> str:
 
 
 @pytest.mark.parametrize("edit", ALLOWED)
-def test_an_edit_that_changes_no_old_text_over_the_cap_passes(world, edit):
+def test_ac598_an_edit_that_changes_no_old_text_over_the_cap_passes(world, edit):
     text = ALLOWED[edit]()
     assert text != ONE
     assert read(staged(world, notes_at_p(world), {1: text}), CAP) == {}
@@ -113,24 +118,26 @@ CHANGED = {
 
 
 @pytest.mark.parametrize("edit", CHANGED)
-def test_an_old_text_over_the_cap_once_changed_is_refused_at_its_heading_alone(world, edit):
+def test_ac598_an_old_text_over_the_cap_once_changed_is_refused_at_its_heading_alone(world, edit):
     text, size = CHANGED[edit][0](), CHANGED[edit][1]
     assert read(staged(world, notes_at_p(world), {1: text}), CAP) == {1: [(AT_ALPHA, 4, size)]}
 
 
-def test_an_old_opening_text_over_the_cap_once_changed_is_refused_at_line_1(world):
+def test_ac598_an_old_opening_text_over_the_cap_once_changed_is_refused_at_line_1(world):
     assert read(staged(world, notes_at_p(world), {2: "q" + TWO}), CAP) == {2: [(1, 1, 151)]}
 
 
-def test_a_later_commit_that_puts_the_old_texts_back_passes(world):
+def test_ac598_a_later_commit_that_puts_the_old_texts_back_passes(world):
     repo = notes_at_p(world)
     write_notes(repo, {1: CHANGED["a-letter-added"][0](), 2: "q" + TWO})
     world.commit_all(repo, "a letter added to each note")
     assert read(default(world, repo), CAP) == {1: [(AT_ALPHA, 4, 310)], 2: [(1, 1, 151)]}
-    assert read(staged(world, repo, {1: ONE, 2: TWO}), CAP) == {}
+    write_notes(repo, {1: ONE, 2: TWO})
+    world.commit_all(repo, "both put back")
+    assert read(default(world, repo), CAP) == {}
 
 
-def test_the_refusal_of_a_changed_old_text_is_the_one_a_new_entry_gets(world):
+def test_ac598_the_refusal_of_a_changed_old_text_is_the_one_a_new_entry_gets(world):
     """Word for word the finding of the same text in an Entry added after B, its place and its number aside."""
     repo = notes_at_p(world)
     minted = ok(world.tessr(repo, "mint", "notes", "Three", "--json"), "mint NOTE-3").json()
@@ -146,7 +153,7 @@ def test_the_refusal_of_a_changed_old_text_is_the_one_a_new_entry_gets(world):
     assert found[note(1)][0]["next"] == 'shorten "Alpha" and the text under it to at most 100 bytes', found
 
 
-def test_old_texts_kept_in_the_index_excuse_the_same_ones_in_a_new_engine(world):
+def test_ac598_old_texts_kept_in_the_index_excuse_the_same_ones_in_a_new_engine(world):
     """The first engine measures the baseline and keeps it; the second reads what was kept, under each way to excuse."""
     repo = notes_at_p(world)
     assert read(staged(world, repo, {1: edited(BETA, words("hen", 60))}), CAP) == {}
@@ -157,7 +164,7 @@ def test_old_texts_kept_in_the_index_excuse_the_same_ones_in_a_new_engine(world)
 
 # -- Divided part of the way ------------------------------------------------------------------------------------------------------------
 
-def test_an_old_text_divided_part_of_the_way_is_refused_at_each_part_over_the_cap(world):
+def test_ac598_an_old_text_divided_part_of_the_way_is_refused_at_each_part_over_the_cap(world):
     text = edited(TEXT, f"{FIRST}\n### More\n{SECOND}")
     assert read(staged(world, notes_at_p(world), {1: text}), CAP) == {1: [(3, 4, 168), (5, 5, 149)]}
 
@@ -176,7 +183,7 @@ COPIES = {
 
 
 @pytest.mark.parametrize("copy", COPIES)
-def test_a_copy_of_an_old_text_over_the_cap_is_refused_at_the_copy(world, copy):
+def test_ac598_a_copy_of_an_old_text_over_the_cap_is_refused_at_the_copy(world, copy):
     text, places = COPIES[copy][0](), COPIES[copy][1]
     expected = [(line_of(text, heading, nth), heading.index(" ") + 2, count(f"{heading}\n{TEXT}"))
                 for heading, nth in places]
@@ -190,7 +197,7 @@ LONG = {"on-one-line": ("## " + "A" * 298 + "\n", AT_ALPHA, 4), "underlined": (f
 
 
 @pytest.mark.parametrize("written", LONG)
-def test_a_changed_heading_of_301_bytes_over_an_unchanged_text_is_refused(world, written):
+def test_ac598_a_changed_heading_of_301_bytes_over_an_unchanged_text_is_refused(world, written):
     heading, line, column = LONG[written]
     assert count(heading.lstrip("\n")) == 301
     found = read(staged(world, notes_at_p(world), {1: edited("## Alpha\n", heading)}), CAP)
@@ -198,7 +205,7 @@ def test_a_changed_heading_of_301_bytes_over_an_unchanged_text_is_refused(world,
 
 
 @pytest.mark.parametrize("held", ["a-heading-of-301-bytes", "one-text-twice"])
-def test_an_old_entry_that_holds_a_long_heading_or_one_text_twice_passes_untouched(world, held):
+def test_ac598_an_old_entry_that_holds_a_long_heading_or_one_text_twice_passes_untouched(world, held):
     one = edited("## Alpha\n", LONG["on-one-line"][0]) if held == "a-heading-of-301-bytes" else ONE + GAMMA
     repo = notes_at_p(world, one=one)
     assert read(default(world, repo), CAP) == {}
@@ -214,7 +221,7 @@ FIRST_LONG, SECOND_LONG = "## " + "F" * 197, "## " + "S" * 197
 """Two headings of 200 bytes, over the cap alone."""
 
 
-def test_an_old_heading_of_200_bytes_with_nothing_under_it_passes_untouched(world):
+def test_ac598_an_old_heading_of_200_bytes_with_nothing_under_it_passes_untouched(world):
     one = ONE + f"{FIRST_LONG}\n"
     repo = notes_at_p(world, one=one)
     assert read(default(world, repo), CAP) == {}
@@ -222,13 +229,13 @@ def test_an_old_heading_of_200_bytes_with_nothing_under_it_passes_untouched(worl
 
 
 @pytest.mark.parametrize("void", ["kept", "retitled"])
-def test_one_old_heading_with_nothing_under_it_excuses_one_such_heading_over_the_cap(world, void):
+def test_ac598_one_old_heading_with_nothing_under_it_excuses_one_such_heading_over_the_cap(world, void):
     text = EMPTY + f"{FIRST_LONG}\n" if void == "kept" else edited("## Void", FIRST_LONG, EMPTY)
     assert read(staged(world, notes_at_p(world, one=EMPTY), {1: text}), CAP) == {}
 
 
 @pytest.mark.parametrize("held", ["one-at-p", "none-at-p"])
-def test_a_heading_over_the_cap_with_nothing_under_it_and_no_old_one_left_is_refused(world, held):
+def test_ac598_a_heading_over_the_cap_with_nothing_under_it_and_no_old_one_left_is_refused(world, held):
     """With one empty text at P, the second in the document is refused; with none, the first is too."""
     text = ONE + f"{FIRST_LONG}\n{SECOND_LONG}\n"
     first, second = line_of(text, FIRST_LONG), line_of(text, SECOND_LONG)
@@ -239,24 +246,33 @@ def test_a_heading_over_the_cap_with_nothing_under_it_and_no_old_one_left_is_ref
 
 # -- A new text takes the cap ------------------------------------------------------------------------------------------------------------------
 
-def test_a_new_text_of_101_bytes_in_an_old_entry_is_refused(world):
+def test_ac598_a_new_text_of_101_bytes_in_an_old_entry_is_refused(world):
     text = ONE + filled("## Gamma\n@", 101) + "\n"
     assert read(staged(world, notes_at_p(world), {1: text}), CAP) == {1: [(line_of(text, "## Gamma"), 4, 101)]}
 
 
 # -- A larger cap refuses nothing more --------------------------------------------------------------------------------------------------------------
 
-def test_every_tree_that_passes_at_100_passes_at_each_larger_cap(world):
-    """Each allowed edit made to an old note of its own, all judged in one tree, at both sides of each size a text of
-    theirs has from 100 to 309. A note past the ninth has a title one byte longer, 48, still within every cap."""
-    old = {n: ONE.replace("NOTE-1", f"NOTE-{n}") for n in range(1, len(ALLOWED) + 1)}
-    repo = grandfathering(world, old, CAP)
-    for n, edit in enumerate(ALLOWED.values(), 1):
-        (repo / note(n)).write_bytes(edit().replace("NOTE-1", f"NOTE-{n}").encode("utf-8"))
+UNTOUCHED = {"alphas-heading-of-301-bytes-at-p": lambda: edited("## Alpha\n", LONG["on-one-line"][0]),
+             "one-text-twice-at-p": lambda: ONE + GAMMA}
+"""NOTE-1 at P in the two histories of their own that AC-598 passes untouched."""
+
+
+@pytest.mark.parametrize("caps", [range(100, 170), range(170, 240), range(240, 310)],
+                         ids=lambda caps: f"{caps[0]}-to-{caps[-1]}")
+def test_ac598_every_tree_that_passes_at_100_passes_at_each_larger_cap(world, caps):
+    """NOTE-1 and NOTE-2 as they are at P, each allowed edit made to an old note of its own, and each untouched note, all
+    judged in one tree. A note past the ninth has a title one byte longer, 48, still within every cap."""
+    held = [ONE, TWO, *[ONE] * len(ALLOWED), *(text() for text in UNTOUCHED.values())]
+    now = [ONE, TWO, *(edit() for edit in ALLOWED.values()), *held[-len(UNTOUCHED):]]
+    repo = grandfathering(world, {n: text.replace("NOTE-1", f"NOTE-{n}") for n, text in enumerate(held, 1)}, CAP)
+    for n, text in enumerate(now, 1):
+        (repo / note(n)).write_bytes(text.replace("NOTE-1", f"NOTE-{n}").encode("utf-8"))
     world.commit_all(repo, "every allowed edit")
-    for cap in sorted({cap for cap in EDGES if cap >= 100} | {101, 140, 141, 142, 199, 200, 299, 300, 301}):
-        declare(world, repo, cap)
-        assert read(default(world, repo), cap) == {}, f"section_max_bytes = {cap}: notes of {list(ALLOWED)}"
+    service = Service(repo)
+    assert {cap: found for cap in caps if (found := refused_at(service, world, repo, cap))} == {}, \
+        f"notes: NOTE-1, NOTE-2, {[*ALLOWED, *UNTOUCHED]}"
+    assert refused_at(service, world, repo, CAP, "all") != [], "the same question finds what the cap refuses"
 
 
 # -- New entries, drafts and enforce = "all" ----------------------------------------------------------------------------------------------------------
@@ -265,14 +281,14 @@ AS_NEW = [(AT_ALPHA, 4, 309), (6, 5, 158), (10, 5, 258)]
 """Alpha and the two `### Why` of NOTE-1's text, over the plain cap."""
 
 
-def test_a_new_entry_holding_the_text_of_an_old_one_is_refused_at_each_text_over_the_cap(world):
+def test_ac598_a_new_entry_holding_the_text_of_an_old_one_is_refused_at_each_text_over_the_cap(world):
     repo = notes_at_p(world)
     minted = ok(world.tessr(repo, "mint", "notes", "Three", "--json"), "mint NOTE-3").json()
     assert minted["path"] == note(3)
     assert read(staged(world, repo, {3: ONE.replace("NOTE-1", "NOTE-3")}), CAP) == {3: AS_NEW}
 
 
-def test_a_draft_holding_the_text_of_an_old_entry_is_refused_at_each_text_over_the_cap(world):
+def test_ac598_a_draft_holding_the_text_of_an_old_entry_is_refused_at_each_text_over_the_cap(world):
     _, a = drafted_fixture(world)
     config = a / ".tessera/registries.toml"
     notes = REGISTRIES[REGISTRIES.index("[registries.notes]"):]
@@ -303,7 +319,7 @@ def test_a_draft_holding_the_text_of_an_old_entry_is_refused_at_each_text_over_t
     assert "baseline" not in str(errors_of(result)), result.out
 
 
-def test_under_enforce_all_the_old_entries_are_refused_at_each_text_over_the_cap(world):
+def test_ac598_under_enforce_all_the_old_entries_are_refused_at_each_text_over_the_cap(world):
     repo = notes_at_p(world)
     assert read(default(world, repo), CAP) == {}, "under new, neither is"
     declare(world, repo, CAP, enforce="all")
