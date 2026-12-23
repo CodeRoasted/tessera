@@ -299,8 +299,8 @@ def fetch(git: Git, scope: str, url: str, until: float | None = None, lazy: bool
     pattern, so a repository that holds none fails no fetch, and a ref the pattern brings under another name is
     dropped), then the foreign default branch's tip at depth 1, each landed under `INCOMING` and
     moved into place only when the configuration at the new tip states no schema this build does not read
-    (`unread_schema`); a tip that states one keeps the store as it was, recorded beside it (`UNREAD`). A fetch that moved the store's refs, or
-    kept a tip out, prunes at once the objects no ref reaches, the previous refs it keeps under `PREVIOUS`
+    (`unread_schema`); a tip that states one keeps the store as it was, recorded beside it (`UNREAD`). A fetch that
+    moved the store's refs, or kept a tip out, prunes at once the objects no ref reaches, the previous refs it keeps under `PREVIOUS`
     included. The clone's own object store and its `$GIT_DIR/shallow` are never written. Each git fetch waits for
     the remote as `Watch` says: its first answer within `ANSWER_SECONDS`, a next byte within `IDLE_SECONDS`, and
     nothing past `until`, the end of a lazy fetch (`TOO_LONG`), which a scope reached after it is not attempted for. A
@@ -1158,16 +1158,16 @@ class Judged:
     @property
     def wants_fetch(self) -> bool:
         """Whether a lazy fetch may change a verdict (ADR-33.2.3): a scope cited and never fetched, or whose record of a
-        tip kept out names a schema this build reads (`outlived`), or a foreign
-        Citation refused at a fetched coordinate, whose Address may be newer than the fetch. A scope fetched only at
-        tips of a schema this build does not read is as fetched: a fetch brings it nothing until its tip moves."""
+        tip kept out names a schema this build reads (`outlived`), or a foreign Citation refused at a fetched
+        coordinate, whose Address may be newer than the fetch. A scope fetched only at tips of a schema this build does
+        not read is as fetched: a fetch brings it nothing until its tip moves."""
         return (any(view is None and scope not in self.unread for scope, view in self.views.items())
                 or bool(self.findings) or bool(self.outlived))
 
     def recorded(self, git: Git) -> Judged:
         """These verdicts with each scope's records read (`last_failure`, `last_unread`, `outlived`), which `check`'s
-        notice and its lazy fetch alone read: `check` reads them after its verdicts, and again after a lazy fetch that moved no coordinate, where the
-        verdicts stand and only what the fetch recorded is new (ADR-33.2.3)."""
+        notice and its lazy fetch alone read: `check` reads them after its verdicts, and again after a lazy fetch that
+        moved no coordinate, where the verdicts stand and only what the fetch recorded is new (ADR-33.2.3)."""
         failures = {scope: found for scope in self.views if (found := last_failure(git, scope)) is not None}
         unread = {scope: found for scope in self.views if (found := last_unread(git, scope)) is not None}
         return replace(self, failures=failures, unread=unread,
@@ -1260,8 +1260,8 @@ def own_argument(argument: str, state: DesiredState) -> str:
 
 def read_view(git: Git, index: DerivedIndex, state: DesiredState, scope: str) -> Foreign:
     """The scope a read names, read from its store (ADR-33.2.9): refused `E-CITE-SCOPE` for a scope `state` declares no
-    table for, and `E-SCOPE-UNFETCHED` for one never fetched, its `next:` the fetch, or with no tip this build reads, its
-    `next:` what brings one (`Unread.next`)."""
+    table for, and `E-SCOPE-UNFETCHED` for one never fetched, its `next:` the fetch, or with no tip this build reads,
+    its `next:` what brings one (`Unread.next`)."""
     if scope not in state.scopes:
         raise fail("E-CITE-SCOPE", f"{scope}::", f"scope {scope} is one the configuration declares no table for",
                    f"a scope a [scopes] table declares ({', '.join(sorted(state.scopes)) or 'none'})", scope,

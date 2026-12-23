@@ -2397,12 +2397,13 @@ def scope_fetch_notice(item: dict[str, Any], paint: _Paint) -> str:
 
 
 def scope_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
-    """The scope notices of `check`, and of a `resolve` or a `brief` of a foreign Address (ADR-33.2.3, ADR-33.2.4): one per foreign scope cited whose Citations are unverified,
-    counting them and saying why, never fetched, its fetch failed, its configuration unreadable at its tip, or at a
-    schema this build does not read at every tip fetched; one per scope cited whose last fetch failed while a store
-    judged it, at its last coordinate; and one per scope whose last fetch kept a tip of another schema out, judged at
-    its last readable tip. A failure the lazy fetch does not retry yet adds when it will. Each with the fetch as its
-    `next:`, or, for a tip of a schema this build does not read, what brings a verdict; but the lazy fetch that took longer than a check waits, whose one line says to run it."""
+    """The scope notices of `check`, and of a `resolve` or a `brief` of a foreign Address (ADR-33.2.3, ADR-33.2.4): one
+    per foreign scope cited whose Citations are unverified, counting them and saying why, never fetched, its fetch
+    failed, its configuration unreadable at its tip, or at a schema this build does not read at every tip fetched; one
+    per scope cited whose last fetch failed while a store judged it, at its last coordinate; and one per scope whose
+    last fetch kept a tip of another schema out, judged at its last readable tip. A failure the lazy fetch does not
+    retry yet adds when it will. Each with the fetch as its `next:`, or, for a tip of a schema this build does not read,
+    what brings a verdict; but the lazy fetch that took longer than a check waits, whose one line says to run it."""
     out = []
     for scope, item in sorted(payload.get("scopes", {}).items()):
         if item["failed"] == wire.SCOPE_TOO_LONG:
