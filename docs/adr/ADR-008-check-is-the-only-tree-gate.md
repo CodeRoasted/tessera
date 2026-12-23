@@ -640,7 +640,15 @@ with, including on the commits that change the configuration itself.
       - A location alone does not decide: two missing fields of one Entry stand at one line.
       - A count is part of the message. So a commit is refused when it changes the number of entries of a Registry and
         leaves it over its `max_entries`, or clears one more finding of an ignore item that was stale already.
-      - A finding the base accepts, as debt or by an item of the ignore list, is not one it gives.
+      - **The base is judged with the lists that judge the Judged tree**: the outcome lists and the applying items of
+        the ignore list, whichever they are. To them is added each entry that judged the base and that the change takes
+        out of its file, an item at the higher count when the change lowers it. So a finding both trees hold is old when
+        the two trees differ only in which lists judge them, and new when the change removes what accepted it. The
+        entries that `E-IGNORE-STALE` and `E-DEBT-STALE` judge are still those of each tree's own file.
+        **What breaks if this is wrong:** an owner lands a list alone, as its notice says, in a commit not yet pushed.
+        Their next commit, of any other file, ends the outcome-only change, and is refused for a finding it did not
+        cause. With the Judged tree's lists alone, a commit that removes a debt entry while its finding stands would
+        pass the hook, and turn the default branch red.
     - **A run that could not judge everything never passes.** Nothing is old in a run that stops before its last arm,
       and neither is a finding that exits 2, or one located at no path, such as a ref or `info/grafts`. An
       `E-ENTRY-UNBOUND` stands at the path its Ledger row records, where the tree holds no file, so it can be old.
@@ -648,7 +656,8 @@ with, including on the commits that change the configuration itself.
       clone lacks. The hook would drop the one finding that says so, and a commit nothing judged would pass exit 0 in
       silence, the one outcome a gate must never give. The price is that such a clone commits nothing until the
       finding's `next:` is run, a commit that cites nothing included.
-    - **The base is judged by this build's rules**, with the configuration that judges the base's own tree. When that
+    - **The base is judged by this build's rules**, with the configuration that judges the base's own tree, but for the
+      lists (above). When that
       configuration is of an older released schema, the reader of that schema maps it first (ADR-6.2). The base is
       judged on the Judged tree's branch, so its drafts are allowed as the branch's are, and against the same Default
       branch and Ledger view.
@@ -666,14 +675,12 @@ with, including on the commits that change the configuration itself.
     - **A changed file is judged whole**, so a finding it already held refuses the commit that edits it.
     - **The editor's diagnostics** stay the findings located in the open buffers and the changed paths
       (ADR-25.2.6.1).
-  - **The full check judges a change of what judges.** It runs under `--changed` in two cases:
-    - the change touches a file under `.tessera/`: the configuration, the Moves file or the ignore list. Such a file
-      moves verdicts in files the commit need not touch, by a declaration, a prefix, a storage path, a form, a list, a
-      line that binds an Entry or states a section's identity, or an item that waives a finding. The path decides, never
-      the kind of the change, so a key added later needs no rule of its own;
-    - the base is judged with another configuration, or with other applying items of the ignore list, than the Judged
-      tree is. A branch whose one change is an ignore item, or an outcome list, is judged by its own, and the next
-      commit, which adds any other file, ends that.
+  - **The full check judges a change of what judges.** It runs under `--changed` when the change touches a file under
+    `.tessera/`: the configuration, the Moves file or the ignore list. Such a file moves verdicts in files the commit
+    need not touch, by a declaration, a prefix, a storage path, a form, a list, a line that binds an Entry or states a
+    section's identity, or an item that waives a finding. The path decides, never the kind of the change, so a key added
+    later needs no rule of its own. The commit that ends an outcome-only or a list-only change by adding another file
+    needs no full check: a finding its lists no longer accept is in both trees, and old.
   - **Every other change is judged from what it touches**, and pays for no full check:
     - C1 to C3 and the Moves file's own lines are judged over the whole tree, as under the full check, since the state
       of each Entry is read there in any case. An unbound Entry's finding is located at the path its Ledger row records,
