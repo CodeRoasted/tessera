@@ -252,8 +252,8 @@ about which registries exist, and so about which numbers they own.
   14** is schema 13 with `citations.record` renamed `citations.history` and `citations.debt` added (ADR-7.2).
   Schema 14 also absorbs `registries.<key>.storage.candidates` (ADR-5.2), and `registries.<key>.cite_policy`
   with `global.cite_policy` (ADR-7.2), each optional with its default, since no release had carried schema 14 then
-  (RUL-182). Schema 14 took the Entry shape's `max_bytes`, `section_max_bytes` and `max_sections`, with a field's
-  `default` and `inherit` (ADR-21.2), after 0.1.0.dev6, which reads schema 14 and refuses each as an unknown key.
+  (RUL-182). Schema 14 took the Entry shape's `max_bytes`, `section_max_bytes` and `max_sections`
+  (ADR-21.2), after 0.1.0.dev6, which reads schema 14 and refuses each as an unknown key.
   **Schema 15** is schema 14 with the ratchet: under `enforce = "new"`, each cap but `section_max_bytes`
   judges an old Entry against the larger of the cap and its size in the baseline's tree, where schema 14 does not
   judge it (ADR-21.2). It changes no key. It is a
@@ -296,8 +296,8 @@ about which registries exist, and so about which numbers they own.
   | `postponed` | a test cites it | a false mark: refused |
 
   - **What cites it** is the line `# refs:` under the header of a test, or of its class. The line holds the criterion's
-    id, or the Address of one of its clauses, which counts for the whole criterion. Any other text of a test file only
-    mentions the criterion.
+    id, or the Address of one of its clauses, which counts for the whole criterion. An id elsewhere in a test file is a
+    Citation that `tessr check` judges, and it makes no criterion built.
   - **How it is written:** `**Status:** postponed`, a paragraph of its own under the criterion's title. It is a field
     that the shape of the criteria declares (ADR-21.2), an `enum` of that one value, so `tessr check` refuses any other,
     and `tessr find acceptance --where 'Status = postponed' --kind entry` lists the criteria that wait. A field is no
@@ -307,15 +307,22 @@ about which registries exist, and so about which numbers they own.
     clause. A clause whose mark is removed too early would then pass as built, since other tests cite its criterion.
     To refuse it, a test would have to cite each of about 3,000 clauses.
   - **A decision record, a ruling and a guide hold no mark.** What a decision record's part decides is as built as the
-    criteria it cites. A part whose build has not come cites the postponed criterion that states it. A guide says
-    nothing of it (ADR-24.2.2).
-  - **A criterion met by a published document** has no test. The suite lists it with its reason, and it passes.
+    criteria it cites. A part whose build has not come cites the postponed criterion that states it, and `tessr brief`
+    and the hover card show `postponed` beside that criterion (AC-draft-6f2646-1, ADR-10.2). A guide says nothing of it
+    (ADR-24.2.2).
+  - **What still shows nothing** is a file read without Tessera, as on the host's pages, and a part that describes an
+    unbuilt behaviour and cites no criterion. No check refuses the second. On 2026-12-23, 140 of the 231 parts of the
+    Decision sections cite no criterion, so a rule that each part cites one, or says that it needs none, would add 140
+    lines and still not find a part that cites the wrong one. The shape of the decision records requires the list of
+    criteria of each record (ADR-21.2). A reviewer asks which criterion states a new part.
   - **What no test judges** is whether the tests that cite a criterion prove all of it, or run at all on a given
     platform. A reviewer does. **What breaks if this is wrong:** a criterion with one clause that no test proves reads
     as built.
   - **It is no rule of the product.** A `check` rule that reads tests would be a feature with one user.
-  - **The prose mark `decided, not built`** stands until the migration has replaced it, and the suite reads it until
-    then.
+  - **The migration ends when AC-509 and AC-510 are built, and until then the mark `decided, not built` means
+    `postponed` and a test named `test_ac<n>_…` cites that criterion.** The suite reads both. A writer writes the mark
+    until the configuration declares the field, and the field from then on. The marks of decision records, rulings and
+    guides leave only once AC-draft-6f2646-1 is built, so that a reader never loses the state.
 - **Nothing is kept for compatibility before the first release** (decided on 2026-11-12). No
   release has shipped, so no history, file, Ledger or engine written by a pre-release build exists outside this
   repository: no compatibility code, no legacy reader and no transition path is kept for one. This repository's own
@@ -626,5 +633,5 @@ about which registries exist, and so about which numbers they own.
 - AC-292 — A configuration declares names through the Global registry alone, and brief resolves an argument as an address or a name
 - AC-304 — In remote mode the configuration names no default branch and every verb reads the remote's HEAD, and in Local mode it names one
 - AC-509 — Every criterion of Tessera is cited by a test or holds the word postponed, never both
-- AC-510 — No document of Tessera says in prose what is built, and the word postponed stands on a whole criterion alone
+- AC-510 — Build state stands in no prose of Tessera, the field Status stands on a whole criterion alone, and a decision record lists every postponed criterion
 - AC-590 — A read in a clone that holds no ref of the default branch is served from the checked-out tree, judged by its own configuration and stamped so, while check and every side effect still refuse

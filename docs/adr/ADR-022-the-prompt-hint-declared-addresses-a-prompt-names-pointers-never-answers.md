@@ -228,7 +228,8 @@ are indicative only, taken under load; the budget below is judged by its own mea
   index built, the same prompts' 95th percentile is under the deadline, 1 000 ms: that is the first prompt of a
   session after the engine's idle exit, and past the deadline it prints the `starting` line and no item, so a
   slower start turns the hint off where it is read most, with no refusal to show it. A fresh clone's first prompt,
-  with no Derived index, is held to the hook's `timeout` alone (AC-205). The engine keeps the
+  with no Derived index, is held to the hook's `timeout` alone: every run exits within it and prints an
+  answer, a partial one, or one of the absent lines with its reason. The engine keeps the
   hint's token tables per Judged tree, as it keeps decoded records (AC-197). Decided, not built: it keeps them in the
   kept state of ADR-15, a native part matches the prompt, and the hint is held to the times of ADR-3.2.1.
 
@@ -578,7 +579,7 @@ for good: that is a choice about the lexicon, not about the hint.
   written in the repository, is offered.
 - **A plural that is another word**: `rags` for RAG, `landes` (French) for Land. One item, labelled with the word.
 - **Latency.** Each prompt word is compared only with the names that share its first code point and whose length is
-  within 1 of its own; the hint's budget (AC-205) is measured again before the rules ship.
+  within 1 of its own; the hint's budget (section 2) is measured again before the rules ship.
 
 **Alternatives rejected.**
 
@@ -1069,7 +1070,6 @@ most; a credential that needs the user fails it silently, as the session's fetch
 - AC-202 — The Prompt hint's note and bounds
 - AC-203 — The Prompt hint never blocks a prompt
 - AC-204 — The Prompt hint is a deterministic read
-- AC-205 — The Prompt hint's latency is measured
 - AC-380 — The Prompt hint names each address-shaped span it cannot resolve, with what it is, and never drops one
 - AC-549 — The Prompt hint never names the project's own Global entry unless the prompt writes its Address
 - AC-550 — The Prompt hint's name class matches a declared name written in its plural
