@@ -15289,52 +15289,66 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
 Fixtures, each with a local bare remote and two clones, A and B, whose Default branch holds one Entry:
 
 1. a Registry of files, `file_name = "{PREFIX}-{n}.md"`: A runs `tessr mint adr First` on a branch and pushes it; B fetches
-   the ledgers and writes `ADR-2.md`, titled `Second`, by hand;
-2. a table keyed by id, with a title column: A mints `Gamma`, `COIN-3`; B writes `| COIN-3 | Delta |`;
-3. heading rows: A mints `Gamma`; B writes `## COIN-3 — Delta`.
+   the ledgers and writes `ADR-2.md`, titled `Second`, by hand, with another body;
+2. the same with `candidates = "named"`;
+3. a table keyed by id, with a title column: A mints `Gamma`, `COIN-3`; B writes `| COIN-3 | Delta |`;
+4. heading rows: A mints `Gamma`; B writes `## COIN-3 — Delta`.
 
 In each, on B's branch:
 
-- `tessr check --tree staged`, `tessr check` of the commit and the commit hook exit 1 with one `E-ENTRY-OTHER` at B's file
-  or row, whose text holds the granted title and B's title;
-- its `next:` holds no `relink`; followed as printed, it gives B's document the next number, and `tessr check` exits 0;
-- a Citation of the granted id is refused `E-CITE-PENDING`, and `tessr brief` of it prints no text of B's document;
+- `tessr check` of the working tree, of the staged tree and of the commit, and the commit hook, exit 1 with one
+  `E-ENTRY-OTHER` at B's file or row and no other finding there, its text holding both titles;
+- its `next:` is the one for its kind, and names no `relink`; followed, tracked or untracked, it leaves B's text under
+  one new number, and `tessr check` exits 0;
+- a Citation of the granted id is refused `E-CITE-PENDING`, whose `next:` names no `relink`;
 - after A's branch lands and B fetches, without a merge, the finding stands.
 
-On A's branch each command finds nothing, whether A left the minted text as written or filled in its body and cells and
-kept its title. When `Delta` lands unjudged, by a push that skipped the hook, A's branch still finds nothing and prints a
-notice naming `Delta`, and a merge of `main` that keeps `Gamma` under `COIN-3` is bound. In a table with `key = "text"`, one key written in both clones gives no `E-ENTRY-OTHER`.
+On A's branch each command finds nothing. When `Delta` lands unjudged, by a push that skipped the hook, A's branch still
+finds nothing and prints a notice naming `Delta`, and a merge of `main` that keeps `Gamma` under `COIN-3` is bound. In a
+table with `key = "text"`, one key written in both clones gives no `E-ENTRY-OTHER`. A file with no title is named by its
+path.
 
-## AC-draft-3516c1-3 — An edit in place, whatever it changes, keeps its Entry bound, and so do a squash, a cherry-pick, a revert and a file regenerated
+## AC-draft-3516c1-3 — Ordinary work keeps its Entry bound: an edit, a retitle, an amend, a squash, a rebase, a cherry-pick, a revert, a file regenerated
 
-On a File registry of heading rows, a table keyed by id and a Registry of files, each with a landed Entry, `tessr check` of the
-staged tree, of the working tree and of the commit finds no `E-ENTRY-OTHER` after each of these:
+On a table keyed by id, heading rows and a Registry of files, no `E-ENTRY-OTHER` is found, by the hook at each commit and
+by `tessr check` of each commit, after each of these:
 
-- on a branch: a new title, a new body, a changed status, the whole text replaced, and all of them in one commit;
-- a minted document whose body was filled in before its first commit, then retitled in a second commit;
-- the Entry's text restored by `git revert` of the commit that deleted it;
-- a file written again by a program, in one commit, or deleted in one commit and written with its title in the next;
-- `git cherry-pick`, on another branch, of the commit that added a minted document;
+- on a branch, for a landed document: a new body under the same title; a new title with one line of the old text kept;
+  a changed status; a table row given a new title, which prints one notice with both;
+- a document minted, committed, then given a new title and a new body, and that history reduced to one commit in four
+  ways: `git commit --amend`, `git rebase` with a fixup, `git reset --soft main` with one commit, `git merge --squash` on
+  another branch. The hook and `tessr check` of the commit agree in each;
+- the same for an adopted document, and for a draft validated before the rewrite;
+- that branch rebased on a `main` that moved, or its commit cherry-picked on another branch;
 - a branch forked from another one that `main` then took by a squash, before and after it merges `main`;
 - on `main`, a squash of a branch that retitled its minted document;
+- the text restored by `git revert` of its deletion, and a file deleted in one commit and written again with its title in
+  the next;
+- a Registry moved to another folder, given another prefix, another Row form, another storage kind or another
+  `title_column`, each on a branch, with its entries as they stand;
 - a repository adopted when each document had many earlier versions, and a branch forked before the adoption.
 
-The replay script of this criterion's test, run on a recorded history of at least 1,000 edits in place, reports each
-refusal, and the recorded list of the expected ones equals it.
+## AC-draft-3516c1-4 — The other document kept under a landed number is refused, by a merge, by a rebase and by a squash
 
-## AC-draft-3516c1-4 — A merge that keeps the other document under a landed number is refused, by either way git ends it
+On the fixtures of AC-draft-3516c1-2, with bodies that share only their headings, A's document lands on `main` while B's branch holds
+his under the same id, committed before B's hook could see the grant. For files and heading rows, B then keeps his side:
 
-On the table and the heading fixtures of AC-draft-3516c1-2, A's `Gamma` lands on `main` while B's branch holds `Delta` under the same id,
-committed before B's hook could see the grant. B merges `main`:
+- by `git merge origin/main` and `git checkout --ours`: the staged merge, the hook and the merge commit are refused
+  `E-ENTRY-OTHER`;
+- by `git rebase origin/main`, his side of the conflict kept: `tessr check` of the rebased commit, which git shows as an edit
+  with one parent, is refused the same way;
+- by `git merge --squash` of his branch on a new branch from `main`: refused the same way.
 
-- the conflict ended with `git checkout --ours`: the staged merge, the hook and the merge commit are refused
-  `E-ENTRY-OTHER` at `Delta`;
-- the conflict ended with `--theirs`: nothing is found, and the row is `Gamma`;
-- both rows kept by a union merge: `E-FORM-ROWS`, whose message says which row `main` holds, and whose `next:` changes the
-  other one. `Gamma` changed to `COIN-4` instead is refused `E-ENTRY-OTHER` at `Delta`;
-- a row written at the merge with neither parent's bytes is bound with the title `Gamma`, and refused with any other;
-- when `main` and the branch both edited the landed `Gamma`, a merge by hand of the two edits is bound, whatever its
-  title.
+For the table, the merge is refused, and the rebase and the squash pass with one notice that names `Gamma` and `Delta`.
+
+- A's side kept, in each way: nothing is found.
+- Both rows kept by a union merge: `E-FORM-ROWS`, whose message says which row `main` holds. A's row given another number
+  in its place is refused `E-ENTRY-OTHER` at B's row.
+- When `main` and the branch both edited the landed document, a merge by hand that keeps one line of it is bound, whatever
+  its title.
+- A landed document whose every line but its headings is rewritten: under its title it is bound; under a new title it is
+  refused, and `tessr relink <id> <its place>` clears it.
+- One whose landed text had no line of its own, being its Registry's template, is bound under any title.
 
 ## AC-draft-3516c1-5 — A document added after its number's was deleted is refused unless it has the same bytes or title, and a branch forked before the deletion stays green
 
@@ -15347,71 +15361,78 @@ recorded, and not retired. On a branch forked after the deletion:
 - the deleted bytes, or an edited text titled `Beta`, give no `E-ENTRY-OTHER`.
 
 On a branch forked before the deletion, which still holds the row or the file, edited or not, no command finds an
-`E-ENTRY-OTHER`, before and after a fetch of `main`.
+`E-ENTRY-OTHER`, before and after a fetch of `main`. Where the number is declared `reused`, with the commit of the
+deletion, the title `Beta` proves nothing for a later grant titled `Zeta`.
 
-## AC-draft-3516c1-6 — A moved document keeps its number when a new file takes its old path
+## AC-draft-3516c1-6 — A moved document keeps its number when another file takes its old path, in a later commit or in the same one
 
-In a Registry of files named `{n}-{title}.md`, a commit of `main` moves `2-x.md` to `2-y.md` with `git mv`. On a branch, a new
-file `2-x.md` titled `Moved` is added:
+In a Registry of files named `{n}-{title}.md`, `2-x.md` is moved to `2-y.md` with `git mv`, and a file `2-x.md` titled `Moved` is
+written. Four variants: the move on `main` and the file on a branch; both on a branch, in two commits; both in one commit;
+those two commits squashed. In each, on the branch:
 
 - `tessr brief ADR-2` prints the text of `2-y.md`, `followed`, before `tessr sync` and after it;
 - `tessr check` and the hook refuse `2-x.md` `E-ENTRY-OTHER`, and find nothing at `2-y.md`;
 - the finding's `next:` names no command on `2-y.md`;
 - with `2-x.md` removed, nothing is found.
 
-The same holds when the move is on the branch and the new file in a later commit of it.
+A document copied, byte for byte, to a file that states a new number, and then edited, keeps its number in two commits. In
+one commit the copy is the Entry's, which its name contradicts: `E-ENTRY-NAME` at the copy.
 
-## AC-draft-3516c1-7 — A title that another number of the Registry had where the branch forked is refused under a new number
+## AC-draft-3516c1-7 — A title that another number of the Registry had where the branch forked is refused under a new number, and each document gets its own number back
 
-In a Registry of files named `{PREFIX}-{n}.md` and in a table keyed by id, `main` holds the entries 1 to 4 titled `A`, `B`, `C`
-and `D`. On a branch, in one commit or in several:
+In a Registry of files named `{PREFIX}-{n}.md`, in heading rows and in a table keyed by id, `main` holds the entries 1 to 4
+titled `A`, `B`, `C` and `D`. On a branch, in one commit or in several:
 
 - the document 2 deleted and the next ones moved up, so that 2 holds `C` and 3 holds `D`: one `E-ENTRY-OTHER` at 2 and one
-  at 3, each naming the number that had the title;
-- 1 and 2 exchange their titles: one finding at each;
-- 1 retitled `B` while 2 keeps `B`, 1 retitled `E`, and an Entry with an empty title given the title `B`: no
-  `E-ENTRY-OTHER`;
-- two entries titled `B` on `main`, and 1 retitled `B` while both lose it: no `E-ENTRY-OTHER`.
+  at 3, each naming the number that had the title. Its `next:` followed at each, 3 holds `C` and 4 holds `D`, `tessr
+  check` finds only 2 unbound, and no new number is granted;
+- 1 and 2 exchange their documents: one finding at each, and the `next:` followed at both leaves `main`'s tree;
+- 1 retitled `B` while 2 keeps `B`, 1 retitled `E` with a line kept, and an Entry with an empty title given the title `B`:
+  no `E-ENTRY-OTHER`;
+- two entries titled `B` on `main`, and 1 retitled `B`, with a line kept, while both lose it: no `E-ENTRY-OTHER`.
 
-A branch whose fork from `main` did not have the title is not judged by a title that `main` took since.
+A branch is judged by the titles where it left `main`, never by one that `main` took since. `tessr relink <id> <its
+place>` clears the finding for an author who gave the title of a renamed Entry to another on purpose.
 
-## AC-draft-3516c1-8 — tessr relink is offered and accepted on evidence, refused to a second document, and forced by a person alone
+## AC-draft-3516c1-8 — Each act that gives a number in a tree writes a line given in its Moves file, which proves the document until it lands
 
-In a Registry of files named `{n}-{title}.md`, with clones A and B:
+- `tessr mint`, `tessr adopt` of two documents, an adoption by the hook and a validation of two drafts each add one line
+  `given<TAB><id>` per number to `.tessera/moves`; a plan, a refused act and the adoptions of a first Ledger add none.
+- A minted document given a new title and body before its first commit is bound with the line committed. Without the
+  line it is refused `E-ENTRY-OTHER`; with its granted title kept, it is bound without the line.
+- `tessr relink <id> <the recorded place>` adds the line where the place holds an `E-ENTRY-OTHER`, exits 0, and `tessr
+  check` then finds nothing there. No `next:` prints that command; `tessr explain E-ENTRY-OTHER` does.
+- Once A's document and its line have landed, B's branch of AC-draft-3516c1-2 merges `main` with `--ours`: it is refused, though its tree
+  holds the line.
+- `tessr sync` on `main` deletes each line whose Entry has landed, and no other byte. A landed line left in place changes no
+  answer.
+- Two branches that each add lines merge with no conflict under the union that the Moves file declares. The same line
+  twice is one.
+- `tessr explain E-MOVES-LINE` covers a `given` line that names no granted number.
 
-- **The second document.** A adopts `3-first.md` on a branch. B commits `3-second.md`, another text: `tessr adopt` refuses
-  it, the hook's `next:` holds no `relink`, and `tessr relink ADR-3 <its path>` exits 1 with `E-RELINK-OTHER`, both titles
-  printed and `.tessera/moves` unchanged. With `--force` it writes its line.
-- **The Entry's own file.** A mints `ADR-3`, renames its file before the first commit and fills in the body, its title
-  kept: the `next:` is `tessr relink ADR-3 <path>`, and the command as printed exits 0.
-- **A renumbering.** `1-params.md` is deleted, and `2-sql.md` becomes `1-sql.md` with an edit and its title kept: the
-  `next:` at `1-sql.md` is a rename that states 2 again, never `tessr relink ADR-1`; that relink is refused
-  `E-RELINK-OTHER`. The rename as printed, then the relink it leads to, binds `ADR-2`.
-- **A move and an edit in one step**, for an unbound Entry: with its last title, the `next:` is the relink alone; with
-  another title, the named choice of a relink and an adoption, and the relink needs no `--force`.
-- **A path the Ledger once recorded** for a pending Entry: the `next:` is the relink alone, and it needs no `--force`.
-- **The recorded place.** A mints an Entry and changes its title and body before the first commit: `E-ENTRY-OTHER`.
-  `tessr relink <id> <the recorded place> --force` writes its line, no `E-MOVES-LINE` stands at it, and the document is
-  bound. Once it lands, `tessr sync` records the blob of the landed bytes and deletes the line, and `tessr check` exits 0.
-- No `next:` of any command prints `--force`; `tessr explain E-ENTRY-OTHER` and `tessr explain E-RELINK-OTHER` do.
+## AC-draft-3516c1-9 — Every reader answers an Entry and the other document at its place from one judgement
 
-## AC-draft-3516c1-9 — The Ledger records the title of each document it adopts, and a Ledger that holds none is read by its bytes
+On the first and the fourth fixture of AC-draft-3516c1-2, in B's clone, for the granted id and for B's file or row:
 
-- `tessr adopt` of two documents writes one Ledger commit whose `op` holds `adopt <n> <m>` and one line `title <n> <title>`
-  for each. A title is on one line, as `tessr status` prints it; a document with no title has no such line.
-- An adopted document whose body is edited before its first commit, its title kept, is bound. With a Ledger whose `op`
-  holds no `title` line, the same document is refused `E-ENTRY-OTHER`, and one committed as adopted is bound.
-- The initial commit of a Ledger holds no `title` line, and its object id is the one the build without this criterion writes.
-- Every reader of a Ledger that reads `op` lines gives the same answer with and without the `title` lines, but for this
-  rule.
+- `tessr resolve`, `brief`, `status`, `find`, `system graph`, completion, the Prompt hint, the MCP door's tools and the
+  editor's hover, definition and diagnostics give the Entry as pending, and none gives B's path or text as its own;
+- `tessr adopt` of B's document is refused, and its answer does not say that the document already resolves;
+- `kb export --tree HEAD`, imported elsewhere, answers the same;
+- another repository that reads this one through a Scope reads the Entry as this one's `check` does.
+
+On A's branch each gives the Entry bound, at A's text. In a shallow clone of B's branch `tessr check` is refused
+`E-CHECK-SHALLOW`, and `resolve` and `brief` answer as the build without this criterion does, with a notice that the
+history is missing.
 
 ## AC-draft-3516c1-10 — Judging what a number binds reads no history while each recorded place holds what the Default branch holds
 
-On a fixture of 500 entries and 2,000 commits, with `git` replaced by a wrapper that records each call:
+On a fixture of 500 entries and 2,000 commits, with `git` replaced by a wrapper that records each call, counted against the
+build without this criterion:
 
-- `tessr check` of a tree in which each recorded place holds the bytes `main` holds makes no call that lists commits beyond
-  those that the build without this criterion makes;
-- on a branch of 20 commits that edits 5 entries, it makes at most one more such call for each Registry, and that call's
-  range excludes the commits of `main`;
-- a second `tessr check` of the same tree makes none;
-- the median time of ten cold runs of the first case is within 5 % of the build without this criterion, on one machine.
+- `tessr check` of a tree in which each recorded place holds the bytes `main` holds makes no more calls that list commits;
+- on a branch of 20 commits that edits 5 entries, it makes at most one more for each Registry, whose range excludes the
+  commits of `main`;
+- on a branch that changed no entry and is 50 commits behind a `main` that edited 30 of them, it makes at most one more for
+  each Registry;
+- a second `tessr check` of the same tree, and one `tessr brief` after it, make none;
+- the Ledger's commits are walked only where an addition has neither the landed nor the granted bytes.
