@@ -1,4 +1,4 @@
-"""An old text over `section_max_bytes` under `enforce = "new"` (ADR-21.2), where its Entry's file, its storage or a
+"""An old text over `section_max_bytes` under `enforce = "new"` (AC-598, ADR-21.2), where its Entry's file, its storage or a
 command changes it rather than an author's edit: `tessr registry move`, `tessr registry migrate` and `tessr fix` rewrite
 a link or a Citation in it, and the tree is refused (UG-14.3, UGD-14.5.4); a renamed file, a heading row and a change of
 storage kind keep it; another Entry, or a second title, does not.
@@ -110,7 +110,7 @@ def ran(world, command: str, body: str, held: str | None = None) -> tuple[Path, 
 
 
 @pytest.mark.parametrize("command", COMMANDS)
-def test_a_command_that_rewrites_an_old_text_and_leaves_it_over_the_cap_is_refused(world, command):
+def test_ac598_a_command_that_rewrites_an_old_text_and_leaves_it_over_the_cap_is_refused(world, command):
     repo, path = ran(world, command, LONG)
     refused = check(world, repo)
     assert (refused.code, located(refused)) == (1, [("E-SHAPE-BYTES", f"{path}:5:4")]), refused.out
@@ -119,14 +119,14 @@ def test_a_command_that_rewrites_an_old_text_and_leaves_it_over_the_cap_is_refus
 
 
 @pytest.mark.parametrize("command", COMMANDS)
-def test_the_same_command_passes_once_a_commit_has_brought_the_text_within_the_cap(world, command):
+def test_ac598_the_same_command_passes_once_a_commit_has_brought_the_text_within_the_cap(world, command):
     repo, _ = ran(world, command, "Short.")
     passed = check(world, repo)
     assert (passed.code, located(passed)) == (0, []), passed.out
 
 
 @pytest.mark.parametrize("command", ["registry-move", "registry-migrate"])
-def test_a_command_that_rewrites_nothing_under_the_heading_leaves_the_old_text_excused(world, command):
+def test_ac598_a_command_that_rewrites_nothing_under_the_heading_leaves_the_old_text_excused(world, command):
     """`migrate` writes a label on the heading's own line, which is free to change."""
     repo, _ = ran(world, command, LONG, held="Read nothing.")
     passed = check(world, repo)
@@ -147,7 +147,7 @@ def titled(world, one: str = ONE) -> Path:
     return repo
 
 
-def test_an_old_text_keeps_its_excuse_in_a_renamed_file_and_loses_it_once_changed_there(world):
+def test_ac598_an_old_text_keeps_its_excuse_in_a_renamed_file_and_loses_it_once_changed_there(world):
     repo = titled(world)
     world.git(repo, "mv", OLD, NEW)
     landed(world, repo, "NOTE-1's file renamed")
@@ -157,7 +157,7 @@ def test_an_old_text_keeps_its_excuse_in_a_renamed_file_and_loses_it_once_change
     assert (refused.code, located(refused)) == (1, [("E-SHAPE-BYTES", f"{NEW}:3:4")]), refused.out
 
 
-def test_a_new_entry_added_as_an_old_one_is_removed_takes_none_of_its_excuses(world):
+def test_ac598_a_new_entry_added_as_an_old_one_is_removed_takes_none_of_its_excuses(world):
     """One commit removes NOTE-1's file and adds NOTE-3 with its text."""
     repo = titled(world)
     path = ok(world.tessr(repo, "mint", "notes", "Three", "--json"), "mint NOTE-3").json()["path"]
@@ -171,7 +171,7 @@ def test_a_new_entry_added_as_an_old_one_is_removed_takes_none_of_its_excuses(wo
 
 # -- A second title ---------------------------------------------------------------------------------------------------------
 
-def test_a_second_title_leaves_no_title_so_what_stood_above_the_first_is_the_opening_text(world):
+def test_ac598_a_second_title_leaves_no_title_so_what_stood_above_the_first_is_the_opening_text(world):
     above = words("ape", 150)
     repo = titled(world, f"{above}\n\n{ONE}")
     write_lf(repo / OLD, f"{above}\n\n{ONE}# Second\nShort.\n")
@@ -195,7 +195,7 @@ def table(one: str) -> str:
 
 
 @pytest.mark.parametrize("text, places", [(ONE, []), (CHANGED, ["5:5"])], ids=["unchanged", "changed"])
-def test_an_old_text_of_a_heading_row_passes_only_while_it_is_unchanged(world, text, places):
+def test_ac598_an_old_text_of_a_heading_row_passes_only_while_it_is_unchanged(world, text, places):
     repo = local_repo_with(world, {FILE: table(ONE)}, registries=ROWS)
     world.write_config(repo, ROWS + shape(CAP, "new"), remote="")
     landed(world, repo, "B: the cap, on new entries")
@@ -207,7 +207,7 @@ def test_an_old_text_of_a_heading_row_passes_only_while_it_is_unchanged(world, t
 
 
 @pytest.mark.parametrize("text, places", [(ONE, []), (CHANGED, ["3:4"])], ids=["unchanged", "changed"])
-def test_an_old_text_moved_from_a_heading_row_to_a_document_passes_only_while_it_is_unchanged(world, text, places):
+def test_ac598_an_old_text_moved_from_a_heading_row_to_a_document_passes_only_while_it_is_unchanged(world, text, places):
     """The move changes the level of every heading, and no line under one."""
     repo = local_repo_with(world, {FILE: table(ONE)}, registries=ROWS)
     world.write_config(repo, ROWS + shape(CAP, "new"), remote="")

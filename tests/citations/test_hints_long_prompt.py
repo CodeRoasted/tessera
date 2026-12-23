@@ -1,4 +1,4 @@
-"""A long prompt costs the Prompt hint its length, never its length once per title (ADR-22), and the answer is the one
+"""A long prompt costs the Prompt hint its length, never its length once per title (AC-600, ADR-22), and the answer is the one
 the hint gave before it was made so.
 
 - **The same answer**: over generated prompts, the hint's answer is byte for byte the frozen matcher's
@@ -197,20 +197,23 @@ def added(entries: list[Entry], prompt, length: int, names: list[tuple[str, ...]
     return Work(*(after - before for before, after in zip(short, long)))
 
 
+def within(every: Work, few: Work) -> bool:
+    """Whether each meter of `every` is at most 1.2 times the same one of `few`."""
+    return all(more <= 1.2 * less for more, less in zip(every, few))
+
+
 @pytest.mark.parametrize("filler", ["lorem", "the"])
-def test_adr22_a_longer_prompt_costs_the_same_however_many_titles_it_holds(filler):
+def test_ac600_a_longer_prompt_costs_the_same_however_many_titles_it_holds(filler):
     """The filler is a word no title holds, then a word every title holds, alone, so no longer run comes of it."""
     def prompt(size: int) -> str:
         return " ".join([*(f"amber{at} basin{at}" for at in range(HELD)), *[f"{filler} x"] * size])
 
     assert answered(source(ENTRIES), prompt(1))["not_shown"] == HELD - notes.MAX_ITEMS, "a title is not held"
     none, every = added(UNTITLED, prompt, 100), added(ENTRIES, prompt, 100)
-    assert every.steps <= 1.2 * none.steps, (
-        f"200 more words cost {none.steps} steps with no title held and {every.steps} with {HELD}")
-    assert every.read <= 1.2 * none.read, (none, every)
+    assert within(every, none), f"200 more words cost {none} with no title held and {every} with {HELD}"
 
 
-def test_adr22_no_pattern_is_run_over_the_prompt_for_each_title():
+def test_ac600_no_pattern_is_run_over_the_prompt_for_each_title():
     prompt = " ".join(f"amber{at} basin{at}" for at in range(HELD))
     runs = [work(lambda text: answered(graph, text), prompt).scans
             for graph in (source(ENTRIES[HELD - 1:]), source(ENTRIES)) if answered(graph, "read the title table")]
@@ -218,7 +221,7 @@ def test_adr22_no_pattern_is_run_over_the_prompt_for_each_title():
 
 
 @pytest.mark.parametrize("filler", ["lorem", "the"])
-def test_adr22_a_longer_prompt_costs_the_same_however_many_sections_it_holds(filler):
+def test_ac600_a_longer_prompt_costs_the_same_however_many_sections_it_holds(filler):
     """The words of each section's title stand at both ends of the prompt, so its item spans the filler: the items a
     hint shows quote it, `notes.MAX_ITEMS` of them, and no other reads it."""
     def prompt(size: int) -> str:
@@ -227,7 +230,7 @@ def test_adr22_a_longer_prompt_costs_the_same_however_many_sections_it_holds(fil
 
     assert answered(source(SECTIONS), prompt(1))["not_shown"] == HELD - notes.MAX_ITEMS, "a section is not held"
     few, every = added(SECTIONS[:notes.MAX_ITEMS], prompt, 100), added(SECTIONS, prompt, 100)
-    assert (every.steps <= 1.2 * few.steps, every.read <= 1.2 * few.read) == (True, True), (
+    assert within(every, few), (
         f"200 more words cost {few} with {notes.MAX_ITEMS} sections held and {every} with {HELD}")
 
 
@@ -260,14 +263,15 @@ def test_adr22_a_misspelt_word_twice_as_long_costs_twice_the_work():
 NEAR = {"quoted spans": "`zebra` or ",
         "quoted addresses": "`DEC-1` or ",
         "misspellings among quoted spans": "harbar `zz` ",
-        "misspellings among addresses": "harbar DEC-1 "}
+        "misspellings among addresses": "harbar DEC-1 ",
+        "every kind mixed": "`zebra` DEC-1 UTF-8 harbor harbar or "}
 LINEAR = {"words": "zebra or ", "addresses": "DEC-1 or ", "absent addresses": "UTF-8 or ", "names": "harbor or ",
           "misspellings": "harbar or "}
 REPEATS = 100
 
 
 @pytest.mark.parametrize("kind", [*NEAR, *LINEAR])
-def test_adr22_twice_the_spans_cost_twice_the_work(kind):
+def test_ac600_twice_the_spans_cost_twice_the_work(kind):
     """The spans repeated n, 2n and 4n times: a work that grows with the length adds twice as much the second time, one
     that grows with its square four times as much."""
     graph = source([Entry("Shutters")], [("harbor",)])

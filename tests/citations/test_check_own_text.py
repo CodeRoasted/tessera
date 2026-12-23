@@ -1,6 +1,6 @@
-"""`section_max_bytes` caps each heading's own text, up to the next heading of any level (ADR-21.2): what the cap counts,
-where it refuses, what the refusal says, and the edits that bring a text within it. Every size is `support.capped.count`, the contract's,
-and each fixture is built to its size before the build reads it."""
+"""`section_max_bytes` caps each heading's own text, up to the next heading of any level (AC-597, ADR-21.2): what the
+cap counts, where it refuses, what the refusal says, and the edits that bring a text within it. Every size is
+`support.capped.count`, the contract's, and each fixture is built to its size before the build reads it."""
 
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ DEPTHS = {
 
 @pytest.mark.parametrize("size", [AT, OVER])
 @pytest.mark.parametrize("depth", DEPTHS)
-def test_own_text_is_capped_at_every_depth_whatever_stands_under_the_subheadings(world, depth, size):
+def test_ac597_own_text_is_capped_at_every_depth_whatever_stands_under_the_subheadings(world, depth, size):
     before, heading, after = DEPTHS[depth]
     text = before + block(heading, size) + after
     refused = [(line_of(text, heading), heading.index(" ") + 2, OVER)] if size == OVER else []
@@ -84,7 +84,7 @@ TASKS = "docs/tasks.md"
 
 
 @pytest.mark.parametrize("size", [AT, OVER])
-def test_own_text_of_a_heading_row_is_capped_at_the_rows_heading(world, size):
+def test_ac597_own_text_of_a_heading_row_is_capped_at_the_rows_heading(world, size):
     def table(row: str) -> str:
         return f"# Tasks\n\n{row}\n\n### Part\n\n{'b' * 60}\n\n## JOB-2 — Two\n\nShort.\n"
 
@@ -103,14 +103,14 @@ def test_own_text_of_a_heading_row_is_capped_at_the_rows_heading(world, size):
 
 # -- Above the headings -----------------------------------------------------------------------------------------------------
 
-def test_a_line_over_the_cap_above_the_title_passes(world):
+def test_ac597_a_line_over_the_cap_above_the_title_passes(world):
     """A control: an Entry starts at its title, before the rule and after it."""
     assert judged(world, capped(world), "a" * OVER + f"\n\n{TITLE}\n\nShort.\n") == []
 
 
 @pytest.mark.parametrize("size", [AT, OVER])
 @pytest.mark.parametrize("after", ["\n", "\n\n## Notes\n\n" + "b" * 60 + "\n"], ids=["alone", "before-a-heading"])
-def test_an_opening_text_with_no_title_is_capped_at_line_1(world, after, size):
+def test_ac597_an_opening_text_with_no_title_is_capped_at_line_1(world, after, size):
     text = filled("Opening words.\n\n@", size) + after
     assert judged(world, capped(world), text) == ([(1, 1, OVER)] if size == OVER else [])
 
@@ -134,7 +134,7 @@ COUNTED = {
 
 @pytest.mark.parametrize("size", [AT, OVER])
 @pytest.mark.parametrize("piece", COUNTED)
-def test_every_line_of_an_own_text_counts_and_a_heading_inside_a_block_is_text(world, piece, size):
+def test_ac597_every_line_of_an_own_text_counts_and_a_heading_inside_a_block_is_text(world, piece, size):
     before, own = COUNTED[piece]
     text = before + filled(own, size) + BELOW
     first = own.split("\n")[0]
@@ -143,7 +143,7 @@ def test_every_line_of_an_own_text_counts_and_a_heading_inside_a_block_is_text(w
     assert judged(world, capped(world, more=OWNER), text) == refused
 
 
-def test_a_heading_underlined_with_dashes_ends_the_text_above_it(world):
+def test_ac597_a_heading_underlined_with_dashes_ends_the_text_above_it(world):
     """Two texts at the cap, the second under a Setext heading: neither holds the other's bytes."""
     text = block("## Notes", AT) + "\n\n" + filled("Aside\n---\n\n@", AT) + "\n"
     assert judged(world, capped(world), LEAD + text) == []
@@ -154,7 +154,7 @@ def test_a_heading_underlined_with_dashes_ends_the_text_above_it(world):
 CONTEXT = '\n[[registries.notes.shape.sections]]\ntitle = "Context"\nrequired = false\nmax_bytes = 200\n'
 
 
-def test_a_declared_section_over_both_caps_is_refused_twice_at_its_heading_once_by_each_key(world):
+def test_ac597_a_declared_section_over_both_caps_is_refused_twice_at_its_heading_once_by_each_key(world):
     own = block("## Context", OVER)
     section = own + "\n\n" + block("### Part", 201 - count(own) - 2)
     assert count(section) == 201
@@ -195,7 +195,7 @@ REFUSALS = {
 
 
 @pytest.mark.parametrize("place", REFUSALS)
-def test_the_refusal_of_an_own_text_names_it_and_says_to_shorten_it(world, place):
+def test_ac597_the_refusal_of_an_own_text_names_it_and_says_to_shorten_it(world, place):
     text, expected = REFUSALS[place]
     repo = capped(world)
     write_lf(repo / note(1), text)
@@ -226,7 +226,7 @@ def of_form(world, form: str):
 
 
 @pytest.mark.parametrize("where", SHORTENED)
-def test_one_byte_taken_out_of_an_own_text_of_121_bytes_passes_the_tree(world, where):
+def test_ac597_one_byte_taken_out_of_an_own_text_of_121_bytes_passes_the_tree(world, where):
     form, around, own = SHORTENED[where]
     repo = of_form(world, form)
     over = around.replace("@S", filled(own, OVER)) + "\n"
@@ -236,7 +236,7 @@ def test_one_byte_taken_out_of_an_own_text_of_121_bytes_passes_the_tree(world, w
 
 
 @pytest.mark.parametrize("form", ["open", "closed"])
-def test_an_own_text_divided_by_headings_into_parts_within_the_cap_passes_the_tree(world, form):
+def test_ac597_an_own_text_divided_by_headings_into_parts_within_the_cap_passes_the_tree(world, form):
     first, second = "f" * 80, "s" * 80
     repo = of_form(world, form)
     whole = f"## Notes\n{first}\n{second}"
@@ -251,7 +251,7 @@ def required_enum(value: str) -> str:
     return f'\n[[registries.notes.shape.fields]]\nname = "State"\nvalue = "enum"\nvalues = ["{value}"]\n'
 
 
-def test_a_required_line_longer_than_the_cap_is_refused_however_short_the_title_and_passes_a_larger_cap(world):
+def test_ac597_a_required_line_longer_than_the_cap_is_refused_however_short_the_title_and_passes_a_larger_cap(world):
     """An `enum` value holds at most 64 characters, so only one of longer characters makes a line of 121 bytes."""
     value = "é" * ((OVER - len("**State:** ")) // 2)
     line = f"**State:** {value}"
@@ -267,11 +267,12 @@ def test_a_required_line_longer_than_the_cap_is_refused_however_short_the_title_
     for title in ("# NOTE-1 — O", "# O"):
         text = f"{title}\n{line}\n"
         assert judged(world, repo, text) == [(1, 3, count(text))], title
+    assert judged(world, repo, f"{TITLE}\n\n{line}\n") == [(1, 3, 139)], "a blank line between the two counts"
 
 
 # -- tessr explain -------------------------------------------------------------------------------------------------------------------
 
-def test_explain_names_dividing_the_text_with_headings_then_raising_the_cap(world):
+def test_ac597_explain_names_dividing_the_text_with_headings_then_raising_the_cap(world):
     """The order is the contract's; its words are the build's, so each act is read by its verb and its object."""
     explained = world.tessr(world.root, "explain", "E-SHAPE-BYTES")
     assert explained.code == 0, explained.err
