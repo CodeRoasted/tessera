@@ -2314,11 +2314,10 @@ def newer_next(schema: int) -> str:
 
 def bump_next(default_schema: int) -> str:
     """The `next:` of a Desired state of an older integer schema than this tool's (RUL-208, point 5): a bump in
-    flight is no defect to repair. It names both schemas and the two routes: the bump landed alone, judged by its own
-    configuration, or the verb run with a tool of the Default branch's schema until the bump lands."""
+    flight is no defect to repair. It names both schemas and the one route, the bump landed alone, judged by its own
+    configuration."""
     return (f"the default branch is at schema {default_schema} and this tool reads schema {SCHEMA_VERSION}: land the "
-            f"schema bump alone, judged by its own configuration (tessr check --tree staged), or run this command with "
-            f"a tool of schema {default_schema} until the bump lands")
+            "schema bump alone, judged by its own configuration (tessr check --tree staged)")
 
 
 @dataclass(frozen=True)
@@ -2499,8 +2498,7 @@ def declared_registries(git: Git, contents: dict[str, bytes | None],
 
 def registries_at(git: Git, commit: str) -> dict[str, Registry] | None:
     """The registries the configuration committed at `commit` declares (`declared_registries`), a released schema's
-    included (`RELEASED_SCHEMAS`), memoised per
-    commit: a commit's configuration never changes."""
+    included (`RELEASED_SCHEMAS`), memoised per commit: a commit's configuration never changes."""
     return registries_at_many(git, [commit])[commit]
 
 
