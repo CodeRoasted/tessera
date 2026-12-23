@@ -14,7 +14,7 @@ See: [what red means](../../../../docs/user-guide/001-start-here.md), [judging w
 
 ## 2. The finding says an id "is above this clone's view"
 
-Your clone may be behind: someone may have taken that number since you last fetched. Run the whole `next:` line before you mint anything: it fetches, then checks again stating the fetch. A fetch alone is not enough: only `--fetched` tells the check that it was made.
+Your clone may be behind: someone may have taken that number since you last fetched. Run the whole `next:` line before you mint anything: it fetches, then checks again stating the fetch. When nobody took that number, a fetch alone is not enough: only `--fetched` tells the check that it was made.
 
 ```sh
 tessr system fetch && tessr check --tree staged --fetched
