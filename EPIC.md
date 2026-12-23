@@ -11,7 +11,7 @@ Status: running
 
 | Piece | State | Branch | Commit |
 |---|---|---|---|
-| 1. Schema upgrade | **refused at f547cd20** by its judge (report: `epic/check--judges`, `judges/schema-upgrade/REPORT.md`). The core holds: 7 of 10 user journeys pass, 150 comparisons over 970 findings of dev6 show no verdict changed but what AC-593 allows, no slowdown. This epic repairs it on top of f547cd20 and main; a fresh judge then takes that branch | `epic/check--upgrade-build` | d48899bd |
+| 1. Schema upgrade | refused at f547cd20 (`epic/check--judges`, `judges/schema-upgrade/`); all repairs built and main merged at 87c3cab1; whole suite running (51449515977); a fresh judge at work on it; the last tests come on top | `epic/check--upgrade-build` | 87c3cab1 |
 | 2. Renamed files | refused at 43a9f115 for D1 (`epic/check--judges`, `judges/renamed-files/verdict/`); D1 has its tests (5 red, 9 controls) and is being built; then the sentence on `cited_from`, with its reviewer; then the whole suite and a short judgement | `epic/check--renamed-code`, tests on `epic/check--renamed-build` | 8a2c95ad |
 | 3a. Conflict across a fence; a section moved in a file that moved; git settings (findings 4, 31, 38) | whole suite green at b8e8ab3c, but its judge finds a real conflict that still lands: a shown conflict in a fence, which git's own markers straddle (`main` passes it too). To be sent back once the verdict is whole | `epic/check--falsified-build-a` | b8e8ab3c |
 | 3. What else falsifies a citation (1, 3, 6, the waiting line, a prefix changed twice) | contract final after two reviews; two testers (`--falsified-tests`, `--scope-tests`) | `epic/check--falsified` | 062a2115 |
