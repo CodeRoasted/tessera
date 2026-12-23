@@ -19,16 +19,17 @@ from support.world import SRC, World, path_first, write_lf, write_sitecustomize
 
 CONTROL_ENV = "TESSR_TEST_FAILING_WRITES"
 WAITS_ENV = "TESSR_TEST_START_SECONDS"
-CREATE, WRITE, SYNC, PUBLISH, DELETE = "create", "write", "sync", "publish", "delete"
-STEPS = (CREATE, WRITE, SYNC, PUBLISH, DELETE)
+CREATE, WRITE, SYNC, PUBLISH, DELETE, FOLDER = "create", "write", "sync", "publish", "delete", "folder"
+STEPS = (CREATE, WRITE, SYNC, PUBLISH, DELETE, FOLDER)
 """A file opened to be created or emptied; bytes written; a file synced; a file given its path, by a rename or a link;
-a file deleted."""
+a file deleted; a folder made where none stands."""
 SHORT, HALF, TORN, EXIT, APPEAR = "short", "half", "torn", "exit", "appear"
 """The faults beside an errno's name: half of the bytes taken once and nothing raised; half taken, then `ENOSPC` at each
 later write; half taken, then the process ended; the process ended just before the step; another program's file put at
 the path just before the step where no file stands."""
 WINDOWS = {"ERROR_DISK_FULL": 112, "ERROR_HANDLE_DISK_FULL": 39}
-"""Windows' two errors of a full disk, each a fault too: an `OSError` whose `winerror` is the number."""
+"""Windows' two errors of a full disk, each a fault there too: an `OSError` whose `winerror` is
+the number, which Python keeps on Windows alone."""
 FOREIGN = "Another program's text.\n"
 
 SHIM = APPEND + f'''
@@ -102,11 +103,11 @@ if _os.environ.get("{CONTROL_ENV}"):
             return fault
 
         def error(self, fault, *paths):
-            number = getattr(_errno, fault, _errno.EINVAL)
-            error = OSError(number, _os.strerror(number), *(_os.fspath(path) for path in paths[:1]))
             if fault in {WINDOWS!r}:
-                error.winerror = {WINDOWS!r}[fault]
-            return error
+                named = _os.fspath(paths[0]) if paths else None
+                return OSError(0, "There is not enough space on the disk", named, {WINDOWS!r}[fault])
+            number = getattr(_errno, fault)
+            return OSError(number, _os.strerror(number), *(_os.fspath(path) for path in paths[:1]))
 
     _writes = _Writes()
     _open, _close, _write, _fsync = _os.open, _os.close, _os.write, _os.fsync
@@ -196,6 +197,18 @@ if _os.environ.get("{CONTROL_ENV}"):
         _os.fdatasync = _synced(_os.fdatasync)
     _os.replace, _os.rename, _os.link = _published(_os.replace), _published(_os.rename), _published(_os.link)
     _os.unlink, _os.remove = _deleted(_os.unlink), _deleted(_os.remove)
+
+    _mkdir = _os.mkdir
+
+    @_functools.wraps(_mkdir)
+    def _made(path, *rest, **options):
+        with _writes.lock:
+            fault = None if _os.path.lexists(path) else _writes.fault("{FOLDER}", path)
+        if fault is not None:
+            raise _writes.error(fault, path)
+        return _mkdir(path, *rest, **options)
+
+    _os.mkdir = _made
 
     def _spawned(event, args):
         """A Ledger's push started, or in Local mode its `git update-ref`: the steps after it are numbered from 0."""
