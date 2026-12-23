@@ -85,7 +85,11 @@ def test_ac_draft_a47165_7_a_number_landed_twice_is_granted_to_neither(world, se
     fixture.land({"text/4033-other.md": PLAIN})
     refused(fixture.check_main(), (TAKEN, AT), (TAKEN, "text/4033-other.md"))
     assert fixture.brief_main(4033).code == 1
-    fixture.tessr(fixture.a, "sync")
+    both = (AT, "text/4033-other.md")
+    plan = ran(fixture.tessr(fixture.a, "sync", "--plan"), "sync --plan of a contested number")
+    assert all(path in told(plan) for path in both), told(plan)
+    answer = fixture.tessr(fixture.a, "sync")
+    assert answer.code == 1 and all(path in told(answer) for path in both), told(answer)
     assert fixture.recorded() == [], "a contested number is a person's to give"
     if settled == "moved-away":
         fixture.land({}, (("text/4033-other.md", "text/4034-other.md"),))
@@ -94,7 +98,7 @@ def test_ac_draft_a47165_7_a_number_landed_twice_is_granted_to_neither(world, se
             {4033: "4033-x.md", 4034: "4034-other.md"}
     else:
         fixture.land({AT: None})
-        fixture.tessr(fixture.a, "sync")
+        assert fixture.tessr(fixture.a, "sync").code == 1
         assert fixture.recorded() == [], "the history never chooses a holder, not even the one document left"
         ran(fixture.tessr(fixture.on_main(fixture.a), "adopt", "text/4033-other.md"), "a person's choice")
         assert fixture.rows()[4033][1] == "4033-other.md"

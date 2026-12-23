@@ -138,6 +138,19 @@ def test_ac_draft_a47165_15_the_first_of_two_landings_gets_the_number_in_any_ord
     refused(fixture.check_main(), (TAKEN, "text/4033-other.md"))
 
 
+def test_ac_draft_a47165_15_sync_records_the_rest_before_it_refuses_a_contested_number(world):
+    fixture = given(world)
+    fixture.land({AT: SELF})
+    fixture.land({"text/4033-other.md": PLAIN})
+    third = "# Third\n\nA number that nobody contests.\n"
+    commit = fixture.land({"text/4050-w.md": third})
+    plan = ran(landed(fixture, commit, None, "--plan"), "adopt --landed --plan")
+    assert AT in told(plan) and "text/4033-other.md" in told(plan) and fixture.recorded() == [], told(plan)
+    answer = fixture.tessr(fixture.a, "sync")
+    assert answer.code == 1 and AT in told(answer) and "text/4033-other.md" in told(answer), told(answer)
+    assert fixture.recorded() == [4050]
+
+
 @pytest.mark.parametrize("at", ["C1", "C2"])
 def test_ac_draft_a47165_15_a_landing_is_read_under_its_own_configuration(world, at):
     fixture = given(world)

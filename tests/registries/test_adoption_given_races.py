@@ -93,7 +93,8 @@ def test_ac_draft_a47165_7_two_landings_before_a_recording_are_granted_to_neithe
     answer = fixture.check_main()
     assert answer.code == 1 and (TAKEN, beside) in coded(answer) and AT in told(answer), told(answer)
     for clone in (fixture.a, fixture.fresh()):
-        fixture.tessr(clone, "sync")
+        said = fixture.tessr(clone, "sync")
+        assert said.code == 1 and AT in told(said) and beside in told(said), told(said)
         assert fixture.recorded() == [], f"{order}: the recording chose a holder: {fixture.rows()[4033]}"
 
 

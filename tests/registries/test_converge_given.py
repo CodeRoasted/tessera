@@ -15,7 +15,7 @@ UNRECORDED = "E-ENTRY-UNRECORDED"
 
 def one_at_the_registry(answer) -> None:
     [finding] = findings(answer)
-    assert answer.code == 1 and finding.code == UNRECORDED and "rfcs" in finding.message, told(answer)
+    assert answer.code == 1 and (finding.code, finding.path) == (UNRECORDED, "rfcs"), told(answer)
     assert "E-ALLOC-ABSENT" not in told(answer)
 
 

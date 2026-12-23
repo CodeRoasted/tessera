@@ -67,3 +67,12 @@ must then change.
 8. **C17, "`git log` processes for this read"**: counted as the difference from the same history under a Registry that counts.
 9. **The working tree of a clone that stands on `main`'s tip**: finding or notice, the table of record 2.3 can be read both ways. Not tested.
 10. **Record 2.2** reads "never a Registry that counts", yet one that drops the key and counts must still be read (C17). C17 is tested.
+
+## After the designer's answers (`c843d0af`)
+Points 2 to 10 are settled in `given-number-answers.md`. The tests that changed, and the three that are new:
+- Point 4, changed: another document at a retired number is `E-ENTRY-TAKEN`, unless it stands at the recorded path; new, that second case.
+- Point 6: C13 asserts the location `rfcs`. Point 7: `tessr sync` exits 1 and names both files, `--plan` exits 0; new, it records the rest first.
+- Point 9, new: on `main`'s tip, the notice in the working tree and the staged tree, the finding in the commit tree.
+- A fault more for the judge: pass any file at a retired number with a notice (C18).
+
+The 19 tests that these points touch, run again with no product code of the design: 19 failed, with the key and over a Registry that counts.

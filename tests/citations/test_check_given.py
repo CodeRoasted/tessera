@@ -106,6 +106,18 @@ def test_ac_draft_a47165_4_a_landing_is_unrecorded_on_main_and_a_notice_elsewher
         ["text/4033-x.md", "text/4050-w.md"], notices
 
 
+def test_ac_draft_a47165_4_an_unrecorded_document_is_a_finding_of_a_commit_tree_alone(world):
+    """On `main`'s tip itself: the working tree and the staged tree get the notice, the commit the finding."""
+    fixture = given(world)
+    fixture.land({"text/4033-x.md": X})
+    clone = fixture.on_main(fixture.a)
+    for tree in ("worktree", "staged"):
+        [notice] = passes(fixture.check(clone, tree), notices=1)
+        assert "text/4033-x.md" in notice, notice
+    for tree in ("HEAD", "default"):
+        refused(fixture.check(clone, tree), (UNRECORDED, "text/4033-x.md"))
+
+
 # Two pull requests that state one number (AC-draft-a47165-6).
 
 CITING = ONE + "\nAs RFC-4033 says.\n"
@@ -312,8 +324,18 @@ def test_ac_draft_a47165_18_a_document_landed_again_is_led_back_to_its_number(wo
 
 
 def test_ac_draft_a47165_18_another_document_at_a_retired_number_is_told_both_choices(world):
+    """The recorded path decides: at any other one, a passed file would land with a number another document has."""
     fixture = given(world)
     reverted(fixture)
-    [notice] = passes(fixture.check_merge(fixture.branch("another", {"text/4033-other.md": PLAIN})), notices=1)
-    assert "tessr ledger restore RFC-4033" in notice and "text/4033-other.md" in notice, notice
+    [finding] = refused(fixture.check_merge(fixture.branch("another", {"text/4033-other.md": PLAIN})),
+                        (TAKEN, "text/4033-other.md"))
+    assert "if it is RFC-4033, put it back at text/4033-x.md" in finding.next, finding
+    assert "git mv text/4033-other.md text/<number>-other.md" in finding.next, finding
+
+
+def test_ac_draft_a47165_18_another_document_at_the_retired_path_is_told_to_take_its_own_number(world):
+    fixture = given(world)
+    reverted(fixture)
+    [notice] = passes(fixture.check_merge(fixture.branch("same-path", {"text/4033-x.md": PLAIN})), notices=1)
+    assert "tessr ledger restore RFC-4033" in notice, notice
     assert "if it is another, rename it to the number it was given" in notice, notice
