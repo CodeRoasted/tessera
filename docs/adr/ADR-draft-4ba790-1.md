@@ -30,7 +30,7 @@ Tessera knows no host: it reads a URL by a template the configuration declares, 
   repository name and a second site are each one more template, written out.
 - **A template is well formed** when it begins `https://`, names a host and a `/` with no placeholder before that `/`,
   holds no `?` and no `#`, and has at least one character between `{n}` and `{title}`. Anything else is refused
-  `E-CONFIG-SCHEMA`. `registries.<key>.urls` on a File registry is refused `E-CONFIG-SEMANTIC`.
+  `E-CONFIG-SCHEMA`, its `next:` showing a right value. `registries.<key>.urls` on a File registry is refused `E-CONFIG-SEMANTIC`.
 - **How a URL matches.** `http` and `https` are one scheme, the host is compared in any letter case, and the rest exactly.
   - `{path}` is the rest of the URL up to its first `?` or `#`.
   - `{n}` is a whole run of ASCII digits, leading zeros allowed, read as an integer.
@@ -55,10 +55,12 @@ Tessera knows no host: it reads a URL by a template the configuration declares, 
 
 ### 2.3. A URL that names an Entry is a link edge
 
-- **An edge of the kind `link`, as RUL-200.2 defines it**, never a Citation. `brief`, the citers and cites answers, both
-  doors, `tessr find --follow` and the graph answer list it as they list a relative link, by the templates of the
-  configuration they read. RUL-200's two limits hold: these readers list no edge inside one Entry, and none for a link
-  whose own text cites the same Entry.
+- **An edge of the kind `link`, as RUL-200.2 defines it**, never a Citation. Every reader lists it as it lists a relative
+  link, by the templates of the configuration it reads; `tessr find --follow` once it walks links.
+  - `brief`, the citers and cites answers and both doors keep RUL-200's two limits: no edge inside one Entry, and none
+    for a link whose own text cites the same Entry.
+  - The graph answer keeps neither: it lists every URL of an Entry's document that names an Entry. An item's
+    `destination` is what it is for a relative link, the range of bytes of the URL as written, and so it is in an export.
 - **A path URL** names the Entry whose document is at the path. When the path is a folder that holds a `README.md` which is an
   Entry's document, it names that Entry. A fragment that is a heading's anchor names the heading's node; any other
   fragment is left out, and the edge is to the Entry.
@@ -93,7 +95,8 @@ An id is **named elsewhere** when all of this holds:
 
 - **It is no Citation and no finding, for every reader**, as a token of a scope that is not judged is: no edge, no token
   in the editor, no item of the graph answer. It starts no fetch by itself. Its bytes stay as written.
-- **`tessr check` counts it**, in one line before the stamp, after the `untracked links:` line, and lists it in `--json`
+- **`tessr check` counts it**, in one line before the stamp, after the `untracked links:` line, its nouns agreeing with their
+  counts, and lists it in `--json`
   under `named_elsewhere`.
 - **In a history file nothing changes**: no id of it is judged.
 - **An id with a document stays a Citation of it**, wherever its link leads.
@@ -102,7 +105,10 @@ An id is **named elsewhere** when all of this holds:
 
 - **The gate reads both, where they differ.** C4 and C5 judge a tree with the two keys as its own configuration writes
   them, and again as the Default branch's does. A finding that either gives stands, and `--changed` then judges the full
-  tree. The stamp ends `; both configurations read for <key>, <key>`, naming the keys that differ. The `urls` of a
+  tree. The stamp's `configuration:` line, which `--verbose` prints, ends
+  `; both configurations read for <key>, <key>`, after any other words of that line, naming the keys that differ,
+  `links.urls` first and the registries by key. In `--json`, `configuration` holds them as the list `both`. The short
+  stamp says nothing of them. The `urls` of a
   Registry that the Default branch does not declare are the tree's in both readings.
   - *A template added to `links.urls`* shows its dead links on the branch that adds it.
   - *A template added to `registries.<key>.urls`* places no id elsewhere until it has landed.

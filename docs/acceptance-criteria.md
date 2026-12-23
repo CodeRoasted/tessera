@@ -15318,7 +15318,8 @@ Each file holds one line beside its title:
   on a line that does not end so. It lists nothing for `0008-*.md` and nothing for `0001-wire.md`.
 - `tessr brief PLAN-7` lists `NOTE-9`, ending `· link`. `tessr brief NOTE-2` lists `NOTE-1` among its cites.
 - `/v1/citers`, the MCP door's `citers` and the language server's references give the same places with the kind `link`.
-  `tessr system graph --json` lists the edges that start in an Entry's document, each with its URL as `destination`, and no
+  `tessr system graph --json` lists each URL of an Entry's document that names an Entry, the links of `0001-wire.md` and
+  `0007-*.md` included, each with the kind `link` and, as `destination`, the range of bytes of the URL as written. It holds no
   item for the first link of `0008-*.md`.
 - With `<!-- tessr:ignore an example -->` at the end of the line of `0005-*.md`, `NOTE-5` is no citer and `tessr check` gives
   no `E-IGNORE-UNUSED`.
@@ -15347,6 +15348,18 @@ names the key and quotes the value. After the change its `next:` names, the comm
 | `registries.notes.urls` | `["https://{n}.example/"]`, a placeholder in the host | `E-CONFIG-SCHEMA` |
 | `registries.codes.urls` | `["https://docs.example/{n}"]`, on a File registry | `E-CONFIG-SEMANTIC` |
 | `registries.notes.urls` and `registries.plans.urls` | `["https://docs.example/{n}"]` and `["https://DOCS.example/{n}"]` | `E-CONFIG-SEMANTIC` |
+
+The `next:` of each finding is, `<key>` standing for the key:
+
+- for `E-CONFIG-SCHEMA` at `links.urls`: `write links.urls as a list of URL templates, such as
+  ["https://git.example/acme/docs/blob/main/{path}"]`;
+- for `E-CONFIG-SCHEMA` at `<key>`: `write <key> as a list of URL templates, such as
+  ["https://git.example/acme/docs/pull/{n}"]`;
+- for the File registry: `remove registries.codes.urls: a directory Registry alone declares it`;
+- for two templates that one URL cannot tell apart: `change the text before the placeholder of one of them, in <key> or in
+  <key>`, the two keys in the order `links.urls`, then the registries by key; `in <key>` alone where one key holds both.
+
+And:
 
 - `registries.notes.urls = ["https://docs.example/{n}", "https://docs.example/{n}-{title}"]` exits 0, and so does a
   configuration that declares neither key.
@@ -15413,7 +15426,8 @@ whose Default branch declares `registries.notes.urls = ["https://git.example/acm
   `NOTE-2` and `NOTE-3` the codes and the messages they have where no `urls` is declared.
 - Its text holds the line `named elsewhere: 7 ids in 1 file, each the text of a link that leads elsewhere (tessr check
   --json lists them)`. `--json` lists the seven under `named_elsewhere` in location order, `NOTE-42` twice, each `{"path",
-  "line", "column", "written", "destination"}`.
+  "line", "column", "written", "destination"}`, `destination` the URL as it reads. With the first line alone, the count
+  reads `named elsewhere: 1 id in 1 file, the text of a link that leads elsewhere (tessr check --json lists them)`.
 - With `refused.md` removed, `tessr check` exits 0 and starts no fetch. The graph answer holds no item for the seven, and the
   language server gives none of them a token or a diagnostic.
 - `[NOTE-1](https://other.example/notes/1)` is a Citation of `NOTE-1`.
@@ -15434,11 +15448,13 @@ file](<host>/blob/main/src/x.py)`, `src/x.py` being tracked, `[no document](<hos
 
 - under `dangling` `block`, `remove`, `allow` and `redact`, and with none, the export exits 0. The served text of `ADR-1` is
   its text at the commit.
-- `citations.jsonl` holds one item from `ADR-1`, of the kind `link`, its `to` `ADR-3` and its `destination` the URL.
+- `citations.jsonl` holds one item from `ADR-1`, of the kind `link`, its `to` `ADR-3` and its `destination` the range of
+  bytes of the URL in the served text.
   `nodes.jsonl` holds no line for `ADR-2`, a card included.
 - Over an import, `tessr brief ADR-3` lists `ADR-1`, ending `· link`.
 - With `[the second](<host>/blob/main/docs/adr/002-<title>.md)` added, its file's real name written, the export exits 1 with
-  `E-KB-RESIDUE` under each policy, as on the same tree with neither key declared.
+  `E-KB-RESIDUE` under each policy. So it does with neither key declared, on the same tree less its line of `ADR-98`, which
+  `tessr check` would then refuse first.
 
 ## AC-draft-4ba790-7 — A repository that declares no URL gets the same bytes from every command
 
@@ -15462,7 +15478,8 @@ The Default branch of the fixture declares a Registry `notes` (prefix `NOTE`) an
 `links.urls = ["https://git.example/blob/{path}"]` and `N` for `registries.notes.urls = ["https://git.example/issues/{n}"]`.
 
 - **Added to the path URLs.** With `P` alone staged, `tessr check --tree staged --changed` exits 1 with `E-LINK-TARGET` in
-  `old.md`, and its stamp ends `; both configurations read for links.urls`.
+  `old.md`. With `--verbose`, the stamp's `configuration:` line ends `; both configurations read for links.urls`, and in
+  `--json` `configuration` holds `"both": ["links.urls"]`.
 - **Its debt in the same commit.** With `P` staged, `old.md` added to `citations.debt` and nothing else changed, it exits 0
   and counts one debt finding. With one more file changed in the commit, it exits 1.
 - **Added to a Registry.** With `N` staged and a new file holding `[NOTE-41](https://git.example/issues/41)`, `check --tree
@@ -15474,4 +15491,4 @@ The Default branch of the fixture declares a Registry `notes` (prefix `NOTE`) an
   `[PLAN-9]` as the text of a link to the URL of number 9, passes, and `check` counts one id named elsewhere.
 - **Apart from other changes.** `N` beside a change of the storage path of `notes` is refused `E-CHECK-RELOCATE`, `P` beside a
   declaration of another Registry `E-CHECK-DECLARE`, and either beside a change of the schema `E-CHECK-BUMP`.
-- With both configurations equal, the stamp holds no such words.
+- With both configurations equal, the `configuration:` line holds no such words and `--json` no `both`.

@@ -50,3 +50,16 @@ are 71 in place of 77: 2 stood in such blocks, 4 are bare.
 
 The provisional id of the criterion on the wrong pair now holds the criterion on exports. It was never granted or cited
 outside this branch.
+
+## 5. The five points of the tester (`address-citation-tests.md`, section 4)
+
+| Point | Settled | What would change in a test |
+|---|---|---|
+| 1. `destination` | A range of bytes, in the graph and in `citations.jsonl`, as for every link today. `named_elsewhere` gives the URL as a string. | C2 and C6 accept either; their helpers could take the range alone |
+| 2. The graph and links inside one Entry | It lists them, and the links whose text cites the Entry, as AC-517 has it for relative links | C2 could compare the links of `NOTE-1` and `NOTE-7` |
+| 3. C6's control | The same tree less the line of `ADR-98` | none |
+| 4. Where the stamp ends | The `configuration:` line of `--verbose`, its last words. `--json` has `configuration.both`. The short stamp says nothing. | none; C8 could read `both` |
+| 5. C3's `next:`, and one id | The four texts are written in C3, the singular in C5 | none; C3 could compare the texts, C5 the line for one id |
+
+Points 7 and 8 of that list stay without a test: `tessr find --follow` is not built, and a folder's URL left when the new
+file is no `README.md` could take one line in C4.
