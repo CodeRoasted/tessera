@@ -11,10 +11,11 @@ from ..config.config import DesiredState, Registry
 from ..foundation.gitio import Git
 from . import converge, drafts, ledger
 from . import moves as movesfile
+from .entries import judge
 from .index import DerivedIndex
 from .ledger import DraftState, GrantedUnder, LedgerHead
 from .shown import History
-from .trees import Tree
+from .trees import DEFAULT, CommitTree, Tree
 
 Stated = Callable[[bytes], list[str]]
 """The titles or the places that a version of a file states under one Provisional id."""
@@ -96,6 +97,7 @@ class _Judge:
     def __init__(self, git: Git, index: DerivedIndex, state: DesiredState, registry: Registry | None, head: LedgerHead,
                  versions: "_Versions", ids: set[str]) -> None:
         self.git, self.index, self.state, self.registry, self.versions = git, index, state, registry, versions
+        self.head = head
         self.finals: dict[str, list[tuple[str, int]]] = {}
         for draft, final in head.drafts:
             if state.as_declared(draft) in ids:
@@ -121,17 +123,31 @@ class _Judge:
 
     def _landed_elsewhere(self, number: int, given: GrantedUnder) -> bool:
         """Whether the default branch states `number` in another document than the one `given` gave it to: at another place,
-        or, for a mint, at that place in a document that never had its title."""
+        unless that document landed and is the one there now (`_moved_to`), or, for a mint, at that place in a document that
+        never had its title."""
         if self.registry is None or self.state.coordinate is None:
             return False
         if self._landed is None:
             self._landed = converge.stated_at(self.git, self.index, self.registry, self.state.coordinate)
         places = self._landed.get(number, ())
-        if not places or given.place in places and given.title is None:
+        if not places or given.place is None:
+            return bool(places)
+        if given.place in places and given.title is None:
             return False
-        return given.place not in places or not any(
-            given.title in self._titles(number, data) for data in self.versions.contents(self.state.coordinate,
-                                                                                        self._file(given.place)))
+        had = any(given.title is None or given.title in self._titles(number, data)
+                  for data in self.versions.contents(self.state.coordinate, self._file(given.place)))
+        return not had or given.place not in places and not self._moved_to(number, given.place).intersection(places)
+
+    def _moved_to(self, number: int, place: str) -> set[str]:
+        """Where the document that landed at `place` as `number` is now: the place the Ledger records, and the one the default
+        branch's tree binds it to from there, by a `relink` line that landed or by the exact moves git proves (ADR-5.2)."""
+        row = self.head.row(number)
+        if row is None:
+            return set()
+        entry = judge(self.git, self.registry, replace(self.head, rows=tuple(
+            replace(row, locator=place) if row.number == number else row for row in self.head.rows)),
+            CommitTree(self.git, DEFAULT, self.state.coordinate), self.index).entries.get(number)
+        return {row.locator, *([self.registry.locator(entry.member)] if entry is not None and entry.member is not None else [])}
 
     def _file(self, place: str) -> str:
         return self.registry.path if self.registry.is_file else self.registry.repo_path(place)
