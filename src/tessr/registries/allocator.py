@@ -583,33 +583,31 @@ class Allocator:
         a remote, what Local mode left."""
         return self.git.refs(ledger.REF_PREFIX, FLOOR_PREFIX, ledger.CLEARED_REF)
 
-    def unpublished(self, own: dict[str, str] | None = None) -> dict[str, tuple[ledger.BuiltCommit | str, str | None]]:
-        """The floors and the clear's witness of this clone's own, made in Local mode, that its view of the remote does not
-        hold (ADR-13.2), by ref: what publishes each, its commit, or the one that joins it to the remote's, and where the
-        view holds that ref. None in Local mode. `own`, the clone's own refs (`own_refs`), where the caller has read them."""
-        if self.state.local_mode:
-            return {}
-        own = self.own_refs() if own is None else own
-        if all(name.startswith(ledger.REF_PREFIX) for name in own):
-            return {}
-        listed, out = self.listed(), {}
-        theirs = self.floor_refs(listed)
-        at = listed.get(ledger.cleared_ref(self.remote))
-        cleared = ledger.read_cleared(self.git, at) if at is not None else None
-        for prefix, floor in ledger.read_floors(self.git, own, FLOOR_PREFIX).held.items():
-            ref, held = ledger.floor_ref(prefix), theirs.held.get(prefix)
-            recorded = cleared.counter(prefix) if cleared is not None else None
-            if prefix in theirs.unread or recorded is not None and recorded[0] >= floor.counter \
-                    or held is not None and held.holds(floor):
-                continue
-            out[ref] = (floor.commit, None) if held is None else (ledger.build_floor(
-                self.git, prefix, max(floor.counter, held.counter),
-                (*held.purged, *(line for line in floor.purged if line not in held.purged)), held.commit), held.commit)
+    def _own_records(self, own: dict[str, str]) -> list[tuple[str, ledger.Floor | ledger.Cleared,
+                                                               ledger.Floor | ledger.Cleared | None, str | None]]:
+        """Each floor and the clear's witness of `own`, this clone's own refs, made in Local mode (ADR-13.2): its ref, what it
+        records, the remote's record of that ref in the view, None where there is none or it does not read, and where the view
+        holds the ref."""
+        if self.state.local_mode or all(name.startswith(ledger.REF_PREFIX) for name in own):
+            return []
+        listed = self.listed()
+        theirs, at = self.floor_refs(listed).held, listed.get(self.view_of(ledger.CLEARED_REF))
+        out = [(ref := ledger.floor_ref(prefix), floor, theirs.get(prefix), listed.get(self.view_of(ref)))
+               for prefix, floor in ledger.read_floors(self.git, own, FLOOR_PREFIX).held.items()]
         mine = ledger.read_cleared(self.git, own[ledger.CLEARED_REF]) if ledger.CLEARED_REF in own else None
-        if mine is not None and at is None:
-            out[ledger.CLEARED_REF] = mine.commit, None
-        elif mine is not None and cleared is not None and not cleared.holds(mine):
-            out[ledger.CLEARED_REF] = ledger.joined_cleared(self.git, cleared, mine), at
+        return out if mine is None else [
+            *out, (ledger.CLEARED_REF, mine, ledger.read_cleared(self.git, at) if at is not None else None, at)]
+
+    def unpublished(self, own: dict[str, str] | None = None) -> dict[str, tuple[ledger.BuiltCommit | str, str | None]]:
+        """The records of `own` (`_own_records`; `own_refs` when None) that the remote's do not hold, by ref: what publishes
+        each, its commit, or the one that joins it to the remote's, and where the view holds that ref. Refused where the
+        remote's does not read."""
+        out: dict[str, tuple[ledger.BuiltCommit | str, str | None]] = {}
+        for ref, mine, held, at in self._own_records(self.own_refs() if own is None else own):
+            if at is not None and held is None:
+                raise ledger.unread_record(ref, at)
+            if held is None or not held.holds(mine):
+                out[ref] = mine.commit if held is None else held.joined(self.git, mine), at
         return out
 
     def view_of(self, ref: str) -> str:
@@ -888,7 +886,7 @@ class Allocator:
                 self.runtime.set_high_water(registry, head, found.counter)
         if not self.state.local_mode:
             self._drop(refs, [ledger.ledger_ref(registry) for registry in self._published(waiting, heads)])
-            self._drop(refs, self._held_records(refs))
+            self._drop(refs, [ref for ref, mine, held, _ in self._own_records(refs) if held is not None and held.holds(mine)])
             self.runtime.record_fetch()
 
     def _drop(self, own: dict[str, str], names: Iterable[str]) -> None:
@@ -910,20 +908,6 @@ class Allocator:
             advance(self.runtime, advances(self.git, self.runtime, self.remote, False, {key: view[key] for key in published}))
         self._drop(own, gone)
         return {name: commit for name, commit in own.items() if name not in gone}
-
-    def _held_records(self, own: dict[str, str]) -> list[str]:
-        """The floors and the witness of `own`, this clone's own refs, that the view just fetched holds whole (ADR-13.2): the
-        remote's is read, and records every purge or deletion of this one, at counters no lower. Any other is kept, one that
-        cannot be compared above all: it may be the only record of its numbers."""
-        if all(name.startswith(ledger.REF_PREFIX) for name in own):
-            return []
-        listed = self.listed()
-        theirs, at = self.floor_refs(listed).held, listed.get(ledger.cleared_ref(self.remote))
-        out = [ledger.floor_ref(prefix) for prefix, floor in ledger.read_floors(self.git, own, FLOOR_PREFIX).held.items()
-               if prefix in theirs and theirs[prefix].holds(floor)]
-        mine = ledger.read_cleared(self.git, own[ledger.CLEARED_REF]) if ledger.CLEARED_REF in own else None
-        cleared = ledger.read_cleared(self.git, at) if at is not None and mine is not None else None
-        return [*out, ledger.CLEARED_REF] if cleared is not None and cleared.holds(mine) else out
 
     def _published(self, own: dict[str, str], heads: dict[str, str]) -> list[str]:
         """The keys of the Ledger refs of this clone's own (`own`) that `heads`, those of the remote, hold: a Ledger that
