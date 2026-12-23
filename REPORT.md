@@ -8,14 +8,12 @@ build does not follow it yet.
 ## 1. The rule in three sentences
 
 1. The hook refuses every finding of the full check located in a file the commit changes, and every one located
-elsewhere
-   that the check of `HEAD` does not already give with the same code, location and message.
+   elsewhere that the check of `HEAD` does not already give with the same code, location and message.
 2. A commit that touches a file under `.tessera/`, or that ends a branch's list-only or outcome-only change, is judged
-by
-   the full check.
+   by the full check.
 3. Any other commit is judged from what it touches: the entries' state over the whole tree, which the hook already
    computes, then the Citations and links of the changed files, and those of each Entry, Draft or name the commit
-  changes.
+   changes.
 
 `HEAD` is judged only when a finding is located outside the changed files, and only at the paths of those findings.
 
@@ -87,8 +85,7 @@ Case 8 matters most here, since every branch of this repository drafts.
 ## 4. What it costs
 
 Verified with `check --tree staged --changed` on a clone of this repository, warm, 4 cores, median of 3 runs.
-"Prototype"
-is the rule built in a throwaway copy, which is not on this branch.
+"Prototype" is the rule built in a throwaway copy, which is not on this branch.
 
 | Commit | `main` | Prototype |
 |---|---|---|
@@ -102,8 +99,8 @@ is the rule built in a throwaway copy, which is not on this branch.
 
 - The full check takes 3.6 s to 3.8 s on the same clone.
 - The first check under a new prefix took 20 s, since every document is read again under it.
-- 17 of the 869 commits of the history that are no merge touch `.tessera/`, 2 %:
-  `git rev-list --no-merges HEAD -- .tessera | wc -l`.
+- 17 of the 869 commits of the history that are no merge touch `.tessera/`, 2 %: `git rev-list --no-merges HEAD --
+  .tessera | wc -l`.
 - A branch gets cheaper after it commits a tightening or a form change: its later commits no longer pay for the full
   check.
 
@@ -131,8 +128,7 @@ Five traps, each met while building the prototype:
 - **Leave out the files a storage change brings in before `in_flight_nexts` runs**, or the `next:` of the other findings
   tells the reader to adopt them. `flown` names them.
 - **`only` leaves out both staleness findings.** When the full check runs, an old `E-DEBT-STALE` or `E-IGNORE-STALE` of
-  an
-  unchanged file must still be found in the base, or it is refused as new.
+  an unchanged file must still be found in the base, or it is refused as new.
 
 The editor's diagnostics keep their scope (ADR-25.2.6.1): the full check must not run at each keystroke because
 `.tessera/` holds an uncommitted change. The prototype covers the staged tree only, so `--tree worktree --changed` and
@@ -161,8 +157,7 @@ under the rule: its `HEAD` already holds findings, and it expects them back.
 - New: "on a full check, and under `--changed` for an entry that names a file the change touches, which is judged whole"
 
 AC-122's "`check --changed` reports no staleness" becomes "`check --tree <rev> --changed` reports it too". ADR-11.4,
-ADR-11.5
-and UGD-7.3.7.6 say the same as ADR-11.2 and follow it.
+ADR-11.5 and UGD-7.3.7.6 say the same as ADR-11.2 and follow it.
 
 **If Q2 is lifted**, AC-392:
 
@@ -187,13 +182,13 @@ To add, each from a clean `HEAD` unless stated:
 3. Case 9, both forms: after an ignore item alone, after a debt entry alone.
 4. D1's second form: a file moved in an earlier commit, moved again and rewritten.
 5. A file a `relink` line names is removed: `E-ENTRY-UNBOUND` beside `E-MOVES-LINE`.
-6. An old finding elsewhere stays out: of an ordinary commit, of a configuration change, of a tightening on the
-   same Entry and line, and for an old Moves file defect.
+6. An old finding elsewhere stays out: of an ordinary commit, of a configuration change, of a tightening on the same
+   Entry and line, and for an old Moves file defect.
 7. An ordinary commit on a branch that already committed a tightening is not judged by the full check.
 8. The cost: a passing ordinary commit never judges its base, counted through the calls.
 9. The two exceptions, or their opposite, as Q1 and Q2 are decided.
-10. A storage change over files `HEAD` already holds passes when nothing else is wrong. AC-345 covers it only
-    beside a new document.
+10. A storage change over files `HEAD` already holds passes when nothing else is wrong. AC-345 covers it only beside a
+    new document.
 
 ## 8. Verified, inferred, not covered
 
@@ -214,26 +209,20 @@ On the prototype in its final state, storage exception included:
   `test_adoption.py` `12 passed`.
 - `test_check_changed_scope.py`: `3 failed, 10 passed`. The three are the AC-294 cases of section 6.
 - `same-verdict --seed 905 --configuration --statements --minutes 2`: `18 cases, […] 254 comparisons […], 3 signatures
-  in
-  4 cases`. The three printed signatures are all with `--tree worktree`, which the prototype does not implement: a
-  prefix
-  change, an unbound Entry and a duplicate name, each with a change to `.tessera/registries.toml`.
-
-On the prototype just before the storage exception, and not run again after it:
-
-- `same-verdict`, seed 903: 25 cases, 389 comparisons, nothing found. Seed 904: 22 cases, 389 comparisons, nothing
-  found.
-- Fifteen more test files, all passing: `test_check_debt_stale`, `test_check_debt_growth`, `test_check_debt`,
-  `test_check_shapes`, `test_check_untracked`, `test_check_propose`, `test_check_reads`, `test_check_conflict`,
-  `test_check_fix_plan`, `test_ignore`, `test_directives`, `test_links`, `test_names_registries`, `test_names_release`,
-  `test_names_retire`.
+  in 4 cases`. The three printed signatures are all with `--tree worktree`, which the prototype does not implement: a
+  prefix change, an unbound Entry and a duplicate name, each with a change to `.tessera/registries.toml`.
+- `same-verdict --seed 903 --cases 25 --configuration --statements`, the seed of the control: `25 cases, […] 389
+  comparisons […], 0 signatures in 0 cases, 0 harness failures`.
+- Fifteen more test files, in three runs, `64 passed`, `98 passed` and `132 passed`: `test_check_debt_stale`,
+  `test_check_debt_growth`, `test_check_debt`, `test_check_conflict`, `test_names_release`; `test_check_shapes`,
+  `test_check_untracked`, `test_check_propose`, `test_check_reads`; `test_ignore`, `test_directives`, `test_links`,
+  `test_check_fix_plan`, `test_names_registries`, `test_names_retire`.
 
 The documents of this branch, in a throwaway clone:
 
 - `tessr check --tree HEAD`, run from source: 0 findings.
-- `test_criteria_coverage.py`: `47 passed`.
-- `test_layout.py` `35 passed`, and the replay of UG-7 and UGD-7 `7 passed`, both before the last paragraph of
-  UGD-7.3.2.
+- `test_layout.py` and `test_criteria_coverage.py`: `82 passed`.
+- `test_guide_replay.py -k 007`, the replay of UG-7 and UGD-7: `4 passed`.
 
 The costs of section 4, by a timing script that is not on this branch.
 
