@@ -192,9 +192,11 @@ class RowTable:
 
     def repeated(self) -> dict[str, tuple[FileRow, ...]]:
         """The rows that share a key, by that key, each key's in file order."""
-        keys = dict.fromkeys(row.key for row in self.duplicates)
-        rows = sorted((*self.rows, *self.duplicates), key=lambda row: row.line) if keys else []
-        return {key: tuple(row for row in rows if row.key == key) for key in keys}
+        found: dict[str, list[FileRow]] = {row.key: [] for row in self.duplicates}
+        for row in (*self.rows, *self.duplicates) if found else ():
+            if row.key in found:
+                found[row.key].append(row)
+        return {key: tuple(rows) for key, rows in found.items()}
 
     def find(self, key: str) -> FileRow | None:
         return next((row for row in self.rows if row.key == key), None)

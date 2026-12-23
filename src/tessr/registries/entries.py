@@ -93,9 +93,9 @@ class EntryState:
 
 @dataclass(frozen=True)
 class Reformed:
-    """Why a changed Row form leaves an Entry unbound (ADR-draft-4b6ca5-10.2): the row that bears its key under `former`, the form
-    declared before, stands at `line` of the judged file, and `row`, what the new form reads there, does not state the
-    Entry's number (None where it reads no row)."""
+    """Why a changed Row form leaves an Entry unbound (ADR-draft-4b6ca5-10.2): the row that bears its key under
+    `former`, the form declared before, stands at `line` of the judged file, and `row`, what the new form reads there,
+    does not state the Entry's number (None where it reads no row)."""
 
     former: RowForm
     line: int
@@ -731,8 +731,8 @@ def _rekeyed(git: Git, registry: Registry, tree: Tree, judgement: Judgement, ind
 
 
 def _form_base(git: Git, registry: Registry, tree: Tree) -> str | None:
-    """The commit whose Row form a tree's is compared with (ADR-draft-4b6ca5-10.2): the merge base of the tree's commit with the
-    Default branch, or, for that branch's own commit, its first parent; None where there is none."""
+    """The commit whose Row form a tree's is compared with (ADR-draft-4b6ca5-10.2): the merge base of the tree's commit
+    with the Default branch, or, for that branch's own commit, its first parent; None where there is none."""
     if registry.landed is None or tree.commit is None:
         return None
     if tree.commit != registry.landed:
@@ -1372,7 +1372,7 @@ def reformed_error(registry: Registry, entry: EntryState, tree_label: str, refor
     says = "no key" if now is None else registry.entry_id(now.number) if now.number is not None else f"the key {now.key}"
     former = reformed.former
     declared = f'on = "{former.on}"' + (f', column = "{former.column}", key = "{former.key}"' if former.on == TABLE else
-                                        f", level = {former.level}, syntax = {former.syntax!r}")
+                                        f", level = {former.level}, syntax = \"{former.syntax}\"")
     where = f"{registry.path}:{reformed.line}"
     return Diagnostic("E-ENTRY-UNBOUND", where,
                       f"{entry.entry_id} is unbound in the {tree_label} tree: registries.{registry.key}.rows changed, and "
