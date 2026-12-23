@@ -18,6 +18,10 @@ clone's view. `tessr check`, `tessr brief` and `tessr resolve` read that view, a
 above it. The commit hook fetches once, only before it refuses a commit for numbers above the view. Your editor and
 the MCP door never fetch. `tessr system fetch` fetches them on demand.
 
+A fork or a mirror has your branches and none of the ledgers. In a clone of one, a mint is refused `E-ALLOC-ABSENT`:
+ask the repository's owner which remote gives the numbers, and make it your `origin` as the `next:` line shows. Only
+the person who brings Tessera to a repository starts its first Ledger (UG-1.2).
+
 `tessr status` prints the view beside your configuration, and never touches the network:
 
 <!-- replay
@@ -138,6 +142,13 @@ tessr: error[E-ALLOC-REGRESSION]: refs/tessera/alloc/decisions: the ledger regre
 
 Do what `next:` says: the plain push it prints, which puts the Ledger back, or the plan of a reset when the remote now
 holds another history.
+
+`tessr check`, `tessr brief` and every other command that reads the Ledger refuse it too, until it is repaired. After
+the repair there is nothing to clear: the next command that fetches answers. Where a command did not fetch, its
+`next:` is `tessr system fetch`.
+
+When your clone's view is only behind what it saw before, commands read the newest head it saw. `tessr check` and
+`tessr status` then print `notice[ledger]`, and `tessr system fetch` says whether the remote moved backwards.
 
 Never push a ref under `refs/tessera/` with force, and never delete one. That is how a number gets given twice. The
 only push to make by hand is one a refusal prints.

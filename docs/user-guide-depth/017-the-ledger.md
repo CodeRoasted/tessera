@@ -227,8 +227,20 @@ origin <the URL of the repository you forked>`, then `git push fork <branch>`.
 
 ## 7. A clone that finds no Ledger where one granted numbers: `E-ALLOC-ABSENT`
 
-Before your clone creates a missing Ledger, it reads your Default branch's history. It looks for a number of the
-Registry that a commit added after the Registry's declaration, and that is above every counter a floor ref or a
+A command that would create a missing Ledger decides by the first row that applies:
+
+| What your clone finds | What the command does |
+|---|---|
+| it saw a head of that Ledger before | refuses `E-ALLOC-REGRESSION` (UG-17.5) |
+| a number landed after the Registry's declaration, as below | refuses `E-ALLOC-ABSENT` |
+| no ref under `refs/tessera/` on the remote | asks at a terminal, in `tessr init`; refuses `E-ALLOC-ABSENT` elsewhere |
+| such a ref, and a Citation of a number above the counter the Ledger would start at | refuses `E-ALLOC-ABSENT`, and names the Citation |
+| such a ref, and none of these | creates the Ledger |
+
+The third row is a first installation, or a copy of a repository that has its ledgers elsewhere. Nothing in the
+branches tells which, so the person who knows says it. A repository with no remote is not asked.
+
+For the second row, your clone reads your Default branch's history. It looks for a number of the Registry that a commit added after the Registry's declaration, and that is above every counter a floor ref or a
 clear's witness records. Such a number was granted by a Ledger this clone cannot read. In a fork, that is the
 upstream's Ledger.
 
@@ -236,9 +248,10 @@ A new Ledger would give again every number granted there and never landed. So ev
 refuses `E-ALLOC-ABSENT` and writes nothing, and its `next:` brings the ledgers first. `tessr mint --provisional` and
 `tessr draft start` are not refused.
 
-You may want a new Ledger all the same: a fork that numbers on its own, or a first install whose numbers you wrote by
-hand before its first convergence. Run `tessr setup converge --new-ledger <registry>`. It prints `notice[ledger]`,
-since a number granted elsewhere may be granted again.
+You may want a new Ledger all the same: a first installation from a script, a fork that numbers on its own, or a first
+install whose numbers you wrote by hand before its first convergence. Ask the repository's owner whether another
+remote gives its numbers. If none does, run `tessr setup converge --new-ledger <registry>`. Where a landed number or a
+Citation shows another Ledger, it prints `notice[ledger]`, since a number granted elsewhere may be granted again.
 
 ## 8. Which number an Entry gets
 
@@ -447,7 +460,8 @@ its own refspec, as `git pull origin main` does, brings none of them.
   moves it. The next command that reads a head a `git fetch` brought, descending from the mark, moves the mark there
   once it has answered, a plan, the MCP door and the language server excepted. No command reads a Ledger behind its
   mark: a view a fetch wrote back, an ancestor of the mark, is read at the mark. So a rewind a pull brings in leaves
-  `tessr status` at the counter your clone last read, and your next mint refuses it with `E-ALLOC-REGRESSION`
-  (UG-17.5). While a line of Tessera's stands under another remote, no mark moves.
+  `tessr status` at the counter your clone last read, with `notice[ledger]`, and your next mint refuses it with
+  `E-ALLOC-REGRESSION` (UG-17.5). A Ledger the pull removed, or replaced by another history, is refused with that code
+  by every command that reads it. While a line of Tessera's stands under another remote, no mark moves.
 - **They follow your git's pruning.** A Ledger deleted on the remote stays in the view after a pull, unless
   `remote.origin.prune` is true, which also prunes the remote's deleted branches. `tessr system fetch` always prunes.
