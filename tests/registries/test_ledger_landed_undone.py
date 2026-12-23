@@ -15,18 +15,20 @@ from support.view import ok
 RECORD = {"a purge": "refs/tessera/floor/DOC", "a clear": "refs/tessera/cleared"}
 
 
-def undone(world, end: str):
-    """The remote and clone `idle`, which was given DOC-1 and DOC-2 and has run nothing since. `other` was given DOC-3, which
-    never landed; the remote's Ledger went back to counter 2; `other` ended it by `end`, whose record holds 3, and
-    pushed the head at counter 2 back."""
+def undone(world, end: str, first: tuple[str, ...] = ("One", "Two"), lost: tuple[str, ...] = ("Three",)):
+    """The remote and clone `idle`, which was given `first`, DOC-1 and DOC-2, and has run nothing since. `other` was given
+    `lost`, DOC-3, which never landed; the remote's Ledger went back to counter 2; `other` ended it by `end`, whose record
+    holds 3, and pushed the head at counter 2 back."""
+    counter = len(first) + len(lost)
     remote = world.seeded_remote(REGISTRIES)
     idle = world.clone(remote, "idle")
     ok(world.tessr(idle, "setup", "converge"), "converge")
-    assert mint(world, idle, "One", "Two") == ["DOC-1", "DOC-2"]
+    assert mint(world, idle, *first) == [f"DOC-{n + 1}" for n in range(len(first))]
     kept = world.git(remote, "rev-parse", ADR)
     other = world.clone(remote, "other")
-    assert mint(world, other, "Three") == ["DOC-3"]
-    (other / "docs/adr/003-three.md").unlink()
+    assert mint(world, other, *lost) == [f"DOC-{n + 1}" for n in range(len(first), counter)]
+    for path in (other / "docs/adr").glob("*.md"):
+        path.unlink()
     world.git(remote, "update-ref", ADR, kept)
     declared = (other / CONFIG).read_text("utf-8")
     if end == "a clear":
@@ -35,13 +37,13 @@ def undone(world, end: str):
             ok(world.tessr(other, "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"]), "clear")
             if world.git(other, "status", "--porcelain"):
                 land(world, other, "Clear Tessera")
-        assert world.git(remote, "cat-file", "-p", "refs/tessera/cleared:counters").startswith("DOC\t3\t"), "the premise"
+        assert world.git(remote, "cat-file", "-p", "refs/tessera/cleared:counters").startswith(f"DOC\t{counter}\t"), "the premise"
     else:
         table = REGISTRIES[REGISTRIES.index("[registries.adr]"):REGISTRIES.index("[registries.notes]")]
         land(world, other, "adr is removed", configured(other, table, ""))
         plan = ok(world.tessr(other, "ledger", "purge", "adr", "--plan", "--json"), "purge plan").json()
         ok(world.tessr(other, "ledger", "purge", "adr", "--confirm", "adr", "--digest", plan["digest"]), "purge")
-        assert world.git(remote, "cat-file", "-p", "refs/tessera/floor/DOC:counter") == "3", "the premise"
+        assert world.git(remote, "cat-file", "-p", "refs/tessera/floor/DOC:counter") == str(counter), "the premise"
         land(world, other, "adr again", {CONFIG: declared})
     world.git(other, "push", "-q", "origin", f"{kept}:{ADR}")
     if end == "a clear":
@@ -62,6 +64,24 @@ def test_a_mint_that_pushes_first_counts_from_what_a_purge_or_a_clear_recorded(w
     released = world.tessr(idle, "resolve", "DOC-3")
     assert released.code == 1 and "E-RESOLVE-RELEASED" in released.err, released.out + released.err
     assert mint(world, idle, "Five") == ["DOC-5"]
+
+
+def test_a_batch_keeps_each_number_above_the_record_and_gives_the_others_new_ones(world):
+    # refs: AC-draft-32b49e-1
+    """`idle` pushes first on the Ledger at counter 4, beside a floor at 6 that it never fetched: the batch is given 5, 6 and
+    7, of which 7 alone stands."""
+    remote, idle = undone(world, "a purge", ("One", "Two", "Three", "Four"), ("Five", "Six"))
+    ran = raced(world, idle, remote, "mint", "adr", "A", "--also", "B", "--also", "C")
+    assert ran.count("push") and "push" in str(ran.network[0]), f"the premise: this mint pushes first: {ran.network}"
+    assert ok(ran.result, "the batch").out.splitlines() == [
+        "DOC-8\tdocs/adr/008-a.md", "DOC-9\tdocs/adr/009-b.md", "DOC-7\tdocs/adr/007-c.md"], ran.result.out
+    held = {path.name: path.read_text("utf-8").splitlines()[0] for path in (idle / "docs/adr").glob("*.md")
+            if int(path.name[:3]) > 4}
+    assert held == {"007-c.md": "# DOC-7 \u2014 C", "008-a.md": "# DOC-8 \u2014 A", "009-b.md": "# DOC-9 \u2014 B"}, held
+    for number in (5, 6):
+        released = world.tessr(idle, "resolve", f"DOC-{number}")
+        assert released.code == 1 and "E-RESOLVE-RELEASED" in released.err, released.out + released.err
+    assert mint(world, idle, "Next") == ["DOC-10"]
 
 
 @pytest.mark.parametrize("act", ["mint", "adoption", "validation"])
