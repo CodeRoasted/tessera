@@ -290,7 +290,8 @@ stopped for editing a section nobody cites.
     never held: it resolves where the Judged tree holds the Address, `E-CITE-SECTION` where it does not.
   - **History this build cannot read is never judged as if it were absent** (amended on the implementation's
     findings). A build judges with a configuration of its own
-    schema alone (ADR-1.2). In history, it also reads a configuration of every released schema (decided, not built).
+    schema alone (ADR-1.2). In history, it also reads a configuration of every released schema (AC-draft-3b2d9d-1;
+    decided, not built).
     - **A released schema** is one that a version of `tessr` on the package index has carried, a development version
       included, since a user can install it. Schema 14 is the first, in 0.1.0.dev1 to 0.1.0.dev6. A schema no release
       has carried gets no reader: only the history of Tessera's source repository holds one.
@@ -303,7 +304,8 @@ stopped for editing a section nobody cites.
     - **What breaks if this is wrong.** Without the reader, every Citation written before a bump has no history this
       build can judge, so the bump needs an identity baseline only the older build can verify, and a user who has only
       the new one goes round between two refusals. A mapping that changes what a key means would read an old section
-      wrongly in silence, so a mapping is proved by judging one history before and after the bump, verdict for verdict.
+      wrongly in silence, so a mapping is proved by one history judged by a release of the old schema before the bump
+      and by the new build after it, verdict for verdict (AC-draft-3b2d9d-1).
     The **readable boundary** of a Citation is the oldest commit of the Entry's chain from which every commit to the
     Judged tree declares a configuration this build reads; when none does, it is the Judged tree itself. It is a commit
     of the chain, so when the chain starts after the oldest such commit (a move and an edit relinked in one step,
@@ -315,8 +317,8 @@ stopped for editing a section nobody cites.
     the chain's oldest step is judged by the rule above, its meaning read at that commit and its lineage broken at
     the chain's oldest step, never `E-CITE-HISTORY`. A Citation
     introduced before its readable boundary, whose meaning would be read in a configuration this build does not read
-    (a schema no release has carried, or a file it cannot parse), is neither `OUTSIDE` nor resolved by the present tree: it is **`E-CITE-HISTORY`**, exit
-    1, located at the Citation, one verdict of C4, ignorable by name.
+    (a schema no release has carried, or a file a defect leaves unreadable), is neither `OUTSIDE` nor resolved by the
+    present tree: it is **`E-CITE-HISTORY`**, exit 1, located at the Citation, one verdict of C4, ignorable by name.
     - **What a commit declares.** A commit declares a configuration this build reads when its
       `.tessera/registries.toml` is readable as UGD-7.1 defines it for `check` itself: it parses as TOML, declares
       this build's schema or a released one (above), and holds no schema defect (`E-CONFIG-SCHEMA`, UG-15.3) in a key the arms after C1 read. A
@@ -331,11 +333,11 @@ stopped for editing a section nobody cites.
       guess this clause removes, nor refused for history Tessera never wrote, which would make every adopter's older
       Citations `E-CITE-HISTORY`. Every schema Tessera has declared, 1 to 9, holds that file, so no commit of an
       earlier schema is taken for history before the adoption.
-    - **A boundary in your change.** When no commit to the Judged tree is readable, as with a schema bump in the
-      staged or working tree, the boundary is the Judged tree, read in the configuration C2–C4 use (UGD-7.1); a
-      `confirm` line written there carries the body the Judged tree holds. A bump staged on an identity baseline (below)
-      meets no such Citation: the identity baseline is carried to the bump's own tree, and every line it covers is read
-      there.
+    - **A boundary in your change.** When no commit to the Judged tree is readable, as with a bump from a schema no
+      release has carried in the staged or working tree, the boundary is the Judged tree, read in the configuration
+      C2–C4 use (UGD-7.1); a `confirm` line written there carries the body the Judged tree holds. A bump staged on an
+      identity baseline (below) meets no such Citation: the identity baseline is carried to the bump's own tree, and
+      every line it covers is read there.
     - Its message: `<A> was written at commit <sha12>, before commit <bsha12>, the oldest whose configuration this
       build reads; at <bsha12>, <A> holds "<title>"`, or `holds no section`, which says that the Entry's file on the
       chain at the boundary holds no node at `<A>`; with the boundary at the chain's oldest step, newer than the
@@ -464,17 +466,18 @@ stopped for editing a section nobody cites.
     a bump committed on a branch that has not landed, as much as a bump staged. A
     line present at C is present at the read point and means the same there, and this build reads the read point
     even when C's configuration, or D's, is of a schema it does not read. A bump from a released schema needs none of
-    this (decided, not built): its history is read, so each Citation is judged through it, with a baseline or
-    without. A bump from a schema no release has carried
+    this (AC-draft-3b2d9d-1; decided, not built): its history is read, so each Citation is judged through it, with a
+    baseline or without. A bump from a schema no release has carried
     is refused `E-CHECK-BUMP` when the Desired state declares no identity baseline, or when its effective identity
     baseline C, advanced as above, does not reach the bump's tree as its read point, its
     `next:` to declare the identity baseline at the default branch's tip with a build of that schema, the only one that
     can verify it, land that alone, and stage the bump on it. A bump so staged meets no `E-CITE-HISTORY`. A
-    bump that changes the identity baseline is refused from every schema: the new build verifies the declaration once
-    the bump has landed.
-    - *Amended* on 2026-12-13 (RUL-213, points 3 and 8): **the refusal guards a read
-      point this build reads, and a read point it cannot read is refused.** A bump that also changes a judged path
-      beside its configuration stops the advance, so once it lands C stays on a commit of the schema before it. A
+    bump that changes the identity baseline is refused from every schema. Where the bump alone would pass, the `next:`
+    lands it first, then the baseline, which names the landed bump or a later commit: the new build verifies a baseline
+    by judging its tree, and judges none of an older schema.
+    - **The refusal guards a read point this build reads, and a read point it cannot read is refused** (RUL-213, points
+      3 and 8). From a schema no release has carried, a bump that also changes a judged path beside its configuration
+      stops the advance, so once it lands C stays on a commit of the schema before it. A
       Citation with segments that C holds is then `E-CITE-HISTORY`, as a line older than its readable boundary is,
       never resolved unread: C covers a line only at a read point whose configuration this build reads. The bump's refusal
       is what keeps a gated history from reaching that state.

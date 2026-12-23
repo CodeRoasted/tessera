@@ -659,7 +659,7 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
   `check` reports it at its line: the landing's gate judged it against the Ledger of a moment before.
 - **`policy.draft` joins schema 14, with no bump** (built on 2026-11-28). The key is optional, `"endings"` or
   `"all"`, default `"endings"`, and is added to schema 14's `[policy]` table beside `adopt_on_commit`. No release
-  has carried schema 14, and a schema no release has carried absorbs a key added to it (ADR-1.2); no key moves or
+  had carried schema 14 then, and a schema no release has carried absorbs a key added to it (ADR-1.2); no key moves or
   is removed, so nothing asks for a number.
   - **A build that predates the key** refuses a configuration that writes it, `E-CONFIG-SCHEMA` at
     `.tessera/registries.toml#policy.draft`, an unknown key, since `[policy]` admits no other: it never reads
@@ -672,9 +672,7 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
     ADR-33.2); ADR-1.2 does not ask it, and it costs every repository the moves of UG-15.1: the identity baseline
     carried to the tip, then the bump alone. What a bump would buy is the older build's one error at `schema`
     rather than at `policy.draft`, and that build refuses either way.
-  - **The condition.** The absorption holds while no release carries schema 14. A release cut before this key
-    lands moves it to the next number, alone (ADR-1.2), migrated by that bump's commit as UG-15.1 states it; a
-    configuration without the key stays valid there.
+  - **The condition is met.** The first release to carry schema 14, 0.1.0.dev1, reads the key.
 - **What breaks if this is wrong.** If an ending stayed immediate, the mistake of section 1 is made again by the
   next user, and section 2.3 is the only net. If a grant were drafted by default, no writer could cite the id he
   just minted, and two branches would learn at their apply that they declared one name. If the fork were refs,
