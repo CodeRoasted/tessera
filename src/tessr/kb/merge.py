@@ -45,7 +45,7 @@ from .refusal import refused
 from .trust import Trust, load, vouched
 from .verify import signature_path
 from .. import product_version
-from ..foundation.errors import TesseraError
+from ..foundation.errors import TesseraError, operand, path_operand
 
 OUT = "merged.kb.zip"
 LINKED = "link"
@@ -317,7 +317,7 @@ def bindings(parts: list[Placed]) -> tuple[list[dict[str, Any]], list[str]]:
                                      "none", f"create the fingerprint in the repository of {named.where}: tessr "
                                      f"system identity; then, in the repository of {part.where}, fetch it: tessr "
                                      f"system fetch; then export that part again: tessr kb export "
-                                     f"{part.stamp['view']['name']} --policy <its policy file>")
+                                     f"{operand(part.stamp['view']['name'])} --policy <its policy file>")
             if named is not None and named not in targets:
                 raise _merge_refused(sorted({part.file, named.file}, key=_by_bytes),
                                      f"{part.where}: the citation {citation['span']} in {citation['root']} writes the "
@@ -551,7 +551,7 @@ def command(args: argparse.Namespace, folder: Path) -> int:
         raise refused("E-CLI-USAGE", out.as_posix(), "the merged file would be written inside the knowledge folder, where "
                       "the next merge and the engine would read it as an input", "a path outside "
                       f"{folder.as_posix()}", out.as_posix(),
-                      f"write it outside the folder: tessr kb merge {folder.as_posix()} --out <a path outside it>")
+                      f"write it outside the folder: tessr kb merge {path_operand(folder.as_posix())} --out <a path outside it>")
     trust_path = folder / TRUST_FILE
     try:
         trust_bytes = trust_path.read_bytes()

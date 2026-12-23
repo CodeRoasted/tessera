@@ -10,7 +10,7 @@ import time
 from pathlib import Path, PurePath
 from typing import Any, Callable
 
-from .errors import fail
+from .errors import fail, path_operand
 from .wire import is_hex
 
 
@@ -159,7 +159,7 @@ def lock_holder_step(lock: PurePath) -> str:
     if os.name == "nt":
         return ("Resource Monitor (resmon), CPU, Associated Handles, searching engine.lock, lists the processes that "
                 f"hold an engine lock; end the one whose handle name is {lock.as_posix()}")
-    return f"end the process that holds this clone's engine lock, which this command names: lsof {lock.as_posix()}"
+    return f"end the process that holds this clone's engine lock, which this command names: lsof {path_operand(lock.as_posix())}"
 
 
 def log_holder_step(log: PurePath) -> str:

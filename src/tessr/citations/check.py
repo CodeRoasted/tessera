@@ -75,7 +75,7 @@ from ..documents.rows import HEADING as HEADING_ROWS, LOCATOR_MARK, TABLE, FileR
 from ..documents.shapes import (DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Finding, Shape, Sizes, judge_caps, judge_entry,
                                 judge_row_bytes, shape_of, tightens)
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite,
-                                 TesseraError, operand, quoted)
+                                 TesseraError, operand, path_operand, quoted)
 from ..foundation.gitio import Git, failed, kept_property
 from ..foundation.wire import FETCH_NEXT, build_digest, above_view as above_view_words, retired_move, wrapped_finding
 from ..registries import history, ledger
@@ -2059,7 +2059,7 @@ def _refusal(exc: TesseraError) -> Undecided:
                          exc.diagnostics[-1].after, wrapped)
     found = wrapped_finding(first)
     if first.code == "E-ADOPT-FLOOR" and LOCATOR_MARK not in first.location:
-        remedy = (f"rename {operand(first.location)} to a name stating no number and land it, then converge and adopt the "
+        remedy = (f"rename {path_operand(first.location)} to a name stating no number and land it, then converge and adopt the "
                   "renamed file: tessr setup converge && tessr adopt <renamed file> --plan")
         return Undecided(found, remedy, remedy, wrapped=(first,))
     return Undecided(found, first.next, first.next, wrapped=(first,))
@@ -2072,7 +2072,7 @@ def _unadopted(registry: Registry, member: str) -> Undecided:
     found = f"{member}, a candidate of {registry.key} its initialisation does not adopt"
     foreign = None if registry.is_file else states_foreign(registry, member)
     if foreign is not None:
-        path, excluded = operand(member), f"registries.{registry.key}.storage.exclude"
+        path, excluded = path_operand(member), f"registries.{registry.key}.storage.exclude"
         return Undecided(found + FOREIGN_SAID.format(id=foreign),
                          f"if it is no record of {registry.key}, exclude it ({excluded}); if it is: tessr setup converge "
                          f"&& tessr adopt {path} --plan",
@@ -2080,12 +2080,12 @@ def _unadopted(registry: Registry, member: str) -> Undecided:
                          f"land the declaration, then converge and adopt it: tessr setup converge && tessr adopt {path} "
                          "--plan")
     if registry.is_file:
-        path = operand(registry.path)
+        path = path_operand(registry.path)
         return Undecided(found, f"tessr setup converge && tessr adopt {path} --plan",
                          f"land the declaration without the unnumbered rows of {registry.path}, or with each row "
                          f"stating its number; then converge and adopt it: tessr setup converge && tessr adopt {path} "
                          "--plan")
-    path = operand(member)
+    path = path_operand(member)
     return Undecided(found, f"tessr setup converge && tessr adopt {path} --plan",
                      f"land the declaration without {member}, or with a name stating its number; then converge and adopt "
                      f"it: tessr setup converge && tessr adopt {path} --plan")
@@ -2725,7 +2725,7 @@ def off_template_entry(registry: Registry, entry: EntryState, tree: Tree) -> Dia
                       f"the file of {entry.entry_id} has a name the template of registry {registry.key}, "
                       f"{registry.template.source}, does not name, so a reader of the folder cannot tell it from the "
                       "files beside it", f"a name {registry.template.source} names",
-                      posixpath.basename(entry.path), f"move it back: {move} {operand(entry.path)} {operand(recorded)}",
+                      posixpath.basename(entry.path), f"move it back: {move} {path_operand(entry.path)} {path_operand(recorded)}",
                       path=entry.path)
 
 
@@ -2763,7 +2763,7 @@ def migrating_labels(git: Git, cache: dict, registry: Registry, tree: Tree, foun
     unchanged = {path for path in paths
                  if (held.get(f"{head}:{path}") or (None,))[0] == judged.get(path)}
     nexts = {path: LABELLED_BY_MIGRATE.format(key=operand(registry.key)) if path in unchanged
-             else COMMITTED_FIRST.format(path=operand(path)) for path in paths}
+             else COMMITTED_FIRST.format(path=path_operand(path)) for path in paths}
     return [replace(error, next=nexts[error.path])
             if error.code == "E-FORM-LABEL" and error.message == MISSING_LABEL else error for error in found]
 
@@ -2810,7 +2810,7 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
     def remedy(member: str, stated: int | None) -> str:
         if member in drafted:
             return "tessr sync"
-        path = operand(member)
+        path = path_operand(member)
         earlier = judgement.earlier_files.get(member)
         if earlier is not None:
             return f"tessr relink {earlier.entry_id} {path}"
@@ -2839,7 +2839,7 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
         of another numbering (`states_foreign`, ADR-5.2), or which `citations.debt` lists, the owner having kept it as
         older material: the named choice of the exclusion or the adoption (ADR-26.2.24.7)."""
         plain = remedy(member, stated)
-        if plain != f"tessr adopt {operand(member)} --plan":
+        if plain != f"tessr adopt {path_operand(member)} --plan":
             return plain
         if stated is None and states_foreign(registry, member) is not None:
             return foreign_next(registry, member)
@@ -2860,7 +2860,7 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
             return adoption_said(Diagnostic("E-ENTRY-UNREGISTERED", location, message, expected, found,
                                             offered(member, stated), path=registry.path if registry.is_file else member))
         entry_id = registry.entry_id(stated)
-        if remedy(member, stated) == f"tessr adopt {operand(member)} --plan" and fresh(stated):
+        if remedy(member, stated) == f"tessr adopt {path_operand(member)} --plan" and fresh(stated):
             return adoption_said(Diagnostic(
                 "E-ENTRY-UNREGISTERED", location, f"{message}; {above_view_fresh(entry_id, counter)}", expected,
                 found, offered(member, stated), path=registry.path if registry.is_file else member))
@@ -2897,7 +2897,7 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
             recorded = registry.repo_path(retired.row.locator)
             add(member, Diagnostic("E-ENTRY-UNREGISTERED", member, message, "every candidate an entry",
                                    retired_move(retired.entry_id, recorded),
-                                   f"git mv {operand(member)} {operand(recorded)}", path=member))
+                                   f"git mv {path_operand(member)} {path_operand(recorded)}", path=member))
             continue
         foreign = states_foreign(registry, member)
         add(member, finding(member, message + (FOREIGN_SAID.format(id=foreign) if foreign is not None else ""),
@@ -3076,8 +3076,8 @@ def committed_route(key: str, members: list[str], adopted: list[str]) -> str:
     """The route of `in_flight_nexts` for Registry `key` in a commit, as CI judges one (ADR-8.2): nothing to unstage,
     so the storage change lands without `members` first, then the adoption of `adopted`, those of them the change
     keeps candidates, is planned (ADR-26.2.24.7); none, and the route ends at the landing."""
-    land = f"land the change to registries.{key}.storage without {', '.join(operand(member) for member in members)}"
-    return (f"{land} first, then adopt again: tessr adopt {' '.join(operand(member) for member in adopted)} --plan"
+    land = f"land the change to registries.{key}.storage without {', '.join(path_operand(member) for member in members)}"
+    return (f"{land} first, then adopt again: tessr adopt {' '.join(path_operand(member) for member in adopted)} --plan"
             if adopted else land)
 
 
@@ -3087,12 +3087,12 @@ def in_flight_route(key: str, restored: list[str], carried: list[str], adopted: 
     `HEAD` holds that no restore can leave out, first, as a commit's route reads; else pushed to the default branch
     with a remote, committed in Local mode, merged into it from another branch; then plan the adoption of `adopted`,
     whose plan names the apply (ADR-26.2.24.7); with none to adopt, the landing ends it."""
-    restore = "git restore --staged -- " + " ".join(operand(path) for path in restored) + " && " if restored else ""
+    restore = "git restore --staged -- " + " ".join(path_operand(path) for path in restored) + " && " if restored else ""
     commit = f'{restore}git commit -m "Change the storage of {key}"'
-    adopt = "tessr adopt " + " ".join(operand(member) for member in adopted) + " --plan" if adopted else None
+    adopt = "tessr adopt " + " ".join(path_operand(member) for member in adopted) + " --plan" if adopted else None
     if carried:
         land = (f"{commit}; land the change to registries.{key}.storage without "
-                f"{', '.join(operand(member) for member in carried)} first")
+                f"{', '.join(path_operand(member) for member in carried)} first")
         return f"{land}, then adopt again: {adopt}" if adopt else land
     branch = operand(where.branch)
     if not where.on_default:
@@ -3337,7 +3337,7 @@ def conflict_error(state: DesiredState, conflict: Conflict) -> Diagnostic:
                else "keep what each side means between the markers, delete the marker lines")
     return Diagnostic("E-CHECK-CONFLICT", f"{path}:{conflict.line}:1", "the file holds an unresolved merge conflict",
                       "no conflict marker", f"<<<<<<< at line {conflict.line}, ======= at line {conflict.middle}, "
-                      f">>>>>>> at line {conflict.closed}", f"{resolve}, then stage the file: git add {operand(path)}", path=path)
+                      f">>>>>>> at line {conflict.closed}", f"{resolve}, then stage the file: git add {path_operand(path)}", path=path)
 
 
 def directive_error(directive: Directive) -> Diagnostic | None:
@@ -5293,7 +5293,7 @@ def as_debt(error: Diagnostic, tree: str) -> Diagnostic:
     lists no debt finding. Any other finding as it is."""
     def pathed(text: str) -> str:
         text = listing_debt(text, tree)
-        return f"{text} {operand(error.path)}" if text == FIX or text.endswith((f" {FIX}", f":{FIX}")) else text
+        return f"{text} {path_operand(error.path)}" if text == FIX or text.endswith((f" {FIX}", f":{FIX}")) else text
 
     if error.path is None:
         return error

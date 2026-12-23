@@ -36,7 +36,7 @@ from ..documents import address as grammar
 from ..documents.markdown import SourceLine
 from ..documents.passages import Passage, Weights, terms, text_of
 from ..documents.shapes import ADDRESSES, DATE, ENUM, GRANTED, HEADINGS_CLOSED, TEXT, is_date
-from ..foundation.errors import TesseraError, fail, operand, sent
+from ..foundation.errors import TesseraError, fail, operand, sent, typed_word
 from ..foundation.pattern import DIALECT, SIZE_MAX, Pattern, PatternError, compiled
 from ..foundation.scope import SCOPE_NAME
 from ..foundation.slug import nfc, slug
@@ -492,22 +492,22 @@ class Query:
         order = changed.get("order")
         words = [word.written for word in self.words]
         registry = changed.get("registry", self.key if self.row is not None else None)
-        said = ["tessr", "find", registry if registry is not None else EVERY_OPTION]
-        said += ["--n", numbers] if numbers else []
-        said += ["--title", self.title.source] if self.title is not None else []
+        said = ["tessr", "find", operand(registry) if registry is not None else EVERY_OPTION]
+        said += ["--n", operand(numbers)] if numbers else []
+        said += ["--title", operand(self.title.source)] if self.title is not None else []
         for section in self.sections:
-            said += ["--section", section.selector]
-        said += ["--heading", self.heading.source] if self.heading is not None else []
-        said += ["--depth", self.depths_text] if self.depths_text else []
+            said += ["--section", operand(section.selector)]
+        said += ["--heading", operand(self.heading.source)] if self.heading is not None else []
+        said += ["--depth", operand(self.depths_text)] if self.depths_text else []
         for kind in self.kinds:
-            said += ["--kind", kind]
+            said += ["--kind", operand(kind)]
         for predicate in self.predicates:
-            said += ["--where", predicate.text]
-        said += ["--regex", self.regex.source] if self.regex is not None else []
-        said += ["--order", order] if order is not None else []
+            said += ["--where", operand(predicate.text)]
+        said += ["--regex", operand(self.regex.source)] if self.regex is not None else []
+        said += ["--order", operand(order)] if order is not None else []
         said += ["--any"] if changed.get("any", self.any) else []
         said += ["--"] if any(word.startswith("-") for word in words) else []
-        return " ".join(operand(word) for word in [*said, *words])
+        return " ".join([*said, *(typed_word(word) for word in words)])
 
 
 def _collapsed(raw: bytes) -> bytes:

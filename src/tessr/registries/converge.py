@@ -13,7 +13,7 @@ from ..config.config import ASK_SECONDS, GLOBAL_KEY, REGISTRIES_FILE, DesiredSta
 from ..config.template import NUMBERED, REFUSED, Outcome
 from ..documents.markdown import canonical_body, masked_form
 from ..documents.rows import read_rows
-from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
+from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand, path_operand
 from ..foundation.gitio import Git
 from . import ledger
 from .adoption import floor_error, portability_error, refused_name_error
@@ -88,7 +88,7 @@ def _scan_files(tree: Tree, registry: Registry) -> list[ledger.Row]:
         errors.append(Diagnostic("E-CONVERGE-DUPLICATE", registry.key, "two files carry the same number",
                                  "one file per number", found,
                                  "if both are records, rename one to a name stating no number: git mv "
-                                 f"{operand(second)} <new path>; if one is not: exclude it in "
+                                 f"{path_operand(second)} <new path>; if one is not: exclude it in "
                                  f"registries.{registry.key}.storage.exclude"))
     if errors:
         raise TesseraError(errors if len(errors) > 1 else errors[0])
@@ -659,7 +659,7 @@ def prefix_error(key: str, prefix: str, guarded: dict[str, tuple[Guard, ...]],
         return fail("E-CONVERGE-PREFIX", f"{table}.prefix", f"the prefix {prefix} is recorded by {recorded}",
                     "a prefix no other ledger records", f'prefix = "{prefix}" under {table}',
                     f"if it is that registry: declare it again in {guard.table}; if nothing cites that ledger's ids: "
-                    f"tessr ledger purge {owner} --plan; if something does: choose another prefix", path=NOWHERE)
+                    f"tessr ledger purge {operand(owner)} --plan; if something does: choose another prefix", path=NOWHERE)
     return fail("E-CONVERGE-PREFIX", f"{table}.prefix",
                 f"the prefix {prefix} is recorded by the registry {owner}, whose ledger "
                 f"{ledger.ledger_ref(owner)} granted its ids under it",
@@ -846,10 +846,11 @@ def absent_refusal(git: Git, state: DesiredState, registry: Registry, evidence: 
         if answered is not None and answered.returncode == 0 and answered.text.strip():
             holder = other
             break
-    brought = (f"git remote rename {remote} fork && git remote rename {holder} {remote} && tessr system fetch"
+    named = operand(remote)
+    brought = (f"git remote rename {named} fork && git remote rename {operand(holder)} {named} && tessr system fetch"
                if holder is not None else
-               f"git remote rename {remote} fork && git remote add {remote} {ABSENT_URL} && git fetch {remote} && "
-               f"git remote set-head {remote} --auto && tessr system fetch")
+               f"git remote rename {named} fork && git remote add {named} {ABSENT_URL} && git fetch {named} && "
+               f"git remote set-head {named} --auto && tessr system fetch")
     return fail("E-ALLOC-ABSENT", ref, f"{remote} holds no ledger of registry {registry.key}, though {history}: a "
                 "ledger granted it on another remote, as a fork's upstream holds its ledgers, and a new ledger would "
                 "grant again every number granted there and never landed", f"the ledger that granted {entry_id}",

@@ -39,7 +39,7 @@ from ..citations.citations import foreign_line
 from ..config.config import McpPolicy
 from ..documents import address as grammar
 from ..foundation import notes
-from ..foundation.errors import TesseraError, fail, operand, sent
+from ..foundation.errors import TesseraError, fail, operand, path_operand, sent
 from ..foundation.runtime import Runtime, read_bytes, write_atomic
 from ..foundation.scope import SCOPE_NAME
 from .. import product_version
@@ -271,7 +271,7 @@ class KnowledgeService:
         """`refusal`, raised by this folder's import, its `next:` ended with the restart: the engine reads the folder
         once, when it starts, so a fix takes effect once that engine is stopped (ADR-30.2.6, AC-581). The folder is
         named as `--kb` names it, absolute, so the line runs as printed from any directory, a clone's included."""
-        folder = operand(Path(os.path.abspath(self.folder)).as_posix())
+        folder = path_operand(Path(os.path.abspath(self.folder)).as_posix())
         tail = f", then stop the folder's engine: tessr system engine stop --kb {folder}"
         restated = [replace(diagnostic, next=diagnostic.next + tail) for diagnostic in refusal.diagnostics]
         return TesseraError(restated if refusal.is_list else restated[0], refusal.extra, refusal.listing)
@@ -393,11 +393,11 @@ class KnowledgeService:
         served = self.served()
         if not served.parts:
             codes = ", ".join(f"{item['file']} ({item['code']})" for item in served.refused)
-            out = operand((self.folder.parent / merging.OUT).as_posix())
+            out = path_operand((self.folder.parent / merging.OUT).as_posix())
             raise self.restarted(fail(
                 "E-KB-EMPTY", self.folder.as_posix(), "this knowledge folder serves no knowledge base file",
                 "one knowledge base file its trust file admits", codes or "no *.kb.zip file",
-                f"fix each file this merge refuses: tessr kb merge {operand(self.folder.as_posix())} --out {out}"
+                f"fix each file this merge refuses: tessr kb merge {path_operand(self.folder.as_posix())} --out {out}"
                 if codes else "place a knowledge base file and its .sig in the folder"))
         return served
 

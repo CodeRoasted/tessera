@@ -24,15 +24,18 @@ endpoint `/v1/readdress` to `tessr fix name`.
 "location", "message", "expected", "found", "next"}}`, with `"suggestions"` when a resolution refusal has any. A
 refused `tessr setup validate` writes `"error"` as a list of such objects, one per defect, even for one.
 
-**A command in a message runs as written** when pasted into a POSIX shell, so each operand it interpolates, a path, a
-Locator, a Registry's title, a declared name, a remote, a ref or an operand you typed, is one word there:
+**A command in a message runs as written** when pasted into bash, zsh or fish, so each value it holds, a path, a
+Locator, a Registry's title, a declared name, a remote, a ref or a word you typed, is one word there:
 
-| The operand | Written |
+| The value | Written |
 |---|---|
-| No character of it is special to the shell | as it is |
-| It holds a blank, an operator (`\|`, `&`, `;`, `<`, `>`, parentheses), a single quote, a glob or brace character (`*`, `?`, brackets, braces), starts with `#` or `~`, or is empty | between double quotes: `tessr adopt ".tessera/registries.toml#Field notes" --plan` |
-| A declared name given as an operand of its own | between double quotes, whatever it holds: `tessr fix name "Ledger" "Allocation ledger" --plan` |
-| It holds `"`, `$`, a backtick, `\` or `!` | in the single-quoted form of Python's `shlex.quote`: `'Say "hi"'` |
+| It holds only ASCII letters and digits and `_ . / : @ + , -`, and does not start with `-` | as it is |
+| It holds anything else, and none of `"`, `$`, a backtick, `\` and `!` | between double quotes: `tessr adopt ".tessera/registries.toml#Field notes" --plan` |
+| It holds one of those five | between single quotes, each `'` and each `\` outside them after a backslash: `'Say "hi"'`, `'it'\''s $5'` |
+| It is a path that starts with `-` | from its folder: `./-rf` |
+| It holds a control character, or one that reorders or breaks a line, or starts with `-` and is no path | not written: `<the path>` or `<the value>` stands in its place, and `next:` says first what to do |
+
+A declared name and a title stand between quotes whatever they hold: `tessr fix name "Ledger" "Allocation ledger" --plan`.
 
 **No warnings.** No verdict holds a warning. `tessr status`'s notices (UG-13.4, UGD-7.1, UGD-14, UG-10.2) carry no
 code and are not diagnostics.

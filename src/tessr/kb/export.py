@@ -22,7 +22,7 @@ from .archive import members, zipped
 from .container import MANIFEST, TEXT, required
 from .policy import Selection, View, load
 from .view import NO_TARGET, Cut, Leaving, Residue, cut, named
-from ..foundation.errors import literal
+from ..foundation.errors import literal, operand
 
 COMMIT = re.compile(r"[0-9a-f]{40}")
 
@@ -194,7 +194,7 @@ def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]]) -> i
                       "view and its policy is block", "no citation leaving the view",
                       plural(len(result.leaving), "citation"),
                       "include their targets or choose another dangling policy; to list them: "
-                      f"tessr kb export {view.name} --plan", {"groups": listed}, grouped_text(listed))
+                      f"tessr kb export {operand(view.name)} --plan", {"groups": listed}, grouped_text(listed))
     if result.residue:
         raise refused("E-KB-RESIDUE", f"view {view.name}", "what the view withholds stands in shown text where no "
                       "cut reaches it", "no residue", plural(len(result.residue), "place"),

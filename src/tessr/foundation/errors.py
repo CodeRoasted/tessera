@@ -5,7 +5,6 @@ from __future__ import annotations
 import contextvars
 import json
 import re
-import shlex
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -1374,8 +1373,8 @@ class Diagnostic:
             "location": from_folder(self.location) if located else self.location,
             "message": self.message,
             "expected": self.expected,
-            "found": self.found,
-            "next": self.next,
+            "found": self._found(),
+            "next": runnable(self.next),
         }
         if self.suggestions:
             out["suggestions"] = [dict(item) for item in self.suggestions]
@@ -1396,6 +1395,17 @@ class Diagnostic:
             after=data.get("after", ""),
         )
 
+    def _found(self) -> str:
+        """`found`, with the defect's place in it as `literal` writes it when no command can hold it (ADR-26.2.24.14): the
+        value its `next:` names by a placeholder is read here."""
+        named = next((place for place in (self.path, self.location) if place and TERMINAL_ACTS.search(place)), None)
+        if named is None:
+            return self.found
+        if named in self.found:
+            return self.found.replace(f'"{named}"', named).replace(named, literal(named))
+        return self.found if UNWRITTEN_PATH not in self.next or literal(named) in self.found else \
+            f"{literal(named)}, {self.found}"
+
     def render(self, command: str | None = None) -> str:
         """The one message shape; every suggestion is printed alone on a `did you mean:` line of its own
         (ADR-26.2.24.8), a suggested command first; any other suggestion is printed as `command` then its address, one
@@ -1405,20 +1415,22 @@ class Diagnostic:
         when the ledger names its successor, `<last>` the chain's last hop. The first line is one
         line ending in one period, whatever `found` quotes: a `found` of several lines, as git's own words often are, is
         folded by `one_line`, and no period is added after one that already ends in one."""
-        found = one_line(self.found)
+        found = escaped(one_line(self._found()))
         end = "" if found.endswith(".") else "."
         lines = [f"tessr: error[{self.code}]: {self.location}: {self.message}; "
                  f"expected {self.expected}, found {found}{end}"]
-        commands = [item for item in self.suggestions if item["why"] == COMMAND_SUGGESTION]
+        commands = [item for item in self.suggestions if item["why"] == COMMAND_SUGGESTION
+                    and UNWRITTEN not in item["address"]]
         lines += [f"  did you mean: {item['address']}" for item in commands]
         for item in self.suggestions:
             if item["why"] != COMMAND_SUGGESTION:
-                shown = item.get("name") or item["address"]
-                lines.append(f"  did you mean: {command} {operand(shown)}" if command else f"  did you mean: {shown}")
+                shown = entry_operand(item.get("name"), item["address"])
+                lines.append(f"  did you mean: {command} {shown}" if command else
+                             f"  did you mean: {item.get('name') or item['address']}")
                 named = _named(item)
                 if named:
                     lines.append(" " * SUGGESTION_INDENT + named)
-        lines.append(f"  next: {self.next}")
+        lines.append(f"  next: {runnable(self.next)}")
         if self.after:
             lines.append(self.after)
         return "\n".join(lines)
@@ -1432,24 +1444,91 @@ def one_line(text: str) -> str:
     return text if len(lines) == 1 else " ".join(line.strip() for line in lines if line.strip())
 
 
-_SHELL_SPECIAL = re.compile(r"[\s|&;<>()$`\\\"'*?\[\]{}!]|^[#~]|^$")
-"""What a POSIX shell reads as more than one literal word: a blank, an operator, a quote, an expansion, a glob, a brace,
-bash's history `!`, a word-initial `#` (a comment) or `~` (the home directory), and the empty word."""
-_DOUBLE_QUOTED_SPECIAL = re.compile(r'["$`\\!]')
-"""What stays special between double quotes: the quote itself, an expansion, the escape and bash's history `!`."""
+TERMINAL_ACTS = re.compile("[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069\ud800-\udfff]")
+"""A character that acts on a terminal (ADR-26.2.24.14): a control character, a line or paragraph separator, one that
+reorders the text around it, or a byte of a file's name that is no UTF-8, which Python holds as a surrogate."""
+_BARE = re.compile(r"[A-Za-z0-9_./:@+,-]+")
+"""A word bash, zsh and fish all read as written: the list says what is safe, and the rest is quoted."""
+_NOT_DOUBLE = re.compile(r'["$`\\!]')
+"""What one of the three shells reads between double quotes as other than itself."""
+_NOT_SINGLE = re.compile(r"(['\\])")
+"""What one of the three shells reads between single quotes as other than itself."""
+UNWRITTEN = "<the value>"
+UNWRITTEN_PATH = "<the path>"
+"""What stands in a command for a value, or for a path, that cannot be one word of a line (`runnable`)."""
+_UNWRITTEN_SAID = {UNWRITTEN: f"put the value found in place of {UNWRITTEN}",
+                   UNWRITTEN_PATH: f"rename the file {UNWRITTEN_PATH} to a name a command can hold"}
+
+
+_COMMAND_FIRST = re.compile(r"(?:tessr|git|mkdir|mv|cd) ")
+
+
+def writable(word: str) -> bool:
+    """Whether a suggested command can hold `word` as one operand (ADR-26.2.24.14): it holds no character that acts on
+    a terminal and does not start as an option does."""
+    return not word.startswith("-") and TERMINAL_ACTS.search(word) is None
 
 
 def operand(word: str) -> str:
-    """One operand of a command a message suggests, written so that a shell reads it back as `word` and a
-    pasted suggestion runs as written: as it is when no character of it is special to the shell, else `quoted`."""
-    return word if _SHELL_SPECIAL.search(word) is None else quoted(word)
+    """The one writer of a value in a suggested command (ADR-26.2.24.14): the operand bash, zsh and fish each read back
+    as `word`; `UNWRITTEN` for a value no line can carry."""
+    return typed_word(word) if writable(word) else UNWRITTEN
 
 
 def quoted(word: str) -> str:
-    """`word` quoted as one operand of a suggested command, whatever it holds: between double quotes, the form a
-    declared name takes in a suggestion, unless a character of it stays special there, else in the single-quoted form
-    of `shlex.quote`."""
-    return f'"{word}"' if _DOUBLE_QUOTED_SPECIAL.search(word) is None else shlex.quote(word)
+    """`operand`, with quotes around a word that needs none: the form a declared name and a title take."""
+    return _between_quotes(word) if writable(word) else UNWRITTEN
+
+
+def entry_operand(name: str | None, address: str) -> str:
+    """`operand` of an Entry: its declared `name`, or its Address when it has none a command can hold."""
+    return operand(name if name and writable(name) else address)
+
+
+def path_operand(path: str) -> str:
+    """`operand` of a file's path: one that starts with `-` is written from its folder; `UNWRITTEN_PATH` for a path no
+    line can carry."""
+    named = f"./{path}" if path.startswith("-") else path
+    return operand(named) if writable(named) else UNWRITTEN_PATH
+
+
+def typed_word(word: str) -> str:
+    """One word of a command line as its reader typed it, or as the parser spells it: `operand`, but a word that starts
+    with `-` is an option of theirs, or stands after `--`, and is written."""
+    if TERMINAL_ACTS.search(word) is not None:
+        return UNWRITTEN
+    return word if _BARE.fullmatch(word) else _between_quotes(word)
+
+
+ADVICE = ("next", "undo", "claim", "apply")
+"""The keys under which an answer holds a line its reader runs, or a list of them."""
+
+
+def advised(answer: dict[str, Any]) -> dict[str, Any]:
+    """`answer` with each line its reader runs as it is printed (`runnable`)."""
+    lines = {key: answer[key] for key in ADVICE if answer.get(key)}
+    return {**answer, **{key: runnable(held) if isinstance(held, str) else [runnable(line) for line in held]
+                         for key, held in lines.items()
+                         if isinstance(held, str) or isinstance(held, list) and all(isinstance(line, str) for line in held)}}
+
+
+def _between_quotes(word: str) -> str:
+    if _NOT_DOUBLE.search(word) is None:
+        return f'"{word}"'
+    return "".join(f"\\{part}" if part in ("'", "\\") else "'" + part + "'" for part in _NOT_SINGLE.split(word) if part)
+
+
+def escaped(text: str) -> str:
+    """`text` with each character that acts on a terminal written as its escape."""
+    return TERMINAL_ACTS.sub(lambda acting: acting[0].encode("unicode_escape", "backslashreplace").decode("ascii"), text)
+
+
+def runnable(line: str) -> str:
+    """A `next:`, an undo or an apply line as it is printed, one line (ADR-26.2.24.14): one that starts with its command
+    and holds a value `operand` could not write says first what to do, so that nobody pastes it as it is."""
+    line = escaped(line)
+    said = [words for placeholder, words in _UNWRITTEN_SAID.items() if placeholder in line]
+    return f"{' and '.join(said)}, then run: {line}" if said and _COMMAND_FIRST.match(line) else line
 
 
 def literal(text: str) -> str:

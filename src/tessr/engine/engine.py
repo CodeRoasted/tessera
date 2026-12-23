@@ -31,7 +31,7 @@ from .. import API_VERSION, product_version, quantity
 from ..citations import identity, scanpool, scopes
 from ..config.config import REGISTRIES_FILE, McpPolicy
 from ..foundation import gitio
-from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, TesseraError, fail, sent
+from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, TesseraError, advised, fail, sent
 from ..foundation.wire import DEBT_ANSWERS as DECLARE_ANSWERS
 from ..foundation.lock import open_lock, try_lock, unlock
 from ..foundation.logstamp import stamp
@@ -1274,7 +1274,7 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
             the engine is stopping keeps its connection open until the engine lock is released (`Connection.kept`).
             A read's answer tells its cost (`Engine.told_beside`): the engine's time runs from the request's head read
             to the write of the answer's first byte, its waits for the client left out, so its header is computed last."""
-            data = canonical_json(payload)
+            data = canonical_json(advised(payload))
             stopping = engine.stopping
             if stopping and self.counted and self.path == SHUTDOWN_PATH:
                 self.record.kept = True

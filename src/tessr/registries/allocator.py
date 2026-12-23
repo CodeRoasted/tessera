@@ -64,9 +64,9 @@ def restoring(state: DesiredState, registry: str, seen: str, old: str | None) ->
     write (ADR-2.2): a head carrying another history gets `joining` instead."""
     ref = ledger.ledger_ref(registry)
     if state.local_mode:
-        restore = f"git update-ref {ref} {seen}" + (f" {old}" if old is not None else "")
+        restore = f"git update-ref {operand(ref)} {seen}" + (f" {old}" if old is not None else "")
     else:
-        restore = f"git push {operand(state.remote)} {seen}:{ref}"
+        restore = f"git push {operand(state.remote)} {operand(f'{seen}:{ref}')}"
     return f"restore it with: {restore}"
 
 
@@ -877,7 +877,7 @@ class Allocator:
             return "converge again: tessr setup converge"
         prefix = f"{RESET_PREFIX}{registry}/"
         parts = ["the registry is published"]
-        pushes = [f"git push {operand(self.remote)} {mine[name]}:{name}" for name in mine if name in missing and read[name] is None]
+        pushes = [f"git push {operand(self.remote)} {operand(f'{mine[name]}:{name}')}" for name in mine if name in missing and read[name] is None]
         if pushes:
             parts.append("; to publish its reset refs too, run " + "; ".join(pushes))
         items: dict[str, tuple[str, str]] = {}
@@ -897,7 +897,7 @@ class Allocator:
             commits = list(dict.fromkeys(items[name][0] for name in reversed(order)))
             includes = " ".join(f"--include {commit}" for commit in commits)
             parts.append(f"; {stays}; read whether the plan releases a number as granted twice before this reset: "
-                         f"tessr ledger reset {registry} --plan {includes}")
+                         f"tessr ledger reset {operand(registry)} --plan {includes}")
         return "".join(parts)
 
     def _fetched_resets(self) -> dict[str, str]:

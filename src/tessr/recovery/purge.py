@@ -25,7 +25,7 @@ from typing import Any
 
 from ..config.config import GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry, registries_at_many
 from ..config.declare import PREFIX
-from ..foundation.errors import TesseraError, fail, sent
+from ..foundation.errors import TesseraError, fail, operand, path_operand, sent
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation.runtime import Runtime
 from ..registries import ledger, moves
@@ -116,7 +116,7 @@ class Purge:
             if moved:
                 raise fail("E-PURGE-MOVED", ", ".join(moved), "the remote refs moved while the plan read them",
                            "the commits ls-remote listed", "other commits after the fetch",
-                           f"plan it again: tessr ledger purge {request.registry} --plan")
+                           f"plan it again: tessr ledger purge {operand(request.registry)} --plan")
         return refs
 
     def _floors(self, refs: dict[str, str]) -> ledger.Floors:
@@ -167,7 +167,7 @@ class Purge:
                        "a ledger head with a prefixes record, or a ledger that granted no number",
                        f"a ledger at counter {head.counter} without one",
                        f"restore {declaring_table(key, head)} on the default branch and converge once, which "
-                       f"records its prefix, then remove its declaration and plan the purge again: tessr ledger purge {key} "
+                       f"records its prefix, then remove its declaration and plan the purge again: tessr ledger purge {operand(key)} "
                        "--plan")
         blocked = listed.refusal(head.prefixes) if granted else None
         if blocked is not None:
@@ -240,7 +240,7 @@ class Purge:
         move = f"tessr setup horizon {self.state.coordinate}"
         if declared is not None and not declared.is_file:
             path = declared.path
-            kept = f"declare it again: mkdir -p {path} && tessr setup declare {path} --key {key} --prefix {prefix}"
+            kept = f"declare it again: mkdir -p {path_operand(path)} && tessr setup declare {path_operand(path)} --key {operand(key)} --prefix {prefix}"
         else:
             shown = commit if commit is not None else str(self.state.coordinate)
             kept = (f"restore the table declaring {key}, which this prints, and land it: git show "
@@ -252,8 +252,8 @@ class Purge:
 
     def apply(self, request: Request, confirm: str | None, digest: str | None) -> dict[str, Any]:
         name = request.registry
-        again = (f"read the plan: tessr ledger purge {name} --plan; then confirm it with its digest: "
-                 f"tessr ledger purge {name} --confirm {name} --digest <its digest>")
+        again = (f"read the plan: tessr ledger purge {operand(name)} --plan; then confirm it with its digest: "
+                 f"tessr ledger purge {operand(name)} --confirm {operand(name)} --digest <its digest>")
         if confirm != name:
             raise fail("E-PURGE-CONFIRM", "confirm", "a purge is applied only when the registry's key is typed",
                        f'"{name}"', "no key" if confirm is None else f'"{confirm}"', again)
@@ -263,7 +263,7 @@ class Purge:
         plan = self.plan(request)
         if digest != plan.digest:
             raise fail("E-PURGE-MOVED", name, "the plan changed since it was confirmed", f"digest {digest}",
-                       plan.digest, f"plan it again, read it, and confirm the new digest: tessr ledger purge {name} --plan")
+                       plan.digest, f"plan it again, read it, and confirm the new digest: tessr ledger purge {operand(name)} --plan")
         for _, _, built in plan.floors:
             built.write(self.git)
         result = self.push(plan, plan.floors)
@@ -325,11 +325,11 @@ class Purge:
         if landed:
             return fail("E-ALLOC-REMOTE", first, "the purge push did not complete as one transaction: "
                         f"{', '.join(landed)} landed", "every ref as planned and a push that exits 0", shown,
-                        f"see the refs as they stand, then plan again: git ls-remote && tessr ledger purge {target} --plan")
+                        f"see the refs as they stand, then plan again: git ls-remote && tessr ledger purge {operand(target)} --plan")
         if any(back[name] != before[name] for name in names):
             return fail("E-PURGE-MOVED", first, "the refs moved before the purge landed; nothing of this purge landed",
                         ", ".join(f"{name} at {before[name] or 'no ref'}" for name in names), shown,
-                        f"plan it again, read it, and confirm the new digest: tessr ledger purge {target} --plan")
+                        f"plan it again, read it, and confirm the new digest: tessr ledger purge {operand(target)} --plan")
         refusal = push_refusal(result, None if self.state.local_mode else self.state.remote)
         refused = "the local refs could not be updated" if self.state.local_mode else "the remote refused the purge push"
         return fail(refusal.code, first, f"{refused}; nothing landed", "every ref updated", f"{shown}; {refusal.words}",

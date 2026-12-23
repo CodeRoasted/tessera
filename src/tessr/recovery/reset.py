@@ -23,7 +23,7 @@ from ..citations.citations import citation_table, scan_bytes, token_pattern
 from ..config.config import DesiredState, GlobalRegistry, Registry
 from ..config.template import NUMBERED
 from ..documents.rows import LOCATOR_MARK, FileRow
-from ..foundation.errors import TesseraError, fail, operand
+from ..foundation.errors import TesseraError, fail, operand, path_operand
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation.runtime import Runtime
 from ..foundation.wire import canonical_json
@@ -205,7 +205,7 @@ class Reset:
             if moved:
                 raise fail("E-RESET-MOVED", ", ".join(moved), "the remote refs moved while the plan read them",
                            "the commits ls-remote listed", "other commits after the fetch",
-                           f"plan it again: tessr ledger reset {key} --plan")
+                           f"plan it again: tessr ledger reset {operand(key)} --plan")
         return refs.get(alloc), {name: oid for name, oid in refs.items() if name != alloc}
 
     def _parents(self, key: str, remote_head: str | None, seen: str | None,
@@ -417,7 +417,7 @@ class Reset:
             "already_released": [registry.entry_id(number) for number in carried],
             "citations": self._citations({registry.entry_id(number) for number, _ in released}),
             "next": ([restoring(self.state, key, parents[0][0], None) if restorable else "nothing to do"] if empty else
-                     ([f"tessr adopt {operand(registry.path)} --plan"] if any(rows[number].locator
+                     ([f"tessr adopt {path_operand(registry.path)} --plan"] if any(rows[number].locator
                                                                              for number, _ in released) else [])
                      + ["tessr check --tree default"]),
             "steps": self._steps(registry, documents,
@@ -542,7 +542,7 @@ class Reset:
             else:
                 outcome = registry.template.parse(registry.locator(document.path))
                 if outcome.kind == NUMBERED and outcome.number == document.number:
-                    steps.append(((place, 0), {"path": document.path, "rename": f"git mv {operand(document.path)} "
+                    steps.append(((place, 0), {"path": document.path, "rename": f"git mv {path_operand(document.path)} "
                                                                                 "<a name stating no number>"}))
                 lines = None
             if document.data is None:
@@ -574,8 +574,8 @@ class Reset:
         return {row.number: recorded[row.number] for row in plan.rows}
 
     def _missing(self, key: str, seen: str, missing: bool, counter: int, top: int | None) -> None:
-        fetch = (f"git fetch {operand(self.state.remote)} {seen} && tessr ledger reset {key} --plan --include {seen}"
-                 if not self.state.local_mode else f"restore commit {seen}, then plan the reset with it: tessr ledger reset {key} --plan --include {seen}")
+        fetch = (f"git fetch {operand(self.state.remote)} {seen} && tessr ledger reset {operand(key)} --plan --include {seen}"
+                 if not self.state.local_mode else f"restore commit {seen}, then plan the reset with it: tessr ledger reset {operand(key)} --plan --include {seen}")
         raise fail("E-RESET-HISTORY", seen, "this clone saw grants that no reachable ledger history records",
                    f"the ledger commit {seen} (counter {counter}) in this clone",
                    "no such commit in the object database" if missing else
@@ -641,8 +641,8 @@ class Reset:
 
     def apply(self, request: Request, registry: Registry, confirm: str | None, digest: str | None) -> dict[str, Any]:
         key = registry.key
-        again = (f"read the plan: tessr ledger reset {key} --plan; then confirm it with its digest: tessr ledger reset "
-                 f"{key} --confirm {key} --digest <its digest>")
+        again = (f"read the plan: tessr ledger reset {operand(key)} --plan; then confirm it with its digest: tessr ledger reset "
+                 f"{key} --confirm {operand(key)} --digest <its digest>")
         if confirm != key:
             raise fail("E-RESET-CONFIRM", "confirm", "a reset is applied only when the registry's key is typed",
                        f'the registry key "{key}"', "no key" if confirm is None else f'"{confirm}"', again)
@@ -653,7 +653,7 @@ class Reset:
         alloc, created = ledger.ledger_ref(key), reset_ref(key, plan.epoch)
         if digest != plan.digest:
             raise fail("E-RESET-MOVED", alloc, "the plan changed since it was confirmed", f"digest {digest}",
-                       plan.digest, f"plan it again, read it, and confirm the new digest: tessr ledger reset {key} --plan")
+                       plan.digest, f"plan it again, read it, and confirm the new digest: tessr ledger reset {operand(key)} --plan")
         if plan.empty:
             raise fail("E-RESET-CONFIRM", key, "the reset would change nothing, and a reset that changes nothing is "
                        "not written", "a reset that releases a number, joins histories or raises the counter",
@@ -728,7 +728,7 @@ class Reset:
         if back[alloc] != plan.remote_head or back[created] is not None:
             return fail("E-RESET-MOVED", alloc, "the ledger moved before the reset landed; nothing of this reset landed",
                         f"{alloc} at {plan.remote_head or 'no ref'} and no {created}", shown,
-                        f"plan it again, read it, and confirm the new digest: tessr ledger reset {key} --plan")
+                        f"plan it again, read it, and confirm the new digest: tessr ledger reset {operand(key)} --plan")
         refusal = push_refusal(result, None if self.state.local_mode else self.state.remote)
         refused = ("the local ledger and reset refs could not be updated" if self.state.local_mode
                    else "the remote refused the reset push")

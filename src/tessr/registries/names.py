@@ -32,7 +32,7 @@ from ..config.config import REGISTRIES_FILE, DesiredState, GlobalRegistry
 from ..config.positions import string_positions
 from ..documents.markdown import (TableCell, cells_under, parse, plain_text, plain_text_sources, split_lines,
                                   table_rows)
-from ..foundation.errors import Diagnostic, TesseraError, literal, operand, quoted
+from ..foundation.errors import Diagnostic, TesseraError, literal, operand, path_operand, quoted
 from ..foundation.gitio import Git, failed
 from ..foundation.slug import nfc, slug, word_character
 from .entries import BOUND, PENDING, UNBOUND
@@ -649,7 +649,7 @@ def name_errors(state: DesiredState, judgement: NamesJudgement, lasting: bool, r
             elif bound.name in rename:
                 remedy = rename[bound.name]
             elif bound.name in judgement.default_names:
-                remedy = (f'merge {merged}, whose tree declares "{bound.name}": git merge {merged}; to remove the '
+                remedy = (f'merge {merged}, whose tree declares "{bound.name}": git merge {operand(merged)}; to remove the '
                           f"name on this branch, retire it: tessr retire --name {quoted(bound.name)}")
             elif judgement.entries.get(bound.number) == UNBOUND:
                 remedy = _unbound_remedy(judgement, bound.number, where)
@@ -675,7 +675,7 @@ def name_errors(state: DesiredState, judgement: NamesJudgement, lasting: bool, r
             out.append(Diagnostic("E-NAME-RELEASED", written.location,
                                   f'the name "{name}" was released: it is plain words, never declared again',
                                   "a name the ledger does not record as released", f'the released name "{name}"',
-                                  f"if this branch has not merged the release yet: git merge {merged}; if you declared it "
+                                  f"if this branch has not merged the release yet: git merge {operand(merged)}; if you declared it "
                                   f'since: remove "{name}" from the row, since a released name is never bound again',
                                   path=written.path))
     if lasting:
@@ -686,7 +686,7 @@ def name_errors(state: DesiredState, judgement: NamesJudgement, lasting: bool, r
             if name in renamed:
                 remedy = renamed[name]
             else:
-                remedy = f"tessr adopt {operand(f'{declared_at.path}#{name}')} --plan"
+                remedy = f"tessr adopt {path_operand(f'{declared_at.path}#{name}')} --plan"
             out.append(Diagnostic("E-NAME-UNREGISTERED", declared_at.location,
                                   f'the name "{name}" is declared and no ledger act binds it', "every declared name "
                                   "bound by tessr mint or tessr adopt", f'the unregistered name "{name}"', remedy,

@@ -32,7 +32,7 @@ from typing import Any
 
 from ..config.config import (REGISTRIES_FILE, DesiredState, checked_out, cleared_on, format_context, recorded_head,
                              source_ref, state_from, validate_documents, validate_worktree)
-from ..foundation.errors import TesseraError, fail, operand
+from ..foundation.errors import TesseraError, fail, operand, path_operand, runnable
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation.runtime import write_atomic
 from ..foundation.wire import HOOK_CHECKS, hook_guards
@@ -434,7 +434,7 @@ class Clear:
                     out.append({"id": registry.entry_id(number), "state": PENDING,
                                 "after": f"its {what} never on {state.default_branch}: the number stays taken; once "
                                          f"its {what} lands after a reinstall: tessr adopt "
-                                         f"{operand(registry.repo_path(entry.row.locator))} --plan"})
+                                         f"{path_operand(registry.repo_path(entry.row.locator))} --plan"})
         return out
 
     # -- the plan ----------------------------------------------------------------------------------------------
@@ -519,7 +519,7 @@ class Clear:
                     "digest": plan.digest}
         project = plan.json["project"]
         again = ("read the plan: tessr setup clear --plan; then confirm it with its digest: tessr setup clear "
-                 f"--confirm {project} --digest <its digest>")
+                 f"--confirm {operand(project)} --digest <its digest>")
         if confirm != project:
             raise fail("E-CLEAR-CONFIRM", "confirm", "a clear is applied only when the project's name is typed",
                        f'"{project}"', "no name" if confirm is None else f'"{confirm}"', again)
@@ -544,7 +544,7 @@ class Clear:
         if any(edit.tracked for edit in plan.edits):
             then = f'git commit -m "{COMMIT_MESSAGE}"'
             if state is not None and not state.local_mode:
-                then += f" && git push {state.remote} {state.default_branch}"
+                then += f" && git push {operand(state.remote)} {operand(state.default_branch)}"
             if plan.phase == TREE:
                 then += " && tessr setup clear --plan"
         return {"plan": False, "nothing": False, "project": body["project"], "phase": plan.phase,
@@ -559,7 +559,7 @@ class Clear:
                 "blocks": [item["path"] for item in body["blocks"]], "whole": body["whole"], "hooks": body["hooks"],
                 "fetch": body["fetch"],
                 "runtime": self.runtime_dir.as_posix() if body["runtime"] is not None else None,
-                "next": then, "digest": plan.digest}
+                "next": runnable(then) if then is not None else None, "digest": plan.digest}
 
     def _undo(self, plan: Plan) -> str | None:
         """The way back from a clear made by mistake (ADR-34.2.6). After the first run nothing on the remote moved:
@@ -577,11 +577,11 @@ class Clear:
         assert state is not None
         revert = f"git revert --no-edit {self.removed}" if self.removed is not None else None
         if state.local_mode:
-            return " && ".join([*(f"git update-ref {name} {oid} ''" for name, oid in plan.remote_refs),
-                                *([revert] if revert else [])])
-        pushed = " ".join(f"{oid}:{name}" for name, oid in plan.remote_refs)
-        tail = f" && {revert} && git push {state.remote} {state.default_branch}" if revert else ""
-        return f"git push {state.remote} {pushed}{tail}"
+            return runnable(" && ".join([*(f"git update-ref {operand(name)} {oid} ''" for name, oid in plan.remote_refs),
+                                *([revert] if revert else [])]))
+        pushed = " ".join(operand(f"{oid}:{name}") for name, oid in plan.remote_refs)
+        tail = f" && {revert} && git push {operand(state.remote)} {operand(state.default_branch)}" if revert else ""
+        return runnable(f"git push {operand(state.remote)} {pushed}{tail}")
 
     def _remote_part(self, plan: Plan) -> None:
         """Every Ledger, reset ref and floor deleted, each leased to the head the plan read, and the witness written,

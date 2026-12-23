@@ -54,7 +54,7 @@ from ..documents.forms import SAME, DocumentForm, node_table, outline, root_titl
 from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, skeleton
 from ..foundation.continuation import continued
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, fail, operand,
-                                 from_folder, quoted, sent)
+                                 from_folder, path_operand, quoted, runnable, sent)
 from ..foundation import gitio, wire
 from ..foundation.gitio import Git, Memo, failed
 from ..foundation.runtime import BINARY, Runtime, leads_to_file, write_atomic
@@ -282,9 +282,9 @@ class MintRequest:
         """This request as a suggestion writes it under `key` (ADR-26.2.16): the title quoted, then its options in the
         order `--also "<title>"`…, `--alias <name>`…, `--in <path>`, `--provisional`, `--plan`, each operand
         quoted."""
-        return (f"tessr mint {key} {quoted(self.title)}" + "".join(f" --also {quoted(title)}" for title in self.also)
+        return (f"tessr mint {operand(key)} {quoted(self.title)}" + "".join(f" --also {quoted(title)}" for title in self.also)
                 + "".join(f" --alias {operand(alias)}" for alias in self.aliases)
-                + (f" --in {operand(self.into)}" if self.into is not None else "")
+                + (f" --in {path_operand(self.into)}" if self.into is not None else "")
                 + (" --provisional" if self.provisional else "") + (" --plan" if self.plan else ""))
 
 
@@ -1064,7 +1064,7 @@ def _check_pairs(pairs: list[tuple[str, str]]) -> None:
         if source == target:
             raise fail("E-CLI-USAGE", source, "a pair to the same address renumbers nothing",
                        "a <to> other than <from>", f"{source}={target}",
-                       f"if the section at {source} is the same section renamed: tessr fix confirm {source}")
+                       f"if the section at {source} is the same section renamed: tessr fix confirm {operand(source)}")
         if source in seen:
             raise fail("E-CLI-USAGE", source, "two pairs name one <from>", "one pair per <from>", source,
                        f"keep the one pair that says where {source} went")
@@ -1843,7 +1843,7 @@ class Service:
         sent_path = path if isinstance(path, str) and path else None
         action = ("start a door on the knowledge folder: tessr system mcp --kb <folder>" if door == wire.MCP_DOOR
                   else "send the file to the knowledge folder: tessr kb import "
-                  f"{operand(sent_path) if sent_path is not None else '<path>'} --kb <folder>")
+                  f"{path_operand(sent_path) if sent_path is not None else '<path>'} --kb <folder>")
         raise fail("E-KB-IN-CLONE", sent_path if sent_path is not None else "/v1/kb/import",
                    "this folder is a clone of a Tessera repository, whose engine serves "
                    "its own tree and imports no knowledge base", "a knowledge folder", self.worktree.as_posix(),
@@ -2154,7 +2154,7 @@ class Service:
                 undeclared.append({"registry": key, "ref": ledger.ledger_ref(key), "ledger": head,
                                    "counter": info.counter if info else None, "is_ledger": info is not None,
                                    "status": withdrawal, "prefixes": list(info.prefixes) if info else [],
-                                   "next": f"tessr ledger purge {key}" if withdrawal == converge.EMPTY else None})
+                                   "next": runnable(f"tessr ledger purge {operand(key)}") if withdrawal == converge.EMPTY else None})
         debt = self._status_debt(state, observed) if state.declares_debt and state.coordinate is not None else None
         return {"mode": "local" if state.local_mode else "remote", "remote": state.remote,
                 "drafting": self._drafting_status(state, checked_commit, checked_branch),
@@ -2571,7 +2571,7 @@ class Service:
         staged = sorted({*written, *self._unstaged(follows)} if written else written,
                         key=lambda path: path.encode("utf-8", "surrogateescape"))
         return {**outcome, "plan": plan_only, "written": written,
-                "next": "git add " + " ".join(map(operand, staged)) if staged else None}
+                "next": "git add " + " ".join(path_operand(path) for path in staged) if staged else None}
 
     def _outside_debt(self) -> Callable[[str], bool]:
         """Whether a path is outside the files the working tree's `citations.debt` lists, the scope of a `tessr fix`
@@ -4838,13 +4838,13 @@ class Service:
         home = reg.path
         if len(folders) == 1 and len(outside) == len(files):
             home = folders.pop()
-            steps = [f"tessr registry move {operand(reg.key)} --path {operand(home)}"]
+            steps = [f"tessr registry move {operand(reg.key)} --path {path_operand(home)}"]
         else:
             indexed = {record.decode("utf-8", "surrogateescape") for record in self.git.check(
                 "ls-files", "-z", "--cached", "--", *outside).stdout.split(b"\0") if record} if outside else set()
             move = "git mv" if all(path in indexed for path in outside) else "mv"
-            steps = [f"mkdir -p {operand(reg.path)} && {move} {' '.join(operand(path) for path in outside)} "
-                     f"{operand(reg.path)}/"] if outside else []
+            steps = [f"mkdir -p {path_operand(reg.path)} && {move} {' '.join(path_operand(path) for path in outside)} "
+                     f"{path_operand(reg.path)}/"] if outside else []
         steps.append(f"tessr setup detect {operand(reg.key)}")
         if home == ROOT:
             indexed = {record.decode("utf-8", "surrogateescape") for record in self.git.check(
@@ -5402,7 +5402,7 @@ class Service:
                 refused[index] = fail("E-MINT-EXISTS", path, f"a file is already at the path of {reg.entry_id(number)}, "
                                       "the number this mint expects; nothing is granted", "no file at the entry path",
                                       "an existing file",
-                                      f"if it is a document of yours: tessr adopt {operand(path)} --plan; if it is not: "
+                                      f"if it is a document of yours: tessr adopt {path_operand(path)} --plan; if it is not: "
                                       "move it away, then mint again")
                 continue
             number += 1
@@ -7192,12 +7192,12 @@ class Service:
         Entry pending and its file unregistered (`_relink_bound`). An Entry the Default branch holds pending is
         recorded at once."""
         if now:
-            self._shared("--now", f"tessr relink {operand(entry_id)} {operand(path)}")
+            self._shared("--now", f"tessr relink {operand(entry_id)} {path_operand(path)}")
         state = self.desired()
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         heads = self._view(state)
         former = resolution.former_refusal(state, entry_id, "relink", lambda: drafts.granted_all(state, heads),
-                                           f" {operand(path)}")
+                                           f" {path_operand(path)}")
         if former is not None:
             raise former
         registry, number = self._entry(state, entry_id)
@@ -7262,7 +7262,7 @@ class Service:
                    "recorded now would leave it pending there", f"an Entry {state.default_ref} binds at no file, or "
                    "the relink drafted", f"{identifier} bound at {at}",
                    f"relink it without --now, and land its line with the move: tessr relink {identifier} "
-                   f"{operand(path)}")
+                   f"{path_operand(path)}")
 
     def retire(self, entry_id: str, reason: str, by: str | None = None, release: bool = False,
                plan_only: bool = False, force: bool = False, now: bool = False) -> dict[str, Any]:
@@ -8043,7 +8043,7 @@ class Service:
         are themselves a relocation (an earlier move of this change) are not dirty for it."""
         if path is None and template is None:
             raise fail("E-CLI-USAGE", "--path", "move names what moves", "--path, --template or both",
-                       "neither", f"name the new path, the new template or both: tessr registry move {key} --path <path> --template <template>")
+                       "neither", f"name the new path, the new template or both: tessr registry move {operand(key)} --path <path> --template <template>")
         state = self.desired()
         result = self._move(state, key, path, template, plan_only)
         return {**result, "configuration": self._configuration(state, registry_from=WORKTREE)} if plan_only else result
@@ -8058,7 +8058,7 @@ class Service:
         if template is not None and registry.is_file:
             raise fail("E-MOVE-KIND", f"{REGISTRIES_FILE}#registries.{key}.storage.kind",
                        f"registry {key} is a file registry, which has no file-name template", "a directory registry",
-                       "a file registry", f"move its one file: tessr registry move {key} --path <path>")
+                       "a file registry", f"move its one file: tessr registry move {operand(key)} --path <path>")
         target = registry.path if path is None else (path[:-1] if path.endswith("/") else path)
         files = {REGISTRIES_FILE: (self.worktree / REGISTRIES_FILE).read_bytes()}
         registries = files[REGISTRIES_FILE].decode("utf-8")
@@ -8473,7 +8473,7 @@ class Service:
             return {"steps": steps, "next": converged, **named}
         if named:
             adopted = [*folders, *(item["path"] for item in foreign)]
-            return {"steps": steps, **named, "next": f"tessr adopt {' '.join(operand(path) for path in adopted)} "
+            return {"steps": steps, **named, "next": f"tessr adopt {' '.join(path_operand(path) for path in adopted)} "
                                                      f"--plan; then, once adopted: {INIT_TAIL}"}
         try:
             rendered = validate_worktree(self.git)
@@ -9964,11 +9964,11 @@ class Service:
             else:
                 (self.worktree / REGISTRIES_FILE).parent.mkdir(exist_ok=True)
                 write_atomic(self.worktree / REGISTRIES_FILE, text.encode("utf-8"))
-        then = f"tessr adopt {operand(path)} --plan" if rows else ""
+        then = f"tessr adopt {path_operand(path)} --plan" if rows else ""
         after = ""
         if not self._hooked():
             then, after = (then, INIT_TAIL) if then else (INIT_TAIL, "")
-        added = "" if data is not None or plan_only else f" {operand(path)}"
+        added = "" if data is not None or plan_only else f" {path_operand(path)}"
         return {"plan": plan_only, "diff": detect.unified_diff(REGISTRIES_FILE, before, text), "written": not plan_only,
                 "created": None if data is not None else path,
                 "file": None if data is not None else NEW_DECLARING_TABLE.decode("utf-8"),
@@ -9998,7 +9998,7 @@ class Service:
         expected = (f"a table whose header holds the cell {column}" if column is not None
                     else "a first table whose header holds the cell Name or Term")
         raise fail("E-DECLARE-PATH", path, "the file holds no column that names the global registry's rows", expected,
-                   held, f"if a table there names its rows in another column: tessr setup declare {operand(path)} --global "
+                   held, f"if a table there names its rows in another column: tessr setup declare {path_operand(path)} --global "
                    f"--column <header>; if it holds none: add a table whose header row is | Name | Aliases | Meaning | "
                    f"to {path}")
 
@@ -10234,7 +10234,7 @@ class Service:
                                        None if prefix in taken.prefixes else prefix, title)
         raise _single([Diagnostic("E-DECLARE-TAKEN", f"registries.{key}", f"the {part} {value} is taken: {why}",
                                   f"a {part} no registry declares and no ledger records", f'"{value}"',
-                                  f"tessr registry move {operand(move)} --path {operand(path)}" if move is not None
+                                  f"tessr registry move {operand(move)} --path {path_operand(path)}" if move is not None
                                   else f"choose another {part}, {FOR_GOOD[part]} once its ledger exists: {suggestion}")
                        for part, value, (why, _) in held])
 
@@ -10283,7 +10283,7 @@ class Service:
                                 remote_empty(self.git, remote),
                                 merge_first(self.git, remote, branch), REGISTRIES_FILE)
         else:
-            adopt = "tessr adopt " + " ".join(operand(state.registries[key].path)
+            adopt = "tessr adopt " + " ".join(path_operand(state.registries[key].path)
                                               for key in sorted(state.registries) if key not in landed) + " --plan"
             line = self._landing_then("Declare Tessera registries", remote, branch, adopt, folders=folders,
                                       said="adopt its documents", adopted="" if self._hooked() else INIT_TAIL)
@@ -10323,7 +10323,7 @@ class Service:
         to_commit = written or bool(folders) or self.git.check("status", "--porcelain=v1", "--",
                                                                REGISTRIES_FILE).stdout != b""
         stale = self._agents_chained(remote, branch) if to_commit else []
-        added = " ".join(operand(path) for path in [REGISTRIES_FILE, *folders, *stale]) + added
+        added = " ".join(path_operand(path) for path in [REGISTRIES_FILE, *folders, *stale]) + added
         commit = (f"{AGENTS_NEXT} && " if stale else "") + f"git add {added} && git commit -m {operand(message)}" \
             if to_commit else ""
         once = f"; then, once adopted: {adopted}" if adopted else ""
@@ -10367,7 +10367,7 @@ class Service:
         if commit is None:
             raise fail("E-CLI-USAGE", "<commit>", "the horizon names no commit of this clone", "a revision git resolves",
                        quoted(revision), "name a first-parent commit of the default branch: git log --first-parent "
-                       f"--format=%H {state.default_ref}")
+                       f"--format=%H {operand(state.default_ref)}")
         path = self.worktree / REGISTRIES_FILE
         raw = path.read_bytes().decode("utf-8")
         ending = detect.line_ending(raw)
@@ -10642,7 +10642,7 @@ class Service:
                 else None)
         how = "(merge or pull request)" if state.remote else "(merge or cherry-pick)"
         if registry.kind == "directory" and last is not None and last.returncode == 0 and last.text.strip():
-            put = (f"git checkout {last.text.strip()[:12]}^ -- {operand(path)} && git commit -m "
+            put = (f"git checkout {last.text.strip()[:12]}^ -- {path_operand(path)} && git commit -m "
                    f"{operand(f'Put back {found.entry_id} at {path}')}")
             remedy = (f"put its file back at its recorded path, land it and restore again: {put} && git push "
                       f"{operand(state.remote)} {operand(state.default_branch)} && {command} --plan"
@@ -10837,7 +10837,7 @@ class Service:
         on_default = self._checked_out() == branch
         how = "(merge or pull request)" if remote else "(merge or cherry-pick)"
         if pending:
-            commit = f"git add {' '.join(operand(path) for path in pending)} && git commit -m {operand(message)}"
+            commit = f"git add {' '.join(path_operand(path) for path in pending)} && git commit -m {operand(message)}"
             if on_default:
                 return commit + (f" && git push {operand(remote)} {operand(branch)}" if remote else "") \
                     + (f"; {why}" if why else "")

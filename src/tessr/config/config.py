@@ -18,7 +18,7 @@ from ..documents.forms import (PARAGRAPH, PARAGRAPH_SHAPE, PARAGRAPH_SYNTAX, SHA
                               parse_syntax)
 from ..documents.rows import DEFAULT_ROW_SYNTAX, HEADING, ID_KEY, TABLE, TEXT_KEY, RowForm, syntax_fields
 from ..documents.shapes import Shape, shape_of, skeleton
-from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
+from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand, path_operand
 from ..foundation.gitio import Git, Memo, Repository, failed, remembered, remote_fault, scope_url_fault
 from ..foundation.runtime import leads_to_file
 from ..foundation.slug import DEFAULT_POLICY
@@ -2122,7 +2122,7 @@ def landing_next(remote: str, branch: str, checked_out: str | None, to_commit: b
     <remote> --auto` follows it (ADR-26.2.3). `merge`, on the default branch, the merge that integrates it first
     (`merge_first`), so the push that follows is a fast-forward. `staged`, the first operand of `git add`: `.tessera`,
     or `.tessera/registries.toml` for a declaration's line (ADR-26.2.3)."""
-    added = " ".join(operand(path) for path in [staged, *folders])
+    added = " ".join(path_operand(path) for path in [staged, *folders])
     commit = f"git add {added} && git commit -m \"Declare Tessera registries\"" if to_commit or folders else ""
     if checked_out == branch:
         push = f"git push {operand(remote)} {operand(branch)}" if remote else ""

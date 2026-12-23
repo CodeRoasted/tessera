@@ -16,8 +16,8 @@ from typing import TYPE_CHECKING, Any, NoReturn
 
 from .. import Uninstalled, product_version, quantity
 from ..foundation import wire
-from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, fail, operand, quoted,
-                                 rendered)
+from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, UNWRITTEN_PATH, entry_operand, escaped, fail, operand, path_operand, quoted,
+                                 rendered, runnable, typed_word)
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.runtime import is_terminal, pid_space
 from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
@@ -115,7 +115,7 @@ class _Paint:
 
     def next(self, text: str, indent: str = "") -> str:
         """A `next:` line, `indent` before it: the text after `next: ` bold, what to run next."""
-        return f"{indent}next: {self.span(BOLD, text)}"
+        return f"{indent}next: {self.span(BOLD, runnable(text))}"
 
     def notice(self, kind: str) -> str:
         """The label of a notice of `kind`, yellow."""
@@ -803,7 +803,7 @@ def _refuse_dash_led(root: _Parser, words: tuple[str, ...]) -> None:
         if parser.dash_led(value) and parser.option(value) is None:
             raise fail("E-CLI-USAGE", command, f"the value of {word} starts with - and reads as an option",
                        f"a value of {word} joined to it by = when it starts with -", f"{word} {value}",
-                       f"join the value to its option: {operand(f'{word}={value}')}")
+                       f"join the value to its option: {typed_word(f'{word}={value}')}")
         at += 1
 
 
@@ -890,7 +890,7 @@ def _refuse_missing(root: _Parser, words: tuple[str, ...]) -> None:
             at = f"{command} {word}"
         left -= taken
     if left:
-        extra = operand(operands[len(operands) - left])
+        extra = typed_word(operands[len(operands) - left])
         taken_operands = [_operand_name(each) for each in positionals if each.dest != "action"]
         raise _usage(at, f"{extra} is no operand of {at}", " ".join(taken_operands) or "no operand", extra,
                      help_of=command)
@@ -1324,7 +1324,7 @@ def _located(command: str, typed: list[str], kb: str | None = None) -> Located:
         raise fail("E-ROOT-WRITE", f"tessr {command}", f"this folder is no Tessera clone: tessr reads the one below "
                    f"it, {located.clone}, and changes nothing in it from here", "a read: tessr brief, resolve, status, "
                    "check, system hint or system mcp", f"tessr {command}",
-                   f"cd {operand(located.clone)} && {' '.join(operand(word) for word in ['tessr', *typed])}")
+                   f"cd {path_operand(located.clone)} && {' '.join(typed_word(word) for word in ['tessr', *typed])}")
     return located
 
 
@@ -1395,7 +1395,7 @@ def _refuse_filters(args: argparse.Namespace, root: _Parser) -> None:
     the command line without them; and a `--code` that names no code `tessr` raises, naming the codes within
     `NEAR_CODE` edits of it (ADR-32.2.10). Both before any judgement."""
     given = [name for name, values in zip(FILTERS, (args.code, args.path)) if values]
-    kept = " ".join(["tessr", *map(operand, _without_filters(root.commands["check"], root.words))])
+    kept = " ".join(["tessr", *map(typed_word, _without_filters(root.commands["check"], root.words))])
     if given and args.json:
         raise fail("E-CLI-USAGE", "tessr check", "--json answers with the whole judgement: --code and --path select "
                    "the findings a text check prints", "tessr check --json without --code or --path",
@@ -1467,13 +1467,13 @@ def _brief_list(args: argparse.Namespace) -> dict[str, Any]:
     if args.listed is not None and args.short:
         raise fail("E-CLI-USAGE", "tessr brief", "--list pages one block of the long brief, which --short counts",
                    "--list without --short", "--list with --short",
-                   f"tessr brief {operand(args.term)} --list {args.listed}")
+                   f"tessr brief {operand(args.term)} --list {operand(args.listed)}")
     if args.offset is not None and args.listed is None:
         raise fail("E-CLI-USAGE", "tessr brief", "--offset pages the block --list names", "--offset with --list",
-                   "--offset without --list", f"tessr brief {operand(args.term)} --list cited-by --offset {args.offset}")
+                   "--offset without --list", f"tessr brief {operand(args.term)} --list cited-by --offset {operand(args.offset)}")
     if args.offset is not None and not (args.offset.isascii() and args.offset.isdigit()):
         raise fail("E-CLI-USAGE", "tessr brief", "--offset is a position in the block", "--offset 0 or more",
-                   f"--offset {args.offset}", f"tessr brief {operand(args.term)} --list {args.listed}")
+                   f"--offset {args.offset}", f"tessr brief {operand(args.term)} --list {operand(args.listed)}")
     if args.listed is None:
         return {}
     return {"list": BRIEF_LIST_WORDS[args.listed], "offset": int(args.offset or 0)}
@@ -1864,7 +1864,8 @@ def _restore_body(args: argparse.Namespace, plan: bool, confirm: str | None, dig
                    "--confirm and --digest confirm a restore written to the ledger at once, with --now",
                    "--now beside --confirm and --digest", "no --now", "restore it at once: tessr ledger restore "
                    + (operand(args.id) if args.id is not None else f"--name {quoted(args.name)}")
-                   + f" --now --confirm {args.confirm or '<registry>'} --digest {args.digest or '<digest>'}")
+                   + f" --now --confirm {operand(args.confirm) if args.confirm else '<registry>'}"
+                   f" --digest {operand(args.digest) if args.digest else '<digest>'}")
     return {"id": args.id, "name": args.name, "plan": plan, "confirm": confirm, "digest": digest,
             **({"now": True} if args.now and not plan else {})}
 
@@ -3258,7 +3259,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         if not payload["diff"]:
             return "nothing to move"
         lines = [payload["diff"].rstrip("\n")]
-        lines.extend([f"git mv {operand(move['from'])} {operand(move['to'])}" for move in payload["moves"]]
+        lines.extend([f"git mv {path_operand(move['from'])} {path_operand(move['to'])}" for move in payload["moves"]]
                      or ["no file to move"])
         lines.extend(f"pattern {item['list']} {item['pattern']} no longer matches {item['from']} -> {item['to']}"
                      for item in payload["patterns"])
@@ -3466,7 +3467,7 @@ def _named_command(command: str, address: str, name: str | None) -> str:
     if name is None:
         return command
     head = f"tessr brief {address}"
-    return f"tessr brief {name}{command[len(head):]}" if command == head or command.startswith(head + " ") else command
+    return f"tessr brief {entry_operand(name, address)}{command[len(head):]}" if command == head or command.startswith(head + " ") else command
 
 
 NAMED = {"named": True}
@@ -3609,7 +3610,7 @@ def brief_text(payload: dict[str, Any], paint: _Paint, verbose: bool) -> str:
     if node.get("superseded_by"):
         lines += [f"superseded by: {_hop(hop)} · {hop['state']}" for hop in node["superseded_by"]]
         last = node["superseded_by"][-1]
-        lines.append(paint.next(f"tessr brief {last.get('name') or last['address']}"))
+        lines.append(paint.next(f"tessr brief {entry_operand(last.get('name'), last['address'])}"))
     heading = _text_heading(node)
     if "outline" in node:
         lines += ["", f"== outline ({quantity(len(node['outline']) - 1, 'section', 'sections')}) =="]
@@ -3727,7 +3728,7 @@ def _with_apply(payload: dict[str, Any], args: argparse.Namespace) -> dict[str, 
     A plan that adopts nothing, a refusal, and any other answer are as they came."""
     if not payload.get("plan") or not any(report["adopted"] for report in payload.get("registries", ())):
         return payload
-    return {**payload, "apply": " ".join(["tessr adopt", *map(operand, args.paths)])}
+    return {**payload, "apply": " ".join(["tessr adopt", *(path_operand(path) for path in args.paths)])}
 
 
 def _drafted_lines(payload: dict[str, Any]) -> list[str]:
@@ -4267,24 +4268,17 @@ def _coverage(rows: list[dict[str, Any]], verbose: bool = False) -> list[str]:
     return lines + renamed
 
 
-_SHELL_SAFE = re.compile(r"[A-Za-z0-9._/-]+")
-
-
-def _shell_quoted(path: str) -> str:
-    """`path` as a POSIX shell word: as is when it holds only `A`-`Z`, `a`-`z`, `0`-`9`, `.`, `_`, `/` and `-`, else
-    single-quoted, a `'` written `'\\''` (UGD-2)."""
-    return path if _SHELL_SAFE.fullmatch(path) else "'" + path.replace("'", "'\\''") + "'"
-
-
 def _rename_lines(renames: list[dict[str, Any]], withheld: list[dict[str, Any]], unshallow: str | None,
                   paint: _Paint) -> list[str]:
     """`detect`'s renames (UGD-2): one command per file, `git mv` for a file the git index holds and `mv` for an
     untracked one, after `mkdir -p` when the target's directory is missing; one line per file withheld with its
     reason; ascending by path as UTF-8 bytes; then, for a registry with a row judged `shallow`, the command that
     fetches the history it lacks."""
-    lines = [(item["from"], "  rename: " + (f"mkdir -p -- {_shell_quoted(item['mkdir'])} && " if item["mkdir"] else "")
-              + ("git mv" if item["tracked"] else "mv") + f" -- {_shell_quoted(item['from'])} {_shell_quoted(item['to'])}")
+    lines = [(item["from"], "  rename: " + (f"mkdir -p -- {path_operand(item['mkdir'])} && " if item["mkdir"] else "")
+              + ("git mv" if item["tracked"] else "mv") + f" -- {path_operand(item['from'])} {path_operand(item['to'])}")
              for item in renames]
+    lines = [(path, line if UNWRITTEN_PATH not in line else
+              f"  rename: {escaped(path)}: by hand, since no command can hold its name") for path, line in lines]
     lines += [(item["path"], f"  rename: {item['path']}: states {item['number']}; {item['reason']}") for item in withheld]
     ordered = [line for _, line in sorted(lines, key=lambda pair: pair[0].encode("utf-8", "surrogateescape"))]
     return ordered + ([paint.next(unshallow, "  ")] if unshallow is not None else [])

@@ -343,7 +343,7 @@ $ tessr setup detect --plan | grep '^  rename:'
   rename: git mv -- docs/decisions/DEC-012.md docs/decisions/DEC-12.md
   rename: docs/decisions/DEC-07-replay-order.md: states 7; duplicate
   rename: docs/decisions/DEC-7.md: states 7; duplicate
-  rename: git mv -- 'docs/notes/NOTE-9-o'\''brien.md' 'docs/notes/0009-o'\''brien.md'
+  rename: git mv -- "docs/notes/NOTE-9-o'brien.md" "docs/notes/0009-o'brien.md"
   rename: mkdir -p -- docs/rfc/RFC-3 && git mv -- docs/rfc/RFC-3.md docs/rfc/RFC-3/README.md
 ```
 
@@ -352,9 +352,9 @@ $ tessr setup detect --plan | grep '^  rename:'
   adopted as any other untracked candidate (UGD-9).
 - When the target's folder does not exist, the command starts with `mkdir -p -- <folder> && `, as under a template
   with a folder part, `{PREFIX}-{n}/README.md`.
-- Paths are relative to the repository root. A path holding a character other than `A` to `Z`, `a` to `z`, `0` to
-  `9`, `.`, `_`, `/` and `-` is single-quoted, and a `'` in it is written `'\''`. The lines are POSIX shell commands,
-  for `sh`.
+- Paths are relative to the repository root. Each is written as one word, quoted when it needs to be (UGD-20, section 1),
+  so the lines run in `sh`, bash, zsh and fish. A file whose name no command can hold reads
+  `rename: <path>: by hand, since no command can hold its name`.
   On Windows, run them in Git Bash, which Git for Windows installs.
 - The lines are sorted by `<from>`, as UTF-8 bytes.
 - A withheld file reads `rename: <path>: states <n>; <reason>`.

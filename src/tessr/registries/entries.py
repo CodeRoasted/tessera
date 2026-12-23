@@ -30,7 +30,7 @@ from ..config.config import REGISTRIES_FILE, UNREGISTERED, Registry, registries_
 from ..config.template import NUMBERED, REFUSED, BoundTemplate
 from ..documents.rows import LOCATOR_MARK, RowTable, row_keys
 from ..foundation import wire
-from ..foundation.errors import Diagnostic, fail, operand
+from ..foundation.errors import Diagnostic, fail, operand, path_operand
 from ..foundation.gitio import Git
 from . import history
 from .index import IN_FLIGHT, DerivedIndex
@@ -1253,19 +1253,19 @@ def unbound_error(registry: Registry, entry: EntryState, tree_label: str, candid
                     "(a renamed row heading or key cell, or a removed row)", f"a row keyed {entry.row.locator[1:]}",
                     "no such row", f"to restore it, put its row back in {registry.path}; to bind it to its new key: "
                     f"tessr relink {entry.entry_id} "
-                    f"{operand(candidate) if candidate else operand(registry.path) + '#<its new key>'}; "
+                    f"{path_operand(candidate) if candidate else path_operand(registry.path) + '#<its new key>'}; "
                     f"{_ending(entry.entry_id)}",
                     path=registry.path)
-    relink = f"tessr relink {entry.entry_id} {operand(candidate) if candidate else '<its file>'}"
+    relink = f"tessr relink {entry.entry_id} {path_operand(candidate) if candidate else '<its file>'}"
     if staged is not None:
         remedy = (f"to keep the move git proves, commit it alone, then the edit: git commit -m "
                   f"{operand(f'Move {entry.entry_id}')}; to bind it to the new path instead: tessr relink "
-                  f"{entry.entry_id} {operand(staged)}")
+                  f"{entry.entry_id} {path_operand(staged)}")
         return fail("E-ENTRY-UNBOUND", path,
                     f"{entry.entry_id} is unbound in the {tree_label} tree: its file is gone, or was moved and edited "
                     "in one step", f"the file {path}, or an exact move of it", "no file git proves to be it", remedy,
                     path=path)
-    remedy = (f"{landed} binds {entry.entry_id} at {path}: git checkout {operand(landed)} -- {operand(path)}; to bind "
+    remedy = (f"{landed} binds {entry.entry_id} at {path}: git checkout {operand(landed)} -- {path_operand(path)}; to bind "
               f"it to another file: {relink}; {_ending(entry.entry_id)}"
               if landed is not None else f"to restore it: put {path} back; to bind it to another file: {relink}; "
               f"{_ending(entry.entry_id)}")

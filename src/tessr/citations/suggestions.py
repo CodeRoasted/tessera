@@ -39,7 +39,7 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Collection, Mapping, NamedTuple
 
 from ..documents import address as grammar
-from ..foundation.errors import RETIRED_SUGGESTION, STATE_SUGGESTIONS, TesseraError, operand
+from ..foundation.errors import RETIRED_SUGGESTION, STATE_SUGGESTIONS, TesseraError, entry_operand
 from ..foundation.slug import casefold, slug
 from ..foundation.spelling import distance, one_apart
 from ..config.config import Registry
@@ -90,7 +90,7 @@ def _meant(items: tuple[dict[str, Any], ...]) -> str:
     the reader meant, the one suggestion's command, or the line that says to run the one they meant; never a mint,
     which would declare a typo as a name, for good."""
     if len(items) == 1:
-        return f"tessr brief {operand(items[0].get('name') or items[0]['address'])}"
+        return f"tessr brief {entry_operand(items[0].get('name'), items[0]['address'])}"
     return SEVERAL_NEXT
 
 

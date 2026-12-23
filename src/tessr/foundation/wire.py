@@ -17,7 +17,7 @@ from typing import Any
 from urllib.parse import quote, unquote_to_bytes
 
 from .. import Uninstalled, quantity, stated_version, version_witness
-from .errors import Diagnostic, TesseraError, fail, operand
+from .errors import Diagnostic, TesseraError, fail, operand, path_operand
 
 REGISTRIES_FILE = ".tessera/registries.toml"
 """The configuration's file, which the engine reads and a door names: the configuration line of a working tree
@@ -627,7 +627,7 @@ def package_witness() -> tuple[object, ...] | None:
 
 
 def canonical_json(value: Any) -> bytes:
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8", "backslashreplace")
 
 
 def ledger_digest(heads: dict[str, str | None]) -> str:
@@ -768,7 +768,7 @@ def debt_candidate_lines(unit: dict[str, Any]) -> tuple[str, ...]:
     once the declaration lands or the exclusion."""
     return tuple(f"{item['path']} is a candidate of registry {item['registry']} that debt does not cover, so every "
                  "commit that changes it is refused; if it is a record, adopt it once the declaration lands: tessr "
-                 f"adopt {operand(item['path'])} --plan; if it is not: exclude it in "
+                 f"adopt {path_operand(item['path'])} --plan; if it is not: exclude it in "
                  f"registries.{item['registry']}.storage.exclude" for item in unit.get("unregistered", ()))
 
 
