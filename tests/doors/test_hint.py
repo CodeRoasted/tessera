@@ -16,7 +16,7 @@ import pytest
 from support.doorengine import FakeEngine, engine_running, held_engine, wait_for_engine
 from support.endpoints import HINT_ROWS, UNSERVED, WRONG_METHOD
 from support.hint import unhurried_hint
-from support.world import SRC, local_repo_with, path_first, write_lf, write_sitecustomize
+from support.world import SRC, local_repo_with, path_first, refusing_port, write_endpoint, write_lf, write_sitecustomize
 from tessr.doors.client import LATE, START_TIMEOUT_SECONDS, STARTING, UNREACHABLE, Client
 from tessr.foundation.wire import DOOR_HEADER, ENDPOINTS, HINT_DOOR
 from tessr.registries.agents import HINT_TIMEOUT_SECONDS, PLUGIN_HOOKS_PATH
@@ -253,6 +253,20 @@ def test_ac203_ac559_an_answer_after_the_deadline_is_said(world):
                    "an engine answering after the door exited")
     assert [json.loads(body) for body in engine.asked] == [{"text": PROMPT, "tree": "worktree"}], (
         f"the engine read {engine.asked}: the door's request did not reach it whole, so the case proves nothing")
+
+
+def test_an_engine_whose_port_refuses_the_connection_is_said(world):
+    # refs: AC-203
+    """The engine lock is held and `engine.json` names a port nothing listens on, as while a new engine starts over a
+    killed one's record: until the deadline no engine serves, and the door says that one is starting."""
+    repo = door_repo(world)
+    world.tessr(repo, "system", "engine", "stop")
+    with FakeEngine(repo, 200, ANSWER) as engine, refusing_port() as refused:
+        record = repo / ".git/tessera/engine.json"
+        write_endpoint(record, json.dumps({**json.loads(record.read_text("utf-8")), "port": refused}))
+        proc, _ = hook(world, repo, prompt_json(PROMPT))
+    assert_printed(proc, absent(STARTING_NOTE, "tessr: no hint, engine starting"), "a port that refuses")
+    assert engine.asked == [], f"the door reached the fake engine: {engine.asked}"
 
 
 @pytest.mark.parametrize("status, code", [(422, "E-RESOLVE-UNKNOWN"), (500, "E-ENGINE-INTERNAL")],

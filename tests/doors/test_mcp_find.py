@@ -51,6 +51,18 @@ def test_ac499_the_find_tool_answers_the_bytes_the_command_line_prints(world, ar
     assert door.close() == 0
 
 
+def test_the_find_tool_takes_the_least_offset_and_max_results_its_schema_allows(world):
+    # refs: AC-499
+    """`offset` 0 and `max_results` 1, each its schema's minimum, are answered as the command line answers them."""
+    repo, door = served(world)
+    printed = find(world, repo, "adr", "cache", "--offset", "0", "--max-results", "1")
+    assert printed.code == 0, printed.out + printed.err
+    result = door.tool("find", {"registry": "adr", "words": ["cache"], "offset": 0, "max_results": 1})
+    assert not result.get("isError"), result
+    assert result["content"][0]["text"].encode("utf-8") + b"\n" == printed.out.encode("utf-8"), result
+    assert door.close() == 0
+
+
 def test_ac499_words_are_an_array_of_strings_or_one_string_split_as_a_shell_splits_words(world):
     _, door = served(world)
     listed = door.tool("find", {"registry": "adr", "words": ["cache", "ledger"]})["content"][0]["text"]
