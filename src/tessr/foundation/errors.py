@@ -1545,6 +1545,11 @@ def literal(text: str) -> str:
     return '"' + "".join("\\" + char if char in '\\"' else escaped(char) for char in text) + '"'
 
 
+def told(path: str) -> str:
+    """A path as a message's own words hold it: as it is, or `literal` when no line can carry it."""
+    return path if TERMINAL_ACTS.search(path) is None else literal(path)
+
+
 def sent(value: object) -> str:
     """A value a request or a command line gave, as a refusal's `found` writes it: a string between double
     quotes (`literal`), any other value as JSON writes it, `null`, `true`, a number, a list."""

@@ -24,7 +24,7 @@ from .container import MANIFEST, required
 from .policy import DEFAULT_FILE, Selection, View, load
 from .residue import CONFIGURATION, HISTORY, LINE, NAME, Residue
 from .view import NO_TARGET, Cut, Leaving, cut
-from ..foundation.errors import literal, operand, path_operand
+from ..foundation.errors import TERMINAL_ACTS, UNWRITTEN_PATH, escaped, literal, operand, path_operand
 from ..foundation.wire import REGISTRIES_FILE
 
 COMMIT = re.compile(r"[0-9a-f]{40}")
@@ -91,7 +91,7 @@ def residue_text(places: list[dict[str, Any]], dangling: str) -> str:
         out.append(f"{WAYS_OUT[group]}{WORDS_MAY_STAY if group == LINE and dangling == 'redact' else ''}:\n")
         for place in listed:
             where = f"{place['path']}:{place['line']}" if place["line"] is not None else place["field"]
-            out.append(f"  {place['root'] + '  ' if place['root'] else ''}{where}  {place['literal']}\n")
+            out.append(f"  {place['root'] + '  ' if place['root'] else ''}{escaped(where)}  {escaped(place['literal'])}\n")
     return "".join(out)
 
 
@@ -101,17 +101,22 @@ def again(view: View, policy: str) -> str:
     return f"tessr kb export {operand(view.name)}{named}"
 
 
+def placed(path: str) -> str:
+    """A file as the words of a `next:` name it."""
+    return path if TERMINAL_ACTS.search(path) is None else UNWRITTEN_PATH
+
+
 def way_out(place: Residue, view: View, policy: str, graph: dict[str, Any]) -> str:
     """The `next:` of a place (ADR-30.2.5): the edit to make, then the command that lists what is left."""
     command = again(view, policy)
     if place.group == LINE:
-        return f"rewrite {place.path}:{place.line}, then run: {command} --tree worktree --plan"
+        return f"rewrite {placed(place.path)}:{place.line}, then run: {command} --tree worktree --plan"
     if place.group == HISTORY:
-        return f"write history = false under [views.{view.name}] in {policy}, then run: {command} --plan"
+        return f"write history = false under [views.{view.name}] in {placed(policy)}, then run: {command} --plan"
     if place.group == NAME:
         said = next((item["names"][0] for item in graph["names"] if item["address"] == place.root and item["names"]),
                     place.root)
-        return f"add {literal(said)} to exclude under [views.{view.name}] in {policy}, then run: {command} --plan"
+        return f"add {literal(said)} to exclude under [views.{view.name}] in {placed(policy)}, then run: {command} --plan"
     where = f"{place.path}:{place.line}" if place.field is None else \
         f"{place.field.rpartition('.')[0] if place.field.startswith('registries.') else place.field} in {REGISTRIES_FILE}"
     return f"rewrite {where} and land it on the default branch, then run: {command} --plan"

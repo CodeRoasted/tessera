@@ -5539,6 +5539,8 @@ class Service:
             problem = "a newline"
         elif title != title.strip():
             problem = "leading or trailing whitespace"
+        elif any("\ud800" <= char <= "\udfff" for char in title):
+            problem = f"{literal(title)}, which holds a byte that is no UTF-8"
         if problem:
             raise fail("E-MINT-TITLE", "title", "the title is not acceptable",
                        f"1 to {TITLE_MAX} characters, one line, no surrounding whitespace", problem,
