@@ -554,12 +554,12 @@ Decided (RUL-173), built with the verdicts of section 2.4 (slice 3).
   successor's for a retired Entry that has one, else `write the words you mean: a name is never cited by a number`.
   Not fetched, the token is an unverified foreign Address, since the foreign prefix is not known until then.
 - **Reads.** `tessr brief <scope>::<name>`, `tessr resolve` and the MCP door's tools take a foreign name, its whole
-  argument read as the token and matched as above. One that matches no name of the scope is refused
-  `E-RESOLVE-UNKNOWN`, its `next:` `if "<name>" was declared in <scope> after this clone's fetch at <tip, 12 hex>: tessr
-  system fetch; if it was not: ask for a name or an address of <scope>`. `cites` lists a foreign
-  name Citation as `<scope>::<primary name>`; the language server colours it by its verdict, as a foreign Address. A
-  bare argument of `brief` that no local name holds and a fetched scope declares is refused `E-BRIEF-TERM` as before, its `did you mean:` naming
-  `tessr brief <scope>::<name>` for each such scope, so the friction of the scope is met once, at the refusal.
+  argument read as the token and matched as above. One that matches no name of the scope is refused `E-RESOLVE-UNKNOWN`,
+  its `next:` `if "<name>" was declared in <scope> after this clone's fetch at <tip, 12 hex>: tessr system fetch; if it
+  was not: ask for a name or an address of <scope>`. `cites` lists a foreign name Citation as `<scope>::<primary name>`;
+  the language server colours it by its verdict, as a foreign Address. A bare argument of `brief` that no local name
+  holds and a fetched scope declares is refused `E-BRIEF-TERM` as before, its `did you mean:` naming `tessr brief
+  <scope>::<name>` for each such scope, so the friction of the scope is met once, at the refusal.
 - **Cost.** One table of names per fetched scope, read from its store when the scope's tip or its Global registry's
   Ledger head moves, kept in the Derived index under those two: the scope's declaring files at the tip and one Ledger
   walk. The scan runs only at a declared scope's `::` in prose.
