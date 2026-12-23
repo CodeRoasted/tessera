@@ -18,7 +18,7 @@ Status: running
 | 1d. README, user guide, cases: 250 promises, 11 new tests, 12 false sentences | done by its author, being judged | `epic/proof--map-guide` | `7c6b8bce` |
 | 1e. AC-322 to AC-418 | running | `epic/proof--map-ac-4` | |
 | 1f. AC-419 to AC-514 | running | `epic/proof--map-ac-5` | |
-| 1g. AC-515 to AC-609, guide in depth, knowledge base guide | to start when a worker ends | | |
+| 1g. AC-515 to AC-609, guide in depth, knowledge base guide | not started, by the Founder's order | | |
 | 2. Mutation of every file: the campaign | first pass over 36,220 mutants of `1c8aa0b`; 1,813 lines of results at 20:35 UTC; its runner is being made faster, results in the container (`/opt/proof/mutation`) | `epic/proof--mutation-tool` | |
 | 2b. Judging the survivors, by domain | waits for 2 | | |
 | 3a. Generated search over clones, git and faults | every kind of step and of fault has happened, every assertion was seen red on a planted fault; the 6 counted hours run since 20:58 UTC; two defects so far (3 and 4) | `epic/proof--search-team` | `30581e8a` |
@@ -115,4 +115,12 @@ Answers are read at each step: `git fetch -q origin owner/answers && git show or
 
 ## Next step
 
-Read each worker's reply, give its result to a judge who did not write it, merge the piece into `epic/proof`, start the next one. The formats of the promise map are in the head of each `tools/measure/promises/*.jsonl` worker's brief, kept here: one JSON object per line with id, says, quote, harm, by, verdict (held, weak, nothing, criterion), fault, red, note.
+**The Founder's order, 2026-12-23, night (`owner/answers`, "To all"): start nothing new, finish and judge what is open, bring it to a `--ready` branch, then stop.** So:
+1. AC-515 to AC-609, the guide in depth and the knowledge base guide are **not started**, and will not be: hand-off at the end.
+2. The open pieces end, each judged by somebody who did not write it, the nearest to its end first: guide map, engine model, criteria maps, the two models with red tests, the suite's audit, the search's 6 hours, the proposal on a draft's section.
+3. The mutation campaign is cut to the files whose fault loses data or passes a wrong citation; the rest is a hand-off with the command that resumes it.
+4. What is accepted goes together on `epic/proof--ready`, brought up to main, its whole suite run on GitHub.
+
+## Ready
+
+Nothing yet.
