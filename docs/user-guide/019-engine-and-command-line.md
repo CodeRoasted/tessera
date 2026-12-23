@@ -46,15 +46,30 @@ back, run `tessr system engine status`, then `tessr system engine stop`: the nex
 answer lost during a write, read `tessr status` before you send the command again. `E-ENGINE-INTERNAL` is a defect of
 `tessr`: report it with the engine's log.
 
-Three environment variables, set per user and read when the engine starts:
+These environment variables, set per user, are read when the engine starts:
 
 | Variable | Default | Sets |
 |---|---|---|
 | `TESSR_ENGINE_IDLE_SECONDS` | `600` | the idle period after which the engine stops |
 | `TESSR_MINT_RETRY_SECONDS` | `30` | how long a mint retries when other clones keep winning, at least eight attempts; `0` refuses at the eighth lost attempt |
 | `TESSR_RECORD_CACHE_BYTES` | `67108864` | the memory the engine's cache of records may use |
+| `TESSR_NATIVE` | `command,search,hint` | the parts of `tessr` that may run as native programs; `0` runs all of them in Python |
 
-Run `tessr system engine stop` after changing one.
+Run `tessr system engine stop` after changing one. Each command also reads `TESSR_NATIVE` for its own part, `command`.
+
+On Linux x86-64, a `tessr` installed from its wheel runs `tessr find`, `tessr brief` and the Prompt hint as a native
+program, so a warm answer does not wait for Python to start. Every other command runs in Python, and so does every
+command on another platform or installed from source.
+
+A native answer is the Python one, with two exceptions:
+
+- With no `git` on your `PATH`, the native program still answers while an engine runs. Python refuses `E-GIT`.
+- If you install a second `tessr` that takes the first one's place in the same Python, the native program may answer as
+  the first one until your next other `tessr` command, `tessr status` for example.
+
+One engine serves the native program of one install. If two installs of `tessr` work in one clone, the second one's
+commands run in Python, and `tessr system engine status` says `another install's engine serves this clone`. Run
+`tessr system engine stop`, then a command of the install you want served.
 
 ## 2. The cache
 
