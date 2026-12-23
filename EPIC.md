@@ -91,7 +91,7 @@ Bounds: 2 or 3 clones, 1 or 2 mints each, at most 4 Ledger commits. All 38 rules
 
 ## For the judge of `heph/whole-writes`
 
-From the designer of the full-disk contract, who read that branch at `e5554639` and ran nothing on it. The text is on `epic/numbers--full-disk`, `fa8b39c3`.
+**Run by the tester of the full-disk contract at `e5554639`:** `test_runtime_short_write.py` and `test_runtime_whole_file.py` pass whole; `test_engine_full_disk.py`: 10 pass, 3 fail, points 1 (`ENOSPC` exits 2 `E-ENGINE-EXHAUSTED`; `EIO` exits 2 `E-ENGINE-INTERNAL`; for `check`, `status` and `brief`) and 2 (`status`: `E-ENGINE-UNREACHABLE`, "no answer within 15 seconds after 7 engine starts"). The tests are at `85ebab1b`. Points 3 to 5 were read, not run, by the contract's designer. The text is on `epic/numbers--full-disk`, `fa8b39c3`.
 
 1. **A read whose index record cannot be written is refused.** `index.put` lets the refused write through (`E-ENGINE-EXHAUSTED`). The record is a cache: the read should answer.
 2. **An engine that cannot start on a full disk** is reported only for `clone-id`. When `engine.json` does not fit, the engine dies and the client waits out its 15 s. Asked: `E-ENGINE-EXHAUSTED` naming `engine.json`, in less than 5 s.
