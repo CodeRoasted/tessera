@@ -30,6 +30,8 @@ Decided, not built: this whole section.
   one after another.
 - **One state per answer.** An answer reads one kept state from its first step to its last.
 - **The same bytes.** On a tree that nobody writes, the answer is a fresh engine's, refusals and exit codes included.
+  One exception: in a clone that shows no fetch of its ledgers, the MCP door's refusal, and what its hint says of the
+  fetch, come from the engine's memory of that fetch.
 - **Slower, never different.** An engine that cannot prove its state reads again. The answer says nothing of it.
 
 **One limit is the watch's own.** A write through a shared memory mapping counts once its writer has unmapped and

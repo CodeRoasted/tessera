@@ -2975,7 +2975,8 @@ reads `no answer within 15 seconds after <k> engine starts` with k from 2 to 7, 
 `engine.log` holds exactly k
 start failures, and its `next` names `.git/tessera/engine.log`; 2 s after it exits no engine process of the clone
 runs. A client whose engines each start, take the lock and die within 1 s fails at the same deadline, the first
-start plus 15 s, never later. With the engine's own start, the same command starts exactly one engine and exits 0.
+start plus 15 s, never later. With the engine's own start, the same command leaves exactly one engine serving and
+exits 0.
 
 A setting the engine reads that is not a value of its kind is refused before any engine starts: with
 `TESSR_ENGINE_IDLE_SECONDS` set to `bogus`, to `inf`, to `nan` and to `0`, with `TESSR_MINT_RETRY_SECONDS` set to `-1`
@@ -14946,10 +14947,12 @@ lies between the two medians of the build before. The measurement publishes ever
 Decided, not built: the kept state.
 
 The **three reads** are `tessr find`, `tessr brief` and the Prompt hint, asked through the command line, the hook door
-and the MCP door. A **fresh answer** is the one an engine started with `TESSR_KEPT_STATE_BYTES=0`, after the change,
-gives to the same request on the same clone. **Equal** means the same standard output, standard error and exit code, or
-the same body, refusals included. Each test runs on Linux with the clone on ext4, asks once so that a state is kept,
-makes its change, asks as soon as the change's last system call returns, and compares the answer with the fresh one.
+and the MCP door. A **question** is one of them over the working tree or, in a knowledge folder, over that folder,
+whether it is answered or refused. A **fresh answer** is the one an engine started with `TESSR_KEPT_STATE_BYTES=0`,
+after the change, gives to the same request on the same clone. **Equal** means the same standard output, standard error
+and exit code, or the same body, refusals included. Each test runs on Linux, in a clone on ext4 that holds its ledgers.
+It asks once so that a state is kept, makes its change, asks as soon as the change's last system call returns, and
+compares the answer with the fresh one.
 
 - **One test per input.** Each change below leaves the three reads equal to the fresh answers. *Differs* means that the
   fixture makes the fresh answer change, so a stale answer fails the test:
@@ -15018,7 +15021,7 @@ Decided, not built: the proofs of the kept state.
 The **digest** is taken over every input of the three reads, read again at each question. `tessr system engine status`,
 on a running engine, prints after its line `log` the line `kept`, which AC-269's list then gains. With `--json` the
 answer holds `"kept"`, an object of `proof` (`watch`, `digest`, `none`, or null before the first question) and `why`,
-null or the reason. The three reads and the fresh answer are those of AC-draft-feeced-1.
+null or the reason. The three reads, a question and the fresh answer are those of AC-draft-feeced-1.
 
 - **The line's texts.** `proved by the watch`; `proved by the digest: <why>`; `not kept: <why>`; and `nothing asked
   yet`. A test meets each reason:
@@ -15037,11 +15040,12 @@ null or the reason. The three reads and the fresh answer are those of AC-draft-f
   | `the kept state is over <n> bytes` | `TESSR_KEPT_STATE_BYTES=1000000` on this repository |
   | `TESSR_KEPT_STATE_BYTES=0` | that variable |
   | `git could not list the clone's inputs: <first line>` | a `git` on `PATH` whose `config --list` fails |
+  | `a knowledge folder is read once, when its engine starts` | a question in a knowledge folder |
 
-  The last three reasons follow `not kept:`, the others `proved by the digest:`.
-- **The same bytes.** Under each reason, the tests of AC-draft-feeced-1 pass, those of the watch's limit and of the
-  trace aside. Where the line reads `not kept`, the clauses that need a kept state do not apply. On macOS and Windows
-  its items 6 and 14 run where the platform has them.
+  The last four reasons follow `not kept:`, the others `proved by the digest:`.
+- **The same bytes.** Under each reason but the last, the tests of AC-draft-feeced-1 pass, those of the watch's limit
+  and of the trace aside. Where the line reads `not kept`, the clauses that need a kept state do not apply. On macOS and
+  Windows its items 6 and 14 run where the platform has them.
 - **No noise.** No output of the three reads mentions the watch, the digest or the kept state. The engine's log gains
   one line each time the proof changes, with its reason. A submodule removed, the next question is `proved by the
   watch` again.
@@ -15125,9 +15129,10 @@ makes every part run in Python. **Equal** is as in AC-draft-feeced-1.
   standard output; an argument that is not UTF-8; and every other command of `tessr`. Where the native command hands
   over to Python, it has written no byte before.
 - **Named, not silent.** `tessr system engine status` prints after `kept` the line `native`, which AC-269's list then
-  gains, the parts in the order above, or `none`. For example: `native    search, hint; in Python: command (no native
-  build for this platform)`. With `--json`, `"in_python"` holds one key for each such part, its value the reason. The
-  reasons are `no native build for this platform`, `built for another tessr`, `it does not load: <the system's error>`,
+  gains: the native parts in the order above, or `none`, then those in Python, each with its reason. For example:
+  `native    search; in Python: command (<why>), hint (<why>)`. With `--json`, `"in_python"`, beside `"kept"`, holds one
+  key for each part in Python, its value the reason. A knowledge folder's engine prints both lines too. The reasons are
+  `no native build for this platform`, `built for another tessr`, `it does not load: <the system's error>`,
   `TESSR_NATIVE=<value>` and `it ended an engine`.
 - **A part that does not load.** With the `search` part cut to its first 100 bytes, and again with one that needs a
   library the machine lacks, `find` exits 0 and its answer is equal, with no word of the part. `tessr status` then
@@ -15150,9 +15155,12 @@ ext4, this repository at the commit measured, the parts native and the state `pr
 with a one-minute load average below 2, which the measurement publishes with the commit and the build.
 
 **The two times.** The *command* time runs from just before the process is created to its exit, its output read from a
-pipe. The *engine* time runs from the last byte of the request read to the first byte of the answer written, the proof
-of the kept state included. The engine states it in the answer's `Server-Timing` header as `engine;dur=<ms>`, and beside
-it `refresh;dur=<ms>;desc="<n>"`: the time the question waited for refreshes, and how many it waited for.
+pipe. The *engine* time is all the engine's work for the request, its admission and the proof of the kept state
+included: from the moment the engine has the request's head to the first byte of the answer written, less its waits for
+the client. The answer to a question (AC-draft-feeced-1) states it in its `Server-Timing` header as `engine;dur=<ms>`,
+and beside it `refresh;dur=<ms>;desc="<n>"`: the time the question waited for refreshes, and how many it waited for. The
+answer to any other read states `engine` alone. The engine's bound is judged on the time the engine states, and the
+measurement checks that time against its own, taken from outside.
 
 **The rows.** Each is run 200 times after 5 that are discarded, the rows taking turns:
 
