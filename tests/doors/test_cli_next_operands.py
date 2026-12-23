@@ -40,8 +40,8 @@ from tessr.doors.cli import _parser
 from tessr.foundation.errors import operand, quoted
 
 SOURCE = Path(__file__).resolve().parents[2] / "src" / "tessr"
-QUOTERS = frozenset({"operand", "quoted", "_shell_quoted"})
-"""The functions that write a value as one word a shell reads back."""
+QUOTERS = frozenset({"operand"})
+"""The one function that writes a value as one word a shell reads back (ADR-26.2.24.14)."""
 HEAD = re.compile(r"(?<![\w/.<{`-])(tessr|git|mkdir|mv) (?=[a-z-])")
 """Where a command may start, as the paste check reads it."""
 CLAUSE_END = re.compile(r"; |, | then | or |\. |: |\n")
