@@ -237,8 +237,8 @@ again the numbers that the lost one gave and no file holds. Nothing in your clon
 | another of its remotes holds the Ledger, or your Default branch holds a number added after the Registry's declaration | refuses `E-ALLOC-ABSENT`; its `next:` brings the ledgers |
 | neither | `tessr init` and `tessr setup converge` ask at a terminal, one question for every such Registry, and so does `tessr draft stop` for those it writes in; everywhere else, refuses `E-ALLOC-ABSENT` |
 
-`tessr init` is never refused for a missing Ledger. With no terminal, on another answer than `y`, and in the second row,
-it does the rest, prints the refusal as `notice[ledger]` and exits 0.
+`tessr init` is never refused for a missing Ledger. With no terminal, on another answer than `y`, in a tree that drafts,
+and in the second row, it does the rest, prints the refusal as `notice[ledger]` and exits 0.
 
 Local mode asks too. You are asked once for each Registry: when you install Tessera, then when a new declaration lands.
 Until the answer, `tessr mint`, `tessr sync` and `tessr adopt` are refused in that Registry, and work in the others.

@@ -22,11 +22,12 @@ demand.
 A host's fork, or a copy made by `git clone --bare`, has the branches and none of the ledgers. In a clone of one, a mint
 is refused `E-ALLOC-ABSENT`: ask the repository's owner which remote gives the numbers, and make it your `origin` as
 `tessr explain E-ALLOC-ABSENT` shows. Your fork stays, as the remote `fork`. Only whoever owns the numbers starts a
-Ledger, a Registry's first or a new one for a Ledger that was lost (UG-1.2).
+Ledger: a Registry's first, or a new one once no clone holds the one that was lost (UG-1.2).
 
 A copy made by `git clone --mirror` has the ledgers too, and Tessera cannot tell it from the original. Never mint on
-one: the original gives the same numbers to other documents. On any copy, `tessr check` may judge from the files alone,
-and then lets a Citation of a retired Entry pass.
+one: the original gives the same numbers to other documents. Where the remote holds no Ledger, `tessr check` judges from
+the files alone, and lets a Citation of a retired Entry pass. It prints `notice[ledger]` when a number that landed shows
+that a Ledger may be missing.
 
 `tessr status` prints the view beside your configuration, and never touches the network:
 
@@ -151,7 +152,8 @@ tessr: error[E-ALLOC-REGRESSION]: refs/tessera/alloc/decisions: the ledger regre
 ```
 
 Do what `next:` says: the plain push it prints, which puts the Ledger back, or the plan of a reset when the remote now
-holds another history.
+holds another history. When the remote holds no Ledger at all, `next:` gives two commands. In a fork or a copy, as after
+`gh repo fork`, run the first. The push there would make the fork give the original's numbers again.
 
 Until then, what your other commands do depends on what the remote holds:
 
@@ -172,7 +174,9 @@ A clone that never saw the lost part cannot tell that the Ledger moved backwards
 stands above the Ledger's counter, `tessr mint`, `tessr adopt` and `tessr sync` give no number in that Registry, and
 refuse `E-ALLOC-LANDED`. Either the Ledger lost it, or someone wrote it by hand and landed it. Ask whoever landed it to
 run `tessr system fetch` in their clone: `E-ALLOC-REGRESSION` there means that the Ledger lost it, and its `next:`
-repairs it. If it was written by hand, run the adoption that the refusal prints. Drafts go on meanwhile.
+repairs it. If someone wrote it by hand, run the adoption that the refusal prints. An adoption is for good, so never
+adopt a mistake, such as `9000-notes.md` or `2024-roadmap.md`: list the file in `registries.<key>.storage.exclude`, or
+remove its row from a Registry kept in one file, and land that. Drafts go on meanwhile.
 
 Never push a ref under `refs/tessera/` with force, and never delete one. That is how a number gets given twice. The
 only push to make by hand is one a refusal prints.
