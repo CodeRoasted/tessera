@@ -12,7 +12,7 @@ Status: running
 | Piece | State | Branch | Commit |
 |---|---|---|---|
 | 1. Schema upgrade, judge | the judge is at work since the owner's word; whole suite on GitHub: run 51401693718, not started by this epic | `heph/schema-upgrade` | d2a1c153 |
-| 2. Renamed files, judge | judge's material being prepared; `heph/dated-places` pushed at 17:51 UTC, still moving | | 47f5d40b |
+| 2. Renamed files, judge | instruments being prepared; the branch now holds main, its contract and all its tests | `heph/dated-places` | a3d395da |
 | 3. What falsifies a citation | contract written (`epic/check--falsified`, 81279967), with its reviewer; a builder on findings 4, 31, 38 (`epic/check--falsified-build-a`); then the missing tests, then 1, 3 and 6 | `epic/check--falsified` | 81279967 |
 | 4. The hook's one verdict | red tests being written from `contract/hook-one-verdict` | `epic/check--hook-tests` | |
 | 5. The rest of the audits | contract accepted with corrections by its reviewer; its designer corrects it (r2675g 14, 15); a tester on the ten findings the review left alone; b9rubb 8 is a piece of its own, after `contract/ledger-trust-2`, not for dev7 | `epic/check--audits`, `epic/check--audits-tests` | 98189fe9 |
@@ -25,6 +25,18 @@ Status: running
 - One container of 4 cores: a machine-wide lock of four one-core lanes; a run is split into parts over them.
 - Findings r2675g 18 and b9rubb 3 (files that are not UTF-8) leave piece 5: they are built on `claude/tessr-defects-repair-ud8fyk`, judged outside this epic. Findings 2, 18, 19 and 20 are with `epic/numbers`. Piece 5's diff repair (irqnc6 7, fkircz 36) lands after that branch, which changes the same function.
 - Piece 5, older decisions accepted: one list of loosening keys for the repair and the bump; `check` may refuse a file that cites its own future id; a declaration holds the documents it does not number. Refused in part: "unless the change only tightens" does not reach `cite_policy` and `lifetime`, which loosen in both directions; leaving out every line a move rewrote would hide an old path left in a comment on it; for a Registry that the last valid configuration lacks, the tree's own keys are read, not the defaults.
+
+## Red tests on GitHub, for the builders of pieces 1 and 2
+
+`main` at `0e2b4969` passes (run 51398375835, a push: without the slow half). On the two branches, 2026-12-23:
+
+- `heph/schema-upgrade` d2a1c153, run 51401693718 (part 1 not ended when read):
+  - `test_cli_next_paste.py::test_every_clause_of_a_next_carries_a_command_or_none_and_its_text_says_which`: "upgrade tessr to a build that reads schema {}, then run tessr check: …" holds a command in its prose.
+  - `test_wire.py::test_ac186_an_autocrlf_checkout_holds_its_commits_bytes`: `tests/fixtures/schema_upgrade/scopes.tar.gz` holds a CR byte.
+- `heph/dated-places` 47f5d40b, run 51401483559:
+  - the same test of `test_cli_next_paste.py`: 'run git fsck in this clone to see what it lacks'.
+  - `test_cli_next_paste.py::test_every_command_a_next_names_pastes_in_bash_and_zsh`: one command does not paste.
+- Both: `test_dogfood.py::test_the_validation_of_three_drafts_…` (slow) counts more grants than three. Inferred: the branch's own drafts; the judge of piece 1 verifies it.
 
 ## Questions for the owner
 
