@@ -921,6 +921,29 @@ Built on 2026-11-14, with section 2.2's help and UG-19.4's colour table rewritte
 - **Why.** Colour that marks only two labels left the passing run, the command to run next and the table's keys at
   the weight of the provenance around them. **What breaks if this is wrong:** colour in a pipe or a log corrupts
   what a script reads; the rules that decide colour are unchanged, so it reaches none.
+- **The colour codes are the only bytes of the output that act on a terminal** (AC-draft-dce5e6-2). A title, a path, a
+  name, a reason and a document's text are written by whoever lands the document, and a terminal obeys a control
+  character among them: it recolours, erases a line, retitles the window. So whatever `tessr` prints as text writes
+  one space for each character that acts, titles and documents alike:
+  - the control characters, U+0000 to U+001F and U+007F to U+009F;
+  - the line and paragraph separators, U+2028 and U+2029;
+  - the characters that reorder the text around them, U+202A to U+202E and U+2066 to U+2069.
+
+  Text of several lines, a document's or a diff's, keeps its line feeds, a carriage return just before one, and its
+  tabs. A value that stands inside a line, a title or a path, keeps none, so it never starts a line of its own that
+  reads as a `next:`.
+  - **A pipe and a redirection get the bytes a terminal gets**, colour aside. One text form is one thing to test, and
+    what a pipe carries is often shown on a terminal at its end.
+  - **What keeps every byte**: `--json`, whose strings are the values themselves, and every file `tessr` writes. A
+    script that needs a document's exact bytes reads one of these. JSON escapes U+0000 to U+001F, and prints U+007F to
+    U+009F as they are: `--json` is for a program, never for a terminal.
+  - **Where it is done.** Once, on an answer's values before they are laid out, and before a colour is added. A filter
+    on the finished text could not tell a colour of `tessr` from the same bytes in a title.
+  - **Why a space.** It is what completion writes (ADR-31.2.3), it moves no column, and a message that must show the
+    character quotes it already, `found` as a JSON string (ADR-29.2.4).
+  - **Alternatives rejected.** Acting on a terminal alone: the same command would give two texts, and a log read later
+    with `cat` would act. Refusing such a title when it is minted: documents that exist already hold them, and a
+    clone reads what others landed.
 
 ### 2.16. `--version`, a prefix given as a Registry, and a clone with no hook
 
@@ -3577,6 +3600,41 @@ Decided on 2026-12-01, built on 2026-12-02. Each was met in a run in a throwaway
   and the plan `the horizon <sha12> would free no number`; every plan ends `would write the working-tree configuration`
   (section 2.24.9). **What breaks if this is wrong:** a plan that prints nothing reads as a command that did not run.
 
+#### 2.24.14. A value in a suggested command is one word, in bash, in zsh and in fish
+
+A `next:`, an undo and a `did you mean:` are pasted as they are, by a person or an agent, and the values in them come
+from documents, from file names and from refs that anyone who may push can write. A value is therefore one operand of
+the command, exactly as it is, whichever of the three shells reads the line: never an option, never an expansion,
+never a second command, never a second line (AC-draft-dce5e6-3).
+
+- **One function writes every value**, and the static check of AC-draft-dce5e6-3 proves that none reaches a command
+  without it. It has four outcomes:
+
+  | The value | Written |
+  |---|---|
+  | only letters, digits and `_ . / : @ + , -`, and does not start with `-` | as it is |
+  | anything else without `"`, `$`, a backtick, `\` or `!` | between double quotes |
+  | holds one of those five | between single quotes, each `'` and each `\` written outside them after a backslash: `it's $5` is `'it'\''s $5'` |
+  | cannot be one word of a line: it holds a character section 2.15 replaces, or starts with `-` and is no path | not written: the command is not suggested |
+
+- **A path that starts with `-` is written from its folder**, `./-rf`, then as the table says. `--` would do for some
+  commands and not for others.
+- **The list says what is safe, and the rest is quoted.** A list of what is special has to know every shell's options:
+  `=ls` is a program's path to zsh, `%self` a process id to fish, `x=~` a home directory to bash, and `a#b` and `a^b`
+  are patterns to a zsh that sets `extendedglob`.
+- **A backslash is never inside quotes.** Fish reads `\\` and `\'` inside single quotes as escapes, where bash and zsh
+  read two characters. `'a\'`, a whole word to bash, leaves fish waiting for the closing quote, and the lines pasted
+  after it become part of the word.
+- **When a value cannot be written, the `next:` is prose.** It says what to do and shows the command with a placeholder
+  in the value's place, `rename the file <path>, then run tessr check`, as AC-39 allows of a line that starts with
+  prose. The refusal's `found` shows the value, as a JSON string.
+- **Proved by running it.** On 2026-12-23, 421 values, 400 of them drawn at random from the characters shells read,
+  were typed at the prompt of bash 5.2, of zsh 5.9, with and without `extendedglob`, and of fish 3.7: each program
+  received the one operand meant. Quoted by a list of what is special instead, and `'` and `\` kept inside quotes, 10
+  of 181 such values were misread by fish, 6 by zsh with `extendedglob`, and 1 by zsh and by bash alone.
+- **What breaks if this is wrong.** A ref named by a stranger puts a command of theirs in the line that `tessr status`
+  tells an agent to run.
+
 ### 2.25. Debt: what `init` and `setup declare` ask, and what `check` and `status` print
 
 Built (RUL-168, RUL-169), but for the adoption counts' cache of section 2.25.6, measured first. Whether findings older than an adoption stop a commit (RUL-167.7) is decided:
@@ -4326,6 +4384,8 @@ which change only where their output is quoted.
 - AC-377 — tessr setup agents asks before it adds its block to a file the project holds, and every answer has a written form
 - AC-385 — The wording of a refusal says one thing, and names the template, the tree, the list and the column it means
 - AC-39 — Error shape
+- AC-draft-dce5e6-2 — What tessr prints as text holds no character of a document that acts on a terminal, and --json and a file keep every byte
+- AC-draft-dce5e6-3 — A value in a suggested command is one word to bash, zsh and fish, or the command is not written
 - AC-219 — The fetch for a number above the Ledger view
 - AC-248 — setup detect writes the Document form and the shape through the statement reader
 - AC-265 — tessr status prints its head, a padded registries table with titles, and short notices
