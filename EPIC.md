@@ -18,9 +18,18 @@ Status: running
 | 4. Sync: 2, 19, 20 | built, main merged: 312 passed, 3 skipped on the 16 files that the merge touches; 830 passed, 2 failed on 44 files before it (the 2 need `pip`, not run on main); with a judge | `epic/numbers--sync-landing` | `3e7e6fca` |
 | 5. Who starts a numbering: the judge's tools | **the search and the model are ready**, and the judge's brief is written. On main the search breaks all six rules; with every rule of the contract kept, the model still finds six ways it does not state. The verdict waits for `ready for a judge` on `heph/ledger-trust` | `epic/numbers--trust-search`, `epic/numbers--trust-model` | `23308bdd`, `afc002ce` |
 | 6. The rest of the audits, and group A of the questions | built; `tests/recovery` and two files beside: 293 passed, 2 failed (one wrong test, corrected since); a judge at work, item by item, the renamed default branch first (`c3b1df26`). Built on piece 1a, lands after it | `epic/numbers--audits-build` | `6af0e69e` |
-| 6b. A reset judges by the remote's branch, and by where each document stands today | contract `66b37595`, one rule, in its last review; 35 tests, 26 red before the code (a stale clone, a new `file_name`, a registry kept in one file); a builder next, on top of piece 6. Piece 6 lands without it: its contract ends at `4c8cb549`, its tests at `8484931c` | `epic/numbers--reset`, `epic/numbers--reset-tests`, `epic/numbers--reset-build` | |
+| 6b. A reset judges by the remote's branch, and by where each document stands today | contract `66b37595`, one rule, in its last review; 35 tests, 26 red before the code (a stale clone, a new `file_name`, a registry kept in one file). Handed off: no builder. Piece 6 lands without it: its contract ends at `4c8cb549`, its tests at `8484931c` | `epic/numbers--reset`, `epic/numbers--reset-tests` | |
 | 7. The guide and the refusals say the same as the code | after 1 to 6 | | |
 | 8. Search further | after 5 | | |
+
+## Order of the Founder, 2026-12-23, night: start nothing new
+
+Finish what is open, push often, then stop. So:
+
+1. **Piece 5**, the verdict on `heph/ledger-trust`, before all else, the minute it says `ready for a judge`.
+2. **Pieces nearest to their end:** 1a, then 6 (it stands on 1a), 4, then 3 (after `heph/whole-writes`). Each goes to its `epic/numbers--ready-<piece>` branch once judged, brought up to main, its whole suite green.
+3. **Handed off, not finished here:** 1b (waits for the ledger contract), 6b (contract and red tests, no code: its builder is not started), the withdrawn names of findings 6 and 26 (`epic/numbers--withdrawn-names`, red tests, no repair).
+4. **Not started, and will not be:** pieces 7 and 8. Each piece corrected its own guides and refusals.
 
 ## For the ledger contract, before its judge starts
 
