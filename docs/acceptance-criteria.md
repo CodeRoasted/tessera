@@ -15283,3 +15283,28 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
   declared field.
 - A declared field of another kind, such as a `date`, stands in none of these answers.
 - Over an import of the fixture, each answer is the same. Where the view withholds the field's line, no value is.
+
+## AC-draft-ca41c2-1 — The baselines of all the registries under enforce new are found in one walk of the configuration's history, and a kept one is never stale
+
+The baseline is ADR-21.2's. The fixture is a repository in Local mode of R registries, each declared with a shape under
+`enforce = "new"` and holding one old Entry, whose default branch holds V versions of `.tessera/registries.toml`. No
+document cites an Entry. The registries take `"new"` over the first three versions. A request is `check`, `check --changed` with one document edited,
+or a commit of one edited document through the installed hook. It is a first request when its engine has just started and
+the Derived index is deleted, and a repeated one when that engine has answered it at the same commit.
+
+- **More registries.** At 16 and at 65 registries, each request reads and parses versions of the configuration no more
+  often than at 4. A first request runs one `git log` of the configuration, a repeated one none. A first request starts at
+  most 2 more git processes for each more Registry, a repeated one no more.
+- **More versions.** From 3 versions to 6, a first request reads 3 more versions and parses 3 more, at most. A repeated
+  one reads and parses no more. Neither starts more git processes.
+- **What is kept.** With 70 registries, the baselines asked at 4 commits in turn, then again, run one `git log` of the
+  configuration for each commit, and none the second time.
+- **Never stale.** An engine that has answered gives the baselines a new one gives:
+  - after `git fetch --unshallow` or a fetch that deepens or shallows the clone, in each worktree of the clone;
+  - after a commit that changes the configuration, a declaration removed and written again included;
+  - with a version that does not parse, which declares nothing under `"new"` and is not read as declaring nothing;
+  - with a horizon, where a baseline behind it is the horizon, and any other is as without it.
+- **Nothing is kept from a request whose object reader failed**: the next request runs the `git log` again, and names the
+  right baselines.
+- **The same as a naive reading.** Over generated histories, at each first-parent commit, each Registry's baseline is the
+  one read from `git log` one version and one Registry at a time, in a full clone and in a shallow one.
