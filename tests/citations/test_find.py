@@ -13,7 +13,7 @@ import pytest
 from support.appending import APPEND
 from support.finding import (ADR, ADR_PATHS, COUNTER, GLO, KEYS, NOTE, NOTE_PATHS, RULE, RULINGS, addresses, answer,
                              counts, documents, find, finding_repo, fixture_parts, refusal, row_counts)
-from support.world import SRC, path_first, write_lf, write_sitecustomize
+from support.world import SRC, local_repo_with, path_first, write_lf, write_sitecustomize
 
 REGISTRIES_NAMED = ", ".join(f"{key} ({prefix})" for key, prefix in KEYS.items())
 """The four registries, each by key and prefix, as a refusal's `next:` names them."""
@@ -652,3 +652,41 @@ def test_ac504_a_long_passage_whose_match_is_near_its_start_is_cut_from_its_firs
     (hit,) = answer(world, repo, "notes", "sentinel")["hits"]
     assert (hit["text"], hit["lines"], hit["cut"]) == (
         "An opening line.\nThe sentinel stands here.", [1, 2], True), hit
+
+
+def test_ac499_the_global_registrys_row_counts_a_name_whose_row_is_gone(world):
+    # refs: AC-499
+    """`Gate` is minted and its row then dropped: the Registry's row counts it as pending beside the bound name."""
+    names = "# Names\n\n| Name | Meaning |\n|---|---|\n| Ledger | The record. |\n"
+    registries = """\
+schema = 15
+
+[project]
+name = "finding-names"
+
+[registries.adr]
+prefix = "ADR"
+title = "Decisions"
+counter_start = 1
+
+[registries.adr.storage]
+kind = "directory"
+path = "docs/adr"
+
+[global]
+files = ["docs/names.md"]
+prefix = "NAME"
+title = "Names"
+
+[global.rows]
+on = "table"
+column = "Name"
+"""
+    repo = local_repo_with(world, {"docs/names.md": names}, registries=registries)
+    minted = world.tessr(repo, "mint", "global", "Gate")
+    assert minted.code == 0, minted.out + minted.err
+    write_lf(repo / "docs/names.md", names)
+    world.commit_all(repo, "the row of Gate dropped")
+    found = answer(world, repo, "global", "record")
+    assert found["stages"][0]["by_state"] == {"bound": 1, "pending": 1}, found["stages"]
+    assert addresses(found) == ["NAME-1"], found["hits"]
