@@ -274,6 +274,7 @@ jobs:
           else
             set -- -n auto --dist worksteal -m "not slow" --shard "$PART/$SHARDS"
           fi
+          if [ "$PART" != slow ]; then python tools/warm_tests.py; fi
           python -m pytest -p no:cacheprovider -rfEs --durations=25 --junitxml="$RUNNER_TEMP/junit.xml" "$@"
       # The engine logs of a part that failed or was cancelled, for a failure no run reproduces (ci/engine_logs.py):
       # bounded, read for a credential first, and uploaded only if none was found. A part that reaches its
