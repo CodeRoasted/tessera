@@ -15398,3 +15398,38 @@ On a Registry `dec` whose Ledger is at counter 2, `DEC-1` and `DEC-2` landed:
   hold the listed commit, and the remote no longer sends that commit, the plan exits 1 with `E-RESET-MOVED`, its `next:`
   `plan it again: tessr ledger reset dec --plan`, and writes nothing. The plan of a purge refuses `E-PURGE-MOVED` the
   same way.
+
+## AC-draft-63bdd2-5 — A reset judges by the commit the remote's default branch stands at, and a landing after that read voids its apply
+
+A remote's `main` declares `adr` (prefix `DEC`, `file_name = "{PREFIX}-{n}.md"`), `DEC-1` and `DEC-2` landed. A clone
+`old` fetched it then, and runs each command below without another fetch.
+
+- **A prefix changed.** Another clone lands the prefix `REC`, the two files moved to `REC-1.md` and `REC-2.md`, and
+  records both moves by `tessr sync`. In `old`, `tessr ledger reset adr --plan` prints `kept 2`, `released 0` and
+  `nothing to reset`, as in a fresh clone, and its `configuration:` line names the commit at which the remote's `main`
+  stands. The plan moves no ref of `old`, `refs/remotes/origin/main` included.
+- **A start raised.** Another clone lands `counter_start = 100`. In `old`, the plan prints `floor 99 (set by
+  counter_start)`, and applied, the next mint gives `DEC-100`. After the apply, `refs/remotes/origin/main` of `old`
+  stands at the commit read, and `tessr check --tree default` there prints what a fresh clone's does.
+- **A move that no sync has recorded.** Another clone lands the prefix `REC` with the two files moved, and nobody runs
+  `tessr sync`. In a repeat, it lands `file_name = "R{n:03}.md"` under the same prefix, the files moved; in another, a
+  file moved and edited, with its `relink` line. Each time, in a fresh clone and in `old`, `tessr check --tree default`,
+  once fetched, has no finding, and the reset's plan prints `kept 2` and `released 0`. So it does where the reset joins
+  two histories, both holding the two rows, one of them having recorded the move or neither. Where the
+  second history gave `DEC-2` to another file, which never landed, `DEC-2` is listed `granted twice before this reset`,
+  with a landed `relink` line for `DEC-2` too. With `DEC-1` retired in one of the two histories, before or after the
+  move, it stays `retired`. With a floor raised by
+  `--floor`, or two histories joined, the apply lands, its rows record the new places, and `tessr check --tree default`
+  has no finding.
+- **A document that has not landed.** With `DEC-3` minted on a branch as `DEC-3.md`, and a new `file_name` landed and
+  synced since, the plan prints `kept 3`, and so it does once `DEC-3` has landed as `DEC-3.md`. A file that
+  never landed and whose name stated no number is listed `unnumbered`.
+- **A File registry whose prefix changed**, its rows keyed by their ids and rewritten to `REC-1` and `REC-2`,
+  unrecorded: `kept 2`, `released 0`.
+- **What is released as before.** An Entry moved to a name that no declaration of that history numbers is listed
+  `unnumbered`. One whose file is deleted keeps its number, after a new `file_name` too. In a clone of depth 1 that
+  cannot tell the moves, the plan exits 2 with `E-RESOLVE-SHALLOW`, and releases nothing.
+- **A landing between the plan and the apply**, of the prefix change or of `README.md` alone: the apply exits 1 with
+  `E-RESET-MOVED`, its `next:` naming the plan again, and no ref of the remote moves. So it is for a landing between the
+  apply's own reads and its push. Planned again, the apply exits 0 where the plan has something to do.
+- **In Local mode**, the plan reads the local default branch, and no remote is needed.

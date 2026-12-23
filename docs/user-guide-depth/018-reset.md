@@ -32,9 +32,15 @@ Every number that any joined history records gets exactly one row in the reset c
 | The number's rows across every joined history | Its row after the reset |
 |---|---|
 | some joined head records it `retired` | `retired`, as before. A restore made in a history whose head the reset joins with another that records the number retired is lost, and is made again (UG-9.6) |
-| every history records it `active`, at one file or row that states the number: a file name the Registry's template numbers (UGD-16.1), or a row whose key is the id (UGD-12) | `active`, unchanged: kept |
+| every history records it `active`, at one file or row that states the number: a file name the Registry's template numbers (UGD-16.1), or a row whose key is the id (UGD-12) | `active`: kept, at that file or row |
 | every history records it `active`, at one file or row that does not state the number: an unnumbered file, a row keyed by its text | `released`, reason `unnumbered` |
 | two histories record it at two different files or rows | `released`, reason `granted twice before this reset` |
+
+The file or row is the one that holds the Entry in the commit the plan read: its recorded place, or, when it moved
+since, the place of an exact move that git proves or of a landed `relink` line (UGD-9). So a move that `tessr sync` has
+not recorded yet releases no number, and the reset records the new place. A name that
+your configuration no longer numbers is read as the configuration that numbered it read it: a file left under its old
+name keeps its number, landed or not.
 
 ## 3. The two refs an apply moves
 
@@ -160,7 +166,7 @@ one, and nothing in it reads the order of its parents.
 | `nothing to reset: applying this plan is refused` | only for a plan with nothing to do (section 8.3) |
 | `next:` | `tessr adopt <storage path> --plan` for the released documents, and `tessr check --tree default`; for a plan with nothing to do, the `next:` its apply's refusal gives, byte for byte (section 8.3), never `tessr check --tree default` alone |
 | `step:` | each step a released document needs before or after its adoption, one line each (section 8.1) |
-| `digest <hex>` | the digest you confirm |
+| `digest <hex>` | the digest you confirm. The commit of the Default branch that the plan read is part of it, so any landing changes it |
 | `configuration: default branch at <12 hex>` | the commit of the Default branch whose configuration the plan read, and what your working tree changes in it (UG-15.1) |
 
 ### 8.1. The steps
@@ -181,6 +187,8 @@ a file's do.
 
 - The plan writes nothing. It fetches the remote's Ledger and reset refs as objects only. No ref moves, even when
   your `remote.<name>.fetch` maps `refs/tessera/*`, and git runs no automatic maintenance.
+- It reads your configuration and your documents at the commit where your Default branch stands on the remote, not where
+  your clone last fetched it. Any landing after that voids the plan: the apply refuses `E-RESET-MOVED`.
 - The plan is computed even while the Registry refuses `E-ALLOC-REGRESSION`. `ledger reset` is the one command that
   reads a regressed Ledger, since it is the recovery.
 - The plan reads this clone's High-water mark as recorded, without fetching. When it moves before you apply, the
@@ -241,7 +249,7 @@ witnesses. A Reset witness is a source of evidence about the numbers the Registr
 | W1 the histories | each joined commit's counter, and the greatest number in its rows |
 | W2 the High-water mark | the counter this clone last saw (UG-17.5), even when its commit is gone from the clone |
 | W3 the reset refs | the counters of every commit reachable from a `refs/tessera/reset/<registry>/*` ref, local or on the remote |
-| W4 the branch tips | the greatest number the Registry's storage states at the tip of each local branch and remote-tracking branch: file names its template numbers, ids of numbered rows |
+| W4 the branch tips | the greatest number the Registry's storage states at the tip of each local branch and remote-tracking branch: file names its template numbers, ids of numbered rows. The Default branch's tip is read as it stands on the remote |
 | W5 `--floor` | the number you give with `--floor <n>`, which may only raise the floor |
 
 The floor is never below the number before the Registry's `counter_start`. When you raised that key after the first
