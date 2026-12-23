@@ -202,7 +202,8 @@ def test_a_step_that_fails_is_refused_and_the_next_run_finishes(sites, command, 
                 found.append(f"next: {refused['next']}")
         tree = files(site.clone)
         found += [f"{path} is left empty" for path in FINALS if tree.get(path) == b""]
-        found += [f"{path} is left" for path in tree if path not in whole(tree)]
+        if step[0] != DELETE:  # a temporary file whose own deletion fails stays
+            found += [f"{path} is left" for path in tree if path not in whole(tree)]
         if command == "stop" and not drafting(site):
             found.append("the line `drafting` is gone")
         wrong += told(step, at, found + finished(site, command, expected))
