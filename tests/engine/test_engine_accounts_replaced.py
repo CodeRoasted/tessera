@@ -40,7 +40,7 @@ class Exchange:
         self.two, self.clone, self.decoy = two, clone, decoy
         self.aside = clone.with_name("aside")
         self.calls, self.when = two.open_log("calls"), two.open_log("when")
-        move = f'mv "{clone}" "{self.aside}" && mv "{decoy}" "{clone}" && echo exchanged >> "{self.calls}"'
+        self.move = move = f'mv "{clone}" "{self.aside}" && mv "{decoy}" "{clone}" && echo exchanged >> "{self.calls}"'
         self.path = two.program("exchange/git", f"""case "$(ps -o command= -p $PPID)" in
 *tessr.engine.engine*) who=engine;; *tessr*) who=client;; *) who=other;; esac
 read at count < "{self.when}"
@@ -256,3 +256,34 @@ def test_a_clone_replaced_just_after_root_s_command_found_it_is_refused(two, pos
     unchanged(two, outside, before)
     refused(said, found=str(two.user), following="run the command again")
     assert engines == [], "root's command started an engine in the user's clone"
+
+
+@pytest.mark.parametrize("write", ["the empty store", "the trace of a fetch"])
+def test_no_git_of_root_s_is_asked_to_write_by_path_in_the_clone(two, write):
+    # refs: AC-draft-6aa761-1
+    """Two of git's writes check no owner: `git init`, and a trace. The clone holds no Scope's store yet, so root's
+    `check` makes one and fetches. A `git` on root's `PATH` puts the user's clone in place just before such a write, so
+    that it follows the link there. No such call may come."""
+    clone = two.scoped(ROOT, shared_folder(two))
+    decoy, outside = linked(two, clone, "what is below")
+    two.as_root("sh", "-c", f'rm -rf "{clone}/.git/tessera/scopes" "{outside}/tessera/scopes" && '
+                            f'mkdir "{outside}/tessera/scopes"')
+    if write == "the trace of a fetch":
+        two.as_root("sh", "-c", f'mkdir "{clone}/.git/tessera/scopes" && "{two.git_program}" init -q --bare '
+                                f'"{outside}/tessera/scopes/pub.git"')
+    exchange = Exchange(two, clone, decoy)
+    asked = {"the empty store": 'case " $* " in *" init "*) yes=1;; esac',
+             "the trace of a fetch": f'case "$GIT_TRACE_PACKET$GIT_TRACE_PACKFILE" in *"{clone}"*) yes=1;; esac'}[write]
+    program = two.program("writing/git", f"""yes=
+{asked}
+if [ "$yes" ] && [ -d "{decoy}" ]; then
+    echo "$*" >> "{exchange.calls}"
+    {exchange.move}
+fi
+exec "{two.git_program}" "$@"
+""")
+    before = two.tree(outside)
+    two.tessr(ROOT, clone, "check", env={**exchange.environment(), "PATH": f"{program.parent}:{two.path}"})
+    two.no_engine("after its idle time")
+    unchanged(two, outside, before)
+    assert lines(exchange.calls) == [], f"git was asked to write by path in the clone: {lines(exchange.calls)}"
