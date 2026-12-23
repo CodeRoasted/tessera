@@ -286,3 +286,14 @@ def test_fix_rewrites_a_padded_id_in_a_file_that_is_not_utf_8(world):
     assert "error[E-CITE-PADDED]: latin.md:1:11" in refused.err and "next: tessr fix\n" in refused.err, refused.err
     fixed = world.tessr(repo, "fix")
     assert (repo / "latin.md").read_bytes() == b"caf\xe9: see DEC-1.\n", f"exit {fixed.code}: {fixed.err[-200:]}"
+
+
+def test_the_plan_of_a_fix_over_a_file_that_is_not_utf_8_shows_its_change_and_writes_nothing(world):
+    # refs: ADR-26.2.24.2
+    repo = local_repo_with(world, {"docs/dec/DEC-001.md": "# DEC-1 — One\n"},
+                           padded_storage(FORMS_REGISTRIES, "docs/dec", 3))
+    (repo / "latin.md").write_bytes(b"caf\xe9: see DEC-001.\n")
+    world.git(repo, "add", "latin.md")
+    planned = world.tessr(repo, "fix", "--plan")
+    assert "-caf\ufffd: see DEC-001.\n+caf\ufffd: see DEC-1.\n" in planned.out, planned.out + planned.err
+    assert (repo / "latin.md").read_bytes() == b"caf\xe9: see DEC-001.\n"

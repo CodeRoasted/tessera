@@ -5,6 +5,8 @@ Tokens are spelled with `@` for the fixture's prefix, which this repository decl
 
 from __future__ import annotations
 
+import pytest
+
 from support.scopes import CITING, landed, scopes_fixture, spelled
 from support.view import ok
 from support.world import run_bounded, write_lf
@@ -80,3 +82,45 @@ def test_a_foreign_section_that_stands_at_the_tip_is_verified_though_a_section_o
     fixed = world.tessr(scopes.priv, "fix")
     assert (scopes.priv / CITING).read_text("utf-8") == text, f"fix rewrote a citation that resolves:\n{fixed.out}"
     assert found.json()["errors"] == [], found.out
+
+
+def sections(*held: tuple[int, str]) -> str:
+    return "# @-1 — Engine\n" + "".join(f"\n## {number}. {title}\n\nThe words under {title}.\n"
+                                        for number, title in held)
+
+
+def rewritten(world, scopes, cited: str) -> str:
+    """The Address `tessr fix` leaves in `priv` where it cited `pub::<cited>`, once it has fetched `pub`."""
+    ok(world.tessr(scopes.priv, "system", "fetch"), "fetch")
+    write_lf(scopes.priv / CITING, spelled(f"# Notes\n\nSee pub::{cited}.\n"))
+    world.tessr(scopes.priv, "fix")
+    return (scopes.priv / CITING).read_text("utf-8").split("pub::")[1].rstrip(".\n")
+
+
+@pytest.mark.parametrize("moves, held, expected", [
+    ("section\t@-1.2\tSecond\t@-1.3\tSecond\nsection\t@-1.3\tSecond\t@-1.5\tSecond\n",
+     ((3, "Filler"), (5, "Second")), "@-1.5"),
+    ("section\t@-1.2\tSecond\t@-1.3\tSecond\nsection\t@-1.3\tThird\t@-1.4\tThird\n",
+     ((3, "Filler"), (4, "Third")), "@-1.3"),
+    ("section\t@-1.2\tExample\t@-1.3\tExample\nsection\t@-1.3\tExample\t@-1.4\tExample\n",
+     ((3, "Example"), (4, "Example")), "@-1.3"),
+], ids=["moved twice", "another title left the target", "two sections of one title moved at once"])
+def test_a_foreign_section_that_moved_again_is_followed_as_far_as_the_same_section_went(world, moves, held, expected):
+    # refs: ADR-33.2.6
+    scopes = scopes_fixture(world)
+    landed(world, scopes.pub, {"docs/adr/@-1.md": sections(*held), ".tessera/moves": moves}, "pub: sections move")
+    assert rewritten(world, scopes, "@-1.2") == spelled(expected)
+
+
+@pytest.mark.parametrize("retitled, line, cited", [
+    ("A new title", "section\t@-1.2\tSecond\t@-3.1\tFirst\n", "@-1.2"),
+    ("Second", "section\t@-1.2\tSecond\t@-1.4\tSecond\n", "@-1.2"),
+], ids=["another title stands there", "the line stays in its Entry"])
+def test_a_retired_foreign_entry_s_section_is_read_as_moved_only_as_its_line_gives_it_to_another_entry(
+        world, retitled, line, cited):
+    # refs: ADR-33.2.4, ADR-33.2.6
+    """AC-431's two tests are the control: there the title is the line's and the target another Entry's."""
+    scopes = renamed(world)
+    landed(world, scopes.pub, {"docs/adr/@-1.md": sections((2, retitled), (4, "Fourth")), ".tessera/moves": line},
+           "pub: the retired Entry's section")
+    assert rewritten(world, scopes, cited) == spelled(cited)
