@@ -108,7 +108,7 @@ def _other(world: World) -> None:
 
 def _served(world: World, remotes: Path) -> None:
     for url, name in SERVED.items():
-        world.git(world.root, "config", "--global", f"url.{(remotes / name).as_posix()}.insteadOf", url)
+        world.git(world.root, "config", "--global", "--add", f"url.{(remotes / name).as_posix()}.insteadOf", url)
 
 
 def _built(world: World, name: str) -> Path:
