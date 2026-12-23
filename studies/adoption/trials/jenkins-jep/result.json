@@ -1,0 +1,151 @@
+{
+ "id": "jenkins-jep",
+ "fit": "poor",
+ "fit_reason": "67 numbered AsciiDoc documents, none of which tessr can hold. A generated Markdown index does carry the 67 numbers and then 257 of the 258 JEP-N tokens are read, but it is a second list to maintain and mint offers a wrong number.",
+ "documents": 67,
+ "adopted": 0,
+ "init": {
+  "declared": [
+   "ADR at docs/adr, an empty folder it creates"
+  ],
+  "right_by_enter": false,
+  "said": "No folder of documents. Create docs/adr as a registry of decision records? [Y/n]",
+  "seconds": 2.088
+ },
+ "minutes_to_config": null,
+ "decisions": [
+  {
+   "question": "Can jep/<n>/README.adoc be a registry?",
+   "guide_answers": false,
+   "settled_how": "No: file_name must end in .md (T6). UG\u002d15.4 says candidates are .md files and names no other format"
+  },
+  {
+   "question": "Can the project's own index, jep/README.adoc, be a file registry?",
+   "guide_answers": true,
+   "settled_how": "No: UG\u002d12.5 says the rows of one markdown file, and this one is AsciiDoc"
+  },
+  {
+   "question": "Can a Markdown index carry the numbers?",
+   "guide_answers": true,
+   "settled_how": "Yes, key = \"id\" (in-depth guide, UGD\u002d12). Tried on a derived copy: 67 adopted, 0 findings"
+  },
+  {
+   "question": "How are the number blocks (1 to 16, 200 to 239, 300 to 310, 400) kept?",
+   "guide_answers": false,
+   "settled_how": "They are not: one counter per registry, and mint follows the highest"
+  }
+ ],
+ "findings": {
+  "total": 0,
+  "true": 0,
+  "false": 0,
+  "noise": 0,
+  "undecided": 0,
+  "hidden": 0,
+  "by_code": {}
+ },
+ "false_causes": [
+  {
+   "cause": "variant, folder declared: the cited document exists as .adoc",
+   "count": 258,
+   "example": "JEP-305 in jep/229/README.adoc:71"
+  }
+ ],
+ "citations": [
+  {
+   "form": "JEP-N",
+   "example": "JEP-305",
+   "where": "prose, link texts, headings, index",
+   "occurrences": 258,
+   "read": 0
+  },
+  {
+   "form": "JEP N",
+   "example": "JEP 304",
+   "where": "prose, link texts",
+   "occurrences": 5,
+   "read": 0
+  },
+  {
+   "form": "link:N/README.adoc[...] or link:../N/README.adoc",
+   "example": "link:5/README.adoc[...]",
+   "where": "the index, a few documents",
+   "occurrences": 78,
+   "read": 0
+  },
+  {
+   "form": "github.com/jenkinsci/jep/.../jep/N",
+   "example": "https://github.com/jenkinsci/jep/tree/master/jep/307#security",
+   "where": "documents",
+   "occurrences": 70,
+   "read": 0
+  }
+ ],
+ "replay": {
+  "commits": 10,
+  "replayed": 10,
+  "passed": 10,
+  "refused": 0,
+  "not_judged": 0,
+  "refused_rightly": 0,
+  "refused_wrongly": 0,
+  "caught": [],
+  "unseen": [
+   "outside the window, in the index and renamed copies: 5d88923 landed JEP-239 with the template's title, ':bulb: Title :bulb:'; the project repaired it two days later (c0b03fb)"
+  ],
+  "new_documents": 0,
+  "renames": 0
+ },
+ "needs": [
+  {
+   "code": "other-format",
+   "blocks_adoption": 67,
+   "blocks_mint": true,
+   "citations_unread": 257,
+   "evidence": "Renaming .adoc to .md in a copy, bytes unchanged: 67 adopted, 0 findings, 175 of the 178 JEP-N tokens that cite another document read. As .adoc: 0 adopted, 0 read",
+   "workaround": "a generated Markdown index whose rows are the entries: 67 adopted, 257 of 258 tokens read"
+  },
+  {
+   "code": "citation-form",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 36,
+   "evidence": "36 places stay unread with the index, one of them the JEP 290 of Java. 78 link: targets, 70 GitHub URLs and 5 JEP n. 115 of the 148 links and URLs share their line with a JEP-N token of the same number, which the index makes readable; 33 do not",
+   "workaround": "none needed for most"
+  },
+  {
+   "code": "other:number-blocks",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "The series stands at 239 and has blocks at 300 and 400: mint --plan offers JEP-401 where the next is 240",
+   "workaround": "the editor writes the row and adopts it"
+  },
+  {
+   "code": "outside-number",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "JEP-1: an editor assigns the number at the merge, almost always the next one, sometimes a special one",
+   "workaround": "the editor has push rights, so adopting at the merge fits"
+  },
+  {
+   "code": "first-minutes",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "init says No folder of documents over 67 of them, and Enter creates an ADR registry",
+   "workaround": "answer n"
+  }
+ ],
+ "defects": [
+  {
+   "what": "setup declare accepts a folder with no Markdown candidate and drafts every right citation of its documents as debt",
+   "command": "tessr setup declare jep --prefix JEP --plan",
+   "output": "declaring jep gives 258 findings in 73 files, in 69 folders and 1 file at the repository root"
+  }
+ ],
+ "first_check_s": 5.124,
+ "warm_check_s": 0.54,
+ "engine_mb": 153
+}

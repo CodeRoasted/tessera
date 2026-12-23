@@ -1,0 +1,22 @@
+schema = 15
+
+[project]
+name = "jep"
+
+[allocator]
+remote = "origin"
+
+[registries.jep]
+prefix = "JEP"
+title = "Jenkins Enhancement Proposals"
+counter_start = 1
+
+[registries.jep.storage]
+kind = "file"
+path = "jep/index.md"
+
+[registries.jep.rows]
+on = "table"
+column = "Number"
+key = "id"
+title_column = "Title"

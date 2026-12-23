@@ -1,0 +1,6 @@
+[
+ {"name": "JEP-N", "kind": "token", "prefix": "JEP", "pattern": "(?<![\\w/-])JEP-0*(?P<n>\\d+)\\b"},
+ {"name": "JEP N", "kind": "token", "prefix": "JEP", "pattern": "(?<![\\w-])JEP (?P<n>\\d+)\\b"},
+ {"name": "link:N/README.adoc[...] or link:../N/README.adoc", "kind": "link", "prefix": "JEP", "pattern": "link:(?:\\.\\./|jep/|/jep/)*(?P<n>\\d+)(?:/README\\.adoc)?"},
+ {"name": "github.com/jenkinsci/jep/.../jep/N", "kind": "url", "prefix": "JEP", "pattern": "github\\.com/jenkinsci/jep/(?:tree|blob)/[\\w.-]+/jep/(?P<n>\\d+)"}
+]

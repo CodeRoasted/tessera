@@ -1,0 +1,17 @@
+schema = 15
+
+[project]
+name = "jep"
+
+[allocator]
+remote = "origin"
+
+[registries.jep]
+prefix = "JEP"
+title = "Jenkins Enhancement Proposals"
+counter_start = 1
+
+[registries.jep.storage]
+kind = "directory"
+path = "jep"
+file_name = "{PREFIX}-{n}.md"
