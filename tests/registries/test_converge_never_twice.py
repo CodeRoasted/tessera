@@ -11,6 +11,8 @@ import os
 import sys
 from pathlib import Path
 
+import pytest
+
 from support.view import ok
 from support.world import run_bounded
 from support.world import write_lf as _write_lf
@@ -345,3 +347,44 @@ def test_ac462_in_local_mode_a_branch_off_the_default_branch_is_never_read_as_it
     assert plan["phase"] != "ledgers" and plan["witness"] is None, plan
     world.git(repo, "checkout", "-q", "main")
     assert ok(world.tessr(repo, "setup", "clear", "--plan", "--json"), "the plan on main").json()["phase"] == "ledgers"
+
+
+UNSEEN = [pytest.param("no number landed", id="no-number-landed-since-the-declaration"),
+          pytest.param("behind the horizon", id="a-landed-number-behind-the-horizon"),
+          pytest.param("a number landed", id="a-landed-number-the-evidence-reads")]
+
+
+@pytest.mark.parametrize("state", UNSEEN)
+def test_the_next_of_a_check_never_starts_a_second_ledger_for_a_number_granted_elsewhere(world, state):
+    """ADR-2.2, a number is never granted twice: main cites a number the upstream granted, whose document is still on
+    its author's branch, and `check` runs in a clone of a copy of the upstream that holds its branches alone. What its
+    `next:` names is run as printed, by someone who may write to that copy. The third state is the control: a number
+    landed since the declaration shows the ledger was granted elsewhere (AC-460)."""
+    remote = world.seeded_remote(REGISTRIES, {"docs/doc/DOC-1.md": "# DOC-1 — One\n\nBody.\n"})
+    a = world.clone(remote, "a")
+    ok(world.tessr(a, "setup", "converge"), "converge in A")
+    if state != "no number landed":
+        ok(world.tessr(a, "mint", "adr", "Landed"), "mint DOC-2")
+        world.commit_all(a, "DOC-2")
+        world.git(a, "push", "-q", "origin", "main")
+    if state == "behind the horizon":
+        ok(world.tessr(a, "setup", "horizon", "HEAD"), "horizon")
+        world.commit_all(a, "horizon")
+    cited = ok(world.tessr(a, "mint", "adr", "On a branch", "--json"), "mint").json()["id"]
+    (a / f"docs/doc/{cited}.md").unlink()
+    write_lf(a / "NOTES.md", f"See {cited}.\n")
+    world.commit_all(a, f"cite {cited}")
+    world.git(a, "push", "-q", "origin", "main")
+    copy = world.root / "f-fork.git"
+    f = forked(world, remote)
+
+    checked = world.tessr(f, "check", "--json")
+    [error] = checked.json()["errors"]
+    assert (checked.code, error["code"]) == (2, "E-CHECK-LEDGER"), checked.out
+    command = error["next"].rpartition(": ")[2].replace("<the URL of the repository you forked>", remote.as_posix())
+    run_bounded(["sh", "-c", command], cwd=f, env=world.env, capture_output=True, encoding="utf-8")
+
+    started = world.remote_refs(copy)
+    given = world.tessr(f, "mint", "adr", "Another document", "--json").json().get("id") if started else None
+    assert started == {}, (f"`{command}` started a second ledger beside the upstream's; the next mint gave {given}, "
+                           f"and the upstream had granted {cited} to another document")
