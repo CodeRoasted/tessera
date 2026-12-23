@@ -123,8 +123,8 @@ words `tessr` ships.
 
 - **A passage stands once in the packet**, in the first tier that holds it.
 - **A tier is filled in its order until the next item would pass a cap**, and nothing after that item enters it.
-- **The passage score** ranks a passage against a subject. It is stated once, here, for its two users: this packet,
-  and `tessr find` (ADR-36.2.7).
+- **The passage score** ranks a passage against a subject. It is this packet's. `tessr find` ranks by the words asked, a
+  rule of its own (ADR-36.2.7; decided, not built: AC-draft-5a42b7-2).
   - A passage and a subject each hold a set of features. N is the number of passages in the declared documents of
     the tree, and df(x) the number of them that hold the feature x.
   - **The weight of a feature**, w(x), is the whole part of the base-2 logarithm of N / df(x): the number of bits
@@ -143,8 +143,7 @@ words `tessr` ships.
   proposed entries included. It is a similarity made of Tessera's own edges, with no tokenizer, no language and no
   model. The packet prints the references a passage shares with the subject, and no score.
   *Amended* on 2026-12-06 (RUL-198; decided, not built): the weight was the sum of ln(N / df) over the shared
-  references, compared as products of integers. `find` ranks words by the same function over a passage's terms, and
-  one function serves both, so a change to it changes both orders. The division by the mass is new to the packet:
+  references, compared as products of integers. The division by the mass is new to the packet:
   under a plain sum, a passage that cites thirty names shares several with any subject.
 - **Every cut is a Truncation record**: the tier, the count of items kept, the count left out, and the cap that cut
   them. A subject that does not fit makes the review `partial`, and its result's heading says so.
