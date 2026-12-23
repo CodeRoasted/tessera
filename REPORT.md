@@ -81,7 +81,7 @@ Every row marked *reproduced* was run again from an empty repository, by the tes
   `tests/registries/test_adoption_debt.py` → `2 failed, 8 passed`, the 8 being the tests it already held.
 - **Layout and references:** `tests/system/test_layout.py tests/system/test_criteria_coverage.py` → `82 passed`.
 - **Lint:** `ruff check src tests tools ci`, at the pinned 0.17.3 → `All checks passed!`
-- **`tessr check`**, in a throwaway clone of the branch behind a local bare copy, before this report was added →
+- **`tessr check`**, in a throwaway clone of the branch behind a local bare copy, this report included →
   `✓ 0 findings`.
 - **Controls:** a and c are green when the link or the late folder is taken away; 14 is green when `tessr system fetch`
   is run before the second export; 25's refusal is given when the headings are not nested.
