@@ -32,7 +32,7 @@ from typing import Any
 
 from ..config.config import (REGISTRIES_FILE, DesiredState, checked_out, cleared_on, format_context, recorded_head,
                              source_ref, state_from, validate_documents, validate_worktree)
-from ..foundation.errors import TesseraError, fail, operand
+from ..foundation.errors import TesseraError, fail, operand, quoted
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation.runtime import write_atomic
 from ..foundation.wire import HOOK_CHECKS, hook_guards
@@ -423,40 +423,71 @@ class Clear:
                 found[prefix] = max(found.get(prefix, 0), *counters)
         return found
 
-    def _not_rebuilt(self) -> list[dict[str, Any]]:
-        """The rows a reinstall cannot rebuild: each retired row whose document the default branch still holds, which a
-        reinstall adopts active again; and each active row whose number no commit of the Default branch's history
+    def _not_rebuilt(self, refs: dict[str, str]) -> list[dict[str, Any]]:
+        """The rows a reinstall cannot rebuild, read from the Ledgers `refs` names, those the clear deletes: each
+        retired or released row, its state and successor recorded by the Ledger alone, whether its document stands,
+        which a reinstall then adopts active again, or is gone; each retired or released name of the Global registry,
+        which a reinstall can bind again; and each active row whose number no commit of the Default branch's history
         states (`PENDING` there, ADR-13.2), which the witness's counter keeps taken and an adoption binds once its
         file lands."""
         state = self.state
         if state is None or state.coordinate is None:
             return []
-        view = (ledger.REF_PREFIX if state.local_mode else f"refs/tessera/fetched/{state.remote}/")
-        heads = {name[len(view):]: oid for name, oid in self.git.refs(view).items()}
-        keys = [key for key in sorted(state.registries) if key in heads]
-        found = ledger.read_heads(self.git, [heads[key] for key in keys])
-        specs = {key: f"{state.coordinate}:{state.registries[key].path}" for key in keys}
+        heads = {name[len(ledger.REF_PREFIX):]: oid for name, oid in refs.items() if name.startswith(ledger.REF_PREFIX)}
+        found = ledger.read_heads(self.git, list(heads.values()))
+        declared = [key for key in sorted(state.registries) if key in heads]
+        specs = {key: f"{state.coordinate}:{state.registries[key].path}" for key in declared}
         stored = self.git.object_ids(list(specs.values()))
         out = []
         tree = CommitTree(self.git, DEFAULT, state.coordinate)
-        for key in keys:
+        for key in sorted(heads, key=lambda key: (key not in state.registries, key)):
             head = found[heads[key]]
-            registry = state.registries[key]
+            if head is None:
+                continue
+            registry = state.registries.get(key)
+            if registry is None:
+                out.extend(self._ended(key, head))
+                continue
             what = "row" if registry.is_file else "file"
             standing = (stated_numbers(self.git, self.index, registry, *stored[specs[key]])
                         if stored[specs[key]] is not None else set())
-            for row in head.rows if head is not None else ():
-                if row.state == ledger.RETIRED and row.number in standing:
-                    out.append({"id": registry.entry_id(row.number), "state": row.state,
-                                "after": f"its {what} stands: adopted active again"})
-            judged = judge(self.git, registry, head, tree, self.index).entries if head is not None else {}
-            for number, entry in sorted(judged.items()):
+            for row in head.rows:
+                if row.state not in (ledger.RETIRED, ledger.RELEASED):
+                    continue
+                after = f"its {what} stands: adopted active again" if row.number in standing else f"its {what} is gone"
+                by = head.successor(row.number)
+                if by is not None:
+                    after += f"; its successor {by} is forgotten"
+                elif row.number not in standing:
+                    after += "; its number stays taken, and that it was " + row.state + " is forgotten"
+                out.append({"id": registry.entry_id(row.number), "state": row.state, "after": after})
+            for number, entry in sorted(judge(self.git, registry, head, tree, self.index).entries.items()):
                 if entry.state == PENDING:
                     out.append({"id": registry.entry_id(number), "state": PENDING,
                                 "after": f"its {what} never on {state.default_branch}: the number stays taken; once "
                                          f"its {what} lands after a reinstall: tessr adopt "
                                          f"{operand(registry.repo_path(entry.row.locator))} --plan"})
         return out
+
+    def _ended(self, key: str, head: ledger.LedgerHead) -> list[dict[str, Any]]:
+        """`_not_rebuilt`'s rows of a Ledger no Registry of the configuration holds as documents: the Global
+        registry's, each ended name, then each ended Entry with no such name; or one no longer declared."""
+        names = self.state.names if self.state is not None else None
+        prefix = names.prefix if names is not None and names.key == key else head.prefixes[-1] if head.prefixes else key
+        out = []
+        for bound in head.names:
+            if bound.state in (ledger.RETIRED, ledger.RELEASED):
+                by = f"; its successor {quoted(bound.successor)} is forgotten" if bound.successor else ""
+                out.append({"id": f"{prefix}-{bound.number}", "state": bound.state,
+                            "after": f"its name {quoted(bound.name)} can be granted again{by}"})
+        named = {bound.number for bound in head.names if bound.state in (ledger.RETIRED, ledger.RELEASED)}
+        for row in head.rows:
+            if row.state in (ledger.RETIRED, ledger.RELEASED) and row.number not in named:
+                by = head.successor(row.number)
+                out.append({"id": f"{prefix}-{row.number}", "state": row.state,
+                            "after": f"its successor {by} is forgotten" if by is not None else
+                            f"its number stays taken, and that it was {row.state} is forgotten"})
+        return sorted(out, key=lambda item: int(item["id"].rsplit("-", 1)[1]))
 
     # -- the plan ----------------------------------------------------------------------------------------------
 
@@ -475,6 +506,9 @@ class Clear:
         changes = [*attribute_changes, *agent_changes]
         remote_refs, witness_head = self._remote()
         waiting = remote_refs if self.phase == TREE else {}
+        # Before the runtime state is looked at: this read can write the clone's first Derived index there, which the
+        # plan recomputed at the apply would then find, its digest another.
+        not_rebuilt = self._not_rebuilt(remote_refs) if self.phase == LEDGERS else []
         if self.phase == TREE:
             remote_refs, witness_head, runtime, local, lines = {}, None, False, {}, []
         else:
@@ -516,7 +550,7 @@ class Clear:
             "refs": [{"ref": name, "head": oid} for name, oid in sorted(local.items())],
             "remote_refs": [{"ref": name, "head": oid} for name, oid in sorted(remote_refs.items())],
             "witness": witness,
-            "not_rebuilt": self._not_rebuilt() if self.phase == LEDGERS and not nothing else [],
+            "not_rebuilt": not_rebuilt,
             "kept": kept,
         }
         body["digest"] = digest_of(body)
