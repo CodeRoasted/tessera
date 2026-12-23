@@ -50,7 +50,8 @@ The verdict, every line of which must hold:
 It waits for an idle machine: a one-minute load below 1 and other processes below 5 % of one processor; after 15
 minutes it gives up, unless `--noisy`, which measures anyway and marks the record. Exit 0: held, or the baseline
 measured. 1: a target missed. 2: no verdict. `--record` writes the baseline's record to `baseline.json`; its `before.quiet` says whether the machine was idle. The
-one-minute load stands beside every row. Linux only."""
+one-minute load stands beside every row. Each phase's samples are kept in the lab, under `runs/`, even when the run
+refuses or dies. Linux only."""
 
 from __future__ import annotations
 
@@ -490,8 +491,10 @@ class Bench:
             if settled:
                 into.setdefault("refresh", []).append(side.refreshed(pid, time.perf_counter()))
             unit = "engine" if probe else "command"
+            late = side.late.get("first", 0)
             into.setdefault(f"{unit} settled" if settled else unit, []).append(side.ask(
                 asked[0], probe, f"first/{kind}/{count}", word, given=asked[1]))
+            into.setdefault("late", []).append(float(side.late.get("first", 0) - late))
             into.setdefault(f"{unit} beside", []).append(side.ask(
                 beside[0], probe, f"beside/{kind}/{count}", given=beside[1]))
             if counted:
@@ -623,7 +626,9 @@ def tables(bench: Bench) -> None:
             for row, units in bench.first[name].items():
                 more = ("command beside", "engine beside") if first == "command" else ("refresh",)
                 print(f"{row:34}" + " ".join(shown(told(units.get(unit, []))) for unit in (first, second, *more))
-                      + f"  {load(row)}")
+                      + f"  {load(row)}"
+                      + (f", {sum(units['late']):.0f} of {len(units['late'])} late" if any(units["late"]) else ""))
+        print(f"answers right to lack the word just written: {len(side.left_out)}")
         print(f"late hints: {side.late or 'none'}; compiled files in the build: {len(side.watch.files)}")
         print(f"{'cost':44}{'median':>14}{'least':>14}{'most':>14}  runs")
         for row, values in bench.costs[name].items():
@@ -721,6 +726,7 @@ def main() -> int:
     private = Path(tempfile.mkdtemp(prefix="opened-", dir=where)) if args.seal else None
     root = Path(tempfile.mkdtemp(prefix="bench-", dir=where))
     sides: list[Side] = []
+    keep: Callable[[], None] | None = None
     try:
         source = unsealed(args.seal, args.sha256, private) if private else args.source.resolve()
         queries = plain(json.loads((source / "bench.json").read_text("utf-8")))
@@ -740,11 +746,25 @@ def main() -> int:
             sides[-1].expected = answers
         floor = [sides[0].ask(["true"], command=["true"]) for _ in range(30)]
         bench = Bench(sides, queries, args.pairs, args.changes, seed=20261222)
+        runs = where / "runs"
+        runs.mkdir(exist_ok=True)
+        kept = runs / f"{time.strftime('%Y%m%d-%H%M%S')}-{os.getpid()}.json"
+
+        def kept_so_far() -> None:
+            """The samples so far, whatever the run ends with."""
+            kept.write_text(json.dumps({
+                "baseline": BASELINE, "candidate": args.candidate, "sealed": bool(private), "before": before,
+                "loads": bench.loads, "row_loads": bench.beside, "warm": bench.warm, "first": bench.first,
+                "costs": bench.costs, "late": {side.name: side.late for side in sides},
+                "refused": {side.name: len(side.refused) if private else side.refused for side in sides}}) + "\n", "utf-8")
+
+        keep = kept_so_far
         steps: list[Callable[[], None]] = [bench.warm_rows, bench.first_rows, bench.guards, bench.fresh]
         if args.sweep:
             steps.insert(1, lambda: bench.sweep(corpus(queries["repo"], source / "fixtures")))
         for step in steps:
             step()
+            kept_so_far()
         after = {"load": os.getloadavg()[0], "others": round(others(), 3)}
         tables(bench)
         print(f"\nthe instrument's own floor, a command that does nothing: {statistics.median(floor):.2f} ms"
@@ -754,7 +774,8 @@ def main() -> int:
             print(f"FAILED {'an answer of the seal' if private else failure}")
         record = {"baseline": BASELINE, "references": references(source), "late": {side.name: side.late for side in sides}, "candidate": args.candidate, "machine": machine(), "before": before,
                   "after": after, "loads": bench.loads, "row_loads": bench.beside, "floor_ms": floor, "pairs": args.pairs, "changes": args.changes,
-                  "warm": bench.warm, "first": bench.first, "costs": bench.costs, "failures": len(failures)}
+                  "warm": bench.warm, "first": bench.first, "costs": bench.costs,
+                  "left_out": {side.name: len(side.left_out) for side in sides}, "failures": len(failures)}
         out = HERE / "baseline.json" if args.record else args.out
         if out is not None and not failures:
             out.write_text(json.dumps(record, indent=None, separators=(",", ":")) + "\n", "utf-8")
@@ -767,6 +788,9 @@ def main() -> int:
         print(f"no verdict: {type(error).__name__ if private else error}", file=sys.stderr)
         return 2
     finally:
+        if keep is not None:
+            keep()
+            print(f"the samples are kept in {kept}", file=sys.stderr)
         for side in sides:
             side.box.close()
         for left in (root, private):
