@@ -11,6 +11,7 @@ import pytest
 from support.hiding import BAD, UNKNOWN, NO_SECTION, hiding_fixture
 from support.identity import PLAN, SPEC_DOC, write
 from support.names import GLOBAL_REGISTRIES, NAMES_HEADER
+from support.scopes import CITING, landed, scopes_fixture, spelled
 from support.view import ok
 from support.world import FORMS_REGISTRIES, WAIT_SECONDS, World, index_root, local_repo_with, removed
 
@@ -120,31 +121,44 @@ def test_a_record_is_read_under_a_cut_and_without_it_only_when_texts_alone_made_
 
 
 @pytest.mark.parametrize("cut", CUTS)
-def test_a_kind_nobody_listed_is_not_read_again_once_the_history_changed(world, monkeypatch, cut):
+@pytest.mark.parametrize("where", ["clone", "scope"])
+def test_a_kind_nobody_listed_is_not_read_again_once_the_history_changed(world, monkeypatch, where, cut):
     # refs: AC-draft-81b0f7-1
-    """A kind of record that this test alone knows, written after a read of the clone's history: it is found again with
-    the history as it was, and not once it is cut, nor the other way round."""
-    repo = hiding_fixture(world)
+    """A kind of record that this test alone knows, written after a read of the history of the clone, or of a Scope's
+    store: it is found again with that history as it was, and not once it is cut elsewhere, nor the other way round."""
+    if where == "clone":
+        repo = hiding_fixture(world)
+        read, tip = repo, world.git(repo, "rev-parse", "HEAD")
+        held = repo / ".git"
+    else:
+        repo = scopes_fixture(world).priv
+        landed(world, repo, {CITING: spelled("# Notes\n\nSee pub::@-1.\n")}, "notes")
+        ok(world.tessr(repo, "system", "fetch"), "fetch")
+        world.tessr(repo, "system", "engine", "stop")
+        read = held = repo / ".git/tessera/scopes/pub.git"
+        tip = world.git(read, "rev-parse", "refs/tessera/tip")
     world.sandbox_this_process(monkeypatch)
-    tip = world.git(repo, "rev-parse", "HEAD")
 
     def seen(value: str | None = None) -> object:
         """What an engine that starts now finds of the record; with `value`, it is written after a read of git."""
         def ask() -> object:
             index = DerivedIndex(repo / ".git/tessera")
-            assert Git(repo).run("rev-list", "-n", "1", tip).returncode == 0
+            assert Git(read).run("rev-list", "-n", "1", tip).returncode == 0
             if value is not None:
                 index.put("kleio-unlisted", {"tip": tip}, value)
             return index.get("kleio-unlisted", {"tip": tip})
         return gitio.serve(ask)
 
-    assert (seen("whole"), seen()) == ("whole", "whole")
-    path = repo / ".git" / cut
-    path.write_text(f"{tip}\n", "utf-8")
-    assert seen() is None, f"a record of the whole history is read with {cut}"
-    assert (seen("cut"), seen()) == ("cut", "cut")
-    path.unlink()
-    assert seen() in ("whole", None), f"a record made with {cut} is read without it"
+    path = held / cut
+    before = path.read_bytes() if path.exists() else None
+    others = [commit for commit in world.git(read, "rev-list", "--all").split() if commit != tip]
+    other = f"{tip}\n" if before is None else before.decode() + f"{others[0]}\n"
+    assert (seen("as it was"), seen()) == ("as it was", "as it was")
+    path.write_text(other, "utf-8")
+    assert seen() is None, f"a record of the history as it was is read with another {cut}"
+    assert (seen("changed"), seen()) == ("changed", "changed")
+    path.unlink() if before is None else path.write_bytes(before)
+    assert seen() in ("as it was", None), f"a record made with another {cut} is read without it"
 
 
 def judged(world: World, repo: Path) -> dict[tuple[str, ...], tuple[int, str]]:
@@ -236,3 +250,37 @@ def test_the_same_bytes_at_two_paths_are_refused_at_each(world):
     world.commit_all(repo, "a move")
     world.tessr(repo, "system", "engine", "stop")
     assert refused() == at("docs/moved.md") | at("docs/copy.md")
+
+
+@pytest.mark.parametrize("engine", ["left running", "ended"])
+@pytest.mark.parametrize("cut, command", [("shallow", ("status",)), ("info/grafts", ("status",)),
+                                          ("info/grafts", ("check", "--tree", "default"))],
+                         ids=["shallow-status", "grafts-status", "grafts-check"])
+def test_an_entry_is_not_excused_because_the_history_was_once_cut(world, cut, command, engine):
+    # refs: AC-draft-81b0f7-1
+    """Under `enforce = "new"`, the Entries older than the commit that declared the cap are excused. NOTE-2 came after
+    it. A cut at the tip makes the cap look declared there: once the clone is whole again, NOTE-2 is refused, by the
+    engine that read the cut history as by a new one."""
+    repo = local_repo_with(world, {"docs/note/NOTE-1.md": "# NOTE-1\n\n" + "word " * 30 + "\n"},
+                           REGISTRIES.replace(GLOBAL_REGISTRIES, ""), name="capped")
+    write(repo, {CONFIGURATION: (repo / CONFIGURATION).read_text("utf-8") + CAP})
+    world.commit_all(repo, "a cap")
+    ok(world.tessr(repo, "mint", "note", "Later"), "mint")
+    write(repo, {"docs/note/NOTE-2.md": (repo / "docs/note/NOTE-2.md").read_text("utf-8") + "word " * 60 + "\n"})
+    tip = world.commit_all(repo, "a long note")
+
+    def refused() -> tuple[int, list[tuple[str, str]]]:
+        found = world.tessr(repo, "check", "--tree", "default", "--json")
+        return found.code, [(error["code"], error["location"].split(":")[0]) for error in found.json()["errors"]]
+
+    wanted = (1, [("E-SHAPE-BYTES", "docs/note/NOTE-2.md")])
+    assert refused() == wanted
+    world.tessr(repo, "system", "engine", "stop")
+    removed(repo / ".git/tessera/index")
+    line = repo / ".git" / cut
+    line.write_text(f"{tip}\n", "utf-8")
+    world.tessr(repo, *command)
+    line.unlink()
+    if engine == "ended":
+        world.tessr(repo, "system", "engine", "stop")
+    assert refused() == wanted

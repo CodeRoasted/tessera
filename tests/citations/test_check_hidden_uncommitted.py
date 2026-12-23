@@ -119,6 +119,26 @@ def test_a_replace_ref_over_head_changes_no_verdict_on_uncommitted_text(world, c
             assert refused(world, repo, tree, env) == wanted, f"check --tree {tree}, the replace ref gone"
 
 
+@pytest.mark.parametrize("what", ["commit", "tree"])
+def test_a_replace_ref_over_head_hides_no_changed_file_from_the_commit_hook(world, what):
+    # refs: AC-draft-81b0f7-1
+    """`tessr check --changed`, which the commit hook runs, judges the files that differ from `HEAD`: a replace ref that
+    says `HEAD` holds the staged text already leaves them no less changed."""
+    repo = hiding_fixture(world)
+    new = edited(world, repo)
+    world.git(repo, "add", "-A")
+
+    def hook() -> tuple[int, set[tuple[str, str]]]:
+        answer = world.tessr(repo, "check", "--tree", "staged", "--changed", "--json")
+        return answer.code, {(error["code"], error["location"]) for error in answer.json()["errors"]}
+
+    wanted = hook()
+    assert wanted[0] == 1 and new <= wanted[1], wanted
+    fresh(world, repo)
+    shown_instead(world, repo, what, text_of(world, repo))
+    assert hook() == wanted, f"with the {what} of HEAD replaced"
+
+
 UNRESOLVED = {"docs/copy.md": "docs/plan.md", "docs/found.md": "docs/kept.md"}
 """Each new staged file, and the unresolved file whose text it holds: one both sides changed, one `HEAD` deleted."""
 
