@@ -15247,8 +15247,9 @@ when it starts no Python and no `git`, and otherwise **hands over** to Python.
 - **Three differences are meant.** With an engine serving and no `git` on `PATH`, the native command answers, where
   Python refuses `E-GIT`; with no engine serving, both refuse. A `json.py` in the current folder is never run by the
   native command. When another `tessr` package is installed so that it hides the native command's own from its Python
-  while an engine serves, the native command may answer by its own package until that Python runs a command or the
-  engine ends.
+  while an engine serves, the native command may answer by its own package until the engine ends or that Python runs a
+  command that asks the engine, `tessr system mcp`, `tessr system lsp` and a command that hands over for a variable
+  aside.
 - **An agent's shell is served.** The three reads are served with `GIT_EDITOR`, `GIT_SEQUENCE_EDITOR`, `GIT_PAGER`,
   `GIT_ASKPASS`, `GIT_TERMINAL_PROMPT`, `GIT_SSH`, `GIT_SSH_COMMAND`, the names, emails and dates `GIT_AUTHOR_*` and
   `GIT_COMMITTER_*`, `PYTHONUNBUFFERED`, `PYTHONDONTWRITEBYTECODE`, `PYTHONHASHSEED` and `TESSR_KB_DIR` set. Any other
@@ -15263,12 +15264,19 @@ when it starts no Python and no `git`, and otherwise **hands over** to Python.
 - **The engine serves one install.** The first read after an engine starts may hand over. Once a command that Python ran
   for the native `tessr` was answered by an engine of its own package, its reads are served. With an engine started by
   another install of the same build, every read hands over and is equal, that engine goes on running, and the first
-  install is still served. With `.tessr-python` replaced, the next read hands over, and the one after is served.
+  install is still served. With `.tessr-python` replaced, the next read hands over, and the one after is served. Once a
+  command of the native `tessr` whose Python imports another package was answered, its reads hand over.
 - **The waits.** With an engine that says nothing, before its go-ahead or after it, the hook stops waiting 1 s after its
-  process was created and prints the line of a late engine. `find` with no go-ahead ends as Python's does, 2 s later at
-  most. With a go-ahead and then nothing, `find` fails `E-ENGINE-LOST` after one answer bound, not two.
+  process was created and prints the line of a late engine, however late its Python starts. `find` with no go-ahead ends
+  as Python's does, 2 s later at most. With a go-ahead and then nothing, `find` fails `E-ENGINE-LOST` after one answer
+  bound, not two.
 - **The event is whole.** Whenever the hook hands over, Python reads the event's own bytes, from the first to the last,
   at 1 byte, 64 KiB and 1 MiB, and when the event comes in pieces.
+- **A late event is named.** With an event that never ends, the hook, at a clone, stops waiting 1 s after its process
+  was created, exits 0 and prints the note `tessr system hint: no hint for this prompt: the whole prompt did not reach
+  tessr in time.`, ended as every absent answer's is, and the notice `tessr: no hint, prompt came late`. An event that
+  ends between 600 ms and 1 s, while the hook waits for it, gives the hint or that line, never the line of a slow start
+  or of a late engine.
 - **The wheel.** `tools/native_wheel.py --out <dir>` writes a wheel tagged `py3-none-manylinux_2_17_x86_64` and
   `py3-none-musllinux_1_1_x86_64`, the same bytes for each build of one tree by one compiler. Its package directory,
   `METADATA` and licence files are the pure wheel's. With both wheels in one index, `pip` and `uv` install this one on
@@ -15282,7 +15290,7 @@ when it starts no Python and no `git`, and otherwise **hands over** to Python.
   `TESSR_NATIVE=<value>` and `it ended an engine`. `command` is told for the `tessr` that prints the status, by its own
   install and environment. It takes neither `it does not load` nor `it ended an engine`, and has two reasons more:
   `another install's engine serves this clone`, and `started by python -m tessr`, where the install holds the native
-  command.
+  command. With `--json`, `"package"` holds the directory of the engine's own package.
 - **A part that does not load.** With the `search` part cut to its first 100 bytes, and again with one that needs a
   library the machine lacks, `find` exits 0 and its answer is equal, with no word of the part. `tessr status` then
   prints `notice[native]: search runs in Python: it does not load: <the system's error>`, once, with `next: install this
@@ -15297,8 +15305,8 @@ when it starts no Python and no `git`, and otherwise **hands over** to Python.
 - **Four answers of Python change with it**, and the native command's are equal. Ctrl-C ends `find` and `brief` by the
   signal with nothing printed. A word of `find` or `brief` that is not UTF-8 is refused at once, `E-CLI-USAGE`, exit 2,
   `found` the word with those bytes escaped, and no engine is asked. In a clone whose path is not UTF-8, every command
-  answers as in any other clone, and prints that path with its own bytes. A hook whose event has not ended 1 s after its
-  process was created exits 0 and prints nothing.
+  answers as in any other clone, and prints that path with its own bytes. A hook names a late event, where it waited
+  without end.
 
 ## AC-606 — find, brief and the Prompt hint take 1 ms in the engine and 10 ms for the whole command, warm
 

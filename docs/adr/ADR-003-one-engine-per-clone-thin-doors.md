@@ -436,6 +436,8 @@ edit, what is left of the refresh comes on top (ADR-15.2.6). Each part is one me
   - When that directory is the engine's own package, the engine keeps the path, one at a time, with the `stat` of the
     script beside it. It serves the program that sends this path while the script's `stat` is the same. It refuses any
     other `E-ENGINE-VERSION` before the body, and goes on running.
+  - When a request names the kept path with another package's directory, the engine drops the path: that program's
+    Python now imports another package.
   - So the first command that Python runs, most often the one that starts the engine, opens the way for the next.
   - **A second install is always answered by Python** while the first one's engine serves, such as `uv tool` beside an
     MCP door run by `uvx`. The engine would have to prove a second package at each request: 0.8 ms by its witness, out
@@ -452,16 +454,20 @@ edit, what is left of the refresh comes on top (ADR-15.2.6). Each part is one me
   - **The hook** hands over 600 ms after its start in every state, after a go-ahead included. Python counts its second
     from the process's creation, which an `exec` does not change, so about 400 ms are left to ask again or to say that
     the engine is late. The program copies the event into a `memfd` as it reads it, and that file, from its first byte,
-    is Python's standard input. An event that has not ended by 600 ms is read on until 1 s: ended by then, it goes to
-    Python whole; if not, the hook exits 0 and prints nothing, and Python's hook does the same.
+    is Python's standard input.
+  - **An event still unfinished at 600 ms** leaves Python no time, so the program keeps it. It reads on until 1 s, and
+    asks the engine itself if the event ends before. With no hint by 1 s, or where it would hand over, it prints the
+    line of a late prompt (ADR-22.2.4), a constant generated from Python. Python's hook, still waiting for the event at
+    600 ms or later, does the same, so neither blames the engine or a slow start.
   - **`find` and `brief`** hand over when 2 s bring no go-ahead, which the engine sends before it works. Python then
     waits its answer bound. After the go-ahead, the program waits as Python does, and hands over at the answer bound.
-  - The first argument of `.tessr-python` is the seconds that `find` or `brief` waited after a go-ahead, when they
-    reached the answer bound, and `0` in every other case. Above `0`, Python asks nothing and fails `E-ENGINE-LOST` at
-    once.
+  - The first argument of `.tessr-python` is the seconds waited for the engine, when `find` or `brief` reached the
+    answer bound after a go-ahead or the hook its 600 ms, and `0` in every other case. Above `0`, `find` and `brief`
+    ask nothing and fail `E-ENGINE-LOST` at once, and a hook that starts past its second says that the engine is late,
+    not that `tessr` started slowly.
 - **The status speaks of the command asked.** `tessr system engine status` finds `command` itself, from the way it was
   started, the program beside its script and its own `TESSR_NATIVE`. The engine tells it whether another install's
-  package serves, and tells `search` and `hint`. `command` is never named `it does not load`: when the program does not
+  package serves, by `package` in the answer to `GET /v1/engine`, and tells `search` and `hint`. `command` is never named `it does not load`: when the program does not
   start, no `tessr` runs, and the user reads the system's error.
 - **Three differences from Python are meant.**
   - With an engine serving and no `git` on `PATH`, the program answers and Python refuses `E-GIT`. The program needs no
@@ -470,14 +476,14 @@ edit, what is left of the refresh comes on top (ADR-15.2.6). Each part is one me
     No installed `tessr` ever did.
   - Another `tessr` package may come to hide the installed one from its own Python while an engine serves, as
     `pip install --user` does over a system's install. The program answers by the package it came with, until the engine
-    ends or that Python runs any command.
+    ends or that Python next names its package.
 - **Python changes with it** in four answers, which AC-605 states: Ctrl-C, a word that is not UTF-8, a clone whose path
-  is not UTF-8, and a hook's event that does not end.
+  is not UTF-8, and a hook's event that ends late or never.
 - **Paths go out before the peer proves the key**, the clone's in `X-Tessera-Git-Dir` from every client, the program's
   and the package's from those that send them. The engine needs them to know its clone and its program before it admits a
   request. Every account of the machine can read the clone's path already in the engine's command line
-  (`--repo <path>`), whose first word is the path of the Python that the other two lie beside. The program sends its
-  question, and the folder it is asked from, only after the proof.
+  (`--repo <path>`). The other two tell a program that took a dead engine's port where `tessr` is installed, and
+  nothing of the question. The program sends its question, and the folder it is asked from, only after the proof.
 
 **Why no C library.** Measured on 2026-12-23, on an AMD Ryzen 7 7800X3D under WSL2, 4 000 runs of each in turn, under a
 load near 24. The sizes are those of trial programs.
@@ -492,7 +498,8 @@ load near 24. The sizes are those of trial programs.
 **Why these waits, and no hash.** On the same day, under loads of 27 to 34, a hash of the package's 5.2 MB took 5.9 ms at
 best, and the rest of the program's work before its request 0.2 ms. A go-ahead took 56 ms at worst in 600 requests, and
 Python's hook was ready to ask 332 ms after its creation at worst in 120 runs. In a prototype, the engine's check of the
-program took 8 µs at the median and 14 µs at the 95th percentile of 1 000 requests, and one pause in them 2.4 ms.
+program took 8 µs at the median and 14 µs at the 95th percentile of 1 000 requests, and one pause in them 2.4 ms. There, two packages behind one program path, taking turns three times,
+gave no answer by a package other than the one Python had last named, an edit of the second included.
 
 **Not chosen.** A second command by an entry point: a shell offers it at each completion. A folder under `bin`: `uv`
 refuses such a wheel. The `python` beside the program: `pip install --user` has none, or another one. The installer's
