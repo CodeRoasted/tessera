@@ -885,7 +885,7 @@ declared when this repository declares its entry shapes; RUL-47's scope.
 2. **Python stays the language, with small native programs for these three reads**, wherever a measurement shows that
    Python misses the target.
    - The engine, the doors and the rules stay in Python. A native program does one measured routine and nothing else.
-   - Where no native build exists, Python gives the same answer, slower.
+   - Where no native build exists, Python gives the same answer, slower, and needs `git` on `PATH`.
    - The program that starts `tessr` may be native. It hands every other command to Python unchanged.
    - Beyond that start, every other command runs in Python alone. The question reopens on the evidence thresholds of
      ADR-3.
