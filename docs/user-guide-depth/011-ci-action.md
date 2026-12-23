@@ -42,12 +42,14 @@ Each step fails the job on a non-zero exit, except the last.
 
    A pull request whose configuration adds `project.default_branch` fails with `E-CONFIG-SCHEMA`: with a remote, the
    configuration names no Default branch.
-4. Ledgers. `tessr system fetch` (`tessr help system fetch`) brings the Default branch, the ledgers, the reset refs
-   and the floor refs in one `git fetch --prune`. A default fetch does not bring the Ledger refs, and `check` refuses
-   to judge without them (`E-CHECK-LEDGER`, UGD-7.2).
+4. Ledgers. `tessr system fetch` (`tessr help system fetch`) brings the Default branch, the ledgers, the reset refs and
+   the floor refs in one `git fetch --prune`. A default fetch does not bring the Ledger refs, and `check` refuses to
+   judge where nothing fetched them (`E-CHECK-LEDGER`, UGD-7.2). A Registry whose Ledger the remote does not hold yet is
+   judged from its files (UGD-7.1.19).
 5. Judge. The Action runs `tessr check --tree <tree> --fetched`. It passes `--fetched` because step 4 has just
    fetched the ledgers (UGD-7.1), so the stamp's line ends `ledgers <12 hex> (stated fetched)`.
    - Each finding is printed again as a GitHub workflow command, in `check`'s order (section 6).
+   - Each Ledger that may be missing is printed as a warning (section 6).
    - The step's exit code is `check`'s, except under `on-findings: report` (section 4).
    - When `check` names a `baseline_candidate` (UGD-7.1), the step also prints a notice offering that commit as the
      identity baseline (section 6).
@@ -65,7 +67,7 @@ unchanged on pull requests from forks, whose token is read-only.
 | 0: no finding | the job passes | the job passes |
 | 1, findings, none `E-CONFIG-*` | the job fails | the job passes, after `tessera: N findings reported, not failing (on-findings: report)` |
 | 1, with an `E-CONFIG-*` code: a configuration `check` cannot read | the job fails | the job fails |
-| 2: it cannot judge (a shallow clone, absent ledgers) | the job fails | the job fails |
+| 2: it cannot judge (a shallow clone, ledgers never fetched, a missing one its files do not decide) | the job fails | the job fails |
 
 - `N` is the number of findings `check --json` lists under `errors`. The line reads `1 finding` for one.
 - Ignored findings (`.tessera/ignore.toml`, UG-7.3 and UGD-7.3) are no findings in either mode. They are listed with
@@ -104,6 +106,16 @@ findings, `tessera: N findings reported, not failing (on-findings: report)` foll
 The identity baseline notice appears when `check`'s `--json` names a `baseline_candidate` (UGD-7.1): `::notice
 title=identity baseline::<commit> can be the identity baseline: [identity] baseline = "<commit>"`, where `<commit>` is
 the full commit id.
+
+A missing Ledger's warning appears for each Registry that `check`'s `--json` lists under `missing` (UGD-7.1.19): the
+remote holds no Ledger of it, though a number landed after its declaration. The job stays green when `check` finds
+nothing else:
+
+<!-- replay: not run: the log of a GitHub job, which the replay does not run -->
+
+```
+::warning title=missing ledger::adr: this job found no ledger of adr, though ADR-2 landed at 60ae25dea762 after its declaration: it judged the files alone, where a retired entry reads as bound; see tessr explain E-ALLOC-ABSENT
+```
 
 The stop step's warning appears when `tessr system engine stop` fails, whether a Tessera engine keeps its lock
 (`tessr explain E-ENGINE-STOP`) or for any other cause:

@@ -234,7 +234,7 @@ again the numbers that the lost one gave and no file holds. Nothing in your clon
 | What your clone finds | What the command does |
 |---|---|
 | it saw a head of that Ledger before | refuses `E-ALLOC-REGRESSION` (UG-17.5) |
-| another of its remotes holds the Ledger, or your Default branch holds a number added after the Registry's declaration | refuses `E-ALLOC-ABSENT`; its `next:` brings the ledgers |
+| another of its remotes holds the Ledger, or your Default branch holds a number added after the Registry's declaration | refuses `E-ALLOC-ABSENT`; its `next:` brings the ledgers, and `tessr explain E-ALLOC-ABSENT` gives the other ways out |
 | neither | `tessr init` and `tessr setup converge` ask at a terminal, one question for every such Registry, and so does `tessr draft stop` for those it writes in; everywhere else, refuses `E-ALLOC-ABSENT` |
 
 `tessr init` is never refused for a missing Ledger. With no terminal, on another answer than `y`, in a tree that drafts,

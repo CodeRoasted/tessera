@@ -503,9 +503,10 @@ fetched`, and the `next:` is `correct the id`. `E-ENTRY-UNREGISTERED` for a cand
 its claim (section 1.9) instead of the fetch: `<id> was never allocated, though the ledgers were just fetched: claim it:
 <claim>`.
 
-The flag changes no code, no location and no exit code, only those messages and `next:` lines. It is an input like
-any other: the same tree, ledgers, configuration and flag give the same output. `check` never verifies the statement,
-so `--fetched` after no fetch only gives the shorter advice.
+Where the clone holds a Ledger, the flag changes no code, no location and no exit code, only those messages and `next:`
+lines, and `check` does not verify the statement. Where it holds none, `check` takes the statement only once a fetch of
+Tessera's, such as `tessr system fetch`, has run in the clone, and then judges each Registry as section 1.19 says. Where
+none ran, it refuses `E-CHECK-LEDGER`, exit 2, its `next:` the fetch, and its stamp does not say `stated fetched`.
 
 After the lazy fetch, the `next:` reads as under `--fetched`. `resolve` and `brief` answer `E-RESOLVE-UNKNOWN` by the
 same rule, and fetch the same way (`tessr help resolve`, UGD-4).
@@ -1152,7 +1153,7 @@ so they judge as `check` does in every case (`tessr help fix renumber`, `tessr h
 
 An absent Ledger is judged against its projection when the ledgers were fetched: at least one declared Registry's
 Ledger is present, the allocator runs in Local mode, or the run's own fetch of the ledgers found that Ledger absent on
-the remote. `--fetched` states a fetch and shows none, so it never meets this condition alone. An empty storage with no
+the remote. So it is under `--fetched` once Tessera has fetched in the clone (section 1.8.3). An empty storage with no
 Citation of the prefix is the same case with nothing adopted.
 
 A number that landed after the declaration shows that a Ledger may be missing (UGD-17.7). `check`, the commit hook and
@@ -1677,7 +1678,7 @@ UGD-4 gives the computation, under `ledger_digest`. Two clones holding the same 
 The part is followed by:
 
 - ` (fetched by this run)` after a lazy fetch;
-- ` (stated fetched)` under `check --fetched`.
+- ` (stated fetched)` under `check --fetched`, where that statement is taken (UGD-7.1.8.3).
 
 `check`'s lazy fetch is described in UGD-7.1. `brief` fetches when the Address you asked for stood above this clone's
 view. It never fetches in Local mode, where the ledgers live in your repository with no remote
@@ -1869,7 +1870,7 @@ The text is for people. A script reads `--json`, which prints this object canoni
 
 | Key | Value, or when it is present |
 |---|---|
-| `fetched` | how fresh the ledgers were: `"run"` when this run fetched them, `"stated"` under `--fetched`, else `null` |
+| `fetched` | how fresh the ledgers were: `"run"` when this run fetched them, `"stated"` where the stamp says `stated fetched`, else `null` |
 | `ledgers` | the heads the stamp line's digest is computed from |
 | `configuration` | holds `baseline`, `{"declared", "read_at"}` or `null` (UGD-7.1) |
 | `sync` | `{"count"}`, present when `--tree staged` prints the sync notice |
@@ -1916,7 +1917,8 @@ a fresh CI clone that did not fetch `refs/tessera/alloc/*`:
 
 The stamp's Ledger lines, under `--verbose`, then say `<key> absent` for every absent Ledger.
 
-A fresh CI clone that skips the fetch of the ledgers and states it with `--fetched` is refused, exit 2:
+A fresh CI clone that skips the fetch of the ledgers and states it with `--fetched` is not believed, and is refused,
+exit 2:
 
 <!-- replay
 cd ..
@@ -1930,7 +1932,7 @@ cannot judge: 1 finding
 tessr: error[E-CHECK-LEDGER]: refs/tessera/alloc/decisions: the ledger of registry decisions is not in this clone; expected a fetched ledger, found no ref.
   next: tessr system fetch
 not run: C2 entries, C3 unregistered, C4 citations, C5 links, C6 shapes (the configuration cannot be read, or a ledger is absent)
-stamp: commit 7f01898f6fa4 · default branch 7f01898f6fa4 · ledgers df6bd596521b (stated fetched)
+stamp: commit 7f01898f6fa4 · default branch 7f01898f6fa4 · ledgers df6bd596521b
 ```
 
 #### 2.11.3. An absent Ledger judged as its initialisation
