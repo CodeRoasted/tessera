@@ -19,8 +19,10 @@ The Ledger's head may be no Tessera Ledger commit, such as a commit pushed to th
 parent, so the reset commit is its child and its push a fast-forward. No row is read from it. Its rows are read from
 its nearest ancestors that are Ledger commits of the Registry, beside the other parents. The floor also counts the
 `counter` it states when that file is a number. With no Ledger commit among its ancestors it gives no row, and the
-other parents and the witnesses decide. A head that is another Registry's Ledger, pushed to the wrong ref, is read the
-same way, and the floor leaves its `counter` out.
+other parents and the witnesses decide. With none of those either, in a clone that never saw the Ledger, the plan is
+refused `E-RESET-INCLUDE`: run it in a clone that saw it, or give `--floor`.
+A head that is another Registry's Ledger, pushed to the wrong ref, is read the same way, and the floor leaves its
+`counter` out.
 
 The commit's counter is the floor (section 9). Its epoch is one more than the greatest epoch any parent or reset ref of
 the Registry holds.

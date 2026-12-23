@@ -15365,6 +15365,23 @@ Global registry `lexicon`. The ref of `notes` is deleted, then the head of `adr`
   mint notes "x"` is refused as above.
 - The same holds with `lexicon` in the place of `notes`: its reset keeps every name bound to its number.
 - An `--include` that names a Ledger commit of `adr` is still refused `E-RESET-INCLUDE`.
+- **In a clone that never saw the lost Ledger**, `tessr ledger reset notes --plan` and its apply exit 1 with
+  `E-RESET-INCLUDE`, and no ref moves. The message names `NOTE-1`, the greatest number that the files state, and the
+  `next:` is `if a clone saw this ledger, run it there: tessr ledger reset notes --plan; if none did: tessr ledger reset
+  notes --plan --floor <a number above the last one given>`. So it is for `lexicon`, and where the ref of `notes` holds
+  a commit that is no Ledger at all, with none among its ancestors. With `--floor 7`, the plan reads `floor 7`, its
+  apply lands, and the next mint gives `NOTE-8`. Where the clone holds a mark, a reset ref or an `--include` of that
+  Registry's Ledger, the plan is not refused so.
+- **With `notes` no longer declared**, its ref holding `adr`'s Ledger, `tessr mint adr "x"` in a fresh clone exits 1
+  with `E-ALLOC-REGRESSION` at `refs/tessera/alloc/notes`, its message naming `adr` and `notes`. No output holds
+  `E-CONVERGE-REMOVED` or `tessr retire`. The `next:` is `declare notes again and land it; then, in a clone that saw its
+  ledger: tessr ledger reset notes --plan`. Followed, it leaves `NOTE-1` bound, and the next mint of `adr` gives
+  `ADR-6`.
+- **A key that `main` never declared**, `ghost`, its ref holding a copy of `adr`'s Ledger: the same code at
+  `refs/tessera/alloc/ghost`, its `next:` `delete that copy: git push
+  --force-with-lease=refs/tessera/alloc/ghost:<head> origin :refs/tessera/alloc/ghost`. Run as printed, it exits 0. The
+  next mint of `adr` gives `ADR-6`, there and in a clone that had fetched the copy. Before it, `tessr status` prints
+  `undeclared ref refs/tessera/alloc/ghost: it holds the ledger of adr`.
 
 ## AC-draft-63bdd2-3 — A key whose Ledger holds a number is never given to the other kind of Registry
 
@@ -15389,6 +15406,9 @@ declares `[global]` with `key = "dec"` and the prefix `TERM`.
   check --tree staged` and, landed past the hook, by `tessr setup converge`. With the prefix `WORD` it passes. With a
   name bound there, the Ledger is the Global registry's, and `[global]` keeps the key.
 - `[registries.dec]` declared again resumes its Ledger (AC-129), as a directory Registry or as a File registry.
+- A Ledger whose rows are all numbers released as unknown says no kind. With a Global registry `lexicon` that binds no
+  name, reset by `--floor 3 --unknown released`, `tessr check` passes, `tessr mint lexicon "x"` gives the number 4, and
+  mints in the other registries go on.
 
 ## AC-draft-63bdd2-4 — A reset never starts below counter_start, and its plan never lists as released a number that an earlier reset released
 
