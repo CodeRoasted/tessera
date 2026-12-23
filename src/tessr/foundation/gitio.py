@@ -864,7 +864,8 @@ class Git:
         if read is None:
             return found
         for name, oid in read.items():
-            if name.startswith(prefix) or name in more:
+            if any(name == asked or name.startswith(asked if asked.endswith("/") else f"{asked}/")
+                   for asked in (prefix, *more)):
                 if oid is None:
                     found.pop(name, None)
                 else:

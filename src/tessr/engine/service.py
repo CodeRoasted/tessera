@@ -68,7 +68,7 @@ from ..citations import naming
 from . import bounds as bounding
 from ..foundation.wire import coordinate_text, ledger_digest, marked
 from ..registries.converge import NO_WORD
-from ..registries.granting import Given, LandedAbove, LandedNumbers
+from ..registries.granting import Given, LandedAbove, LandedNumbers, following
 from ..registries import (adoption, converge, drafted, drafts, fetchlines, ledger, moves as movesfile,
                           names as naming_rows)
 from ..registries.granted import committer_day, committer_instant
@@ -1256,16 +1256,16 @@ class _Layout:
             return grant.candidate.path
         return grant.registry.entry_path(number, grant.title)
 
-    def gaps(self, heads: dict[str, ledger.LedgerHead]) -> list[dict[str, Any]]:
-        """Each run of numbers above a registry's counter and below the counter the sync leaves that no grant takes, a
+    def gaps(self, counters: dict[str, int]) -> list[dict[str, Any]]:
+        """Each run of numbers above a registry's counter on record and below the counter the sync leaves that no grant takes, a
         stated number having skipped them: `{"registry", "prefix", "from", "to"}`, the prefix the desired state
         the grants were numbered in declares, registries in key order, each one's runs ascending."""
         out: list[dict[str, Any]] = []
         for key, finals in self.finals.items():
             granted = {number for _, number, fresh in finals if fresh}
-            top = max(granted, default=heads[key].counter)
+            top = max(granted, default=counters[key])
             run: list[int] = []
-            for number in range(heads[key].counter + 1, top + 1):
+            for number in range(counters[key] + 1, top + 1):
                 if number not in granted:
                     run.append(number)
                     continue
@@ -1404,16 +1404,16 @@ def _claimed(grants: list[_Grant]) -> frozenset[int]:
                      if grant.candidate is not None and grant.candidate.number is not None)
 
 
-def _numbered(registry: Registry, grants: list[_Grant], head: ledger.LedgerHead, landed: LandedNumbers | None
+def _numbered(allocator: Allocator, registry: Registry, grants: list[_Grant], head: ledger.LedgerHead
               ) -> list[tuple[str, int, bool]]:
     """Each grant's final id and number against `head`, in grant order, and whether this sync grants it: a draft the
     head's map records keeps its id; a candidate whose name or row states a number keeps it wherever its line sits, as
-    `adopt` gives it; every other grant takes the next number above the head's counter, consecutive around the
-    numbers candidates state, or above the greatest number that `landed` above that counter where a candidate states it,
-    since its adoption claims it first (ADR-2.2)."""
-    stated = _claimed(grants)
-    above = landed.above(head.counter) if landed is not None else None
-    counter = above if above in stated else head.counter
+    `adopt` gives it; every other grant takes the next number above the counter on record (`Allocator.counter`),
+    consecutive around the numbers candidates state, or above the greatest number that landed above that counter where a
+    candidate states it, since its adoption claims it first (ADR-2.2)."""
+    stated, counter, landed = _claimed(grants), allocator.counter(registry, head), allocator.landings.of(registry.key)
+    above = landed.above(counter) if landed is not None else None
+    numbers = following(above if above in stated else counter, stated | registry.reused_numbers)
     out = []
     for grant in grants:
         recorded = drafts.granted(registry, head).get(grant.name) if grant.kind == movesfile.DRAFT else None
@@ -1423,10 +1423,7 @@ def _numbered(registry: Registry, grants: list[_Grant], head: ledger.LedgerHead,
         if grant.candidate is not None and grant.candidate.number is not None:
             number = grant.candidate.number
         else:
-            counter += 1
-            while counter in stated:
-                counter += 1
-            number = counter
+            number = next(numbers)
         out.append((registry.entry_id(number), number, True))
     return out
 
@@ -1658,7 +1655,7 @@ class _Landings:
             claimed = resolution.claim(self.git, self.index, replace(self.state, coordinate=found.tip), {key: {number}},
                                        [registry.path])
             written = f"if it is a record written by hand, claim it: {claimed}"
-        again = registry.entry_id(counter + 1)
+        again = registry.entry_id(next(following(counter, registry.reused_numbers)))
         return fail("E-ALLOC-LANDED", ledger.ledger_ref(key),
                     f"{entry} landed on {branch} at {added[:12]}, above the ledger's counter {counter}: it was written by "
                     f"hand, or the ledger lost its grant and {again} may be given already" if number > counter else
@@ -4918,10 +4915,11 @@ class Service:
         ADR-13.2) has every unit refused, before any number is granted, and so has one whose next number stands below one
         that landed (`Allocator.next_refused`)."""
         _, heads = self._converge(state, apply=True, named=named, fetched=first is not None)
+        allocator.reread()
         heads, landed_above = allocator.next_refused(groups, heads)
         wanted: dict[str, Wanting] = {}
         pending: dict[str, list[int]] = {}
-        floors = allocator.floor_refs()
+        floors = allocator.floor_refs(allocator.listed())
         for key, indices in groups.items():
             reg = state.registries[key]
             blocked = allocator.floor_refusal(key, reg.prefix, heads, read=floors) or landed_above.get(key)
@@ -4933,7 +4931,7 @@ class Service:
             left = list(indices)
             again = not reg.is_file
             while again and left:
-                found = self._grant_refusals(state, reg, allocator.head(key, heads), requests, owners, left, refuse)
+                found = self._grant_refusals(state, allocator, reg, allocator.head(key, heads), requests, owners, left, refuse)
                 spread, again = _spread(found, owners, left)
                 for index, refusal in spread.items():
                     outcomes[index] = refusal
@@ -4953,7 +4951,7 @@ class Service:
             allocator.mint(wanted, prefetched=heads, started=first.started if first is not None else None,
                            landing=first.landing if first is not None else None, landed=landed)
 
-    def _grant_refusals(self, state: DesiredState, reg: Registry, head: ledger.LedgerHead | None,
+    def _grant_refusals(self, state: DesiredState, allocator: Allocator, reg: Registry, head: ledger.LedgerHead | None,
                         requests: list[MintRequest], owners: list[int], pending: list[int],
                         refuse: Callable[[int, str], TesseraError | None] | None) -> dict[int, TesseraError]:
         """The refusal of each unit of `pending`, all of one directory registry `reg`, judged on `head` before any
@@ -4965,7 +4963,7 @@ class Service:
         numbering = self._other_numbering(state, reg, head, again)
         if numbering is not None:
             return {index: numbering for index in pending}
-        return self._existing_refusals(reg, head, requests, pending, refuse)
+        return self._existing_refusals(reg, allocator.numbers(reg, head), requests, pending, refuse)
 
     def _write_granted(self, reg: Registry, pending: list[int], granted: list[Minted], requests: list[MintRequest],
                        outcomes: list[dict[str, Any] | TesseraError | None]) -> None:
@@ -5039,7 +5037,7 @@ class Service:
                 return None
             for key, pending in groups.items():
                 reg = state.registries[key]
-                if not reg.is_file and self._grant_refusals(state, reg, allocator.head(key, view), requests, owners,
+                if not reg.is_file and self._grant_refusals(state, allocator, reg, allocator.head(key, view), requests, owners,
                                                             pending, refuses[key]):
                     return None
         except TesseraError:
@@ -5210,12 +5208,12 @@ class Service:
                 raise numbering
             day = allocator.today()
             if not reg.is_file:
-                refused = self._existing_refusals(reg, head, units, list(range(len(units))),
+                refused = self._existing_refusals(reg, allocator.numbers(reg, head), units, list(range(len(units))),
                                                   self._locator_refusal(reg))
                 if refused:
                     raise refused[min(refused)]
             planned = []
-            for number, unit in enumerate(units, head.counter + 1):
+            for number, unit in zip(allocator.numbers(reg, head), units):
                 if reg.is_file:
                     path, data = reg.path, render(number, unit.title, day)[1]
                 else:
@@ -5298,7 +5296,7 @@ class Service:
             refused = naming_rows.taken_refusal(registry, head, wanted, None, state.slugs, default)
             if refused is not None:
                 raise TesseraError(refused)
-            number = head.counter + 1
+            number = next(allocator.numbers(registry, head))
             entry = ledger.Row(number, ledger.ACTIVE, locator, self.git.object_oid("blob", row))
             bound = ledger.with_names(head.names, [ledger.NameBinding(name, number, ledger.ACTIVE) for name in wanted])
             message = f"Mint {registry.entry_id(number)}\n\n" + _bind_lines(registry, number, previews, coordinate)
@@ -5404,7 +5402,7 @@ class Service:
                     raise TesseraError(refused)
                 rows, counter, dates, op = list(head.rows), head.counter, {}, ""
                 if granted is None:
-                    granted = counter = head.counter + 1
+                    granted = counter = next(allocator.numbers(registry, head))
                     rows = ledger.with_rows(head, [ledger.Row(granted, ledger.ACTIVE, locator, blob)])
                     dates = {granted: day}
                     op = f"adopt {granted}\n"
@@ -5529,7 +5527,7 @@ class Service:
 
         def compute(head: ledger.LedgerHead) -> tuple[ledger.BuiltCommit, tuple[list[int], str]]:
             rows, counter, dates, bound, adopted, op, message = list(head.rows), head.counter, {}, [], [], "", ""
-            granted_numbers = []
+            granted_numbers, fresh = [], allocator.numbers(registry, head)
             for member, row, unbound, number in bindings:
                 refused = naming_rows.taken_refusal(registry, head, unbound, number, judging.slugs, default)
                 if refused is not None:
@@ -5549,7 +5547,7 @@ class Service:
                 if refused is not None:
                     raise TesseraError(refused)
                 if granted is None:
-                    granted = counter = counter + 1
+                    granted = counter = next(fresh)
                     source = lines[row.line - 1]
                     blob = self.git.object_oid("blob", data[source.start:source.end_with_newline])
                     rows = [*rows, ledger.Row(granted, ledger.ACTIVE, f"{REGISTRIES_FILE}#{row.registry}", blob)]
@@ -5677,17 +5675,17 @@ class Service:
             return None
         return refuse
 
-    def _existing_refusals(self, reg: Registry, head: ledger.LedgerHead | None, requests: list[MintRequest],
+    def _existing_refusals(self, reg: Registry, numbers: Iterator[int], requests: list[MintRequest],
                            pending: list[int], refuse: Callable[[int, str], TesseraError | None]
                            ) -> dict[int, TesseraError]:
-        """Each pending request refused before any number is taken, for the number it expects at `head` (the ledger as
-        just fetched): first by `refuse`, the locator's refusal (`_locator_refusal`); then `E-MINT-EXISTS` (AC-13) when
+        """Each pending request refused before any number is taken, for the number it expects, the next of `numbers`
+        (`Allocator.numbers`): first by `refuse`, the locator's refusal (`_locator_refusal`); then `E-MINT-EXISTS` (AC-13) when
         its entry path already holds a file, tracked or not. Nothing is granted for a refused request, and
         the requests after it expect the numbers it would have taken. The locator's refusal comes first so that a
         tracked file equal to the entry path under case folding is named as such on every disk (AC-187): a
         case-folding disk also finds that file at the entry path itself."""
         refused: dict[int, TesseraError] = {}
-        number = head.counter + 1 if head is not None else reg.counter_start
+        number = next(numbers)
         for index in pending:
             path = reg.entry_path(number, requests[index].title)
             full = self.worktree / path
@@ -5702,7 +5700,7 @@ class Service:
                                       f"if it is a document of yours: tessr adopt {operand(path)} --plan; if it is not: "
                                       "move it away, then mint again")
                 continue
-            number += 1
+            number = next(numbers)
         return refused
 
     def _write_entry(self, reg: Registry, minted: Minted, title: str) -> dict[str, Any] | TesseraError:
@@ -6171,7 +6169,7 @@ class Service:
         self._name_candidates(state, tree, judgements, grants)
         for key in above:
             items = grants.get(key, [])
-            numbered = _numbered(state.registries[key], items, heads[key], allocator.landings.of(key))
+            numbered = _numbered(allocator, state.registries[key], items, heads[key])
             refused = allocator.landed_refusal(key, heads[key], Given(
                 {number: grant.candidate.locator if grant.candidate is not None else ""
                  for grant, (_, number, fresh) in zip(items, numbered) if fresh},
@@ -6551,19 +6549,19 @@ class Service:
                 elif grant.kind == movesfile.DRAFT:
                     row = grant.draft.row
                     grant.source, grant.title = tree.read(grant.registry.path)[row.start:row.end], grant.draft.title or ""
-        floors = self.allocator(state).floors()
+        allocator = self.allocator(state)
+        floors = allocator.floors(allocator.listed())
         for key, items in grants.items():
             registry = state.registries[key]
             candidates = [grant.candidate for grant in items if grant.kind == movesfile.ADOPT]
             if candidates:
                 adoption.AdoptionPlan(registry, candidates).assign(
-                    heads[key], registry.counter_start,
+                    heads[key], allocator.counter(registry, heads[key]),
                     floors[registry.prefix].counter if registry.prefix in floors else None)
-        landings = self.allocator(state).landings
-        finals = {key: _numbered(state.registries[key], items, heads[key], landings.of(key))
+        finals = {key: _numbered(allocator, state.registries[key], items, heads[key])
                   for key, items in grants.items()}
         layout = _Layout(grants, consumed, finals)
-        today = self.allocator(state).today()
+        today = allocator.today()
         days = {grant.name: day for key, items in grants.items()
                 for grant, (_, number, fresh) in zip(items, finals[key])
                 if (day := today if fresh else dict(heads[key].granted).get(number)) is not None}
@@ -6650,7 +6648,7 @@ class Service:
         judged = {key: head if head is not None else self._simulated_initial(state, state.registries[key])
                   for key, head in self._act_heads(state, fetched).items()}
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
-        layout = self._sync_layout(state, tree, judged)
+        layout, allocator = self._sync_layout(state, tree, judged), self.allocator(state)
         grants = []
         for key, items in layout.grants.items():
             for grant, (final, number, _) in zip(items, layout.finals[key]):
@@ -6673,7 +6671,7 @@ class Service:
         above = self._stated_above(state, heads)
         endings = self._endings(state, heads, {item["line"] for item in inert}) if movesfile.VALIDATING.get() else []
         plan = {**({"ledgers": created} if created else {}), **({"endings": endings} if endings else {}),
-                "grants": grants, "gaps": layout.gaps(judged), "relinks": self._branch_relinks(state, judged),
+                "grants": grants, "gaps": layout.gaps({key: allocator.counter(state.registries[key], judged[key]) for key in layout.finals}), "relinks": self._branch_relinks(state, judged),
                 "landing": self._branch_landing(state, judged),
                 "acts": acts, "refused": refused, "moves": moves, "removed": removed, "deleted_lines": deleted + inert,
                 "rewrites": _rewrites_json(layout.edits.citations),
@@ -6749,7 +6747,7 @@ class Service:
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         layout = self._sync_layout(state, tree, heads)
         allocator = self.allocator(state)
-        floors = allocator.floors()
+        floors = allocator.floors(allocator.listed())
         moves_bytes = (self.worktree / movesfile.MOVES_FILE).read_bytes() if (
             self.worktree / movesfile.MOVES_FILE).is_file() else None
         deleted: set[int] = set()
@@ -6761,11 +6759,11 @@ class Service:
             registry = state.registries[key]
             items = layout.grants.get(key, [])
             floor = floors[registry.prefix].counter if registry.prefix in floors else None
-            numbered = _numbered(registry, items, head, allocator.landings.of(key))
+            numbered = _numbered(allocator, registry, items, head)
             candidates = [grant.candidate for grant, (_, _, fresh) in zip(items, numbered)
                           if grant.kind == movesfile.ADOPT and fresh]
             if candidates:
-                adoption.AdoptionPlan(registry, candidates).assign(head, registry.counter_start, floor)
+                adoption.AdoptionPlan(registry, candidates).assign(head, allocator.counter(registry, head), floor)
             for grant, (final, number, _) in zip(items, numbered):
                 if grant.kind == movesfile.DRAFT and not registry.is_file:
                     self._final_path_refusal(grant, layout.final_path(grant, number), final)
@@ -7478,7 +7476,7 @@ class Service:
         ADR-5.2): those of the creation, `skipped` by registry key, then those of its assignments, above the counter
         of the head they are computed against."""
         allocator = self.allocator(state)
-        floors = allocator.floors()
+        floors = allocator.floors(allocator.listed())
         created = created or {}
         skipped = skipped or {}
         reports = []
@@ -7513,12 +7511,12 @@ class Service:
             above: dict[int, int] = {}
             if plan_only:
                 floor = floors[registry.prefix].counter if registry.prefix in floors else None
-                rows = plan.assign(heads[key], registry.counter_start, floor)
+                rows = plan.assign(heads[key], allocator.counter(registry, heads[key]), floor)
                 refused = allocator.landed_refusal(key, heads[key], Given({row.number: row.locator for row in rows},
                                                                           plan.claimed))
                 if refused is not None:
                     raise refused
-                ledger_at, counter_at = heads[key].commit or None, heads[key].counter
+                ledger_at, counter_at = heads[key].commit or None, allocator.counter(registry, heads[key])
                 for candidate in plan.candidates:
                     counter = above_view(state, heads[key], candidate.number)
                     if counter is not None:
@@ -7543,15 +7541,15 @@ class Service:
                          ) -> tuple[ledger.BuiltCommit, tuple[list[ledger.Row], str, int]]:
         """The commit adopting `plan`'s candidates of `registry` on `head` (`_record_adoption`): their rows, assigned
         on that head, a drafted adoption's grant recorded in the `map` (`drafted`, its Provisional id by locator); and
-        the rows, the head and its counter."""
-        rows = plan.assign(head, registry.counter_start, floor)
+        the rows, the head and the counter they were counted from."""
+        rows = plan.assign(head, allocator.counter(registry, head), floor)
         numbers = [row.number for row in rows]
         granted = tuple((drafted[row.locator], registry.entry_id(row.number)) for row in rows if row.locator in drafted)
         built = allocator.child(head, max([head.counter, *numbers]), ledger.with_rows(head, rows),
                                 ledger.adopt_op(numbers), f"Adopt {len(rows)} in {registry.key}\n",
                                 dates={number: day for number in numbers}, drafts=(*head.drafts, *granted) if granted else None,
                                 claimed=plan.claimed)
-        return built, (rows, head.commit, head.counter)
+        return built, (rows, head.commit, allocator.counter(registry, head))
 
     def _planned_start(self, state: DesiredState, keys: list[str]) -> None:
         """Refuse a plan that writes in the ledgers `keys` where its command is refused for want of a word

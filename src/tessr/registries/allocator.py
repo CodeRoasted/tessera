@@ -15,9 +15,10 @@ import time
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
+from itertools import islice
 from typing import Callable, TypeVar
 
-from ..config.config import ASK_SECONDS, DesiredState, Registry, describe, head_ref, set_head_next, source_ref
+from ..config.config import ASK_SECONDS, DesiredState, GlobalRegistry, Registry, describe, head_ref, set_head_next, source_ref
 from ..foundation.errors import TesseraError, fail, operand
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation.runtime import Runtime
@@ -25,7 +26,7 @@ from ..foundation.settings import DEFAULT_RETRY_SECONDS, RETRY_ENV
 from ..foundation.wire import FETCH_NEXT, level_next
 from . import fetchlines, ledger, moves
 from .forks import holder_next
-from .granting import Given, LandedAbove, Landings
+from .granting import Given, LandedAbove, Landings, following
 from .ledger import FETCHED_FLOOR_PREFIX, FETCHED_RESET_PREFIX, FLOOR_PREFIX, RESET_PREFIX
 
 T = TypeVar("T")
@@ -384,6 +385,7 @@ class Allocator:
         self.pace = {} if pace is None else pace
         self._heads: dict[str, ledger.LedgerHead] = {}
         self._given: dict[str, Given] = {}
+        self._listing: dict[str, str] | None = None
         self._rng = rng or random.SystemRandom()
         self._sleep = sleep
         self._clock = clock
@@ -423,8 +425,34 @@ class Allocator:
         return self._ledgers_of(self.view_refs() if refs is None else refs)
 
     def fetched_view(self) -> dict[str, str]:
-        """Ledger heads as the view holds them, by key (`fetched_refs`)."""
-        return self._ledgers_of(self.git.refs(self._view_prefix()))
+        """Ledger heads as the view holds them now, by key (`fetched_refs`)."""
+        self._listing = self.fetched_refs()
+        return self._ledgers_of(self._listing)
+
+    def listed(self) -> dict[str, str]:
+        """The view as this allocator last listed it, after its last fetch where it made one (`fetched_refs`): what a grant
+        reads the floors and the clear's witness from, with no git process of its own."""
+        if self._listing is None:
+            self._listing = self.fetched_refs()
+        return self._listing
+
+    def counter(self, registry: Registry | GlobalRegistry, head: ledger.LedgerHead | None) -> int:
+        """The counter a grant of `registry` counts from on `head`, None for a Ledger with no commit yet (ADR-2.2, *A grant
+        counts from the greatest counter on record*): the Ledger's own, its prefix's floor or the clear's witness's,
+        each as the horizon reads it."""
+        own = head.counter if head is not None else registry.counter_start - 1
+        listed, behind = self.listed(), ledger.behind(self.git, self.state.horizon)
+        floor = self.floor_refs(listed).held.get(registry.prefix)
+        if floor is not None and floor.counter > own:
+            floor = floor.in_force(behind)
+        witness = listed.get(ledger.cleared_ref(self.remote))
+        cleared = ledger.read_cleared(self.git, witness) if witness is not None else None
+        recorded = cleared.in_force(registry.prefix, behind) if cleared is not None else None
+        return max(own, floor.counter if floor is not None else own, recorded if recorded is not None else own)
+
+    def numbers(self, registry: Registry | GlobalRegistry, head: ledger.LedgerHead | None) -> Iterator[int]:
+        """The numbers a grant of `registry` on `head` gives documents that state none, in order (`following`)."""
+        return following(self.counter(registry, head), registry.reused_numbers)
 
     def _ledgers_of(self, refs: dict[str, str]) -> dict[str, str]:
         prefix = self._view_prefix()
@@ -530,14 +558,7 @@ class Allocator:
         (`view_refs`), when given. A ref whose name is no prefix (`declare.PREFIX`) is no floor, and is not read; nor
         is a ref at a prefix's name holding no floor commit of it, which `floor_refs` names (ADR-13.2). From `read`,
         the view's floor refs `floor_refs` read, when given."""
-        start = self.state.horizon
-        behind: dict[str, bool] = {}
-
-        def lies_behind(commit: str) -> bool:
-            if commit not in behind:
-                behind[commit] = commit == start or (self.git.has_commit(commit)
-                                                     and self.git.is_ancestor(commit, start))
-            return behind[commit]
+        start, lies_behind = self.state.horizon, ledger.behind(self.git, self.state.horizon)
         found = {}
         for prefix, floor in (self.floor_refs(refs) if read is None else read).held.items():
             read = floor if whole or start is None else floor.in_force(lies_behind)
@@ -583,18 +604,19 @@ class Allocator:
                                   *ledger.fetch_refspecs(self.remote))
             if result.returncode != 0:
                 raise self._remote_error("fetching the counter refs failed", result.stderr)
-        listed = self._fetched()
+        listed = self.reread()
         self.accept(listed)
         heads = self._ledgers_of(listed)
         self.observe(heads)
         return heads
 
-    def _fetched(self) -> dict[str, str]:
-        """`fetched_refs` just after a fetch, the default branch it brought read in the same listing and told to
-        `landings`."""
+    def reread(self) -> dict[str, str]:
+        """`fetched_refs` just after a fetch, this allocator's or a convergence's, in one listing with the default branch it
+        brought: what a grant is judged on from then (`listed`, `landings`)."""
         branch = source_ref(self.state.default_branch, self.state.remote)
         listed = self.git.refs(*self._view_prefixes(), ledger.cleared_ref(self.remote), branch)
         tip = listed.pop(branch, None)
+        self._listing = listed
         if self.landings is not None:
             self.landings.moved(tip)
         return listed
@@ -693,12 +715,16 @@ class Allocator:
         """`E-ALLOC-LANDED` of an act that gives `given` on `head`, the Ledger of `key` (ADR-2.2, AC-draft-32b49e-1);
         None where it may (`LandedNumbers.stops`)."""
         found = self.landings.of(key) if self.landings is not None else None
-        stopped = found.stops(given, head.counter) if found is not None else None
-        return None if stopped is None else LandedAbove(self.landings.refusal(key, head.counter, stopped))
+        if found is None:
+            return None
+        counter = self.counter(self.state.registries[key], head)
+        stopped = found.stops(given, counter)
+        return None if stopped is None else LandedAbove(self.landings.refusal(key, counter, stopped))
 
     def next_landed(self, key: str, head: ledger.LedgerHead) -> LandedAbove | None:
         """`landed_refusal` of the next number of `head`, given to a document that states none."""
-        return self.landed_refusal(key, head, Given({head.counter + 1: ""}))
+        registry = self.state.registries.get(key)
+        return None if registry is None else self.landed_refusal(key, head, Given({next(self.numbers(registry, head)): ""}))
 
     def next_refused(self, keys: Iterable[str], heads: dict[str, str]) -> tuple[dict[str, str], dict[str, LandedAbove]]:
         """The heads a grant of the next number of each Ledger of `keys` goes on from, and the refusal of each it may not
@@ -726,9 +752,10 @@ class Allocator:
             landed = self.landings.of(key) if given is not None and self.landings is not None else None
             if landed is None:
                 continue
-            number = landed.overtakes(given, self._read_head(key, heads[key]).counter)
+            registry = self.state.registries[key]
+            number = landed.overtakes(given, self.counter(registry, self._read_head(key, heads[key])))
             if number is not None:
-                below[key] = LandedAbove(self.landings.refusal(key, self._read_head(key, parent).counter, number,
+                below[key] = LandedAbove(self.landings.refusal(key, self.counter(registry, self._read_head(key, parent)), number,
                                                                given.places.get(number)), settled=True)
         return below
 
@@ -1219,7 +1246,7 @@ class Allocator:
 
         def build(head: ledger.LedgerHead, positions: list[int]) -> tuple[ledger.BuiltCommit, list[Minted]]:
             titles = [want.titles[position] for position in positions]
-            numbers = range(head.counter + 1, head.counter + 1 + len(titles))
+            numbers = list(islice(self.numbers(registry, head), len(titles)))
             for at, (number, title) in enumerate(zip(numbers, titles)):
                 refusal = want.refuse(number, title) if want.refuse is not None else None
                 if refusal is not None:
@@ -1230,7 +1257,7 @@ class Allocator:
             op = "".join(f"mint {number} {title}\n" for number, title in zip(numbers, titles))
             first, last = registry.entry_id(numbers[0]), registry.entry_id(numbers[-1])
             message = f"Mint {first}\n" if len(titles) == 1 else f"Mint {first} to {last}\n"
-            built = self.child(head, head.counter + len(titles), ledger.with_rows(head, rows), op, message,
+            built = self.child(head, numbers[-1], ledger.with_rows(head, rows), op, message,
                                dates={number: day for number in numbers})
             return built, [Minted(number, registry.entry_id(number), built.commit, 1, day) for number in numbers]
 

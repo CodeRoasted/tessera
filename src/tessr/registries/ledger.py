@@ -888,6 +888,14 @@ def descends(git: Git, commit: str, ancestor: str) -> bool:
     return remembered((git.reader_key, "descends", commit, ancestor), walked)
 
 
+def behind(git: Git, start: str | None) -> Callable[[str], bool]:
+    """Whether a Default branch commit lies at or behind the horizon `start`, what a floor and a clear's witness are read
+    by (`Floor.in_force`, `Cleared.in_force`); never without a horizon, or for a commit this clone lacks. It starts no git
+    process where `descends` starts none."""
+    return lambda commit: start is not None and (commit == start or git.has_commit(commit)
+                                                 and descends(git, start, commit))
+
+
 def read_heads(git: Git, commits: list[str]) -> dict[str, LedgerHead | None]:
     """The ledger head at each of `commits` (`read_head`), their files read by one `git cat-file --batch`."""
     found = git.read_objects([f"{commit}:{name}" for commit in dict.fromkeys(commits) for name in HEAD_FILES])
@@ -1314,6 +1322,12 @@ class Cleared:
         """The counter the witness records for `prefix` and the commit the clear that recorded it read, None when it
         records none."""
         return next(((counter, read) for named, counter, read in self.counters if named == prefix), None)
+
+    def in_force(self, prefix: str, behind: Callable[[str], bool]) -> int | None:
+        """The counter recorded for `prefix` as the horizon reads it (ADR-13.2, RUL-158): None when there is none, or when
+        `behind` says that the commit its clear read lies at or behind the horizon."""
+        line = self.counter(prefix)
+        return None if line is None or behind(line[1]) else line[0]
 
 
 def build_cleared(git: Git, deleted: tuple[tuple[str, str], ...], start: str | None, parent: str | None,

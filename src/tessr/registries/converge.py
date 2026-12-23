@@ -158,13 +158,7 @@ def cleared_counter(git: Git, state: DesiredState, prefix: str) -> int | None:
     in force reads it: None when it records none, or when the Default branch commit its clear read is at or behind
     `state.horizon`, since a horizon moved past a clear frees its numbers (RUL-158)."""
     witness = ledger.cleared_at(git, state.remote)
-    line = witness.counter(prefix) if witness is not None else None
-    if line is None:
-        return None
-    counter, read = line
-    if state.horizon is not None and (read == state.horizon or git.is_ancestor(read, state.horizon)):
-        return None
-    return counter
+    return witness.in_force(prefix, ledger.behind(git, state.horizon)) if witness is not None else None
 
 
 def initial(git: Git, index: DerivedIndex, registry: Registry, tree: Tree, floor: int | None,

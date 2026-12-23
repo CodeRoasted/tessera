@@ -17,6 +17,7 @@ from ..config.template import (NOT_NUMBERED, NUMBERED, REFUSED, Field, Folded, O
 from ..documents.rows import LOCATOR_MARK
 from ..foundation.errors import Diagnostic, TesseraError, fail, operand
 from .entries import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, UNBOUND, EntryState, Judgement
+from .granting import following
 from .ledger import ACTIVE, RELEASED, RETIRED, VACATED, LedgerHead, Row, undo_first
 from .trees import Tree, WorktreeTree, symlink
 
@@ -48,12 +49,11 @@ class AdoptionPlan:
         """The numbers its candidates state."""
         return frozenset(candidate.number for candidate in self.candidates if candidate.number is not None)
 
-    def assign(self, head: LedgerHead | None, counter_start: int, floor: int | None = None) -> list[Row]:
+    def assign(self, head: LedgerHead | None, counter: int, floor: int | None = None) -> list[Row]:
         """The rows this adoption records against `head`: numbered files under their number, ascending,
-        then unnumbered files from `counter + 1` in ascending locator order (UTF-8 bytes); a file registry's
+        then unnumbered files above `counter`, the greatest on record (`Allocator.counter`), in ascending locator order (UTF-8 bytes); a file registry's
         unnumbered rows in file order. A number at or below the prefix's `floor` is refused."""
         rows_by_number = head.by_number() if head is not None else {}
-        counter = max([head.counter if head is not None else counter_start - 1, *([floor] if floor is not None else [])])
         known = {row.locator for row in rows_by_number.values() if row.state not in VACATED}
         errors = []
         for candidate in self.candidates:
@@ -80,10 +80,8 @@ class AdoptionPlan:
         unnumbered = sorted((c for c in self.candidates if c.number is None),
                             key=lambda c: (c.order, c.locator.encode("utf-8", "surrogateescape")))
         rows = [Row(c.number, ACTIVE, c.locator, c.blob) for c in numbered]
-        counter = max([counter, *(c.number for c in numbered)])
-        for candidate in unnumbered:
-            counter += 1
-            rows.append(Row(counter, ACTIVE, candidate.locator, candidate.blob))
+        numbers = following(max([counter, *(c.number for c in numbered)]), self.registry.reused_numbers)
+        rows += [Row(number, ACTIVE, candidate.locator, candidate.blob) for candidate, number in zip(unnumbered, numbers)]
         return rows
 
 
