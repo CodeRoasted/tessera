@@ -1399,6 +1399,11 @@ def _day_edits(registry: Registry, draft: drafts.Draft, piece: bytes, day: str
     return out
 
 
+def _claimed(grants: list[_Grant]) -> set[int]:
+    return {grant.candidate.number for grant in grants
+            if grant.candidate is not None and grant.candidate.number is not None}
+
+
 def _numbered(registry: Registry, grants: list[_Grant], head: ledger.LedgerHead, landed: LandedNumbers | None
               ) -> list[tuple[str, int, bool]]:
     """Each grant's final id and number against `head`, in grant order, and whether this sync grants it: a draft the
@@ -1406,8 +1411,7 @@ def _numbered(registry: Registry, grants: list[_Grant], head: ledger.LedgerHead,
     `adopt` gives it; every other grant takes the next number above the head's counter, consecutive around the
     numbers candidates state, or above the greatest number that `landed` above that counter where a candidate states it,
     since its adoption claims it first (ADR-2.2)."""
-    stated = {grant.candidate.number for grant in grants
-              if grant.candidate is not None and grant.candidate.number is not None}
+    stated = _claimed(grants)
     above = landed.above(head.counter) if landed is not None else None
     counter = above if above in stated else head.counter
     out = []
@@ -1608,7 +1612,7 @@ def _noticed(answer: dict[str, Any], waiting: converge.Waiting | None) -> dict[s
     if waiting is None:
         return answer
     diagnostic = waiting.diagnostics[0]
-    return {**answer, "waiting": waiting.keys, "notice": {"message": diagnostic.message, "next": diagnostic.next},
+    return {**answer, "waiting": waiting.keys, "notice": diagnostic.to_json(),
             "next": answer["next"] if answer["next"] is not None else diagnostic.next}
 
 
@@ -1648,16 +1652,16 @@ class _Landings:
         if number in found.stated:
             claimed = resolution.claim(self.git, self.index, replace(self.state, coordinate=found.tip), {key: {number}},
                                        [registry.path])
-            act = f"claim it: {claimed}"
+            written = f"if it is a record written by hand, claim it: {claimed}"
         else:
-            act = (f"land it as reused: [registries.{key}.reused] {number} = \"{found.removed[number]}\" in "
+            written = (f"if it was written by hand, land it as reused: [registries.{key}.reused] {number} = \"{found.removed[number]}\" in "
                    f"{REGISTRIES_FILE}")
         return fail("E-ALLOC-LANDED", ledger.ledger_ref(key),
                     f"{entry} landed on {branch} at {added[:12]}, above the ledger's counter {counter}: it was written by "
                     f"hand, or the ledger lost its grant and {registry.entry_id(counter + 1)} may be given already",
                     f"no number of {key} on {branch} above {counter}", entry,
-                    f"if tessr gave {entry}, if it is a mistake, or if you do not know: tessr explain E-ALLOC-LANDED; if it "
-                    f"is a record written by hand, {act}")
+                    f"if tessr gave {entry}, if it is a mistake, or if you do not know: tessr explain E-ALLOC-LANDED; "
+                    f"{written}")
 
 
 def _judged_again(run: Callable[..., T]) -> Callable[..., T]:
@@ -4792,6 +4796,7 @@ class Service:
             state = drafted
         except TesseraError as exc:
             return [exc] * len(requests)
+        typed = requests
         if any(not request.plan for request in requests) and self._drafts_every_act(state):
             requests = [replace(request, provisional=True) if not request.plan else request for request in requests]
         groups: dict[str, list[int]] = {}
@@ -4817,7 +4822,8 @@ class Service:
                     raise _also_global(request.registry, whole)
                 if request.aliases or request.into is not None:
                     raise _global_only(state, request.registry)
-                reg = self._registry(state, request.registry, whole.command(request.registry))
+                reg = self._registry(state, request.registry, self._mint_again(
+                    replace(whole, provisional=typed[members[0]].provisional)))
                 kept = set(planned.get(reg.key, ()))
                 try:
                     for count, index in enumerate(members):
@@ -5151,7 +5157,7 @@ class Service:
             raise fail("E-CLI-USAGE", "--provisional", "a provisional mint writes its draft and grants nothing, so it has "
                        "no plan", "--provisional or --plan", "both",
                        "drop --plan; to see the ids its drafts would get: tessr sync --plan")
-        reg = self._registry(state, request.registry, request.command(request.registry))
+        reg = self._registry(state, request.registry, self._mint_again(request))
         units, _ = _batches([request])
         rows: set[str] = set()
         render = None
@@ -6141,7 +6147,8 @@ class Service:
         for key in above:
             refused = allocator.landed_refusal(key, heads[key], (
                 number for _, number, fresh in _numbered(state.registries[key], grants.get(key, []), heads[key],
-                                                         allocator.landings.of(key)) if fresh))
+                                                         allocator.landings.of(key)) if fresh),
+                _claimed(grants.get(key, [])))
             if refused is not None:
                 raise refused
         written = set(grants)
@@ -6753,7 +6760,8 @@ class Service:
                 dates={number: day for _, _, number in fresh},
                 drafts=(*head.drafts, *((grant.name if grant.kind == movesfile.DRAFT else grant.provisional, final)
                                         for grant, final, _ in fresh
-                                        if grant.kind == movesfile.DRAFT or grant.provisional is not None)))
+                                        if grant.kind == movesfile.DRAFT or grant.provisional is not None)),
+                claimed=_claimed(items))
             return built, (numbered, days)
 
         def landed(key: str, result: tuple[list[tuple[str, int, bool]], dict[str, str | None]], _: int) -> None:
@@ -7247,7 +7255,8 @@ class Service:
         side effect that waits for that commit to land. A commit that holds no configuration while none has landed
         (`_unjudged`) is answered `unjudged`, before anything is read: the hook then exits 0 and prints nothing but
         `offline`. In a staged tree that drafts every act (ADR-34.2.9) it adopts nothing, whatever the policy says: an
-        adoption is a grant in the shared Ledger, and such a tree makes none. Read as the hook reads (`config.hook_reading`): `offline`, when present, the remotes it read as
+        adoption is a grant in the shared Ledger, and such a tree makes none. It claims no number that landed above a
+        Ledger's counter, which a person claims (ADR-2.2): an adoption there is refused. Read as the hook reads (`config.hook_reading`): `offline`, when present, the remotes it read as
         cloned, empty, since they do not answer, which the hook names in its notice (ADR-26.2.3)."""
         with hook_reading() as reading:
             out = self._adopt_staged(index_file)
@@ -7283,6 +7292,9 @@ class Service:
         if missing:
             self._converge(state, apply=True, fetched=True, starting=missing)
         self._refuse_floors(state, [state.registries[key] for key in sorted(plans)], fetched)
+        _, landed_above = self.allocator(state).next_refused(set(plans) - missing, fetched)
+        if landed_above:
+            raise landed_above[min(landed_above)]
         out: dict[str, Any] = {"plan": False, "policy": True,
                                "registries": self._record_adoption(state, plans, heads, False)}
         if withheld:
@@ -7475,7 +7487,7 @@ class Service:
             if plan_only:
                 floor = floors[registry.prefix].counter if registry.prefix in floors else None
                 rows = plan.assign(heads[key], registry.counter_start, floor)
-                refused = allocator.landed_refusal(key, heads[key], (row.number for row in rows))
+                refused = allocator.landed_refusal(key, heads[key], (row.number for row in rows), plan.claimed)
                 if refused is not None:
                     raise refused
                 ledger_at, counter_at = heads[key].commit or None, heads[key].counter
@@ -7509,7 +7521,8 @@ class Service:
         granted = tuple((drafted[row.locator], registry.entry_id(row.number)) for row in rows if row.locator in drafted)
         built = allocator.child(head, max([head.counter, *numbers]), ledger.with_rows(head, rows),
                                 ledger.adopt_op(numbers), f"Adopt {len(rows)} in {registry.key}\n",
-                                dates={number: day for number in numbers}, drafts=(*head.drafts, *granted) if granted else None)
+                                dates={number: day for number in numbers}, drafts=(*head.drafts, *granted) if granted else None,
+                                claimed=plan.claimed)
         return built, (rows, head.commit, head.counter)
 
     def _planned_start(self, state: DesiredState, keys: list[str]) -> None:
@@ -10634,10 +10647,17 @@ class Service:
             raise TesseraError(diagnostics)
         return state_from(documents, None, data)
 
-    def _started_first(self, adoption: str) -> str:
-        """`adoption`, the one a declaration's `next:` plans, after the convergence, which asks for the Ledger's word
-        (ADR-2.2); alone in a tree that drafts, where the convergence is refused and the validation starts it."""
-        return adoption if self._drafting() is not None else f"{CONVERGE} && {adoption}"
+    def _started_first(self, act: str) -> str:
+        """`act`, the adoption or the mint that ends the `next:` of a landed declaration, after the convergence, which asks
+        for the Ledger's word (ADR-2.2); alone in a tree that drafts, where the convergence is refused and the
+        validation starts it."""
+        return act if self._drafting() is not None else f"{CONVERGE} && {act}"
+
+    def _mint_again(self, request: MintRequest) -> str:
+        """`request`, run again once the declaration of its Registry has landed (ADR-32.2.11): a provisional mint waits
+        for no Ledger."""
+        command = request.command(request.registry)
+        return command if request.provisional else self._started_first(command)
 
     def _declaring_next(self, state: DesiredState, landed: dict[str, Any], remote: str, branch: str,
                         renamed: bool) -> str:

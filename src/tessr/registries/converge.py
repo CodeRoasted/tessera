@@ -942,7 +942,8 @@ def _prefixes(state: DesiredState) -> dict[str, str]:
 def require_word(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocator, missing: list[str],
                  starting: Starting) -> dict[str, Evidence | None]:
     """The one gate every Ledger is started through (ADR-2.2, AC-draft-ac9003-1): `missing`, those a command would start.
-    A floor ref that refuses one (`Allocator.floor_refusal`) comes first, since no word lifts it. Refused `E-ALLOC-ABSENT` where the history shows that another Ledger granted a number of one (`absent_evidence`) and
+    A floor ref that refuses one (`Allocator.floor_refusal`) comes first, since no word lifts it; then
+    `E-RESOLVE-SHALLOW` in a clone that lacks history down to the start in force, where a landed number may lie. Refused `E-ALLOC-ABSENT` where the history shows that another Ledger granted a number of one (`absent_evidence`) and
     nobody typed its word, before anybody is asked; so is a clone whose record of the remote's default branch is stale
     (`Allocator.confirm_default_branch`); then those nobody gave a word for. Each refusal is `Waiting`. Returned, the evidence of
     each, for the notice of a word typed over it."""
@@ -952,6 +953,10 @@ def require_word(git: Git, index: DerivedIndex, state: DesiredState, allocator: 
         blocked = allocator.floor_refusal(key, prefixes[key], read=floor_refs)
         if blocked is not None:
             raise blocked
+    cut = history_cut(git, state.coordinate, state.horizon)
+    if cut is not None:
+        raise Waiting(TesseraError(shallow_error(ledger.ledger_ref(missing[0]),
+                                                 f"whether the numbers of {', '.join(missing)} are taken", cut)), missing)
     floors = allocator.floors(read=floor_refs)
     evidences: dict[str, Evidence | None] = {}
     for key in missing:
@@ -1209,7 +1214,8 @@ def _adopt_projection(allocator: Allocator, key: str, first: Initial, heads: dic
         numbers = [row.number for row in first.rows if row.state == ledger.ACTIVE]
         built = allocator.child(head, first.counter, list(first.rows), ledger.adopt_op(numbers),
                                 f"Adopt {', '.join(first.adopted)} into {key}\n",
-                                dates={row.number: first.day for row in first.rows if first.day is not None})
+                                dates={row.number: first.day for row in first.rows if first.day is not None},
+                                claimed=[row.number for row in first.rows])
         return built, built.commit
 
     commit, _ = allocator.write({key: compute}, heads)[key]

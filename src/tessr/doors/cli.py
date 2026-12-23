@@ -4625,7 +4625,9 @@ def _init_printed(payload: dict[str, Any], colour: _Colour, verbose: bool = Fals
               ', declare candidates = "named"')
     notice = payload.get("notice")
     if notice is not None:
-        print(f"tessr: {colour.out.notice('ledger')}: {notice['message']}\n{colour.out.next(notice['next'], '  ')}")
+        head, newline, rest = rendered(notice).partition("\n")
+        said = head.replace(f"error[{notice['code']}]", colour.out.notice("ledger"), 1)
+        print(said + newline + colour.out.next(notice["next"], "  "))
     if payload["next"] is not None and steps[-1]["step"] != "draft" and (notice is None
                                                                          or payload["next"] != notice["next"]):
         if payload["next"] == AGENTS_NEXT:

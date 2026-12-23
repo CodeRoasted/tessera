@@ -680,11 +680,12 @@ class Allocator:
         return frozenset(refs[line.partition("\t")[2]] for line in listed.text.splitlines()
                          if line.partition("\t")[2] in refs)
 
-    def landed_refusal(self, key: str, head: ledger.LedgerHead, given: Iterable[int]) -> LandedAbove | None:
+    def landed_refusal(self, key: str, head: ledger.LedgerHead, given: Iterable[int],
+                       claimed: Iterable[int] = ()) -> LandedAbove | None:
         """`E-ALLOC-LANDED` of an act that gives the numbers `given` on `head`, the Ledger of `key`, below one that landed
         on the default branch above its counter (ADR-2.2, AC-draft-32b49e-1); None where it may give them (`passes`)."""
         found = self.landings.of(key) if self.landings is not None else None
-        if found is None or passes(found, head.counter, given):
+        if found is None or passes(found, head.counter, given, claimed):
             return None
         return LandedAbove(self.landings.refusal(key, head.counter))
 
@@ -707,35 +708,19 @@ class Allocator:
                      ) -> dict[str, LandedAbove]:
         """The refusal of each grant of `built`, by key with the head it was built on and its commit, that a mint pushed before it
         fetched and that `heads`, its read-back, shows given below a number that landed (ADR-2.2): one the default branch
-        states already, which no grant made just now can have landed; or one above the counter read back. The second may
-        be another clone's grant, landed between two refs of that fetch, so the remote is asked whether the Ledger moved
-        since, and read again where it did."""
-        if self.landings is None:
-            return {}
-
-        def below(heads: dict[str, str]) -> dict[str, bool]:
-            found = {}
-            for key, (_, commit, granted) in built.items():
-                landed = self.landings.of(key)
-                if landed is None:
-                    continue
-                numbers = [minted.number for minted in granted.minted]
-                stated = not landed.stated.isdisjoint(numbers)
-                counter = max(numbers) if heads[key] == commit else self.head(key, heads).counter
-                if stated or landed.above(counter) is not None:
-                    found[key] = stated
-            return found
-
-        found = below(heads)
-        doubtful = {ledger.ledger_ref(key): heads[key] for key, stated in found.items() if not stated}
-        if doubtful:
-            listed = self.git.run("ls-remote", self.remote, *doubtful)
-            if listed.returncode != 0:
-                raise self._remote_error("reading the counter refs failed", listed.stderr)
-            stand = {ref: oid for oid, _, ref in (line.partition("\t") for line in listed.text.splitlines())}
-            if any(stand.get(ref) != head for ref, head in doubtful.items()):
-                found = below(self.fetch())
-        return {key: LandedAbove(self.landings.refusal(key, built[key][0].counter), settled=True) for key in found}
+        states already, which no grant made just now can have landed; or one above the counter read back. A remote lists
+        its branches before the refs of Tessera, so the Ledger that read-back brings holds each number its default branch
+        shows, where nothing was lost."""
+        below: dict[str, LandedAbove] = {}
+        for key, (head, commit, granted) in built.items():
+            landed = self.landings.of(key) if self.landings is not None else None
+            if landed is None:
+                continue
+            numbers = [minted.number for minted in granted.minted]
+            counter = max(numbers) if heads[key] == commit else self.head(key, heads).counter
+            if not landed.stated.isdisjoint(numbers) or landed.above(counter) is not None:
+                below[key] = LandedAbove(self.landings.refusal(key, head.counter), settled=True)
+        return below
 
     def _remote_error(self, message: str, stderr: bytes):
         return fail("E-ALLOC-REMOTE", self.remote, message, "a reachable remote that accepts refs/tessera/*",
@@ -1262,11 +1247,13 @@ class Allocator:
               message: str, prefixes: tuple[str, ...] | None = None, dates: dict[int, str] | None = None,
               superseded: ledger.Superseded | None = None, names: tuple[ledger.NameBinding, ...] | None = None,
               author: bytes = ledger.IDENTITY, drafts: tuple[ledger.DraftPair, ...] | None = None,
-              start: str | None = None, acts: tuple[ledger.Recorded, ...] | None = None) -> ledger.BuiltCommit:
+              start: str | None = None, acts: tuple[ledger.Recorded, ...] | None = None,
+              claimed: Iterable[int] = ()) -> ledger.BuiltCommit:
         """The next commit of the Ledger `head`, the one way a number is granted on a Ledger that stands: refused where
-        a row it adds gives one below a number that landed (`landed_refusal`)."""
+        a row it adds gives one below a number that landed (`landed_refusal`); `claimed`, the numbers the documents an
+        adoption records state, none for a number the counter gives."""
         held = head.by_number()
-        refused = self.landed_refusal(head.registry, head, (row.number for row in rows if row.number not in held))
+        refused = self.landed_refusal(head.registry, head, (row.number for row in rows if row.number not in held), claimed)
         if refused is not None:
             raise refused
         return ledger.build_child(self.git, head, counter, rows, op, self.runtime.clone_id(), secrets.token_hex(8),

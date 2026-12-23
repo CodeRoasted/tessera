@@ -49,9 +49,8 @@ class LandedAbove(TesseraError):
         self.settled = settled
 
 
-def passes(found: LandedNumbers, counter: int, given: Iterable[int]) -> bool:
+def passes(found: LandedNumbers, counter: int, given: Iterable[int], claimed: Iterable[int]) -> bool:
     """Whether an act may give the numbers `given` on a Ledger at `counter`: none at or below the greatest that landed
-    above it, or an act that itself adopts that one."""
+    above it, or an act that adopts that one, which `claimed` then holds: the numbers the act's documents state."""
     greatest = found.above(counter)
-    fresh = {number for number in given if number > counter}
-    return greatest is None or greatest in fresh or not any(number <= greatest for number in fresh)
+    return greatest is None or greatest in claimed or not any(counter < number <= greatest for number in given)

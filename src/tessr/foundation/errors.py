@@ -188,7 +188,7 @@ CATALOG: dict[str, Code] = {
          "at or below it, which may be given already: either the Ledger lost its grants, or the number was written by "
          "hand. Whoever landed it runs tessr system fetch in the clone that did it: refused E-ALLOC-REGRESSION there, "
          "the Ledger lost grants, and that refusal's next: line repairs it; answered there, the number was written by "
-         "hand. A record written by hand is claimed for good by the adoption that the refusal's next: line plans, and "
+         "hand. A record written by hand is claimed for good by tessr adopt, as the refusal's next: line plans it, and "
          "a mistake is taken out and that landed, its file listed in registries.<key>.storage.exclude, its row "
          "corrected or removed in a Registry kept in one file, or, where the file is already gone, its number declared "
          "in registries.<key>.reused, while a draft waits for none of this: tessr draft start."),

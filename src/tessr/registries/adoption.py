@@ -43,6 +43,11 @@ class AdoptionPlan:
     candidates: list[Candidate]
     unbound: frozenset[int] = frozenset()
 
+    @property
+    def claimed(self) -> frozenset[int]:
+        """The numbers its candidates state."""
+        return frozenset(candidate.number for candidate in self.candidates if candidate.number is not None)
+
     def assign(self, head: LedgerHead | None, counter_start: int, floor: int | None = None) -> list[Row]:
         """The rows this adoption records against `head`: numbered files under their number, ascending,
         then unnumbered files from `counter + 1` in ascending locator order (UTF-8 bytes); a file registry's
