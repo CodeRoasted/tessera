@@ -87,6 +87,26 @@ def test_under_allow_a_card_s_title_loses_the_destination_of_a_link_to_another_w
     assert not [name for name, data in run.members().items() if B.file.encode() in data]
 
 
+def test_allow_keeps_an_address_and_a_name_whole_and_of_a_link_to_a_withheld_file_its_words_alone(exporter, small):
+    # refs: AC-329, AC-draft-dce5e6-1, ADR-30.2.5
+    """`PRIV-1` is named by a link alone, so it has no card; the link to the repository's `README.md`, no Entry's
+    document, is unchanged."""
+    held = committed(*small, "allowed", {
+        ADR_2: f"# ADR-2 — Two\n\nSee {LINK} and [this](../../README.md), {B.address} and {A.name}.\n"})
+    run = exporter.run(policy("allow"), "public", answer=held)
+    assert run.code == 0, run.err
+    text = run.served("ADR-2")
+    assert text.endswith(f"\nSee the plan and [this](../../README.md), {B.address} and {A.name}.\n".encode()), text
+    name = next(item["address"] for item in held["names"] if A.name in item["names"])
+    lines = [(line["kind"], line["to"]) for line in run.citations() if line["root"] == "ADR-2"]
+    assert lines == [("link", None), ("address", B.address), ("name", name)], lines
+    cards = {node["address"] for node in run.nodes() if node["path"] is None and node["state"] == "bound"}
+    assert cards == {B.address, name}, cards
+    bare = committed(*small, "bare", {ADR_2: f"# ADR-2 — Two\n\nSee https://example.invalid/{A.path} there.\n"})
+    refused = exporter.run(policy("allow"), "public", answer=bare, out="bare.kb.zip")
+    assert refused.code == 1 and "error[E-KB-RESIDUE]" in refused.err and f"{ADR_2}:3" in refused.err, refused.err
+
+
 ALL = 'schema = 1\n\n[views.all]\ninclude = ["*"]\nhistory = true\n'
 
 

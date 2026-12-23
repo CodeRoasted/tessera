@@ -128,7 +128,7 @@ PATHS = said(
     f"See {HOST}docs/priv/{FILE_NAME} there.", f"See <{HOST}docs/priv/{FILE_NAME}>.",
     f"See [it]({HOST}docs/priv/{FILE_NAME}).", "See 001%2Dacquire-initech.md.", "See 001&#45;acquire-initech.md.",
     "See 001%252Dacquire-initech.md.", "See 001&amp;#45;acquire-initech.md.", "See `docs\\priv\\001-acquire-initech.md`.",
-    "See 001-Acquire-INITECH.MD.", "See 1-acquire-initech.md.", "See 001-acquire\u200b-initech.md.",
+    "See 001-Acquire-INITECH.MD.", "See 1-acquire-initech.md.", "See 001-acqu\u200bire-initech.md.",
     f'<img srcset="../priv/{FILE_NAME} 2x">', f'<div data-from="../priv/{FILE_NAME}">x</div>',
     f"<!-- {FILE_NAME} -->", f"```\ncat docs/priv/{FILE_NAME}\n```",
     "See 001-acquire-initech there.", "See https://example.invalid/001-acquire-initech/ there.",

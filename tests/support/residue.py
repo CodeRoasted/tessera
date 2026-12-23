@@ -263,7 +263,8 @@ class Viewed:
 
     def paths(self, address: str) -> set[str]:
         node = self.nodes[address]
-        return {path for path in (node.get("path"), node.get("recorded") or self.recorded.get(address)) if path}
+        recorded = self.recorded.get(address) or node.get("recorded")
+        return {path for path in (node.get("path"), recorded and recorded.partition("#")[0]) if path}
 
     def things(self) -> list[Thing]:
         roots = [address for address, node in self.nodes.items() if node["parent"] is None]
@@ -325,7 +326,8 @@ class Viewed:
 
     def served(self, address: str, words_too: bool, only: tuple[int, int] | None = None) -> Traced:
         """A shown root's text once cut, or the bytes `only` of it: its withheld sections, its links that leave the view,
-        and, with `words_too`, the Address or name citations `redact` writes over. `block` cuts nothing."""
+        and, with `words_too`, the Address or name citations `redact` writes over. Under `block` a
+        link that leaves is listed as a Citation, so its bytes are left out here."""
         node = self.nodes[address]
         data = node["text"].encode("utf-8")
         first_byte, end_byte = only or (0, len(data))
@@ -334,7 +336,7 @@ class Viewed:
             if inner["parent"] is not None and one not in self.shown and self.root(one) == address:
                 edits.append((*inner["within"], MARKER.encode() + b"\n"))
         for citation in self.graph["citations"]:
-            if citation["root"] != address or self.dangling == "block" or not self.leaves(citation):
+            if citation["root"] != address or not self.leaves(citation):
                 continue
             start, end = citation["within"]
             if start < first_byte or end > end_byte:

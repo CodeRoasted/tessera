@@ -151,14 +151,14 @@ def followed(box: Sandbox, clone: Path, line: str) -> tuple[str, str]:
     return kind, line[hit.end():]
 
 
-@pytest.mark.parametrize("policy_file", ["views.toml", "the public views.toml"])
+@pytest.mark.parametrize("policy_file", ["views.toml", "the public views.toml", "-rf.toml"])
 def test_each_next_followed_word_by_word_ends_on_a_written_file(written, policy_file):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5, AC-39
+    # refs: AC-draft-dce5e6-1, AC-draft-dce5e6-3, ADR-30.2.5, AC-39
     box, clone = written
     (clone / "views.toml").rename(clone / policy_file)
     box.write(box.root / "home/bin/tessr", f'#!/bin/sh\nexec "{TESSR[0]}" -m tessr "$@"\n')
     (box.root / "home/bin/tessr").chmod(0o755)
-    named = () if policy_file == "views.toml" else ("--policy", policy_file)
+    named = () if policy_file == "views.toml" else (f"--policy={policy_file}",)
     done = []
     for _ in range(8):
         run = exported(box, clone, *named)
@@ -170,6 +170,7 @@ def test_each_next_followed_word_by_word_ends_on_a_written_file(written, policy_
         first = listed(json.loads(exported(box, clone, *named, "--plan", "--json").stdout)["residue"])[0]
         kind, command = followed(box, clone, line)
         assert command.startswith("tessr kb export public") and command.endswith("--plan"), line
+        assert ("--policy ./-rf.toml" in command) == (policy_file == "-rf.toml"), line
         assert ("--tree worktree" in command) == (kind == "line"), line
         again = box.run(clone, ["bash", "-c", f'PATH="{box.root}/home/bin:$PATH"; {command} --json'], check=False)
         assert again.returncode == 0, (line, again.stderr)
