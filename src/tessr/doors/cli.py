@@ -5146,6 +5146,8 @@ PROGRAM = "tessr"
 """The native command, beside `wire.PROGRAM_SCRIPT`. `tools/native_wheel.py` writes the tables below in it."""
 NATIVE_VARIABLE = "TESSR_NATIVE"
 EVENT_LATE = "late"
+GO_AHEAD_SECONDS = 2.0
+"""How long the program waits for the engine's go-ahead to a `find` or a `brief` before Python asks in its place."""
 READ_BY_OTHERS = ("GIT_", "PYTHON")
 """How the names of the variables start that git or Python reads, and that may change an answer."""
 HARMLESS = ("GIT_EDITOR", "GIT_SEQUENCE_EDITOR", "GIT_PAGER", "GIT_ASKPASS", "GIT_TERMINAL_PROMPT", "GIT_SSH",
