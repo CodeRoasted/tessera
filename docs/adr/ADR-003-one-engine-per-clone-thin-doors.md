@@ -243,6 +243,13 @@ working tree), and each read must answer the same question the same way whicheve
 - **An internal failure says what completed.** An unexpected defect answers `E-ENGINE-INTERNAL`
   naming the phase that failed and whether the side effect had completed, so no reader retries a
   non-idempotent mint blind.
+  - *Amended* on 2026-12-23 (to sign; not built; AC-draft-bd6c7f-1): **the engine log holds the whole failure**, since
+    the `next:` asks the user to report it with that log, and `found` cuts its trace at the eight outermost calls, above
+    the line that failed. Each `E-ENGINE-INTERNAL` adds one record: the request's method and path, the phase, and the
+    whole traceback with the exception's type and text. It adds nothing else of the request's body, and for a request
+    of the Prompt hint it leaves the text out, since a prompt is written nowhere (ADR-22.2).
+  - An answer the engine cannot encode is such a failure, answered and logged. Dropped, it reads as a lost answer, and
+    the client sends the read again until its deadline.
 - **Platforms** (RUL-116): Linux, macOS and Windows as a Python package, Windows by its own
   track ahead of the signed binaries, which add signing and distribution on all three. A minimal VS Code extension is built with the language server and published
   with distribution (RUL-48).
@@ -809,6 +816,14 @@ A command line with a missing or unknown argument is refused `E-CLI-USAGE` in Te
 which differs between Python versions.
 - **Why.** The refusal keeps one shape on standard error and one JSON object under `--json`, which an agent reads;
   help text on either stream would break both. The help is one step away, in `next:`.
+- *Amended* on 2026-12-23 (to sign; not built; AC-draft-bd6c7f-1): **a word that is not UTF-8 is refused before anything
+  else**, `E-CLI-USAGE` at `tessr`, before the parser reads the line and before any engine is asked. `found` shows the
+  word with each such byte escaped, `"caf\udce9"`. Words are read in the locale's encoding first, so `café` typed in
+  a Latin-1 locale is accepted. `tessr system complete` and `tessr system hint` still exit 0 on such a word, and propose
+  and note nothing.
+  - **Why for every command.** A request and an answer are UTF-8, so neither can hold such a word, and one rule needs no
+    list of operands. **The cost:** a file in a folder whose name is not UTF-8 is given to `tessr kb verify` by a path
+    from inside that folder.
 
 ### 3.12. `--json` anywhere answers in JSON
 
@@ -1054,3 +1069,4 @@ client's build, its own and the package's. `shutdown` is served as before.
 - AC-566 — Each endpoint's request line in the engine protocol's chapter agrees with its declared body fields, both ways
 - AC-587 — A judgement that derives records tells its client, and one that derives none is lost at the bound
 - AC-589 — The MCP door's first answer in a fresh clone of a repository of Tessera's size arrives within 4 s on 8 CPUs, and the same answer warm within 1 s, byte for byte whatever the parallelism
+- AC-draft-bd6c7f-1 — A number of any length, a word that is not UTF-8 and a file that cannot be read are each refused by name, and an internal failure leaves its whole trace in the engine log

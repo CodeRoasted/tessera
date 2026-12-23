@@ -16,6 +16,11 @@ be missing from the brief.
   bracket or the end of the line is punctuation. A segment that does not resolve is still part of
   the token: a file name such as `ADR-12.md` written in prose cites section `md` of `ADR-12` and is
   refused `E-CITE-SECTION`, with the code-span fix in `next:` (RUL-51).
+  - *Amended* on 2026-12-23 (to sign; not built; AC-draft-bd6c7f-1): **a number has no longest length.** A token whose
+    number is longer than the tool converts, 4,300 digits, is a Citation, and every reader gives it the verdict of any
+    number above the counter: `check` refuses it `E-CITE-UNKNOWN`, since no Ledger holds it, and judges everything
+    beside it. **Not chosen:** no Citation and no finding, which passes over a wrong id in silence; a code or a message
+    of its own, since the writer's one action is the same, `correct the id`.
 - **A Registry's cite policy decides what leading zeros mean** (RUL-182.2). A Registry declares
   `cite_policy`, `"relaxed"` by default, or `"strict"`. The Global registry takes the key too, in `[global]`, for its
   own prefix: a name holds no number, so the names it declares are read as before, and only a `TERM-<n>` token reads
