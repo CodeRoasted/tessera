@@ -62,3 +62,4 @@ def test_deleting_the_line_of_a_relink_to_the_wrong_file_unties_it_and_the_right
     moves.write_bytes(held)
     assert states(world, clone) == before == {"DEC-1": "unbound"}
     assert ok(world.tessr(clone, "relink", "DEC-1", "docs/dec/right.md", "--json")).json()["path"] == "docs/dec/right.md"
+    assert states(world, clone) == {"DEC-1": "relinked"}, "the right file did not take the wrong one's place"
