@@ -5965,7 +5965,7 @@ class Service:
                      paths: set[str | None], finals: dict[str, str]) -> dict[str, bytes]:
         """Each file of `paths` that the validation judges as its run will leave it (ADR-2.2), and its bytes so: each
         Provisional id a `map` of `heads` gives one final id, and that the tree states no draft of, rewritten to it, and in
-        a draft file of `finals` each link to a file named after one."""
+        a draft file of `finals` each link to a file named after one; the Moves file without its `draft` lines of one."""
         stated = {draft.entry_id for draft in drafts.stated(state, tree, self.index.rows)}
         settled = self._settling(state, {key: head for key, head in heads.items() if head is not None}, stated)
         out = {}
@@ -5973,6 +5973,11 @@ class Service:
             data = self._worktree_bytes(path)
             if data is not None and (after := settled(path, data, path in finals)) != data:
                 out[path] = after
+        if movesfile.MOVES_FILE in paths:
+            data, given = self._worktree_bytes(movesfile.MOVES_FILE), drafts.granted_all(state, heads)
+            out[movesfile.MOVES_FILE] = movesfile.without(data, {
+                line for line, draft in movesfile.parse(data).reading(state.as_declared).drafts
+                if draft in given and draft not in stated})
         return out
 
     def _stop_drafting(self) -> dict[str, list[str]] | None:
@@ -6349,7 +6354,8 @@ class Service:
         tree's moves file lists, in the order of its lines, a `draft` line naming a Provisional id the tree states and
         an `adopt` line naming an unregistered candidate; then the drafts no line lists, by clone part, then `k`. A
         line naming what the tree does not hold is kept and grants nothing; an `adopt` line whose candidate a ledger
-        row binds already is consumed, by registry, granting nothing."""
+        row binds already is consumed, by registry, granting nothing, and so is a `draft` line of a draft the `map` gives
+        a number and the tree no longer states, whose run was stopped before the Moves file (ADR-2.2)."""
         moves = movesfile.read(tree, state.as_declared)
         stated = drafts.stated(state, tree, self.index.rows)
         by_id = {draft.entry_id: draft for draft in stated}
@@ -6363,6 +6369,9 @@ class Service:
             if kind == movesfile.DRAFT:
                 draft = by_id.get(name)
                 if draft is None:
+                    for key, judgement in judgements.items():
+                        if name in drafts.granted(state.registries[key], judgement.head):
+                            consumed.setdefault(key, set()).add(number)
                     continue
                 grant = found.setdefault(draft.registry.key, {}).setdefault(
                     name, _Grant(draft.registry, movesfile.DRAFT, name, draft))
