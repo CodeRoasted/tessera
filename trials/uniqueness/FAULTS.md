@@ -16,8 +16,9 @@ A fault its trial does not find is a hole of this search: say so before you trus
 | Fault | Trial that must break |
 |---|---|
 | `--plant force`: every push of a Ledger is forced | `cases:forced_past`, weaves of kind `plain` |
-| `--plant deaf`: a push that lost is read back as won | `cases:forced_past`, `cases:two_at_once` |
+| `--plant deaf`: a push that lost is read back as won | `cases:two_at_once`, weaves of kind `plain` |
 | A head that descends from the commit built is judged a loss, and its numbers are reported lost, then retried under the same title | weaves of kind `plain` (a gap, which no rule forbids: expect no break; it shows as more numbers in the Ledger than reported) |
+| A Ledger published from Local mode is published again, from the old local head, once the remote's ref is deleted | `cases:published_then_deleted`, under R1 |
 | With several ledgers in one push, the exit status decides for all | `cases:several_ledgers`, weaves with git faults |
 
 ## R1: a person's word
@@ -50,10 +51,11 @@ A fault its trial does not find is a hole of this search: say so before you trus
 
 | Fault | Trial that must break |
 |---|---|
-| A grant counts from the Ledger's counter alone | `cases:purge_undone`, `cases:reset_below_floor` |
+| A grant counts from the Ledger's counter alone | `cases:purge_undone`, `cases:reset_below_floor`, `cases:purged_while_rewound` |
+| A Ledger rewound to 2, purged with a floor at 3, or cleared with a witness at 3, then pushed back by hand, gives `DEC-3` again | `cases:purged_while_rewound`, `cases:cleared_while_rewound` |
 | The floor is read, the clear's witness is not | `cases:reset_below_cleared` |
 | A mint reads them, an adoption with no number or a validation does not | `cases:reset_below_floor`, `cases:reset_below_cleared` |
-| `--plant blind-record`: the floors and the witness are never fetched | the same three |
+| `--plant blind-record`: the floors and the witness are never fetched | `cases:purge_then_new_ledger`, `cases:clear_then_reinstall` |
 | A number under `reused` is given by the counter | `cases:by_hand_removed` |
 
 ## R4: a place holds one Entry
@@ -82,7 +84,7 @@ A fault its trial does not find is a hole of this search: say so before you trus
 
 | Fault | Trial that must break |
 |---|---|
-| `--plant forget-mark`: the clone keeps no mark | `cases:rewound_and_seen` |
+| `--plant forget-mark`: the clone keeps no mark | `cases:rewound_and_seen`, `cases:killed_before_the_mark` |
 | The mark is written after the answer | `cases:killed_before_the_mark` |
 | A read answers from the view when it holds no head, or another history | `cases:reads_after_a_loss` |
 

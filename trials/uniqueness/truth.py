@@ -158,7 +158,9 @@ def judge(w):
                 worded = any(key in t.words.get(i, ()) or ("--new-ledger" in w.commands[i]["argv"] and key in w.commands[i]["argv"]) for i in run)
                 published = not any(z and t.commits.get((z, key), {}).get("rows") for y, z in ups if y < x) and any(r in {w.commands[i]["clone"] for i in run} and k == key and any(y < x and z == s for y, z in u) for (r, k), u in t.updates.items())
                 covered = t.record_at(x, prefix, repo) >= t.commits[(s, key)]["counter"] and t.record_at(x, prefix, repo) > 0 and "reset" not in text
-                if not (worded or published or covered or "reset" in text):
+                raised = "reset" in text and ("--floor" in text or t.record_at(x, prefix, repo) > 0)   # an owner starts above every number
+                fetched = repo != "r.git" and not repo.endswith(".git") and s == t.head_at(x, key)        # Local mode takes the remote's own head
+                if not (worded or published or covered or raised or fetched):
                     known = any(z == s for y, z in ups if y < x and z)
                     say("R1", f"{key}: a ledger was {'put back at counter %d' % t.commits[(s, key)]['counter'] if known else 'started'} with no person's word, by: {text}")
             if run and prev and s and prev not in t.ancestors(s, key): say("R0", f"{key}: moved from {prev[:8]} to {s[:8]}, which does not descend from it, by: {text}")

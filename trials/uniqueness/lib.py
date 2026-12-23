@@ -262,7 +262,8 @@ class World:
         m = re.search(r"ledgers? of ([a-z0-9, -]+)", q); keys = [k for k in KEYS if m and re.search(rf"\b{k}\b", m[1])]; t = truth.read(self)
         if "no longer holds" in q:
             return "y" if not self.facts.get("fork") and all(t.best(clone, k) >= t.greatest(k) for k in keys) else "n"
-        return "y" if self.facts.get("restart") or not any(t.greatest(k) for k in keys) else "n"
+        if self.facts.get("fork"): return "n"
+        return "y" if self.facts.get("restart") or all(t.greatest(k) <= t.record_at(10**9, KEYS[k], clone if self.local else "r.git") for k in keys) else "n"
     def start(self, clone):
         """The first ledgers, on the word of a person at a terminal; a build that asks nothing starts them all the same."""
         r = self.word(clone, "setup", "converge", answer="y")

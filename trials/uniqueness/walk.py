@@ -18,6 +18,7 @@ def walk(w, rng, seed):
         c, key = rng.choice(w.names), rng.choice(keys); kind = rng.choices(acts, [weights[a] for a in acts])[0]
         for k in w.keys: heads.setdefault(k, []); h = w.head(k); heads[k] += [h] if h and h not in heads[k] else []
         cur = w.git(c, "branch", "--show-current")
+        if any(not w.head(k) for k in w.keys) and rng.random() < .4: w.word(c, "setup", "converge")     # somebody asks the owner, who knows
         if kind == "mint": w.mint(c, key, None, *(["--also", w.title()] if key in ("dec", "not") and rng.random() < .2 else []))
         elif kind == "name": w.mint(c, "lexicon")
         elif kind == "row": w.mint(c, "wip", rng.choice(["tok801 login", "tok801, login", "tok802", "Tok802", w.title()]))
@@ -50,7 +51,7 @@ def walk(w, rng, seed):
         elif kind == "rewind" and len(heads.get(key, ())) > 1 and w.head(key): w.rewind(key, rng.choice(heads[key][:-1]))
         elif kind == "delete" and w.head(key): w.delete(key)
         elif kind == "fresh" and fresh < 2: fresh += 1; w.clone(f"d{fresh}"); w.mint(f"d{fresh}", key)
-        elif kind == "reset": w.button(c, key, "ledger", "reset", key, *(["--floor", str(rng.randint(1, 9))] if rng.random() < .4 else []))
+        elif kind == "reset": w.button(c, key, "ledger", "reset", key, *(["--floor", str(max(rng.randint(1, 9), truth.read(w).greatest(key)))] if rng.random() < .4 or not w.head(key) else []))
         elif kind == "purge" and cur == "main" and "purged" not in w.flags:
             w.flags.add("purged"); r = w.purge(c, "dec"); undo = re.findall(r"then (tessr ledger reset .*)", r.out); w.redeclare(c)
         elif kind == "clear" and cur == "main" and "cleared" not in w.flags:

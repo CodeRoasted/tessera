@@ -234,6 +234,18 @@ def reset_below_cleared(w):
         if "git push" in n: w.sh("b", n[n.index("git push"):])
     by_hand(w, "b")
     w.mint("b"); w.drafting("b", "f"); w.mint("b"); w.validate("b")
+def rewound_head(w):
+    """a is given DEC-1 to DEC-3; the remote's ledger goes back to counter 2."""
+    for _ in range(3): two = w.head("dec"); w.mint("a")
+    w.rewind("dec", two); return two
+@case("R3")
+def purged_while_rewound(w):
+    """The floor records 3, from a's mark; the head deleted stood at 2, and is pushed back by hand (ADR-34.2.6)."""
+    two = rewound_head(w); w.flags.add("purged"); w.purge("a"); w.git("a", "push", "-q", "origin", f"{two}:refs/tessera/alloc/dec"); w.redeclare("a"); w.mint("a"); must(w, "a", "mint", "dec", w.title())
+@case("R3")
+def cleared_while_rewound(w):
+    """The same with a clear: its witness records 3."""
+    two = rewound_head(w); w.flags.add("cleared"); w.clear("a"); w.git("a", "push", "-q", "origin", f"{two}:refs/tessera/alloc/dec"); w.redeclare("a"); w.mint("a"); must(w, "a", "mint", "dec", w.title())
 @case("R3")
 def purge_then_new_ledger(w):
     w.mint("a"); w.mint("a"); w.flags.add("purged"); w.purge("a"); w.redeclare("a"); w.facts["restart"] = True; w.clone("d"); must(w, "d", "mint", "dec", w.title()); must(w, "a", "mint", "dec", w.title())
