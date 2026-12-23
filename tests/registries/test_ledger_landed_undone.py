@@ -8,7 +8,7 @@ import shlex
 
 import pytest
 
-from registries.test_ledger_landed import ADR, CONFIG, REGISTRIES, configured, land, mint, write_lf
+from support.ledgerlanded import ADR, CONFIG, REGISTRIES, configured, land, mint, write_lf
 from support.racing import raced
 from support.view import ok
 

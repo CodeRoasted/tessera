@@ -16,42 +16,14 @@ from pathlib import Path
 import pytest
 
 from support.appending import APPEND
+from support.ledgerlanded import ADR, CONFIG, REGISTRIES, TASKS, configured, intact, land, mint, write_lf
 from support.question import at_a_console
 from support.racing import Raced, raced
 from support.view import ok
 from support.world import Result, command_shim, path_first, run_bounded
-from support.world import write_lf as _write_lf
 
-ALLOC = "refs/tessera/alloc/"
-ADR, NOTES, TASKS = f"{ALLOC}adr", f"{ALLOC}notes", f"{ALLOC}tasks"
-CONFIG = ".tessera/registries.toml"
 CLAIM = "tessr adopt docs/adr --plan"
 BEHIND = "git merge --ff-only origin/main && "
-REGISTRIES = """\
-schema = 15
-
-[project]
-name = "acme"
-
-[registries.adr]
-prefix = "DOC"
-title = "Decisions"
-counter_start = 1
-
-[registries.adr.storage]
-kind = "directory"
-path = "docs/adr"
-file_name = "{n:03}-{title}.md"
-
-[registries.notes]
-prefix = "NOT"
-title = "Notes"
-counter_start = 1
-
-[registries.notes.storage]
-kind = "directory"
-path = "docs/notes"
-"""
 IN_ONE_FILE = """
 [registries.tasks]
 prefix = "TK"
@@ -78,41 +50,6 @@ on = "table"
 column = "Name"
 aliases = "Aliases"
 """
-
-
-def write_lf(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    _write_lf(path, text)
-
-
-def land(world, repo: Path, message: str, files: dict[str, str] | None = None) -> str:
-    for name, text in (files or {}).items():
-        write_lf(repo / name, text)
-    commit = world.commit_all(repo, message)
-    world.git(repo, "push", "-q", "origin", "HEAD:main")
-    world.git(repo, "fetch", "-q", "origin", "+refs/heads/main:refs/remotes/origin/main")
-    return commit
-
-
-def configured(repo: Path, old: str, new: str) -> dict[str, str]:
-    """The configuration of `repo` with `new` for `old`, or at its end when `old` is empty."""
-    text = (repo / CONFIG).read_text("utf-8")
-    assert not old or text.count(old) == 1, (old, text)
-    return {CONFIG: text.replace(old, new) if old else text + new}
-
-
-def mint(world, repo: Path, *titles: str, registry: str = "adr") -> list[str]:
-    return [ok(world.tessr(repo, "mint", registry, title, "--json"), title).json()["id"] for title in titles]
-
-
-def intact(world, registries: str = REGISTRIES, files: dict[str, str] | None = None) -> tuple[Path, Path]:
-    """The remote and clone `a`, DOC-1 to DOC-4 minted and landed there, and the ledgers of every Registry."""
-    remote = world.seeded_remote(registries, files)
-    a = world.clone(remote, "a")
-    ok(world.tessr(a, "setup", "converge"), "converge")
-    assert mint(world, a, "One", "Two", "Three", "Four") == ["DOC-1", "DOC-2", "DOC-3", "DOC-4"]
-    land(world, a, "four documents")
-    return remote, a
 
 
 @dataclass
@@ -196,17 +133,24 @@ def test_another_registry_and_a_draft_are_given_their_numbers(world):
     assert refused(world.tessr(fresh, "mint", "adr", "x"), refusal(case.landed)) is None, "the control"
 
 
-@pytest.mark.parametrize("name", ["loose.md", "006-six.md"])
-def test_an_adoption_below_a_landed_number_is_refused(world, name):
-    # refs: AC-draft-32b49e-1
+@pytest.mark.parametrize(("name", "line"), [
+    ("loose.md", "would adopt DOC-5\tdocs/adr/loose.md"),
+    ("006-six.md", "may adopt DOC-6\tdocs/adr/006-six.md\t(above this clone's ledger view at counter 4; it may have been "
+                   "granted)")], ids=["loose.md", "006-six.md"])
+def test_an_adoption_below_a_landed_number_is_refused(world, name, line):
+    # refs: AC-draft-32b49e-1, AC-219
+    """Its plan fetches nothing, so it reads as AC-219 says, right after the act's fetch too."""
     case = rewound(world)
     fresh = case.fresh()
     write_lf(fresh / "docs/adr" / name, "# A document\n")
     before = state(world, fresh, case.remote)
-    for option in ((), ("--plan",)):
-        said = world.tessr(fresh, "adopt", f"docs/adr/{name}", *option)
-        assert refused(said, refusal(case.landed)) is None, (option, refused(said, refusal(case.landed)))
-        assert state(world, fresh, case.remote) == before, option
+    said = world.tessr(fresh, "adopt", f"docs/adr/{name}")
+    assert refused(said, refusal(case.landed)) is None, refused(said, refusal(case.landed))
+    assert state(world, fresh, case.remote) == before
+    planned = ok(world.tessr(fresh, "adopt", f"docs/adr/{name}", "--plan"), "the plan")
+    assert [found for found in planned.out.splitlines() if " adopt DOC-" in found] == [line], planned.out
+    assert "E-ALLOC-LANDED" not in planned.out + planned.err, planned.out + planned.err
+    assert state(world, fresh, case.remote) == before
 
 
 def test_a_commit_whose_hook_adopts_is_refused(world):
@@ -1047,6 +991,12 @@ def test_local_mode_reads_the_local_default_branch(world):
     text = refusal(landed, counter=2, branch="main")
     said = world.tessr(repo, "mint", "adr", "x")
     assert refused(said, text) is None, refused(said, text)
+    write_lf(repo / "docs/adr/loose.md", "# A document\n")
+    before = world.git(repo, "for-each-ref")
+    for option in ((), ("--plan",)):
+        said = world.tessr(repo, "adopt", "docs/adr/loose.md", *option)
+        assert refused(said, text) is None, (option, refused(said, text))
+    assert world.git(repo, "for-each-ref") == before
 
 
 def test_explain_names_each_way_out(world):

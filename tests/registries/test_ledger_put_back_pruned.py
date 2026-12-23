@@ -8,7 +8,7 @@ import shlex
 
 import pytest
 
-from registries.test_ledger_landed import ADR, intact, mint
+from support.ledgerlanded import ADR, intact, mint
 from support.question import at_a_console
 from support.view import ok
 
