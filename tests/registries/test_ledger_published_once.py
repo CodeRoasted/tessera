@@ -11,6 +11,7 @@ import pytest
 from registries.test_ledger_landed import ADR, CONFIG, REGISTRIES, configured, mint, write_lf
 from support.question import answered, at_a_console
 from support.view import ok
+from support.world import remove_tree
 
 FLOOR, CLEARED = "refs/tessera/floor/DOC", "refs/tessera/cleared"
 
@@ -57,28 +58,60 @@ def ended(world, repo: Path, end: str) -> None:
     ok(world.tessr(repo, "ledger", "purge", "adr", "--confirm", "adr", "--digest", plan["digest"]), "purge")
 
 
-@pytest.mark.parametrize("act", ["mint", "converge", "answered no"])
-def test_a_ledger_published_once_is_not_put_back_without_a_word(world, act):
-    # refs: AC-draft-ac9003-1
-    """DOC-1 is given in Local mode and published, DOC-2 is given by another clone, then the remote loses the Ledger."""
+def published(world, sees: bool) -> tuple[Path, Path]:
+    """The remote and the repository that published DOC-1 there from Local mode; DOC-2 was then given by another clone,
+    which the first one fetched where it `sees` it, and the remote lost the Ledger."""
     repo = local(world, "first", "One")
     remote = world.bare("shared.git", started=False)
     given_a_remote(world, repo, remote)
     ok(world.tessr(repo, "setup", "converge"), "the publication")
-    other = world.clone(remote, "other")
-    assert mint(world, other, "Two") == ["DOC-2"]
+    assert mint(world, world.clone(remote, "other"), "Two") == ["DOC-2"]
+    if sees:
+        ok(world.tessr(repo, "system", "fetch"), "DOC-2 is seen")
     world.git(remote, "update-ref", "-d", ADR)
-    before = world.git(repo, "status", "--porcelain", "--untracked-files=all")
-    if act == "mint":
-        said = world.tessr(repo, "mint", "adr", "Three")
-    elif act == "converge":
-        said = world.tessr(repo, "setup", "converge")
-    else:
-        said = at_a_console(world, repo, "setup", "converge", typed="n\n")
-        assert "Put it back as this clone saw it?" in said.err + said.out, said.err + said.out
+    return remote, repo
+
+
+def held_back(world, remote: Path, said, code: str) -> None:
     assert ADR not in world.remote_refs(remote), f"put back with no word: {said.out}{said.err}"
-    assert said.code == 1 and "E-ALLOC-REGRESSION" in said.err + said.out, said.err + said.out
+    assert said.code == 1 and code in said.err + said.out, said.err + said.out
+
+
+@pytest.mark.parametrize("sees", [False, True], ids=["behind", "level"])
+@pytest.mark.parametrize("older", [False, True], ids=["as this build leaves it", "with the ref an older tessr left"])
+def test_a_ledger_published_once_is_not_put_back_without_a_word(world, sees, older):
+    # refs: AC-draft-ac9003-1
+    remote, repo = published(world, sees)
+    if older:
+        seen = world.git(repo, "for-each-ref", "--format=%(objectname)", "refs/tessera/fetched/origin/adr")
+        first = world.git(repo, "rev-list", seen).splitlines()[1 if sees else 0]
+        world.git(repo, "update-ref", ADR, first)
+    before = world.git(repo, "status", "--porcelain", "--untracked-files=all")
+    for _ in range(2):
+        held_back(world, remote, world.tessr(repo, "mint", "adr", "Three"), "E-ALLOC-REGRESSION")
+    held_back(world, remote, world.tessr(repo, "setup", "converge"), "E-ALLOC-REGRESSION")
+    asked = at_a_console(world, repo, "setup", "converge", typed="n\n")
+    held_back(world, remote, asked, "E-ALLOC-REGRESSION")
+    assert "Put it back as this clone saw it?" in asked.err + asked.out, asked.err + asked.out
     assert world.git(repo, "status", "--porcelain", "--untracked-files=all") == before, "a file was written"
+
+
+def test_a_ledger_published_once_is_a_missing_one_where_the_clone_lost_its_runtime_state(world):
+    # refs: AC-draft-ac9003-1
+    remote, repo = published(world, False)
+    world.tessr(repo, "system", "engine", "stop")
+    remove_tree(repo / ".git/tessera")
+    held_back(world, remote, world.tessr(repo, "mint", "adr", "Three"), "E-ALLOC-ABSENT")
+
+
+def test_the_ref_of_a_ledger_is_gone_from_the_clone_that_published_it(world):
+    # refs: AC-draft-ac9003-1
+    repo = local(world, "first", "One")
+    remote = world.bare("shared.git", started=False)
+    given_a_remote(world, repo, remote)
+    ok(world.tessr(repo, "setup", "converge"), "the publication")
+    assert world.git(repo, "for-each-ref", "refs/tessera/alloc/") == "", "a published Ledger still reads as one that waits"
+    assert mint(world, repo, "Two") == ["DOC-2"]
 
 
 @pytest.mark.parametrize("starts", ["the same clone", "a fresh clone"])
@@ -91,7 +124,8 @@ def test_what_ended_a_ledger_in_local_mode_counts_on_the_remote_it_is_given(worl
     remote = world.bare("shared.git", started=False)
     given_a_remote(world, repo, remote)
     if starts == "the same clone":
-        ok(answered(world, repo, "setup", "converge"), "the publication, and the word")
+        said = ok(answered(world, repo, "setup", "converge"), "the publication, and the word").out
+        assert ("published floor DOC at 2" if end == "a purge" else "published the clear's witness") in said, said
         writer = repo
     else:
         at_a_console(world, repo, "setup", "converge", typed="n\n")
@@ -101,6 +135,9 @@ def test_what_ended_a_ledger_in_local_mode_counts_on_the_remote_it_is_given(worl
     assert mint(world, writer, "Three") == ["DOC-3"], held
     assert (FLOOR if end == "a purge" else CLEARED) in held, held
     assert mint(world, world.clone(remote, "last"), "Four") == ["DOC-4"]
+    assert world.git(repo, "for-each-ref", "refs/tessera/floor/", "refs/tessera/cleared") == "", "its own record is gone"
+    again = ok(world.tessr(repo, "setup", "converge"), "converge again").out
+    assert "published" not in again, again
 
 
 @pytest.mark.parametrize("already, stands", [(1, 2), (3, 3)], ids=["below", "above"])
@@ -114,7 +151,11 @@ def test_the_greatest_floor_stands_where_the_remote_holds_one(world, already, st
     remote = world.bare("shared.git", started=False)
     world.git(elsewhere, "push", "-q", str(remote), f"{FLOOR}:{FLOOR}")
     assert world.git(remote, "cat-file", "-p", f"{FLOOR}:counter") == str(already), "the premise"
+    theirs = world.git(remote, "rev-parse", FLOOR)
     given_a_remote(world, repo, remote)
     ok(answered(world, repo, "setup", "converge"), "the publication, and the word")
+    assert "purged" in world.git(remote, "ls-tree", "--name-only", FLOOR)
+    lines = world.git(remote, "cat-file", "-p", f"{FLOOR}:purged").splitlines()
+    assert len(lines) == 2 and world.git(remote, "merge-base", theirs, FLOOR) == theirs, f"the lines of both: {lines}"
     assert re.match(r"\d+", world.git(remote, "cat-file", "-p", f"{FLOOR}:counter"))[0] == str(stands)
     assert mint(world, repo, "Next") == [f"DOC-{stands + 1}"]
