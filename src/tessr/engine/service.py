@@ -6211,7 +6211,8 @@ class Service:
         `_stale_rewrites`): the grants of each registry in grant order (`_grants`), every refusal found before any grant
         raised (a draft file whose first line lost its id, `E-SYNC-CONFLICT`; a candidate an `adopt` line names that
         `adopt` would refuse; a file to rewrite whose git conversion changes more than its line endings,
-        `E-REWRITE-FILTER`), and the ids, paths and rewrites they would get at those heads."""
+        `E-REWRITE-FILTER`), and the ids, paths and rewrites they would get at those heads. The stale Citations are those
+        the working tree's own configuration gives, a prefix it changes included, as sync rewrites them."""
         judgements = self._judge(state, heads, tree)
         grants, consumed = self._grants(state, tree, judgements)
         members = [grant.name for items in grants.values() for grant in items if grant.kind == movesfile.ADOPT]
@@ -6245,7 +6246,11 @@ class Service:
                 if (day := today if fresh else dict(heads[key].granted).get(number)) is not None}
         edits = self._grant_edits(state, tree, layout.drafted(), days)
         granting = {(path, line, start) for path, changes in edits.edits.items() for line, start, _, _ in changes}
-        stale = [(citation, new) for citation, new in self._stale_rewrites(state, heads, tree)[0]
+        judging = state
+        if tree.read(REGISTRIES_FILE) not in (None, state.source):  # the rewrites are judged as `_stale_apply` judges
+            _, judging, _ = self.judged(WORKTREE, git=self.history_git, opened=tree)
+        stale = [(citation, new) for citation, new
+                 in self._stale_rewrites(judging, heads if judging is state else self._judged_view(judging, tree), tree)[0]
                  if (citation.path, citation.line, citation.start) not in granting]
         paths = {*edits.edits, *edits.targets, *(citation.path for citation, _ in stale),
                  *(grant.registry.path for items in grants.values() for grant in items
@@ -7525,6 +7530,21 @@ class Service:
         if now:
             self._shared("--now", f"tessr retire --name {quoted(name)}" + (f" --by {quoted(by)}" if by is not None else "")
                          + (" --release" if release else ""))
+        if plan_only and not state.local_mode:
+            _, read = self._read_remote(state, f"tessr retire --name {quoted(name)}"
+                                        + (f" --by {quoted(by)}" if by is not None else "")
+                                        + (" --release" if release else "") + " --plan")
+            with gitio.overlaid(read):
+                return self._retire_name(self.desired(), name, by, plan_only, release, now)
+        return self._retire_name(state, name, by, plan_only, release, now)
+
+    def _retire_name(self, state: DesiredState, name: str, by: str | None, plan_only: bool, release: bool,
+                     now: bool) -> dict[str, Any]:
+        """`retire_name`'s act, draft or plan on `state`; a plan's in remote mode is read from the remote, as `retire`'s
+        is, so that it is refused as its command would be (ADR-26.2.24.3)."""
+        registry = state.names
+        if registry is None:
+            raise _global_only(state, "--name")
         allocator = self.allocator(state)
         if plan_only:
             heads = None
@@ -10389,8 +10409,8 @@ class Service:
         commit `revision` names, written as `[horizon] start = "<sha>"` in the working tree's configuration, with what
         the move frees (`horizon.freed`) and the `next` that commits and lands it alone. Refused before any write, as
         the gate would refuse it: `E-CHECK-START` for a commit that is no first-parent commit of the default branch or
-        does not descend from the current start, `E-HORIZON-MIXED` for a working tree whose configuration holds another
-        change. While the default branch holds no configuration, as after a clear (ADR-13.2), the working tree's
+        does not descend from the current start, or that `horizon.start_refusal` refuses, `E-HORIZON-MIXED` for a
+        working tree whose configuration holds another change. While the default branch holds no configuration, as after a clear (ADR-13.2), the working tree's
         draft is the first configuration: the move is written into it and lands with it, so no other change of it is
         refused. `plan_only` prints the same and writes nothing."""
         try:
@@ -10429,6 +10449,12 @@ class Service:
             raise TesseraError(horizons.unlisted_error(commit, state))
         if start is not None and commit != start and not self.git.is_ancestor(start, commit):
             raise TesseraError(horizons.back_error(commit, start, None, state))
+        refused = horizons.start_refusal(
+            self.history_git, self.index, state, heads, judged, commit,
+            lambda at: checking.lineage_at(self.history_git, self.index, at, self._cache, self._ledgers_read)) \
+            if not first and commit != start else None
+        if refused is not None:
+            raise TesseraError(refused)
         floors = horizons.floors_in_view(self.git, state, view)
         frees = [item.to_json(commit) for item in horizons.freed(self.git, self.index, state, heads, floors.held, start,
                                                                  commit)]
