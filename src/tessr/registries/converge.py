@@ -5,12 +5,13 @@ refused convergence leaves the working tree and every ref unchanged."""
 
 from __future__ import annotations
 
+import tomllib
 from functools import partial
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
-from ..config.config import GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry, registries_at_many
+from ..config.config import GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry
 from ..config.template import NUMBERED, REFUSED, Outcome
 from ..documents.markdown import canonical_body, masked_form
 from ..documents.rows import read_rows
@@ -819,18 +820,40 @@ class Evidence:
     declared: str
 
 
+def _registry_tables(git: Git, commits: list[str]) -> dict[str, frozenset[str] | None]:
+    """The key of each table `[registries.<key>]` in the configuration of each of `commits`, none where it holds no
+    configuration; None where the file is no TOML."""
+    found = git.read_paths([f"{commit}:{REGISTRIES_FILE}" for commit in commits])
+    read = {data: _tables_of(data) for data in set(found.values())}
+    return {commit: read[found[f"{commit}:{REGISTRIES_FILE}"]] for commit in commits}
+
+
+def _tables_of(data: bytes | None) -> frozenset[str] | None:
+    if data is None:
+        return frozenset()
+    try:
+        tables = tomllib.loads(data.decode("utf-8")).get("registries")
+    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return None
+    return frozenset(key for key, table in tables.items() if isinstance(table, dict)) if isinstance(tables, dict) \
+        else frozenset()
+
+
 def declared_at(git: Git, state: DesiredState, key: str) -> str | None:
     """D of ADR-2.2: the newest first-parent commit of the Default branch, from the start in force, whose configuration
     declares `key` while its first parent's does not; the start, or the root with none, when every commit down to it
-    declares it. None while the Default branch has no commit."""
+    declares it. A commit declares `key` where its configuration holds the table, whatever its schema and whether or not
+    this build reads the rest; one that is no TOML says neither and is passed over. None while the Default branch has no
+    commit."""
     if state.coordinate is None:
         return None
     walked = git.check("rev-list", "--first-parent", state.coordinate).text.split()
     if state.horizon is not None and state.horizon in walked:
         walked = walked[:walked.index(state.horizon) + 1]
-    declared = registries_at_many(git, walked)
-    for commit, parent in zip(walked, walked[1:]):
-        if key in (declared[commit] or {}) and key not in (declared[parent] or {}):
+    tables = _registry_tables(git, walked)
+    said = [commit for commit in walked if tables[commit] is not None]
+    for commit, before in zip(said, said[1:]):
+        if key in tables[commit] and key not in tables[before]:
             return commit
     return walked[-1]
 
