@@ -40,14 +40,17 @@ def confirmed(world, repo) -> None:
     unhooked(world, repo, "Rename section 2", push=True)
 
 
-NOTHING = lambda world, repo: None  # noqa: E731
+def nothing(world, repo) -> None:
+    """The landed tree as it is."""
+
+
 CHANGES = {
-    "a prefix": (NOTHING, lambda repo: configure(repo, 'prefix = "DEC"', 'prefix = "LAW"')),
-    "a storage path": (NOTHING, lambda repo: configure(repo, 'path = "docs/dec"', 'path = "records"')),
-    "a file-name template": (NOTHING, lambda repo: configure(repo, "{n:03}", "{n:04}")),
-    "a new registry": (NOTHING, lambda repo: write(repo, {
+    "a prefix": (nothing, lambda repo: configure(repo, 'prefix = "DEC"', 'prefix = "LAW"')),
+    "a storage path": (nothing, lambda repo: configure(repo, 'path = "docs/dec"', 'path = "records"')),
+    "a file-name template": (nothing, lambda repo: configure(repo, "{n:03}", "{n:04}")),
+    "a new registry": (nothing, lambda repo: write(repo, {
         CONFIG: (repo / CONFIG).read_text("utf-8") + directory("note", "NOTE", "docs/note")})),
-    "an ignore item removed": (NOTHING, lambda repo: (repo / IGNORE).unlink()),
+    "an ignore item removed": (nothing, lambda repo: (repo / IGNORE).unlink()),
     "a confirm line removed": (confirmed, lambda repo: (repo / MOVES).unlink()),
 }
 
