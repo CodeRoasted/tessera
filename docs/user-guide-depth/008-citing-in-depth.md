@@ -795,7 +795,7 @@ A name of another repository is written `<scope>::<name>` in markdown prose: `lo
   successor's name with its Scope, else `write the words you mean`), `E-CITE-PENDING` (declared and not yet bound),
   or `E-CITE-UNKNOWN` at its head, whose `did you mean:` lists the Scope's names within an edit distance of 2.
 - A name's number written with its Scope, `logcraft::TERM-3`, is refused `E-CITE-NAME-NUMBER`. Its `next:` is the
-  name with its Scope.
+  name with its Scope, or `cite logcraft::DEC-1` where an entry of another Registry succeeded the name.
 - Written after your own Scope, a name is your own name, matched case folded the same way.
 - A bare `tessr brief <name>` that no name of yours holds names `tessr brief <scope>::<name>` for each fetched Scope
   that declares it.
