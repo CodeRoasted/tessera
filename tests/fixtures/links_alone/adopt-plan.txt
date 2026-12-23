@@ -1,0 +1,8 @@
+exit 0
+would adopt DEC-1	docs/decisions/0001-one.md	(at ledger creation)
+would adopt DEC-2	docs/decisions/0002-two.md	(at ledger creation)
+would adopt DEC-3	docs/decisions/notes.md
+decisions: computed against ledger <hex>
+configuration: default branch at <hex>
+next: tessr adopt docs/decisions
+--- stderr

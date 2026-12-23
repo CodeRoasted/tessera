@@ -1,0 +1,3 @@
+exit 0
+{"configuration":{"branch":"origin/main","commit":"<hex>","source":"default","worktree_differs":[]},"coordinate":"<hex>","debt":{"by_file":[{"adopted":"<hex>","at_adoption":1,"findings":1,"path":"docs/a.md","unknown":null}],"commit":"<hex>","files":1,"findings":1,"judged":true,"since_adoption":0},"drafting":{"branch":"main","by":null,"committed":false,"on":false,"working_tree":false},"engine_version":"<version>","mode":"remote","notices":[],"registries":[{"counter":2,"epoch":0,"fetched":true,"ledger":"<hex>","path":"docs/decisions","prefix":"DEC","provisional_pending":0,"registry":"decisions","resets":[],"title":"Decisions"}],"remote":"origin","undeclared":[]}
+--- stderr

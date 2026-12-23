@@ -1,0 +1,12 @@
+exit 0
+unchanged .tessera/registries.toml
+valid (default)
+created ledger decisions refs/tessera/alloc/decisions
+adopted 2 in decisions
+wrote .git/hooks/pre-commit
+wrote .git/hooks/pre-merge-commit
+wrote .git/hooks/post-merge
+wrote remote.origin.fetch: 4 lines, so git fetch and git pull bring the ledgers
+not adopted: 1 file of docs/decisions is not numbered (docs/decisions/notes.md); if it is not a record, declare candidates = "named"
+next: tessr adopt docs/decisions --plan; then, once adopted: tessr init
+--- stderr

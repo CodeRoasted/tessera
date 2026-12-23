@@ -1,0 +1,11 @@
+exit 0
+unchanged .tessera/registries.toml
+valid (default)
+would create ledger decisions refs/tessera/alloc/decisions
+would adopt 2 in decisions
+would write .git/hooks/pre-commit
+would write .git/hooks/pre-merge-commit
+would write .git/hooks/post-merge
+would write remote.origin.fetch: 4 lines, so git fetch and git pull bring the ledgers
+configuration: default branch at <hex>
+--- stderr

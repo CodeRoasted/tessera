@@ -1,0 +1,7 @@
+exit 1
+1 unfinished finding in 1 file, which a commit refuses
+debt: 1 finding in 1 file, not counted in the verdict (tessr check --debt lists them)
+stamp: worktree <hex> · default branch <hex> · ledgers <hex>
+--- stderr
+tessr: notice[unfinished]: E-ENTRY-UNREGISTERED: docs/decisions/notes.md: the file is a candidate of registry decisions and no ledger row resolves to it; adopting it gives it a number for good; expected every candidate an entry, found an unregistered file.
+  next: tessr adopt docs/decisions/notes.md --plan

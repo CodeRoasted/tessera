@@ -1,0 +1,8 @@
+exit 0
+no change to the configuration
+decisions: file_name {n:04}-{title}.md (unchanged)
+  2 numbered, DEC-1 to DEC-2
+  1 not numbered (unregistered until adopted): docs/decisions/notes.md
+  document form: the default (no document table)
+configuration: working tree (detect proposes against it); declared set from default branch at <hex>
+--- stderr
