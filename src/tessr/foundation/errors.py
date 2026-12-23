@@ -151,7 +151,8 @@ CATALOG: dict[str, Code] = {
         (
          "This clone's High-water file, its record of the Ledger heads it saw, does not read. Every command "
          "that writes refuses it before any fetch: rebuild it from this clone's Ledger view with tessr system "
-         "fetch --rebuild-marks."),
+         "fetch --rebuild-marks. Or it could not be written after a grant: each number the message names is yours; "
+         "fix the cause, then run what the next: line says."),
         "docs/user-guide/017-the-ledger.md#6-when-your-clone-seems-confused"),
     "E-ALLOC-REGRESSION": Code(
         EXIT_REFUSED,

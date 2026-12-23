@@ -57,7 +57,7 @@ from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnosti
                                  from_folder, quoted, sent)
 from ..foundation import gitio, wire
 from ..foundation.gitio import Git, Memo, failed
-from ..foundation.runtime import Runtime, Unwritten, leads_to_file, said, write_atomic
+from ..foundation.runtime import Runtime, leads_to_file, said, write_atomic
 from ..foundation.runtime import write_new as _write_new
 from ..foundation.slug import DEFAULT_POLICY, casefold
 from ..foundation.spelling import distance
@@ -70,7 +70,7 @@ from ..foundation.wire import coordinate_text, ledger_digest, marked
 from ..registries import (adoption, converge, drafted, drafts, fetchlines, ledger, moves as movesfile,
                           names as naming_rows)
 from ..registries.granted import committer_day, committer_instant
-from ..registries.allocator import (Allocator, ConvergenceRefusal, Fetched, First, Granted, Minted, Pace,
+from ..registries.allocator import (MARK_NEXT, Allocator, ConvergenceRefusal, Fetched, First, Granted, Minted, Pace,
                                     Wanting, nobody_told)
 from ..registries.allocator import advance as allocator_advance, advances as allocator_advances
 from ..registries.entries import (BOUND, FOLLOWED, OTHER_KIND, RELINKED, SHALLOW, UNBOUND, EntryState, Judgement,
@@ -1871,6 +1871,7 @@ class Service:
         self._operation.coordinate = None
         self._operation.read = False
         self._operation.seen = {}
+        self._operation.mark_next = MARK_NEXT
 
     def coordinate_read(self) -> str | None:
         """The coordinate of the desired state the current operation read last (UGD-21), never one located
@@ -1967,7 +1968,8 @@ class Service:
         if seen is not None:
             seen = seen.setdefault((state.local_mode, state.remote), {})
         return Allocator(self.git if git is None else git, self.runtime, state, retry_seconds=self.retry_seconds, pace=self.pace, rng=self.rng,
-                         sleep=self.sleep, clock=self.clock, seen=seen, lost=self.lost)
+                         sleep=self.sleep, clock=self.clock, seen=seen, lost=self.lost,
+                         mark_next=getattr(self._operation, "mark_next", MARK_NEXT))
 
     def seen(self) -> list[Any]:
         """The marks the current operation's reads move (ADR-2.2, rule 2): each Ledger head it read that is not its
@@ -3974,12 +3976,13 @@ class Service:
         view = self.allocator(state).local_view()
         return {"ledger_digest": ledger_digest({key: view.get(key) for key in state.ledger_keys()})}
 
-    def lazy_fetch(self, deadline: float) -> dict[str, Any]:
+    def lazy_fetch(self, deadline: float, behind: Iterable[Any] = ()) -> dict[str, Any]:
         """The lazy fetch's Ledgers (ADR-26.2.8), a job of the serial queue: the ledgers of the desired state, as last
         fetched, git given what remains before `deadline`, a `time.monotonic()` instant `LAZY_FETCH_SECONDS` after the
         run asked for it (`Allocator.fetch_within`), answered `{"fetched": <the view after it>, "scopes": <the foreign
-        scopes the desired state declares, each its URL>}`; those scopes are fetched after it, beside the queue
-        (`lazy_fetch_scopes`). `{"fetched": None}` in local mode declaring no scope,
+        scopes the desired state declares, each its URL>}`, once each mark of `behind`, those behind the heads the run
+        read (`seen`), moved: while one cannot be written, nothing is fetched (ADR-2.2); those scopes are fetched
+        after it, beside the queue (`lazy_fetch_scopes`). `{"fetched": None}` in local mode declaring no scope,
         offline or past the deadline, `E-ALLOC-REGRESSION` for a regressed ledger; in local mode declaring scopes, the
         view as it stands. A None answer pauses the lazy fetch (`pause_lazy_fetch`): offline or past the deadline, since
         in local mode no run asks for one, no finding there naming the fetch (`checking.fetch_next`). A job the queue
@@ -3997,7 +4000,13 @@ class Service:
             if not scopes:
                 return {"fetched": None}
             return {"fetched": Fetched(allocator.view_refs()), "scopes": scopes}
-        fetched = allocator.fetch_within(deadline - time.monotonic())
+        try:
+            allocator_advance(self.runtime, behind)
+            fetched = allocator.fetch_within(deadline - time.monotonic())
+        except OSError as failed:
+            if failed.filename != str(self.runtime.high_water_path):
+                raise
+            fetched = None
         if fetched is None:
             self.pause_lazy_fetch()
             return {"fetched": None}
@@ -4439,11 +4448,13 @@ class Service:
         namespaces = _view_namespaces(remote)
         held = {kind: self.git.refs(prefix) for kind, prefix in namespaces.items()}
         tracked = self.git.resolve(_tracking(remote, branch)) if branch else None
+        allocator = self.allocator(state)
+        allocator.marked(held["ledgers"])
+        allocator.move_marks()
         fetched = self.git.run(*ledger.fetch_argv(remote, branch))
         if fetched.returncode != 0:
             raise _unreached(remote, "fetching the default branch and the ledgers failed" if branch
                              else "fetching the ledgers failed", fetched, again)
-        allocator = self.allocator(state)
         allocator.accept(allocator.fetched_view())
         self._lazy_paused_until = float("-inf")
         now = {kind: self.git.refs(prefix) for kind, prefix in namespaces.items()}
@@ -4662,8 +4673,9 @@ class Service:
         def landed(key: str, granted: Granted) -> None:
             for position, refusal in granted.refused.items():
                 outcomes[pending[key][position]] = refusal
-            self._write_granted(state.registries[key], [pending[key][position] for position in granted.positions],
-                                granted.minted, requests, outcomes)
+            self._write_granted(allocator, state.registries[key],
+                                [pending[key][position] for position in granted.positions], granted.minted, requests,
+                                outcomes)
 
         if wanted:
             allocator.mint(wanted, prefetched=heads, started=first.started if first is not None else None,
@@ -4683,12 +4695,19 @@ class Service:
             return {index: numbering for index in pending}
         return self._existing_refusals(reg, head, requests, pending, refuse)
 
-    def _write_granted(self, reg: Registry, pending: list[int], granted: list[Minted], requests: list[MintRequest],
-                       outcomes: list[dict[str, Any] | TesseraError | None]) -> None:
-        """Write the Entry file, or the row, of each number `granted` to the requests of `pending`, in order."""
+    def _write_granted(self, allocator: Allocator, reg: Registry, pending: list[int], granted: list[Minted],
+                       requests: list[MintRequest], outcomes: list[dict[str, Any] | TesseraError | None]) -> None:
+        """Write the Entry file, or the row, of each number `granted` to the requests of `pending`, in order. Where the
+        mark could not be written, each answer is that refusal, naming its own number, after its file's own."""
         for index, minted in zip(pending, granted):
-            outcomes[index] = (self._write_row(reg, minted, requests[index].title) if reg.is_file
-                               else self._write_entry(reg, minted, requests[index].title))
+            title = requests[index].title
+            outcomes[index] = outcome = (self._write_row(reg, minted, title) if reg.is_file
+                                         else self._write_entry(reg, minted, title))
+            if allocator.unmarked is not None:
+                path = reg.path if reg.is_file else reg.entry_path(minted.number, title)
+                marked = allocator.mark_refusal(f"{minted.entry_id} is granted, its place {path}")
+                outcomes[index] = marked if isinstance(outcome, dict) else TesseraError(
+                    [*outcome.diagnostics, *marked.diagnostics])
 
     def _mint_first(self, state: DesiredState, allocator: Allocator, groups: dict[str, list[int]],
                     requests: list[MintRequest], owners: list[int], renders: dict[str, Any],
@@ -4705,7 +4724,7 @@ class Service:
             return None
 
         def landed(key: str, granted: Granted) -> None:
-            self._write_granted(state.registries[key], groups[key], granted.minted, requests, outcomes)
+            self._write_granted(allocator, state.registries[key], groups[key], granted.minted, requests, outcomes)
 
         return allocator.mint_first({key: Wanting(state.registries[key], [requests[index].title for index in indices],
                                                   renders.get(key), refuses[key]) for key, indices in groups.items()},
@@ -5017,14 +5036,16 @@ class Service:
                                     dates={number: day}, names=bound, author=author)
             return built, (number, built.commit)
 
-        (number, commit), _ = allocator.write({registry.key: compute}, heads)[registry.key]
+        def landed(_key: str, granted: tuple[int, str], _attempts: int) -> None:
+            entry_id = registry.entry_id(granted[0])
+            try:
+                self._write_declaring_row(registry, target, row, f"; {entry_id} stays owned")
+            except OSError as failed:
+                raise _undelivered(entry_id, target, row, failed, row=True) from failed
+
+        (number, commit), _ = allocator.write({registry.key: compute}, heads, landed=landed,
+                                              ids=lambda _, granted: [registry.entry_id(granted[0])])[registry.key]
         entry_id = registry.entry_id(number)
-        try:
-            self._write_declaring_row(registry, target, row, f"; {entry_id} stays owned")
-        except TesseraError as exc:
-            return exc
-        except Unwritten as refused:
-            return _undelivered(entry_id, target, row, refused, row=True)
         return {"plan": False, "id": entry_id, "number": number, "address": entry_id, "path": target,
                 "provisional": False, "ledger": commit, "names": [item.to_json() for item in previews]}
 
@@ -5131,7 +5152,8 @@ class Service:
                                         dates=dates, names=bound, author=author, drafts=pairs)
                 return built, (granted, built.commit)
 
-            (granted, commit), _ = allocator.write({registry.key: compute}, heads)[registry.key]
+            (granted, commit), _ = allocator.write({registry.key: compute}, heads, ids=lambda _, bound: [
+                registry.entry_id(bound[0])])[registry.key]
             heads = None
             adopted.append({**item, "id": registry.entry_id(granted), "number": granted, "ledger": commit})
         return {"plan": plan_only, "registries": [], "names": created + adopted,
@@ -5278,7 +5300,8 @@ class Service:
                                     dates=dates, names=names, author=author)
             return built, (granted_numbers, built.commit)
 
-        (granted, commit), _ = allocator.write({registry.key: compute}, heads)[registry.key]
+        (granted, commit), _ = allocator.write({registry.key: compute}, heads, ids=lambda _, bound: [
+            registry.entry_id(number) for number in dict.fromkeys(bound[0])])[registry.key]
         return {"plan": False, "registries": [], "ledger": commit,
                 "names": [{**item, "id": registry.entry_id(number), "number": number}
                           for item, number in zip(planned, granted)], **ledger.floor_notices(floors)}
@@ -5797,6 +5820,7 @@ class Service:
             if digest is not None:
                 raise movesfile.shared_refusal("--digest", drafting, movesfile.REVIEW_NEXT)
             return self._validation_plan(drafting, "tessr sync")
+        self._operation.mark_next = STOP_AGAIN if movesfile.VALIDATING.get() else SYNC_AGAIN
         located = coordinate_state(self.git)
         if plan_only or digest is not None:
             found, read = (None, {}) if located.local_mode else self._read_remote(located, "tessr sync --plan")
