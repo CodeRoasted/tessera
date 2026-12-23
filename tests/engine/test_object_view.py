@@ -12,8 +12,12 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from support.catfile import commit_of, log_this_process
 from support.objectview import Call, Recorded, recorded
 from support.world import SRC, World, run_bounded, write_lf
+
+from tessr.foundation.errors import TesseraError
+from tessr.foundation.gitio import Git
 
 FILLED = {"<url>": "https://example.invalid", "<name>": "origin", "<driver>": "x", "*": "x"}
 """What stands for a placeholder of a setting's name; any other one is `x`."""
@@ -107,8 +111,8 @@ def configuration(settings: dict[str, str]) -> str:
     return "\n".join(lines) + "\n"
 
 
-# refs: AC-draft-81b0f7-1
 def test_each_object_command_answers_alike_under_every_setting_git_lists(seen, plain):
+    # refs: AC-draft-81b0f7-1
     """Each setting that git lists is given each value in the files of the clone, the Scope's store, the user and the
     system: a recorded command prints the same bytes and exits alike. In the clone, eight of those settings change what
     the same commands print, so they are ones that bite."""
@@ -159,8 +163,8 @@ def asked(seen: Recorded, more: dict[str, str]) -> list[tuple[int, bytes]]:
     return [(code, bytes.fromhex(out)) for code, out in json.loads(done.stdout)]
 
 
-# refs: AC-draft-81b0f7-1
 def test_each_object_command_answers_alike_under_every_variable_and_every_setting_of_the_environment(seen):
+    # refs: AC-draft-81b0f7-1
     """Each variable that git's manual names is in the environment of the process that starts git, those that would
     move the clone itself with the clone's own directories, as a hook's environment has them; then the settings that bite,
     written in the environment."""
@@ -196,8 +200,8 @@ def test_each_object_command_answers_alike_under_every_variable_and_every_settin
     assert sum(traced.count(f"built-in: git {name} ") for name in {call.command for call in calls}) >= len(calls), traced
 
 
-# refs: AC-draft-81b0f7-1
 def test_no_name_resolves_where_an_object_command_runs(seen):
+    # refs: AC-draft-81b0f7-1
     """`HEAD`, a branch and a tag each fail there, and the commit they name is found by its id."""
     made = seen.made
     made.git("tag", "-f", "a-tag", "newer")
@@ -225,9 +229,9 @@ def _traces() -> bool:
         return False
 
 
-# refs: AC-draft-81b0f7-1
 @pytest.mark.skipif(not _traces(), reason="strace, of Linux alone, is absent or may not trace here")
 def test_no_object_command_looks_for_a_file_of_the_clone_the_store_or_the_user(seen):
+    # refs: AC-draft-81b0f7-1
     """Traced with `strace`, a recorded command names no file of the clone's git directory, of its working tree, of the
     Scope's store, of the user's configuration or of the system's: the objects, and the directory it is started in under
     `.git/tessera/view`, aside, with the directories above each."""
@@ -247,3 +251,74 @@ def test_no_object_command_looks_for_a_file_of_the_clone_the_store_or_the_user(s
         if other:
             looked[call.shown()] = other
     assert looked == {}, json.dumps(looked, indent=1)
+
+
+# -- the rules every git command keeps ---------------------------------------------------------------------------
+
+
+def test_every_other_git_command_of_an_engine_takes_no_replace_objects(seen):
+    # refs: AC-draft-81b0f7-1
+    """Of every git command recorded, those that read the index, the working tree, a ref or a remote leave the clone's
+    replace refs out by the option, since they run in the clone; only a command of the object view is started without."""
+    others = [call for call in seen.calls if call.command and not call.reads_objects]
+    assert {"for-each-ref", "ls-files", "diff-index", "rev-parse"} <= {call.command for call in others}
+    bare = sorted({call.command for call in others if "--no-replace-objects" not in call.options})
+    assert bare == [], f"started in the clone without --no-replace-objects: {bare}"
+    submodules = sorted({call.shown() for call in others
+                         if call.command == "diff-index" and "--ignore-submodules=none" not in call.words})
+    assert submodules == [], submodules
+
+
+def test_an_object_command_asked_of_the_git_door_sees_no_replace_ref(seen):
+    # refs: AC-draft-81b0f7-1
+    """Whoever asks the one function that starts git, with no option of his own, reads the objects as they are: each of
+    the eight object commands, a replace ref standing over the commit, over its tree and over a blob."""
+    made, world = seen.made, seen.made.world
+    tip, before = made.git("rev-parse", "newer"), made.git("rev-parse", "newer~1")
+    blob, other = made.git("rev-parse", "newer:docs/bad.md"), made.git("rev-parse", "newer:docs/names.md")
+    asks = [["blame", "--porcelain", tip, "--", "docs/bad.md"], ["cat-file", "blob", blob], ["cat-file", "-p", tip],
+            ["diff-tree", "-r", tip], ["log", "--format=%H %T", "-n", "3", tip], ["ls-tree", "-r", tip],
+            ["merge-base", "--all", tip, made.git("rev-parse", "older")], ["rev-list", "--parents", "-n", "2", tip],
+            ["show", "-s", "--format=%H %T %P", tip]]
+    calls = [{"where": str(made.repo), "args": args, "input": ""} for args in asks]
+
+    def answers() -> list:
+        done = run_bounded([sys.executable, "-c", ASK], env={**world.env, "PYTHONPATH": str(SRC)}, cwd=made.repo,
+                           input=json.dumps(calls).encode(), capture_output=True)
+        assert done.returncode == 0, done.stderr.decode("utf-8", "replace")
+        return json.loads(done.stdout)
+
+    def plain_git() -> list:
+        done = [run_bounded(["git", *args], env=world.env, cwd=made.repo, capture_output=True) for args in asks]
+        return [(one.returncode, one.stdout) for one in done]
+
+    expected, as_git = answers(), plain_git()
+    assert [code for code, _ in expected] == [0] * len(asks), expected
+    root = made.git("commit-tree", f"{before}^{{tree}}", "-m", "another")
+    replaced = {tip: root, blob: other}
+    for old, new in replaced.items():
+        made.git("replace", old, new)
+    try:
+        misled = [args[0] for args, one, two in zip(asks, as_git, plain_git(), strict=True) if one != two]
+        found = answers()
+    finally:
+        for old in replaced:
+            made.git("replace", "-d", old)
+    assert set(misled) == {args[0] for args in asks}, f"the replace refs mislead git in {misled} alone"
+    assert [args[0] for args, one, two in zip(asks, expected, found, strict=True) if one != two] == []
+
+
+def test_a_git_command_no_table_names_starts_no_process(world, monkeypatch):
+    # refs: AC-draft-81b0f7-1
+    """`git shortlog` is asked of the git door, then `git blame`: the first is refused before a process starts, the
+    second starts one."""
+    repo, root = commit_of(world, {b"a": b"one\n"})
+    log = log_this_process(world, monkeypatch, world.root / "log")
+    git = Git(repo)
+    log.clear()
+    with pytest.raises(TesseraError) as refused:
+        git.run("shortlog", root)
+    assert "E-ENGINE-INTERNAL" in str(refused.value) and "shortlog" in str(refused.value), refused.value
+    assert log.calls(os.getpid()) == []
+    assert git.run("blame", root, "--", "a").returncode == 0
+    assert [call["argv"] for call in log.calls(os.getpid()) if "blame" in call["argv"]]
