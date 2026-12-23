@@ -4842,7 +4842,7 @@ class Service:
                 free = {number: path for number, path in chosen[key].items() if head.row(number) is None}
                 if not free:
                     return None, []
-                blobs = default.blobs(sorted(free.values()))
+                blobs = default.files(registry.path)
                 rows = [ledger.Row(number, ledger.ACTIVE, registry.locator(path), blobs[path])
                         for number, path in sorted(free.items())]
                 return allocator.child(head, max([head.counter, *free]), ledger.with_rows(head, rows),

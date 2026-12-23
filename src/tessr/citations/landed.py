@@ -123,7 +123,7 @@ class Judged:
         document = reading.against.due.get(number)
         if number in reading.free:
             if reading.own:
-                self._unrecorded(reading, path, owner.entry_id, f"the document landed and no ledger row grants it "
+                self._unrecorded(path, owner.entry_id, f"the document landed and no ledger row grants it "
                                                                 f"{owner.entry_id}", RECORD)
             else:
                 self._notice(reading, path, f" states {owner.entry_id}, which no document holds at {branch} {tip}; it is "
@@ -132,7 +132,7 @@ class Judged:
             if document.gone is not None or path != document.path:
                 return
             if reading.own:
-                self._unrecorded(reading, path, owner.entry_id, f"the document landed at {document.landed[:12]} and no "
+                self._unrecorded(path, owner.entry_id, f"the document landed at {document.landed[:12]} and no "
                                                                 f"ledger row grants it {owner.entry_id}", RECORD)
             else:
                 self._notice(reading, path, f" landed with {owner.entry_id} at {document.landed[:12]}, and no ledger row "
@@ -142,9 +142,11 @@ class Judged:
                                         f"tessr ledger restore {owner.entry_id}; if it is another, rename it to the "
                                         f"number it was given: git mv {operand(path)} {renamed(reading.declared[path], path)}")
 
-    def _unrecorded(self, reading: Reading, path: str, entry_id: str, message: str, next_action: str) -> None:
+    def _unrecorded(self, path: str, entry_id: str, message: str, next_action: str, scoped: bool = True) -> None:
+        """`scoped` false: the finding is kept under `--changed` whatever the change touched, since a change of the
+        configuration alone can lose a document."""
         self.errors.append(Diagnostic("E-ENTRY-UNRECORDED", path, message, "a ledger row for each document that landed",
-                                      f"{entry_id} unrecorded", next_action, path=path))
+                                      f"{entry_id} unrecorded", next_action, path=path if scoped else None))
 
     def _lost(self, reading: Reading) -> None:
         """Each number due whose document the judged tree does not hold where it landed: on the Default branch's own
@@ -155,30 +157,31 @@ class Judged:
         if reading.own:
             for number, document in reading.against.due.items():
                 if document.gone is not None:
-                    self._left(reading, [document], f"{prefix}-{number}")
+                    self._left([document], f"{prefix}-{number}")
             for number, documents in reading.against.contested.items():
                 if number not in reading.stating.values():
-                    self._left(reading, documents, f"{prefix}-{number}")
+                    self._left(documents, f"{prefix}-{number}")
         for number in reading.left:
             document = reading.against.due[number]
-            self._unrecorded(reading, document.path, f"{prefix}-{number}",
+            self._unrecorded(document.path, f"{prefix}-{number}",
                              f"the document landed with {prefix}-{number} at {document.landed[:12]}, no ledger row grants "
                              "it that number yet, and this tree no longer holds it there as a document of "
                              f"{reading.key}: the number could go to another",
                              f"wait until {branch} records it, then merge that branch and run this check again; whoever "
-                             f"may push there records it now: {RECORD}")
+                             f"may push there records it now: {RECORD}",
+                             scoped=False)
 
-    def _left(self, reading: Reading, documents: list[Document], entry_id: str) -> None:
+    def _left(self, documents: list[Document], entry_id: str) -> None:
         first = documents[0]
         how = "left its file and changed the configuration that made it a document" if first.hidden else "took it away"
         message = (f"the document landed with {entry_id} at {first.landed[:12]}, {first.gone[:12]} {how}, and no ledger "
                    "row grants it that number")
         if len(documents) > 1:
             message += f", which {_listed([other.path for other in documents[1:]])} landed with too"
-            self._unrecorded(reading, first.path, entry_id, message,
+            self._unrecorded(first.path, entry_id, message,
                              "put back the one the number was given to, then: tessr adopt <its path>")
             return
-        self._unrecorded(reading, first.path, entry_id, message, RECORD)
+        self._unrecorded(first.path, entry_id, message, RECORD)
 
     def _taken(self, reading: Reading, entry: EntryState | None, path: str, number: int,
                judgement: Judgement | None = None) -> None:
