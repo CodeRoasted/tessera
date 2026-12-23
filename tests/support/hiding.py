@@ -131,6 +131,17 @@ def hidden(world: World, repo: Path, what: str) -> Hidden:
     return _written(repo / ".git/info/grafts", tip)
 
 
+def whole_clone(world: World, source: Path, name: str, depth: int | None = None) -> Path:
+    """A clone of the local-mode `source` with its Ledgers, made by git's own commands: whole, or `depth` commits deep."""
+    cut = [] if depth is None else ["--depth", str(depth)]
+    path = world.root / name
+    world.git(world.root, "clone", "-q", *cut, "--no-single-branch", source.as_uri(), str(path))
+    world.git(path, "fetch", "-q", "origin", "+refs/tessera/*:refs/tessera/*")
+    world.clones.append(path)
+    assert (path / ".git/shallow").exists() is (depth is not None), f"a clone {depth} deep"
+    return path
+
+
 REPLACED = ("citing document", "cited document", "configuration", "tree", "commit", "parents", "introduction",
             "older names")
 """What `hidden` hides by a replace ref."""

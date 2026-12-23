@@ -103,7 +103,23 @@ def append(name, record):
 
 lock = lock_own(os.path.join(LOG, "live", str(pid)))
 argv = sys.argv[1:]
-append("calls.jsonl", {"pid": pid, "ppid": ppid, "argv": argv})
+started_in = {name: value for name, value in os.environ.items() if name.upper().startswith("GIT_")}
+append("calls.jsonl", {"pid": pid, "ppid": ppid, "argv": argv, "cwd": os.getcwd(), "env": started_in})
+lent = os.environ.get("TESSR_TEST_LENT")
+for named in ("GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES") if lent else ():
+    for entry in os.environ.get(named, "").split(os.pathsep):
+        if not os.path.isdir(entry) or os.path.basename(entry) == "objects":
+            continue
+        copy = os.path.join(lent, "".join(char if char.isalnum() else "_" for char in entry))
+        for folder in [name for name in os.listdir(entry) if len(name) == 2 or name == "pack"]:
+            os.makedirs(os.path.join(copy, folder), exist_ok=True)
+            for name in os.listdir(os.path.join(entry, folder)):
+                with open(os.path.join(entry, folder, name), "rb") as held:
+                    data = held.read()
+                beside = os.path.join(copy, folder, f"{name}.{pid}")
+                with open(beside, "wb") as made:
+                    made.write(data)
+                os.replace(beside, os.path.join(copy, folder, name))
 inherit = {"pass_fds": (lock,)} if os.name != "nt" else {}
 if not ("cat-file" in argv and "--batch" in argv):
     sys.exit(subprocess.run([REAL, *argv], **inherit).returncode)
@@ -207,7 +223,9 @@ protocol, then exit 128), `exit` (every answer relayed, then `fatal: injected` a
 `late` (every answer relayed, then exit 0 a second after its input is closed and its git has exited), `exit-late` (every
 answer relayed, then `fatal: injected` and exit 1 two seconds after its input is closed and its git has exited) and
 `hang` (every answer relayed, then no exit, a process of its own started). The time a relay's input was closed, read
-to its end, is appended to `closed.jsonl` (`GitLog.closed`)."""
+to its end, is appended to `closed.jsonl` (`GitLog.closed`). Where the variable `TESSR_TEST_LENT` names a directory,
+each object directory a process is given besides a store's own is copied there when the process starts, under its path
+with every character but letters and digits written `_` (`support.objectview`)."""
 
 
 class GitLog:
@@ -290,10 +308,10 @@ def plumbing(world: World, repo: Path, *args: str, data: bytes = b"") -> str:
     return proc.stdout.decode("utf-8").strip()
 
 
-def commit_of(world: World, files: dict[bytes, bytes]) -> tuple[Path, str]:
+def commit_of(world: World, files: dict[bytes, bytes], name: str = "names") -> tuple[Path, str]:
     """A repository whose one commit holds `files` (name -> bytes), names any byte but NUL and `/`, built by git's
     plumbing so that no file system is asked to hold the names."""
-    repo = world.repo("names")
+    repo = world.repo(name)
     entries = b"".join(b"100644 blob " + plumbing(world, repo, "hash-object", "-w", "--stdin", data=data).encode("ascii")
                        + b"\t" + name + b"\0" for name, data in sorted(files.items()))
     tree = plumbing(world, repo, "mktree", "-z", data=entries)
