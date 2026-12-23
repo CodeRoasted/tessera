@@ -269,24 +269,31 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
     a restarted number its old identity back.
 - **A clear and a purge rest on the Default branch's commit that their plan read** (AC-draft-ec0212-1). That commit says
   which ledgers are dead. Any landing after it voids the plan, one that changes no configuration included: the apply is
-  refused `E-CLEAR-MOVED` or `E-PURGE-MOVED`, deletes nothing, and its `next:` is the plan again.
+  refused `E-CLEAR-MOVED` or `E-PURGE-MOVED`, deletes nothing, and its `next:` is the plan again. A purge whose
+  Registry is declared again is refused `E-PURGE-DECLARED`, which says more. A clear given a digest is refused
+  `E-CLEAR-MOVED` where a Registry is declared again, never
+  answered `nothing to clear`.
   - **In Local mode** the transaction that deletes the refs verifies `refs/heads/<branch>` at that commit, so a commit
     made at any moment before it is seen.
   - **The limit, in remote mode: a landing while git pushes.** git compares the commit with what the remote advertises
     as the push opens, on the client alone, then runs the user's `pre-push` hook. A configuration that lands after that
     comparison still loses its Ledger, and the command exits 0. A `pre-push` hook that runs a team's tests makes that
     window as long as them.
-  - **How it is seen.** `git ls-remote <remote> 'refs/tessera/*'` lists no `refs/tessera/alloc/<key>` for a Registry
-    that the Default branch declares. After a purge, a convergence that would adopt a file at or below the floor also
-    refuses `E-ADOPT-FLOOR`. After a clear, nothing refuses: a convergence starts a new Ledger above the witness's
-    counter. It holds no retirement, no successor and no retired name of the old one.
-  - **How it comes back.** In a clone that holds the old head and has pulled the configuration: `tessr ledger reset
-    <key> --plan --include <old head> --floor <recorded counter>`. The witness's `cleared` and `counters` files, or the
-    `purged` line of the floor, record both. Where no Ledger stands and the old head is at that counter, the plan ends
-    on the push that puts it back. Else its apply writes an epoch that joins what each holds, its counter no lower than
-    the recorded one. The `--floor` is what keeps a number from being given twice: a head pushed back alone, from a
-    remote that was rewound before the purge, stands below numbers already given. Without a clone or a remote that holds
-    the old head, its rows are gone.
+  - **How it is seen.** The Default branch declares a Registry whose Ledger the command printed as deleted. After a
+    purge, a convergence refuses the files that state a number at or below the floor, `E-ADOPT-FLOOR`, and names the way
+    back: a new Ledger starts only once those files are gone. After a clear, nothing refuses: a convergence starts a new
+    Ledger above the witness's counter. It holds no retirement, no successor and no retired name of the old one.
+  - **How it comes back.** By the line that the command printed for that Ledger, run as it is in a clone that holds the
+    old head (ADR-34.2.6). It gives a reset the old head and `--floor <the recorded counter>`. The recorded counter is
+    the greatest one known: the `counter` file of the floor, or the prefix's line of the witness's `counters`. The
+    Ledger's own can be lower, where the remote was rewound before the command, and a head pushed back alone then gives
+    a number twice. The old head is in the floor's `purged` line or in the witness's `cleared` file, so the line can be
+    rebuilt.
+    - Where no Ledger stands and the old head is at the recorded counter, the plan releases nothing, whatever the
+      documents state, and ends on the push that puts the Ledger back.
+    - Where a new Ledger started, or the old head is lower, its apply writes an epoch that joins what each holds. A
+      document whose file states no number loses its number there, as in any reset: the plan lists it under `released`.
+    - Without a clone or a remote that holds the old head, its rows are gone.
 - **A Ledger that granted no number purges with nothing to keep.** A Ledger has
   granted no number when its head is a root commit holding no row, no `refs/tessera/reset/<registry>/*`
   exists, and the clone's high-water mark for the Registry, if any, names that head: the test convergence

@@ -10610,7 +10610,8 @@ On a repository where `decisions`, holding one active row, one retired row with 
 epoch, was withdrawn and purged by mistake, in the clone that ran the purge:
 
 - the confirmed purge's output names, after its other lines and before its `next:`, the last line, `tessr ledger
-  reset decisions --plan --include <deleted head>`, the head being the one its floor's `purged` line records;
+  reset decisions --plan --include <deleted head> --floor <counter>`, the head and the counter being the ones its floor
+  records;
 - with `decisions` declared again and landed, `tessr setup converge` and `tessr check` name the same command
   first in the `next:` of `E-ADOPT-FLOOR` and of `E-CHECK-LEDGER`;
 - that plan lists every row of the deleted head with its state, and ends on `next: git push <remote> <deleted
@@ -15299,13 +15300,26 @@ setup clear`, in its second run, and for `tessr ledger purge adr`; the code is `
 
 - **A landing after the plan.** With the revert landed between the plan and the apply, or between the apply's own reads
   and its push, the apply exits 1 with the code, and no ref of the remote or of the clone moves. So it is for a landing
-  that changes `README.md` alone. Planned again after that one, the apply exits 0.
+  that changes `README.md` alone. Planned again after that one, the apply exits 0. Where the
+  revert landed before the apply reads the branch, the purge is refused `E-PURGE-DECLARED` in place of its code, and the
+  clear `E-CLEAR-MOVED`, never exit 0 with `nothing to clear`.
 - **In Local mode**, a commit made on the default branch at any moment before the transaction that deletes the refs
   makes the command exit 1 with the code, and no ref has moved.
-- **The way back.** The revert landed once the command had deleted the Ledger, in the clone that ran it, after `git
-  pull`: `tessr ledger reset adr --plan --include <H> --floor 3` exits 0. Where no Ledger stands, it ends on `git push
-  origin <H>:refs/tessera/alloc/adr`, which runs as printed. Where a convergence started a new Ledger, its apply lands
-  an epoch. Either way `tessr resolve ADR-1` then names `ADR-2`, and the next mint gives `ADR-4`.
-- **From a rewound remote.** The same, the remote's Ledger rewound before the plan to a head at counter 2 that this
-  clone's mark outruns, and that head given to `--include`: the reset's plan reads `floor 3`, its apply lands, and the
-  next mint gives `ADR-4`, never `ADR-3`.
+- **The way back is printed.** The plan and the apply of the purge each print `if this purge was a mistake: declare adr
+  again and land it; then, in a clone that holds this Ledger: git pull origin main && tessr ledger reset adr --plan
+  --include <H> --floor 3`, and those of the clear, `if main declares adr again: git pull origin main && tessr ledger
+  reset adr --plan --include <H> --floor 3`. Neither line is in the digest. In Local mode neither holds `git pull`.
+- **It runs as printed.** With the revert landed once the command had deleted the Ledger, the commands of that line, run
+  in the clone that printed it, exit 0. Where no Ledger stands, the plan ends on `git push origin
+  <H>:refs/tessera/alloc/adr`, which runs as printed. Where a convergence started a new Ledger, after a purge once the
+  old files are gone, its apply lands an epoch. Either way `tessr resolve ADR-1` then names `ADR-2`, once the ledgers
+  are fetched, and the next mint gives `ADR-4`. So it is with `ADR-2` adopted from a file whose name states no number,
+  and for a File registry keyed by its text: where no Ledger stands and `<H>` is at the recorded counter, the plan
+  releases nothing and ends on that push.
+- **From a rewound remote.** The remote's Ledger is rewound before the plan to a head at counter 2, which this clone's
+  mark outruns. The line then holds that head and `--floor 3`, never `--floor 2`. Run as printed, its plan reads `floor
+  3`, its apply lands, and the next mint gives `ADR-4`, never `ADR-3`. So does the `next:` of `E-ADOPT-FLOOR` after the
+  purge. The clear's line `if this clear was a mistake` pushes no head of that Ledger, and run as printed, it lands the
+  revert and ends on that same plan.
+- **A floor that another purge had raised.** With `refs/tessera/floor/ADR` at 9 before the purge of `adr` at counter 3,
+  the line holds `--floor 9`, though the `purged` line of `adr` holds 3.
