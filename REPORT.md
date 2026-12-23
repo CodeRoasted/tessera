@@ -72,10 +72,24 @@ commit that edits no Entry "would pass `--changed` and turn the default branch r
 describes D2 to D5. For D3, ADR-11.4 adds: "Removing an entry, or lowering its count, takes effect on the branch that
 does it." For D4, ADR-8.2 says the commit that changes a prefix "carries the rewrite of every old token".
 
-**The reading against.** AC-74 defines the errors of `--changed` as those "located in changed files or citing a node
-whose bytes changed". Read alone, it allows all six, since each finding sits in a file the change does not touch. The
-two records disagree here, and the owner has to say which holds. I report defects because the full check's finding comes
-from the staged change alone.
+**The rule this report applies.** From a green `HEAD`, `--changed` refuses every tree the full check refuses because of
+the change, wherever the finding is located. `E-IGNORE-STALE` alone is exempt, by ADR-11.2. By this rule all six are
+defects, and the red tests stay as they are. Two reasons:
+
+- ADR-8.2 is the decision, and it speaks of what a change can have *affected*. `tessr help check` promises users the
+  same: "judge only what a change relative to HEAD can affect".
+- AC-74 defines the errors of `--changed` as those "located in changed files or citing a node whose bytes changed". Read
+  alone, it would allow all six. But it would also allow the tightening that ADR-8.2 refuses by name, so it cannot be the
+  whole rule.
+
+**For the owner: may AC-74 be amended to say this?** Only the owner can change a criterion. Recommendation: yes. Keep its
+sentence for the scripted edits, and add that a finding the change brings is reported wherever it is located. Until then
+the two texts differ, and nothing else in this report depends on the answer.
+
+**A simple way to keep the promise**, for whoever fixes it; it was not built or measured here. A change to any file of
+`.tessera/` is judged by the full check, which covers D2 to D5; such a commit then costs a full check. For D1 and D6, a
+finding on an Entry is also kept when the change removes the file the Entry was bound to, or adds a path that collides
+with it.
 
 **The cause**, in `src/tessr/citations/check.py`:
 
