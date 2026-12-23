@@ -14,8 +14,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cases, kill, lib, truth, walk, weave
 from lib import World
 
-WALKS = {"names": ("dec", "not", "lexicon"), "place": ("dec", "not", "wip")}
-
 def shape_of(job):
     part, name = job.split(":", 1)
     if part == "cases": return json.dumps(cases.CASES[name][1], sort_keys=True)
@@ -34,8 +32,8 @@ def one(args):
     try:
         w = World.copy(made, root); w.log.clear(); w.set_plant(plant)
         if part == "cases": cases.CASES[name][2](w)
-        elif part == "weave": weave.weave(w, random.Random(int(name)))
-        elif part == "walk": walk.walk(w, random.Random(int(name)))
+        elif part == "weave": weave.weave(w, random.Random(int(name)), int(name))
+        elif part == "walk": walk.walk(w, random.Random(int(name)), int(name))
         else: _, steps = kill.trial(w, name.rsplit(".", 1)[0], (lambda w: w.kill_at("a", 0)) if name.endswith(".dry") else kill.injector(name.rsplit(".", 1)[1]))
         w.stop(); bad, tested = truth.judge(w); err = None
     except Exception: bad, tested, err = [], {}, traceback.format_exc()[-1500:]
@@ -47,7 +45,7 @@ def one(args):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--src"); p.add_argument("--budget", type=float, default=60); p.add_argument("--seed", type=int, default=1); p.add_argument("--jobs", type=int, default=3)
-    p.add_argument("--part", default="cases,weave,walk,kill"); p.add_argument("--plant", default="", choices=["", *lib.PLANTS]); p.add_argument("--replay"); p.add_argument("--only", help="cases whose name matches")
+    p.add_argument("--part", default="cases,weave,walk,kill"); p.add_argument("--plant", default="", choices=["", *lib.PLANTS]); p.add_argument("--replay"); p.add_argument("--only", help="the cases whose `<rule>:<name>` matches")
     p.add_argument("--logs", help="keep the transcript of each counterexample there"); p.add_argument("--all-logs", action="store_true", help="of every trial"); p.add_argument("--json", help="one line per trial, appended there"); p.add_argument("--list", action="store_true"); a = p.parse_args()
     if a.list:
         for n, (rule, _, f) in cases.CASES.items(): print(f"{rule}  cases:{n}")
@@ -86,7 +84,7 @@ def main():
                 print(d["error"] or ("held" if not d["bad"] else "broken")); return 2 if d["error"] else bool(d["bad"])
             for part in a.part.split(","):
                 t0, n0 = time.time(), len(done)
-                if part == "cases": run([f"cases:{n}" for n in cases.CASES if not a.only or re.search(a.only, n)], None)
+                if part == "cases": run([f"cases:{n}" for n, c in cases.CASES.items() if not a.only or re.search(a.only, f"{c[0]}:{n}")], None)
                 elif part in ("weave", "walk"): run((f"{part}:{s}" for s in range(a.seed, 10**9)), t0 + a.budget)
                 elif part == "kill":
                     names = list(kill.S); run([f"kill:{n}.dry" for n in names], None); every = [f"{d['job'][5:-4]}.{x}" for d in done[n0:] if d["job"].endswith(".dry") for x in kill.points(d["steps"])]

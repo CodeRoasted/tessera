@@ -111,7 +111,10 @@ def plan(w, c, r, argv, depth=0):
     if r.rc: return step(w, c, r, argv, depth + 1) if depth < 3 else None
     said = " ".join(r.argv); d = re.search(r"^digest (\w+)", r.out, re.M)
     if d and "ledger reset" in said and "nothing to reset" not in r.out:                 # a red button: its owner applies it
-        a = [x for x in said.split("tessr ")[-1].split() if x not in ("(printed)", "--plan")]; return w.run(c, *a, "--confirm", a[2], "--digest", d[1])
+        a = [x for x in said.split("tessr ")[-1].split() if x not in ("(printed)", "--plan")]; x = w.run(c, *a, "--confirm", a[2], "--digest", d[1])
+        if x.code == "E-DRAFT-SHARED":                                                   # the person told of it runs it on a branch that does not draft
+            w.commit(c); w.git(c, "switch", "-q", "main"); x = w.button(c, a[2], *a); w.git(c, "switch", "-q", "-")
+        return x
     if "--plan" in said and r.nexts:
         line = r.nexts[-1]
         return do(w, c, line.split("draft: ")[-1], argv, depth + 1) if depth < 3 else None

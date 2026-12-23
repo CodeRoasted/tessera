@@ -383,7 +383,7 @@ LOOP = 'for a in "$@"; do shift; case $a in %s) ;; *) set -- "$@" "$a";; esac; d
 PLANTS = {
  "force": ("R0", 'case " $* " in *" push "*) ' + LOOP % "--force-with-lease=*|--atomic" + '  set -- "$@" ; n=; for a in "$@"; do shift; set -- "$@" "$a"; [ "$a" = push ] && set -- "$@" --force; done;; esac\n',
            "every push of a ledger is forced: the head it names is not compared"),
- "deaf": ("R0", 'case " $* " in *" push "*refs/tessera/alloc/*) __GIT__ "$@" >/dev/null 2>&1 || { for a in "$@"; do case $a in *:refs/tessera/alloc/*) __GIT__ update-ref "refs/tessera/fetched/origin/${a##*/}" "${a%%:*}"; done; : > "$TRIAL_FAULT/$TRIAL_CLONE.deaf"; }; exit 0;; '
+ "deaf": ("R0", 'case " $* " in *" push "*refs/tessera/alloc/*) __GIT__ "$@" >/dev/null 2>&1 || { for a in "$@"; do case $a in *:refs/tessera/alloc/*) __GIT__ update-ref "refs/tessera/fetched/origin/${a##*/}" "${a%%:*}";; esac; done; : > "$TRIAL_FAULT/$TRIAL_CLONE.deaf"; }; exit 0;; '
           '*" fetch "*) [ -f "$TRIAL_FAULT/$TRIAL_CLONE.deaf" ] && { rm "$TRIAL_FAULT/$TRIAL_CLONE.deaf"; exit 0; };; esac\n',
           "a lost push is read back as won: the grant is reported, and the ledger never held it"),
  "blind-record": ("R3", 'case " $* " in *" fetch "*) ' + LOOP % "*refs/tessera/floor/*|*refs/tessera/cleared*" + ';; esac\n', "the floors and the clear's witness are never fetched"),

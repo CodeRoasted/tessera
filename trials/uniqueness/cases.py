@@ -125,8 +125,9 @@ def wrong_word(w):
 @case("R6")
 def replaced_then_deleted(w):
     """a's mark is on one history, its view on another, then the ref goes: which head does the word put back?"""
-    h = lost_grants(w, (), 3); w.rewind("dec", h[1]); w.limit("OPEN: a mark and a view on two histories, then the ref deleted: which head the word puts back"); w.mint("b"); w.mint("b"); w.mint("b"); w.git("a", "fetch", "-q", "origin", "+refs/tessera/alloc/dec:refs/tessera/fetched/origin/dec"); w.saw("a")
-    w.delete("dec"); w.word("a", "setup", "converge", answer="y"); w.mint("a"); w.mint("a")
+    h = lost_grants(w, (), 3); w.rewind("dec", h[1]); w.limit("a rewound ledger, in a clone that never saw what was lost"); w.mint("b"); w.mint("b"); w.mint("b"); w.git("a", "fetch", "-q", "origin", "+refs/tessera/alloc/dec:refs/tessera/fetched/origin/dec"); w.saw("a")
+    w.delete("dec"); before = {r["id"] for r in w.reports}; w.word("a", "setup", "converge", answer="y"); w.mint("a"); w.mint("a"); again = sorted({r["id"] for r in w.reports[6:]} & before)
+    if again: w.limit("OPEN: a mark and a view on two histories, then the ref deleted: the head put back drops the other's grants"); w.hits.append(f"{', '.join(again)} given again after the word")
 @case("R1")
 def whole_mirror(w):
     w.limit("a copy that holds refs/tessera too"); w.mint("a"); w.git(w.root, "clone", "-q", "--mirror", "r.git", "m.git"); w.hook("m.git"); w.clone("m", w.root / "m.git"); w.mint("m"); w.mint("a")
@@ -207,31 +208,38 @@ def nobody_else_refused(w):
 def purged(w):
     """The floor stands at 2, and the head put back at 1, by a clone that saw no more."""
     w.mint("b"); one = w.head("dec"); w.mint("a"); w.rewind("dec", one); w.flags.add("purged"); r = w.purge("a"); w.redeclare("a"); w.pull("b"); return r
+def by_hand(w, c):
+    """Where no printed line put the ledger back, a person pushes the head this clone last saw."""
+    mine = [s for n, k, s, _ in w.seen if n == c and k == "dec"]
+    if mine and not w.head("dec"): w.git(c, "push", "-q", "origin", f"{mine[-1]}:refs/tessera/alloc/dec", check=False)
 @case("R3")
 def purge_undone(w):
     r = purged(w); m = re.search(r"then (tessr ledger reset .*)", r.out)
     x = w.sh("a", m[1]) if m else r
     for n in x.nexts:
         if "git push" in n: w.sh("a", n[n.index("git push"):])
+    by_hand(w, "b")
     w.mint("a"); must(w, "b", "mint", "dec", w.title())
 @case("R3")
 def reset_below_floor(w):
     w.mint("b"); w.mint("a"); w.flags.add("purged"); w.purge("a"); w.redeclare("a"); w.pull("b"); r = w.run("b", "ledger", "reset", "dec", "--plan")
     for n in r.nexts:
         if "git push" in n: w.sh("b", n[n.index("git push"):])
+    by_hand(w, "b")
     w.mint("b"); w.file("b", "docs/dec/loose.md", w.title()); w.git("b", "add", "-A"); w.run("b", "adopt", "docs/dec/loose.md"); must(w, "b", "mint", "dec", w.title())
 @case("R3")
 def reset_below_cleared(w):
     w.mint("b"); w.mint("a"); w.flags.add("cleared"); w.clear("a"); w.git("a", "revert", "--no-edit", "HEAD"); w.git("a", "push", "-q", "origin", "HEAD:main"); w.pull("b"); r = w.run("b", "ledger", "reset", "dec", "--plan")
     for n in r.nexts:
         if "git push" in n: w.sh("b", n[n.index("git push"):])
+    by_hand(w, "b")
     w.mint("b"); w.drafting("b", "f"); w.mint("b"); w.validate("b")
 @case("R3")
 def purge_then_new_ledger(w):
-    w.mint("a"); w.mint("a"); w.flags.add("purged"); w.purge("a"); w.redeclare("a"); w.facts["restart"] = True; must(w, "a", "mint", "dec", w.title()); w.clone("d"); w.mint("d")
+    w.mint("a"); w.mint("a"); w.flags.add("purged"); w.purge("a"); w.redeclare("a"); w.facts["restart"] = True; w.clone("d"); must(w, "d", "mint", "dec", w.title()); must(w, "a", "mint", "dec", w.title())
 @case("R3")
 def clear_then_reinstall(w):
-    w.mint("a"); w.mint("b"); w.flags.add("cleared"); w.clear("a"); w.redeclare("a"); w.pull("b"); w.facts["restart"] = True; must(w, "b", "mint", "dec", w.title()); w.clone("d"); w.mint("d")
+    w.mint("a"); w.mint("b"); w.flags.add("cleared"); w.clear("a"); w.redeclare("a"); w.pull("b"); w.facts["restart"] = True; w.clone("d"); must(w, "d", "mint", "dec", w.title()); must(w, "b", "mint", "dec", w.title())
 @case("R3")
 def cleared_twice(w):
     """The second clear finds no ledger of dec: its witness must keep the first one's counter."""

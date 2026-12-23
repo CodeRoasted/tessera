@@ -39,9 +39,10 @@ def held(w, clone, argv, word, meanwhile, when="before"):
         g.go(x)
     return g.end()
 
-def weave(w, rng):
+KINDS = ("plain", "landing", "missing", "place", "loss", "drafts", "buttons")
+def weave(w, rng, seed):
     """One seeded run. World: dec, not, wip; clones a, b, c."""
-    kind = rng.choice(["plain", "plain", "landing", "missing", "place", "loss", "drafts", "buttons"]); w.log.append(f"# weave: {kind}")
+    kind = KINDS[seed % len(KINDS)]; w.log.append(f"# weave: {kind}")
     w.mint("a"); one = w.head("dec"); w.mint("b"); jobs = []; events = []; rate = rng.choice([0, .05, .15])
     if kind == "missing": w.delete("not"); [w.forget(c) for c in "abc"]; w.stop(); [(w.root / c / ".git/tessera/high-water.json").unlink(missing_ok=True) for c in "abc"]
     if kind == "loss": w.mint("c"); w.land("c"); w.rewind("dec", one)

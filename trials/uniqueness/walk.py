@@ -10,8 +10,8 @@ LEANS = {  # act: weight, added to the common ones
  "names": dict(name=40, delete=5, draft=10, validate=12)}
 COMMON = dict(mint=30, land=10, adopt=8, sync=5, fetch=3, retire=3, kill=8, gitfault=8, draft=4, validate=4)
 
-def walk(w, rng):
-    lean = rng.choice(sorted(LEANS)); weights = {k: COMMON.get(k, 0) + LEANS[lean].get(k, 0) for k in {**COMMON, **LEANS[lean]}}; w.log.append(f"# walk: {lean}")
+def walk(w, rng, seed):
+    lean = sorted(LEANS)[seed % len(LEANS)]; weights = {k: COMMON.get(k, 0) + LEANS[lean].get(k, 0) for k in {**COMMON, **LEANS[lean]}}; w.log.append(f"# walk: {lean}")
     heads, saved, branch, undo, fresh = {}, {}, 0, [], 0; keys = {"place": ["wip"], "names": ["lexicon", "dec"]}.get(lean, ["dec", "dec", "not"])
     acts = sorted(weights); rounds = rng.randint(8, 16)
     for _ in range(rounds):
