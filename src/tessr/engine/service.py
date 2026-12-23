@@ -3856,7 +3856,7 @@ class Service:
         tree, state, configuration = self.judged(WORKTREE, git=self.history_git)
         heads = self._judged_view(state, tree)
         report = None
-        held = movesfile.read(tree, state.as_declared)
+        held = movesfile.read(tree, state.as_declared).through(lambda: drafts.granted_all(state, heads))
         taken: list[tuple[str, Registry | GlobalRegistry, list[movesfile.Confirmation]]] = []
         for address in addresses:
             try:
@@ -3896,7 +3896,7 @@ class Service:
                    if item["address"] in confirming and item["kind"] == "confirm"]
         lines = list(dict.fromkeys([*lines, *(item["line"] + "\n" for address, _, _ in taken for item in landing
                                               if item["address"] == address)]))
-        self._refuse_clash(held, lines, "confirm")
+        self._refuse_clash(held, lines, lambda: drafts.granted_all(state, heads), "confirm")
         if not plan_only:
             self._append_moves(lines)
         return {"plan": plan_only,
@@ -6080,14 +6080,18 @@ class Service:
                         if item["kind"] == movesfile.SECTION]
             landing = sorted({tuple(item.values()): item for item in landing}.values(),
                              key=lambda item: (item["address"].encode("utf-8"), item["location"].encode("utf-8")))
-        self._refuse_clash(movesfile.read(tree, state.as_declared), [item["line"] + "\n" for item in landing], "sync")
+        self._refuse_clash(movesfile.read(tree, state.as_declared), [item["line"] + "\n" for item in landing],
+                           lambda: drafts.granted_all(state, heads), "sync")
         return relinks, landing
 
     @staticmethod
-    def _refuse_clash(held: movesfile.Moves, lines: list[str], verb: str) -> None:
+    def _refuse_clash(held: movesfile.Moves, lines: list[str], granted: Callable[[], dict[str, str]],
+                      verb: str) -> None:
         """Refuse `E-MOVES-CONFLICT` the first of `lines`, the `section` and `confirm` lines `verb` would append to the
-        moves file `held`, that gives a line of it another target (`movesfile.clashes`)."""
-        for _, record in movesfile.parse("".join(lines).encode("utf-8")).keyed_lines():
+        moves file `held`, that gives a line of it another target (`movesfile.clashes`), both read through the Ledgers'
+        `map` (`granted`, `movesfile.Moves.through`)."""
+        held = held.through(granted)
+        for _, record in movesfile.parse("".join(lines).encode("utf-8")).through(granted).keyed_lines():
             clash = next((line for line, move in held.keyed_lines() if movesfile.clashes(record, move)), None)
             if clash is not None:
                 section = isinstance(record, movesfile.SectionMove)
