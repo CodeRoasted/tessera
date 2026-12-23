@@ -15427,7 +15427,8 @@ and no size at the baseline, and passing with its text put back.
   between two of them, changes nothing.
 - **No record takes room away.** In drawn sequences of up to eight acts that adopt, move, edit, delete, copy, relink,
   retire or draft up to three documents, with the baseline after any act, each Entry and each draft that is old before a
-  `tessr sync`, an adoption, a retirement or a validation has the same limit after it.
+  `tessr sync`, an adoption, a retirement or a validation has the same limit after it. A draft is left out when another
+  clone grants its file with another text, or when a file name at P states a number that nothing had granted.
 - **A Default branch rewritten** from P on, each commit's tree unchanged: `NOTE-1` is old at 600, and no command fails.
 - **A Ledger begun after the baseline.** In a second repository, no command wrote a Ledger before B landed: `NOTE-1`,
   then adopted at `a.md` as P holds it, is old at 600.
