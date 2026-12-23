@@ -73,7 +73,7 @@ def constants(package: Path) -> str:
         "API_HEADER": f"X-Tessera-API: {API_VERSION}", "BUILD_HEADER": wire.BUILD_HEADER, "NONCE_HEADER": wire.NONCE_HEADER,
         "GIT_DIR_HEADER": wire.GIT_DIR_HEADER, "PROGRAM_HEADER": wire.PROGRAM_HEADER, "PROOF_HEADER": wire.PROOF_HEADER,
         "PROOF_SCHEME": wire.PROOF_SCHEME, "DOOR_HEADER": wire.DOOR_HEADER, "HINT_DOOR": wire.HINT_DOOR,
-        "NATIVE_VARIABLE": cli.NATIVE_VARIABLE, "NATIVE_PART": wire.NATIVE_PARTS[0], "EVENT_LATE": cli.EVENT_LATE,
+        "NATIVE_VARIABLE": cli.NATIVE_VARIABLE, "NATIVE_PART": wire.NATIVE_PARTS[0],
         "LATE_EVENT_SECONDS": str(math.ceil(wire.LATE_EVENT_SECONDS)), "LATE_LINE": late.decode("utf-8"),
         "INSTALL_START": before, "INSTALL_MIDDLE": between, "INSTALL_END": end}
     numbers = {

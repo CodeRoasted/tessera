@@ -59,10 +59,10 @@ ROUTINES = (
     Routine("check_endpoint", 12, 65, "while (rest->size > 0 && (rest->at[0] == ' '", "while ((rest->at[0] == ' '"),
     Routine("check_clone_id", 41, 43, "take_decimal(&rest, '\\n', inode) && rest.size == 0", "take_decimal(&rest, '\\n', inode)"),
     Routine("check_git_file", 14, 16, "return path.size > 0 && found_at", "return found_at"),
-    Routine("check_head", 14, 65, "i + 4 <= received.size", "i + 3 <= received.size"),
+    Routine("check_head", 9, 65, "i + 4 <= received.size", "i + 3 <= received.size"),
     Routine("check_headers", 18, 65, "line->size == 0 || line->at", "line->at"),
     Routine("check_printed", 10, 21, "size > rest.size) return false;\n    *printed", "size > rest.size + 1) return false;\n    *printed"),
-    Routine("check_created", 26, 28, "while (name_end > 0 && file.at", "while (file.at"),
+    Routine("check_created", 10, 12, "while (name_end > 0 && file.at", "while (file.at"),
     Routine("check_variable", 18, 20, "size < variable.size && !lists", "!lists"),
     Routine("check_proof", 0, 65, "left < BLOCK - 8 ? BLOCK", "left < BLOCK ? BLOCK", "sha256.h"),
 )

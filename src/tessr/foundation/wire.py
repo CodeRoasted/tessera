@@ -262,8 +262,6 @@ class HandedOver:
     """`X-Tessera-Program` and `X-Tessera-Package`, which every request then carries; none where they are withheld."""
     waited: int = 0
     """The seconds the program waited for the engine's answer to this command line, once they reached its bound."""
-    event_late: bool = False
-    """The hook's event ended only after `LATE_EVENT_SECONDS`."""
 
     def name(self) -> None:
         """From now on each request names the program and this package."""

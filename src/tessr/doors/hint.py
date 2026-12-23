@@ -83,9 +83,9 @@ def prompt_of(event: bytes) -> str | None:
 
 def _answer(started: float, slow: bool) -> bytes:
     """The bytes the hook prints for a prompt: the engine's answer within the deadline, nothing for a whole answer with
-    no item, and at a Tessera clone why no answer came (`_absent`). An event that never ends, one that the native
-    command says came late, and a door whose first line came past its deadline (`slow`) ask nothing: the engine's start
-    is requested and not waited for."""
+    no item, and at a Tessera clone why no answer came (`_absent`). An event that never ends and a
+    door whose first line came past its deadline (`slow`) ask nothing: the engine's start is requested and not waited
+    for. An engine that the native command already waited for is late, never starting."""
     found = survey(Path.cwd())
     located = chosen(found, Path.cwd())
     client = Client(located.worktree, {DOOR_HEADER: HINT_DOOR, **clone_header(located.clone)}, located.kb,
@@ -94,7 +94,7 @@ def _answer(started: float, slow: bool) -> bytes:
     engine = notes.CLONE_ENGINE if located.kb is None else notes.FOLDER_ENGINE
     deadline = started + DEADLINE_SECONDS
     event = _Event()
-    late = not event.ended_by(started + LATE_EVENT_SECONDS) or HANDED_OVER.event_late
+    late = not event.ended_by(started + LATE_EVENT_SECONDS)
 
     def absent(case: str, code: str | None = None) -> bytes:
         return _absent(read, notes.EVENT_LATE if late else case, engine, code)
@@ -105,12 +105,12 @@ def _answer(started: float, slow: bool) -> bytes:
     prompt = event.prompt()
     if prompt is None:
         return b""
-    if slow or HANDED_OVER.event_late:
+    if slow:
         client.request_start()
         return absent(notes.LATE if HANDED_OVER.waited else notes.SLOW)
     answer = client.within("POST", PATH, {"text": prompt, "tree": WORKTREE if located.kb is None else DEFAULT}, deadline)
     if isinstance(answer, str):
-        return absent(ABSENT_CASES[answer])
+        return absent(notes.LATE if answer == STARTING and HANDED_OVER.waited else ABSENT_CASES[answer])
     status, payload = answer
     if status != 200 or payload.get("error") is not None:
         code = refusal_code(payload)

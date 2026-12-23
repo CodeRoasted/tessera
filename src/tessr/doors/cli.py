@@ -5151,7 +5151,6 @@ def _helped(words: list[str]) -> list[str] | None:
 PROGRAM = "tessr"
 """The native command, beside `wire.PROGRAM_SCRIPT`. `tools/native_wheel.py` writes the tables below in it."""
 NATIVE_VARIABLE = "TESSR_NATIVE"
-EVENT_LATE = "late"
 GO_AHEAD_SECONDS = 2.0
 """How long the program waits for the engine's go-ahead to a `find` or a `brief` before Python asks in its place."""
 READ_BY_OTHERS = ("GIT_", "PYTHON")
@@ -5182,13 +5181,12 @@ def _first_words(words: list[str]) -> list[str]:
 def handed_over() -> int:
     """`tessr` as `.tessr-python`, the script beside the native command, runs it (ADR-3.2.1.1). The program gives the
     script one word before the command line: the seconds it waited for the engine, once they reached the bound of the
-    read, `late` when the hook's event ended late, and `0` otherwise."""
+    read, and `0` otherwise."""
     script, waited, *words = sys.argv
     wire.HANDED_OVER.program = os.path.join(os.path.dirname(os.path.realpath(script)), PROGRAM)
     if not withheld(os.environ) and _first_words(words) not in SERVED_DOORS:
         wire.HANDED_OVER.name()
-    wire.HANDED_OVER.event_late = waited == EVENT_LATE
-    wire.HANDED_OVER.waited = int(waited) if waited.isdigit() else 0
+    wire.HANDED_OVER.waited = int(waited)
     sys.argv = [PROGRAM, *words]
     return main()
 

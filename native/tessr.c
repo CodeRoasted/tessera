@@ -15,7 +15,6 @@ enum { INPUT = 0, OUTPUT = 1, ERRORS = 2 };
 enum { TRIES = 3 };
 
 #define MILLISECOND 1000000LL
-#define MOST_EVENT (64ULL << 20)
 
 static struct {
     long *stack;
@@ -43,6 +42,8 @@ static struct {
     u64 filed;
     int file;
     bool taken;
+    /* It had not ended when Python could still be started and judge it within the hook's second. */
+    bool late;
 } event;
 
 /* -- the hand-over ------------------------------------------------------------------------------------------------ */
@@ -95,11 +96,12 @@ static void give_event_back(void) {
     for (u32 i = 0; i < TRIES && call3(SYS_DUP2, event.file, INPUT, 0) != INPUT; i++) {}
 }
 
-/* Becomes `.tessr-python <waited> <word>...`. The arguments are the program's own with two in the place of its name and
+/* Becomes `.tessr-python <waited> <word>...`, or ends with nothing printed after a late event, whatever failed. The arguments are the program's own with two in the place of its name and
  * of their count, which the kernel laid just before them. */
 static _Noreturn void hand_over(const char *waited) {
     static char *alone[3];
     char **arguments = (char **)given.stack;
+    if (event.late) leave(0);
     give_event_back();
     if (given.count < 1) arguments = alone;
     arguments[0] = program.script;
@@ -570,24 +572,18 @@ static s64 created(void) {
     return (s64)ticks * (10 * MILLISECOND);
 }
 
-/* Reads the event until it ends; the time it has first is up at `late`, and all of it at `end`. */
-static bool event_ended(s64 late, s64 end) {
-    enum outcome waited = DONE;
-    bool in_time = true;
+/* Reads the event until it ends, past `late` as a late one. One that has not ended at `end` never does. */
+static void read_event(s64 late, s64 end) {
     event.taken = true;
     for (u32 refused = 0;;) {
-        waited = wait_for(INPUT, READABLE, (struct patience){in_time ? late : end, 0});
-        if (waited == TIMED_OUT && in_time) {
-            in_time = false;
+        if (wait_for(INPUT, READABLE, (struct patience){event.late ? end : late, 0}) == TIMED_OUT) {
+            if (event.late) print_and_leave(&(struct printed){0, TEXT(LATE_LINE), {0, 0}});
+            event.late = true;
             continue;
-        }
-        if (waited == TIMED_OUT || event.filed > MOST_EVENT) {
-            while (now() < end) poll_one(-1, 0, milliseconds_left((struct patience){end, 0}));
-            print_and_leave(&(struct printed){0, TEXT(LATE_LINE), {0, 0}});
         }
         if (event.size == sizeof event.buffer) require(file_event());
         long done = read_some(INPUT, event.buffer + event.size, sizeof event.buffer - event.size);
-        if (done == 0) return in_time;
+        if (done == 0) return;
         if (done > 0) event.size += (usize)done;
         else if (done != -EINTR && done != -EAGAIN && ++refused == TRIES) hand_over_at_once();
     }
@@ -608,12 +604,12 @@ static _Noreturn void serve_hook(void) {
     connection.socket = connect_engine(connection.patience);
     event.file = (int)memory_file();
     require(event.file >= 0);
-    bool in_time = event_ended(late, end);
-    connection.patience.end = in_time ? late : end;
+    read_event(late, end);
+    connection.patience.end = event.late ? end : late;
     write_question(&question, HOOK, 0);
     enum outcome asked = ask(&connection, &question, connection.patience, &printed);
     if (asked == DONE) print_and_leave(&printed);
-    hand_over(!in_time ? EVENT_LATE : asked == TIMED_OUT ? LATE_EVENT_SECONDS : "0");
+    hand_over(asked == TIMED_OUT ? LATE_EVENT_SECONDS : "0");
 }
 
 static _Noreturn void run(long *stack) {

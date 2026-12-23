@@ -384,7 +384,9 @@ static bool printed_read(struct text body, struct printed *printed) {
 
 /* -- the process ------------------------------------------------------------------------------------------------- */
 
-enum { START_FIELD = 19 };
+#ifndef START_FIELD
+#define START_FIELD 19
+#endif
 
 /* Reads the clock ticks between the boot and the process's creation, field 22 of `/proc/self/stat`; the fields after the
  * process's name, which may hold anything, begin at the third. */
