@@ -44,7 +44,7 @@ from ..config.config import (CANDIDATES_ALL, CANDIDATES_NAMED, DURABLE, NEVER_EN
                              worktree_pointers,
                              load_desired, locate_coordinate, format_context, make_registry, registries_at, state_from,
                              read_worktree_files, validate_documents, validate_worktree)
-from ..config.template import (COMPONENT_MAX_BYTES, NOT_NUMBERED, NUMBERED, REFUSED, Folded, after_lead, fold_key, name_title,
+from ..config.template import (COMPONENT_MAX_BYTES, NOT_NUMBERED, NUMBERED, REFUSED, Folded, fold_key, name_title,
                                oversized_component, unportable)
 from ..documents import rows as rowform
 from ..documents.address import parse as parse_address, provisional_prefix
@@ -70,7 +70,7 @@ from ..foundation.wire import coordinate_text, ledger_digest, marked
 from ..registries.converge import NO_WORD
 from ..registries.granting import Given, LandedAbove, LandedNumbers, Taken, following
 from ..registries import (adoption, converge, drafted, drafts, fetchlines, ledger, moves as movesfile,
-                          names as naming_rows)
+                          mapped, names as naming_rows)
 from ..registries.granted import committer_day, committer_instant
 from ..registries.allocator import (Allocator, ConvergenceRefusal, Fetched, First, Gone, Granted, LedgerLost, Minted, Pace,
                                     Trusted, Wanting, mint_taken, nobody_told)
@@ -1454,7 +1454,7 @@ def _numbered(allocator: Allocator, registry: Registry, grants: list[_Grant], he
     numbers = following(above if above in stated else counter, stated | registry.reused_numbers)
     out = []
     for grant in grants:
-        recorded = drafts.granted(registry, head).get(grant.name) if grant.kind == movesfile.DRAFT else None
+        recorded = drafts.given(head, grant.name, None, registry.declared_form) if grant.kind == movesfile.DRAFT else None
         if recorded is not None:
             out.append((recorded, parse_address(recorded).number, False))
             continue
@@ -1470,12 +1470,11 @@ def _draft_source(root: Path, draft: drafts.Draft) -> tuple[bytes, str]:
     """A draft file's bytes on the disk and the title its first line gives, `E-SYNC-CONFLICT` when that line no longer
     carries its Provisional id: found before any grant, so nothing is granted in any registry."""
     data = (root / draft.path).read_bytes()
-    first = data.split(b"\n", 1)[0].decode("utf-8", "replace").rstrip("\r")
-    lead = f"# {draft.written}"
-    title = after_lead(first[len(lead):], True) if first.startswith(lead) else None
+    title = drafts.file_title(draft.written, data)
     if title is None:
+        lead = f"# {draft.written}"
         raise fail("E-SYNC-CONFLICT", draft.path, "the id line no longer carries the provisional id; nothing is granted",
-                   f"a first line starting with `{lead}`", first[:80],
+                   f"a first line starting with `{lead}`", data.split(b"\n", 1)[0].decode("utf-8", "replace").rstrip("\r")[:80],
                    f'restore the first line "{lead} — <title>", then sync again: tessr sync')
     return data, title
 
@@ -2220,7 +2219,7 @@ class Service:
     def advance(self, moves: list[Any]) -> dict[str, Any]:
         """Rule 2 of the High-water mark (ADR-2.2), a job of the serial queue, as every mark moves: each of `moves`
         (`seen`) written while its mark is still the one the read found (`allocator.advance`). It reads no network,
-        no object, no Desired state and no working tree, answers no coordinate, and no request waits for it."""
+        no object, no Desired state and no working tree, answers no coordinate."""
         return {"moved": allocator_advance(self.runtime, moves), "coordinate": None}
 
     def _converge(self, state: DesiredState, apply: bool, named: frozenset[str] | None = None,
@@ -2488,17 +2487,20 @@ class Service:
         """The key of the Registry each grant `tessr sync` would make in `tree` falls in, against `heads`, once per
         grant: each Provisional id the tree states that its Registry's head does not grant, and each `adopt` line, a
         drafted name's of a Registry's file included, whose candidate the tree holds and no row binds."""
+        heads = self._as_drafted(state, heads, tree)
         pending = [draft.registry.key for draft in drafts.stated(state, tree, self.index.rows)
-                   if draft.member is None
-                   and draft.entry_id not in drafts.granted(draft.registry, heads[draft.registry.key])]
+                   if draft.member is None and drafts.given(heads[draft.registry.key], draft.entry_id, None,
+                                                            draft.registry.declared_form) is None]
         held = movesfile.read(tree, state.as_declared)
-        adopts = dict.fromkeys([*(member for _, member in held.adopts),
-                                *(member for _, _, member in held.named_drafts
-                                  if state.names is None or not state.names.declares_in(member.partition("#")[0]))])
+        adopts = {**{member: None for _, member in held.adopts},
+                  **{member: provisional for _, provisional, member in held.named_drafts
+                     if state.names is None or not state.names.declares_in(member.partition("#")[0])}}
         if adopts:
             judgements = self._judge(state, heads, tree)
-            pending += [registry.key for member in adopts
-                        if (registry := checking.adoptable(state, judgements, member)) is not None]
+            pending += [registry.key for member, provisional in adopts.items()
+                        if (registry := checking.adoptable(state, judgements, member)) is not None
+                        and (provisional is None or drafts.given(heads[registry.key], provisional, member,
+                                                                 state.as_declared) is None)]
         return pending
 
     def _refuse_sync_floors(self, state: DesiredState) -> ledger.Floors:
@@ -6049,6 +6051,11 @@ class Service:
             heads[state.names.key] = checking.names_head(self.git, state, refs)
         return heads
 
+    def _as_drafted(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: Tree
+                    ) -> dict[str, ledger.LedgerHead | None]:
+        """`heads` with their `map` read as `tree`'s drafts read it (`mapped.with_drafts`), as `checking.project` does."""
+        return mapped.with_drafts(self.git, self.index, state, heads, tree)
+
     def _worktree_overlay(self, state: DesiredState, refs: dict[str, str]) -> drafted.Overlay:
         """The working tree's drafted acts applied over the heads among `refs` (ADR-34.2.9): what a drafted act reads,
         since the tree's lines are made in it."""
@@ -6162,13 +6169,13 @@ class Service:
         held = movesfile.parse(full.read_bytes()).reading(state.as_declared)
         if not drafted.lines_of(held) and not held.named_drafts:
             return []
-        heads = self._act_heads(state, self.allocator(state).local_view())
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
+        heads = self._as_drafted(state, self._act_heads(state, self.allocator(state).local_view()), tree)
         overlay = drafted.apply(heads, held, checking.act_reading(self.git, self.index, state, tree))
         inert = {line.line.number: line.text for line in overlay.inert}
-        mapped = {provisional for head in heads.values() if head is not None for provisional, _ in head.drafts}
         inert.update((line.number, movesfile.named_draft_line(provisional, member).rstrip("\n"))
-                     for line, provisional, member in held.named_drafts if provisional in mapped)
+                     for line, provisional, member in held.named_drafts
+                     if any(drafts.given(head, provisional, member, state.as_declared) is not None for head in heads.values()))
         if not inert:
             return []
         left = movesfile.without(full.read_bytes(), set(inert))
@@ -6512,13 +6519,13 @@ class Service:
                        ) -> tuple[dict[str, str], dict[str, naming_rows.DeclaringRow]]:
         """The drafted names of `tree` left to bind over the Global registry's Ledger among `refs`, each declaring row's
         address with its Provisional id, and every declaring row by its address (`_sync_drafted_names`)."""
-        head = checking.names_head(self.git, state, refs)
-        mapped = dict(head.drafts)
+        key = state.names.key
+        head = self._as_drafted(state, {key: checking.names_head(self.git, state, refs)}, tree)[key]
         judged = naming_rows.judge_names(self.git, state, head, tree, self.index)
         rows = {f"{row.path}#{naming_rows.name_key(row.names[0].name, state.slugs)}": row for row in judged.rows
                 if row.registry is None}
         return {member: provisional for _, provisional, member in movesfile.read(tree, state.as_declared).named_drafts
-                if provisional not in mapped and member in rows and state.names.declares_in(member.partition("#")[0])
+                if drafts.given(head, provisional, member, state.as_declared) is None and member in rows and state.names.declares_in(member.partition("#")[0])
                 and all(head.binding(declared.name) is None for declared in rows[member].names)}, rows
 
     def _branch_relinks(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None]) -> list[dict[str, str]]:
@@ -6777,10 +6784,13 @@ class Service:
                 if registry is None:
                     continue
                 judgement = judgements[registry.key]
-                if name not in judgement.unregistered:
-                    granted = judgement.head is not None and named.get(number) in dict(judgement.head.drafts)
-                    if judgement.owner_of(name) is not None and (number not in named or granted):
-                        consumed.setdefault(registry.key, set()).add(number)
+                if number in named:
+                    inert = drafts.given(judgement.head, named[number], name, state.as_declared) is not None
+                else:
+                    inert = name not in judgement.unregistered and judgement.owner_of(name) is not None
+                if inert:
+                    consumed.setdefault(registry.key, set()).add(number)
+                if inert or name not in judgement.unregistered:
                     continue
                 grant = found.setdefault(registry.key, {}).setdefault(name, _Grant(registry, movesfile.ADOPT, name))
                 if number in named:
@@ -6803,9 +6813,9 @@ class Service:
         created = [{"registry": action.registry, "ref": action.detail["ref"]} for action in actions
                    if action.kind == "init-ledger"]
         heads = self._heads(state, fetched)
-        judged = {key: head if head is not None else self._simulated_initial(state, state.registries[key])
-                  for key, head in self._act_heads(state, fetched).items()}
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
+        judged = self._as_drafted(state, {key: head if head is not None else self._simulated_initial(
+            state, state.registries[key]) for key, head in self._act_heads(state, fetched).items()}, tree)
         layout, allocator = self._sync_layout(state, tree, judged), self.allocator(state)
         self._refuse_places(allocator, tree, layout, judged)
         grants = []
@@ -6902,8 +6912,8 @@ class Service:
         its drafts and every link to a renamed file rewritten, and the moves file's lines it consumed deleted. A write
         that fails then keeps every number of that commit granted, and the next sync renames each draft to its
         recorded number. The mappings, in key order, and every path it wrote, removed or created."""
-        heads = {**self._act_heads(state, fetched), **self._projected(state, fetched)}
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
+        heads = self._as_drafted(state, {**self._act_heads(state, fetched), **self._projected(state, fetched)}, tree)
         layout = self._sync_layout(state, tree, heads)
         allocator = self.allocator(state)
         floors = allocator.floors(allocator.listed())
@@ -6916,6 +6926,7 @@ class Service:
 
         def compute(head: ledger.LedgerHead, key: str):
             registry = state.registries[key]
+            head = heads[key] if head.commit == heads[key].commit else self._as_drafted(state, {key: head}, tree)[key]
             items = layout.grants.get(key, [])
             floor = floors[registry.prefix].counter if registry.prefix in floors else None
             numbered = _numbered(allocator, registry, items, head)
@@ -7814,7 +7825,7 @@ class Service:
         if now:
             self._shared("--now", self._relink_drafted(state, entry_id, path))
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
-        heads = self._view(state)
+        heads = self._as_drafted(state, self._view(state), tree)
         former = resolution.former_refusal(state, entry_id, "relink", lambda: drafts.granted_all(state, heads),
                                            f" {operand(path)}")
         if former is not None:

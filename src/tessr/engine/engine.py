@@ -20,7 +20,7 @@ import threading
 import time
 import traceback
 from collections import deque
-from concurrent.futures import Future
+from concurrent.futures import Future, wait
 from datetime import datetime, timezone
 from functools import partial
 from http import HTTPStatus
@@ -546,10 +546,11 @@ class Engine:
             return gitio.serve(run)
 
     def advancing(self, seen: list[Any]) -> None:
-        """Queue the moves of the marks `seen`, to heads a command read (ADR-2.2, rule 2), and return without waiting
-        for them; nothing when there is none, or when the queue is closed by a stop."""
-        if seen:
-            self.queue.put((lambda: self.service.advance(seen), Future(), Progress.own("marks")))
+        """Move the marks `seen`, to heads a read read (ADR-2.2, rule 2), on the serial queue, and wait until they are on
+        the disk. A stop that closed the queue leaves them where they stood, for the next command to move."""
+        future: Future = Future()
+        if self.queue.put((lambda: self.service.advance(seen), future, Progress.own("marks"))):
+            wait([future])
 
     def recalled(self, job: Callable[[], Any], progress: "Progress") -> Any:
         """Answer the engine's state, a read, from its memory on the request's thread (`ENGINE_STATE`)."""
@@ -746,7 +747,7 @@ class Engine:
         if is_read(method, path, body):
             if (method, path) == ENGINE_STATE:
                 return lambda: self.recalled(job, progress)
-            read = self._advanced(job) if advance else job
+            read = self._advanced(job, self.advancing) if advance else job
             if self.is_question(method, path, body):
                 read = self._question(read)
             if door == MCP_DOOR and (method, path) in FETCHED_FIRST and not isinstance(self.service, KnowledgeService):
@@ -757,19 +758,22 @@ class Engine:
             return lambda: self.read(read, progress)
         if isinstance(job, Then):
             if advance:
-                job = Then(self._advanced(job.job), job.beside)
+                job = Then(self._advanced(job.job, self.service.advance), job.beside)
             return lambda: self.submit_then(job, progress)
         if advance and callable(job):
-            job = self._advanced(job)
+            job = self._advanced(job, self.service.advance)
         return lambda: self.submit(job, progress)
 
-    def _advanced(self, job: Callable[[], Any]) -> Callable[[], Any]:
+    def _advanced(self, job: Callable[[], Any], moved: Callable[[list[Any]], Any]) -> Callable[[], Any]:
         """`job`, a command's read or side effect, then the move of the marks to the Ledger heads it read (ADR-2.2, rule
-        2), read on the command's own reader (`Service.seen`) once it has answered, and written on the serial queue
-        (`advancing`): no command waits for the write. A command that raised read nothing it answers by."""
+        2), read on the command's own reader (`Service.seen`) and written on the serial queue before the command answers:
+        by `moved`, `advancing` for a read, `Service.advance` for a side effect, which the queue runs. A command that
+        raised read nothing it answers by."""
         def run() -> Any:
             answer = job()
-            self.advancing(self.service.seen())
+            seen = self.service.seen()
+            if seen:
+                moved(seen)
             return answer
         return run
 

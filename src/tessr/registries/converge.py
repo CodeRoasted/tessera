@@ -367,9 +367,7 @@ def landed(git: Git, index: DerivedIndex, state: DesiredState, registry: Registr
     """What `tip` shows of `registry`. Each read is kept in the derived index, the tree's by its object, the history's by
     `tip`, and by what cuts it in a shallow or grafted clone, where it shows what it holds: so a grant pays the reads once
     per commit that lands. A history read whole is asked for first, since `tip` names it whatever the clone holds now."""
-    spec = f"{tip}:{registry.object_path}"
-    found = git.object_ids([spec])[spec]
-    stated = stated_places(git, index, registry, *found) if found is not None else {}
+    stated = stated_at(git, index, registry, tip)
     if registry.is_file:
         return LandedNumbers(tip, stated)
     start = _held_start(git, state)
@@ -380,6 +378,13 @@ def landed(git: Git, index: DerivedIndex, state: DesiredState, registry: Registr
     return LandedNumbers(tip, stated, {number: commit for number, (commit, _, _) in history["removed"].items()})
 
 
+def stated_at(git: Git, index: DerivedIndex, registry: Registry, commit: str) -> dict[int, tuple[str, ...]]:
+    """Every number the tree of `commit` states in `registry`'s storage, with the locators that state it."""
+    spec = f"{commit}:{registry.object_path}"
+    found = git.object_ids([spec])[spec]
+    return stated_places(git, index, registry, *found) if found is not None else {}
+
+
 def landed_instead(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry, row: ledger.Row,
                    member: str) -> bool:
     """Whether the default branch's tree states the number of `row` in the document `member` and not at the place the Ledger
@@ -387,9 +392,7 @@ def landed_instead(git: Git, index: DerivedIndex, state: DesiredState, registry:
     that this tree binds back to `member`. The recorded document states it in its name, its row or its first line."""
     if state.coordinate is None:
         return False
-    spec = f"{state.coordinate}:{registry.object_path}"
-    found = git.object_ids([spec])[spec]
-    places = stated_places(git, index, registry, *found).get(row.number, ()) if found is not None else ()
+    places = stated_at(git, index, registry, state.coordinate).get(row.number, ())
     if registry.locator(member) not in places or row.locator in places:
         return False
     recorded = f"{state.coordinate}:{registry.repo_path(row.locator)}"

@@ -314,6 +314,17 @@ def today() -> str:
 
 
 @dataclass(frozen=True)
+class DraftState:
+    """A draft that a judged tree states under a Provisional id the `map` holds, `member` what its `draft` line names, None
+    for one that writes its own id: `final`, the number given to it, None where each line of that id is another document's
+    (`mapped.with_drafts`)."""
+
+    draft: str
+    member: str | None
+    final: str | None
+
+
+@dataclass(frozen=True)
 class LedgerHead:
     commit: str
     counter: int
@@ -341,6 +352,8 @@ class LedgerHead:
     shielded: frozenset[int] = frozenset()
     """The numbers whose file or row a drafted grant of the judged tree holds in conflict (ADR-34.2.9,
     `check.shield_drafts`): each such Entry is pending in that tree, its recorded locator read as no file there."""
+    stated: tuple[DraftState, ...] = ()
+    """The drafts of the judged tree whose Provisional id a line of `drafts` holds (ADR-2.2)."""
 
     @property
     def binds_names(self) -> bool:

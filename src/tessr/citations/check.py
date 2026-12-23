@@ -92,11 +92,12 @@ from ..registries.converge import (Evidence, Initial, adoption_base, count_word,
 from ..registries import drafted, moves as moving
 from ..registries.drafted import lines_of as drafted_lines
 from ..registries.adoption import owning_registry
-from ..registries.drafts import Draft, granted_all as granted_drafts, stated as stated_drafts
+from ..registries.drafts import Draft, choices, given, granted_all as granted_drafts, stated as stated_drafts
 from ..registries.entries import (BOUND, FOLLOWED, PENDING, recorded_at, RELEASED, RELINKED, REMOVED, RETIRED, SHALLOW, UNBOUND, EntryState, Judgement, judge, judge_all,
                                   final_removals, landed_removals, released_error, admitted, removal_admitted, citers, landed_clause, landed_pending, pending_next, places, removed_error, removing_commit, shallow_error,
                                   sole_candidate, unbound_error)
 from ..registries.index import DerivedIndex
+from ..registries.mapped import with_drafts
 from ..registries.names import (Creation, NamesJudgement, changed_entries, default_declared, judge_names,
                                 name_errors, name_key, projected_only)
 from ..registries.trees import (DEFAULT, CommitTree, IndexTree, Tree, by_prefix, head_commit, merge_heads, open_tree,
@@ -2242,6 +2243,7 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
             continue
         projected[key] = first
         heads[key] = first.head()
+    heads = with_drafts(git, index, state, heads, tree)
     overlay = drafted_acts(git, index, state, tree, heads)
     heads, shielded = shield_drafts(state, overlay.heads, moves)
     grantless = {key: first for key in redeclares if key in state.registries and heads.get(key) is not None
@@ -2350,7 +2352,7 @@ def shield_drafts(state: DesiredState, heads: dict[str, ledger.LedgerHead | None
         named = state.names is not None and state.names.declares_in(member.partition("#")[0])
         registry = state.names if named else owning_registry(state, member)
         head = out.get(registry.key) if registry is not None else None
-        if head is None or provisional in dict(head.drafts):
+        if head is None or given(head, provisional, member, state.as_declared) is not None:
             continue
         locator = member if named else registry.locator(member)
         row = next((row for row in head.rows if row.locator == locator), None) if named \
@@ -2387,7 +2389,7 @@ def adopted_drafts(state: DesiredState, judgements: dict[str, Judgement], moves:
         judgement = judgements.get(registry.key) if registry is not None else None
         if judgement is None:
             continue
-        if judgement.head is not None and provisional in dict(judgement.head.drafts):
+        if given(judgement.head, provisional, member, state.as_declared) is not None:
             continue
         if member in shielded:
             errors.append(moving.taken_draft(registry, member, shielded[member][2], provisional, line.number,
@@ -2409,12 +2411,11 @@ def named_draft_errors(state: DesiredState, named: NamesJudgement, moves: moving
                                       for _, _, member in moves.named_drafts):
         return [], set()
     head = named.head
-    mapped = dict(head.drafts) if head is not None else {}
     rows = {f"{row.path}#{name_key(row.names[0].name, state.slugs)}": row for row in named.rows if row.registry is None}
     errors: list[Diagnostic] = []
     drafted_rows: set[str] = set()
     for line, provisional, member in moves.named_drafts:
-        if provisional in mapped or not state.names.declares_in(member.partition("#")[0]):
+        if given(head, provisional, member, state.as_declared) is not None or not state.names.declares_in(member.partition("#")[0]):
             continue
         row = rows.get(member)
         if row is None:
@@ -3892,6 +3893,10 @@ class Drafts:
     draft row's id line."""
 
     granted: dict[str, str]
+    choices: dict[str, tuple[str, ...]]
+    """The final ids of each Provisional id two documents had, the tree stating no draft of it (`drafts.choices`)."""
+    meaning: Callable[[str], str]
+    """What names the document that such a final id was given to: its title in quotes, or the place it was adopted at."""
     stated: frozenset[str]
     declared: frozenset[tuple[str, int]]
     document: Callable[[str], DraftDocument]
@@ -3918,8 +3923,8 @@ class Drafts:
     def stale(self, head: str) -> bool:
         """Whether a Citation of the Provisional id `head` is `E-CITE-STALE` (`entry_verdict`): a `map` grants it, outside
         the validation's judgement (`validating`), where it is judged as a draft's Citation, refused when the tree states
-        no such draft."""
-        return head in self.granted and not self.validating
+        no such draft; or two documents had it, which no validation decides."""
+        return head in self.granted and not self.validating or head in self.choices
 
 
 @dataclass(frozen=True)
@@ -3940,7 +3945,7 @@ class DraftDocument:
 def draft_facts(state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: Tree,
                 index: DerivedIndex, validating: bool = False) -> Drafts:
     """The `Drafts` of `tree` judged against `heads`; `validating`, the validation's own judgement (`Drafts`)."""
-    granted = granted_drafts(state, heads)
+    git, granted = tree.git, granted_drafts(state, heads)
     found = stated_drafts(state, tree, index.rows)
     by_id = {draft.entry_id: draft for draft in found}
     documents: dict[str, DraftDocument] = {}
@@ -3977,7 +3982,16 @@ def draft_facts(state: DesiredState, heads: dict[str, ledger.LedgerHead | None],
         return shaped_document(registry, draft.path, piece, shift, facts,
                                token_pattern(state.prefixes(), state.relaxed()))
 
-    return Drafts(granted, frozenset(by_id),
+    def meaning(final: str) -> str:
+        parsed = grammar.parse(final)
+        registry = next(registry for registry in state.registries.values() if registry.prefix == parsed.prefix)
+        under = ledger.granted_under(git, heads[registry.key].commit, {parsed.number}).get(parsed.number)
+        if not under:
+            return final
+        return f'"{under[0].title}"' if under[0].title is not None else registry.repo_path(under[0].place)
+
+    return Drafts(granted, {draft: finals for key, registry in state.registries.items()
+                            for draft, finals in choices(registry, heads.get(key)).items()}, meaning, frozenset(by_id),
                   frozenset((draft.path, draft.row.line if draft.row is not None else 1) for draft in found
                             if draft.member is None), document,
                   frozenset(draft.entry_id for draft in found if draft.member is not None),
@@ -4333,10 +4347,18 @@ def draft_section_verdict(address: str, head: str, facts: Drafts) -> str | None:
 
 def draft_error(code: str, citation: Citation, drafted: Drafts) -> Diagnostic:
     """The refusal of a Citation of a Provisional id (`entry_verdict`): `E-CITE-STALE` with the rewrite to the final id
-    the ledger's map records, the segment kept, which `fix`, `fix renumber` and `sync` apply; at the draft's
+    the ledger's map records, the segment kept, or the choice where two documents had the id (ADR-2.2), which `fix`, `fix renumber` and `sync` apply; at the draft's
     own declaration, `next: tessr sync`, which renames the draft, and no rewrite of one token (ADR-2.2); else
     `E-CITE-PROVISIONAL`."""
     head = citation.address.split(".", 1)[0]
+    if code == "E-CITE-STALE" and head in drafted.choices:
+        meant = [(final, drafted.meaning(final)) for final in drafted.choices[head]]
+        return Diagnostic("E-CITE-STALE", citation.location,
+                          f"{head} is a provisional id {count_word(len(meant))} documents had: "
+                          + "; ".join(f"{final}, {document}" for final, document in meant),
+                          "an id of one document", head,
+                          "; or ".join(f"rewrite it as {final}{citation.address[len(head):]} if it means {document}"
+                                       for final, document in meant), path=citation.path)
     if code == "E-CITE-STALE":
         final = drafted.granted[head] + citation.address[len(head):]
         message = f"{head} is a provisional id that tessr sync granted {drafted.granted[head]}"
