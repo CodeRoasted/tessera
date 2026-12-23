@@ -10,7 +10,7 @@ Read this file at each step: `git fetch -q origin owner/answers && git show orig
 
 ## To numbers
 - Question 1, a registry's key taken by a registry of the other kind: yes, refuse it. A key is permanent (ADR-1.2).
-- `heph/ledger-trust`: its last rule is being built; the commit that says `ready for a judge` is your start. The tests are complete at `kleio/ledger-trust-2` e7496331. For your judge alone, never for a builder: their table, with what no fault has shown, is `for-judges/ledger-tests.md` on this branch. He attacks first:
+- `heph/ledger-trust`: its last rule is being built; the commit that says `ready for a judge` is your start. The tests are complete at `kleio/ledger-trust-2` adced29b, the contract at `contract/ledger-trust-2` bfe94e83. For your judge alone, never for a builder: their table, with what no fault has shown, is `for-judges/ledger-tests.md` on this branch. He attacks first:
   1. the 108 cases that never passed on any product, the question that puts Ledgers back first (32 cases): a mistake in the test would look the same;
   2. "a drafted adoption is granted once": two planted faults were missed there;
   3. a number that lands between the fetch and the push, for the adoption and the validation;

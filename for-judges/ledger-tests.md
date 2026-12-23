@@ -1,6 +1,8 @@
 # The tests of the ledger contract, clause by clause
 
-Contract `origin/contract/ledger-trust-2` at 5349298e. Tests `kleio/ledger-trust-2` at e7496331.
+Contract `origin/contract/ledger-trust-2` at bfe94e83. Tests `kleio/ledger-trust-2` at adced29b. The runs below are of
+e7496331; since then only two tests changed: the `other` case of AC-130, red on main's behaviour (it prints the push), and
+the bound of the validation, 259.
 
 How to read it:
 
@@ -81,7 +83,7 @@ How to read it:
 | `AC-draft-65e3d9-1` | With no draft in the tree | registries/test_drafts_two_documents.py: `test_a_citation_of_an_id_with_two_numbers_is_a_choice_and_nothing_rewrites_it` | 1 red, 0 green | none |
 | `AC-draft-65e3d9-1` | A text-keyed table | registries/test_drafts_two_documents.py: `test_two_rows_drafted_under_one_id_are_given_two_numbers` | 1 red, 0 green | none |
 | `AC-draft-65e3d9-1` | The limit | registries/test_drafts_two_documents.py: `test_one_title_in_both_clones_is_the_stated_limit`, `test_one_path_adopted_in_both_clones_is_the_stated_limit` | 1 red, 1 green | none |
-| `AC-draft-65e3d9-1` | The cost | registries/test_ledger_costs.py: `test_no_act_starts_more_git_processes_than_before` | 0 red, 4 green | caught: the throwaway, 37 processes for 30 and 329 for 254 |
+| `AC-draft-65e3d9-1` | The cost | registries/test_ledger_costs.py: `test_no_act_starts_more_git_processes_than_before` | 0 red, 4 green | caught: the throwaway, 37 processes for 30 and 329 for 254, the bound then |
 | `AC-draft-65e3d9-2` | Two titles, one key | registries/test_ledger_places.py: `test_two_titles_of_one_key_are_given_one_number`, `test_a_row_a_reset_released_holds_its_place_no_more` | 6 red, 1 green | caught: place-head, place-released |
 | `AC-draft-65e3d9-2` | At the same moment | registries/test_ledger_places.py: `test_of_two_mints_at_the_same_moment_one_is_given_a_number` | 1 red, 0 green | not run alone under a fault |
 | `AC-draft-65e3d9-2` | A row that comes back | registries/test_ledger_places.py: `test_a_removed_row_keeps_its_place_and_the_task_takes_another_title` | 4 red, 0 green | caught: place-removed |
@@ -150,9 +152,5 @@ test_timestamp_numbers passes and fails at its teardown only.
 
 ## Questions for the contract
 
-1. AC-130 says that the `next:` of another Registry's mark is the push of its head. `AC-draft-ac9003-2` says that no line
-   pushes a deleted Ledger back. The test of AC-130 no longer judges that `next:`.
-2. `AC-draft-32b49e-1` has `tessr check` exit 0 with the adopted file "listed in `citations.debt` or not". AC-392 refuses
-   a listed file that holds no finding, `E-DEBT-STALE`. The test's file holds a broken link, which satisfies both.
-3. "The git processes it ran before" gives no number. The tests take the count on main, the landed history already read
-   once: check 30, validation 254, mint of a file 38, mint of a row 36.
+None open: bfe94e83 settles the `next:` of AC-130, the debt entry of `AC-draft-32b49e-1` and the counts of git processes
+(check 30, validation 259, mint 38 in `dec` and 36 in `wip`, each counted again at 9d125bac).
