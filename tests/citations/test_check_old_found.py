@@ -141,17 +141,47 @@ def test_an_entry_relinked_to_another_document_keeps_its_own_room(world, when):
     notes.is_old("loose", EDITED, "edited", landed=when != "on-the-branch")
 
 
+def the_line_by_sync(notes: Notes) -> None:
+    notes.sync()
+
+
+def the_line_by_the_validation(notes: Notes) -> None:
+    notes.service.draft_stop(False, notes.service.draft_stop(True)["sync"]["digest"])
+    notes.commit("Validate the draft")
+
+
+def squashed(notes: Notes) -> None:
+    notes.git("checkout", "-q", "main")
+    notes.git("merge", "-q", "--squash", "work")
+    notes.commit("the branch, squashed")
+
+
+LANDINGS = {"fast-forward": lambda notes: landed(notes, "--ff-only"), "merge": landed, "squash": squashed}
+
+
+@pytest.mark.parametrize("line, how", [
+    ("no-line", "fast-forward"), ("sync", "merge"), ("sync", "squash"), ("validation", "merge"),
+    ("validation", "squash")])
 @pytest.mark.parametrize("when", ["on-the-branch", "landed", "recorded"])
-def test_an_entry_moved_to_the_name_of_a_deleted_document_keeps_its_own_room(world, when):
-    # refs: AC-draft-26e73e-3
-    """Landed fast-forward: a merge commit or a squash holds the deletion and the move in one step, where git shows
-    `loose.md` changed and `a.md` deleted, no move, and NOTE-1 is unbound before any size is judged."""
+def test_an_entry_moved_to_the_name_of_a_deleted_document_keeps_its_own_room(world, when, line, how):
+    # refs: AC-draft-26e73e-3, AC-28
+    """A merge commit or a squash holds the deletion and the move in one step, where git shows `loose.md` changed and
+    `a.md` deleted, no move: each needs the relink line that `tessr sync`, or the validation of a branch that drafts,
+    writes on the branch. A fast-forward needs none."""
     notes = history(world)
     on_a_branch(notes)
+    if line == "validation":
+        notes.service.draft_start()
+        notes.commit("Draft every act")
     notes.delete("loose")
     notes.move("a", "loose")
+    if line != "no-line":
+        (the_line_by_sync if line == "sync" else the_line_by_the_validation)(notes)
+        assert not notes.recorded(1, "loose"), "a move is recorded once it has landed"
     if when != "on-the-branch":
-        landed(notes, "--ff-only")
+        LANDINGS[how](notes)
+        unbound = [error for error in notes.errors("default") if error["code"] == "E-ENTRY-UNBOUND"]
+        assert unbound == [], f"landed by a {how}, NOTE-1 is bound at loose.md: {unbound}"
     if when == "recorded":
         notes.sync()
         assert notes.number("loose") == 1
