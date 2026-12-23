@@ -18,6 +18,7 @@ import pytest
 from support.fixing import offered
 from support.check import (FIXTURE, NEXT_FETCH, TOKENS_REGISTRIES, located, offline, shim, stale_clone, stamp_block,
                            token_repo)
+from support.odd import digits_aside, noted, odd_repo
 from support.identity import DEC_DOC, PLAN, RETITLED, SPEC_DOC, fixture
 from support.world import (FORMS_REGISTRIES, git_shell, local_repo_with, padded_storage, removed, run_bounded,
                            strict_policy, write_lf)
@@ -2266,35 +2267,57 @@ def test_ac119_the_hook_adopts_nothing_during_a_bump(world, tmp_path):
     assert ledger_heads(world, broken) == before
 
 
-LONG_NUMBERS = pytest.mark.parametrize(
-    "token", ["DEC-" + "9" * 4_300, "DEC-" + "9" * 4_301, "DEC-0" + "9" * 4_301],
-    ids=["4300 digits", "4301 digits", "4301 digits padded"])
-"""The longest number an Address holds, the control, and two of one digit more: Python converts none longer."""
+LONG_NUMBERS = pytest.mark.parametrize("nines", [4_300, 4_301, 20_000], ids=lambda nines: f"{nines} digits")
+"""The longest number Python converts, the control, then one digit more and many more."""
+PADDINGS = pytest.mark.parametrize("prefix", ["DEC-", "DEC-0"], ids=["plain", "padded"])
 
 
-def cites_a_long_number(world, token: str) -> Path:
-    """A repository whose `notes.md` cites DEC-7, which no Ledger granted, at 1:5, and `token` after it."""
-    repo = local_repo_with(world, {"docs/dec/DEC-1.md": "# DEC-1 \u2014 One\n\nBody.\n"}, registries=TOKENS_REGISTRIES)
-    write_lf(repo / "notes.md", f"See DEC-7, not {token}.\n")
-    world.commit_all(repo, "cite a long number")
-    return repo
-
-
+@PADDINGS
 @LONG_NUMBERS
-def test_check_judges_the_citation_beside_a_number_of_any_length(world, token):
-    # refs: ADR-8.2
-    """What `check` says of a number too long to be an Address is not decided; it still judges the rest of the
-    document, since every arm runs and every defect is reported."""
-    judged = check(world, cites_a_long_number(world, token), "--json")
-    assert judged.code == 1, (judged.code, (judged.out + judged.err)[-300:])
-    assert ("E-CITE-UNKNOWN", "notes.md:1:5") in payload_errors(judged), judged.out[-300:]
+def test_check_refuses_a_number_of_any_length_as_one_above_the_counter(world, prefix, nines):
+    # refs: AC-draft-bd6c7f-1
+    """The number is a Citation no Ledger granted, and the Citation beside it is judged too. 4 300 nines of the same
+    spelling, judged in the same repository, give the finding a longer number must have, its digits aside."""
+    def judged(count: int) -> list[dict]:
+        write_lf(repo / "notes.md", f"See DEC-7, not {prefix}{'9' * count}.\n")
+        world.commit_all(repo, f"cite {count} nines")
+        answer = check(world, repo, "--json")
+        assert answer.code == 1, (answer.code, (answer.out + answer.err)[-300:])
+        return digits_aside(sorted(answer.json()["errors"], key=lambda error: error["location"]))
+
+    repo = odd_repo(world)
+    expected = judged(4_300)
+    assert [(error["code"], error["location"], error["next"]) for error in expected] == [
+        ("E-CITE-UNKNOWN", "notes.md:1:16", "correct the id"),
+        ("E-CITE-UNKNOWN", "notes.md:1:5", "correct the id")], expected
+    if nines != 4_300:
+        assert judged(nines) == expected
 
 
+@PADDINGS
 @LONG_NUMBERS
-def test_fix_plans_over_a_number_of_any_length(world, token):
-    # refs: ADR-3.2, UG-19
-    """`fix --plan` reads the same Citations as `check`, and what it says of the long one is not decided: only that a
-    document a person can write is no defect of the engine."""
-    planned = world.tessr(cites_a_long_number(world, token), "fix", "--plan", "--json")
-    assert "E-ENGINE-INTERNAL" not in planned.out + planned.err, (planned.out + planned.err)[-300:]
-    assert planned.code in (0, 1), (planned.code, (planned.out + planned.err)[-300:])
+def test_fix_plans_nothing_over_a_number_of_any_length(world, prefix, nines):
+    # refs: AC-draft-bd6c7f-1
+    planned = world.tessr(noted(world, f"See DEC-7, not {prefix}{'9' * nines}.\n"), "fix", "--plan", "--json")
+    assert planned.code == 1, (planned.code, (planned.out + planned.err)[-300:])
+    plan = planned.json()["fix_plan"]
+    assert (plan["planned"], plan["rewrites"], plan["paths"], plan["diff"]) == (0, [], [], ""), digits_aside(plan)
+
+
+@PADDINGS
+@LONG_NUMBERS
+def test_the_graph_is_written_over_a_number_of_any_length(world, prefix, nines):
+    # refs: AC-draft-bd6c7f-1
+    graph = world.tessr(noted(world, f"See DEC-7, not {prefix}{'9' * nines}.\n"), "system", "graph", "--json")
+    assert graph.code == 0, (graph.code, (graph.out + graph.err)[-300:])
+    assert {"DEC-1", "DEC-2", "DEC-3"} <= {node["resolve"]["address"] for node in graph.json()["nodes"]}
+
+
+@pytest.mark.parametrize("digits", ["9", "9" * 4_300, "9" * 4_301], ids=lambda digits: f"{len(digits)} digits")
+def test_check_refuses_a_name_s_number_of_any_length_as_a_name_s_number(world, digits):
+    # refs: AC-draft-bd6c7f-1
+    """The Citation stands alone in the file. The two shorter numbers are the controls."""
+    answer = check(world, noted(world, f"See LEX-{digits}.\n"), "--json")
+    assert answer.code == 1, (answer.code, (answer.out + answer.err)[-300:])
+    assert [(error["code"], error["location"], error["next"]) for error in answer.json()["errors"]] == [
+        ("E-CITE-NAME-NUMBER", "notes.md:1:5", "write the words you mean: a name is never cited by a number")]
