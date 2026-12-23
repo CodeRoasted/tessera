@@ -133,7 +133,7 @@ From piece 3's contract (`epic/check--falsified`, 062a2115: ADR-6.2, ADR-2.2, AD
 
 For `epic/numbers`: `--sync-landing` carries another version of `tests/support/landed.py` than `--repairs-nine` and this epic's branches (blob b7a08fa3): both add the file, so the second to land conflicts. Please take the common one.
 
-Taken from `epic/numbers`, into piece 5, after its present tests: finding 27 (the count of debt, `citations/check.py`, AC-391; red tests in `test_adoption_debt.py`), group A's question 8 (`migrations/migrate.py`, AC-126), and whether the age of a debt and the start of a cite policy read a replace ref as a cut of the history.
+Taken from `epic/numbers`, not begun and handed off (`HANDOFF.md`): finding 27 (the count of debt, `citations/check.py`, AC-391; red tests in `test_adoption_debt.py`), group A's question 8 (`migrations/migrate.py`, AC-126), and whether the age of a debt and the start of a cite policy read a replace ref as a cut of the history.
 
 ## Changes outside the files owned
 

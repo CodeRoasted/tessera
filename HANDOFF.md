@@ -69,6 +69,12 @@ Written for a successor who knows nothing of the session. Each piece has its con
 
 **Left:** the build; the whole suite on 9f40ead7 or its successor; the splits' wording in Local mode.
 
+## From `epic/numbers`, in the files of this epic (its EPIC.md at ccc70355)
+
+- **May falsify in silence; read in the code, not tried:** `citations/identity.py`, `_paired`: one `section` line into another entry is followed without comparing its title with the one that stands there, against ADR-6.2, so `sync` can rewrite a citation to a section that now means something else, and `check` is green. It belongs beside the exchanged sections above.
+- **A branch green, its merge refused:** a section renamed in one commit and its file in another: `sync` and `check` are green on the branch, and the merge is refused `E-CITE-IDENTITY` (seeds 1020 and 2076 of `tests/support/sync_histories.py` there). Main's foreign sections or finding 31 above may touch it: look at both first.
+- Finding 27 (the count of debt, AC-391), group A's question 8 (`migrations/migrate.py`, AC-126), and whether the age of a debt and the start of a cite policy read a replace ref as a cut: taken into piece 5 and **not begun**.
+
 ## A finding cannot move from one list of accepted findings to the other
 
 Found by the designer of the hook (`judges/hook/t3.py` on `epic/check--judges`), in the full check too: a finding accepted in `ignore.toml` cannot be moved to `citations.debt`, `history` or `exclude`, nor back. The new acceptance alone is refused as stale; with the old one removed in the same commit, the finding itself is refused. The stale finding's `next:` so leads to a second refusal. UGD-7.3.2 says "Keep a finding in one list" on `epic/check--hook-contract`. **Recommended:** a change to `.tessera/registries.toml`'s outcome lists and `.tessera/ignore.toml` alone is judged with its own lists. No contract yet.
