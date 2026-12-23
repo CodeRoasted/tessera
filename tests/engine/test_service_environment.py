@@ -11,21 +11,30 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
-from support.environment import (ACCENTED, DOCUMENT, READS, asked, base, disagreements, engine_pid,
-                                 environment_repo, ignoring, ignoring_config, judged_row, made, own, owned_by, real_git,
-                                 run, script, started, stopped, told)
+from support.environment import (ACCENTED, ACCENTS, DOCUMENT, EDITOR, READS, asked, base, disagreements,
+                                 engine_pid, environment_repo, first_brief, ignoring, ignoring_config, judged_row,
+                                 judged_same, made, own, owned_by, real_git, run, script, started, stopped, told)
 from support.lsp import Session
 from support.scopes import CITING, scopes_fixture, spelled
 from support.view import ok
 from support.world import path_first, run_bounded, write_lf
 
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="the row's programs are POSIX shell scripts")
-IGNORED = ("check", "find", "brief", "resolve", "hint")
-"""The commands whose own answer changes with the document hidden: all five."""
+IGNORED = ("check", "find", "brief", "resolve", "hint", EDITOR)
+"""The commands whose own answer changes with the document hidden."""
+REWRITTEN = ("check", "check --tree staged", "status")
+"""Those whose own answer changes with the Default branch's configuration."""
+
+
+def test_each_command_has_two_own_answers_in_one_row_at_least():
+    # refs: AC-draft-6aa761-1
+    """A green control of the table itself: `owned_by` holds each row to the commands it names here."""
+    assert {*IGNORED, *REWRITTEN} == set(READS)
 
 
 def configured_by(world, way: str) -> dict[str, str]:
@@ -102,18 +111,32 @@ def locale_of(world, name: str) -> dict[str, str]:
     return {"LC_ALL": built.name, "LOCPATH": str(built.parent), "PYTHONUTF8": "0"}
 
 
+ACCENTED_CLONE = "clone-é"
+
+
+def names_are_not_utf_8(environment: dict[str, str]) -> None:
+    """The premise of a locale's row: a Python started there with no option reads names in another encoding."""
+    said = run_bounded([sys.executable, "-c", "import sys; print(sys.getfilesystemencoding())"], env=environment,
+                       capture_output=True, encoding="ascii")
+    assert said.returncode == 0 and said.stdout.strip() not in ("utf-8", ""), said
+
+
 @pytest.mark.parametrize("name", ["Latin-1", "ASCII"])
-def test_a_locale_that_is_not_utf_8_serves_its_own_caller_alone(world, name):
+def test_a_locale_that_is_not_utf_8_changes_no_answer(world, name):
     # refs: AC-draft-6aa761-1
-    clone, without = environment_repo(world, ACCENTED), base(world)
-    judged_row(world, clone, without, {**without, **locale_of(world, name)}, differ=())
+    """An accent stands in the document's name, in the clone's path, in a word given to `find` and in a title given to
+    `mint --plan`. Each answer is the one of a caller whose locale is UTF-8, never one that the locale also gives."""
+    clone, without = environment_repo(world, ACCENTED, ACCENTED_CLONE), base(world)
+    change = {**without, **locale_of(world, name)}
+    names_are_not_utf_8(change)
+    judged_same(world, clone, without, change)
 
 
 @pytest.mark.parametrize("name", ["Latin-1", "ASCII"])
 def test_no_locale_hides_a_document_from_the_gate(world, name):
     # refs: AC-draft-6aa761-1
-    """The engine's Python runs in UTF-8 mode (ADR-3.2.2), so a file's name reads the same whatever the locale, and a
-    fresh engine started in one that is not UTF-8 refuses the document too."""
+    """A fresh engine started in a locale that is not UTF-8 refuses the document too, in a clone whose path is plain:
+    the gate alone, in its shortest form."""
     clone = environment_repo(world, ACCENTED)
     said = own(world, clone, {**base(world), **locale_of(world, name)}, "check")
     assert said.code == 1 and b"E-CITE-UNKNOWN" in said.err, f"the gate passed what it must refuse: {said}"
@@ -158,15 +181,29 @@ def test_a_file_system_monitor_is_the_one_its_own_caller_s_path_holds(world):
     judged_row(world, clone, without, change, differ=("check",))
 
 
-def test_a_temporary_folder_removed_once_the_engine_runs_harms_no_other_caller(world):
+def test_a_temporary_folder_that_does_not_exist_changes_no_answer(world):
     # refs: AC-draft-6aa761-1
-    clone, without = environment_repo(world), base(world)
-    owned = {command: own(world, clone, without, command) for command in READS}
+    """No refusal either: scratch files then go in the system's folder."""
+    clone, without = environment_repo(world, ACCENTED, ACCENTED_CLONE), base(world)
+    judged_same(world, clone, without, {**without, "TMPDIR": str(world.root / "never-made")})
+
+
+def test_a_temporary_folder_removed_once_the_engine_runs_changes_no_answer(world):
+    # refs: AC-draft-6aa761-1
+    """The engine is started by the caller whose folder is then removed: that caller, and another, are answered as
+    before."""
+    clone, without = environment_repo(world, ACCENTED, ACCENTED_CLONE), base(world)
+    owned = {command: own(world, clone, without, command) for command in ACCENTS}
+    stopped(world, clone)
+    door = first_brief(world, clone, without)
     gone = made(world.root / "gone")
-    pid = started(world, clone, {**without, "TMPDIR": str(gone)})
+    change = {**without, "TMPDIR": str(gone)}
+    pid = started(world, clone, change)
     shutil.rmtree(gone)
-    wrong = [f"--- {command}:\n{said}... where its own answer is:\n{owned[command]}" for command in READS
-             if (said := asked(world, clone, without, command)) != owned[command]]
+    wrong = [f"--- {command}, asked {name}:\n{said}... where its answer without the change is:\n{owned[command]}"
+             for name, environment in (("with the folder removed", change), ("without the change", without))
+             for command in ACCENTS if (said := asked(world, clone, environment, command)) != owned[command]]
+    assert first_brief(world, clone, change) == door
     assert engine_pid(clone) == pid
     told(wrong)
 
@@ -189,7 +226,7 @@ def test_a_url_rewritten_to_a_remote_of_another_head_serves_its_own_caller_alone
     world.git(clone, "remote", "set-head", "origin", "--delete")
     change = {**without, "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": f"url.{elsewhere.as_posix()}.insteadOf",
               "GIT_CONFIG_VALUE_0": remote.as_posix()}
-    judged_row(world, clone, without, change, differ=("check",))
+    judged_row(world, clone, without, change, differ=REWRITTEN)
 
 
 def test_the_definition_of_a_foreign_address_is_below_its_own_caller_s_home(world):

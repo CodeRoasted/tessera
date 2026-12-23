@@ -14,9 +14,12 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 
 from support.appending import APPEND
 from support.hint import HINT_DEADLINE_SHIM, unhurried_hint
+from support.lsp import Session
+from support.mcp import Mcp
 from support.view import ok
 from support.world import (INTERPRETER, SRC, WAIT_SECONDS, index_root, path_first, run_bounded, write_lf,
                            write_sitecustomize)
@@ -52,11 +55,19 @@ COMMANDS: dict[str, tuple[str, ...]] = {
     "find": ("find", "dec", "zebra"),
     "brief": ("brief", "DEC-2"),
     "resolve": ("resolve", "DEC-2"),
+    "status": ("status",),
     "hint": ("system", "hint", "--hook", "claude-code"),
+    "find of an accent": ("find", "dec", "été"),
+    "mint --plan": ("mint", "dec", "L'été", "--plan"),
 }
-"""The commands asked in each environment, by the name a failure gives them."""
-READS = ("check", "find", "brief", "resolve", "hint")
-"""The commands every row asks."""
+"""The commands asked in each environment, by the name a failure gives them, the language server's two apart."""
+EDITOR = "hover and definition"
+"""The hover and the definition of `DEC-2` in an editor's buffer, one language server for the two."""
+READS = ("check", "check --tree staged", "find", "brief", "resolve", "status", "hint", EDITOR)
+"""The commands every row asks: the criterion's, and `resolve`."""
+ACCENTS = (*READS, "find of an accent", "mint --plan")
+"""The commands asked under a locale and a temporary folder that must change no answer."""
+BUFFER = "# DEC-1 — First\n\nBefore DEC-2.\n"
 PROMPT = json.dumps({"hook_event_name": "UserPromptSubmit", "prompt": "what does DEC-2 say of the zebra?"}).encode()
 
 
@@ -110,8 +121,37 @@ def run(world, clone: Path, environment: dict[str, str], *argv: str, stdin: byte
     return Said(done.returncode, done.stdout, done.stderr)
 
 
+def door_world(world, environment: dict[str, str]):
+    """`world` as a door's session reads it, `environment` the whole environment of the door: a session lays its own
+    over the world's, which would give back each variable that a row takes away."""
+    return SimpleNamespace(env=environment, clones=world.clones, doors=world.doors)
+
+
+def edited(world, clone: Path, environment: dict[str, str]) -> Said:
+    """`EDITOR`, asked of a language server started in `environment`: the two results, one line of JSON each. The
+    buffer is that of a file every row holds."""
+    session = Session(door_world(world, environment), Path(environment.get("PWD", clone)))
+    session.open("docs/dec/DEC-1.md", BUFFER)
+    where = session.at("docs/dec/DEC-1.md", 2, BUFFER.splitlines()[2].index("DEC-2") + 2)
+    out = [json.dumps(session.request(f"textDocument/{method}", where), sort_keys=True)
+           for method in ("hover", "definition")]
+    session.close()
+    return Said(0, ("\n".join(out) + "\n").encode(), b"")
+
+
+def first_brief(world, clone: Path, environment: dict[str, str], address: str = "DEC-2") -> dict:
+    """The first `brief` of an MCP door started in `environment`, the call's whole result."""
+    door = Mcp(door_world(world, environment), clone)
+    try:
+        return door.tool("brief", {"address": address})
+    finally:
+        door.close()
+
+
 def asked(world, clone: Path, environment: dict[str, str], command: str) -> Said:
-    """One of `COMMANDS`, run in `environment`."""
+    """One of `COMMANDS`, or `EDITOR`, run in `environment`."""
+    if command == EDITOR:
+        return edited(world, clone, environment)
     return run(world, clone, environment, *COMMANDS[command], stdin=PROMPT if command == "hint" else b"")
 
 
@@ -141,12 +181,12 @@ def own(world, clone: Path, environment: dict[str, str], command: str) -> Said:
     return asked(world, clone, environment, command)
 
 
-def environment_repo(world, document: str = DOCUMENT) -> Path:
+def environment_repo(world, document: str = DOCUMENT, name: str = "clone") -> Path:
     """A clone of a bare remote whose Registry `dec` holds `DEC-1`, committed, and `DEC-2`, granted, its Entry file
     `document` untracked and citing `UNKNOWN`. The remote is then taken as fetched: no command has a reason to ask it
     again, save for `UNKNOWN`, which no Ledger holds."""
     remote = world.seeded_remote(REGISTRIES)
-    clone = world.clone(remote, "clone")
+    clone = world.clone(remote, name)
     for title in ("First", "Second"):
         ok(world.tessr(clone, "mint", "dec", title), f"mint {title}")
     minted = sorted((clone / "docs/dec").iterdir())
@@ -155,7 +195,7 @@ def environment_repo(world, document: str = DOCUMENT) -> Path:
     write_lf(minted[0], "# DEC-1 — First\n\nThe first decision.\n")
     world.commit_all(clone, "the first decision")
     world.git(clone, "push", "-q", "origin", "main")
-    write_lf(clone / document, f"# DEC-2 — Second\n\nThe zebra follows {UNKNOWN}.\n")
+    write_lf(clone / document, f"# DEC-2 — Second\n\nThe zebra follows {UNKNOWN}, un été.\n")
     return clone
 
 
@@ -176,11 +216,17 @@ def disagreements(world, clone: Path, first: dict[str, str], second: dict[str, s
     return out
 
 
+def parts(command: str, first: Said, second: Said) -> list[tuple]:
+    """The pairs that must differ where `command` has two own answers: the hover and the definition each, else the
+    whole."""
+    return list(zip(first.out.splitlines(), second.out.splitlines())) if command == EDITOR else [(first, second)]
+
+
 def owned_by(world, clone: Path, first: dict[str, str], second: dict[str, str], commands: tuple[str, ...],
              differ: tuple[str, ...]) -> dict[str, tuple[Said, Said]]:
     """The own answers of each command in the two environments, and the premise: each command of `differ` has two."""
     owned = {command: (own(world, clone, first, command), own(world, clone, second, command)) for command in commands}
-    same = [command for command in differ if owned[command][0] == owned[command][1]]
+    same = [command for command in differ if any(first == second for first, second in parts(command, *owned[command]))]
     assert not same, (f"the row no longer shows its change: {same} have one own answer in both environments:\n"
                       + "\n".join(str(owned[command][0]) for command in same))
     return owned
@@ -194,6 +240,33 @@ def judged_row(world, clone: Path, without: dict[str, str], change: dict[str, st
     wrong = disagreements(world, clone, without, change, owned, ("without the change", "with it"))
     reverse = {command: (answers[1], answers[0]) for command, answers in owned.items()}
     wrong += disagreements(world, clone, change, without, reverse, ("with the change", "without it"))
+    told(wrong)
+
+
+def judged_same(world, clone: Path, without: dict[str, str], change: dict[str, str]) -> None:
+    """A change that alters no answer: under it each command of `ACCENTS`, and the first `brief` of an MCP door, gives
+    the own answer that it has without it, alone and in an engine that the other environment started, both ways."""
+    owned = {command: own(world, clone, without, command) for command in ACCENTS}
+    checked = owned["check"]
+    assert checked.code == 1 and b"E-CITE-UNKNOWN" in checked.err, f"the premise: the document is refused: {checked}"
+    for command in ("find of an accent", "mint --plan"):
+        assert owned[command].code == 0 and "été".encode() in owned[command].out, f"the premise: {owned[command]}"
+    said = own(world, clone, change, "check")
+    assert said == checked, f"alone with the change, the gate: {said}... where its answer without it is:\n{checked}"
+    stopped(world, clone)
+    door = first_brief(world, clone, without)
+    wrong = [f"--- {command}, alone with the change:\n{said}... where its answer without it is:\n{owned[command]}"
+             for command in ACCENTS[1:] if (said := own(world, clone, change, command)) != owned[command]]
+    told(wrong)
+    stopped(world, clone)
+    alike = {command: (answer, answer) for command, answer in owned.items()}
+    for first, second, names in ((without, change, ("without the change", "with it")),
+                                 (change, without, ("with the change", "without it"))):
+        wrong += disagreements(world, clone, first, second, alike, names)
+        said = first_brief(world, clone, first)
+        if said != door:
+            wrong.append(f"--- a door's first brief, asked {names[0]} of an engine started {names[1]}:\n{said}\n"
+                         f"... where its own answer is:\n{door}")
     told(wrong)
 
 
@@ -287,6 +360,30 @@ _Service.__init__ = _with_a_told_queue
 engine runs as `__main__`, so its queue is wrapped when it makes its service, which is after its classes exist."""
 
 
+TOLD = """
+import os as _os
+import tessr.doors.client as _client
+_interim_line = _client._interim
+
+
+def _told(status_line):
+    interim = _interim_line(status_line)
+    if interim and b" 102" in status_line:
+        _append({path!r}, _os.environ.get({caller!r}, "nobody") + "\\n")
+    return interim
+
+
+_client._interim = _told
+"""
+"""A client that writes its caller's name at each `102 Processing` it reads: such an answer shows in no output."""
+
+
+def progress(world) -> list[str]:
+    """The caller of each interim answer that the clients of `patient` have read, in order."""
+    path = world.root / "progress"
+    return path.read_text("utf-8").splitlines() if path.exists() else []
+
+
 def queued_log(world) -> Path:
     return world.root / "queued"
 
@@ -304,7 +401,8 @@ def patient(world, moved: Path | None = None) -> dict[str, str]:
     """`base`, its engines and its hook given `LONG_WAITS`, and the clock that `moved` moves where given."""
     folder = world.root / "patient"
     write_sitecustomize(folder, HINT_DEADLINE_SHIM.format(seconds=float(WAIT_SECONDS)) + LONG_WAITS
-                        + QUEUED.format(path=str(queued_log(world))))
+                        + QUEUED.format(path=str(queued_log(world)))
+                        + TOLD.format(path=str(world.root / "progress"), caller=CALLER))
     if moved is not None:
         path = folder / "sitecustomize.py"
         write_lf(path, MOVED_CLOCK.format(path=str(moved)) + path.read_text("utf-8"))

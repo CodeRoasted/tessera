@@ -7,13 +7,14 @@ line once a request waits on its serial queue, so a test holds a push until the 
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
 import pytest
 
-from support.environment import (REGISTRIES, Gate, Said, ended, engine_pid, left_running, made, patient, queued, real_git,
-                                 run, script, started, stopped)
+from support.environment import (REGISTRIES, Gate, Said, ended, engine_pid, left_running, made, patient, progress, queued,
+                                 real_git, run, script, started, stopped)
 from support.names import GLOBAL_REGISTRIES, LEDGER_REF, NAMES, NAMES_HEADER
 from support.view import ok
 from support.world import path_first, write_lf
@@ -93,17 +94,22 @@ def test_six_environments_make_six_pushes_each_signed_and_dated_by_its_own_calle
 
 def test_mints_that_outlast_the_answer_bound_behind_others_pushes_are_all_answered(world):
     # refs: AC-draft-6aa761-1
-    """The criterion's figures at a third: the bound is 30 s, each of the six pushes takes 7 s, so the last client waits
-    longer than the bound and is kept by the interim answers it receives."""
+    """The criterion's figures: the bound is 30 s and each of the six pushes takes 7 s, so the last client waits longer
+    than the bound. It is told of progress after each push ahead of its own (UGD-21.4), which starts its wait again."""
     gate, here = Gate(world), {**patient(world), "TESSR_MINT_RETRY_SECONDS": "0"}
     clone = names_clone(world, gate)
     started(world, clone, gate.caller(here, "starter"))
+    bound = json.loads((clone / ".git/tessera/engine.json").read_text("utf-8"))["answer_seconds"]
+    assert bound == 30, f"the premise: an engine whose answer bound is 30 s, not {bound}"
     names = [f"caller-{at}" for at in range(6)]
     gate.each_push_takes(7.0)
     said = waiting(world, clone, [(f"Bound{at}", gate.caller(here, name)) for at, name in enumerate(names)], gate)
     for name, answer in said.items():
         minted(answer, name)
     assert gate.pushes() == names, f"one push for each environment, in the order they came: {gate.pushes()}"
+    told = progress(world)
+    short = [f"{name}: {told.count(name)}" for at, name in enumerate(names) if told.count(name) < at]
+    assert not short, f"fewer answers of progress than pushes ahead: {short}"
 
 
 def test_two_mints_of_one_environment_share_a_push_with_another_s_between_them(world):
@@ -134,6 +140,7 @@ def test_two_names_of_one_environment_that_wait_together_each_record_their_own_d
         minted(answer, name)
     assert bindings(world) == {"BoundFirst": signature("first", 0), "BoundTwiceA": signature("twice", 1),
                                "BoundBetween": signature("between", 2), "BoundTwiceB": signature("twice", 3)}
+    assert gate.pushes() == ["first", "twice", "twice", "between"], f"a push for each name: {gate.pushes()}"
 
 
 @pytest.mark.parametrize("starter", ["refused", "reaching"])
