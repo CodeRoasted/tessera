@@ -1169,7 +1169,7 @@ discover it at merge.
     validation's plan names the number: where another document has it already, draft yours again with `tessr mint
     --provisional`, and delete the first draft. Before the validation, change each Citation of the first draft's id to
     the new one: one left in the tree is `E-CITE-PROVISIONAL`, which refuses the validation, and its `next:`, `tessr
-    sync`, can only rewrite it to `DEC-1`, the other document's.
+    sync`, is refused in its turn.
   - **`tessr relink`, given to another document.** The command says that the Entry is now that file, and records it.
     With `--now` it is recorded at once, for an Entry that has not landed too. `tessr` prints it alone only for a file
     that git shows to be the Entry's, that states the number of an unbound Entry, or that has the recorded title in the
