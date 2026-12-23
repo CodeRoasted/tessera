@@ -22,7 +22,8 @@ from ..foundation import environment as environments
 from ..foundation.errors import TesseraError, fail, operand
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.lock import held
-from ..foundation.runtime import Runtime, leads_to_file, lock_holder_step, log_holder_step
+from ..foundation.runtime import (Runtime, Unwritten, leads_to_file, lock_holder_step, log_holder_step, no_room,
+                                  no_room_refusal)
 from ..foundation.settings import answer_seconds, engine_settings, mint_retry_seconds
 from ..kb import kbfolder as folders
 from ..foundation.wire import (OF_NO_ENVIRONMENT, BUILD_HEADER, CLONE_HEADER, GIT_DIR_HEADER, KEY_BYTES, NAMED_CLONES, NONCE_BYTES,
@@ -643,7 +644,14 @@ class Client:
         two_steps = data is not None and path != SHUTDOWN_PATH
         key, port = endpoint["key"], endpoint["port"]
         if self._clone is None:
-            self._clone = (self.runtime.clone_id(), git_dir_header(self.runtime.git_dir))
+            try:
+                clone_id = self.runtime.clone_id()
+            except Unwritten as refused:
+                if not no_room(refused):
+                    raise
+                raise no_room_refusal(Path(refused.filename).as_posix(), refused, "before the request was sent, which "
+                                      "changed nothing", resend=True) from refused
+            self._clone = (clone_id, git_dir_header(self.runtime.git_dir))
         clone_id, git_dir = self._clone
         nonce = secrets.token_hex(NONCE_BYTES)
         proof = engine_proof(key, nonce, clone_id, git_dir)
