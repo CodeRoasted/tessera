@@ -249,7 +249,7 @@ whose number changed: its text holds the number, so make it fit the shape or mov
 
 | Case | How to keep it old |
 |---|---|
-| a new number written in the text, in its heading or its row, and the text then edited | give the numbers before you set `enforce = "new"` |
+| a new number written in the text, in its heading or its row | give the numbers before you set `enforce = "new"` |
 | a document with no number, moved or renamed, and edited before its number was granted | have the number granted first: `tessr adopt`, and in a draft the validation |
 | a file name that states no number, moved and edited before the baseline with no `tessr sync` since | run `tessr sync` after a move lands |
 | a file name that states no number, its Ledger begun again since the baseline, or its number released by a reset, and edited before it was adopted again | adopt it again before you edit it |
