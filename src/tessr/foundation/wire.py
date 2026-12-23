@@ -225,6 +225,10 @@ ENDPOINTS = _table((
 ))
 """Every endpoint the engine serves, once, in a fixed order that every list read from it keeps."""
 _ROWS = {(row.method, row.path): row for row in ENDPOINTS}
+KEPT_STATE_READS = frozenset({("POST", "/v1/find"), ("POST", "/v1/brief"), ("POST", "/v1/hint")})
+"""The three reads that the kept state is for (ADR-15.2). Over the working tree, each is a question."""
+NATIVE_PARTS = ("command", "search", "hint")
+"""The routines a native part may do (ADR-3.2.1), in the order the engine's status names them."""
 
 
 def row_of(method: str, path: str) -> Endpoint | None:

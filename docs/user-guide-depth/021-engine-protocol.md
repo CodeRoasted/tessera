@@ -47,6 +47,7 @@ there the client looks for the engine every 50 ms.
 | `X-Tessera-Client` | the MCP door | The client name the door is admitted on (UG-6.4). |
 | `X-Tessera-Clone` | a door started above its clone | The clone's path from the door's folder, `/` between its parts, its UTF-8 percent-encoded, when that folder is no Tessera clone and the clone lies below it (UG-19.5). The engine writes every path of its answer from that folder and adds the field `clone`. A door started in the clone sends none. |
 | `X-Tessera-Proof` | the engine | The engine's proof, on every answer to a request the client's proof admitted. |
+| `Server-Timing` | the engine | What a read's answer cost (section 12). |
 
 ## 3. The proofs
 
@@ -321,6 +322,12 @@ Desired state is the configuration as the Default branch commits it (UG-15.1).
 - `GET /v1/engine`, answered from the engine's memory, carries `null`.
 - `check`, `brief`, `cites`, `hint`, `fix`, `list`, `find`, `registry` and, through the MCP door, `citers` carry the
   Coordinate stamp of the tree they read instead, an object that names the tree (UGD-7.2).
+
+The answer to a read, a refusal included, carries the header `Server-Timing: engine;dur=<ms>`: the milliseconds from
+the request's head read to the first byte of the answer written. They hold the request's admission, and leave out the
+time the engine waited for the client to send the body. The answer to a question (section 13.19) adds
+`, refresh;dur=<ms>;desc="<n>"`: the time it waited for refreshes, and how many. A request refused before the engine
+serves it carries no such header.
 
 An error is `{"error": {"code", "location", "message", "expected", "found", "next"}}` (UG-20.1).
 
@@ -667,7 +674,8 @@ name, `"new_name", "renames", "edits", "rewrites", "diff"`.
 ### 13.19. `GET /v1/engine`
 
 The request has no body, and no door may call it. The answer comes from the engine's memory: `{"engine": "running",
-"worktree", "log", "pid", "pid_space", "api", "build", "started", "up_seconds", "idle_seconds"}`.
+"worktree", "log", "pid", "pid_space", "api", "build", "started", "up_seconds", "idle_seconds",
+"kept", "in_python"}`.
 
 - `worktree` and `log` are absolute and written with `/`.
 - `pid_space` is the target of `/proc/self/ns/pid` on Linux and `null` elsewhere.
@@ -675,6 +683,11 @@ The request has no body, and no door may call it. The answer comes from the engi
 - `started` is in the time format of the log's lines (UG-21.3).
 - `up_seconds` is in whole seconds.
 - `idle_seconds` is the idle period the engine read at start.
+- `kept` is `{"proof", "why"}`: what proved the answer to the last question, and the reason or `null`. Both are `null`
+  before the first question. This build keeps no state, so `proof` is then `none`. A question is a `find`, a
+  `brief` or a `hint` with no `overlay`, over the working tree or over a knowledge folder.
+- `in_python` holds one key for each native part that runs in Python (`command`, `search`, `hint`), its value the
+  reason.
 
 ### 13.20. `POST /v1/find`
 
