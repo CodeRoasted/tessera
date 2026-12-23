@@ -5326,9 +5326,9 @@ def outcomes_before(own: DesiredState, judging: DesiredState, base: Tree, tree: 
     listed = {}
     for judged in (base, tree):
         try:
-            listed[judged] = tomllib.loads((judged.read(REGISTRIES_FILE) or b"").decode("utf-8"))
+            listed[judged] = {REGISTRIES_FILE: tomllib.loads((judged.read(REGISTRIES_FILE) or b"").decode("utf-8"))}
         except (UnicodeDecodeError, tomllib.TOMLDecodeError):
-            listed[judged] = {}
+            listed[judged] = {REGISTRIES_FILE: {}}
 
     def removed(name: str) -> tuple[str, ...]:
         was, now = (_patterns(listed[judged], "citations", name) or [] for judged in (base, tree))
