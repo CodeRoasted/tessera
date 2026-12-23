@@ -963,9 +963,11 @@ deadline of 5 s bounded both that question's wait and the life of the fetch, the
 - **The fetch outlives the wait.** It ends when the ledgers are there, when git fails, or when the remote has sent
   nothing for 20 s, counted from git's start or from the last byte. A question refused at 20 s has lost nothing: the
   next one waits for the same fetch.
-- **No remote is too late.** Each fetch that ends in silence gives the engine's next one twice as long: 40 s, then 80
-  s. A remote whose first byte takes 30 s is thus fetched at the second attempt. After an outage, a dead fetch is
-  given up in about as long again as the outage lasted.
+- **A late remote gets longer, up to 80 s.** Each fetch that ends in silence gives the engine's next one twice as
+  long: 40 s, then 80 s for all that follow. A remote whose first byte takes 30 s is thus fetched at the second
+  attempt. Once the network is back after an outage of any length, a dead fetch ends within 80 s, and the next one
+  brings the ledgers. A remote silent for more than 80 s is never fetched through the door. `tessr system fetch` puts
+  no limit on silence: its client stops waiting after 90 s (ADR-3.4), and the fetch goes on.
 - **Nobody waits twice for a silent remote.** Once a fetch has ended on this engine without the ledgers, a question
   waits only for a fetch whose remote has begun to answer. Otherwise it is refused at once with the last outcome, and
   starts the next fetch when none is running.
@@ -1001,7 +1003,7 @@ the third case.
 | no byte received | `a fetch running for <n> s, with no answer from <remote> yet` | `ask again` |
 | bytes received | `a fetch running for <n> s, still receiving` | `ask again: the fetch goes on` |
 | ended by git | `a fetch that failed: <reason>` | `to see what fails: git ls-remote <remote>; once it answers, ask again` |
-| ended in silence | `a fetch that failed: <remote> sent nothing for <n> s` | `check the network, then ask again: each new fetch waits twice as long` |
+| ended in silence | `a fetch that failed: <remote> sent nothing for <n> s` | `check the network, then ask again; if <remote> is only slow: tessr system fetch, which waits longer` |
 | ended with no Ledger there | `a fetch that found no ledger on <remote>` | `<remote> may be a copy: ask the repository's owner where its numbers are granted, point <remote> there, then ask again` |
 
 - `<reason>` is git's first line of error with its credentials removed, as a scope's notice gives it (ADR-33.2.3).
@@ -1020,18 +1022,25 @@ These words come from the engine's memory of its fetch. They stand only in a ref
 answer that is given reads the clone alone, so equal stamps still mean equal answers.
 
 **Where the fetch runs.** The transfer runs beside the serial queue, as a scope's does (ADR-33.2.3), into refs under
-`refs/worktree/tessera/`, which git keeps apart for each worktree. One job of the queue then checks each head against
-its high-water mark and moves them all into the clone's view, in one transaction. So a command never waits for a slow
-remote behind the session's fetch, and a queue that is busy ends no fetch.
+`refs/worktree/tessera/<fetch>/`. Git keeps `refs/worktree/` apart for each worktree, and `<fetch>` is a name drawn
+for each fetch. One job of the queue then checks each head against its high-water mark and moves them all into the
+clone's view, in one transaction. So a command never waits for a slow remote behind the session's fetch, and a queue
+that is busy ends no fetch.
 
-- **Two engines never share these refs**, since an engine serves one worktree, and no read lists them.
+- **No two fetches share these refs**, of two engines or of one engine and the git that a killed one left running. No
+  read lists them.
 - **The view decides the outcome.** Whatever git answered to the transfer or to the transaction, a clone that holds the
   ledgers at the end was fetched: another engine or a command came first.
 - **A killed engine leaves nothing to repair.** The view moved whole or not at all. The next session's fetch of that
-  worktree first deletes what it finds under `refs/worktree/tessera/`. Until then those refs hold only objects of the
-  Ledgers, and a git that outlived its engine writes nowhere else.
+  worktree first deletes the refs of earlier fetches. What a git that outlived its engine writes later stays until
+  another such fetch: refs that no read lists, which hold only objects of the Ledgers.
 - **A running fetch keeps the engine up.** The engine is not idle until it ends; every other stop ends it.
-- **No question reads the view while the job moves it**, since git moves the refs of a transaction one after another.
+- **No question reads the view while this engine moves it**, since git moves the refs of a transaction one after
+  another. **The limit:** the view is shared by all the worktrees, and another engine may read it in that moment, as
+  it may during any `git fetch` of the ledgers. The moment lasted less than 1 ms for 20 refs (2026-12-23, git 2.56.1,
+  Linux). The read then judges a Registry whose Ledger has not moved yet as absent, from its initialisation (ADR-8.2):
+  a retired number may read as active, or a granted one as never allocated. Its stamp's digest is not the whole
+  view's, and the same question asked again is right.
 
 **The log.** The engine writes one line when git starts and one when the fetch ends, each with its seconds and the
 second with its outcome. A fetch with no first line never started.
@@ -1051,6 +1060,10 @@ first silent fetch, so the second offline question has only git's start left to 
   But a fetch of 31 s is still killed at each attempt and never succeeds, a slow machine still spends the fetch's time,
   and an offline agent waits 30 s again after every pause.
 - **The same 20 s of silence at every attempt.** A remote whose first byte takes 21 s is then never fetched.
+- **Doubling with no cap.** After an hour offline, one fetch may stay silent for 2 560 s, and the restored network serves
+  no question until it ends.
+- **A question that ends an old silent fetch and starts another.** An agent that asks every few seconds would then end
+  each fetch at 20 s, and a remote whose first byte takes 21 s is again never fetched.
 - **The 5 s wait with a fetch that goes on.** It refuses the first question on every machine that is a little slow, for
   an answer that was seconds away.
 - **A configuration key for the wait.** The person who meets the wait has just cloned and has configured nothing.

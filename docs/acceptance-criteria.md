@@ -14987,7 +14987,10 @@ one of 20 to 21 s. **Going on** is the `<next>` `ask again: the fetch goes on`.
   s, `<found>` `a fetch running for <n> s, with no answer from origin yet` and `<next>` `ask again`. 30 more questions
   are sent, one every 4 s. The waits of all 31 add up to at most 21 s and the time git took to start. After the first
   fetch, `<found>` begins with `a fetch that failed: origin sent nothing for 20 s`, then `40 s` after the second, and
-  `<next>` is `check the network, then ask again: each new fetch waits twice as long`.
+  `<next>` is `check the network, then ask again; if origin is only slow: tessr system fetch, which waits longer`.
+- **Back after a long outage.** The remote sends nothing until a fourth fetch has started, one question being sent every
+  2 s. Then it serves each new connection at once, and the held one never. A question is answered less than 90 s later,
+  with nothing restarted.
 - **A remote with no Ledger.** With `origin` set to `mirror`, `<found>` is `a fetch that found no ledger on origin`, and
   `<next>` is `origin may be a copy: ask the repository's owner where its numbers are granted, point origin there, then
   ask again`. After `git remote set-url origin` with the first remote's path, and with no fetch running, one question
@@ -15023,9 +15026,9 @@ Decided, not built: the life of the session's fetch, apart from any wait.
 The fixture is AC-560's. The fetch is started by the session hook, or by the MCP door's admission or question.
 
 - **Slow, and never cut.** A remote that sends some bytes every 15 s for 90 s is fetched whole, by one fetch.
-- **Silent, and ended.** On a fresh engine, a remote that sends nothing is given up 20 to 22 s after git started, and one
-  that stops in the middle 20 to 22 s after its last byte. No git process of the fetch is left. The next fetch of a
-  silent remote on that engine is given up after 40 to 42 s.
+- **Silent, and ended.** On a fresh engine, a remote that sends nothing is given up 20 to 22 s after git started, and
+  one that stops in the middle 20 to 22 s after its last byte. No git process of the fetch is left. The next three
+  fetches of a silent remote on that engine are given up after 40 to 42 s, 80 to 82 s and 80 to 82 s.
 - **A busy queue ends nothing.** With the engine's serial queue held 30 s by another command, the fetch succeeds, and
   the clone holds the ledgers once that command has ended.
 - **No command waits for it.** While the remote holds the fetch, a draft mint in the same clone takes at most 1 s more
@@ -15034,6 +15037,10 @@ The fixture is AC-560's. The fetch is started by the session hook, or by the MCP
 - **All or nothing.** The engine is killed during the transfer, and in a second clone just before the refs move. Each
   clone still shows no fetch, and no ref under `refs/tessera/` was added. After the next session's fetch,
   `refs/tessera/` holds what one uninterrupted fetch leaves, and `refs/worktree/` holds nothing.
+- **A git that outlives its engine.** The engine alone is killed while the remote holds the transfer, and its git runs on.
+  A new engine's session fetch, which the remote serves at once, is held just before it moves the view. The first git is
+  let end, then the engine is let go. The fetch succeeds, and `refs/tessera/` holds what one uninterrupted fetch
+  leaves.
 - **Two worktrees of one clone.** Each has its engine and its session's fetch, and the remote holds both transfers until
   both have begun, then ends them. Both engines are held just before they move the view, then let go together. Both
   worktrees show the remote's Ledger refs. One outcome is `the ledgers are fetched`, the other that or `already fetched

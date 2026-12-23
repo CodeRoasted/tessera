@@ -501,7 +501,8 @@ discover it at merge.
     `next:` is the fetch.
   - **What breaks if this is wrong.**
     - Without the lines, a teammate's first commit after a pull that brought a new id is refused, and the language
-      server and the MCP door, which never fetch, show ids the Default branch holds as unknown.
+      server, which never fetches, and the MCP door, which fetches only in a clone that never did (ADR-22.2.5.1), show
+      ids the Default branch holds as unknown.
     - With lines that name the ledgers alone, a view holds a Ledger its floor or its witness no longer explains.
     - With lines that fetch into `refs/tessera/alloc/`, git writes what every reader takes for this clone's own Ledger
       awaiting publication, and `tessr setup converge` tries to publish it.
