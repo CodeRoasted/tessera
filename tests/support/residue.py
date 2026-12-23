@@ -300,14 +300,35 @@ class Viewed:
     # -- the cut --------------------------------------------------------------------------------------------------
 
     def leaves(self, citation: dict[str, Any]) -> bool:
-        return (citation["scope"] == self.graph["scope"] and citation["to"] not in self.shown
-                and citation["node"] in self.shown)
+        """Whether a Citation of this repository names nothing the view shows; one in a card counts in its title."""
+        return citation["scope"] == self.graph["scope"] and citation["to"] not in self.shown and (
+            citation["node"] in self.shown or self.dangling == "allow")
 
-    def served(self, address: str, words_too: bool) -> Traced:
-        """A shown root's text once cut: its withheld sections, its links that leave the view, and, with `words_too`, the
-        Address or name citations `redact` writes over. `block` cuts nothing."""
+    def kept_cards(self) -> set[str]:
+        """The withheld entries `allow` shows a card of: each an Address, a name or a successor in the view names."""
+        if self.dangling != "allow":
+            return set()
+        named = {citation["to"] for citation in self.graph["citations"] if citation["kind"] != "link"
+                 and citation["root"] not in self.cards and citation["node"] in self.shown
+                 and self.leaves(citation)}
+        named |= {hop["address"] for address in self.shown for hop in self.nodes[address].get("superseded_by") or []}
+        return {self.root(address) for address in named if address in self.nodes} - self.shown
+
+    def served_title(self, address: str, words_too: bool) -> Traced:
+        """A card's title, the citations in it cut as any other."""
+        node = self.nodes[address]
+        text, plain = node.get("text") or "", node["title"]
+        at = len(text[:max(text.find(plain), 0)].encode("utf-8"))
+        first = (node.get("line") or 1) + text[:max(text.find(plain), 0)].count("\n")
+        return self.served(address, words_too, (at, at + len(plain.encode("utf-8")))) if plain in text \
+            else Traced.of(plain, first)
+
+    def served(self, address: str, words_too: bool, only: tuple[int, int] | None = None) -> Traced:
+        """A shown root's text once cut, or the bytes `only` of it: its withheld sections, its links that leave the view,
+        and, with `words_too`, the Address or name citations `redact` writes over. `block` cuts nothing."""
         node = self.nodes[address]
         data = node["text"].encode("utf-8")
+        first_byte, end_byte = only or (0, len(data))
         edits: list[tuple[int, int, bytes]] = []
         for one, inner in self.nodes.items():
             if inner["parent"] is not None and one not in self.shown and self.root(one) == address:
@@ -316,6 +337,8 @@ class Viewed:
             if citation["root"] != address or self.dangling == "block" or not self.leaves(citation):
                 continue
             start, end = citation["within"]
+            if start < first_byte or end > end_byte:
+                continue
             if citation["kind"] != "link":
                 if self.dangling == "redact" and words_too:
                     edits.append((start, end, MARKER.encode()))
@@ -332,8 +355,8 @@ class Viewed:
                 head = written[:citation["destination"][0] - start]
                 opening = 2 if written.startswith(b"!") else 1
                 edits += [(start, start + opening, b""), (start + head.rfind(b"]("), end, b"")]
-        text, lines, at, line = "", [], 0, node.get("line") or 1
-        for start, end, new in [*sorted(edits, key=lambda edit: (edit[0], -edit[1])), (len(data), len(data), b"")]:
+        text, lines, at, line = "", [], first_byte, node.get("line") or 1
+        for start, end, new in [*sorted(edits, key=lambda edit: (edit[0], -edit[1])), (end_byte, end_byte, b"")]:
             if start < at:
                 continue
             kept = data[at:start].decode("utf-8")
@@ -356,8 +379,8 @@ class Viewed:
             if address in self.cards and node.get("title") is None:
                 pass
             elif address in self.cards:
-                first = Traced.of(title(node), node.get("line") or 1)
-                yield address, None if in_tree else "title", first, first
+                yield (address, None if in_tree else "title", self.served_title(address, False),
+                       self.served_title(address, True))
             elif node.get("text"):
                 yield address, None if in_tree else "text", self.served(address, False), self.served(address, True)
             if node.get("table_header"):
@@ -370,6 +393,9 @@ class Viewed:
             for name, value in told.items():
                 if value:
                     yield address, name, Traced.of(value), Traced.of(value)
+        for address in sorted(self.kept_cards()):
+            if self.nodes[address].get("title"):
+                yield address, None if self.nodes[address].get("line") else "title", *[self.served_title(address, True)] * 2
         kinds = {self.nodes[address]["registry"] for address in self.shown}
         for kind in self.graph["kinds"]:
             if kind["registry"] in kinds:

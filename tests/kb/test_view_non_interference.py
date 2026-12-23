@@ -70,7 +70,7 @@ def test_what_a_view_withholds_changes_no_byte_of_its_file_wherever_a_shown_entr
                       for node in run.nodes() if node["parent"] is None} for run in runs)
     told = [f"{item.name}: {[key for key in first[root][0] if first[root][0][key] != second[root][0].get(key)]}"
             for item in kept for root in item.roots if first[root] != second[root]]
-    assert not told, (f"seed {seed}, {dangling}: {len(told)} of {len(kept)} exported cases tell the two trees apart "
+    assert not told, (f"seed {seed}, {dangling}: {len(told)} entries of the {len(kept)} exported cases tell the two trees apart "
                       f"({len(judged)} judged):\n  " + "\n  ".join(told))
     assert outside_coordinates(runs[0]) == outside_coordinates(runs[1]), f"seed {seed}"
 
