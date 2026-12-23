@@ -26,16 +26,20 @@ def escaped(char: str) -> str:
     return rf"(?i:{LEFT}\\(?:{ESCAPES[char]}){RIGHT})"
 
 
-def next_defects(err: str) -> list[str]:
-    """What the refusal's `next:` does over such a name that the contract forbids."""
-    line = err.split("\n  next: ", 1)[1].split("\n")[0]
-    out = [f"the next: holds a raw {char!r}" for char in sorted(set(line)) if not char.isprintable()]
-    out += [f"the next: holds a part of the name, {word}" for word in (LEFT, RIGHT) if word in line]
+def line_defects(line: str) -> list[str]:
+    """What a `next:` or an undo does over such a name that the contract forbids."""
+    out = [f"the line holds a raw {char!r}" for char in sorted(set(line)) if not char.isprintable()]
+    out += [f"the line holds a part of the name, {word}" for word in (LEFT, RIGHT) if word in line]
     if not re.search(r"<[^<>]+>", line):
-        out.append("the next: holds no placeholder")
+        out.append("the line holds no placeholder")
     if re.match(r"(tessr|git|mv|mkdir|cd) ", line):
-        out.append("the next: starts with a command")
+        out.append("the line starts with a command")
     return [*out, *grammar_defects(line, None)]
+
+
+def next_defects(err: str) -> list[str]:
+    """`line_defects` of the refusal's `next:`."""
+    return line_defects(err.split("\n  next: ", 1)[1].split("\n")[0])
 
 
 def found_defects(err: str, char: str) -> list[str]:
