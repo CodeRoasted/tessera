@@ -87,7 +87,7 @@ def test_ac30_a_file_whose_first_line_states_a_pending_id_is_told_to_relink_it(w
 def choice(path: str, title: str | None = "Shard") -> str:
     named = f', "{title}"' if title else ""
     return (f"if it is DEC-2{named}: tessr relink DEC-2 {path}; if it is a new document: take DEC-2 out of its name and its "
-            "first line, then tessr adopt <its path> --plan")
+            "first line, then adopt it: tessr adopt <its path> --plan")
 
 
 @pytest.mark.parametrize("text", ["Sharding, with no id line.\n", "# DEC-2 — Partition\n\nBody.\n"],
