@@ -390,9 +390,10 @@ working tree), and each read must answer the same question the same way whicheve
 
 ### 2.1. Native parts, for three reads
 
-Decided, not built (RUL-119): this whole section. `tessr find`, `tessr brief` and the Prompt hint are held to **1 ms in
-the engine and 10 ms for the whole command**, warm, on the machine and by the method of AC-draft-feeced-6. Just after an
-edit, what is left of the refresh comes on top (ADR-15.2.6). Each part is one measured routine:
+Decided, not built (RUL-119): this whole section, the line `native` of the engine's status aside. `tessr find`, `tessr
+brief` and the Prompt hint are held to **1 ms in the engine and 10 ms for the whole command**, warm, on the machine and
+by the method of AC-draft-feeced-6. Just after an edit, what is left of the refresh comes on top (ADR-15.2.6). Each part
+is one measured routine:
 
 | Part | What it does | What stays in Python |
 |---|---|---|
@@ -1042,6 +1043,7 @@ client's build, its own and the package's. `shutdown` is served as before.
 - AC-244 — An engine out of descriptors, threads or processes pauses its accepts, refuses with the limit, and logs a vanished peer in one line
 - AC-draft-feeced-5 — The native parts give the Python path's bytes, and a part that runs in Python is named
 - AC-draft-feeced-6 — find, brief and the Prompt hint take 1 ms in the engine and 10 ms for the whole command, warm
+- AC-draft-e40477-1 — A read's answer states what it cost the engine, in its Server-Timing header
 - AC-245 — An unproven connection neither holds the engine's stop nor denies its doors: one head deadline, one head size, a bounded count that evicts the oldest unproven
 - AC-249 — An engine's attribution workers keep N's floor: capped by the descriptor budget, one pool for every request
 - AC-250 — The attribution pool shares its workers among the requests waiting: a hook-sized request is not queued behind a full build
