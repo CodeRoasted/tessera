@@ -54,6 +54,12 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
    - The clone's own state files, cut by a shim in 4 trials and not by a real disk: no number was given twice. `provisional.json` cut: every later `mint --provisional` ends `E-ENGINE-INTERNAL` and no repair is printed. `high-water.json` cut: refused `E-ALLOC-MARK` with its repair, as designed. `clone-id` cut: 4 mints refused, then the clone works again. `engine.json`: not read yet.
    - Test: `tests/foundation/test_runtime_short_write.py`, 3 strict expected failures, seen red by the lead without the mark, and green on a private copy where the two functions write in a loop until every byte is written. **Recommendation: repair this first, it is a few lines.**
 
+2. **After a lost mint, the command that `next:` names does not show the number that was granted.** (found by `model-kept`, not judged yet)
+   - Steps: the push of a `mint` lands, and the engine is killed before it reads the push back. The client ends `E-ENGINE-LOST` and says "before minting again, read every number granted ...: tessr status rulings && git status".
+   - Expected: counter 3. Found (run, by the worker): counter 2, since `status` reads the Ledger as last fetched. The user mints again and spends a second number. None is granted twice.
+   - Cause (read, by the worker and the lead): `src/tessr/doors/client.py`, `_lost`. With `tessr system fetch && ` before the status, in a private copy, the test is green (worker).
+   - Test: `tests/doors/test_client_lost_mint.py`, on `epic/proof--model-kept`.
+
 ### Claimed by their authors, not judged yet
 
 Each has a strict expected failure on its branch. A fresh judge replays each before it moves to the list above.
@@ -64,6 +70,9 @@ Each has a strict expected failure on its branch. A fresh judge replays each bef
 ## Questions for the owner
 
 1. A full disk that is noticed answers `E-ENGINE-INTERNAL`, "report this defect", exit 2. No record speaks of a full disk. **Recommendation:** a refusal of its own that names the file and says that nothing was changed.
+
+2. AC-237 fixes the `next:` of a lost mint as `tessr status <registry>` and `git status`, which cannot show the lost number (defect 2). **Recommendation:** old text "its `next` naming `tessr status <registry>` and `git status`"; new text "its `next` naming `tessr system fetch`, `tessr status <registry>` and `git status`".
+3. `models/kept-answer` describes a design that is not built: `src/tessr` holds no watcher. What the engine keeps today rests on other rules. **Recommendation:** say so in the model's opening comment when ADR-15 is next touched, so that nobody takes it for a proof of today's engine.
 
 ## Changes outside the files owned
 
