@@ -46,11 +46,12 @@ def judge(w: World, grants, ungranted=frozenset()):
     return bad
 
 RUNS = re.compile(r"(?:^|: )((?:tessr|git) .*)$")
+def cmd(n): return RUNS.search(n.split("; if ")[0] if RUNS.search(n.split("; if ")[0]) else n)[1]  # the first of two conditions
 def follow(w, clone, first, limit=6):
     """Run what each refusal prints as `next:`, literally, until a command passes. (steps, passed)."""
     r, steps, tried = first, [], set()
     while r.rc and len(steps) < limit:
-        line = next((RUNS.search(n)[1] for n in r.nexts if RUNS.search(n) and "<" not in n and RUNS.search(n)[1] not in tried), None)
+        line = next((cmd(n) for n in r.nexts if RUNS.search(n) and "<" not in n and cmd(n) not in tried), None)
         if line is None: return steps, False, r
         tried.add(line); steps.append(line); r = w.sh(clone, line)
     return steps, r.rc == 0, r

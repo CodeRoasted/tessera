@@ -1,5 +1,5 @@
 """tally.py <out dir>: what the runs' JSON lines say, by build."""
-import json, sys, collections
+import json, re, sys, collections
 from pathlib import Path
 out = Path(sys.argv[1])
 for b in ("main", "trust"):
@@ -18,10 +18,10 @@ for b in ("main", "trust"):
             r = json.loads(l)
             if "dry" in r:
                 if "sweepA" not in f.name: dry[r["scenario"]] = r
-            else: done[r["scenario"]].append(r)
+            else: done[r["scenario"] + (" (first harness)" if "sweepA" in f.name else "")].append(r)
     for s, rs in done.items():
         d = dry.get(s, {}); print(f"sweep {s}: {len(rs)} run of {d.get('kill points')} kill points + {d.get('git faults')} git faults; crashed or failed {sum(bool(r['rc']) for r in rs)}, broken {sum(bool(r['broken']) for r in rs)}, with notes {sum(bool(r['notes']) for r in rs)}; dry {d.get('dry')}"[:600])
         seen = collections.Counter()
         for r in rs:
-            for n in [*map(str, r["broken"]), *r["notes"]]: seen[n[:330]] += 1
-        for n, k in seen.most_common(8): print(f"     {k}x {n}")
+            for n in [*map(str, r["broken"]), *r["notes"]]: seen[re.sub(r"[0-9a-f]{6,}|w\d/|(?<=draft-)\w+-\d+", "#", n)[:330]] += 1
+        for n, k in [] if "first" in s else seen.most_common(8): print(f"     {k}x {n}")

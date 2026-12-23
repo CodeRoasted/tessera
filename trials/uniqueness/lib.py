@@ -112,7 +112,7 @@ class World:
         self.git(self.root, "init", "-q", "--bare", "r.git")
         seed = self.root / "seed"; self.git(self.root, "init", "-q", "seed")
         (seed / ".tessera").mkdir()
-        (seed / ".tessera/registries.toml").write_text((config + ALLOC % remote) if remote else config.replace('schema = 15\n', 'schema = 15\ndefault_branch = "main"\n', 1) + ALLOC % "")
+        (seed / ".tessera/registries.toml").write_text((config + ALLOC % remote) if remote else config.replace('name = "t"\n', 'name = "t"\ndefault_branch = "main"\n', 1) + ALLOC % "")
         for p, t in (files or {}).items():
             (seed / p).parent.mkdir(parents=True, exist_ok=True); (seed / p).write_text(t)
         self.git(seed, "add", "-A"); self.git(seed, "commit", "-qm", "configuration"); self.git(seed, "push", "-q", str(self.remote), "main")

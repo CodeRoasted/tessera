@@ -49,6 +49,9 @@ def trial(root, src, name, inject):
         grants += collect(w, "a", first)
         steps, ok, last = follow(w, "a", first)          # the printed next, literally
         again = w.t("a", *argv) if first.rc and argv[0] in ("draft", "sync", "adopt", "setup", "retire") else None
+        if again and again.rc and argv[0] in ("draft", "sync"):  # E-SYNC-MOVED: read the plan again, apply it by its digest
+            follow(w, "a", again); again = w.t("a", *argv[:argv.index("--digest")] if "--digest" in argv else argv, "--digest", digest(w, "a", *(x for x in argv[:2] if x[:2] != "--")))
+        if argv[0] in ("draft", "sync"): commit(w, "a")
         if again and again.rc: s2, ok2, last2 = follow(w, "a", again); steps += s2
         else: ok2, last2 = True, again
         other = w.t("b", "mint", "dec", "tok060"); grants += collect(w, "b", other)
@@ -72,11 +75,13 @@ if __name__ == "__main__":
         words = sorted({s.split(" ")[3] for s in dry["seen"] if "Popen" in s and s.split(" ")[3][:1] != "-"})
         count = {x: sum(f" git {x} " in s + " " for s in dry["seen"]) for x in words}
         # A kill just before a read leaves what a kill just before the next write leaves: only writes are kill points.
-        reads = {"for-each-ref", "rev-parse", "merge-base", "cat-file", "ls-files", "status", "diff-index", "config", "show", "log", "rev-list", "ls-tree", "version", "--version", "diff-tree", "check-ignore", "check-attr", "remote", "symbolic-ref", "diff", "check-ref-format"}
-        def writes(s): return "Popen" not in s or not any(x in reads for x in s.split(" ")[3:7])
+        reads = {"for-each-ref", "rev-parse", "merge-base", "cat-file", "ls-files", "status", "diff-index", "config", "show", "log", "rev-list", "ls-tree", "version", "--version", "diff-tree", "check-ignore", "check-attr", "remote", "symbolic-ref", "diff", "check-ref-format", "diff-files", "hash-object", "ls-remote"}
+        def writes(s): return not re.fullmatch(r"\d+ open \d+", s) if "Popen" not in s else not any(x in reads for x in s.split(" ")[3:7])
         points = [n for n, s in enumerate(dry["seen"], 1) if writes(s)]; 
         # A loose object nothing names yet is inert: the first and the last object written stand for the others.
         objs = [n for n in points if "/.git/objects/" in dry["seen"][n - 1] or "tessr-objects" in dry["seen"][n - 1]]
+        cache = [n for n in points if "/.git/tessera/index/" in dry["seen"][n - 1]]  # the Derived index, a cache: likewise
+        points = [n for n in points if n not in cache or n in (*cache[:2], *cache[-2:])]
         points = [n for n in points if n not in objs or n in (*objs[:3], *objs[-3:])]; total = len(points)
         plans = [("kill", n) for n in points] + [(m, x, k) for x in ("push", "fetch", "update-ref") for k in range(1, count.get(x, 0) + 1) for m in ("fail", "lost", "stop", "stopafter")]
         if me == 0: print(json.dumps({"scenario": name, "steps": len(dry["seen"]), "kill points": total, "git faults": len(plans) - total, "dry": [dry["rc"], dry["broken"], dry["notes"]]}), flush=True)
