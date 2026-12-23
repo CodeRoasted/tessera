@@ -5,16 +5,16 @@ Status: running
 **Goal.** `tessr check` says the truth: the hook, the working tree, CI and a colleague's clone give one verdict for one tree, an upgrade changes no verdict, and a citation never changes its meaning in silence.
 
 **Branch:** `epic/check`; pieces on `epic/check--<piece>`, accepted pieces on `epic/check--ready-<piece>`.
-**Base:** `origin/main` at `0e2b4969`. **Started:** 2026-12-23 17:43 UTC. **Last push due:** 2026-12-25 06:30 UTC.
+**Base:** `origin/main` at `9d125bac`. **Started:** 2026-12-23 17:43 UTC. **Last push due:** 2026-12-25 06:30 UTC.
 
 ## Pieces
 
 | Piece | State | Branch | Commit |
 |---|---|---|---|
-| 1. Schema upgrade, judge | interim: to be sent back. Its three `next:` lines are repaired upstream (f14a5a71); open: two readers of history that know this build's schema alone (a repair refused after the upgrade; `setup clear` that leaves out the deletion of the Ledger in silence), and the points of the list below. Red tests being written, then a builder of this epic | `heph/schema-upgrade`, `epic/check--upgrade-tests` | 7164f55e |
-| 2. Renamed files, judge | the judge ends his verdict on 5dad3b1e; the contract grew since (54651ab3, 84c2e292) and the build must follow it; whole suite on GitHub: run 51407786276 | `heph/dated-places` | 326654e3 |
+| 1. Schema upgrade, judge | interim: to be sent back. Its three `next:` lines are repaired upstream (f14a5a71); open: two readers of history that know this build's schema alone (a repair refused after the upgrade; `setup clear` that leaves out the deletion of the Ledger in silence), and the points of the list below. Red tests being written, then a builder of this epic | `heph/schema-upgrade`, `epic/check--upgrade-tests` | 4ae50a67 |
+| 2. Renamed files, judge | the judge is ending the verdict on the commit marked ready; it holds the same files as 5dad3b1e, which was judged so far. Exchanged names are judged apart | `heph/dated-places` | 43a9f115 |
 | 3. What falsifies a citation | contract accepted with corrections (six block the tests), being corrected; the builder of findings 4, 31, 38 reworks one commit that the whole suite refuses; then tests, then 1, 3 and 6 | `epic/check--falsified`, `epic/check--falsified-build-a` | 81279967, e17c70eb |
-| 3b. A rename that exchanges two numbers in silence | written upstream, `contract/dated-places-2` 84c2e292; reviewed here: **four blocking points, see `REVIEW-names-change-hands.md` on this branch**. For its author; this epic writes nothing on that contract | | |
+| 3b. Exchanged names | written and narrowed upstream (`contract/dated-places-2`, past 84c2e292); this epic's review is in `REVIEW-names-change-hands.md`; judged apart, after piece 2 | | |
 | 4. The hook's one verdict | red tests being written from `contract/hook-one-verdict` | `epic/check--hook-tests` | c6888580 |
 | 5. The rest of the audits | contract accepted by its reviewer and corrected; a tester on ten findings; a tester on the key classes (r2675g 14, 15); then the build | `epic/check--audits`, `epic/check--audits-tests`, `epic/check--keys-tests` | 5076b707 |
 | 5b. The line of `setup declare` | contract written on `contract/ledger-trust-2`, its line not run yet; not for dev7 | `epic/check--declaration` | 8ffb30a7 |
@@ -64,19 +64,22 @@ On `heph/dated-places` 5dad3b1e; the verdict is not given yet. **Its builder may
 | | Defect | State |
 |---|---|---|
 | 1 | Under `candidates = "named"`, a document that stood under an `exclude` pattern at the baseline is refused after an unedited `git mv` out of it and `tessr adopt` (`E-SHAPE-BYTES`, `E-SHAPE-FIELD`). ADR-21.2 excuses each document "that B's tree held in the Registry's storage, an Entry's or not". Cause, read: `Held.files` in `citations/held.py` keeps a path only if `registry.holds(path) or registry.follows(path)` | a defect, decided by the lead: the ruling refuses no unedited document "in any case"; narrow |
-| 2 | **326654e3 turns the build against its contract.** `test_entries_relink.py::test_a_move_with_an_edit_keeps_its_own_words[held-name]` was red at 5dad3b1e because the test is older than the text. AC-28, since 54651ab3: "Edited too, in a later commit, the move gets the same notice and the same item" (the held name, `"held": true`). 326654e3 made the code follow the test instead. Only the notice's words and the item change, no verdict | one of the two must move: either 326654e3 is undone and the test follows AC-28, or the contract's author takes that sentence back. Recommendation: the first, as the text is the later decision |
+| 2 | 326654e3, which turned the build against AC-28, was undone upstream; `test_entries_relink.py::…[held-name]` still states old words | the test is to follow AC-28 |
 | 3 | **A gap between two texts, for the contract's author.** Under `enforce = "new"` with `cited_from`, an unedited page renamed onto a name `main` still holds passes on the branch, with its `relink` line written, and is refused `E-CITE-FROM` once landed by squash (by merge and rebase it passes). A page deleted in one commit and put back byte for byte in the next is refused too. ADR-21.2 spares a Citation by the commit `git blame` gives its line; the drafted ruling refuses no unedited document "in any case". Verified by the judge at 5dad3b1e; `main` 0e2b4969 refuses both histories too | proposed text for ADR-21.2: "A Citation is grandfathered as well where its document is unchanged, as an Entry's text is: byte for byte one that B's tree held." It uses the comparison this build already makes. Until then it is no regression, and may follow dev7 if the contract says so |
 
 ## Questions for the owner
 
 A question is written here with its recommendation and never waited for.
 
-1. **A document that nobody edited is still refused after a shift or an exchange of names** (`contract/dated-places-2` 84c2e292): once per entry, with the `relink` line that clears it. The owner's promise says never. Recommendation: accept it. Following such a move with no line would need a new start for the history walk, or an exchange already recorded by `sync` would be applied twice.
+1. **`heph/schema-upgrade` cannot be marked ready as it stands** (4ae50a67). Its judge holds one defect as blocking: under `enforce = "new"`, `check` offers "raise max_lines" while the bump waits, and the way loops; and `tessr draft stop --plan` answers "nothing" where it must wait. The table "Piece 1: what the judge refuses" has all seven points. This epic writes their contract (`epic/check--upgrade-contract`), tests (`epic/check--upgrade-tests`) and then their build, on top of 4ae50a67. Recommendation: let this epic finish them, and hold dev7 for points 2, 3, 4 and 6; point 7 may follow. If the owner's side prefers to repair them itself, say so in `owner/answers`, and the branches here stop.
+
+The owner's side answers in `origin/owner/answers:ANSWERS.md`, read at each step.
 
 **Answered on 2026-12-23:**
 
 1. RUL-109, RUL-13 and RUL-38 stand: a declaration's commit holds no document it does not number. In place of the change, `setup declare` prints a commit that leaves those documents out, names them, and says to adopt them once the declaration has landed. It must run as printed. It builds on `contract/ledger-trust-2`, which lands first; it is not for dev7. Branch: `epic/check--declaration`.
-2. A prefix changed twice before it lands: if no record decides it, the simplest rule that never leaves a citation as plain text in silence. A finding is enough, no rewrite is needed. With the reviewer of piece 3's contract.
+2. A prefix changed twice before it lands: if no record decides it, the simplest rule that never leaves a citation as plain text in silence. A finding is enough, no rewrite is needed. It is being written into piece 3's contract.
+3. A document that nobody edited, refused once after a shift or an exchange of names, with the line that clears it: accepted.
 
 The whole suite runs on GitHub: `gh api -X POST repos/CodeRoasted/tessera/actions/workflows/tests.yml/dispatches -f ref=<branch>` works from this session (`gh workflow run` is refused, being no REST call). Look first for a run already on the same commit.
 
