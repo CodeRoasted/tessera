@@ -208,6 +208,11 @@ Trial merge at `6af0e69e` with `44e941ef`; seven files conflict. In `recovery/re
    - New: "or, for a file drafted for adoption, its path or row, unless the Ledger released that number."
    - **Recommendation: yes.** Without it the ruling tells a validation to give a released number again. Nothing in `docs/rulings.md` was touched. The code is built as the new sentence says.
 
+2. **RUL-193, item 4, needs an exception with the ledger contract.** Of several numbers given together, only those that a purge or a clear already recorded are taken back; the others stay with their documents. So a batch hit by that rare race may read 8, 9 and 7.
+   - Old: "**Batch mint:** `tessr mint <registry> "<title>" --also "<title>"…` grants several numbers in one Registry, in the order typed, whole or not at all."
+   - New: the same, then: "Where a purge or a clear, found once the numbers are given, already recorded some of them, those titles alone take later numbers, and the others keep theirs."
+   - **Recommendation: yes.** The other way is to release the whole batch and give it again, and releasing honest numbers is what the judges refused. The code is built as the new sentence says.
+
 Answered (`owner/answers`): any landing voids the plan of a clear or a purge, kept. A remote with two addresses: read at the address pushed to, as recommended, the mint first. Answered 2026-12-23 (`owner/answers`): a registry's key is never taken by a registry of the other kind (ADR-1.2).
 
 ## Notes for the other epics
