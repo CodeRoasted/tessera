@@ -174,7 +174,7 @@ class World:
     def _reset(self):
         self.names, self.log, self.tok = [], [], 0
         self.reports, self.commands, self.seen, self.vanished, self.stuck, self.flags, self.facts = [], [], [], [], [], set(), {}
-        self.excluded, self.reused, self.limits = set(), {}, []
+        self.excluded, self.reused, self.limits, self.hits = set(), {}, [], []
     @classmethod
     def copy(cls, made, root):
         """`made`, its engines stopped, copied to `root`: each clone draws a clone id of its own (another inode)."""
@@ -304,7 +304,9 @@ class World:
     def act(self, name, *w): self.note("act", name, *w); self.log.append(f"# {name} {' '.join(map(str, w))}")
     def rewind(self, key, sha, repo="r.git"): self.act("rewind", key, sha[:12]); self.git(repo, "update-ref", f"refs/tessera/alloc/{key}", sha)
     def delete(self, key, repo="r.git"): self.act("delete", key); self.git(repo, "update-ref", "-d", f"refs/tessera/alloc/{key}")
-    def limit(self, why): self.limits.append(why); self.log.append(f"# stated limit: {why}")
+    def limit(self, why):
+        """What the contract says can happen; `OPEN:` where it can and no sentence says so: a finding on the text, not on the build."""
+        self.limits.append(why); self.log.append(f"# stated limit: {why}")
     def file(self, c, path, title, body=""):
         p = self.root / c / path; p.parent.mkdir(parents=True, exist_ok=True); p.write_text(f"# {title}\n{body}"); return path
     def hand(self, c, key, n, title=None):

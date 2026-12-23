@@ -39,7 +39,7 @@ def one(args):
         else: _, steps = kill.trial(w, name.rsplit(".", 1)[0], (lambda w: w.kill_at("a", 0)) if name.endswith(".dry") else kill.injector(name.rsplit(".", 1)[1]))
         w.stop(); bad, tested = truth.judge(w); err = None
     except Exception: bad, tested, err = [], {}, traceback.format_exc()[-1500:]
-    r = dict(job=job, bad=bad, tested=tested, limits=w.limits if w else [], error=err, secs=round(time.time() - t0, 1), log="\n".join(w.log) if w else "", steps=steps,
+    r = dict(job=job, bad=bad, tested=tested, limits=w.limits if w else [], hits=w.hits if w else [], error=err, secs=round(time.time() - t0, 1), log="\n".join(w.log) if w else "", steps=steps,
              grants=len(w.reports) if w else 0, commands=len(w.commands) if w else 0)
     if w: w.close()
     return r
@@ -48,7 +48,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--src"); p.add_argument("--budget", type=float, default=60); p.add_argument("--seed", type=int, default=1); p.add_argument("--jobs", type=int, default=3)
     p.add_argument("--part", default="cases,weave,walk,kill"); p.add_argument("--plant", default="", choices=["", *lib.PLANTS]); p.add_argument("--replay"); p.add_argument("--only", help="cases whose name matches")
-    p.add_argument("--logs", help="keep the transcript of each counterexample there"); p.add_argument("--json", help="one line per trial, appended there"); p.add_argument("--list", action="store_true"); a = p.parse_args()
+    p.add_argument("--logs", help="keep the transcript of each counterexample there"); p.add_argument("--all-logs", action="store_true", help="of every trial"); p.add_argument("--json", help="one line per trial, appended there"); p.add_argument("--list", action="store_true"); a = p.parse_args()
     if a.list:
         for n, (rule, _, f) in cases.CASES.items(): print(f"{rule}  cases:{n}")
         for n, (rule, _, d) in lib.PLANTS.items(): print(f"{rule}  --plant {n}: {d}")
@@ -75,14 +75,14 @@ def main():
             for r in [r for r in running if r.ready()]:
                 running.remove(r); done.append(r.get()); d = done[-1]
                 if a.json: open(a.json, "a").write(json.dumps({k: v for k, v in d.items() if k not in ("log", "steps")}) + "\n")
-                if a.logs and (d["bad"] or d["error"]): Path(a.logs).mkdir(parents=True, exist_ok=True); (Path(a.logs) / (re.sub(r"\W", "-", d["job"]) + ".log")).write_text(d["log"] + "\n" + json.dumps(d["bad"], indent=1) + "\n" + (d["error"] or ""))
+                if a.logs and (d["bad"] or d["error"] or a.all_logs): Path(a.logs).mkdir(parents=True, exist_ok=True); (Path(a.logs) / (re.sub(r"\W", "-", d["job"]) + ".log")).write_text(d["log"] + "\n" + json.dumps(d["bad"], indent=1) + "\n" + (d["error"] or ""))
             time.sleep(.01)
     with mp.get_context("fork").Pool(a.jobs, maxtasksperchild=20) as pool:
         try:
             if a.replay:
                 run([a.replay], None); d = done[0]; print(d["log"])
                 for rule, text in d["bad"]: print(f"BROKEN {rule}: {text}")
-                for l in d["limits"]: print("a stated limit:", l)
+                for l in d["limits"] + d["hits"]: print("a limit:", l)
                 print(d["error"] or ("held" if not d["bad"] else "broken")); return 2 if d["error"] else bool(d["bad"])
             for part in a.part.split(","):
                 t0, n0 = time.time(), len(done)
@@ -109,7 +109,9 @@ def main():
     lim = {}
     for d in done:
         for l in set(d["limits"]): lim.setdefault(l, []).append(d["job"])
-    for l, js in lim.items(): print(f"a stated limit, met in {len(js)} trials: {l}")
+    twice = {d["job"] for d in done if d.get("hits")}
+    for l, js in sorted(lim.items()):
+        got = [j for j in js if j in twice]; print(f"{'the text leaves open' if l.startswith('OPEN') else 'a stated limit'}: {l.removeprefix('OPEN: ')}: met in {len(js)} trials, a number given twice in {len(got)}" + (f", --replay {got[0]}" if got else ""))
     for d in done:
         if d["error"]: print(f"HARNESS {d['job']}: {d['error'].strip().splitlines()[-1][:300]}"); code = code or 2
     return code

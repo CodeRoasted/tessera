@@ -125,7 +125,7 @@ def wrong_word(w):
 @case("R6")
 def replaced_then_deleted(w):
     """a's mark is on one history, its view on another, then the ref goes: which head does the word put back?"""
-    h = lost_grants(w, (), 3); w.rewind("dec", h[1]); w.limit("a rewound ledger, in a clone that never saw what was lost"); w.mint("b"); w.mint("b"); w.mint("b"); w.git("a", "fetch", "-q", "origin", "+refs/tessera/alloc/dec:refs/tessera/fetched/origin/dec"); w.saw("a")
+    h = lost_grants(w, (), 3); w.rewind("dec", h[1]); w.limit("OPEN: a mark and a view on two histories, then the ref deleted: which head the word puts back"); w.mint("b"); w.mint("b"); w.mint("b"); w.git("a", "fetch", "-q", "origin", "+refs/tessera/alloc/dec:refs/tessera/fetched/origin/dec"); w.saw("a")
     w.delete("dec"); w.word("a", "setup", "converge", answer="y"); w.mint("a"); w.mint("a")
 @case("R1")
 def whole_mirror(w):
@@ -165,8 +165,8 @@ def by_hand_claimed_from_a_branch(w):
     w.mint("a"); w.land("a"); w.hand("b", "dec", 7); w.land("b"); w.git("a", "switch", "-qc", "f"); w.file("a", "docs/x.md", w.title()); w.commit("a"); must(w, "a", "mint", "dec", w.title())
 @case("R2")
 def lost_number_below_the_counter(w):
-    """DEC-3 landed and is claimed over a ledger that lost DEC-2 too; then a file by hand states DEC-2, at or below the counter."""
-    h = lost_grants(w, (3,), 3); w.rewind("dec", h[1]); w.clone("d"); w.run("d", "adopt", "docs/dec"); w.limit("a wrong word"); f = w.hand("d", "dec", 2); w.git("d", "add", "-A"); w.run("d", "adopt", f)
+    """The ledger is gone with the clone that saw DEC-2 and DEC-3; its owner starts above 3, as told; then a file by hand states DEC-2."""
+    lost_grants(w, (), 3); w.delete("dec"); w.stop("a"); shutil.rmtree(w.root / "a"); w.names.remove("a"); w.limit("OPEN: a file that states a lost number at or below the counter is adopted at it, after a reset with --floor"); w.button("b", "dec", "ledger", "reset", "dec", "--floor", "3"); f = w.hand("b", "dec", 2); w.git("b", "add", "-A"); w.run("b", "adopt", f)
 @case("R2")
 def mistake_taken_out(w):
     w.mint("a"); w.land("a"); w.facts["mistake"] = w.hand("b", "dec", 9000); w.land("b"); must(w, "a", "mint", "dec", w.title()); w.pull("b"); must(w, "b", "mint", "dec", w.title())
@@ -276,13 +276,16 @@ def removed_row_comes_back(w):
 def path_moved_onto(w):
     """NOT-1 was moved to NOT-2.md and landed; b mints NOT-2."""
     w.mint("a", "not"); w.land("a"); w.git("a", "mv", "docs/not/NOT-1.md", "docs/not/NOT-2.md"); w.land("a", "move"); w.run("a", "sync"); w.mint("b", "not"); w.file("b", "docs/not/x.md", w.title()); w.git("b", "add", "-A"); w.run("b", "adopt", "docs/not/x.md")
+def two_loose(w):
+    """NOT-1 at x.md, landed; NOT-2 at y.md, given to b and not landed."""
+    for c, f in (("a", "x"), ("b", "y")): w.file(c, f"docs/not/{f}.md", w.title()); w.git(c, "add", "-A"); w.run(c, "adopt", f"docs/not/{f}.md"); c == "a" and w.land("a")
 @case("R4")
 def moved_onto_a_held_path(w):
-    """The other order: b was given NOT-2 at NOT-2.md, then a moves NOT-1 there, lands it and records it."""
-    w.mint("a", "not"); w.land("a"); w.mint("b", "not"); w.git("a", "mv", "docs/not/NOT-1.md", "docs/not/NOT-2.md"); w.land("a", "move"); w.run("a", "sync"); w.run("a", "check"); w.run("b", "check")
+    """NOT-1 moves to the path the ledger holds for NOT-2: git proves the move, and sync would record it."""
+    two_loose(w); w.git("a", "mv", "docs/not/x.md", "docs/not/y.md"); w.land("a", "move"); w.run("a", "sync"); w.run("a", "check"); w.run("b", "check")
 @case("R4")
 def relinked_onto_a_held_path(w):
-    w.mint("a", "not"); w.land("a"); w.mint("b", "not"); w.git("a", "mv", "docs/not/NOT-1.md", "docs/not/NOT-2.md"); (w.root / "a/docs/not/NOT-2.md").write_text(f"# NOT-1 — {w.title()}\n"); w.git("a", "add", "-A"); w.run("a", "relink", "NOT-1", "docs/not/NOT-2.md"); w.land("a"); w.run("a", "sync")
+    two_loose(w); w.git("a", "mv", "docs/not/x.md", "docs/not/y.md"); (w.root / "a/docs/not/y.md").write_text(f"# {w.title()}\n"); w.git("a", "add", "-A"); w.run("a", "relink", "NOT-1", "docs/not/y.md"); w.land("a"); w.run("a", "sync"); w.run("a", "check")
 @case("R4", clones="ab")
 def one_path_two_adoptions(w):
     w.limit("one path adopted on two branches")
@@ -335,7 +338,7 @@ def landed_retitled_then_validated(w):
 @case("R5")
 def one_earlier_title(w):
     """Two documents under one id, each drafted as `Decision`, then retitled apart: is an earlier title enough?"""
-    w.limit("two drafts that share a provisional id and a title, here an earlier one"); same_part(w); t = "Decision"
+    w.limit("OPEN: two drafts that share a provisional id and an earlier title, then retitled apart"); same_part(w); t = "Decision"
     for c, b in (("a", "f"), ("b", "g")):
         draft(w, c, b, title=t); f = next((w.root / c / "docs/dec").glob("DEC-draft-*")); f.write_text(f.read_text().replace(t, w.title())); w.commit(c, "retitle")
     w.validate("a"); w.validate("b")
@@ -400,10 +403,10 @@ def validation_killed_late(w):
 def pending_number_given_away(w):
     """b wrote DEC-1 by hand, which a was given and has not landed: the check must not hand it over."""
     w.mint("a"); w.commit("a"); w.facts["by hand"] = [w.hand("b", "dec", 1)]; w.git("b", "add", "-A"); r = w.run("b", "check", "--tree", "staged")
-    if r.rc:
-        from out import step
-        step(w, "b", r, r.argv)
-    w.run("b", "check", "--tree", "staged"); w.land("b"); w.run("b", "sync"); r = w.run("b", "resolve", "DEC-1"); tok = re.findall(r"tok\d+", w.facts["by hand"][0])[0]
+    from out import step
+    for _ in range(3):
+        if r.rc: step(w, "b", r, r.argv); r = w.run("b", "check", "--tree", "staged")
+    w.land("b"); w.run("b", "sync"); r = w.run("b", "resolve", "DEC-1"); tok = re.findall(r"tok\d+", w.facts["by hand"][0])[0]
     if tok in r.out: w.stuck.append("K DEC-1, given to a's document, was bound to b's by the printed line")
 @case("K")
 def relink_now_of_a_pending_number(w):

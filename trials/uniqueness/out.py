@@ -12,8 +12,8 @@ def clauses(line):
     """[(condition or None, action)] of one `next:` text."""
     got = []
     for part in re.split(r"; (?=(?:or )?(?:if|to|else) )", line):
-        m = re.match(r"(?:or )?((?:if|to) .*?): (?=\S)(.*)", part) or re.match(r"((?:if|to) .*?), ((?:change|delete) .*)", part)
-        got.append((m[1], m[2]) if m else (None, part))
+        m = re.match(r"((?:if|to) .*?), ((?:change|delete) .*)", part) or re.match(r"(?:or )?((?:if|to) .*?): (?=\S)(.*)", part)
+        got.append((m[1], ("at a terminal: " if "at a terminal" in m[1] else "") + m[2]) if m else (None, part))
     return got
 
 def holds(w, c, cond, argv):

@@ -156,7 +156,7 @@ def judge(w):
             if x > t.ready and run and s and prev is None:
                 tested["R1"] += 1
                 worded = any(key in t.words.get(i, ()) or ("--new-ledger" in w.commands[i]["argv"] and key in w.commands[i]["argv"]) for i in run)
-                published = any(r in {w.commands[i]["clone"] for i in run} and k == key and any(y < x and z == s for y, z in u) for (r, k), u in t.updates.items())
+                published = not any(z and t.commits.get((z, key), {}).get("rows") for y, z in ups if y < x) and any(r in {w.commands[i]["clone"] for i in run} and k == key and any(y < x and z == s for y, z in u) for (r, k), u in t.updates.items())
                 covered = t.record_at(x, prefix, repo) >= t.commits[(s, key)]["counter"] and t.record_at(x, prefix, repo) > 0 and "reset" not in text
                 if not (worded or published or covered or "reset" in text):
                     known = any(z == s for y, z in ups if y < x and z)
@@ -209,19 +209,19 @@ def judge(w):
             other = others[0][1] if others else None; saw = [s for c, k, s, j in w.seen if c == r["clone"] and k == key and j < i and (s, k) in t.commits and n in t.given(s, k)]
             text = f"{gid} was given to {r['doc']} by {r['clone']} though it was {('given to ' + other['doc'] + ' by ' + other['clone']) if other else landed[0][1] + ', landed'}"
             started = any(rule == "R1" and x.startswith(key + ":") for rule, x in bad)
-            if other and other["pid"] and other["pid"] == r["pid"]: say("R5", text + f", both drafted as {r['pid']}")
+            if other and other["pid"] and other["pid"] == r["pid"] and not w.limits: say("R5", text + f", both drafted as {r['pid']}")
             elif n <= t.record_at(at, prefix) and "horizon" not in w.flags: say("R3", text + "; a floor or a witness records it")
             elif landed: say("R2", text + ("" if not others else f"; {landed[0][1]} had landed"))
             elif other and saw: say("R6", text + "; this clone had seen that grant")
             elif started: say("R1", text)
-            elif w.limits: w.log.append("# as the limit says: " + text)
-            elif key in moved: w.limits.append("rewound or replaced, the lost number never landed, the clone never saw it"); w.log.append("# as the limit says: " + text)
+            elif w.limits: w.hits.append(text)
+            elif key in moved: w.limits.append("rewound or replaced, the lost number never landed, the clone never saw it"); w.hits.append(text)
             else: say("R0", text)
         if r["pid"]:
             tested["R5"] += sum(1 for o in w.reports if o["pid"] == r["pid"] and o["i"] != i) > 0
             for o in w.reports:
                 if o["pid"] == r["pid"] and o["i"] < i and slug(o["doc"]) == slug(r["doc"]) and o["id"] != gid and "retitled" not in w.flags: say("R5", f"one draft, {r['pid']} ({r['doc']}), was given {o['id']}, then {gid}")
-        if key not in moved and not {"purged", "cleared"} & w.flags:
+        if key not in moved and not {"purged", "cleared"} & w.flags and not w.facts.get("fork"):
             head = t.head_at(10**9, key, r["clone"] if w.local else "r.git")
             if head and n not in t.given(head, key) and not w.limits: say("R0", f"{gid} ({r['doc']}) is gone from the ledger")
     # 4. acts of a clone whose own newest head the remote had lost
