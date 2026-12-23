@@ -2658,8 +2658,9 @@ of its own schema under its own gates.
      bump of its own, since a released schema absorbs nothing: two bumps for one move, and a user who skips the
      first migrates once.
    - **A value's meaning never changes under the same spelling** in Tessera's own schema: a new meaning is a new
-     value, added, then the old value removed, the same two steps. `enforce = "new"` gaining the ratchet at schema 15
-     is the one exception (RUL-214).
+     value, added, then the old value removed, the same two steps. A key or a value that no configuration holds and no
+     release has carried may change its meaning as it stands (ADR-1.2). Among the other values, `enforce =
+     "new"` gaining the ratchet at schema 15 is the one exception (RUL-214).
    - The decision records and criteria lead the build as always, marked decided, not built; the removal of
      the marks decided, not built lands after the bump, as an ordinary change judged by its configuration.
    - **While a criterion is marked decided, not built, no test's name states its number.** The suite refuses such a
@@ -2774,7 +2775,7 @@ file renamed, 159 test files rewritten to the new number):
 
 **Informs:** RUL-208; RUL-205; ADR-1.2; ADR-6.2; ADR-8.2; AC-119; AC-422; AC-440; AC-585; AC-586.
 
-## RUL-214 — Under schema 15, enforce = "new" keeps its spelling and gains the ratchet: the one value whose meaning changes under the same spelling
+## RUL-214 — Under schema 15, enforce = "new" keeps its spelling and gains the ratchet: the one value in use whose meaning changes under the same spelling
 
 **Date:** 2026-12-22.
 
@@ -2782,8 +2783,8 @@ file renamed, 159 test files rewritten to the new number):
 spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
 
 1. **`"new"` keeps its spelling at schema 15 and gains the ratchet.** A cap judges an old Entry against the larger of
-   the cap and its size at the baseline (ADR-21.2). `enforce` accepts `"all"` and `"new"`, as at schema 14: no value
-   is added and none is removed.
+   the cap and its size at the baseline (ADR-21.2), except `section_max_bytes` (RUL-215). `enforce` accepts
+   `"all"` and `"new"`, as at schema 14: no value is added and none is removed.
 2. **Why: the value means what it meant.** `"new"` still judges by the whole shape what its baseline does not hold,
    and still grandfathers the debt of what it holds: an old Entry is never edited and never has to change to pass.
    The ratchet only stops that debt from growing. A value that let it grow with no bound would go unused.
@@ -2798,8 +2799,8 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
      replayed, so no gate sees it.
 5. **What breaks if this is wrong.** A reader who holds the meaning of schema 14 expects an old Entry to grow under
    `"new"`. The commit that grows it past its cap is refused, `E-SHAPE-BYTES`, `E-SHAPE-LINES` or `E-SHAPE-SECTIONS`,
-   naming the cap and the size at the baseline, and the bump over such an Entry is refused at the bump (AC-593). The
-   misreading costs a refusal, never a document judged another way in silence. A repository that needs old entries
+   naming the cap and, except under `section_max_bytes`, the size at the baseline, and the bump over such an
+   Entry is refused at the bump (AC-593). The misreading costs a refusal, never a document judged another way in silence. A repository that needs old entries
    to grow past their caps gets a value of its own, added as point 3 says.
 6. **Not chosen:**
    - **A new value, with `"new"` removed in the bump.** Every configuration under `"new"` would rewrite the value
@@ -2807,3 +2808,22 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
    - **A third value, `"frozen"`, beside `"new"` and `"all"`.** It would go unused.
 
 **Informs:** RUL-213; ADR-1.2; ADR-21.2; AC-586; AC-592; AC-593.
+
+## RUL-215 — section_max_bytes counts each heading's own text, and an old text over it passes only while it is unchanged
+
+**Date:** 2026-12-22.
+
+**Decision:** settles what `section_max_bytes` counts, and how it judges an old Entry under `enforce = "new"`
+(ADR-21.2).
+
+1. **It counts each heading's own text**, up to the next heading of any level. No other cap changes. A declared
+   section's `max_bytes` applies beside it, no longer in its place.
+2. **An old text over the cap passes only while it is unchanged.** Once changed, it must meet the cap as new text does:
+   for this key alone, shrinking is not enough (RUL-214.1).
+3. **The schema stays 15** (ADR-1.2). No release has carried schema 15 or the key, and no branch of Tessera's public
+   and private repositories has ever declared a cap in lines, bytes or sections, so no tree changes verdict. **The
+   condition:** neither repository declares `section_max_bytes` until its pins and its installed builds read this
+   meaning, since an earlier build of schema 15 counts the subsections and does not refuse the file.
+4. **What it costs:** ADR-21.4. **What stays open:** a way for a command's own rewrite to pass, this key included.
+
+**Informs:** RUL-213; RUL-214; ADR-1.2; ADR-8.2; ADR-21.2; ADR-21.5; AC-592; AC-597; AC-598.

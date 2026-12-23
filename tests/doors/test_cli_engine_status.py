@@ -9,7 +9,7 @@ engine log's own lines, the build against `engine.json` and against the package'
 Nothing here reads a clock to decide a pass. The duration is proved on the integers and fractions AC-269 gives, the live
 `up` only for its format. The engine that a mint holds in its push is held by a pre-receive hook that waits for the
 test's release file, so "it answers while the mint is held" is an order the test fixes, never a race
-against a sleep. The lines `kept` and `native` (AC-draft-feeced-2, AC-draft-feeced-5) are read by their form, and their
+against a sleep. The lines `kept` and `native` (AC-602, AC-605) are read by their form, and their
 reasons against the engine's `--json` answer: a reason changes with the build and the machine. The default idle period is read by an engine started with `TESSR_ENGINE_IDLE_SECONDS` removed from its
 environment, the world's 60 s being a test setting. The rule of the endpoint table that keeps every door off
 `GET /v1/engine` is proved where the table is judged, `tests/engine/test_engine_endpoint_table.py`."""

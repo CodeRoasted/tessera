@@ -5478,8 +5478,8 @@ fields where they vary:
   characters of the `build` `engine.json` names; `started` a UTC time `YYYY-MM-DDTHH:MM:SS.mmmZ` no later than the first
   line that engine logged, then `, up ` and a duration; `stops` `after 10 min with no request; the next command starts
   it again`; `log` the absolute path of the engine log, written with `/`; `kept` `nothing asked yet`, and after a
-  question (AC-draft-feeced-1) `not kept: this build keeps no state and reads the working tree again at each question`,
-  or, in a knowledge folder, `not kept: ` and the reason that AC-draft-feeced-2 gives for one; `native` `none; in
+  question (AC-601) `not kept: this build keeps no state and reads the working tree again at each question`,
+  or, in a knowledge folder, `not kept: ` and the reason that AC-602 gives for one; `native` `none; in
   Python: `, then `command`, `search` and `hint`, each followed by ` (no native build for this platform)`; the duration
   after `up` matches the duration format below;
 - a duration is written, for an integer number of seconds: 0 as `0 s`, 38 as `38 s`, 90 as `1 min 30 s`, 302 as
@@ -14811,26 +14811,24 @@ no `origin/main` and no record of `origin`'s `HEAD`, as a hosted agent session's
 
 A count is the bytes of the range `max_lines` reads, from a heading to its last non-blank line: the UTF-8 bytes of
 each line without its line ending, plus one byte for each line break between two of its lines. On a fixture whose
-directory registry `notes` declares `[registries.notes.shape]` with `max_bytes = 400`, `section_max_bytes = 120`
-and `max_sections = 3`, and a section `title = "Context"`, `required = false`, with `max_bytes = 200`, each clause
-below judging an Entry that meets every other cap:
+directory registry `notes` declares `[registries.notes.shape]` with `max_bytes = 400` and `max_sections = 3`, and a
+section `title = "Context"`, `required = false`, with `max_bytes = 200`, each clause below judging an Entry that meets
+every other cap:
 
 - **The Entry.** `NOTE-1` of 401 bytes is refused `E-SHAPE-BYTES` in a staged tree, located at its title, naming
   `max_bytes`, 400 and 401. Of 400 bytes followed by blank lines, it passes. In the working tree the 401 bytes are
   an unfinished finding, printed as `notice[unfinished]`, and `tessr check` exits 1, as AC-298 rules for every
   finding a commit refuses.
-- **A section.** A section `## Notes` of 121 bytes, its subsections' bytes included, is refused `E-SHAPE-BYTES` at
-  its heading, naming `section_max_bytes`, 120 and 121, and one of 120 passes. A `## Context` section of 200 bytes
-  passes and one of 201 is refused at its heading, naming its own `max_bytes`, 200 and 201; a second `## Context`
-  heading of 201 bytes is refused at its own heading the same way, by the declared `max_bytes`, not by
-  `section_max_bytes`.
+- **A declared section.** A `## Context` section of 200 bytes, its subsections' bytes included, passes, and one of 201
+  is refused `E-SHAPE-BYTES` at its heading, naming its own `max_bytes`, 200 and 201. A second `## Context` heading of
+  201 bytes is refused at its own heading the same way.
 - **The sections.** `NOTE-1` holding four direct child headings is refused `E-SHAPE-SECTIONS` at its title, naming
   `max_sections`, 3 and 4. Three pass, whatever headings they hold below them.
 - **The unit.** A line holding `é` counts it as 2 bytes. `NOTE-1` of 400 bytes written with `\r\n` line endings in
   the working tree counts 400, as its twin with `\n` does, and the working tree, the staged tree and the commit give
   one verdict. `NOTE-1` of three lines, its title, a blank line and a paragraph written on one line, 401 bytes in
   all, is refused under `max_bytes = 400` where `max_lines = 3` passes it.
-- **A heading row.** On a heading-row registry `tasks` declaring the same three keys, the row is the Entry, rooted at
+- **A heading row.** On a heading-row registry `tasks` declaring the same keys, the row is the Entry, rooted at
   its heading, and a section is a child heading of the row: each count above is refused the same way.
 - **A table row.** On a table-row registry declaring `max_bytes = 80`, a row whose line holds 81 bytes, its line
   ending excluded, is refused `E-SHAPE-BYTES` at the row, and one of 80 passes.
@@ -14839,32 +14837,33 @@ below judging an Entry that meets every other cap:
   refused `E-CONFIG-SCHEMA` at its key: a value of 0, a value past its bound, a string, `max_sections` or
   `section_max_bytes` on a section, and `section_max_bytes` or `max_sections` on a Registry of table rows.
 - **Who reads them.** `tessr mint notes "<title>"` reads none of the three before it allocates, and allocates with
-  `NOTE-1` over every cap. `tessr setup detect --shape` proposes none of them and prints each observed maximum: the
-  most bytes of an Entry, the most bytes of a direct child section, and the most direct child sections.
+  `NOTE-1` over every cap. `tessr setup detect --shape` proposes none of them and prints the observed maxima, among
+  them the most bytes of an Entry and the most direct child sections.
 - **With the line caps.** An Entry over both its `max_lines` and its `max_bytes` is refused `E-SHAPE-LINES` and
   `E-SHAPE-BYTES`, each at its title.
 
-## AC-592 — Under enforce new, a cap judges an old Entry against the larger of the cap and its size at the baseline
+## AC-592 — Under enforce new, each cap but section_max_bytes judges an old Entry against the larger of the cap and its size at the baseline
 
 On a default branch whose history is commit P, where `NOTE-1` holds 600 bytes in 30 lines with two direct child
 sections, `## Context` of 300 bytes and `## Notes` of 250 bytes, and `NOTE-2` holds four direct child sections,
-then commit B declaring `[registries.notes.shape]` with `enforce = "new"`, `max_bytes = 400`, `section_max_bytes =
-200`, `max_sections = 3`, `max_lines = 20` and a required field `Owner` that neither Entry holds:
+then commit B declaring `[registries.notes.shape]` with `enforce = "new"`, `max_bytes = 400`, `max_sections = 3`,
+`max_lines = 20`, two sections `title = "Context"` and `title = "Notes"`, each with `required = false` and `max_bytes =
+200`, and a required field `Owner` that neither Entry holds:
 
 - **Old entries stay as they were.** `tessr check --tree default` exits 0. P is the baseline, as AC-180 names it.
 - **An old Entry does not grow.** A commit adding one byte to the body of `NOTE-1`'s `## Notes` is refused
   `E-SHAPE-BYTES` twice: at the title, naming `max_bytes`, 400, the size at the baseline, 600, and 601; and at `##
-  Notes`, naming `section_max_bytes`, 200, the size at the baseline, 250, and 251. A commit moving one byte from
+  Notes`, naming its own `max_bytes`, 200, the size at the baseline, 250, and 251. A commit moving one byte from
   `## Context` into `## Notes` is refused at `## Notes` alone.
 - **An old Entry may shrink.** A commit removing any count of bytes from `NOTE-1` passes, and a later commit growing
   it back to 600 bytes, each section within its size at the baseline, passes too: the bound is the size at the
   baseline.
-- **Every cap ratchets.** A space of `NOTE-1` replaced by a line break, its bytes unchanged and its lines 31, is
-  refused `E-SHAPE-LINES` naming 20, 30 and 31. `NOTE-2` given a fifth direct child section is refused
+- **The caps on lines and sections ratchet too.** A space of `NOTE-1` replaced by a line break, its bytes
+  unchanged and its lines 31, is refused `E-SHAPE-LINES` naming 20, 30 and 31. `NOTE-2` given a fifth direct child section is refused
   `E-SHAPE-SECTIONS` naming 3, 4 and 5.
-- **A new section takes the plain cap.** A section `## Appendix` of 201 bytes added to `NOTE-1`, which `NOTE-1` did
-  not hold at the baseline, is refused at `## Appendix`, naming 200 and 201 and no size at the baseline. `## Notes`
-  retitled `## Ideas`, the Entry's bytes unchanged, is refused at `## Ideas` the same way, naming 200 and 250.
+- **A new section takes the plain cap.** A second `## Notes` of 201 bytes, which `NOTE-1` did not hold at the
+  baseline, added with the Entry's 600 bytes unchanged and its lines within 30, is refused at its own heading alone,
+  naming `max_bytes`, 200 and 201 and no size at the baseline.
 - **A table row ratchets on its line.** On a table-row registry where `ROW-1` holds 100 bytes and `ROW-2` 60 at P, its
   shape declared at B with `enforce = "new"` and `max_bytes = 80`, `tessr check --tree default` exits 0. `ROW-1` grown
   to 101 bytes is refused `E-SHAPE-BYTES` at the row, naming `max_bytes`, 80, the size at the baseline, 100, and 101.
@@ -14884,7 +14883,7 @@ then commit B declaring `[registries.notes.shape]` with `enforce = "new"`, `max_
 - **It fails on the code before it.** On the build before it, the commit adding one byte to `NOTE-1` passes with no
   finding.
 
-## AC-593 — Schema 15 is schema 14 with the ratchet, and a repository at schema 14 bumps once no old Entry exceeds both bounds
+## AC-593 — Schema 15 is schema 14 with the ratchet and with section_max_bytes counting each heading's own text, and a repository at schema 14 bumps once no Entry exceeds what schema 15 allows
 
 With a build reading schema 15:
 
@@ -14892,8 +14891,8 @@ With a build reading schema 15:
   each report one error, `E-CONFIG-SCHEMA` at `.tessera/registries.toml#schema`, expecting 15, its `next:` `set
   schema = 15`. The same configuration with `schema = 15` validates, and every key schema 14 accepts is accepted.
 - **The bump with no cap under `"new"`.** On a default branch at schema 14 whose shapes declare no cap under
-  `enforce = "new"`, the bump of AC-119, the `schema` line alone changed to 15, passes, and `tessr check --tree
-  default --json` lists the same findings, by code and location, before and after it lands.
+  `enforce = "new"` and no `section_max_bytes`, the bump of AC-119, the `schema` line alone changed to 15, passes, and
+  `tessr check --tree default --json` lists the same findings, by code and location, before and after it lands.
 - **The bump over an old Entry that grew.** On a default branch at schema 14 whose history is P and B of AC-592,
   then a commit C that grows `NOTE-1` from 600 to 650 bytes, which the build before the bump passes, since a build
   of schema 14 grandfathers an old Entry whole and the ratchet lands in the bump's own commit, the bump
@@ -14945,7 +14944,123 @@ row V is. A row passes when the median of the build after is at most 3 % above t
 lies between the two medians of the build before. The measurement publishes every row with its samples, median and
 95th percentile, the commit, the two builds and the load at each row's start.
 
-## AC-draft-feeced-1 — find, brief and the Prompt hint answer from the kept state what a fresh engine answers, a write that returned before the question included
+## AC-597 — section_max_bytes caps each heading's own text, up to the next heading of any level
+
+Decided, not built: the count of `section_max_bytes`, proved by the tests of the own-text cap.
+
+A heading's own text runs from its first line to the last non-blank line before the next heading of any level or the
+Entry's end, its bytes counted as AC-591 counts a range. On a fixture whose directory registry `notes` declares
+`[registries.notes.shape]` with `section_max_bytes = 120` and nothing else, in a staged tree:
+
+- **Every depth.** `## Notes` with an own text of 121 bytes is refused `E-SHAPE-BYTES` at its heading, naming
+  `section_max_bytes`, 120 and 121, and one of 120 passes, whatever stands under its subheadings. So it is for a `###`
+  heading, for a `####` one directly below a `##`, for the title, with or without a heading below it, and for the
+  heading of a heading row, on a registry declaring the same key.
+- **Above the headings.** A line of 121 bytes above the title passes. With no title heading, the opening text, from the
+  document's first line to its first heading, is refused at line 1 at 121 bytes and passes at 120.
+- **What counts**: every line, code fences, comments, link definitions and declared fields included. A line `## Aside`
+  inside a fenced code block, a block quote, a list item or an HTML comment is text. A heading underlined with `---`
+  ends the text above it, and all its lines count in its own text.
+- **Beside a declared section's cap.** With a section `Context` declared, `max_bytes = 200`, `## Context` with an own
+  text of 121 bytes and a subsection that brings it to 201 is refused twice at its heading, once by each key.
+- **The refusal.** For `## Notes` of 121 bytes at line 9 of `docs/notes/NOTE-1.md`, `tessr check --tree staged` prints:
+
+  ```
+  tessr: error[E-SHAPE-BYTES]: docs/notes/NOTE-1.md:9:4: the own text of "Notes" in NOTE-1 holds 121 bytes, over its shape's section_max_bytes; expected at most 120 bytes up to the next heading of any level, found 121 bytes.
+    next: shorten "Notes" and the text under it to at most 120 bytes
+  ```
+
+  At a title, `"Notes" in NOTE-1` and `"Notes"` read `the title of NOTE-1`. An opening text is `the opening text of
+  NOTE-1`, and its `next:` is `shorten the opening text of NOTE-1 to at most 120 bytes`.
+- **The way out.** This cap passes the tree after each edit:
+  - Shortened, as the `next:` says, an own text of 121 bytes, one byte taken out: of a code block, a table or a list
+    item under `## Notes`; of a `##` heading with nothing under it; of a paragraph under the title, under `headings =
+    "closed"`; of a required field's value.
+  - Divided, `## Notes` over two lines of 80 bytes, 170 in all: `### One` put above the first and `### Two` above the
+    second, also under `headings = "closed"` with a section `Notes` declared.
+- **A line longer than the cap.** On the line directly below `# NOTE-1 — One`, a required `enum` field whose one value
+  makes its line 121 bytes is refused, 138 in all, and stays refused however short the title is made. A cap of 138
+  passes it. A blank line between the two makes 139.
+- **`tessr explain E-SHAPE-BYTES`** names dividing the text with headings, then raising the cap.
+- **`tessr setup detect --shape`** prints `the largest own text of a heading <n> bytes`, and no `the largest direct
+  child section`.
+- **No other key changes.** Under schema 15 with every other cap and no `section_max_bytes`, the first build that passes
+  a `## Notes` with an own text of 120 bytes and a subsection below it, and the build of its parent commit, print the
+  same `tessr check --json`, the build's stamp aside, in each tree and under each value of `enforce`.
+
+## AC-598 — Under enforce new, an old text over section_max_bytes passes only while it is unchanged
+
+Decided, not built: the ratchet of `section_max_bytes`, proved by the tests of the own-text cap.
+
+Commit P of a default branch holds `NOTE-1`, its headings in order `# NOTE-1 — One`, `## Alpha`, `### Why`, `## Beta`
+and `### Why`, with own texts of 47, 309, 158, 48 and 258 bytes. Alpha's text is two lines of 159 and 140 bytes, and no
+two texts are alike. P also holds `NOTE-2`, one line of 150 bytes and no heading. Commit B, after it, declares
+`[registries.notes.shape]` with `enforce = "new"`, `section_max_bytes = 100` and nothing else. Each clause starts from B
+and names every finding it gives, each a new Entry's (AC-597), with no size at the baseline.
+
+- **What passes**: both as they are, with the cap at each value from 1 to 309; `NOTE-1` with Beta's text edited within
+  the cap, with `\r\n` line endings, with the two `##` sections swapped, with `## Alpha` retitled, with Beta's `### Why`
+  made `####`, or with a new heading put between `## Alpha` and its text.
+- **A changed text is refused**, at Alpha alone: a letter added to its text, a letter taken out, its two lines swapped,
+  a blank line added between them, its second line deleted, or the `### Why` line below it deleted, 460 in all. A letter
+  added to `NOTE-2` is refused at line 1. A later commit that puts the text back passes.
+- **Divided part of the way is refused.** `### More` between Alpha's two lines gives a finding at `## Alpha`, 168, and
+  one at `### More`, 149. Alpha divided in one commit into parts within 100 passes.
+- **A copy is refused.** Alpha's text also put under a new `## Gamma`, before Alpha or after it, is refused at `##
+  Gamma`, and under a new `### Alpha` before `## Alpha`, at `### Alpha`. Of two `## Alpha` with that text, the second is
+  refused. With `## Alpha` retitled `## Omega` and copies under `## Gamma` and `## Delta`
+  after it, both copies are refused.
+- **A text within the cap uses up no excuse.** Beta's text also put under a new heading of 100 bytes, 141 in all,
+  passes.
+- **The heading is free up to 300 bytes.** Alpha's heading made 300 bytes long passes, and 301 is refused at Alpha. With
+  `Alpha` underlined, a blank line above it, 294 dashes pass and 295 are refused. An Entry that holds a heading of 301
+  bytes, or one text twice, at P passes untouched.
+- **A new text takes the cap.** `## Gamma` with an own text of 101 is refused, and of 100 passes.
+- **A larger cap refuses nothing more.** Each tree above that passes also passes at each cap from 100 to 309.
+- **New entries, drafts and `"all"`.** `NOTE-3`, added after B with the text of `NOTE-1`, and a draft holding it, are
+  each refused at Alpha and at the two `### Why`. Under `enforce = "all"`, so is `NOTE-1`, and `NOTE-2` at line 1.
+
+## AC-599 — No address-shaped span makes the Prompt hint fail or changes its other items
+
+Decided, not built: every clause of this criterion.
+
+On a fixture that declares `DEC-1` with sections `alpha` and `beta`, `DEC-2` to `DEC-12` and two names of the Global
+registry, `LEX-1` and `LEX-2`, under the cite policy `relaxed`, the message `what does <span> say about DEC-2?` gets a
+hint for every `<span>` of the form `<letters>-<digits>[.<sections>]`, whatever its length. In each answer:
+
+- `DEC-2` is an item of class `address`, and every item the message without the span has keeps its class, its `why` and
+  its place, as far as the note's bounds reach;
+- a span of a declared prefix that names no node gives the items "did you mean" offers `tessr brief <span>`, of class
+  `near`, and with none offered it is one item of class `unresolved`. `DEC-001.nowhere` gives `DEC-1.alpha` and
+  `DEC-1.beta`, `DEC-022` gives `DEC-12`, and `DEC-0777` and `LEX-01.x` are each `unresolved`;
+- a span the tool cannot read is `unresolved`, never an error: `DEC-` and `DEC-0` followed by 4 300, 4 301 and 20 000
+  digits, and `LEX-` followed by 4 300;
+- the rest of the message is answered the same through `tessr system hint --json`, the hook, the MCP door's `hint` tool
+  and an imported Knowledge base.
+
+A generated test draws at least 150 spans with a recorded seed: declared, undeclared and recased prefixes, up to 5
+leading zeros, up to 3 sections that are empty, long, of another script or outside the grammar, bare, in code, in
+quotes, in a path and after a scope. For each, the hint returns without an error and `DEC-2` is an item. A span whose
+prefix no Registry declares may have no item of its own.
+
+## AC-600 — What a longer message adds to the Prompt hint's work does not depend on how many titles, sections or quoted spans it holds
+
+Decided, not built: every clause of this criterion.
+
+Work is counted, never timed: the steps the interpreter runs, the characters read by patterns, and the runs of a
+pattern. On a fixture whose title table is already built:
+
+- **Titles.** Add 200 words to a message that holds a run of each of 40 titles, and to the same message over a
+  repository that has none of those titles. The first addition costs at most 1.2 times the second. Test it with words
+  no title holds, then with a word every title holds.
+- **Sections.** The same bound holds between a message that holds every word of 40 section titles and one over 5, the
+  most items a note shows.
+- **Spans.** For a message of n, 2n and 4n quoted spans, and one of as many addresses, absent addresses, names or
+  misspellings, alone or mixed, the step from 2n to 4n costs at most 2.2 times the step from n to 2n.
+- **Numbers.** 300 more digits in one address-shaped span cost at most twice what 300 more letters in one word cost.
+- No pattern is run over the message once for each title.
+
+## AC-601 — find, brief and the Prompt hint answer from the kept state what a fresh engine answers, a write that returned before the question included
 
 Decided, not built: the kept state.
 
@@ -15017,14 +15132,14 @@ compares the answer with the fresh one.
   the three reads is answered. Each lies under a path the test declares, beside the item above that changes it or the
   reason why it cannot change an answer.
 
-## AC-draft-feeced-2 — Where no watch proves the kept state, find, brief and the Prompt hint give the same bytes more slowly, and the engine's status names the proof
+## AC-602 — Where no watch proves the kept state, find, brief and the Prompt hint give the same bytes more slowly, and the engine's status names the proof
 
 Decided, not built: the proofs of the kept state.
 
 The **digest** is taken over every input of the three reads, read again at each question. `tessr system engine status`,
 on a running engine, prints after its line `log` the line `kept`. With `--json` the answer holds `"kept"`, an object of
 `proof` (`watch`, `digest`, `none`, or null before the first question) and `why`, null or the reason. The three reads, a
-question and the fresh answer are those of AC-draft-feeced-1.
+question and the fresh answer are those of AC-601.
 
 - **The line's texts.** `proved by the watch`; `proved by the digest: <why>`; `not kept: <why>`; and `nothing asked
   yet`. A test meets each reason:
@@ -15046,7 +15161,7 @@ question and the fresh answer are those of AC-draft-feeced-1.
   | `the engine reads a knowledge folder once, when it starts` | a question in a knowledge folder |
 
   The last four reasons follow `not kept:`, the others `proved by the digest:`.
-- **The same bytes.** Under each reason but the last, the tests of AC-draft-feeced-1 pass, those of the watch's limit
+- **The same bytes.** Under each reason but the last, the tests of AC-601 pass, those of the watch's limit
   and of the trace aside. Where the line reads `not kept`, the clauses that need a kept state do not apply. On macOS and
   Windows its items 6 and 14 run where the platform has them.
 - **No noise.** No output of the three reads mentions the watch, the digest or the kept state. The engine's log gains
@@ -15057,7 +15172,7 @@ question and the fresh answer are those of AC-draft-feeced-1.
   under the digest, with the reason above. A request that comes during the audit ends it and is answered by the same
   engine. `tessr system engine stop` runs none.
 
-## AC-draft-feeced-3 — A narrow refresh of the kept state equals a full one, and is taken only where its conditions hold
+## AC-603 — A narrow refresh of the kept state equals a full one, and is taken only where its conditions hold
 
 Decided, not built: the narrow refresh.
 
@@ -15067,7 +15182,7 @@ document again. `GET /v1/engine` counts both since the engine's start, under `"r
 - **Equal after any edit.** On this repository, 2 000 random edits of random documents, the seed printed: a word added
   or cut, a line added or dropped, a block dropped, a heading added, dropped or reworded, a list item added or dropped,
   a table row changed, a declared field changed. After each, `find` on ten words, `find` on three words near the edit,
-  and `brief` of five addresses, two of them near the edit, are equal to the fresh answers of AC-draft-feeced-1. At
+  and `brief` of five addresses, two of them near the edit, are equal to the fresh answers of AC-601. At
   least 1 000 of the edits are counted `narrow`.
 - **Equal on small documents.** The lines are of 15 kinds: a paragraph, a blank line, a heading, two bullets, a
   numbered item, an indented line, a fence, `<div>`, `<pre>`, `---`, `===`, indented code, a quote, a table rule. For
@@ -15087,11 +15202,11 @@ document again. `GET /v1/engine` counts both since the engine's start, under `"r
 - **A failure of the narrow refresh is no error.** The narrow refresh made to raise, the question is answered by a full
   one, with exit 0.
 
-## AC-draft-feeced-4 — The kept state is bounded in memory, processor time, watches and files
+## AC-604 — The kept state is bounded in memory, processor time, watches and files
 
 Decided, not built: the bounds of the kept state.
 
-On the machine of AC-draft-feeced-6, on this repository, the engine started by the test. A **save** rewrites one
+On the machine of AC-606, on this repository, the engine started by the test. A **save** rewrites one
 document whole and closes it.
 
 - **Memory.** One `find`, one `brief` and one hint are asked, then 200 times a save adds a word to the next file of
@@ -15112,14 +15227,14 @@ document whole and closes it.
   in `/proc/<pid>/fdinfo`.
 - **Idle cost.** With no write and no question for 5 minutes, the engine uses less than 0.5 s of processor time.
 
-## AC-draft-feeced-5 — The native parts give the Python path's bytes, and a part that runs in Python is named
+## AC-605 — The native parts give the Python path's bytes, and a part that runs in Python is named
 
 Decided, not built: the native parts.
 
 The native parts are `command`, which runs the three reads of the command line and the hook, `search`, which matches and
-scores for `find`, and `hint`, which matches a prompt, less any that AC-draft-feeced-6 removes. `TESSR_NATIVE`, read by
+scores for `find`, and `hint`, which matches a prompt, less any that AC-606 removes. `TESSR_NATIVE`, read by
 the command and by the engine at its start, holds the parts that may run native, joined by commas, all by default; `0`
-makes every part run in Python. **Equal** is as in AC-draft-feeced-1.
+makes every part run in Python. **Equal** is as in AC-601.
 
 - **The search and the hint.** 2 000 `find` queries drawn from this repository's own words, phrases, prefixes, filters
   and misspellings, and 500 prompts of 10 to 32 768 bytes, some with emoji, combining marks, NUL and invalid UTF-8, the
@@ -15149,7 +15264,7 @@ makes every part run in Python. **Equal** is as in AC-draft-feeced-1.
 - **No dependency.** `search` and `hint` link to the platform's C library alone, `command` on Linux to no shared library
   at all, and the package declares no new requirement.
 
-## AC-draft-feeced-6 — find, brief and the Prompt hint take 1 ms in the engine and 10 ms for the whole command, warm
+## AC-606 — find, brief and the Prompt hint take 1 ms in the engine and 10 ms for the whole command, warm
 
 Decided, not built: the times of the three reads, a measurement published with each part that changes them.
 
@@ -15187,7 +15302,7 @@ percentile command time for `command`. A part that does not pass is removed from
 **Elsewhere.** The warm rows are published, with no bound, for: the same machine with `TESSR_NATIVE=0`, with
 `TESSR_WATCH=0`, and with both; one macOS and one Windows machine; and rust-lang/rust.
 
-## AC-draft-feeced-7 — The model of the kept state is checked by CI when it or its record changes, and one broken variant must fail
+## AC-607 — The model of the kept state is checked by CI when it or its record changes, and one broken variant must fail
 
 Decided, not built: the job that checks the model.
 
@@ -15212,7 +15327,7 @@ violates.
 ## AC-draft-e40477-1 — A read's answer states what it cost the engine, in its Server-Timing header
 
 The answer to a read, a refusal included, carries the header `Server-Timing: engine;dur=<ms>`. The answer to a question
-(AC-draft-feeced-1) adds `, refresh;dur=<ms>;desc="<n>"`: the time the question waited for refreshes, and how many it
+(AC-601) adds `, refresh;dur=<ms>;desc="<n>"`: the time the question waited for refreshes, and how many it
 waited for, both 0 in an engine that keeps no state. The answer to any other request, and to one refused before the
 engine serves it, carries no such header.
 

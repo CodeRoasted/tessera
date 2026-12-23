@@ -25,7 +25,7 @@ from typing import Any
 from ..citations import hints, suggestions
 from ..citations.brief import ADDRESSED, LINKED, NAMED, Span, _under
 from ..citations.navigation import to_units
-from ..citations.resolution import padded_error
+from ..citations.resolution import padded_error, without_zeros
 from ..documents import address as grammar
 from ..foundation.errors import Diagnostic, TesseraError, fail, sent
 from ..foundation.slug import slug
@@ -209,8 +209,7 @@ class Imported:
         match = _PADDED.match(argument)
         if match is None or match.group(1) not in self.by_prefix:
             return None
-        address = f"{match.group(1)}-{int(match.group(2))}{match.group(3)}"
-        return address if grammar.parse(address) is not None else None
+        return without_zeros(match)
 
     def _policy(self, address: str) -> str | None:
         """The cite policy the file declares for the Registry of `address`'s prefix."""

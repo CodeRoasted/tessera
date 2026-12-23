@@ -31,14 +31,23 @@ CAPS = """
 [registries.notes.shape]
 enforce = "new"
 max_bytes = 400
-section_max_bytes = 200
 max_sections = 3
 max_lines = 20
+
+[[registries.notes.shape.sections]]
+title = "Context"
+required = false
+max_bytes = 200
+
+[[registries.notes.shape.sections]]
+title = "Notes"
+required = false
+max_bytes = 200
 
 [[registries.notes.shape.fields]]
 name = "Owner"
 """
-"""B's shape, AC-592's: five caps and a required field `Owner` that neither Entry holds."""
+"""B's shape, AC-592's: its caps, on the Entry and on two declared sections, and a required field `Owner` that neither Entry holds."""
 NO_CAPS = """
 [registries.notes.shape]
 enforce = "new"

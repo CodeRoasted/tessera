@@ -1,6 +1,6 @@
 """AC-592's history, which the tests of the ratchet share: P, where NOTE-1 holds 600 bytes in 30 lines with `## Context`
-of 300 bytes and `## Notes` of 250, and NOTE-2 four direct child sections; then B, the shape with its five caps and a
-required field `Owner` that neither Entry holds. And the edits of an Entry, and the reading of a verdict."""
+of 300 bytes and `## Notes` of 250, and NOTE-2 four direct child sections; then B, the shape with its caps, `max_bytes =
+200` on each of the two declared sections among them, and a required field `Owner` that neither Entry holds. And the edits of an Entry, and the reading of a verdict."""
 
 from __future__ import annotations
 
@@ -30,9 +30,18 @@ SHAPE = """
 [registries.notes.shape]
 enforce = "{enforce}"
 max_bytes = 400
-section_max_bytes = 200
 max_sections = 3
 max_lines = 20
+
+[[registries.notes.shape.sections]]
+title = "Context"
+required = false
+max_bytes = 200
+
+[[registries.notes.shape.sections]]
+title = "Notes"
+required = false
+max_bytes = 200
 
 [[registries.notes.shape.fields]]
 name = "Owner"

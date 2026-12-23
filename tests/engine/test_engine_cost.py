@@ -1,5 +1,5 @@
-"""An answer tells what it cost, the cost told is the true one, and telling it costs nothing (AC-draft-feeced-6, *The
-two times*); the engine's state then says that nothing proved the answer (AC-draft-feeced-2).
+"""An answer tells what it cost, the cost told is the true one, and telling it costs nothing (AC-606, *The
+two times*); the engine's state then says that nothing proved the answer (AC-602).
 
 The engine runs in this process, so a test can delay it at a chosen point and count what it reads. It keeps no state
 (`KEEPS_NOTHING`): every question builds afresh and waits for no refresh, whatever a later build can keep.

@@ -1,4 +1,4 @@
-"""How the ratchet of ADR-21.2 follows a section, and the caps a declared section takes under it: a section is followed
+"""How the ratchet of ADR-21.2 follows a declared section, and the caps it takes under it: a declared section is followed
 by its label, else its title, the k-th of one label or title matched to the k-th in B's tree, and each is judged against
 the larger of its own cap and its size there. And the size kept in the Derived index gives the verdict the blob gave.
 
@@ -18,6 +18,16 @@ from support.ratchet import (NOTE_1, NOTE_2, ONE, REGISTRIES, SHAPE, TITLE, TWO,
 from support.world import local_repo_with, write_lf
 
 NEW = SHAPE.format(enforce="new")
+
+
+def sections(*identities: str) -> str:
+    """`notes`' shape under `enforce = "new"`: a section declared by each of `identities`, `title = "…"` or
+    `label = "…"`, with `max_bytes = 200`, and no other cap."""
+    return '\n[registries.notes.shape]\nenforce = "new"\n' + "".join(
+        f"\n[[registries.notes.shape.sections]]\n{identity}\nrequired = false\nmax_bytes = 200\n"
+        for identity in identities)
+
+
 LABELS = """
 [registries.notes.document]
 kind = "markdown"
@@ -49,17 +59,18 @@ def at_heading(text: str, heading: str, nth: int = 0) -> str:
 
 def test_the_second_section_of_one_title_is_held_to_the_size_of_the_second_at_the_baseline(world):
     """One byte moved from the first `## Same`, of 300 bytes, into the second, of 210."""
-    repo = shaped(world, entry(TITLE, 600, block("## Same", 300), block("## Same", 210)))
+    repo = shaped(world, entry(TITLE, 600, block("## Same", 300), block("## Same", 210)),
+                  sections('title = "Same"'))
     text = entry(TITLE, 600, block("## Same", 299), block("## Same", 211))
     refused = staged(world, repo, NOTE_1, text)
     assert (refused.code, located(refused)) == (1, [("E-SHAPE-BYTES", at_heading(text, "## Same", 1))]), refused.out
     error, = errors_of(refused)
-    assert names(error, "section_max_bytes", 200, 210, 211) and not names(error, 300), error
+    assert names(error, "max_bytes", 200, 210, 211) and not names(error, 300), error
 
 
 def test_a_labelled_section_retitled_under_its_label_keeps_its_size_at_the_baseline(world):
     context, notes = block("## 1. Context", 300), block("## 2. Notes", 250)
-    repo = shaped(world, entry(TITLE, 600, context, notes), form=LABELS)
+    repo = shaped(world, entry(TITLE, 600, context, notes), sections('label = "1"', 'label = "2"'), LABELS)
     kept = staged(world, repo, NOTE_1, entry(TITLE, 600, context, block("## 2. Ideas", 250)))
     assert (kept.code, errors_of(kept)) == (0, []), kept.out
     text = entry(TITLE, 600, block("## 1. Context", 299), block("## 2. Ideas", 251))
@@ -72,7 +83,7 @@ def test_a_title_written_in_another_normal_form_is_the_same_title(world):
     composed = "## Caf\u00e9"
     decomposed = unicodedata.normalize("NFD", composed)
     assert composed != decomposed
-    repo = shaped(world, entry(TITLE, 600, block(composed, 300)))
+    repo = shaped(world, entry(TITLE, 600, block(composed, 300)), sections(f'title = "{composed[3:]}"'))
     passed = staged(world, repo, NOTE_1, entry(TITLE, 600, block(decomposed, 300)))
     assert (passed.code, errors_of(passed)) == (0, []), passed.out
 
@@ -118,9 +129,11 @@ def test_a_size_kept_in_the_index_gives_a_new_engine_the_verdict_the_blob_gave(w
 
 def test_a_form_declared_after_the_sizes_were_kept_reads_the_baseline_again_through_it(world):
     """The numbers of `## 1. Context` and `## 2. Notes` become labels once the form declares them. No Entry is edited,
-    so none is refused, though the sizes kept before name each section by its whole title."""
-    repo = shaped(world, entry(TITLE, 600, block("## 1. Context", 300), block("## 2. Notes", 250)))
-    world.write_config(repo, REGISTRIES + LABELS + NEW, remote="")
+    so none is refused, though the sizes kept before name each section by its whole title: the shape names them so before
+    the form is declared, and by their labels after."""
+    repo = shaped(world, entry(TITLE, 600, block("## 1. Context", 300), block("## 2. Notes", 250)),
+                  sections('title = "1. Context"', 'title = "2. Notes"'))
+    world.write_config(repo, REGISTRIES + LABELS + sections('label = "1"', 'label = "2"'), remote="")
     world.commit_all(repo, "the notes' headings carry a label")
     landed = world.tessr(repo, "check", "--tree", "default", "--json")
     assert (landed.code, errors_of(landed)) == (0, []), landed.out

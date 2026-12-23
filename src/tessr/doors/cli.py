@@ -2694,8 +2694,8 @@ def _shape_lines(shape: dict[str, Any] | None) -> list[str]:
     lines = [f"  shape: {quantity(count, 'entry', 'entries')}, "
              f"the longest {quantity(shape['longest'], 'line', 'lines')}"]
     most = shape["most"]
-    lines.append(f"  shape: the largest entry {quantity(most['bytes'], 'byte', 'bytes')}, the largest direct child "
-                 f"section {quantity(most['section_bytes'], 'byte', 'bytes')}, the most direct child sections "
+    lines.append(f"  shape: the largest entry {quantity(most['bytes'], 'byte', 'bytes')}, the largest own text "
+                 f"of a heading {quantity(most['own_text_bytes'], 'byte', 'bytes')}, the most direct child sections "
                  f"{most['sections']}")
     lines += [f"  shape: section {item['section']}, the longest {quantity(item['longest'], 'line', 'lines')}"
               for item in shape["sections"]]

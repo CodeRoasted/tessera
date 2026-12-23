@@ -2805,18 +2805,20 @@ def test_engine_logs_holding_a_credential_are_not_kept_and_its_value_is_never_pr
 
 
 @pytest.mark.reads_repository
-def test_every_test_part_uploads_its_engine_logs_on_failure_alone_and_only_once_read():
+def test_every_test_part_uploads_its_engine_logs_on_failure_or_cancellation_and_only_once_read():
     """Each test workflow's part, Linux, Windows and macOS, gathers its engine logs right after pytest when the part
-    has failed, and uploads them only if the gathering found no credential, kept for 7 days."""
+    has failed or was cancelled, which is how a part ends at its time limit, and uploads them only if the
+    gathering found no credential, kept for 7 days."""
     import yaml
     for name, artifact in TEST_WORKFLOWS.items():
         jobs = yaml.safe_load((REPO / f".github/workflows/{name}.yml").read_text("utf-8"))["jobs"]
         steps = next(job["steps"] for job in jobs.values() if any(step.get("name") == "pytest" for step in job["steps"]))
         at = [step.get("name") for step in steps].index("pytest")
         gather, upload = steps[at + 1], steps[at + 2]
-        assert gather["if"] == "failure()" and gather["run"] == 'python ci/engine_logs.py "$RUNNER_TEMP/engine-logs"'
+        assert gather["if"] == "failure() || cancelled()", gather
+        assert gather["run"] == 'python ci/engine_logs.py "$RUNNER_TEMP/engine-logs"'
         assert gather["env"] == {"JOB_TOKEN": "${{ github.token }}"}, gather
-        assert upload["if"] == f"failure() && steps.{gather['id']}.outcome == 'success'", upload
+        assert upload["if"] == f"(failure() || cancelled()) && steps.{gather['id']}.outcome == 'success'", upload
         assert upload["uses"].startswith("actions/upload-artifact@"), upload
         assert upload["with"] == {"name": f"{artifact}-${{{{ matrix.part }}}}", "path": "${{ runner.temp }}/engine-logs",
                                   "if-no-files-found": "ignore", "retention-days": 7}, upload
