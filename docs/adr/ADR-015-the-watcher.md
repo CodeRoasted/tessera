@@ -38,10 +38,17 @@ each at once, and so does the engine's own stop, 10 minutes after its last reque
 
 | Case | What the user gets | Until |
 |---|---|---|
-| an object that a ref still leads to is removed from git's store: by hand, or by a prune in a repository this one borrows from | the answer from before, where a fresh engine may refuse | the engine stops |
-| under the reread alone, one of the settings that decide how git reads an object (section 2.2) is changed and put back while the engine reads | what git read under the other value | one of these settings changes, or the engine stops |
-| git is replaced by another version, or a command runs in another environment than the one that started the engine | what the first git, or the first environment, gives | the engine stops |
+| an object that git still needs is removed by hand from this repository's store | the answer from before, where a fresh engine may refuse | the engine stops |
+| git is replaced by another version | what the first git gave for an object id | the engine stops. A record of the Derived index stays, as for every command |
 | a clone shows no fetch of its ledgers | in the MCP door's refusal, and in what its hint says of the fetch, the engine's memory of that fetch | the clone shows one |
+
+**None of them gives a user more than he had.** The answer holds what the same account read in the same clone: only that
+account can read the engine's key, and a request that names another git directory is refused (ADR-3.2). No gate and no
+write reads the kept state. What they share with it, the Derived index and answers by object id, holds under any setting
+(section 2.2).
+
+**The engine's environment is no such case**: an engine that keeps no state answers a command of another environment in
+the same way.
 
 **One limit is the watch's own.** A write through a shared memory mapping counts once its writer has unmapped and
 closed the file: until then the kernel's events do not show a second store to a page.
@@ -73,27 +80,34 @@ environment. It answers a read that the record holds from the record, so a state
 | refs, `HEAD`, symbolic refs | lists them in one `git for-each-ref`, and compares the names and prefixes that were asked for. A build answers them from one such listing too. `HEAD` is the branch that `%(HEAD)` marks; where none is marked, the engine asks git for `HEAD` alone |
 | the configuration, `git remote` included | compares one `git config --list -z` whole. A build answers from the same listing |
 | `ls-files -s` without `--others`, and `diff-index --cached` with a full object id | reads the index's bytes. A build runs both on a private copy of the bytes it read (`GIT_INDEX_FILE`). Where the bytes differ, the reread runs both on the new bytes and compares their output |
-| `cat-file`, `log` or `diff-tree` without a patch, `rev-list`, `ls-tree`, `merge-base`, `blame`, `show -s`, each revision a full object id | nothing for an id that git held and that a ref, `HEAD`, the index, a commit or a tree named: an object never changes under its id, and git keeps what these lead to. It asks for the other ids in one `git cat-file --batch-check`, since each can arrive or be pruned with no ref moved |
-| where git keeps its files, the object format, git's version, `check-ref-format` | nothing: the engine reads them once in its life and again when a setting below changes, or they depend on the arguments alone |
+| `cat-file`, `log` or `diff-tree` without a patch, `rev-list`, `ls-tree`, `merge-base`, `blame`, `show -s`, each revision a full object id | nothing for an id that git held and that a ref, `HEAD`, the index, a commit or a tree named: an object never changes under its id, and git keeps what these lead to. It asks for the other ids in one `git cat-file --batch-check`, since each can arrive or be pruned with no ref moved. It asks for every id where `objects/info/alternates` names another repository, whose own prune does not know this one |
+| `check-attr`, for the `filter` attribute | nothing: no answer depends on it. A refresh asks it only to know whether the watch can prove the state (case 3 below) |
+| where git keeps its files, the object format, git's version, `check-ref-format` | nothing: the engine reads them once in its life, and again when `.git` or `commondir` changes, or they depend on the arguments alone |
 | **any other git command** | runs it again |
 
 The module knows a command by its name and the form of its arguments. So a read added later falls in the last row, and
 is run again until its author gives it a row of its own.
 
-**Six settings decide how git reads an object**: the configuration, `refs/replace/`, `shallow`, `info/grafts`,
-`objects/info/alternates`, and the files that say where git keeps its files, `.git` and `commondir`. They are in every
-record. The engine reads them before it makes a state and again after. If one changed, the state answers the questions
-that waited for it and is not kept.
+**No setting changes what an object id gives**, in memory or in the Derived index, even one changed and put back while
+the engine reads:
 
-**What the engine remembers from one state to the next** is keyed by object ids. An answer taken from it joins the
-record as the read it stands for. It is dropped when one of the six settings changes, or when git no longer holds an id
-that the reread asks for.
+- Every command that reads an object has `--no-replace-objects`, as ADR-6.2 asks. A replace ref is no input.
+- Git gets private copies of `shallow` and `info/grafts`, the bytes that the record holds (`GIT_SHALLOW_FILE`,
+  `GIT_GRAFT_FILE`). What depends on history is keyed by them too.
+- The command line fixes the settings that change what these commands print: `log.showSignature` to false,
+  `i18n.logOutputEncoding` to UTF-8, and `-O/dev/null` against `diff.orderFile`. The engine reads no name that `blame`
+  prints, which a mailmap changes.
+- `.git`, `commondir` and `objects/info/alternates` decide where git finds an object, never what it holds. They are in
+  every record.
+
+**What the engine remembers from one state to the next** is keyed so. An answer taken from it joins the record as the
+read it stands for. It is dropped when git no longer holds an id that the reread asks for.
 
 **Git runs two kinds of program for these reads.** One is a clean filter, for a file that is changed, untracked, or as
-new as the index. The other is the one that `core.fsmonitor` names. The reread has git run both again. The module sets
-`log.showSignature` to false, or `git log` would run a third. A filter that gives other text at each run makes each
-question wait for a refresh. The engine's status says so once two refreshes in a row came from one document's id alone,
-its bytes unchanged.
+new as the index. The other is the one that `core.fsmonitor` names. The reread has git run both again. With
+`log.showSignature` true, `git log` would run a third. A filter that gives other text at each run makes each
+question wait for a refresh. The engine's status says so once two refreshes in a row came from document ids alone, their
+bytes unchanged.
 
 **A document is read once.** Git names the blob of a changed document from its path. Where that id is not the one of the
 bytes the engine read, the engine asks again from those bytes (`--stdin --path`). So the text shown is the text judged.
@@ -106,8 +120,8 @@ changes no answer. The record then takes the new bytes, if it held those that th
 **The watch needs a list**, since a record does not name the files that git read. It holds each path in the record, and
 three sources that cover every git command of the table, the last row aside:
 
-- **the working tree**, as git lists it: each tracked file, each untracked file not ignored, and each directory, save
-  one that git ignores and that holds no tracked file;
+- **the working tree**, as git lists it: each tracked file, each untracked file not ignored, each directory, save one
+  that git ignores and that holds no tracked file, and each `.gitignore` and `.gitattributes` in these, ignored or not;
 - **the git directories**, the worktree's own, the common one and each Scope's store: every name in them, and everything
   under `refs/` and `reftable/`. Only these are left out: `objects/` save `info/alternates`, `logs/`, `hooks/`,
   `worktrees/`, lock files, and the files under `tessera/` that no answer reads;
@@ -130,6 +144,10 @@ three sources that cover every git command of the table, the last row aside:
 
 So a read added later cannot make the watch wrong unnoticed. A path joins the list by itself, and a git command sends
 the state to the reread, until its author gives it a row and shows that the three sources hold every file it opens.
+
+**Whether a filter applies** is asked at a refresh, in one `git check-attr -z --stdin filter` over the changed and
+untracked files and those as new as the index. It is asked only where the watch could prove the state and the
+configuration gives a filter a program. So an edit costs no such process in a clone without filters.
 
 A folder above a root can be renamed with no event below it. So one `stat` at each question checks that each root's path
 still leads to the directory watched. If not, the refresh is full and sets every watch again.
@@ -190,7 +208,7 @@ reading's answer or refusal. The next early refresh waits for a new event.
 |---|---|---|
 | The watch | on Linux, WSL included, every watched path on ext4, tmpfs or overlayfs, no submodule checked out, no input in case 3, and every watch granted within a quarter of the user's limit | about 0.1 ms, and 0.8 ms more where the package is in case 2 |
 | The reread: every read of the record made again (section 2.2) | anywhere else: macOS, Windows, `/mnt/c`, a network disk, a refused watch | four git processes, 3 ms at best here and 5 to 13 ms on a busy machine, and more with the tree |
-| None: a fresh build | git cannot list its configuration, or the state is over its memory bound | a build |
+| None: a fresh build, or a refresh where a filter gives other text at each run | git cannot list its configuration, or the state is over its memory bound, or two refreshes in a row came from document ids alone, their bytes unchanged, until a question is proved again | a build, or a refresh |
 
 The reread starts one more process for each of these: a detached `HEAD`, changed or untracked documents, and ids that it
 asks git for. It starts two more for each Scope's store.
@@ -256,7 +274,7 @@ both, and the next engines of that build use the reread in that clone. It costs 
 - **Git asked again, not its files read by the engine.** Reading them takes as long, and needs a list of what git reads.
 - **Clean filters run again.** They cost no process of their own, and leaving them out would break section 2.1.
 - **Few object ids are asked for again.** Asking for all 895 that the three reads name here takes a fifth process at
-  each question, 1.5 ms at best. Git already keeps those that a ref leads to.
+  each question, 1.5 ms at best. Git already keeps those that it still needs.
 - **No narrow refresh under the reread.** It would have to finish the comparison to know that one document alone
   changed. The first version does without: after an edit on macOS or Windows, the next question waits for a full
   refresh.

@@ -15079,8 +15079,8 @@ compares the answer with the fresh one.
      edit that git does not list and that the fresh answer shows (*differs*);
   5. `HEAD`: another commit; and another branch at the same commit, asked with a refusal whose `next:` line depends on
      the branch checked out (*differs*, both), once from a detached `HEAD`;
-  6. a Ledger ref moved, `git pack-refs --all`, a replace ref over a commit that an answer reads, and `git remote
-     set-head`; the first again in a clone
+  6. a Ledger ref moved, `git pack-refs --all`, a replace ref over a commit that an answer reads, which changes no
+     answer, and `git remote set-head`; the first again in a clone
      made with `git init --ref-format=reftable` (*differs*, both times the Ledger ref moves);
   7. in the git directory: a pattern that ignores an untracked document written to `info/exclude`, once with `info/`
      absent before, and once through a hard link that lies elsewhere; `core.excludesFile` set, in `config` and in
@@ -15110,10 +15110,11 @@ compares the answer with the fresh one.
   document and puts it back, times included, on either side of the reading. The next answers are equal to the fresh
   ones. Within one answer, the text of a document that git lists as changed or untracked, and what
   is judged of it, come from the same bytes. So it is with one that a clean filter converts.
-- **A setting changed during a refresh**, once for each of the six that decide how git reads an object: the
-  configuration, a replace ref, `shallow`, `info/grafts`, `objects/info/alternates`, and `commondir` in a linked
-  worktree. The next answers are equal to the fresh ones, those that the engine answers from what it remembers of git's
-  objects included.
+- **A setting changed and put back during a refresh**, once for each: a replace ref over a cited document's blob, and
+  one over a commit; `shallow`; `info/grafts`; `objects/info/alternates`; `commondir` in a linked worktree;
+  `log.showSignature`, `diff.orderFile`, `i18n.logOutputEncoding` and `mailmap.file`. The next answers are equal to the
+  fresh ones. Then, in a new engine that keeps the Derived index, `tessr check` finds in each tree what it finds with an
+  empty one.
 - **Nothing else decides an answer.** A test keeps every answer that the reading module gave while a state was made,
   from an empty Derived index. A second process makes the state again from these alone, with the working tree and the
   git directory moved away, another hour and another `PYTHONHASHSEED`. Its three answers are the same bytes, and it asks
@@ -15173,7 +15174,7 @@ the reason. The three reads, a question and the fresh answer are those of AC-601
   | `a submodule is checked out at <path>` | `git submodule update --init` |
   | `the filter of <path> is a program` | a changed document, then an untracked one, that a clean filter converts |
   | `core.fsmonitor is a program` | that setting, naming one |
-  | `no ref leads to <id>` | a mark in `high-water.json` that names a commit no ref leads to, held, then absent |
+  | `nothing in git leads to <id>` | a mark in `high-water.json` that names a commit no ref leads to, held, then absent |
   | `nothing says which files git <command> reads` | a git command added by the test to the reads of a state, which no row of the reading module names |
   | `the watch needs <n> places, over a quarter of this user's limit of <m>` | `fs.inotify.max_user_watches` lowered, with `sudo` |
   | `the system refused the watch: <error>` | `fs.inotify.max_user_instances` used up by the test |
@@ -15182,7 +15183,7 @@ the reason. The three reads, a question and the fresh answer are those of AC-601
   | `the kept state is over <n> bytes` | `TESSR_KEPT_STATE_BYTES=1000000` on this repository |
   | `TESSR_KEPT_STATE_BYTES=0` | that variable |
   | `git could not list the clone's inputs: <first line>` | a `git` on `PATH` whose `config --list` fails |
-  | `the filter of <path> gives other text at each run` | a clean filter that adds the number of its runs, and three questions |
+  | `the filter of <path> gives other text at each run` | a clean filter that adds the number of its runs, over one changed document, then over two, and three questions |
   | `the engine reads a knowledge folder once, when it starts` | a question in a knowledge folder |
 
   The last five reasons follow `not kept:`, the others `proved by a reread:`.

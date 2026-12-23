@@ -36,11 +36,8 @@
 (*   keeps it while something in git leads to it. Git's objects are such    *)
 (*   things, so the record leaves them out. ADR-15 accepts the old answer   *)
 (*   that one removed by hand would give.                                   *)
-(* - The settings that decide how git reads its objects are not changed and *)
-(*   put back within one refresh. broken-put-back.cfg shows the old answer  *)
-(*   that this would give. ADR-15 accepts it.                               *)
-(* - Git itself, and the settings of the program that started the engine,   *)
-(*   stay the same while the engine runs. ADR-15 accepts this one too.      *)
+(* - Git itself stays the same while the engine runs. ADR-15 accepts the    *)
+(*   answers that a git replaced meanwhile gave.                            *)
 (* - A step that stays possible is taken in the end. Answered needs it.     *)
 (*                                                                          *)
 (* WHAT IT DOES NOT CHECK.                                                  *)
@@ -61,9 +58,8 @@
 (*        engine reads "x" only when "n" holds 1.                           *)
 (*   "x"  the file that "n" names                                           *)
 (*   "a"  a document, used twice: to judge it, and to show its text         *)
-(*   "s"  the settings that decide how git reads its objects. The engine    *)
-(*        reads them, then git uses them, then the engine looks at them     *)
-(*        again before it keeps what git gave.                              *)
+(*   "s"  the settings that change what git says of its objects. The engine *)
+(*        reads them once, and git works from the engine's copy.            *)
 (*   "t"  a text that is read only when a question has to show it           *)
 (*                                                                          *)
 (* HOW TO RUN IT. Take Java, and tla2tools.jar from the release v1.7.4 of   *)
@@ -72,10 +68,9 @@
 (* The first two lines of each .cfg file say what to expect and what it     *)
 (* tries. A pass-*.cfg must end with "No error has been found". Only        *)
 (* pass-live-one.cfg checks Answered. A broken-*.cfg takes away one rule    *)
-(* of the engine, or one thing taken for granted, and must end in an        *)
-(* error that says "violated": this shows that TLC sees the fault. After    *)
-(* a change to this file, run it on a 1.8.0 build too: 1.7.4 can miss an    *)
-(* error.                                                                   *)
+(* of the engine, and must end in an error that says "violated": this shows *)
+(* that TLC sees the fault. After a change to this file, run it on a 1.8.0  *)
+(* build too: 1.7.4 can miss an error.                                      *)
 EXTENDS Naturals, FiniteSets, TLC
 
 CONSTANTS Clients, MaxWrites, Broken
@@ -98,7 +93,7 @@ vars == <<disk, kept, run, ask, writes>>
 (*   record  the inputs the proof reads again, and names, what it expects   *)
 Zero == [i \in Inputs |-> 0]
 NoState == [ok |-> FALSE, val |-> Zero, has |-> {}, twice |-> 0, record |-> {}, names |-> Zero]
-NoRun == [on |-> FALSE, st |-> NoState, todo |-> {}, before |-> Zero, moved |-> FALSE, serves |-> {}]
+NoRun == [on |-> FALSE, st |-> NoState, todo |-> {}, before |-> Zero, serves |-> {}]
 Quiet == [pc |-> "idle", seen |-> [i \in Inputs |-> {}], held |-> NoState, same |-> FALSE, todo |-> {},
           shows |-> FALSE, waits |-> 0]
 Active(c) == ask[c].pc \notin {"idle", "answered"}
@@ -110,11 +105,9 @@ Init == disk \in {[Zero EXCEPT !["n"] = v] : v \in Content} /\ writes = 0
 ---------------------------------------------------------------------------
 Write(i) ==
   /\ writes < MaxWrites /\ writes' = writes + 1
-  /\ i = "s" => (~run.on \/ ~run.moved \/ Broken = "put back during a refresh")
   /\ disk' = [disk EXCEPT ![i] = 1 - @]
   /\ ask' = [c \in Clients |-> IF Active(c) THEN [ask[c] EXCEPT !.seen[i] = @ \cup {1 - disk[i]}] ELSE ask[c]]
-  /\ run' = IF i = "s" /\ run.on THEN [run EXCEPT !.moved = TRUE] ELSE run
-  /\ UNCHANGED kept
+  /\ UNCHANGED <<kept, run>>
 
 ---------------------------------------------------------------------------
 Ask(c, shows) ==
@@ -179,23 +172,23 @@ ReadTwice ==
   /\ run' = [run EXCEPT !.todo = @ \ {"twice"},
                         !.st.twice = IF Broken = "an input is read twice" THEN disk["a"] ELSE run.st.val["a"]]
   /\ UNCHANGED <<disk, kept, ask, writes>>
-(* "s" is read by the engine when the refresh begins (names), then by git   *)
-(* with the objects it names (val), then by the engine again (Publish).     *)
+(* The engine copies "s" (names). Then git reads objects by that copy (val).*)
 NameS ==
   /\ run.on /\ "s" \in run.todo
   /\ run' = [run EXCEPT !.st.names["s"] = disk["s"], !.st.record = @ \cup {"s"}, !.todo = (@ \ {"s"}) \cup {"git"}]
   /\ UNCHANGED <<disk, kept, ask, writes>>
 GitReads ==
   /\ run.on /\ "git" \in run.todo
-  /\ run' = [run EXCEPT !.st.val["s"] = disk["s"], !.st.has = @ \cup {"s"}, !.todo = @ \ {"git"}]
+  /\ run' = [run EXCEPT !.st.val["s"] =
+                          IF Broken = "git reads the settings itself" THEN disk["s"] ELSE run.st.names["s"],
+                        !.st.has = @ \cup {"s"}, !.todo = @ \ {"git"}]
   /\ UNCHANGED <<disk, kept, ask, writes>>
 
 Publish ==
   /\ run.on /\ run.todo = {}
   /\ LET around == Broken = "compared before and after"
          st == IF around THEN [run.st EXCEPT !.names = run.before] ELSE run.st
-         sound == /\ around => \A i \in run.st.record : disk[i] = run.before[i]
-                  /\ Broken # "not looked at again" => disk["s"] = st.names["s"]
+         sound == around => \A i \in run.st.record : disk[i] = run.before[i]
          new == [st EXCEPT !.ok = sound]
          takes == IF Broken = "a late question takes the result" THEN Waiting ELSE Waiting \cap run.serves
      IN /\ kept' = new
