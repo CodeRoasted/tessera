@@ -2321,7 +2321,7 @@ AC-535; AC-536.
    head against its High-water mark, before any configuration is validated. Nothing in that fetch depends on a
    schema. In Local mode it has nothing to fetch.
 2. **After the fetch, while a bump is in flight, the fetch reads the configuration that `check` judges the bump
-   with.** The fetch then reads the Desired state as just fetched. When it is still of another schema (UGD-7.1.14),
+   with.** The fetch then reads the Desired state as just fetched. When it is still of an older schema (UGD-7.1.14),
    the working tree's own configuration takes its place, if this tool validates it. From it the fetch reads the
    foreign scopes it fetches and its configuration line: `configuration: worktree (default branch at schema <n>,
    this tool reads schema <m>)`, and under `--json` `{"source": "tree", "tree": "worktree", "default_schema",
@@ -2338,10 +2338,11 @@ AC-535; AC-536.
    `tessr ledger` verbs. The staged adoption keeps its silent no-op (UGD-7.3.3.2). A Ledger write made under a
    configuration that has not landed would change what every clone reads before that configuration lands, so a
    writer reads only a Desired state that this tool validates, as the consent of ADR-5.2 is read.
-5. **A Desired state of another integer schema is no defect to repair.** Its refusal names both schemas and two
+5. **A Desired state of an older integer schema is no defect to repair.** Its refusal names both schemas and two
    routes: the bump landed alone and judged by its own configuration (`tessr check --tree staged`), or the verb run
    with a tool of the Default branch's schema until the bump lands. It never says "repair
-   `.tessera/registries.toml`", which today sends the owner of a correct bump to edit a correct file.
+   `.tessera/registries.toml`", which today sends the owner of a correct bump to edit a correct file. On a newer one,
+   every command that reads it refuses, its `next:` to upgrade `tessr` and leave the number as it is.
 6. **A bump that changes `[allocator]`, `[project]` or `[scopes]` is refused `E-CHECK-BUMP`.** The tables are
    compared as plain TOML, as written, after the bump's own renames (as `citations.record` is read as
    `citations.history`). A bump that `check` accepts then locates the same Default branch and declares the same
@@ -2731,7 +2732,7 @@ of its own schema under its own gates.
    - **The build first, or the configuration first, in two pull requests:** the Default branch holds a commit whose
      own build cannot read its configuration, and its own Action refuses it, `E-CONFIG-SCHEMA`.
 8. **A read point whose configuration this build cannot read covers nothing** (ADR-6.2). When the effective
-   identity baseline C is a commit whose configuration is of another schema and is not carried to a read point this
+   identity baseline C is a commit whose configuration is of another, unreleased schema and is not carried to a read point this
    build reads, every Citation with segments that C holds is `E-CITE-HISTORY`, as a line older than its readable
    boundary is, and is never resolved unread. AC-585 states it. Without this rule, such a C gives those citations no
    lineage verdict at all.
