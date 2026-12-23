@@ -107,6 +107,14 @@ def test_a_new_file_never_replaces_one_that_stands(tmp_path):
     assert write_new(path / "under-a-file.md", OLD) is False
 
 
+@pytest.mark.parametrize("name", ["p" * 251 + ".md", "\u00e9" * 126 + ".md"])
+def test_a_file_whose_name_is_as_long_as_a_name_may_be_is_written(tmp_path, name):
+    path = tmp_path / name
+    assert write_new(path, OLD) is True
+    write_atomic(path, NEW)
+    assert path.read_bytes() == NEW and names(tmp_path) == [name]
+
+
 def test_a_process_killed_while_it_makes_a_new_file_leaves_no_part_of_it(tmp_path, monkeypatch):
     """The process as it stands at its first write, half of the bytes taken: what a kill would leave at the path."""
     path = tmp_path / "DEC-1.md"

@@ -116,11 +116,18 @@ def remove_tree(path: Path | str) -> None:
     _retried(remove)
 
 
+TEMPORARY_NAME_BYTES = 180
+"""What a temporary file's name keeps of its file's: with a pid, a thread and the points between, under 255 bytes."""
+
+
 def temporary_name(path: Path) -> Path:
     """The temporary file a write of `path` fills before its rename: in the same directory, named after the process
     and the thread, so two threads of one engine writing one file never share it: on Windows the second rename of a
-    shared one is refused, on POSIX one writer finds it gone."""
-    return path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    shared one is refused, on POSIX one writer finds it gone. A file name may be 255 bytes long, so the temporary one
+    holds at most the first `TEMPORARY_NAME_BYTES` of it."""
+    name = path.name.encode("utf-8", "surrogateescape")
+    kept = path.name if len(name) <= TEMPORARY_NAME_BYTES else name[:TEMPORARY_NAME_BYTES].decode("utf-8", "ignore")
+    return path.with_name(f".{kept}.{os.getpid()}.{threading.get_ident()}.tmp")
 
 
 class Unwritten(OSError):
