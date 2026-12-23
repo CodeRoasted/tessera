@@ -13,7 +13,7 @@ from .. import quantity
 from ..config import declare as declaring
 from ..config.config import ROOT, DesiredState, GlobalRegistry, Registry
 from ..documents import address as grammar
-from ..documents.written import DASH, PLAIN, IdForm, split
+from ..documents.written import DASH, KEEP, PLAIN, IdForm, split
 from ..foundation import wire
 from ..foundation.gitio import Git, failed
 from ..foundation.errors import Diagnostic, TesseraError, fail, operand
@@ -97,9 +97,10 @@ def padded_error(text: str, address: str) -> TesseraError:
     separator its Registry does not read (`spelled`)."""
     separated = split(text)
     if separated is not None and (separated[1] != DASH or not separated[2]):
-        return fail("E-RESOLVE-ADDRESS", text, f"{text} reads as {address} but for what stands between its prefix and "
+        typed = KEEP + text if separated[1] == DASH else text
+        return fail("E-RESOLVE-ADDRESS", typed, f"{typed} reads as {address} but for what stands between its prefix and "
                     "its number, which its registry does not read, so it names nothing",
-                    "an id as its registry writes it", f'"{text}"', f"write {address}")
+                    "an id as its registry writes it", f'"{typed}"', f"write {address}")
     return fail("E-RESOLVE-ADDRESS", text, f"{text} reads as {address} but for the zeros of its number, so it names "
                 "nothing", "an address without leading zeros", f'"{text}"',
                 "write the address without leading zeros")

@@ -204,8 +204,10 @@ class Imported:
         """`argument` as the Address it reads as: one written with leading zeros in a prefix its Registry reads under
         the cite policy `relaxed` is its Address (ADR-7.2), by the reading keys the file carries (ADR-30.2.1)."""
         found = self._spelled(argument)
+        if found is not None and not found[1]:
+            raise padded_error(argument, found[0]) if found[0] in self.nodes else absent(argument, self.clause(found[0]))
         if found is not None:
-            return found[0] if found[1] else argument
+            return found[0]
         address = self.unpadded(argument)
         if address is None or self._policy(address) != RELAXED:
             return argument
