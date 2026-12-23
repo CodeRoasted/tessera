@@ -91,7 +91,7 @@ deterministic, and honest about its edges, with no markers to add to the documen
     <scope>::<address>` gives, which are in that Scope's tree, not in the working tree; its JSON item carries `scope`.
     **What breaks if (4) is wrong:** an agent that reads the path in its own working tree reads nothing, or a file that
     shares the path; the Scope written on the line, and `brief <scope>::<address>`, are how it reads the right one.
-  - **A cited node shows the values its Entry declares** (RUL-198, AC-draft-6f2646-1). Its line in `== cites (n) ==`
+  - **A cited node shows the values its Entry declares** (RUL-198, AC-609). Its line in `== cites (n) ==`
     ends, after the state, with each `enum` field that its Entry writes, `<name>: <value>`, as a hit of `tessr find`
     does (ADR-36.2.6). A reader of a decision then sees which of its criteria are postponed (ADR-1.2) without opening
     them. The short brief, which an agent reads first, counts each value on the Registry's line. The JSON, the MCP door
@@ -239,4 +239,4 @@ deterministic, and honest about its edges, with no markers to add to the documen
 - AC-199 — The short brief's coverage as counts
 - AC-293 — Did you mean, a name: a term refusal suggests near names of the Global registry, and its next line names their brief before the mint
 - AC-547 — The short brief of a row lists what the row cites, each with its title, Registry, path, line range and byte range
-- AC-draft-6f2646-1 — A brief and a hover card show the enum values a cited node's Entry declares, such as postponed, beside its state
+- AC-609 — A brief and a hover card show the enum values a cited node's Entry declares, such as postponed, beside its state

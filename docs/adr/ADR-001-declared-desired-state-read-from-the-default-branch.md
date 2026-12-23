@@ -308,7 +308,7 @@ about which registries exist, and so about which numbers they own.
     To refuse it, a test would have to cite each of about 3,000 clauses.
   - **A decision record, a ruling and a guide hold no mark.** What a decision record's part decides is as built as the
     criteria it cites. A part whose build has not come cites the postponed criterion that states it, and `tessr brief`
-    and the hover card show `postponed` beside that criterion (AC-draft-6f2646-1, ADR-10.2). A guide says nothing of it
+    and the hover card show `postponed` beside that criterion (AC-609, ADR-10.2). A guide says nothing of it
     (ADR-24.2.2).
   - **What still shows nothing** is a file read without Tessera, as on the host's pages, and a part that describes an
     unbuilt behaviour and cites no criterion. No check refuses the second. On 2026-12-23, 141 of the 231 parts of the
@@ -325,7 +325,7 @@ about which registries exist, and so about which numbers they own.
     own, so its criterion still needs its test. A writer writes the mark until the configuration declares the field, and
     the field from then on. The migration also rewords each sentence that says `not built` or `not yet built` of what a
     running engine does, since AC-510 refuses the words wherever they stand. The marks of decision records, rulings and
-    guides leave only once AC-draft-6f2646-1 is built, so that a reader never loses the state.
+    guides leave only once AC-609 is built, so that a reader never loses the state.
 - **Nothing is kept for compatibility before the first release** (decided on 2026-11-12). No
   release has shipped, so no history, file, Ledger or engine written by a pre-release build exists outside this
   repository: no compatibility code, no legacy reader and no transition path is kept for one. This repository's own

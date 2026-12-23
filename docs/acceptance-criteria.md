@@ -15262,7 +15262,7 @@ engine serves it, carries no such header.
 - **Telling costs nothing.** It starts no process, opens no file, adds no line to the engine's log and changes no byte
   of the answer's body.
 
-## AC-draft-6f2646-1 — A brief and a hover card show the enum values a cited node's Entry declares, such as postponed, beside its state
+## AC-609 — A brief and a hover card show the enum values a cited node's Entry declares, such as postponed, beside its state
 
 Decided, not built: the declared values beside a cited node's state, proved by the tests of the brief, of the MCP door
 and of the hover.
