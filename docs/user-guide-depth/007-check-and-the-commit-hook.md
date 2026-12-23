@@ -2154,7 +2154,8 @@ changes always refuses it, whether or not it was there before.
 An ignore item or an item of the outcome lists that waits to land does not make its finding new, so your next commit
 passes. A commit that removes an item while its finding stands is refused for that finding. So is one that turns an
 ignored finding into another: you rewrite the section that an ignored `E-CITE-STALE` moved to, and the Citation is now
-`E-CITE-IDENTITY`, which the item does not name.
+`E-CITE-IDENTITY`, which the item does not name. So is one that adds an item for a finding another list already accepts:
+the older item is then stale. Keep a finding in one list.
 
 In five cases, a finding you did not cause stops your commit:
 
