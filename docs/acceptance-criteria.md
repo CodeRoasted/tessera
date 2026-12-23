@@ -15322,4 +15322,6 @@ setup clear`, in its second run, and for `tessr ledger purge adr`; the code is `
   purge. The clear's line `if this clear was a mistake` pushes no head of that Ledger, and run as printed, it lands the
   revert and ends on that same plan.
 - **A floor that another purge had raised.** With `refs/tessera/floor/ADR` at 9 before the purge of `adr` at counter 3,
-  the line holds `--floor 9`, though the `purged` line of `adr` holds 3.
+  and no Horizon past the purge that wrote it, the line holds `--floor 9`, though the `purged` line of `adr` holds 3.
+  With the Horizon moved past that purge and `adr` numbering again from 1, the line holds `--floor 3`, for the purge and
+  for a clear, and its plan releases nothing and ends on the push.
