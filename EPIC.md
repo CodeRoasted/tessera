@@ -40,6 +40,18 @@ Found while the judge's search was built from `contract/ledger-trust-2` at `5349
 
 Also seen on main: DEC-3 granted, the remote rewound to counter 2, a purge (its floor at 3), the purged Ledger pushed back as ADR-34.2.6 allows, then `tessr mint dec` gives DEC-3 again, exit 0; the same with a clear. "A grant counts from the greatest counter on record" must close both.
 
+## For the judge of `heph/whole-writes`
+
+From the designer of the full-disk contract, who read that branch at `e5554639` and ran nothing on it. The text is on `epic/numbers--full-disk`, `fa8b39c3`.
+
+1. **A read whose index record cannot be written is refused.** `index.put` lets the refused write through (`E-ENGINE-EXHAUSTED`). The record is a cache: the read should answer.
+2. **An engine that cannot start on a full disk** is reported only for `clone-id`. When `engine.json` does not fit, the engine dies and the client waits out its 15 s. Asked: `E-ENGINE-EXHAUSTED` naming `engine.json`, in less than 5 s.
+3. A mint refused after its grant reads as a shortage for `EACCES` and `EIO` too, which is untrue. Ours: `E-MINT-WRITE`.
+4. `clone-id` is named by its whole path inside the repository; the contract asks for the path from its root. `tessr explain E-ENGINE-EXHAUSTED` does not mention the disk.
+5. No test there covers `EIO` at any step; `mint --provisional` and `init --defaults` when the write fails; `provisional.json`, `high-water.json`, `clone-id`, `engine.json`. Ours do, naming no helper: `tests/foundation/test_runtime_whole_file.py` and `test_runtime_short_write.py` on `epic/numbers--full-disk-tests`.
+
+Taken from that branch into the contract: the form of a batch that fits in part (`; granted and written: `).
+
 ## Ready
 
 Nothing yet.
@@ -91,7 +103,6 @@ Answered 2026-12-23 (`owner/answers`): a registry's key is never taken by a regi
 
 ## Notes for the other epics
 
-- **`heph/whole-writes`:** 41 tests of what a user sees when a write fails, naming no helper, wait for it: `tests/foundation/test_runtime_whole_file.py` on `epic/numbers--full-disk-tests` (`37f0ca4f`), with its support files. They expect the helper to look up `os.open`, `os.write`, `os.fsync`, `os.replace` or `os.link`, and `os.unlink` on `os` when called, and to name its temporary file after the target. `tessr init` writes `registries.toml` with a plain `write_bytes` today.
 
 - Not ours (owner's answers): the ways for a number to change document found by `epic/adoption`; foreign sections.
 
