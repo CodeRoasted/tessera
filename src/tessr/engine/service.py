@@ -3025,7 +3025,8 @@ class Service:
         file, no Ledger and no ref. Where nothing shows the ledgers were fetched (`checking.Reach.unfetched`),
         `refresh`, the CLI door's lazy fetch, is run once the query parses, as `registry_entries` runs it, and a Ledger
         the query reads that is then neither in the view nor projected refuses it with `check`'s finding
-        (`checking.Reach.ledger_refusal`, ADR-8.2): a query never says that nothing matches there."""
+        (`checking.Reach.ledger_refusal`, ADR-8.2): a query never says that nothing matches there. The stamp holds
+        `fetched` after that fetch alone."""
         label = str(body.get("tree", self.default_tree))
         reach = self._reach(label, read=True)
         tree, state, configuration = self._configured(reach)
@@ -3045,7 +3046,9 @@ class Service:
         return find_answer(body, _declarations(state), state.slugs, source,
                            lambda: _with_highest(self._kind_rows_in(state, source.graph.heads), source.graph),
                            lambda: {"coordinate": checking.stamp(self.git, tree, state), "configuration": configuration,
-                                    **self._ledger_stamp(state, fetched)}, state.scope, clone_measure(state))
+                                    **self._ledger_digest(state),
+                                    **({"fetched": checking.FETCHED_BY_RUN} if fetched else {})},
+                           state.scope, clone_measure(state))
 
     def _found_in(self, reach: checking.Reach, tree: Tree, state: DesiredState) -> finder_parts.Cloned:
         """The source of a query over `tree`, as `reach` read it, its graph judged against the heads `reach`
