@@ -15,9 +15,9 @@ Last push due by 2026-12-25 06:30 UTC. Owned files: `studies/adoption/`, this fi
 | 2. Thirty projects chosen, pinned to a commit | done, `studies/adoption/projects.md` | epic/adoption |
 | 3. Thirty trials, each in `studies/adoption/trials/<id>/` | done; 360 findings re-sorted blind by a judge, 319 agree, 36 of the 41 others are one letter-case rule | epic/adoption |
 | 4. Needs, counted | done, `studies/adoption/needs.md` | epic/adoption |
-| 5. Designs, prototypes, second trials | waits for 4 | |
-| 6. Contracts (record and criteria), reviewed | waits for 5 | |
-| 7. What the tool says when it does not fit | waits for 4 | |
+| 5. Eight designs (`designs/README.md`), each with a contract, red tests, a prototype, a second trial, a judge | designers starting | epic/adoption--first-minute, --given-number, --address-citation, --several-folders, --row-number, --spelling, --formats, --site-links |
+| 6. Contracts reviewed and gathered on this branch | waits for 5 | |
+| 7. What the tool says when it does not fit | in piece `first-minute` | |
 | 8. The owner's page | last | |
 
 ## Decisions taken
@@ -44,4 +44,4 @@ Twelve defects are judged in that file: 10 hold, 1 is conditional, 1 is mostly r
 
 ## Next step
 
-Count the needs, then one design piece per need worth it (designer, reviewer, prototype, second trial, judge).
+Eight designers, then a reviewer, a tester, a builder and a judge for each; gather the accepted contracts here.
