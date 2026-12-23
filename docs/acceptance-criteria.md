@@ -12248,17 +12248,18 @@ field, an `enum` of that one value, not required.
   entry` lists, every page read.
 - `tessr check --tree staged` refuses `**Status:** built` in a criterion, `E-SHAPE-FIELD`.
 
-## AC-510 — Build state stands in no prose of Tessera, the field Status stands on a whole criterion alone, and a decision record lists every postponed criterion
+## AC-510 — No document of Tessera holds `not built`, `not yet built` or `built in part` outside code, the field Status stands on a whole criterion alone, and a decision record lists every postponed criterion
 
 Decided, not built: no mark in prose, proved by a test of this repository's own suite.
 
 - No document of a declared Registry holds, outside code, `not built`, `not yet built` or `built in part`, in any case
-  and across a line break.
+  and across a line break, whatever the words speak of: a table the engine has yet to fill is worded another way.
 - In `docs/acceptance-criteria.md`, every line that opens with `**Status:**`, after a list marker or not, is the field
   of its criterion. Inside a clause no reader takes it for a field.
 - The list item that gives a postponed criterion its home stands in a document of `adr`, never in a guide's chapter.
-- On a copy of the tree, the test fails and names the file and the line for each of these, planted alone: `not built` in
-  a decision record, a `**Status:**` line inside a clause, and a postponed criterion listed by a chapter.
+- On a copy of the tree, the test fails and names the file and the line for each of these, planted alone: `not built`,
+  `not yet built`, `built in part`, `Not Built`, and `not` ending a line whose next line opens with `built`, each in a
+  decision record; a `**Status:**` line inside a clause; and a postponed criterion listed by a chapter.
 
 ## AC-511 — The follow option of find adds, after the hits, the parts one Citation away from them, each with how it was reached, under caps of its own
 

@@ -319,9 +319,12 @@ about which registries exist, and so about which numbers they own.
     platform. A reviewer does. **What breaks if this is wrong:** a criterion with one clause that no test proves reads
     as built.
   - **It is no rule of the product.** A `check` rule that reads tests would be a feature with one user.
-  - **The migration ends when AC-509 and AC-510 are built, and until then the mark `decided, not built` means
-    `postponed` and a test named `test_ac<n>_…` cites that criterion.** The suite reads both. A writer writes the mark
-    until the configuration declares the field, and the field from then on. The marks of decision records, rulings and
+  - **The migration ends when AC-509 and AC-510 are built, and until then the mark `Decided, not built` that opens a
+    criterion's first paragraph means `postponed`, and a test named `test_ac<n>_…` cites that criterion.** The suite
+    reads both. A mark inside a clause marks that clause alone and stays until the clause moves to a criterion of its
+    own, so its criterion still needs its test. A writer writes the mark until the configuration declares the field, and
+    the field from then on. The migration also rewords each sentence that says `not built` or `not yet built` of what a
+    running engine does, since AC-510 refuses the words wherever they stand. The marks of decision records, rulings and
     guides leave only once AC-draft-6f2646-1 is built, so that a reader never loses the state.
 - **Nothing is kept for compatibility before the first release** (decided on 2026-11-12). No
   release has shipped, so no history, file, Ledger or engine written by a pre-release build exists outside this
@@ -633,5 +636,5 @@ about which registries exist, and so about which numbers they own.
 - AC-292 — A configuration declares names through the Global registry alone, and brief resolves an argument as an address or a name
 - AC-304 — In remote mode the configuration names no default branch and every verb reads the remote's HEAD, and in Local mode it names one
 - AC-509 — Every criterion of Tessera is cited by a test or holds the word postponed, never both
-- AC-510 — Build state stands in no prose of Tessera, the field Status stands on a whole criterion alone, and a decision record lists every postponed criterion
+- AC-510 — No document of Tessera holds `not built`, `not yet built` or `built in part` outside code, the field Status stands on a whole criterion alone, and a decision record lists every postponed criterion
 - AC-590 — A read in a clone that holds no ref of the default branch is served from the checked-out tree, judged by its own configuration and stamped so, while check and every side effect still refuse
