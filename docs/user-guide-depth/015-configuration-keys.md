@@ -386,6 +386,7 @@ takes these actions where they are needed:
 | `create-directory` | a directory Registry's storage folder is missing | creates the folder in your working tree. Git does not track an empty folder, so nothing is staged, and a fresh clone lacks the folder until one of its commands converges, `tessr mint` included. | `created directory` |
 | `init-ledger` | the Registry has no Ledger, and you answered `y` | creates its Ledger, adopting the numbered files already there (UGD-2) | `created ledger` |
 | `publish-ledger` | a Ledger made in Local mode, with no remote (UG-17.4), and a remote now declared | pushes the Ledger to the remote unchanged | `published ledger` |
+| `publish-floors` | your clone holds floors or a clear's witness of Local mode, and a remote is now declared | pushes them, the greatest counter of each prefix standing | `published floor`, `published the clear's witness` |
 | `record-prefix` | the Ledger's head does not record the declared prefix, as after you change a Registry's prefix | records the prefix, in one Ledger commit | `recorded prefix` |
 | `adopt-ledger` | the Registry's Ledger has granted no number, and your Default branch holds numbered files it does not record | adopts those files under their numbers, in one Ledger commit (UGD-2) | `adopted into ledger` |
 | `record-start` | the Ledger's head records another Horizon than `[horizon] start` declares, an older one | records the declared start, in one Ledger commit (UG-18.5) | `recorded start` |

@@ -62,8 +62,8 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         (
          "The configuration cannot be read where it must be: the default branch or its configuration file "
-         "is absent, the remote's HEAD is unknown or names another branch, or another remote is declared "
-         "there."),
+         "is absent, the remote's HEAD is unknown or names another branch, the branch this clone recorded is gone "
+         "from the remote, or another remote is declared there."),
         "docs/user-guide/001-start-here.md#4-the-rule-behind-most-surprises"),
     "E-CONVERGE-REMOVED": Code(
         EXIT_REFUSED,
@@ -260,8 +260,8 @@ CATALOG: dict[str, Code] = {
     "E-MINT-TITLE": Code(
         EXIT_REFUSED,
         (
-         "The title is empty, too long, or holds a line break, or the file name it renders is too long or "
-         "not portable."),
+         "The title is empty, too long, or holds a line break, the file name it renders is too long or "
+         "not portable, or the row it would write is read as no entry."),
         "docs/user-guide/016-changing-a-registry.md#1-how-files-are-named"),
     "E-MINT-EXISTS": Code(
         EXIT_REFUSED,
@@ -750,7 +750,8 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         (
          "A File registry's file breaks its Row form: a lower-level heading after the first row, another "
-         "Registry's id as a Row key, an empty key cell, or two rows with one key."),
+         "Registry's id as a Row key, an empty key cell, or two rows with one key; or it ends inside an open "
+         "block, where a mint's row would be read as no entry."),
         "docs/user-guide-depth/020-errors-by-code.md"),
     "E-MINT-NO-TABLE": Code(
         EXIT_REFUSED,
@@ -1029,8 +1030,8 @@ CATALOG: dict[str, Code] = {
     "E-PURGE-MOVED": Code(
         EXIT_REFUSED,
         (
-         "The purge plan changed since it was shown, or a ref moved before the purge landed. Read the new "
-         "plan and confirm again."),
+         "The purge plan changed since it was shown, or a ref or the default branch moved before the purge landed. "
+         "Nothing was deleted. Read the new plan and confirm again."),
         "docs/user-guide/018-recovery-and-leaving.md#3-purge-the-ledger-of-a-registry-you-no-longer-declare"),
     "E-PURGE-DECLARED": Code(
         EXIT_REFUSED,
@@ -1047,12 +1048,12 @@ CATALOG: dict[str, Code] = {
     "E-CITE-RELEASED": Code(
         EXIT_REFUSED,
         (
-         "A Citation names an id a reset released: the number no longer names the document it named."),
+         "A Citation names a released id: the number no longer names the document it named."),
         "docs/user-guide/018-recovery-and-leaving.md#2-reset-an-adoption-gone-wrong-or-a-ledger-with-two-histories"),
     "E-RESOLVE-RELEASED": Code(
         EXIT_REFUSED,
         (
-         "The id asked for was released by a reset, so it names no document."),
+         "The id asked for was released, so it names no document."),
         "docs/user-guide/018-recovery-and-leaving.md#2-reset-an-adoption-gone-wrong-or-a-ledger-with-two-histories"),
     "E-CITE-REMOVED": Code(
         EXIT_REFUSED,
@@ -1161,7 +1162,7 @@ CATALOG: dict[str, Code] = {
 
     "E-CITE-NAME-NUMBER": Code(
         EXIT_REFUSED,
-        "A number of the Global registry is written outside markdown code, where a person reads a name by its name. Write the name in its place.",
+        "A number of the Global registry is written outside markdown code, where a person reads a name by its name. Write the name in its place, or cite the entry of another Registry that succeeded it.",
         "docs/user-guide/012-names-and-glossaries.md#1-declaring-a-glossary"),
     "E-HISTORY-NUMBER": Code(
         EXIT_REFUSED,
@@ -1189,7 +1190,7 @@ CATALOG: dict[str, Code] = {
         "docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera"),
     "E-CLEAR-MOVED": Code(
         EXIT_REFUSED,
-        "tessr setup clear was applied with a digest other than the plan computed again now: something changed since the plan.",
+        "tessr setup clear was applied with a digest other than the plan computed again now, or a ref or the default branch moved before the clear landed. Nothing was deleted. Read the new plan and confirm again.",
         "docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera"),
     "E-KB-POLICY": Code(
         EXIT_REFUSED,
