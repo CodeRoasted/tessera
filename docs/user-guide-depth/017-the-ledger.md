@@ -264,7 +264,8 @@ Read this section when a number is not the one you expected.
   records a greater counter for the prefix, it counts from that one. It passes over each number under
   `[registries.<key>.reused]`.
 - Two Entries never share a path, nor a row's key: a mint whose title makes one the Ledger already holds, on any branch,
-  is refused `E-MINT-EXISTS`.
+  is refused `E-MINT-EXISTS`. A row removed from a Temporary registry keeps its key: give a task that comes back another
+  title.
 - A numbered adoption is the adoption of a file whose name the template numbers, or of a row keyed by its id. It
   claims its own number when no row records it. The counter becomes the larger of the two.
 - A number such a jump skips was never allocated. A later numbered adoption may claim it, and `tessr mint` never

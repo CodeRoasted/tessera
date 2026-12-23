@@ -157,7 +157,16 @@ holds another history.
 When the remote holds no Ledger at all, `next:` gives two commands. In a fork or a copy, as after `gh repo fork`, run
 the first. If the Ledger was deleted, whoever owns the numbers runs the second, `tessr setup converge`, at a terminal,
 in the clone that saw the greatest number. It says which number this clone saw last, and asks before it puts the Ledger
-back. Put back from a clone that was behind, the Ledger would give the later numbers again.
+back.
+
+Before you answer, compare your clones. `tessr setup converge --plan` writes nothing, and prints that question with the
+number each clone saw last:
+
+- Answer `y` in the clone that saw the greatest number. Put back from one that was behind, the Ledger would give the
+  later numbers again.
+- If the clone that saw the last number is gone, answer `n`. Choose a number above every one that was given, 40 here,
+  and start from it: `tessr ledger reset decisions --floor 40 --plan`, then the command it prints. The next number is
+  41. An Entry whose document does not state its number loses it, and the plan lists each one.
 
 Until then, what your other commands do depends on what the remote holds:
 
@@ -178,9 +187,10 @@ A clone that never saw the lost part cannot tell that the Ledger moved backwards
 stands above the Ledger's counter, `tessr mint`, `tessr adopt` and `tessr sync` give no number in that Registry, and
 refuse `E-ALLOC-LANDED`. Either the Ledger lost it, or someone wrote it by hand and landed it. Ask whoever landed it to
 run `tessr system fetch` in their clone: `E-ALLOC-REGRESSION` there means that the Ledger lost it, and its `next:`
-repairs it. If someone wrote it by hand, run the adoption that the refusal prints. An adoption is for good, so never
-adopt a mistake, such as `9000-notes.md` or `2024-roadmap.md`: list the file in `registries.<key>.storage.exclude`, or
-remove its row from a Registry kept in one file, and land that. Drafts go on meanwhile.
+repairs it. If someone wrote it by hand, run the command that the refusal prints: an adoption, or `tessr relink` when
+your own command was just given that number. An adoption is for good, so never adopt a mistake, such as `9000-notes.md`
+or `2024-roadmap.md`: list the file in `registries.<key>.storage.exclude`, or remove its row from a Registry kept in one
+file, and land that. Drafts go on meanwhile.
 
 Never push a ref under `refs/tessera/` with force, and never delete one. That is how a number gets given twice. The
 only push to make by hand is one a refusal prints.

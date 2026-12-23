@@ -446,13 +446,16 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
   green: the drafter's Citations of the number then mean the drafter's document and the other clone's its own, two
   meanings of one number (ADR-2.2). So the drafting command writes `draft<TAB><Provisional id><TAB><path>`, or
   `<path>#<key>` for a row of a file Registry, and the line reads as a name's does:
-  - The `map` grants the line's id: the file is that Entry's, and the line is inert, deleted by sync.
+  - The `map` grants the line's id at that path, now or at an earlier path of the line (ADR-2.2): the file is that
+    Entry's, and the line is inert, deleted by sync. A file moved as it stands is followed (ADR-5.2). One moved and
+    edited in one step is `E-ENTRY-UNBOUND`, and `tessr relink` binds it.
   - The `map` does not grant it, and no Ledger row records the locator: a drafted adoption, counted in the
     `notice[draft]`, whose Provisional id cites it in that tree as a draft file's does.
   - The `map` does not grant it, and a Ledger row records the locator, adopted, minted or relinked there by
     another act: `E-DRAFT-CONFLICT` at the file, which is never read as that Entry's; its `next:` to move the file
     and edit its line, so that sync grants it a number of its own, or, where that Entry is this very file, to
-    delete the line.
+    delete the line. For a row keyed by its
+    text, the `next:` changes its title and the key in its line (ADR-2.2).
   - An act with `--now` that grants a locator a `draft` line of its own tree names grants that line's
     Provisional id and writes its `map` line, for a name too: a teammate who adopts the drafter's file on the
     drafter's branch leaves the line inert, not in conflict.

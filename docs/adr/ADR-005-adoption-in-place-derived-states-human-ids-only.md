@@ -509,12 +509,12 @@ guessing which file a vanished one became.
     names as that Entry's file, moved, when git proves the move by the rule above;
   - **unregistered**: a candidate file no row resolves to; allowed while drafting, refused at
     commit.
-- **The only transitions are explicit**: `adopt`; `relink <id> <path>` ("this file is that id",
-  which keeps every Citation through a refactor); `retire <id>` (the number is never given to
-  another, the file is not touched, and only `tessr ledger restore` returns the Entry, to the same number: RUL-180,
-  ADR-34.2.3); and the exact move, which git proves. Nothing else is
-  inferred: no similarity matching, no automatic retire. Proven moves on the default branch are
-  recorded by `sync` (RUL-29); a feature branch's moves stay derived.
+- **The only transitions are explicit**: `adopt`; `relink <id> <path>` ("this file is that id", which keeps every
+  Citation through a refactor, and gives a number back to the landed document that states it, ADR-2.2); `retire <id>`
+  (the number is never given to another, the file is not touched, and only `tessr ledger restore` returns the Entry, to
+  the same number: RUL-180, ADR-34.2.3); and the exact move, which git proves. Nothing else is inferred: no similarity
+  matching, no automatic retire. Proven moves on the default branch are recorded by `sync` (RUL-29); a feature branch's
+  moves stay derived.
 - **A relink travels with its branch** (decided on 2026-11-11, from the review of UG-2.1). `relink <id> <path>` writes the
   line `relink\t<id>\t<path>` in the tree's moves file, the Address map of ADR-6.2, and no Ledger.
   - In a tree that holds the line, the Entry is **bound, relinked** at that path while its recorded locator is

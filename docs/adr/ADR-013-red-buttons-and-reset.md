@@ -320,7 +320,7 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
      it, the plan joins S's history into the reinstalled Ledger.
   5. **Neither records R's Ledger as deleted**: refused. For a Ledger rewound by hand, its `next:` is the push of S. For
      one deleted by hand, it is the route out of a fork, then `tessr setup converge`, which asks a person before it puts
-     S back (ADR-2.2).
+     S back (ADR-2.2). A reset there writes only with a `--floor` above every other witness.
 
   No `next:` of an `E-ALLOC-REGRESSION` refusal offers a push or a `git update-ref` that writes a Ledger ref a
   floor's `purged` line or the witness's `cleared` list names. The way back from a purge made by mistake stays the

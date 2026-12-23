@@ -262,17 +262,20 @@ Entry (section 9). A row keyed by its text carries no id, so `tessr mint --provi
 with its `draft` line.
 
 A draft is granted once. The Ledger records each pair, Provisional id to final id. A draft committed on a branch and
-synced from another clone, or synced again, keeps the number it was first granted.
+synced from another clone, or synced again, keeps the number it was first granted. So it does after you retitle it, or
+move a file you drafted for adoption, in a commit of that branch.
 
 Two clones can write one Provisional id for two documents: a clone put back from a backup counts again, and machines
-started from one image that holds a clone share its id. Tessera compares the title of the draft with the one the number
-was given under, and gives another title a new number. Two drafts under one id and one title are read as one.
+started from one image that holds a clone share its id. Tessera compares the title of the draft, or the path of a
+drafted adoption, with the one the number was given under, and gives another one a new number. Two drafts under one id
+and one title, or one path, are read as one.
 
 Sync skips a draft your checked-out branch does not hold, and nothing waits for it. Run `tessr sync` on the branch
 that holds it.
 
-Once a Provisional id is synced, every tree that still cites it gets `E-CITE-STALE`, with the rewrite to its final
-id. A draft file still named after it gets `E-CITE-STALE` too, with `next: tessr sync`, which renames it.
+Once a Provisional id is synced, every tree that still cites it gets `E-CITE-STALE`, with the rewrite to its final id. A
+draft file still named after it gets `E-CITE-STALE` too, with `next: tessr sync`, which renames it. Where two documents
+had that id, the finding names both numbers with their titles, and you choose: no command rewrites it.
 
 A Provisional id is written in the Registry's declared prefix. One written in a Former prefix is refused
 `E-CITE-STALE` like any token in a Former prefix. Its rewrite is the same draft in the declared prefix, or its final
@@ -472,10 +475,11 @@ A drafted adoption is the file its `draft` line names. Its Provisional id cites 
 does: `tessr resolve <Provisional id>` prints it. Once the `map` grants the line's id, the file is that Entry's, and
 sync deletes the line.
 
-While the `map` does not grant it, and a Ledger row records the file's path, another act adopted, minted or relinked
-an Entry there meanwhile. That is `E-DRAFT-CONFLICT` at the file. Its `next:` is to move the file and edit its line,
-or, where that Entry is this very file, to delete the line. Your tree never reads the file as that Entry's: every
-read, `check`, `status`, `resolve` and `brief`, holds that Entry pending, its document not in your tree.
+While the `map` does not grant it, and a Ledger row records the file's path, another act adopted, minted or relinked an
+Entry there meanwhile. That is `E-DRAFT-CONFLICT` at the file. Its `next:` is to move the file and edit its line, or,
+where that Entry is this very file, to delete the line. For a row keyed by its text, change its title and the key in its
+line. Your tree never reads the file as that Entry's: every read, `check`, `status`, `resolve` and `brief`, holds that
+Entry pending, its document not in your tree.
 
 A drafted name is the row its `draft` line names. Once the `map` grants the line's id, the row is that Entry's and
 sync deletes the line. While it does not, and the Ledger binds one of the row's names, another clone bound it

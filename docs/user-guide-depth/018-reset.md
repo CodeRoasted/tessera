@@ -188,9 +188,11 @@ a file's do.
 
 ### 8.3. A plan with nothing to do
 
-A plan has nothing to do when nothing would be released, there is one parent, and the floor equals the counter. It
-ends `nothing to reset: applying this plan is refused`, and the apply refuses `E-RESET-CONFIRM`. The plan prints the
-`next:` that refusal gives, byte for byte, so the plan alone says what unblocks the clone:
+A plan has nothing to do when nothing would be released, there is one parent, and the floor equals the counter. Nor has
+it where the Ledger was deleted and no `--floor` stands above every other witness: another clone may have seen later
+numbers, so `tessr setup converge` asks a person instead. Such a plan ends `nothing to reset: applying this plan is
+refused`, and the apply refuses `E-RESET-CONFIRM`. The plan prints the `next:` that refusal gives, byte for byte, so the
+plan alone says what unblocks the clone:
 
 | Case | `next:` |
 |---|---|
