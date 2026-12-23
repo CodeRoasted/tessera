@@ -30,16 +30,35 @@ Last push due by 2026-12-25 06:30 UTC. Owned files: `studies/adoption/`, this fi
 | `given-number` | the Ledger alone holds; a maintainer runs `tessr sync` after the merge (owner, answer 3) | settled, two rounds | 127, being brought to answer 3 | building | |
 | `address-citation` | declared URL templates, a link edge | settled | 105, 103 red | building | |
 | `several-folders` | `**/` in the template; must wait for `binding` | settled | 71, 67 red | building | |
-| `row-number` | four repairs for all rows; then the key `rows.key = "number"`, resting on `given-number` | settled | 93, 79 red | repairs building | |
+| `row-number` | four repairs for all rows; then the key `rows.key = "number"`, resting on `given-number` | settled | 93, 79 red | repairs building; the key not started, by order | |
 | `spelling` | the ruled forms are built, space first; the dash is left to the owner, its designer advises no | settled | 99, 98 red | building | |
-| `formats` | number by name, text read whole; its designer doubts the worth | settled | 166 cases, 150 red | waits for a free machine | |
-| `site-links` | `links.sites`, C1 to C11; not minted, see question 2 | settled | 101, 94 red, being brought to the last text | waits for a free machine | |
+| `formats` | number by name, text read whole; its designer doubts the worth | settled | 166 cases, 150 red | not started, by order: see Hand-offs | |
+| `site-links` | `links.sites`, C1 to C11; not minted, see question 2 | settled | 101, 94 red, being brought to the last text | not started, by order: see Hand-offs | |
 
 **Holdout.** `holdout.json`: twelve projects outside the thirty, with what `init` should tell each, written by an agent that
 never read the rule and pushed before the rule ran on them. The builder of `first-minute` must not read it; its judge does.
 
 A successor: read `designs/README.md`, then the files of a piece on its branch say where it stopped. Clones and trial
 sources live in this session's container only: rebuild them from `projects.json` with `git clone --bare`, remote removed.
+
+## Order of 2026-12-23, night
+
+The Founder: start nothing new, finish what is open, the nearest to its end first, then stop. So: `nested` (the only piece that
+lands in the product) goes to `epic/adoption--ready-nested`; the six prototypes under way are finished and judged; what was
+never built is handed off below.
+
+## Ready
+
+Nothing yet.
+
+## Hand-offs
+
+- **`formats`**, `epic/adoption--formats` at 44b8ef6f. Contract settled (record, eight criteria), 166 test cases, 150 red. Next:
+  a builder with `designs/role-builder.md`. Its designer advises against building more than the refusal of an unread format.
+- **`site-links`**, `epic/adoption--site-links` at f9ef70f9. Contract settled as text, C1 to C11, minted nowhere by the owner's
+  answer 2; 101 tests, 20 older tests amended. Next: a builder; five tests need `init --links` of `first-minute`.
+- **`row-number`, the key `"number"`**, `epic/adoption--row-number`. Contract settled, tests red. It rests on `given-number`. Next: a
+  builder, once `given-number` is accepted.
 
 ## Decisions taken
 
@@ -88,6 +107,6 @@ The owner's side answers in `git show origin/owner/answers:ANSWERS.md` (fetch `o
 
 ## Next step
 
-Eight designers, then a reviewer, a tester, a builder and a judge for each; gather the accepted contracts here.
+Finish and judge the six prototypes and `nested`; write the owner's page; set `Status: done`.
 
 Last look: 2026-12-23 21:01 UTC. Load is about 40 on 4 cores, so work is slow and no time measured now is worth much.
