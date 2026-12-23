@@ -17,8 +17,12 @@ In depth: UGD-18 (what a reset writes, its plan, its witnesses and its floor).
   the digest of the plan you read. For a clear, the key is the project's name.
 
 When the plan changed since you read it, the apply is refused and nothing is written. So it is after any commit that
-landed since the plan of a purge or a clear. When a commit lands while one of them runs, what it deleted is put back:
-plan it again.
+landed since the plan of a purge or a clear. Plan it again.
+
+One landing is not seen: a configuration that reaches your remote while git pushes, your `pre-push` hook included, loses
+its Ledger. After a purge or a clear, compare what your Default branch declares with `git ls-remote origin
+'refs/tessera/*'`: each Registry it declares has its `refs/tessera/alloc/<key>`. One that lacks it is put back from a
+clone that holds the old Ledger (`tessr explain UC-6.31`).
 
 ## 2. Reset: an adoption gone wrong, or a Ledger with two histories
 
@@ -115,5 +119,5 @@ them.
 
 A name once given is never given to another holder, and a number neither, unless you move the Horizon past it (UG-18.5).
 
-More: `tessr explain UC-6` (a mistake in the Ledger, thirty questions), `tessr explain UC-7` (leaving Tessera),
+More: `tessr explain UC-6` (a mistake in the Ledger, thirty-one questions), `tessr explain UC-7` (leaving Tessera),
 `tessr help ledger reset`, `tessr help ledger purge`, `tessr help setup clear`, `tessr help setup horizon`.
