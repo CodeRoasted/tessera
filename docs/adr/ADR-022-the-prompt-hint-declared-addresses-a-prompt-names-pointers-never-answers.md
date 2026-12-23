@@ -60,12 +60,12 @@ are indicative only, taken under load; the budget below is judged by its own mea
      Entry in `entry` (ADR-12.2), its `why` `section title "<title>"`. In the class, an item whose title the prompt
      holds whole comes before one matched by a run that leaves a token of its title out. The title table indexes
      each section's title by its token of least use, so a prompt reads only the titles whose rarest token it holds;
-  4. **near**: "did you mean" (ADR-10.2), its candidate function unchanged, applied to each address-shaped
-     span of the prompt (`<prefix>-<n>[.<sections>]`, any case, quoted or not) that does not resolve. A span of at
-     most 64 bytes between backticks or double quotes that matched nothing above is offered a name only when it
-     misspells one (section 2.3), and "did you mean" no longer reads it. Of the prompt's other
-     words it reads only those its repository never writes, one edit from a declared name, after the spans above
-     (section 2.2): a word at distance 1 from a name that the repository writes is another word.
+  4. **near**: "did you mean" (ADR-10.2), its candidate function unchanged, applied to each address-shaped span of the
+     prompt (`<prefix>-<n>[.<sections>]`, any case, quoted or not, `<n>` not zeros alone) that does not resolve. A span
+     of at most 64 bytes between backticks or double quotes that matched nothing above is offered a name only when it
+     misspells one (section 2.3), and "did you mean" no longer reads it. Of the prompt's other words it reads only those
+     its repository never writes, one edit from a declared name, after the spans above (section 2.2): a word at distance
+     1 from a name that the repository writes is another word.
 
   A spelling a declaration lists as an alias is matched in class 2; any other variant reaches the hint through
   class 4 only. The
@@ -84,16 +84,16 @@ are indicative only, taken under load; the budget below is judged by its own mea
   configuration already declares the project's name. **What breaks if this is wrong:** a prompt about the product
   itself ("What is Tessera?") loses its pointer to the product's definition, and the agent finds the README by
   search; a project named like a term of its own lexicon (a project called `ledger`) loses that term's hint.
-- **What it cannot resolve, it names** (built on 2026-11-18; decided, not built: typed messages alone, and a Scope's
-  prefixes; RUL-167.9). In a typed message, an address-shaped span
-  whose prefix a Registry here or a declared Scope declares is never dropped when the four classes leave it with no
-  item. A span whose "did you mean" offers no candidate, and a padded span, `DN-003`, whose unpadded reading resolves
-  (that reading is then its near item, `did you mean, for "DN-003"`), are read as `brief` would read them, and every
-  span still without an item is named on one line of the note, after the items, in prompt order, each with what it is. A
-  span in a former prefix (ADR-1.2), `DN-2` once `dn`'s prefix is `NOTE`, is read the same way, through its one rewrite:
-  `NOTE-2` is its near item, `did you mean, for "DN-2"`, when `NOTE-2` resolves, and otherwise the span is named with
-  what its rewrite is, `DN-1 (reads as NOTE-1, removed by b0e0ed8d6882)`, as a padded span is; a former prefix counts as
-  declared (ADR-7.4):
+- **What it cannot resolve, it names** (built on 2026-11-18; RUL-167.9). An address-shaped span whose prefix a Registry
+  here declares is never dropped when the four classes leave it with no item. So is one whose prefix only a declared
+  Scope declares (section 2.7; decided, not built). Both hold in a typed message alone (section 2.6; decided, not built:
+  the build reads every message as typed). A span whose "did you mean" offers no candidate, and a padded span, `DN-003`,
+  whose unpadded reading resolves (that reading is then its near item, `did you mean, for "DN-003"`), are read as
+  `brief` would read them, and every span still without an item is named on one line of the note, after the items, in
+  prompt order, each with what it is. A span in a former prefix (ADR-1.2), `DN-2` once `dn`'s prefix is `NOTE`, is read
+  the same way, through its one rewrite: `NOTE-2` is its near item, `did you mean, for "DN-2"`, when `NOTE-2` resolves,
+  and otherwise the span is named with what its rewrite is, `DN-1 (reads as NOTE-1, removed by b0e0ed8d6882)`, as a
+  padded span is; a former prefix counts as declared (ADR-7.4):
 
   ```
   - not resolved here: DN-1 (removed by b0e0ed8d6882), ADR-77 (never granted in adr, counter 41), ADR-5 (released)
@@ -217,7 +217,7 @@ are indicative only, taken under load; the budget below is judged by its own mea
   folder: the clone it reads, the clones it does not choose between, or a folder too wide to search
   (ADR-37.2.5). The latency budget below is measured at such a folder too.
 - **Deterministic.** The note and the notice are a function of the prompt's bytes, the pointers already given (section
-  2.6), the Judged tree (the working
+  2.6; decided, not built), the Judged tree (the working
   tree), the Ledger heads, the configuration, the fetched scopes and the tool's build. The deadline is the one clock it
   reads, as the MCP door's rate limit is (ADR-12.2).
 - **For humans and tests**, `tessr system hint [--json] (<text> | -)` prints the same note; `--json` the engine's
@@ -1181,9 +1181,7 @@ The trial shows that a hint is followed, not that the work is better for it.
 - AC-560 — The session start fetches a clone's ledgers from its own remote, once, when it never fetched them, and says so
 - AC-599 — No address-shaped span makes the Prompt hint fail or changes its other items
 - AC-600 — What a longer message adds to the Prompt hint's work does not depend on how many titles, sections or quoted spans it holds
-- AC-draft-dfc1fc-3 — The Prompt hint gives only new pointers on an agent's message, and nothing on a task's change of
-  state
-- AC-draft-dfc1fc-4 — On an agent's message, the Prompt hint leaves out each pointer a note gave since the last
-  compaction
+- AC-draft-dfc1fc-3 — The Prompt hint gives only new pointers on an agent's message, and nothing on a task's change of state
+- AC-draft-dfc1fc-4 — On an agent's message, the Prompt hint leaves out each pointer a note gave since the last compaction
 - AC-draft-dfc1fc-5 — The Prompt hint reads an id here first, then in the declared scopes, and names no other tool's id
 - AC-draft-dfc1fc-6 — In the trial, a subagent gets the hint of its brief when its id draws it
