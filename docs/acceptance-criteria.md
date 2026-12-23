@@ -15460,7 +15460,8 @@ section given another number, its title and body unchanged.
 - **A granted draft waits.** On `See DEC-1.2 and NOTE-draft-<c6>-1.`, committed on a branch, section 2 replaced, `tessr
   sync` grants the draft, renames its file, leaves the line unchanged and appends no `confirm` line. `check` then gives
   `E-CITE-IDENTITY`, and `E-CITE-STALE` with no rewrite at the draft's id. A link to the draft's file on such a line is
-  left, and is `E-LINK-TARGET`. The same holds of `tessr draft stop` with its digest.
+  left, and is `E-LINK-TARGET`, its `next:` naming the renamed file's path relative to the linking file. The same holds
+  of `tessr draft stop` with its digest.
 - **The way out.** After `tessr fix renumber DEC-1.2=<address>`, or `tessr fix confirm DEC-1.2`, `tessr fix` rewrites
   what is left of the line, and `check` exits 0, a link aside.
 - **Under a prefix change.** On `See DEC-1.2, DEC-2 and DEC-1.1.`, 2 replaced and `dec` given `LAW`, the last two are
@@ -15469,14 +15470,20 @@ section given another number, its title and body unchanged.
 - **Two replaced sections on one line**: a `renumber` of one leaves the other `E-CITE-IDENTITY`.
 - **The same line written twice.** With `See DEC-1.2 and DEC-1.3.` on lines 1 and 3, both sections replaced, `tessr fix
   renumber DEC-1.2=<address>` rewrites both lines, and `check` still gives `E-CITE-IDENTITY` for `DEC-1.3` on each.
-  Where one of the two lines was committed after 3 was replaced, `DEC-1.3` is refused on both, and `tessr fix confirm
-  DEC-1.3` clears both.
+  Where the line 3 was committed after section 3 was replaced, `DEC-1.3` is refused on line 1 alone.
 - **A Citation nobody can read holds its line.** On `See DEC-1.2 and DEC-2.1.`, 2 replaced and `DEC-1`'s form refused so
   that two headings hold `2`, and `DEC-2.1` moved, `tessr fix` leaves the line, and once the form is repaired `DEC-1.2`
   is `E-CITE-IDENTITY`. It is the same with `DEC-1` unbound, then relinked.
 - **What holds nothing.** On a line not committed that is no rewrite of a committed one, on a line whose refused
   Citation an ignore entry accepts, and beside a Citation of a draft the tree states, each rewrite is made. In a debt
-  file, `tessr sync` leaves such a line and rewrites the others.
+  file, `tessr sync` leaves a line that waits and rewrites the others.
+- **An accepted refusal that hides another still holds.** With an ignore entry that accepts `DEC-1.2`'s `E-CITE-SECTION`
+  while two headings hold `2`, or its `E-CITE-PENDING`, the line waits.
+- **A move and a migration refuse.** With section 2 replaced, `tessr registry move` that would rewrite a link on
+  `DEC-1.2`'s line, and `tessr registry migrate` that would rewrite another Citation on it, each exit 1 with
+  `E-MIGRATE-STATE` at `DEC-1.2`, with `--plan` and without, and no file is written. The `next:` is `settle
+  <path>:<line>:<column> first, as its own finding says, then check again: tessr check`. Once it is settled, each runs.
+  Where they would rewrite other lines alone, each runs at once.
 
 ## AC-draft-afeeb4-6 — A prefix changed again before it is recorded leaves no Citation as plain text in silence
 
@@ -15488,21 +15495,33 @@ or `RULE`.
   message `LAW-1 is written in LAW, which commit <sha, 12 hex> gave registry dec and no ledger records`, its `expected`
   `RULE-1`, its `next:` `if it means RULE-1, write RULE-1; if it is no id of dec, write it as code`, and no rewrite.
   `tessr fix` and `tessr sync` leave it. It is the same under `--tree staged` and `HEAD`, with `dec` given `DEC` again
-  in place of `RULE`, and once a merge commit has landed the branch.
+  in place of `RULE`, with the default branch merged into the branch, and on the merge commit that CI checks for the
+  pull request. On the default branch's own clone, the same two changes in commits not yet pushed give it too.
+- **Landed, then changed again before any convergence.** With the default branch at `LAW`, no Ledger recording it, and
+  `dec` given `RULE` in the working tree, the finding is the same, its message naming the default branch's commit. It is
+  so in Local mode, on the default branch and off it.
 - **The configuration alone put back.** With `dec` given `LAW`, `tessr fix` run and `registries.toml` then restored,
   nothing committed, `check` and the commit hook give `E-CITE-STALE` at `LAW-1`, its message saying `which your change
   gave registry dec`, its `next:` `if it means DEC-1, write DEC-1; if it is no id of dec, write it as code`. Written so,
-  the line is `HEAD`'s again and `check` exits 0.
+  the line is `HEAD`'s again and `check` exits 0. It is the same for `LAW-1.3`, which `tessr fix` wrote for a `DEC-1.2`
+  whose section moved, and for each token of `See LAW-1 and MEMO-1.`, `note` having been given `MEMO` in the same
+  edit.
 - **Only what is shown.** In that second state, a `LAW-7` on a line that `HEAD` lacks gives no finding. In the first, a
   `LAW-7` written anywhere in the Citation scope outside code does.
 - **Every token**: `# LAW-2 — Second` in `DEC-2`'s own file, a Provisional id `LAW-draft-<c6>-1` and a padded `LAW-001`
   are each refused so.
 - **A section is judged first.** `LAW-1.2`, committed under `LAW`, its section replaced since, is `E-CITE-IDENTITY`, and
-  one whose section moved has the new Address as its `expected`.
+  one whose section moved has the new Address as its `expected`. `tessr fix renumber RULE-1.2=RULE-1.3` writes
+  `RULE-1.3`.
 - **A file read whole** gets, in place of `write it as code`, the clause a fixture gets there. A history file gives no
   finding, and `check --json` lists its token with the code `E-CITE-STALE`.
-- **What is no middle prefix**, and gives no finding: a prefix a Ledger records or a floor holds; one that only a commit
-  behind the horizon declares; one that history declares under a key the tree no longer declares; the Global registry's.
-- **The cost.** On a repository whose configuration has 6 versions, the first `check` at a commit runs one `git log` of
-  `.tessera/registries.toml` for it, and a second `check` at that commit none. Where no version gives a middle prefix,
+- **What is no middle prefix**, and gives no finding: a prefix a Ledger records or a floor holds; one that a commit not
+  yet landed declares under a key the tree no longer declares; the Global registry's.
+- **An upgrade refuses nothing old.** On a default branch whose earlier commits gave `dec` the prefix `ADR` and whose
+  later ones, landed, give it `DEC`, no Ledger recording `ADR`, `ADR-12` in prose gives no finding on that branch, nor
+  on one forked from it at any commit. The limit is the same rule: once a merge has landed the first clause's branch,
+  `check --tree default` gives no finding at `LAW-1`.
+- **The cost.** On a branch whose own commits hold 6 versions of the configuration, the first `check` at a commit runs
+  one `git log` of `.tessera/registries.toml` for it, which lists those alone however many the default branch holds, and
+  a second `check` at that commit none. Where no version gives a middle prefix,
   `check` scans no document again, and starts no other process for it.

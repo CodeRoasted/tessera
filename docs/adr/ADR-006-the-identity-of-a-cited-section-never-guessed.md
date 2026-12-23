@@ -19,9 +19,10 @@ stopped for editing a section nobody cites.
   that reads an object). A line not yet committed means what its Address holds in the Judged tree.
   *Amended* on 2026-11-30, built: a line not yet committed that is one committed line with
   Citations rewritten from a `section` line's source to its target, every other character equal, as `tessr fix
-  renumber`, `tessr fix` and `tessr sync` rewrite it, keeps that line's commit for each Citation left as written; a
-  line that several committed lines answer keeps, for each such Citation, the commit of the first one whose Citation
-  the judge refuses, and of the first one where it refuses none. A committed Citation in a former prefix is compared as
+  renumber`, `tessr fix` and `tessr sync` rewrite it, keeps that line's commit for each Citation left as written; of the
+  committed lines that the change took away, a line that several answer takes the one of its own rank in the file where
+  as many lines answer as were taken away. Otherwise it takes, for each such Citation, the first one whose Citation the
+  judge refuses, and the first one where it refuses none. A committed Citation in a former prefix is compared as
   the same Address in the declared one.
 - **A tree judged during a merge is judged as the merge commit it becomes** (AC-243). While a merge is in progress,
   `MERGE_HEAD` names the commits that committing the staged tree will make its further parents, after `HEAD`; the
@@ -84,12 +85,18 @@ stopped for editing a section nobody cites.
     so that no one node holds the Address. The refusal it hides shows once that is repaired. A Provisional id the tree
     states, and a Citation on a line of the tree's own, hold nothing.
   - **What waits is refused, never lost.** Each finding on the line keeps its code, with no rewrite, and its `next:`
-    settles first what holds the line. A granted id stays `E-CITE-STALE` through the `map` (ADR-2.2), and a link to the
-    renamed file is `E-LINK-TARGET`. A plan lists none of these rewrites.
-  - A refusal that an ignore entry accepts holds no line, a debt file's holds its own, and history is never rewritten.
+    settles first what holds the line. That is the Citation's finding, or the Entry's where the Citation has none:
+    `settle docs/dec/DEC-1.md first, as its own finding says, then check again: tessr check`. A granted id stays
+    `E-CITE-STALE` through the `map` (ADR-2.2), and a link to the renamed file is `E-LINK-TARGET`, its `next:` naming
+    the file's new path, relative to the linking file. A plan lists none of these rewrites.
+  - A refusal of the judge that an ignore entry accepts holds no line, since a person read it. An accepted
+    `E-CITE-PENDING` or `E-CITE-SECTION` of a section nobody can read still holds it. A debt file's refusal holds its
+    own line, and history is never rewritten.
   - **Why.** A person who rewrites a line has read it, so what it cites then is accepted (RUL-27). A command has read
     nothing: it rewrites one token, and the refusal beside it is gone at the next `check`.
-  - **What it leaves.** `registry migrate` and `registry move` rewrite every line they must, as before.
+  - **`registry move` and `registry migrate` refuse**, since they rewrite every line they must or none:
+    `E-MIGRATE-STATE`, `--plan` included, before any write, located at the Citation that holds a line they would
+    rewrite, its `next:` the one above.
   - **What breaks if this is wrong.** `See DEC-1.3, and DEC-1.2.`, where section 3 moved and section 2 was replaced:
     `tessr fix` rewrites the first, and `check` passes the second. Beside a draft, `tessr sync` rewrites the line, then
     writes a `confirm` line for a renaming that nobody confirmed.
