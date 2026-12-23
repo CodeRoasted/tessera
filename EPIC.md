@@ -11,7 +11,7 @@ Status: running
 
 | Piece | State | Branch | Commit |
 |---|---|---|---|
-| 0. Which test reaches which line, whole suite | 5,569 of 9,651 tests recorded, the other 4,120 (38 failures run again among them) running since 18:18 UTC | none, in the container (`/opt/proof/cov`) | |
+| 0. Which test reaches which line, whole suite | 7,227 of 9,651 tests recorded at 18:53 UTC, the rest running | none, in the container (`/opt/proof/cov`) | |
 | 1a. Map of the promises, AC-1 to AC-102 | running | `epic/proof--map-ac-1` | |
 | 1b. AC-103 to AC-221 | running | `epic/proof--map-ac-2` | |
 | 1c. AC-222 to AC-321 | running | `epic/proof--map-ac-3` | |
@@ -30,7 +30,7 @@ Status: running
 ## Decisions
 
 - The session's own instructions name the branch `claude/tessera-proof-epic-ufdej2`; the owner's brief names `epic/proof`. The brief decides.
-- One container of 4 cores holds everything. A machine-wide lock (`/opt/proof/slot`: 5 short lanes of at most 12 minutes, 2 long lanes) keeps the workers from loading it more, so that tests that read time stay readable.
+- One container of 4 cores holds everything. A machine-wide lock (`/opt/proof/slot`: 3 short lanes of at most 12 minutes, 2 long ones, 1 reserved for the search, 2 for the mutation campaign) keeps the workers from loading it more, so that tests that read time stay readable.
 
 - `tools/mutation/plant.py` plants a named fault and is the one form of evidence that a test can fail. Seen: red, survived, broken.
 - The model of the numbers on `claude/tlaplus-number-grants-hl62wr` lands by itself; ours models what it leaves out.
