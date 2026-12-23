@@ -41,12 +41,13 @@ def indebted(world: World, name: str = "clone") -> Path:
 # -- C4: an item loosens once landed, and its removal tightens at once ------------------------------------------------
 
 def test_an_item_added_beside_a_document_counts_once_it_lands(world):
-    """site-links C4."""
+    """site-links C4. The full check refuses the link; the hook, which judges what a commit changes, lets through a dead
+    link the Default branch holds already, today as then."""
     repo = site(world, "/faq", config=configuration(), files=README)
     assert found(check(world, repo, "default")) == [(TARGET, line_of(0))]
     configured(world, repo, configuration([SITE]))
     readme_edited(world, repo)
-    assert refused(world, repo) == [(TARGET, line_of(0))]
+    assert found(check(world, repo)) == [(TARGET, line_of(0))]
     world.git(repo, "reset", "-q", "--hard")
     lands_elsewhere(world, repo, {CONFIG: configuration([SITE]), "README.md": "# Readme\n\nEdited.\n"})
     assert found(check(world, repo, "default")) == []

@@ -33,7 +33,7 @@ def documents(*links: str) -> dict[str, str]:
 
 def links_door(world: World, repo: Path, *more: str):
     result = world.tessr(repo, "init", "--links", *more)
-    assert "unrecognized arguments: --links" not in result.err, "this build has no `tessr init --links`: see the module"
+    assert "--links is no option of tessr init" not in result.err, "this build has no `tessr init --links`: see the module"
     return ok(result)
 
 

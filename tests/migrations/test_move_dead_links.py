@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from support.sites import CONFIG, check, configuration, debt_of, found, nexts, ok, project, refused, shown, table
+from support.sites import CONFIG, check, configuration, debt_of, found, nexts, ok, project, shown, table
 from support.world import World
 
 NEW = "new/adr"
@@ -44,4 +44,4 @@ def test_a_file_not_listed_is_refused_before_the_move_and_after_it(world):
     repo = empty_registry(world, None)
     assert found(check(world, repo, "default")) == [DEAD]
     moved(world, repo)
-    assert DEAD in found(check(world, repo)) and DEAD in refused(world, repo)
+    assert found(check(world, repo)) == [DEAD]

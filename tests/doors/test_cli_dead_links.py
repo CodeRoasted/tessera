@@ -65,7 +65,6 @@ def test_init_asks_about_the_folder_as_about_any_other(world, answer, listed):
     terminal = Asked(world, repo, "init")
     for prompt in ("Project name", "Scope", "Declare it as a registry? [Y/n]", "key [adr]", f"prefix [{ADR}]", "title ["):
         terminal.answer(prompt, "")
-        terminal.read_to = len(terminal.shown)
     asked = terminal.answer("fix it? [debt]", answer)
     assert f"{FOLDER}: 1 finding in 1 file (E-LINK-TARGET 1). Keep it as debt" in asked, terminal.printed()
     done = terminal.finish()
