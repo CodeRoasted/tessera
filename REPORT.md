@@ -100,10 +100,10 @@ These five clauses hold on main already, so their tests pass:
 ### The tests can pass: a prototype
 
 In a copy outside the repository, never committed here. It is about 95 changed lines in 6 files, and one new module of
-123 lines. The same command there, with the tests of d87fc1f or their equal:
+123 lines. The same command there, with the tests of 16b3825:
 
 ```
-61 passed in 293.17s (0:04:53)
+61 passed in 437.76s (0:07:17)
 ```
 
 What it does:
@@ -146,7 +146,7 @@ fetch at all: the fetch bound to the memory that queued it.
   object view, which you asked me to leave out. It passes for the criterion of this branch.
 - `tests/system/test_layout.py`, the rules on test files and on the harness (`ac138`, `ac189`): pass. The
   rest of that file was not run.
-- `tessr check` from this branch's source at d87fc1f, in a throwaway copy with its full history: `✓ 0 findings`.
+- `tessr check` from this branch's source, in a throwaway copy with its full history: `✓ 0 findings`.
 
 ## Inferred
 
