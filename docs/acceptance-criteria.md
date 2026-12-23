@@ -15338,8 +15338,27 @@ released schema N, in Remote mode and in Local mode.
   and nothing after. Followed, the hook passes the commit. So it is for the finding of every other cap, `max_bytes`,
   `max_sections` and `section_max_bytes`: its `next:` is the shortening it names today and nothing after. A new Entry
   over its cap gets `shorten <its id>`. It fails if a line names the cap's key: that change beside the bump is refused
-  `E-CHECK-BUMP`. Once the bump has landed, the line of each cap but `section_max_bytes`, whose line never names a key,
-  ends `, or raise <the cap's key> in [registries.spec.shape]` as before.
+  `E-CHECK-BUMP`. Once the bump has landed, the line of each cap but `section_max_bytes`, whose line never names a
+  key, ends `, or raise <the cap's key> in [registries.spec.shape]` as before, `its <key>` for a section's cap.
+- **A Registry with no Ledger does not loop.** A release of schema N declared the Registry `note`, over `docs/note`,
+  and landed it with `NOTE-1.md` and `auth.md`, which no other file links. Nothing converged it. `tessr check --tree
+  staged` of the one-line bump, the same with `--changed`, and the hook exit 2 with one finding, `E-CHECK-LEDGER`, its
+  `next:` `take docs/note/auth.md out of the tree and land the schema bump; then put it back and adopt it: tessr setup
+  converge && tessr adopt docs/note/auth.md --plan`. Followed, the hook passes the bump's commit without the file,
+  `tessr check --tree default` exits 0 once it has landed, and the last command, run as printed, plans the file's
+  number. It fails if the line opens on `tessr setup converge`, refused until the landing. In the same state:
+  - a File registry's unnumbered rows give `take the unnumbered rows of <file> out of the tree and land the schema
+    bump; then put them back and adopt them: tessr setup converge && tessr adopt <file> --plan`;
+  - a Citation of `NOTE-9`, which the initialisation does not adopt, gives `cite a number that the initialisation of
+    note adopts, then land the schema bump`.
+- **A bump never moves the horizon.** A commit of schema N rewrote `## 1. Errors`, so that the bump alone gives
+  `E-CITE-IDENTITY`. A bump that moves `[horizon] start` forward, a first declaration included, is refused
+  `E-CHECK-START` at `.tessera/registries.toml#horizon.start`, before C2, by `tessr check --tree staged`, with
+  `--changed` and by the hook. Its `next:` lands the bump first: `commit the schema bump alone and push it to origin
+  main, then commit the move of the horizon and push it`, in the words of where the user stands (AC-343). A start
+  removed or moved back gives the refusal of AC-352. The bump of a branch that keeps the older start its merge base
+  declares passes, with the Default branch's start moved since. It fails if a bump with a start passes with the
+  `E-CITE-IDENTITY` gone.
 - **A draft waits, and says so.** The Default branch, at schema N, declares `policy.draft = "all"`. A branch holds one
   Entry drafted by a release of schema N, and no line `drafting`. Whether the bump is in its working tree or not,
   `tessr draft stop --plan` and `tessr draft stop` exit 1 with `E-CONFIG-SCHEMA` at the Default branch, the `next:`
@@ -15514,10 +15533,10 @@ Local mode.
   loose file, a name with no Ledger row, a Registry with no Ledger, a dead link, an ignored finding and each code of
   `E-SHAPE-*`. The command or the edit of each part that does not hold the words is made, with the bump waiting, and
   none is refused for one of the three reasons above. Each part that holds them is followed once the bump has landed,
-  by a merge in one repository and by a squash in another, and none is refused so. It fails if a line planted holds no
-  route that the test can follow or tell to be prose.
-- **It is a detour, never a loop.** With any one of those defects already on the Default branch, but a cap that the
-  new schema tightens, the hook passes the one-line bump. With the defect new in the bump's commit, the hook passes
-  the bump without it.
+  by a merge in one repository and by a squash in another, and none is refused so. It fails if a part of a planted
+  line is neither run nor made by the test, nor listed in it as prose.
+- **It is a detour, never a loop.** With any one of those defects already on the Default branch, but an `E-SHAPE-*` or
+  a Registry with no Ledger, the hook passes the one-line bump. An `E-SHAPE-*` is repaired beside the bump. With the
+  defect new in the bump's commit, the hook passes the bump without it.
 - **Landed, the words are gone.** `tessr check --tree default` once the bump has landed prints no `once the schema
   bump has landed`.
