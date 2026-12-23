@@ -75,7 +75,7 @@ from ..documents.rows import HEADING as HEADING_ROWS, LOCATOR_MARK, TABLE, FileR
 from ..documents.shapes import (DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Finding, Shape, Sizes, judge_caps, judge_entry,
                                 judge_row_bytes, shape_of, tightens)
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite,
-                                 TesseraError, operand, path_operand, quoted)
+                                 TesseraError, operand, path_operand)
 from ..foundation.gitio import Git, failed, kept_property
 from ..foundation.wire import FETCH_NEXT, build_digest, above_view as above_view_words, retired_move, wrapped_finding
 from ..registries import history, ledger
@@ -4543,7 +4543,7 @@ def name_verdicts(table: CitationTable, named: NamesJudgement, lasting: bool,
                          and grammar.parse(last["address"]).prefix == named.registry.prefix else None)
             if successor is not None:
                 expected, remedy = (f'the name "{successor}"',
-                                    f"tessr fix name {quoted(citation.name)} {quoted(successor)} --plan")
+                                    f"tessr fix name {operand(citation.name)} {operand(successor)} --plan")
             else:
                 expected, remedy = "a name this tree declares", reworded(citation.name, bindings)
         out.append(Diagnostic("E-CITE-NAME-RETIRED", citation.location,

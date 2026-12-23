@@ -80,7 +80,7 @@ WAYS_OUT = {
     CONFIGURATION: "rewrite the line and land it, or leave the Registry out",
 }
 """What to do about each kind of place (ADR-30.2.5)."""
-WORDS_MAY_STAY = '; dangling = "remove" lets an Address, a name and a title stay, never a path'
+WORDS_MAY_STAY = '; dangling = "remove" lets an address, a name and a title stay, never a path'
 
 
 def residue_text(places: list[dict[str, Any]], dangling: str) -> str:

@@ -32,7 +32,7 @@ from ..config.config import REGISTRIES_FILE, DesiredState, GlobalRegistry
 from ..config.positions import string_positions
 from ..documents.markdown import (TableCell, cells_under, parse, plain_text, plain_text_sources, split_lines,
                                   table_rows)
-from ..foundation.errors import Diagnostic, TesseraError, literal, operand, path_operand, quoted
+from ..foundation.errors import Diagnostic, TesseraError, literal, operand, path_operand
 from ..foundation.gitio import Git, failed
 from ..foundation.slug import nfc, slug, word_character
 from .entries import BOUND, PENDING, UNBOUND
@@ -543,14 +543,14 @@ def bound_titles(state: DesiredState, judgement: NamesJudgement) -> dict[str, tu
                     and (bound.name == registry.title or not listed)):
                 out[bound.name] = (f"{REGISTRIES_FILE}:{line}:{start + 1}",
                                    f'list it in names to keep it (names = ["{bound.name}"]), or retire it: '
-                                   f"tessr retire --name {quoted(bound.name)} --plan")
+                                   f"tessr retire --name {operand(bound.name)} --plan")
     return out
 
 
 def _rename_act(old: str, new: str) -> str:
     """A rename's act, previewed (ADR-23.2.6): it binds the registry's new primary name to its entry and retires the
     old."""
-    return f"tessr retire --name {quoted(old)} --by {quoted(new)} --plan"
+    return f"tessr retire --name {operand(old)} --by {operand(new)} --plan"
 
 
 # -- C2 and C3 ----------------------------------------------------------------------------------------------------
@@ -650,12 +650,12 @@ def name_errors(state: DesiredState, judgement: NamesJudgement, lasting: bool, r
                 remedy = rename[bound.name]
             elif bound.name in judgement.default_names:
                 remedy = (f'merge {merged}, whose tree declares "{bound.name}": git merge {operand(merged)}; to remove the '
-                          f"name on this branch, retire it: tessr retire --name {quoted(bound.name)}")
+                          f"name on this branch, retire it: tessr retire --name {operand(bound.name)}")
             elif judgement.entries.get(bound.number) == UNBOUND:
                 remedy = _unbound_remedy(judgement, bound.number, where)
             elif where == REGISTRIES_FILE:
                 remedy = (f'restore "{bound.name}" in its registry in {REGISTRIES_FILE}; a name is removed by '
-                          f"retiring it, never by deleting it: tessr retire --name {quoted(bound.name)}")
+                          f"retiring it, never by deleting it: tessr retire --name {operand(bound.name)}")
             else:
                 remedy = f'restore "{bound.name}" in its row; a name is removed by retiring it, never by deleting it'
             holder, declarer = ("registry", "registry") if where == REGISTRIES_FILE else ("row", "declaring row")

@@ -1476,7 +1476,8 @@ def operand(word: str) -> str:
 
 
 def quoted(word: str) -> str:
-    """`operand`, with quotes around a word that needs none: the form a declared name and a title take."""
+    """A value in a message's own words: `operand`, with quotes around a word that needs none. A command's value is
+    `operand`'s."""
     return _between_quotes(word) if writable(word) else UNWRITTEN
 
 

@@ -21,7 +21,7 @@ from ..config.config import Registry
 from ..documents import address as grammar
 from ..documents.forms import NodeTable, node_table
 from ..documents.rows import TABLE
-from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, quoted
+from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
 from ..foundation.continuation import LIMIT as COMPLETIONS_MAX, STEM
 from ..foundation.slug import casefold, word_character
 from ..foundation.wire import shown_span
@@ -999,7 +999,7 @@ def rename(graph: Graph, path: str, line: int, column: int, new_name: str | None
                             f'"{written}" is a declared name of {target.address}: a name is never renamed by an edit',
                             "a declared label or anchor", f'the name "{written}"',
                             "a name changes only by a ledger act, and the language server writes no ledger: "
-                            f'tessr retire --name {quoted(target.citation.name)} --by "<new name>"; then write "<new '
+                            f'tessr retire --name {operand(target.citation.name)} --by "<new name>"; then write "<new '
                             'name>" in the name\'s row, and rewrite its citations: tessr fix name --plan')
     registry, entry, span = _labelled(graph, target.address, _location(path, line, column))
     label, declared_line = span.label, span.label_line

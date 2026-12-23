@@ -54,7 +54,7 @@ from ..documents.forms import SAME, DocumentForm, node_table, outline, root_titl
 from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, skeleton
 from ..foundation.continuation import continued
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, fail, operand,
-                                 from_folder, path_operand, quoted, runnable, sent)
+                                 from_folder, literal, path_operand, quoted, runnable, sent)
 from ..foundation import gitio, wire
 from ..foundation.gitio import Git, Memo, failed
 from ..foundation.runtime import BINARY, Runtime, leads_to_file, write_atomic
@@ -279,10 +279,9 @@ class MintRequest:
     also: tuple[str, ...] = ()
 
     def command(self, key: str) -> str:
-        """This request as a suggestion writes it under `key` (ADR-26.2.16): the title quoted, then its options in the
-        order `--also "<title>"`…, `--alias <name>`…, `--in <path>`, `--provisional`, `--plan`, each operand
-        quoted."""
-        return (f"tessr mint {operand(key)} {quoted(self.title)}" + "".join(f" --also {quoted(title)}" for title in self.also)
+        """This request as a suggestion writes it under `key` (ADR-26.2.16): the title, then its options in the
+        order `--also "<title>"`…, `--alias <name>`…, `--in <path>`, `--provisional`, `--plan`, each as `operand` writes it."""
+        return (f"tessr mint {operand(key)} {operand(self.title)}" + "".join(f" --also {operand(title)}" for title in self.also)
                 + "".join(f" --alias {operand(alias)}" for alias in self.aliases)
                 + (f" --in {path_operand(self.into)}" if self.into is not None else "")
                 + (" --provisional" if self.provisional else "") + (" --plan" if self.plan else ""))
@@ -7513,21 +7512,21 @@ class Service:
             raise _global_only(state, "--name")
         if by is not None and by == name:
             raise fail("E-CLI-USAGE", "--by", "a name never succeeds itself", f'a successor other than "{name}"',
-                       f'"{by}"', f'to name another successor: tessr retire --name {quoted(name)} --by "<another name>"; '
-                       f'to name none: tessr retire --name {quoted(name)}')
+                       f'"{by}"', f'to name another successor: tessr retire --name {operand(name)} --by "<another name>"; '
+                       f'to name none: tessr retire --name {operand(name)}')
         if by is not None and release:
             raise fail("E-CLI-USAGE", "--by", "a release names no successor: a released span is never rewritten",
                        "--by or --release, not both", f'--by "{by}" beside --release',
-                       f"retire it by {quoted(by)} now: tessr retire --name {quoted(name)} --by {quoted(by)}; then "
-                       f'release it, once the working tree declares only "{by}": tessr retire --name {quoted(name)} '
+                       f"retire it by {quoted(by)} now: tessr retire --name {operand(name)} --by {operand(by)}; then "
+                       f'release it, once the working tree declares only "{by}": tessr retire --name {operand(name)} '
                        "--release")
         if plan_only and now:
             raise fail("E-CLI-USAGE", "--now", "--plan writes nothing and --now writes the ledger at once",
-                       "--plan or --now", "both", f"plan it first: tessr retire --name {quoted(name)}"
-                       + (f" --by {quoted(by)}" if by is not None else "") + (" --release" if release else "")
+                       "--plan or --now", "both", f"plan it first: tessr retire --name {operand(name)}"
+                       + (f" --by {operand(by)}" if by is not None else "") + (" --release" if release else "")
                        + " --plan")
         if now:
-            self._shared("--now", f"tessr retire --name {quoted(name)}" + (f" --by {quoted(by)}" if by is not None else "")
+            self._shared("--now", f"tessr retire --name {operand(name)}" + (f" --by {operand(by)}" if by is not None else "")
                          + (" --release" if release else ""))
         allocator = self.allocator(state)
         if plan_only:
@@ -7578,7 +7577,7 @@ class Service:
         if release:
             released, result["release"] = self._release_plan(scanned, judgement, held, left[0], name,
                                                              viewed.binding(name).successor,
-                                                             f'tessr retire --name {quoted(name)} --release')
+                                                             f'tessr retire --name {operand(name)} --release')
         if plan_only:
             return _with_refusal({**result, "configuration": checking.selected_configuration(self.git, state, reading.form)},
                                  guard)
@@ -7603,7 +7602,7 @@ class Service:
                            + (f', "{by}" {"unbound" if binding else "an active name of " + entry_id}' if by else ""),
                            f'"{name}" {head.binding(name).state}' + (f', "{by}" {"bound" if bound else "unbound"}'
                                                                      if by else ""),
-                           f"plan it again: tessr retire --name {quoted(name)} --plan")
+                           f"plan it again: tessr retire --name {operand(name)} --plan")
             successor = head.binding(name).successor if not retiring else by or ""
             ended = ledger.RELEASED if release else drafted.ended_state(head.binding(name), landed)
             changed = [ledger.NameBinding(name, number, ended, successor)]
@@ -7790,7 +7789,7 @@ class Service:
             raise fail("E-RETIRE-STATE", f"{registry.key}#{name}", f'no ledger row binds the name "{name}"',
                        "a name the ledger binds, written exactly", f'"{name}" unbound'
                        + (f'; "{near}" is bound' if near is not None else ""),
-                       f'tessr retire --name {quoted(near)}' if near is not None else "name a bound name")
+                       f'tessr retire --name {operand(near)}' if near is not None else "name a bound name")
         entry_id = registry.entry_id(bound.number)
         if bound.state == ledger.RETIRED and release and by is None:
             return bound.number, False
@@ -7801,7 +7800,7 @@ class Service:
                        f'"{name}" {bound.state}{after}' + (f', --by "{by}"' if by is not None else ""),
                        "nothing to retire: a retired name is never retired again, and gains no successor"
                        + ("" if bound.state == ledger.RELEASED or not release
-                          else f'; to release it: tessr retire --name {quoted(name)} --release'))
+                          else f'; to release it: tessr retire --name {operand(name)} --release'))
         successor = head.binding(by) if by is not None else None
         binding = by is not None and successor is None
         active = [other.name for other in head.names if other.number == bound.number and other.state == ledger.ACTIVE]
@@ -10411,7 +10410,7 @@ class Service:
         commit = self.git.resolve(revision)
         if commit is None:
             raise fail("E-CLI-USAGE", "<commit>", "the horizon names no commit of this clone", "a revision git resolves",
-                       quoted(revision), "name a first-parent commit of the default branch: git log --first-parent "
+                       literal(revision), "name a first-parent commit of the default branch: git log --first-parent "
                        f"--format=%H {operand(state.default_ref)}")
         path = self.worktree / REGISTRIES_FILE
         raw = path.read_bytes().decode("utf-8")
@@ -10554,7 +10553,7 @@ class Service:
                        'to return an entry: tessr ledger restore <id> --plan; to return a name: tessr ledger restore '
                        '--name "<name>" --plan')
         command = (f"tessr ledger restore {operand(str(entry_id))}" if entry_id is not None
-                   else f"tessr ledger restore --name {quoted(str(name))}")
+                   else f"tessr ledger restore --name {operand(str(name))}")
         entry_id, name = (str(entry_id) if entry_id is not None else None, str(name) if name is not None else None)
         now = body.get("now") is True and not plan_only
         if now:
@@ -10714,7 +10713,7 @@ class Service:
         if not set(returned) & set(before.declared()):
             first = returned[0]
             where = before.seen.get(first, found.registry.files[0])
-            asked = (f"tessr ledger restore --name {quoted(found.asked)}" if found.asked is not None
+            asked = (f"tessr ledger restore --name {operand(found.asked)}" if found.asked is not None
                      else f"tessr ledger restore {found.entry_id}")
             raise fail("E-RESTORE-TREE", f"{found.registry.key}#{first}", f'your working tree declares no row of '
                        f'"{first}", so the restored name would cite nowhere', f'a row declaring "{first}"',

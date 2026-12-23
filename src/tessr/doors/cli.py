@@ -1594,8 +1594,8 @@ def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[st
             if args.force:
                 raise fail("E-CLI-USAGE", "--force", "a name's retirement is a rename's act, never the end of a record",
                            'tessr retire --name "<name>" [--by "<name>" | --release] [--plan]', "--force with --name",
-                           f"tessr retire --name {quoted(args.name)}"
-                           + (f" --by {quoted(args.by)}" if args.by is not None else "")
+                           f"tessr retire --name {operand(args.name)}"
+                           + (f" --by {operand(args.by)}" if args.by is not None else "")
                            + (" --release" if args.release else "") + (" --plan" if args.plan else ""))
             if args.id is not None or args.reason:
                 raise fail("E-CLI-USAGE", "--name", "a name is retired apart from its entry, with no reason",
@@ -1858,12 +1858,12 @@ def _restore_body(args: argparse.Namespace, plan: bool, confirm: str | None, dig
     if args.plan and args.now:
         raise fail("E-CLI-USAGE", "--now", "--plan writes nothing and --now writes the ledger at once",
                    "--plan or --now", "both", "plan it first: tessr ledger restore "
-                   + (operand(args.id) if args.id is not None else f"--name {quoted(args.name)}") + " --plan")
+                   + (operand(args.id) if args.id is not None else f"--name {operand(args.name)}") + " --plan")
     if not args.now and (args.confirm is not None or args.digest is not None):
         raise fail("E-CLI-USAGE", "--confirm" if args.confirm is not None else "--digest",
                    "--confirm and --digest confirm a restore written to the ledger at once, with --now",
                    "--now beside --confirm and --digest", "no --now", "restore it at once: tessr ledger restore "
-                   + (operand(args.id) if args.id is not None else f"--name {quoted(args.name)}")
+                   + (operand(args.id) if args.id is not None else f"--name {operand(args.name)}")
                    + f" --now --confirm {operand(args.confirm) if args.confirm else '<registry>'}"
                    f" --digest {operand(args.digest) if args.digest else '<digest>'}")
     return {"id": args.id, "name": args.name, "plan": plan, "confirm": confirm, "digest": digest,

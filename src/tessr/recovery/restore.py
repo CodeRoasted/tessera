@@ -17,7 +17,7 @@ import re
 from dataclasses import dataclass, replace
 
 from ..config.config import GlobalRegistry, Registry
-from ..foundation.errors import TesseraError, fail, quoted
+from ..foundation.errors import TesseraError, fail, operand
 from ..foundation.gitio import Git
 from ..registries import ledger
 from ..registries.drafted import names_retired_with
@@ -139,7 +139,7 @@ def of_entry(git: Git, registry: Registry | GlobalRegistry, head: LedgerHead | N
             raise _state_refusal(entry_id, f"{entry_id} was retired with no name of its own: its names were ended "
                                  "by acts of their own", f"{entry_id} retired, its retirement retiring no name",
                                  f"restore one of its names, and {entry_id} returns with it: tessr ledger restore "
-                                 f"--name {quoted(ended[0] if ended else '<name>')} --plan")
+                                 f"--name {operand(ended[0] if ended else '<name>')} --plan")
     return Restoring(registry, head, number, True, RETIRED, names, head.successor(number), None, undoes, None)
 
 
@@ -155,7 +155,7 @@ def of_name(git: Git, registry: GlobalRegistry, head: LedgerHead | None, name: s
                              f"nothing to restore; to list the names and their states: tessr status {registry.key}")
     if bound.state == ACTIVE:
         raise _state_refusal(where, f'"{name}" is active: nothing to restore', f'"{name}" active',
-                             f"nothing to restore; to read it: tessr brief {quoted(name)}")
+                             f"nothing to restore; to read it: tessr brief {operand(name)}")
     row = head.row(bound.number)
     entry = row is not None and row.state == RETIRED
     undoes = None if drafted else ledger.last_act(git, head.commit, _ended_name(bound.number, name))
