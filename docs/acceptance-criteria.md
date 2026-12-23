@@ -15303,8 +15303,8 @@ released schema N, in Remote mode and in Local mode.
   `.tessera/registries.toml#schema`, its `next:` `set schema = <T>`. With that line changed and nothing else, the
   hook passes the commit, `tessr check --tree HEAD` exits 0 before it lands, and `tessr check --tree default` exits 0
   after. Before the bump lands, `tessr status` and `tessr mint` are refused with the `next:` `the default branch is at
-  schema <N> and this tool reads schema <T>: land the schema bump alone, judged by its own configuration (tessr check
-  --tree staged)`. It fails if a step names an identity baseline, needs `--no-verify`, or names or needs a build of
+  schema <N> and this tool reads schema <T>: land the schema bump alone, judged by its own configuration: tessr check
+  --tree staged`. It fails if a step names an identity baseline, needs `--no-verify`, or names or needs a build of
   schema N.
 - **A protected Default branch.** The bump is committed on a branch. The Default branch then gains a commit that edits
   the body of `## 2. Limits`. The merge commit of the two passes `tessr check --tree HEAD` before it lands and `tessr
@@ -15423,8 +15423,8 @@ release: `E-CITE-UNKNOWN` at `pub::ADR-9`.
   pub: fetched`.
 - **The Scope upgrades first, in a fresh clone.** `pub`'s tip is at a schema K that the tool does not read, newer than
   T, and `priv` is at T. In a fresh clone of `priv`, `tessr check` exits 0 with the four Citations unverified. Each of
-  these is followed by the line `next: upgrade tessr to a build that reads schema <K>, then run tessr check: it names
-  this project's own schema bump, if one is due`:
+  these is followed by the line `next: upgrade tessr to a build that reads schema <K>; then see whether this project
+  needs a schema bump too: tessr check`:
   - `check`'s notice, `notice[scope]: pub: its configuration at <tip, 12 hex> is schema <K>, which this build does not
     read; 4 citations unverified`;
   - the line of `tessr system fetch`, and the same line of `tessr sync`, `scope pub: its configuration at <tip, 12 hex>
@@ -15451,7 +15451,7 @@ release: `E-CITE-UNKNOWN` at `pub::ADR-9`.
 - **An older schema no release has carried stays unverified.** With `pub`'s tip at such a schema U, older than T, `tessr
   check` exits 0 with the four Citations unverified, in a fresh clone and in one whose store another build fetched at
   that tip. The notice and the line of the fetch are those of the third clause, with U for K. Their `next:` is `move
-  pub's configuration to schema <T> in its own repository, then tessr system fetch`. It fails if the line of the fetch
-  names one commit twice.
+  pub's configuration to schema <T> in its own repository, then fetch it: tessr system fetch`. It fails if the line of
+  the fetch names one commit twice.
 - **It fails on the build before it.** On that build, the first clause's `check` exits 0 with the four Citations
   unverified, and the `next:` of each notice is `tessr system fetch`.
