@@ -23,7 +23,7 @@ when its file is the module's own, when it names the function, and for less when
 
 First pass, file by file, the files whose fault loses data or passes a wrong citation first: a mutant's tests up to a
 budget in seconds of tests. The budget is set again at every function from what is left of `--hours`, between 3 and 60
-s, so that the pass ends over all files. A fallback (`after`) runs only when all it waits for survived.
+s, so that the pass ends over all files. A fallback (`after`) runs only when none of what it waits for was killed.
 
 Second pass, until `--until` hours: the survivors, those of registries, recovery, citations and migrations first, over
 the rest of their reaching tests. Up to 24 of them, each in a function of its own, are planted in one copy together: a
@@ -136,7 +136,7 @@ class Worker:
         self.scratch.mkdir(parents=True)
         self.process = self.slot = None
         self.number = self.failures = 0
-        self.cpu = 0.0
+        self.cpu = self.waited = 0.0
         self.ran: set[tuple[str, int]] = set()
 
     def hold(self) -> None:
@@ -145,10 +145,12 @@ class Worker:
             self.free()
             time.sleep(3)
         if self.slot is None:
+            asked = time.time()
             self.slot = subprocess.Popen(["slot", "--long", "sh", "-c", "echo held; exec cat"], stdin=subprocess.PIPE,
                                          stdout=subprocess.PIPE)
             self.slot.stdout.readline()
             self.since = time.time()
+            self.waited += self.since - asked
 
     def free(self) -> None:
         if self.slot is not None:
@@ -206,11 +208,12 @@ class Worker:
             fresh = fresh or self.fresh(mutants)
             self.number += 1
             base = self.scratch / f"t{self.number}"
-            begun = time.time()
+            begun, cost = time.time(), sum(map(seconds, tests))
             try:
                 plants = self.copy.plant(mutants, neutral)
                 job = {"tests": tests, "limits": [limit(seconds(test), patient) for test in tests], "base": str(base),
-                       "first": 90 if fresh else 8, "plants": plants, "fresh": fresh}
+                       "first": 90 if fresh else 8, "plants": plants, "fresh": fresh,
+                       "enough": 1e9 if patient else 2 * cost + (45 if fresh else 15)}
                 os.write(self.jobs, (json.dumps(job) + "\n").encode())
                 answer = self.answer()
             except BrokenPipeError:
@@ -284,7 +287,7 @@ class Campaign:
                 self.banned.add(row["banned"])
             elif "trusted" in row:
                 self.trusted.add((row["trusted"], row["in"]))
-            elif row.get("id") in known:
+            elif row.get("id") in known and row["verdict"] != "implied":  # it costs nothing to say again
                 self.noted(known[row["id"]], row)
 
     def noted(self, mutant: dict, row: dict) -> None:
@@ -417,14 +420,15 @@ class Campaign:
 
     def judge(self, worker: Worker, mutant: dict) -> None:
         after = [self.verdict.get(mark, {}).get("verdict") for mark in mutant["after"]]
-        if any(verdict not in ("budget", "survived") for verdict in after):
+        if any(verdict in ("killed", "timeout", "implied") for verdict in after):
             return self.write({"verdict": "implied", "wall": 0}, mutant)
         bits = self.reach(mutant)
         reaching = [test for test in self.map.tests(bits) if test not in self.banned]
         if not reaching:
             return self.write({"verdict": "unmapped" if self.map.waiting else "unreached", "reach": bits.bit_count(), "map": self.stamp, "wall": 0},
                               mutant)
-        budget, begun, used = self.budget(), time.time(), worker.cpu
+        worker.hold()
+        budget, begun, used = self.budget(), time.time() - worker.waited, worker.cpu
         if mutant["after"]:
             budget = min(budget, 10.0)
         order, chosen, cost = self.ordered(mutant, reaching), [], 0.0
@@ -442,7 +446,7 @@ class Campaign:
             if answer["verdict"] == "died" and answer.get("by") in self.at:
                 answer |= {"verdict": "killed", "when": "end of the process"}
             if answer["verdict"] not in ("killed", "timeout"):
-                met += chosen
+                met += chosen[:answer["met"]]
                 break
             if self.credible(worker, mutant, answer, answer.get("by") not in known):
                 break
@@ -450,7 +454,7 @@ class Campaign:
             met += chosen[:at]
             chosen = chosen[at + 1:]
             answer |= {"verdict": "survived"}
-        row = {"verdict": answer.get("verdict", "unsound"), "reach": len(reaching), "met": len(met) + answer.get("met", 0)}
+        row = {"verdict": answer.get("verdict", "unsound"), "reach": len(reaching), "met": len(met) + answer.get("met", 0) * (answer.get("verdict") in ("killed", "timeout"))}
         if row["verdict"] in ("killed", "timeout"):
             row |= {key: answer[key] for key in ("by", "when", "said") if key in answer}
         elif row["verdict"] == "survived":
@@ -459,7 +463,7 @@ class Campaign:
                     "verdict": "survived" if len(met) == len(reaching) and not self.map.waiting else "budget"}
         else:
             row["said"] = answer.get("said", "no test left to run")
-        row |= {"fresh": answer.get("fresh", False), "pass": 1, "wall": round(time.time() - begun, 2),
+        row |= {"fresh": answer.get("fresh", False), "pass": 1, "wall": round(time.time() - worker.waited - begun, 2),
                 "cpu": round(worker.cpu - used, 2)}
         with self.lock:
             kind = "killed" if row["verdict"] == "killed" else "budget"
@@ -536,7 +540,7 @@ class Campaign:
             answer = worker.run(list(alive.values()), chunk, self.cost)
             self.learn(chunk, answer)
             red = answer.get("by") if answer["verdict"] != "survived" else None
-            green = chunk[:chunk.index(red)] if red in chunk else chunk if answer["verdict"] == "survived" else []
+            green = chunk[:chunk.index(red)] if red in chunk else chunk[:answer["met"]] if answer["verdict"] == "survived" else []
             for mark, mutant in alive.items():
                 met = [self.at[test] for test in green if rest[mark] >> self.at[test] & 1]
                 for at in met:

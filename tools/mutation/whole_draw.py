@@ -11,8 +11,8 @@ any), `tier`, and `after`. A replacement holds as many lines as what it replaces
 in one file.
 
 What is drawn. A fault that only the weakest test would miss says little, so where one mutant is red whenever another
-is, only the other is drawn; the weaker one comes as a fallback, `after` naming the mutants that must all survive
-before it is run: it then tells a hole in the boundary from a line whose result no test looks at.
+is, only the other is drawn; the weaker one comes as a fallback, `after` naming the mutants of which none may be
+killed before it is run: it then tells a hole in the boundary from a line whose result no test looks at.
 - `operand`: one operand of an `and` or an `or` dropped, each in turn. Swapping the word is red on every input where a
   dropped operand is, so it is not drawn.
 - `bound`: `<` and `<=`, `>` and `>=` exchanged. A constant moved by one in the comparison is the same fault.

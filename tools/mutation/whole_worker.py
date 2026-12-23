@@ -5,7 +5,7 @@ starts it; nobody else does)
 
 It stands in for pytest's own test loop. Once the suite is collected it says `ready`, then reads one JSON job a line on
 WHOLE_IN and answers one JSON line on WHOLE_OUT. A job is {"tests": [node ids], "limits": [seconds, one a test],
-"base": the scratch directory, "first": seconds added to the first limit, "plants": [{"file": a mutated file, "code": its
+"base": the scratch directory, "first": seconds added to the first limit, "enough": seconds after which no further test starts, "plants": [{"file": a mutated file, "code": its
 bytecode file, "functions": [[name, first line], ...]}, ...]}. The job runs in a fork: its tests in the order given,
 until the first that fails.
 
@@ -259,7 +259,7 @@ def _run_in_fork(session, items: dict, functions: dict, job: dict, out: int) -> 
     _say(out, {"done": True})
 
 
-def watched(pid: int, events: int, limits: list[float], first: float, fresh: bool) -> dict:
+def watched(pid: int, events: int, limits: list[float], first: float, fresh: bool, enough: float) -> dict:
     """Follows a run by its events until it ends, a test is red, a test passes its limit, or it takes too much."""
     answer: dict = {"verdict": "survived", "times": []}
     begun = time.monotonic()
@@ -281,6 +281,8 @@ def watched(pid: int, events: int, limits: list[float], first: float, fresh: boo
                 if event["when"] == "teardown":
                     answer["times"].append(round(now - told, 3))
                     at, told = None, now
+                    if now - begun > enough:
+                        return answer | {"met": index + 1, "cut": True}
             elif "red" in event:
                 return answer | {"verdict": "killed", "by": event["red"], "when": event["when"], "said": event["said"],
                                  "met": index + 1}
@@ -340,7 +342,8 @@ def pytest_runtestloop(session):
                 finally:
                     os._exit(0)
             os.close(write)
-            answer = watched(os.getpid(), events, job["limits"], job.get("first", 30), bool(job.get("fresh")))
+            answer = watched(os.getpid(), events, job["limits"], job.get("first", 30), bool(job.get("fresh")),
+                             job.get("enough", 1e9))
             os.close(events)
             swept()
             _say(OUT, answer | {"seconds": round(time.monotonic() - begun, 3), "cpu": round(spent() - used, 2)})
