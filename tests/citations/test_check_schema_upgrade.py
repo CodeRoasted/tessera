@@ -12,9 +12,9 @@ import tomllib
 import pytest
 
 from support.upgrade import (BASELINE_AT, CITED_AT, CITING, CONFIG, LIMITS_EDITED, MODES, README, RECORDED, RELEASED,
-                             SCHEMA_AT, SET_TOOL, SPEC, SPEC_DOC, TOOL, UNRELEASED, clean, configuration, follow_nexts, located,
-                             misread, printed, recorded, release_findings, repository, rewritten)
-from support.world import REPO, run_bounded
+                             SCHEMA_AT, SET_TOOL, SPEC, SPEC_DOC, TOOL, UNRELEASED, clean, configuration, follow_nexts,
+                             located, misread, printed, recorded, release_findings, repository, rewritten)
+from support.world import REPO
 
 BOTH = pytest.mark.parametrize("mode", MODES)
 FROM_RELEASED = pytest.mark.parametrize("schema", RELEASED)
@@ -441,16 +441,18 @@ def test_control_the_schemas_these_tests_upgrade_from_are_those_the_release_tags
     assert set(RELEASED) == set(tagged_schemas(world, REPO).values()) - {TOOL}
 
 
-@pytest.mark.reads_repository
 def test_control_a_clone_without_the_release_tags_fails_that_test(world):
     # refs: AC-draft-3b2d9d-1
-    """Green before the reader: `tagged_schemas` over a clone with no tag, and over one that lacks a single release."""
-    clone = world.root / "tagless"
-    world.git(world.root, "clone", "-q", "--no-tags", "--no-checkout", str(REPO), str(clone))
+    """Green before the reader: `tagged_schemas` over a clone with no tag, and over one that lacks a single release. It
+    fails on the list of the tags, before it reads one, so an empty commit stands for each release."""
+    source, clone = world.repo("source"), world.root / "tagless"
+    world.git(source, "commit", "-q", "--allow-empty", "-m", "a release")
+    for tag in FIRST_RELEASES:
+        world.git(source, "tag", tag)
+    world.git(world.root, "clone", "-q", "--no-tags", str(source), str(clone))
     with pytest.raises(AssertionError, match="holds no tag v0.1.0.dev1, .*git fetch --tags origin"):
         tagged_schemas(world, clone)
-    fetched = run_bounded(["git", "fetch", "-q", "--tags", str(REPO)], cwd=clone, env=world.env, capture_output=True)
-    assert fetched.returncode == 0, fetched.stderr
+    world.git(clone, "fetch", "-q", "--tags", "origin")
     world.git(clone, "tag", "-d", "v0.1.0.dev3")
     with pytest.raises(AssertionError, match="holds no tag v0.1.0.dev3:"):
         tagged_schemas(world, clone)

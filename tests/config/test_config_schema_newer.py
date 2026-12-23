@@ -170,11 +170,14 @@ def test_an_older_file_under_a_newer_default_branch_is_told_to_upgrade_alone(wor
 @pytest.mark.parametrize("schema", [RELEASED[-1], NEWER], ids=["older-tree", "newer-tree"])
 def test_a_command_that_reads_a_newer_default_branch_is_refused_whatever_schema_the_tree_states(world, schema):
     # refs: ADR-8.2, AC-draft-3b2d9d-2
-    """`check` reads the tree's own file first, and has its clauses above."""
+    """`check` reads the tree's own file first, and has its clauses above. Where the tree is at K too, the contract does
+    not say which of the two files a command names: either is accepted, and one finding alone."""
     repo = newer_default(world, "local")
     repo.write({CONFIG: configuration("local", schema)})
     before = unchanged(repo)
     for command, argv in READERS.items():
         if command != "check":
-            is_r(repo.tessr(*argv, "--json"), f"{repo.default}:{SCHEMA_AT}", command)
+            result = repo.tessr(*argv, "--json")
+            own = schema == NEWER and refusals(result)[0]["location"] == SCHEMA_AT
+            is_r(result, SCHEMA_AT if own else f"{repo.default}:{SCHEMA_AT}", command)
     assert unchanged(repo) == before

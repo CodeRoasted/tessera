@@ -58,10 +58,10 @@ def fetch_says(world, clone, line: str, following: str) -> None:
         assert after(ok(world.tessr(clone, *verb), " ".join(verb)).out, line) == following, verb
 
 
-def unread_json(world, clone, tip: str, schema: int, following: str) -> None:
-    """The scope's `unread` in `check --json` and in `system fetch --json`."""
+def unread_json(world, clone, pub: dict, tip: str, schema: int, following: str) -> None:
+    """The scope's `unread` in `pub`, what `check --json` answered of it, and in `system fetch --json`."""
     expected = {"tip": tip, "schema": schema, "next": following}
-    assert checked(world, clone)[3]["unread"] == expected
+    assert pub["unread"] == expected
     (item,) = ok(world.tessr(clone, "system", "fetch", "--json"), "system fetch --json").json()["scopes"]
     assert (item["scope"], item["unread"]) == ("pub", expected)
 
@@ -174,15 +174,15 @@ def test_a_foreign_configuration_of_a_released_schema_holds_its_defects_as_one_o
 def kept_out_with_no_tip(world, clone, tip: str, schema: int, following: str) -> None:
     """The answers of a clone that holds no readable tip of `pub`: `check` exits 0 with the four Citations unverified;
     its notice, the line of each fetch, `resolve` and `brief` are followed by `following`, which `--json` holds too."""
-    code, findings, citations, _ = checked(world, clone)
+    code, findings, citations, pub = checked(world, clone)
     assert (code, findings, citations) == (0, [], UNVERIFIED)
+    unread_json(world, clone, pub, tip, schema, following)
     said = world.tessr(clone, "check")
     assert after(said.out, f"tessr: notice[scope]: pub: {unread(tip, schema)}; 4 citations unverified") == following
     assert "scope pub not fetched" in said.out.splitlines(), said.out
     fetch_says(world, clone, f"scope pub: {unread(tip, schema)}", following)
     for argv in READS:
         refused_unfetched(world, clone, argv, following)
-    unread_json(world, clone, tip, schema, following)
 
 
 def test_the_scope_upgrades_first_and_a_fresh_clone_is_told_to_upgrade(world, scopes):
@@ -214,13 +214,13 @@ def test_the_scope_upgrades_first_and_a_clone_that_holds_a_readable_tip_judges_t
         said = fetched(world, clone)
         assert "scope pub: fetched" in said.splitlines(), said
     tip = moved_to(world, scopes.pub, NEWER)
-    code, findings, citations, _ = checked(world, clone)
+    code, findings, citations, pub = checked(world, clone)
     assert (code, findings, citations) == (1, FINDINGS, VERDICTS), f"judged at the tip held, of schema {N}"
     said = world.tessr(clone, "check").out
     notice = f"tessr: notice[scope]: pub: {unread(tip, NEWER)}; judged at its last readable fetch, {readable[:12]}"
     assert after(said, notice) == UPGRADE
     fetch_says(world, clone, f"scope pub: kept at {readable[:12]}: {unread(tip, NEWER)}", UPGRADE)
-    unread_json(world, clone, tip, NEWER, UPGRADE)
+    unread_json(world, clone, pub, tip, NEWER, UPGRADE)
 
 
 def bumped_by_its_next_lines(world, clone, tip: str, schema: int, env: dict[str, str] | None = None) -> None:
