@@ -46,7 +46,7 @@ def with_drafts(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[
     out = dict(heads)
     for key, found in statements.items():
         judge = _Judge(git, index, state, state.registries.get(key), heads[key], versions, {item.entry_id for item in found})
-        out[key] = replace(heads[key], stated=tuple(DraftState(item.entry_id, item.member, judge.number_of(item))
+        out[key] = replace(heads[key], stated=tuple(DraftState(item.entry_id, item.member, *judge.number_of(item))
                                                     for item in found))
     return out
 
@@ -98,6 +98,7 @@ class _Judge:
                  versions: "_Versions", ids: set[str]) -> None:
         self.git, self.index, self.state, self.registry, self.versions = git, index, state, registry, versions
         self.head = head
+        self._records: tuple[int, list[str]] | None = None
         self.finals: dict[str, list[tuple[str, int]]] = {}
         for draft, final in head.giving:
             if state.as_declared(draft) in ids:
@@ -106,16 +107,31 @@ class _Judge:
         self.under = ledger.granted_under(git, head.commit, {number for found in self.finals.values() for _, number in found})
         self._landed: dict[int, tuple[str, ...]] | None = None
 
-    def number_of(self, statement: _Statement) -> str | None:
+    def number_of(self, statement: _Statement) -> tuple[str | None, tuple[int, ...]]:
         """The final id the `map` gives the draft of `statement`, None where each line of its id is another document's: the
-        line whose number was given under its title or place now, else under the newest earlier one that matches."""
+        line whose number was given under its title or place now, else under the newest earlier one that matches. Then the
+        numbers it was given that another document had (`_taken`), which it does not keep."""
+        taken: list[int] = []
         for value in self.versions.values(statement):
             for final, number in self.finals[statement.entry_id]:
                 given = self.under.get(number)
-                if given is None or any(self._same(statement, value, one) and not self._landed_elsewhere(number, one)
-                                        for one in given):
-                    return final
-        return None
+                own = [one for one in given or () if self._same(statement, value, one) and not self._landed_elsewhere(number, one)]
+                if given is None or any(not self._taken(number, one) for one in own):
+                    return final, tuple(taken)
+                taken += [number] if own and number not in taken else []
+        return None, tuple(taken)
+
+    def _taken(self, number: int, given: GrantedUnder) -> bool:
+        """Whether a floor or the clear's witness holds `number` though no Ledger that either lists as deleted gave it as
+        `given` did: another document had it, and the commit that releases this grant never landed (ADR-2.2, *Until that
+        release lands*). Not where the default branch states it, which `_landed_elsewhere` found in this very document."""
+        if self.registry is None or self._landed and number in self._landed:
+            return False
+        if self._records is None:
+            self._records = converge.records(self.git, self.state, self.registry)
+        counter, deleted = self._records
+        return number <= counter and not any(self.git.has_commit(head) and ledger.descends(self.git, head, given.commit)
+                                             for head in deleted)
 
     @staticmethod
     def _same(statement: _Statement, value: str, given: GrantedUnder) -> bool:

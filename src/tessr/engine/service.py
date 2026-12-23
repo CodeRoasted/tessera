@@ -7010,6 +7010,10 @@ class Service:
                          for grant, _, number in fresh)
             first, last = fresh[0][1], fresh[-1][1]
             verb = "Mint" if all(grant.kind == movesfile.DRAFT for grant, _, _ in fresh) else "Sync"
+            named = {grant.name if grant.kind == movesfile.DRAFT else grant.provisional for grant, _, _ in fresh}
+            taken = sorted({number for draft in head.stated if draft.draft in named for number in draft.taken})
+            rows += [ledger.Row(number, ledger.RELEASED, "", "") for number in taken]
+            op = "".join(f"release {number}\n" for number in taken) + op
             built = allocator.child(
                 head, max([head.counter, *(number for _, _, number in fresh)]), ledger.with_rows(head, rows), op,
                 f"{verb} {first}\n" if len(fresh) == 1 else f"{verb} {first} to {last}\n",

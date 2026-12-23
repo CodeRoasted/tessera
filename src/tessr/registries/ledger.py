@@ -323,6 +323,8 @@ class DraftState:
     draft: str
     member: str | None
     final: str | None
+    taken: tuple[int, ...] = ()
+    """The numbers that lines of that id gave this draft though a floor or the clear's witness held them."""
 
 
 @dataclass(frozen=True)
@@ -1107,11 +1109,12 @@ def successors(head: LedgerHead | None, declared: Callable[[str], str]) -> dict[
 @dataclass(frozen=True)
 class GrantedUnder:
     """What one Ledger commit states of a number it gave: the `title` of a mint, None for an adoption; the `place` its row
-    records; and the clone that gave it, None for an initialisation."""
+    records; the clone that gave it, None for an initialisation; and the commit."""
 
     title: str | None
     place: str | None
     clone: str | None
+    commit: str
 
 
 def granted_under(git: Git, head: str, numbers: set[int]) -> dict[int, list[GrantedUnder]]:
@@ -1135,7 +1138,7 @@ def granted_under(git: Git, head: str, numbers: set[int]) -> dict[int, list[Gran
         at = read[commit]
         row = at.row(number) if at is not None else None
         out.setdefault(number, []).append(GrantedUnder(title, row.locator if row is not None else None,
-                                                       at.minter_clone if at is not None else None))
+                                                       at.minter_clone if at is not None else None, commit))
     return out
 
 

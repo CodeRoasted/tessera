@@ -167,6 +167,21 @@ def cleared_counter(git: Git, state: DesiredState, prefix: str) -> int | None:
     return witness.in_force(prefix, ledger.behind(git, state.horizon)) if witness is not None else None
 
 
+def records(git: Git, state: DesiredState, registry: Registry) -> tuple[int, list[str]]:
+    """The greatest counter that the floor of `registry`'s prefix and the clear's witness record, as this clone last saw them
+    and as the horizon reads them, 0 for none, and every head of its Ledger that a floor or the witness lists as deleted."""
+    base = ledger.FLOOR_PREFIX if state.local_mode else f"{ledger.FETCHED_FLOOR_PREFIX}{state.remote}/"
+    witness = ledger.cleared_ref(state.remote)
+    listed = git.refs(base, witness)
+    floors, lies_behind = ledger.read_floors(git, listed, base).held, ledger.behind(git, state.horizon)
+    cleared = ledger.read_cleared(git, listed[witness]) if witness in listed else None
+    floor = floors[registry.prefix].in_force(lies_behind) if registry.prefix in floors else None
+    recorded = cleared.in_force(registry.prefix, lies_behind) if cleared is not None else None
+    heads = [head for one in floors.values() for key, head, _, _ in one.purged if key == registry.key]
+    heads += [head for name, head in (cleared.deleted if cleared is not None else ()) if name == ledger.ledger_ref(registry.key)]
+    return max(floor.counter if floor is not None else 0, recorded or 0), heads
+
+
 def initial(git: Git, index: DerivedIndex, registry: Registry, tree: Tree, floor: int | None,
             base: str | None, start: str | None = None, undo: str | None = None,
             cleared: int | None = None) -> Initial:
