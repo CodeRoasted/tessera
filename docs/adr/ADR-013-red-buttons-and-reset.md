@@ -232,7 +232,11 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
       Ledger granted whose number no commit of the Default branch's history states is listed with the rows a
       reinstall cannot rebuild: `ADR-3 pending, its file never on main: the number stays taken; once its file lands
       after a reinstall: tessr adopt docs/adr/ADR-3.md`. The reinstall's `created ledger` line ends `, counter 3
-      from refs/tessera/cleared` when the line raised it.
+      from refs/tessera/cleared` when the line raised it. A Global entry is listed the same way, when no commit of that
+      history declares its name: `WORD-6 pending, its name "Alcove" never on main: the number stays taken; once its row
+      lands after a reinstall, it takes a new number: tessr adopt docs/names.md#Alcove --plan`. A retired or released
+      name whose Entry stays active is listed by itself, since the Entry is not ended: `the name "Gate" of WORD-1
+      retired, it can be granted again; its successor "Portal" is forgotten`.
     - **What breaks if this is wrong.** Without the counter, the colleague's `ADR-3` lands beside another document
       the reinstall granted `ADR-3`, and only a clone that had fetched the old Ledger notices, by
       `E-ALLOC-REGRESSION`. Read as a floor, the counter refuses `E-ADOPT-FLOOR` on every document the history
@@ -264,8 +268,8 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
     - **Between the two runs** a plan prints `nothing to clear until main declares no registry: the commit that
       removes .tessera/ has not landed`, exit 0, and writes nothing. A mint, an adoption or a sync meanwhile grants
       on the Ledger that still stands; when one lands after the second run's plan read, that run's leases refuse
-      its push, which deletes nothing. If the configuration lands again first, no Ledger was deleted, and nothing
-      is left to put back.
+      its push, which deletes nothing. If the configuration lands again first, that run is
+      refused and deletes nothing, unless it lands while git pushes (*The limit*, below).
     - **The plan's line `to also free the numbers behind this commit: tessr setup horizon <C>` goes.** A move
       written into the working tree before the first run is deleted with `.tessera/` by that run; the second run's
       line names P, which frees the counters too.
@@ -281,6 +285,37 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
   - **What breaks if this is wrong.** A team resets Tessera by deleting refs and files by hand, missing one, and the
     reinstall refuses `E-ALLOC-REGRESSION` in every other clone, or reads its history from the first commit and gives
     a restarted number its old identity back.
+- **A clear and a purge rest on the Default branch's commit that their plan read** (AC-draft-ec0212-1). That commit says
+  which ledgers are dead. Any landing after it voids the plan, one that changes no configuration included: the apply is
+  refused `E-CLEAR-MOVED` or `E-PURGE-MOVED`, deletes nothing, and its `next:` is the plan again. A purge whose
+  Registry is declared again is refused `E-PURGE-DECLARED`, which says more. A clear given a digest is refused
+  `E-CLEAR-MOVED` where a Registry is declared again, never answered `nothing
+  to clear`.
+  - **In Local mode** the transaction that deletes the refs verifies `refs/heads/<branch>` at that commit, so a commit
+    made at any moment before it is seen.
+  - **The limit, in remote mode: a landing while git pushes.** git compares the commit with what the remote advertises
+    as the push opens, on the client alone, then runs the user's `pre-push` hook. A configuration that lands after that
+    comparison still loses its Ledger, and the command exits 0. A `pre-push` hook that runs a team's tests makes that
+    window as long as them.
+  - **How it is seen.** The Default branch declares a Registry whose Ledger the command printed as deleted. After a
+    purge, a convergence refuses the files that state a number at or below the floor, `E-ADOPT-FLOOR`, and names the way
+    back: a new Ledger starts only once those files are gone. After a clear, nothing refuses: a convergence starts a new
+    Ledger above the witness's counter. It holds no retirement, no successor and no retired name of the old one.
+  - **How it comes back.** By the line that the command printed for that Ledger, run as it is in a clone that holds the
+    old head (ADR-34.2.6). It gives a reset the old head and `--floor <the recorded counter>`. The recorded counter is
+    the greatest one that still holds a number: that of the deleted head, of its reset refs, of this clone's mark, and
+    of each floor or witness line that the start in force reads (ADR-6.2 for a floor, above for a witness line). One
+    that the Horizon freed is left out: with it, a sound head would read as too low, and the reset would release the
+    numbers of documents in use. The Ledger's own can be lower, where the remote was rewound before the command, and a
+    head pushed back alone then gives a number twice. The old head is in the floor's `purged` line or in the witness's
+    `cleared` file, so the line can be rebuilt. If another purge or clear came after that line was printed, its counter
+    can be too low, and a number would be given twice: after `--floor`, write the counter that the remote keeps now,
+    where it is higher.
+    - Where no Ledger stands and the old head is at the recorded counter, the plan releases nothing, whatever the
+      documents state, and ends on the push that puts the Ledger back.
+    - Where a new Ledger started, or the old head is lower, its apply writes an epoch that joins what each holds. A
+      document whose file states no number loses its number there, as in any reset: the plan lists it under `released`.
+    - Without a clone or a remote that holds the old head, its rows are gone.
 - **A Ledger that granted no number purges with nothing to keep.** A Ledger has
   granted no number when its head is a root commit holding no row, no `refs/tessera/reset/<registry>/*`
   exists, and the clone's high-water mark for the Registry, if any, names that head: the test convergence
@@ -622,3 +657,4 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
 - AC-354 — tessr setup clear removes what Tessera installed, plan first and idempotent, and a reinstall starts from the newest horizon ever declared, reopening no number
 - AC-461 — A clear records each prefix's counter in its witness, and a reinstall grants above it
 - AC-462 — A clear deletes the ledgers only once the Default branch declares no Registry
+- AC-draft-ec0212-1 — A clear or a purge is refused once the Default branch has moved past its plan, in Local mode up to the deletion itself, and a Ledger deleted under a declaration comes back

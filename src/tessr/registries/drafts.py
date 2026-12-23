@@ -42,7 +42,7 @@ def given(head: LedgerHead | None, provisional: str, member: str | None, declare
     stated = next((draft for draft in head.stated if (draft.draft, draft.member) == (provisional, member)), None)
     if stated is not None:
         return stated.final
-    return next((declared(final) for draft, final in head.drafts if declared(draft) == provisional), None)
+    return next((declared(final) for draft, final in head.giving if declared(draft) == provisional), None)
 
 
 def granted(registry: Registry, head: LedgerHead | None) -> dict[str, str]:
@@ -71,7 +71,7 @@ def choices(registry: Registry, head: LedgerHead | None) -> dict[str, tuple[str,
 
 def _finals(registry: Registry, head: LedgerHead) -> dict[str, list[str]]:
     out: dict[str, list[str]] = {}
-    for draft, final in head.drafts:
+    for draft, final in head.giving:
         found = out.setdefault(registry.declared_form(draft), [])
         found += [declared] if (declared := registry.declared_form(final)) not in found else []
     return out

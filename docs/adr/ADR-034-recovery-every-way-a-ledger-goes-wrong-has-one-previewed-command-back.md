@@ -284,15 +284,22 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
 - **The purged head is recorded**: each `purged` line of a floor holds the Ledger head the purge deleted
   (ADR-13.2). While a clone holds that commit, the Ledger is put back whole: rows, retirements, successors,
   confirmations and epochs.
-- **`tessr ledger reset <key> --plan --include <that head>`**, with the Registry declared again and no Ledger on the
-  remote, prints the rows of that head and ends on the plain push that puts it back, `next: git push <remote>
-  <head>:refs/tessera/alloc/<key>`, a push that no question precedes, since the floor holds every counter the purge
-  deleted and a grant counts from there (ADR-2.2). Git refuses that push if a Ledger arrived there meanwhile. The floor
-  stays: it holds the same counter.
-- **Three lines name it**: the confirmed purge's last lines gain `if this purge was a mistake: declare <key>
-  again, then tessr ledger reset <key> --plan --include <deleted head>`; and `E-ADOPT-FLOOR` and
-  `E-CHECK-LEDGER`, when the floor of the Registry's prefix records a head this clone holds, name the same
-  command first.
+- **`tessr ledger reset <key> --plan --include <that head>` and `--floor <counter>`**, with the Registry declared again
+  and no Ledger on the remote, prints the rows of that head and ends on the plain push that puts it back, `next: git
+  push <remote> <head>:refs/tessera/alloc/<key>`, a push that no question precedes, since the floor holds every
+  counter the purge deleted and a grant counts from there (ADR-2.2). Git refuses that push if a Ledger arrived there
+  meanwhile. The floor stays: it holds the same counter.
+- **Each line that names it is right as printed, and carries the recorded counter**: `--floor <counter>`, the
+  recorded counter of ADR-13.2. The purge's plan, outside its digest, and its apply print `if this purge
+  was a mistake: declare <key> again and land it; then, in a clone that holds this Ledger: git pull <remote> <branch> &&
+  tessr ledger reset <key> --plan --include <deleted head> --floor <counter>`, without the pull in Local mode.
+  `E-ADOPT-FLOOR` and `E-CHECK-LEDGER`, when the floor of the Registry's prefix records a head this clone holds, name
+  the same reset first.
+- **A clear prints that reset too**, in the plan of the run that deletes the ledgers, outside its digest, and in its
+  apply, one line per Ledger that granted a number, before the line `if this clear was a mistake`, since a Ledger that
+  granted none has nothing to put back: `if <branch> declares adr again: git pull <remote> <branch> &&
+  tessr ledger reset adr --plan --include <head> --floor <counter>`, the counter being the
+  recorded counter of ADR-13.2.
 - **A clear is put back the same way.** Its witness, `refs/tessera/cleared`, lists each ref it deleted and that
   ref's head (ADR-13.2). The confirmed clear's last lines gain, before its `next:`, `if this clear was a mistake:
   git restore --staged --worktree . && git push <remote> <head>:<ref> …`, one plain push that names every deleted
@@ -304,6 +311,8 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
     ledgers are pushed back before it lands again, else a convergence would create a Ledger where the push must
     put one back: `if this clear was a mistake: git push <remote> <head>:<ref> … && git revert --no-edit <K> && git
     push <remote> <branch>`, K the commit that removed the configuration.
+  - **A Ledger that stands below its recorded counter is in no push of that line**, since a grant would then give a
+    number twice. The line ends instead, once the configuration has landed, on ` && ` and that Ledger's reset, as above.
 - **When no clone holds the commit**, the rows are gone, as ADR-13.4 states. The numbers stay taken behind the
   floor, and each document is adopted under a new number, or the Horizon moves past the purge (UG-18.5).
 - **What breaks if this is wrong.** A team that purged the wrong Registry holds every byte of its Ledger, and is
@@ -728,7 +737,7 @@ User guide gains no chapter for it.
    | `E-ALLOC-PUBLISH` | `tessr setup converge` | `tessr ledger reset <registry> --plan` |
    | `notice[view]: … above this clone's ledger view` | `tessr status` | `tessr system fetch` |
    | `E-ALLOC-MARK` | any command that writes | `tessr system fetch --rebuild-marks` |
-   | `E-ADOPT-FLOOR` or `E-CHECK-LEDGER` after a purge you regret | `tessr setup converge`, `tessr check` | `tessr ledger reset <registry> --plan --include <deleted head>` |
+   | `E-ADOPT-FLOOR` or `E-CHECK-LEDGER` after a purge you regret | `tessr setup converge`, `tessr check` | `tessr ledger reset <registry> --plan --include <deleted head> --floor <counter>` |
    | a clear you regret, not yet committed | the last lines of `tessr setup clear` | the `git restore` and the push those lines print |
    | `E-SYNC-CONFLICT` | `tessr sync` | restore the first line or move the file away, then `tessr sync` |
    | `E-ALLOC-REMOTE`, a push landed in part | a reset, `tessr setup converge` | its `next:`, as printed |
