@@ -112,6 +112,15 @@ def test_the_ledgers_creation_binds_a_registry_by_its_names_and_the_prefix_cites
     ok(judged(world, repo, "HEAD"))
 
 
+def test_the_creation_records_the_blob_of_each_registrys_names_line(world):
+    # refs: AC-257, ADR-23.2.6
+    repo = named_fixture(world)
+    root = world.git(repo, "rev-list", "--max-parents=0", LEDGER_REF)
+    row = world.git(repo, "show", f"{root}:entries").splitlines()[0].split("\t")
+    write_lf(world.root / "line", 'names = ["Decisions", "DR"]\n')
+    assert row == ["1", "active", f"{CONFIG}#dec", world.git(repo, "hash-object", str(world.root / "line"))], row
+
+
 def test_brief_prints_a_registrys_description_at_its_line(world):
     repo = named_fixture(world)
     line = line_of(repo, 'description = "The decision records."')
