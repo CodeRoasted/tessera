@@ -1,208 +1,245 @@
 # Red tests of the engine's environment
 
-Branch `claude/engine-environment-tests-10ny24`, started from `contract/engine-environment` (1a3a68ab). It adds tests
-only. No file of `src/` is changed, and no Registry, Ledger or `refs/tessera/*` of this repository was written.
+Branch `claude/engine-environment-tests-xa20j0`: the tests of `claude/engine-environment-tests-10ny24`, with
+`contract/engine-environment` merged in at bd4f1fdf. It changes tests and this report only. No file of `src/` is
+changed, and no Registry, Ledger or `refs/tessera/*` of this repository was written.
 
-- **61 tests: 56 are red on main's code, 5 are green controls, each named so in its docstring.**
-- **All 61 pass on a throwaway prototype of the contract**, which is not on the branch.
-- **The wrong gate is reproduced.** An engine started by a caller whose git ignores a document makes `tessr check` of
-  another caller answer `✓ 0 findings`, exit 0, where its own answer is exit 1, `E-CITE-UNKNOWN`.
-- **One finding goes past the contract's subject.** Under a Latin-1 or ASCII locale, with Python's UTF-8 mode off, a
-  fresh engine passes a document with an accented name that it must refuse. No second caller is needed.
-- **Seven questions on the contract** are below. I chose nothing for them.
+- **151 tests, and one kit test of the Claude Code mod.** On main's code 107 are red, and the kit test too. The other 44
+  hold already.
+- **On a throwaway prototype of the contract, 150 pass.** The last one, the scan of the engine's code, passes once its
+  list names the prototype's files. The mod's kit test stays red, since no prototype changes the mod.
+- **The harms are real on today's code.** A program that a user's clone names ran as uid 0, under `sudo`, and also with
+  `GIT_DIR` set once the clone was replaced. Root's `tessr` wrote through links outside the clone. A command was shown
+  another one's `API_TOKEN`.
+- **47 of 48 planted faults are caught.** The one left changes nothing that a test could see. Four others survived at
+  first: two tests were rewritten for them, and two were added.
+- **CI needs nothing new.** The parts of `tests.yml` can run the account tests, since GitHub's runners give `sudo -n`.
+- **Nine points for the contract's author** are below.
 
-| File | Holds |
-|---|---|
-| `tests/engine/test_service_environment.py` | Point 1: one test for each row of the table, 25 tests |
-| `tests/engine/test_service_environment_memory.py` | Point 2: what is remembered, 23 tests |
-| `tests/engine/test_engine_environment.py` | Points 3 and 4: mints and the author's date, 13 tests |
-| `tests/support/environment.py` | The clone, the two callers, the comparison, and an `ssh` that a test can hold or refuse |
+| File in `tests/engine/` | Tests | Holds |
+|---|---|---|
+| `test_engine_accounts.py` | 5 | `sudo` is refused: client, engine, hook |
+| `test_engine_accounts_replaced.py` | 13 | root's clone replaced by the user's: no program runs, nothing is written outside |
+| `test_engine_accounts_files.py` | 15 | a link, a log or a lock in root's own clone; a Python without `rename` |
+| `test_engine_accounts_served.py` | 10 | root served, another account's engine, the way out, nobody asked to act as root |
+| `test_service_environment.py` | 40 | the rows, the two changes that alter no answer, the bytes of declared records |
+| `test_service_environment_memory.py` | 31 | kept answers, pauses, fetches, locks, sixteen environments |
+| `test_service_environment_reads.py` | 5 | a git that lies, two loops of 50, the mod's links |
+| `test_service_environment_hooks.py` | 4 | the hooks of `commit -- <path>`, `-c user.name=…`, a merge, a linked worktree |
+| `test_engine_environment.py` | 16 | mints, dates, retry budgets |
+| `test_engine_environment_programs.py` | 11 | names given to git, a git for nobody, the scan, secrets, where a request comes from |
+| `test_kbservice_environment.py` | 1 | a knowledge folder |
+
+The harness is `tests/support/environment.py` and `tests/support/accounts.py`.
 
 ## Verified
 
-### The red run
+### The red run, on main's code
 
-At 16b3825, the last commit that changes a test:
-
-```
-$ python3 -m pytest -p no:cacheprovider tests/engine/test_service_environment.py \
-    tests/engine/test_service_environment_memory.py tests/engine/test_engine_environment.py -q -n 4
-56 failed, 5 passed in 383.17s (0:06:23)
-```
-
-The texts quoted below are those of the same run one commit earlier (d87fc1f: 56 failed, 5 passed, the same five).
-
-The shortest one, `test_a_check_refuses_what_an_engine_started_elsewhere_hides`:
+At 8ba446d3, the last commit that changes a test, in a clone of its own, with 4 workers and as root:
 
 ```
-AssertionError: the gate passed what it must refuse: exit 0
-  ✓ 0 findings
-  stamp: worktree 5eeff8b68d44 · default branch 5eeff8b68d44 · ledgers 882735f89155
+$ python -m pytest -p no:cacheprovider -q -n 4 --dist worksteal -rs tests/engine/*environment*.py tests/engine/*accounts*.py
+104 failed, 43 passed, 4 skipped in 410.98s (0:06:50)
 ```
 
-**Point 1, `check`, `find`, `brief`, `resolve` and the hint.** Each row asks without the change, with it, and without
-it again, then the other way round, and compares with a fresh engine's answers.
+The four skipped are the rows whose `GIT_DIR` or `GIT_WORK_TREE` names a copy, which root is refused. As an unprivileged
+account: `3 failed, 1 passed in 28.93s`.
 
-| Row | What the red run says |
+**44 tests pass on main**, and guard the change. The largest groups: the bytes of declared records (11 of 12), the four
+hooks, the commands that need no fetch (4), and three of the four tests of secrets.
+
+### The green run, on the prototypes
+
+The same command and tests on the prototype of both parts, as root:
+
+```
+1 failed, 146 passed, 4 skipped in 394.21s (0:06:34)
+```
+
+The failure is the scan: its list names the files that read the process's variables today, and the prototype moved
+those reads. With the lines moved, it passes (`1 passed, 10 deselected`).
+
+### The harms, on today's code
+
+Main has none of these protections, so it is the prototype with each protection removed. Each line is a red test's text.
+
+| Clause | What happened |
 |---|---|
-| `HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM`, `GIT_CONFIG_COUNT` | `20 answers are not their own command's`, for each |
-| another `git` first on `PATH` | `20 answers are not their own command's` |
-| the hook of `git -c core.excludesFile=… commit` | `5 answers are not their own command's` |
-| Latin-1 and ASCII locales | `8 answers …` each; and `the gate passed what it must refuse: exit 0` |
-| clean filter, by a variable and by `PATH` | `12 answers …` each |
-| `core.fsmonitor` on one `PATH` | `8 answers …` |
-| `TMPDIR` removed | `5 answers …`, the first being `check: exit 2` |
-| `url.<base>.insteadOf` | `16 answers …` |
-| `~` in `tessera.scope.<scope>.clone` | `a definition in …/home-b asked of an engine started in …/home-a` opens home-a's clone |
-| `GIT_SSH_COMMAND`, a staged Citation | started without it: `asked with the variable …: exit 1, 2 findings`; started with it: `asked without the variable …: exit 0, ✓ 0 findings` |
-| `GIT_SSH_COMMAND`, a partial clone | started without it: `exit 2, E-GIT`; started with it: `exit 0` to the caller that cannot fetch |
-| `GIT_DIR` naming the clone from a copy | `20 answers …` |
-| `GIT_WORK_TREE` naming the copy | `E-ENGINE-UNREACHABLE … no engine answers`: main serves no such caller, even alone |
+| `sudo` | `the user's program ran as ['0']`; `check`, `mint` and a stop are served |
+| an engine of root's asked under `sudo` | it serves the request |
+| a clone put in the place of root's, `GIT_DIR` set | `programs of the user's clone ran, by name and account: ['clean 0', 'monitor 0', 'ssh 0']` |
+| root's `GIT_DIR` naming a user's clone | `the user's program ran as ['0']` |
+| a link in the replaced clone | `root's tessr wrote outside the clone that it opened`: `engine.log`, and a whole Scope's store by `git init` and `git fetch` |
+| a link in root's own clone | written outside: the engine's files, the index, a Scope's store, an Entry; and the Ledger moved |
+| `engine.log` or `mcp.log`, a link or a second name | the file outside is changed |
+| a named pipe in place of a log | root's command, and the MCP door, wait on it past the test's limit |
+| another account's engine | root's command is answered by it |
+| what root left behind | a Python traceback, `PermissionError`, for the user |
+| a Scope whose fetch failed | another caller's `check` shows `fetching failed (told first219c…)`, the first caller's `API_TOKEN` |
 
-**Point 2, what is remembered.**
+Of the 43 account tests, 34 are red on main and nine hold already: a replaced clone with `GIT_DIR` unset (2), an emptied
+Scope's store, root served where `safe.directory` names the clone (2), a container's ordinary clone, a folder in place
+of the door's log, a link in place of a file, and nobody asked to act as root. For the emptied store, the harm shows once
+the prototype drops `GIT_CEILING_DIRECTORIES`: the Scope's `refs/tessera/alloc/dec` and `refs/tessera/tip` appear in
+root's clone.
 
-| Subject | What the red run says |
+### The planted faults
+
+Each was planted alone in a copy of a prototype, and the tests named for it were run.
+
+| Fault in the environment's prototype | Caught by |
 |---|---|
-| kept answer (5 commands) | the second caller is given the first one's: `the second caller: exit 1`, or `exit 0` |
-| pause after a failed fetch | `another caller's pause held this one's fetch: ['begin reaching', 'end reaching', 'begin refused', 'end refused']` |
-| a Scope's failed fetch | `another caller's failure held this one's fetch` |
-| a Scope's lock | `answered while the other's fetch was held: exit 0 … pub: 4 citations unverified: not fetched` |
-| a session's failed fetch | `no fetch of the door's own environment: ['begin refused', 'end refused']` |
-| a remote with no Ledger | `a read of another environment: ['begin one', 'end one']` |
-| a door behind another's held fetch | it is given that fetch's failure, `E-CHECK-LEDGER` |
-| a held scan (`check`, `find`, `brief`, hint) | `while another caller's scan was held: None`: no answer in 60 s |
-| sixteen environments (5 tests) | `the fetch of 'caller-0' ran in another environment: ['begin starter', 'end starter']` |
+| the engine, then the client, not in UTF-8 mode | the gate in two locales; the ASCII change |
+| a missing `TMPDIR` is used | both tests of the temporary folder |
+| one memory for all | the rows: `20 answers are not their own command's` |
+| a record holds its environment | the bytes of declared records |
+| git gets the engine's names too | the 200 random names: 54 of 203 calls |
+| a git for nobody runs | the unnamed git |
+| a new read of the engine's own process | the scan |
+| the remote's `HEAD` remembered for all | the `url.insteadOf` row |
+| what a git said is remembered by the working tree alone | the git that lies, which shows in 1 of 22 reads |
+| one pause for all; one Scope's failure for all; no digest at all | their tests, and the secrets test |
+| no wait at a Scope's lock | the lock |
+| 17 kept; the least recent dropped; silence not counted; work under way dropped | the four tests of the sixteen |
+| one push for all; one date for a group; the date in the environment | six pushes, two mints; two names; two commits |
+| the engine's retry budget used; a bad one served | the eighth attempt (507 instead of 8); `soon` |
+| one current environment for all threads | two commands held at once: the first one's git got the second's variables |
+| a request's variables in the log | the secrets test |
+| a request without its fields served; another `GIT_DIR` served | their tests |
+| the hook's index not sent | `commit -- <path>` |
+| a session start's request lost; a cache folder that follows `HOME` | their tests |
 
-**Points 3 and 4, mints and the author's date.**
-
-| Subject | What the red run says |
+| Protection removed from the accounts' prototype | Caught by |
 |---|---|
-| six environments, six pushes | `one push for each environment, in the order they came: ['starter', 'starter', 'starter', 'starter', 'starter', 'starter']` |
-| six pushes of 7 s, answer bound 30 s | the same |
-| two mints of one environment, another between | pushes `['starter', 'starter']`, not `['first', 'twice', 'between']` |
-| two names with two dates | each is signed `Test <test@example.invalid>` with the time of the run |
-| `ssh` refused to one caller | engine of the other: `a mint with no way to the remote: exit 0`; the reverse: `E-ALLOC-REMOTE` to the caller that can |
-| a refused mint beside two others | `a mint with no way to the remote: exit 0` |
-| `TESSR_MINT_RETRY_SECONDS=soon` (mint, adopt, sync) | `exit 0`, with no `E-CONFIG-ENV` |
-| the date reaches one git | `122 of the engine's 122 gits were given the author's date` |
-| the date of a binding | `1700000000`, the date of the command that started the engine, for both names |
+| the client's refusal of `sudo`; the engine's; both | three tests; the raw request; four tests |
+| root's git finds its directory; the ceiling; a foreign `GIT_DIR` refused | programs ran as root; refs in the clone; served |
+| writes from the open folder; the owner read | five tests; the two of a clone replaced at once |
+| links refused; the Entry's folder opened first | a link in root's own clone; `a refused command moved the Ledger` |
+| a file replaced, never written in place | the link at the place of a file |
+| a log or a lock is a regular file | 11 tests |
+| no `git init`; the trace is a scratch file | the test added for each |
+| a Python without the calls; another's engine left alone; an unwritable folder refused | their tests |
 
-### The green controls
+**What survived first**, and what I did:
 
-These five clauses hold on main already, so their tests pass:
+- **One environment for all threads.** The two loops of 50 commands seldom met, since each command spent its time
+  starting. They now send their requests from one process each, in 8 s and not 54 s, and still caught it in one run of
+  three. So a new test holds two commands at once and lets the first go: it caught the fault in the one run made.
+- **No ceiling.** The test now has a `git` that empties the store just before each call.
+- **`git init` for a store, and a trace in the store.** A new test, asked twice, swaps the clone just before each write.
+- **A git for nobody.** My fault was wrong: without the check, that git had no `PATH` and failed anyway. Planted so that
+  it gets the engine's variables, it is caught.
 
-- `test_two_folders_of_one_working_tree_are_answered_alike`: a `cd`.
-- `test_a_pause_holds_in_its_own_environment`.
-- `test_two_commits_of_one_shell_are_one_environment`.
-- `test_a_session_s_fetch_that_succeeded_serves_every_caller_by_the_clone_s_files`.
-- `test_a_mint_alone_is_signed_by_its_caller`.
+**What still survives.** The prototype's own switch for writing in place. `tessr` writes the three files that the
+criterion names by one function, which never writes in place, so the switch changes nothing for them. The fault planted
+in that function is caught.
 
-### The tests can pass: a prototype
+Most faults were run before the last edits of the tests, not again at 8ba446d3.
 
-In a copy outside the repository, never committed here. It is about 95 changed lines in 6 files, and one new module of
-123 lines. The same command there, with the tests of 16b3825:
+**Two protections overlap.** With only the refusal of `sudo` removed, no program of the user's runs as root: the owner
+check stops it. The harm shows on main, which has neither.
 
-```
-61 passed in 437.76s (0:07:17)
-```
+### The two prototypes
 
-What it does:
+Outside the repository, never committed here. They are no design.
 
-- The client puts `environment` and `worktree` in each body, and the engine reads `os.environ` through the request.
-- It keeps one `Service` for each digest, over one Derived index, with the contract's drop order and pauses kept apart.
-- The queue takes every waiting mint of one environment. The author's date goes to `git var GIT_AUTHOR_IDENT` alone.
-- A Scope's failure is kept by digest, and its lock is waited for by another environment.
-- The engine starts with `-X utf8`, without `GIT_AUTHOR_DATE`.
+- **The environment.** The client sends its variables and working tree. The engine keeps one memory for each digest over
+  one Derived index, and starts git in the request's environment.
+- **Another account.** The same, with each protection behind a switch. In a `tessr` of root's, the file functions of
+  Python are replaced, so that each path of the clone is opened from the folder it holds open.
+- **Not in them**: the object view, the kept state, the native command and the mod. The engine opens the path again
+  instead of taking the client's open folder. A name's declaring file is not opened before its number is taken.
 
-It is no design: it still writes a Scope's failure to a file, and it checks none of the refusals or secrets.
+### Which job runs the account tests
 
-**What the tests caught in it**, each of which the real code can miss too:
+**Each part of `.github/workflows/tests.yml` can**, and so can the macOS leg (inferred for both: no hosted run was made).
+A test needs this process to be root, or `sudo -n` with no password, which GitHub's runners give; and `ps`. It needs no
+account made: the user is a number that no name has, so nothing is written in `/etc`.
 
-- `_KEPT` in `src/tessr/config/config.py`, a module's memo of the branch that a remote's `HEAD` names, is keyed by the
-  working tree and the remote. One `Service` for each environment does not separate it.
-- The first git of a starting engine, `rev-parse --absolute-git-dir`, inherits `GIT_AUTHOR_DATE` from the client.
-- A group of mints is signed with the date of its first command, unless each request carries its own.
+- Verified: as an unprivileged account with `sudo -n`, the 43 account tests and the four rows of a copy give
+  `47 passed in 140.18s` on the prototype. That account existed only in a mount namespace of the run's own.
+- Verified: with neither, the tests skip: `this test acts as root and as another account: run it as root, or where
+  sudo -n asks no password`.
+- **A choice for the owner.** If a runner lost `sudo`, these tests would skip in silence. To make them fail instead, add
+  `sudo` to `TESSERA_TESTS_REQUIRE` in the workflows and to `TOOLS` in `tests/support/required.py`, together. The
+  workflows are the gate, so I left both alone.
 
-**Mutations of the prototype.** The tests of the sixteen environments stop on main at an earlier assertion, so main
-cannot show that they judge the drop order. Breaking the prototype does:
+### Time
 
-| Mutation | The test that fails, and its words |
-|---|---|
-| 17 memories kept | the seventeenth: `held, and should be dropped: ['caller-0']`; the two hundred: `['caller-183']` |
-| the least recent dropped, whatever it asked | a hundred that asked once: `dropped, and should be held: ['agent']` |
-| ten silent minutes not counted | the silent one: `dropped, and should be held: ['other-0', …]` |
-| an environment dropped with its fetch under way | the one at work: `busy` fetches twice |
-| a pause dropped with its memory | the pause: `the pause ended with the memory it was dropped from` |
-| `GIT_AUTHOR_DATE` left in the environment | two commits of one shell: two fetches |
+With 4 workers on 4 cores, all 151 take **6 min 34 s** on the prototype and 6 min 51 s on main. The sum over the tests
+is 1 471 s and 1 621 s. Of the first, the 90 new tests are 702 s, and the 61 that were there, with their new
+commands, 769 s.
 
-The fourth one first survived, for two reasons. The test counted before a second fetch could run, and I corrected it.
-And the prototype looks up the memory of a queued fetch only when it runs, so that mutation needed one more change to
-fetch at all: the fetch bound to the memory that queued it.
+- Two of the slowest send raw requests now: two hundred environments went from 102 s to 24 s, and the hundred from 57 s
+  to 15 s. The two loops went from 54 s to 8 s. The load of the machine differed between these runs.
+- The slowest left is the six pushes, 49 s, because the contract fixes 7 s for each.
+- A row takes about 30 s: eight commands, each with two own answers from a fresh engine, then six asks more.
+- On main, a red run waits longer in some tests: 64 s for a held scan, 32 s for a retry budget.
+
+### What changed in the tests that were there
+
+- **Locales and `TMPDIR`** compare with the answer without the change, with an accent in the clone's path, the
+  document's name, a `find` word and a `mint --plan` title.
+- **The held fetch** has its two halves: a command that needs no fetch answers, and a `check` that needs one waits, then
+  makes its own.
+- **Six pushes** reads the progress answers, and checks that the bound is 30 s.
+- **Two names** asserts a push for each.
+- **The rows** ask `status`, a hover and a definition too. One test holds the table to its rule that each command has two
+  own answers in one row at least.
 
 ### Checks of the repository
 
-- `python3 -m ruff check src tests tools ci`: `All checks passed!`
-- `tests/system/test_criteria_coverage.py`: one failure, `1 criteria no test states …: AC-draft-81b0f7-1`. It is the
-  object view, which you asked me to leave out. It passes for the criterion of this branch.
-- `tests/system/test_layout.py`, the rules on test files and on the harness (`ac138`, `ac189`): pass. The
-  rest of that file was not run.
-- `tessr check` from this branch's source, in a throwaway copy with its full history: `✓ 0 findings`.
+- `ruff check src tests tools ci`, at the pinned version: `All checks passed!`
+- `tests/system/test_layout.py`: passes. `test_criteria_coverage.py`: one failure, `AC-draft-81b0f7-1`, the object view,
+  which you told me to leave.
+- `claude plugin test editors/claude-code`: `35 pass, 1 fail`, the new one: the mod sends no `worktree` yet. So
+  `test_ac229_the_mod_s_kit_tests_all_run_and_pass` is red until the mod is changed.
+- The rest of the suite was not run.
 
 ## Inferred
 
-- **Which memories the engine holds** has no name to ask it by. The tests read it by a session start in a clone whose
-  remote holds no Ledger: a remembered environment fetches nothing, a dropped one fetches again.
-- **The harness patches names inside the engine**: `LAZY_FETCH_PAUSE_SECONDS`, `SESSION_FETCH_SECONDS`,
-  `scopes.ANSWER_SECONDS`, `scopes.LAZY_SECONDS`, `SerialQueue.put` and `MintRequest`. Code that renames one must
-  change `tests/support/environment.py`. These make waits long, or write a line when a mint waits, and decide no answer.
-- **No test depends on the machine's speed to pass**, as far as I can see. The 60 s bounds are bounds on a defect. In
-  the test of a Scope's lock, a command is watched for 10 s to see that it still waits: a slow machine could hide a
-  defect there, and never make correct code fail. In the test of six long pushes, each push sleeps 7 s in the fake
-  `ssh`, since the clause itself is about time.
-- **Windows** is not judged: the three files are skipped there, since their programs are POSIX shell scripts.
+- **Tests that exist will break.** In a run of 52 tests of `test_hint_session.py`, `test_service_lazy_fetch.py` and
+  `test_service_text_links.py` on the first prototype, 10 failed and 5 had errors. Several send raw requests without
+  `environment` and `worktree`, so the harness that sends them must add both. The rest was not investigated.
+- **The list in `READS_ITS_PROCESS`** (`test_engine_environment_programs.py`) names files. Code that moves a read must
+  move its line there. With its lines moved to the prototype's files, the scan passes, and still catches a new read.
+- **The harness patches names inside the engine**, as before, and now `tessr.doors.client._interim` too.
 
-## Questions on the contract
+## For the contract's author
 
-1. **A row must have "one command at least" with two own answers.** With `-X utf8`, the two locales give equal answers,
-   and so should a `TMPDIR` that is removed. Do these two rows leave that rule? The tests do not ask it of them.
-2. **A command whose own `TMPDIR` no longer exists**: scratch files go in the request's temporary folder. Is its own
-   answer a refusal, or does the engine fall back to the system's folder? The test asks only the other callers.
-3. **A held session's fetch, and the serial queue.** While it is held, a command of another environment "gives its own
-   answer, before the first is let go". But a command that must fetch waits its turn on that queue. Which one holds?
-   The test asks only that the second caller never receives the first one's failure.
-4. **`GIT_WORK_TREE` alone.** The client writes `GIT_DIR` "where set". Where only `GIT_WORK_TREE` is set, git in that
-   folder finds no git directory. Does the client add `GIT_DIR`, or does the engine name its own? The prototype failed
-   until the client added it.
-5. **"`GIT_AUTHOR_DATE` reaches one call alone"**: does it count the gits that the client runs itself, in its caller's
-   environment? The test counts those of the engine, with clean filters and pre-push hooks.
-6. **"Two that wait in one environment share one push."** On main, names of the Global registry that wait together make
-   one push each, and entries share one. Must names share one too? The test asks it of entries.
-7. **The lists of what outlives a request and of what is declared** need names that the contract does not give. What
-   does a test read to find a declared thing, its key and the function that makes it?
+I found no point where your message and the contract disagree. These are points where the text leaves a choice or a gap.
+
+1. **A mint whose clone is replaced after its last git.** The Entry is in the right clone, but the client then runs a git
+   for its notice on the hooks, which refuses the user's clone. The command ends `E-GIT`, exit 2, though its number is
+   granted. The test asks for the Entry, not for the exit code.
+2. **The rows with `GIT_DIR` or `GIT_WORK_TREE` naming a copy cannot pass as root**, whom ADR-3.2.2 refuses there. The
+   tests skip as root. They pass as an unprivileged account.
+3. **`GIT_WORK_TREE` alone, for root.** The text refuses a `GIT_DIR` that git does not find, and says nothing of
+   `GIT_WORK_TREE` alone. The prototype refuses both. No test asks it.
+4. **"The test fails where the engine starts no git after the exchange."** With a running engine, root's next command
+   stops at the client's own git, so a correct engine may start none. Only the test between two gits of one command
+   asks it.
+5. **"It makes its own fetch", once the first is let go.** An MCP door that waited has nothing left to fetch then, since
+   the clone holds the ledgers. The test uses a `check` of a number above every view, which must fetch either way.
+6. **Progress.** UGD-21 promises an answer "after each operation ahead of it". In the prototype, the fifth and sixth
+   clients got three and four, not four and five. The test asks for one at least, as the criterion does.
+7. **A remote that holds no Ledger** makes `status`, `check` and `resolve` fetch. So the half "it needs no fetch" uses a
+   clone whose ledgers git itself brings while the session's fetch is held.
+8. **`cp -RP` exits 1** in the way out, since it names root's files that it may not read. A person who chains the next
+   command with `&&` will not reach it.
+9. **A user's old views.** "Root's engine deletes those" can be tried only once the object view exists. The test asserts
+   it, and finds no view today.
 
 ## Not covered
 
-**Left out as you asked**: every clause on another account, `sudo` and root, that is, `sudo` refused, root without
-`sudo`, another account's engine left alone, and no `next` that asks anyone to act as root. Also AC-draft-81b0f7-1.
-
-**Not written, of AC-draft-6aa761-1:**
-
-- `status` and the hover in each row. `check --tree staged` is asked in the `GIT_SSH_COMMAND` row alone.
-- The hooks of `git commit -- <path>`, of a merge, of `git -c user.name=…`, and of a linked worktree.
-- 200 random names that reach no program, and a git with no environment named, refused.
-- The lists of question 7, a `git` that gives false answers for each read, and the bytes of each declared thing.
-- The kept state's part: its refresh, the early refresh, the idle audit and its memory bound. Main has none of it.
-- `TESSR_MINT_RETRY_SECONDS=0` at the eighth lost attempt.
-- The figures of 20 s and 90 s: the test takes 7 s and 30 s, and does not read the progress messages. It shows that no
-  client fails.
-- Two loops of 50 commands at once.
-- "Nothing is shown": no test looks for a secret in a file, a log or another caller's output.
-- A request that lacks `environment` or `worktree`, or that names another clone's `GIT_DIR`.
-- A knowledge folder, the native command and the Claude Code mod.
-- A session start that is gone before its engine serves: only today's test of the fetch covers it.
-- `resolve` while a scan is held: it already answers on main.
-
-**The other criteria that the contract's diff changes** have no new test here.
-
-**Not run**: the rest of the suite, on the branch or on the prototype. So nothing here says what the prototype breaks
-elsewhere.
+- **AC-draft-81b0f7-1**, the object view, as you asked.
+- **"It costs no process"**: no test here counts git processes against AC-309.
+- **`sudo` itself.** The tests set `SUDO_UID` as `sudo` does. None types `sudo tessr`.
+- **An account with a name** as the user: `found` is judged by a number for the user, and by `root` for root.
+- **A file outside the three named** (`clone-id`, `engine.json`, a record) at whose place a link stands.
+- **The mod against a real engine.** Its kit has a fake one. The engine's half is asked by raw requests.
+- **macOS and Windows.** The account tests are written for macOS and were not run there. On Windows all these files skip.
+- **A loaded machine.** "Within 1 s" is judged on the fastest of three tries. Two waits are watched for 5 s and 10 s: a
+  slow machine could hide a defect there, never fail correct code.
+- **The whole suite**, on the branch or on a prototype.
