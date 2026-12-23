@@ -32,6 +32,7 @@ from ..registries.allocator import lease, restoring
 from ..registries.entries import judge, proven_path, stated_number
 from ..registries.granted import committer_day, stamped_days
 from ..registries.index import DerivedIndex
+from ..registries.converge import check_unaccepted
 from ..registries.ledger import (FETCHED_RESET_PREFIX, RELEASED, REMOVED, RESET_PREFIX, RETIRED, LedgerHead, Row,
                                  ref_epoch)
 from ..registries.trees import CommitTree
@@ -152,6 +153,29 @@ def read_back(git: Git, state: DesiredState, names: list[str], what: str) -> dic
         oid, _, name = line.partition("\t")
         found[name] = oid
     return {name: found.get(name) for name in names}
+
+
+def unmoved(state: DesiredState) -> tuple[str, str]:
+    """What an atomic push that deletes a Ledger carries beside its deletions, a lease and a refspec, so that it lands
+    only while the default branch still stands at the commit read, `state.coordinate`, whose configuration says the
+    Ledger is dead (ADR-13.2). git compares both with what the remote advertises to that very push: where the branch
+    stands there still, it is up to date and nothing is sent for it; where it moved, the lease is stale, and
+    `--atomic` refuses every other ref with it. So the push never writes the branch."""
+    name = f"refs/heads/{state.default_branch}"
+    return f"--force-with-lease={name}:{state.coordinate}", f"{state.coordinate}:{name}"
+
+
+def branch_moved(git: Git, state: DesiredState, code: str, what: str, again: str) -> TesseraError | None:
+    """The refusal of `what`, whose push landed nothing, when the default branch no longer stands at the commit read
+    (`unmoved`); None when it does, or in Local mode."""
+    if state.local_mode:
+        return None
+    name = f"refs/heads/{state.default_branch}"
+    now = read_back(git, state, [name], what)[name]
+    if now == state.coordinate:
+        return None
+    return fail(code, name, f"the default branch moved before {what} landed; nothing of it landed",
+                f"{name} at {state.coordinate}", f"{name} at {now or 'no ref'}", again)
 
 
 def states_number(registry: Registry, row: Row) -> bool:
@@ -324,6 +348,8 @@ class Reset:
         key = registry.key
         mark = self.runtime.high_water().get(key)
         remote_head, remote_resets = self._remote(key)
+        if remote_head is not None:  # a key the other kind of registry took: its epoch would replace the holder's rows
+            check_unaccepted(self.git, self.state, key, remote_head)
         seen = mark["ledger"] if mark else None
         seen_missing = seen is not None and not self.git.has_commit(seen)
         parents, unread = self._parents(key, remote_head, None if seen_missing else seen, request.include)

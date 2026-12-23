@@ -4297,30 +4297,35 @@ def routed_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads: d
     return out, after
 
 
-def name_of_number(named: NamesJudgement, state: DesiredState, number: int) -> str | None:
-    """The name a Citation of the Global registry's number `number` stands for (ADR-23.2.10): an active entry's
-    primary name, as the row that declares it in the judged tree writes it first; a retired entry's successor's, the one
-    its Ledger records; None for a retired entry with none, a released one, a number never granted, and an entry no
-    row of the tree declares."""
+def named_by_number(named: NamesJudgement, state: DesiredState, number: int) -> tuple[str | None, str | None]:
+    """What a Citation of the Global registry's number `number` stands for (ADR-23.2.10), as `(name, address)`, one of
+    them or neither: the name of an active entry, its primary one, as the row that declares it in the judged tree
+    writes it first; a retired entry's successor's, the one its Ledger records, or that successor's address where it is
+    an entry of another registry, whose number is no number of this one; neither for a retired entry with none, a
+    released one, a number never granted, and an entry no row of the tree declares."""
     status = named.entries.get(number)
     if status == RETIRED:
         successor = ledger.successors(named.head, state.as_declared).get(number)
-        number = grammar.parse(successor).number if successor is not None else None
+        parsed = grammar.parse(successor) if successor is not None else None
+        if parsed is not None and parsed.prefix not in named.registry.prefixes:
+            return None, successor
+        number = parsed.number if parsed is not None else None
         status = named.entries.get(number) if number is not None else None
     row = named.row_of(number) if status == BOUND else None
-    return row.names[0].name if row is not None else None
+    return (row.names[0].name if row is not None else None), None
 
 
 def name_number_error(citation: Citation, named: NamesJudgement, state: DesiredState) -> Diagnostic:
-    """`E-CITE-NAME-NUMBER` (ADR-23.2.10) at the whole token, its `next:` the name to write in its place, or the words
-    meant where no name stands for the number (`name_of_number`); no rewrite, since a name in place of a number is a
-    sentence's change, which a person makes."""
+    """`E-CITE-NAME-NUMBER` (ADR-23.2.10) at the whole token, its `next:` the name to write in its place, the address
+    to cite, or the words meant where neither stands for the number (`named_by_number`); no rewrite, since a
+    name in place of a number is a sentence's change, which a person makes."""
     parsed = grammar.parse(citation.address)
-    name = name_of_number(named, state, parsed.number)
+    name, address = named_by_number(named, state, parsed.number)
     return Diagnostic(NAME_NUMBER, citation.location,
                       f"{citation.address} is a number of the global registry {named.registry.key}; a name is cited by "
-                      "writing it, never by its number", name if name is not None else "the words you mean",
-                      citation.address, f"write the name {name} in its place" if name is not None else WORDS_NEXT,
+                      "writing it, never by its number", name or address or "the words you mean", citation.address,
+                      f"write the name {name} in its place" if name is not None
+                      else f"cite {address}" if address is not None else WORDS_NEXT,
                       path=citation.path)
 
 

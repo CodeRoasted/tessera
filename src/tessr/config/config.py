@@ -2181,10 +2181,10 @@ def cleared_on(git: Git, remote: str, branch: str) -> str | None:
     """The newest first-parent commit of the default branch `branch` that deleted the configuration file, read while
     its tip holds none: the clear that commit landed (ADR-26.2.22), which a tree still declaring a configuration has
     not taken. None when the default branch has no commit or never held the file."""
-    ref = source_ref(branch, remote)
-    if git.resolve(ref) is None:
+    tip = git.resolve(source_ref(branch, remote))
+    if tip is None:
         return None
-    found = git.run("log", "--first-parent", "-1", "--format=%H", "--diff-filter=D", ref, "--", REGISTRIES_FILE)
+    found = git.run("log", "--first-parent", "-1", "--format=%H", "--diff-filter=D", tip, "--", REGISTRIES_FILE)
     return found.text.strip() or None
 
 
