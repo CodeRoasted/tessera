@@ -450,9 +450,9 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   id that the view's failure names, one turn after another, as long as a turn names a new one.
 - **What the system denies the account is not damaged**, and no line may delete it. Where the account may not open or
   write a file or a folder of the git directory that the command needs, such as an object's own file, a pack or a folder
-  of refs, the request is `E-GIT`. `found` names the path and its owner, and `next:` is that of ADR-3.2.2: a copy where
-  a copy is enough, else a new clone, once what this one alone holds is saved. What lies under `tessera/`, a Scope's
-  store included, has a rule of its own there.
+  of refs, the request is `E-GIT`. `found` names the path and its owner, and `next:` is that of ADR-3.2.2: a copy of
+  the folder where that is enough, else a copy of the whole clone, whose missing objects the next rule brings. What lies
+  under `tessera/`, a Scope's store included, has a rule of its own there.
 - **What the store still lacks makes the request `E-GIT`**, as a reader that fails does (section 2.2): that answer
   replaces the request's, and nothing that outlives the request is written. So no record is made from an object that was
   not there. `found` names the first id that git names and that the store lacks: git can also name a commit that is
