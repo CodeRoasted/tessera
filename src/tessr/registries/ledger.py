@@ -1235,6 +1235,10 @@ class Floor:
     counter: int
     purged: tuple[Purged, ...]
 
+    def holds(self, other: "Floor") -> bool:
+        """Whether this floor records all that `other`, of the same prefix, does."""
+        return self.counter >= other.counter and set(other.purged) <= set(self.purged)
+
     def records(self, registry: str, head: str) -> bool:
         return any(key == registry and deleted == head for key, deleted, _, _ in self.purged)
 
@@ -1382,6 +1386,11 @@ class Cleared:
     deleted: tuple[tuple[str, str], ...]
     start: str | None
     counters: tuple[tuple[str, int, str], ...] = ()
+
+    def holds(self, other: "Cleared") -> bool:
+        """Whether this witness records all that `other` does: its deleted refs, and each prefix's counter or a greater."""
+        return set(other.deleted) <= set(self.deleted) and all(
+            (line := self.counter(prefix)) is not None and line[0] >= counter for prefix, counter, _ in other.counters)
 
     def records(self, ref: str, head: str) -> bool:
         return (ref, head) in self.deleted

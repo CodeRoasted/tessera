@@ -600,7 +600,7 @@ class Allocator:
             ref, held = ledger.floor_ref(prefix), theirs.held.get(prefix)
             recorded = cleared.counter(prefix) if cleared is not None else None
             if prefix in theirs.unread or recorded is not None and recorded[0] >= floor.counter \
-                    or held is not None and set(floor.purged) <= set(held.purged):
+                    or held is not None and held.holds(floor):
                 continue
             out[ref] = (floor.commit, None) if held is None else (ledger.build_floor(
                 self.git, prefix, max(floor.counter, held.counter),
@@ -608,7 +608,7 @@ class Allocator:
         mine = ledger.read_cleared(self.git, own[ledger.CLEARED_REF]) if ledger.CLEARED_REF in own else None
         if mine is not None and at is None:
             out[ledger.CLEARED_REF] = mine.commit, None
-        elif mine is not None and cleared is not None and not set(mine.deleted) <= set(cleared.deleted):
+        elif mine is not None and cleared is not None and not cleared.holds(mine):
             out[ledger.CLEARED_REF] = ledger.joined_cleared(self.git, cleared, mine), at
         return out
 
@@ -888,9 +888,7 @@ class Allocator:
                 self.runtime.set_high_water(registry, head, found.counter)
         if not self.state.local_mode:
             self._drop(refs, [ledger.ledger_ref(registry) for registry in self._published(waiting, heads)])
-            records = [name for name in refs if not name.startswith(ledger.REF_PREFIX)]
-            if records:
-                self._drop(refs, set(records) - set(self.unpublished(refs)))
+            self._drop(refs, self._held_records(refs))
             self.runtime.record_fetch()
 
     def _drop(self, own: dict[str, str], names: Iterable[str]) -> None:
@@ -906,19 +904,34 @@ class Allocator:
         own = {name: commit for name, commit in found.items() if not name.startswith(self._view_prefix())}
         waiting = {name[len(ledger.REF_PREFIX):]: commit for name, commit in own.items() if name.startswith(ledger.REF_PREFIX)}
         view = self._ledgers_of(found)
-        published = self._published(waiting, view)
+        published = [] if not waiting or fetchlines.foreign(self.git, self.remote) else self._published(waiting, view)
         gone = [ledger.ledger_ref(registry) for registry in published]
         if published and self.seen is not None:
             advance(self.runtime, advances(self.git, self.runtime, self.remote, False, {key: view[key] for key in published}))
         self._drop(own, gone)
         return {name: commit for name, commit in own.items() if name not in gone}
 
+    def _held_records(self, own: dict[str, str]) -> list[str]:
+        """The floors and the witness of `own`, this clone's own refs, that the view just fetched holds whole (ADR-13.2): the
+        remote's is read, and records every purge or deletion of this one, at counters no lower. Any other is kept, one that
+        cannot be compared above all: it may be the only record of its numbers."""
+        if all(name.startswith(ledger.REF_PREFIX) for name in own):
+            return []
+        listed = self.listed()
+        theirs, at = self.floor_refs(listed).held, listed.get(ledger.cleared_ref(self.remote))
+        out = [ledger.floor_ref(prefix) for prefix, floor in ledger.read_floors(self.git, own, FLOOR_PREFIX).held.items()
+               if prefix in theirs and theirs[prefix].holds(floor)]
+        mine = ledger.read_cleared(self.git, own[ledger.CLEARED_REF]) if ledger.CLEARED_REF in own else None
+        cleared = ledger.read_cleared(self.git, at) if at is not None and mine is not None else None
+        return [*out, ledger.CLEARED_REF] if cleared is not None and cleared.holds(mine) else out
+
     def _published(self, own: dict[str, str], heads: dict[str, str]) -> list[str]:
         """The keys of the Ledger refs of this clone's own (`own`) that `heads`, those of the remote, hold: a Ledger that
         waited to be published waits no more once the remote was seen to hold it, so its own ref goes, and one deleted there
-        since is gone, not waiting (ADR-2.2, *Missing*)."""
+        since is gone, not waiting (ADR-2.2, *Missing*). A head that is no Ledger commit of its key shows nothing."""
         return [registry for registry, commit in own.items() if (head := heads.get(registry)) is not None
-                and (head == commit or self.git.is_ancestor(commit, head))]
+                and (head == commit or self.git.is_ancestor(commit, head)
+                     and (found := ledger.read_head(self.git, head)) is not None and found.registry == registry)]
 
     def verify(self, listed: dict[str, str]) -> None:
         """Refuse the first ledger `accept` refuses, recording nothing: a plan that read the remote's heads without
