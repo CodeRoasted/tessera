@@ -1,6 +1,6 @@
 """Every acceptance criterion has its test: a row of `docs/acceptance-criteria.md` is covered when a test function
 states it, and a row with no such test is refused unless its first paragraph marks it `Decided, not built` or it is a
-document, not a behaviour, which `DOCUMENTS` and the public cut name. A mark that outlives the build is refused too: a
+document, not a behaviour, which the public cut names. A mark that outlives the build is refused too: a
 criterion marked `Decided, not built` that a test states is built.
 
 How a test states its criterion, read from every file pytest collects under `tests/` (`test_*.py`, `*_test.py`), for a
@@ -58,17 +58,6 @@ NUMBER = r"(?:[1-9][0-9]*|draft-[0-9a-f]{6}-[1-9][0-9]*)"
 NOT_BUILT = "Decided, not built"
 """The mark, opening a criterion's first paragraph, of a criterion whose contract is decided and whose build is not
 done; a mark inside a clause marks that clause alone, and the criterion still needs its test."""
-
-DOCUMENTS = {
-    "AC-77": "the edit-time budget is a percentile of wall time on the reference machine, published as a measurement; "
-             "a test that read the clock would judge the desk it ran on",
-    "AC-89": "the migration's findings are a measurement document, each place the registries did not fit with its "
-             "disposition",
-    "AC-205": "the Prompt hint's latency is a published measurement on an idle desk, the hook's release its condition",
-    "AC-262": "the name scan's cost is a measurement document committed before the scan landed, against its budget",
-}
-"""The criteria that are documents, not behaviours, which the public repository keeps: each is met by the document it
-names, and a test of it would be a measurement of the machine running the suite."""
 
 
 def criteria(text: str, prefix: str = PREFIX) -> dict[str, str]:
@@ -354,9 +343,7 @@ def test_the_judge_refuses_a_heading_that_is_no_criterion_row():
 def test_every_criterion_has_its_test():
     rows = criteria(CRITERIA.read_text("utf-8"))
     named = covered(collected_sources(TESTS))
-    documents = set(DOCUMENTS) | cut_documents()
-    assert set(DOCUMENTS) <= set(rows), f"DOCUMENTS names criteria that are no row: {sorted(set(DOCUMENTS) - set(rows))}"
-    missing = untested(rows, named, documents)
+    missing = untested(rows, named, cut_documents())
     assert missing == [], (
         f"{len(missing)} criteria no test states, neither marked {NOT_BUILT!r} nor a document: {', '.join(missing)}. "
         f"Write `# refs: <id>` on the first line after the header of the test that proves one, its Provisional id "
