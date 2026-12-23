@@ -13920,7 +13920,8 @@ withheld) and a view `all` (`include = ["*"]`):
   the words `secret plan` written in a sentence of `ADR-1` export, and stay;
 - (amended on 2026-12-14) on a copy of the fixture whose Registry `adr` holds each Entry as the `README.md` of its
   folder, `ADR-2`'s folder `docs/adr/ADR-2-secret`: the words `README.md` in a sentence of `ADR-1`, a link to `ADR-1`'s
-  own `README.md`, an `href` to its own folder and a link to the repository's `README.md` export; in `ADR-1`, a link
+  own `README.md`, an `href` to its own folder and a link to the repository's `README.md` export; in `ADR-1`, the words
+  `ADR-2-secret` and `ADR-2-secret.zip` in a sentence, a link
   `[x](../ADR-2-secret/)`, a link `[x](../ADR-2-secret/README.md#y)` and a link to
   `https://example.org/acme/app/blob/main/docs/adr/ADR-2-secret/README.md` each refuse the export `E-KB-RESIDUE`, naming
   the file, the line and `docs/adr/ADR-2-secret`'s own name, and `[x](../OLD-ADR-2-secret/)` does not.
@@ -15302,13 +15303,15 @@ the withheld things alone, each form below written at each place below gives equ
 `E-KB-RESIDUE`.
 
 - **The rule is computed twice.** The test holds a computation of its own, with no import of the product: a string
-  decoded, read three times (as decoded; its markup out; its markup out and a space for each HTML tag), and cut into
-  words. Over every string of the generated repository, the places the export refuses are the places it finds.
+  decoded, read three times (as decoded; its markup out; its markup out, with a space for each HTML tag and for each
+  backslash followed by `n`, `t` or `r`), and cut into words; the withheld things reduced by the same three readings.
+  Over every string of the generated repository, the places the export refuses are the places it finds.
 - **Under every policy, a path.** The withheld file `docs/priv/001-acquire-initech.md` written as its last name, as a
   relative path, as the end of an `https` URL, with a percent-escape or a character reference in it, encoded twice,
   between backslashes, `docs\priv\001-acquire-initech.md`, or in another case; and `001-acquire-initech` with no
-  extension, as a site's URL ends. As a link, a bare URL, an autolink, a `srcset`, a `data-` attribute, or a word of
-  prose.
+  extension, as a site's URL ends. The folder `ADR-002-secret-plan` of a withheld `README.md`, alone and in
+  `ADR-002-secret-plan.zip`; and `acquire-initech`, for a withheld `docs/acquire-initech.md`. As a link, a bare URL, an
+  autolink, a `srcset`, a `data-` attribute, or a word of prose.
 - **At every place**: a paragraph, a title in each of its forms, a table's cell and its header, a list, a quote, a
   field, front matter, an HTML comment, an HTML block, a code span, a fence, a retirement's reason under
   `history = true`, a text under `history = true` whose file the tree no longer holds, the title of a card, and a
@@ -15319,19 +15322,28 @@ the withheld things alone, each form below written at each place below gives equ
 - **Under `redact`, a word too**: the withheld Address, padded or not and in any case; the withheld name `Falcon Wing`,
   and a name it had and has no more; the title `Acquire Initech` and its slug `acquire-initech`. Each as written, and
   as `Falcon *Wing*`, `Fal**con** Wing`, `Falcon <b>Wing</b>`, `Falcon<br>Wing`, `Falcon [Wing](https://example.org)`,
-  `[Falcon](https://example.org) Wing`, `[Falcon][r] Wing`, `Falcon&#32;Wing`, `PRIV-<b>1</b>`, over two lines, over two
-  lines of a quote, and in code over two lines.
+  `[Falcon](https://example.org) Wing`, `[Falcon][r] Wing`, `Falcon&#32;Wing`, `A["Falcon\nWing"]` in a diagram's fence,
+  `PRIV-<b>1</b>`, over two lines, over two lines of a quote, and in code over two lines. A withheld title that holds
+  markup, `See [the plan](x.md)`, is found written `See the plan`, as itself, and as its anchor `#see-the-plan`.
+- **Under `redact`, a path that starts with an Address**: `ADR-002-acquisition`, the folder of a withheld `README.md`
+  titled `Acquisition`, written in a sentence and in a retired card's title, is refused, and no file holds
+  `[withheld]-acquisition`; so is `ADR-002-acquisition.md`, for a withheld file of that name.
 - **Under `block`**, an Address or a name in a table's header or in a reason is refused, as no Citation is listed there.
 - **Under `allow`**, the Address and the name export as written, each with its card; a link to a withheld file exports
   as its text, with no destination and no line of `citations.jsonl`; the same path as a bare URL is refused.
 - **A path no tail of which is its own**: a withheld `notes.md` at the root beside a shown `docs/notes.md`: `notes.md`
   in a sentence is refused, and `docs/notes.md` exports.
-- **What exports**, under every policy: `README.md` in a sentence, where the withheld files are their folders'
-  `README.md`; a last name that a shown Entry's file has too; `rulings` in a sentence, where `docs/rulings.md` is
-  withheld; `old-001-acquire-initech.md`; the path of the configuration file, a Registry's own names withheld; and,
-  under `redact`, a withheld title of one word, `falcon wing` in lower case, a title that a shown node has too,
-  the shown name `Falcon Wing Team`, `lib::PRIV-1` of another repository, and the words `Address` and `Entry` in
-  `README.md`'s fixed paragraphs where a withheld Global entry has that name.
+- **What exports**:
+  - under every policy, `README.md` in a sentence, where the withheld files are their folders' `README.md`; `rulings` in
+    a sentence, where `docs/rulings.md` is withheld; `acquire initech`, where `docs/acquire-initech.md` is;
+    `feature-PRIV-1` and `fix_PRIV-1`; the base64 of `Falcon Wing` in a `data:` link; and the path of the configuration
+    file, a Registry's own names withheld;
+  - under every policy but `redact`, a last name that a shown Entry's file has too; `old-001-acquire-initech.md`,
+    `draft_001-acquire-initech.md` and `001-acquire-initech-old`, in which `redact` refuses the slug of the title
+    `Acquire Initech`; and `ADR-002` in a code span, where the withheld file is `ADR-002.md` or `ADR-002/README.md`;
+  - under `redact`, a withheld title of one word, `falcon wing` in lower case, a title that a shown node has too, the
+    shown name `Falcon Wing Team`, `lib::PRIV-1` of another repository, and the words `Address` and `Entry` in the fixed
+    paragraphs of `README.md` where a withheld Global entry has that name.
 - **The refusal says where and what to do.** Each place names its root; the file and its line, or the field, such as
   `reason`; and the withheld thing as the repository writes it, a withheld node once a line. The places stand in four
   groups in this order, each under its way out: a line of a file; the history; the name of a shown thing; the
