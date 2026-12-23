@@ -12,7 +12,7 @@ Status: running
 | Piece | State | Branch | Commit |
 |---|---|---|---|
 | 1. Schema upgrade | **refused at f547cd20** by its judge (report: `epic/check--judges`, `judges/schema-upgrade/REPORT.md`). The core holds: 7 of 10 user journeys pass, 150 comparisons over 970 findings of dev6 show no verdict changed but what AC-593 allows, no slowdown. This epic repairs it on top of f547cd20 and main; a fresh judge then takes that branch | `epic/check--upgrade-build` | d48899bd |
-| 2. Renamed files, judge | the judge is ending the verdict on the commit marked ready; it holds the same files as 5dad3b1e, which was judged so far. Exchanged names are judged apart | `heph/dated-places` | 43a9f115 |
+| 2. Renamed files | **refused at 43a9f115** by its judge for one narrow defect, D1 (`epic/check--judges`, `judges/renamed-files/verdict/`); all else agrees with the contract: 192 generated histories, 4,691 verdicts. D1 is being tested, then repaired, on a branch of this epic with main merged | `epic/check--renamed-build` | 9f97e79c |
 | 3a. Conflict across a fence; a section moved in a file that moved; git settings (findings 4, 31, 38) | whole suite green at b8e8ab3c, but its judge finds a real conflict that still lands: a shown conflict in a fence, which git's own markers straddle (`main` passes it too). To be sent back once the verdict is whole | `epic/check--falsified-build-a` | b8e8ab3c |
 | 3. What else falsifies a citation (1, 3, 6, the waiting line, a prefix changed twice) | contract final after two reviews; two testers (`--falsified-tests`, `--scope-tests`) | `epic/check--falsified` | 062a2115 |
 | 3b. Exchanged names | written upstream; second review at e5998882: 8 of 16 points closed, **four block** (`REVIEW-names-change-hands.md`). For its author; judged apart, after piece 2 | `contract/dated-places-2` | e5998882 |
@@ -20,8 +20,8 @@ Status: running
 | 5a. The rest of the audits, ten findings | red tests written (114 cases, 79 red today, all green on a throwaway prototype, 35 controls of which one had no fault of its own); being built on main | `epic/check--audits-build` | 8a54bb42 |
 | 5c. The class of each configuration key, in a repair and a bump (r2675g 14, 15) | contract final; red tests being proved; built after piece 1 | `epic/check--audits`, `epic/check--keys-tests` | 5076b707, 095061ae |
 | 5b. The line of `setup declare` | contract written on `contract/ledger-trust-2`, its line not run yet; not for dev7 | `epic/check--declaration` | 8ffb30a7 |
-| 6. Many registries | red tests written: 28 of 44 fail today, all 44 pass with the older patch d and the shallow boundary in its key; the build waits for the verdict on piece 2 | `epic/check--many-tests` | 7cdf61c4 |
-| 7. Search for a tree judged two ways | waits for 3 and 4 | | |
+| 6. Many registries | red tests written: 28 of 44 fail today, all 44 pass with the older patch d and the shallow boundary in its key; not built: hand-off | `epic/check--many-tests` | 7cdf61c4 |
+| 7. Search for a tree judged two ways | not started: hand-off | | |
 
 ## Decisions
 
@@ -122,4 +122,12 @@ None yet.
 
 ## Next step
 
-At work, as of 20:47 UTC: the judges of 1 and 2 (closing their verdicts); the builder and the tester of piece 1's repairs, and the designer of their last two clauses; the builder of 3's first part, ending a merge of main; testers of 3 (prefixes and waiting lines; scopes), 4 and 5 (ten findings; key classes). Instruments of the judges, in the container only: `/home/user/lab/judge1`, `judge2`, `verdict1`, `verdict2`. After each review: corrections by the designer, testers for the clauses with no test, builders, a judge. The judge of piece 1 is at work (report in the container, `/home/user/lab/verdict1/REPORT.md`); the judge of piece 2 too, on 5dad3b1e. Piece 4 is built on top of piece 1.
+**The Founder's order of 2026-12-23, night: start nothing new; finish what is open, the release's judgements first; hand off the rest; then stop.** So, in this order:
+
+1. Piece 1: the builder ends its repairs on `epic/check--upgrade-build`; whole suite; a fresh judge, from `epic/check--judges`; ready.
+2. Piece 2: the test of D1, its repair on `epic/check--renamed-build`; whole suite; a short judgement of the repair; ready.
+3. Piece 3a: its judge ends; a repair; ready.
+4. Piece 5a: its builder ends on `epic/check--audits-build`; a judge; ready.
+5. Piece 4: being built on `epic/check--hook-build`; it lands after piece 1.
+
+Handed off, each with its branch above: the rest of 3 (prefixes, waiting lines, the scope's URL): contract and tests, no build; 5b; 5c; 6; 7.
