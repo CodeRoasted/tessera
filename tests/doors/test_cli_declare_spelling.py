@@ -82,7 +82,8 @@ def undeclared_again(world, files: dict[str, str]) -> Path:
 
 
 def codes(*tokens: str) -> dict[str, str]:
-    files = {f"errors/E{n:04}.md": f"# Error {n}\n" for n in (1, 2, 3, 277, 282)}
+    """Five errors, their files named by their number: no template of a draft reads a name such as `E0277.md`."""
+    files = {f"errors/{n:04}-e{n}.md": f"# Error {n}\n" for n in (1, 2, 3, 277, 282)}
     return {**files, "docs/notes.md": "# Notes\n\n" + "\n\n".join(tokens) + "\n"}
 
 
@@ -98,7 +99,7 @@ def test_ac526_one_token_without_a_separator_among_dashed_ones_proposes_nothing(
     keys, lines = declare(world, undeclared(world, codes("E0001", "E-1", "E-2", "E-3", "E-277", "E-282")), "errors", "E")
     assert (keys, beginning(lines, "ids: written without")) == ({}, []), lines
     repo = undeclared_again(world, codes("E0001", "E0002"))
-    assert declare(world, repo, "errors", "E")[0]["id_separator"] == "", "the neighbour that is proposed"
+    assert declare(world, repo, "errors", "E")[0].get("id_separator") == "", "the neighbour that is proposed"
 
 
 def test_ac527_both_spellings_never_propose_either(world):

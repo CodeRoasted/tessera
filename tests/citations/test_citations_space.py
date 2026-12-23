@@ -22,7 +22,9 @@ from tessr.citations.directives import IGNORE
 
 SPACE = 'cite_separator = "space"'
 WIDTH = "id_width = 4"
-CODE = "queue.py"
+CODE = "src/queue.py"
+"""The criterion's `queue.py`, in a folder: at the root of the clone, where the suite runs `python -m tessr`, it would shadow
+the standard module of that name."""
 
 
 def spelled(text: str) -> str:
@@ -89,7 +91,8 @@ def test_ac544_the_three_spellings_brief_the_same_bytes_and_list_each_citer(worl
 def test_ac544_every_answer_and_a_mint_write_the_dash(world):
     repo = fixture(world, SPACE, WIDTH, text=CLEAN)
     held = answers(world, repo, "adr", f"{P} 29", f"{P} 29.2", f"{P} 29", typed=f"{P}-29")
-    assert off_form(held, rf"{P}(?: \d+|-\d{{1,3}}(?!\d))", TITLE, f'"span": "{P} 29"') == {}
+    assert off_form(held, rf"{P}(?: \d+|-\d{{1,3}}(?!\d))", TITLE, f"It follows {P} 7.",
+                    f'"span": "{P} 29"', f'"span":"{P} 7"') == {}
     assert silent_on(held, f"{P}-0029", *NAMING, f"tessr brief {P} 29", "tessr status adr") == []
     assert ok(world.tessr(repo, "mint", "adr", "Next"), "mint").out == f"{P}-0030\tdocs/adr/0030-next.md\n"
 
