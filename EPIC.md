@@ -13,7 +13,7 @@ Status: running
 |---|---|---|---|
 | 0. Which test reaches which line, whole suite | done 20:49 UTC: all 9,651 parallel tests of `1c8aa0b`; the slow ones are being added | none, in the container (`/opt/proof/cov`) | |
 | 1a. Map of the promises, AC-1 to AC-102: 412 promises, 6 new tests | judged: accepted but for 2 tests, 6 lines and 14 clauses missing in 6 of 8 criteria read; with a fresh repairer | `epic/proof--map-ac-1` | `cc93f2a3` |
-| 1b. AC-103 to AC-221: 517 promises, 22 new tests | judged: accepted but for 5 tests that repeat older ones, 4 lines, and clauses missing in 7 of 8 criteria read; with a fresh repairer | `epic/proof--map-ac-2` | `60343de4` |
+| 1b. AC-103 to AC-221: 536 promises, 532 held, 4 of Windows alone not; 18 new tests | judged, repaired on every point, back with its judge | `epic/proof--map-ac-2` | `10029df2` |
 | 1c. AC-222 to AC-321: 498 promises, 14 new tests | judged: accepted but for 2 tests to drop (one asked for what RUL-211 has decided and not built), 1 to strengthen, 16 lines and missing clauses; with a fresh repairer | `epic/proof--map-ac-3` | `ea7ec64e` |
 | 1d. README, user guide, cases: 260 promises, 9 weak and 17 with nothing behind them (false sentences among them), 13 new test functions | **closed**: accepted by its judge, merged | `epic/proof--map-guide` | `9cac933e` |
 | 1e. AC-322 to AC-418: 451 promises, 338 held, 113 weak (output and time by reading, 3 gates) | judged, repaired on every point, back with its judge | `epic/proof--map-ac-4` | `c4d5d67d` |
@@ -132,6 +132,12 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
    - Rare: it needs a command during a clear. The test holds that moment open.
    - Cause: `_cleared`, `src/tessr/doors/cli.py`, about line 2141. Test, merged: `tests/recovery/test_clear_engine_lock.py`. **It fits a repair that lets the other command start its engine during the deletion;** a repair that holds the lock while it deletes ends the test in `FileNotFoundError`, and the test must then change.
 
+13. **The first `tessr setup agents` does nothing useful in a project that has its own `llms.txt`.** (found by the repairer of `map-ac-2`; run by the lead with both answers)
+   - Steps: a project with an `llms.txt` of its own and no file of Tessera's; `tessr setup agents --leave llms.txt`, or `--edit`.
+   - Expected: `AGENTS.md`, `CLAUDE.md`, the skills and the plugin, as without that file. Found: exit 0, none of them written, and an output that says to load the plugin `.claude/plugins/tessera`, which is not there.
+   - Cause: `src/tessr/registries/agents.py:476`: any `llms.txt` counts as a file that Tessera manages, so the first setup is taken for a later one, which writes no file back. ADR-26.2.21 says "when none exists", of the files it manages.
+   - Test: `tests/registries/test_agents_own_llms.py`, written and seen red by the lead, not judged. **Recommendation:** count it only when it holds Tessera's block. A new user meets it on the first day.
+
 ### Claimed by their authors, not judged yet
 
 - `epic/proof--map-ac-5`: `tessr find --every-registry` counts entries by their number alone, so `ADR-1` and `RUL-1` count as one: 3 where the hits name 7 (AC-499; `src/tessr/citations/find.py`). A wrong count, nothing lost.
@@ -176,6 +182,8 @@ Answers are read at each step: `git fetch -q origin owner/answers && git show or
 
 17. **Withdrawn.** It asked whether AC-237 or the engine is right about a body with a bad `plan`. RUL-211 decided it on 2026-12-13: AC-237 is the text to come, decided and not built. What is left: AC-237 does not say so itself, as AC-563 to AC-565 do. **Recommendation:** add the mark to that clause.
 18. `tessr setup clear` and the lock file (above). **Recommendation:** it keeps `engine.lock` and deletes the rest.
+
+19. AC-129 says "of the withdrawn registry idle"; the tool and its test say "of registry idle, no longer declared". **Recommendation:** amend the criterion.
 
 ## Changes outside the files owned
 
