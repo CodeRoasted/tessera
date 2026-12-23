@@ -93,6 +93,8 @@ ENTRIES = {
     "docs/priv/006-sell-porto.md": "# PRIV-6 — Sell Porto\n\nPrivate.\n",
     "docs/priv/007-buy-vigo.md": "# PRIV-7 — Buy Vigo\n\nPrivate.\n",
     "docs/priv/008-cloture-d-usine.md": "# PRIV-8 — Clôture d'usine\n\nPrivate.\n",
+    "docs/priv/009-lease\u202eseville.md": "# PRIV-9 — Lease\n\nPrivate.\n",
+    "docs/priv/010-rent\u2028toledo.md": "# PRIV-10 — Rent\n\nPrivate.\n",
     "docs/sec/SEC-002-secret-plan/README.md": "# SEC-2 — Secret plan\n\nPrivate.\n",
     "docs/sec/SEC-003-acquisition/README.md": "# SEC-3 — Acquisition\n\nPrivate.\n",
     "docs/bare/BARE-002.md": "# BARE-2 — Tungsten\n\nPrivate.\n",
@@ -147,6 +149,10 @@ ONE_FILE = said(
     "See `BARE-002.md`.", "See docs/bare/BARE-002 there.",
     "See notes.md there.", "See far/ledger.md there.", "See docs/far/ledger.md there.",
     "See far/ledger there.", "See `far/ledger`.", "See https://example.invalid/far/ledger/ there.")
+UNWRITABLE = said(
+    EVERY, "a file's name that holds a mark, which is dropped, or a line separator, which is a blank of the path",
+    "See 009-lease\u202eseville.md there.", "See 009-leaseseville.md there.", "See 009-leaseseville there.",
+    "See 010-rent\u2028toledo.md there.", "See 010-rent toledo.md there.", "See 010-rent%E2%80%A8toledo.md there.")
 RECORDED = said(
     EVERY, "the path a Ledger row records of an Entry removed, retired or moved, and the path it has now",
     "See 005-close-lisbon.md there.", "See 006-sell-porto.md there.", "See 007-buy-vigo.md there.",
@@ -192,11 +198,11 @@ EXPORTS = [
     *said(NONE, "a longer name that is shown", "Ask the Falcon Wing Team of it.", "Ask `Falcon Wing Team` of it.",
           "Ask `Falcon-Wing-Team` of it."),
     *said(NONE, "another repository's Address", f"See `lib{SEP}PRIV-1`."),
-    *said(NONE, "a longer number, a longer word", "See `PRIV-10`, `XPRIV-1` and `Vaults`."),
+    *said(NONE, "a longer number, a longer word", "See `PRIV-100`, `XPRIV-1` and `Vaults`."),
     *said(REDACT, "a slug of a withheld section that no # leads is its title's, a word", "See `hidden-terms`.",
           "See `décision-dachat`."),
 ]
-CATALOGUE = (*PATHS, *FOLDER_NAMES, *ONE_FILE, *RECORDED, *ANCHORS, *WORDS, *TIED, *EXPORTS)
+CATALOGUE = (*PATHS, *FOLDER_NAMES, *ONE_FILE, *UNWRITABLE, *RECORDED, *ANCHORS, *WORDS, *TIED, *EXPORTS)
 FIRST = 10
 """The `adr` number of the first string's Entry."""
 

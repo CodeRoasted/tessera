@@ -422,18 +422,18 @@ def read_back(tmp_path: Path, line: str) -> list[list[str]]:
     return [item.split("\0")[:-1] for item in record.read_text("utf-8").split("\n") if item]
 
 
-def hostile(world, folder: str = "clone") -> Path:
-    """A clone in `folder`, its remote named `REMOTE` and its Default branch `BRANCH`, holding `DOC-1` granted and landed."""
+def hostile(world, folder: str = "clone", remote_name: str = REMOTE, branch: str = BRANCH) -> Path:
+    """A clone in `folder`, its remote named `remote_name` and its Default branch `branch`, holding `DOC-1` granted and landed."""
     remote = world.bare()
     seed = world.repo("seed")
-    world.write_config(seed, CONFIG, REMOTE)
+    world.write_config(seed, CONFIG, remote_name)
     (seed / "docs/doc").mkdir(parents=True)
     write_lf(seed / "docs/doc/DOC-1.md", "# DOC-1 — One\n\nBody.\n")
     world.commit_all(seed, "configuration")
-    world.git(seed, "push", "-q", str(remote), f"HEAD:refs/heads/{BRANCH}")
-    world.git(remote, "symbolic-ref", "HEAD", f"refs/heads/{BRANCH}")
+    world.git(seed, "push", "-q", str(remote), f"HEAD:refs/heads/{branch}")
+    world.git(remote, "symbolic-ref", "HEAD", f"refs/heads/{branch}")
     clone = world.root / folder
-    world.git(world.root, "clone", "-q", "-o", REMOTE, str(remote), str(clone))
+    world.git(world.root, "clone", "-q", "-o", remote_name, str(remote), str(clone))
     world.clones.append(clone)
     ok(world.tessr(clone, "setup", "converge"), "converge")
     return clone
