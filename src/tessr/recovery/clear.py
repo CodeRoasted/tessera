@@ -440,7 +440,7 @@ class Clear:
         return found, own
 
     def _returns(self, refs: dict[str, str], own: dict[str, tuple[int, frozenset[str]]],
-                 earlier: ledger.Cleared | None) -> tuple["Return", ...]:
+                 earlier: ledger.Cleared | None) -> tuple[Return, ...]:
         """The way back of each Ledger of `refs` that granted a number, in key order (`Return`): its recorded counter is
         the greatest of what `own` says its refs and mark reached (`_counters`), and of each floor of `refs` and each
         line of the witness `earlier` of a prefix of it that the horizon in force reads (ADR-13.2)."""
@@ -454,8 +454,9 @@ class Clear:
                 continue
             holding = [reached]
             for prefix in prefixes:
-                floor = ledger.read_floor(self.git, refs[ledger.floor_ref(prefix)]) if ledger.floor_ref(prefix) in refs else None
-                floor = floor.in_force(behind) if floor is not None and floor.prefix == prefix else None
+                held = refs.get(ledger.floor_ref(prefix))
+                floor = ledger.read_floor(self.git, held) if held is not None else None
+                floor = floor.in_force(behind) if floor is not None else None
                 holding += [floor.counter if floor is not None else 0,
                             (earlier.in_force(prefix, behind) if earlier is not None else None) or 0]
             out.append(Return(key, ledger.way_back(key, head.commit, max(holding)), head.counter < max(holding)))

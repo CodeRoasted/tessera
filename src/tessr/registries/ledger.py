@@ -1163,7 +1163,8 @@ def held_purge(git: Git, floors: dict[str, Floor], prefix: str, key: str, cleare
     held = next((head for head in reversed(heads) if git.has_commit(head)), None)
     if held is None:
         return None
-    return way_back(key, held, max([cleared or 0, *(found.counter for found in floors.values() if found.records(key, held))]))
+    recorded = [found.counter for found in floors.values() if found.records(key, held)]
+    return way_back(key, held, max([cleared or 0, *recorded]))
 
 
 def way_back(key: str, head: str, counter: int) -> str:
