@@ -393,11 +393,11 @@ discover it at merge.
   floors and the default branch (`+refs/heads/<default branch>:refs/remotes/<remote>/<default branch>`), the remote
   and the branch being the working tree's `allocator.remote` and `project.default_branch`, as every verb reads them.
   It then does what a mint does after its fetch and nothing more: each fetched Ledger head is checked against the
-  clone's high-water mark (`E-ALLOC-REGRESSION`, which refuses and moves no mark), and each mark moves to its head.
-  It writes no Ledger, no file of the tree and no branch of the user's; it is a side effect on the engine's queue,
-  so it never races a mint's own fetch. `tessr sync` and `tessr sync --plan` make the same fetch before anything
-  else (ADR-26.2.7). `check`, `brief` and `resolve`, run from the command line, fetch the ledgers alone, at most once,
-  when a judgement meets a number above the view or a Ledger it cannot read, and never the default branch
+  clone's high-water mark (`E-ALLOC-REGRESSION`, which refuses and moves no mark to a head this fetch brought), and
+  each mark moves to its head. It writes no Ledger, no file of the tree and no branch of the user's; it is a side effect
+  on the engine's queue, so it never races a mint's own fetch. `tessr sync` and `tessr sync --plan` make the same fetch
+  before anything else (ADR-26.2.7). `check`, `brief` and `resolve`, run from the command line, fetch the ledgers alone,
+  at most once, when a judgement meets a number above the view or a Ledger it cannot read, and never the default branch
   (ADR-26.2.8). Every `next:` that asks
   for a refresh names `tessr sync --plan` (ADR-26.2.7).
   - **Why the default branch too.** One fetch reads the Desired state and the Ledgers at one moment, the property
@@ -473,8 +473,9 @@ discover it at merge.
          reads no Ledger, and is not refused; a reset, a rebuild of the marks and a clear read the refs as they stand,
          since they are what repairs or ends them.
        - **Every fetch leaves in the view what the remote serves**: git's own, a command's, and the session's
-         (ADR-22.2.5). Tessera's then checks each head against its mark, refuses one that lost grants, and moves no
-         mark. So the second question is refused as the first was, offline and in a new engine too.
+         (ADR-22.2.5). Tessera's then checks each head against its mark, and where it refuses one that lost
+         grants, it moves no mark to a head it brought. So the second question is refused as the first was, offline and in
+         a new engine too.
        - **A deletion is the exception for git's own fetch**, which removes the ref of a deleted Ledger only where git
          is told to prune. Without that, the view stays at the mark, and a read answers from it as in a clone that has
          not fetched: it rests on every grant this clone saw. Every fetch of Tessera's prunes, so the next one shows the
@@ -519,9 +520,12 @@ discover it at merge.
     2. **A head a command read is a head the clone saw.** A command that reads a view head descending from its mark, or
        the head of a Ledger with no mark, moves the mark to it, on the engine's queue as every mark moves; a mark never
        moves to a head that does not descend from it, so a move that arrives after a fetch took the mark further changes
-       nothing. A plan moves none (ADR-26.2.24.3). Nor does a command, while a line of Tessera's stands under another
-       remote or names another remote's view: the view may then hold what that remote served, and a mark set from it
-       would make `E-ALLOC-REGRESSION` name a push of that remote's head.
+       nothing. A command that fetches before it reads moves the marks so first, to the heads that its view holds: git's
+       own fetch brought them, and the command's may prune or replace them. They stay there where that fetch is then
+       refused, since the clone saw those heads and must never grant their numbers again. A plan moves none
+       (ADR-26.2.24.3). Nor does a command, while a line of Tessera's stands under another remote or names another
+       remote's view: the view may then hold what that remote served, and a mark set from it would make
+       `E-ALLOC-REGRESSION` name a push of that remote's head.
 
     The check a fetch of Tessera's makes is unchanged. It reads the refs as fetched, never by rule 1: a remote head
     behind the mark is `E-ALLOC-REGRESSION`. The commands that repair a Ledger or a mark read the refs as they stand
@@ -833,7 +837,7 @@ discover it at merge.
     `E-ALLOC-ABSENT`, before the other remotes are read and before anybody is asked, for `--new-ledger` too. The clone
     is shallow, or cut by a graft, above the start in force (ADR-6.2). A landed number may lie in what it lacks, and
     history a clone lacks is never read as empty (ADR-5.2). `tessr init` prints that refusal as its notice, and goes on.
-    **What breaks if this is wrong:** on a throwaway repository, `TASK-2` landed in a File registry after its
+    **What breaks if this is wrong:** on a throwaway repository, `TK-2` landed in a File registry after its
     declaration. A full clone refused to start the Ledger. A clone of depth 1 asked, and a `y` started it.
   - **`tessr check` passes there, and says what it could not read.** A landed number means a lost Ledger, a fork, or a
     hand that wrote it while the Registry waits, and the last must stop no commit. So the initialisation judges the
@@ -943,9 +947,11 @@ discover it at merge.
   place is compared with those of the Ledger commit it is built on, and with the other rows the same commit adds, at
   every attempt, under full case folding and NFC (ADR-4.2). Where the Ledger holds it, the act is refused, its `--plan`
   too, and gives nothing in that Registry: a mint `E-MINT-EXISTS`, an adoption `E-ADOPT-KNOWN`, and a validation
-  `E-DRAFT-CONFLICT`, a row keyed by its text being drafted as an adoption is (ADR-34.2.9). Two equal places that one
-  adoption or one validation would add are refused `E-ADOPT-DUPLICATE` for rows and `E-ADOPT-CASE` for files. A mint had
-  compared with its own tree alone, which does not show what another clone holds:
+  `E-DRAFT-CONFLICT`, a row keyed by its text being drafted as an adoption is (ADR-34.2.9). The plan of an adoption
+  fetches nothing (ADR-5.2): it judges the Ledger that its `computed against ledger` line names, the one last fetched, so
+  its act may still be refused. Two equal places that one adoption or one validation would add are refused
+  `E-ADOPT-DUPLICATE` for rows and `E-ADOPT-CASE` for files. A mint had compared with its own tree alone, which does not
+  show what another clone holds:
 
   ```
   tessr: error[E-MINT-EXISTS]: docs/wip.md#fix-login: WIP-1 holds this place in the ledger, on this branch or another; expected a place no entry of wip holds, found WIP-1.
@@ -1226,8 +1232,7 @@ discover it at merge.
 - AC-draft-ac9003-1 — No Ledger starts without a person's word, the first or a later one, and no message gives that word for them
 - AC-draft-32b49e-1 — No number is given below one that landed above the Ledger's counter
 - AC-draft-ac9003-2 — While this clone's view of a Ledger is neither at nor after the newest head this clone saw, no answer rests on it, and a fetch that brings one ends the refusal
-- AC-draft-65e3d9-1 — Two documents under one Provisional id are given two numbers, and a draft validated twice is given
-  one
+- AC-draft-65e3d9-1 — Two documents under one Provisional id are given two numbers, and a draft validated twice is given one
 - AC-draft-65e3d9-2 — A place holds one Entry: no number is given for a path or a row key that the Ledger already holds
 - AC-464 — The first grant of a prefix whose tree shows another numbering of it is refused, its next: the move into the Registry, and classifying the evidence lifts it
 - AC-470 — No two refs Tessera writes differ only in case
