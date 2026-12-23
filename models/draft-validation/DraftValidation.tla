@@ -81,9 +81,9 @@
 (*   push, and nobody edits by hand what a validation writes.               *)
 (* - The hook knows the Ledgers as they are now. In the tool it knows them  *)
 (*   as last fetched.                                                       *)
-(* - A step that stays possible is taken in the end, and nobody repeats a   *)
-(*   refused command for ever: the files of the last commit are taken back. *)
-(*   Ends needs both.                                                       *)
+(* - A step that stays possible is taken in the end. Nobody repeats a       *)
+(*   refused command for ever, or gives up one merge after another, where   *)
+(*   another step helps: Discard and Rename below. Ends needs both.         *)
 (*                                                                          *)
 (* WHAT IT DOES NOT CHECK.                                                  *)
 (* - The code of tessr. Tests do that.                                      *)
@@ -532,7 +532,7 @@ Spec == Init /\ [][Next]_vars
 Live == /\ Spec /\ WF_vars(AppEnds) /\ WF_vars(PushLate) /\ WF_vars(SyncRecords) /\ WF_vars(SyncDeletes)
         /\ \A b \in Branches : WF_vars(Land(b))
         /\ \A v \in People : /\ WF_vars(Validate(v)) /\ WF_vars(Fix(v)) /\ SF_vars(Discard(v))
-                             /\ WF_vars(Rename(v)) /\ WF_vars(StartAgain(v)) /\ WF_vars(Commit(v)) /\ WF_vars(Push(v)) /\ WF_vars(Pull(v))
+                             /\ SF_vars(Rename(v)) /\ WF_vars(StartAgain(v)) /\ WF_vars(Commit(v)) /\ WF_vars(Push(v)) /\ WF_vars(Pull(v))
 
 ---------------------------------------------------------------------------
 (* THE PROMISES of the first page, as TLC checks them.                      *)
