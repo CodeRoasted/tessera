@@ -27,7 +27,7 @@ LONGEST = 700
 PLANTED_SECONDS = 60
 PROOF_CHECKS = ("--function", "prove", "--bounds-check", "--pointer-check", "--signed-overflow-check",
                 "--undefined-shift-check", "--div-by-zero-check", "--conversion-check", "--no-malloc-may-fail",
-                "--drop-unused-functions")
+                "--max-field-sensitivity-array-size", "200", "--drop-unused-functions")
 PROOF_SECONDS = 600
 WORDS = ("HTTP/1.1 100 Continue\\x0d\\x0a", "HTTP/1.1 200 OK\\x0d\\x0a", "\\x0d\\x0a", "\\x0d\\x0a\\x0d\\x0a", "X-Tessera-Proof: ",
          "a" * 64, "Content-Length: ", "Transfer-Encoding: ", "gitdir: ", "TESSR_NATIVE=", "command", "NO_COLOR=",
@@ -52,16 +52,19 @@ class Routine:
     file: str = "text.h"
     start: str = ""
     """The bytes before them, for a routine that reads nothing further without them."""
+    unwindset: str = ""
+    """The bound of one loop that takes fewer turns than `unwind`."""
 
 
 ANSWERED = "HTTP/1.1 200\r\n"
-ENGINE = '{"build":"b","key":"' + "0" * 63 + '1","port":1,"answer_seconds":9'
+ENGINE = '{"port":1,"answer_seconds":9'
 ROUTINES = (
     Routine("check_number", 20, 21, "digits.size > MOST_DIGITS", "digits.size > MOST_DIGITS + 1"),
     Routine("check_hex", 10, 11, "if (written.size != 2 * count) return false;", "if (written.size > 2 * count) return false;"),
     Routine("check_quoted", 6, 10, "more.size > line->room - line->size", "more.size > line->room - line->size + 1"),
     Routine("check_member", 8, 17, "size + 1));\n        if (decimals == 0)", "size + 2));\n        if (decimals == 0)"),
-    Routine("check_endpoint", 2, 140, "while (rest->size > 0 && (rest->at[0] == ' '", "while ((rest->at[0] == ' '", start=ENGINE),
+    Routine("check_endpoint", 3, 34, "while (rest->size > 0 && (rest->at[0] == ' '", "while ((rest->at[0] == ' '", start=ENGINE,
+            unwindset="endpoint_read.0:4"),
     Routine("check_clone_id", 41, 43, "take_decimal(&rest, '\\n', inode) && rest.size == 0", "take_decimal(&rest, '\\n', inode)"),
     Routine("check_git_file", 14, 16, "return path.size > 0 && found_at", "return found_at"),
     Routine("check_head", 14, 16, "i + 4 <= received.size", "i + 3 <= received.size"),
@@ -70,7 +73,7 @@ ROUTINES = (
     Routine("check_printed", 10, 21, "size > rest.size) return false;\n    *printed", "size > rest.size + 1) return false;\n    *printed"),
     Routine("check_created", 10, 12, "while (name_end > 0 && file.at", "while (file.at"),
     Routine("check_variable", 18, 20, "size < variable.size && !lists", "!lists"),
-    Routine("check_proof", 1, 66, "BLOCK : 2 * BLOCK", "BLOCK : 3 * BLOCK", "sha256.h", start="a" * 56),
+    Routine("check_proof", 0, 66, "i < left; i++", "i <= left; i++", "sha256.h", start="a" * 56),
 )
 
 
@@ -121,7 +124,7 @@ def proved(tree: Path, cbmc: str, routine: Routine, size: int) -> tuple[bool | N
     """Whether every property of `routine` holds for each string of `size` bytes; None with no verdict."""
     try:
         ran = subprocess.run([cbmc, f"-DROUTINE={routine.check}", f"-DSIZE={size}", f"-DSTART={json.dumps(routine.start)}",
-                              "--unwind", str(routine.unwind), *PROOF_CHECKS, f"{NATIVE}/check/prove.c"], cwd=tree,
+                              "--unwind", str(routine.unwind), "--unwindset", routine.unwindset, *PROOF_CHECKS, f"{NATIVE}/check/prove.c"], cwd=tree,
                              capture_output=True, encoding="utf-8", timeout=PROOF_SECONDS)
     except subprocess.TimeoutExpired:
         return None, f"no verdict in {PROOF_SECONDS} s"
