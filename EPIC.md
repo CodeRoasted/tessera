@@ -11,9 +11,9 @@ Status: running
 
 | Piece | State | Branch | Commit |
 |---|---|---|---|
-| 1. Schema upgrade, judge | judge's material being prepared; `heph/schema-upgrade` not pushed yet | | |
-| 2. Renamed files, judge | judge's material being prepared; `heph/dated-places` pushed at 17:51 UTC, still moving | | afec7575 |
-| 3. What falsifies a citation | contract being checked (`epic/check--falsified`); a builder on findings 4 (conflict and fence), 31, 38 | `epic/check--falsified-build-a` | |
+| 1. Schema upgrade, judge | judge's material being prepared; `heph/schema-upgrade` pushed at 18:03 UTC | | d2a1c153 |
+| 2. Renamed files, judge | judge's material being prepared; `heph/dated-places` pushed at 17:51 UTC, still moving | | 47f5d40b |
+| 3. What falsifies a citation | contract drafted, its designer still at work (`epic/check--falsified`); a builder on findings 4 (conflict and fence), 31, 38 | `epic/check--falsified-build-a` | |
 | 4. The hook's one verdict | red tests being written from `contract/hook-one-verdict` | `epic/check--hook-tests` | |
 | 5. The rest of the audits | contract being decided | `epic/check--audits` | |
 | 6. Many registries | red tests being written; the build waits for piece 2 | `epic/check--many-tests` | |
