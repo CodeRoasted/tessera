@@ -42,6 +42,7 @@ floor NOTE at 1: refs/tessera/floor/NOTE, created
 forgets 1 row:
   NOTE-1	active	NOTE-1.md
 digest d2136f836ad4a6f7
+if this purge was a mistake: declare notes again and land it; then, in a clone that holds this Ledger: git pull origin main && tessr ledger reset notes --plan --include 2b8d3a3eac244978b112a562339589146c0198d4 --floor 1
 configuration: default branch at 3c75d7b3321f
 ```
 
@@ -54,7 +55,7 @@ $ tessr ledger purge notes --confirm notes --digest d2136f836ad4a6f7
 purge notes: landed
 deleted refs/tessera/alloc/notes
 floor NOTE at 1: refs/tessera/floor/NOTE at 3c6eaf38fe8f9c3cd0f45ca06505412569174705
-if this purge was a mistake: declare notes again, then tessr ledger reset notes --plan --include 2b8d3a3eac244978b112a562339589146c0198d4
+if this purge was a mistake: declare notes again and land it; then, in a clone that holds this Ledger: git pull origin main && tessr ledger reset notes --plan --include 2b8d3a3eac244978b112a562339589146c0198d4 --floor 1
 next: to number NOTE from 1 again, move the horizon and land that move before you declare it again: tessr setup horizon 3c75d7b3321fc3689e38e2f5ed0bcee673b855ba; to keep its numbers taken, declare it again: mkdir -p docs/notes && tessr setup declare docs/notes --key notes --prefix NOTE
 ```
 
