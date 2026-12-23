@@ -214,8 +214,8 @@ may filter on and what each filter leaves, with no text.
        command, the commit hook included, makes one network read, and offline it refuses; the state lasts until the
        first push or fetch.
   3. **Converge** (`tessr setup converge`), its `next:` held back to the end of the chain. Where a Ledger is
-     missing, it asks at a terminal, and any answer but `y`, or no terminal, stops the chain with the refusal of ADR-2.2
-     (AC-draft-ac9003-1).
+     missing, it asks at a terminal. On any answer but `y`, or with no terminal, the Registry waits: the step converges
+     the others, prints ADR-2.2's refusal as `notice[ledger]`, and the chain goes on and exits 0 (AC-draft-ac9003-1).
   4. **Hooks** (`tessr setup hooks`): the `pre-commit` and the `pre-merge-commit` hook (section 2.18).
 
   A step already satisfied does nothing and says so, so `tessr init` run twice is harmless. After the last step,
@@ -342,46 +342,25 @@ may filter on and what each filter leaves, with no text.
 - **`tessr status <registry>`** prints the Registry's line that `kinds` printed (lifetime, storage, counter, the
   counts by state, the address forms), then every number of the Registry as `list` printed it, with `--tree` and
   `--offset` as `list` takes them. `--tree` and `--offset` without a registry are refused `E-CLI-USAGE`.
-  - *Amended* (built on 2026-11-24; AC-286): **a clone whose ledgers were never fetched says so.** With a remote,
-    when no declared Registry's Ledger ref is in the clone, the test `check` reads as "the ledgers were not
-    fetched" (UG-7.1), `tessr status` and `tessr status <registry>` print each such Registry's counter as
-    `counter unknown (ledgers not fetched)` and no count of its numbers, list no number, and end with `next: tessr
-    system fetch`, the refresh every `next:` names; `--json` gives `counter` null and `fetched` false. A Ledger
-    absent while others are present is the absent Ledger ADR-8.2 judges as its initialisation, and keeps `counter
-    none (no ledger)`. **What breaks if this is wrong:** a second clone of a registry holding two entries read
-    `counter none (no ledger) · 0 active` with no `next:`: an empty registry, stated as a fact, where the clone had
-    only not fetched.
-    - *Amended* on 2026-12-08 (to sign; not built): **before the first convergence, `status` reads the
-      projection.** From the build of the adoption audit's fixes: in a repository of one Registry declared before
-      any Ledger existed, `tessr status` printed `COUNTER unknown` and `next: tessr system fetch`; the fetch found no
-      Ledger, and the next `status` printed the same line, a `next:` that leads back to itself, as `check`'s did
-      before ADR-8.2's amendment of 2026-12-07.
-      - **The fetch.** Run from the command line, `status` and `status <registry>` fetch the ledgers at most once, as
-        section 2.8 says of `check`, `brief` and `resolve`, on the trigger of `check`'s: a declared Registry's Ledger is
-        absent from the view and nothing shows the ledgers were fetched, no other declared Registry's Ledger being
-        present and the allocator not running in Local mode. That fetch then shows they were (ADR-8.2). An absent Ledger
-        the projection does not decide, beside a present one, starts no fetch: every run would otherwise fetch until the
-        item it names is fixed. A fresh clone's `status` therefore prints the counters it fetched, and `counter unknown
-        (ledgers not fetched)` remains for a fetch that failed, with the `next:` below.
-      - **The counter.** A Registry whose Ledger is absent and of which this clone saw a head reads `-` (ADR-2.2, rule 1),
-        in Local mode too. Any other, the Global registry aside, whose Ledger is absent where the clone shows the ledgers
-        were fetched (another Ledger present, Local mode, or that fetch) is read as its projection (ADR-8.2): its
-        `COUNTER` is the projection's counter, and a line after the registries' rows, `  <key> absent, judged as its
-        initialisation`, one per such Registry in key order, says that no Ledger holds it yet; `status <registry>`
-        prints `counter <n> (absent, judged as its initialisation)` and lists the projection's numbers as `list` lists
-        bound ones; `--json` gives that Registry the projection's `counter` and `"projected": true`. Where the
-        projection does not decide everything, the counter reads `-`, `status <registry>` prints `counter none (no
-        ledger; its initialisation does not decide everything)` and lists no number, and the run ends with the `next:`
-        that `check` gives that Ledger's `E-CHECK-LEDGER`, the first such Registry's in key order. `counter none (no
-        ledger)` is no longer printed for an absent Ledger of a Registry; the Global registry's absent Ledger reads `-`
-        as before, outside this amendment.
-      - **The `next:` where no fetch was observed.** When the fetch fails and nothing else shows the ledgers were
-        fetched, `unknown` stays, and the `next:` is `tessr system fetch && tessr status` (`tessr status <registry>` for
-        a Registry asked), whose second command makes its own fetch, so the line never leads back to itself. The exit
-        code stays 0.
-      - **What breaks if this is wrong:** `tessr status` is what an agent runs first (the instructions `tessr setup
-        agents` writes tell it to); a `next:` that loops leaves it, and its owner, without the counter of a
-        Registry whose numbers every other verb already reads.
+  - *Amended* (built on 2026-11-24; AC-286): **a clone whose ledgers were never fetched says so.** With a remote, when
+    no declared Registry's Ledger ref is in the clone, the test `check` reads as "the ledgers were not fetched"
+    (UG-7.1), `tessr status` and `tessr status <registry>` print each such Registry's counter as `counter unknown
+    (ledgers not fetched)` and no count of its numbers, list no number, and end with the `next:` below; `--json` gives
+    `counter` null and `fetched` false. **What breaks if this is wrong:** a second clone reads an empty registry, stated
+    as a fact, where it had only not fetched.
+    - **Before the first convergence, `status` reads the projection**, as `check` does (ADR-8.2), and UGD-17.2 gives
+      each line. In a repository of one Registry, a `next:` that named the fetch alone would lead back to itself.
+      - **The fetch.** Run from the command line, `status` and `status <registry>` fetch the ledgers at most once, on
+        `check`'s trigger (section 2.8): a declared Registry's Ledger is absent from the view and nothing shows the
+        ledgers were fetched. An absent Ledger the projection does not decide, beside a present one, starts no fetch:
+        every run would otherwise fetch until the item it names is fixed. When the fetch fails, the counter stays
+        `unknown`, and the `next:` is `tessr system fetch && tessr status`, whose second command makes its own fetch.
+      - **The counter.** A Registry whose Ledger is absent and of which this clone saw a head reads `-` (ADR-2.2, rule
+        1), in Local mode too. Any other, the Global registry aside, whose Ledger is absent where the ledgers were
+        fetched reads its projection's counter, and a line under the table says that no Ledger holds it yet (the Global
+        registry's reads `-`); `--json` marks it `"projected": true`. Where the projection does not decide everything,
+        the counter reads `-`, no number is listed, and the run ends with the `next:` of `check`'s `E-CHECK-LEDGER`. The
+        exit code stays 0.
 - **One answer, one coordinate.** `status <registry>` is served by one engine request, `POST /v1/registry`, a read,
   and carries one stamp: two requests could read two trees, and the header and the list would then describe
   different coordinates under one stamp. The MCP door does not call it: its `kinds` and `list` tools answer what it
@@ -565,17 +544,18 @@ may filter on and what each filter leaves, with no text.
   lazy fetch that succeeds opens none, so online a run still fetches at most once. Without the pause an offline
   clone pays up to the 5 s deadline on every run that meets a number above the view; with it, at most once a
   minute.
-- **The stamp.** The stamp's one line (section 2.20) ends with `ledgers <12 hex>`, the digest below, then ` (fetched
-  by this run)` after a lazy fetch and ` (stated fetched)` under `--fetched`; `check` computes it from the heads its
-  answer was judged at. Under `--verbose`, `check`'s `ledgers:` line becomes `ledgers: fetched by this run` after a
-  lazy fetch, `ledgers: stated fetched (--fetched)` under `--fetched`, and stays `ledgers:` otherwise, the heads below
-  it those the answer was judged at; `brief` and `resolve` end their block with one line, `ledgers: <12 hex>`, and
-  after a lazy fetch `ledgers: <12 hex> (fetched by this run)`. The 12 hex digits are the first of the SHA-256 of one line
-  `<key>\t<head>\n` per Ledger the configuration declares, in key order by bytes, `<head>` the full head the answer
-  read, empty when the view holds none: two clones holding the same heads print the same digest.
-- **`--json`.** `check` answers `"fetched"`: `"run"` after a lazy fetch, `"stated"` under `--fetched`, else `null`.
-  `brief` and `resolve` answer `"ledger_digest"`, the 12 hex digits, and `"fetched"`, `"run"` or `null`. Every door
-  answers these fields; the MCP door, which never fetches, answers `"fetched": null`.
+- **The stamp.** The stamp's one line (section 2.20) ends with `ledgers <12 hex>`, the digest below, then ` (fetched by
+  this run)` after a lazy fetch and ` (stated fetched)` under `--fetched`, where ADR-8.2 takes that statement; `check`
+  computes it from the heads its answer was judged at. Under `--verbose`, `check`'s `ledgers:` line becomes `ledgers:
+  fetched by this run` after a lazy fetch, `ledgers: stated fetched (--fetched)` under `--fetched`, and stays `ledgers:`
+  otherwise, the heads below it those the answer was judged at; `brief` and `resolve` end their block with one line,
+  `ledgers: <12 hex>`, and after a lazy fetch `ledgers: <12 hex> (fetched by this run)`. The 12 hex digits are the first
+  of the SHA-256 of one line `<key>\t<head>\n` per Ledger the configuration declares, in key order by bytes, `<head>`
+  the full head the answer read, empty when the view holds none: two clones holding the same heads print the same
+  digest.
+- **`--json`.** `check` answers `"fetched"`: `"run"` after a lazy fetch, `"stated"` where the stamp says so, else
+  `null`. `brief` and `resolve` answer `"ledger_digest"`, the 12 hex digits, and `"fetched"`, `"run"` or `null`. Every
+  door answers these fields; the MCP door, which never fetches, answers `"fetched": null`.
 - **The argument.** Tessera's determinism is a property of the stamp, never of the command line: every answer is a
   function of the inputs its stamp names, so equal stamps mean equal answers. The command line never fixed the
   answer, since a mint or a fetch moves the Ledger view between two runs. The lazy fetch keeps the property because:
@@ -2111,9 +2091,9 @@ mechanics anyone may run.
   terminal, `init` checks what would refuse before it asks, `--plan` prints an unrecognised folder as a commented
   table rather than refuse `E-INIT-EMPTY`, and a session whose answers declare nothing ends `nothing declared`
   (section 2.24.2).
-- **When it asks.** `tessr init` with no `.tessera/registries.toml` in the working tree asks when its standard input
-  and standard output are both terminals and `--json` is not given. Once a draft exists, `init` never asks: it runs the
-  mechanics, as it does today. `--plan` never asks either.
+- **When it asks.** `tessr init` with no `.tessera/registries.toml` in the working tree asks when its standard input and
+  standard output are both terminals and `--json` is not given. Once a draft exists, `init` asks none of the questions
+  below: it runs the mechanics, whose one question is a missing Ledger's (ADR-2.2). `--plan` never asks.
 - **Where nobody can answer, it refuses** (RUL-165.1). With no terminal and no draft,
   `init` writes nothing and refuses **`E-INIT-ASK`**, exit 1: `tessr: error[E-INIT-ASK]: .tessera/registries.toml: the
   draft holds decisions its owner makes, and no terminal is here to ask them; expected a terminal, or the answers
@@ -2713,6 +2693,8 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   | `E-INIT-ASK` and `E-AGENTS-ASK` | the answer at a terminal, the answer in writing | section 2.24.2 and section 2.24.4: who answers is the owner's choice |
   | `E-ENTRY-UNREGISTERED`, in a Registry holding an unbound Entry whose number the file's name does not state | `tessr relink <id> <path>`, `tessr adopt <path>` | whether the file is that Entry moved or a new document is the writer's knowledge, and each wrong answer is recorded: an Entry bound to another document, whose citations then verify, or one document under two numbers. The commit hook's adoption withholds such a file for the same reason (AC-30) |
   | `E-ALLOC-ABSENT`, where nothing shows that the numbers are taken (AC-draft-ac9003-1) | `tessr explain E-ALLOC-ABSENT`, the owner starting the Ledger at a terminal | whether a Ledger ever gave these numbers is the owner's knowledge; a wrong default starts a second numbering (ADR-2.2) |
+  | `E-ALLOC-LANDED` (AC-draft-32b49e-1) | `tessr explain E-ALLOC-LANDED`, the claim of the landed number | whether it was written by hand, is a mistake or was lost by the Ledger is known to who landed it; a claim is for good, and over a lost grant it leaves the others lost (ADR-2.2) |
+  | `E-ALLOC-REGRESSION`, where the remote holds no Ledger (AC-draft-ac9003-2) | the route from a fork, the push that puts the Ledger back | whether the remote is a fork is the user's knowledge; the push on a fork gives every later number twice (ADR-2.2) |
   | `E-ENTRY-UNREGISTERED`, a candidate listed in `citations.debt` | `tessr adopt <path> --plan`, the exclusion in `registries.<key>.storage.exclude` | the owner declared the file older material, kept as it is, and whether it is a record is his knowledge; each wrong answer is recorded: a page numbered for good, one retired row; or a record excluded, one line of the configuration's diff (the amendment below) |
 
 - *Amended* (decided and built on 2026-12-01): **`E-ENTRY-UNREGISTERED` of a file listed in

@@ -475,15 +475,13 @@ rewritten. The counter starts at the highest number adopted or removed, or at `c
 Gaps are allowed (UGD-17).
 
 It reads the Default branch's commit, never your working tree. An untracked file or an unpushed edit changes nothing,
-and every clone writes the same first Ledger, byte for byte. Once your clone holds another declared Registry's Ledger,
-or runs in Local mode, `tessr check` judges a tree against that first Ledger before it exists (UGD-7.1). On a first
-declaration, with no Ledger yet, it cannot.
+and every clone writes the same first Ledger, byte for byte. `tessr check` judges a tree against that first Ledger
+before it exists (UGD-7.1).
 
-Commit your documents before `.tessera/`, or with it. The draft creates no Ledger. The first command that converges
-after the declaring commit lands creates the Ledger from that commit. That command is `tessr init` run again, as its
-`next:` says. A
-numbered file not in that commit, or a file the template does not number, is not adopted. Once the Ledger exists, it
-is an unregistered candidate, for `tessr adopt` (UG-2.1).
+Commit your documents before `.tessera/`, or with it. Once the declaring commit lands, run `tessr init` again, as its
+`next:` says, and answer `y`: it creates the Ledger from your Default branch (UG-1.2). A numbered file not in that
+commit, or a file the template does not number, is not adopted. Once the Ledger exists, it is an unregistered candidate,
+for `tessr adopt` (UG-2.1).
 
 The numbers the folder's history removed are recorded too, as `removed`. Such a number is never granted again, the
 counter counts it, and `tessr status <registry>` lists it. A Citation of it, or `tessr resolve`, is refused with the

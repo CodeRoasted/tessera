@@ -43,11 +43,10 @@ works there the same way.
 
 ### 1.1. Drafting a new repository
 
-`tessr check`, and so the commit hook, needs each declared Registry's Ledger. Without it, a commit is refused
-`E-CHECK-LEDGER`. Land your configuration on the Default branch and run `tessr init` before you draft.
-It creates each Ledger empty, once you answer `y` (UG-1.2). It grants no number, but it records the Registry's prefix
-for good, so declare only the registries you keep. Then draft on a branch, choose the order in the Moves file, and
-sync: the first number of each Registry is its `counter_start`.
+Land your configuration on the Default branch, then draft on a branch: drafts, `tessr check` and the commit hook need no
+Ledger. To sync, start the ledgers with `tessr init` and a `y` (UG-1.2). That grants no number, but records each
+Registry's prefix for good, so declare only the registries you keep. Choose the order in the Moves file, and sync: the
+first number of each Registry is its `counter_start`.
 
 ## 2. A Provisional id
 
@@ -404,7 +403,8 @@ working tree and the index included (UG-3.2 shows the refusal):
 - an act with `--now`;
 - `tessr sync --digest`;
 - an applied `tessr ledger reset`, `tessr ledger purge` or `tessr setup clear`;
-- an applied `tessr setup converge` or `tessr init` that would create a Ledger or bind a name.
+- an applied `tessr setup converge`, or a `tessr init` that would write in a Ledger already started. A missing Ledger
+  never stops `tessr init`: the validation starts it (UGD-17.7).
 
 Each plan prints as in any tree. `tessr sync` and `tessr sync --plan` print the validation's plan, which is
 `tessr draft stop --plan`'s, and write nothing. A repair that cannot wait runs from a tree that does not draft:

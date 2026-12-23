@@ -51,7 +51,7 @@ inferred from a record, not run.
 | 6 | a name released by mistake | — | none: its row put back is `E-NAME-RELEASED`, a mint `E-NAME-TAKEN`, an adoption `E-ADOPT-KNOWN` | no | R | 2.3 |
 | 7 | a relink by mistake | before it lands: delete its line of the Moves file. Once `tessr sync` recorded it: remove the wrong file in one commit, `tessr relink <id> <right file>`, land, `tessr sync` | a Global entry is bound by its names, and has no relink | yes | R | — |
 | 8 | a sync by mistake | its grants are mints (row 1), its recorded relinks row 7, its rewrites of the tree are undone by git; the order of its grants is final | as a mint | yes, by design | I | 2.9 |
-| 9 | a Ledger ref deleted on the remote | `E-ALLOC-REGRESSION`, whose `next:` is the plain push that puts the head back | the same refusal and push | yes | R, and I for the Global registry | — |
+| 9 | a Ledger ref deleted on the remote | `E-ALLOC-REGRESSION`, whose `next:` ends on the plain push that puts the head back | the same refusal and push | yes | R, and I for the Global registry | — |
 | 10 | a Ledger ref rewound, and another clone minted on it | `E-ALLOC-REGRESSION`, `next: tessr ledger reset <key> --plan`, which joins both histories and lists each number granted twice | none: the reset refuses the key, `E-MINT-REGISTRY` | numbered: yes | R | 2.4 |
 | 11 | a Ledger ref holding a commit that is no Ledger commit | a head with rows and no `granted` file: `E-ALLOC-REGRESSION`, whose `next:` names no command, and `ledger reset --plan` refuses `E-RESET-INCLUDE`. A head whose `entries` file holds a line that is not four fields: `E-ENGINE-INTERNAL` from `mint`, `sync`, `ledger reset --plan`, and from `check` in a fresh clone | the same reader | no | R, C | 2.5 |
 | 12 | two histories on one remote, after two clones ran Local mode | `E-ALLOC-PUBLISH`, then `tessr ledger reset --plan` | none, as row 10 | numbered: yes | G | 2.4 |
@@ -541,7 +541,7 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
     |---|---|
     | an act with `--now`: `retire`, `retire --name`, `relink`, `ledger restore` | refused at `--now` |
     | `tessr ledger reset`, `tessr ledger purge`, `tessr setup clear`, applied | refused at the command; each plan prints as in any tree |
-    | `tessr setup converge`, applied; `tessr init`, where it would create a Ledger or bind a name | refused at the command; `setup converge --plan` prints |
+    | `tessr setup converge`, applied; `tessr init`, where it would write in a Ledger that is started | refused at the command; `setup converge --plan` prints |
     | `tessr sync --digest <digest>` | refused at `--digest` |
     | `tessr sync`, `tessr sync --plan` | prints the validation's plan, `tessr draft stop --plan`'s lines, writes nothing, exit 0 |
 
@@ -560,14 +560,14 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
     before it grants anything else of the Global registry, by the signed commit `bind <n> <name>` the rename writes as
     built. Another clone that bound `"<new>"` meanwhile makes that line `E-DRAFT-CONFLICT` at its line, whose `next:`
     is to name another successor, in the line and in the row.
-  - **What still works there**: every command that only reads, plans, or writes this clone: its working tree, its
-    index, its own refs, its high-water marks and its engine. `status`, `check`, `brief`, `resolve`, `explain`, `fix`,
-    `fix renumber`, `fix confirm` and `fix name`; every `--plan`; every drafted act, `mint`, `adopt`, `retire`,
-    `relink` and `ledger restore` without `--now`; `registry move` and `registry migrate`; `setup declare`, `detect`,
-    `validate`, `hooks`, `agents` and `horizon`; `tessr init` where it writes neither a Ledger nor a binding; `system
-    fetch`, which moves this clone's copies of the remote's refs and its marks, never the remote; every `system`
-    command; `draft start`; and `draft stop`, the validation. `git push` of the branch is git's, not Tessera's: it is
-    how the draft reaches its review.
+  - **What still works there**: every command that only reads, plans, or writes this clone: its working tree, its index,
+    its own refs, its high-water marks and its engine. `status`, `check`, `brief`, `resolve`, `explain`, `fix`, `fix
+    renumber`, `fix confirm` and `fix name`; every `--plan`; every drafted act, `mint`, `adopt`, `retire`, `relink` and
+    `ledger restore` without `--now`; `registry move` and `registry migrate`; `setup declare`, `detect`, `validate`,
+    `hooks`, `agents` and `horizon`; `tessr init` where it writes in no started Ledger, a missing one left to wait
+    (ADR-2.2); `system fetch`, which moves this clone's copies of the remote's refs and its marks, never the remote;
+    every `system` command; `draft start`; and `draft stop`, the validation. `git push` of the branch is git's, not
+    Tessera's: it is how the draft reaches its review.
   - **The guard sits in the engine, twice.** Each command is refused before its first write, as the table says. And
     the engine's writers of a Ledger and of a remote ref (the allocator's push and its Local-mode `update-ref`, the
     pushes of reset, purge and clear) refuse `E-DRAFT-SHARED` themselves in a drafting tree, so a command the table
@@ -710,7 +710,7 @@ User guide gains no chapter for it.
    | documents adopted under wrong numbers | `tessr status <registry>` | `tessr ledger reset <registry> --plan` |
    | a file tied to the wrong id: `<id> … · bound · <wrong path>` | `tessr status <registry>` | remove the file in one commit, then `tessr relink <id> <right file>` |
    | `E-ALLOC-REGRESSION`, with `tessr system fetch` | a command that reads and did not fetch | that fetch: it answers, or prints one of the next two rows |
-   | `E-ALLOC-REGRESSION`, with a `git push` | any command that fetches | that push, as printed |
+   | `E-ALLOC-REGRESSION`, with a `git push` | any command that fetches | that push, as printed; in a fork, the route printed before it |
    | `E-ALLOC-REGRESSION`, `carries another history` or `not a Tessera ledger commit` | any command that fetches | `tessr ledger reset <registry> --plan` |
    | `E-ALLOC-PUBLISH` | `tessr setup converge` | `tessr ledger reset <registry> --plan` |
    | `notice[view]: … above this clone's ledger view` | `tessr status` | `tessr system fetch` |
@@ -919,14 +919,14 @@ table of refusals first, holds for both. What a reader is told, an agent and a p
 
 #### 2.11.4. `policy.draft = "all"` is the repository's guarantee: every tree drafts
 
-- **The rule.** Where the Default branch's configuration sets `policy.draft = "all"`, every tree of every clone
-  drafts every act, with or without a line: each branch, the Default branch's own checkout and a detached `HEAD`.
-  Section 2.9's table of refusals holds in each of them, by both guards: an act with `--now`, an applied `tessr
-  ledger reset`, `tessr ledger purge` or `tessr setup clear`, an applied `tessr setup converge` or `tessr init` that
-  would create a Ledger, and `tessr sync --digest` are refused `E-DRAFT-SHARED`; `tessr sync` and `tessr sync --plan`
-  print the validation's plan. The policy
-  and the line mean the same, and RUL-189 makes the policy the form of the guarantee that covers a repository.
-  Its `found` reads `policy.draft = "all" in the configuration of <branch>`, `<branch>` the Default branch.
+- **The rule.** Where the Default branch's configuration sets `policy.draft = "all"`, every tree of every clone drafts
+  every act, with or without a line: each branch, the Default branch's own checkout and a detached `HEAD`. Section 2.9's
+  table of refusals holds in each of them, by both guards: an act with `--now`, an applied `tessr ledger reset`, `tessr
+  ledger purge` or `tessr setup clear`, an applied `tessr setup converge`, a `tessr init` that would write in a started
+  Ledger, and `tessr sync --digest` are refused `E-DRAFT-SHARED`; `tessr sync` and `tessr sync --plan` print the
+  validation's plan. The policy and the line mean the same, and RUL-189 makes the policy the form of the guarantee that
+  covers a repository. Its `found` reads `policy.draft = "all" in the configuration of <branch>`, `<branch>` the Default
+  branch.
 - **The policy has no exit in a working tree.** It is read from the Default branch's commit, as every act reads its
   configuration, never from the working tree: a tree that edits `policy.draft` drafts until that edit lands. There
   is no line to delete and no branch to switch to.

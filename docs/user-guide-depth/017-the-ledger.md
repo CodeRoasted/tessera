@@ -8,7 +8,7 @@ an Entry gets, and the files and messages of a Ledger commit.
 Each Registry's Ledger is the ref `refs/tessera/alloc/<registry>` on the remote that `allocator.remote` names. A
 `git clone` does not bring the ledgers, and a `git fetch` brings them only in a clone where `tessr setup hooks` ran.
 Every `tessr` command that mints, converges or syncs fetches the ledgers into your clone's view,
-`refs/tessera/fetched/<remote>/*`.
+`refs/tessera/fetched/<remote>/*`. One that gives a number fetches your Default branch in the same run.
 
 `tessr check`, `tessr brief` and `tessr resolve` read that view. They fetch the ledgers once when they meet a number
 above it (UGD-7.1). `tessr check --tree staged`, which the commit hook runs, does so only for a commit refused for nothing
@@ -234,8 +234,11 @@ again the numbers that the lost one gave and no file holds. Nothing in your clon
 | What your clone finds | What the command does |
 |---|---|
 | it saw a head of that Ledger before | refuses `E-ALLOC-REGRESSION` (UG-17.5) |
-| another of its remotes holds the Ledger, or your Default branch holds a number added after the Registry's declaration | refuses `E-ALLOC-ABSENT`; its `next:` brings the ledgers |
+| another of its remotes holds the Ledger, or your Default branch holds a number added after the Registry's declaration | refuses `E-ALLOC-ABSENT`; its `next:` brings the ledgers, and `tessr explain E-ALLOC-ABSENT` gives the other ways out |
 | neither | `tessr init` and `tessr setup converge` ask at a terminal, one question for every such Registry, and so does `tessr draft stop` for those it writes in; everywhere else, refuses `E-ALLOC-ABSENT` |
+
+`tessr init` is never refused for a missing Ledger. With no terminal, on another answer than `y`, in a tree that drafts,
+and in the second row, it does the rest, prints the refusal as `notice[ledger]` and exits 0.
 
 Local mode asks too. You are asked once for each Registry: when you install Tessera, then when a new declaration lands.
 Until the answer, `tessr mint`, `tessr sync` and `tessr adopt` are refused in that Registry, and work in the others.
@@ -259,6 +262,9 @@ Read this section when a number is not the one you expected.
   claims its own number when no row records it. The counter becomes the larger of the two.
 - A number such a jump skips was never allocated. A later numbered adoption may claim it, and `tessr mint` never
   returns it.
+- While your Default branch states a number above the counter, or a directory Registry's history holds one that was
+  removed, no number at or below it is given: `E-ALLOC-LANDED` (UG-17.5). An act that adopts the greatest passes. For a
+  removed one that was written by hand, land it under `[registries.<key>.reused]`, with the commit that removed it.
 - A number that already has a row, whether active, retired, released or removed, is refused with
   `E-ADOPT-NUMBER-TAKEN`.
 - An unnumbered adoption receives the counter plus 1, then the next. Within one invocation, each numbered file first
