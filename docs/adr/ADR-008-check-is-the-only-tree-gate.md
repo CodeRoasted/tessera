@@ -767,9 +767,10 @@ with, including on the commits that change the configuration itself.
   allocator runs in Local mode), is judged against its **projection**: the initial Ledger commit convergence would write
   for it on a working tree equal to the Judged tree, computed by the same function (every candidate the template
   numbers, or every numbered row, adopted at its stated number with the Judged tree's blob; the counter the greatest of
-  `counter_start − 1`, the prefix's floor and the highest adopted number; the prefix recorded). The projection is used
-  only when it decides everything the Judged tree gives that Ledger: convergence would write it without refusal (no
-  number found twice, none at or below a floor, no prefix another Ledger records, no name the template refuses), every
+  `counter_start − 1`, the prefix's floor and the highest adopted number; the prefix recorded). For the Global registry,
+  it binds each declaring row but those that a `draft` line names, which are drafted as beside a Ledger. The projection
+  is used only when it decides everything the Judged tree gives that Ledger: convergence would write it without refusal
+  (no number found twice, none at or below a floor, no prefix another Ledger records, no name the template refuses), every
   candidate in the Registry's storage is one of its rows or is named by a `draft` line of the tree's Moves file
   (ADR-34.2.9), and every Citation of the Registry's prefix, provisional ones aside, names one of its numbers, a number
   its history removed included (ADR-5.2; built on 2026-11-16), whose Citation is then judged removed. Every verdict it

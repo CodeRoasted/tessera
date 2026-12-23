@@ -992,8 +992,8 @@ table of refusals first, holds for both. What a reader is told, an agent and a p
     retire, relink and restore, and the fingerprint is not among them.
 - **What it costs.** No final number before a validation: a writer cites the Provisional id until then. A new
   Registry's Ledger is created by the first validation that writes in it, on the word of who runs it (ADR-2.2), where
-  `tessr init` created it. A
-  repair waits for two landings. A repository adopts Tessera first and turns the policy on afterwards: the first
+  `tessr init` created it. A repair waits for two landings, and so does a Ledger over a landed number, which only
+  `--new-ledger` starts (ADR-2.2). A repository adopts Tessera first and turns the policy on afterwards: the first
   ledgers are created before any policy has landed, as built.
 - **What breaks if this is wrong.** With `--now`, the red buttons and `tessr sync` left to write under the policy, as
   section 2.9 ruled, `policy.draft = "all"` promises nothing, and a line is one branch's: the run of 2026-12-02
