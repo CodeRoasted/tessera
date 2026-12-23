@@ -124,11 +124,11 @@ class Judgement:
     """Each unregistered candidate git proves to be an exact move of the file of an Entry that does not follow it
     (ADR-5.2): a retired Entry of this registry, or an unbound or retired Entry of another one (`judge_all`)."""
     earlier_files: dict[str, EntryState] = field(default_factory=dict)
+    """Each unregistered candidate at a path the ledger once recorded for an entry pending in the judged tree: that
+    entry's earlier file, which an earlier build's relink moved its row away from (ADR-5.2)."""
     stated_pending: dict[str, EntryState] = field(default_factory=dict)
     """Each unregistered candidate that states a pending entry's id, by the number its name gives or the id of its
     first line, `# <id> — <title>` as `tessr mint` writes it: that entry's file, which a relink binds (ADR-26.2.24.7)."""
-    """Each unregistered candidate at a path the ledger once recorded for an entry pending in the judged tree: that
-    entry's earlier file, which an earlier build's relink moved its row away from (ADR-5.2)."""
     staged_moves: dict[int, str] = field(default_factory=dict)
     """Each entry unbound in the working tree whose file the index alone moves exactly, by number, with the path the
     move lands on: the commit of the index alone binds it (ADR-8.2), which its `E-ENTRY-UNBOUND` names."""

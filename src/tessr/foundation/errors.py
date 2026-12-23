@@ -266,7 +266,8 @@ CATALOG: dict[str, Code] = {
     "E-MINT-EXISTS": Code(
         EXIT_REFUSED,
         (
-         "The file a mint would write already exists, or a tracked path equals it once case is folded. "
+         "The file a mint would write already exists, a tracked path equals it once case is folded, or an Entry of "
+         "the Ledger, on any branch, holds that path or that row's key. "
          "Found before the grant, nothing is granted; found after, the number is granted and that file is "
          "its document."),
         "docs/user-guide-depth/020-errors-by-code.md#2-the-general-codes"),
@@ -345,7 +346,7 @@ CATALOG: dict[str, Code] = {
         (
          "A drafted act of .tessera/moves is contradicted by the Ledger: another act was recorded at its "
          "generation, its Entry or name cannot take it there, or its successor was retired. Edit or delete "
-         "the line."),
+         "the line. Or an Entry of the Ledger holds the path or the row's key of a draft, which takes another."),
         "docs/user-guide/003-drafts-and-agents.md#1-the-route-of-a-drafting-branch"),
     "E-SYNC-CONFLICT": Code(
         EXIT_REFUSED,
@@ -497,12 +498,14 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         (
          "tessr relink --now would record a new locator while the default branch still binds the Entry at "
-         "its recorded file, leaving it pending there. Draft the relink instead. Nothing is written."),
+         "its recorded file, leaving it pending there. Draft the relink instead, unless it gives a number back to the document "
+         "that landed with it. Nothing is written."),
         "docs/user-guide/003-drafts-and-agents.md#1-the-route-of-a-drafting-branch"),
     "E-RELINK-STATE": Code(
         EXIT_REFUSED,
         (
-         "The Entry is neither unbound nor pending, so there is nothing to relink."),
+         "The Entry is neither unbound nor pending, and its number did not land in the file named, so there is "
+         "nothing to relink."),
         "docs/user-guide/009-moving-replacing-ending.md#2-renaming-or-moving-a-file"),
     "E-RELINK-TARGET": Code(
         EXIT_REFUSED,
@@ -673,7 +676,8 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         (
          "The cited section moved to another Address, or the Citation is written in a former prefix or "
-         "names a Provisional id that has its number. tessr fix rewrites it."),
+         "names a Provisional id that has its number. tessr fix rewrites it, unless two documents had that "
+         "Provisional id: the next: line then says which number means which."),
         "docs/user-guide-depth/008-citing-in-depth.md#3-identity-of-cited-sections"),
     "E-CITE-IDENTITY": Code(
         EXIT_REFUSED,

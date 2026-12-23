@@ -74,7 +74,7 @@ from ..registries import (adoption, converge, drafted, drafts, fetchlines, ledge
 from ..registries.granted import committer_day, committer_instant
 from ..registries.allocator import (Allocator, ConvergenceRefusal, Fetched, First, Gone, Granted, LedgerLost, Minted, Pace,
                                     Trusted, Wanting, mint_taken, nobody_told)
-from ..registries.returning import Absent
+from ..registries.returning import ASKS as CONVERGE, ASKS_DRAFTING as STOP_PLAN, Absent, asking_command
 from ..registries.allocator import advance as allocator_advance, advances as allocator_advances
 from ..registries.entries import (BOUND, FOLLOWED, OTHER_KIND, RELINKED, SHALLOW, UNBOUND, EntryState, Judgement,
                                   final_removals, judge, judge_all, keys_seen, relink_path, removing_commit, shallow_error,
@@ -124,13 +124,11 @@ AGENTS_COMMIT = "Set up Tessera for agents"
 SYNC_COMMIT = "Record what tessr sync wrote"
 """The message of the commit a sync's `next` names when it wrote files (`_synced_next`)."""
 VALIDATE_COMMIT = "Validate the draft"
+"""The message of the commit the validation's `next` names (`tessr draft stop`, ADR-34.2.9)."""
 VALIDATE_WHY = "until this commit, the branch still drafts and cannot land"
 """Why the validation's commit is due (ADR-34.2.11.3), the clause its `next:` gives after the commit: the line
 `drafting` is deleted in the working tree alone, and the hook and CI refuse a tree that lands it."""
-"""The message of the commit the validation's `next` names (`tessr draft stop`, ADR-34.2.9)."""
 STOP = "tessr draft stop"
-STOP_PLAN = "tessr draft stop --plan"
-CONVERGE = "tessr setup converge"
 START_COMMIT = "Draft every act"
 """The message of the commit `tessr draft start` names (ADR-34.2.11.7)."""
 
@@ -1652,7 +1650,7 @@ def _noticed(answer: dict[str, Any], waiting: converge.Waiting | None) -> dict[s
 
 class _Landings:
     """What landed on `state`'s default branch, as the last fetch, or the plan's read of the remote, left it
-    (`landed.Landings`): `state` is the configuration the run began with, and the branch may be ahead of it."""
+    (`granting.Landings`): `state` is the configuration the run began with, and the branch may be ahead of it."""
 
     def __init__(self, git: Git, index: DerivedIndex, state: DesiredState):
         self.git, self.index, self.state = git, index, state
@@ -2257,7 +2255,7 @@ class Service:
 
         def planned(heads: dict[str, str]) -> tuple[list[converge.Action], dict[str, TesseraError]]:
             actions, refused = converge.plan(self.git, self.index, state, allocator, heads, self._creation(state),
-                                             self._starting(starting, word))
+                                             self._starting(state, starting, word))
             waiting = _waiting(refused)
             if waiting is not None and (not every or asks and waiting.question is not None):
                 raise waiting
@@ -2312,11 +2310,11 @@ class Service:
                 raise
             return allocator.fetched_view(), refused.absent
 
-    def _starting(self, keys: frozenset[str], word: converge.Word = NO_WORD) -> converge.Starting:
+    def _starting(self, state: DesiredState, keys: frozenset[str], word: converge.Word = NO_WORD
+                  ) -> converge.Starting:
         """The ledgers `keys`, started on `word`; a tree that drafts refuses `tessr setup converge` (ADR-34.2.9), so its
         refusal names the validation's plan."""
-        return converge.Starting(keys, word, lambda: STOP_PLAN if movesfile.VALIDATING.get()
-                                 or self._drafting() is not None else CONVERGE)
+        return converge.Starting(keys, word, lambda: asking_command(self.git, state))
 
     def _creation(self, state: DesiredState) -> Callable[[int | None], naming_rows.Creation] | None:
         """The global ledger's creation on the default branch's commit (ADR-23.2.6), from the prefix's floor; None when
@@ -5164,7 +5162,7 @@ class Service:
                 return None
         try:
             actions, refused = converge.plan(self.git, self.index, state, allocator, view, self._creation(state),
-                                             self._starting(frozenset(groups)), confirm=False)
+                                             self._starting(state, frozenset(groups)), confirm=False)
             if actions or refused or self._awaiting_record(state, view):
                 return None
             for key, pending in groups.items():
@@ -7786,7 +7784,7 @@ class Service:
             there = allocator.held_remotely(missing)
             missing = [key for key in missing if key not in there]
         if missing:
-            converge.require_word(self.git, self.index, state, allocator, missing, self._starting(frozenset(missing)))
+            converge.require_word(self.git, self.index, state, allocator, missing, self._starting(state, frozenset(missing)))
 
     def _projected(self, state: DesiredState, refs: dict[str, str]) -> dict[str, ledger.LedgerHead | None]:
         """Each declared Registry's Ledger head among `refs`, and for one that is missing its initialisation's: what a
