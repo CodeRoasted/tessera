@@ -1654,8 +1654,8 @@ class _Landings:
                     f"{entry} landed on {branch} at {added[:12]}, above the ledger's counter {counter}: it was written by "
                     f"hand, or the ledger lost its grant and {registry.entry_id(counter + 1)} may be given already",
                     f"no number of {key} on {branch} above {counter}", entry,
-                    f"if tessr gave {entry}, or if you do not know: tessr explain E-ALLOC-LANDED; if it was written by "
-                    f"hand, {act}")
+                    f"if tessr gave {entry}, if it is a mistake, or if you do not know: tessr explain E-ALLOC-LANDED; if it "
+                    f"is a record written by hand, {act}")
 
 
 def _judged_again(run: Callable[..., T]) -> Callable[..., T]:
@@ -2294,7 +2294,8 @@ class Service:
         projection leaves it undecided, its counter null and `next` the one `check` gives its `E-CHECK-LEDGER`, the
         first such Registry's in key order. A Registry whose Ledger is lost (`Allocator.trusted`) has no counter, its
         `next` its refusal's, and no other Ledger is projected beside it, since what is shared then reads as absent; one
-        read at its mark is listed under `behind` (AC-draft-ac9003-2)."""
+        read at its mark is listed under `behind` (AC-draft-ac9003-2), one a landed number shows may be missing under
+        `missing` (ADR-2.2)."""
         state, view, observed, listed = self._observed(refresh)
         read = ledger.read_heads(self.git, [view[key] for key in state.registries if view.get(key) is not None])
         heads = {key: read[view[key]] if view.get(key) is not None else None for key in state.registries}
@@ -2345,6 +2346,7 @@ class Service:
                 **({"next": lost.diagnostics[0].next} if (lost := listed.first_lost()) is not None else
                    self._status_next(state, projection, unfetched, "tessr status")),
                 **({"behind": [item.to_json() for item in listed.behind]} if listed.behind else {}),
+                **({"missing": missing} if projection is not None and (missing := projection.missing(state)) else {}),
                 **ledger.floor_notices(self.allocator(state).floor_refs(listed.refs))}
 
     def _pending(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: Tree) -> list[str]:
@@ -2681,7 +2683,7 @@ class Service:
         asked = judged.errors
         wants = (checking.only_asks_fetch(judged.errors) if tree_label == STAGED else
                  checking.asks_fetch(judged.errors) or judged.foreign is not None and judged.foreign.wants_fetch
-                 or judged.projected_rows or run.fetched is not None)
+                 or judged.projected_rows or bool(judged.missing) or run.fetched is not None)
         fetch = run.fetch() if judged.snapshot is not None and wants else None
         if fetch is not None and not judged.unobserved and fetch.view == judged.snapshot.view and all(
                 fetch.scopes.get(scope) == held for scope, held in judged.snapshot.scopes.items()):
@@ -2706,6 +2708,8 @@ class Service:
                 outcome["behind"] = [item.to_json() for item in listed.behind]
                 if files:
                     outcome["behind_next"] = [allocator.level(item) for item in listed.behind]
+            if judged.missing and files:
+                outcome["remote"] = judged.snapshot.state.remote
         if judged.snapshot is not None and tree_label in (STAGED, WORKTREE) and judged.snapshot.state.coordinate:
             outcome.update(self._moves_waiting(judged.snapshot.state))
         if tree_label == STAGED and judged.snapshot is not None:
@@ -4410,11 +4414,13 @@ class Service:
         then the `merge-union` action of each table-row file whose line the block of `.gitattributes` lacks
         (`attributes.written`), each Registry in key order, then the Global registry. `next` is the commit of
         `.gitattributes` while the file is not committed as written (`_attributes_next`); a plan writes nothing and
-        names none. The words that start a Ledger (`converge.Word`): `answered`, those of the question answered `y`, and
+        names none. In a tree that drafts, `tessr init` leaves a missing Ledger to the validation and asks nothing
+        (ADR-34.2.9). The words that start a Ledger (`converge.Word`): `answered`, those of the question answered `y`, and
         `new_ledgers`, each a declared key with no Ledger, else refused `E-CLI-USAGE`; where one is wanted and not given,
         the others converge, then it is refused, or with `waits`, `tessr init`'s, the answer holds the refusal as
         `waiting`, a `converge.Waiting`. With `asks`, the question is raised before anything is written (`_asking`); a
-        plan carries it as `asks`, its actions those of a run answered `y`. Applied in a drafting tree where it would write, refused `E-DRAFT-SHARED` at
+        plan carries it as `asks`, its actions those of a run answered `y`. Applied in a drafting tree where it would write in a
+        Ledger, refused `E-DRAFT-SHARED` at
         `command` before any write (ADR-34.2.9)."""
         from ..registries import attributes
 
@@ -4432,12 +4438,15 @@ class Service:
                                    frozenset(state.ledger_keys()), True, asks and not drafting)
 
         with _asking():
-            actions, _, refused = run(word)
+            actions, heads, refused = run(word)
         waiting = _waiting(refused)
-        if drafting and (actions or waiting is not None and not waits):
+        left = drafting and waits and all(action.kind == "create-directory" for action in actions)
+        if drafting and not left and (actions or waiting is not None):
             self._shared(command)
+        if left:
+            converge.apply(self.git, self.allocator(state), actions, heads)
         asked = {}
-        if plan_only and waiting is not None and waiting.question is not None:
+        if plan_only and not (waits and self._drafting() is not None) and waiting is not None and waiting.question is not None:
             asked = {"asks": waiting.question}
             actions, _, refused = run(replace(word, answered=word.answered | set(waiting.keys)))
             waiting = _waiting(refused)
@@ -6143,15 +6152,17 @@ class Service:
         (ADR-34.2.11.1): judged as the commit hook judges a staged tree, every finding `tessr check` reports there, the
         unfinished ones included, less what the validation itself clears: the drafts it grants, read as a drafting
         branch reads them wherever the tree stands (`checking.run`'s `validating`), and the line `drafting` it deletes.
-        A validation grants nothing to a tree its own commit would be refused in; nothing is read from the remote and
-        nothing is written. Judged once per coordinate within the request (`_judged_once`): the apply of a validation
+        A validation grants nothing to a tree its own commit would be refused in. Its caller read the remote just
+        before, which shows that the ledgers were fetched (`Reach.observed`); nothing is read from it here and nothing is
+        written. Judged once per coordinate within the request (`_judged_once`): the apply of a validation
         reuses its plan's judgement while nothing the judgement reads moved."""
         tree = open_tree(self.history_git, WORKTREE, "")
-        reach = checking.Reach(self.history_git, self.index, WORKTREE, self._cache, self._ledgers_read, opened=tree)
+        reach = checking.Reach(self.history_git, self.index, WORKTREE, self._cache, self._ledgers_read, opened=tree,
+                               observed=True)
 
         def findings() -> list[Diagnostic]:
             judged = checking.run(self.history_git, self.index, WORKTREE, False, self._cache, self._ledgers_read,
-                                  reach=reach, validating=True)
+                                  reach=reach, refreshed=True, validating=True)
             return [error for error in [*judged.errors, *judged.unfinished] if error.code != "E-MOVES-DRAFTING"]
 
         state = reach.configured[1]
@@ -10299,7 +10310,7 @@ class Service:
             else:
                 (self.worktree / REGISTRIES_FILE).parent.mkdir(exist_ok=True)
                 write_atomic(self.worktree / REGISTRIES_FILE, text.encode("utf-8"))
-        then = f"{CONVERGE} && tessr adopt {operand(path)} --plan" if rows else ""
+        then = f"{self._starts_first()}tessr adopt {operand(path)} --plan" if rows else ""
         after = ""
         if not self._hooked():
             then, after = (then, INIT_TAIL) if then else (INIT_TAIL, "")
@@ -10594,6 +10605,11 @@ class Service:
             raise TesseraError(diagnostics)
         return state_from(documents, None, data)
 
+    def _starts_first(self) -> str:
+        """What a declaration's `next:` runs before the adoption of its documents: the convergence, which asks for the
+        Ledger's word (ADR-2.2); nothing in a tree that drafts, where it is refused and the validation starts it."""
+        return "" if self._drafting() is not None else f"{CONVERGE} && "
+
     def _declaring_next(self, state: DesiredState, landed: dict[str, Any], remote: str, branch: str,
                         renamed: bool) -> str:
         """The `next` of a declaration (ADR-26.2.19), by the rule of `init`'s (ADR-26.2.12): the configuration's
@@ -10619,7 +10635,7 @@ class Service:
                                 remote_empty(self.git, remote),
                                 merge_first(self.git, remote, branch), REGISTRIES_FILE)
         else:
-            adopt = f"{CONVERGE} && tessr adopt " + " ".join(operand(state.registries[key].path)
+            adopt = f"{self._starts_first()}tessr adopt " + " ".join(operand(state.registries[key].path)
                                               for key in sorted(state.registries) if key not in landed) + " --plan"
             line = self._landing_then("Declare Tessera registries", remote, branch, adopt, folders=folders,
                                       said="adopt its documents", adopted="" if self._hooked() else INIT_TAIL)
@@ -10757,7 +10773,7 @@ class Service:
         def standing() -> dict[str, ledger.LedgerHead | None]:
             """Every head, a lost Ledger's as it stands, since the reset is what repairs it (ADR-2.2, rule 1)."""
             return self._heads(state, {**allocator.fetched_view(), **allocator.local_view(allocator.trusted().refs)})
-        return resetting.Reset(self.git, self.runtime, state, self.index, standing)
+        return resetting.Reset(self.git, self.runtime, state, self.index, standing, self.allocator(state).ended)
 
     def reset(self, body: dict[str, Any], plan_only: bool) -> dict[str, Any]:
         """`tessr ledger reset <registry> [--plan]`: the plan, which writes nothing, or the confirmed apply; the

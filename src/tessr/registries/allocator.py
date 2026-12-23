@@ -24,6 +24,7 @@ from ..foundation.runtime import Runtime
 from ..foundation.settings import DEFAULT_RETRY_SECONDS, RETRY_ENV
 from ..foundation.wire import FETCH_NEXT, level_next
 from . import fetchlines, ledger, moves
+from .forks import holder_next
 from .landed import LandedAbove, Landings, passes
 from .ledger import FETCHED_FLOOR_PREFIX, FETCHED_RESET_PREFIX, FLOOR_PREFIX, RESET_PREFIX
 
@@ -59,17 +60,27 @@ def converging(registry: str) -> Iterator[None]:
         raise ConvergenceRefusal(refused, registry) from refused
 
 
-def restoring(state: DesiredState, registry: str, seen: str, old: str | None) -> str:
-    """The `next` that puts `registry`'s ledger back at its last-seen head `seen` when the ref is absent (`old` None)
+def restoring_command(state: DesiredState, registry: str, seen: str, old: str | None) -> str:
+    """The command that puts `registry`'s ledger back at its last-seen head `seen` when the ref is absent (`old` None)
     or holds `old`, an ancestor of `seen` (UGD-18): in local mode `git update-ref` with the ref's value, else
     a plain push to the remote; a creation or a fast-forward git itself refuses if the ref moved since. Never a forced
     write (ADR-2.2): a head carrying another history gets `joining` instead."""
     ref = ledger.ledger_ref(registry)
     if state.local_mode:
-        restore = f"git update-ref {ref} {seen}" + (f" {old}" if old is not None else "")
-    else:
-        restore = f"git push {operand(state.remote)} {seen}:{ref}"
-    return f"restore it with: {restore}"
+        return f"git update-ref {ref} {seen}" + (f" {old}" if old is not None else "")
+    return f"git push {operand(state.remote)} {seen}:{ref}"
+
+
+def restoring(state: DesiredState, registry: str, seen: str, old: str | None) -> str:
+    return f"restore it with: {restoring_command(state, registry, seen, old)}"
+
+
+def restoring_absent(git: Git, state: DesiredState, registry: str, act: str) -> str:
+    """The `next` of a Ledger the remote does not hold and nothing records the end of (ADR-2.2): `act` puts it back where
+    it was deleted, and on a fork it would give the original's numbers again, so the route out of a fork comes first: the
+    remote of this clone that holds the Ledger, else the explanation, which gives it."""
+    route = holder_next(git, state, ledger.ledger_ref(registry)) or "tessr explain E-ALLOC-ABSENT"
+    return f"if {operand(state.remote)} is a fork or a copy: {route}; if its ledger was deleted: {act}"
 
 
 def joining(registry: str) -> str:
@@ -346,6 +357,10 @@ class Marked:
     counter: int
     head: str | None
     standing: str
+
+
+def _listed_deleted(registry: str, cleared: ledger.Cleared | None) -> bool:
+    return cleared is not None and any(name == ledger.ledger_ref(registry) for name, _ in cleared.deleted)
 
 
 class Allocator:
@@ -824,19 +839,22 @@ class Allocator:
         push it no more, the reset's plan; when a floor records the Registry's purge, every `purged` line below the mark,
         the purge that raises the floor to the mark (rule 3), the message naming the floor whose line is the highest;
         when only the witness lists the Ledger deleted, the reset's plan (rule 4); else the push that restores the mark
-        (`restoring`, rule 5). No `next` writes a Ledger ref a floor or the witness records as deleted. In remote mode
+        (`restoring`, rule 5), after the route out of a fork where the remote holds no Ledger (`restoring_absent`). No `next` writes a Ledger ref a floor or the witness records as deleted. In remote mode
         the message says the way out of whoever may not push (`STUCK`)."""
         registry, (floors, cleared) = mark.registry, self._covering(listed)
         found, why = mark.head or "no ref", ""
         lines = sorted(((purged_at, ledger.floor_ref(floor.prefix)) for floor in floors
                         for key, _, purged_at, _ in floor.purged if key == registry), key=lambda line: (-line[0], line[1]))
-        deleted = cleared is not None and any(name == ledger.ledger_ref(registry) for name, _ in cleared.deleted)
+        deleted = _listed_deleted(registry, cleared)
         if mark.standing == OTHER:
             found, then, why = f"{mark.head}, which carries another history", joining(registry), f"; {JOINING}"
         elif lines:
             highest, ref = lines[0]
             why = f"; the floor {ref} records its purge at counter {highest}, below this clone's mark at {mark.counter}"
             then = f"raise the floor to this clone's mark: tessr ledger purge {operand(registry)} --plan"
+        elif mark.head is None and not deleted and not self.state.local_mode:
+            then = restoring_absent(self.git, self.state, registry, joining(registry) if mark.standing == PRUNED else
+                                    restoring_command(self.state, registry, mark.seen, None))
         elif mark.standing == PRUNED or deleted:
             then = joining(registry)
         else:
@@ -844,6 +862,12 @@ class Allocator:
         return fail("E-ALLOC-REGRESSION", ledger.ledger_ref(registry),
                     f"{REGRESSED}{'' if self.state.local_mode else f'; {STUCK}'}{why}",
                     f"{mark.seen} or a descendant", found, then)
+
+    def ended(self, registry: str) -> bool:
+        """Whether a floor records a purge of the Ledger of `registry`, or the clear's witness lists it deleted."""
+        floors, cleared = self._covering(self.fetched_refs())
+        return (any(key == registry for floor in floors for key, _, _, _ in floor.purged)
+                or _listed_deleted(registry, cleared))
 
     # -- writing the ledgers -------------------------------------------------------
 

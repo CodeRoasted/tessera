@@ -179,8 +179,8 @@ CATALOG: dict[str, Code] = {
          "Then push your branches to the fork with git push fork <branch>, and without push rights draft with tessr draft "
          "start. If another clone of this repository still holds the Ledger, tessr system fetch there refuses "
          "E-ALLOC-REGRESSION with the push that puts it back. If no Ledger ever gave these numbers, or no clone holds it "
-         "any more, a new one is for whoever owns the numbers to start at a terminal, where Tessera asks: an agent stops "
-         "and asks its user."),
+         "any more, whoever owns the numbers starts one: at a terminal, with tessr setup converge, which asks, or, where a "
+         "landed number leaves nothing to ask, as tessr setup converge --help says. An agent stops and asks its user."),
         "docs/user-guide/017-the-ledger.md#1-where-numbers-live"),
     "E-ALLOC-LANDED": Code(
         EXIT_REFUSED,
@@ -188,9 +188,11 @@ CATALOG: dict[str, Code] = {
          "A number of a Registry landed on the default branch above its Ledger's counter, and the act would give one at "
          "or below it, which may be given already. Either the Ledger lost its grants, or the number was written by hand. "
          "Whoever landed it runs tessr system fetch in the clone that did it: refused E-ALLOC-REGRESSION there, the "
-         "Ledger lost grants, and that refusal's next: line repairs it. Otherwise the number was written by hand: claim "
-         "it with the adoption the refusal's next: line plans, or declare it reused where its file is gone. A draft waits "
-         "for neither: tessr draft start."),
+         "Ledger lost grants, and that refusal's next: line repairs it. Otherwise the number was written by hand. A "
+         "record is claimed for good, by the adoption that the refusal's next: line plans. A mistake is taken out: list "
+         "its file in registries.<key>.storage.exclude, or, in a Registry kept in one file, correct or remove its row, and "
+         "land that. Where the file is already gone, declare its number in registries.<key>.reused. A draft waits for "
+         "none of this: tessr draft start."),
         "docs/user-guide/017-the-ledger.md#5-when-the-ledger-on-the-remote-moves-backwards"),
     "E-ALLOC-PUBLISH": Code(
         EXIT_REFUSED,

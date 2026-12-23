@@ -4071,6 +4071,15 @@ def behind_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
             f"reads\n{paint.next(then, '  ')}" for item, then in zip(items, nexts)]
 
 
+def missing_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
+    """The `notice[ledger]` of each Registry `check`, the commit hook or `status` judged by its files alone though a
+    number landed after its declaration, which shows that a Ledger may be missing (ADR-2.2)."""
+    where = payload.get("remote") or "this clone"
+    return [f"tessr: {paint.notice('ledger')}: {item['registry']}: {where} holds no ledger of {item['registry']}, though "
+            f"{item['landed']} landed after its declaration: this answer reads the files alone, where a retired entry "
+            f"reads as bound\n{paint.next('tessr explain E-ALLOC-ABSENT', '  ')}" for item in payload.get("missing", ())]
+
+
 def horizon_notice(item: dict[str, Any], paint: _Paint) -> str:
     """One `notice[horizon]` (ADR-6.2): what a move of the horizon frees, printed by `tessr setup horizon`, and by
     `check` and the commit hook on the tree that moves it."""
@@ -4729,7 +4738,8 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
                 print(horizon_notice(item, colour.out))
             for notice in scope_notices(payload, colour.out):
                 print(notice)
-            for notice in behind_notices(payload, colour.out) if command == "check" else []:
+            for notice in [*behind_notices(payload, colour.out), *missing_notices(payload, colour.out)] \
+                    if command == "check" else []:
                 print(notice)
             how = None if command != "check" or changed or "debt" not in payload else LISTED if debt else COUNTED
             print(_human("check", payload, colour.out, verbose or command == "fix", how))
@@ -4750,7 +4760,8 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
             for item in payload.get("scopes", ()):
                 if not item["fetched"]:
                     print(scope_fetch_notice(item, colour.out))
-        for line in [*(behind_notices(payload, colour.out) if command == "status" else []),
+        for line in [*([*behind_notices(payload, colour.out), *missing_notices(payload, colour.out)]
+                       if command == "status" else []),
                      *floor_notices(payload, colour.out)]:
             print(line)
         if "refusal" in payload:

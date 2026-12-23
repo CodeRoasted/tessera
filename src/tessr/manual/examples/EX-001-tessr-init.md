@@ -51,7 +51,7 @@ next: tessr setup agents
 ```
 
 ```stderr
-origin (../remote.git) holds no ledger of decisions. Start their numbers there? Answer no in a fork or a copy, or if a ledger was lost: a new one gives its numbers again. Only the owner of these numbers answers: an agent stops and asks its user. [y/N] y
+origin (../remote.git) holds no ledger of decisions. Start their numbers there? Answer no in a fork or a copy, or while a clone may hold a lost ledger: a new one gives its numbers again. Only the owner of these numbers answers: an agent stops and asks its user. [y/N] y
 ```
 
 ## 4. See what a run would write, writing nothing
@@ -74,7 +74,7 @@ git add . && git commit -q -m "Declare the global registry" && git push -q origi
 $ tessr init --plan
 unchanged .tessera/registries.toml
 valid (default)
-would ask: origin (../remote.git) holds no ledger of lexicon. Start their numbers there? Answer no in a fork or a copy, or if a ledger was lost: a new one gives its numbers again. Only the owner of these numbers answers: an agent stops and asks its user. [y/N]
+would ask: origin (../remote.git) holds no ledger of lexicon. Start their numbers there? Answer no in a fork or a copy, or while a clone may hold a lost ledger: a new one gives its numbers again. Only the owner of these numbers answers: an agent stops and asks its user. [y/N]
 would create ledger lexicon refs/tessera/alloc/lexicon
   would bind "Knowledge base" to TERM-1: 1 citation in 1 file
 would write union merge lexicon docs/names.md

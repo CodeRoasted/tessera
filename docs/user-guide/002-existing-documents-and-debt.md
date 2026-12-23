@@ -88,7 +88,7 @@ git add .tessera && git commit -q -m "Declare Tessera registries" && git push -q
 $ tessr init
 unchanged .tessera/registries.toml
 valid (default)
-origin (../acme.git) holds no ledger of decisions. Start their numbers there? Answer no in a fork or a copy, or if a ledger was lost: a new one gives its numbers again. Only the owner of these numbers answers: an agent stops and asks its user. [y/N] y
+origin (../acme.git) holds no ledger of decisions. Start their numbers there? Answer no in a fork or a copy, or while a clone may hold a lost ledger: a new one gives its numbers again. Only the owner of these numbers answers: an agent stops and asks its user. [y/N] y
 created ledger decisions refs/tessera/alloc/decisions
 adopted 2 in decisions
 unchanged .git/hooks/pre-commit

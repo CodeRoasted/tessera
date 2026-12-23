@@ -1155,6 +1155,9 @@ Ledger is present, the allocator runs in Local mode, or the run's own fetch of t
 the remote. `--fetched` states a fetch and shows none, so it never meets this condition alone. An empty storage with no
 Citation of the prefix is the same case with nothing adopted.
 
+A number that landed after the declaration shows that a Ledger may be missing (UGD-17.7). `check`, the commit hook and
+`tessr status` then print `notice[ledger]`, and `--json` lists the Registry under `missing`.
+
 #### 1.19.1. What the projection is
 
 The projection is the initial Ledger commit `tessr setup converge` would write for the Registry on a working tree
@@ -1177,11 +1180,12 @@ First, convergence would write it without refusal: no number stated twice (`E-CO
 the counter of the prefix's floor ref (`E-ADOPT-FLOOR`), no prefix another Ledger records (`E-CONVERGE-PREFIX`), no
 name the template refuses (`E-FORM-NAME`).
 
-Second, every candidate in the Registry's storage is one of its rows. An unnumbered file, or a draft, is not. There
-is one exception: for a Registry the Judged tree declares and the Default branch does not, a candidate the Default
-branch's tree already holds is left unregistered, and no finding names it. The declaration does not bring it in, and
-once the declaration lands it is adopted as for a Registry the Default branch declares (section 1.19.4). So a commit
-that declares a Registry over documents your Default branch already holds passes the commit hook (UGD-2).
+Second, every candidate in the Registry's storage is one of its rows. An unnumbered file is not, unless a `draft` line
+of the Moves file names it. There is one exception: for a Registry the Judged tree declares and the Default branch does
+not, a candidate the Default branch's tree already holds is left unregistered, and no finding names it. The declaration
+does not bring it in, and once the declaration lands it is adopted as for a Registry the Default branch declares
+(section 1.19.4). So a commit that declares a Registry over documents your Default branch already holds passes the
+commit hook (UGD-2).
 
 Third, every Citation of the Registry's prefix, provisional ones aside, names one of its numbers, adopted or removed.
 A Citation of a removed number is then refused `E-CITE-REMOVED`, as it would be once the Ledger exists. A Citation in
@@ -1242,9 +1246,11 @@ make. Its `next:` decides that item.
 
 For a Registry the Default branch declares:
 
-- an unnumbered file (the Registry's file, for unnumbered rows): `tessr setup converge && tessr adopt <file>`;
+- an unnumbered file (the Registry's file, for unnumbered rows): `tessr setup converge && tessr adopt <file>`, or `tessr
+  adopt <file> --plan` in a tree that drafts;
 - a Citation: `<id> is no number the initialisation adopts: converge, then check again: tessr setup converge && tessr
-  check`.
+  check`, or, in a tree that drafts, to cite a number it adopts;
+- either, where a landed number shows a missing Ledger: the `next:` of `E-ALLOC-ABSENT`.
 
 For a Registry the Judged tree declares:
 
@@ -1262,8 +1268,6 @@ gets its own `next:`.
 Every verdict the projection gives is positive. A clone whose fetch is stale can at worst read green for one run, and
 the next run after a fetch judges the real Ledger.
 
-`resolve`, `brief` and the language server read the same projection.
-
 #### 1.19.6. `resolve`, `brief` and `status` before the first convergence
 
 `resolve` and `brief` read an Address of a Registry whose Ledger is absent as `check` judges that Ledger. From the
@@ -1275,8 +1279,7 @@ projection adopts, and `tessr resolve ERC-30`, a number the projection skipped, 
 Where the projection does not decide everything, the read gives the finding `check` gives that Ledger,
 `E-CHECK-LEDGER`, exit 2, with the same `found` and the same `next:`. Where nothing shows the ledgers were fetched (the
 MCP door, which never fetches, or a fetch that failed), the read gives `E-CHECK-LEDGER` with `next: tessr system fetch
-&& tessr resolve <the Address as typed>` (`brief` for `brief`): the second command makes its own fetch, so the line
-never leads back to itself. No answer before the first convergence reads `(counter 0)`.
+&& tessr resolve <the Address as typed>` (`brief` for `brief`).
 
 `tessr status` reads the same projection for each counter (UGD-17).
 
@@ -1903,11 +1906,8 @@ that is not shallow but holds a non-empty `info/grafts` (UGD-8.3).
 
 #### 2.11.2. The Ledger is required
 
-`check` reads every declared Registry's Ledger as last fetched. It never judges without the Ledger, because without it
-every Citation would read as unknown.
-
-Take a clone where a declared Registry's Ledger ref is absent, such as a fresh CI clone that did not fetch
-`refs/tessera/alloc/*`:
+`check` reads every declared Registry's Ledger as last fetched. Where a declared Registry's Ledger ref is absent, as in
+a fresh CI clone that did not fetch `refs/tessera/alloc/*`:
 
 - Where the lazy fetch runs (UGD-7.1), `check` first fetches the ledgers. A Ledger still absent after the fetch is judged
   as section 2.11.3 says.
@@ -1935,13 +1935,9 @@ stamp: commit 7f01898f6fa4 · default branch 7f01898f6fa4 · ledgers df6bd596521
 
 #### 2.11.3. An absent Ledger judged as its initialisation
 
-When the ledgers were fetched and one declared Registry's Ledger is still absent, `check` judges that Registry as
-`tessr setup converge` would first write it. The stamp's block says so under `--verbose`:
-`<key> absent, judged as its initialisation: counter <c>, adopted <ids>`, with `, removed <ids>` after it when the
-folder's history removed numbers.
-
-When that projection cannot decide everything, nothing is judged: exit 2, `E-CHECK-LEDGER`. UGD-7.1 gives the conditions.
-`--verbose` shows the projection, and the stamp line's digest counts that Ledger with an empty head.
+When the ledgers were fetched and a declared Registry's Ledger is still absent, `check` judges that Registry as `tessr
+setup converge` would first write it, or, where that does not decide everything, exits 2, `E-CHECK-LEDGER` (section
+1.19). The stamp line's digest counts that Ledger with an empty head.
 
 ### 2.12. What the output depends on
 

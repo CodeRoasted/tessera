@@ -9,7 +9,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
-from ..config.config import ASK_SECONDS, GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry, registries_at_many
+from ..config.config import GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry, registries_at_many
 from ..config.template import NUMBERED, REFUSED, Outcome
 from ..documents.markdown import canonical_body, masked_form
 from ..documents.rows import read_rows
@@ -19,6 +19,7 @@ from . import ledger
 from .adoption import floor_error, portability_error, refused_name_error
 from .allocator import Allocator, ConvergenceRefusal, converging
 from .entries import history_digest, judge, shallow_error, stated_numbers
+from .forks import forked_next, holder_next
 from .granted import committer_day, next_commit_day
 from .landed import LandedNumbers
 from .index import DerivedIndex
@@ -387,15 +388,22 @@ def landed(git: Git, index: DerivedIndex, state: DesiredState, registry: Registr
     stated = stated_numbers(git, index, registry, *found) if found is not None else set()
     if registry.is_file:
         return LandedNumbers(tip, frozenset(stated), {})
+    start = _held_start(git, state)
     cut = history_digest(git) if history_cut(git, tip, state.horizon) is not None else None
-    history = stated_history(git, index, registry, tip, state.horizon, cut)
+    history = stated_history(git, index, registry, tip, start, cut)
     return LandedNumbers(tip, frozenset(stated), {number: commit for number, (commit, _, _) in history["removed"].items()})
 
 
 def added_by(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry, number: int, tip: str) -> str:
     """The oldest first-parent commit of `tip`, after the start in force, whose storage states `number`; `tip` when none
     does, a number the start's own tree states."""
-    return additions(git, index, registry, state.horizon, tip).get(number, tip)
+    return additions(git, index, registry, _held_start(git, state), tip).get(number, tip)
+
+
+def _held_start(git: Git, state: DesiredState) -> str | None:
+    """The start in force where this clone holds it; None in a shallow clone cut above it, whose boundary ends each read
+    before it would."""
+    return state.horizon if state.horizon is not None and git.has_commit(state.horizon) else None
 
 
 def _stored(index: DerivedIndex, key: dict[str, Any], removed: dict[int, tuple[str, str, str]],
@@ -780,11 +788,6 @@ def _floor_way_out(held: ledger.Floor) -> str:
     return f"if nothing cites the purged ids: tessr setup horizon {read}; if something does: choose another prefix"
 
 
-ABSENT_URL = "<the URL of the repository you forked>"
-"""The placeholder of `E-ALLOC-ABSENT`'s `next:` for the remote that holds the ledgers (ADR-2.2), which no record of the
-clone names."""
-
-
 @dataclass(frozen=True)
 class Evidence:
     """A number a Ledger granted that no Ledger this clone can read holds (ADR-2.2): `number`, the greatest a commit
@@ -852,7 +855,7 @@ def additions(git: Git, index: DerivedIndex, registry: Registry, since: str | No
 
 def absent_refusal(git: Git, state: DesiredState, registry: Registry, evidence: Evidence) -> TesseraError:
     """`E-ALLOC-ABSENT` (ADR-2.2): no Ledger of `registry` on the remote, or in Local mode in the clone, though the
-    history shows one granted `evidence`'s number. Its `next:` brings the ledgers first (`_holder_next`), else the rename
+    history shows one granted `evidence`'s number. Its `next:` brings the ledgers first (`forks.holder_next`), else the rename
     of the fork and the addition of the repository forked, fetched and its HEAD recorded by git, which records a remote's
     refs itself (ADR-26.2.3); in Local mode, the clone that holds them."""
     entry_id = registry.entry_id(evidence.number)
@@ -868,25 +871,7 @@ def absent_refusal(git: Git, state: DesiredState, registry: Registry, evidence: 
     return fail("E-ALLOC-ABSENT", ref, f"{remote} holds no ledger of registry {registry.key}, though {history}: a "
                 "ledger granted it on another remote, as a fork's upstream holds its ledgers, and a new ledger would "
                 "grant again every number granted there and never landed", f"the ledger that granted {entry_id}",
-                f"no ref of registry {registry.key} on {remote}", _holder_next(git, state, ref) or _forked_next(remote))
-
-
-def _holder_next(git: Git, state: DesiredState, *refs: str) -> str | None:
-    """The `next:` that makes the remote of this clone holding a Ledger of `refs` the allocator's, None when none holds
-    one: one bounded `ls-remote` per other remote in name order (`Git.remotes`, which skips a name that fails the check),
-    a remote that does not answer passed over."""
-    for other in git.remotes():
-        if other == state.remote:
-            continue
-        answered = git.run_within(ASK_SECONDS, "ls-remote", other, *refs)
-        if answered is not None and answered.returncode == 0 and answered.text.strip():
-            return f"git remote rename {state.remote} fork && git remote rename {other} {state.remote} && tessr system fetch"
-    return None
-
-
-def _forked_next(remote: str) -> str:
-    return (f"git remote rename {remote} fork && git remote add {remote} {ABSENT_URL} && git fetch {remote} && "
-            f"git remote set-head {remote} --auto && tessr system fetch")
+                f"no ref of registry {registry.key} on {remote}", holder_next(git, state, ref) or forked_next(remote))
 
 
 @dataclass(frozen=True)
@@ -929,7 +914,7 @@ def _unworded(git: Git, state: DesiredState, keys: list[str], asks: str) -> Wait
     where = "this clone" if state.local_mode else state.remote
     named = ", ".join(keys)
     refs = [ledger.ledger_ref(key) for key in keys]
-    held = None if state.local_mode else _holder_next(git, state, *refs)
+    held = None if state.local_mode else holder_next(git, state, *refs)
     refused = fail("E-ALLOC-ABSENT", refs[0], f"{where} holds no ledger of {named}, and nothing here shows that these "
                    "numbers are new: ask the repository's owner", f"a ledger of {named} on {where}",
                    f"no ref of {named} on {where}",
@@ -940,8 +925,8 @@ def _unworded(git: Git, state: DesiredState, keys: list[str], asks: str) -> Wait
     url = "" if state.local_mode else f" ({stripped(git.check('remote', 'get-url', '--', state.remote).text.strip())})"
     there = "here" if state.local_mode else "there"
     return Waiting(refused, keys, f"{where}{url} holds no ledger of {named}. Start their numbers {there}? Answer no in a "
-                    "fork or a copy, or if a ledger was lost: a new one gives its numbers again. Only the owner of these "
-                    "numbers answers: an agent stops and asks its user. [y/N]")
+                    "fork or a copy, or while a clone may hold a lost ledger: a new one gives its numbers again. Only the owner "
+                    "of these numbers answers: an agent stops and asks its user. [y/N]")
 
 
 def require_word(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocator, missing: list[str],
