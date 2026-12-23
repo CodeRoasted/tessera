@@ -2111,24 +2111,23 @@ class Undecided:
 
 def _reused_next(key: str, history: dict[str, Any]) -> str:
     """The keys that declare reused each number of a history read's report (`converge.HistoryReport.to_json`), which it
-    gave to two documents, with the commit that deleted the first."""
+    gave to two documents, with the commit that deleted the first: the way out while a schema bump waits, as the horizon,
+    the one `E-HISTORY-NUMBER` names, waits too (ADR-8.2)."""
     told = [f'registries.{key}.reused.{int(item["id"].rpartition("-")[2])} = "{item["commits"][0]}"'
             for item in history["numbers"]]
     return f"set {' and '.join(told)} in the commit of the schema bump"
 
 
-def _refusal(exc: TesseraError, key: str) -> Undecided:
+def _refusal(exc: TesseraError) -> Undecided:
     """A refusal convergence would make, decided the same way wherever the registry is declared: a file stating a
     number at or below the prefix's floor by a name stating none, adopted once the ledger exists (AC-134); any other
     by its own `next:`. A history read's refusal is found whole, every finding and the `history:` line (ADR-5.2).
-    The findings found are also carried as data (`wrapped`), so that the debt record names the stop's cause. While a
-    schema bump waits, a number given to two documents is declared reused in the bump's commit: the horizon waits too."""
+    The findings found are also carried as data (`wrapped`), so that the debt record names the stop's cause."""
     first = exc.diagnostics[0]
     if first.code in ("E-HISTORY-NUMBER", "E-HISTORY-REUSED"):
         wrapped = tuple(exc.diagnostics)
         return Undecided("; ".join(wrapped_finding(diag) for diag in wrapped), first.next, first.next,
-                         exc.diagnostics[-1].after, wrapped,
-                         _reused_next(key, exc.extra["history"]) if first.code == "E-HISTORY-NUMBER" else None)
+                         exc.diagnostics[-1].after, wrapped)
     found = wrapped_finding(first)
     if first.code == "E-ADOPT-FLOOR" and LOCATOR_MARK not in first.location:
         remedy = (f"rename {operand(first.location)} to a name stating no number and land it, then converge and adopt the "
@@ -2170,11 +2169,10 @@ def _unadopted(registry: Registry, member: str) -> Undecided:
                      f"converge && tessr adopt {path} --plan")
 
 
-def _uncited(key: str, entry_id: str, location: str) -> Undecided:
+def _uncited(entry_id: str, location: str) -> Undecided:
     """A citation of a number the initialisation of a landed declaration does not adopt (RUL-99)."""
     return Undecided(f"the citation of {entry_id} at {location}, a number its initialisation does not adopt",
-                     f"{entry_id} is no number the initialisation adopts: converge, then check again: tessr setup converge && tessr check",
-                     bump=f"cite a number that the initialisation of {key} adopts, then land the schema bump")
+                     f"{entry_id} is no number the initialisation adopts: converge, then check again: tessr setup converge && tessr check")
 
 
 def reading(git: Git, state: DesiredState, refs: dict[str, str]) -> DesiredState:
@@ -2257,7 +2255,7 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
                 created = naming.creation(git, index, state, tree, view.floors.get(state.names.prefix),
                                           state.coordinate) if creation is None else creation()
             except TesseraError as exc:
-                undecided[key] = _refusal(exc, key)
+                undecided[key] = _refusal(exc)
                 heads[key] = None
             else:
                 if created is not None:
@@ -2285,12 +2283,12 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
         registry = state.registries[key]
         refusal = prefix_error(key, registry.prefix, guarded)
         if refusal is not None:
-            undecided[key] = _refusal(refusal, key)
+            undecided[key] = _refusal(refusal)
             continue
         evidence = None if shown else absent_evidence(git, index, state, registry, view.floors.get(registry.prefix),
                                                       cleared_counter(git, state, registry.prefix))
         if evidence is not None:
-            undecided[key] = _refusal(absent_refusal(git, state, registry, evidence), key)
+            undecided[key] = _refusal(absent_refusal(git, state, registry, evidence))
             continue
         try:
             first = initial(git, index, registry, tree, view.floors.get(registry.prefix), base, state.horizon,
@@ -2298,7 +2296,9 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
         except TesseraError as exc:
             if exc.diagnostics[0].code == "E-RESOLVE-SHALLOW" and shallow is None:
                 shallow = exc.diagnostics[0]
-            undecided[key] = _refusal(exc, key)
+            undecided[key] = _refusal(exc)
+            if exc.diagnostics[0].code == "E-HISTORY-NUMBER":
+                undecided[key] = replace(undecided[key], bump=_reused_next(key, exc.extra["history"]))
             continue
         projected[key] = first
         heads[key] = first.head()
@@ -2330,7 +2330,8 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
                 continue
             parsed = grammar.parse(citation.address)
             if parsed is not None and parsed.prefix == first.registry.prefix and parsed.number not in numbers:
-                undecided[key] = _uncited(key, parsed.entry_id, citation.location)
+                undecided[key] = replace(_uncited(parsed.entry_id, citation.location), bump=(
+                    f"cite a number that the initialisation of {key} adopts, then land the schema bump"))
                 break
     for key in undecided:
         if projected.pop(key, None) is not None:
