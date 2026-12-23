@@ -345,12 +345,17 @@ def _forms(git: Git, judgement: Judgement, blobs: dict[str, str]) -> history.Blo
 def _name_taken(git: Git, index: DerivedIndex, judgement: Judgement, files: dict[str, str], blobs: dict[str, str],
                 forms: history.BlobForms, coordinate: str) -> bool:
     """Whether a document of the default branch stands at a name that is not free: the one sign that names may have
-    changed hands, read with no judgement of that branch. A cycle of names leaves none absent and holds one unedited
-    text at least; a chain begins at a name now absent."""
+    changed hands, read with no judgement of that branch. A cycle of names leaves none absent and changes two files in
+    place at least; a chain begins at a name now absent."""
     changed = {path: blob for path, blob in blobs.items() if files.get(path) != blob}
     left = {blob for path, blob in files.items() if blobs.get(path) != blob}
     if any(path in files and blob in left for path, blob in changed.items()):
         return True
+    in_place = {path: blob for path, blob in changed.items() if path in files}
+    if len(in_place) > 1:
+        homes = {path: (path, files[path]) for path in in_place}
+        if any(set(paths) - {path} for path, paths in history.same_entries(homes, in_place, forms).items()):
+            return True
     present = judgement.tree.files(judgement.registry.path)
     absent = {path: (path, blob) for path, blob in files.items() if path not in present}
     recorded = _recorded(judgement)
