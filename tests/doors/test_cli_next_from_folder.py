@@ -67,6 +67,18 @@ def test_the_commit_setup_agents_names_runs_in_the_folder_it_was_run_in(world, t
     assert ran.returncode == 0, f"in sub, next: {line}\n{ran.stderr}"
 
 
+def test_the_adoption_check_names_runs_in_the_folder_it_was_run_in(world, tmp_path):
+    # refs: ADR-26.2.24.2
+    repo = local_repo_with(world, {"docs/notes/NOTE-001.md": "# NOTE-1 — One\n", "sub/kept.md": "Kept.\n"},
+                           registries=NOTES, adopt=("docs/notes",))
+    write_lf(repo / "docs/notes/NOTE-002.md", "# Two\n")
+    world.git(repo, "add", "-A")
+    judged = world.tessr(repo / "sub", "check")
+    [line] = [found for found in printed_nexts(judged.err) if found.startswith("tessr adopt ")]
+    ran = pasted(world, repo / "sub", line, tmp_path)
+    assert ran.returncode == 0, f"in sub, next: {line}\n{ran.stderr}"
+
+
 def test_the_landing_a_first_declaration_names_runs_in_the_folder_it_was_run_in(world, tmp_path):
     # refs: AC-318, ADR-26.2.24.2
     repo = world.repo("first")

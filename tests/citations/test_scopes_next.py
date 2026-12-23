@@ -12,7 +12,8 @@ from support.view import ok
 
 READS = {"brief of a section the scope lacks": ("brief", f"pub::{PREFIX}-1.7"),
          "resolve of a section the scope lacks": ("resolve", f"pub::{PREFIX}-1.7"),
-         "brief of a misspelt name": ("brief", "pub::Ledgr")}
+         "brief of a misspelt name": ("brief", "pub::Ledgr"),
+         "brief of a retired name": ("brief", "pub::Old name")}
 
 
 @pytest.mark.parametrize("read", READS.values(), ids=READS)

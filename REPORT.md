@@ -3,7 +3,7 @@
 Judged: `origin/main` at `eac7a81`, Linux, Python 3.13. The findings are those of `REPORT.md` on
 `origin/claude/adr-25-38-audit-qqdw5p`, table 1 (13 to 30) and section 2 (a to g). No product code is changed.
 
-**Result: 47 new test cases, all red.** 22 of the 25 findings have a test. Three have none, because the record decides
+**Result: 49 new test cases, all red.** 22 of the 25 findings have a test. Three have none, because the record decides
 nothing or decides what the code does: 21, f and g. Of 26, two parts have a test and one is a question.
 
 Every row marked *reproduced* was run again from an empty repository, by the test itself or by a separate trial.
@@ -18,7 +18,7 @@ Every row marked *reproduced* was run again from an empty repository, by the tes
 | 27 | Reproduced, both halves | `ADR-26.2.25.6`, `AC-391` | `tests/registries/test_adoption_debt.py` (2 added): behind the horizon, `at_adoption` is 1 where the record gives 2; moved, unlisted and listed again, `adopted` is the later commit and `at_adoption` 2 where the record gives 1 | `citations/check.py:5228`, `debt_adoptions` | Easy to medium |
 | 24 | Reproduced | `ADR-36.2.5`, `AC-499` | `tests/citations/test_find_counts.py::test_two_registries_entries_…`: `assert 3 == 7` | `citations/find.py:730` and `:898` count numbers, not entries | Easy |
 | 28 | Reproduced; `AGENTS.md` and `CLAUDE.md` are neighbours of `llms.txt` | `ADR-26.2.26.1`, `ADR-26.2.13`, `ADR-26.2.4` | `tests/engine/test_service_bytes.py` (9): `init`: `UnicodeEncodeError`, exit 2; `check`: `E-ENGINE-UNREACHABLE`, no verdict line; `status` and `setup agents --plan`: `UnicodeDecodeError`, exit 2 | `foundation/wire.py:630`, `registries/agents.py:493` | Medium: how to write such a path in JSON must be chosen |
-| 16 | Reproduced for `brief` and `resolve` of a section, and `brief` of a misspelt name | `ADR-33.2.9`, `AC-429`, `ADR-26.2.24.2` | `tests/citations/test_scopes_next.py` (3): `brief pub::ADR-1.7 → next: … tessr brief ADR-1`, which is another document | `citations/scopes.py:1222`, `_scoped` rewords the location and message, not the `next:` | Easy to medium |
+| 16 | Reproduced for `brief` and `resolve` of a section, and for `brief` of a misspelt and of a retired name. The `did you mean:` lines lose the scope too (seen, not tested) | `ADR-33.2.9`, `AC-429`, `ADR-26.2.24.2` | `tests/citations/test_scopes_next.py` (4): `brief pub::ADR-1.7 → next: … tessr brief ADR-1`, which is another document | `citations/scopes.py:1222`, `_scoped` rewords the location and message, not the `next:` | Easy to medium |
 | 29 | Reproduced; a name retired by the other clone is a neighbour | `ADR-26.2.24.3`, `AC-373`, `ADR-26.2.24.7` | `tests/registries/test_names_plan_remote.py` (3): `the plan exits 0, and its command is refused E-NAME-TAKEN`; the same with `E-RETIRE-STATE`; the plan of `adopt docs/names.md#Gate` ends on `configuration: …`, with no `next:` | `engine/service.py:7497` plans on the local view; `doors/cli.py:3724` reads `registries[].adopted` alone | Medium; the apply line is easy |
 
 ## 2. What leaves the user with no way out
@@ -32,7 +32,7 @@ Every row marked *reproduced* was run again from an empty repository, by the tes
 | 23 | Reproduced; `ledger reset lexicon --plan` is a neighbour | `ADR-32.2.11`, `AC-414` | Same file (2): `this project declares no global registry`, whose `next:` is refused `E-DECLARE-TAKEN` | `engine/service.py:2028-2041`, `_registry` does not read the working tree's `[global]` | Easy |
 | 18 | Reproduced | `ADR-13.2`, `AC-462`, `ADR-26.2.24.2` | `tests/recovery/test_clear_own_hook.py` (1): the printed `git commit -m "Clear Tessera"` is refused `E-CONFIG-SOURCE` by the hook the clear kept. A repair that names the hook in the `next:` passes too | `recovery/clear.py:319-332`, and where its `next:` is printed | Medium |
 | 25 | Reproduced: headings below a heading are not counted. Headings directly below the title are counted and refused | `ADR-36.2.4`, `AC-580` | `tests/citations/test_find_counts.py::test_the_budget_…`: exit 0 where `E-FIND-BUDGET` is decided, for 400 nested headings | `citations/find.py:797-810`, `under` skips a part whose parent is held, and the dry run holds every part | Easy to medium |
-| 20 | Reproduced; `setup declare` run from a folder is a neighbour | `ADR-26.2.24.2`, `AC-289`, `AC-296`, `AC-318` | `tests/doors/test_cli_next_from_folder.py` (5): `pathspec 'sub/more.md' did not match any files`; ``unknown switch `m'`` for `git add -more.md` | `engine/service.py:2574` and `:10303`, `foundation/errors.py:1442`. `_with_apply` (`doors/cli.py:3724`) already writes paths from the folder | Medium, many commands |
+| 20 | Reproduced; `setup declare` and `check` run from a folder are neighbours | `ADR-26.2.24.2`, `AC-289`, `AC-296`, `AC-318` | `tests/doors/test_cli_next_from_folder.py` (6): `pathspec 'sub/more.md' did not match any files`; the `next: tessr adopt docs/notes/NOTE-002.md --plan` of `check` is refused `E-ADOPT-MISSING`, since `adopt` reads its operand from the folder; ``unknown switch `m'`` for `git add -more.md` | `engine/service.py:2574` and `:10303`, `foundation/errors.py:1442`. `_with_apply` (`doors/cli.py:3724`) already writes paths from the folder | Medium, many commands |
 | 21 | Behaviour reproduced, **finding refuted as a defect of the code** | `ADR-26.2.5` prints `next: git add` only "when it wrote a file" | No test: question 1 | | |
 
 ## 3. What is shown wrong
@@ -77,7 +77,7 @@ Every row marked *reproduced* was run again from an empty repository, by the tes
 ## 5. Verified
 
 - **Every new test is red**, run in three groups, then the changed file alone:
-  `python3 -m pytest -q -p no:cacheprovider --tb=no <files>` → `11 failed`, `12 failed`, `22 failed`;
+  `python3 -m pytest -q -p no:cacheprovider --tb=no <files>` → `12 failed`, `12 failed`, `23 failed`;
   `tests/registries/test_adoption_debt.py` → `2 failed, 8 passed`, the 8 being the tests it already held.
 - **Layout and references:** `tests/system/test_layout.py tests/system/test_criteria_coverage.py` → `82 passed`.
 - **Lint:** `ruff check src tests tools ci`, at the pinned 0.17.3 → `All checks passed!`
@@ -99,8 +99,8 @@ Every row marked *reproduced* was run again from an empty repository, by the tes
 
 - Windows, macOS, and any Python but 3.13. The whole suite was not run, only the files named above.
 - The audit's time for 25 (28 s): the test asserts the refusal, not the time.
-- For 20, only `fix`, `setup agents` and `setup declare` were run from a folder. Other commands that print `git add` were
-  not tried one by one.
-- For 16, `cites`, `citers` and `find` of a foreign scope were not tried. For 13, the MCP door was not tried.
+- For 20, only `fix`, `check`, `setup agents` and `setup declare` were followed from a folder, not every command that
+  prints a path.
+- For 13, the MCP door was not tried.
 - For 27 to 29, no linked worktree and no draft mode. For the editor, no real client: a JSON-RPC session stood in.
 - The findings the audit held back for security were not looked for.
