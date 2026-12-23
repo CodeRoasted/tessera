@@ -8,6 +8,7 @@ git, first on the PATH of the engine the command starts (`Raced`)."""
 from __future__ import annotations
 
 import re
+import shlex
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
@@ -15,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from support.appending import APPEND
+from support.question import at_a_console
 from support.racing import Raced, raced
 from support.view import ok
 from support.world import Result, run_bounded
@@ -507,7 +509,7 @@ def test_numbers_that_something_covers_refuse_nobody(world, cover):
     assert second.code == 0 and second.json()["id"] == f"DOC-{int(first.json()['id'][4:]) + 1}", second.out
 
 
-def recorded_above(world, end: str) -> tuple[Path, Path]:
+def recorded_above(world, end: str, put_back: bool = True) -> tuple[Path, Path]:
     """The remote and clone `b`: DOC-1 landed, DOC-2 minted and never landed; the Ledger of `adr` ended at counter 2, by
     `end`, `adr` declared again, then the head at counter 1 put back by `b`, which saw no more."""
     remote = world.seeded_remote(REGISTRIES)
@@ -534,8 +536,39 @@ def recorded_above(world, end: str) -> tuple[Path, Path]:
         ok(world.tessr(a, "ledger", "purge", "adr", "--confirm", "adr", "--digest", plan["digest"]), "purge")
     land(world, a, "adr again", {CONFIG: declared})
     assert ADR not in world.remote_refs(remote), "the premise: its Ledger ended"
-    world.git(b, "push", "-q", "origin", f"{seen}:{ADR}")
+    if put_back:
+        world.git(b, "push", "-q", "origin", f"{seen}:{ADR}")
     return remote, b
+
+
+@pytest.mark.parametrize("end", ["a purge", "a clear"])
+def test_a_ledger_put_back_by_the_lines_tessr_prints_gives_the_number_after_the_recorded_counter(world, end):
+    # refs: AC-draft-32b49e-1
+    """In the clone that saw counter 1: each `next:` a mint prints is run, its owner answering `y`, until one is given."""
+    remote, b = recorded_above(world, end, put_back=False)
+    world.git(b, "fetch", "-q", "origin")
+    world.git(b, "merge", "-q", "--ff-only", "origin/main")
+    printed: list[str] = []
+    for _ in range(4):
+        said = at_a_console(world, b, "mint", "adr", "x", "--json")
+        if said.code == 0:
+            break
+        line = clauses_of(said)
+        printed.append(line)
+        for command in line.split(" && "):
+            words = shlex.split(command)
+            assert "ledger" not in words and "clear" not in words, f"no line ends a ledger: {printed}"
+            if words[0] == "tessr":
+                ok(at_a_console(world, b, *words[1:], typed="y\n"), command)
+            else:
+                world.git(b, *words[1:])
+    assert said.code == 0 and said.json()["id"] == "DOC-3", (printed, said.out + said.err)
+
+
+def clauses_of(refused: Result) -> str:
+    """The command the last clause of a refusal's `next:` ends on."""
+    lines = re.findall(r"^  next: (.+)$", refused.err, re.M) or [str(refused.error()["next"])]
+    return lines[-1].rsplit("; ", 1)[-1].rsplit(": ", 1)[-1]
 
 
 @pytest.mark.parametrize("act", ["mint", "plan", "adoption", "validation"])
@@ -756,11 +789,13 @@ def test_an_adoption_of_the_very_file_that_lands_meanwhile_exits_0(world):
     assert ran.acted and ran.result.code == 0, ran.result.out + ran.result.err
 
 
-@pytest.mark.parametrize("landed_before", [False, True], ids=["adopted-on-a-branch", "adopted-file-landed"])
-def test_the_number_goes_back_to_the_file_that_landed(world, landed_before):
+@pytest.mark.parametrize("landed_before, debt", [(False, False), (True, False), (True, True)],
+                         ids=["adopted-on-a-branch", "adopted-file-landed", "adopted-file-landed-and-listed-in-debt"])
+def test_the_number_goes_back_to_the_file_that_landed(world, landed_before, debt):
     # refs: AC-draft-32b49e-1
     """`loose.md` is adopted as DOC-5 while `005-by-hand.md` lands; every command here is the one that is printed."""
-    remote, a = intact(world)
+    listed = f'\n[citations]\ndebt = ["{LOOSE}"]\n' if debt else ""
+    remote, a = intact(world, REGISTRIES + listed)
     if landed_before:
         land(world, a, "loose", {LOOSE: "# Loose\n"})
     fresh = world.clone(remote, "fresh")
@@ -787,6 +822,87 @@ def test_the_number_goes_back_to_the_file_that_landed(world, landed_before):
         for repo in (fresh, a):
             ok(world.tessr(repo, "system", "fetch"), "fetch")
             ok(world.tessr(repo, "check", "--tree", "default"), "check --tree default")
+        head = world.git(remote, "rev-parse", ADR)
+        ok(world.tessr(fresh, "sync"), "sync")
+        assert world.git(remote, "rev-parse", ADR) == head, "sync recorded something"
+
+
+def test_a_number_someone_wrote_in_a_later_file_stays_on_the_file_that_had_it(world):
+    # refs: AC-draft-32b49e-1
+    """`loose.md` was DOC-5 and landed; `005-by-hand.md` lands after it. The second action of the choice, done."""
+    remote, a = intact(world)
+    write_lf(a / LOOSE, "# Loose\n")
+    ok(world.tessr(a, "adopt", LOOSE), "loose.md is DOC-5")
+    land(world, a, "DOC-5 lands")
+    land(world, a, "a number written by hand", {BY_HAND: "# By hand\n"})
+    line = (f"if DOC-5 is this file: {GIVEN_BACK}; if DOC-5 is {LOOSE}: take DOC-5 out of this file's name and first line, "
+            "then adopt it: tessr adopt <its path> --plan")
+    for tree in ("worktree", "default"):
+        checked = world.tessr(a, "check", "--tree", tree)
+        assert checked.code == 1 and f"  next: {line}\n" in checked.out + checked.err, checked.out + checked.err
+    renamed = "docs/adr/by-hand.md"
+    world.git(a, "mv", BY_HAND, renamed)
+    ok(world.tessr(a, "adopt", renamed, "--plan"), "the second action, as printed")
+    ok(world.tessr(a, "adopt", renamed), "the adoption")
+    for number, path in (("DOC-5", LOOSE), ("DOC-6", renamed)):
+        assert path in ok(world.tessr(a, "resolve", number), number).out
+    ok(world.tessr(a, "check"), "check")
+
+
+@pytest.mark.parametrize("act", ["adoption", "a refused mint"])
+def test_a_clone_that_did_not_give_the_number_gets_the_choice_of_a_pending_entry(world, act):
+    # refs: AC-draft-32b49e-1, AC-30
+    if act == "adoption":
+        remote, _, _, ran = landed_between(world, act)
+        named = ""
+    else:
+        remote, a = intact(world)
+        late = by_hand(world, a)
+        ran = raced(world, world.clone(remote, "fresh"), remote, "mint", "adr", "Unseen title", at="push",
+                    steps=[["update-ref", "refs/heads/main", late]])
+        named = ', "Unseen title"'
+    assert ran.acted and ran.result.code == 1, ran.result.out + ran.result.err
+    other = world.clone(remote, "other")
+    ok(world.tessr(other, "system", "fetch"), "fetch")
+    checked = world.tessr(other, "check")
+    text, first = checked.out + checked.err, f"tessr relink DOC-5 {BY_HAND}"
+    line = (f"if it is DOC-5{named}: {first}; if it is a new document: take DOC-5 out of its name and its first line, then "
+            "tessr adopt <its path> --plan")
+    assert checked.code == 1 and "E-ENTRY-UNREGISTERED" in text and f"  next: {line}\n" in text, text
+    assert "--now" not in text, text
+    ok(world.tessr(other, *first.split()[1:]), "the first action, as printed")
+    ok(world.tessr(other, "check"), "check")
+
+
+def test_after_the_reset_that_joins_both_histories_the_validation_gives_its_draft_a_new_number(world):
+    # refs: AC-draft-32b49e-1
+    """The Ledger was rewound to counter 4, below the DOC-5 `a` gave; `a` lands it between a validation's fetch and its
+    push, then resets the Ledger, which joins the two histories."""
+    remote, a = intact(world)
+    kept = world.git(remote, "rev-parse", ADR)
+    assert mint(world, a, "Five") == ["DOC-5"]
+    late = world.commit_all(a, "DOC-5")
+    world.git(a, "push", "-q", "origin", "HEAD:refs/heads/late")
+    world.git(remote, "update-ref", ADR, kept)
+    fresh = world.clone(remote, "fresh")
+    world.git(fresh, "switch", "-qc", "work")
+    ok(world.tessr(fresh, "draft", "start"), "draft start")
+    ok(world.tessr(fresh, "mint", "adr", "Drafted"), "a draft")
+    world.commit_all(fresh, "a draft")
+
+    def validation() -> tuple[str, ...]:
+        planned = ok(world.tessr(fresh, "draft", "stop", "--plan"), "the plan")
+        return ("draft", "stop", "--digest", re.search(r"^digest:? ([0-9a-f]{16})$", planned.out, re.M)[1])
+
+    ran = raced(world, fresh, remote, *validation(), at="push", steps=[["update-ref", "refs/heads/main", late]])
+    assert ran.acted and ran.result.code == 1 and "error[E-ALLOC-LANDED]" in ran.result.err, ran.result.out + ran.result.err
+    assert world.tessr(a, "mint", "adr", "x").code == 1, "the premise: `a` saw a head the remote lost"
+    plan = ok(world.tessr(a, "ledger", "reset", "adr", "--plan", "--json"), "the reset's plan").json()
+    ok(world.tessr(a, "ledger", "reset", "adr", "--confirm", "adr", "--digest", plan["digest"]), "the reset")
+    ok(world.tessr(fresh, *validation()), "the validation, again")
+    given = [path.name for path in (fresh / "docs/adr").glob("*drafted.md")]
+    assert len(given) == 1 and re.fullmatch(r"\d{3}-drafted\.md", given[0]) and int(given[0][:3]) > 5, given
+    assert "005-five.md" in ok(world.tessr(a, "resolve", "DOC-5"), "DOC-5").out
 
 
 def test_after_a_refused_mint_the_relink_and_a_mint_give_the_next_number(world):

@@ -18,6 +18,8 @@ import sys
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from support.check import shim
 from support.world import git_shell, run_bounded, write_lf
 
@@ -407,6 +409,62 @@ def test_ac30_a_retired_entrys_moved_file_is_withheld_and_adopted_by_hand(world,
     assert adopted.code == 0, adopted.out + adopted.err
     assert [(row["id"], row["path"]) for report in adopted.json()["registries"] for row in report["adopted"]] == \
         [("SPEC-5", "docs/spec/old/four.md")], adopted.out
+
+
+def beside_notes(world) -> tuple[Path, Path]:
+    """`hooked`, its configuration declaring `notes` at `docs/notes` too, landed with its Ledger."""
+    remote, clone = hooked(world)
+    config = clone / ".tessera/registries.toml"
+    text = config.read_text("utf-8")
+    write_lf(config, text.replace("[registries.spec]", """[registries.notes]
+prefix = "NOTE"
+title = "Notes"
+counter_start = 1
+
+[registries.notes.storage]
+kind = "directory"
+path = "docs/notes"
+
+[registries.spec]""", 1))
+    world.git(clone, "add", "-A")
+    world.git(clone, "commit", "-q", "--no-verify", "-m", "declare notes")
+    world.git(clone, "push", "-q", "origin", "main")
+    assert world.tessr(clone, "setup", "converge").code == 0
+    (clone / "docs/notes").mkdir(exist_ok=True)
+    return remote, clone
+
+
+@pytest.mark.parametrize("retired", [False, True], ids=["bound", "retired"])
+def test_a_file_moved_to_another_registrys_folder_is_withheld_and_moved_back(world, tmp_path, retired):
+    # refs: AC-30
+    remote, clone = beside_notes(world)
+    if retired:
+        assert world.tessr(clone, "retire", "--now", "SPEC-3", "--force").code == 0
+    head = world.remote_refs(remote)
+    world.git(clone, "mv", "docs/spec/four.md", "docs/notes/four.md")
+    code, lines = hooked_commit(world, clone, tmp_path, "move four to the notes")
+    reason = f"the file of SPEC-3,{' retired,' if retired else ''} moved from docs/spec/four.md"
+    assert code != 0 and lines[:1] == [f"withheld\tdocs/notes/four.md\t({reason})"], lines
+    assert world.remote_refs(remote) == head, "a moved file was given a number by the hook"
+    if retired:
+        return
+    code, found = findings(world, clone)
+    unregistered = found[("E-ENTRY-UNREGISTERED", "docs/notes/four.md")]
+    back = "git mv docs/notes/four.md docs/spec/four.md"
+    assert code == 1 and sorted(code for code, _ in found) == ["E-ENTRY-UNBOUND", "E-ENTRY-UNREGISTERED"], found
+    assert "SPEC-3" in next(error for (code, _), error in found.items() if code == "E-ENTRY-UNBOUND")["message"], found
+    assert unregistered["next"] == back, unregistered
+    world.git(clone, *back.split()[1:])
+    assert findings(world, clone) == (0, {})
+
+
+def test_a_copy_in_another_registrys_folder_is_adopted(world, tmp_path):
+    # refs: AC-30
+    _, clone = beside_notes(world)
+    write(clone, {"docs/notes/four.md": LANDED["docs/spec/four.md"]})
+    world.git(clone, "add", "-A")
+    code, lines = hooked_commit(world, clone, tmp_path, "a copy of four")
+    assert code == 0 and "adopted NOTE-1\tdocs/notes/four.md" in lines, lines
 
 
 def test_ac30_a_renamed_row_is_withheld_while_its_old_row_is_unbound(world, tmp_path):

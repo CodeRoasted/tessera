@@ -770,6 +770,24 @@ def test_each_of_the_routed_lines_is_a_choice_the_package_prints_and_its_first_c
         assert parsed.returncode == 0, (shell, command, parsed.stderr)
 
 
+OF_THE_LEDGER = (
+    "if a ledger ever gave numbers of adr: tessr explain E-ALLOC-ABSENT; if none did, the owner of these numbers starts "
+    "one at a terminal: tessr setup converge",
+    "if origin is a fork or a copy: tessr explain E-ALLOC-ABSENT; if its ledger was deleted, the owner of these numbers "
+    "puts it back at a terminal: tessr setup converge",
+    "if ADR-5 is this file: tessr relink ADR-5 docs/adr/005-by-hand.md --now; if ADR-5 is docs/adr/loose.md: take ADR-5 "
+    "out of this file's name and first line, then adopt it: tessr adopt <its path> --plan",
+)
+"""The choices AC-39 adds for a missing Ledger, a deleted one, and a number bound to another landed file."""
+
+
+@pytest.mark.parametrize("line", OF_THE_LEDGER, ids=["absent", "deleted", "landed-elsewhere"])
+def test_each_choice_of_the_ledger_holds_two_actions_each_after_its_condition(line):
+    # refs: AC-39
+    assert held(line), f"no text of the package prints {line!r}"
+    assert (len(routes_of(line)), route_defects(line)) == (2, []), route_defects(line)
+
+
 def test_each_routed_line_opens_as_a_text_of_the_package_does():
     """The ruled lines are an instrument: there are 25, the 23 rows' and the two forms rows 22 and 23 gained for a
     request sent again, and each is printed by its own text, so no line of the list stands for another."""
