@@ -55,7 +55,7 @@ in every Registry, a later one included.
 - `exclude`: what the view withholds among what `include` shows: a Registry key, an Address, an Address with a
   section (`ADR-7.2`), or a declared name. A Global entry is named by its name, never by its number.
 - `dangling`: what happens to a Citation in shown text whose target the view withholds (section 4): `block`, the
-  default, or `remove`.
+  default, `remove`, `allow` or `redact`.
 - `history`: `false`, the default, shows a retired or removed Entry as a card, with no text and no reason; `true`
   shows its text and its reason.
 - `open`: the foreign scopes whose citations stay in the file as written (section 5). Each must be a Scope the
@@ -63,7 +63,8 @@ in every Registry, a later one included.
 - `repository`: the `https://` URL the file names your repository by, with a host and a path. Without it, the file
   names it by its fingerprint alone, never by your clone's remote.
 - `foreign_broken`: `block`, the default: a foreign Citation that `tessr check` refuses refuses the export
-  (section 6.3).
+  (section 6.3); or `mark`: when `open` names its
+  Scope, it stays as written, marked refused.
 
 A key the exporter does not know, a value it does not take or of the wrong type, or a string that names nothing this
 repository declares is refused `E-KB-POLICY` (section 6.1).
@@ -93,9 +94,11 @@ are listed up to the first withheld one. `dangling` decides what the file does w
 - `block`: nothing is written. The export is refused `E-KB-DANGLING` and lists every such Citation.
 - `remove`: an Address or a declared name stays as written, as plain words; a link keeps its text and loses its
   destination; a reference definition is cut with its line. No line of `citations.jsonl` names the target.
+- `allow`: the Citation stays as written, and its target is shown as a card, with its title and state and no text.
+- `redact`: the Citation's bytes become `[withheld]`. A withheld title written as plain words stays.
 
-A withheld section is cut from its Entry's text, its heading included, and replaced by one `[withheld]` line, under
-either policy.
+A withheld section is cut from its Entry's text, its heading included, and replaced by one `[withheld]` line, whatever
+the policy.
 
 ## 5. Citations of other repositories
 
@@ -108,7 +111,8 @@ Scope `open` names that the exported commit cites and that was never fetched is 
 `tessr system fetch`. Every other foreign Citation leaves the view and meets `dangling`: `open` is your consent that
 the file name that repository.
 
-A foreign Citation `tessr check` refuses makes the commit fail `check`, so the export is refused `E-KB-CHECK`.
+A foreign Citation `tessr check` refuses makes the commit fail `check`, so the export is refused `E-KB-CHECK`, unless
+the view sets `foreign_broken = "mark"`.
 
 The file names the repository each such Citation was judged against by that repository's fingerprint, which `tessr
 system fetch` reads from it. So, before you export, the cited repository must have its fingerprint (`tessr system

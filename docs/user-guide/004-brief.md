@@ -212,8 +212,8 @@ stamp: worktree 782b927a36e8 · default branch 782b927a36e8 · ledgers c65b6f1e9
   `--kind heading` choose parts by title, depth and kind.
 - `--where '<field> <operator> <value>'` keeps the Entries whose declared field holds a value. `state` and
   `superseded-by` are read from the Ledger, so `--where 'state = active'` works in every Registry.
-- The words keep the passages that hold all of them, whatever their case; `--any` keeps a passage that holds one,
-  and `--regex <pattern>` one a line of which matches.
+- The words keep the passages that hold all of them; `--any` keeps a passage that holds one, and `--regex <pattern>`
+  one a line of which matches. A word in lowercase matches any case, and a word with a capital only its own case.
 
 ```
 $ tessr find decisions --section decision --where 'state = active' database

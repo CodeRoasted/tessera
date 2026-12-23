@@ -16,7 +16,7 @@ What the engine does today, on 2026-11-18:
   `logcraft::ADR-10` is read today as a Citation of this repository's `ADR-10`.
 - **The Ledgers** are fetched from the remote into `refs/tessera/fetched/<remote>/*` by `tessr sync` and `tessr system
   fetch`, and lazily once by a command-line `check`, `brief` or `resolve` whose first judgement names the refresh
-  (UG-1.2); the commit hook and the doors never fetch.
+  (UG-1.2), the commit hook's among them as ADR-26.2.8 says; the doors never fetch.
 - **The clone's shallow file keys the history records.** Every attribution record of the Derived index is keyed by
   the SHA-256 of `$GIT_DIR/shallow` (`identity.Shallow`, UG-19.2): a depth-limited fetch into the clone's own object
   store rewrites that file, and every history record is computed again.
@@ -147,9 +147,10 @@ public repository exists.
 - **When it fetches: when the Ledgers are fetched.** `tessr sync` and `tessr system fetch` fetch every declared
   scope after the remote's Ledgers; a command-line `check`, `brief` or `resolve` fetches once lazily when its first
   judgement holds a foreign Citation unverified because its scope was never fetched, or refused at a fetched
-  coordinate (the Address may be newer than the fetch), then judges again (UG-1.2). The commit hook, the doors and
-  `--fetched` never fetch. The language server follows a store that a fetch made elsewhere moved: its open buffers
-  are judged again (ADR-25.2.6.1). CI runs `tessr system fetch` first, as it does for the Ledgers.
+  coordinate (the Address may be newer than the fetch), then judges again (UG-1.2). The commit hook fetches only where
+  ADR-26.2.8 says; the doors and `--fetched` never fetch. The language server follows a store that a fetch made
+  elsewhere moved: its open buffers are judged again (ADR-25.2.6.1). CI runs `tessr system fetch` first, as it does for
+  the Ledgers.
 - **A scope declared as not judged is never fetched, and its tokens cite nothing** (*amended* on 2026-12-09,
   RUL-202; decided, not built). It is how a text names an id of a numbering Tessera does not read, another
   tool's or another project's: `adrs::ADR012`.
@@ -236,12 +237,12 @@ public repository exists.
   which this build does not read`, without `kept at <tip, 12 hex>:` when the store holds no readable tip.
   - **The `next:` names what brings a verdict** (AC-draft-6e5bb0-1; decided, not built). A fetch alone brings the same
     tip again.
-    - For a newer schema it is `upgrade tessr to a build that reads schema <n>, then run tessr check: it names this
-      project's own schema bump, if one is due`. The upgraded build judges this project at its own schema alone, so it
-      refuses a fetch until the project's configuration moves too. `tessr check` names that bump, and then fetches the
+    - For a newer schema it is `upgrade tessr to a build that reads schema <n>; then see whether this project needs a
+      schema bump too: tessr check`. The upgraded build judges this project at its own schema alone, so it refuses a
+      fetch until the project's configuration moves too. `tessr check` names that bump, and then fetches the
       scope itself. No step sends the user back to the older build.
     - For an older one no release carried it is `move <scope>'s configuration to schema <this build's> in its own
-      repository, then tessr system fetch`.
+      repository, then fetch it: tessr system fetch`.
     - It stands on the line below, as every `next:` does, under the notice, `E-SCOPE-UNFETCHED` (section 2.9) and the
       line of the fetch, which `tessr system fetch` and `tessr sync` print alike. In `--json`, the scope's `unread`
       holds it as `next`, beside `tip` and `schema`, so an agent reads the same instruction.

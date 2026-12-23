@@ -66,7 +66,7 @@ See: [drafting with provisional ids](../../../../docs/user-guide/003-drafts-and-
 
 ## 8. Can I choose the number, or use an old one again?
 
-A mint always gives the next number, and a number once given is never given again, even when its document is gone. You have two choices: where a new Registry starts counting, and a file you name yourself with a number nobody holds, which `tessr adopt` then claims.
+A mint always gives the next number, and a number once given is never given again, even when its document is gone, unless your team moves the Horizon past it. You have two choices: where a new Registry starts counting, and a file you name yourself with a number nobody holds, which `tessr adopt` then claims.
 
 See: [which number an Entry gets](../../../../docs/user-guide/017-the-ledger.md#2-which-number-a-document-gets), [adopting a file under the number its name states](../examples/EX-014-tessr-adopt.md#2-give-a-file-already-there-the-number-its-name-states-in-place), [the keys of the configuration](../../../../docs/user-guide/015-configuration.md#3-the-keys-you-set-most).
 
@@ -152,7 +152,7 @@ See: [ending an Entry, naming the Entry that replaces it](../examples/EX-013-tes
 
 ## 19. I want to delete a document
 
-Retire it and delete its file in one commit: the retirement is a line of `.tessera/moves`, committed beside the deletion, and `tessr sync` records it once your branch lands. Deleting the file alone is refused at the commit: the number would point at nothing. Its number is never given to another document, and its citations read as retired. `tessr ledger restore` returns it, once its file is back. Look at what the retirement would record first.
+Retire it and delete its file in one commit: the retirement is a line of `.tessera/moves`, committed beside the deletion, and `tessr sync` records it once your branch lands. Deleting the file alone is refused at commit: the number would point at nothing. Its number is never given to another document, unless the Horizon moves past it, and its citations read as retired. `tessr ledger restore` returns it, once its file is back. Look at what it would record first.
 
 ```sh
 tessr retire <id> --force --plan

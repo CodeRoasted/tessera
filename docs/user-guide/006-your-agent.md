@@ -183,7 +183,7 @@ Its tools, in the order `tools/list` lists them:
 | `list` | every number of one Registry, with its title and state |
 | `kinds` | the declared registries |
 | `find` | the passages of one Registry that hold the words asked for, each in its Entry (UG-4.5) |
-| `import` | over a knowledge folder, adds one knowledge base file to what the door answers from (UGD-6.9) |
+| `import` | over a knowledge folder only, where it takes the place of `check`: adds one knowledge base file to what the door answers from (UGD-6.9) |
 
 Every answer is bounded, by default at 100 items and 48,000 bytes. An answer that was cut says so and gives the offset
 at which to go on.

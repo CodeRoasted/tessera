@@ -11,6 +11,7 @@ import os
 import sys
 from pathlib import Path
 
+from support.recovery import first_run
 from support.view import ok
 from support.world import run_bounded
 from support.world import write_lf as _write_lf
@@ -223,6 +224,29 @@ def test_ac461_a_clear_records_each_prefixs_counter_and_a_reinstall_grants_above
     assert [item["id"] for registry in adopted["registries"] for item in registry["adopted"]] == ["DOC-3"], adopted
 
 
+def test_ac461_a_reinstall_names_where_a_counter_of_one_comes_from(world):
+    # refs: AC-461
+    a = world.clone(world.seeded_remote(REGISTRIES, {"docs/readme.md": "# Acme\n"}), "a")
+    minted = ok(world.tessr(a, "mint", "adr", "One", "--json"), "mint DOC-1, never committed").json()
+    (a / minted["path"]).unlink()
+    config = (a / ".tessera/registries.toml").read_text("utf-8")
+    cleared(world, a)
+    assert "created ledger adr refs/tessera/alloc/adr, counter 1 from refs/tessera/cleared" in reinstalled(
+        world, a, config).splitlines()
+
+
+def test_ac461_a_ledger_that_only_recorded_a_new_prefix_adds_no_counter(world):
+    # refs: AC-461
+    """The prefix change is the Ledger's second commit, and no number was granted: the witness holds no counter."""
+    remote = world.seeded_remote(REGISTRIES, {"docs/readme.md": "# Acme\n"})
+    a = world.clone(remote, "a")
+    ok(world.tessr(a, "setup", "converge"), "converge")
+    reinstalled(world, a, (a / ".tessera/registries.toml").read_text("utf-8").replace('"DOC"', '"MEMO"'))
+    assert world.git(remote, "rev-list", "--count", "refs/tessera/alloc/adr") == "2", "the prefix is a second commit"
+    cleared(world, a)
+    assert not world.ledger_file(remote, "refs/tessera/cleared", "counters")
+
+
 def test_ac461_a_horizon_moved_to_the_clears_commit_frees_the_counter(world):
     remote, a, _ = upstream(world)
     config = (a / ".tessera/registries.toml").read_text("utf-8")
@@ -286,8 +310,9 @@ def test_ac462_the_first_run_moves_nothing_on_the_remote_and_a_mint_meanwhile_gr
                if line.startswith("to also free"))
     first = ok(world.tessr(a, "setup", "clear", "--confirm", "acme", "--digest", plan["digest"]), "first run")
     assert world.remote_refs(remote) == before and (a / ".git/tessera").is_dir()
-    assert first.out.splitlines()[-1] == ("next: git commit -m \"Clear Tessera\" && git push origin main && tessr setup "
-                                          "clear --plan"), first.out
+    assert first.out.splitlines()[-2:] == [
+        "if this clear was a mistake: git restore --staged --worktree . && tessr setup hooks",
+        'next: git commit -m "Clear Tessera" && git push origin main && tessr setup clear --plan'], first.out
     world.git(a, "commit", "-q", "-m", "Clear Tessera")
     between = world.tessr(a, "setup", "clear", "--plan")
     assert (between.code, between.out.strip()) == (0, "nothing to clear until main declares no registry: the commit "
@@ -300,6 +325,25 @@ def test_ac462_the_first_run_moves_nothing_on_the_remote_and_a_mint_meanwhile_gr
     assert moved.code != 0 and moved.json()["error"]["code"] in ("E-CLEAR-MOVED", "E-ALLOC-REMOTE"), moved.out
     assert world.git(remote, "rev-parse", "refs/tessera/alloc/adr") != "", "the lease deleted nothing"
     assert json.loads((b / ".git/tessera/high-water.json").read_text("utf-8"))["adr"]["counter"] == 5
+
+
+def test_ac462_the_second_run_reads_the_configured_remote_never_a_mirror_ahead_of_it(world):
+    # refs: AC-462
+    """The horizon the second run prints is the commit it read, `origin/main`, though the clone also holds the remote
+    `backup`, before `origin` in name order, whose `main` holds one commit more."""
+    remote, a, _ = upstream(world)
+    for path in a.glob("docs/doc/DOC-3*.md"):
+        path.unlink()
+    first_run(world, a, remote)
+    landed = world.git(a, "rev-parse", "origin/main")
+    mirror = world.bare("mirror.git")
+    world.git(a, "remote", "add", "backup", str(mirror))
+    world.git(a, "commit", "-q", "--allow-empty", "--no-verify", "-m", "only on the mirror")
+    world.git(a, "push", "-q", "backup", "main")
+    world.record_default(a, mirror, name="backup")
+    plan = ok(world.tessr(a, "setup", "clear", "--plan", "--json"), "the second plan").json()
+    second = ok(world.tessr(a, "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"]), "second")
+    assert second.out.splitlines()[-1].endswith(f": tessr setup horizon {landed}"), second.out
 
 
 def test_ac460_a_reinstall_with_a_colleagues_number_landed_at_the_clears_counter_is_not_refused(world):

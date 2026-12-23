@@ -509,3 +509,29 @@ path = "docs/arc"
     assert planned.code == 0, planned.out + planned.err
     olds = [line for line in planned.out.splitlines() if line.startswith("tessr: notice[horizon]: old: ")]
     assert len(olds) == 2 and "ARC-1 to ARC-1" in olds[0] and "OLD-1 to OLD-4" in olds[1], planned.out
+
+
+def test_ac352_a_prefix_declared_again_before_its_ledger_names_every_number_its_floor_frees(world):
+    # refs: AC-352
+    """The prefix OLD is declared again, its Ledger absent and no file of it ever committed: the notice names the
+    numbers from OLD-1 up to the floor, each of which the move frees."""
+    fx = fixture(world)
+    again = """
+[registries.old]
+prefix = "OLD"
+title = "Old"
+counter_start = 1
+
+[registries.old.storage]
+kind = "directory"
+path = "docs/old"
+"""
+    clone = fx.clone(world, "again")
+    world.write_config(clone, config(extra=again))
+    moved = world.commit_all(clone, "declare old again")
+    world.git(clone, "push", "-q", "origin", "main")
+    world.git(clone, "fetch", "-q", "origin", *FETCH)
+    planned = world.tessr(clone, "setup", "horizon", moved, "--plan")
+    assert planned.code == 0, planned.out + planned.err
+    olds = [line for line in planned.out.splitlines() if line.startswith("tessr: notice[horizon]: old: ")]
+    assert len(olds) == 1 and "frees OLD-1 to OLD-4 (the floor ref of OLD at 4" in olds[0], planned.out
