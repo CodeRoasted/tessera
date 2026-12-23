@@ -11,7 +11,7 @@ Status: running
 
 | Piece | State | Branch | Commit |
 |---|---|---|---|
-| 1. Schema upgrade | f547cd20, marked ready upstream, is refused by its judge (interim; the full verdict is being closed). A builder of this epic repairs it on top of f547cd20 and main; a fresh judge then takes that branch | `epic/check--upgrade-build` | 2aaf7ea4 |
+| 1. Schema upgrade | **refused at f547cd20** by its judge (report: `epic/check--judges`, `judges/schema-upgrade/REPORT.md`). The core holds: 7 of 10 user journeys pass, 150 comparisons over 970 findings of dev6 show no verdict changed but what AC-593 allows, no slowdown. This epic repairs it on top of f547cd20 and main; a fresh judge then takes that branch | `epic/check--upgrade-build` | d48899bd |
 | 2. Renamed files, judge | the judge is ending the verdict on the commit marked ready; it holds the same files as 5dad3b1e, which was judged so far. Exchanged names are judged apart | `heph/dated-places` | 43a9f115 |
 | 3. What falsifies a citation | contract final after two reviews; two testers (`--falsified-tests`: prefixes, waiting lines; `--scope-tests`: the scope's URL); the builder of findings 4, 31, 38 reworks one commit (whole suite on GitHub at e17c70eb, run 51413230740: one test red, AC-225's, every other part green) | `epic/check--falsified`, `epic/check--falsified-build-a` | 062a2115, 77b63efc |
 | 3b. Exchanged names | written upstream; second review at e5998882: 8 of 16 points closed, **four block** (`REVIEW-names-change-hands.md`). For its author; judged apart, after piece 2 | `contract/dated-places-2` | e5998882 |
@@ -52,7 +52,7 @@ Status: running
 
 ## Piece 1: what the judge refuses, and who repairs it
 
-Found by its judge on `heph/schema-upgrade`, with commands; scripts in the container, `/home/user/lab/verdict1/repro/`. **This epic repairs them on `epic/check--upgrade-contract`, `--upgrade-tests` and then `--upgrade-build`, from f14a5a71; a builder elsewhere need not.** If someone does all the same, write it here or on that branch.
+The verdict on f547cd20 names points 2, 3, 4 and 6; points 8, 9 and 10 were found since, by the designer, the reviewer and the lead. **This epic repairs them on `epic/check--upgrade-contract`, `--upgrade-tests` and `--upgrade-build`; a builder elsewhere need not.** 33 of 41 planted faults ran, 29 were caught; tests are being added for three of the four that survived (the fourth is asked by a docstring alone).
 
 | | Defect | State |
 |---|---|---|
