@@ -604,9 +604,11 @@ setuid program of root's runs root's commands, whichever account started it.
     refused as above, `found` naming the owner.
   - **No link is followed below it.** Root's command that meets one in the place of a folder, on the way to a file that
     it writes, fails `E-ENGINE-UNREACHABLE`, `found` naming the link, `next` being `make <path> a folder of the clone,
-    not a link, then run the command again`. A mint opens the folder of its Entry before it takes a number. One place is
-    apart: an engine that starts deletes whatever stands in the place of a folder of views, the link and not what it
-    names (ADR-29.2.5).
+    not a link, then run the command again`. A mint opens the folder of its Entry before it takes a number, and a sync
+    each file that it will write, with its folder, so no number is granted for a command that a link refuses. Where the
+    link is put there later, the number stays granted, and the next sync writes what is left. One place is apart: an
+    engine that starts deletes whatever stands in the place of a folder of views, the link and not what it names
+    (ADR-29.2.5).
   - **A file is replaced, never written in place**, save a log and a lock. The new file is made under a name that no
     file has, then renamed over the old one. A link in the place of one that `tessr` makes anew, such as `clone-id`,
     `engine.json` or a record of the Derived index, is replaced too.
@@ -683,9 +685,10 @@ setuid program of root's runs root's commands, whichever account started it.
   - **Who looks, and when.** In a git directory of the caller's own, the commit hook looks before it judges, and each
     command that writes there before it takes a number. They look at the folders that git uses under `objects/`, at
     those under `refs/` and `logs/`, and at the files that git writes in place: those under `logs/`, `FETCH_HEAD` and
-    `COMMIT_EDITMSG`. A **place** is what belongs to another account and may not be written. Under `refs/` and `logs/`
-    it is the whole of `refs` or `logs`, since git reads as refs what is left beside a folder of refs. Elsewhere, it is
-    the topmost folder that is not the account's, or the file.
+    `COMMIT_EDITMSG`, with those of each linked worktree, such as `worktrees/<id>/FETCH_HEAD`. A **place** is what
+    belongs to another account and may not be written. Under `refs/` and `logs/` it is the whole of `refs` or `logs`,
+    since git reads as refs what is left beside a folder of refs. Elsewhere, it is the topmost folder that is not the
+    account's, or the file.
   - **The first answer is a copy.** Where there is a place, the command is `E-GIT`, `found` naming the first one and its
     owner. `next` is: `while no other git or tessr runs in this clone: ( cd <git dir> && for p in <places>; do [ ! -e
     "$p.1.new" ] && cp -RP "$p" "$p.1.new" && mv "$p" "$p.1" && mv "$p.1.new" "$p" || exit 1; done ), then run the
@@ -728,14 +731,15 @@ setuid program of root's runs root's commands, whichever account started it.
       the git directory. `<git dir>` is the one that the worktrees of `<clone>` share.
     - `<there>` is the working tree of the command in `<copy>`. In a linked worktree that the copy does not hold, it is
       that worktree itself, now tied to `<copy>`.
-  - **In Local mode, the old clone is marked, and grants no more numbers.** The two would hold the same Ledgers, so
-    each would grant the next number. Where `tessera/left` is in the shared git directory, each command that would write
-    a Ledger is `E-ALLOC-ABSENT`, from each worktree of that clone, before it takes a number or writes a file.
-    `found` is the path that the mark holds. `next` is `run it in <copy>, which took the place of this clone; or, if
-    that copy was abandoned, delete <git dir>/tessera/left, run git -C <clone> worktree repair, then run the command
-    again`. The mark counts by its presence, so an empty one, as a full disk leaves it, refuses too. Reads are served,
-    and so is `tessr mint --provisional`. A marked clone is offered no second copy: `next` is then this one. The
-    `repair` takes back the linked worktrees that lie outside the clone.
+  - **In Local mode, the old clone is marked, and grants no more numbers.** The two would hold the same Ledgers, so each
+    would grant the next number. Where `tessera/left` is in the shared git directory, each command that would write a
+    Ledger is `E-ALLOC-ABSENT`, from each worktree of that clone, before it takes a number or writes a file. `found` is
+    the path that the mark holds. `next` is `run it in <copy>, which took the place of this clone; or, if that copy was
+    abandoned, delete <git dir>/tessera/left, run git -C <clone> worktree repair, then run the command again`. The mark
+    counts by its presence, so an empty one, as a full disk leaves it, refuses too: `found` is then `<git
+    dir>/tessera/left, which names no copy`, and `next` starts with `run it in the copy that took the place of this
+    clone`. Reads are served, and so is `tessr mint --provisional`. A marked clone is offered no second copy: `next` is
+    then this one. The `repair` takes back the linked worktrees that lie outside the clone.
     - **Where the account may not write in that `tessera/`,** the command first gives the refusal and the line of
       `.git/tessera/`, above. The copy is offered once that is done, so the mark can be written. Where the folder does
       not exist, `tessr` makes it before it prints the line.

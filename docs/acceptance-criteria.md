@@ -15317,12 +15317,26 @@ an older commit. The wanted ones come from a clone that holds every object.
   with a repository that holds the object in the place that the line says; for an empty file of an object; for a lost
   tree whose failure names only its commit; in a Scope's store; for each ref above; and for the commit hook, which then
   says what it said before the loss. The clone's configuration is the same bytes as before.
-- **A damaged pack is repaired in one turn.** It is the only one of a clone that has a commit of its own, which no
-  remote holds. It is damaged near its start, in its middle and near its end, each time outside the objects of that
-  commit, then cut to two thirds, then changed in its last bytes. Its index is left empty, then damaged near its end.
-  The wanted answers follow one `next:`, from `origin`, and from a repository in the place that the line says. With no
-  repository, every object that git could still read after the damage is in the store, those of the commit that no
-  remote holds included. Where the pack was cut, every object before the cut is.
+- **A damaged pack is repaired in one turn**, by the line of `next:` run as printed. The pack is the only one of a clone
+  that has a linked worktree and `origin`. It is damaged near its start, in its middle and near its end, cut to two
+  thirds, changed in its last bytes, then deleted with its index left. Its index is left empty, damaged in its middle
+  and near its end, then deleted, then left empty with the pack damaged too. The wanted answers follow, and `git fsck`
+  finds no fault. So they do with a path or a URL in the place of `origin`, with `origin` a relative path, in a SHA-256
+  clone, in a shallow one, which stays shallow, and in a `--shared` clone whose lender's pack is damaged, which does not
+  change.
+  - **Commits that were never pushed come through** where git can still read them. The clone has some, and what is
+    damaged is an object that `origin` holds, or the index alone. Each of their objects is then in the store.
+  - **An object that git cannot read and no remote holds** leaves the clone as it was: the line exits with another
+    status than 0, and each file under `objects` holds the same bytes. The line names the page of the guide. Its steps,
+    done as written, end in a clone where `git fsck` finds no fault and each file of the working tree has its bytes.
+  - **An index alone is written again with no fetch**, `origin` being out of reach.
+  - **In a partial clone**, made with `--filter=blob:none` and with `tree:0`, the line moves the pack that has a
+    `.promisor` file, and the wanted answers follow. For a pack that has none, `next:` names the guide alone.
+  - **Stopped at any moment, it loses nothing.** The line is stopped after each of its commands, and killed while it
+    fetches, repacks and moves. The next request's `next:` then repairs the clone. With `origin` out of reach, the line
+    fails, and each file under `objects` holds the same bytes.
+  - **It can be read**: in a SHA-1 clone at `/home/ana/shop` that has no multi-pack-index, no line of these holds more
+    than 400 characters of commands, and each command is git, `cd`, `mkdir` or `mv`.
 - **A damaged multi-pack-index**, whose second half, then every byte, is zero, is `E-GIT` or changes no answer. Its
   `next:` repairs the clone, whether git names it or not. So it does, in two turns at most, where an object was also
   taken away or left empty, and, with a git that writes them, for a chain of multi-pack-indexes.
@@ -15511,12 +15525,12 @@ that was never allocated.
     `E-ENGINE-UNREACHABLE`, `found` naming the user, and no engine runs.
 - **A link in root's own clone.** It stands at `.git/tessera`, then at each folder below it that a command writes in,
   then at the folder of a Registry. Root's command that writes there is refused `E-ENGINE-UNREACHABLE`, `found` naming
-  the link, and what lies outside is unchanged. A `tessr mint` so refused leaves the Ledger as it was. The folders of
-  views, the clone's and a Scope's, are apart: with no engine running, a link there is deleted, what it names is
-  unchanged, and the command is answered. A link at the place of `clone-id`, of `engine.json` or of a record of the
-  Derived index becomes a file, and the one it named is unchanged. A link at the place of a document that root's `tessr
-  sync` rewrites, of `.tessera/moves` or of `high-water.json` is refused as a folder's is, `next` being `make <path> a
-  file of the clone, not a link, then run the command again`.
+  the link, and what lies outside is unchanged. A `tessr mint` or a `tessr sync` so refused leaves each Ledger as it
+  was. The folders of views, the clone's and a Scope's, are apart: with no engine running, a link there is deleted, what
+  it names is unchanged, and the command is answered. A link at the place of `clone-id`, of `engine.json` or of a record
+  of the Derived index becomes a file, and the one it named is unchanged. A link at the place of a document that root's
+  `tessr sync` rewrites, of `.tessera/moves` or of `high-water.json` is refused as a folder's is, `next` being `make
+  <path> a file of the clone, not a link, then run the command again`.
 - **Root gives nobody a text that they could not read.** In the user's clone, which root's `safe.directory` names, a
   `git` on `PATH` puts, in the place of a document that root's `tessr sync` is about to rewrite, a link to a file of
   root's of mode 0600, then a second name of it. No file that the user can read holds a line of it, once the command has
@@ -15589,7 +15603,8 @@ that was never allocated.
     ref, stash and High-water mark is as it was.
   - The user writes in the Entry that root minted, and mints in a Registry whose folder root's mint made: both pass. No
     file or folder that root's `tessr` made or rewrote in the working tree is root's. In a clone of root's, each is.
-  - So it is in a linked worktree of the user's.
+  - So it is in a linked worktree of the user's, where root has also run `git fetch`: `<places>` then holds
+    `worktrees/<id>/FETCH_HEAD`.
 - **A file that the system denies is no damage, and a copy of the clone is the last answer.** In the user's clone, root
   owns, with no right for others, the file of a cited document's object, then the pack that `git clone` made, then the
   folder `refs/tessera`. In a last case, root owns the folder of a Registry in which the user's `tessr mint` must write,
@@ -15600,8 +15615,8 @@ that was never allocated.
   <copy> > <git dir>/tessera/left ). Then run the command again in <there>, and work no more in <clone>`. The last
   `printf` is there in a repository with no remote alone.
   - **The user runs both steps as printed**, in a clone whose path holds a space and a quote, and then does what each
-    further `next` says. `tessr check` gives the user's own answer, `git commit` passes, and `tessr mint` grants the
-    number after the last one granted, which no document states.
+    further `next` says. Each `git fetch` of these exits 0. `tessr check` gives the user's own answer, `git commit`
+    passes, and `tessr mint` grants the number after the last one granted, which no document states.
   - **So they do in each linked worktree**: one that lies inside the clone, at `.claude/worktrees/x`, by its path in the
     copy, and one outside the clone. `git rev-parse --git-common-dir` names the copy in both, and no ref of the old
     clone moves. In the old clone, the worktree inside it is still its own. A linked worktree whose folder was deleted
@@ -15614,10 +15629,12 @@ that was never allocated.
     holds `tessera/left` in its git directory, and the copy does not. In the old clone and in the worktree inside it,
     `tessr mint` is `E-ALLOC-ABSENT`, `found` naming the copy, `next` being `run it in <copy>, which took the place of
     this clone; or, if that copy was abandoned, delete <git dir>/tessera/left, run git -C <clone> worktree repair, then
-    run the command again`. No Ledger moves, and `tessr check` is still answered there. An empty mark refuses too. Once
-    the user has done what `next` says to abandon the copy, the mint is granted there, and in each linked worktree, by
-    the old clone. Where root owns that `tessera/`, the user's command prints the line of `.git/tessera/` first. There,
-    where the denied object is a Ledger's, `tessr mint` in the copy is `E-GIT` and grants no number.
+    run the command again`. No Ledger moves, and `tessr check` is still answered there. An empty mark refuses too,
+    `found` being `<git dir>/tessera/left, which names no copy` and `next` starting with `run it in the copy that took
+    the place of this clone`. Once the user has done what `next` says to abandon the copy, the mint is granted there,
+    and in each linked worktree, by the old clone. Where root owns that `tessera/`, the user's command prints the line
+    of `.git/tessera/` first. There, where the denied object is a Ledger's, `tessr mint` in the copy is `E-GIT` and
+    grants no number.
   - Nothing is remembered of the refusal: once the user can read the file, the same engine gives the user's own answer.
 - **No copy is offered where it would hide a loss.** Root owns, with no right for others, `packed-refs`, then `HEAD`,
   `config`, `index`, `logs/refs/stash`, the file of a branch and, in a repository with no remote, the folder
