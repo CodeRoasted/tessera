@@ -514,6 +514,34 @@ def less_settled(rows: list[dict], path: Path) -> list[dict]:
     return kept
 
 
+TELLING = ("raise", "return", "bound", "operand", "negate", "handler", "call", "continue", "break", "element", "store",
+           "constant", "add", "nothing", "swap")
+
+
+def leaner(rows: list[dict], domains: tuple[str, ...], most: int) -> list[dict]:
+    """At most `most` mutants a statement in these domains, the most telling kinds first and no two of a kind while
+    another stands; a fallback stays when one of those it waits for does, or when it waited for none."""
+    by = collections.defaultdict(list)
+    for row in rows:
+        if row["file"].startswith(domains) and not row["after"]:
+            by[row["file"], tuple(row["stmt"])].append(row)
+    gone = set()
+    for group in by.values():
+        seen: collections.Counter = collections.Counter()
+        ranked = []
+        for row in sorted(group, key=lambda row: TELLING.index(row["kind"])):
+            ranked.append((seen[row["kind"]], TELLING.index(row["kind"]), row["id"]))
+            seen[row["kind"]] += 1
+        gone |= {mark for _, _, mark in sorted(ranked)[most:]}
+    kept = []
+    for row in rows:
+        after = [mark for mark in row["after"] if mark not in gone]
+        if row["id"] not in gone and (after or not row["after"]):
+            kept.append(row | {"after": after})
+    print(f"{len(rows) - len(kept)} left out of {', '.join(domains)}: at most {most} a statement")
+    return kept
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--tree", type=Path, required=True)
@@ -526,11 +554,15 @@ def main() -> int:
         parser.add_argument("--count", type=int, default=60)
         parser.add_argument("--seed", type=int, default=20261223)
         return replay(parser.parse_args(sys.argv[2:]))
+    parser.add_argument("--lean", default="", help="domains with fewer mutants, with commas, such as doors/,config/")
+    parser.add_argument("--most", type=int, default=1, help="how many mutants a statement has in those")
     parser.add_argument("files", nargs="*")
     args = parser.parse_args()
     rows = drawn(args.tree, args.files)
     if args.settled:
         rows = less_settled(rows, args.settled)
+    if args.lean:
+        rows = leaner(rows, tuple(args.lean.split(",")), args.most)
     with args.out.open("w", encoding="utf-8") as out:
         out.writelines(json.dumps(row, ensure_ascii=False) + "\n" for row in rows)
     first = [row for row in rows if not row["after"]]

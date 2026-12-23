@@ -36,8 +36,10 @@ with only a comment added at its end. A test red there is `banned` for the rest,
 Verdicts, one JSON row each: `killed` (`by`, `when`, `said`), `timeout` (a test passed its limit, then its control was
 green), `budget` (survived the tests run; `met` of `reach` tests, `cost` seconds of them; `ran` holds their numbers in
 the map), `survived` (all the reaching tests met), `unreached`, `unmapped` (no test of a map made before the suite had
-ended reaches it: judged again with the next map), `implied` (a fallback, and what it waits for was not let
-through), `unsound` (could not be judged: `said`). `wall` and `cpu` are the seconds the mutant took, its controls included. A later row of the same id replaces an earlier one.
+ended reaches it: judged again with the next map), `later` (its cheapest test takes over 20 s: none was run, and the
+second pass shares that test among many mutants), `implied` (a fallback, and one it waits for was killed), `unsound`
+(could not be judged: `said`). `wall` and `cpu` are the seconds the mutant took, its controls included. A later row of
+the same id replaces an earlier one.
 """
 
 from __future__ import annotations
@@ -64,7 +66,9 @@ from whole_map import Map
 
 HERE = Path(__file__).resolve().parent
 DATA = ("registries/", "recovery/", "citations/", "migrations/")
+LANE = os.environ.get("WHOLE_LANE", "--mutation")
 SLOT_SECONDS = 1800
+DEAR = 20
 TOGETHER = 24
 CHUNK_SECONDS = 90
 TEXTUAL = ("tests/system/", "tests/harness/", "tests/measure/")
@@ -146,7 +150,7 @@ class Worker:
             time.sleep(3)
         if self.slot is None:
             asked = time.time()
-            self.slot = subprocess.Popen(["slot", "--long", "sh", "-c", "echo held; exec cat"], stdin=subprocess.PIPE,
+            self.slot = subprocess.Popen(["slot", LANE, "sh", "-c", "echo held; exec cat"], stdin=subprocess.PIPE,
                                          stdout=subprocess.PIPE)
             self.slot.stdout.readline()
             self.since = time.time()
@@ -428,7 +432,12 @@ class Campaign:
             return self.write({"verdict": "unmapped" if self.map.waiting else "unreached", "reach": bits.bit_count(), "map": self.stamp, "wall": 0},
                               mutant)
         worker.hold()
-        budget, begun, used = self.budget(), time.time() - worker.waited, worker.cpu
+        budget = self.budget()
+        if self.args.thin and mutant["file"].startswith(tuple(self.args.thin.split(","))):
+            budget = max(2.0, budget / 2)
+        if not self.args.budget and self.cost(min(reaching, key=self.cost)) > DEAR:
+            return self.write({"verdict": "later", "reach": len(reaching), "met": 0, "wall": 0}, mutant)
+        begun, used = time.time() - worker.waited, worker.cpu
         if mutant["after"]:
             budget = min(budget, 10.0)
         order, chosen, cost = self.ordered(mutant, reaching), [], 0.0
@@ -584,7 +593,7 @@ class Campaign:
 
     def groups(self) -> collections.deque:
         """The survivors, in groups of one file or its neighbours, no two in one function."""
-        ready = [m for m in self.mutants if self.verdict.get(m["id"], {}).get("verdict") == "budget" and m["outer"]
+        ready = [m for m in self.mutants if self.verdict.get(m["id"], {}).get("verdict") in ("budget", "later") and m["outer"]
                  and (m["file"], m["outer"][1]) not in self.early]
         among = {m["id"] for m in ready}
         ready.sort(key=lambda m: (not m["file"].startswith(DATA), bool(m["after"])))
@@ -598,7 +607,7 @@ class Campaign:
                     break
             else:
                 found.append(({key}, domain, bool(mutant["after"]), [mutant]))
-        alone = [[m] for m in self.mutants if self.verdict.get(m["id"], {}).get("verdict") == "budget"
+        alone = [[m] for m in self.mutants if self.verdict.get(m["id"], {}).get("verdict") in ("budget", "later")
                  and m["id"] not in among]
         return collections.deque([group for *_, group in found] + alone)
 
@@ -652,6 +661,7 @@ def main() -> int:
     parser.add_argument("--suite", default="", help="the test files the map holds, with spaces, when not the whole suite")
     parser.add_argument("--fresh", action="store_true", help="a new pytest for every mutant (to compare)")
     parser.add_argument("--lead", default="", help="the domains or files to run first, with commas")
+    parser.add_argument("--thin", default="", help="domains whose mutants get half the budget, with commas")
     parser.add_argument("--no-second", action="store_true")
     return Campaign(parser.parse_args()).run()
 
