@@ -1272,10 +1272,10 @@ projection adopts, and `tessr resolve ERC-30`, a number the projection skipped, 
 `expected an id the ercs ledger holds`, its counter the projection's.
 
 Where the projection does not decide everything, the read gives the finding `check` gives that Ledger,
-`E-CHECK-LEDGER`, exit 2, with the same `found` and the same `next:`. Where the fetch failed, the read gives
-`E-CHECK-LEDGER` with `next: tessr system fetch && tessr resolve <the Address as typed>` (`brief` for `brief`): the
-second command makes its own fetch, so the line never leads back to itself. Through the MCP door, the refusal says what
-happened to the session's fetch (UGD-6.3.3). No answer before the first convergence reads `(counter 0)`.
+`E-CHECK-LEDGER`, exit 2, with the same `found` and the same `next:`. Where nothing shows the ledgers were fetched (the
+MCP door, which never fetches, or a fetch that failed), the read gives `E-CHECK-LEDGER` with `next: tessr system fetch
+&& tessr resolve <the Address as typed>` (`brief` for `brief`): the second command makes its own fetch, so the line
+never leads back to itself. No answer before the first convergence reads `(counter 0)`.
 
 `tessr status` reads the same projection for each counter (UGD-17).
 
@@ -1910,8 +1910,8 @@ Take a clone where a declared Registry's Ledger ref is absent, such as a fresh C
 
 - Where the lazy fetch runs (UGD-7.1), `check` first fetches the ledgers. A Ledger still absent after the fetch is judged
   as section 2.11.3 says.
-- Where no fetch runs, or the fetch fails, `check` from the command line exits 2, `E-CHECK-LEDGER`. Its `next:` is `tessr system fetch`, which
-  fetches the ledgers (`tessr help system fetch`). Through the MCP door, UGD-6.3.3 gives the refusal.
+- Where no fetch runs, or the fetch fails, `check` exits 2, `E-CHECK-LEDGER`. Its `next:` is `tessr system fetch`, which
+  fetches the ledgers (`tessr help system fetch`).
 
 The stamp's Ledger lines, under `--verbose`, then say `<key> absent` for every absent Ledger.
 

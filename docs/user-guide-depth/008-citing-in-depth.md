@@ -740,7 +740,7 @@ own objects, so your clone's shallow file never changes.
 
 A command-line `check`, `brief` or `resolve` fetches once when its first judgement holds a Citation of a Scope never
 fetched, or one refused at the fetched tip. The commit hook fetches only for a commit refused for nothing but numbers
-above the view (UGD-7.1). Your editor and `check --fetched` never fetch, and the MCP door never fetches a Scope.
+above the view (UGD-7.1). The doors and `check --fetched` never fetch.
 
 Each Citation of a declared Scope is then one of three things:
 

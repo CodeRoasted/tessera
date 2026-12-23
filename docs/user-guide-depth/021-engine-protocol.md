@@ -203,7 +203,7 @@ plan`.
 
 ### 6.2. The lazy fetch and a foreign Scope's fetch
 
-A `check`, `brief`, `resolve` or `find` asks for the lazy fetch with `"lazy_fetch": true`. The engine fetches the ledgers on the
+A `check`, `brief` or `resolve` asks for the lazy fetch with `"lazy_fetch": true`. The engine fetches the ledgers on the
 serial queue as a job of its own, and the read waits for it no longer than 5 s from its ask. After a lazy fetch that
 failed or ran out of time, none runs for 60 s (UGD-7.1). The request stays a read.
 
@@ -411,12 +411,11 @@ The request has no body. The answer holds:
 
 The request is `{"bounds"?}` or has no body. The answer is `{"registries": [...], "configuration"}`.
 
-`registries` holds every declared Registry in key order: `{"registry", "prefix", "title", "lifetime", "storage",
-"path", "counter", "counts": {"active", "retired", "released", "removed"}, "highest", "forms", "declared"}`. The
-counter and the counts are read from its Ledger as last fetched, and `counter` is `null` without one. In a clone that
-never fetched its ledgers, `counts` is `null` too. `highest` is the Address of the highest-numbered Entry `/v1/list`
-gives of the Registry in the default tree, `null` when it gives none: the Address a reader cites as the Registry's
-last, where the counter only counts.
+`registries` holds every declared Registry in key order: `{"registry", "prefix", "title", "lifetime", "storage", "path",
+"counter", "counts": {"active", "retired", "released", "removed"}, "highest", "forms", "declared"}`. The counter and the
+counts are read from its Ledger as last fetched, and `counter` is `null` without one. `highest` is the Address of the
+highest-numbered Entry `/v1/list` gives of the Registry in the default tree, `null` when it gives none: the Address a
+reader cites as the Registry's last, where the counter only counts.
 
 `declared` holds what the Registry declares: `{"file_name", "rows", "headings", "sections", "fields", "cite_policy",
 "former"}`. `file_name` is its file-name template, `null` for a Registry whose entries are rows; `rows` is then its Row
@@ -603,8 +602,7 @@ hint's hook (`tessr system hint --hook`) sends `tree`, `worktree` in a clone and
 "global"?, "highest"?}], "not_shown", "partial", "partial_reason", "missing"}` (`tessr help system hint`, UGD-6.8.4).
 `entry` is the Address of the Entry of the node an item names, `null` for an `unresolved` item, which names none.
 Every `unresolved` item adds `highest`, the Address `/v1/kinds` gives as `highest` for the Registry of its prefix,
-`null` when no Registry has that prefix or `/v1/list` gives none of it. Asked by the MCP door, an `unfetched` answer
-adds `found` and `next`, two strings (UGD-6.3.3).
+`null` when no Registry has that prefix or `/v1/list` gives none of it.
 
 `POST /v1/session`, the session's start asking for the fetch of a clone that never fetched its ledgers (UGD-6.8.5), has
 the request `{}`. The answer, given before the fetch runs, is `{"coordinate", "fetch": "queued", "remote"}` while the
@@ -681,8 +679,8 @@ The request has no body, and no door may call it. The answer comes from the engi
 ### 13.20. `POST /v1/find`
 
 The request is `{"registry"?, "n"?, "title"?, "section"?, "heading"?, "depth"?, "kind"?, "where"?, "words"?, "regex"?,
-"any"?, "plan"?, "list"?, "order"?, "tree"?, "offset"?, "max_results"?, "max_bytes"?, "bounds"?, "lazy_fetch"?}`: what `tessr find`
-takes, each option under its name (UGD-4.8), and `lazy_fetch`, read only in a clone that never fetched its ledgers. `section`, `kind` and `where` are arrays of strings, and `words` an array
+"any"?, "plan"?, "list"?, "order"?, "tree"?, "offset"?, "max_results"?, "max_bytes"?, "bounds"?}`: what `tessr find`
+takes, each option under its name (UGD-4.8). `section`, `kind` and `where` are arrays of strings, and `words` an array
 of strings or one string, split as a shell splits words.
 
 The answer is UGD-4.8.7's. `bounds`, a door's, hold over the query's own: no more hits than its `max_results`, and the
