@@ -159,10 +159,13 @@ class Actions:
         return self.run(path, workflow, "workflow_dispatch", {"inputs": inputs})
 
     def stop(self) -> None:
-        """The run stops here, as one cancelled or whose machine is lost: the step's processes killed, nothing after."""
+        """The run stops here, as one cancelled or whose machine is lost: the step's processes killed, nothing after.
+        Called as a write arrives (`Hosted.before_write`), it returns once they are gone, so the write lands after
+        them; the run ends only once it has (`Hosted.idle`)."""
         self.stopped = True
         if self.process:
             os.killpg(self.process.pid, signal.SIGKILL)
+            self.process.wait(STEP_SECONDS)
 
     def run(self, path: str, workflow: dict, event_name: str, event: dict) -> Ran:
         self.hosted.tick()
@@ -279,6 +282,7 @@ class Actions:
                               env=env, stdin=subprocess.DEVNULL, stdout=(temp / "said").open("wb"),
                               stderr=subprocess.STDOUT, start_new_session=True) as self.process:
             code = self.process.wait(timeout=STEP_SECONDS)
+        self.hosted.idle()
         self.process = None
         return code, (temp / "said").read_text("utf-8", "replace"), _outputs((temp / "github_output").read_text("utf-8"))
 

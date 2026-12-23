@@ -92,6 +92,10 @@ class Unknown(Exception):
     """A request, or a part of one, this stand-in has no answer read from GitHub for."""
 
 
+class Lost(Exception):
+    """The request never reached GitHub: a `before_write` that raises it carries out nothing."""
+
+
 class Hosted:
     """The repository `NAME` as GitHub holds it, its refs those of the bare repository `bare`."""
 
@@ -132,6 +136,12 @@ class Hosted:
         assert not self.thread.is_alive(), "the stand-in of GitHub did not stop"
 
     # -- the repository -------------------------------------------------------------------------------------------------
+
+    def idle(self) -> None:
+        """Once the request being answered, if any, is: what it writes is written. A process killed in the middle of a
+        request is gone before its write lands, on GitHub as here."""
+        with self._lock:
+            pass
 
     def git(self, *args: str, check: bool = True, env: dict[str, str] | None = None, stdin: bytes = b"") -> str:
         done = run_bounded(["git", *args], cwd=self.bare, env={**self.world.env, **(env or {})}, input=stdin,
@@ -298,6 +308,8 @@ class Hosted:
                     self.writes.append((method, path, body))
                     self.after_write(method, path, body)
                 return status, found
+            except Lost:
+                return 503, {"message": "the request was lost"}
             except Unknown as unknown:
                 self.unknown.append(f"{method} {target}: {unknown}" + (f" {json.dumps(body)[:400]}" if body else ""))
                 return 501, {"message": "the stand-in of GitHub does not know this request"}

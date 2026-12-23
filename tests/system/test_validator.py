@@ -21,7 +21,7 @@ import pytest
 from support.actions import loaded
 from support.approvals import DECISIONS, DRAFT, LAYERS, PLAIN, TASK, TASKS, Stage, minted
 from support.expressions import condition, filled
-from support.hosted import ACTIONS, ACTIONS_ID, APP, APP_BOT, APP_ID, DEFAULT
+from support.hosted import ACTIONS, ACTIONS_ID, APP, APP_BOT, APP_ID, DEFAULT, Lost
 from support.world import REPO, run_bounded, write_lf
 
 pytestmark = [pytest.mark.reads_repository,
@@ -419,45 +419,47 @@ def test_identity_refuses_a_commit_under_the_apps_name_that_github_did_not_sign(
 
 # -- a run that stops, and what moves during one ------------------------------------------------------------------------
 
-def test_a_run_stopped_after_any_write_is_run_again_and_no_number_is_granted_twice(stage):
-    """The first run stops before it writes to GitHub, its numbers granted; the next after its first write, the next after
-    its second, until one ends: each starts where the ones before left the refs. No run a push started is read."""
+@pytest.mark.parametrize("landed", [True, False], ids=["the-write-lands", "the-write-is-lost"])
+def test_a_run_stopped_at_any_write_is_run_again_and_no_number_is_granted_twice(stage, landed):
+    """Each run stops at the first write no run before it stopped at, over the heads as they then stand, until one ends:
+    in the middle of #1, between the two layers and in the middle of #2. The write it stops at is carried out though
+    nobody reads its answer, or never arrives. A draft granted by a stopped run keeps its number in the next, so the
+    Ledger ends at the last number the stack holds. No run a push started is read."""
     pulls = stage.stack(*LAYERS[:2])
     drafted, ledger = stage.heads(), stage.ledger()
     stage.approve(*pulls)
     stage.actions.queue.clear()
-    seen: list[tuple[str, str]] = []
-    for stop in range(40):
-        written = 0
+    stops: list[tuple[str, str, str, str]] = []
 
-        def count(method, path, body):
-            nonlocal written
-            written += 1
-            if written > stop:
-                stage.actions.stop()
+    def stopping(method, path, body):
+        at = (stage.head(pulls[0]), stage.head(pulls[1]), method, path)
+        if at not in stops:
+            stops.append(at)
+            stage.actions.stop()
+            if not landed:
+                raise Lost
 
-        stage.hosted.before_write = count
+    stage.hosted.before_write = stopping
+    for _ in range(40):
         ran = stage.actions.dispatch_alone("validator", pull_request=pulls[-1].number)
         stage.actions.queue.clear()
-        seen.append((stage.head(pulls[0]), stage.head(pulls[1])))
         for pull in pulls:
             head = stage.head(pull)
             check = stage.hosted.check("validation", head)
             assert head == drafted[pull.ref] or (check and check["conclusion"] == "success"), \
-                f"stopped after {stop} writes, #{pull.number} stands at a validation nothing attests"
-        if stop == 0:
-            granted = stage.ledger()
+                f"stopped at {stops[-1]}, #{pull.number} stands at a validation nothing attests"
+        assert stage.ledger() != ledger, "the first run granted before it stopped"
         if not stage.actions.stopped:
             break
     else:
         raise AssertionError(f"40 runs did not end: {ran.output}")
-    assert stop >= 3 and len(set(seen)) == 3, f"the stops cover a stack half validated: {seen}"
     below = validated(stage, pulls[0], drafted["one"])
     above = validated(stage, pulls[1], drafted["two"], below)
+    halves = [[path for *heads, _, path in stops if heads == [bottom, drafted["two"]]]
+              for bottom in (drafted["one"], below)]
+    assert all(len(half) >= 3 for half in halves), f"the runs stop in the middle of each layer: {stops}"
     assert (stage.numbers(below), stage.numbers(above)) == ([1, 2], [1, 2, 3])
-    assert stage.hosted.git("rev-parse", DECISIONS).strip() in stage.ledger()
-    assert granted != ledger, "the first run granted before it stopped"
-    assert counted(stage) == 3, "the stack holds 3 numbers"
+    assert counted(stage) == 3, "a number was granted twice: the stack holds 3"
 
 
 @pytest.mark.parametrize("moves", ["one", "two"])
