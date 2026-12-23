@@ -11,9 +11,9 @@ import tomllib
 
 import pytest
 
-from support.upgrade import (BASELINE_AT, CITED_AT, CONFIG, LIMITS_EDITED, MODES, RECORDED, RELEASED, SCHEMA_AT,
-                             SPEC, SPEC_DOC, TOOL, UNRELEASED, clean, configuration, follow_nexts, located, misread,
-                             printed, recorded, release_findings, repository, rewritten)
+from support.upgrade import (BASELINE_AT, CITED_AT, CITING, CONFIG, LIMITS_EDITED, MODES, README, RECORDED, RELEASED,
+                             SCHEMA_AT, SPEC, SPEC_DOC, TOOL, UNRELEASED, clean, configuration, follow_nexts, located,
+                             misread, printed, recorded, release_findings, repository, rewritten)
 from support.world import REPO, run_bounded
 
 BOTH = pytest.mark.parametrize("mode", MODES)
@@ -131,6 +131,22 @@ def found_wherever_it_was_rewritten(world, mode: str, schema: int, place: str, b
     payload = repo.check("--tree", "default")
     assert located(payload) == [("E-CITE-IDENTITY", CITED_AT)], payload["errors"]
     assert f"commit {rewriting[:12]}" in payload["errors"][0]["message"], payload["errors"]
+
+
+@BOTH
+@FROM_RELEASED
+def test_a_defect_the_released_schema_refused_too_leaves_that_commit_alone_unreadable(world, mode, schema):
+    # refs: ADR-6.2, AC-draft-3b2d9d-1
+    """A reader still validates: a commit whose configuration holds a key no schema accepts is history no build reads,
+    so a Citation written there is `E-CITE-HISTORY`, where the one written in a commit the reader reads is judged."""
+    repo = repository(world, mode, schema)
+    whole = repo.read(CONFIG)
+    repo.commit({CONFIG: whole.replace("counter_start = 1\n", "counter_start = 1\ncolour = 1\n"),
+                 README: CITING + "\nAnd SPEC-1.2.\n"}, "a defect, and a Citation of SPEC-1.2")
+    repo.commit({CONFIG: whole}, "the defect removed")
+    repo.stage_bump()
+    repo.commit({}, "the bump")
+    assert located(repo.check("--tree", "default")) == [("E-CITE-HISTORY", "README.md:5:5")]
 
 
 # -- A bump that carried a document hides nothing after it ------------------------------------------------------------
