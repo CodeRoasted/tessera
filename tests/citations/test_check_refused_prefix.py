@@ -1,13 +1,13 @@
-"""AC-draft-afeeb4-1 (ADR-1.2, ADR-8.2): while a Registry's prefix is refused, no rewrite writes a Citation in it, and the
-finding says what settles it."""
+"""AC-draft-afeeb4-1 (ADR-1.2, ADR-8.2): while a Registry's prefix is refused, no rewrite writes a Citation in it, and
+the finding says what settles it."""
 
 from __future__ import annotations
 
 import pytest
 
 from support.landed import DEC, HEAD, config, land, ran
-from support.prefixes import (MOVED, NOTED, ONE, OPENING, PLAN, RELAXED, TWO, at, commit, drafted, green, judged, prefix,
-                              prefixed, read, verdicts, withdrawn)
+from support.prefixes import (MOVED, NOTED, ONE, OPENING, PLAN, RELAXED, TWO, at, commit, drafted, green, judged,
+                              prefix, prefixed, read, verdicts, withdrawn)
 from support.scratch import scratch_ledgers, transplanted
 from support.world import write_lf
 

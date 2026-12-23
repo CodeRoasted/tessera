@@ -27,6 +27,9 @@ kind = "directory"
 path = "docs/note"
 """
 REGISTRIES = HEAD + DEC + NOTE
+STRICT = REGISTRIES.replace('prefix = "NOTE"\n', 'prefix = "NOTE"\ncite_policy = "strict"\n').replace(
+    'path = "docs/note"\n', 'path = "docs/note"\nfile_name = "{PREFIX}-{n:02}.md"\n')
+"""`note` naming its files `NOTE-01.md` under the strict policy, so `NOTE-01` in prose is a padded `NOTE-1`."""
 RELAXED = REGISTRIES.replace('prefix = "DEC"\n', 'prefix = "DEC"\ncite_policy = "relaxed"\n')
 ONE = "docs/dec/DEC-1.md"
 TWO = "docs/dec/DEC-2.md"
@@ -75,6 +78,8 @@ def prefixed(world: World, plan: str, files: dict[str, str] | None = None, regis
     """The fixture, `plan.md` holding `plan` and landed with `files`; `base`, documents its Ledgers record beside those
     of `FILES`, or in place of one."""
     held = {**FILES, **(base or {})}
+    if registries == STRICT:
+        held["docs/note/NOTE-01.md"] = held.pop(NOTED)
     key = "prefixes-" + hashlib.sha256(repr((registries, sorted(held.items()))).encode()).hexdigest()[:12]
     repo = world.from_template("clone", key, lambda builder, name: landed_repo(builder, registries, held))
     mine = world.root / "remote.git"
@@ -87,7 +92,8 @@ def prefixed(world: World, plan: str, files: dict[str, str] | None = None, regis
 
 def prefix(repo: Path, key: str, new: str) -> None:
     """The prefix of `key` changed to `new` in the working tree's configuration."""
-    text, count = re.subn(rf'(\[registries\.{key}\]\nprefix = )"[A-Z]+"', rf'\1"{new}"', config(repo).read_text("utf-8"))
+    text, count = re.subn(rf'(\[registries\.{key}\]\nprefix = )"[A-Z]+"', rf'\1"{new}"',
+                          config(repo).read_text("utf-8"))
     assert count == 1, f"{key} is declared {count} times"
     write_lf(config(repo), text)
 

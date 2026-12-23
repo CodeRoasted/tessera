@@ -1,9 +1,9 @@
 """A small repository changed at random, and a model that keeps which section each Citation meant when its author wrote
 it: a green `check` must never leave a Citation meaning another section, or nothing.
 
-The model reads no answer of Tessera but `check`'s exit code. Each section holds a mark of its own in its body, `mark 7`,
-which moves with it and which no other section ever holds; a Citation is written on a line that names it, `[c3]`. What
-a Citation cites now is read from the files alone: the declared prefixes, the documents by their file names, their
+The model reads no answer of Tessera but `check`'s exit code. Each section holds a mark of its own in its body, `mark
+7`, which moves with it and which no other section ever holds; a Citation is written on a line that names it, `[c3]`.
+What a Citation cites now is read from the files alone: the declared prefixes, the documents by their file names, their
 headings by their numbers. A section that is replaced takes a new mark, so its old one is nowhere, and a green tree
 that still cites its Address has falsified the Citation.
 
@@ -102,8 +102,15 @@ class Model:
         self.done.append(act.__name__)
         act()
 
+    def settled(self) -> bool:
+        """Whether the sections may be edited again: a Citation a rewriter wrote is its Address's until it is committed
+        (ADR-6.2: a line not committed means what its Address holds now), so its author commits it before that."""
+        return not self.world.git(self.repo, "status", "--porcelain", "--", "cites-*") or self.commit()
+
     def replace(self) -> None:
         """A section given up for another one at its number."""
+        if not self.settled():
+            return
         number = self.draw.choice((1, 2))
         held = self.document(number)
         held[self.draw.choice(sorted(held))] = self.fresh()
@@ -111,6 +118,8 @@ class Model:
 
     def shift(self) -> None:
         """A section put first or in the middle: those after it move by one, their bytes kept."""
+        if not self.settled():
+            return
         number = self.draw.choice((1, 2))
         held = self.document(number)
         at = self.draw.choice(sorted(held))

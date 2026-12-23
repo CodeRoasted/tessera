@@ -6,9 +6,9 @@ from __future__ import annotations
 import pytest
 
 from support.landed import land, ran
-from support.prefixes import (ALONE, BOTH_REPLACED, MOVED_BESIDE, NOTED, ONE, PLAN, REWRITTEN, SHIFTED, TWICE, TWO, WIDE,
-                              accepted, at, commit, document, drafted, green, judged, prefix, read, settle, verdicts,
-                              waiting)
+from support.prefixes import (ALONE, BOTH_REPLACED, MOVED_BESIDE, NOTED, ONE, PLAN, REGISTRIES, REWRITTEN, SHIFTED,
+                              STRICT, TWICE, TWO, WIDE, accepted, at, commit, document, drafted, green, prefix, read, settle,
+                              verdicts, waiting)
 from support.world import write_lf
 
 FIRST = f"{PLAN}:1:5"
@@ -32,16 +32,20 @@ def test_a_moved_section_waits_beside_a_replaced_one(world, operands):
         assert read(repo) == line and verdicts(world, repo) == found
 
 
-def test_every_kind_of_rewrite_waits_and_another_line_is_rewritten(world):
+@pytest.mark.parametrize("registries, other, new, code", [
+    pytest.param(STRICT, "NOTE-01", "NOTE-1", "E-CITE-PADDED", id="a padded id"),
+    pytest.param(REGISTRIES, "NOTE-1", "MEMO-1", STALE, id="another registry's")])
+def test_every_kind_of_rewrite_waits_and_another_line_is_rewritten(world, registries, other, new, code):
     # refs: AC-draft-afeeb4-5
-    """A padded id under the strict policy, and a Citation of another Registry whose prefix changed."""
-    repo = waiting(world, "See DEC-1.2, DEC-02 and NOTE-1.\n\nSee DEC-02 and NOTE-1.\n")
+    repo = waiting(world, f"See DEC-1.2 and {other}.\n\nSee {other}.\n", registries=registries)
     write_lf(repo / ONE, ONLY_REPLACED)
-    prefix(repo, "note", "MEMO")
-    assert [each.rewrites for each in judged(world, repo) if each.location.startswith(f"{PLAN}:1:")] == [(), (), ()]
+    if registries == REGISTRIES:
+        prefix(repo, "note", "MEMO")
+    found = [(IDENTITY, FIRST, ()), (code, f"{PLAN}:1:17", ())]
+    assert verdicts(world, repo) == [*found, (code, f"{PLAN}:3:5", (new,))]
     world.tessr(repo, "fix")
-    assert read(repo) == "See DEC-1.2, DEC-02 and NOTE-1.\n\nSee DEC-2 and MEMO-1.\n"
-    assert (IDENTITY, FIRST, ()) in verdicts(world, repo)
+    assert read(repo) == f"See DEC-1.2 and {other}.\n\nSee {new}.\n"
+    assert verdicts(world, repo) == found
 
 
 @pytest.mark.parametrize("way", ["renumber", "confirm"])
@@ -125,7 +129,9 @@ def test_a_citation_of_an_unbound_entry_holds_its_line(world):
     line = "See DEC-1.2 and DEC-2.1.\n"
     repo = waiting(world, line)
     world.git(repo, "rm", "-q", ONE)
-    land(world, repo, {"docs/dec/one.md": REWRITTEN, TWO: SHIFTED})
+    write_lf(repo / "docs/dec/one.md", REWRITTEN)
+    write_lf(repo / TWO, SHIFTED)
+    world.git(repo, "add", "-A")
     said = at(world, repo, PLAN)
     assert (said.verdict, said.next) == ((STALE, f"{PLAN}:1:17", ()), settle(ONE))
     world.tessr(repo, "fix")
@@ -138,12 +144,12 @@ def test_a_line_of_the_tree_s_own_does_not_wait(world):
     # refs: AC-draft-afeeb4-5
     """A line not committed, which no rewrite of a committed one gives: its Citation of a section that nobody can read
     holds nothing."""
-    repo = waiting(world, "Of nothing.\n")
+    repo = waiting(world, "Of nothing.\n", registries=STRICT)
     write_lf(repo / ONE, TWICE)
-    write_lf(repo / PLAN, "See DEC-1.2 and DEC-02.\n")
-    assert verdicts(world, repo) == [("E-CITE-SECTION", FIRST, ()), ("E-CITE-PADDED", f"{PLAN}:1:17", ("DEC-2",))]
+    write_lf(repo / PLAN, "See DEC-1.2 and NOTE-01.\n")
+    assert verdicts(world, repo) == [("E-CITE-SECTION", FIRST, ()), ("E-CITE-PADDED", f"{PLAN}:1:17", ("NOTE-1",))]
     world.tessr(repo, "fix")
-    assert read(repo) == "See DEC-1.2 and DEC-2.\n"
+    assert read(repo) == "See DEC-1.2 and NOTE-1.\n"
 
 
 def test_an_accepted_refusal_of_the_judge_holds_nothing(world):

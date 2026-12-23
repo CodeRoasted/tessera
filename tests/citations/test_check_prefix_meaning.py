@@ -96,6 +96,18 @@ def test_fix_never_hides_a_replaced_section(world, operands):
         assert verdicts(world, repo) == [("E-CITE-IDENTITY", PLACE, ())]
 
 
+@pytest.mark.parametrize("now, code, rewrites", [pytest.param(REPLACED, "E-CITE-IDENTITY", (), id="replaced"),
+                                                 pytest.param(MOVED, "E-CITE-STALE", ("LAW-1.3",), id="moved")])
+def test_a_rewritten_prefix_not_yet_committed_keeps_what_the_line_meant(world, now, code, rewrites):
+    # refs: AC-draft-afeeb4-2, ADR-6.2
+    """`tessr fix` wrote the prefix alone; the section changes before anything is committed."""
+    repo = changed(world)
+    ran(world.tessr(repo, "fix"))
+    assert read(repo) == "See LAW-1.2 here.\n"
+    write_lf(repo / ONE, now)
+    assert verdicts(world, repo) == [(code, PLACE, rewrites)]
+
+
 def test_the_verdict_is_one_uncommitted_staged_and_committed(world):
     # refs: AC-draft-afeeb4-2
     repo = changed(world, REPLACED)
@@ -160,7 +172,8 @@ def test_an_unbound_entry_s_section_keeps_its_token(world):
     """The document moved and rewritten in one step; relinked in the tree's prefix, as `check` says."""
     repo = prefixed(world, BESIDE)
     world.git(repo, "rm", "-q", ONE)
-    land(world, repo, {"docs/dec/one.md": REWRITTEN}, "Move and rewrite")
+    write_lf(repo / "docs/dec/one.md", REWRITTEN)
+    world.git(repo, "add", "-A")
     prefix(repo, "dec", "LAW")
     assert ("E-ENTRY-UNBOUND", ONE) in [(each.code, each.location) for each in judged(world, repo)]
     said = at(world, repo, PLACE)
@@ -243,7 +256,8 @@ def test_an_accepted_refusal_leaves_the_prefix_s_rewrite(world):
 
 
 @pytest.mark.parametrize("now, code, rewrites", [
-    pytest.param(OPENING + "\nMore.\n", None, (), id="stands"), pytest.param(MOVED, "E-CITE-STALE", ("DEC-1.3",), id="moved"),
+    pytest.param(OPENING + "\nMore.\n", None, (), id="stands"),
+    pytest.param(MOVED, "E-CITE-STALE", ("DEC-1.3",), id="moved"),
     pytest.param(REPLACED, "E-CITE-IDENTITY", (), id="replaced"), pytest.param(TWICE, "E-CITE-SECTION", (), id="form")])
 def test_the_verdicts_without_a_prefix_change(world, now, code, rewrites):
     # refs: AC-draft-afeeb4-2

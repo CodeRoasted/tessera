@@ -58,6 +58,7 @@ def test_fix_name_leaves_a_line_that_waits(world):
     ran(world.tessr(repo, "mint", "global", "Gate", "--alias", "Door"))
     land(world, repo, {PLAN: "See DEC-1.2 and the Door.\n\nThe Door too.\n"})
     ran(world.tessr(repo, "retire", "--now", "--name", "Door", "--by", "Gate"))
+    write_lf(repo / NAMES, read(repo, NAMES).replace("Door", ""))
     write_lf(repo / ONE, ONLY_REPLACED)
     world.tessr(repo, "fix", "name")
     assert read(repo) == "See DEC-1.2 and the Door.\n\nThe Gate too.\n"

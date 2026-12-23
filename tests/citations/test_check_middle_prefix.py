@@ -186,6 +186,7 @@ def test_every_kind_of_token_is_refused(world):
     world.git(repo, "switch", "-q", "-c", "work")
     draft = drafted(world, repo, "dec", "Third")
     write_lf(repo / "draft.md", f"See {draft}.\n")
+    commit(world, repo)
     prefix(repo, "dec", "LAW")
     ran(world.tessr(repo, "fix"))
     commit(world, repo)
