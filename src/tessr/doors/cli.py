@@ -3858,11 +3858,13 @@ def _retire_plan_lines(payload: dict[str, Any]) -> list[str]:
     return lines
 
 
-def move_notice(branch: str, item: dict[str, str], paint: _Paint) -> str:
+def move_notice(branch: str, item: dict[str, Any], default: str | None, paint: _Paint) -> str:
     """One move notice of `check --tree staged` on a branch other than the default: an entry the branch follows
-    to a file a merge commit or a squash would leave unbound, and `sync`, which writes its relink line."""
-    return (f"tessr: {paint.notice('move')}: branch {branch} moves and edits {item['id']}: a merge or a squash will not "
-            f"follow it until tessr sync writes its relink line\n{paint.next('tessr sync', '  ')}")
+    to a file a merge commit or a squash would leave unbound, and `sync`, which writes its relink line; `default` names
+    the default branch where it still holds a file of that name."""
+    moved = f"moves {item['id']} to a name {default} still holds" if item.get("held") else f"moves and edits {item['id']}"
+    return (f"tessr: {paint.notice('move')}: branch {branch} {moved}: a merge or a squash will not follow it until "
+            f"tessr sync writes its relink line\n{paint.next('tessr sync', '  ')}")
 
 
 def _landing_lines(payload: dict[str, Any]) -> list[dict[str, str]]:
@@ -4638,7 +4640,7 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
             if payload.get("drafts") is not None:
                 print(draft_notice(payload["drafts"], colour.out))
             for item in payload.get("unfollowed", []):
-                print(move_notice(payload["branch"], item, colour.out) if "id" in item
+                print(move_notice(payload["branch"], item, payload.get("default_branch"), colour.out) if "id" in item
                       else landing_notice(payload["branch"], item, colour.out))
             for item in payload.get("held_shapes", []):
                 print(held_shape_notice(item, colour.out))

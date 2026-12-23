@@ -6005,12 +6005,13 @@ class Service:
 
     def _branch_relinks(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None]) -> list[dict[str, str]]:
         """The `relink` lines sync writes on a branch other than the default (ADR-5.2): one per entry the working
-        tree follows by a proven move to a file that is not the same entry as its file on the default branch
-        (`check.unfollowed`), so the line lands with a squash; none on the default branch or a detached `HEAD`."""
+        tree follows by a proven move that a squash would not follow, to a file that is not the same entry as its file
+        on the default branch or to a path that branch still holds (`check.unfollowed`), so the line lands with it; none on the default branch or a detached `HEAD`."""
         if checking.checked_out_branch(self.git, state) is None:
             return []
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
-        return checking.unfollowed(self.git, state, self._judge(state, heads, tree))
+        return [{"id": item["id"], "path": item["path"]}
+                for item in checking.unfollowed(self.git, state, self._judge(state, heads, tree))]
 
     def _branch_landing(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: Tree | None = None,
                         resolved: Callable[[identity.Verdict], bool] | None = None) -> list[dict[str, str]]:

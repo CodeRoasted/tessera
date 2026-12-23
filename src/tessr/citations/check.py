@@ -301,9 +301,10 @@ class Outcome:
     `next:` of the commit that deletes the line `drafting` `HEAD`'s tree holds with no draft left to grant
     (ADR-34.2.11.3); None when it holds none of them, and for every other tree."""
     moves: dict[str, Any] | None = None
-    """The move notice (ADR-5.2): `{"branch", "unfollowed"}`, the branch other than the default that `HEAD`
-    names while the staged tree is judged, and each entry a merge commit or a squash would leave unbound
-    (`unfollowed`); None when there is none, and for every other tree."""
+    """The move notice (ADR-5.2): `{"branch", "unfollowed", "default_branch"}`, the branch other than the default that
+    `HEAD` names while the staged tree is judged, each entry a merge commit or a squash would leave unbound
+    (`unfollowed`), and the default branch, told where it still holds the name one moves to; None when there is none,
+    and for every other tree."""
     untracked_links: list[Untracked] | None = None
     """The links C5 left unjudged under `links.untracked`, in location order: a list whenever the
     configuration that judged declares the key, empty when it left none; None otherwise, and when C5 did not run."""
@@ -431,6 +432,8 @@ class Outcome:
         if self.moves is not None:
             out["unfollowed"] = self.moves["unfollowed"]
             out["branch"] = self.moves["branch"]
+            if any(item.get("held") for item in self.moves["unfollowed"]):
+                out["default_branch"] = self.moves["default_branch"]
         if self.baselines:
             out["baselines"] = self.baselines
         if self.held_shapes:
@@ -4021,14 +4024,15 @@ def _stale_relink(state: DesiredState, judgements: dict[str, Judgement], entry_i
     return None if held else f"this tree holds no {path}"
 
 
-def unfollowed(git: Git, state: DesiredState, judgements: dict[str, Judgement]) -> list[dict[str, str]]:
+def unfollowed(git: Git, state: DesiredState, judgements: dict[str, Judgement]) -> list[dict[str, Any]]:
     """Each entry the judged tree follows by a proven move to a file that is not the same entry as its file at
     the recorded locator on the default branch's commit, under the move rule's two forms, canonical and masked
     (`history.follow_targets`): the forms a merge commit or a squash follows, so a move whose only other change flips
-    line endings or rewrites link destinations is the same entry; and that no `relink` line covers
-    (such an entry is relinked, never followed): a merge commit or a squash folds the branch into one step, which the
-    move rule cannot follow, so it would leave the entry unbound (ADR-5.2). `{"id", "path"}` each, in id
-    order (prefix, then number)."""
+    line endings or rewrites link destinations is the same entry; or to a path that commit holds a file at, whatever the
+    file, since the move rule follows a move to an added path alone; and that no `relink` line covers (such an entry is
+    relinked, never followed): a merge commit or a squash folds the branch into one step, which the move rule cannot
+    follow, so it would leave the entry unbound (ADR-5.2). `{"id", "path"}` each, with `"held": true` where that commit
+    holds the path, in id order (prefix, then number)."""
     default = CommitTree(git, DEFAULT, state.coordinate) if state.coordinate is not None else None
     out = []
     for key in sorted(judgements, key=lambda key: key.encode("utf-8")):
@@ -4056,8 +4060,8 @@ def unfollowed(git: Git, state: DesiredState, judgements: dict[str, Judgement]) 
                 continue
             same = history.follow_targets({entry.entry_id: (recorded, held[recorded])},
                                           {entry.path: mine[entry.path]}, forms)
-            if same[entry.entry_id] != entry.path:
-                out.append({"id": entry.entry_id, "path": entry.path})
+            if entry.path in held or same[entry.entry_id] != entry.path:
+                out.append({"id": entry.entry_id, "path": entry.path, **({"held": True} if entry.path in held else {})})
     return sorted(out, key=lambda item: (grammar.parse(item["id"]).prefix.encode("utf-8"),
                                          grammar.parse(item["id"]).number))
 
@@ -5100,7 +5104,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                    {"branch": branch, "count": counted, "acts": acted, **({"drafting": True} if drafting else {}),
                     **({"ends": ending_next(state)} if ends else {})}
                    if counted or acted or drafting or ends else None,
-                   {"branch": branch, "unfollowed": moving_on} if moving_on else None,
+                   {"branch": branch, "unfollowed": moving_on, "default_branch": state.default_branch} if moving_on else None,
                    links.untracked if state.links_untracked is not None else None,
                    {key: rollout.baseline(git, state.coordinate, key, state.horizon) for key, registry in sorted(state.registries.items())
                     if rollout.staged(registry)},
