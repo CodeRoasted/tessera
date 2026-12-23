@@ -35,6 +35,7 @@ from ..documents.markdown import (TableCell, cells_under, parse, plain_text, pla
 from ..foundation.errors import Diagnostic, TesseraError, literal, operand, quoted
 from ..foundation.gitio import Git, failed
 from ..foundation.slug import nfc, slug, word_character
+from . import moves as moving
 from .entries import BOUND, PENDING, UNBOUND
 from .index import DerivedIndex
 from .ledger import ACTIVE, RELEASED, RETIRED, BuiltCommit, LedgerHead, NameBinding, Row, with_names
@@ -781,11 +782,13 @@ def creation_rows(git: Git, state: DesiredState, judgement: NamesJudgement, tree
     """The declaring rows the global ledger's creation binds after its registries (ADR-23.2.6, RUL-178.1): every row
     the declaring files of `tree` hold, in the order of `files`, then of the rows in each file, each to the next number
     from `counter` (the last a registry took), as `tessr adopt <file>` binds a row: its names in the order the row
-    writes them, each once, its ledger row located at `<file>#<primary name's key>`, its blob the row's line. A row the
+    writes them, each once, its ledger row located at `<file>#<primary name's key>`, its blob the row's line. A row that a
+    `draft` line of `tree` names is left out, drafted as beside a Ledger (ADR-8.2), and `tessr sync` binds it. A row the
     tree refuses (`row_findings`, `judgement` read against the registries' bindings) is not bound: it keeps its own
     finding, and is bound by `tessr adopt <file>#<name>` once corrected."""
     _, refused = row_findings(state, judgement)
     skipped = refused_rows(refused)
+    drafted = {member for _, _, member in moving.read(tree, state.as_declared).named_drafts}
     registry = judgement.registry
     contents = tree.read_many(list(registry.files))
     rows: list[Row] = []
@@ -794,11 +797,12 @@ def creation_rows(git: Git, state: DesiredState, judgement: NamesJudgement, tree
         lines = split_lines(contents[path]) if contents.get(path) is not None else []
         for row in sorted((row for row in judgement.rows if row.registry is None and row.path == path),
                           key=lambda row: row.line):
-            if (row.path, row.line) in skipped:
+            member = f"{path}#{name_key(row.names[0].name, state.slugs)}"
+            if (row.path, row.line) in skipped or member in drafted:
                 continue
             counter += 1
             source = lines[row.line - 1]
-            rows.append(Row(counter, ACTIVE, f"{path}#{name_key(row.names[0].name, state.slugs)}",
+            rows.append(Row(counter, ACTIVE, member,
                             git.object_oid("blob", contents[path][source.start:source.end_with_newline])))
             bound.extend(NameBinding(name, counter, ACTIVE) for name in dict.fromkeys(
                 declared.name for declared in row.names))

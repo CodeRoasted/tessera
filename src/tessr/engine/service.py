@@ -10378,10 +10378,7 @@ class Service:
             else:
                 (self.worktree / REGISTRIES_FILE).parent.mkdir(exist_ok=True)
                 write_atomic(self.worktree / REGISTRIES_FILE, text.encode("utf-8"))
-        then = self._started_first(f"tessr adopt {operand(path)} --plan") if rows else ""
-        after = ""
-        if not self._hooked():
-            then, after = (then, INIT_TAIL) if then else (INIT_TAIL, "")
+        then = INIT_TAIL if not self._hooked() else CONVERGE if rows and self._drafting() is None else ""
         added = "" if data is not None or plan_only else f" {operand(path)}"
         return {"plan": plan_only, "diff": detect.unified_diff(REGISTRIES_FILE, before, text), "written": not plan_only,
                 "created": None if data is not None else path,
@@ -10391,7 +10388,7 @@ class Service:
                              "column": named, "aliases": aliases},
                 "next": None if plan_only else self._landing_then(
                     "Declare the global registry", remote, branch, then, added,
-                    said="adopt its names" if rows else "set up this clone", adopted=after)}
+                    said="set up this clone" if then == INIT_TAIL else "bind its names")}
 
     @staticmethod
     def _declaring_column(path: str, data: bytes | None, column: str | None) -> tuple[str, str | None, int]:
