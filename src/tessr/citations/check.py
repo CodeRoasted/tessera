@@ -1670,7 +1670,7 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
                 git, index, state, seen.heads, seen.refs, seen.view, desired[REGISTRIES_FILE], documents[REGISTRIES_FILE],
                 _source_text(contents[REGISTRIES_FILE]), tree, lambda: _changed_beside(git, tree),
                 lambda parts: split_next(where(), parts, documents),
-                lambda commit: _lineage_at(git, index, commit, cache, view))
+                lambda commit: lineage_at(git, index, commit, cache, view))
         except TesseraError as exc:
             return tree, None, exc.diagnostics, False, None
         if refused is not None:
@@ -1914,14 +1914,15 @@ def _changed_beside(git: Git, tree: Tree) -> set[str] | None:
     return changed_paths(git, tree, tree.commit) if tree.commit is not None else None
 
 
-def _lineage_at(git: Git, index: DerivedIndex, commit: str, cache: dict,
-                view: Callable[[DesiredState], LedgerView]) -> tuple[str, str] | None:
+def lineage_at(git: Git, index: DerivedIndex, commit: str, cache: dict,
+               view: Callable[[DesiredState], LedgerView]) -> tuple[str, str] | None:
     """The first lineage verdict (`LINEAGE_CODES`) `check --tree <commit>` gives a Citation outside the records,
-    ignored or not, as its code and location; where that check judges no Citation, the finding that stopped it; None
-    when it gives none, or when `commit` holds no configuration, so no Citation to verify."""
+    ignored or not, as its code and location, or the finding that stops it at a configuration this build judges no tree
+    with (`unread_at`); None when it gives neither."""
+    unread = unread_at(git, commit)
+    if unread is not None:
+        return unread
     judged = run(git, index, commit, False, cache, view, gate=False)
-    if judged.lineage is None and judged.errors and readable_at(git, [commit])[commit] is not None:
-        return judged.errors[0].code, judged.errors[0].location
     first = next((error for error in [*judged.errors, *(item.finding for item in judged.ignored or [])]
                   if error.code in LINEAGE_CODES), None)
     return (first.code, first.location) if first is not None else None
@@ -1929,7 +1930,8 @@ def _lineage_at(git: Git, index: DerivedIndex, commit: str, cache: dict,
 
 def unread_at(git: Git, commit: str) -> tuple[str, str] | None:
     """The finding that stops `check --tree <commit>` at a configuration this build judges no tree with, a released
-    schema's among them (ADR-6.2), as its code and location; None when it reads one, or `commit` holds none."""
+    schema's among them (ADR-6.2), as its code and location; None when it reads one, or `commit` holds none: no
+    Citation was judged there, so a horizon may stand on it."""
     contents, errors = _tree_config(git, CommitTree(git, commit, commit))
     if errors:
         return None

@@ -163,17 +163,21 @@ def unlisted_error(proposed: str, state: DesiredState) -> Diagnostic:
                       path=REGISTRIES_FILE)
 
 
-def stale_error(git: Git, state: DesiredState, proposed: str, code: str, where: str) -> Diagnostic:
-    """`E-CHECK-START` for a start whose own check gives `code` at `where`, a lineage verdict or the finding that stops
-    it before any Citation. A start older than the last schema bump, whose tree this build does not judge, is told
-    the bump's commit (`_bumped_at`)."""
+def stale_error(git: Git, state: DesiredState, proposed: str, stale: tuple[str, str],
+                lineage: Callable[[str], tuple[str, str] | None]) -> Diagnostic:
+    """`E-CHECK-START` for a start whose own check gives `stale`, as `lineage` reads it (`refusal`). For a start older
+    than the last schema bump, whose tree this build does not judge, the `next:` names the first that passes of the
+    bump's commit (`_bumped_at`) and the default branch's tip."""
+    code, where = stale
     bumped = _bumped_at(git, state.coordinate, proposed)
+    named = next((commit for commit in (bumped, state.coordinate) if lineage(commit) is None), None) \
+        if bumped is not None else None
     return Diagnostic("E-CHECK-START", LOCATION,
                       f"the horizon {proposed[:12]} cannot be declared: tessr check --tree {proposed[:12]} gives "
                       f"{code} at {where}", "a commit whose check gives no lineage verdict", f"{code} at {where}",
                       "name a later commit whose check gives none: tessr check --tree <commit> --json"
-                      if bumped is None else
-                      f"name the commit of the schema bump or a later one: tessr setup horizon {bumped}",
+                      if named is None else
+                      f"name the schema bump's commit or a later one that passes: tessr setup horizon {named}",
                       path=REGISTRIES_FILE)
 
 
@@ -308,7 +312,7 @@ def refusal(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str,
                           f"alone, then move the horizon: tessr setup horizon {proposed}", path=REGISTRIES_FILE), None, None
     stale = lineage(proposed)
     if stale is not None:
-        return stale_error(git, state, proposed, *stale), None, None
+        return stale_error(git, state, proposed, stale, lineage), None, None
     behind = uncaught(git, index, state, heads, proposed)
     if behind:
         return Diagnostic("E-CHECK-START", LOCATION,

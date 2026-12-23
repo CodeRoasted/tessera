@@ -10469,7 +10469,8 @@ class Service:
             raise TesseraError(horizons.back_error(commit, start, None, state))
         unread = checking.unread_at(self.git, commit) if not first and commit != start else None
         if unread is not None:
-            raise TesseraError(horizons.stale_error(self.git, state, commit, *unread))
+            raise TesseraError(horizons.stale_error(self.git, state, commit, unread, lambda named: checking.lineage_at(
+                self.git, self.index, named, self._cache, self._ledgers_read)))
         floors = horizons.floors_in_view(self.git, state, view)
         frees = [item.to_json(commit) for item in horizons.freed(self.git, self.index, state, heads, floors.held, start,
                                                                  commit)]
