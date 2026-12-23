@@ -234,7 +234,8 @@ class Oracle:
         for name in ("refs", "head", "stash", "shared"):
             if getattr(before, name) != getattr(after, name):
                 raise Broken(2, f"moved-{name}", f"{name} {getattr(before, name)!r} -> {getattr(after, name)!r} {said}")
-        if before.index != after.index:
+        staging = ran.argv[1:3] in (["registry", "move"], ["setup", "clear"])  # `git mv`, and ADR-13.2
+        if before.index != after.index and not staging:
             raise Broken(2, "index", f"the staged tree changed {said}")
         if lost := lost_lines(before.files, after.files):
             raise Broken(2, "lost-lines", f"{lost[:6]} {said}")

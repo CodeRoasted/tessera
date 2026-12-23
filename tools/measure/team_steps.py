@@ -30,12 +30,12 @@ WEIGHTS = {
     # tessr
     "mint": 13, "mint_many": 3, "mint_draft": 5, "draft_start": 5, "validate": 8, "sync": 9, "sync_plan": 3,
     "retire": 4, "retire_now": 2, "supersede": 3, "restore": 3, "restore_now": 1, "relink": 4, "adopt": 4,
-    "adopt_draft": 2, "fix": 8, "renumber": 5, "confirm": 3, "check": 8, "status": 4, "fetch": 3, "hooks": 1,
+    "adopt_draft": 2, "fix": 6, "shift_fix": 14, "renumber": 5, "confirm": 3, "check": 8, "status": 4, "fetch": 3, "hooks": 1,
     "engine_stop": 1, "index_rebuild": 1, "move_registry": 1, "reset": 1, "purge": 1, "clear": 0.5, "configure": 1,
     "follow_check": 6, "race": 5, "compare": 2,
 }
 FAULTABLE = {"mint", "mint_many", "mint_draft", "draft_start", "validate", "sync", "retire", "retire_now", "supersede",
-             "restore", "restore_now", "relink", "adopt", "adopt_draft", "fix", "renumber", "confirm", "check",
+             "restore", "restore_now", "relink", "adopt", "adopt_draft", "fix", "shift_fix", "renumber", "confirm", "check",
              "fetch", "move_registry", "reset", "purge", "clear", "race", "status", "index_rebuild", "hooks"}
 SHARING = {"mint", "mint_many", "validate", "sync", "retire_now", "restore_now", "adopt", "fetch", "reset", "purge",
            "clear", "race"}
@@ -330,6 +330,8 @@ class Team:
         while ran.rc:
             if ran.rc < 0:
                 return ran, steps, "killed"
+            if ran.argv[1:2] == ["fix"] and "tessr check lists them" in ran.text or "--plan" in ran.argv:
+                return ran, steps, "a person decides"  # `fix` names `check` in its summary, in no next: line
             if not ran.nexts:
                 raise Broken(4, "no-next", f"{' '.join(ran.argv)} [{ran.rc}] refuses with no next: line: "
                                            f"{ran.text[-700:]}")
@@ -372,8 +374,12 @@ class Team:
 
     # -- steps: documents -------------------------------------------------------------------------------------------
     def pick(self, c: str, r: random.Random, with_sections: int = 0) -> Doc | None:
+        """A document to edit, most often one whose sections somebody cites, or a draft."""
         docs = [doc for doc in self.docs(c) if len(doc.sections) >= with_sections]
-        return r.choice(docs) if docs else None
+        cited = {ident for _, _, _, _, ident, rest in self.tree(c).cites() if rest}
+        likely = [doc for doc in docs if (stated := ANY_ID.search(doc.lines[doc.start]))
+                  and (stated[0] in cited or "-draft-" in stated[0])]
+        return r.choice(likely if likely and r.random() < 0.65 else docs) if docs else None
 
     def keep(self, c: str, doc: Doc, r: random.Random, renumber: bool = True) -> None:
         if renumber:
@@ -402,7 +408,7 @@ class Team:
 
     def do_section_insert(self, c, r):
         if doc := self.pick(c, r, 1):
-            doc.sections.insert(r.randrange(len(doc.sections)), self.section(doc, r))
+            doc.sections.insert(0 if r.random() < 0.6 else r.randrange(len(doc.sections)), self.section(doc, r))
             self.keep(c, doc, r)
 
     def do_section_remove(self, c, r):
@@ -469,7 +475,8 @@ class Team:
                 ident = stated
             if ident and ident not in self.oracle.freed:
                 found.append((ident, token))
-                found += [(ident + rest, marker) for rest, marker in held.items() if marker] * 2
+                often = 6 if ident.startswith("SPC") or "-draft-" in ident else 3
+                found += [(ident + rest, marker) for rest, marker in held.items() if marker] * often
         return found
 
     def cite_line(self, c: str, r: random.Random) -> str:
@@ -737,7 +744,26 @@ class Team:
         return self.run(c, "mint", self.key(r), self.title(r), *more)
 
     def do_mint_draft(self, c, r):
-        return self.run(c, "mint", self.key(r), self.title(r), "--provisional")
+        """A draft, then most often its text and a citation of it: a draft worth losing."""
+        ran = self.run(c, "mint", self.key(r), self.title(r), "--provisional")
+        if ran.rc == 0 and r.random() < 0.75:
+            for _ in range(r.choice([1, 2])):
+                self.do_section_add(c, r)
+            self.do_item_add(c, r)
+            self.do_cite(c, r)
+            if r.random() < 0.5:
+                self.do_commit(c, r, False)
+
+    def do_shift_fix(self, c, r):
+        """A cited section moves within its document, and the author has `tessr fix` rewrite its citations."""
+        fault, self.fault = self.fault, None
+        self.do_commit(c, r, False)
+        r.choice([self.do_section_insert, self.do_section_insert, self.do_section_swap, self.do_section_remove,
+                  self.do_item_shift, self.do_section_rename])(c, r)
+        self.fault = fault
+        self.run(c, "fix", *(["--plan"] if r.random() < 0.1 else []))
+        if r.random() < 0.6 and not self.merging(c):
+            self.do_commit(c, r, False)
 
     def do_draft_start(self, c, r):
         if self.current(c) in ("main", "") and not self.merging(c):

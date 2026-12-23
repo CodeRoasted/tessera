@@ -35,17 +35,17 @@ PLANTS = {
     from tessr.registries.allocator import Allocator, WON
     Allocator._verdicts = lambda self, writes, heads, written: {k: WON for k in writes}
 ''',
-    # 2: a write of a document drops a line of prose
+    # 2: a write of a document of more than two lines loses its last one
     "lost-line": '''
-    from tessr.foundation import runtime as _rt
     from tessr.engine import service as _sv
-    _wa = _rt.write_atomic
-    def _dropping(path, data, *a, **k):
-        lines = data.split(b"\\n")
-        if str(path).endswith(".md"): lines = [l for l in lines if not l.startswith((b"Prose ", b"Added "))]
-        return _wa(path, b"\\n".join(lines), *a, **k)
-    _rt.write_atomic = _dropping
-    if hasattr(_sv, "write_atomic"): _sv.write_atomic = _dropping
+    def _dropping(write):
+        def writes(path, data, *a, **k):
+            lines = data.split(b"\\n")
+            if str(path).endswith(".md") and sum(map(bool, lines)) > 2:
+                del lines[max(at for at, line in enumerate(lines) if line)]
+            return write(path, b"\\n".join(lines), *a, **k)
+        return writes
+    _sv.write_atomic, _sv._write_new = _dropping(_sv.write_atomic), _dropping(_sv._write_new)
 ''',
     # 3: the check forgets a citation whose section moved
     "silent-citation": '''
@@ -59,16 +59,18 @@ PLANTS = {
         return _dumps(value, *a, **k)
     _json.dumps = _quiet
 ''',
-    # 4: an engine that finds the file of one that was killed refuses every mint, and its next: line goes round
+    # 4: an engine that starts after one was killed refuses every mint, and its next: line goes round
     "stuck": '''
-    _left = _os.path.join(_os.getcwd(), ".git/tessera/engine.json")
-    if _os.path.exists(_left):
+    import atexit as _atexit
+    _mark = _os.path.join(_a[_a.index("--repo") + 1], ".git/planted")
+    if _os.path.exists(_mark):
         from tessr.engine import service as _sv
         from tessr.foundation.errors import fail
-        def _refuse(*a, **k):
-            raise fail("E-ENGINE-STATE", "engine.json", "planted", "none", "one", "tessr status")
-        for _name in ("mint", "mint_batch", "mint_many"):
-            if hasattr(_sv.Service, _name): setattr(_sv.Service, _name, _refuse)
+        def _refuse(self, requests):
+            return [fail("E-ALLOC-CONTENTION", "engine.json", "planted", "none", "one", "tessr status")] * len(requests)
+        _sv.Service.mint = _refuse
+    open(_mark, "w").close()
+    _atexit.register(lambda: _os.path.exists(_mark) and _os.unlink(_mark))
 ''',
     # 5: a warm engine leaves a finding out
     "warm": '''
