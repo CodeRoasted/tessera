@@ -95,6 +95,15 @@ def test_ac540_tokens_two_folders_hold_every_number_of_bind_neither():
     assert reading.prefix is None and "docs/rfcs holds too" in reading.held[0].line, reading
 
 
+def test_tokens_that_name_every_record_of_two_folders_bind_neither():
+    # refs: AC-540
+    """The second folder holds the numbers the tokens name and no other, as two small folders cited in full do."""
+    folders = [folder(count=3), folder("docs/rfcs", count=3, recognised=None)]
+    for path in (DECISIONS, "docs/rfcs"):
+        reading = read(folders, dashed([1, 2, 3]), [], path)
+        assert reading.prefix is None and [item.value for item in reading.held] == [P], (path, reading)
+
+
 def test_ac540_two_prefixes_links_bind_to_one_folder_are_both_held():
     links = [link(1), link(2, prefix="DR")]
     reading = read([folder()], [], links)
@@ -116,6 +125,15 @@ def test_ac540_the_names_come_first_and_the_links_of_another_prefix_are_held():
     assert reading.evidence is not None and reading.evidence.line.startswith(f"prefix [{P}]: 40 file names state {P}")
     assert [item.value for item in reading.held] == ["DR"], reading
     assert "the file names state ADR, which comes first" in reading.held[0].line, reading
+
+
+def test_a_held_prefix_that_links_bind_says_which_folder_they_name_and_as_what():
+    # refs: AC-540
+    named = folder(named=P)
+    reading = read([named], [], [link(3, prefix="DR", named=P)])
+    assert [item.line for item in reading.held] == [
+        f"held: prefix DR for {DECISIONS}: 1 link names a file of {DECISIONS} as DR <n>, each its own number; the file "
+        f'names state {P}, which comes first; prefix = "DR" declares it'], reading
 
 
 def test_ac540_a_later_rank_that_disagrees_is_held_and_one_that_agrees_joins_the_line():

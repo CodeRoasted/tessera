@@ -16,7 +16,7 @@ What the engine does today, on 2026-11-18:
   `logcraft::ADR-10` is read today as a Citation of this repository's `ADR-10`.
 - **The Ledgers** are fetched from the remote into `refs/tessera/fetched/<remote>/*` by `tessr sync` and `tessr system
   fetch`, and lazily once by a command-line `check`, `brief` or `resolve` whose first judgement names the refresh
-  (UG-1.2); the commit hook and the doors never fetch.
+  (UG-1.2), the commit hook's among them as ADR-26.2.8 says; the doors never fetch.
 - **The clone's shallow file keys the history records.** Their key holds the digest of the clone's object view, which
   copies `$GIT_DIR/shallow` (ADR-29.2.5): a depth-limited fetch into the clone's own object store rewrites that file,
   and every history record is computed again.
@@ -147,9 +147,10 @@ public repository exists.
 - **When it fetches: when the Ledgers are fetched.** `tessr sync` and `tessr system fetch` fetch every declared
   scope after the remote's Ledgers; a command-line `check`, `brief` or `resolve` fetches once lazily when its first
   judgement holds a foreign Citation unverified because its scope was never fetched, or refused at a fetched
-  coordinate (the Address may be newer than the fetch), then judges again (UG-1.2). The commit hook, the doors and
-  `--fetched` never fetch. The language server follows a store that a fetch made elsewhere moved: its open buffers
-  are judged again (ADR-25.2.6.1). CI runs `tessr system fetch` first, as it does for the Ledgers.
+  coordinate (the Address may be newer than the fetch), then judges again (UG-1.2). The commit hook fetches only where
+  ADR-26.2.8 says; the doors and `--fetched` never fetch. The language server follows a store that a fetch made
+  elsewhere moved: its open buffers are judged again (ADR-25.2.6.1). CI runs `tessr system fetch` first, as it does for
+  the Ledgers.
 - **A scope declared as not judged is never fetched, and its tokens cite nothing** (*amended* on 2026-12-09,
   RUL-202; decided, not built). It is how a text names an id of a numbering Tessera does not read, another
   tool's or another project's: `adrs::ADR012`.

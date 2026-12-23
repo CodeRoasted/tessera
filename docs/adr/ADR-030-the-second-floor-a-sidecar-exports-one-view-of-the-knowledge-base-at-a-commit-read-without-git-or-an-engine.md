@@ -163,7 +163,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     (ADR-36.2.10). Both are fields added, so they keep the format number.
     - Each item of `kinds` gains `declared`: the Registry form, as its file-name template or its Row form; the
       shape's `headings` and its sections, each with its `label`, `title` and `required`; and the shape's fields,
-      each with its `name`, `value`, `values`, `cites`, `required`, `inherit` and `default` (ADR-21.2). The label
+      each with its `name`, `value`, `values`, `cites` and `required` (ADR-21.2). The label
       rules of the Document form stand in `kinds` already. The MCP door's `kinds` tool, which answers the same
       items, shows them too.
     - Each root node gains `fields`: `[{"node", "name", "value", "within", "fits"}]`, one item for each line of a
@@ -189,7 +189,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
       configuration's own, so a reader maps them
       to `.tessera/registries.toml` without a table: `file_name` or `rows` for the Registry form, `headings`,
       `sections` and `fields` for the shape, `cite_policy`. A key is written once the declaration it reads is built
-      (a field's `inherit` and `default`, `id_width`, `id_separator`, `cite_separator`), and an added key keeps the
+      (`id_width`, `id_separator`, `cite_separator`), and an added key keeps the
       format.
     - Each item of `kinds` gains, in `declared`, the keys of its declaration that the Citation grammar reads:
       `cite_policy`, and `id_width`, `id_separator` and `cite_separator` once each is built (ADR-4.2), each as the
@@ -537,7 +537,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
 - **A withheld section is cut from every shown ancestor's text**, its heading included, and replaced by one line,
   `[withheld]`, so a reader sees that something was withheld, and not what.
 - **`history`**, `false` by default (RUL-157): a retired or removed node the view selects shows its card (Address,
-  title, state, `reason`, `superseded_by`) and no text. With `true`, it shows the text its last state held, as a
+  title, state, `superseded_by`) and no text. With `true`, it shows the text its last state held, as a
   brief does. An Entry removed because it was sensitive keeps its last text in history; the default keeps it there.
 - **`open`**, none by default (RUL-197; decided; built on 2026-12-13, AC-328 and AC-329): the foreign scopes a Citation of the view may
   stay open into, each a scope the configuration declares (ADR-33.2.7). An exported file holds one scope, so a
@@ -1071,8 +1071,9 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     run, inside a clone too, as `tessr kb import --kb` names the engine it sends a file to. Without it the restart
     could not be named for a door `--kb` started inside a clone, where `TESSR_KB_DIR` is not read.
   - **Revoking is redeploying.** A key removed from the trust file, or a later `not_before`, takes effect at the next
-    start too: replace the trust file, then stop the engine or start the agent anew. A revocation that reaches a
-    running engine needs a server its owner runs, which reads its trust on each request; none is scheduled.
+    start too: replace the trust file, then stop the engine. An agent started anew reaches the running engine and its
+    old trust. A revocation that reaches a running engine needs a server its owner runs, which reads its
+    trust on each request; none is scheduled.
   - **What breaks if this is wrong.** A refusal whose `next:` names the fix alone sends its reader to place the trust
     file and ask again, and the engine that refused answers the same refusal until it stops itself, 10 minutes idle
     by default: the fix looks wrong. A watched folder would change a session's knowledge under it, with no answer
@@ -1155,7 +1156,7 @@ import them into the engine of a knowledge folder.
   `<view>.kb.zip`. `--plan` is section 2.5's. An export prints its record, in text and with `--json` as one object:
   `{"file", "sha256", "identity", "commit", "committed", "configuration", "ledger_digest", "tessera_version", "view",
   "policy_sha256", "counts"}`, `policy_sha256` the SHA-256 of the policy file's bytes, which the file itself does not
-  hold. *Amended* on 2026-12-16 (decided, not built): `identity` there is the file's content identity, the SHA-256 of
+  hold. *Amended* on 2026-12-16: `identity` there is the file's content identity, the SHA-256 of
   its `manifest.json` (section 2.3), as in every record `tessr kb` prints: `kb verify` prints it under the same key,
   and it is what the publisher signs. The stamp's `identity`, `{"repository", "fingerprint"}`, is not repeated in the
   record; it is read in the `manifest.json` the export writes beside the file. One key, one meaning across the
