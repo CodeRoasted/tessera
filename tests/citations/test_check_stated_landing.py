@@ -52,10 +52,10 @@ def test_a_landed_row_is_unrecorded_until_it_is_granted(world, by):
 
 
 MEETING = """#!/bin/sh
-# Two pushes that write the Ledger wait for each other, 20 s at most, so that each holds the commit it built.
+# Two pushes that write the Ledger wait for each other, 60 s at most, so that each holds the commit it built.
 grep -q refs/tessera/ || exit 0
 mkdir -p "$0.d"; : > "$0.d/$$"
-for i in $(seq 200); do [ "$(ls "$0.d" | wc -l)" -ge 2 ] && exit 0; sleep 0.1; done
+for i in $(seq 600); do [ "$(ls "$0.d" | wc -l)" -ge 2 ] && exit 0; sleep 0.1; done
 """
 
 

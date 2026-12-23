@@ -75,4 +75,5 @@ On the unchanged code (`src/` equal to `main` at `0e2b496949f6`), 2026-12-23, `-
    line), the line that names the pair 1019, and "keep the declared form" (the word `keep` in the first choice).
 
 **The marks.** Each test states its criterion by a `# refs:` line, as `tests/system/test_criteria_coverage.py` asks, and that test refuses a
-criterion that is tested and still marked "Decided, not built". So whoever builds a criterion removes its mark.
+criterion that is tested and still marked "Decided, not built". So
+`test_no_criterion_marked_not_built_has_a_test` is red now, for these eight, until the builder of each removes its mark.
