@@ -19,8 +19,8 @@ from support.finding import ADR, NOTE_PATHS, RULINGS, answer, documents, find, f
 from support.mcp import engine_post
 from support.ranked import Word, holds, substrings
 from support.rankedrepo import (SENTENCE, TEN_WORDS, disagreement, every_page, fixture_tree, generated, places, queries,
-                                this_repository, written)
-from support.world import FIXTURES, write_lf
+                                written)
+from support.world import FIXTURES, clone_under_test, fetch_origin_ledgers, write_lf
 
 PLAIN = {"TESSR_NATIVE": "0", **KEEPS_NOTHING}
 """The environment of an engine of the same build that keeps no state and runs every part in Python."""
@@ -215,8 +215,7 @@ def test_two_thousand_queries_of_ten_words_write_no_file_and_stay_ranked(world):
     # refs: AC-draft-5a42b7-5
     texts = generated(51)
     tree, repo = fixture_tree(texts), written(world, texts)
-    asked = ten_words(tree, 50) if len({*re.findall("[a-z]{3,}", " ".join(texts.values()))}) < 30 else \
-        ten_words(tree, QUESTIONS)
+    asked = ten_words(tree, QUESTIONS)
     ask_engine(world, repo, asked[0])
     status, raw = engine_post(world, repo, "GET", "/v1/engine", None, door=False)
     log = json.loads(raw)["log"]
@@ -239,24 +238,29 @@ def resident(world, repo: Path) -> int:
 @pytest.mark.reads_repository
 @pytest.mark.skipif(sys.platform != "linux", reason="the bound is read in /proc")
 def test_two_thousand_queries_on_this_repository_leave_the_engine_within_the_memory_allowed(
-        world, launcher_environment, monkeypatch):
+        world, launcher_environment):
     # refs: AC-draft-5a42b7-5
-    """The engine that keeps nothing, whose memory a query leaves as it was, is asked one query in twenty."""
-    with this_repository(world.root / "tessr", launcher_environment) as (clone, _):
-        words = sorted({word for path in (clone / "docs").rglob("*.md")
-                        for word in re.findall("[a-z]{3,}", path.read_text("utf-8"))})
-        rng = random.Random("this repository")
-        asked = [" ".join(rng.sample(words, 10)) for _ in range(QUESTIONS)]
-        assert len(set(asked)) == QUESTIONS
-        assert "partial" in ask_engine(world, clone, asked[0]), "the premise: any word keeps a passage"
-        for text in asked[1:]:
-            ask_engine(world, clone, text)
-        kept = resident(world, clone)
-        plain = mirrored(world, clone, "plain-tessr")
-        assert world.tessr(plain, "find", "--every-registry", "ledger", env=PLAIN).code == 0
-        for text in asked[::20]:
-            ask_engine(world, plain, text)
-        assert kept - resident(world, plain) <= MEMORY_KIB, f"{kept} KiB, against {resident(world, plain)} KiB"
+    """Each of the two engines is started by the test and answers `find` alone. The one that keeps nothing, whose memory a
+    query leaves as it was, is asked one query in twenty."""
+    clone = world.root / "tessr"
+    clone_under_test(clone)
+    fetch_origin_ledgers(clone, launcher_environment)
+    world.clones.append(clone)
+    words = sorted({word for path in (clone / "docs").rglob("*.md")
+                    for word in re.findall("[a-z]{3,}", path.read_text("utf-8"))})
+    rng = random.Random("this repository")
+    asked = [" ".join(rng.sample(words, 10)) for _ in range(QUESTIONS)]
+    assert len(set(asked)) == QUESTIONS
+    assert "partial" in ask_engine(world, clone, asked[0]), "the premise: any word keeps a passage"
+    for text in asked[1:]:
+        ask_engine(world, clone, text)
+    kept = resident(world, clone)
+    plain = mirrored(world, clone, "plain-tessr")
+    assert world.tessr(plain, "find", "--every-registry", "ledger", env=PLAIN).code == 0
+    for text in asked[::20]:
+        ask_engine(world, plain, text)
+    bare = resident(world, plain)
+    assert kept - bare <= MEMORY_KIB, f"{kept} KiB, against {bare} KiB"
 
 
 def test_a_question_asked_again_prints_the_same_bytes_and_the_queries_hold_what_the_criterion_names(world):
