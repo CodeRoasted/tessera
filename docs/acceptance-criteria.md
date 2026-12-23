@@ -438,11 +438,41 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   Edited too, in a later commit, the move gets the same notice and the same item. Landed without the line by a merge or
   a squash, `ADR-5` is refused `E-ENTRY-UNBOUND`. After `tessr sync` on the branch, or the validation of a branch that
   drafts, the notice is gone and both bind `ADR-5` at `docs/adr/other.md`. A fast-forward or a rebase needs no line.
-- **Moved to a name another Entry leaves.** `main` binds `ADR-6` at `docs/adr/other.md`. A branch moves that file to
-  `docs/adr/third.md` and `docs/adr/old.md` to `docs/adr/other.md`, in one commit or in two: `check` refuses `ADR-5`
-  `E-ENTRY-UNBOUND` and `docs/adr/third.md` `E-ENTRY-UNREGISTERED`. With the first move landed alone and recorded by
-  `tessr sync`, a new branch that makes the second passes with no notice, and once it has landed, `ADR-5` is bound at
-  `docs/adr/other.md` and `ADR-6` at `docs/adr/third.md`.
+- **A shift.** `main` binds `ADR-6` at `docs/adr/other.md`. A branch moves that file to `docs/adr/third.md` and
+  `docs/adr/old.md` to `docs/adr/other.md`, in one commit or in two. `check` of the staged tree, of the working tree and
+  of `HEAD` refuses `ADR-5` `E-ENTRY-UNBOUND` with `next: tessr relink ADR-5 docs/adr/other.md`, `ADR-6`
+  `E-ENTRY-UNBOUND` with `next: tessr relink ADR-6 docs/adr/third.md`, and `docs/adr/third.md` `E-ENTRY-UNREGISTERED`
+  with that second line. The two lines, run as printed in either order, clear all three. Landed by a fast-forward, a
+  rebase, a merge or a squash, `check` finds nothing before `tessr sync` and after it, and each id resolves to its own
+  document. So it is in a tree that drafts.
+- **An exchange.** The branch exchanges the two files, in one commit or through a third name. `ADR-5` and `ADR-6` are
+  refused the same way, each with the relink to the other's path, and the two lines land as above. Three files whose
+  names turn give three lines. Both files edited after the lines are written, the branch still passes, and lands as
+  above. With no exchange, no shift and no unbound Entry or unregistered file, `check` runs as many git processes as
+  without this rule. The proof of an exchange itself adds none.
+- **Read together.** With one of the two lines alone, only the other Entry's finding stands, and no `E-MOVES-LINE`.
+- **Another Entry's document is never offered.** In each case below, no `next:` of `check` or of `resolve` names a relink
+  to, or an adoption of, a file that is another Entry's document on `main`:
+  - in the shift, a new file `docs/adr/new.md` beside it gets the `next:` of `ADR-5`'s finding, and `tessr adopt
+    docs/adr/new.md --plan` once the two lines are written;
+  - in the shift, `third.md` also edited: `ADR-5` and `third.md` get `next: git mv docs/adr/other.md docs/adr/old.md`.
+    Once that is run, `ADR-6` alone is unbound, and `third.md` gets AC-30's choice for it;
+  - in the shift, `ADR-6` retired on `main`: `ADR-5` gets that same `git mv`. Once it is run, `third.md` gets the move
+    back of AC-29;
+  - `other.md` moved to `third.md` and a new text written at `other.md`: `third.md` alone is refused, with `next: give
+    docs/adr/other.md a name of its own, since docs/adr/third.md is ADR-6's document: git mv docs/adr/other.md <a new
+    name>`. With `policy.adopt_on_commit`, the hook withholds it: `(the file of ADR-6, moved from docs/adr/other.md)`.
+    So does `tessr adopt docs/adr --plan`. `tessr adopt docs/adr/third.md`, run by hand, adopts it;
+  - under `file_name = "{PREFIX}-{n}-{title}.md"`, the bytes of `ADR-5-a.md` and `ADR-6-b.md` exchanged: both get `next:
+    git checkout main -- docs/adr/ADR-5-a.md docs/adr/ADR-6-b.md`, after which `check` finds nothing.
+- **Typed by hand.** In the shift, `tessr relink ADR-5 docs/adr/third.md` exits 1 with `E-RELINK-TARGET`, its `found`
+  `ADR-6's document`, its `next:` the line of `ADR-5`'s finding, and writes nothing.
+- **A branch that is behind.** On a branch forked before a shift or an exchange that `main` landed and recorded, every
+  finding of this rule has `next: git merge main`, and no relink is accepted. After the merge, `check` finds nothing.
+- **A shift landed with no check.** `main` holds the shift with no line: `check --tree default` gives the two findings
+  and their two lines, and on `main` or a branch from it, they clear them.
+- **What it does not see.** An exchange where either file was also edited before the lines were written, and one landed
+  with no check, pass.
 - **Left pending by an earlier build.** In a repository whose Ledger records `ADR-5` at `docs/adr/new.md`, a file
   `main` never held (a relink written to the Ledger from a branch since abandoned), `check --tree default` refuses
   each Citation of `ADR-5` `E-CITE-PENDING`, its message naming `docs/adr/new.md` and saying it was minted or
