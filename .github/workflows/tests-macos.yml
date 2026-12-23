@@ -5,7 +5,7 @@
 # What runs, by event (the Founder's decision of 2026-12-08): the schedule, every 6 hours, runs `all`, and a dispatch
 # runs what it is given, on the branch it names (`gh workflow run tests-macos --ref <branch>`), which is how a pull
 # request's author tests it on macOS. Neither a pull request nor a push starts a run: the parallel half is 5 jobs of
-# 37 to 58 min on runners of which an account runs at most 5 at once, so on every pull request push they held every
+# 37 to 66 min on runners of which an account runs at most 5 at once, so on every pull request push they held every
 # macOS slot. No run is of the event `pull_request`, so `verdict` never runs after this workflow (verdict.yml), and no
 # head drafts here: the job `drafting` that tests.yml holds answers only a pull request.
 # The schedule starts at minute 37 of 00, 06, 12 and 18 UTC: off the hour that GitHub's scheduler delays, and 20 min
@@ -18,9 +18,9 @@
 # the most that run together; the nightly's slow part waits for a free one.
 # Measured on macos-26 (macOS 26.7.2, arm64, 3 vCPUs, Python 3.12.10), the parallel half in 5 slices (runs 47686641146
 # and 47690634957, 2026-12-06): the slices' pytest times 1453 s to 2310 s, their jobs 25 min 22 s to 39 min 28 s from
-# start to end, each job's tools about 2 min. The parts have grown since: the longest that ended by itself took 58 min
-# 10 s (run 51102178888, part 1, 2026-12-22), and the slow part takes 25 to 31 min. Each part's `timeout-minutes` is 90,
-# the longest job measured and a half again (87 min 15 s), rounded up to 5 min.
+# start to end, each job's tools about 2 min. The parts have grown since: the longest that ended by itself took 65 min
+# 34 s (run 51205558806, part 1, 2026-12-23), and the slow part takes 25 to 31 min. Each part's `timeout-minutes` is
+# 100, the longest job measured and a half again (98 min 21 s), rounded up to 5 min.
 # No self-hosted runner, ever: this repository is public, and a fork's pull request would run on the box.
 name: tests-macos
 on:
@@ -60,7 +60,7 @@ jobs:
   macos-part:
     name: macos part ${{ matrix.part }}
     runs-on: macos-26
-    timeout-minutes: 90
+    timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix:
