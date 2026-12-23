@@ -23,9 +23,7 @@ when the file is created and never inherited.
 The key keeps out every other account of the machine, and web pages. It does not separate the processes of one account,
 and it does not guard against an account that can write the clone.
 
-The client starts the engine without `GIT_DIR`, `GIT_WORK_TREE` and `GIT_INDEX_FILE`, which git sets for a commit hook.
-The engine outlives the hook, so each request names its working tree and its git directory in two headers, and the index
-it judges in its `index_file` field (UGD-7.3).
+The engine outlives the command that started it, so each request brings what git needs of its caller (section 4.3).
 
 On Linux and macOS the client also hands the engine the write end of a pipe. The engine writes one byte to it once it
 serves, then closes it, so the client sends its request as soon as the engine can answer. Windows has no such pipe, and
@@ -38,8 +36,6 @@ there the client looks for the engine every 50 ms.
 | `Host` | the client | `127.0.0.1:<port>`; any other is refused. |
 | `X-Tessera-Nonce` | the client | 16 random bytes from the OS, drawn for each connection, as 32 lowercase hexadecimal characters. |
 | `X-Tessera-Git-Dir` | the client | The client's `$GIT_DIR`, spelled as the client finds it: its bytes, on POSIX as the file system holds them and on Windows its UTF-8, percent-encoded (RFC 3986), so the value is ASCII. The encoder's choices are the client's, and the engine decodes any. |
-| `X-Tessera-Worktree` | the client | The client's working tree, or its knowledge folder, encoded as `X-Tessera-Git-Dir` is. |
-| `X-Tessera-Environment` | the client | The mark of the client's reading group, then, from the Python client, a space and the mark of its whole group (section 5). |
 | `Authorization` | the client | `Tessera <proof>`, the client's proof. |
 | `X-Tessera-Build` | the client | The client's build digest. |
 | `X-Tessera-API` | the client | The client's API version. |
@@ -73,11 +69,10 @@ Both proofs are HMAC-SHA256 under the key's 32 bytes, written as 64 lowercase he
 
 | Proof | Message, as UTF-8 bytes, LF between the parts |
 |---|---|
-| The client's | `tessera client`, `<nonce>`, `<clone id>`, `<git dir>`, `<worktree>`, `<environment>`, `<method>`, `<path>`, the path being the request target as sent |
-| The engine's | `tessera engine`, `<nonce>`, `<clone id>`, `<git dir>`, `<worktree>`, `<environment>` |
+| The client's | `tessera client`, `<nonce>`, `<clone id>`, `<git dir>`, `<method>`, `<path>`, the path being the request target as sent |
+| The engine's | `tessera engine`, `<nonce>`, `<clone id>`, `<git dir>` |
 
-`<git dir>`, `<worktree>` and `<environment>` are the values of `X-Tessera-Git-Dir`, `X-Tessera-Worktree` and
-`X-Tessera-Environment` as sent.
+`<git dir>` is the value of `X-Tessera-Git-Dir` as sent.
 
 ### 3.3. What the engine checks
 
@@ -115,8 +110,8 @@ A request is sent only to an `engine.json` that names a key, an answer bound and
 proof.
 
 Every request that carries a body is sent in two steps, except `shutdown`, whose body is `{}`. The client sends the
-request line and headers with `Expect: 100-continue`, then the body once a go-ahead has come with the engine's proof. A
-`GET` and `shutdown` are sent in one step. Every side effect carries a body, `{}` at least.
+request line and headers with `Expect: 100-continue`, then the body once a go-ahead has come with the engine's proof.
+`shutdown` and a `GET` without a body are sent in one step. Every side effect carries a body, `{}` at least.
 
 The engine serves no request before it has read the whole body its `Content-Length` names. So a side effect whose body
 was not sent was not served.
@@ -158,6 +153,20 @@ Registry key (UGD-15) sent as a number, can be answered `E-ENGINE-INTERNAL`.
 
 A method and path outside the endpoint table (section 12) is refused `E-CLI-USAGE` `unknown endpoint`.
 
+### 4.3. The caller's environment
+
+The engine runs git for a request in its caller's environment. So every request that runs git, a `GET` included, carries
+two fields more. Without one of them it is refused `E-CLI-USAGE`.
+
+| Field | Value |
+|---|---|
+| `environment` | An object: each variable's name, and its value as a string. A byte that is not UTF-8 is one escape, `\udc80` to `\udcff`, as Python's `surrogateescape` writes it. |
+| `worktree` | The absolute path of the client's working tree. When it is not the engine's, by device and inode, the request is refused `E-ENGINE-VERSION`, 409, and the client replaces the engine (section 5). |
+
+- `environment` leaves out `PWD`, `OLDPWD`, `SHLVL`, `_` and `GIT_INDEX_FILE`: `index_file` names the index (UGD-7.3).
+- `GIT_DIR` and `GIT_WORK_TREE`, where they are set, hold the absolute folders that git found.
+- `shutdown`, `GET /v1/engine`, `/v1/door`, `/v1/door/admit` and a knowledge folder's engine run no git.
+
 ## 5. One build per engine
 
 The engine's build digest is a SHA-256 of the bytes as installed. It hashes `<version> NUL`, the version of the
@@ -175,25 +184,6 @@ The engine also refuses a request when its own package on disk is no longer of i
 reinstall or an edit of the package: `E-ENGINE-VERSION`, 409, before it reads the request's body, `found` naming the
 package's build. It then stops, and serves `shutdown` meanwhile. A file only touched, or rewritten with its own bytes,
 changes nothing.
-
-A clone's engine also answers only the commands of its own environment. It refuses any other `E-ENGINE-VERSION`, 409,
-before it reads the body, or before a git that needs the whole group, and goes on running until the client stops it. It
-gives that refusal once it has answered a command of its own environment, or 2 s after it began to serve. `shutdown` and
-`GET /v1/engine` need no environment.
-
-- **The working tree** that `X-Tessera-Worktree` names must be the engine's, by device and inode.
-- **The reading group** is compared for every command. Its entries are `HOME`, `XDG_CONFIG_HOME` where it is not
-  `~/.config`, `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM`, `GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_COUNT` with the keys and
-  values it counts, `GIT_CONFIG_PARAMETERS` without its `user.`, `author.` and `committer.` entries,
-  `GIT_ATTR_NOSYSTEM`, `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `LD_LIBRARY_PATH`, `LD_PRELOAD`,
-  `DYLD_LIBRARY_PATH`, `DYLD_INSERT_LIBRARIES`, `PYTHONPATH`, `PYTHONHOME`, `PYTHONUSERBASE`, on Windows `USERPROFILE`,
-  `HOMEDRIVE`, `HOMEPATH`, `PROGRAMDATA` and `SYSTEMROOT`, and `git`, the path of the git that `PATH` names. A variable
-  that is not set has no entry.
-- **The whole group** is every variable but those that a hook, a terminal or an editor sets for itself. It is compared
-  for a request that is no read, for a fetch, and where git runs a clean filter or another program to read the clone.
-- **A mark** is an HMAC-SHA256 under the key's 32 bytes, in 64 lowercase hexadecimal characters. Its message is `tessera
-  environment`, LF, then `<name>=<value>` and NUL for each entry of the group, in the byte order of the names. No value
-  is sent or logged.
 
 Before it stops or starts an engine, a client computes its package's digest afresh from disk. When that differs from its
 own build, the client is stale: it stops no engine, starts none, and fails `E-CLIENT-STALE`, `expected` its own
@@ -299,7 +289,7 @@ or the command again, for a read. The stop comes first because a mint still bein
 | Bound | Value |
 |---|---|
 | Start deadline | A request that has to start an engine waits at most 15 s from its first start; no later start moves it. It starts at most one engine every 2 s, and only while that whole interval fits before the deadline: no engine starts in its last 2 s. The time spent waiting for an answer, or for a stopped engine to release its lock, is not counted against it. |
-| Answer bound | The engine writes it to `engine.json` as `answer_seconds`: twice the sum of the mint retry budget it was started with (UG-19.1) and 15 s, so 90 s at the default budget. A client waits at most that long for each operation of the connection's socket, so each interim answer starts the wait again. The engine serves a request to the end even when its client stopped waiting. |
+| Answer bound | The engine writes it to `engine.json` as `answer_seconds`: twice the sum of the mint retry budget it was started with (UG-19.1) and 15 s, so 90 s at the default budget. A client whose own environment names a larger budget waits by that one. A client waits at most that long for each operation of the connection's socket, so each interim answer starts the wait again. The engine serves a request to the end even when its client stopped waiting. |
 | Lock after a stop | A client that asked for a stop waits for the shutdown's answer within the answer bound, then for the engine lock 15 s from the answer, its loss or the bound. The wait also ends when `engine.json` is there and its bytes differ from those the client read before the stop: that stop reached no engine of the file's, and is counted as not sent. |
 | An admitted connection | The engine waits at most 5 s for each next byte of a request, and at most 5 s to write its answer. Past either, it closes the connection unanswered. The time a request takes to be served is not bounded by it. |
 | An unadmitted connection | Its whole head, request line and headers, must arrive within 5 s of its acceptance and within 8,192 bytes, before its credential is read; otherwise it is closed unanswered. |
@@ -342,7 +332,7 @@ Desired state is the configuration as the Default branch commits it (UG-15.1).
 - A success carries the coordinate of the Desired state its operation read.
 - An operation that read none, such as an `init` before any configuration, is stamped with the coordinate located when
   it is answered, `null` when none is. So is a refusal.
-- `GET /v1/engine`, answered from the engine's memory, carries `null`.
+- A request that needs no `environment` (section 4.3) runs no git, so its answer carries `null`.
 - `check`, `brief`, `cites`, `hint`, `fix`, `list`, `find`, `registry` and, through the MCP door, `citers` carry the
   Coordinate stamp of the tree they read instead, an object that names the tree (UGD-7.2).
 

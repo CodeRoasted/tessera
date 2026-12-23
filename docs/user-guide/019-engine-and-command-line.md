@@ -39,16 +39,17 @@ engine running for <root>/work/acme
 `tessr` that run as native programs, then those that run in Python, each with the reason. Neither changes an answer.
 
 Each working tree has its own engine, lock and log. After an upgrade, the first command stops the engine of the old
-build and starts one of the new. A command from another environment does the same, such as one with another `HOME` or
-another `git`. So you always get the answer of your own environment, and only the first command after a change waits.
-Run `tessr` as the account that owns the clone, without `sudo`.
+build and starts one of the new.
+
+Each command is answered with its own environment, whichever command started the engine: its git, its settings, its
+access to the remote. Run `tessr` as the account that owns the clone. While your engine runs, `sudo tessr` is refused.
 
 When a code starts with `E-ENGINE-`, your files are not at fault. Do what its `next:` line says. If the code comes
 back, run `tessr system engine status`, then `tessr system engine stop`: the next command starts a new one. After an
 answer lost during a write, read `tessr status` before you send the command again. `E-ENGINE-INTERNAL` is a defect of
 `tessr`: report it with the engine's log.
 
-Three environment variables, set per user and read when the engine starts:
+Three environment variables, set per user:
 
 | Variable | Default | Sets |
 |---|---|---|
@@ -56,7 +57,7 @@ Three environment variables, set per user and read when the engine starts:
 | `TESSR_MINT_RETRY_SECONDS` | `30` | how long a mint retries when other clones keep winning, at least eight attempts; `0` refuses at the eighth lost attempt |
 | `TESSR_RECORD_CACHE_BYTES` | `67108864` | the memory the engine's cache of records may use |
 
-Run `tessr system engine stop` after changing one.
+A mint reads the second one itself. Run `tessr system engine stop` after you change either of the others.
 
 ## 2. The cache
 

@@ -460,9 +460,9 @@ Offline, the fetch has 5 s, counted from the moment the run asks for it. Its wai
 the Tessera engine is included. When the fetch fails or runs out of time, the run answers its first judgement, with
 the `next:` lines of section 1.8.2 and the stamp's line ending `ledgers <12 hex>`, as a run that never tried.
 
-Once a fetch has failed or run out of time, the engine tries no lazy fetch for 60 s. Each run in those 60 s answers
-at once, with the bytes a failed fetch gives. `tessr sync` and `tessr system fetch` always fetch, and one that
-succeeds ends the 60 s. So does `tessr system engine stop`.
+Once a fetch has failed or run out of time, the engine tries no lazy fetch for 60 s for a run of the same environment.
+Each such run in those 60 s answers at once, with the bytes a failed fetch gives. `tessr sync` and `tessr system fetch`
+always fetch, and one that succeeds ends the 60 s. So does `tessr system engine stop`.
 
 When the working tree or the index changes while the fetch runs, the run also answers its first judgement, so an
 answer never mixes two states of your files.
