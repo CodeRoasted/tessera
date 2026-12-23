@@ -54,11 +54,12 @@ each full refresh, from three sources:
 
 **One rule says how a change of an input is seen**, the first case that holds:
 
-1. **It is watched.** The engine watches each directory from the input's root down to it, and none is a symbolic link.
-   The roots are the working tree, each git directory, and the folder two above the package. A file has a watch of its
-   own too, the only one that sees a write through a hard link elsewhere. An absent path is watched at the deepest
-   directory that exists.
-2. **It is read again at each question**: a file by its bytes or its absence, the package by ADR-3.3.15's witness.
+1. **It is watched.** The engine watches each directory from the input's root down to it. No link is on that path, the
+   input included: a symbolic link, dangling or not, or a nested repository's `.git` file. The roots are the working
+   tree, each git directory, and the folder two above the package. A file has a watch of its own too, the only one that
+   sees a write through a hard link elsewhere. An absent path is watched at the deepest directory that exists.
+2. **It is read again at each question**: a file, through any link, by its bytes or its absence, the package by
+   ADR-3.3.15's witness.
 3. **Otherwise the watch proves nothing**, and the engine uses the digest (section 2.4). This is the case of a directory
    behind a link or on a disk that is not watched, or of a path the engine may not read.
 

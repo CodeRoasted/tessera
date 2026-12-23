@@ -14976,9 +14976,11 @@ makes its change, asks as soon as the change's last system call returns, and com
      working tree (*differs*, each);
   9. `.gitignore`, `.gitattributes`, `.tessera/moves` and `.tessera/registries.toml`, one line added to each;
   10. a symbolic link in the place of `.git/info/exclude`, of `.git/config` and of `.tessera/registries.toml`, its
-      target then edited, in an ignored directory of the working tree and outside it (*differs*, each);
+      target then edited, and its target's folder then replaced by another, in an ignored directory of the working tree
+      and outside it; and a dangling link there, whose target then appears (*differs*, each);
   11. a folder that holds an untracked document becomes a repository: the files `git init` writes are created one at a
-      time, in its order, and the question is asked after each (*differs* once);
+      time, in its order, and the question is asked after each (*differs* once); and one whose `.git` is a file, the
+      git directory it names then moved (*differs*);
   12. a Scope's store fetched for the first time, then its tip moved, then its Ledger ref moved (*differs*, each);
   13. a mark raised above the Ledger's tip in the clone's `high-water.json`;
   14. a file system mounted over a storage folder, where the test may use `sudo` (*differs*).
@@ -15025,7 +15027,7 @@ null or the reason. The three reads and the fresh answer are those of AC-draft-f
   |---|---|
   | `no watch on this platform` | macOS, Windows |
   | `<path> is on <file system>, which is not watched` | the clone on a mounted vfat image, with `sudo` |
-  | `<path> is a directory behind a symbolic link` | `.git/refs/heads` moved away and linked |
+  | `<path> is a link to a directory` | `.git/refs/heads` moved away and linked; a nested repository whose `.git` is a file |
   | `<path> cannot be read: <error>` | an untracked directory of mode 0 in the working tree |
   | `a submodule is checked out at <path>` | `git submodule update --init` |
   | `the watch needs <n> places, over a quarter of this user's limit of <m>` | `fs.inotify.max_user_watches` lowered, with `sudo` |
