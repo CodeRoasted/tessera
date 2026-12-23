@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from support.hint_messages import configuration, entries, LEXICON, LEXICON_FILE
+from support.kbrepos import foreign
 from support.mcp import engine_post
 from support.view import ok
 from support.world import local_repo_with
@@ -18,7 +19,7 @@ LEAST, MOST = 10, 400_000
 """The bytes of a prompt; its length is drawn evenly over the orders of magnitude, so most are short."""
 TITLES = ("Check is the gate", "The gate", "Run the brief measurement twice", "Export a view", "Quota mirror cursor",
           "Stamps", "Archive the old meeting notes each quarter", "Meeting notes", "Harbor signal crane")
-PIECES = ("DEC-1", "dec-02", "DEC-90", "UTF-8", "DEC-3.9", "pub::DEC-1", "the ledger", "Ledgr", "`Ledgr`", '"ledgers"',
+PIECES = ("DEC-1", "dec-02", "DEC-90", "UTF-8", "DEC-3.9", foreign("pub", "DEC-1"), "the ledger", "Ledgr", "`Ledgr`", '"ledgers"',
           "docs/ledger/x", "\n```\nDEC-4\n```\n", "and the", "of a", "nothing here", "é", "naïve cafe\u0301", "\U0001F680",
           "e\u0301\u0323", "\0", "\ud800", "\udfff x", "ﬁle", "İstanbul", "\u200d")
 """What a prompt holds beside titles and their runs: addresses, names and their misspellings, code, a path, emoji,
