@@ -164,8 +164,12 @@ def judge(w):
                     known = any(z == s for y, z in ups if y < x and z)
                     say("R1", f"{key}: a ledger was {'put back at counter %d' % t.commits[(s, key)]['counter'] if known else 'started'} with no person's word, by: {text}")
             if run and prev and s and prev not in t.ancestors(s, key): say("R0", f"{key}: moved from {prev[:8]} to {s[:8]}, which does not descend from it, by: {text}")
-            if run and prev and not s and not re.search("purge|clear", text): say("K", f"{key}: its ledger was deleted by: {text}")
+            if run and prev and not s and (repo.endswith(".git") or w.local and not t.head_at(x, key)) and not re.search("purge|clear", text): say("K", f"{key}: its ledger was deleted by: {text}")
             prev = s
+    def withdrawn(key, n, x):
+        """The act that gave it at event x told it to nobody, and the ledger released it since: no document holds it."""
+        head = t.head_at(10**9, key); state = t.commits.get((head, key), {}).get("rows", {}).get(n, ("",))[0]
+        return state == "released" and not any(num(r["id"]) == n and KEY_OF[r["id"].split("-")[0]] == key and t.end.get(r["i"], 0) >= x for r in w.reports)
     # 2. each commit against its parents
     for (sha, key), c in t.commits.items():
         prefix = KEYS.get(key, key.upper()); before = max([t.commits[(p, key)]["counter"] for p in c["parents"] if (p, key) in t.commits], default=0)
@@ -187,7 +191,7 @@ def judge(w):
         rec = t.record_at(x, prefix, repo)
         if rec > before: tested["R3"] += 1
         for n in set(new) - stated:
-            if n <= rec and "horizon" not in w.flags: say("R3", f"{prefix}-{n} given though a floor or a clear's witness records {rec}")
+            if n <= rec and "horizon" not in w.flags and not withdrawn(key, n, x): say("R3", f"{prefix}-{n} given though a floor or a clear's witness records {rec}")
             if n in w.reused.get(prefix, ()): say("R3", f"{prefix}-{n} given though the configuration declares it reused")
         start = min([t.begin[i] for i in who(x)], default=x); top = landed_above(t, start, prefix, max(before, rec)) if repo == "r.git" else None
         if top:
@@ -226,6 +230,13 @@ def judge(w):
         if key not in moved and not {"purged", "cleared"} & w.flags and not w.facts.get("fork"):
             head = t.head_at(10**9, key, r["clone"] if w.local or "to local" in w.flags and t.head_at(10**9, key, r["clone"]) else "r.git")
             if head and n not in t.given(head, key) and not w.limits: say("R0", f"{gid} ({r['doc']}) is gone from the ledger")
+    # 3b. a number told to somebody, by a grant that the ledger still holds, then released though nobody reset the ledger
+    for r in w.reports:
+        key, n = KEY_OF[r["id"].split("-")[0]], num(r["id"]); repo = r["clone"] if w.local else "r.git"; head = t.head_at(10**9, key, repo); c = t.commits.get((head, key))
+        if not c or c["rows"].get(n, ("",))[0] != "released": continue
+        chain = [t.commits[(s, key)] for s in t.ancestors(head, key)]
+        gave = [d for d in chain if n in d["rows"] and d["rows"][n][0] != "released" and t.begin[r["i"]] <= d["at"].get(repo, -1) <= t.end.get(r["i"], 10**9) and not any(n in t.commits[(q, key)]["rows"] for q in d["parents"] if (q, key) in t.commits)]
+        if gave and not any(l.startswith("reset ") for d in chain for l in d["op"]): say("K", f"{r['id']}, given to {r['doc']} by {r['clone']}, was released and nobody reset the ledger")
     # 4. acts of a clone whose own newest head the remote had lost
     for i, cmd in enumerate(w.commands):
         if i not in t.begin or t.begin[i] < t.ready: continue
