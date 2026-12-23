@@ -12,7 +12,7 @@ Status: running
 | Piece | State | Branch | Commit |
 |---|---|---|---|
 | 1. Nine repairs of what deletes or loses | merged with main (one row of UGD-20), with a judge | `epic/numbers--repairs-nine` | `7dbd987b` |
-| 2. Three repairs of what falsifies | the outside judge added tests (`kleio/three-defects`, `18e7f36c`), one red: a foreign section moved, renamed, moved again. A builder repairs it. No written verdict seen yet | `epic/numbers--three-repairs` | `18e7f36c` |
+| 2. Three repairs of what falsifies | outside this epic again: the judge corrected his tests (`kleio/three-defects`, `9dda806e`), `heph/foreign-moves` (`aefd9999`) repairs the red one, and `kleio/foreign-moves-judged` judges it. Our own smaller repair, `a677909a`, is not judged and is kept only as a second reading | watch | |
 | 3. A granted draft survives a full disk | contract accepted after two reviews (AC-draft-fd2ea1-1 to -5); a tester writes the red tests; then a builder | `epic/numbers--full-disk` (contract), `epic/numbers--full-disk-tests` | `a5d72a5a` |
 | 4. Sync: 2, 19, 20 (18 comes with piece 2) | builder running; 20 is also repaired on `heph/ledger-trust` (`71a16b5b`): same code asked for | `epic/numbers--sync-landing` | |
 | 5. Who starts a numbering: the judge's tools | harness and model being prepared from the contract at `b6fd2223` | `epic/numbers--trust-search`, `epic/numbers--trust-model` | |
