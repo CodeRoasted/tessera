@@ -1,6 +1,7 @@
 """The text not yet committed, as a commit git blames in the object view (ADR-29.2.5): the index's tree with the judged
-text of each file, its parents the commit of `HEAD` and those a merge in progress names. Its objects lie in a folder of
-their own, which git reads beside the clone's store, deleted once the blames have run."""
+text of each file, a file a merge leaves unresolved kept with the first version the index holds, its parents the
+commit of `HEAD` and those a merge in progress names. Its objects lie in a folder of their own, which git reads
+beside the clone's store, deleted once the blames have run."""
 
 from __future__ import annotations
 
@@ -70,7 +71,8 @@ def committed(git: Git, tree: IndexTree | WorktreeTree, paths: list[str]) -> Ite
     """The commit of `tree`, a staged or working tree over a commit, with its text of each of `paths`; gone when the
     block ends."""
     root = _Folder()
-    listed = tree.index_entries()
+    listing = tree.index_listing()
+    listed = {**listing.unmerged, **listing.entries}
     for path, (mode, oid) in listed.items():
         root.put(path, mode, oid)
     texts = {}

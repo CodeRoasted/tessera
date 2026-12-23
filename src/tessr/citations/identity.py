@@ -8,7 +8,8 @@ the judged tree by exact proofs only; anything else is refused with a named choi
 - **Attribution** runs the pinned blame invocation, one call per citing file with every citation
   line as `-L n,n`, on a pool of workers merged in path order; the full call at a tip, the range call
   `<last-seen>..<tip>` when the last-seen tip is on the tip's first-parent chain, `^<HEAD> <judged>` for the
-  working and the staged tree, their text a commit made for the call (`uncommitted`), with the five reading rules and the fallback.
+  working and the staged tree, their text a commit made for the call (`uncommitted`), with the five reading
+  rules and the fallback.
 - **Git answers about commits in the object view** (ADR-29.2.5), where no setting and no replace ref reaches it; a
   non-empty `info/grafts` is refused.
 - **Meaning and lineage** (UGD-8.3): the entry's document at the introducing commit is located on

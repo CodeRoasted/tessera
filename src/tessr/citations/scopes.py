@@ -671,7 +671,7 @@ def opened(git: Git, index: DerivedIndex, scope: str) -> Foreign | None:
     held = store_git(path, tip)
     ledgers = _ledgers(read)
     refs = {name[len(ledger.REF_PREFIX):]: oid for name, oid in ledgers.items()}
-    found = Foreign(scope, held, tip, refs, ledger_digest(ledgers), index, clone=local_clone(git, scope),
+    found = Foreign(scope, held, tip, refs, ledger_digest(ledgers), index.read_through(held), clone=local_clone(git, scope),
                     identity=ledger.read_identity(held, ledger.IDENTITY_REF)
                     if ledger.IDENTITY_REF in read else None)
     spec = f"{tip}:{REGISTRIES_FILE}"

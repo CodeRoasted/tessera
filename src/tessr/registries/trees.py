@@ -38,10 +38,10 @@ _STAGED_RECORD = re.compile(rb"([0-7]{6}) ([0-9a-f]{40,64}) ([0-3])\t(.+)", re.D
 @dataclass(frozen=True)
 class IndexListing:
     """The index as one `git ls-files -s` read it: its stage-0 entries, path -> (mode, blob id), and the paths it holds
-    at stages 1 to 3 alone, unmerged while a merge is in progress."""
+    at stages 1 to 3 alone, unmerged while a merge is in progress, each with the first version it holds."""
 
     entries: dict[str, tuple[str, str]]
-    unmerged: frozenset[str]
+    unmerged: dict[str, tuple[str, str]]
 
 
 @dataclass(frozen=True)
@@ -232,20 +232,23 @@ class IndexTree(StoredTree):
 
     kind = "index"
 
-    def __init__(self, git: Git, label: str, commit: str | None, entries: dict[str, tuple[str, str]] | None = None):
-        """`entries`: the index's stage-0 entries as a judged tree already listed them (`index_beneath`), else listed
-        at the first need."""
+    def __init__(self, git: Git, label: str, commit: str | None, listing: IndexListing | None = None):
+        """`listing`: the index as a judged tree already read it (`index_beneath`), else read at the first need."""
         super().__init__(git, label, commit)
-        self._entries = entries
+        self._listing = listing
+
+    def index_listing(self) -> IndexListing:
+        """The index, read once (`read_index`), published whole."""
+        found = self._listing
+        if found is None:
+            found = read_index(self.git)
+            if not failed():
+                self._listing = found
+        return found
 
     def index_entries(self) -> dict[str, tuple[str, str]]:
-        """The index's stage-0 entries, path -> (mode, blob id), listed once (`read_index`), published whole."""
-        found = self._entries
-        if found is None:
-            found = read_index(self.git).entries
-            if not failed():
-                self._entries = found
-        return found
+        """The index's stage-0 entries, path -> (mode, blob id)."""
+        return self.index_listing().entries
 
     def _list(self, prefixes: list[str]) -> dict[str, dict[str, str | None]]:
         files = {path: oid for path, (mode, oid) in self.index_entries().items() if mode in _REGULAR_MODES}
@@ -524,24 +527,25 @@ def index_beneath(git: Git, tree: Tree) -> IndexTree:
     """The index beneath `tree`, a judged tree of kind `index` or `worktree`, read through `git`: its files the blobs
     of the index listing `tree` already read, so a request lists the index of a judged tree once (ADR-29.2.1)."""
     if isinstance(tree, (IndexTree, WorktreeTree)):
-        return IndexTree(git, "staged", tree.commit, tree.index_entries())
+        return IndexTree(git, "staged", tree.commit, tree.index_listing())
     raise ValueError(f"a {tree.kind} tree has no index beneath it")
 
 
 def read_index(git: Git) -> IndexListing:
     """The index's stage-0 entries and its unmerged paths, read by one `git ls-files`."""
     found = {}
-    staged_above: set[str] = set()
+    staged_above: dict[str, tuple[str, str]] = {}
     for record in git.check("ls-files", "-s", "-z").stdout.split(b"\0"):
         staged = _STAGED_RECORD.fullmatch(record) if record else None
         if staged is None:
             continue
         path = staged.group(4).decode("utf-8", "surrogateescape")
+        version = (staged.group(1).decode("ascii"), staged.group(2).decode("ascii"))
         if staged.group(3) == b"0":
-            found[path] = (staged.group(1).decode("ascii"), staged.group(2).decode("ascii"))
+            found[path] = version
         else:
-            staged_above.add(path)
-    return IndexListing(found, frozenset(staged_above - set(found)))
+            staged_above.setdefault(path, version)
+    return IndexListing(found, {path: version for path, version in staged_above.items() if path not in found})
 
 
 def head_commit(git: Git) -> str | None:

@@ -4046,7 +4046,7 @@ def _landing_tree(tree: IndexTree | WorktreeTree, base: str) -> Tree:
     """The judged tree's bytes over `base`: the tree a merge commit or a squash of its branch makes on the default
     branch, the branch's commits entering it there as one step."""
     if isinstance(tree, IndexTree):
-        return IndexTree(tree.git, "landing", base, tree.index_entries())
+        return IndexTree(tree.git, "landing", base, tree.index_listing())
     return WorktreeTree(tree.git, "landing", base, tree.overlay, tree.proposed)
 
 

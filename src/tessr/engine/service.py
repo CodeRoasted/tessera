@@ -1819,7 +1819,7 @@ class Service:
         self.pace: dict[str, Pace] = {}
         self.runtime = Runtime(self.git.git_dir())
         self.git.view()
-        self.index = DerivedIndex(self.runtime.dir, cache_bytes=cache_bytes, view=lambda: self.git.view().digest)
+        self.index = DerivedIndex(self.runtime.dir, cache_bytes=cache_bytes, through=(self.git,))
         self.limit = capacity()
         identity.POOL.size(self.limit.workers)
         scanpool.POOL.size(self.limit.workers)
