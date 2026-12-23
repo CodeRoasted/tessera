@@ -88,6 +88,7 @@ TAGS = {"py3-none-manylinux_2_17_x86_64", "py3-none-musllinux_1_1_x86_64"}
 
 
 def test_the_native_wheel_is_tagged_for_linux_x86_64_and_for_every_python(native):
+    # refs: AC-605
     """The two tags PyPI accepts for a program that needs no C library, in the file's name and in `WHEEL`."""
     tags = BytesParser().parsebytes(native.info("WHEEL")).get_all("Tag")
     assert sorted(tags) == sorted(TAGS), tags
@@ -96,6 +97,7 @@ def test_the_native_wheel_is_tagged_for_linux_x86_64_and_for_every_python(native
 
 
 def test_the_program_is_installed_as_tessr_and_can_be_run(native, tmp_path):
+    # refs: AC-605
     installed = install(native.path, tmp_path / "venv")
     data = installed.program.read_bytes()
     assert data[:4] == ELF, f"the installed tessr is no native program: it begins {data[:40]!r}"
@@ -106,6 +108,7 @@ def test_the_program_is_installed_as_tessr_and_can_be_run(native, tmp_path):
 
 
 def test_the_program_lies_outside_the_package_whose_bytes_are_the_pure_wheels(native, pure):
+    # refs: AC-605
     assert native.programs, f"{native.path.name} holds no native program"
     assert not [path for path in native.programs if path in native.package], sorted(native.programs)
     differ = sorted(path for path in native.package.keys() | pure.package.keys()
@@ -114,6 +117,7 @@ def test_the_program_lies_outside_the_package_whose_bytes_are_the_pure_wheels(na
 
 
 def test_the_two_wheels_state_the_same_package_and_no_requirement(native, pure):
+    # refs: AC-605
     """Its version, its licence and its texts are one, whatever carries it."""
     assert native.programs, f"{native.path.name} holds no native program"
     assert native.info("METADATA") == pure.info("METADATA")
@@ -124,6 +128,7 @@ def test_the_two_wheels_state_the_same_package_and_no_requirement(native, pure):
 
 
 def test_the_record_lists_every_file_of_the_native_wheel_with_its_digest(native):
+    # refs: AC-605
     assert native.programs, f"{native.path.name} holds no native program"
     rows = {row[0]: row[1:] for row in csv.reader(io.StringIO(native.info("RECORD").decode("utf-8")))}
     assert rows.keys() == native.files.keys()
@@ -149,6 +154,7 @@ def segments(program: bytes) -> list[tuple[int, int, int]]:
 
 
 def test_the_program_needs_no_shared_library(native):
+    # refs: AC-605
     """It names no loader, and no library in a dynamic section when it has one."""
     needed = 0
     for kind, offset, length in segments(program_of(native)):
@@ -168,6 +174,7 @@ licence: the GNU C Library's asks for its source, or the program's objects, besi
 
 
 def test_the_program_holds_the_code_of_no_library(native):
+    # refs: AC-605
     program = program_of(native)
     held = {name: [found[0] for mark in marks if (found := re.search(mark, program))]
             for name, marks in LIBRARY_MARKS.items()}
@@ -190,6 +197,7 @@ def test_the_marks_of_a_library_are_found_in_a_program_that_holds_one(tmp_path):
 # -- the same bytes wherever it is built -------------------------------------------------------------------------------
 
 def test_the_native_wheel_is_the_same_bytes_wherever_and_whenever_it_is_built(tmp_path):
+    # refs: AC-605
     """Two builds of one tree: in folders of other names and lengths, files of other times, another user's home, clock
     zone, locale, file mode mask and temporary directory. The program names none of it."""
     built = []
@@ -223,6 +231,7 @@ def test_the_native_wheel_is_the_same_bytes_wherever_and_whenever_it_is_built(tm
 # -- the pure wheel, and what an installer does with the two -----------------------------------------------------------
 
 def test_an_install_from_source_compiles_nothing_and_answers_as_the_native_one(world, tmp_path, native, monkeypatch):
+    # refs: AC-605
     """With a compiler on the `PATH`, which a build that wanted one would find: none is run. The two installs are of one
     build, so either one's engine answers both."""
     called = tmp_path / "compilers.log"
@@ -252,6 +261,7 @@ SOURCE_OF_A_PROGRAM = re.compile(r"\.(c|h|s|S|o|a|so|cc|cpp|hpp|zig|rs)$")
 
 
 def test_the_source_package_holds_no_c_and_builds_the_pure_wheel(tmp_path):
+    # refs: AC-605
     """The tree holds the program's source, and the source package leaves it out: what `pip` builds from it is the pure
     wheel, on any machine."""
     listed = run_bounded(["git", "ls-files", "-z"], cwd=REPO, capture_output=True, check=True).stdout.decode().split("\0")
@@ -276,6 +286,7 @@ def pip(python: Path, *argv: str) -> None:
 
 
 def test_one_wheel_replaces_the_other_and_an_uninstall_leaves_no_command(world, tmp_path, native, pure):
+    # refs: AC-605
     """A platform gains or loses its native build between two versions: the install that follows is whole."""
     installed = install(native.path, tmp_path / "venv")
     bench = Bench(world, installed)
@@ -329,10 +340,12 @@ def installer_environment(world, tmp_path: Path) -> dict[str, str]:
 
 
 def test_a_virtual_environment_of_pip_runs_the_program(world, tmp_path, native):
+    # refs: AC-605
     assert_works(Bench(world, install(native.path, tmp_path / "venv")), "pip in a virtual environment")
 
 
 def test_a_user_install_has_no_interpreter_beside_the_program(world, tmp_path, native):
+    # refs: AC-605
     """`pip install --user` puts `tessr` in `~/.local/bin`, where there is no Python: the program still reaches the one
     it was installed with."""
     wide, home = tmp_path / "wide", world.root / "home"
@@ -348,6 +361,7 @@ def test_a_user_install_has_no_interpreter_beside_the_program(world, tmp_path, n
 
 
 def test_uv_installs_the_native_program_as_the_one_command(world, tmp_path, native):
+    # refs: AC-605
     """`uv tool install tessr`, the guide's line, with this wheel in the index's place: `tessr` is a
     link to the program."""
     env = installer_environment(world, tmp_path)
@@ -360,6 +374,7 @@ def test_uv_installs_the_native_program_as_the_one_command(world, tmp_path, nati
 
 
 def test_pipx_installs_the_native_program_as_the_one_command(world, tmp_path, native):
+    # refs: AC-605
     env = installer_environment(world, tmp_path)
     ran_by([str(needed(PIPX, "pipx")), "install", "--pip-args=--no-index --no-deps", str(native.path)], env)
     (package,) = (tmp_path / "pipx").glob("venvs/tessr/lib/python3*/site-packages/tessr")
@@ -369,6 +384,7 @@ def test_pipx_installs_the_native_program_as_the_one_command(world, tmp_path, na
 
 
 def test_uvx_runs_the_native_program_from_its_cache(world, tmp_path, native):
+    # refs: AC-605
     """`uvx` keeps the install in its cache and starts the program itself."""
     env = installer_environment(world, tmp_path)
     uvx = [str(needed(UV, "uv")), "tool", "run", "--offline", "--no-config", "--python", sys.executable, "--from",
@@ -397,6 +413,7 @@ def _script_gone(installed: Install, tmp_path: Path) -> Path:
 
 @pytest.mark.parametrize("change", [_moved, _script_gone], ids=["a virtual environment that was moved", "its script gone"])
 def test_a_program_whose_python_is_gone_says_how_to_install_it_again(world, tmp_path, native, change):
+    # refs: AC-605
     installed = install(native.path, tmp_path / "venv")
     bench = Bench(world, installed)
     bench.warm()
@@ -418,6 +435,7 @@ def test_a_program_whose_python_is_gone_says_how_to_install_it_again(world, tmp_
 @pytest.fixture(scope="module")
 def index(tmp_path_factory, native, pure) -> Path:
     """A local folder that holds both wheels, as PyPI does after a release."""
+    assert native.path.name != pure.path.name, f"there is no native wheel to pick: {native.path.name} is the pure one"
     folder = tmp_path_factory.mktemp("index")
     for wheel in (native, pure):
         shutil.copy(wheel.path, folder)
@@ -432,6 +450,7 @@ def assert_picked(name: str, platform: str | None, itself: bool, native: Wheel, 
     (None, True), ("manylinux_2_17_x86_64", True), ("musllinux_1_1_x86_64", True), ("manylinux_2_17_aarch64", False),
     ("musllinux_1_1_aarch64", False), ("macosx_11_0_arm64", False), ("macosx_10_13_x86_64", False), ("win_amd64", False)])
 def test_pip_picks_the_native_wheel_for_linux_x86_64_alone(index, tmp_path, native, pure, platform, itself):
+    # refs: AC-605
     pip(Path(sys.executable), "download", "--quiet", "--no-deps", "--no-index", "--pre", "--find-links", str(index),
         "--dest", str(tmp_path), *(["--platform", platform, "--only-binary=:all:"] if platform else []), "tessr")
     (picked,) = tmp_path.iterdir()
@@ -443,6 +462,7 @@ def test_pip_picks_the_native_wheel_for_linux_x86_64_alone(index, tmp_path, nati
     ("aarch64-unknown-linux-gnu", False), ("aarch64-unknown-linux-musl", False), ("aarch64-apple-darwin", False),
     ("x86_64-apple-darwin", False), ("x86_64-pc-windows-msvc", False)])
 def test_uv_picks_the_native_wheel_for_linux_x86_64_alone(index, tmp_path, native, pure, platform, itself):
+    # refs: AC-605
     ran_by([str(needed(UV, "uv")), "pip", "install", "--quiet", "--no-config", "--no-deps", "--no-index",
             "--prerelease=allow", "--cache-dir", str(tmp_path / "cache"), "--python", sys.executable, "--find-links",
             str(index), "--target", str(tmp_path / "put"), *(["--python-platform", platform] if platform else []),
@@ -461,6 +481,7 @@ def _script(step: dict[str, Any], env: dict[str, str], cwd: Path) -> subprocess.
 
 @pytest.mark.slow
 def test_a_release_holds_the_two_wheels_and_the_source_package_and_no_other_file(world, tmp_path, native):
+    # refs: AC-605
     """The release workflow's own steps, run here: `build` writes the files that every later job publishes, and each
     later job refuses any other number of them before it uploads one. Nothing is uploaded: the steps run are the ones
     that build, and that check the files they were given."""

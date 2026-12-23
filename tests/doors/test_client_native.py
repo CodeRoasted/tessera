@@ -126,6 +126,7 @@ BROKEN: dict[str, Callable[[bytes], list[Told]]] = {
 
 @pytest.mark.parametrize("fault", BROKEN)
 def test_a_reply_that_is_not_whole_is_never_printed(bench, fault):
+    # refs: AC-605
     expected = bench.python(*QUESTION)
     assert expected.code == 0 and expected.out, expected
     with Relay(bench, answer=BROKEN[fault], bound=BOUND_SECONDS) as relay:
@@ -140,6 +141,7 @@ def test_a_reply_that_is_not_whole_is_never_printed(bench, fault):
 @pytest.mark.parametrize("fault", ["no byte of it", "cut before its last byte", "with another proof",
                                    "of a length no memory holds"])
 def test_a_prompt_whose_reply_is_not_whole_is_read_again_by_python(bench, fault):
+    # refs: AC-605
     """The program has read the hook's standard input by then: Python reads the same event."""
     expected = bench.python(*HOOK, stdin=EVENT, env=UNHURRIED)
     assert expected.code == 0 and b"DEC-1" in expected.out, expected
@@ -161,6 +163,7 @@ SILENCES: dict[str, dict[str, Any]] = {
 @pytest.mark.slow
 @pytest.mark.parametrize("silence", SILENCES)
 def test_an_engine_that_falls_silent_once_asked_is_waited_for_one_answer_bound(bench, silence):
+    # refs: AC-605
     """The user reads the loss after the one bound that `engine.json` names: the Python that says it asks nothing
     again, or it would wait the bound a second time."""
     bound = 6
@@ -183,6 +186,7 @@ def _slowly(answer: bytes) -> list[Told]:
 
 
 def test_an_engine_that_says_it_still_works_is_waited_for_past_the_answer_bound(bench):
+    # refs: AC-605
     """Each interim answer starts the wait again."""
     expected = bench.python(*QUESTION)
     with Relay(bench, answer=_slowly, bound=4) as relay:
@@ -203,6 +207,7 @@ def _after_interims(answer: bytes) -> list[Told]:
 
 @pytest.mark.parametrize("name, told", [("a byte at a time", _in_pieces), ("after interim answers", _after_interims)])
 def test_a_whole_reply_is_printed_however_it_arrives(bench, name, told):
+    # refs: AC-605
     expected = bench.python(*QUESTION)
     with Relay(bench, answer=told) as relay:
         ran = bench.native(*QUESTION, started=relay.watch)
@@ -223,6 +228,7 @@ UNPROVED: dict[str, Callable[[bytes], list[Told]]] = {
 @pytest.mark.parametrize("fault", UNPROVED)
 @pytest.mark.parametrize("argv, stdin", [(QUESTION, None), (HOOK, EVENT)], ids=["find", "hook"])
 def test_a_peer_that_does_not_prove_the_key_is_sent_no_question_and_believed_in_nothing(bench, fault, argv, stdin):
+    # refs: AC-605
     """The go-ahead proves the key before the question is sent: until then the peer is given the request's head, which
     holds a proof, never the key, no word of the question and not the folder it is asked from."""
     folder = bench.clone / "docs/secretfolder"
@@ -242,6 +248,7 @@ def test_a_peer_that_does_not_prove_the_key_is_sent_no_question_and_believed_in_
 
 
 def test_a_program_that_took_a_dead_engines_port_reads_nothing_and_is_not_believed(bench):
+    # refs: AC-605
     """An engine killed leaves its `engine.json`; another program then listens on its port and answers everything:
     it is given no key and no word of the question, by the program or by the Python it hands over to."""
     expected = bench.python(*QUESTION)
@@ -331,6 +338,7 @@ ANOTHERS_KEY = ("another key", "stated twice, the last one false")
 
 @pytest.mark.parametrize("name", SOUND_FILES)
 def test_an_engine_file_written_otherwise_names_the_same_engine(bench, name):
+    # refs: AC-605
     expected = bench.python(*QUESTION)
     held = bench.endpoint()
     write_endpoint(bench.runtime / "engine.json", SOUND_FILES[name](held).decode("utf-8"))
@@ -342,6 +350,7 @@ def test_an_engine_file_written_otherwise_names_the_same_engine(bench, name):
 
 @pytest.mark.parametrize("name", BAD_FILES)
 def test_an_engine_file_that_proves_nothing_is_refused_as_python_refuses_it(bench, name):
+    # refs: AC-605
     """The program computes no proof from what is no key, and asks no engine: the port the file names is not even
     connected to, and Python says what is wrong. Two of the files hold a sound key that is another's: their port is
     the engine's own, which refuses it."""
@@ -369,6 +378,7 @@ PORTS = {"another program's port": 1, "port 0": 0, "a port past the last": 70_00
 
 @pytest.mark.parametrize("name", PORTS)
 def test_an_engine_file_whose_port_is_wrong_ends_the_command_as_python(bench, name):
+    # refs: AC-605
     held = bench.endpoint()
     write_endpoint(bench.runtime / "engine.json", json.dumps({**held, "port": PORTS[name]}))
     ran = [run(*QUESTION, env=SHORT_WAITS) for run in (bench.native, bench.python)]
@@ -385,6 +395,7 @@ CLONE_IDS = {"no clone id": None, "an empty one": b"", "one line": b"0" * 32 + b
 
 @pytest.mark.parametrize("name", CLONE_IDS)
 def test_a_clone_id_that_is_not_the_clones_is_drawn_again_by_python(bench, name):
+    # refs: AC-605
     """The engine proves the id it recorded; the clone's file no longer holds it, so Python draws one, replaces the
     engine when none proves it, and answers."""
     expected = bench.python(*QUESTION)
@@ -405,6 +416,7 @@ def test_a_clone_id_that_is_not_the_clones_is_drawn_again_by_python(bench, name)
 
 @pytest.mark.parametrize("name", ["engine.json", "engine.lock", "clone-id"])
 def test_a_directory_in_place_of_a_file_ends_the_command_as_python(bench, name):
+    # refs: AC-605
     expected = bench.python(*QUESTION)
     bench.stopped()
     path = bench.runtime / name
@@ -428,6 +440,7 @@ def test_a_directory_in_place_of_a_file_ends_the_command_as_python(bench, name):
 # -- no engine, a dead one, a silent one ----------------------------------------------------------------------------
 
 def test_a_command_with_no_engine_starts_one_and_the_next_is_served_by_the_program(bench):
+    # refs: AC-605
     expected = bench.python(*QUESTION)
     bench.stopped()
     assert_alike(bench.native(*QUESTION), expected, "no engine running")
@@ -436,6 +449,7 @@ def test_a_command_with_no_engine_starts_one_and_the_next_is_served_by_the_progr
 
 
 def test_an_engine_that_was_killed_is_replaced(bench):
+    # refs: AC-605
     expected = bench.python(*QUESTION)
     bench.killed()
     assert_alike(bench.native(*QUESTION), expected, "an engine killed before the question")
@@ -444,6 +458,7 @@ def test_an_engine_that_was_killed_is_replaced(bench):
 
 @pytest.mark.parametrize("argv, stdin", [(QUESTION, None), (HOOK, EVENT)], ids=["find", "hook"])
 def test_an_engine_that_dies_during_its_answer_is_replaced(bench, argv, stdin):
+    # refs: AC-605
     options: dict[str, Any] = {"stdin": stdin, "env": UNHURRIED} if stdin is not None else {}
     expected = bench.python(*argv, **options)
 
@@ -472,6 +487,7 @@ def _connected(bench: Bench, **options: Any) -> tuple[Ran, Ran, Relay]:
 
 @pytest.mark.slow
 def test_an_engine_that_gives_no_go_ahead_ends_the_command_as_python_2_s_later_at_most(bench):
+    # refs: AC-605
     """Python waits its answer bound, 8 s here. The program looks for 2 s and hands over: a program that waited the
     bound itself would end the command after 16 s."""
     python, native, relay = _connected(bench, bound=8)
@@ -487,6 +503,7 @@ def test_an_engine_that_gives_no_go_ahead_ends_the_command_as_python_2_s_later_a
 @pytest.mark.parametrize("argv, stdin, code", [(QUESTION, None, -signal.SIGINT), (("brief", "DEC-1"), None, -signal.SIGINT),
                                                (HOOK, EVENT, 0)], ids=["find", "brief", "hook"])
 def test_an_interrupt_ends_the_command_by_the_signal_and_prints_nothing(bench, tmp_path, argv, stdin, code, silent):
+    # refs: AC-605
     """Ctrl-C while the engine works: `find` ends by the signal, as a shell reads it, and nothing is printed; the hook,
     which never blocks a prompt, exits 0 and prints nothing."""
     (tmp_path / "event.json").write_bytes(stdin or b"")
@@ -507,6 +524,7 @@ def test_an_interrupt_ends_the_command_by_the_signal_and_prints_nothing(bench, t
 # -- another build, another clone -------------------------------------------------------------------------------------
 
 def test_two_versions_installed_each_answer_with_their_own_build(world, bench, other):
+    # refs: AC-605
     """Whichever engine serves the clone, each `tessr` prints its own build's text, and leaves an engine of its own."""
     theirs = Bench(world, other, bench.clone)
     ours = bench.python("brief", "DEC-1")
@@ -525,6 +543,7 @@ def own_copy(tmp_path: Path) -> Install:
 
 
 def test_a_program_of_another_build_in_this_install_never_asks_that_builds_engine(world, bench, other, tmp_path):
+    # refs: AC-605
     """The program of one build beside the package of another, as a half-done upgrade leaves it: the package is what is
     installed, so its text is the answer even while the program's own build serves the clone."""
     mixed = own_copy(tmp_path)
@@ -541,6 +560,7 @@ def test_a_program_of_another_build_in_this_install_never_asks_that_builds_engin
 
 
 def test_a_package_changed_on_disk_answers_with_its_new_text(world, bench, tmp_path):
+    # refs: AC-605
     """A module of the installed package edited in place while an engine of the old one serves."""
     own = Bench(world, own_copy(tmp_path), bench.clone)
     before = own.both("brief", "DEC-1")
@@ -557,6 +577,7 @@ def test_a_package_changed_on_disk_answers_with_its_new_text(world, bench, tmp_p
 
 @pytest.mark.parametrize("argv, stdin", [(QUESTION, None), (HOOK, EVENT)], ids=["find", "hook"])
 def test_a_served_read_opens_no_file_of_the_package(bench, tmp_path, argv, stdin):
+    # refs: AC-605
     """What the program names in its calls: the engine proves its package, so the program needs no file of it."""
     record = tmp_path / "calls.json"
     options: dict[str, Any] = {"stdin": stdin, "env": UNHURRIED} if stdin is not None else {}
@@ -574,6 +595,7 @@ def test_a_served_read_opens_no_file_of_the_package(bench, tmp_path, argv, stdin
 
 
 def test_a_copied_clone_is_answered_by_an_engine_of_its_own(world, bench):
+    # refs: AC-605
     """`cp -r` of a clone carries its `engine.json`: the original's engine would answer with the original's text."""
     original = bench.both("brief", "DEC-1")
     copy = world.root / "copy"
@@ -590,6 +612,7 @@ def test_a_copied_clone_is_answered_by_an_engine_of_its_own(world, bench):
 
 
 def test_a_clone_moved_while_its_engine_runs_is_answered_where_it_stands(world, bench):
+    # refs: AC-605
     expected = bench.both("find", "dec", "ledger")
     moved = world.root / "moved"
     bench.clone.rename(moved)
@@ -603,6 +626,7 @@ def test_a_clone_moved_while_its_engine_runs_is_answered_where_it_stands(world, 
 
 
 def test_a_write_that_ended_before_the_question_is_in_the_answer(bench):
+    # refs: AC-605
     for turn in range(5):
         write_lf(bench.clone / "docs/dec/DEC-3.md", f"# DEC-3 — Title of turn{turn}\n\nThe ledger, turn{turn}.\n")
         ran = bench.native("find", "dec", f"turn{turn}")
@@ -611,6 +635,7 @@ def test_a_write_that_ended_before_the_question_is_in_the_answer(bench):
 
 
 def test_a_brief_that_fetches_answers_as_python_and_fetches_once(world, installed):
+    # refs: AC-605
     """An Address past the counter the clone knows is looked for on the remote: one clone asks by Python, its twin by
     the program."""
     remote, _, clones = stale_pair(world, "by-python", "by-program")
@@ -652,6 +677,7 @@ def chosen(calls: list[int]) -> list[int]:
 
 @pytest.mark.parametrize("argv, stdin", [(QUESTION, None), (HOOK, EVENT)], ids=["find", "hook"])
 def test_a_call_the_system_refuses_changes_no_byte_of_the_answer(bench, tmp_path, argv, stdin):
+    # refs: AC-605
     """Out of memory, of descriptors, of anything the program asks of the system, at each kind of call it makes: it
     hands over, and never crashes, hangs or prints half an answer."""
     options: dict[str, Any] = {"stdin": stdin, "env": UNHURRIED} if stdin is not None else {}
@@ -685,6 +711,7 @@ def test_a_call_the_system_refuses_changes_no_byte_of_the_answer(bench, tmp_path
 
 @pytest.mark.parametrize("limit", ["ulimit -n 12", "ulimit -s 256", "ulimit -c 0; ulimit -v 400000"])
 def test_a_limit_that_leaves_python_room_leaves_the_program_room(bench, limit):
+    # refs: AC-605
     """The limits a container or a cautious user sets."""
     said = [bench.run(["sh"], ["-c", f'{limit}; exec "$@"', "sh", *command, *QUESTION]) for command in (
         [str(bench.installed.program)], [str(bench.installed.python), "-m", "tessr"])]

@@ -359,9 +359,9 @@ class Bench:
     def run(self, command: Sequence[str | Path], argv: Sequence[str | bytes], cwd: Path | bytes | None = None,
             env: Mapping[str, str | None] | None = None, stdin: bytes | int | None = None, before: Sequence[str] = (),
             started: Callable[[subprocess.Popen], None] | None = None, only: bool = False, **popen: Any) -> Ran:
-        """`command` run with `argv`, its standard input the bytes `stdin`, that descriptor, or empty: `env` changes the environment, a None removing its variable, and with `only` is
-        the whole of it; `before` is a command that execs the one after it (`env --ignore-signal=INT`); `started` is
-        called with the process once it exists."""
+        """`command` run with `argv`, its standard input the bytes `stdin`, that descriptor, or empty: `env` changes the
+        environment, a None removing its variable, and with `only` is the whole of it; `before` is a command that
+        execs the one after it (`env --ignore-signal=INT`); `started` is called with the process once it exists."""
         given = {} if only else dict(self.env)
         for name, value in (env or {}).items():
             given.pop(name, None)
@@ -380,7 +380,7 @@ class Bench:
             out, err = process.communicate(stdin if isinstance(stdin, bytes) else None, timeout=COMMAND_SECONDS)
         except BaseException:
             process.kill()
-            process.communicate()
+            process.communicate(timeout=WAIT_SECONDS)
             raise
         ran = Ran([os.fsdecode(word) for word in argv], process.returncode, out or b"", err or b"",
                   seconds=time.monotonic() - began)
