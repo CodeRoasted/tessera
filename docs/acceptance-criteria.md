@@ -5471,22 +5471,24 @@ fields where they vary:
   `{"engine":"not running","worktree":"<working tree>"}`;
 - with a directory at `.git/tessera/engine.json`, `tessr system engine status` is refused as AC-183 says, whether or not
   an engine runs;
-- after `tessr status`, `tessr system engine status` exits 0 and prints `engine running for <working tree>`, then the lines
-  `pid`, `version`, `started`, `stops` and `log`, labels padded to 10 characters after two spaces: `pid` the number
-  the engine log's lines from that engine carry; `version` the product's version, the `version` of the package's
-  metadata, which `ENGINE_VERSION` equals, `, API `, its `API_VERSION`,
-  `, build ` and the first 12 characters of the `build` `engine.json` names; `started` a UTC time
-  `YYYY-MM-DDTHH:MM:SS.mmmZ` no later than the first line that engine logged, then `, up ` and a duration;
-  `stops` `after 10 min with no request; the next command starts it again`; `log` the absolute path of the engine log,
-  written with `/`; the duration after `up` matches the duration format below;
+- after `tessr status`, `tessr system engine status` exits 0 and prints `engine running for <working tree>`, then the
+  lines `pid`, `version`, `started`, `stops`, `log`, `kept` and `native`, labels padded to 10 characters after two
+  spaces: `pid` the number the engine log's lines from that engine carry; `version` the product's version, the `version`
+  of the package's metadata, which `ENGINE_VERSION` equals, `, API `, its `API_VERSION`, `, build ` and the first 12
+  characters of the `build` `engine.json` names; `started` a UTC time `YYYY-MM-DDTHH:MM:SS.mmmZ` no later than the first
+  line that engine logged, then `, up ` and a duration; `stops` `after 10 min with no request; the next command starts
+  it again`; `log` the absolute path of the engine log, written with `/`; `kept` `nothing asked yet`, and after a
+  question (AC-draft-feeced-1) `not kept: ` and the reason; `native` `none; in Python: `, then `command`, `search` and
+  `hint`, each with its reason, as AC-draft-feeced-5 writes them; the duration after `up` matches the duration format
+  below;
 - a duration is written, for an integer number of seconds: 0 as `0 s`, 38 as `38 s`, 90 as `1 min 30 s`, 302 as
   `5 min 2 s`, 600 as `10 min`, 3 600 as `1 h`, 8 040 as `2 h 14 min`, 8 059 as `2 h 14 min`, 86 400 as `1 d` and
   273 600 as `3 d 4 h`; a duration of a fraction of seconds is the duration of the integer below it;
 - with `TESSR_ENGINE_IDLE_SECONDS=90` set for the command that starts the engine, `stops` reads `after 1 min 30 s with
   no request; the next command starts it again`;
 - `--json` prints the engine's answer, holding `"engine": "running"`, the `worktree`, `log`, `pid`, `pid_space`,
-  `api`, `build` (64 hexadecimal characters, equal to `engine.json`'s), `started`, `up_seconds` and `idle_seconds`
-  fields;
+  `api`, `build` (64 hexadecimal characters, equal to `engine.json`'s), `started`, `up_seconds`, `idle_seconds`, `kept`
+  and `in_python` fields;
 - in a linked working tree of the same repository, with both engines running, `tessr system engine status` names the
   linked working tree and a log under its own `$GIT_DIR`, and a pid other than the main working tree's engine;
 - on Linux, run in a new pid namespace that shares the network (`unshare --user --pid --fork --mount-proc`), it
@@ -15019,9 +15021,9 @@ compares the answer with the fresh one.
 Decided, not built: the proofs of the kept state.
 
 The **digest** is taken over every input of the three reads, read again at each question. `tessr system engine status`,
-on a running engine, prints after its line `log` the line `kept`, which AC-269's list then gains. With `--json` the
-answer holds `"kept"`, an object of `proof` (`watch`, `digest`, `none`, or null before the first question) and `why`,
-null or the reason. The three reads, a question and the fresh answer are those of AC-draft-feeced-1.
+on a running engine, prints after its line `log` the line `kept`. With `--json` the answer holds `"kept"`, an object of
+`proof` (`watch`, `digest`, `none`, or null before the first question) and `why`, null or the reason. The three reads, a
+question and the fresh answer are those of AC-draft-feeced-1.
 
 - **The line's texts.** `proved by the watch`; `proved by the digest: <why>`; `not kept: <why>`; and `nothing asked
   yet`. A test meets each reason:
@@ -15128,12 +15130,12 @@ makes every part run in Python. **Equal** is as in AC-draft-feeced-1.
   not prove the engine's key; a folder that is no clone, one above a clone and one in a linked worktree; a closed
   standard output; an argument that is not UTF-8; and every other command of `tessr`. Where the native command hands
   over to Python, it has written no byte before.
-- **Named, not silent.** `tessr system engine status` prints after `kept` the line `native`, which AC-269's list then
-  gains: the native parts in the order above, or `none`, then those in Python, each with its reason. For example:
-  `native    search; in Python: command (<why>), hint (<why>)`. With `--json`, `"in_python"`, beside `"kept"`, holds one
-  key for each part in Python, its value the reason. A knowledge folder's engine prints both lines too. The reasons are
-  `no native build for this platform`, `built for another tessr`, `it does not load: <the system's error>`,
-  `TESSR_NATIVE=<value>` and `it ended an engine`.
+- **Named, not silent.** `tessr system engine status` prints after `kept` the line `native`: the native parts in the
+  order above, or `none`, then those in Python, each with its reason. For example: `native    search; in Python: command
+  (<why>), hint (<why>)`. With `--json`, `"in_python"`, beside `"kept"`, holds one key for each part in Python, its
+  value the reason. A knowledge folder's engine prints both lines too. The reasons are `no native build for this
+  platform`, `built for another tessr`, `it does not load: <the system's error>`, `TESSR_NATIVE=<value>` and `it ended
+  an engine`.
 - **A part that does not load.** With the `search` part cut to its first 100 bytes, and again with one that needs a
   library the machine lacks, `find` exits 0 and its answer is equal, with no word of the part. `tessr status` then
   prints `notice[native]: search runs in Python: it does not load: <the system's error>`, once, with `next: install this

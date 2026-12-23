@@ -390,9 +390,10 @@ working tree), and each read must answer the same question the same way whicheve
 
 ### 2.1. Native parts, for three reads
 
-Decided, not built (RUL-119): this whole section. `tessr find`, `tessr brief` and the Prompt hint are held to **1 ms in
-the engine and 10 ms for the whole command**, warm, on the machine and by the method of AC-draft-feeced-6. Just after an
-edit, what is left of the refresh comes on top (ADR-15.2.6). Each part is one measured routine:
+Decided, not built (RUL-119): this whole section, the line `native` of the engine's status aside. `tessr find`, `tessr
+brief` and the Prompt hint are held to **1 ms in the engine and 10 ms for the whole command**, warm, on the machine and
+by the method of AC-draft-feeced-6. Just after an edit, what is left of the refresh comes on top (ADR-15.2.6). Each part
+is one measured routine:
 
 | Part | What it does | What stays in Python |
 |---|---|---|
