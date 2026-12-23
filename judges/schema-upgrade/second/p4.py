@@ -1,0 +1,15 @@
+from sh import *
+print('#### ledger clear across the upgrade')
+r=R('p4',reg('spec','SPEC','docs/spec'),{'README.md':'# x\n'}); r('tessr mint spec One',q=1); r.save('one')
+r('tessr ledger clear --help'); o=r('tessr ledger clear --plan')
+dg=re.search(r'--digest (\w+)',o)
+cmd=re.search(r'next: .*?(tessr ledger clear.*)',o)
+if cmd: r(cmd[1].replace('<project>','p4'))
+r('git status --short; git log --oneline -3')
+r('git add -A; git commit -qm "remove tessera"; git push -q origin main')
+shutil.copytree(r.d,str(r.d)+'-old',dirs_exist_ok=True) if not Path(str(r.d)+'-old').exists() else None
+r('tessr ledger clear --plan'); r.b='new'; r('tessr ledger clear --plan'); r.stop()
+print('#### bump landed with a defect, repaired after')
+r=R('p5',reg('spec','SPEC','docs/spec')+'\n[citations]\nexclude = ["fix/**"]\nhistory=["CH.md"]\n',{'README.md':'# x\n','fix/a.md':'SPEC-99\n','CH.md':'SPEC-88\n'}); r('tessr mint spec One',q=1); r.save('one'); r('tessr check --tree default')
+r.b='new'; r.bump(); good=r.r(C); r.w(C,good.replace('counter_start = 1','counter_start = 1\nbogus = 2')); r.save('bad bump',nv=1)
+r('tessr check'); r.w(C,good); r('tessr check'); r('git add -A; git commit -m repair'); r.stop()
