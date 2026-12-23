@@ -479,7 +479,8 @@ While the `map` does not grant it, and a Ledger row records the file's path, ano
 Entry there meanwhile. That is `E-DRAFT-CONFLICT` at the file. Its `next:` is to move the file and edit its line, or,
 where that Entry is this very file, to delete the line. For a row keyed by its text, change its title and the key in its
 line. Your tree never reads the file as that Entry's: every read, `check`, `status`, `resolve` and `brief`, holds that
-Entry pending, its document not in your tree.
+Entry pending, its document not in your tree. So it stays once you did what the `next:` says, though your earlier commits
+held your draft at that place.
 
 A drafted name is the row its `draft` line names. Once the `map` grants the line's id, the row is that Entry's and
 sync deletes the line. While it does not, and the Ledger binds one of the row's names, another clone bound it
