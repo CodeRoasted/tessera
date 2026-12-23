@@ -155,7 +155,9 @@ reaches the agent after the bytes are written; the same rule applied before the 
     second copy. It reads B's tree and the Judged tree alone, so no state of a Ledger makes `check` refuse such a text.
   - **B held its number** when one file name, or one row, of the Registry in B's tree states the number. Where none
     does, or two do, it is the Ledger as it stood at B (ADR-2.2) that places the number: at the file or row it binds or
-    follows in B's tree.
+    follows in B's tree. The moves it follows start at the Horizon, in a full clone too (ADR-6.2): the Ledger at B never
+    catches up with a move it had not recorded, so a walk from the root would give a full clone and a shallow one two
+    answers.
   - **The text it was adopted with** answers for a number that B did not hold: the blob the Ledger recorded when it
     granted the number, when a document or row of B's tree has that blob, the first in path or row order.
   - **An old Entry has one document in B's tree**, the one found above. Its size there, its sections there and its own
@@ -165,7 +167,8 @@ reaches the agent after the bytes are written; the same rule applied before the 
   - **What it does not see.** Each is refused as new text is, and passes once its text is put back, or fits the shape:
     - An Entry renumbered, then edited: B did not hold the new number, even where the heading alone changed.
     - A document that stood in B's tree with no number, edited before its adoption.
-    - An Entry whose file states no number, edited after a move that no Ledger commit had recorded at B.
+    - An Entry whose file states no number, edited, when at B the Ledger had not recorded its last move and git does not
+      prove that move: made with an edit, made while the Entry was retired, or older than the Horizon.
   - **What it lets pass.** A new text written over an old Entry's file, or adopted from a copy of an old text and then
     edited, keeps the old size as its limit. A number that B's tree states in one file name and that names another
     document today does too.

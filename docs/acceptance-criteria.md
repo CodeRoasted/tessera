@@ -15113,4 +15113,6 @@ bytes at `b.md` is adopted as `NOTE-2`. `NOTE-1` holds 600 bytes at P.
 - **A Ledger begun after the baseline** holds no place at it. In a second repository, no command wrote a Ledger before B
   landed: `NOTE-1`, then adopted at `b.md` as P holds it, and edited to 600 bytes, passes.
 - **One answer.** A full clone, a clone whose history ends at the Horizon, a clone whose Derived index was deleted, and
-  one whose Ledger objects came in one fetch print the same bytes for `tessr check --tree default --json`.
+  one whose Ledger objects came in one fetch print the same bytes for `tessr check --tree default --json`. So it is on
+  the same history with its move to `b.md` recorded by no Ledger commit before B, and the Horizon after that move: each
+  clone refuses `NOTE-1`, edited to 600 bytes, at 400. With the Horizon before the move, each passes it.
