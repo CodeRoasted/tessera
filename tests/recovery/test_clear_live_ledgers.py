@@ -247,7 +247,7 @@ def test_the_clears_plan_says_what_becomes_of_a_retired_name_and_of_one_never_la
     lines = text.splitlines()
     assert ('the name "Gate" of WORD-1 retired, it can be granted again; its successor "Portal" is forgotten'
             in lines), text
-    assert "WORD-1 retired" not in text, f"WORD-1 stays active as Portal:\n{text}"
+    assert not [line for line in lines if line.startswith("WORD-1 retired")], f"WORD-1 stays active as Portal:\n{text}"
     assert ('WORD-2 pending, its name "Alcove" never on main: the number stays taken; once its row lands after a '
             f"reinstall, it takes a new number: tessr adopt {LEXICON}#Alcove --plan") in lines, text
     first = plan(world, a)["not_rebuilt"][0]
