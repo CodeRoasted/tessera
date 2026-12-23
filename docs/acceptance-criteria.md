@@ -15283,3 +15283,156 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
   declared field.
 - A declared field of another kind, such as a `date`, stands in none of these answers.
 - Over an import of the fixture, each answer is the same. Where the view withholds the field's line, no value is.
+
+## AC-draft-4ba790-2 — A URL that a declared template matches is a link edge to the Entry it names, in every reader
+
+Decided, not built: the reading of a URL as a link edge.
+
+**The fixture.** Registry `notes` (prefix `NOTE`, storage `docs/notes`, template `{n:04}-{title}.md`) holds
+`0001-wire.md`, with a heading `## Scope`, and `0002-retry.md` to `0009-*.md`. Registry `plans` (prefix `PLAN`, storage
+`plans`, template `{n}-{title}/README.md`) holds `7-cache/README.md`. All are adopted. The Default branch declares:
+
+- `links.urls`: `https://git.example/acme/docs/blob/main/{path}`, the same with `master` in place of `main`, and
+  `https://git.example/acme/docs/tree/main/{path}`;
+- `registries.notes.urls`: `https://git.example/acme/docs/pull/{n}` and `https://docs.example/notes/{n}-{title}.html`.
+
+Each of these is the one URL of its file, `<blob>` standing for `https://git.example/acme/docs/blob/main`:
+
+| File | Holds |
+|---|---|
+| `0002-retry.md` | `[wire](<blob>/docs/notes/0001-wire.md)` |
+| `0003-*.md` | `[its scope](<blob>/docs/notes/0001-wire.md#scope)` |
+| `0004-*.md` | the definition `[w]: http://GIT.example/acme/docs/blob/master/docs/notes/0001-wire.md`, used twice |
+| `0005-*.md` | `see https://git.example/acme/docs/pull/1/files.` in prose |
+| `0006-*.md` | `[page](https://docs.example/notes/0001-an-old-title.html)` |
+| `0007-*.md` | `[NOTE-1](https://git.example/acme/docs/pull/1)` |
+| `0008-*.md` | `[then](https://git.example/acme/docs/blob/0a1b2c3d/docs/notes/0001-wire.md)`, and the URL of `0005` in a code span |
+| `0009-*.md` | `[cache](https://git.example/acme/docs/tree/main/plans/7-cache)` |
+| `0001-wire.md` | `[this one](https://git.example/acme/docs/pull/1)` |
+| `src/wire.py` | `# https://docs.example/notes/0001-wire.html` |
+
+- `tessr brief NOTE-1` lists in its cited by one line each for `NOTE-2`, `NOTE-4` (at the definition), `NOTE-5`, `NOTE-6`
+  and `src/wire.py`, and `NOTE-3` under `NOTE-1.scope`, each ending `· link`. It lists `NOTE-7` once, on a line that
+  does not end so. It lists nothing for `0008-*.md` and nothing for `0001-wire.md`.
+- `tessr brief PLAN-7` lists `NOTE-9`, ending `· link`. `tessr brief NOTE-2` lists `NOTE-1` among its cites.
+- `/v1/citers`, the MCP door's `citers` and the language server's references give the same places with the kind `link`,
+  and `tessr system graph --json` lists the edges that start in an Entry's document.
+- With `<!-- tessr:ignore an example -->` at the end of the line of `0005-*.md`, `NOTE-5` is no citer.
+- `tessr check` exits 0.
+
+## AC-draft-4ba790-3 — The two keys that declare URLs have one grammar, and each wrong value is refused with a next line that works
+
+Decided, not built: the two keys `links.urls` and `registries.<key>.urls`.
+
+On a fixture with a directory Registry `notes`, a directory Registry `plans` and a File registry `codes`, each value
+below, alone in the working tree's configuration, makes `tessr setup validate --worktree` exit 1 with one finding that
+names the key and quotes the value. After the change its `next:` names, the command exits 0.
+
+| Key | Value | Code |
+|---|---|---|
+| `links.urls` | `"https://git.example/{path}"`, a string and no list | `E-CONFIG-SCHEMA` |
+| `links.urls` | `["https://git.example/acme/"]`, no placeholder | `E-CONFIG-SCHEMA` |
+| `links.urls` | `["https://git.example/{path}.html"]`, text after `{path}` | `E-CONFIG-SCHEMA` |
+| `links.urls` | `["git.example/{path}"]`, and `["http://git.example/{path}"]` | `E-CONFIG-SCHEMA` |
+| `registries.notes.urls` | `["https://docs.example/{title}"]`, no `{n}` | `E-CONFIG-SCHEMA` |
+| `registries.notes.urls` | `["https://docs.example/{branch}/{n}"]`, an unknown placeholder | `E-CONFIG-SCHEMA` |
+| `registries.codes.urls` | `["https://docs.example/{n}"]`, on a File registry | `E-CONFIG-SEMANTIC` |
+| `registries.notes.urls` and `registries.plans.urls` | `["https://docs.example/{n}"]` in both | `E-CONFIG-SEMANTIC` |
+
+- `registries.notes.urls = ["https://docs.example/{n}", "https://docs.example/{n}-{title}"]` exits 0.
+- With `links.urls = ["https://git.example/{path}"]` and `registries.notes.urls = ["https://git.example/pull/{n}"]`, the
+  URL `https://git.example/pull/1` is an edge to `NOTE-1` and no finding: the longer text before a placeholder wins.
+- Declared on a branch and not on the Default branch, neither key changes a finding of `tessr check`.
+
+## AC-draft-4ba790-4 — A URL into the tree is judged as a relative link is, and a URL that carries a number is judged by nothing
+
+Decided, not built: the findings of a URL and its rewrite.
+
+On a fixture whose Default branch declares `links.urls = ["https://git.example/acme/docs/blob/main/{path}"]` and, for
+the Registry `notes` (prefix `NOTE`, storage `docs/notes`, template `{n:04}-{title}.md`, `0001-wire.md` adopted, with a
+heading `## Scope`), `urls = ["https://git.example/acme/docs/pull/{n}"]`, where `README.md` holds, one on each line and
+`<blob>` standing for the text before `{path}`:
+
+1. `[a](<blob>docs/notes/0001-wire.md#scope)`
+2. `[b](<blob>docs/notes/0001-old.md)`
+3. `[c](<blob>docs/notes/0001-wire.md#gone)`
+4. `<blob>docs/lost.md` in prose
+5. `[d](https://git.example/acme/docs/pull/99)`
+6. `[e](https://git.example/acme/docs/blob/other/docs/lost.md)`
+7. `<blob>docs/lost.md` in a code span
+
+and `tools/fetch.sh` holds `<blob>docs/${NAME}.json`:
+
+- `tessr check` exits 1 with three findings: `E-LINK-TARGET` for lines 2 and 4 and `E-LINK-ANCHOR` for line 3. Each message
+  holds the URL as written and the path it was read as. No output names lines 5 to 7 or `tools/fetch.sh`.
+- With `README.md` in `citations.debt` the command exits 0 and counts three debt findings; in `citations.history`, none.
+- With lines 2 to 4 removed, after `git mv docs/notes/0001-wire.md docs/notes/0001-wire-format.md`, `tessr check` gives
+  `E-LINK-TARGET` for line 1 with `next: tessr fix`; `tessr fix` writes `0001-wire-format.md` in place of `0001-wire.md` in
+  that URL and changes no other byte of `README.md`.
+- A path with a space, written `docs/my%20page.md` in a URL, lands on the tracked file `docs/my page.md`.
+- A URL of a file added in the same commit gives no finding under `tessr check --tree staged`.
+
+## AC-draft-4ba790-5 — An id with no document is no finding as the text of a link that leaves the repository, and check counts it
+
+Decided, not built: the rule and the line that counts such ids.
+
+On a fixture whose Registry `notes` (prefix `NOTE`) holds `NOTE-1` alone, and whose Default branch declares
+`registries.notes.urls = ["https://git.example/acme/docs/issues/{n}"]` and
+`links.urls = ["https://git.example/acme/docs/blob/main/{path}"]`, where `README.md` holds, one on each line:
+
+1. `[NOTE-40](https://git.example/acme/docs/issues/40)`
+2. `[NOTE-41: a plan](https://other.example/notes/41)`
+3. `[NOTE-42]`, and further down `[NOTE-42]: https://git.example/acme/docs/issues/42`
+4. `[NOTE-43](https://git.example/acme/docs/issues/1)`
+5. `[NOTE-44](https://git.example/acme/docs/blob/main/README.md)`
+6. `[NOTE-45](#notes)`, `README.md` holding a heading `## Notes`
+7. `NOTE-46, see https://git.example/acme/docs/issues/46`
+8. `[NOTE-1](https://other.example/notes/1)`
+
+- `tessr check` exits 1 with four findings, all `E-CITE-UNKNOWN`: `NOTE-43`, `NOTE-44`, `NOTE-45` and `NOTE-46`.
+- Its text holds the line `named elsewhere: 4 ids in 1 file, each the text of a link that leaves the repository (tessr
+  check --json lists them)`, and `--json` lists the four under `named_elsewhere`, each with its path, line, column, id
+  and URL: `NOTE-40`, `NOTE-41`, and `NOTE-42` twice, its label included.
+- `tessr brief NOTE-1` lists line 8 as a Citation.
+- With lines 4 to 7 removed, `tessr check` exits 0.
+- With `registries.notes.urls` removed from the Default branch, `NOTE-40`, `NOTE-41` and `NOTE-42` are each
+  `E-CITE-UNKNOWN`, and there is no such line.
+- Once `NOTE-40` is adopted, line 1 is a Citation of it and is no longer counted.
+
+## AC-draft-4ba790-6 — A link whose text cites one Entry and whose destination lands on another is refused
+
+Decided, not built: the code `E-LINK-PAIR` and its page.
+
+On a fixture whose Registry `notes` (prefix `NOTE`, storage `docs/notes`, template `{n:04}-{title}.md`) holds `NOTE-1`
+(`0001-wire.md`), `NOTE-2` and `NOTE-3`, whose Default branch declares
+`registries.notes.urls = ["https://git.example/acme/docs/pull/{n}"]`, where `README.md` holds, one on each line:
+
+1. `[NOTE-2](https://git.example/acme/docs/pull/1)`
+2. `[NOTE-2](docs/notes/0001-wire.md)`
+3. `[NOTE-3: retries][r]` twice, and the definition `[r]: https://git.example/acme/docs/pull/1`
+4. `[NOTE-2 and NOTE-1](docs/notes/0001-wire.md)`
+5. `[NOTE-1.scope](docs/notes/0001-wire.md)`, `0001-wire.md` holding the heading `## Scope`
+6. `[NOTE-2](https://git.example/acme/docs/pull/77)`
+7. `[the wire format](docs/notes/0001-wire.md)`
+
+- `tessr check` exits 1 with three findings, all `E-LINK-PAIR`: one for each of lines 1 and 2, and one for line 3, at the
+  first of its two ids. There is one finding for an id and a destination as written in one file.
+- The message of line 1 names `NOTE-2`, the URL and `NOTE-1`. Its `next:` is `if it means NOTE-1, write NOTE-1; if it
+  means NOTE-2, link docs/notes/0002-<title>.md`, with the file's real name.
+- `tessr fix --plan` plans no rewrite of them. With `README.md` in `citations.debt` they are three debt findings.
+- After either repair the finding is gone and no other appears.
+- A link `[after NOTE-2](#after-note-2)` to a heading of its own file is no finding.
+- With `registries.notes.urls` removed from the Default branch, none of the seven lines is a finding.
+
+## AC-draft-4ba790-7 — A repository that declares no URL gets the same bytes from every command
+
+Decided, not built: the proof that a repository which declares neither key pays nothing.
+
+On a fixture that declares neither `links.urls` nor `registries.<key>.urls`, and whose files hold every line of the
+fixtures of AC-draft-4ba790-2, AC-draft-4ba790-4, AC-draft-4ba790-5 and AC-draft-4ba790-6:
+
+- `tessr check`, `check --json`, `brief`, `status`, `fix --plan`, `system graph --json` and `kb export` give, byte for byte,
+  the output of the build before the keys, the build's own stamp aside.
+- `tessr init --plan` and `tessr setup declare --plan` name neither key and ask no new question.
+- No finding of any command names `E-LINK-PAIR`, and `named elsewhere:` is printed nowhere.
+- The scan of a file calls no function of the URL reader, which a test counts.
