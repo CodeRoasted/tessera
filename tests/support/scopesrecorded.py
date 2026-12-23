@@ -47,8 +47,8 @@ class Recorded:
 
 def recorded_scopes(world) -> Recorded:
     root = world.root / "recorded"
-    packed = base64.b64decode((RECORDED / "scopes.tar.gz.b64").read_bytes())
-    with tarfile.open(fileobj=io.BytesIO(packed)) as archive:
+    packed = io.BytesIO(base64.decodebytes((RECORDED / "scopes.tar.gz.b64").read_bytes()))
+    with tarfile.open(fileobj=packed) as archive:
         archive.extractall(root, filter="data")
     pub = root / "remotes/pub.git"
     world.git(world.root, "config", "--global", f"url.{pub.as_posix()}.insteadOf", URL)
