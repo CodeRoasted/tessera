@@ -143,24 +143,32 @@ reaches the agent after the bytes are written; the same rule applied before the 
     1. The id its place states, across any change of folder, name or storage kind.
     2. An exact move (ADR-5.2). A place that takes, byte for byte, the text another place loses in the same commit is
        the target of one too.
-    3. A relink, from the Ledger's `relink` commits and from the lines of the Desired state's commit not recorded yet.
-    4. The place itself: a file or row deleted, then put back at the place it left, is the same document, under its
-       number or a later one, unless a relink says that it went elsewhere. So is one moved and edited in one commit
-       back to a place it had held.
-  - **Where these say nothing, the recorded place answers.** The Entry takes the document that a chain of relinks
+    3. Equal bytes at a place of its own. A file or row deleted, moved away or replaced, then put back where the
+       document stood in B's tree or since, is the same document, under its number or a later one, when it holds bytes
+       that the document left a place with or held in B's tree, under the forms an exact move compares. With other
+       bytes it is another document (RUL-199).
+    4. A relink, from the lines that each commit's `.tessera/moves` holds and from the Ledger's `relink` commits. A line
+       ties the places of its own number and no other. It also ties the place it names to a place its number had before,
+       when one commit empties the first and fills the second. `sync` records no line of a document that has moved on
+       or come back since, and git keeps it.
+  - **Where these say nothing, the Ledger's places answer.** The Entry takes the document that a chain of relinks
     leads back to, else the one B's tree binds or follows from the place the Ledger records for the Entry. That
     document had left before the Entry's file or row arrived, and no other active or retired number accounts for it.
+    A file or row that stood at one of the document's places is not it, unless a relink brought it there from another
+    of them: fact 3 has judged it there.
+  - **The Judged tree is the last step**, after the Desired state's commit. So a document put back with an edit is
+    refused on its branch, before it lands, and a branch gets the verdict that the default branch gives after it.
   - **One document of B's tree makes one Entry old**, never two. The old entries' sizes in B's tree never add up to
     more than that tree held.
   - **Nothing is recorded for it.** `check` refuses a clone that lacks the history down to B, so every clone it judges
     in has the facts. A move that `sync` records changes no verdict, and a repository already under schema 15 has
     nothing to do.
-  - **An undecidable text is old.** When a document of B's tree was deleted and a text of other bytes stands, under
-    another number, at a place the document had held, no fact says whether the document came back edited or another
-    took its place. The text is old, at the deleted document's size. The other choice refuses a document put back.
-    This one lets in a text no larger than the one deleted, once, free of the shape's fields and sections.
-    When the deleted document is put back after the other text has moved on, the first text is old and the document
-    is new.
+  - **A document put back with an edit is new**, under its own number too, so it is refused over a cap, or without a
+    field or section the shape asks for. Its author puts it back unchanged, lands that commit, then lands the edit: the
+    document is old again, and the ratchet judges the edit. In one landing, the two are one edited text.
+  - **So is a document moved and edited in one commit back to the place the Ledger records for it.** No relink declares
+    that move, because the recorded place is right again. Its author moves it back unchanged, lands that commit, then
+    lands the edit.
   - **A move that no fact shows is new.** A file moved and edited while it had no number, or a row given another key
     then, reads as a deletion and a new text, as ADR-5.2 reads it.
   - **What breaks if this is wrong.** An old Entry read as new is refused on a commit that did not touch it, and its
@@ -240,8 +248,13 @@ reaches the agent after the bytes are written; the same rule applied before the 
   Ledger commit names the commit of the default branch it read. Read backwards, a recorded place has no date: it may
   have been another document's in B's tree. Read forward, git dates every step, and a walk that ends at one commit
   goes on from there at the next.
-- **The document, not the number**, because the ratchet measures text. A document put back after its number ended is
-  adopted under another one (ADR-16.4), and its text is no longer than it was.
+- **The document, not the number**, because the ratchet measures text. A document put back unchanged after its number
+  ended is adopted under another one (ADR-16.4). Its text is the one it held, and an old text never has to change to
+  pass (RUL-214).
+- **Equal bytes, because nothing else is a fact.** A document that comes back edited and another text written at its
+  place leave the same history and the same Ledger. To tell them apart is a guess about identity (ADR-5.2). Read as
+  new, the edited one costs its author a second landing. Read as old, another text escapes the shape's fields and
+  sections, up to the size of the document deleted.
 - **Allowed while drafting, refused at commit**, as an unregistered candidate is: an agent or a person
   writing an Entry passes through states that break its shape, and only the committed state must hold it.
 - **The staged rollout is how a shape lands on a corpus that violates it**: adoption in place (ADR-5)
@@ -315,8 +328,10 @@ reaches the agent after the bytes are written; the same rule applied before the 
   Both readings give an old Entry another document's size, or call it new, once a place has held two documents.
 - **The commit `sync` read, recorded in each Ledger commit**, so that the Ledger as it stood at B can be read. It
   dates no Ledger commit already written, so a repository whose baseline is older would keep the wrong verdicts.
-- **A document put back only when its bytes are equal**, as ADR-5.2 compares two documents that held one number. An
-  Entry restored with an edit under its own number is the same Entry, and no fact tells it from a new text there.
+- **A document old by its place, whatever its bytes.** It spares the author of an edited document the second landing,
+  and gives the size of the document deleted to any other text written there.
+- **Equal bytes only once the document's number has ended**, and any bytes under its own number. The Ledger dates no
+  ending against B, so a number that ended before B, or that ended another document at that place, reads the same.
 - **Whole grandfathering under `"new"`**, as before schema 15. An old Entry was never judged, so the entries a cap
   was declared for were the ones it never bounded.
 - **The smallest size since B as the bound.** Tighter, and a walk of the default branch's history for every old

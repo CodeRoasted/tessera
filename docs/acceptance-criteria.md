@@ -14956,22 +14956,33 @@ does not run, after any of them. `tessr check --tree default` gives the same ver
   keeps its own size: one byte more names 600 for `NOTE-1` and 500 for `NOTE-2`.
 - **A name taken by a new Entry.** `a.md` is renamed to `c.md`, and `NOTE-3` of 401 bytes is adopted at `a.md`. `NOTE-3`
   is refused at 400 and names no size at the baseline. `NOTE-1` is old.
+- **A relink that `sync` never recorded.** `a.md` is renamed to `c.md` with an edit and relinked, then renamed back to
+  `a.md`, and `tessr sync` runs only then: `NOTE-1` is old at 600 bytes.
 - **An old name taken after a relink.** `a.md` is renamed to `c.md` with an edit, renamed to `d.md`, and relinked, and
   another text is then put at `a.md`. `NOTE-1` is old at 600 bytes, and the other text is new.
 - **Renamed before the baseline.** P holds `NOTE-1` at `c.md`, a rename that `sync` had not recorded. After P,
   `NOTE-1` is renamed back to `a.md`, and `NOTE-3` of 401 bytes is adopted at `c.md`. `NOTE-1` is old at 600 bytes, and
   `NOTE-3` is refused.
-- **Deleted, then put back** at the place it left: old at its size at the baseline, whatever text took one of its
-  earlier names meanwhile.
+- **Deleted, then put back** unchanged at the place it left: old at its size at the baseline, whatever text took one of
+  its earlier names meanwhile.
 - **Absent from the baseline.** The file of an Entry minted before P is deleted before P and put back after it: the
   Entry is new, whatever P holds at its earlier names.
-- **Its number ended.** `a.md` is deleted, `tessr ledger reset` releases `NOTE-1`, and `a.md` is put back and adopted
-  under another number: old at 600 bytes.
+- **Its number ended.** `a.md` is deleted, `tessr ledger reset` releases `NOTE-1`, and `a.md` is put back unchanged and
+  adopted under another number: old at 600 bytes.
+- **Put back with an edit.** `a.md` is deleted on the default branch, and a branch puts it back with 600 other bytes,
+  under `NOTE-1` or under another number. It is new: refused at 400, naming no size at the baseline, by `tessr check
+  --tree staged` on the branch and by `--tree default` once landed. Put back unchanged and landed, then edited to 600
+  bytes and landed, it is old, and 601 is refused.
+- **Moved back with an edit.** `a.md` is renamed to `c.md` and landed with no `sync`, then one commit renames it back to
+  `a.md` with 600 other bytes: `NOTE-1` is new, and refused at 400. Moved back unchanged, landed, then edited to 600
+  bytes, it is old.
 - **No number at the baseline.** P also holds `e.md` of 600 bytes with no number. Renamed to `f.md`, then adopted, it is
   old at 600 bytes.
 - **Two texts exchanged in one commit.** One commit gives `a.md` and `b.md` each other's bytes: neither is refused.
-- **A text at the place of a deleted document.** `a.md` is deleted and its number released, and another text is
-  adopted at `a.md`. The text is old at 600 bytes: it passes at 600 and is refused at 601.
+- **A revert.** `a.md` is renamed to `c.md`, then deleted, and a revert brings back `a.md` with its bytes in P: `NOTE-1`
+  is old at 600 bytes, whatever text stood at `a.md` meanwhile.
+- **Another text at the place of a deleted document.** `a.md` is deleted and its number released, and another text
+  of 401 bytes is adopted at `a.md`: it is new, and refused. The same holds at `e.md`, which had no number in P.
 - **One verdict.** A clone fetched down to the Horizon, a clone whose Ledger view is one `record-move` behind and a
   full clone print the same findings.
 - **It costs the steps not read yet.** The followed documents are kept in the Derived index by the commit they were
