@@ -459,8 +459,8 @@ wrong.
   digest, made in memory and never written.
 - **What is declared to depend on content alone** is shared by all. Its key names everything that it was made from, the
   program `git` aside (*Left out*): the ids and digests of ADR-29.2.5, or the bytes themselves. The function that makes
-  it is given its key and the object view, no environment, and no way to ask git in the clone. The Derived index holds
-  nothing else.
+  it is given its key and the object view, and no environment. It asks git nothing in the clone, save to fetch an object
+  that the store lacks (ADR-29.2.5), by the environment of the command. The Derived index holds nothing else.
 - **What is under way is remembered too.** A command joins the work that another started, such as a fetch, a scan or a
   refresh, only in the same environment. In another, it does its own, and never receives the other's result or failure.
 - **A failure is its environment's**, with its text and the pause that follows it, for a Scope's fetch as for that of
@@ -557,7 +557,7 @@ setuid program of root's runs root's commands, whichever account started it.
   - **No link is followed below it.** Root's command that meets one in the place of a folder, on the way to a file that
     it writes, fails `E-ENGINE-UNREACHABLE`, `found` naming the link, `next` being `make <path> a folder of the clone,
     not a link, then run the command again`. A mint opens the folder of its Entry before it takes a number. One place is
-    apart: an engine that starts deletes whatever stands in the place of the folder of views, the link and not what it
+    apart: an engine that starts deletes whatever stands in the place of a folder of views, the link and not what it
     names (ADR-29.2.5).
   - **A file is replaced, never written in place**, save a log and a lock. The new file is made under a name that no
     file has, then renamed over the old one. A link in the place of the old one is replaced too.
