@@ -74,18 +74,18 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
   template numbers, an id-keyed row) is kept; an active number whose locator does not state it (an unnumbered file, a
   slug-keyed row), or two histories that disagree on the locator, is **released**. A released document is an
   unregistered candidate again, adopted with `tessr adopt` under a number above the floor.
-  - **Each active row is read where the commit read holds its Entry**, as `check` reads it (ADR-5.2; AC-draft-63bdd2-5):
-    at its recorded place; else at the place that an exact move, which git proves, took it to; or at the place that a
-    landed `relink` line names. A row of a File registry is read at its key, a former prefix read as the declared one
-    (ADR-1.2). So a number is kept whether or not `tessr sync` has recorded the move, and the epoch's row records that
-    place. Two histories are compared at those places too, so one that recorded the move agrees with one that did not.
-    Two rows recorded at two places agree only where the branch's history held both: a place it never held is another
-    document's, whatever a `relink` line names, and the number was given twice.
-  - An Entry whose file the branch's history deleted is judged at its recorded place, as before. One that the history
-    never held is pending, its document on another branch (ADR-5.2). Its recorded place is read by the declaration that
-    names it: the one in the commit read, else the newest earlier one of that history whose template numbers it. So a
-    change of file names releases no number of a branch that has not landed.
-  - Where the clone's history is too short to tell a move, or a pending Entry from a deleted one, the reset is refused
+  - **A reset releases no number whose Entry `check` finds bound or pending** (AC-draft-63bdd2-5), unless the document
+    itself states no number, or two histories gave the number to two documents (RUL-53).
+  - **Where an active row is read**, as `check` reads it (ADR-5.2): at its recorded place; where the commit read does not
+    hold it, at the place that an exact move, which git proves, took it to, or that a landed `relink` line names; else at
+    its recorded place still. The epoch's row records that place, whether or not `tessr sync` has recorded the move.
+  - **How a place is read**, landed or not: by the declaration in the commit read, else by the newest earlier one of that
+    history whose template numbers it. So a file left under an old name keeps its number, and so does one that waits on a
+    branch. A row of a File registry is read at its key, a former prefix read as the declared one (ADR-1.2).
+  - **Two histories are compared at those places**, so one that recorded the move agrees with one that did not. Two rows
+    recorded at two places agree only where the branch's history held both: a place it never held is another document's,
+    whatever a `relink` line names, and the number was given twice.
+  - Where the clone's history is too short to tell a move, or an earlier declaration, the reset is refused
     `E-RESOLVE-SHALLOW`, and releases nothing.
   - **What breaks if this is wrong.** A team lands a new `file_name` and moves its files. `check` finds nothing, and
     before anyone runs `tessr sync`, a reset releases every number for good. Where the reset is what a regressed Ledger
