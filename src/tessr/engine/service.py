@@ -8193,7 +8193,8 @@ class Service:
             if path in entries and path in moved_from:
                 moving.prove_same_entry(path, contents[path], links)
         diff = "".join(migration.unified(label, files[label], rewritten[label]) for label in configs)
-        mentions = self._mentions([move.source for move in planned], links)
+        mentions = self._mentions([move.source for move in planned], links, detect.moved_strings(
+            files[REGISTRIES_FILE].decode("utf-8"), key, registry.path, target))
         untracked = [] if registry.is_file else tree.untracked(registry.path)
         stays: list[str] = []
         if unentered and target != registry.path:
@@ -8317,12 +8318,16 @@ class Service:
             title = name_title(root[6], (registry.prefix,), entry.row.number)
         return moving.Entry(entry.row.number, locator, title)
 
-    def _mentions(self, paths: list[str], links: list[moving.LinkRewrite]) -> list[dict[str, Any]]:
+    def _mentions(self, paths: list[str], links: list[moving.LinkRewrite],
+                  strings: list[tuple[int, int, int]]) -> list[dict[str, Any]]:
         """Every line of a tracked text file of the working tree that names one of `paths` literally, listed,
-        never rewritten: a line whose every such name lies in a link destination the move rewrites is no mention."""
+        never rewritten: a line whose every such name lies in a link destination the move rewrites, or in one of the
+        configuration's `strings` it rewrites (`detect.moved_strings`), is no mention."""
         if not paths:
             return []
         rewritten: dict[tuple[str, int], list[tuple[int, int]]] = {}
+        for line, start, end in strings:
+            rewritten.setdefault((REGISTRIES_FILE, line), []).append((start, end))
         for link in links:
             if link.rewritten:
                 rewritten.setdefault((link.path, link.destination_line), []).append((link.start, link.end))
