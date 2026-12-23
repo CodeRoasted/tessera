@@ -13895,8 +13895,8 @@ withheld) and a view `all` (`include = ["*"]`):
   non-interference pairs include a Ledger act on an Entry the view withholds in `adr`, a Registry it
   shows, the retirement of `ADR-2`, and their files are equal outside the four coordinates above (amended on
   2026-12-14);
-- **one title**: a link to `ADR-2`'s file in the title of a shown Entry, written with `#`, over a line of `=` or in
-  front matter, is cut alike from the title of its node, of each Entry of equal title that lists it, of each retired
+- **one title**: a link to `ADR-2`'s file in the title of a shown Entry, written in front matter, refuses the export
+  `E-KB-RESIDUE` under every policy; written with `#` or over a line of `=`, it is cut alike from the title of its node, of each Entry of equal title that lists it, of each retired
   Entry it succeeds, from the index of `README.md` and from the line above its text; in the title of `ADR-3`, a retired
   card, `block` lists it, and `remove`, `allow` and `redact` cut it; under `allow`, so is a link to another withheld
   file in the title of the card of `ADR-2`;
@@ -15331,6 +15331,10 @@ the withheld things alone, each form below written at each place below gives equ
 - **Under `block`**, an Address or a name in a table's header or in a reason is refused, as no Citation is listed there.
 - **Under `allow`**, the Address and the name export as written, each with its card; a link to a withheld file exports
   as its text, with no destination and no line of `citations.jsonl`; the same path as a bare URL is refused.
+- **A page of one word** whose tail takes its folder in, `priv/notes` for a withheld `docs/priv/notes.md` beside a shown
+  `docs/pub/notes.md`: `priv/notes` in a sentence is refused, and `priv-notes` exports.
+- **Both slugs of a title**: for a withheld section titled `Décision d'achat`, `#decision-d-achat` and
+  `#décision-dachat` are refused under every policy; for a withheld Entry so titled, both slugs are, under `redact`.
 - **A path no tail of which is its own**: a withheld `notes.md` at the root beside a shown `docs/notes.md`: `notes.md`
   in a sentence is refused, and `docs/notes.md` exports.
 - **What exports**:
@@ -15348,7 +15352,7 @@ the withheld things alone, each form below written at each place below gives equ
   `reason`; and the withheld thing as the repository writes it, a withheld node once a line. The places stand in four
   groups in this order, each under its way out: a line of a file; the history; the name of a shown thing; the
   configuration. `next:` is the way out of the first place listed. `--plan` lists the same groups, and `--json` gives
-  each place its group.
+  each place the keys `root`, `path`, `line`, `field`, `literal` and `group`, `null` where it has none.
 - **Each `next:` runs as printed.** On a repository with a hit in each group, a loop makes the edit the words of the
   `next:` ask for, runs its command in a shell as printed, finds the place gone from the plan, and commits. It ends on
   an export that exits 0. So it does with the policy file named by `--policy`, its name holding a space.
@@ -15374,3 +15378,6 @@ the withheld things alone, each form below written at each place below gives equ
 - **A stranger's ref runs nothing.** With a ref under the ledgers' namespace named `x;echo${IFS}INJECTED`, a remote and
   a Default branch named likewise, the `next:` of `status`, of `check`, of `setup clear` and of a mint, pasted in each
   shell, runs its own command alone.
+- **A stranger's ref stops nothing.** With a ref pushed under `refs/tessera/alloc/`, then one under
+  `refs/tessera/floor/`, whose name holds U+0085, U+2028, U+2029 or the byte 0xFF, `tessr system fetch`, `status`,
+  `check` and `mint` exit as they do with a ref named `x;y` in its place, and none ends `E-ENGINE-INTERNAL`.
