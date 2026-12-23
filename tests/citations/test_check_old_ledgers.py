@@ -182,6 +182,38 @@ def test_of_two_records_at_one_distance_from_the_start_the_first_commit_id_answe
     notes.judged("c", SMALL if first == "small" else LARGE, "default")
 
 
+@pytest.mark.parametrize("parents", ["long-first", "short-first"])
+def test_a_reset_that_joins_a_long_history_and_a_short_one_comes_after_every_commit_of_both(world, parents):
+    # refs: AC-draft-26e73e-3
+    """One parent of the join is three commits from the grant, the other one. The last commit of the long side records
+    the text of 450 bytes, and the join itself the text of 550: by its longest path the join is the later of the two, by
+    its shortest it would be the earlier."""
+    notes = Notes(world, {"a": GRANT, "loose": LOOSE}, adopt=("a",))
+    grant = head(notes)
+    notes.move("a", "c")
+    notes.land("c", doc("elsewhere", 600))
+    notes.land("small", SMALL)
+    notes.land("large", LARGE)
+    notes.commit("P")
+    notes.declare()
+
+    def recording(text: str) -> str:
+        return f"1\tactive\tq.md\t{blob(notes, text)}\n"
+
+    long = grant
+    for text in (GRANT, GRANT, SMALL):
+        long = ledger_commit(notes, long, [long], "relink 1", recording(text))
+    short = ledger_commit(notes, grant, [grant], "sync")
+    ends = [long, short] if parents == "long-first" else [short, long]
+    joined = ledger_commit(notes, grant, ends, "reset 1", recording(LARGE))
+    last = ledger_commit(notes, joined, [joined], "relink 1",
+                         f"1\tactive\tc.md\t{blob(notes, doc('elsewhere', 600))}\n")
+    notes.git("update-ref", "refs/joined", last)
+    at_ledger(notes, last)
+    notes.land("c", doc("elsewhere", 600, take=1))
+    notes.judged("c", SMALL, "default")
+
+
 def test_a_commit_that_is_no_ledger_commit_put_between_two_changes_no_answer(world):
     # refs: AC-draft-26e73e-3
     notes = Notes(world, {"a": GRANT, "loose": LOOSE}, adopt=("a",))
@@ -267,7 +299,8 @@ def test_check_reads_no_ledger_commit_but_the_head_unless_an_entry_needs_one(wor
     result = world.tessr(notes.repo, "check", "--tree", "default", "--json")
     assert "E-SHAPE-" not in result.out, result.out
     if needed:
-        assert result.code != 0, f"no verdict can be given: {result.out}"
+        assert result.code == 2 and "errors" not in result.json(), f"no verdict can be given: {result.out}"
+        assert result.error()["code"] == "E-GIT", result.out
         return
     assert "errors" in result.json(), f"the head alone gives the verdict: {result.out}"
     found = [error for error in result.json()["errors"] if "loose.md" not in error["location"]]
