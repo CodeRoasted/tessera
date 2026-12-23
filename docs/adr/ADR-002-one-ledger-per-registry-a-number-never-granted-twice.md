@@ -1147,6 +1147,9 @@ discover it at merge.
   - **A wrong word**, whoever gives it, to start a Ledger or to put one back: from a clone that was behind, the numbers
     the others saw given are given again. It is worth what its speaker knows, and an agent that holds a pseudo-terminal
     can type `y`.
+  - **A purge or a clear made in Local mode is unknown to the remote until that clone converges.** A Ledger that another
+    clone starts first, with a word, gives its numbers again. Converge first in the clone that worked in Local mode:
+    `tessr setup converge` there publishes what it recorded.
   - **A word that was true when it was given.** The push that starts a Ledger, or puts one back, lands only where the
     remote holds none. Held up on the way, it can land after another clone's Ledger was started and then deleted.
   - **A `--floor` below a number that was given.** A reset of a deleted Ledger counts from the number typed, and its
