@@ -29,6 +29,7 @@ from ..foundation.runtime import Runtime
 from ..foundation.wire import canonical_json
 from ..registries import ledger, moves
 from ..registries.allocator import lease, restoring
+from ..registries.converge import check_unaccepted
 from ..registries.entries import judge, proven_path, stated_number
 from ..registries.granted import committer_day, stamped_days
 from ..registries.index import DerivedIndex
@@ -324,6 +325,8 @@ class Reset:
         key = registry.key
         mark = self.runtime.high_water().get(key)
         remote_head, remote_resets = self._remote(key)
+        if remote_head is not None:  # a key the other kind of registry took: its epoch would replace the holder's rows
+            check_unaccepted(self.git, self.state, key, remote_head)
         seen = mark["ledger"] if mark else None
         seen_missing = seen is not None and not self.git.has_commit(seen)
         parents, unread = self._parents(key, remote_head, None if seen_missing else seen, request.include)
