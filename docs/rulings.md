@@ -2338,11 +2338,10 @@ AC-535; AC-536.
    `tessr ledger` verbs. The staged adoption keeps its silent no-op (UGD-7.3.3.2). A Ledger write made under a
    configuration that has not landed would change what every clone reads before that configuration lands, so a
    writer reads only a Desired state that this tool validates, as the consent of ADR-5.2 is read.
-5. **A Desired state of an older integer schema is no defect to repair.** Its refusal names both schemas and two
-   routes: the bump landed alone and judged by its own configuration (`tessr check --tree staged`), or the verb run
-   with a tool of the Default branch's schema until the bump lands. It never says "repair
-   `.tessera/registries.toml`", which today sends the owner of a correct bump to edit a correct file. On a newer one,
-   every command that reads it refuses, its `next:` to upgrade `tessr` and leave the number as it is.
+5. **A Desired state of an older integer schema is no defect to repair.** Its refusal names both schemas and one
+   route: the bump landed alone and judged by its own configuration (`tessr check --tree staged`). It never says
+   "repair `.tessera/registries.toml`", which today sends the owner of a correct bump to edit a correct file. On a
+   newer one, every command that reads it refuses, its `next:` to upgrade `tessr` and leave the number as it is.
 6. **A bump that changes `[allocator]`, `[project]` or `[scopes]` is refused `E-CHECK-BUMP`.** The tables are
    compared as plain TOML, as written, after the bump's own renames (as `citations.record` is read as
    `citations.history`). A bump that `check` accepts then locates the same Default branch and declares the same
