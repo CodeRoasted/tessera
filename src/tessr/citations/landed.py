@@ -92,6 +92,8 @@ class Judged:
         landed = reading.against.due.get(number)
         if landed is not None and landed.path == path and (landed.gone is not None or number in reading.left):
             return
+        if number in reading.left and self.tree.blobs([path]).get(path) == reading.head.by_number()[number].blob:
+            return  # the document itself, renamed: the finding stands at the place it landed at
         registry, entry_id = reading.declared[path], reading.declared[path].entry_id(number)
         owner = judgement.owner_of(path) if judgement is not None else None
         if owner is not None:

@@ -348,6 +348,9 @@ class LedgerHead:
     unrecorded: frozenset[int] = frozenset()
     """The numbers of a judged tree's projection that no Ledger row grants yet (`given.Reading`): one that landed on the
     Default branch, or that a document of the tree alone states. Each has a row in this head and none in the Ledger."""
+    landed_here: frozenset[int] = frozenset()
+    """Of `unrecorded`, the numbers whose landing the judged tree's history holds: where the tree has no such file, it
+    lost it, and never held it otherwise. No walk of moves is made for either (`entries.judge`)."""
     contested: frozenset[int] = frozenset()
     """The numbers two documents state and no row grants (`given.Reading`): they name no document, and a Citation of one
     is no second finding beside theirs."""

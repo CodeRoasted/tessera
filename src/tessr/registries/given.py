@@ -354,7 +354,9 @@ def read_tree(git: Git, index: DerivedIndex, registry: Registry | None, key: str
     def holds(commit: str) -> bool:
         """Whether the judged tree's history holds `commit`."""
         if commit not in descends:
-            descends[commit] = tree.commit is not None and (tree.commit == commit or git.is_ancestor(commit, tree.commit))
+            # The walk's commits are the tip's ancestors, and git is asked of any other tree.
+            descends[commit] = tree.commit is not None and (tree.commit in (commit, coordinate)
+                                                            or git.is_ancestor(commit, tree.commit))
         return descends[commit]
 
     changed: list[Row] = []
@@ -363,14 +365,18 @@ def read_tree(git: Git, index: DerivedIndex, registry: Registry | None, key: str
         if document.path in held or holds(coordinate):
             changed.append(replace(rows[number], locator=document.locator))
     due = list(found.due)
+    here: set[int] = set(due) if own else set()
     blobs = git.object_ids([found.due[number].held_at(coordinate) for number in due]) if due else {}
     for number in due:
         document = found.due[number]
         changed.append(Row(number, ACTIVE, document.locator, blobs[document.held_at(coordinate)][0]))
         kept = _given(mine) and document.path in held and stated(mine, document.path) == number
-        if not own and document.gone is None and not kept and holds(document.landed):
+        if not own and holds(document.landed):
+            here.add(number)
+        if not own and number in here and document.gone is None and not kept:
             reading.left.append(number)
     base = replace(head, rows=tuple(with_rows(head, changed)), unrecorded=frozenset(due),
+                   landed_here=frozenset(here),
                    contested=frozenset(found.contested))
     if registry is not None and given:
         base = _with_free(git, index, registry, base, tree, reading, blobs)

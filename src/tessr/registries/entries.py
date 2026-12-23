@@ -213,6 +213,9 @@ def judge(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, ind
                 retired.append(row)
         elif path in files:
             judgement.entries[row.number] = EntryState(row, entry_id, BOUND, path)
+        elif row.number in head.unrecorded:
+            judgement.entries[row.number] = EntryState(
+                row, entry_id, UNBOUND if row.number in head.landed_here else PENDING, None)
         else:
             absent.append(row)
     relinked = relinks(registry, tree, head)
@@ -246,8 +249,9 @@ def _earlier_files(git: Git, registry: Registry, head: LedgerHead | None, judgem
     judged tree (`Judgement.earlier_files`): read from the ledger's history only when the tree holds both. A projected
     head is a ledger's creation, written nowhere: it has no history, and records each entry at the one
     locator its row holds, so it names no earlier file."""
-    pending = {number: entry for number, entry in judgement.entries.items() if entry.state == PENDING}
-    if not pending or not judgement.unregistered or head is None or head.projected:
+    pending = {number: entry for number, entry in judgement.entries.items() if entry.state == PENDING
+               and number not in head.unrecorded} if head is not None else {}
+    if not pending or not judgement.unregistered or head.projected:
         return
     unregistered = set(judgement.unregistered)
     for number, locators in ledger_history(git, head.commit, set(pending)).items():
