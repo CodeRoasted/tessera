@@ -44,7 +44,7 @@ def one_registry(world) -> tuple[Remote, Path]:
     fetches the remote counts."""
     remote = Remote(world, world.seeded_remote(REGISTRIES, FILES))
     clone = remote.counting(world.clone(remote.path, "clone"))
-    assert world.git(remote.path, "for-each-ref", "refs/tessera/") == "", "the premise: the remote holds no Ledger"
+    assert world.remote_refs(remote.path) == {}, "the premise: the remote holds no Ledger"
     return remote, clone
 
 
@@ -343,7 +343,7 @@ def test_status_beside_a_present_ledger_starts_no_fetch_for_an_undecided_one(wor
     assert fetched.code == 0, fetched.out + fetched.err
     write_lf(clone / "ERCS/notes.md", "# Notes\n\nNo number.\n")
     world.commit_all(clone, "notes")
-    world.git(clone, "update-ref", "-d", "refs/tessera/fetched/origin/ercs")
+    world.unseen(clone, "ercs")
     with remote.count() as served:
         shown = world.tessr(clone, "status", "--color=never")
     assert served == [0], f"the eips Ledger shows a fetch, so status fetches nothing, served {served}:\n{shown.out}"

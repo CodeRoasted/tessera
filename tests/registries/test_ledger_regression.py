@@ -170,9 +170,12 @@ def test_a_reset_joins_the_rewound_ledger_and_the_head_c_saw_and_the_mint_runs_a
     head = world.remote_refs(remote)[TASKS]
     assert head != seen[TASKS], "D's grant must leave the remote on a history C never saw"
     joined = regressed(world.tessr(clone, "mint", "tasks", "Second task", "--json"), "")
-    assert (joined["message"], joined["next"]) == (
-        "the ledger regressed: it is not the last-seen head or a descendant of it; the reset's plan joins both "
-        "histories; never force-push a ledger", "tessr ledger reset tasks --plan"), joined
+    assert joined["next"] == "tessr ledger reset tasks --plan", joined
+    assert joined["message"].startswith("the ledger regressed: it is not the last-seen head or a descendant of it; "), joined
+    for said in ("; the reset's plan joins both histories; never force-push a ledger",
+                 "; if you may not push, ask the repository's owner to repair it, and take a fresh clone if they keep "
+                 "this ledger"):
+        assert said in joined["message"], (said, joined)
     plan = plan_reset(world, clone)
     parents = [parent["commit"] for parent in plan["parents"]]
     assert sorted(parents) == sorted([head, seen[TASKS]]), plan["parents"]

@@ -30,7 +30,7 @@ if __package__ in (None, ""):
     # package `support` the imports below name; and src/ leads it, so that `tessr` is this tree's, as the suite's is.
     sys.path[:0] = [str(Path(__file__).resolve().parents[2] / "src"), str(Path(__file__).resolve().parents[1])]
 
-from support.world import CACHE_ENV, TESSR_SHIM, command_shim
+from support.world import CACHE_ENV, TESSR_SHIM, command_shim, start
 from tessr.foundation.wire import ledger_digest
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures/kb"
@@ -212,6 +212,7 @@ class Sandbox:
     def bare(self, name: str) -> Path:
         path = self.root / name
         self.git(self.root, "init", "--bare", "-q", str(path))
+        start(self.git, path)
         return path
 
     def clone(self, remote: Path, name: str) -> Path:

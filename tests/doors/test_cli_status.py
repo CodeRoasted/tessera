@@ -111,7 +111,7 @@ def test_ac265_a_registry_with_no_ledger_in_the_view_reads_its_initialisations_c
     """AC-265 as amended on 2026-12-08 (ADR-26.2.4): the tasks Ledger shows the ledgers were fetched, so `adr`'s
     absent Ledger is read as its projection, its counter the one its first convergence would write."""
     _, clone = status_fixture(world)
-    world.git(clone, "update-ref", "-d", "refs/tessera/fetched/origin/adr")
+    world.unseen(clone, "adr")
     assert text(world, clone) == nine_lines(head(world, clone)).replace(
         "Tasks\n", "Tasks\n  adr absent, judged as its initialisation\n")
 
@@ -120,7 +120,7 @@ def test_ac265_a_registry_whose_initialisation_does_not_decide_reads_a_dash(worl
     _, clone = status_fixture(world)
     write_lf(clone / "docs/adr/draft.md", "# A draft\n\nNo number.\n")
     land(world, clone, "a draft")
-    world.git(clone, "update-ref", "-d", "refs/tessera/fetched/origin/adr")
+    world.unseen(clone, "adr")
     shown = text(world, clone)
     expected = nine_lines(head(world, clone)).replace(
         "  adr      ADR           2  docs/adr", "  adr      ADR           -  docs/adr")

@@ -45,7 +45,7 @@ def outcomes_clone(world, name: str = "outcomes", registries: str = REGISTRIES,
     never allocated), each Ledger converged and pushed."""
     remote = world.seeded_remote(registries, {**FILES, **(files or {})})
     clone = world.clone(remote, name)
-    converged = world.tessr(clone, "setup", "converge", "--json")
+    converged = world.tessr(clone, "setup", "converge", "--new-ledger", "notes", "--json")
     assert converged.code == 0, converged.out + converged.err
     return clone
 

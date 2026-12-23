@@ -654,8 +654,10 @@ DRAFT_RULES = (
     "`--now`.\n"
     "- When your work is done, push the branch, run `tessr draft stop --plan` and report what it prints to the human. "
     "Never run `tessr draft stop` without `--plan`: that is the validation, and only the human runs it.\n"
-    "- Do what every `next:` line says, except one that names `tessr draft stop --digest`: that line is for the human.\n")
-"""ADR-34.2.11.8's four lines of the block, byte for byte."""
+    "- Do what every `next:` line says, except one that names `tessr draft stop --digest`: that line is for the human.\n"
+    "- When `tessr` asks whether this repository takes its numbers on its remote, stop and ask the human: only the owner "
+    "of its numbers answers.\n")
+"""The four lines of ADR-34.2.11.8 and the one of ADR-2.2, byte for byte (AC-480)."""
 SKILL_DRAFT = (
     "## Draft\n"
     "- Before you mint, adopt, retire, relink or restore anything, make sure you draft, unless the human told you not "

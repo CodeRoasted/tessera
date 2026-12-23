@@ -164,7 +164,9 @@ RULES_AFTER = (
     "`--now`.\n"
     "- When your work is done, push the branch, run `tessr draft stop --plan` and report what it prints to the human. "
     "Never run `tessr draft stop` without `--plan`: that is the validation, and only the human runs it.\n"
-    "- Do what every `next:` line says, except one that names `tessr draft stop --digest`: that line is for the human.\n")
+    "- Do what every `next:` line says, except one that names `tessr draft stop --digest`: that line is for the human.\n"
+    "- When `tessr` asks whether this repository takes its numbers on its remote, stop and ask the human: only the owner "
+    "of its numbers answers.\n")
 """ADR-26.2.12's rules after the first, in order: the Global registry's rule, when declared, stands between."""
 INTRO = "This repository's numbered documents are managed by Tessera (`tessr`).\n\n"
 TABLE_HEAD = "| Registry | Prefix | Title | Storage |\n|---|---|---|---|\n"

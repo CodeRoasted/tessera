@@ -497,7 +497,7 @@ def test_ac216_a_registry_without_a_ledger_in_the_view_is_passed_over_and_the_ot
     """The clause is per registry: `notes` missing from the view gives none, `chores` behind in the same run is told.
     `notes` reads its initialisation's counter (AC-216 as amended on 2026-12-08), never a view to measure against."""
     _, _, reader = told_reader(world, ("chores", "Second"), ("notes", "Second"))
-    world.git(reader, "update-ref", "-d", "refs/tessera/fetched/origin/notes")
+    world.unseen(reader, "notes")
     payload = status(world, reader)
     notes = next(reg for reg in payload["registries"] if reg["registry"] == "notes")
     assert (notes["ledger"], notes.get("projected")) == (None, True), payload["registries"]

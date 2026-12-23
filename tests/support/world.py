@@ -820,6 +820,9 @@ among its notices."""
 ADOPT_NOTICE = "tessr: notice[adopt]: "
 """`tessr check`'s line for the candidates of the working tree the commit hook adopts under `policy.adopt_on_commit`
 (ADR-26.2.13), on standard output as every notice."""
+BEHIND_NOTICE = re.compile(r"tessr: notice\[ledger\]: \S+: this clone's view of the ledger, at [0-9a-f]{12}, is behind ")
+"""The notice of a Ledger read at the mark (AC-2, AC-draft-ac9003-2): `tessr check` in every tree, the commit hook and
+`tessr status` print it, and no other command."""
 CHECK_NOTICES = ("tessr: notice[draft]: ", "tessr: notice[move]: ", "tessr: notice[shape]: this change edits ",
                  "tessr: notice[sync]: ", HORIZON_NOTICE)
 """The notices `tessr check --tree staged` and the commit hook print (AC-2): the draft, move, held-shape and sync
@@ -949,6 +952,8 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
                 continue
             if line.startswith(LEDGER_NOTICE) and argv[:2] == ("setup", "converge") and "--new-ledger" in argv:
                 continue
+            if BEHIND_NOTICE.match(line) and (argv[:1] == ("check",) or _gate(argv)):
+                continue
             if line.startswith(NAME_NOTICE) and (argv[:1] == ("check",) or _gate(argv)):
                 continue
             if line.startswith(FLOOR_NOTICE) and any(argv[:len(words)] == words for words in FLOOR_NOTICE_COMMANDS):
@@ -971,6 +976,17 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
                                               for word in argv[1:])
     if result.code != 0 and "--json" not in argv and not fixed and not selected:
         assert result.err, f"{told}: exit {result.code} without an error on stderr"
+
+
+STARTED = "refs/tessera/reset/started-by-the-fixture/1"
+"""The ref `start` leaves on a remote; `World.remote_refs` leaves it out."""
+
+
+def start(git: Callable[..., str], bare: Path) -> None:
+    """`STARTED` on `bare`, over an empty commit of its own: the word of ADR-2.2, already given, so that a fixture
+    creates its ledgers with no question. It is a reset's witness of a Registry no configuration declares: a ref of
+    Tessera's that every fetch brings and no reader of a declared Registry reads."""
+    git(bare, "update-ref", STARTED, git(bare, "commit-tree", git(bare, "write-tree"), "-m", "Started by the fixture"))
 
 
 class World:
@@ -1099,10 +1115,18 @@ class World:
             return env
         return {**env, "PYTHONPATH": path_first(self.root / "engine-starts-shim", path)}
 
-    def bare(self, name: str = "remote.git") -> Path:
+    def bare(self, name: str = "remote.git", started: bool = True) -> Path:
+        """An empty bare remote holding `STARTED`, the ref that shows its ledgers are started here (`start`). With
+        `started` false it holds nothing, as a first installation or a copy does: what a test of the first Ledger
+        needs."""
         path = self.root / name
         self.git(self.root, "init", "--bare", "-q", str(path))
+        if started:
+            self.start(path)
         return path
+
+    def start(self, bare: Path) -> None:
+        start(self.git, bare)
 
     def repo(self, name: str) -> Path:
         """A new repository, one of this world's clones (`stop_all`) from its creation: an in-process client may start
@@ -1125,10 +1149,10 @@ class World:
         return self.git(repo, "rev-parse", "HEAD")
 
     def seeded_remote(self, registries: str = EXAMPLE_REGISTRIES, extra: dict[str, str] | None = None,
-                      remote: str = "origin") -> Path:
+                      remote: str = "origin", started: bool = True) -> Path:
         """A bare remote whose main branch holds the configuration, its allocator naming `remote` (and optional extra
-        files)."""
-        bare = self.bare()
+        files); `started` as `bare` reads it."""
+        bare = self.bare(started=started)
         seed = self.repo("seed")
         self.write_config(seed, registries, remote)
         for rel, text in (extra or {}).items():
@@ -1155,7 +1179,23 @@ class World:
 
     def remote_refs(self, remote: Path, prefix: str = "refs/tessera/") -> dict[str, str]:
         out = self.git(remote, "for-each-ref", "--format=%(refname) %(objectname)", prefix)
-        return dict(line.split(" ", 1) for line in out.splitlines() if line)
+        return dict(line.split(" ", 1) for line in out.splitlines() if line and not line.startswith(STARTED))
+
+    def first_ledgers(self, repo: Path, *keys: str) -> None:
+        """The ledgers of `keys` created from `repo` on the word of `--new-ledger`: for a fixture whose `main` cites a
+        number nobody granted, which every other command that would create them refuses (ADR-2.2)."""
+        created = self.tessr(repo, "setup", "converge", *(word for key in keys for word in ("--new-ledger", key)))
+        assert created.code == 0, created.out + created.err
+
+    def unseen(self, repo: Path, key: str, remote: str = "origin") -> None:
+        """`repo` as a clone whose fetches never found the Ledger of registry `key`: no ref in its view, and no mark in
+        its High-water file. With the mark left, the Ledger is a lost one, refused `E-ALLOC-REGRESSION`
+        (AC-draft-ac9003-2)."""
+        self.git(repo, "update-ref", "-d", f"refs/tessera/fetched/{remote}/{key}")
+        marks = repo / ".git/tessera/high-water.json"
+        held = json.loads(marks.read_text(encoding="utf-8"))
+        assert held.pop(key, None) is not None, f"{key} has no mark in {marks}"
+        write_lf(marks, json.dumps(held))
 
     def ledger_file(self, repo: Path, ref: str, name: str) -> str | None:
         proc = run_bounded(["git", "cat-file", "-p", f"{ref}:{name}"], cwd=repo, env=self.env,

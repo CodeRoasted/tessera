@@ -93,6 +93,7 @@ def _built(world: World, name: str) -> Path:
     home.mkdir()
     remote = home / "remote.git"
     world.git(home, "init", "--bare", "-q", str(remote))
+    world.start(remote)
     seed = home / "seed"
     seed.mkdir()
     world.git(seed, "init", "-q")

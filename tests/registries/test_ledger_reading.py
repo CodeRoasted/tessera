@@ -165,8 +165,15 @@ def test_a_lost_ledger_refuses_every_read_at_the_first_question_and_at_every_lat
     assert (case.mark(), case.on_remote()) == (case.seen, before), "a refused read wrote"
 
 
+VIEWS = """\
+schema = 1
+
+[views.all]
+include = ["*"]
+history = true
+"""
 UNFETCHED = [("check", "--fetched"), ("find", "adr", "two"), ("fix", "--plan"), ("system", "graph"),
-             ("kb", "export", "../out.kb")]
+             ("kb", "export", "all", "--policy", "views.toml", "--plan")]
 
 
 @pytest.mark.parametrize("how", ["deleted", "replaced"])
@@ -174,12 +181,13 @@ def test_with_no_fetch_there_is_no_answer_through_any_door(world, how):
     case = lost(world)
     case.lose(how)
     case.moved("tessr")
+    write_lf(case.a / "views.toml", VIEWS)
     assert every(world, case.a, UNFETCHED, FETCH) == {}, "with the remote reachable"
     door = Mcp(world, case.a)
     try:
         asked = {name: door.tool(name, arguments) for name, arguments in (
             ("brief", {"address": "DOC-2"}), ("resolve", {"address": "DOC-2"}), ("cites", {"address": "DOC-2"}),
-            ("citers", {"address": "DOC-2"}), ("list", {"registry": "adr"}), ("find", {"registry": "adr", "query": "two"}),
+            ("citers", {"address": "DOC-2"}), ("list", {"registry": "adr"}), ("find", {"registry": "adr", "list": True}),
             ("check", {}))}
     finally:
         door.close()
@@ -203,6 +211,8 @@ def notice(view: str, mark: str, then: str = FETCH) -> str:
 
 def test_a_rewound_ledger_is_read_at_the_mark_and_said_once(world):
     case = lost(world)
+    write_lf(case.a / "README.md", "Something staged, or the hook has nothing to judge.\n")
+    world.git(case.a, "add", "README.md")
     before = {argv: ran(world, case.a, *argv, *(("--verbose",) if argv[0] != "system" else ())) for argv in GATES}
     case.lose("rewound")
     world.git(case.a, "update-ref", "-d", VIEW)  # what a deletion fetched before the rewind leaves
@@ -301,7 +311,8 @@ def test_what_repairs_or_drafts_is_not_refused(world, how):
     ok(world.tessr(case.a, "setup", "clear", "--plan"), "clear --plan")
     ok(world.tessr(case.a, "mint", "adr", "--provisional", "A draft"), "a draft mint")
     assert case.mark() == case.seen
-    ok(world.tessr(case.a, "system", "fetch", "--rebuild-marks"), "--rebuild-marks") if how != "rewound" else None
+    rebuilt = world.tessr(case.a, "system", "fetch", "--rebuild-marks", "--json").error()
+    assert rebuilt["code"] == "E-CLI-USAGE", "its answer in a clone whose High-water file reads"
 
 
 def test_a_mark_a_purge_covers_refuses_nothing(world):
@@ -323,7 +334,8 @@ def test_a_mark_a_purge_covers_refuses_nothing(world):
 @pytest.mark.parametrize("how", ["deleted", "replaced", "rewound"])
 def test_local_mode_reads_by_the_same_rule(world, how):
     repo = world.repo("local")
-    world.write_config(repo, TWO.replace('name = "acme"\n', 'name = "acme"\ndefault_branch = "main"\n'), "")
+    world.write_config(repo, TWO.replace(
+        'name = "acme"\n', 'name = "acme"\ndefault_branch = "main"\n\n[allocator]\nremote = ""\n'), None)
     world.commit_all(repo, "configuration")
     ok(world.tessr(repo, "setup", "converge"), "converge")
     first = world.git(repo, "rev-parse", ADR)

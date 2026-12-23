@@ -121,7 +121,8 @@ def unstarted(result, then: str, message: str = "ask the repository's owner", co
     """What differs, in one line, from one refusal of `code` at the ledger of `adr` with the `next:` `then`; None when
     nothing does. It reads the text or the JSON form."""
     said = result.err + result.out
-    if result.code != exit_code or said.count(code) != 1 or message not in said:
+    refusals = said.count(f"error[{code}]") + said.count(f'"code":"{code}"')
+    if result.code != exit_code or refusals != 1 or message not in said:
         return f"exit {result.code}: {said[:300]}"
     if ADR not in said or then not in said.replace('\\"', '"'):
         return f"another next: {said[-500:]}"
@@ -168,15 +169,15 @@ def test_every_command_that_converges_is_refused_on_a_remote_with_no_ref_and_wri
 
 def test_the_validation_of_a_draft_is_refused_and_a_draft_is_not(world):
     copy, clone = copied(world, numbered(world))
-    ok(world.tessr(clone, "mint", "adr", "--provisional", "x"), "a provisional mint")
-    world.git(clone, "clean", "-qfd")
+    ok(world.tessr(world.clone(copy, "g"), "mint", "adr", "--provisional", "x"), "a provisional mint")
     world.git(clone, "switch", "-qc", "work")
     ok(world.tessr(clone, "draft", "start"), "draft start")
     ok(world.tessr(clone, "mint", "adr", "Drafted"), "a mint while drafting")
     world.commit_all(clone, "a draft")
     before = state_of(world, clone)
     for argv in (("draft", "stop", "--plan"), ("draft", "stop", "--digest", "0" * 16)):
-        assert unstarted(world.tessr(clone, *argv), QUESTION) is None, (argv, world.tessr(clone, *argv).err)
+        assert unstarted(world.tessr(clone, *argv), QUESTION) is None, (
+            argv, world.tessr(clone, *argv).err, world.tessr(clone, "check").out)
     quiet(world, copy, clone, before)
 
 
@@ -244,6 +245,7 @@ def test_a_y_at_a_terminal_starts_every_ledger_and_the_question_is_asked_once(wo
     world.git(other, "clean", "-qfd")
     landed(world, other, {".tessera/registries.toml": (other / ".tessera/registries.toml").read_text("utf-8") + LATER})
     assert ok(world.tessr(other, "mint", "later", "x", "--json"), "a later registry").json()["id"] == "LAT-1"
+    world.git(clone, "pull", "-q", "--ff-only")
     again = at_a_console(world, clone, *argv)
     assert (again.code, ASKED in again.err + again.out) == (0, False), again.err
 
@@ -335,8 +337,8 @@ def test_a_ledger_lost_beside_another_is_refused_for_a_landed_citation_alone(wor
 
 def test_a_repository_with_no_remote_is_asked_nothing_and_its_clone_is(world):
     repo = world.repo("local")
-    local = REGISTRIES.replace('name = "acme"\n', 'name = "acme"\ndefault_branch = "main"\n')
-    world.write_config(repo, local, "")
+    local = REGISTRIES.replace('name = "acme"\n', 'name = "acme"\ndefault_branch = "main"\n\n[allocator]\nremote = ""\n')
+    world.write_config(repo, local, None)
     write_lf(repo / "NOTES.md", "See DOC-9.\n")
     world.commit_all(repo, "configuration")
     started = at_a_console(world, repo, "init")
@@ -356,7 +358,7 @@ def test_a_repository_with_no_remote_is_asked_nothing_and_its_clone_is(world):
     assert refused["next"] == ("if nobody has numbered this repository yet, its owner starts the first ledger at a "
                                "terminal; if this is a copy, work in the clone that holds this repository's ledgers"), refused
 
-    bare = world.bare("empty.git")
+    bare = world.bare("empty.git", started=False)
     world.git(repo, "remote", "add", "origin", str(bare))
     world.write_config(repo, REGISTRIES)
     world.commit_all(repo, "a remote")
@@ -370,6 +372,7 @@ def test_a_repository_with_no_remote_is_asked_nothing_and_its_clone_is(world):
 COMMAND = re.compile(r"converge\b[^`\n]*--new-ledger|^\s*tessr\b.*--new-ledger", re.M)
 
 
+@pytest.mark.reads_repository
 def test_no_text_of_the_package_or_the_guides_names_the_option_as_a_command(world):
     """`next:` lines and explained codes are string constants of the source, docstrings apart. An example, a case and
     a step a guide replays are Markdown."""
@@ -388,7 +391,8 @@ def test_no_text_of_the_package_or_the_guides_names_the_option_as_a_command(worl
     replayed = re.compile(r"^ *```.*?^ *```|<!--.*?-->", re.M | re.S)
     for folder in ("docs/user-guide", "docs/user-guide-depth"):
         for path in sorted((REPO / folder).glob("*.md")):
-            named += [path.name for block in replayed.findall(path.read_text("utf-8")) if "--new-ledger" in block]
+            named += [path.name for block in replayed.findall(path.read_text("utf-8")) if COMMAND.search(block.replace("[", ""))
+                      and "[--new-ledger <key>]" not in block]  # the synopsis UGD-15 documents runs nothing
     assert named == []
     assert "--new-ledger" not in ok(world.tessr(world.repo("any"), "explain", "E-ALLOC-ABSENT"), "explain").out
     helped = " ".join(ok(world.tessr(world.root / "any", "setup", "converge", "--help"), "help").out.split())

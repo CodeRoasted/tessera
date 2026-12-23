@@ -718,6 +718,7 @@ def counted_remote(world, name: str, refused: int, words: str, like: Path | None
     else:
         remote = world.root / f"{name}.git"
         world.git(world.root, "clone", "-q", "--bare", str(like), str(remote))
+        world.start(remote)
     clone = world.clone(remote, name)
     ok(world.tessr(clone, "setup", "converge", "--json", env=env), "converge")
     count = remote / "pushes"

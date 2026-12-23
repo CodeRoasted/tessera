@@ -98,9 +98,9 @@ def test_ac460_a_clone_of_a_fork_refuses_before_it_grants_and_its_next_brings_th
     [error] = checked.json()["errors"]
     assert (checked.code, error["code"], error["next"]) == (2, "E-CHECK-LEDGER", ABSENT_NEXT), checked.out
     explained = " ".join(world.tessr(f, "explain", "E-ALLOC-ABSENT").out.split())
-    for named in ("git push fork <branch>", "tessr draft start", "tessr system fetch",
-                  "tessr setup converge --new-ledger <key>"):
+    for named in ("git push fork <branch>", "tessr draft start", "tessr system fetch"):
         assert named in explained, (named, explained)
+    assert "--new-ledger" not in explained, explained
     assert ok(world.tessr(f, "mint", "adr", "--provisional", "Three", "--json"), "provisional").json()["provisional"]
     run(world, f, ABSENT_NEXT.replace("<the URL of the repository you forked>", remote.as_posix()))  # `\\` is sh's escape
     assert "adr" in world.tessr(f, "status").out and world.git(f, "rev-parse", "--abbrev-ref", "@{u}") == "fork/main"
@@ -176,6 +176,7 @@ def test_ac460_no_refusal_where_no_ledger_granted_a_number_since_the_declaration
         assert converged.code == 0 and "notice[ledger]" not in converged.out, (name, converged.out, converged.err)
     remote = world.seeded_remote(REGISTRIES, {"docs/doc/DOC-1.md": "# DOC-1 — One\n"})
     f = forked(world, remote, "early")
+    world.first_ledgers(f, "adr")  # a copy: only somebody's word starts its ledgers (AC-draft-ac9003-1)
     assert world.tessr(f, "mint", "adr", "Two", "--json").json()["id"] == "DOC-2", "a fork before any number landed"
 
 
