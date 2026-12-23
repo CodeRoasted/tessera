@@ -248,10 +248,10 @@ def cleared_while_rewound(w):
     two = rewound_head(w); w.flags.add("cleared"); w.clear("a"); w.git("a", "push", "-q", "origin", f"{two}:refs/tessera/alloc/dec"); w.redeclare("a"); w.mint("a"); must(w, "a", "mint", "dec", w.title())
 @case("R3")
 def purge_then_new_ledger(w):
-    w.mint("a"); w.mint("a"); w.flags.add("purged"); w.purge("a"); w.redeclare("a"); w.facts["restart"] = True; w.clone("d"); must(w, "d", "mint", "dec", w.title()); must(w, "a", "mint", "dec", w.title())
+    w.mint("a"); w.mint("a"); w.flags.add("purged"); w.purge("a"); w.redeclare("a"); w.facts["restart"] = True; w.clone("d"); w.word("d", "setup", "converge", answer="y"); must(w, "d", "mint", "dec", w.title()); must(w, "a", "mint", "dec", w.title())
 @case("R3")
 def clear_then_reinstall(w):
-    w.mint("a"); w.mint("b"); w.flags.add("cleared"); w.clear("a"); w.redeclare("a"); w.pull("b"); w.facts["restart"] = True; w.clone("d"); must(w, "d", "mint", "dec", w.title()); must(w, "b", "mint", "dec", w.title())
+    w.mint("a"); w.mint("b"); w.flags.add("cleared"); w.clear("a"); w.redeclare("a"); w.pull("b"); w.facts["restart"] = True; w.clone("d"); w.word("d", "setup", "converge", answer="y"); must(w, "d", "mint", "dec", w.title()); must(w, "b", "mint", "dec", w.title())
 @case("R3")
 def cleared_twice(w):
     """The second clear finds no ledger of dec: its witness must keep the first one's counter."""
@@ -265,6 +265,21 @@ def purged_twice(w):
 def cleared_after_a_rewind(w):
     """a saw DEC-3; the ledger is rewound to 1; a clears. The witness has to hold what a saw."""
     h = lost_grants(w, (), 3); w.rewind("dec", h[1]); w.flags.add("cleared"); w.clear("a"); w.redeclare("a"); w.facts["restart"] = True; w.word("a", "setup", "converge", answer="y"); w.mint("a"); w.mint("a")
+@case("R3", clones="abc")
+def ended_and_undone_past_an_idle_clone(w):
+    """a, given 1 and 2, runs nothing while c ends the ledger with 3 on record and undoes it: a pushes first, or is held before its push."""
+    import weave
+    for end in ("purge", "clear"):
+        w.mint("a"); w.mint("a"); two = w.head("dec"); w.mint("c"); w.rewind("dec", two); w.flags.add(end + "d")
+        def undo(): (w.purge if end == "purge" else w.clear)("c"); w.git("c", "push", "-q", "origin", f"{two}:refs/tessera/alloc/dec"); w.redeclare("c")
+        if end == "purge": undo(); w.mint("a")
+        else: w.run("b", "system", "fetch"); w.file("b", "docs/dec/loose.md", w.title()); w.git("b", "add", "-A"); weave.held(w, "b", ("adopt", "docs/dec/loose.md"), "push", undo)
+@case("R3", "dec not", "a", local=True)
+def ended_in_local_mode_then_a_remote(w):
+    """DEC-2, given in Local mode and never landed, is on record in a floor that only this clone holds."""
+    w.mint("a"); w.mint("a"); p = w.root / "a/.tessera/registries.toml"; p.write_text(config(["not"], None)); shutil.rmtree(w.root / "a/docs/dec"); w.commit("a"); w.flags.add("purged"); w.button("a", "dec", "ledger", "purge", "dec")
+    p.write_text(config(w.keys)); w.commit("a"); w.git("a", "push", "-q", "origin", "main"); w.local = False; w.facts["restart"] = True
+    w.word("a", "setup", "converge", answer="y"); w.mint("a"); w.clone("b"); w.mint("b")
 @case("R3")
 def purge_by_mistake_while_minting(w):
     """b mints while a's purge pushes: the floor or the ledger, never neither."""
@@ -431,6 +446,16 @@ def pending_number_given_away(w):
 @case("K")
 def relink_now_of_a_pending_number(w):
     w.limit("relink, given to another document"); w.mint("a"); w.push("a"); p = w.hand("b", "dec", 1); w.git("b", "add", "-A"); w.run("b", "relink", "DEC-1", p, "--now")
+
+@case("R5")
+def validated_after_a_reset_released_its_number(w):
+    """Two drafts were given DEC-1 on two histories; the reset that joins them releases it; neither gets it again."""
+    zero = w.head("dec"); draft(w, "a", "f"); draft(w, "b", "g"); w.validate("a", commit=False); w.rewind("dec", zero); w.validate("b", commit=False); w.limit("a rewound ledger, in a clone that never saw what was lost"); n = len(w.reports)
+    for c in "ab": w.git(c, "stash", "-qu")
+    w.git("a", "switch", "-q", "main"); w.button("a", "dec", "ledger", "reset", "dec"); w.git("a", "switch", "-q", "f")
+    for c in "ab": w.validate(c)
+    again = [r["id"] for r in w.reports[n:]]
+    if len(set(again)) < len(again) or "DEC-1" in again: w.stuck.append(f"R5 after the reset released DEC-1, the two drafts were given {' and '.join(again)}")
 
 def world(name, root, src, plant=""):
     rule, shape, f = CASES[name]; kw = {k: v for k, v in shape.items() if k != "temporary"}
