@@ -15,21 +15,22 @@ Status: running
 | 1a. Map of the promises, AC-1 to AC-102 | running | `epic/proof--map-ac-1` | |
 | 1b. AC-103 to AC-221 | running | `epic/proof--map-ac-2` | |
 | 1c. AC-222 to AC-321 | running | `epic/proof--map-ac-3` | |
-| 1d. AC-322 to AC-609, README, guides, cases | to start when a worker ends | | |
+| 1d. README, user guide, cases | running | `epic/proof--map-guide` | |
+| 1e. AC-322 to AC-609, guide in depth, knowledge base guide | to start when a worker ends | | |
 | 2. Mutation of every file: the tool, then the campaign | tool being built | `epic/proof--mutation-tool` | |
 | 2b. Judging the survivors, by domain | waits for 2 | | |
 | 3a. Generated search over clones, git and faults | running | `epic/proof--search-team` | |
 | 3b. Generated search with the editor and agent doors open | to start | | |
 | 4a. Model: numbers with reset, purge, clear | running | `epic/proof--model-numbers` | |
 | 4b. Model: a draft validated by two people | running | `epic/proof--model-validation` | |
-| 4c. Model: the kept answer, against today's engine | to start | | |
+| 4c. Model: the kept answer, against today's engine, and the engine that ends or is replaced | running | `epic/proof--model-kept` | |
 | 5. The suite itself: audit, then repairs | running | `epic/proof--suite-audit` | |
 | 6. Judges for each piece | to start as pieces end | | |
 
 ## Decisions
 
 - The session's own instructions name the branch `claude/tessera-proof-epic-ufdej2`; the owner's brief names `epic/proof`. The brief decides.
-- One container of 4 cores holds everything. A machine-wide lock of 4 slots keeps the workers from loading it more, so that tests that read time stay readable.
+- One container of 4 cores holds everything. A machine-wide lock (`/opt/proof/slot`: 5 short lanes of at most 12 minutes, 2 long lanes) keeps the workers from loading it more, so that tests that read time stay readable.
 
 - `tools/mutation/plant.py` plants a named fault and is the one form of evidence that a test can fail. Seen: red, survived, broken.
 - The model of the numbers on `claude/tlaplus-number-grants-hl62wr` lands by itself; ours models what it leaves out.
