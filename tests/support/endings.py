@@ -9,7 +9,12 @@ after its first one), before anything else happens, and lose their mark: so chan
 push held is then no longer the one that starts the Ledger.
 `test_a_reset_planned_in_a_clone_that_is_behind_a_purge_repeats_no_number` (recovery/test_reset_floor),
 `test_a_clone_that_is_behind_a_purge_and_a_clear_is_told_no_push_that_repeats_a_number` (recovery/test_clear_numbers) and
-`test_a_ledger_started_late_after_a_purge_repeats_no_number` (registries/test_allocator_late_start)."""
+`test_a_ledger_started_late_after_a_purge_repeats_no_number` (registries/test_allocator_late_start).
+
+A fourth loses its mark there and changes nothing else: the case `undone` of
+`test_a_ledger_rewound_after_a_purge_of_an_earlier_one_repeats_no_number_to_a_clone_that_saw_past_it`
+(recovery/test_purge_numbers),
+that case alone; its cases `other_prefix` and `restarted` keep theirs. The other five tests change nothing there."""
 
 from __future__ import annotations
 

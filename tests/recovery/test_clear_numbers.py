@@ -61,4 +61,4 @@ def test_a_number_that_a_clear_says_stays_taken_is_not_granted_again(world):
     clear_run(world, a)
     land(world, a)
     again = unless_refused(("E-ALLOC-REGRESSION",), minted, world, a, 1)
-    assert again != ["PLN-2"], "PLN-2 was granted to this very clone"
+    assert again in (None, ["PLN-3"]), "a number was granted again to this very clone"
