@@ -3,12 +3,17 @@
 ## 1. Setup
 
 ```sh
+git init -q --bare -b main ../remote.git
 git init -q -b main
 mkdir -p docs/decisions
 printf '# DEC-1 — Use git\n' > docs/decisions/DEC-1.md
 git add . && git commit -q -m "First decision"
+git remote add origin ../remote.git
+git push -q -u origin main
+git remote set-head origin --auto > /dev/null
 tessr init --defaults > /dev/null
 git add . && git commit -q -m "Declare Tessera registries"
+git push -q origin main
 tessr init > /dev/null
 ```
 
@@ -42,7 +47,7 @@ notes: file_name {PREFIX}-{n}.md (unchanged)
   1 numbered, NOTE-1
   document form: the default (no document table)
 configuration: working tree (detect proposes against it); declared set from default branch at 203da6d45812
-next: git add .tessera/registries.toml docs/notes && git commit -m "Declare Tessera registries" && tessr adopt docs/notes --plan
+next: git add .tessera/registries.toml docs/notes && git commit -m "Declare Tessera registries" && git push origin main && tessr setup converge && tessr adopt docs/notes --plan
 ```
 
 ## 3. See the Global registry a glossary file would declare, writing nothing
@@ -50,7 +55,7 @@ next: git add .tessera/registries.toml docs/notes && git commit -m "Declare Tess
 A declaration lands alone, so the notes' declaration is on the Default branch before this one.
 
 ```sh
-git add . && git commit -q -m "Declare the notes"
+git add . && git commit -q -m "Declare the notes" && git push -q origin main
 printf '| Name | Aliases | Meaning |\n|---|---|---|\n| Widget | | A part. |\n' > docs/glossary.md
 ```
 

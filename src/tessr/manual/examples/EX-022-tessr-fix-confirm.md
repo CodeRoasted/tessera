@@ -3,13 +3,18 @@
 ## 1. Setup
 
 ```sh
+git init -q --bare -b main ../remote.git
 git init -q -b main
 mkdir -p docs/decisions
 printf '# DEC-1 — Use git\n\n## Decision {#decision}\n\nKeep every document in git.\n\n## Consequences {#consequences}\n\nA clone holds them all.\n' > docs/decisions/DEC-1.md
 printf '# DEC-2 — Cache reads\n\nReads follow DEC-1.decision.\n\nA cache is within what DEC-1.consequences allows.\n' > docs/decisions/DEC-2.md
 git add . && git commit -q -m "First decisions"
+git remote add origin ../remote.git
+git push -q -u origin main
+git remote set-head origin --auto > /dev/null
 tessr init --defaults > /dev/null
 git add . && git commit -q -m "Declare Tessera registries"
+git push -q origin main
 tessr init > /dev/null
 ```
 

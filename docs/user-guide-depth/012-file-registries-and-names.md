@@ -41,10 +41,6 @@ printf '# DEC-1 — Use Postgres\n' > docs/decisions/DEC-1.md
 printf '# Work in progress\n\n## WIP-1 — Cache reads\n\nStarted.\n' > docs/wip.md
 printf '# Risks\n\n| Id | Risk | Owner |\n|---|---|---|\n' > docs/risks.md
 git add . && git commit -q -m "Declare Tessera registries"
-awk '/^remote = /{ $0 = "remote = \"\"" } { print } /^\[project\]$/{ print "default_branch = \"main\"" }' .tessera/registries.toml > ../local.toml
-cp ../local.toml .tessera/registries.toml && git commit -q -a -m "Start the ledgers with no remote"
-tessr setup converge > /dev/null
-git reset -q --hard HEAD~1
 git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr setup converge > /dev/null
 git add .gitattributes && git commit -q -m "Merge registry rows by union" && git push -q origin main
@@ -269,8 +265,8 @@ binds them once the declaration lands. `tessr adopt <declaring file>[#<name>] --
 binds the same way, `would bind the row <file>:<line> to <id> (at ledger creation)`. Its apply is refused
 `E-MINT-REGISTRY` while the Default branch declares no Global registry.
 
-Where the Ledger is declared but not yet created in this clone, the apply converges first. The creation then binds
-the Desired state's registries before the act binds the new one, and the plan lists the creation's bindings first.
+Where the Global registry's Ledger is not started, the act and its plan are refused `E-ALLOC-ABSENT` (UGD-17.7). Its
+creation binds the Desired state's registries, then the act binds the new one.
 
 ### 5.5. The Default branch does not change
 
