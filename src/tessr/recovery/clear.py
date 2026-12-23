@@ -41,7 +41,7 @@ from ..registries.converge import granted_nothing
 from ..registries.entries import PENDING, judge, stated_numbers
 from ..registries.index import PRUNED_FILE, DerivedIndex
 from ..registries.trees import DEFAULT, CommitTree
-from .reset import branch_moved, digest_of, read_back, remote_error, unmoved
+from .reset import branch_moved, digest_of, read_back, remote_error, unmoved, verified
 
 TESSERA_DIR = ".tessera"
 HOOKS = tuple(HOOK_CHECKS)
@@ -645,7 +645,7 @@ class Clear:
     def _remote_part(self, plan: Plan) -> None:
         """Every Ledger, reset ref and floor deleted, each leased to the head the plan read, and the witness written,
         a child of the one the plan read, in one transaction that lands only while the default branch stands where the
-        plan read it (`unmoved`), judged by the read-back; refused `E-DRAFT-SHARED` in a
+        plan read it (`unmoved`, in Local mode `verified`), judged by the read-back; refused `E-DRAFT-SHARED` in a
         drafting tree before anything is written (`moves.guard_shared`)."""
         moves.guard_shared(self.git, "tessr setup clear", self.state)
         state = self.state
@@ -658,7 +658,7 @@ class Clear:
         before: dict[str, str | None] = dict(plan.remote_refs)
         before[ledger.CLEARED_REF] = plan.witness_parent
         if state.local_mode:
-            lines = [f"delete {name} {oid}\n" for name, oid in plan.remote_refs]
+            lines = [verified(state), *(f"delete {name} {oid}\n" for name, oid in plan.remote_refs)]
             lines.append(f"update {ledger.CLEARED_REF} {built.commit} {plan.witness_parent}\n"
                          if plan.witness_parent else f"create {ledger.CLEARED_REF} {built.commit}\n")
             result = self.git.run("update-ref", "--stdin", input_bytes="".join(lines).encode("utf-8"))

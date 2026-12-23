@@ -31,7 +31,7 @@ from ..foundation.runtime import Runtime
 from ..registries import ledger, moves
 from ..registries.converge import declaring_table
 from ..registries.ledger import FETCHED_FLOOR_PREFIX, FETCHED_RESET_PREFIX, FLOOR_PREFIX, BuiltCommit, ref_epoch
-from .reset import branch_moved, digest_of, read_back, remote_error, reset_prefix, unmoved
+from .reset import branch_moved, digest_of, read_back, remote_error, reset_prefix, unmoved, verified
 
 GIT_NEEDS = ("tessr ledger purge needs git 2.34.1 or later, Tessera's floor: its fetch passes --no-auto-maintenance and "
              "--no-write-fetch-head")
@@ -290,11 +290,11 @@ class Purge:
     def push(self, plan: Plan, floors: tuple[tuple[str, str | None, BuiltCommit], ...]) -> Completed:
         """Every ref in one transaction: an atomic push whose deletions are leased to the values the plan read and
         whose floors are fast-forwards, never forced, and which lands only while the default branch stands where the
-        plan read it (`unmoved`); or in local mode one `update-ref --stdin` transaction; refused
-        `E-DRAFT-SHARED` in a drafting tree (`moves.guard_shared`)."""
+        plan read it (`unmoved`); or in local mode one `update-ref --stdin` transaction that verifies the same
+        (`verified`); refused `E-DRAFT-SHARED` in a drafting tree (`moves.guard_shared`)."""
         moves.guard_shared(self.git, "tessr ledger purge", self.state)
         if self.state.local_mode:
-            lines = [f"delete {ref} {old}\n" for ref, old in plan.deletes]
+            lines = [verified(self.state), *(f"delete {ref} {old}\n" for ref, old in plan.deletes)]
             lines += [f"update {ref} {built.commit} {old}\n" if old else f"create {ref} {built.commit}\n"
                       for ref, old, built in floors]
             return self.git.run("update-ref", "--stdin", input_bytes="".join(lines).encode())

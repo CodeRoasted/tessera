@@ -165,11 +165,15 @@ def unmoved(state: DesiredState) -> tuple[str, str]:
     return f"--force-with-lease={name}:{state.coordinate}", f"{state.coordinate}:{name}"
 
 
+def verified(state: DesiredState) -> str:
+    """`unmoved` in Local mode: the line of the `update-ref --stdin` transaction that deletes a Ledger which verifies
+    the default branch at the commit read, so that a commit made at any moment before it stops every deletion."""
+    return f"verify refs/heads/{state.default_branch} {state.coordinate}\n"
+
+
 def branch_moved(git: Git, state: DesiredState, code: str, what: str, again: str) -> TesseraError | None:
     """The refusal of `what`, whose push landed nothing, when the default branch no longer stands at the commit read
-    (`unmoved`); None when it does, or in Local mode."""
-    if state.local_mode:
-        return None
+    (`unmoved`, `verified`); None when it does."""
     name = f"refs/heads/{state.default_branch}"
     now = read_back(git, state, [name], what)[name]
     if now == state.coordinate:
