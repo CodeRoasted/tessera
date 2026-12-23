@@ -237,12 +237,12 @@ public repository exists.
   which this build does not read`, without `kept at <tip, 12 hex>:` when the store holds no readable tip.
   - **The `next:` names what brings a verdict** (AC-draft-6e5bb0-1; decided, not built). A fetch alone brings the same
     tip again.
-    - For a newer schema it is `upgrade tessr to a build that reads schema <n>, then run tessr check: it names this
-      project's own schema bump, if one is due`. The upgraded build judges this project at its own schema alone, so it
-      refuses a fetch until the project's configuration moves too. `tessr check` names that bump, and then fetches the
+    - For a newer schema it is `upgrade tessr to a build that reads schema <n>; then see whether this project needs a
+      schema bump too: tessr check`. The upgraded build judges this project at its own schema alone, so it refuses a
+      fetch until the project's configuration moves too. `tessr check` names that bump, and then fetches the
       scope itself. No step sends the user back to the older build.
     - For an older one no release carried it is `move <scope>'s configuration to schema <this build's> in its own
-      repository, then tessr system fetch`.
+      repository, then fetch it: tessr system fetch`.
     - It stands on the line below, as every `next:` does, under the notice, `E-SCOPE-UNFETCHED` (section 2.9) and the
       line of the fetch, which `tessr system fetch` and `tessr sync` print alike. In `--json`, the scope's `unread`
       holds it as `next`, beside `tip` and `schema`, so an agent reads the same instruction.
