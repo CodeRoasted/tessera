@@ -32,6 +32,7 @@ from ..registries.allocator import Allocator, advances, lease, restoring
 from ..registries.entries import judge, proven_path, stated_number
 from ..registries.granted import committer_day, stamped_days
 from ..registries.index import DerivedIndex
+from ..registries.converge import check_unaccepted
 from ..registries.ledger import (FETCHED_RESET_PREFIX, RELEASED, REMOVED, RESET_PREFIX, RETIRED, LedgerHead, Row,
                                  ref_epoch)
 from ..registries.returning import way_back
@@ -85,8 +86,9 @@ def fetched_reset_prefix(remote: str, registry: str) -> str:
 
 
 def digest_of(plan: dict[str, Any]) -> str:
-    """The first 16 hex digits of the SHA-256 of the plan's canonical JSON without the digest."""
-    body = {key: value for key, value in plan.items() if key != "digest"}
+    """The first 16 hex digits of the SHA-256 of the plan's canonical JSON without the digest, nor `undo`, the way back
+    that a purge's plan names and does not do (ADR-34.2.6)."""
+    body = {key: value for key, value in plan.items() if key not in ("digest", "undo")}
     return hashlib.sha256(canonical_json(body)).hexdigest()[:DIGEST_HEX]
 
 
@@ -153,6 +155,46 @@ def read_back(git: Git, state: DesiredState, names: list[str], what: str) -> dic
         oid, _, name = line.partition("\t")
         found[name] = oid
     return {name: found.get(name) for name in names}
+
+
+def unmoved(state: DesiredState) -> tuple[str, str]:
+    """What an atomic push that deletes a Ledger carries beside its deletions, a lease and a refspec, so that it lands
+    only while the default branch still stands at the commit read, `state.coordinate`, whose configuration says the
+    Ledger is dead (ADR-13.2). git compares both with what the remote advertises to that very push: where the branch
+    stands there still, it is up to date and nothing is sent for it; where it moved, the lease is stale, and
+    `--atomic` refuses every other ref with it. So the push never writes the branch."""
+    name = f"refs/heads/{state.default_branch}"
+    return f"--force-with-lease={name}:{state.coordinate}", f"{state.coordinate}:{name}"
+
+
+def verified(state: DesiredState) -> str:
+    """`unmoved` in Local mode: the line of the `update-ref --stdin` transaction that deletes a Ledger which verifies
+    the default branch at the commit read, so that a commit made at any moment before it stops every deletion."""
+    return f"verify refs/heads/{state.default_branch} {state.coordinate}\n"
+
+
+def pulling(state: DesiredState) -> str:
+    """What a way back run once a Registry is declared again starts with (ADR-34.2.6): the pull of the default branch
+    that declares it; nothing in Local mode, whose default branch is the clone's own."""
+    return "" if state.local_mode else f"git pull {operand(state.remote)} {operand(state.default_branch)} && "
+
+
+def branch_moved(git: Git, state: DesiredState, code: str, what: str, again: str) -> TesseraError | None:
+    """The refusal of `what`, whose push landed nothing, when the default branch no longer stands at the commit read
+    (`unmoved`, `verified`); None when it does."""
+    name = f"refs/heads/{state.default_branch}"
+    now = read_back(git, state, [name], what)[name]
+    if now == state.coordinate:
+        return None
+    return fail(code, name, f"the default branch moved before {what} landed; nothing of it landed",
+                f"{name} at {state.coordinate}", f"{name} at {now or 'no ref'}", again)
+
+
+def _only_deleted(remote_head: str | None, parents: list[tuple[str, str, LedgerHead | None]], floor: int) -> bool:
+    """Whether the reset has a deleted Ledger to put back and nothing else (ADR-34.2.6): no Ledger stands, one history
+    is known, and no witness is above its counter. Nothing was granted twice, so every row stays as it records it,
+    whatever its document states, and the plan ends on the push of that head."""
+    return remote_head is None and len(parents) == 1 and parents[0][2] is not None and floor == parents[0][2].counter
 
 
 def states_number(registry: Registry, row: Row) -> bool:
@@ -347,6 +389,8 @@ class Reset:
         self.runtime.high_water()  # a file that does not read is refused before any fetch (AC-451)
         remote_head, remote_resets = self._remote(key)
         mark = self._mark(key, remote_head)
+        if remote_head is not None:  # a key the other kind of registry took: its epoch would replace the holder's rows
+            check_unaccepted(self.git, self.state, key, remote_head)
         seen = mark["ledger"] if mark else None
         seen_missing = seen is not None and not self.git.has_commit(seen)
         parents, unread = self._parents(key, remote_head, None if seen_missing else seen, request.include)
@@ -410,7 +454,8 @@ class Reset:
         if joining:
             return self._joined(request, registry, common, remote_head, parents, unread, read_from, heads, floor,
                                 epoch, gone, stopped, lost)
-        rows, kept, retired, removed, released, carried = self._rows(registry, heads, history, numbers)
+        rows, kept, retired, removed, released, carried = self._rows(registry, heads, history, numbers,
+                                                                      _only_deleted(remote_head, parents, floor))
         if request.unknown == "released":
             for number in range(1, floor + 1):
                 if number not in numbers:
@@ -474,7 +519,8 @@ class Reset:
 
         tips = {**self.git.refs("refs/heads/"), **self.git.refs("refs/remotes/")}
         declared = frozenset().union(*(declared_at(self.git, oid, registry) for oid in sorted(set(tips.values()))))
-        joined = joining.join(registry, heads, floor, declared)
+        joined = (joining.recorded(heads[0], declared) if _only_deleted(remote_head, parents, floor)
+                  else joining.join(registry, heads, floor, declared))
         rows = {row.number: row for row in joined.rows}
         days = dict(joined.days)
         released = [(number, TWICE) for number in joined.released]
@@ -615,8 +661,9 @@ class Reset:
 
     @staticmethod
     def _rows(registry: Registry, heads: list[LedgerHead], history: dict[str, tuple[int, int, tuple[Row, ...]]],
-              numbers: set[int]):
-        """Every number of H gets exactly one row of E, judged on each history's latest record."""
+              numbers: set[int], whole: bool = False):
+        """Every number of H gets exactly one row of E, judged on each history's latest record; with `whole`
+        (`_only_deleted`), a row whose document states no number is kept."""
         rows: dict[int, Row] = {}
         kept: list[int] = []
         retired: list[int] = []
@@ -643,7 +690,7 @@ class Reset:
             elif any(row.state == REMOVED for row in records):
                 rows[number] = next(row for row in records if row.state == REMOVED)
                 removed.append(number)
-            elif states_number(registry, records[0]):
+            elif whole or states_number(registry, records[0]):
                 rows[number] = records[0]
                 kept.append(number)
             else:

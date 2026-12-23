@@ -1245,20 +1245,26 @@ class Floor:
         return replace(self, counter=max(line[2] for line in kept), purged=kept) if kept else None
 
 
-def held_purge(git: Git, floor: Floor | None, key: str) -> str | None:
-    """The way back from the purge of `key`'s Ledger that `floor` records, while this clone holds the deleted head
-    (ADR-34.2.6): the reset's plan joining it (`purge_undo`), for the last such purge; None when the floor records
-    none, or this clone holds no head it deleted."""
+def held_purge(git: Git, floors: dict[str, Floor], prefix: str, key: str, cleared: int | None) -> str | None:
+    """The way back from the purge of `key`'s Ledger that the floor of `prefix` records, while this clone holds the
+    deleted head (ADR-34.2.6): the reset's plan joining it (`way_back`), for the last such purge; None when the floor
+    records none, or this clone holds no head it deleted. `floors` and `cleared`, the counter the clear's witness
+    records for `prefix`, are those the horizon in force reads: with them the counter that purge printed."""
+    floor = floors.get(prefix)
     heads = [deleted for registry, deleted, _, _ in floor.purged if registry == key] if floor is not None else []
     held = next((head for head in reversed(heads) if git.has_commit(head)), None)
-    return purge_undo(key, held) if held is not None else None
+    if held is None:
+        return None
+    recorded = [found.counter for found in floors.values() if found.records(key, held)]
+    return way_back(key, held, max([cleared or 0, *recorded]))
 
 
-def purge_undo(key: str, head: str) -> str:
-    """The command that puts back the Ledger of `key` a purge deleted, its head `head` (ADR-34.2.6): the reset's plan
-    joining that head, which with no Ledger on the remote ends on the plain push that restores it. Run once `key` is
-    declared again."""
-    return f"tessr ledger reset {operand(key)} --plan --include {head}"
+def way_back(key: str, head: str, counter: int) -> str:
+    """The command that puts back the Ledger of `key` a purge or a clear deleted, its head `head` (ADR-34.2.6): the
+    reset's plan joining that head, which with no Ledger on the remote ends on the plain push that restores it. Run once
+    `key` is declared again. `counter` is the greatest that still holds a number (ADR-13.2): the head can stand below
+    it, where the remote was rewound first, and pushed back alone it would give a number twice."""
+    return f"tessr ledger reset {operand(key)} --plan --include {head} --floor {counter}"
 
 
 def undo_first(key: str, undo: str | None, otherwise: str) -> str:
