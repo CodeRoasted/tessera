@@ -296,6 +296,8 @@ class _Matcher:
                 rewritten = graph.rewrite(token)
                 if rewritten is None:
                     misses.append((start, written, UNDECLARED, span))
+                    if graph.declares(prefix.upper()):  # AC-334: `adr-2`, over an import that does not hold it
+                        self.unresolved[start] = (written, span, graph.undeclared_why(prefix))
                     continue
                 try:
                     graph.resolve(rewritten)

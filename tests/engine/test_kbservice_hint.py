@@ -106,11 +106,11 @@ def test_a_cards_text_reaches_no_item_and_no_table():
 def test_adr22_2_a_section_whose_whole_title_the_prompt_holds_is_named_over_the_import():
     """ADR-22.2, class 3, over an import as in a clone: a section of a shown root whose title of 3 tokens the prompt
     holds whole, in any order, a token plural, is an item naming the section, its `entry` its root; one token left out
-    names nothing."""
+    names nothing. The 3 stand within 6 words."""
     held = part()
     held.nodes.append({**_root("DEC-1.1", "dec", "bound", "Vault key rotation", resolve=None), "parent": "DEC-1",
                        "kind": "section"})
-    [item] = [item for item in answer("how do rotations of the key of a vault work?", held)["items"]
+    [item] = [item for item in answer("how do rotations of the key of vaults work?", held)["items"]
               if item["class"] == "title"]
     assert (item["address"], item["entry"], item["title"], item["why"]) == (
         "DEC-1.1", "DEC-1", "Vault key rotation", 'section title "Vault key rotation"'), item
@@ -165,8 +165,7 @@ def test_adr30_2_6_a_prefix_no_registry_declares_is_read_near_the_declared_ones_
     assert [(item["address"], item["class"], item["why"], item["superseded_by"]) for item in found] == [
         ("DEC-1", "near", 'did you mean, for "dec-1"', []),
         ("DEC-3", "near", 'did you mean, for "DEX-3"; retired; superseded by DEC-1 "Shared rule"',
-         [{"address": "DEC-1", "state": "bound", "title": "Shared rule"}]),
-        ("XYZ-1", "unresolved", NOT_HERE, [])], found
+         [{"address": "DEC-1", "state": "bound", "title": "Shared rule"}])], found
 
 
 def test_a_near_candidate_is_an_entry_that_resolves_or_is_retired_and_its_section_one_the_file_serves():
@@ -174,23 +173,24 @@ def test_a_near_candidate_is_an_entry_that_resolves_or_is_retired_and_its_sectio
                                                   ("dec-4", "unresolved", None, NOT_HERE),
                                                   ("dec-5", "unresolved", None, NOT_HERE)]
     assert items("dec-1.1") == [("dec-1.1", "unresolved", None, NOT_HERE)]
-    assert items("nam-1") == [("nam-1", "unresolved", None, NOT_HERE)], (
+    assert items("nam-1") == [], (
         "a Global entry is named near by the Registry prefixes, as in a clone, which never read the Global one")
 
 
-def test_adr30_2_6_a_prefix_the_file_knows_neither_as_declared_nor_as_former_is_named_as_an_absent_address():
+def test_a_prefix_the_file_knows_neither_as_declared_nor_as_former_is_named_nowhere():
+    # refs: AC-332
     for written in ("XYZ-1", "Q-7", "nam-1.2"):
         found = answer(f"about {written}")
-        assert found["items"] == [unresolved(written, absent_why(written))], found
-        assert "no registry here" not in json.dumps(found), found
+        assert found["items"] == [], found
 
 
 def test_adr30_2_1_a_file_written_before_former_was_added_reads_no_former_prefix():
-    """ADR-30.2.1: a file written before a field was added holds no key for it and is read as without it."""
+    """ADR-30.2.1: a file written before a field was added holds no key for it and is read as without it: the prefix is
+    then one nothing declares, which the hint names nowhere (ADR-22.2)."""
     old = part([{**_registry("dec", "DEC"), "declared": {"cite_policy": "strict"}},
                 _registry("names", "NAME", storage="global", **{"global": True})])
     assert "former" not in old.manifest["registries"][0]["declared"]
-    assert items("see OLD-1", old) == [("OLD-1", "unresolved", None, NOT_HERE)]
+    assert items("see OLD-1", old) == []
     assert items("see DEC-1", old) == [("DEC-1", "address", "Shared rule", None)]
 
 

@@ -841,9 +841,9 @@ def test_ac567_ac574_an_engine_started_under_two_clocks_a_year_apart_answers_the
 
 # -- AC-574: a scoped argument, in the clone and over the folder ----------------------------------------------------
 
-ABOVE, UNDECLARED = "-".join(("ADR", "9")), "-".join(("XYZ", "1"))
-"""An Address above the view fixture's counter of `adr`, and one of a prefix it does not declare: each hint span
-unresolved, built so this file cites neither."""
+ABOVE, FAR = "-".join(("ADR", "9")), "-".join(("ADR", "900"))
+"""Two Addresses above the view fixture's counter of `adr`, the first with near items and the second with none: each hint
+span unresolved, built so this file cites neither."""
 NODE_FIELDS = ("path", "line", "title", "state", "registry", "entry")
 """The cited node's fields of a foreign Citation's item of `cites`, which the file does not hold (AC-333), its Entry's
 Address among them (ADR-12.2)."""
@@ -890,7 +890,7 @@ def test_ac574_in_the_clone_an_argument_written_with_its_own_scope_is_its_own_ad
                 ("citers", {"address": address}),
                 ("find", {"registry": "tasks", "where": [f"Carries cites {address}"]}),
                 ("hint", {"text": f"{address} and {scope}adr-01"}),
-                ("hint", {"text": f"{scope}{ABOVE} and {scope}{UNDECLARED}"})]
+                ("hint", {"text": f"{scope}{ABOVE} and {scope}{FAR}"})]
 
     scoped = f"{SCOPE}::ADR-1"
     answers = _clone(fx, calls("") + calls(f"{SCOPE}::"))

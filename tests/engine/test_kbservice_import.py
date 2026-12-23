@@ -728,8 +728,14 @@ def test_ac334_a_foreign_address_is_an_item_when_a_shown_roots_citation_of_it_is
     _, over_clone = kbimport.session(world.box, clone, asked)
     assert summary(cited) == [(SHARED, "address", SHARED)], cited
     assert uncited["items"] == [] and uncited["not_shown"] == 0, uncited
-    for answer, clone_answer in zip((cited, uncited), over_clone):
-        assert outside(answer) == outside(clone_answer.value), (answer, clone_answer.value)
+    held, unheld = [outside(clone_answer.value) for clone_answer in over_clone]
+    # The clone names the title in the scope's store (ADR-22.2.7); no criterion says what the import holds of it.
+    untitled = [{**answer, "items": [{**item, "title": None} for item in answer["items"]]}
+                for answer in (outside(cited), held)]
+    assert untitled[0] == untitled[1], (cited, held)
+    # The one difference AC-333 states: a foreign Address the store does not hold has no item over the import.
+    assert [(item["class"], item["span"], item["why"]) for item in unheld["items"]] == [
+        ("unresolved", UNKNOWN, f"not in the scope {LIB}")], unheld
 
 
 def test_adr30_2_6_a_retired_entrys_card_under_a_view_without_history_says_its_text_is_absent(world):
