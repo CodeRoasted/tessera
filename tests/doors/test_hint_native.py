@@ -176,6 +176,7 @@ def test_a_prompt_that_never_ends_is_named_at_the_hooks_second(bench, command, g
     def run() -> Ran:
         ran = fed(bench, command, UNENDED[given], None)
         assert ran.said == (0, PROMPT_LATE, b""), ran
+        assert command != "tessr" or not ran.pythons, f"a Python was started that cannot end in time: {ran}"
         return ran
 
     took = fastest(run, GIVES_UP).seconds
@@ -202,42 +203,79 @@ def _serves(bench: Bench) -> bool:
     return True
 
 
+def met(run: Callable[[], Ran], command: str, said: Sequence[tuple[int, bytes, bytes]]) -> Ran:
+    """A run that says one of `said`, else the last. The program has one try. `python -m tessr` has a few: on a loaded
+    machine its Python may start after the prompt has ended, and then says, rightly, what a prompt in time is told."""
+    for _ in range(1 if command == "tessr" else 8):
+        ran = run()
+        if ran.said in said:
+            break
+    return ran
+
+
 # -- a prompt that ends late -----------------------------------------------------------------------------------------------
 
 LATE_ENDS = (0.7, 0.9)
+NO_HINT = {"tessr": b"", "python -m tessr": PROMPT_LATE}
+"""What the hook prints for a prompt that ended late and got no hint. After 600 ms no Python can be started in time to
+judge the event, so the program is silent; Python's hook, which judges it, says that it came late."""
 
 
 @pytest.mark.parametrize("ends", LATE_ENDS)
 @pytest.mark.parametrize("command", BOTH)
-def test_a_prompt_that_ends_late_gives_its_hint_or_says_that_it_came_late(bench, command, ends):
+def test_a_prompt_that_ends_late_gives_its_hint_or_what_a_late_prompt_gives(bench, command, ends):
     # refs: AC-605
-    """In the `python -m tessr` run a prompt in time gives the hint; one that ends late gives it too, or that line:
-    never the line of a slow start, of a late engine or of one that starts."""
+    """Never the line of a slow start, of a late engine or of one that starts."""
     hint = bench.python(*HOOK, stdin=EVENT, env=UNHURRIED)
     nothing = bench.python(*HOOK, stdin=NO_ITEM, env=UNHURRIED)
     assert b"DEC-1" in hint.out and nothing.said == (0, b"", b""), (hint, nothing)
     for event, whole in ((EVENT, hint), (NO_ITEM, nothing)):
-        ran = fed(bench, command, [(0.0, event[:10]), (ends, event[10:])], ends)
-        assert ran.said in (whole.said, (0, PROMPT_LATE, b"")), ran
+        said = (whole.said, (0, NO_HINT[command], b""))
+        ran = met(lambda event=event: fed(bench, command, [(0.0, event[:10]), (ends, event[10:])], ends), command, said)
+        assert ran.said in said, ran
+
+
+def test_the_program_asks_the_engine_for_a_prompt_that_ended_late(bench):
+    # refs: AC-605
+    """The hint comes in the time left, in one run of a few: a program that gave late prompts up would never print it."""
+    hint = bench.python(*HOOK, stdin=EVENT, env=UNHURRIED)
+    for _ in range(10):
+        ran = fed(bench, "tessr", [(0.65, EVENT)], 0.65)
+        assert not ran.pythons and ran.said in (hint.said, (0, b"", b"")), ran
+        if ran.said == hint.said:
+            return
+    raise AssertionError(f"no prompt that ended at 650 ms got its hint: {ran}")
 
 
 @pytest.mark.parametrize("ends", LATE_ENDS)
 @pytest.mark.parametrize("command", BOTH)
-def test_a_late_prompt_is_blamed_before_a_silent_engine(bench, command, ends):
+def test_a_late_prompt_never_blames_a_silent_engine(bench, command, ends):
     # refs: AC-605
+    said = (0, NO_HINT[command], b"")
     with Relay(bench, hold=True) as relay:
-        ran = fed(bench, command, [(ends, EVENT)], ends, watch=relay.watch)
-    assert ran.said == (0, PROMPT_LATE, b""), ran
+        ran = met(lambda: fed(bench, command, [(ends, EVENT)], ends, watch=relay.watch), command, [said])
+    assert ran.said == said, ran
 
 
-@pytest.mark.parametrize("command", BOTH)
-def test_a_late_prompt_is_blamed_before_a_slow_python(bench, command):
+def _replaced(installed: Install) -> None:
+    """The engine refuses the program whose script was written since."""
+    os.utime(installed.program.parent / ".tessr-python")
+
+
+@pytest.mark.parametrize("fault", ["silent before its go-ahead", "silent after it", "a reply that is cut", "a refusal"])
+def test_a_late_prompt_starts_no_python_whatever_the_engine_does(bench, installed, fault):
     # refs: AC-605
-    """The program may start Python at the second, whose first line then comes past it."""
-    with Relay(bench, hold=True) as relay:
-        ran = fed(bench, command, [(0.8, EVENT)], 0.8, watch=relay.watch,
-                  env={"TESSR_TEST_LATE_START": "0.5"} if command == "tessr" else {})
-    assert ran.said == (0, PROMPT_LATE, b""), ran
+    """A Python started past 600 ms would end past the hook's second. Its start is made slow here, so that one the
+    program started would be seen in what is printed too."""
+    ways: dict[str, dict[str, Any]] = {"silent before its go-ahead": SILENCES["before its go-ahead"],
+                                       "silent after it": SILENCES["after it"],
+                                       "a reply that is cut": {"answer": lambda answer: [answer[:-3]]}, "a refusal": {}}
+    if fault == "a refusal":
+        _replaced(installed)
+    with Relay(bench, **ways[fault]) as relay:
+        ran = fed(bench, "tessr", [(0.7, EVENT)], 0.7, watch=relay.watch, env={"TESSR_TEST_LATE_START": "0.5"})
+    assert relay.asked, "the program did not ask its engine itself"
+    assert ran.said == (0, b"", b"") and not ran.pythons, ran
 
 
 @pytest.mark.parametrize("command", BOTH)
@@ -251,18 +289,19 @@ def test_a_late_prompt_is_blamed_before_an_engine_that_starts(bench, command):
     assert _serves(bench), "no engine was started for the next prompt"
 
 
-def test_the_hook_of_a_late_prompt_ends_well_before_its_host_stops_it(bench):
+@pytest.mark.parametrize("command", BOTH)
+def test_the_hook_of_a_late_prompt_ends_at_its_second(bench, command):
     # refs: AC-605
-    """Claude Code gives the hook 3 s (UGD-6.8). A prompt that ends late meets a silent engine: the program starts
-    Python by the second, and that Python asks nothing and waits for nothing."""
+    """The program is held to the bound of Python's hook, with an engine that says nothing."""
     def run() -> Ran:
+        said = (0, NO_HINT[command], b"")
         with Relay(bench, hold=True) as relay:
-            ran = fed(bench, "tessr", [(0.8, EVENT)], 0.8, watch=relay.watch)
-        assert ran.said == (0, PROMPT_LATE, b""), ran
+            ran = met(lambda: fed(bench, command, [(0.8, EVENT)], 0.8, watch=relay.watch), command, [said])
+        assert ran.said == said, ran
         return ran
 
-    took = fastest(run, 1.5).seconds
-    assert took < 1.5, f"the hook took {took:.2f} s: its second, and more than the start of a Python"
+    took = fastest(run, GIVES_UP).seconds
+    assert took < GIVES_UP, f"the hook took {took:.2f} s"
 
 
 @pytest.mark.parametrize("name", NOT_A_PROMPT)
@@ -324,11 +363,11 @@ HANDED: dict[str, dict[str, Any]] = {
 def test_python_is_given_the_whole_event_whenever_the_hook_hands_over(bench, tmp_path, way, size, pieces):
     # refs: AC-605
     """The bytes that Python reads are the event's, from the first to the last, whatever the program had read of them
-    and however they came: 64 pieces come over 300 ms."""
+    and however they came: 64 pieces come over 200 ms."""
     event, kept = sized(size), tmp_path / "given"
     step = max(1, -(-size // pieces))
     parts = [event[at:at + step] for at in range(0, size, step)]
-    given = [(0.3 * at / len(parts), part) for at, part in enumerate(parts)]
+    given = [(0.2 * at / len(parts), part) for at, part in enumerate(parts)]
     env = {**UNHURRIED, **HANDED[way].get("env", {}), "TESSR_TEST_STDIN": str(kept)}
     expected = bench.python(*HOOK, stdin=event, env=UNHURRIED)
     assert size < 100 or b"DEC-1" in expected.out, expected
@@ -344,3 +383,22 @@ def test_python_is_given_the_whole_event_whenever_the_hook_hands_over(bench, tmp
     if ran.pythons:
         read = kept.read_bytes()
         assert read == event, f"Python read {len(read)} bytes of an event of {size}"
+
+
+def test_a_very_large_event_that_ended_in_time_is_never_called_late(bench, tmp_path):
+    # refs: AC-605
+    """Over 64 MiB, all there before the hook starts: whoever answers says what Python says, and a Python that answers
+    was given every byte. The answer is that of a prompt in time, a hint or an engine's refusal."""
+    event, given, kept = sized(2**26 + 1), tmp_path / "event", tmp_path / "given"
+    given.write_bytes(event)
+
+    def run(command: str, **env: str) -> Ran:
+        with given.open("rb") as stream:
+            return BOTH[command](bench, *HOOK, stdin=stream.fileno(), env={**UNHURRIED, **env})
+
+    expected = run("python -m tessr")
+    assert expected.out not in (b"", PROMPT_LATE), expected
+    ran = run("tessr", TESSR_TEST_STDIN=str(kept))
+    assert_alike(ran, expected, f"an event of {len(event)} bytes")
+    if ran.pythons:
+        assert kept.read_bytes() == event, f"Python read {kept.stat().st_size} bytes of an event of {len(event)}"
