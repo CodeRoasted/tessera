@@ -2266,20 +2266,35 @@ def test_ac119_the_hook_adopts_nothing_during_a_bump(world, tmp_path):
     assert ledger_heads(world, broken) == before
 
 
-FAILS_ON_IT = pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason="check reads as a Citation a number of more than 4 300 digits, which is no Address, and fails on it")
+LONG_NUMBERS = pytest.mark.parametrize(
+    "token", ["DEC-" + "9" * 4_300, "DEC-" + "9" * 4_301, "DEC-0" + "9" * 4_301],
+    ids=["4300 digits", "4301 digits", "4301 digits padded"])
+"""The longest number an Address holds, the control, and two of one digit more: Python converts none longer."""
 
 
-@pytest.mark.parametrize("token", [
-    "DEC-" + "9" * 4_300, pytest.param("DEC-" + "9" * 4_301, marks=FAILS_ON_IT),
-    pytest.param("DEC-0" + "9" * 4_301, marks=FAILS_ON_IT)], ids=["4300 digits", "4301 digits", "4301 digits padded"])
-def test_check_judges_the_citation_beside_a_number_of_any_length(world, token):
-    """What `check` says of a number too long to be an Address is not decided; it still judges the rest of the document.
-    The mark is strict: once `check` answers, the test fails until the mark is removed."""
+def cites_a_long_number(world, token: str) -> Path:
+    """A repository whose `notes.md` cites DEC-7, which no Ledger granted, at 1:5, and `token` after it."""
     repo = local_repo_with(world, {"docs/dec/DEC-1.md": "# DEC-1 \u2014 One\n\nBody.\n"}, registries=TOKENS_REGISTRIES)
     write_lf(repo / "notes.md", f"See DEC-7, not {token}.\n")
     world.commit_all(repo, "cite a long number")
-    judged = check(world, repo, "--json")
+    return repo
+
+
+@LONG_NUMBERS
+def test_check_judges_the_citation_beside_a_number_of_any_length(world, token):
+    # refs: ADR-8.2
+    """What `check` says of a number too long to be an Address is not decided; it still judges the rest of the
+    document, since every arm runs and every defect is reported."""
+    judged = check(world, cites_a_long_number(world, token), "--json")
     assert judged.code == 1, (judged.code, (judged.out + judged.err)[-300:])
     assert ("E-CITE-UNKNOWN", "notes.md:1:5") in payload_errors(judged), judged.out[-300:]
+
+
+@LONG_NUMBERS
+def test_fix_plans_over_a_number_of_any_length(world, token):
+    # refs: ADR-3.2, UG-19
+    """`fix --plan` reads the same Citations as `check`, and what it says of the long one is not decided: only that a
+    document a person can write is no defect of the engine."""
+    planned = world.tessr(cites_a_long_number(world, token), "fix", "--plan", "--json")
+    assert "E-ENGINE-INTERNAL" not in planned.out + planned.err, (planned.out + planned.err)[-300:]
+    assert planned.code in (0, 1), (planned.code, (planned.out + planned.err)[-300:])
