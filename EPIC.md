@@ -15,7 +15,7 @@ Status: running
 | 2. Renamed files, judge | judge's material being prepared; `heph/dated-places` pushed at 17:51 UTC, still moving | | 47f5d40b |
 | 3. What falsifies a citation | contract written (`epic/check--falsified`, 81279967), with its reviewer; a builder on findings 4, 31, 38 (`epic/check--falsified-build-a`); then the missing tests, then 1, 3 and 6 | `epic/check--falsified` | 81279967 |
 | 4. The hook's one verdict | red tests being written from `contract/hook-one-verdict` | `epic/check--hook-tests` | |
-| 5. The rest of the audits | contract written, with its reviewer; then the missing tests, then the build on top of `claude/tessr-defects-repair-ud8fyk` | `epic/check--audits` | 98189fe9 |
+| 5. The rest of the audits | contract accepted with corrections by its reviewer; its designer corrects it (r2675g 14, 15); a tester on the ten findings the review left alone; b9rubb 8 waits for the owner (question 1) | `epic/check--audits`, `epic/check--audits-tests` | 98189fe9 |
 | 6. Many registries | red tests being written; the build waits for piece 2 | `epic/check--many-tests` | |
 | 7. Search for a tree judged two ways | waits for 3 and 4 | | |
 
@@ -28,8 +28,7 @@ Status: running
 
 ## Questions for the owner
 
-1. **RUL-109 (piece 5).** Old: "…when that projection decides everything the Judged tree gives the Ledger, and `E-CHECK-LEDGER` (exit 2) otherwise". New: add "; a document that a declaration does not number is held unregistered until it is adopted, and leaves the projection decided". Why: today the command line that `setup declare` prints is refused by the hook. Recommendation (the designer's, under review): yes. Its cost: between the landing and the adoption, `check --tree default` exits 2, as it already does for a document the default branch held.
-
+1. **RUL-109, with RUL-13 and RUL-38 (piece 5): may the commit that declares a registry hold documents without a number?** Today the hook refuses the command line that `setup declare` prints (b9rubb 8). RUL-109 accepts a declaration only "when that projection decides everything the Judged tree gives the Ledger, and `E-CHECK-LEDGER` (exit 2) otherwise"; RUL-13 and RUL-38 refuse an unregistered file at commit. New sentence proposed by the reviewer: "In a tree that declares a Registry the Default branch does not, a document the declaration does not number is unregistered, and leaves the projection decided until the declaration lands. From then on it is undecided until it is adopted." Cost: from the landing to the adoption, `check --tree default` exits 2. Recommendation: yes. Nothing of it is built before the answer; its text goes on a branch of its own.
 2. **A prefix changed twice before it lands (piece 3), if the review finds that no record decides it.** `DEC` to `LAW`, `tessr fix`, then `RULE`: `LAW-1` stays as plain text and `check` is green (verified by the designer). Recommendation to follow the review.
 
 ## Changes outside the files owned
