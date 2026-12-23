@@ -1,0 +1,7 @@
+#!/bin/bash
+# usage: conflicts <commit> <seed> <seconds>   the generator of git conflicts on that commit's parse; prints counts, then the shortest example of each mismatch
+#        conflicts <commit> cases              the fixed cases with their expected answers
+cd /home/user/lab/verdict3; c=$(git -C /home/user/tessera rev-parse --verify "$1^{commit}") || exit 2
+t=trees/$c; [ -d $t ] || { mkdir -p $t; git -C /home/user/tessera archive $c src | tar x -C $t; }
+export PYTHONPATH=$PWD/$t/src TAG=${c:0:8} PYTHONDONTWRITEBYTECODE=1
+if [ "$2" = cases ]; then exec /home/user/lab/slot part v/bin/python cases.py; else exec /home/user/lab/slot part v/bin/python conf.py $2 $3; fi
