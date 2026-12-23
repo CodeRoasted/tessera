@@ -1566,6 +1566,15 @@ CHORES_NEXT = ("land the declaration without the unnumbered rows of docs/chores.
                "number; then converge and adopt it: tessr setup converge && tessr adopt docs/chores.md --plan")
 
 
+def forget(clone: Path, key: str) -> None:
+    """The High-water mark a judgement left of the planted Ledger `key`, removed with it: a Ledger this clone saw and that
+    is gone refuses every read (AC-draft-ac9003-2)."""
+    path = clone / ".git/tessera/high-water.json"
+    held = json.loads(path.read_text("utf-8"))
+    assert held.pop(key, None) is not None, held
+    write_lf(path, json.dumps(held))
+
+
 def test_ac135_the_hook_refuses_a_declaration_its_initialisation_does_not_decide(world, tmp_path):
     """AC-135 through the commit hook, on a branch: a File registry `chores` declared with two unnumbered rows, and
     `notes` declared with an unnumbered file, each refused `E-CHECK-LEDGER` naming the landing of the declaration
@@ -1619,6 +1628,8 @@ def test_ac135_the_hook_refuses_a_declaration_its_initialisation_does_not_decide
         world.git(clone, "clean", "-q", "-fd", "docs")
         if what in planted:
             world.git(clone, "update-ref", "-d", planted[what][0])
+        if planted.get(what) is UNDECIDED_PREFIX:  # the next judgement is that of a clone that never saw it (ADR-2.2)
+            forget(clone, "old")
     world.write_config(clone, ABSENT_REGISTRIES + NOTES_DECLARATION)
     for rel, text in {**note, "docs/dec/DEC-1.md": "# DEC-1 — First\n\nBody, after NOTE-2.\n"}.items():
         (clone / rel).parent.mkdir(parents=True, exist_ok=True)
