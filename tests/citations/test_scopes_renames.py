@@ -112,6 +112,22 @@ def test_a_foreign_section_that_moved_again_is_followed_as_far_as_the_same_secti
     assert rewritten(world, scopes, "@-1.2") == spelled(expected)
 
 
+def test_a_foreign_section_moved_then_renamed_then_moved_again_is_never_rewritten_to_the_section_in_its_old_place(world):
+    # refs: ADR-33.2.6
+    """`pub`'s own commands write these three lines: `fix renumber`, `fix confirm`, `fix renumber`. The section
+    `@-1.2` stands at `@-1.5`; `@-1.3` is another one. A rewrite to `@-1.3` resolves, so nothing would refuse it."""
+    scopes = scopes_fixture(world)
+    body = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    landed(world, scopes.pub, {
+        "docs/adr/@-1.md": sections((3, "Filler"), (5, "Queues")),
+        ".tessera/moves": f"section\t@-1.2\tSecond\t@-1.3\tRequests\t{body}\n"
+                          f"confirm\t@-1.3\tRequests\tMessages\t{body}\n"
+                          f"section\t@-1.3\tMessages\t@-1.5\tQueues\t{body}\n"}, "pub: moved, renamed, moved")
+    left = rewritten(world, scopes, "@-1.2")
+    found = [error["code"] for error in world.tessr(scopes.priv, "check", "--json").json()["errors"]]
+    assert left == spelled("@-1.5") or found, f"fix wrote pub::{left}, another section, and check passes it"
+
+
 @pytest.mark.parametrize("retitled, line, cited", [
     ("A new title", "section\t@-1.2\tSecond\t@-3.1\tFirst\n", "@-1.2"),
     ("Second", "section\t@-1.2\tSecond\t@-1.4\tSecond\n", "@-1.2"),
