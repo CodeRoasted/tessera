@@ -15350,7 +15350,14 @@ released schema N, in Remote mode and in Local mode.
   - a File registry's unnumbered rows give `take the unnumbered rows of <file> out of the tree and land the schema
     bump; then put them back and adopt them: tessr setup converge && tessr adopt <file> --plan`;
   - a Citation of `NOTE-9`, which the initialisation does not adopt, gives `cite a number that the initialisation of
-    note adopts, then land the schema bump`.
+    note adopts, then land the schema bump`;
+  - a history that gave `NOTE-1` to two documents, the first deleted by the commit D, gives `set
+    registries.note.reused.1 = "<D, 40 hex>" in the commit of the schema bump`, in place of `tessr setup horizon <D>`,
+    which waits for the landing; `found` is unchanged. For several numbers one line sets each, ascending: `set
+    registries.note.reused.1 = "<D>" and registries.note.reused.2 = "<E>" in the commit of the schema bump`. Followed,
+    the hook passes the commit, and once it has landed `tessr setup converge` adopts `NOTE-1` for the document that
+    states it now (AC-513). A commit that did not delete the number's earlier document is refused there,
+    `E-HISTORY-REUSED`, as without a bump.
 - **A bump never moves the horizon.** A commit of schema N rewrote `## 1. Errors`, so that the bump alone gives
   `E-CITE-IDENTITY`. A bump that moves `[horizon] start` forward, a first declaration included, is refused
   `E-CHECK-START` at `.tessera/registries.toml#horizon.start`, before C2, by `tessr check --tree staged`, with
@@ -15524,6 +15531,7 @@ Local mode.
   | `E-ENTRY-UNREGISTERED` at `docs/spec/new.md` | `once the schema bump has landed: tessr adopt docs/spec/new.md --plan` |
   | `E-CITE-PROVISIONAL` | `once the schema bump has landed: tessr sync` |
   | `E-ENTRY-UNBOUND` | its `git checkout` as it is, then each `tessr relink` and `tessr retire` with those words |
+  | the `history:` line of an `E-CHECK-LEDGER` | not a `next:`; its end is `once the schema bump has landed: tessr setup horizon <D>` |
   | `E-CITE-SCOPE` | `once the schema bump has landed, declare this repository's scope as project.scope in …` |
 
 - **An alternative in the configuration leaves the line.** Where one part offers a change to such a key or another
