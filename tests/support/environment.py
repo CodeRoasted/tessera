@@ -15,6 +15,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from support.appending import APPEND
 from support.hint import HINT_DEADLINE_SHIM, unhurried_hint
 from support.view import ok
 from support.world import (INTERPRETER, SRC, WAIT_SECONDS, index_root, path_first, run_bounded, write_lf,
@@ -258,7 +259,7 @@ _service.LAZY_FETCH_PAUSE_SECONDS = 3600.0
 _service.SESSION_FETCH_SECONDS = {float(WAIT_SECONDS)!r}
 """
 """A pause, a session's fetch and a Scope's that no loaded machine outlasts: what is tested is whose they are, never how long."""
-QUEUED = """
+QUEUED = APPEND + """
 import sys as _sys
 from tessr.engine.service import Service as _Service
 _made = _Service.__init__
@@ -274,8 +275,7 @@ def _with_a_told_queue(self, *args, **named):
     def put(self, item):
         taken = _put(self, item)
         if type(item[0]).__name__ == "MintRequest":
-            with open({path!r}, "ab", buffering=0) as _file:
-                _file.write(b"queued\\n")
+            _append({path!r}, "queued\\n")
         return taken
 
     _queue.put, _queue.told = put, True
