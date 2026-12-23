@@ -374,3 +374,19 @@ def test_adr26_2_18_the_lost_notice_is_printed_from_the_answer_and_reads_no_hook
         f"tessr: notice[hook]: {PRE_MERGE}:2: this line runs tessr system pre-commit, but only the hook's first "
         "command, in one of two exact forms, is known to run with its verdict",
         '  next: make it the first command of that hook, after its #! line: "tessr system pre-merge-commit || exit $?"']
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no executable bit")
+@pytest.mark.parametrize("command", [("setup", "hooks"), ("init",)], ids=" ".join)
+def test_a_hook_of_tesseras_that_git_would_skip_is_made_executable_again(world, tmp_path, command):
+    # refs: ADR-26.2.18
+    """Git ignores a hook that is not executable, so a clone told its hooks are `unchanged` would be gated by none."""
+    remote, env = landed_remote(world, tmp_path)
+    repo = fetched_clone(world, remote, "clone")
+    assert world.tessr(repo, "setup", "hooks").code == 0
+    for hook in HOOK_PATHS:
+        (repo / hook).chmod(0o644)
+    result = world.tessr(repo, *command)
+    assert result.code == 0, shown(result)
+    modes = {hook: oct(stat.S_IMODE((repo / hook).stat().st_mode)) for hook in HOOK_PATHS}
+    assert modes == dict.fromkeys(HOOK_PATHS, oct(0o755)), shown(result)

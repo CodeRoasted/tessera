@@ -259,3 +259,39 @@ def test_ac450_a_registry_declared_under_the_purged_prefix_with_another_key_is_n
         refused = world.tessr(a, *argv, "--json")
         assert refused.code in (1, 2) and "--include" not in refused.out + refused.err, (argv, refused.out)
         assert "E-ADOPT-FLOOR" in refused.out + refused.err, (argv, refused.out)
+
+
+def refused_declaration(world) -> tuple[Path, str, str]:
+    """Clone A of `purged`, its hooks installed, `decisions` declared again and staged: the clone, the deleted head,
+    and what the commit hook refuses the commit of that declaration with."""
+    remote, a, deleted, _, _ = purged(world)
+    ok(world.tessr(a, "setup", "hooks"), "setup hooks")
+    world.write_config(a, HEAD + DECISIONS + NOTES)
+    world.git(a, "add", "-A")
+    command_shim(world.root / "hook-bin", "tessr", TESSR_SHIM)
+    env = {**world.env, "PATH": path_first(world.root / "hook-bin", world.env["PATH"])}
+    committed = run_bounded(["git", "commit", "-q", "-m", "declare decisions again"], cwd=a, env=env,
+                            capture_output=True, encoding="utf-8")
+    assert committed.returncode != 0 and "error[E-CHECK-LEDGER]" in committed.stderr + committed.stdout, committed
+    return a, deleted, committed.stdout + committed.stderr
+
+
+def test_the_way_back_the_commit_hook_names_after_a_purge_runs_from_the_state_it_refuses(world):
+    # refs: ADR-26.2.24.2, ADR-34.2.6
+    """The hook refuses the declaration's commit and names the reset: a command that asks for that same commit first
+    is no way back, and the one other the hook names renumbers the documents."""
+    a, deleted, refused = refused_declaration(world)
+    undo = f"tessr ledger reset decisions --plan --include {deleted}"
+    assert undo in refused, refused
+    ran = world.tessr(a, *undo.split()[1:])
+    assert ran.code == 0, f"the hook's next: is refused in the state it was printed in:\n{ran.err}"
+
+
+def test_a_reset_refused_for_an_unlanded_declaration_repeats_its_include(world):
+    # refs: ADR-26.2.24.7
+    """The `next:` of a refused command is that command, as it was typed: without its `--include`, the reset's plan
+    no longer names the Ledger to put back."""
+    a, deleted, _ = refused_declaration(world)
+    ran = world.tessr(a, "ledger", "reset", "decisions", "--plan", "--include", deleted)
+    again = [line for line in ran.err.splitlines() if "next: " in line and "tessr ledger reset decisions" in line]
+    assert ran.code == 0 or again and all(f"--include {deleted}" in line for line in again), ran.err

@@ -13,7 +13,7 @@ import re
 import pytest
 
 from support.drafted import (EVERY_COMMAND, IDENTITY, LEXICON_REF, cache, drafted_fixture, findings, fingerprint_alone,
-                             moves_lines, second, untouched)
+                             moves_lines, rows, second, untouched)
 from support.restore import land, refs_of
 from support.view import ok
 from support.world import write_lf
@@ -399,3 +399,76 @@ def test_ac469_in_local_mode_the_same_commands_are_refused_alike_and_move_no_ref
         service.allocator(service.desired())._write_refs({"decisions": (world.git(repo, "rev-parse", "HEAD"), None)})
     assert written.value.diagnostics[0].code == "E-DRAFT-SHARED", "Local mode's update-ref of a Ledger refuses too"
     assert refs_of(world, repo) == before
+
+
+def digest_of(out: str) -> str:
+    return next(line.removeprefix("digest ") for line in out.splitlines() if line.startswith("digest "))
+
+
+def named_in(out: str, name: str) -> bool:
+    """Whether a plan's text says anything of `name`, in whatever words."""
+    return re.search(rf"\b{name}\b", out) is not None
+
+
+def test_the_validation_s_plan_names_each_drafted_name_it_binds(world):
+    # refs: ADR-34.2.9
+    remote, a = cache(world)
+    ok(world.tessr(a, "mint", "lexicon", "Portal"), "mint a name")
+    planned = ok(world.tessr(a, "draft", "stop", "--plan"), "the plan")
+    stopped = ok(world.tessr(a, "draft", "stop"), "draft stop")
+    assert named_in(stopped.out, "Portal"), stopped.out
+    assert named_in(planned.out, "Portal"), f"the validation binds a name its plan does not list:\n{planned.out}"
+
+
+def test_a_digest_printed_before_a_name_was_drafted_is_refused_and_binds_nothing(world):
+    # refs: ADR-34.2.9
+    remote, a = cache(world)
+    ok(world.tessr(a, "mint", "decisions", "Reviewed"), "mint")
+    reviewed = digest_of(ok(world.tessr(a, "draft", "stop", "--plan"), "the reviewed plan").out)
+    ok(world.tessr(a, "mint", "lexicon", "Portal"), "a name drafted after the review")
+    before = world.remote_refs(remote)
+    applied = world.tessr(a, "draft", "stop", "--digest", reviewed)
+    assert world.remote_refs(remote) == before, f"a name the reviewed plan never held is bound:\n{applied.out}"
+    assert applied.code == 1 and "error[E-SYNC-MOVED]" in applied.err, applied.out + applied.err
+
+
+def test_the_plan_of_a_drafted_rename_says_the_validation_binds_its_successor(world):
+    # refs: ADR-34.2.9
+    """The successor is bound by the validation itself, and the retirement of the old name by the sync after the
+    landing: a plan that lists the retirement alone, as "written by no validation", hides a write the owner approves."""
+    remote, a = cache(world)
+    ok(world.tessr(a, "retire", "--name", "Door", "--by", "Portal"), "the drafted rename")
+    rows(a, "Gate | Portal", "Fence | Wall")
+    write_lf(a / "docs/prose.md", "# Prose\n\nThe Gate opens.\n")
+    before = world.remote_refs(remote)
+    planned = ok(world.tessr(a, "draft", "stop", "--plan", "--json"), "the plan").json()
+    ok(world.tessr(a, "draft", "stop"), "draft stop")
+    assert world.remote_refs(remote) != before, "the validation binds the successor on the remote"
+    acts = {key: value for key, value in planned["sync"].items() if key != "endings"}
+    assert "Portal" in str(acts), f"no act of the plan binds the successor: {acts}"
+
+
+def test_the_plan_of_a_sync_names_a_provisional_name_in_a_tree_that_does_not_draft(world):
+    # refs: ADR-34.2.9
+    remote, a = drafted_fixture(world)
+    ok(world.tessr(a, "mint", "lexicon", "Portal", "--provisional"), "a provisional name")
+    planned = ok(world.tessr(a, "sync", "--plan"), "the plan")
+    synced = ok(world.tessr(a, "sync"), "sync")
+    assert named_in(synced.out, "Portal"), synced.out
+    assert named_in(planned.out, "Portal"), f"sync binds a name its plan does not list:\n{planned.out}"
+
+
+def test_where_every_act_is_drafted_the_validation_binds_a_branch_that_drafted_names_alone(world):
+    # refs: ADR-34.2.9, ADR-34.2.11.4
+    remote, a = drafted_fixture(world)
+    config = a / ".tessera/registries.toml"
+    write_lf(config, config.read_text("utf-8") + '\n[policy]\ndraft = "all"\n')
+    land(world, a, "every act is drafted")
+    world.git(a, "checkout", "-q", "-b", "cache")
+    ok(world.tessr(a, "mint", "lexicon", "Portal"), "mint a name")
+    world.commit_all(a, "a drafted name")
+    stopped = ok(world.tessr(a, "draft", "stop"), "draft stop")
+    world.git(a, "add", "-A")
+    world.git(a, "commit", "-q", "--allow-empty", "-m", "Validate the draft")
+    judged = world.tessr(a, "check", "--tree", "HEAD")
+    assert judged.code == 0, f"{stopped.out}\n{judged.err}"

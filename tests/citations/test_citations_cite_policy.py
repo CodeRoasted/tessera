@@ -16,7 +16,7 @@ from pathlib import Path
 
 from support.lsp import Session, uri_path
 from support.mcp import Mcp, declare_mcp
-from support.world import local_repo_with, write_lf
+from support.world import FORMS_REGISTRIES, local_repo_with, padded_storage, write_lf
 
 REGISTRIES = """\
 schema = 15
@@ -273,3 +273,16 @@ def test_ac466_init_drafts_strict_where_the_tree_holds_another_numbering(world):
     assert all("cite_policy" not in proposal for proposal in draft["proposals"]), json.dumps(draft["proposals"])
     assert "cite_policy" not in tomllib.loads((alone / ".tessera/registries.toml").read_text("utf-8"))[
         "registries"]["adr"]
+
+
+def test_fix_rewrites_a_padded_id_in_a_file_that_is_not_utf_8(world):
+    # refs: ADR-26.2.24.2
+    """`check` refuses the padded id in the latin-1 file with `next: tessr fix`, a line that runs as printed."""
+    repo = local_repo_with(world, {"docs/dec/DEC-001.md": "# DEC-1 — One\n"},
+                           padded_storage(FORMS_REGISTRIES, "docs/dec", 3))
+    (repo / "latin.md").write_bytes(b"caf\xe9: see DEC-001.\n")
+    world.git(repo, "add", "latin.md")
+    refused = world.tessr(repo, "check")
+    assert "error[E-CITE-PADDED]: latin.md:1:11" in refused.err and "next: tessr fix\n" in refused.err, refused.err
+    fixed = world.tessr(repo, "fix")
+    assert (repo / "latin.md").read_bytes() == b"caf\xe9: see DEC-1.\n", f"exit {fixed.code}: {fixed.err[-200:]}"

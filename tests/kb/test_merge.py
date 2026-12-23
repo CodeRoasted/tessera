@@ -713,3 +713,16 @@ def test_adr38_2_3_at_the_cited_commit_the_commit_binds_a_node_not_whole_with_no
     assert [(line["to"], line["verdict"], line["target_commit"]) for line in run.bindings] == [
         ("DEC-1", "verified", fx.commits["lib"]), ("DEC-2", "verified", fx.commits["lib"]),
         ("DEC-1", "verified", fx.commits["lib"])], run.bindings
+
+
+def test_a_scope_a_citation_writes_naming_a_later_export_of_its_target_is_refused(fx, tmp_path):
+    # refs: ADR-38.2.2
+    """`app` cites `lib` at the tip `lib.kb.zip` holds. With that part renamed `old` and the later export named `lib`,
+    the Citation's target is `old`, while the scope it writes names the later part: an agent that sends the Address
+    back reads another text than the one bound."""
+    named = ('[files."lib.kb.zip"]\nscope = "old"\nsame_repository = true\n'
+             '[files."lib-later.kb.zip"]\nsame_repository = true\n')
+    run = merge(fx, tmp_path, ("app", "lib", "lib-later"), fx.trust(named))
+    bound = [] if run.done.returncode else [(line["scope"], line["verdict"], line["target"]) for line in run.bindings]
+    assert bound == [], f"bound to a part the written scope does not name: {bound}"
+    run.refused("E-KB-MERGE")

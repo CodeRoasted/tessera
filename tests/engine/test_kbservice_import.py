@@ -191,6 +191,19 @@ def test_a_part_left_out_is_named_refused_and_changes_no_byte_about_the_part_ser
         assert less[0] == less[1], f"{tool} {arguments} differs about the part served when another is left out"
 
 
+@pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="the mode bits must bind the account")
+def test_a_file_the_engine_cannot_read_is_left_out_and_named_and_the_others_are_served(world):
+    # refs: ADR-30.2.7
+    folder = world.folder("unreadable", [world.whole, world.view], world.trusting())
+    (folder / world.view.name).chmod(0)
+    status = kbimport.cli(world.box, folder.parent, "status", "--json", env={"TESSR_KB_DIR": str(folder)})
+    assert status.returncode == 0, f"exit {status.returncode}\n{status.stdout}{status.stderr}"
+    answer = json.loads(status.stdout)
+    assert [item["file"] for item in answer["refused"]] == [world.view.name], answer
+    served, = world.ask(folder, RESOLVE)
+    assert not served.refused, served.value
+
+
 def test_two_admitted_files_of_one_scope_are_not_merged_none_is_served_and_each_is_named(world):
     folder = world.folder("two", [world.whole, world.view], world.trusting())
     answers = world.ask(folder, *CALLS)

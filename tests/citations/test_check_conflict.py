@@ -130,3 +130,39 @@ def test_ac317_markers_outside_markdown_or_outside_the_scope_are_no_conflict(wor
     world.commit_all(plain, "exclude docs/kept")
     world.git(plain, "push", "-q", "origin", "main")
     assert committed_check(world, plain, {"notes.txt": CONFLICT, "docs/kept/merge.md": CONFLICT}) == []
+
+
+ACROSS_CODE = {
+    "each side opens a fence": "<<<<<<< HEAD\n```js\n=======\n```ts\n>>>>>>> side\nx = 1\n```\n",
+    "one side opens a fence": "<<<<<<< HEAD\n```js\nx = 1\n=======\nText.\n>>>>>>> side\n",
+    "each side is indented code": "<<<<<<< HEAD\n\n    ours\n\n=======\n\n    theirs\n\n>>>>>>> side\n",
+    "each side opens a comment": "<<<<<<< HEAD\n<!-- ours\n=======\n<!-- theirs\n>>>>>>> side\n-->\n",
+}
+"""Conflicts whose first marker stands in prose, and whose sides hold or open markdown code."""
+
+
+@pytest.mark.parametrize("case", sorted(ACROSS_CODE))
+def test_a_conflict_that_opens_in_prose_is_refused_whatever_code_its_sides_hold(world, plain, case):
+    # refs: AC-317, ADR-26.2.18
+    """Only a conflict shown in a code block is text: here the file outside the conflict opens none, so the markers are
+    git's."""
+    assert committed_check(world, plain, {NOTES: "# Notes\n\n" + ACROSS_CODE[case]}) == [
+        ("E-CHECK-CONFLICT", f"{NOTES}:3:1")], case
+
+
+def test_a_merge_that_conflicts_on_the_line_opening_a_fence_is_refused_by_the_hook(world, tmp_path):
+    # refs: AC-317, ADR-26.2.18
+    remote, _ = union_remote(world)
+    repo = world.clone(remote, "clone")
+    env = {**world.env, **shim(tmp_path)}
+    assert world.tessr(repo, "setup", "hooks").code == 0
+    for branch, language in (("main", "py"), ("side", "ts"), ("main", "js")):
+        world.git(repo, "switch", "-q", *(["-c"] if branch == "side" else []), branch)
+        write_lf(repo / NOTES, f"# Notes\n\n```{language}\nx = 1\n```\n")
+        world.git(repo, "add", NOTES)
+        world.git(repo, "commit", "-q", "--no-verify", "-m", language)
+    assert git_run(repo, env, "merge", "side").returncode == 1
+    world.git(repo, "add", NOTES)
+    committed = git_run(repo, env, "commit", "--no-edit")
+    assert "<<<<<<<" not in world.git(repo, "show", f"HEAD:{NOTES}"), f"the hook let the markers land:\n{committed.stdout}"
+    assert committed.returncode == 1 and "E-CHECK-CONFLICT" in committed.stdout + committed.stderr, committed

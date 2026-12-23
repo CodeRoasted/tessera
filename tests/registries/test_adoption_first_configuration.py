@@ -1009,6 +1009,20 @@ def test_ac299_with_history_a_declaration_commits_each_folder_holding_an_untrack
         "the commit names a folder only the declaration adds: " + declared.out
 
 
+def test_the_line_a_declaration_with_an_untracked_document_prints_runs_and_lands_the_document(world, tmp_path):
+    # refs: ADR-26.2.21, ADR-26.2.24.2
+    """In a clone whose hooks are installed, the printed line runs whole, and the commit it makes holds the document the
+    declaration's registry numbers."""
+    repo = landed_clone(world, tmp_path, "acme")
+    (repo / "docs/notes").mkdir(parents=True)
+    write_lf(repo / "docs/notes/a.md", "# A\n")
+    declared = world.tessr(repo, "setup", "declare", "docs/notes", "--prefix", "NOTE")
+    assert declared.code == 0, declared.out + declared.err
+    ran = run_line(world, repo, tmp_path, last_next(declared.out))
+    assert ran.returncode == 0, f"{last_next(declared.out)}\n{ran.stdout}{ran.stderr}"
+    assert "docs/notes/a.md" in world.git(repo, "ls-tree", "-r", "--name-only", "origin/main").splitlines()
+
+
 # -- AC-286: a clone whose ledgers were never fetched says so (ADR-26.2.4) ---------------------------------------------
 
 

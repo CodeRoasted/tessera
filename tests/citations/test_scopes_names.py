@@ -384,3 +384,15 @@ def test_ac435_the_language_server_marks_refused_each_refused_name_under_its_dia
     else:
         answer = world.tessr(scopes.priv, "check", "--fetched", "--json").json()
         assert located(answer) == [], answer["errors"]
+
+
+@pytest.mark.parametrize("word", ["Ledgers", "Ledgerdomain"])
+def test_a_word_a_foreign_name_only_begins_is_refused_once_the_scope_is_fetched(world, scopes, word):
+    # refs: ADR-33.2.11
+    """Unverified before the fetch, the token is refused after it, since no name of the scope matches there whole: a
+    Citation never leaves the judgement because its scope was read."""
+    written(world, scopes.priv, f"# Names\n\nThe pub::{word} stand.\n")
+    assert unverified(judged(world, scopes.priv)) == [f"pub::{word}"]
+    ok(world.tessr(scopes.priv, "system", "fetch"), "fetch pub")
+    answer = judged(world, scopes.priv)
+    assert located(answer) == [("E-CITE-UNKNOWN", f"{NOTES}:3:5")], (located(answer), foreign(answer), unverified(answer))

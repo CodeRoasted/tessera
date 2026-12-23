@@ -170,3 +170,22 @@ def test_ac454_a_recorded_restore_removes_the_successor_its_retirement_named(wor
     ok(world.tessr(a, "sync"), "sync")
     assert world.ledger_file(a, DECISIONS_REF, "op") == "restore 4\n"
     assert "4\t" not in [line[:2] for line in (world.ledger_file(a, DECISIONS_REF, "superseded") or "").splitlines()]
+
+
+def test_a_sync_rewrites_every_citation_of_its_grant_in_a_file_that_is_not_utf_8_too(world):
+    # refs: ADR-26.2.7
+    """The plan lists the Citation in the latin-1 file, so the sync that grants the number rewrites it there, every
+    other byte kept, and in the files after it."""
+    remote, a = drafted_fixture(world)
+    drafted = ok(world.tessr(a, "mint", "decisions", "Six", "--provisional", "--json"), "a draft").json()["id"]
+    for name in ("a.md", "z.md"):
+        write_lf(a / name, f"See {drafted}.\n")
+    (a / "latin.md").write_bytes(b"caf\xe9: see " + drafted.encode("ascii") + b".\n")
+    world.git(a, "add", "a.md", "latin.md", "z.md")
+    planned = ok(world.tessr(a, "sync", "--plan"), "the plan")
+    assert all(f"{name}:1:" in planned.out for name in ("a.md", "latin.md", "z.md")), planned.out
+    synced = world.tessr(a, "sync")
+    read = {name: (a / name).read_bytes() for name in ("a.md", "latin.md", "z.md")}
+    assert read == {"a.md": b"See DEC-6.\n", "latin.md": b"caf\xe9: see DEC-6.\n", "z.md": b"See DEC-6.\n"}, (
+        f"exit {synced.code}: {synced.err[-200:]}")
+    assert synced.code == 0, synced.err

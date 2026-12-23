@@ -13,6 +13,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from support.check import located, shim
 from support.lsp import Session
 from support.world import padded_storage, run_bounded, strict_policy, write_lf
@@ -337,3 +339,32 @@ def test_an_unmerged_path_is_a_file_of_the_working_tree(world):
     assert result.code == 1, result
     assert first_line(result.out) == "1 finding in 1 file", result.out
     assert located(result) == [("E-CITE-UNKNOWN", "docs/dec/DEC-1.md:9:5")], result.err
+
+
+ADOPTING = REGISTRIES.replace('path = "docs/dec"\n', 'path = "docs/dec"\nfile_name = "{PREFIX}-{n}-{title}.md"\n'
+                              ) + "\n[policy]\nadopt_on_commit = true\n"
+UNADOPTABLE = {
+    "a number an Entry holds": ("docs/dec/DEC-1-other.md",),
+    "a number two files state": ("docs/dec/DEC-7-p.md", "docs/dec/DEC-7-q.md"),
+}
+
+
+@pytest.mark.parametrize("staged", [False, True], ids=["untracked", "staged"])
+@pytest.mark.parametrize("case", sorted(UNADOPTABLE))
+def test_check_exits_1_on_a_candidate_whose_adoption_the_commit_hook_is_refused(world, tmp_path, case, staged):
+    # refs: ADR-26.2.13
+    """`✓ 0 findings` and exit 0 are given only where a commit of those bytes passes: under `policy.adopt_on_commit` a
+    candidate the hook cannot adopt is not one the commit adopts."""
+    _, clone = untracked_clone(world, ADOPTING, first="docs/dec/DEC-1-use-git.md")
+    assert world.tessr(clone, "setup", "hooks").code == 0
+    for path in UNADOPTABLE[case]:
+        write_lf(clone / path, "# Other\n")
+    if staged:
+        world.git(clone, "add", "-A")
+    result = checked(world, clone)
+    world.git(clone, "add", "-A")
+    committed = run_bounded(["git", "commit", "-m", "candidates"], cwd=clone, env={**world.env, **shim(tmp_path)},
+                            capture_output=True, encoding="utf-8")
+    assert committed.returncode != 0 and "error[E-ADOPT-" in committed.stdout + committed.stderr, committed
+    assert result.code == 1 and not first_line(result.out).startswith("✓"), (
+        f"check passed a tree whose commit the hook refuses:\n{result.out}\n{committed.stderr}")

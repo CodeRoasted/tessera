@@ -1382,3 +1382,21 @@ def test_ac581_a_part_of_no_scope_is_refused_beside_another_and_by_the_merge_and
     assert answer["node"]["address"] == "DEC-1" and "across" not in answer, answer
     assert answer["knowledge_base"]["identity"] == hashlib.sha256(unzipped(data)["manifest.json"]).hexdigest()
     assert answer["knowledge_base"]["sha256"] == hashlib.sha256(data).hexdigest(), answer["knowledge_base"]
+
+
+@pytest.mark.parametrize("command", ["brief", "resolve"])
+def test_a_scoped_argument_is_refused_no_part_over_one_file_of_no_scope(fx, tmp_path, command):
+    # refs: ADR-38.2.4, AC-581
+    """One file whose repository declares no scope is served alone, and no part of that folder has the scope asked."""
+    folder = tmp_path / "alone" / "kb"
+    folder.mkdir(parents=True)
+    write_lf(folder / "trust.toml", fx.trust(_unscoped(fx, folder)))
+    env = {"TESSR_KB_DIR": str(folder)}
+    try:
+        served = kbimport.cli(fx.box, folder.parent, command, "DEC-1", env=env)
+        assert served.returncode == 0, served.stderr
+        asked = kbimport.cli(fx.box, folder.parent, command, f"{LIB}::DEC-1", env=env)
+    finally:
+        kbimport.stop(fx.box, folder)
+    assert asked.returncode == 1 and "error[E-KB-NO-PART]" in asked.stderr, (
+        f"exit {asked.returncode}: {asked.stderr[:120]} ... {asked.stderr[-300:]}")

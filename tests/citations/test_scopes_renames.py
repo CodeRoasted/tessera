@@ -57,3 +57,26 @@ def test_ac431_the_hook_passes_a_commit_of_another_file_and_refuses_the_citing_f
     refused = run_bounded(["git", "commit", "-q", "-m", "the citing file, unrewritten"], cwd=scopes.priv,
                           env=world.env, capture_output=True, encoding="utf-8")
     assert refused.returncode != 0 and "E-CITE-STALE" in refused.stdout + refused.stderr, refused.stdout
+
+
+SHIFTED = ("# @-1 — Engine\n\n## 2. Preface\n\nA first word.\n\n## 3. Second\n\nThe second section, reworded.\n\n"
+           "## 4. Third\n\nThe third section, reworded.\n")
+"""`pub`'s `@-1` once a section went in above the two it held: `2` is new, and each section after it took the next
+number."""
+SHIFTS = "section\t@-1.2\tSecond\t@-1.3\tSecond\nsection\t@-1.3\tThird\t@-1.4\tThird\n"
+
+
+def test_a_foreign_section_that_stands_at_the_tip_is_verified_though_a_section_of_its_number_moved(world):
+    # refs: ADR-33.2.4, ADR-33.2.6
+    """The foreign Moves file is read only to propose a rewrite for an Address that no longer resolves: `@-1.3` is the
+    section `Second` at the tip, whatever stood under that number before, so its Citation is verified and `tessr fix`
+    leaves it."""
+    scopes = scopes_fixture(world)
+    landed(world, scopes.pub, {"docs/adr/@-1.md": SHIFTED, ".tessera/moves": SHIFTS}, "pub: a section goes in first")
+    ok(world.tessr(scopes.priv, "system", "fetch"), "fetch")
+    text = spelled("# Notes\n\nSee pub::@-1.3.\n")
+    write_lf(scopes.priv / CITING, text)
+    found = world.tessr(scopes.priv, "check", "--json")
+    fixed = world.tessr(scopes.priv, "fix")
+    assert (scopes.priv / CITING).read_text("utf-8") == text, f"fix rewrote a citation that resolves:\n{fixed.out}"
+    assert found.json()["errors"] == [], found.out
