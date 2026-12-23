@@ -1,7 +1,7 @@
 """What a committed Citation of a draft's section promises when the draft's sections change before its number is granted:
 some command names the citing line and refuses, or the final Citation names the section its writer meant. Nothing here
-says which command refuses, nor with which code. The Citation of a list position is in another file,
-test_identity_draft_section.py; these are the numbered sections, and the edits that must not be refused.
+says which command refuses, nor with which code. The sections cited are numbered ones, and in one case the items of a list;
+the last cases are the edits that must not be refused.
 
 Every test runs one road (`road`): a branch that drafts, a draft and a line citing it committed, an edit of the draft,
 the checks of the working tree and of the staged tree, the grant, and the check of what the final commit would record.
@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from support.drafts import DRAFTS_REGISTRIES, FILES
+from support.premises import premises
 from support.world import Result, World, write_lf
 
 ALPHA = ("Alpha", "Reads expire after an hour.")
@@ -23,6 +24,8 @@ BETA = ("Beta", "Writes go to one queue.")
 GAMMA = ("Gamma", "Every job has an owner.")
 NEW = ("Inserted", "Passwords are never stored.")
 NOTES_FILE = "docs/prose.md"
+UNLABELLED = re.sub(r"\[registries\.adr\.document\].*?(?=\[registries\.tasks\])", "", DRAFTS_REGISTRIES, flags=re.DOTALL)
+"""The same registries, an ADR's sections and list items addressed by slug and position: `rules.1`."""
 CHECKS = (("check",), ("check", "--tree", "staged"))
 
 shifted = pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
@@ -50,20 +53,31 @@ class Draft:
         if self.citing == NOTES_FILE and line is not None:
             write_lf(self.repo / NOTES_FILE, line)
 
+    def list(self, *items: tuple[str, str]) -> None:
+        """The draft holding one section, `Rules`, a list of the titles of `items`."""
+        write_lf(self.file, f"# {self.id} — Rules\n\n## Rules\n\n" + "".join(f"- {title}\n" for title, _ in items))
+
     def commit(self, message: str) -> None:
-        self.world.commit_all(self.repo, message)
+        with premises():
+            self.world.commit_all(self.repo, message)
 
     def judged(self) -> list[Result]:
-        """Both checks, everything staged first, so that each reads the tree a commit would record."""
-        return [self.judge(argv) for argv in CHECKS]
+        """Both checks, each reading the tree a commit would record."""
+        return [self.staged(argv) for argv in CHECKS]
 
-    def judge(self, argv: tuple[str, ...]) -> Result:
-        self.world.git(self.repo, "add", "-A")
-        return self.world.tessr(self.repo, *argv)
+    def staged(self, argv: tuple[str, ...]) -> Result:
+        """`tessr <argv>`, everything staged first."""
+        with premises():
+            self.world.git(self.repo, "add", "-A")
+            return self.world.tessr(self.repo, *argv)
 
     def granted(self) -> list[Result]:
-        """The checks, the command that grants, and the check of what the final commit would record."""
-        return [*self.judged(), self.world.tessr(self.repo, "draft", "stop"), self.judge(CHECKS[1])]
+        """The checks, the command that grants, and the check of what the final commit would record. A grant that fails
+        when no run named the citing line is a broken premise: no number was granted, so nothing was tried."""
+        results = [*self.judged(), self.staged(("draft", "stop"))]
+        if results[-1].code != 0 and not named(self, results):
+            premise(results[-1])
+        return [*results, self.staged(CHECKS[1])]
 
 
 def premise(result: Result) -> Result:
@@ -72,11 +86,12 @@ def premise(result: Result) -> Result:
     return result
 
 
-def road(world, inside: bool = False) -> Draft:
+def road(world, inside: bool = False, registries: str = DRAFTS_REGISTRIES) -> Draft:
     """The clone and its draft, not written yet. `inside`, the draft itself holds the citing line."""
-    repo = world.clone(world.seeded_remote(DRAFTS_REGISTRIES, FILES), "a")
+    with premises():
+        repo = world.clone(world.seeded_remote(registries, FILES), "a")
+        world.git(repo, "switch", "-q", "-c", "work")
     premise(world.tessr(repo, "setup", "converge"))
-    world.git(repo, "switch", "-q", "-c", "work")
     premise(world.tessr(repo, "draft", "start"))
     minted = premise(world.tessr(repo, "mint", "adr", "Rules"))
     draft, path = minted.out.split("\t")[:2]
@@ -87,6 +102,10 @@ def road(world, inside: bool = False) -> Draft:
 def cited_and_committed(draft: Draft, *sections: tuple[str, str], cites: str) -> None:
     """The premise: the draft and its citing line are committed, and both checks of them are green."""
     draft.write(*sections, cites=cites)
+    committed(draft)
+
+
+def committed(draft: Draft) -> None:
     for result in draft.judged():
         premise(result)
     draft.commit("a draft, and a line that cites it")
@@ -99,17 +118,19 @@ def named(draft: Draft, results: list[Result]) -> bool:
 
 
 def reads(draft: Draft) -> str:
-    """The first line of the section the citing line names in the working tree, its Citation a final id's."""
+    """The title of the section, or of the list item, the citing line names in the working tree, its Citation a final
+    id's."""
     files = [draft.repo / NOTES_FILE, *sorted((draft.repo / "docs/adr").glob("*.md"))]
     lines = [line for file in files if file.exists() for line in file.read_text("utf-8").splitlines()
              if line.startswith("The rule of ")]
     assert len(lines) == 1, f"one citing line: {lines}"
-    cited = re.match(r"The rule of (DEC-\d+)\.(\d+) ", lines[0])
+    cited = re.match(r"The rule of (DEC-\d+)\.(rules\.)?(\d+) ", lines[0])
     assert cited is not None, f"no run named the citing line, and it holds no final id: {lines[0]}"
-    entry = draft.repo / f"docs/adr/{cited[1]}.md"
-    heading = re.search(rf"^## {cited[2]} (.+)$", entry.read_text("utf-8"), re.MULTILINE)
-    assert heading is not None, f"no run named the citing line, and it names no section: {lines[0]}"
-    return heading[1]
+    entry = (draft.repo / f"docs/adr/{cited[1]}.md").read_text("utf-8")
+    titles = re.findall(r"^- (.+)$" if cited[2] else rf"^## {cited[3]} (.+)$", entry, re.MULTILINE)
+    at = int(cited[3]) - 1 if cited[2] else 0
+    assert at < len(titles), f"no run named the citing line, and it names no section: {lines[0]}"
+    return titles[at]
 
 
 def kept(draft: Draft, results: list[Result], meant: str) -> None:
@@ -152,6 +173,16 @@ def test_a_draft_that_cites_its_own_section_is_named_or_followed_when_the_sectio
     draft = road(world, inside=True)
     cited_and_committed(draft, ALPHA, BETA, cites="1")
     draft.write(NEW, ALPHA, BETA, cites="1")
+    kept(draft, draft.granted(), "Alpha")
+
+
+@shifted
+def test_a_cited_list_item_that_moves_is_named_or_followed(world):
+    draft = road(world, registries=UNLABELLED)
+    draft.list(ALPHA, BETA)
+    write_lf(draft.repo / NOTES_FILE, f"The rule of {draft.id}.rules.1 holds here.\n")
+    committed(draft)
+    draft.list(NEW, ALPHA, BETA)
     kept(draft, draft.granted(), "Alpha")
 
 
