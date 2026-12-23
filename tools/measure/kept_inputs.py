@@ -12,13 +12,40 @@ script holds the list of those inputs, one `Input` each. For each it makes a clo
 4. stops it, deletes the Derived index, and asks a new engine: the *cold* answers.
 
 It prints one line an input: `same`, or `different` and the questions whose warm or restarted answer is not the cold
-one; then whether the change moved a cold answer at all. A `same` under a change that moved nothing proves little.
+one; then the cold answers that the change moved. Four questions are answered from the graph that the engine keeps in
+memory (`KEPT_GRAPH`): a line whose change moved none of them ends in `proves nothing of the kept graph`.
 A difference that a record accepts names the record (`accepted`). It exits 1 when any other answer differs.
 
 The questions are the requests that the doors send: `check` of three trees, `brief`, `find`, `status`, `resolve`,
-`list`, `cites`, `citers` and the hint, and the editor's hover and tokens, whose graph is the one answer this build keeps
-(ADR-25.2.10). The clone, its remote, the home directory and git's three configuration files are all below the
-throwaway directory; nothing is read or written elsewhere. Linux only; it takes about 4 s an input.
+`list`, `cites`, `citers` and the hint, and the editor's hover and tokens. The clone declares one Scope, whose store it
+holds. The clone, its remote, the home directory and git's three configuration files are all below the throwaway
+directory; nothing is read or written elsewhere. Linux only; it takes 4 to 15 s an input, as the machine is loaded.
+
+What this script can see of a fault, tried on 2026-12-23: each item was taken out of the graph's key (`_warm_key` in
+engine/service.py), one at a time in a private copy, and up to three of the inputs that change it were tried, those
+that could go red first. Six go red:
+
+- the refs (the Default branch as fetched moves);
+- the bytes of each path that git lists as modified or untracked (a tracked document edited, and others);
+- the attributes (`info/attributes`, and the files that git reads beside it);
+- `shallow` and `info/grafts`; `objects/info/alternates` is read with them, but its two inputs move no answer;
+- the configuration file (`.tessera/registries.toml` a symbolic link, whose own bytes stay);
+- a Scope store's refs (the store loses its Ledgers).
+
+The others cannot go red here. A fault there passes unseen:
+
+- the listings of the modified and of the untracked paths, and the index file: each input that changes one also changes
+  the bytes of a listed path, or the refs;
+- git's configuration: what it decides of the answers shows in the listings, the attributes or the refs. The one input
+  that changes it alone (`core.quotePath`) moves no answer;
+- a remote's name, and the branch its `HEAD` record names: the refs change with them in both inputs. Two branches at one
+  commit would change the record alone, and is not tried;
+- `.tessera/moves`: git lists the file as untracked, so its bytes are in the key already, and its input moves no answer
+  of the kept graph. A moves file that git ignores is not tried;
+- the High-water file: the one input that changes it alone moves no answer;
+- a Scope store's name, `HEAD`, configuration and history files: a store that appears brings its refs with it, and moves
+  no answer of the kept graph. A user's setting changes the store's configuration with the clone's;
+- an editor's unsaved text: no question sends any.
 
 Not tried here: a change of the package on the disk, which `tests/engine/test_engine_package_changed.py` holds, and
 the clone's own folder moved or copied, which `tests/doors/test_client_copied_clone.py` holds.
@@ -57,6 +84,9 @@ counter_start = 1
 [registries.dec.storage]
 kind = "directory"
 path = "docs/dec"
+
+[scopes.other]
+url = "https://other.invalid/other.git"
 """
 STORAGE = "docs/dec"
 FIRST = f"{STORAGE}/{PREFIX}-1.md"
@@ -68,6 +98,11 @@ LOOSE = f"{STORAGE}/loose.md"
 """An untracked document in the Registry's folder: `check` refuses it as long as git lists it."""
 EDITED = "docs/edited.md"
 """A tracked document whose bytes on the disk are not the index's."""
+SCOPE_STORE = "tessera/scopes/other.git"
+"""The store of the declared Scope, in the git directory. The Scope's repository is the clone's own remote: git's
+`insteadOf` sends its address there."""
+LEAD = "Only one engine has the lock."
+"""What the hover shows of the first decision."""
 QUESTIONS: tuple[tuple[str, str, str, dict[str, Any] | None], ...] = (
     ("status", "GET", "/v1/status", None),
     ("status dec", "POST", "/v1/registry", {"registry": "dec", "tree": "worktree"}),
@@ -84,7 +119,11 @@ QUESTIONS: tuple[tuple[str, str, str, dict[str, Any] | None], ...] = (
     ("hint", "POST", "/v1/hint", {"text": f"what does {PREFIX}-1 say of the engine lock", "tree": "worktree"}),
     ("hover", "POST", "/v1/locate", {"path": NOTES, "line": 3, "character": 8, "overlay": {}}),
     ("tokens", "POST", "/v1/citations", {"path": NOTES, "overlay": {}}),
+    ("tokens of the edited document", "POST", "/v1/citations", {"path": EDITED, "overlay": {}}),
 )
+KEPT_GRAPH = ("citers", "hover", "tokens", "tokens of the edited document")
+"""The questions answered from the graph that the engine keeps in memory (`_lenient_graph` in engine/service.py). An
+input that moves none of them says nothing of that graph's key."""
 ENGINE_ENV = {"TESSR_ENGINE_IDLE_SECONDS": "120", "LANG": "C.UTF-8", "PYTHONUTF8": "1"}
 
 
@@ -163,7 +202,8 @@ def built(place: Place) -> None:
     (place.root / "system.gitconfig").write_text("", encoding="utf-8")
     (place.home / ".gitconfig").write_text(
         "[user]\n\tname = Test\n\temail = test@example.invalid\n[init]\n\tdefaultBranch = main\n"
-        "[protocol \"file\"]\n\tallow = always\n[include]\n\tpath = ~/included\n", encoding="utf-8")
+        "[protocol \"file\"]\n\tallow = always\n[include]\n\tpath = ~/included\n"
+        f"[url \"{place.remote}\"]\n\tinsteadOf = https://other.invalid/other.git\n", encoding="utf-8")
     place.git("init", "-q", "--bare", str(place.remote), cwd=place.root)
     place.git("init", "-q", str(place.repo), cwd=place.root)
     place.git("remote", "add", "origin", str(place.remote))
@@ -176,14 +216,16 @@ def built(place: Place) -> None:
     place.write(FIRST, f"# {PREFIX}-1 — The engine lock\n\n## Rule\n\nOne engine has the lock.\n")
     place.write(SECOND, f"# {PREFIX}-2 — The second engine\n\n## Rule\n\nIt ends, as {PREFIX}-1.rule says.\n")
     place.commit("Two decisions")
-    place.write(NOTES, f"# Notes\n\nSee {PREFIX}-1.rule and {PREFIX}-2.rule here.\n")
+    place.write(NOTES, f"# Notes\n\nSee {PREFIX}-1.rule and {PREFIX}-2.rule here.\n\n"
+                f"Not {PREFIX}-3, nor {PREFIX}-1.law. See other::{PREFIX}-2.\n")
     place.write(EDITED, "# Edited\n\nNothing yet.\n")
     place.commit("Notes that cite them")
-    place.write(FIRST, f"# {PREFIX}-1 — The engine lock\n\n## Rule\n\nOnly one engine has the lock.\n")
+    place.write(FIRST, f"# {PREFIX}-1 — The engine lock\n\n## Rule\n\n{LEAD}\n")
     place.commit("Say it better")
     place.git("push", "-q", "origin", "main")
     place.write(LOOSE, f"# Loose\n\nThis cites {PREFIX}-9, and {PREFIX}-1.\n")
-    place.append(EDITED, f"\nNow it cites {PREFIX}-8.\n")
+    place.append(EDITED, f"\nNow it cites {PREFIX}-8 and {PREFIX}-1.\n")
+    place.tessr("system", "fetch")
 
 
 # -- the changes ----------------------------------------------------------------------------------------------------
@@ -216,12 +258,12 @@ def writes(path: str, text: str, append: bool = False) -> Callable[[Place], None
 def same_length(place: Place) -> None:
     target = place.repo / FIRST
     before = target.stat()
-    edit(FIRST, "engine lock", "enginE lock")(place)
+    edit(FIRST, LEAD, LEAD.replace("engine", "enginE"))(place)
     os.utime(target, ns=(before.st_atime_ns, before.st_mtime_ns))
 
 
 def replaced(place: Place) -> None:
-    text = (place.repo / FIRST).read_text("utf-8").replace("The engine lock", "The replaced engine")
+    text = (place.repo / FIRST).read_text("utf-8").replace(LEAD, "The replaced engine.")
     place.write("docs/dec/.new", text)
     os.replace(place.repo / "docs/dec/.new", place.repo / FIRST)
 
@@ -232,7 +274,7 @@ def linked(place: Place) -> None:
 
 def through_link(place: Place) -> None:
     with open(place.outside / "hard", "r+", encoding="utf-8") as handle:
-        text = handle.read().replace("The engine lock", "The linked engine")
+        text = handle.read().replace(LEAD, "The linked engine.")
         handle.seek(0)
         handle.write(text)
         handle.truncate()
@@ -240,7 +282,7 @@ def through_link(place: Place) -> None:
 
 def mapped(place: Place) -> None:
     with open(place.repo / FIRST, "r+b") as handle, mmap.mmap(handle.fileno(), 0) as memory:
-        at = memory.find(b"engine")
+        at = memory.rfind(b"engine")
         memory[at:at + 6] = b"ENGINE"
 
 
@@ -257,13 +299,14 @@ def symlinked(path: str) -> Callable[[Place], None]:
 
 def moved_directory(place: Place) -> None:
     (place.outside / "in").mkdir()
-    (place.outside / "in" / f"{PREFIX}-1-more.md").write_text(f"# More\n\nIt cites {PREFIX}-7.\n", encoding="utf-8")
+    (place.outside / "in" / f"{PREFIX}-1-more.md").write_text(
+        f"# More\n\nIt cites {PREFIX}-7 and {PREFIX}-1.\n", encoding="utf-8")
     os.rename(place.outside / "in", place.repo / STORAGE / "in")
 
 
 def renamed_directory(place: Place) -> None:
     os.rename(place.repo / STORAGE, place.repo / "docs/other")
-    edit(f"docs/other/{PREFIX}-1.md", "The engine lock", "The moved engine")(place)
+    edit(f"docs/other/{PREFIX}-1.md", LEAD, "The moved engine.")(place)
     os.rename(place.repo / "docs/other", place.repo / STORAGE)
 
 
@@ -271,7 +314,7 @@ def mounted(place: Place) -> None:
     other = place.outside / "mounted"
     shutil.copytree(place.repo / STORAGE, other)
     path = other / f"{PREFIX}-1.md"
-    path.write_text(path.read_text("utf-8").replace("The engine lock", "The mounted engine"), encoding="utf-8")
+    path.write_text(path.read_text("utf-8").replace(LEAD, "The mounted engine."), encoding="utf-8")
     subprocess.run(["mount", "--bind", str(other), str(place.repo / STORAGE)], check=True, capture_output=True)
     place.mounts.append(place.repo / STORAGE)
 
@@ -279,7 +322,7 @@ def mounted(place: Place) -> None:
 def another_commit(place: Place) -> str:
     """A commit whose first decision says something else, made on no branch."""
     place.git("stash", "-q")
-    edit(FIRST, "The engine lock", "The other engine")(place)
+    edit(FIRST, LEAD, "The other engine has it.")(place)
     place.git("commit", "-q", "-am", "Another")
     made = place.git("rev-parse", "HEAD")
     place.git("reset", "-q", "--hard", "HEAD~1")
@@ -355,7 +398,7 @@ def worktree_config(place: Place) -> None:
 
 
 def nested(place: Place) -> None:
-    place.write(f"{STORAGE}/nested/in.md", f"# In\n\nIt cites {PREFIX}-6.\n")
+    place.write(f"{STORAGE}/nested/in.md", f"# In\n\nIt cites {PREFIX}-6 and {PREFIX}-1.\n")
 
 
 def becomes_repository(place: Place) -> None:
@@ -374,7 +417,7 @@ def submodule(place: Place) -> None:
 
 def submodule_moves(place: Place) -> None:
     there = place.repo / "docs/sub"
-    (there / "a.md").write_text(f"# A\n\nIt cites {PREFIX}-5.\n", encoding="utf-8")
+    (there / "a.md").write_text(f"# A\n\nIt cites {PREFIX}-5 and {PREFIX}-1.\n", encoding="utf-8")
     place.git("commit", "-q", "-am", "b", cwd=there)
 
 
@@ -400,11 +443,33 @@ def remote_head_moves(place: Place) -> None:
     place.git("symbolic-ref", "HEAD", "refs/heads/next", cwd=place.remote)
 
 
-def scope_store(place: Place) -> None:
-    """A Scope's store as a fetch leaves one: a bare repository with a `HEAD`."""
-    store = place.git_dir / "tessera/scopes/other.git"
-    store.parent.mkdir(parents=True, exist_ok=True)
-    place.git("clone", "-q", "--bare", str(place.remote), str(store), cwd=place.root)
+def scope_refs(place: Place) -> list[str]:
+    return place.git("for-each-ref", "--format=%(refname)", "refs/tessera/alloc", cwd=place.git_dir / SCOPE_STORE
+                     ).splitlines()
+
+
+def scope_ledgers_lost(place: Place) -> None:
+    lost = scope_refs(place)
+    assert lost, "the Scope's store holds no Ledger"
+    for ref in lost:
+        place.git("update-ref", "-d", ref, cwd=place.git_dir / SCOPE_STORE)
+
+
+def scope_store_away(place: Place) -> None:
+    os.rename(place.git_dir / SCOPE_STORE, place.outside / "store.git")
+
+
+def scope_store_back(place: Place) -> None:
+    os.rename(place.outside / "store.git", place.git_dir / SCOPE_STORE)
+
+
+def unmerged(place: Place) -> None:
+    """The document's three sides in the index, as a merge that conflicts leaves them, and other text on the disk."""
+    blob = place.git("rev-parse", f"HEAD:{NOTES}")
+    entries = [f"0 {'0' * 40}\t{NOTES}", *(f"100644 {blob} {side}\t{NOTES}" for side in (1, 2, 3))]
+    subprocess.run(["git", "update-index", "--index-info"], cwd=place.repo, env=place.env, check=True,
+                   input="\n".join(entries) + "\n", encoding="utf-8")
+    edit(NOTES, f"{PREFIX}-2.rule", f"{PREFIX}-4.rule")(place)
 
 
 IGNORES = f"{LOOSE}\n"
@@ -412,7 +477,7 @@ ABSENT = "is outside every key: ADR-25.2.10"
 FIXED = "the environment is fixed for an engine's life: ADR-25.2.10"
 
 INPUTS = (
-    Input("tracked document: edited in place", edit(FIRST, "The engine lock", "The edited engine")),
+    Input("tracked document: edited in place", edit(FIRST, LEAD, "The edited engine has it.")),
     Input("tracked document: same length, modification time restored", same_length),
     Input("tracked document: replaced by a rename", replaced),
     Input("tracked document: written through a hard link elsewhere", through_link, linked),
@@ -423,11 +488,11 @@ INPUTS = (
           lambda place: (place.outside / "notes.md").write_text(f"# Notes\n\nSee {PREFIX}-4.\n", encoding="utf-8"),
           symlinked(NOTES)),
     Input("tracked document: replaced by a symbolic link", symlinked(NOTES)),
-    Input("untracked document: made", writes(f"{STORAGE}/new.md", f"# New\n\nIt cites {PREFIX}-7.\n")),
+    Input("untracked document: made", writes(f"{STORAGE}/new.md", f"# New\n\nIt cites {PREFIX}-7 and {PREFIX}-1.\n")),
     Input("untracked document: made in a folder that was empty",
-          writes(f"{STORAGE}/empty/new.md", f"# New\n\nIt cites {PREFIX}-7.\n"),
+          writes(f"{STORAGE}/empty/new.md", f"# New\n\nIt cites {PREFIX}-7 and {PREFIX}-1.\n"),
           lambda place: (place.repo / STORAGE / "empty").mkdir()),
-    Input("untracked document: edited", edit(LOOSE, "# Loose", f"# {PREFIX}-6 — Loose")),
+    Input("untracked document: edited", edit(LOOSE, "# Loose", f"# {PREFIX}-6 — Loose, as {PREFIX}-1")),
     Input("untracked document: deleted", lambda place: (place.repo / LOOSE).unlink()),
     Input("folder: moved in with a document", moved_directory),
     Input("folder: removed", lambda place: shutil.rmtree(place.repo / STORAGE)),
@@ -444,6 +509,7 @@ INPUTS = (
                          edit(NOTES, f"{PREFIX}-1.rule", f"{PREFIX}-4.rule")(place)) and None),
     Input("index: sparse checkout set",
           lambda place: (place.git("stash", "-q"), place.git("sparse-checkout", "set", "docs/dec")) and None),
+    Input("index: a document left unmerged", unmerged),
     Input("HEAD: another commit", lambda place: place.git("reset", "-q", "--soft", "refs/kept/other") and None,
           lambda place: another_commit(place) and None),
     Input("HEAD: another branch at the same commit", runs(("checkout", "-q", "-b", "elsewhere"))),
@@ -469,9 +535,11 @@ INPUTS = (
           writes(".git/info/exclude", IGNORES), lambda place: shutil.rmtree(place.git_dir / "info")),
     Input("git directory: info/exclude a symbolic link, its target edited",
           writes("../outside/exclude", IGNORES), symlinked(".git/info/exclude")),
-    Input("git directory: info/attributes", writes(".git/info/attributes", "*.md text eol=crlf\n")),
+    Input("git directory: info/attributes",
+          writes(".git/info/attributes", "docs/edited.md working-tree-encoding=UTF-16LE\n")),
     Input("git directory: a mark above the Ledger in high-water.json", high_water),
-    Input("git directory: a Scope's store appears", scope_store),
+    Input("Scope: the store of a declared one appears", scope_store_back, scope_store_away),
+    Input("Scope: the store of a declared one loses its Ledgers", scope_ledgers_lost),
     Input("configuration: core.excludesFile in config",
           runs(("config", "core.excludesFile", "../outside/ignore")),
           lambda place: ((place.outside / "ignore").write_text(IGNORES, encoding="utf-8"),
@@ -498,6 +566,7 @@ INPUTS = (
     Input("configuration: ~/.config/git/ignore, which nothing names", writes("../home/.config/git/ignore", IGNORES)),
     Input("configuration: ~/.config/git/attributes, which nothing names",
           writes("../home/.config/git/attributes", "docs/edited.md working-tree-encoding=UTF-16LE\n")),
+    Input("configuration: the remote renamed", runs(("remote", "rename", "origin", "elsewhere"))),
     Input("configuration: core.quotePath, core.ignoreCase and core.precomposeUnicode",
           runs(("config", "core.quotePath", "false"), ("config", "core.ignoreCase", "true"))),
     Input("tree: .gitignore", writes(".gitignore", IGNORES)),
@@ -582,6 +651,8 @@ def tried(item: Input, template: Path, root: Path, src: Path) -> tuple[bool, str
         from_memory, from_disk = differs(warm, cold), differs(restarted, cold)
         moved = differs(before, cold)
         effect = f"the change moved {', '.join(moved)}" if moved else "the change moved no answer"
+        if not set(moved) & set(KEPT_GRAPH):
+            effect += "; proves nothing of the kept graph"
         shown = [f"  {name}\n    warm {warm[name]}\n    restarted {restarted[name]}\n    cold {cold[name]}"
                  for name in dict.fromkeys(from_memory + from_disk)]
         if not shown:
