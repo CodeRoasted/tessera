@@ -15300,9 +15300,9 @@ setup clear`, in its second run, and for `tessr ledger purge adr`; the code is `
 
 - **A landing after the plan.** With the revert landed between the plan and the apply, or between the apply's own reads
   and its push, the apply exits 1 with the code, and no ref of the remote or of the clone moves. So it is for a landing
-  that changes `README.md` alone. Planned again after that one, the apply exits 0. Where the
-  revert landed before the apply reads the branch, the purge is refused `E-PURGE-DECLARED` in place of its code, and the
-  clear `E-CLEAR-MOVED`, never exit 0 with `nothing to clear`.
+  that changes `README.md` alone. Planned again after that one, the apply exits 0. Where the revert
+  landed before the apply reads the branch, the purge is refused `E-PURGE-DECLARED` in place of its code, and the clear
+  `E-CLEAR-MOVED`, never exit 0 with `nothing to clear`.
 - **In Local mode**, a commit made on the default branch at any moment before the transaction that deletes the refs
   makes the command exit 1 with the code, and no ref has moved.
 - **The way back is printed.** The plan and the apply of the purge each print `if this purge was a mistake: declare adr

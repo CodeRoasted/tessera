@@ -271,8 +271,8 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
   which ledgers are dead. Any landing after it voids the plan, one that changes no configuration included: the apply is
   refused `E-CLEAR-MOVED` or `E-PURGE-MOVED`, deletes nothing, and its `next:` is the plan again. A purge whose
   Registry is declared again is refused `E-PURGE-DECLARED`, which says more. A clear given a digest is refused
-  `E-CLEAR-MOVED` where a Registry is declared again, never
-  answered `nothing to clear`.
+  `E-CLEAR-MOVED` where a Registry is declared again, never answered `nothing
+  to clear`.
   - **In Local mode** the transaction that deletes the refs verifies `refs/heads/<branch>` at that commit, so a commit
     made at any moment before it is seen.
   - **The limit, in remote mode: a landing while git pushes.** git compares the commit with what the remote advertises
