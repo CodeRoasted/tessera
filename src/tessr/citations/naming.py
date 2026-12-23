@@ -510,8 +510,8 @@ def names_key(oid: str, prefixes: list[str], digest: str, scopes: tuple[str, ...
 def with_names(git: Git, index, table: CitationTable, prefixes: list[str], names: NameSet,
                only: set[str] | None = None, between: Callable[[], None] | None = None) -> CitationTable:
     """`table` with its name rows (ADR-23.2.8): every markdown file of its scope, or of it those `only` names (`check
-    --changed`, whose judgement keeps a name citation only in a changed file, since the address it cites is the
-    global registry's, never a changed node of a registry), answered by its names record, keyed by its object
+    --changed` while no declaring row changes: a name citation then turns only in a changed file, or counts for one an
+    ignore item or a debt entry names), answered by its names record, keyed by its object
     (`names_key`); a miss scans the file with the scope record its address scan wrote and the spans its address
     record claims, reading the bytes the table's scan did not, every blob in one batch, and parsing only a blob whose
     scope is recorded nowhere. `prefixes` are the table's own. `between`, when given, runs before each file scanned:

@@ -16,8 +16,9 @@
 - **The anchor** (`E-LINK-ANCHOR`): a non-empty fragment, percent-decoded, on a markdown target must be one of its
   anchors (`anchors.markdown_anchors`); on any other text file `#L<n>` and `#L<n>-L<m>` must name lines it has; any
   other fragment, and every fragment on a directory, a binary file or a path that is no regular file, is not judged.
-- **`--changed`** keeps a link written in a changed file, or whose target is a changed path or a directory holding
-  one, so its findings are exactly the full run's in that set.
+- **`--changed`** judges a link written in a changed file, or whose target is a changed path or a directory holding
+  one, so its findings are exactly the full run's in that set; a file whose dead link the change may clear is found by
+  `landing_changed`.
 - **The links notice** of `tessr status` (`links_notices`): for each registry declaring `check_links = false`, C5
   over its files in the default branch's commit as if the key were absent."""
 
@@ -26,7 +27,7 @@ from __future__ import annotations
 import posixpath
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 
 from .. import quantity
 from ..config.config import DesiredState, Registry
@@ -226,12 +227,7 @@ def judge_links(index: DerivedIndex, git: Git, tree: Tree, table: CitationTable,
     tracked = TrackedPaths(git, tree, table.untracked)
     touched: set[str] | None = None
     if changed is not None:
-        touched = set(changed)
-        for path in changed:
-            parent = posixpath.dirname(path)
-            while parent not in touched:
-                touched.add(parent)
-                parent = posixpath.dirname(parent)
+        touched = with_parents(changed)
     out: list[Diagnostic | tuple[Link, Resolved]] = []
     left: list[Untracked] = []
     for link in links:
@@ -259,6 +255,38 @@ def judge_links(index: DerivedIndex, git: Git, tree: Tree, table: CitationTable,
     ignored = ignored_targets(tree, tracked, dead) if dead else set()
     return LinkVerdicts([item if isinstance(item, Diagnostic) else _target_error(*item, tree, _asked(*item) in ignored)
                          for item in out], sorted(left, key=Untracked.sort_key))
+
+
+def with_parents(changed: Iterable[str]) -> set[str]:
+    """`changed` and every directory holding one of its paths: the targets a change of those paths can move."""
+    out = set(changed)
+    for path in changed:
+        parent = posixpath.dirname(path)
+        while parent not in out:
+            out.add(parent)
+            parent = posixpath.dirname(parent)
+    return out
+
+
+def landing_changed(index: DerivedIndex, git: Git, tree: Tree, base: Tree, table: CitationTable, files: set[str],
+                    changed: set[str]) -> set[str]:
+    """Those of `files`, unchanged between `base` and `tree`, that write a link which lands, or whose fragment names an
+    anchor or a line, in one of the two trees alone: the only links whose verdict a change of the paths `changed` turns.
+    The base's paths are listed only when a link of `files` targets a changed one."""
+    touched = with_parents(changed)
+    links = [(link, resolved) for link in table.links if link.path in files
+             and (resolved := resolve(link.path, link.destination)) is not None and resolved.path in touched]
+    if not links:
+        return set()
+    sides = [(tree, TrackedPaths(git, tree, table.untracked)), (base, TrackedPaths(git, base, []))]
+
+    def verdict(link: Link, resolved: Resolved, judged: Tree, tracked: TrackedPaths) -> tuple[bool, bool]:
+        lands = tracked.lands(resolved.path)
+        return lands, lands and resolved.path not in tracked.directories and _fragment_error(
+            link, resolved, _target_record(index, judged, tracked, table, resolved.path)) is not None
+
+    return {link.path for link, resolved in links
+            if len({verdict(link, resolved, judged, tracked) for judged, tracked in sides}) > 1}
 
 
 def links_notices(git: Git, index: DerivedIndex, state: DesiredState) -> list[dict[str, Any]]:

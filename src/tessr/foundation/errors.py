@@ -1313,10 +1313,10 @@ class Diagnostic:
     text its `next:` names, or of an `E-CITE-FROM` in the working tree the identity judge's one certain rewrite of its
     Address (ADR-8.2), is on the wire of `tessr fix` only. `path`, the repository path the defect is
     located in, is held beside `location` and never cut from it, since a path may hold `:` or `#` (ADR-8.2): `check
-    --changed` keeps a finding by it. `NOWHERE` states a defect located in no file of the judged tree (a ref, a
-    configuration key), which `--changed` never keeps. None states no path: a refusal of a verb, a defect read back
-    from the wire, which never carries it, or a finding whose producer did not say; `--changed` keeps such a finding,
-    so a producer that omits its path over-reports instead of dropping it."""
+    --changed` asks the base about a finding by it. `NOWHERE` states a defect located in no file of the judged tree (a
+    ref, a configuration key), and None states no path: a refusal of a verb, a defect read back from the wire, which
+    never carries it, or a finding whose producer did not say. `--changed` always keeps both, so a producer that omits
+    its path over-reports instead of dropping a finding."""
 
     code: str
     location: str
