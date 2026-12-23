@@ -4569,7 +4569,8 @@ class Service:
                 try:
                     for count, index in enumerate(members):
                         self._check_title(reg, requests[index].title)
-                        self._check_count(reg, groups.get(request.registry, []) + members[:count])
+                        self._check_count(reg, groups.get(request.registry, []) + members[:count] + [
+                            other for other in drafting if requests[other].registry == request.registry])
                         if reg.is_file:
                             renders[reg.key] = self._check_row(reg, requests[index].title,
                                                                planned.setdefault(reg.key, set()))
@@ -5475,7 +5476,8 @@ class Service:
 
     def _check_count(self, reg: Registry, planned: list[int]) -> None:
         """`E-MINT-COUNT` before any number is allocated: the working tree already holds `max_entries`
-        entries of the registry, counting the mints this group already plans into it."""
+        entries of the registry, its drafts counted as `check` counts them (`checking.counted_members`), and the mints
+        this group already plans into it."""
         cap = reg.shape.max_entries if reg.shape is not None else None
         if cap is None:
             return
@@ -5483,7 +5485,7 @@ class Service:
             held = len(self.index.rows(self._file_bytes(reg), reg).rows)
         else:
             held = sum(1 for path in WorktreeTree(self.git, "worktree", head_commit(self.git)).files(reg.path)
-                       if reg.is_candidate(path))
+                       if reg.is_candidate(path) or reg.draft_of(path) is not None)
         count = held + len(planned)
         if count >= cap:
             raise fail("E-MINT-COUNT", reg.key,
