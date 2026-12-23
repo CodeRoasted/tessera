@@ -37,7 +37,7 @@ Verdicts, one JSON row each: `killed` (`by`, `when`, `said`), `timeout` (a test 
 green), `budget` (survived the tests run; `met` of `reach` tests, `cost` seconds of them; `ran` holds their numbers in
 the map), `survived` (all the reaching tests met), `unreached`, `unmapped` (no test of a map made before the suite had
 ended reaches it: judged again with the next map), `implied` (a fallback, and what it waits for was not let
-through), `unsound` (could not be judged: `said`). A later row of the same id replaces an earlier one.
+through), `unsound` (could not be judged: `said`). `wall` and `cpu` are the seconds the mutant took, its controls included. A later row of the same id replaces an earlier one.
 """
 
 from __future__ import annotations
@@ -136,6 +136,7 @@ class Worker:
         self.scratch.mkdir(parents=True)
         self.process = self.slot = None
         self.number = self.failures = 0
+        self.cpu = 0.0
         self.ran: set[tuple[str, int]] = set()
 
     def hold(self) -> None:
@@ -221,6 +222,7 @@ class Worker:
                 fresh = True  # the fork cannot take this mutant: a pytest that imports it from the disk can
                 continue
             if answer is not None:
+                self.cpu += answer.get("cpu", 0)
                 return answer | {"fresh": fresh, "wall": round(time.time() - begun, 2)}
             self.end()
         return {"verdict": "unsound", "said": "the collected pytest ended twice on this mutant", "met": 0, "times": [],
@@ -422,7 +424,7 @@ class Campaign:
         if not reaching:
             return self.write({"verdict": "unmapped" if self.map.waiting else "unreached", "reach": bits.bit_count(), "map": self.stamp, "wall": 0},
                               mutant)
-        budget, begun = self.budget(), time.time()
+        budget, begun, used = self.budget(), time.time(), worker.cpu
         if mutant["after"]:
             budget = min(budget, 10.0)
         order, chosen, cost = self.ordered(mutant, reaching), [], 0.0
@@ -457,7 +459,8 @@ class Campaign:
                     "verdict": "survived" if len(met) == len(reaching) and not self.map.waiting else "budget"}
         else:
             row["said"] = answer.get("said", "no test left to run")
-        row |= {"fresh": answer.get("fresh", False), "pass": 1, "wall": round(time.time() - begun, 2)}
+        row |= {"fresh": answer.get("fresh", False), "pass": 1, "wall": round(time.time() - begun, 2),
+                "cpu": round(worker.cpu - used, 2)}
         with self.lock:
             kind = "killed" if row["verdict"] == "killed" else "budget"
             wall = self.walls[kind]

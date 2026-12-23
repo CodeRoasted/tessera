@@ -118,6 +118,12 @@ def reaped() -> None:
         pass
 
 
+def spent() -> float:
+    """The CPU seconds of every process below this one that has ended."""
+    used = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return used.ru_utime + used.ru_stime
+
+
 def swept() -> None:
     """Ends every process below this one, until none is left."""
     for _ in range(500):
@@ -317,7 +323,7 @@ def pytest_runtestloop(session):
             if missing:
                 _say(OUT, {"verdict": "unsound", "said": f"not collected: {missing[:3]}", "met": 0})
                 continue
-            begun = time.monotonic()
+            begun, used = time.monotonic(), spent()
             events, write = os.pipe()
             pid = os.fork()
             if pid == 0:
@@ -337,5 +343,5 @@ def pytest_runtestloop(session):
             answer = watched(os.getpid(), events, job["limits"], job.get("first", 30), bool(job.get("fresh")))
             os.close(events)
             swept()
-            _say(OUT, answer | {"seconds": round(time.monotonic() - begun, 3)})
+            _say(OUT, answer | {"seconds": round(time.monotonic() - begun, 3), "cpu": round(spent() - used, 2)})
     os._exit(0)
