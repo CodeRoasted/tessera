@@ -399,10 +399,10 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   next, `tessr sync --plan` lists `would relink ADR-5 docs/adr/new.md` and `tessr sync` appends that line, printing
   `relinked ADR-5 docs/adr/new.md (line in .tessera/moves)` and listing `{"id": "ADR-5", "path":
   "docs/adr/new.md"}` under its JSON `"relinks"`; the branch
-  squash-merged onto `main` binds `ADR-5` at `docs/adr/new.md`. A branch whose move needs no line, or whose moved
-  file is the same Entry as its file on `main`, gets none. Squashed without the line, `main` reads `ADR-5` unbound and
-  `docs/adr/new.md` unregistered, and `tessr relink ADR-5 docs/adr/new.md` on `main` writes the line whose commit
-  binds it.
+  squash-merged onto `main` binds `ADR-5` at `docs/adr/new.md`. A branch whose move needs no line gets none: its moved
+  file is the same Entry as its file on `main`, and `main` holds no file at the new path. Squashed without the line,
+  `main` reads `ADR-5` unbound and `docs/adr/new.md` unregistered, and `tessr relink ADR-5 docs/adr/new.md` on `main`
+  writes the line whose commit binds it.
 - **Two branches.** Two branches relinking `ADR-5` to `docs/adr/new.md` and to `docs/adr/other.md`, merged into one
   tree, make `check` exit 1 with two `E-MOVES-CONFLICT`, at `.tessera/moves:<line>:1` of each line, and `ADR-5`
   judged as with neither line; two identical lines count as one. `tessr relink ADR-5 docs/adr/other.md` on a tree
@@ -430,6 +430,13 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   Entry as its file on `main` under the move rule's two forms, canonical and masked: a move whose only other
   change flips line endings or rewrites link destinations gets no notice and no line. Several notices come in the
   order of their Registry's prefix (UTF-8 bytes), then of the number.
+- **Moved to a name `main` still holds.** `main` holds `docs/adr/other.md`, which is no Entry. A branch deletes it in
+  one commit and moves `docs/adr/old.md` there, unedited, in the next: `tessr check --tree staged` exits 0 and prints
+  `tessr: notice[move]: branch refactor moves ADR-5 to a name main still holds: a merge or a squash will not follow it
+  until tessr sync writes its relink line` then `  next: tessr sync`, and its item of `"unfollowed"` also holds
+  `"held": true`. Landed without the line by a merge or a squash, `ADR-5` is refused `E-ENTRY-UNBOUND`. After `tessr
+  sync` on the branch, or the validation of a branch that drafts, the notice is gone and both bind `ADR-5` at
+  `docs/adr/other.md`. A fast-forward or a rebase needs no line.
 - **Left pending by an earlier build.** In a repository whose Ledger records `ADR-5` at `docs/adr/new.md`, a file
   `main` never held (a relink written to the Ledger from a branch since abandoned), `check --tree default` refuses
   each Citation of `ADR-5` `E-CITE-PENDING`, its message naming `docs/adr/new.md` and saying it was minted or
@@ -15313,8 +15320,10 @@ adopted, and each edit keeps every heading's own text as the baseline held it or
   place.
 - **No Ledger refuses it.** The clause above holds where every ref of Tessera was deleted after B and the Ledger begun
   again.
-- **Its number alone makes it old.** Where every ref of Tessera was deleted after B and no Ledger begun, `NOTE-1.md`
-  edited to 600 bytes passes `tessr check --tree default`, and at 601 is refused naming 600.
+- **Its number alone makes it old.** `a.md` and `loose.md` are deleted after B. In a new clone that holds no ref of
+  Tessera, where no Ledger is begun, `NOTE-1.md` edited to 600 bytes passes `tessr check --tree default`, and at 601 is
+  refused naming 600. With either file still there, `check` gives no verdict: its name states no number, so the run
+  stops at `E-CHECK-LEDGER`.
 - **Old by its number.** `NOTE-1` and `NOTE-2`, edited to 600 bytes, pass. At 601, each is refused `E-SHAPE-BYTES`
   naming 400, 600 and 601. So it is once its file was moved with its bytes unchanged and `tessr sync` recorded the move.
   So it is for `NOTE-1` deleted in one commit and put back, edited, in a later one.
@@ -15335,7 +15344,8 @@ adopted, and each edit keeps every heading's own text as the baseline held it or
 - **The baseline moved.** From the tree where `m.md` is refused, a commit that removes the shape and the next one that
   declares it again are each landed with no finding of the shape. `m.md` is then old at the size it has there.
 - **What it lets pass.** Another text of 600 bytes written over the file of `NOTE-1` passes, and one of 601 is refused
-  naming 600. So it is for a new document adopted at `a.md`, once `NOTE-2` moved to `z.md`.
+  naming 600. So it is for a new document adopted at `a.md`, once `NOTE-2` moved to `z.md` and `tessr sync` recorded the
+  move.
 - **Rows.** On a heading-row Registry and on a table-row one, each row at P over the caps: a row moved in its file
   passes; edited within its size it passes, and past it, it is refused naming that size; a row whose id changed is
   refused as new, its text holding its id.
@@ -15363,24 +15373,27 @@ and no size at the baseline, and passing with its text put back.
   `loose.md`. `NOTE-1` is old at 600 on the branch that then edits it, once that branch has landed, and once `tessr
   sync` has recorded `loose.md`.
 - **A name that another document had.** After B, `loose.md` is deleted, and the next commit moves `a.md` to `loose.md`.
-  `NOTE-1` is old at 600 on the branch that makes the move, once it has landed, and once it is recorded. An Entry
-  adopted after B at `n.md`, then moved to `loose.md` instead, is new until that move is recorded, and old at 500 after.
+  `NOTE-1` is old at 600 on the branch that makes the move, once it has landed, and once it is recorded. A merge or a
+  squash needs the relink line that `tessr sync` writes on that branch (AC-28). An Entry adopted after B at `n.md`, then
+  moved to `loose.md` instead, is new until that move is recorded, and old at 500 after.
 - **A place used twice before the baseline.** Before P, `NOTE-1` is moved to `b.md` and recorded, then a second document
   of 500 bytes stands at `a.md`. `NOTE-1` is held to 500, before that document is adopted after B, and after. That
-  document, adopted as `NOTE-3` before P or after B and edited, is old at 500. With `NOTE-1` never edited, it is old at
-  600 and `NOTE-3` at 500.
+  document, adopted as `NOTE-2` before P or after B and edited, is old at 500. With `NOTE-1` never edited, it is old at
+  600 and `NOTE-2` at 500.
 - **A draft that waits.** On a branch, `loose.md` is edited and drafted. It is old at 500, before the validation and
   after it. So it is when another clone has adopted, on the Default branch, a copy of the text that P holds there.
-- **Two files that state one number.** With `NOTE-1-x.md` of 450 bytes and `NOTE-1-y.md` of 550 beside `a.md` at P,
-  `NOTE-1` is old at 600.
+- **Two files that state one number.** Under `file_name = "{PREFIX}-{n}-{title}.md"`, by which `NOTE-1-x.md` states 1:
+  with that file of 450 bytes and `NOTE-1-y.md` of 550 beside `a.md` at P, `NOTE-1` is old at 600.
 - **A file name that states another number.** Never edited, in `NOTE-80.md` at P by a recorded move, and moved to `c.md`
   after B, `NOTE-1` is old at 600, whether the Ledger granted 80 since or not.
 - **The storage moved.** With the Registry's storage moved to another folder after B, every file with it, `NOTE-1` is old
   at 600.
 - **A reset that joins two histories.** Before P, `NOTE-1` is moved to `b.md` after its edit, and one parent alone of
-  the reset recorded that move. After a reset that keeps `NOTE-1`, it is old at 600, whichever parent its commit names
-  first, and new on the other parent's Ledger. After one that releases its number, its document adopted again as P holds
-  it is old at 600. Edited between the reset and its adoption at `c.md`, it is new.
+  the reset recorded that move. A reset keeps a number only where every history records it at one place, whose name
+  states it. So after B the file is moved to `NOTE-1.md` with another text, and each parent records that place: the
+  reset keeps `NOTE-1`, which is then old at 600, whichever parent its commit names first, and new on the other parent's
+  Ledger. With the file left at `b.md`, the reset releases the number, and its document adopted again as P holds it is
+  old at 600. Edited between the reset and its adoption at `c.md`, it is new.
 - **The order of the commits.** P holds no document at `a.md`, and two others, of 450 and 550 bytes. Each of the two
   parents of a reset records a move of `NOTE-1` with the text of one of them, at one distance from the start. `NOTE-1`
   is old at the size of the one whose record's commit id sorts first. In a Ledger with no reset, a commit that is no
