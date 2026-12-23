@@ -722,8 +722,10 @@ def _check_undeclared(git: Git, state: DesiredState, heads: dict[str, str]) -> N
 
 def check_unaccepted(git: Git, state: DesiredState, registry: str, commit: str) -> None:
     """Refuse an undeclared ledger convergence cannot accept, one whose key the other kind of registry took included
-    (`taken_over`)."""
+    (`taken_over`). Another registry's Ledger, which a wrong push left at the ref, says nothing of `registry`."""
     head = ledger.read_head(git, commit)
+    if head is not None and head.registry != registry:
+        return
     taker = taken_over(state, registry, head) if head is not None else None
     if head is None or state.declares_ledger(registry) and taker is None:
         return

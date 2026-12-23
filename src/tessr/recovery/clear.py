@@ -397,7 +397,9 @@ class Clear:
                 if floor is not None:
                     found[floor.prefix] = max(found.get(floor.prefix, floor.counter), floor.counter)
             elif name.startswith(ledger.REF_PREFIX):
-                heads[name[len(ledger.REF_PREFIX):]] = ledger.read_head(self.git, oid)
+                key, head = name[len(ledger.REF_PREFIX):], ledger.read_head(self.git, oid)
+                if head is None or head.registry == key:  # another Registry's Ledger states no counter of this one
+                    heads[key] = head
         for key in sorted(heads.keys() | self.marks.keys()):
             head, mark = heads.get(key), self.marks.get(key)
             if head is None and (key in heads or mark is None):
@@ -442,7 +444,7 @@ class Clear:
         tree = CommitTree(self.git, DEFAULT, state.coordinate)
         for key in sorted(heads, key=lambda key: (key not in state.registries, key)):
             head = found[heads[key]]
-            if head is None:
+            if head is None or head.registry != key:
                 continue
             registry = state.registries.get(key)
             if registry is None:

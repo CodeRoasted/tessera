@@ -187,10 +187,19 @@ def states_number(registry: Registry, row: Row) -> bool:
     return outcome.kind == NUMBERED and outcome.number == row.number
 
 
-def _stated_counter(git: Git, commit: str) -> int | None:
-    """The `counter` a commit that is no ledger commit states, when that file is a number (ADR-34.2.5)."""
+def _stated_counter(git: Git, key: str, commit: str) -> int | None:
+    """The `counter` that a commit which is no ledger commit of `key` states, when that file is a number; None in
+    another Registry's Ledger, whose counter counts other numbers (ADR-34.2.5)."""
+    if _of_another(git, key, commit):
+        return None
     stated = git.read_paths([f"{commit}:counter"])[f"{commit}:counter"]
     return int(stated) if stated is not None and stated.strip().isdigit() else None
+
+
+def _of_another(git: Git, key: str, commit: str) -> str | None:
+    """The key of the Registry whose Ledger `commit` says it is of, where that is another than `key`; else None."""
+    named = ledger.named_registry(git.read_paths([f"{commit}:registry"])[f"{commit}:registry"])
+    return named if named != key else None
 
 
 class Reset:
@@ -236,8 +245,8 @@ class Reset:
                  include: tuple[str, ...]) -> tuple[list[tuple[str, str, LedgerHead | None]], dict[str, tuple[str, ...]]]:
         """E's parents in order; a candidate equal to or an ancestor of an earlier parent adds no history and
         is left out. The Ledger's own head, the remote's or in Local mode the clone's, that is no Tessera ledger commit
-        is a parent E reads no row from (ADR-34.2.5), its head None: E is its child, so the push is a fast-forward
-        and nothing is forced; it is answered with the nearest ancestors of it that are ledger commits of the
+        of the registry, another registry's included, is a parent E reads no row from (ADR-34.2.5), its head None: E is
+        its child, so the push is a fast-forward and nothing is forced; it is answered with the nearest ancestors of it that are ledger commits of the
         registry, which the rows are read from (`unread`). Any other candidate that is no ledger commit of the
         registry, an `--include` above all, is refused `E-RESET-INCLUDE`."""
         first = LOCAL_HEAD if self.state.local_mode else REMOTE_HEAD
@@ -254,6 +263,8 @@ class Reset:
         unread: dict[str, tuple[str, ...]] = {}
         for commit, source in candidates:
             head = ledger.read_head(self.git, commit)
+            if source == first and head is not None and head.registry != key:
+                head = None
             if (head is None and source != first) or (head is not None and head.registry != key):
                 found = "not a Tessera ledger commit" if head is None else f'the ledger of registry "{head.registry}"'
                 raise fail("E-RESET-INCLUDE", commit, f"the {source} is not a ledger commit of registry {key}",
@@ -281,13 +292,13 @@ class Reset:
             covered.update(self.git.check("rev-list", ancestor).text.split())
         return tuple(nearest)
 
-    def _histories(self, tips: list[str]) -> dict[str, tuple[int, int, tuple[Row, ...]]]:
-        """Every ledger commit reachable from `tips`, in `rev-list` order (newest first, so a witness tie names the
-        newest commit): (counter, epoch, rows); each blob is read once."""
+    def _histories(self, key: str, tips: list[str]) -> dict[str, tuple[int, int, tuple[Row, ...]]]:
+        """Every ledger commit of `key` reachable from `tips`, in `rev-list` order (newest first, so a witness tie
+        names the newest commit): (counter, epoch, rows); each blob is read once."""
         if not tips:
             return {}
         commits = self.git.check("rev-list", *tips).text.split()
-        specs = [f"{commit}:{name}" for commit in commits for name in ("counter", "epoch", "entries")]
+        specs = [f"{commit}:{name}" for commit in commits for name in ("counter", "epoch", "entries", "registry")]
         ids = self.git.object_ids(specs)
         blobs = sorted({found[0] for found in ids.values() if found is not None and found[1] == "blob"})
         data = self.git.read_paths(blobs) if blobs else {}
@@ -299,6 +310,9 @@ class Reset:
                 return (found[0], data[found[0]]) if found is not None and data.get(found[0]) is not None else None
             counter, epoch, entries = blob("counter"), blob("epoch"), blob("entries")
             if counter is None or not counter[1].strip().isdigit():
+                continue
+            named = blob("registry")
+            if ledger.named_registry(named[1] if named is not None else None) != key:
                 continue
             if entries is not None and entries[0] not in parsed:
                 parsed[entries[0]] = ledger.parse_entries(entries[1]) or ()
@@ -350,19 +364,21 @@ class Reset:
         remote_head, remote_resets = self._remote(key)
         if remote_head is not None:  # a key the other kind of registry took: its epoch would replace the holder's rows
             check_unaccepted(self.git, self.state, key, remote_head)
+        if mark is not None and _of_another(self.git, key, mark["ledger"]):
+            mark = None  # an earlier build marked the head that a wrong push left at this ref
         seen = mark["ledger"] if mark else None
         seen_missing = seen is not None and not self.git.has_commit(seen)
         parents, unread = self._parents(key, remote_head, None if seen_missing else seen, request.include)
         read_from = [commit for commit, _, head in parents if head is not None] + list(dict.fromkeys(
             ancestor for commits in unread.values() for ancestor in commits))
-        history = self._histories(read_from)
+        history = self._histories(key, read_from)
         resets = self._resets(key, remote_resets)
-        reset_history = self._histories(sorted({oid for oid, _ in resets.values()}))
+        reset_history = self._histories(key, sorted({oid for oid, _ in resets.values()}))
 
         numbers: set[int] = set()
         w1: tuple[int | None, str | None] = (None, None)
         for commit in unread:
-            stated = _stated_counter(self.git, commit)
+            stated = _stated_counter(self.git, key, commit)
             if stated is not None and (w1[0] is None or stated > w1[0]):
                 w1 = (stated, commit)
         for commit in history:
@@ -399,8 +415,9 @@ class Reset:
         common = {"plan": True, "registry": key, "mode": "local" if self.state.local_mode else "remote",
                   "remote": self.state.remote, "epoch": epoch,
                   "parents": [{"commit": commit, "counter": head.counter, "source": source} if head is not None else
-                              {"commit": commit, "counter": _stated_counter(self.git, commit), "source": source,
-                               "ledger": False, "rows_from": list(unread[commit])}
+                              {"commit": commit, "counter": _stated_counter(self.git, key, commit), "source": source,
+                               "ledger": False, "rows_from": list(unread[commit]),
+                               **({"registry": other} if (other := _of_another(self.git, key, commit)) else {})}
                               for commit, source, head in parents],
                   "witnesses": [{"witness": WITNESSES[index][0], "name": WITNESSES[index][1], "value": value,
                                  "source": source} for index, (value, source) in enumerate(witnesses)],
