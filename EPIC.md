@@ -87,13 +87,20 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
    - `heph/ledger-trust` (`6291196c`) prints no push here, and sends the user to the repository's owner (run). What the owner's answer then puts back from such a clone is not tried yet.
    - It is the class of trace 4.1 of `claude/tlaplus-number-grants-hl62wr`, met with an ordinary `git fetch --prune`. Test: being written.
 
+6. **LIVE LEDGERS DELETED by a colleague whose clone is behind.** (cause B of `model-numbers`; confirmed by its judge, by hand, on our branch and on `heph/ledger-trust` `e7be3d7d`)
+   - Steps, documented commands only: alice clears Tessera from the repository, both runs, landed; bob's clone has read that state. Alice declares the Registry again, converges and mints. Bob, who has not fetched since, runs `tessr setup clear --plan`, then `--confirm` with its digest, as UG-18.6 tells each colleague to do.
+   - Expected: nothing is deleted while the Default branch declares a Registry (ADR-13.2, AC-462). Found: exit 0, both live ledgers deleted on the remote. `tessr ledger purge` has the same fault, where `E-PURGE-DECLARED` should refuse.
+   - Damage: the rows go (retirements, names, the drafts' map). The way back is printed while a clone holds the head. No number was given twice in these replays.
+   - Cause: the plan fetches `refs/tessera/*` and never the Default branch (`src/tessr/recovery/clear.py:138`, `src/tessr/engine/service.py:10502`). The plan names the commit it read, and nothing says that it is old.
+   - Tests: `tests/recovery/test_clear_numbers.py`, `test_purge_numbers.py`, on `epic/proof--model-numbers`. **Recommendation: before the release.**
+
 ### Claimed by their authors, not judged yet
 
 Each has a strict expected failure on its branch. A fresh judge replays each before it moves to the list above.
 
 - `epic/proof--model-numbers`, eleven tests, five causes. "Trust" is `heph/ledger-trust` at `2f60ad48`:
   - **A.** A Ledger put back, or started late, can stand below the counter that a purge or a clear left, and the next mint counts from the Ledger alone (`reset.py:408`, `clear.py:472`, `allocator.py:763`). 3 tests. Repaired on Trust.
-  - **B.** A purge and a clear read the Default branch as the clone last fetched it (`service.py:10502`, `clear.py:138`): **a clear from an old clone, after a reinstall, deletes a live Ledger.** 3 tests. **Still red on Trust.**
+  - **B.** Judged: defect 6 above.
   - **C.** A purge's line drops a later mark of the same Registry (`allocator.py:578`, `587`). 3 tests. Still red on Trust. Needs a rewind by hand.
   - **D.** Publishing Local mode leaves the floors in the clone (`allocator.py:776`). 1 test. Still red on Trust.
   - **E.** The clone's part of a clear drops a mark that no witness covers. 1 test. Still red on Trust. Very rare.
