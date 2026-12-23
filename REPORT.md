@@ -758,14 +758,14 @@ default exit 1
 **P12.**
 
 ````sh
-echo "== F1"; $S/newrepo.sh $S/me/f1 >/dev/null 2>&1; cd $S/me/f1/w; cp .tessera/registries.toml ../good.toml
+echo "== finding 14"; $S/newrepo.sh $S/me/t/a1 >/dev/null 2>&1; cd $S/me/t/a1/w; cp .tessera/registries.toml ../good.toml
 echo 'build/' > .gitignore; git add -A; git commit -qnm ign; git push -q origin main
 loosen(){ sed 's/^\[registries.adr\]$/[links]\nuntracked = ["build\/**"]\n\n[registries.adr]/' ../good.toml > .tessera/registries.toml; }
 printf '# N\n\n[x](build/out.md)\n' > n.md; loosen; git add -A; git commit -m c; echo "control exit $?"; git reset -q --hard
 sed 's/^counter_start = 1/counter_start = "x"/' ../good.toml > .tessera/registries.toml; git add -A; git commit -qnm broken; git push -q origin main
 printf '# N\n\n[x](build/out.md)\n' > n.md; cp ../good.toml .tessera/registries.toml; git add -A; git commit -m "repair"; echo "repair alone exit $?"
 loosen; git add -A; git commit -m "repair + loosen"; echo "exit $?"
-echo "== F2"; $S/newrepo.sh $S/me/f2 >/dev/null 2>&1; cd $S/me/f2/w
+echo "== finding 30"; $S/newrepo.sh $S/me/t/a2 >/dev/null 2>&1; cd $S/me/t/a2/w
 printf '# Notes\n\nSee ADR-77.\n' > notes.md
 sed -i 's/^\[registries.adr\]$/[citations]\ndebt = ["notes.md"]\n\n[registries.adr]/' .tessera/registries.toml
 git add -A; git commit -qnm seed; git push -q origin main; git checkout -qb topic
@@ -773,12 +773,12 @@ git mv notes.md journal.md; sed -i 's/"notes.md"/"journal.md"/' .tessera/registr
 git add -A; git commit -qm "move whole"; echo "move $?"
 echo 'an edit' >> journal.md; git add -A; git commit -m edit; echo "edit $?"
 git commit -qnm edit; git checkout -q main; git merge -q --no-ff --no-verify -m m topic; tessr check --tree HEAD; echo "CI $?"
-echo "== F3"; $S/newrepo.sh $S/me/f3 >/dev/null 2>&1; cd $S/me/f3/w
+echo "== finding 29, the mode"; $S/newrepo.sh $S/me/t/a3 >/dev/null 2>&1; cd $S/me/t/a3/w
 echo 'See ADR-99.' > z.md
 sed -i -e 's/^remote = "origin"/remote = ""/' -e 's/^scope = "remote"/scope = "remote"\ndefault_branch = "main"/' .tessera/registries.toml; git add -A
 tessr check --tree staged; echo "exit $?"; tessr check --tree staged --fetched; echo "exit $?"
 git rm -q --cached z.md; rm z.md; git commit -qm "move to Local mode"; echo "exit $?"
-echo "== F4"; $S/newrepo.sh $S/me/f4 >/dev/null 2>&1; cd $S/me/f4/w
+echo "== finding 41"; $S/newrepo.sh $S/me/t/a4 >/dev/null 2>&1; cd $S/me/t/a4/w
 printf '\nADR-80\n' >> docs/adr/ADR-002-second.md
 sed -i 's/^\[registries.adr\]$/[citations]\ndebt = ["docs\/adr\/ADR-002-second.md"]\n\n[registries.adr]/' .tessera/registries.toml
 git add -A; git commit -qnm d; git push -q origin main
@@ -786,50 +786,55 @@ tessr registry move adr --path docs/dec; grep -n '^debt' .tessera/registries.tom
 ````
 
 ````
-== F1
-  (use "git push" to publish your local commits)
-tessr: error[E-CONFIG-SYNTAX]: .tessera/registries.toml:13:7: the TOML does not parse (in the working tree, which locates the default branch); expected valid TOML, found Cannot declare ('links',) twice.
-  next: fix the TOML syntax at that position
+== finding 14
+tessr: error[E-LINK-TARGET]: n.md:3:1: the link to build/out.md resolves to build/out.md, which the tree's .gitignore excludes, so no clone holds it; expected a tracked path, or a directory holding one, found build/out.md.
+  next: if it belongs in the repository: git add -f build/out.md; if every clone holds it beside the repository: list its pattern in links.untracked; if neither: link a tracked file
 control exit 1
+tessr: error[E-LINK-TARGET]: n.md:3:1: the link to build/out.md resolves to build/out.md, which the tree's .gitignore excludes, so no clone holds it; expected a tracked path, or a directory holding one, found build/out.md.
+  next: if it belongs in the repository: git add -f build/out.md; if every clone holds it beside the repository: list its pattern in links.untracked; if neither: link a tracked file
 tessr: notice[config]: the default branch's configuration is refused (E-CONFIG-SCHEMA at registries.adr.counter_start), and this tree repairs it: land it
   next: git push origin main
-[main ada0404] repair
- 1 file changed, 1 insertion(+), 1 deletion(-)
-repair alone exit 0
-tessr: error[E-CONFIG-SYNTAX]: .tessera/registries.toml:13:7: the TOML does not parse (in the working tree, which locates the default branch); expected valid TOML, found Cannot declare ('links',) twice.
-  next: fix the TOML syntax at that position
-exit 1
-== F2
-fatal: a branch named 'topic' already exists
-fatal: destination exists, source=notes.md, destination=journal.md
-tessr: error[E-CONFIG-SYNTAX]: .tessera/registries.toml:13:11: the TOML does not parse (in the working tree, which locates the default branch); expected valid TOML, found Cannot declare ('citations',) twice.
-  next: fix the TOML syntax at that position
-move 1
-tessr: error[E-CONFIG-SYNTAX]: .tessera/registries.toml:13:11: the TOML does not parse (in the working tree, which locates the default branch); expected valid TOML, found Cannot declare ('citations',) twice.
-  next: fix the TOML syntax at that position
+repair alone exit 1
+tessr: notice[config]: the default branch's configuration is refused (E-CONFIG-SCHEMA at registries.adr.counter_start), and this tree repairs it: land it
+  next: git push origin main
+[main b1a158f] repair + loosen
+ 2 files changed, 7 insertions(+), 1 deletion(-)
+ create mode 100644 n.md
+exit 0
+== finding 30
+move 0
+tessr: notice[config]: this change edits citations.debt beside other files, so the default branch's lists judge it until .tessera/registries.toml lands alone
+  next: land .tessera/registries.toml alone on main (merge or pull request), then the other files
+tessr: error[E-CITE-UNKNOWN]: journal.md:3:5: ADR-77 was never allocated, though the ledgers were just fetched; expected an id up to ADR-2, found ADR-77.
+  next: correct the id
 edit 1
-tessr: error[E-CONFIG-SYNTAX]: .tessera/registries.toml:13:11: the TOML does not parse; expected valid TOML, found Cannot declare ('citations',) twice.
-  next: fix the TOML syntax at that position
-not run: C2 entries, C3 unregistered, C4 citations, C5 links, C6 shapes (the configuration cannot be read, or a ledger is absent)
+tessr: notice[config]: this change edits citations.debt beside other files, so the default branch's lists judge it until .tessera/registries.toml lands alone
+  next: commit .tessera/registries.toml alone and push it to origin main, then commit the other files and push it
+tessr: error[E-CITE-UNKNOWN]: journal.md:3:5: ADR-77 was never allocated, though the ledgers were just fetched; expected an id up to ADR-2, found ADR-77.
+  next: correct the id
+tessr: CI will refuse this merge commit; undo or repair it before you push
+next: undo the merge: git reset --merge ORIG_HEAD; or repair the finding and commit the repair
+tessr: notice[config]: this change edits citations.debt beside other files, so the default branch's lists judge it until .tessera/registries.toml lands alone
+  next: commit .tessera/registries.toml alone and push it to origin main, then commit the other files and push it
+tessr: error[E-CITE-UNKNOWN]: journal.md:3:5: ADR-77 was never allocated, though the ledgers were just fetched; expected an id up to ADR-2, found ADR-77.
+  next: correct the id
 CI 1
-== F3
-tessr: error[E-CONFIG-SYNTAX]: .tessera/registries.toml:7:24: the TOML does not parse; expected valid TOML, found Cannot overwrite a value.
-  next: fix the TOML syntax at that position
-not run: C2 entries, C3 unregistered, C4 citations, C5 links, C6 shapes (the configuration cannot be read, or a ledger is absent)
+== finding 29, the mode
+tessr: error[E-CONFIG-SOURCE]: .tessera/registries.toml#allocator.remote: the working tree and the default branch locate the desired state differently; expected default_branch "main" and remote "", as the working tree declares, f…
+  next: if you are moving to Local mode, set allocator.remote to "" and project.default_branch to "main" in one commit; to undo the change: git checkout refs/heads/main -- .tessera
 exit 1
-tessr: error[E-CONFIG-SYNTAX]: .tessera/registries.toml:7:24: the TOML does not parse; expected valid TOML, found Cannot overwrite a value.
-  next: fix the TOML syntax at that position
-not run: C2 entries, C3 unregistered, C4 citations, C5 links, C6 shapes (the configuration cannot be read, or a ledger is absent)
+tessr: error[E-CITE-UNKNOWN]: z.md:1:5: ADR-99 was never allocated, though the ledgers were just fetched; expected an id up to ADR-2, found ADR-99.
+  next: correct the id
 exit 1
-tessr: error[E-CONFIG-SYNTAX]: .tessera/registries.toml:7:24: the TOML does not parse (in the working tree, which locates the default branch); expected valid TOML, found Cannot overwrite a value.
-  next: fix the TOML syntax at that position
-exit 1
-== F4
-$S/me/a.sh: line 22: docs/adr/ADR-002-second.md: No such file or directory
-tessr: error[E-CONFIG-SYNTAX]: .tessera/registries.toml:13:11: the TOML does not parse (in the working tree, which locates the default branch); expected valid TOML, found Cannot declare ('citations',) twice.
-  next: fix the TOML syntax at that position
-11:debt = ["docs/dec/ADR-002-second.md"]
-14:debt = ["docs/adr/ADR-002-second.md"]
+exit 0
+== finding 41
+--- a/.tessera/registries.toml
++++ b/.tessera/registries.toml
+@@ -8,7 +8,7 @@
+ remote = "origin"
+ [citations]
+-debt = ["docs/adr/ADR-002-second.md"]
+… (cut)
 ````
 
 **P13.**
