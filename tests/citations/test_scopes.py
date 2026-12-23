@@ -199,14 +199,30 @@ def test_ac428_an_unreachable_scope_is_one_notice_with_credentials_removed_and_n
     assert "s3cret" not in found.out, found.out
 
 
+LASTING = "https://pub.invalid/pub.git"
+"""A URL that no host serves and that git rewrites (`answered_at`): what answers there changes, and the URL that a store
+was fetched from stays the table's (AC-draft-afeeb4-4)."""
+
+
+def answered_at(world, base: str, before: str | None = None) -> None:
+    """`LASTING` answered by `base`, no longer by `before`: git's own rewriting, in the world's configuration."""
+    if before is not None:
+        world.git(world.root, "config", "--global", "--remove-section", f"url.{before}")
+    world.git(world.root, "config", "--global", f"url.{base}.insteadOf", LASTING)
+
+
+def fetched_at_lasting(world, scopes) -> None:
+    """`priv`'s table at `LASTING`, landed, answered by `pub`'s remote, and fetched."""
+    answered_at(world, scopes.pub_remote.as_posix())
+    pointed(world, scopes, LASTING)
+    ok(world.tessr(scopes.priv, "system", "fetch"), "pub fetched at its lasting url")
+
+
 def test_ac428_a_store_fetched_before_the_url_broke_judges_at_its_coordinate(world):
     scopes = scopes_fixture(world)
-    ok(world.tessr(scopes.priv, "system", "fetch"), "fetch")
+    fetched_at_lasting(world, scopes)
     tip = tip_of(world, scopes.pub_remote)
-    path = scopes.priv / ".tessera/registries.toml"
-    write_lf(path, path.read_text("utf-8").replace(f'url = "{scopes.pub_remote.as_posix()}"', f'url = "{UNREACHABLE}"'))
-    world.commit_all(scopes.priv, "pub moves out of reach")
-    world.git(scopes.priv, "push", "-q", "origin", "main")
+    answered_at(world, UNREACHABLE, scopes.pub_remote.as_posix())
     found = world.tessr(scopes.priv, "check", "--json")
     assert [error["code"] for error in found.json()["errors"]] == ["E-CITE-UNKNOWN"], found.out
     assert found.json()["scopes"]["pub"]["tip"] == tip
@@ -384,13 +400,13 @@ def test_ac426_a_scope_fetch_runs_beside_the_queue_and_a_check_does_not_wait_on_
     import time
 
     scopes = scopes_fixture(world)
-    ok(world.tessr(scopes.priv, "system", "fetch"), "pub fetched at its first tip")
+    fetched_at_lasting(world, scopes)
     first = stamp_tip(world, scopes.priv)
     daemon = served(world, scopes)
     newest = tip_of(world, scopes.pub_remote)
     throttle = Throttle(daemon.port, CHUNK, LAZY_FETCH_SECONDS / (BIG / CHUNK))
     try:
-        pointed(world, scopes, daemon.url(scopes.pub_remote.name, throttle.port))
+        answered_at(world, daemon.url(scopes.pub_remote.name, throttle.port), scopes.pub_remote.as_posix())
         began = time.monotonic()
         checking = subprocess.Popen([sys.executable, "-m", "tessr", "check", "--json"], cwd=scopes.priv, env=world.env,
                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -449,9 +465,9 @@ def scope_notices(out: str) -> list[str]:
 
 def test_ac428_the_notice_names_the_last_fetch_a_store_judges_at(world):
     scopes = scopes_fixture(world)
-    ok(world.tessr(scopes.priv, "system", "fetch"), "fetch")
+    fetched_at_lasting(world, scopes)
     tip = tip_of(world, scopes.pub_remote)
-    pointed(world, scopes, UNREACHABLE)
+    answered_at(world, UNREACHABLE, scopes.pub_remote.as_posix())
     ok(world.tessr(scopes.priv, "system", "fetch"), "failing fetch")
     found = world.tessr(scopes.priv, "check", "--fetched")
     (notice,) = scope_notices(found.out)
