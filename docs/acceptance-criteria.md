@@ -7877,7 +7877,7 @@ commit 3 adds `docs/notes/NOTE-108.md`; commit 4 deletes it; commit 5 adds `audi
   checked before its merge, judges it at its own tree, resolving, and its merge after a fourth commit retitling the
   section judges that line from the merge, the line's entry, so the retitle before the merge raises nothing and a
   retitle after it is `E-CITE-IDENTITY`;
-- the history read starts 2 git processes, the `git rev-parse` that says where an object store lies (ADR-29.2.5) aside,
+- the history read starts 2 git processes, the `git rev-parse` that says where an object store lies aside,
   whether the default branch holds 6 first-parent commits or 1 000 more touching `docs/notes`, and an identity baseline
   declared after commit 4 changes none of the rows above; a second `check --tree staged` at the same default-branch
   commit starts no `git log`;
@@ -8405,7 +8405,7 @@ block:
 - the reinstall in the second clone, whose view holds the witness after its fetch, reads the witness's start, starts no
   `git log` and opens no connection to the remote, its remote unreachable included; in the clearing clone, whose refs
   the clear removed, as with the witness deleted by hand, the newest-start read starts one `git log` and one batch
-  reader, the `git rev-parse` that says where an object store lies aside (ADR-29.2.5), and finds S1 too; with the
+  reader, the `git rev-parse` that says where an object store lies aside, and finds S1 too; with the
   configuration's history rewritten so that its newest start is an ancestor of S1 while the witness holds S1, the draft
   writes that ancestor, and `tessr setup converge`, which fetches, refuses `E-CONVERGE-START`, `next: tessr fix`; a
   second `tessr init --json` after the draft reads the key and starts no `git log`; in the clearing clone, the commit of
@@ -15285,6 +15285,80 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
 - A declared field of another kind, such as a `date`, stands in none of these answers.
 - Over an import of the fixture, each answer is the same. Where the view withholds the field's line, no value is.
 
+## AC-draft-5017b5-1 — A git object that a clone lacks is fetched or refused, never read as absent
+
+The fixture's `tessr check` refuses a cited section that was retitled, a section that does not exist and a name whose
+row is gone. The answers are those of `check`, `find` and `brief` at the Default branch's tip, and of `check --tree` at
+an older commit. The wanted ones come from a clone that holds every object.
+
+- **A partial clone**, made with `--filter=blob:none`, `tree:0`, `tree:1` or `tree:2`, gives the wanted answers. So it
+  does with `log.follow=true`, `log.showRoot=false` and a replace ref over a commit, a tree and a blob that it lacks. So
+  does one that borrows with `--reference` from a partial mirror, and holds no pack from its promisor remote.
+- **Each object in turn.** Each object of the clone's store is taken away, then left as an empty file, and the Derived
+  index emptied. `check` of the working tree, of the staged tree and of the Default branch, `brief`, `find` and `status`
+  each answer as with the object, or `E-GIT`, exit 2, whose `found` names the id or quotes git. The fixture is on a
+  branch, with a commit of its own and an edit. So it is, for `check`, with each object of the store of a Scope that it
+  cites. Once the object is there, the same engine gives the wanted answers.
+- **An object that no remote gives** is `E-GIT` too, in a partial clone whose remote is gone and in a `git clone
+  --shared` of a partial clone.
+- **Nothing is remembered of it.** Once the object is there, a new engine that keeps the index gives the wanted answers,
+  and so does the one that refused.
+- **A ref that git cannot read.** The file of `HEAD`'s branch, of the Default branch, of a Ledger and of a Scope's tip
+  is left empty, then holds a word. `check` of each tree that reads it, and `status`, are `E-GIT`. So is the commit hook
+  where the staged tree and the working tree hold no configuration file and the commit of `HEAD`, its tree, or its
+  `.tessera` tree, was taken away or left as an empty file. A repository with no commit yet, a detached `HEAD` and a
+  remote's `HEAD` that names a pruned branch answer as before.
+- **Each `next:` repairs its case**, run as printed, and the wanted answers follow: for a blob, a tree and a commit in a
+  partial clone and in a whole one, `origin` being a path and a URL; in a `--shared` clone and in one with no remote,
+  with a repository that holds the object in the place that the line says; for an empty file of an object; for a lost
+  tree whose failure names only its commit; in a Scope's store; for each ref above; and for the commit hook, which then
+  says what it said before the loss. The clone's configuration is the same bytes as before.
+- **A damaged pack is repaired in one turn.** It is the only one of a clone that has a commit of its own, which no
+  remote holds. It is damaged near its start, in its middle and near its end, each time outside the objects of that
+  commit, then cut to two thirds, then changed in its last bytes. Its index is left empty, then damaged near its end.
+  The wanted answers follow one `next:`, from `origin`, and from a repository in the place that the line says. With no
+  repository, every object that git could still read after the damage is in the store, those of the commit that no
+  remote holds included. Where the pack was cut, every object before the cut is.
+- **A damaged multi-pack-index**, whose second half, then every byte, is zero, is `E-GIT` or changes no answer. Its
+  `next:` repairs the clone, whether git names it or not. So it does, in two turns at most, where an object was also
+  taken away or left empty, and, with a git that writes them, for a chain of multi-pack-indexes.
+- **`next:` takes nothing away for good.** After each of these lines, every file that it took out of its place is in the
+  git directory that the worktrees share, with the same bytes, save the index of a whole pack and a Scope's store.
+- **Each line runs as printed in bash, zsh and fish**, in a clone whose path holds a space and in a linked worktree.
+- **A broken `HEAD`.** `next:` names the file of the branch that the file of `HEAD` names, through another symbolic ref
+  too, and never `HEAD`'s own. Where `HEAD` holds `ref: refs/../config` or `ref: refs/heads/../../config`, it names no
+  file and gives `git symbolic-ref HEAD refs/heads/<branch>`. With no reflog of the branch, the id is the last of
+  `HEAD`'s.
+- **What the clone prints is dropped.** A `git` first on `PATH` changes the bytes, never the length, of what each object
+  command prints when it runs in the clone. The partial clones still give the wanted answers.
+- **An absent path is an answer.** A path that no tree holds, one below a file, a submodule's, one below a submodule's,
+  and one that holds a line feed are absent in a whole clone and in a partial one, and no command runs in the clone for
+  them.
+- **A parent.** Asked `<id>^` or `<id>~1` of the first commit, and of one that `shallow` lists, the clone answers that
+  there is none, and no command runs in the clone. Where the parent that a commit names was taken away, the request is
+  `E-GIT`.
+- **Whether a store holds an id** is asked by seven callers, and by no other: the write of uncommitted text; a plan or a
+  sync, after its fetch; the reads of a head that the clone may have pruned; those of a Horizon and of a floor; the
+  Derived index's earlier record and an id that the user gave; a refusal; and the reading of a released Entry's last
+  text. The test holds them, and reads the package's source. Nothing is fetched for it, save for the last one.
+- **A released Entry's last text that was never committed** is in no repository. `check` refuses a Citation of its
+  section `E-CITE-RELEASED`, and `tessr fix renumber` says `blob <id>, not in this clone`, in a whole clone and in a
+  partial one, never `E-GIT`. In a partial clone that lacks a text that its remote holds, the answers are those of a
+  whole clone. Once the text is there, the same engine gives them too.
+- **The working tree's text.** With `core.autocrlf=true`, an untracked file, an edited one and an editor's buffer have
+  ids that no store holds. `check` answers, and in a clone that holds every object no object command runs in the clone.
+- **A failure that a command only prints.** `git blame` exits 0 where it cannot read a commit, and `git merge-base` of
+  2.34.1 exits 1. With a commit taken away behind a citing line, and one on the way to the base, the request is `E-GIT`.
+  So it is where a `git` first on `PATH` adds a line that starts with `error:` or `fatal:` and names an object's id to
+  what an object command other than `cat-file --batch` prints on its standard error in the view. With a line that names
+  no id, or one whose only id is in the name of a pack, the answer is the wanted one.
+- **A whole clone with a stale alternate answers as without it.** `objects/info/alternates` names a folder that is gone,
+  by its path and by one relative to the store. `check` of each tree, `brief`, `find` and `status` give the same bytes
+  as before. So they do with a commit-graph whose header is damaged, and with a second pack of the same objects whose
+  index is empty. With the alternate still stale and an object taken away, the request is `E-GIT` and its `next:`
+  repairs the clone.
+- All of it holds with git 2.34.1 and with the newest git.
+
 ## AC-draft-81b0f7-1 — No setting and no replace ref changes what tessr remembers of a git object
 
 An **object command** is `git blame`, `cat-file`, `diff-tree`, `log`, `ls-tree`, `merge-base`, `rev-list` or `show`. The
@@ -15330,9 +15404,10 @@ run in the clone itself, print other bytes under each of `log.follow=true`, `log
   after the write.
 - **The source.** The test reads the package's source and the engine's table of git commands. One function starts git,
   and beside it only the question `git --exec-path`. The test holds the eight names itself: the table runs each of them
-  in the object view, and every other command in the clone, save the fetch and the client's one question that ADR-29.2.5
-  names. One that runs in the clone takes `--no-replace-objects`. A git command that the table does not name starts no
-  process. Of the commands recorded in a clone that holds every object, no object command ran in the clone.
+  in the object view, and every other command in the clone. Two uses alone run an object command in the clone: the fetch
+  of an object that the store lacks, and the client's question whether `HEAD` holds the configuration file. One that
+  runs in the clone takes `--no-replace-objects`. A git command that the table does not name starts no process. Of the
+  commands recorded in a clone that holds every object, no object command ran in the clone.
 - **A name.** `HEAD`, a branch and a tag each fail in the object view.
 - **A view that another wrote.** With no engine running, the test changes the `config` of the clone's view and of the
   Scope's, removes their `shallow` and adds a `packed-refs` that holds a replace ref over a cited blob. The next `tessr
@@ -15356,56 +15431,3 @@ run in the clone itself, print other bytes under each of `log.follow=true`, `log
   does not list, holds the digest of the clone's view, that of a Scope's, or both, as the index was opened for the
   clone, the Scope's store or both. An index opened for none finds and keeps no record of that kind, and keeps the
   listed ones.
-
-## AC-draft-5017b5-1 — A git object that a clone lacks is fetched or refused, never read as absent
-
-The fixture's `tessr check` refuses a cited section that was retitled, a section that does not exist and a name whose
-row is gone. The answers are those of `check`, `find` and `brief` at the Default branch's tip, and of `check --tree` at
-an older commit. The wanted ones come from a clone that holds every object.
-
-- **A partial clone**, made with `--filter=blob:none`, `tree:0`, `tree:1` or `tree:2`, gives the wanted answers. So it
-  does with `log.follow=true`, `log.showRoot=false` and a replace ref over a commit, a tree and a blob that it lacks. So
-  does one that borrows with `--reference` from a partial mirror, and holds no pack from its promisor remote.
-- **Each object in turn.** Each object of the clone's store is taken away, then left as an empty file, and the Derived
-  index emptied. `check` of the working tree, of the staged tree and of the Default branch, `brief`, `find` and `status`
-  each answer as with the object, or `E-GIT`, exit 2, whose `found` names the id or quotes git. The fixture is on a
-  branch, with a commit of its own and an edit. So it is, for `check`, with each object of the store of a Scope that it
-  cites. Once the object is there, the same engine gives the wanted answers.
-- **An object that no remote gives** is `E-GIT` too, in a partial clone whose remote is gone and in a `git clone
-  --shared` of a partial clone.
-- **Nothing is remembered of it.** Once the object is there, a new engine that keeps the index gives the wanted answers,
-  and so does the one that refused.
-- **A ref that git cannot read.** The file of `HEAD`'s branch, of the Default branch, of a Ledger and of a Scope's tip
-  is left empty, then holds a word. `check` of each tree that reads it, and `status`, are `E-GIT`. So is the commit hook
-  where the staged tree and the working tree hold no configuration file and the commit of `HEAD`, or its `.tessera`
-  tree, was taken away. A repository with no commit yet, a detached `HEAD` and a remote's `HEAD` that names a pruned
-  branch answer as before.
-- **Each `next:` repairs its case**, run as printed, and the wanted answers follow: for a blob, a tree and a commit in a
-  partial clone and in a whole one, `origin` being a path and a URL; in a `--shared` clone and in one with no remote,
-  with a repository that holds the object in the place that the line says; for an empty file of an object; for the only
-  pack of a clone, damaged in its middle, then in its index; for a damaged multi-pack-index; for a lost tree whose
-  failure names only its commit; in a Scope's store; and for each ref above. The clone's configuration is the same bytes
-  as before.
-- **What the clone prints is dropped.** A `git` first on `PATH` changes the bytes, never the length, of what each object
-  command prints when it runs in the clone. The partial clones still give the wanted answers.
-- **An absent path is an answer.** A path that no tree holds, one below a file, a submodule's, one below a submodule's,
-  and one that holds a line feed are absent in a whole clone and in a partial one, and no command runs in the clone for
-  them.
-- **A parent.** Asked `<id>^` or `<id>~1` of the first commit, and of one that `shallow` lists, the clone answers that
-  there is none, and no command runs in the clone. Where the parent that a commit names was taken away, the request is
-  `E-GIT`.
-- **Whether a store holds an id** is asked by the callers that ADR-29.2.5 lists, and by no other: the test holds them,
-  and reads the package's source. Nothing is fetched for it.
-- **The working tree's text.** With `core.autocrlf=true`, an untracked file, an edited one and an editor's buffer have
-  ids that no store holds. `check` answers, and in a clone that holds every object no object command runs in the clone.
-- **A failure that a command only prints.** `git blame` exits 0 where it cannot read a commit, and `git merge-base` of
-  2.34.1 exits 1. With a commit taken away behind a citing line, and one on the way to the base, the request is `E-GIT`.
-  So it is where a `git` first on `PATH` adds a line that starts with `error:` or `fatal:` and names an object's id to
-  what an object command other than `cat-file --batch` prints on its standard error in the view. With a line that names
-  no id, or one whose only id is in the name of a pack, the answer is the wanted one.
-- **A whole clone with a stale alternate answers as without it.** `objects/info/alternates` names a folder that is gone,
-  by its path and by one relative to the store. `check` of each tree, `brief`, `find` and `status` give the same bytes
-  as before. So they do with a commit-graph whose header is damaged, and with a second pack of the same objects whose
-  index is empty. With the alternate still stale and an object taken away, the request is `E-GIT` and its `next:`
-  repairs the clone.
-- All of it holds with git 2.34.1 and with the newest git.
