@@ -1752,7 +1752,8 @@ its tip, reached from it by configuration-only commits (AC-125), so no Citation 
   Ledger ref, and its request, `POST /v1/adopt` with `staged_if_policy` sent alone, answers `{"plan": false,
   "policy": false, "registries": []}`; the same commit with one unregistered Entry file also staged is refused
   by the hook with `E-CHECK-BUMP` before C2, the file being a change to a judged path that the bump's identity
-  baseline does not cross, so a bump lands alone, and no Ledger ref moves; with the default branch's
+  baseline does not cross, where no release has carried schema N (over a released one, AC-draft-3b2d9d-1 judges
+  the file as in any commit), and no Ledger ref moves; with the default branch's
   `.tessera/registries.toml` replaced by bytes that are not TOML, the commit holding the bump is judged as a repair
   is (AC-381), by its own configuration, with `notice[config]` naming `E-CONFIG-SYNTAX` at the default branch's line
   and column, and passes, the hook's adoption reading `policy.adopt_on_commit` from the newest first-parent commit
@@ -1965,7 +1966,8 @@ elsewhere:
   bump passes the same way, `effective` that commit; with one changing `docs/specs/SPEC-1.md` instead, the bump exits
   1 with `E-CHECK-BUMP`, its `next:` `declare [identity] baseline = <the default branch's tip> and land it alone, then
   stage the bump on it`; so does a bump that also changes the identity baseline, and a bump staged on a default
-  branch that declares no identity baseline, before C2, with no `E-CITE-HISTORY` reported.
+  branch that declares no identity baseline, before C2, with no `E-CITE-HISTORY` reported. Schema 8 is one no release
+  has carried; AC-draft-3b2d9d-1 gives the `next:` in its new words (decided, not built), and a released schema's bump.
 
 During the relocation, before it
 lands, `resolve --tree staged` of a moved Entry answers bound at its new path, and `brief` and the LSP
@@ -14656,10 +14658,11 @@ constant changed) and the commit hook installed:
   --json`'s `configuration.baseline.effective` is L. A later commit that retitles `## 1. Errors` and rewrites its body
   makes the Citation in `README.md` `E-CITE-IDENTITY`, naming that commit.
 - **A judged path beside it is still refused.** The same commit changing `docs/spec/SPEC-1.md` too, or
-  `.tessera/moves`, is refused `E-CHECK-BUMP` at `.tessera/registries.toml#identity.baseline`, exit 1, before C2.
+  `.tessera/moves`, is refused `E-CHECK-BUMP` at `.tessera/registries.toml#identity.baseline`, exit 1, before C2, where
+  no release has carried schema N. Over a released one, AC-draft-3b2d9d-1 judges it.
 - **Outside a bump, the same step is crossed.** On a Default branch of this tool's schema, a commit changing
   `citations.history` and `src/x.py` moves `effective` past it.
-- **A read point of another schema covers nothing.** With that refused commit landed on the Default branch by a merge
+- **A read point of a schema no release has carried covers nothing.** With that refused commit landed on the Default branch by a merge
   that no check judged, `check --tree default` reports the Citation in `README.md` `E-CITE-HISTORY`, and so does a
   check of a later commit retitling `## 1. Errors` and rewriting its body: it is never resolved, and never passes
   with no finding.
@@ -15332,3 +15335,66 @@ engine serves it, carries no such header.
 - **Two questions at once** are each told their own time.
 - **Telling costs nothing.** It starts no process, opens no file, adds no line to the engine's log and changes no byte
   of the answer's body.
+
+## AC-draft-3b2d9d-1 — A repository at a released schema moves to the next with the new build alone, in one bump judged through the history the released schema wrote
+
+Decided, not built: the reader of a released schema (ADR-6.2), and the bump judged through it.
+
+A released schema is one that a version of `tessr` on the package index has carried: today schema 14, in 0.1.0.dev1 to
+0.1.0.dev6. The fixture is set up with a build of released schema N: a directory Registry `spec` holding
+`docs/spec/SPEC-1.md` with `## 1. Errors`, a `README.md` that cites `SPEC-1.1` from an earlier commit than the tip, and
+the commit hook installed. The tool then reads schema N + 1, and no other build runs. Each clause holds in Remote mode
+and in Local mode.
+
+- **The sequence ends.** `tessr check` exits 1 with one finding, `E-CONFIG-SCHEMA` at
+  `.tessera/registries.toml#schema`, its `next:` `set schema = <N + 1>`. With that line changed and nothing else, the
+  hook passes the commit, and `tessr check --tree HEAD` exits 0 before it lands and `tessr check --tree default` after.
+  The configuration declares no `[identity]` table at any step. It fails if any step names an identity baseline, or if
+  a commit needs `--no-verify` or the older build.
+- **A protected Default branch.** The bump committed on a branch passes `tessr check --tree HEAD` there. The Default
+  branch then gains a commit that edits `docs/spec/SPEC-1.md` outside `## 1. Errors`. The merge commit of the two passes
+  `tessr check --tree HEAD` before it lands and `tessr check --tree default` after. It fails if the bump must be made
+  again because the Default branch moved.
+- **A baseline already declared.** With `[identity] baseline` declared at a commit of schema N, and a later commit of
+  schema N that edits `docs/spec/SPEC-1.md` outside `## 1. Errors`, the same one-line bump passes. It fails if the bump
+  is refused because the identity baseline does not reach it.
+- **No meaning changes in silence.** `## 1. Errors` is retitled and its body rewritten. `tessr check` of each of these
+  trees gives the Citation in `README.md` `E-CITE-IDENTITY`, with and without a declared identity baseline: the bump
+  landed over a commit of schema N that made the change and that no check judged, naming that commit; the bump that
+  makes the change itself; and a commit after the bump. It fails if one of the six passes, or gives `E-CITE-HISTORY`.
+- **A document the new schema refuses is repaired beside the bump.** With `[registries.spec.shape]` declaring `enforce =
+  "new"` and `max_lines`, and an old Entry that grew past it at schema 14, the bump to schema 15 gives `E-SHAPE-LINES`
+  under `tessr check --tree HEAD`. The Entry shortened in the bump's own commit, or in the next commit of its branch,
+  passes the hook and `tessr check --tree HEAD`. It fails if the shortening is refused `E-CHECK-BUMP`.
+- **Any other file is judged as in any commit.** An unregistered file beside the bump is `E-ENTRY-UNREGISTERED`, never
+  `E-CHECK-BUMP`, and the hook adopts nothing.
+- **What still lands apart.** A bump that also changes `[identity] baseline`, or a key AC-119 names, is refused
+  `E-CHECK-BUMP`, its `next:` in the words of AC-343, the bump first: `commit the schema bump alone, then the change to
+  identity.baseline`. Followed, both commits pass with the new build. It fails if the `next:` asks for a commit at
+  schema N.
+- **A schema no release has carried keeps its baseline.** Over a Default branch at such a schema M, a bump with no
+  identity baseline that reaches it is refused `E-CHECK-BUMP`, its `next:` `with a tessr that reads schema <M>, set
+  [identity] baseline = "<the default branch's tip>" and land it alone, then stage the bump on it`. The quoted value,
+  pasted as printed, parses. It fails if the value is printed bare, or if the build that must commit it is not named.
+- **It fails on the build before it.** On that build, the first clause's commit is refused `E-CHECK-BUMP`, and the
+  commit its `next:` asks for is refused `E-CONFIG-SCHEMA`.
+
+## AC-draft-3b2d9d-2 — A build older than the configuration's schema names its own upgrade, and never asks for nor accepts a lower number
+
+Decided, not built: the `next:` for a newer schema, and the refusal of a lower one.
+
+The tool reads schema M, and the newer schema is K, greater than M. The text U is `upgrade tessr to a build that reads
+schema <K>, and leave schema = <K> as it is`.
+
+- **A newer file.** With the working tree's configuration at K, `tessr check`, `tessr check --tree staged` and `tessr
+  setup validate --worktree` each exit 1 with one finding, `E-CONFIG-SCHEMA` at `.tessera/registries.toml#schema`,
+  expecting M and finding K, its `next:` U. It fails if the `next:` holds `set schema = <M>`.
+- **A newer Default branch.** With the Default branch at K, `tessr mint`, `tessr sync` and `tessr system fetch` exit 1
+  with `E-CONFIG-SCHEMA` at the Default branch's `schema` key, its `next:` U. It fails if the `next:` speaks of landing a
+  schema bump.
+- **The number is never lowered.** With the Default branch at K, a staged tree, a working tree and a commit whose
+  configuration states M are each refused with that same finding, before C2, and the commit hook refuses the commit.
+  It is so whether or not the Default branch declares an identity baseline, and whether the tree lowered the number or
+  comes from a branch forked before the bump. It fails if the tree is judged as a schema bump, or as a repair of the
+  Default branch's configuration.
+- **An older file is still raised.** With the configuration at a schema below M, the `next:` is `set schema = <M>`.

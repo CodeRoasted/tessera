@@ -274,8 +274,9 @@ about which registries exist, and so about which numbers they own.
   builds land, so that no build waits for another to carry its key, and the commit that makes a bump holds one
   shape's change. A contract that names a schema's number names that order, and is amended when the order changes.
 - **A file of another schema gets one error, at its `schema` key.** When `schema` holds a value other than the one
-  this tool reads, validation reports that key alone, its `next:` setting the schema this tool reads, and reads no
-  other key of the file against its own shape. **Why**: every other finding would judge the file against a shape it does not declare,
+  this tool reads, validation reports that key alone, and reads no
+  other key of the file against its own shape. Its `next:` sets the schema this tool reads when the file's is older, and
+  asks for a newer `tessr` when the file's is newer (ADR-8.2; decided, not built). **Why**: every other finding would judge the file against a shape it does not declare,
   so one cause would read as many defects, one more per Registry, against the rule that one planted defect yields
   one error (AC-1); and a writer or an agent fixing them one by one would add schema-9 keys to a file that still
   says 8. **The cost**: a migration made by hand meets its own slips, a key left behind or misplaced, only on the

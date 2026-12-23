@@ -184,6 +184,18 @@ with, including on the commits that change the configuration itself.
   change is not refused (RUL-78). The comparison reads the Desired state's `registries.toml` as plain TOML, since
   this tool cannot load it. A `storage` table is not compared: a storage a bump changes is judged as a relocation's
   is, by the tree's own configuration, where an Entry that no longer binds is refused.
+  - **A bump from a released schema may carry documents** (decided, not built). ADR-6.2 defines a released schema and
+    reads its history, so a document changed beside the bump is judged as in any commit: a section it rewrites is
+    `E-CITE-IDENTITY`, a file with no number `E-ENTRY-UNREGISTERED`. What the bump needs is one line, `schema`. The
+    documents ride for one reason: a rule the new schema tightens can refuse an Entry the old one passed, and the new
+    build can commit its repair nowhere else. Before the bump it reads no configuration to judge with, and after a bump
+    it refuses there is no after. The keys listed above still land apart, since a configuration never loosens its own
+    judging.
+  - **The number only rises** (decided, not built). A build that meets a schema newer than its own, in the Judged tree
+    or on the Default branch, is the one out of date: its `next:` asks for a newer `tessr` and leaves the file as it is.
+    A tree stating a lower schema than the Default branch's is no bump and no repair, and is refused there. **What
+    breaks without it:** a colleague's older build says `set schema = <old>`, then passes the commit that does so
+    wherever an identity baseline is declared, and every up-to-date clone is refused until it is raised again.
   - *Amended* on 2026-12-09 (RUL-208): **what the other verbs read while a bump is
     in flight.**
     - **The fetch.** `tessr system fetch`, the lazy fetch and the fetch `tessr sync` starts locate the remote and
@@ -1121,7 +1133,18 @@ with, including on the commits that change the configuration itself.
   hook would need to know its branch, and the default branch could still receive them by merge.
 - **Judge every tree with its own configuration.** A branch would judge itself by rules it grants
   itself.
-- **Read the previous schema during a bump.** A compatibility path, kept correct forever.
+- **Judge with the previous schema during a bump.** A compatibility path for every key, kept correct forever. Reading
+  a released schema in history alone (ADR-6.2) is not this path: it asks where the sections of an old commit stood,
+  and judges no tree by an old rule.
+- **A bump that declares its own identity baseline.** One commit, but no build checks it: the new one cannot read the
+  history the declaration vouches for. A section rewritten on the Default branch by a commit no check judged is then
+  taken as what every older Citation meant, and the finding the old build gave is gone for good.
+- **A new build that accepts a commit declaring the baseline alone, at the old schema.** The same blind declaration,
+  in two landings.
+- **An identity baseline written by `tessr init`.** It reaches a bump only until the first commit that edits a
+  document, and no repository set up before it gains one.
+- **A command that writes the bump.** It would write one line, `schema`, and its commit would meet the same judgement:
+  it repairs nothing that the reader does not, and needs it all the same.
 - **Land a relocation's configuration first.** The default branch reds until the files follow.
 - **`converge --desired <rev>`**, converging against a commit not yet on the default branch. It writes a
   shared Ledger for a declaration nobody has merged; if that commit never lands, an undeclared Ledger
@@ -1175,6 +1198,7 @@ with, including on the commits that change the configuration itself.
 - AC-76 — No Ledger, no verdict
 - AC-119 — Judging a schema bump
 - AC-537 — The fetch during a schema bump in flight
+- AC-draft-3b2d9d-2 — A build older than the configuration's schema names its own upgrade, and never asks for nor accepts a lower number
 - AC-125 — Relocating a Registry's storage
 - AC-126 — A directory Registry becomes a File registry
 - AC-131 — Moving a Registry's files
