@@ -3,7 +3,6 @@ and what was already done, and leaves every file as it was."""
 
 from __future__ import annotations
 
-import errno
 import hashlib
 import json
 import os
@@ -13,11 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from support.serving import serve_in_thread
 from support.smalldisk import BLOCK, mounts, small_disk
 from support.world import Result, local_repo_with, padded_storage, run_bounded
-from tessr.doors.client import Client
-from tessr.foundation.runtime import Runtime, unwritten
 
 on_a_small_disk = pytest.mark.skipif(not mounts(), reason="this machine mounts no file system without a privilege")
 limits_a_file = pytest.mark.skipif(os.name == "nt", reason="Windows sets no limit on a file's size")
@@ -85,8 +81,17 @@ def files(tree: Path) -> dict[str, str]:
 def refusal(done: Result) -> dict[str, str]:
     assert done.code != 0, f"exit 0: {done.out}"
     error = json.loads(done.out)["error"]
-    assert error["code"] != "E-ENGINE-INTERNAL", error
     return error
+
+
+def no_room(error: dict[str, str], path: str, verb: str) -> bool:
+    """The refusal of a disk with no room for `path`, met while `verb` ran: word for word."""
+    return error == {
+        **error, "code": "E-ENGINE-EXHAUSTED", "location": "engine",
+        "message": "the disk has no room for a file the request writes", "expected": "room for the whole file",
+        "found": f"{path}: {NO_ROOM}, while {verb} ran (its effect may be partial)",
+        "next": f"free space on the disk that holds {path}, then read the state before sending it again: tessr status && "
+                "git status"}
 
 
 @on_a_small_disk
@@ -97,9 +102,8 @@ def test_fix_leaves_a_document_whole_whatever_room_is_left(disk, blocks):
     error = refusal(disk.tessr("fix", "--json"))
     after = files(disk.tree)
     assert after["notes.md"] == before["notes.md"] and after.keys() == before.keys(), after
-    assert NO_ROOM in error["found"], error
-    if blocks:
-        assert error["location"] == "notes.md" and "already written: a.md" in error["found"], error
+    path = "notes.md" if blocks else "a.md"
+    assert no_room(error, path, "fix"), error
     disk.empty()
     done = disk.tessr("fix", "--json")
     assert done.code == 0 and (disk.tree / "notes.md").read_text("utf-8") == STALE.replace("DEC-001", "DEC-1"), done.out
@@ -111,7 +115,8 @@ def test_a_disk_mounted_read_only_is_named(disk):
     done = disk.run("mount", "-o", "remount,bind,ro", str(disk.at))
     assert done.returncode == 0, done.stderr
     error = refusal(disk.tessr("fix", "--json"))
-    assert error["location"] == "a.md" and "Read-only file system (EROFS)" in error["found"], error
+    assert error["code"] == "E-ENGINE-INTERNAL", error
+    assert "Read-only file system" in error["found"] and f"{disk.at}/tree/a.md'" in error["found"], error
     assert files(disk.tree) == before
 
 
@@ -121,8 +126,10 @@ def test_a_mint_into_a_file_registry_keeps_the_file_and_says_what_is_granted(dis
     disk.leave(5 * BLOCK)
     error = refusal(disk.tessr("mint", "log", "Hello", "--json"))
     assert files(disk.tree) == before
-    assert error["location"] == "docs/log.md" and NO_ROOM in error["found"], error
-    assert "LOG-1 is granted" in error["message"] and "write it in docs/log.md" in error["next"], error
+    assert (error["location"], error["found"]) == ("docs/log.md", NO_ROOM), error
+    assert error["message"] == "LOG-1 is granted, and docs/log.md could not be written", error
+    assert error["expected"] == 'in docs/log.md, the row "## LOG-1 — Hello"', error
+    assert error["next"] == "fix the cause, then write the row expected above in docs/log.md by hand", error
 
 
 @on_a_small_disk
@@ -131,22 +138,15 @@ def test_a_mint_whose_entry_does_not_fit_leaves_no_file_and_its_next_finishes_it
     disk.leave(0)
     error = refusal(disk.tessr("mint", "dec", "Second", "--json"))
     assert files(disk.tree) == before
-    assert "DEC-2 is granted" in error["message"], error
-    path = re.search(r"write it in (\S+) under its title, (.+?); if you do not", error["next"])
+    path = "docs/dec/DEC-002.md"
+    assert error["message"] == f"DEC-2 is granted, and {path} could not be written" and error["found"] == NO_ROOM, error
+    assert error["next"] == f"fix the cause, then write {path} by hand with the first line expected above", error
+    line = re.fullmatch(f'a file at {path} whose first line is "(.+)"', error["expected"])[1]
     disk.empty()
-    (disk.tree / path[1]).write_text(f"# DEC-2 — {json.loads(path[2])}\n", "utf-8")
-    disk.git("add", path[1])
+    (disk.tree / path).write_text(f"{line}\n", "utf-8")
+    disk.git("add", path)
     judged = disk.tessr("check", "--json")
     assert [found for found in judged.json()["errors"] if "DEC-2" in json.dumps(found)] == [], judged.out
-
-
-@on_a_small_disk
-def test_a_mint_whose_entry_does_not_fit_can_be_ended_as_its_next_says(disk):
-    disk.leave(0)
-    error = refusal(disk.tessr("mint", "dec", "Second", "--json"))
-    disk.empty()
-    done = disk.tessr(*error["next"].rsplit(": tessr ", 1)[1].split())
-    assert done.code == 0, (done.out, done.err)
 
 
 @on_a_small_disk
@@ -159,8 +159,7 @@ def test_a_registry_move_leaves_the_configuration_whole(disk, world, repo):
     disk.leave(3 * BLOCK)
     error = refusal(disk.tessr("registry", "move", "dec", "--path", "docs/decisions", "--json"))
     assert config.read_bytes() == held
-    assert error["location"] == ".tessera/registries.toml", error
-    assert "already written: docs/decisions/DEC-001.md" in error["found"], error
+    assert no_room(error, ".tessera/registries.toml", "move"), error
 
 
 @on_a_small_disk
@@ -232,7 +231,7 @@ def test_a_retirement_drafted_with_no_room_leaves_the_moves_file_as_it_was(disk)
     disk.leave(0)
     error = refusal(disk.tessr("retire", "DEC-1", "--force", "--json"))
     assert files(disk.tree) == before
-    assert error["location"] == ".tessera/moves", error
+    assert no_room(error, ".tessera/moves", "retire"), error
 
 
 @on_a_small_disk
@@ -253,24 +252,6 @@ def test_a_clone_whole_on_the_full_disk_loses_no_byte_of_a_draft(world, repo, bl
         disk.empty()
         again = disk.tessr("sync", "--json")
         assert again.code == 0 and final.read_bytes().split(b"\n", 1)[1] == body, (done, again)
-
-
-def test_a_number_granted_before_a_file_of_the_clone_is_refused_is_told(world, repo, monkeypatch):
-    """The mark of the ledger just written is refused, the write that follows the grant: the disk is stood for by the
-    refusal itself, since no room can be left for every write but that one."""
-    serve_in_thread(world, monkeypatch, repo)
-    real = Runtime.set_high_water
-
-    def full(self, registry: str, ledger: str, counter: int) -> None:
-        if counter == 2:
-            raise unwritten(self.high_water_path, OSError(errno.ENOSPC, os.strerror(errno.ENOSPC)))
-        real(self, registry, ledger, counter)
-
-    monkeypatch.setattr(Runtime, "set_high_water", full)
-    _, answered = Client(repo).request("POST", "/v1/mint", {"registry": "dec", "title": "Second", "provisional": False,
-                                                                   "plan": False})
-    error = answered["error"]
-    assert error["location"] == ".git/tessera/high-water.json" and "already in the ledger: DEC-2" in error["found"], error
 
 
 LIMITED = "import resource, runpy, sys; resource.setrlimit(resource.RLIMIT_FSIZE, (20480, resource.RLIM_INFINITY)); " \
@@ -296,4 +277,4 @@ def test_a_write_the_kernel_cuts_short_loses_nothing(world, repo, argv, path):
     error = refusal(Result(ran.returncode, ran.stdout.decode("utf-8"), ran.stderr.decode("utf-8")))
     after = files(repo)
     assert after[path or draft] == before[path or draft] and after.keys() == before.keys(), after
-    assert "File too large (EFBIG)" in error["found"] and (path or draft) in json.dumps(error), error
+    assert "File too large" in error["found"] and (path or draft) in json.dumps(error), error

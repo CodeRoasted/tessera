@@ -8,10 +8,7 @@ import os
 import sys
 import threading
 import time
-from collections.abc import Iterable, Iterator
-from contextlib import contextmanager, suppress
-from contextvars import ContextVar
-from dataclasses import dataclass, field
+from contextlib import suppress
 from pathlib import Path, PurePath
 from typing import Any, Callable
 
@@ -146,38 +143,6 @@ def unwritten(path: Path, refusal: OSError) -> Unwritten:
     return kind(refusal.errno, refusal.strerror or str(refusal), str(path), getattr(refusal, "winerror", None))
 
 
-@dataclass
-class Effects:
-    """What a side effect has done that its refusal must tell: the files `written`, and the ids `landed` in a Ledger,
-    each once and in order."""
-
-    written: dict[Path, None] = field(default_factory=dict)
-    landed: dict[str, None] = field(default_factory=dict)
-
-
-_EFFECTS: ContextVar[Effects | None] = ContextVar("effects", default=None)
-
-
-@contextmanager
-def recording(effects: Effects) -> Iterator[None]:
-    """What the block writes on this thread recorded in `effects` (`wrote`, `landed`)."""
-    token = _EFFECTS.set(effects)
-    try:
-        yield
-    finally:
-        _EFFECTS.reset(token)
-
-
-def wrote(path: Path) -> None:
-    if (effects := _EFFECTS.get()) is not None:
-        effects.written[path] = None
-
-
-def landed(ids: Iterable[str]) -> None:
-    if (effects := _EFFECTS.get()) is not None:
-        effects.landed.update(dict.fromkeys(ids))
-
-
 def write_all(fd: int, data: bytes) -> None:
     """Every byte of `data` to `fd`: `os.write` stores what fits and answers how many bytes that was, so on a disk
     almost full a short count is all it says, and only the next write is refused."""
@@ -229,7 +194,6 @@ def write_whole(path: Path, data: bytes, create: Callable[[Path], int], sync: bo
             raise
     except OSError as refusal:
         raise unwritten(path, refusal) from refusal
-    wrote(path)
 
 
 def write_atomic(path: Path, data: bytes, mode: int = 0o644, sync: bool = True,
@@ -241,46 +205,52 @@ def write_atomic(path: Path, data: bytes, mode: int = 0o644, sync: bool = True,
 
 def write_new(path: Path, data: bytes) -> bool:
     """A file created at `path` with `data`, its missing parent directories too; False, and nothing written, when `path`
-    exists or lies under a file. Post: `path` holds `data`, synced, so what it was made from may be deleted; or
-    `Unwritten`, and no file at `path`."""
+    exists or lies under a file. `path` is taken by an empty file, which the whole one then replaces, so a process killed
+    here leaves no part of a document. Post: `path` holds `data`, synced; or `Unwritten`, and no file at `path`."""
     try:
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
         except (FileExistsError, NotADirectoryError):
             return False
         try:
-            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | BINARY, 0o644)
+            os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | BINARY, 0o644))
         except FileExistsError:
             return False
-        _fill(path, fd, data, True)
     except OSError as refusal:
         raise unwritten(path, refusal) from refusal
-    wrote(path)
+    try:
+        write_atomic(path, data)
+    except BaseException:
+        _discard(path)
+        raise
     return True
+
+
+_NO_ROOM = {errno.ENOSPC, errno.EDQUOT}
+_WINDOWS_NO_ROOM = {39: "ERROR_HANDLE_DISK_FULL", 112: "ERROR_DISK_FULL"}
 
 
 def said(refusal: OSError) -> str:
     """What the OS says of `refusal`, then its name: `No space left on device (ENOSPC)`."""
-    name = errno.errorcode.get(refusal.errno, type(refusal).__name__) if refusal.errno is not None \
-        else type(refusal).__name__
+    name = _WINDOWS_NO_ROOM.get(getattr(refusal, "winerror", None)) or errno.errorcode.get(refusal.errno or 0,
+                                                                                         type(refusal).__name__)
     return f"{refusal.strerror or refusal} ({name})"
 
 
-_REMEDIES = {errno.ENOSPC: "free space on that disk", errno.EROFS: "make that disk writable",
-             errno.EFBIG: "raise the limit on a file's size, then stop the engine so its next start inherits it",
-             **({errno.EDQUOT: "free space in your quota on that disk"} if hasattr(errno, "EDQUOT") else {})}
+def no_room(refusal: BaseException) -> bool:
+    """Whether `refusal` is a named file the disk, or its user's quota on it, has no room for."""
+    return (isinstance(refusal, OSError) and refusal.filename is not None
+            and (refusal.errno in _NO_ROOM or getattr(refusal, "winerror", None) in _WINDOWS_NO_ROOM))
 
 
-def remedy(refusal: OSError) -> str:
-    """What lifts `refusal`, as a `next` opens."""
-    return _REMEDIES.get(refusal.errno, "let that file be written")
-
-
-def unwritten_refusal(location: str, refusal: OSError, message: str, found: str, next_action: str) -> TesseraError:
-    """The refusal of a file the OS would not store: `E-ENGINE-EXHAUSTED`, the catalog's code of a resource the OS refuses
-    and no defect of tessr; `found` follows what the OS says."""
-    return fail("E-ENGINE-EXHAUSTED", location, message, "a disk that takes the whole file", said(refusal) + found,
-                next_action)
+def no_room_refusal(path: str, refusal: OSError, phase: str, resend: bool) -> TesseraError:
+    """`E-ENGINE-EXHAUSTED` for the file `path`, which `no_room` says the disk cannot take; `resend`, whether the request
+    changed nothing and is sent again as it is."""
+    then = "send the request again" if resend else \
+        "read the state before sending it again: tessr status && git status"
+    return fail("E-ENGINE-EXHAUSTED", "engine", "the disk has no room for a file the request writes",
+                "room for the whole file", f"{path}: {said(refusal)}, {phase}",
+                f"free space on the disk that holds {path}, then {then}")
 
 
 PRIVATE_SDDL = "D:P(A;;FA;;;{sid})"

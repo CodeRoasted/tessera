@@ -107,6 +107,21 @@ def test_a_new_file_never_replaces_one_that_stands(tmp_path):
     assert write_new(path / "under-a-file.md", OLD) is False
 
 
+def test_a_process_killed_while_it_makes_a_new_file_leaves_no_part_of_it(tmp_path, monkeypatch):
+    """The process as it stands at its first write, half of the bytes taken: what a kill would leave at the path."""
+    path = tmp_path / "DEC-1.md"
+    real, seen = os.write, []
+
+    def halfway(fd: int, data) -> int:
+        taken = real(fd, bytes(data[:len(data) // 2 or 1]))
+        seen.append(path.read_bytes())
+        return taken
+
+    monkeypatch.setattr(os, "write", halfway)
+    assert write_new(path, NEW) is True and path.read_bytes() == NEW
+    assert set(seen) == {b""}
+
+
 def test_a_git_object_that_does_not_fit_is_not_in_the_store(tmp_path, monkeypatch):
     run_bounded(["git", "init", "-q", str(tmp_path)], check=True)
     git = Git(tmp_path)

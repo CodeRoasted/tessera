@@ -35,8 +35,7 @@ from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, Tesser
 from ..foundation.wire import DEBT_ANSWERS as DECLARE_ANSWERS
 from ..foundation.lock import open_lock, try_lock, unlock
 from ..foundation.logstamp import stamp
-from ..foundation.runtime import (Effects, Unwritten, pid_space, recording, remedy, remove, unwritten_refusal,
-                                  write_private)
+from ..foundation.runtime import no_room, no_room_refusal, pid_space, remove, write_private
 from ..foundation.settings import Settings, engine_settings
 from ..registries.allocator import Fetched
 from ..registries.index import deriving
@@ -385,8 +384,6 @@ class Engine:
             return outcomes, self.service.coordinate_read()
 
         self.serving = [progress for _, _, progress in group]
-        for progress in self.serving:
-            progress.effects = self.serving[0].effects
         try:
             with deriving(self._derived(self.serving)):
                 outcomes, coordinate = _side_effect(minted, group[0][2])
@@ -1112,7 +1109,6 @@ class Progress:
         self.phase = BEFORE
         self.pulse = pulse
         self.memory = gitio.Memory()
-        self.effects = Effects()
         self.request = request
         """What the engine's log names the request by (`gitio.requesting`): its method and path once the endpoint table
         routes it, never a byte a peer chose; the engine's own job's name for a job of its own."""
@@ -1136,7 +1132,7 @@ def _side_effect(run: Callable[[], Any], progress: Progress) -> Any:
     answer, `found` naming the phase it happened in and `next` to read the state before sending it again
     (ADR-29.2.2), as `E-ENGINE-INTERNAL` does in those phases."""
     try:
-        with gitio.remembering(progress.memory), gitio.requesting(progress.request), recording(progress.effects):
+        with gitio.remembering(progress.memory), gitio.requesting(progress.request):
             return gitio.serve(run, lambda: progress.phase)
     except gitio.ReaderFailed as failure:
         phase = (f"while {progress.verb} ran (its effect may be partial)" if failure.phase != AFTER
@@ -1165,53 +1161,44 @@ def _internal_payload(progress: Progress) -> dict[str, Any]:
     return {"error": diag.to_json(), "exit": CATALOG["E-ENGINE-INTERNAL"].exit}
 
 
+def _phase(progress: Progress) -> str:
+    """How far a request that a limit refused had got, as its `found` says it."""
+    return {BEFORE: f"before {progress.verb} began, which changed nothing",
+            READ: "in a read, which changed nothing",
+            WHILE: f"while {progress.verb} ran (its effect may be partial)",
+            AFTER: f"after {progress.verb} completed (its effect happened)"}[progress.phase]
+
+
 def _exhausted_payload(refused: limits.Refusal, progress: Progress) -> dict[str, Any]:
     """`E-ENGINE-EXHAUSTED` for a request admitted, then refused a descriptor, a thread or a process
     (`E-ENGINE-EXHAUSTED` in full): `found`
     the OS error, the phase and the limits; `next` how to free or raise them, then to send the request again, or, for a
     side effect whose operation had begun, to read the state first."""
-    phase = {BEFORE: f"before {progress.verb} began, which changed nothing",
-             READ: "in a read, which changed nothing",
-             WHILE: f"while {progress.verb} ran (its effect may be partial)",
-             AFTER: f"after {progress.verb} completed (its effect happened)"}[progress.phase]
     diag = Diagnostic("E-ENGINE-EXHAUSTED", "engine",
                       "the engine has no free descriptor, thread or process to serve the request",
                       "a free descriptor, thread and process",
-                      f"{refused.error} ({refused.name}), {phase}; out of {refused.resource}; {limits.limits()}",
+                      f"{refused.error} ({refused.name}), {_phase(progress)}; out of {refused.resource}; {limits.limits()}",
                       limits.next_step(progress.phase in (BEFORE, READ)))
     return {"error": diag.to_json(), "exit": CATALOG["E-ENGINE-EXHAUSTED"].exit}
 
 
-def _unwritten_payload(refused: Unwritten, progress: Progress, root: Path) -> dict[str, Any]:
-    """`E-ENGINE-EXHAUSTED` for a file the disk did not take whole: `found` the OS's words, the phase, and what the
-    request had done by then, the files it wrote and the ids it recorded in a Ledger; `next` what lifts it, then the
-    command again, or, for a side effect, the reading of the state first."""
-    def shown(path: Path) -> str:
-        return path.relative_to(root).as_posix() if path.is_relative_to(root) else path.as_posix()
-
-    location = shown(Path(refused.filename))
-    if progress.phase in (BEFORE, READ):
-        found, then = ", in a read, which changed nothing", "run the command again"
-    else:
-        written = [shown(path) for path in progress.effects.written
-                   if path.is_relative_to(root) and path.relative_to(root).parts[0] != ".git"]
-        found = (f", while {progress.verb} ran; "
-                 + (f"already written: {', '.join(written)}" if written else "no other file was written")
-                 + (f"; already in the ledger: {', '.join(progress.effects.landed)}" if progress.effects.landed else ""))
-        then = "read the state before running the command again: tessr status && git status"
-    refusal = unwritten_refusal(location, refused, "this file could not be written, and is as it was", found,
-                                f"{remedy(refused)}, then {then}")
+def _full_payload(refused: OSError, progress: Progress, root: Path) -> dict[str, Any]:
+    """`E-ENGINE-EXHAUSTED` for a file the disk has no room for, named under `root`, the tree the engine serves, or
+    whole."""
+    path = Path(refused.filename)
+    refusal = no_room_refusal(path.relative_to(root).as_posix() if path.is_relative_to(root) else path.as_posix(),
+                              refused, _phase(progress), progress.phase in (BEFORE, READ))
     return {"error": refusal.to_json(), "exit": refusal.exit_code}
 
 
 def _failed_payload(exc: Exception, progress: Progress, root: Path) -> tuple[int, dict[str, Any]]:
-    """An unexpected failure's answer: a limit, or a file the disk did not take, is `E-ENGINE-EXHAUSTED` (503), anything
-    else `E-ENGINE-INTERNAL` (500), a defect."""
+    """An unexpected failure's answer: a limit, or a disk with no room, is `E-ENGINE-EXHAUSTED` (503), anything else
+    `E-ENGINE-INTERNAL` (500), a defect."""
     refused = limits.refusal(exc)
     if refused is not None:
         return 503, _exhausted_payload(refused, progress)
-    if isinstance(exc, Unwritten):
-        return 503, _unwritten_payload(exc, progress, root)
+    if no_room(exc):
+        return 503, _full_payload(exc, progress, root)
     return 500, _internal_payload(progress)
 
 

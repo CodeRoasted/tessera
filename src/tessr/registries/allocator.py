@@ -20,8 +20,7 @@ from typing import Callable, TypeVar
 from ..config.config import DesiredState, Registry, describe, head_ref, set_head_next
 from ..foundation.errors import TesseraError, fail, operand
 from ..foundation.gitio import Completed, Git, push_refusal
-from ..foundation.runtime import Runtime, Unwritten
-from ..foundation.runtime import landed as told_landed
+from ..foundation.runtime import Runtime
 from ..foundation.settings import DEFAULT_RETRY_SECONDS, RETRY_ENV
 from . import fetchlines, ledger, moves
 from .ledger import FETCHED_FLOOR_PREFIX, FETCHED_RESET_PREFIX, FLOOR_PREFIX, RESET_PREFIX
@@ -748,20 +747,7 @@ class Allocator:
                 from regressed
         except TesseraError as failed:
             raise landing.refuse(failed, []) from failed
-        except Unwritten:
-            self._told(self._verdicts(writes, self.fetched_view(), written), ids)
-            raise
-        verdicts = self._verdicts(writes, heads, written)
-        self._told(verdicts, ids)
-        return Settled(verdicts, heads, written)
-
-    @staticmethod
-    def _told(verdicts: dict[str, str], ids: dict[str, Sequence[str]]) -> None:
-        """The ids of each Ledger that landed, or its key where the write names none, recorded for a later refusal of the
-        command (`runtime.landed`)."""
-        for key in in_key_order(verdicts):
-            if verdicts[key] == WON:
-                told_landed(ids[key] or [key])
+        return Settled(self._verdicts(writes, heads, written), heads, written)
 
     def _refusal(self, registry: str, result: Completed):
         """A refused ledger write that left its ref where it was, with git's words for that ref."""
