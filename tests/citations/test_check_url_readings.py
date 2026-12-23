@@ -81,7 +81,7 @@ def test_its_debt_lands_in_the_same_commit_and_with_nothing_else(world):
     # refs: AC-draft-4ba790-8
     repo = staged(world, base_repo(world), WITH_P + '\n[citations]\ndebt = ["old.md"]\n')
     result = world.tessr(repo, *STAGED, "--json")
-    assert (result.code, errors(result), len(result.json()["debt"])) == (0, [], 1), result.out
+    assert (result.code, errors(result), len(result.json().get("debt") or [])) == (0, [], 1), result.out
     staged(world, repo, other="# Other\n")
     assert judged(world, repo) == [(DEAD, "old.md:3")], "one more file, and the debt is not its own"
     world.git(repo, "rm", "-q", "--cached", "other.md")
@@ -91,8 +91,8 @@ def test_its_debt_lands_in_the_same_commit_and_with_nothing_else(world):
 
 
 def test_the_debt_of_a_first_landing_holds_no_finding_its_templates_did_not_give(world):
-    """The record's 2.6: the tree's own debt entries hold for the findings its added templates alone give."""
     # refs: AC-draft-4ba790-8
+    """The record's 2.6: the tree's own debt entries hold for the findings its added templates alone give."""
     files = {"old.md": OLD["old.md"] + "\nNOTE-77\n"}
     repo = staged(world, base_repo(world, files), WITH_P + '\n[citations]\ndebt = ["old.md"]\n')
     assert judged(world, repo) == [(UNKNOWN, "old.md:5")]
@@ -110,7 +110,7 @@ def test_a_template_of_a_registry_places_no_id_elsewhere_until_it_has_landed(wor
     world.git(repo, "commit", "-q", "-m", "the URLs alone")
     world.git(repo, "add", "new.md")
     result = world.tessr(repo, *STAGED, "--json")
-    assert (result.code, len(result.json()["named_elsewhere"])) == (0, 1), result.out
+    assert (result.code, len(result.json().get("named_elsewhere", []))) == (0, 1), result.out
 
 
 def test_a_template_removed_ends_its_excuses_at_once_and_its_findings_once_it_has_landed(world):
@@ -133,7 +133,7 @@ def test_a_new_registry_carries_its_own_templates(world):
     repo = staged(world, base_repo(world, {}), declared, plan="# Plan\n\n[PLAN-9](https://git.example/plans/9)\n")
     result = world.tessr(repo, *STAGED, "--json")
     assert (result.code, errors(result)) == (0, []), result.out
-    assert [item["written"] for item in result.json()["named_elsewhere"]] == ["PLAN-9"], result.out
+    assert [item["written"] for item in result.json().get("named_elsewhere", [])] == ["PLAN-9"], result.out
 
 
 def test_with_both_configurations_equal_the_stamp_says_nothing_of_them(world):
@@ -166,7 +166,7 @@ def test_a_change_of_a_key_beside_a_declaration_is_refused_and_its_next_lands(wo
 def apart(world, repo: Path, code: str, key: str, part: str, first: str, both: str) -> None:
     """The refusal of two changes in one commit names both, and the two commits its `next:` names pass one by one."""
     result = world.tessr(repo, *STAGED, "--json")
-    assert located(result) == [(code, CONFIG)] or [error["code"] for error in errors(result)] == [code], result.out
+    assert [(error["code"], error["location"]) for error in errors(result)] == [(code, CONFIG)], result.out
     said = errors(result)[0]["next"]
     assert key in said and part in said and said.index(part) < said.index(key), f"the order that lands: {said}"
     for registries in (first, both):
@@ -175,13 +175,18 @@ def apart(world, repo: Path, code: str, key: str, part: str, first: str, both: s
         world.git(repo, "commit", "-q", "-m", "one part")
 
 
-@pytest.mark.parametrize("text, key", [(WITH_P, "links.urls"), (WITH_N, "registries.notes.urls")])
+@pytest.mark.parametrize("text, key", [(WITH_P, "links.urls"), (WITH_N, "registries.notes.urls")],
+                         ids=["a-path", "a-number"])
 def test_a_change_of_a_key_beside_a_schema_bump_is_refused(world, text, key):
     # refs: AC-draft-4ba790-8
     repo = base_repo(world, {})
     at_schema(repo, 14)
-    world.commit_all(repo, "the schema before")
-    staged(world, repo, text)
+    identity = f'\n[identity]\nbaseline = "{world.commit_all(repo, "the schema before")}"\n'
+    world.write_config(repo, BASE + identity, remote="")
+    at_schema(repo, 14)
+    world.commit_all(repo, "the identity baseline")
+    assert judged(world, staged(world, repo, BASE + identity)) == [], "the bump alone passes"
+    staged(world, repo, text + identity)
     result = world.tessr(repo, *STAGED, "--json")
     assert [error["code"] for error in errors(result)] == ["E-CHECK-BUMP"], result.out
     assert key in errors(result)[0]["message"], errors(result)[0]

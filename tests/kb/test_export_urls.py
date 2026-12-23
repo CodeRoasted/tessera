@@ -103,7 +103,7 @@ def test_a_url_stays_as_written_under_every_policy_and_only_the_shown_edge_is_li
         assert destination(items[0], text) == f"{HOST}/pull/3", items
         assert sorted({node["address"] for node in run.nodes()}) == [f"{KIND}-1", f"{KIND}-3"], run.nodes()
     trusted = export(box, clone, "block")
-    folder = kbimport.folder(box.root / "reader/kb", [trusted.path], kbimport.trust(trusted=(trusted.path.name,)))
+    folder = kbimport.folder(box.root / "reader/kb", [trusted.file], kbimport.trust(trusted=(trusted.file.name,)))
     try:
         brief = kbimport.cli(box, folder.parent, "brief", f"{KIND}-3", env={"TESSR_KB_DIR": str(folder)})
         assert brief.returncode == 0, brief.stderr
@@ -121,9 +121,9 @@ def destination(item: dict, text: str) -> str:
 
 @pytest.mark.parametrize("keys", ["neither", "both"])
 def test_a_link_by_url_to_a_withheld_document_still_refuses_the_export(box, keys):
+    # refs: AC-draft-4ba790-6
     """With neither key this is the export of today. The line of the ungranted id is left out of that tree, which `check`
     would refuse for it before the residue is read."""
-    # refs: AC-draft-4ba790-6
     link = f"\n[the second]({HOST}/blob/main/{SECOND})\n"
     clone = cloned(box, *((REGISTRIES, BODY + link) if keys == "neither" else (DECLARED, BODY + link + "\n" + UNGRANTED)))
     for dangling in POLICIES:

@@ -130,6 +130,7 @@ def test_an_id_named_elsewhere_is_no_citation_for_any_reader_and_starts_no_fetch
     graph = world.tessr(clone, "system", "graph", "--json").json()
     assert graph["citations"] == [], graph["citations"]
     edited(clone, "wrong.md", "# Wrong\n\nNOTE-60\n")
+    world.git(clone, "add", "wrong.md")
     session = Session(world, clone)
     try:
         uri = session.open("elsewhere.md")
@@ -142,8 +143,8 @@ def test_an_id_named_elsewhere_is_no_citation_for_any_reader_and_starts_no_fetch
 
 
 def test_an_entry_s_graph_holds_no_item_for_an_id_named_elsewhere(world):
-    """In an Entry's own document, where the graph would hold the item."""
     # refs: AC-draft-4ba790-5
+    """In an Entry's own document, where the graph would hold the item."""
     _, clone = cloned(world)
     path = "docs/notes/NOTE-1.md"
     edited(clone, path, (clone / path).read_text("utf-8") + f"\n[NOTE-40]({ISSUES}40) and [NOTE-1](https://x.example/1)\n")
@@ -212,9 +213,9 @@ def test_once_adopted_the_id_is_a_citation(world):
     (f"[PLAN-3]({ISSUES}3)", ["PLAN-3"]),
     (f"[PLAN-3]({ACME}/plans/3)", [])])
 def test_what_places_an_id_elsewhere_and_what_does_not(world, line, refused):
+    # refs: AC-draft-4ba790-5
     """The four conditions of ADR-draft-4ba790-1, 2.5, one id at a time: the link's text alone, the id's own number, the
     template of its own Registry, an `http` or `https` URL."""
-    # refs: AC-draft-4ba790-5
     _, clone = cloned(world)
     held(world, clone, one=f"# One\n\n{line}\n")
     landed(world, clone, DECLARED, remote="origin")

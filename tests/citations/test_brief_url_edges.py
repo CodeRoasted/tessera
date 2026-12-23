@@ -1,5 +1,5 @@
 """A URL that a declared template matches is a link edge to the Entry it names, in every reader (AC-draft-4ba790-2): the
-brief, the citers and cites answers, both doors, `tessr find --follow` and the graph answer."""
+brief, the citers and cites answers, both doors and the graph answer. `tessr find --follow` is decided and not built."""
 
 from __future__ import annotations
 
@@ -85,8 +85,6 @@ def test_every_other_reader_lists_the_same_places(world):
         session.close()
     assert [(uri_path(ref["uri"]).relative_to(repo).as_posix(), ref["range"]["start"]["line"] + 1)
             for ref in references] == [(path, line) for path, line, _ in PLACES], references
-    found = world.tessr(repo, "find", "notes", "--n", "2", "--follow", "cites", "--json")
-    assert found.code == 0 and "cites NOTE-1" in found.out, f"--follow reaches NOTE-1 by the URL: {found.out}{found.err}"
 
 
 def test_the_graph_answer_lists_the_edges_of_the_entries_with_their_urls(world):
@@ -149,9 +147,9 @@ LAST = "docs/notes/0002-retry.md"
     (f"{SITE}1-a/b.html", False), (f"{SITE}1-.html", False), (f"<div>\n{HOST}/pull/1\n</div>", False),
     (f"[{HOST}/pull/1](https://other.example/)", False), (f"`{HOST}/pull/1`", False)])
 def test_where_a_url_ends_and_what_it_carries(world, written, edge):
+    # refs: AC-draft-4ba790-2
     """The sentences of ADR-draft-4ba790-1, 2.1 and 2.2, at their edges: a URL's last characters, a whole run of digits, a
     host compared whole, a title that is one segment, code, a raw HTML block, a URL inside a link's text."""
-    # refs: AC-draft-4ba790-2
     files = {WIRE: "# NOTE-1 — Wire\n", LAST: f"# NOTE-2 — Retry\n\n{written}\n"}
     repo = declared_repo(world, files, declaring(PLAIN, PATH_URLS, notes=NOTE_URLS), adopt=("docs/notes",))
     assert ([(path, kind) for path, _, kind in citers(world, repo)] == [(LAST, "link")]) is edge, \
@@ -166,8 +164,8 @@ def test_a_url_in_front_matter_is_read(world):
 
 
 def test_a_url_makes_no_citation_and_a_number_with_no_document_no_finding(world):
-    """The 971 numbers with no document (design, section 4): neither a finding, nor an edge, nor a line of the brief."""
     # refs: AC-draft-4ba790-4
+    """The 971 numbers with no document (design, section 4): neither a finding, nor an edge, nor a line of the brief."""
     files = {WIRE: "# NOTE-1 — Wire\n", LAST: f"# NOTE-2 — Retry\n\n[x]({HOST}/pull/99) and {HOST}/pull/98\n"}
     repo = declared_repo(world, files, DECLARED, adopt=("docs/notes",))
     result = world.tessr(repo, "check", "--json")

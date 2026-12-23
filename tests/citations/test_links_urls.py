@@ -76,8 +76,8 @@ def test_a_dead_url_in_a_registry_whose_links_are_unjudged_is_none(world):
 
 
 def test_a_url_to_a_path_a_build_writes_is_an_untracked_link(world):
-    """`links.untracked` holds for a URL as for a relative link (ADR-draft-4ba790-1, 2.4)."""
     # refs: AC-draft-4ba790-4
+    """`links.untracked` holds for a URL as for a relative link (ADR-draft-4ba790-1, 2.4)."""
     built = DECLARED + 'untracked = ["docs/lost.md"]\n'
     result = world.tessr(repo_with(world, registries=built), "check", "--json")
     assert located(result) == FOUND[:1], result.out
@@ -169,8 +169,8 @@ def test_an_entry_moved_by_hand_keeps_its_number_though_it_holds_its_own_bare_ur
 
 
 def test_a_registry_move_rewrites_the_link_alone_and_the_entry_stays_bound(world):
-    """`tessr registry move` rewrites a relative link today; its reading of a URL needs no part of AC-518."""
     # refs: AC-draft-4ba790-4
+    """`tessr registry move` rewrites a relative link today; its reading of a URL needs no part of AC-518."""
     repo = repo_with(world, {WIRE: OWN, "README.md": "# Readme\n"})
     moved = world.tessr(repo, "registry", "move", "notes", "--path", "docs/records")
     assert moved.code == 0, moved.out + moved.err

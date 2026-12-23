@@ -42,6 +42,7 @@ def accepted(world, text: str, what: str) -> None:
 
 
 def refused(result) -> list[dict]:
+    assert "error" in result.json(), f"the value is accepted: {result.out}"
     error = result.json()["error"]
     return error if isinstance(error, list) else [error]
 
