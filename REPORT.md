@@ -18,8 +18,8 @@ in four runs; the workflow file records one job of 65 min 34 s.
 The savings are estimates for a whole CI run, built from the measurements below. They overlap and must not be added.
 None skips a test, changes a limit or hides a slow test.
 
-**No duplicate test is worth removing.** Every slow pair I suspected was separated by a planted fault that one test
-catches and the other misses.
+**No duplicate test is worth removing.** The slow pairs I suspected were separated by a planted fault that one
+test catches and the other misses, except AC-536's: no fault tried singled it out from AC-473.
 
 ## 1. What was run
 
@@ -154,6 +154,8 @@ Each fault was planted in a throwaway clone, one at a time. Diffs are in `faults
 
 - AC-8 and AC-473 were compared at 25 mints per clone, not 500, and once per fault. They are races, so AC-8 might catch
   `alMintFirst` at full size.
+- AC-536's test (103 s) caught `alWrite`, `alForce` and `alMintFirst`, as AC-473's did. No fault that only one of the two
+  catches was looked for, so whether they overlap is open.
 - `tplC` was run against one of the six round-trip cases.
 - `guideB`, `guideC` and `pasteR` made nothing fail and prove nothing.
 
