@@ -12,14 +12,14 @@ The first five to correct:
 - Number 4: a merge conflict that opens a code fence passes `check` and the commit hook.
 - Number 5: after a mistaken purge, following each `next:` goes round in a circle.
 
-**Findings held back.** `SECURITY.md` asks that a vulnerability never be reported in public, and this branch is
-public. Three more findings, on ADR-29, ADR-30 and ADR-31, are therefore not described here. The owner has them in the
-session's last message.
+**Security.** Three more findings, A to C in section 3, touch security: a `next:` line that runs a command hidden in a
+branch's name, exported views that leak what they withhold, and control characters in completion. They were first held
+back under `SECURITY.md`, and are published here with the owner's agreement.
 
 How to read the table:
 
 - `ADR-26:1099` is line 1099 of the record's file, `docs/adr/ADR-026-*.md`. Code paths start at `src/tessr/`.
-- **Proof** names the trial in section 3. I ran every trial of table 1 and of section 2 (V17) myself.
+- **Proof** names the trial in section 4. I ran every trial of table 1, of section 2 (V17) and of section 3 myself.
 - **Change** says which side should change, with what I looked for that could have explained the finding away.
 - I left out what `REPORT.md` of `claude/kb-contradiction-audit-6bn34a` holds.
 
@@ -70,7 +70,15 @@ How to read the table:
 | f | “is promised never to touch the network” (ADR-25:239) | With no recorded remote HEAD, `config/config.py:1897` runs `git ls-remote`, and a silent answer is not kept. | A clone with no recorded HEAD and a silent remote: 5 s at each edit. | The record for the promise, which ADR-1's amendment of 2026-12-15 replaced; the code for the wait |
 | g | “its `next:` line is the same command run in the clone” (ADR-37:97) | `doors/cli.py:1303` repeats the words as typed, though the answers write paths from the folder. | An agent that copies `widget/docs/notes.md`: `cd widget && tessr fix widget/docs/notes.md` is refused. | Both |
 
-## 3. Verified
+## 3. The security findings
+
+| | The record says | What the code does | Who is hurt | Change | Proof |
+|---|---|---|---|---|---|
+| A | “Every operand of a command a `next:` line writes is fixed text or a value that passed this section's checks” (ADR-29:279) | `recovery/clear.py:547` and `:583`, and `registries/converge.py:849`, print the names of the remote and of the Default branch unquoted. So do `registries/names.py:652` and `:678`, which I only read. `init` quotes the same names. | Whoever pastes the line, and first an agent told to do every `next:`. The attacker must control the name of the Default branch or of the remote. | Code: `operand()` at each place. I found no hostile name in the tests of these lines. | V18 |
+| B | “no judged Citation, link, title, path or count of a withheld node survives” (ADR-30:652); “what a view withholds changes no byte of its file” (ADR-30:613); the gate “reads every link destination outside code” (ADR-30:642) | `kb/view.py` cuts a shown node's own title, not its copies: `equal_titles` (`:352`) and the title of a retired Entry's card (`:254`) keep a withheld file's path. A section's `line` is copied (`:181`), which gives the length of a withheld one. The gate matches a name on one line only (`:570`) and reads no autolink (`documents/markdown.py:1643`). | Whoever publishes a view of private documents. `block`, the default, leaks too. | Code. ADR-30:1208 says that no policy judges an external URL, which ADR-30:640 replaced: correct it. `tests/kb/` checks only the addresses in `equal_titles`. | V19 |
+| C | “any other control character in a description is written as one space” (ADR-31:95) | `doors/completion.py:28` replaces U+0000 to U+001F and U+007F, not U+0080 to U+009F. | A user who completes over a hostile title. I saw the raw bytes, and no effect on a real terminal. | Code. The test uses a tab alone. | V18 |
+
+## 4. Verified
 
 Every trial ran in a throwaway repository with a local bare remote, with `tessr 0.1.0.dev6+unreleased`, build
 `aa82d72767af`, Python 3.13.18, on Linux. Output is cut with `…`. Each block starts from this set-up; `init_adr` gives
@@ -284,10 +292,37 @@ g  above the clone widget:  $ tessr fix widget/docs/notes.md    next: cd widget 
    that line:  error[E-CLI-USAGE] … names no file or folder of the working tree
 ```
 
+**V18. Names in a `next:` line, and a title in completion.** The Default branch is named `rel;echo${IFS}INJECTED`.
+```
+A   $ tessr setup clear --confirm clone --digest …
+    next: git commit -m "Clear Tessera" && git push origin rel;echo${IFS}INJECTED && tessr setup clear --plan
+    $ (that line, given to bash)
+    error: src refspec rel does not match any
+    INJECTED
+C   docs/adr/ADR-13.md holds "# ADR-13 — Bad <U+009B>31m t"
+    $ tessr system complete -- brief ADR-13 | cat -v         ADR-13 word Bad M-BM-^[31m t
+```
+For the remote's name, a reader ran `tessr mint` in a clone of a fork with no Ledger, and saw it printed unquoted.
+
+**V19. An exported view.** `PRIV-1` is withheld. The headings of `ADR-1`, `ADR-2` and of the retired `ADR-4` read
+`Shared, see [the plan](../priv/001-acquire-initech.md)`.
+```
+$ tessr kb export block       wrote block.kb.zip …       ADR-4, title:  Shared, see [the plan](../priv/001-acquire-initech.md)
+$ tessr kb export redact      wrote redact.kb.zip …      ADR-1, title:  Shared, see the plan
+                              ADR-1, equal_titles, title of ADR-2:      Shared, see [the plan](../priv/001-acquire-initech.md)
+ADR-5.a withheld, two lines added inside it:  the line of ADR-5.b goes from 7 to 9, text.md is equal
+under redact, the name Falcon Wing and PRIV-1 withheld:
+  the name in a code span, on one line            error[E-KB-RESIDUE]
+  the same, split over two lines                  exported
+  [x](https://…/docs/priv/001-acquire-initech.md) error[E-KB-RESIDUE]
+  <https://…/docs/priv/001-acquire-initech.md>    exported
+```
+A reader also found the path in a row's `table_header`.
+
 **Tests I ran.** `test_scopes_renames.py` (2 passed), `test_check_conflict.py` (9 passed) and `test_purge_undo.py` (7
 passed). They pass, and hold none of findings 1, 4 and 5.
 
-## 4. Run by one reader, not run again by me
+## 5. Run by one reader, not run again by me
 
 | The record says | What the reader saw |
 |---|---|
@@ -306,7 +341,7 @@ ADR-34:799 says “a plan refuses what its command refuses”.
 restore --staged --worktree . && tessr setup hooks` (ADR-34:301, `recovery/clear.py:573`). I ran it with an unrelated
 edit in `docs/tasks.md`: the edit was lost, with no stash and no warning. Name only the paths that the clear touched.
 
-## 5. Statements that matter and that no test holds
+## 6. Statements that matter and that no test holds
 
 I searched `tests/` for each. The first eight are false today; the last two hold.
 
@@ -324,7 +359,7 @@ I searched `tests/` for each. The first eight are false today; the last two hold
 10. A key's `scopes` bound the scope as exported, never its new name in the trust file (ADR-38, section 2.2). A reader
     ran it. If it broke, one team's key could sign for another team's scope.
 
-## 6. Inferred
+## 7. Inferred
 
 - Findings 24 to 26 should hold over a merged file too, since it runs the same `find`.
 - Finding 1 also makes a true chain of moves take one `check` and one `fix` for each hop.
@@ -335,9 +370,9 @@ I searched `tests/` for each. The first eight are false today; the last two hold
 **Dropped, with what explains it.** An empty `superseded_by` in an export shows that a successor is withheld: AC-330
 rules that cut (`docs/acceptance-criteria.md:7557`).
 
-## 7. What is not covered
+## 8. What is not covered
 
-Ten subagents read the records whole and made the trials; I ran again those of table 1 and section 2.
+Ten subagents read the records whole and made the trials; I ran again those of table 1 and of sections 2 and 3.
 
 - **Not checked:** the timing figures; Windows and macOS; the GitHub Action, the pre-commit framework and the release
   workflow; how VS Code draws; ADR-25 section 2.9; ADR-34 sections 2.10, 2.11.2, 2.11.5 and 2.11.8, and the second part
@@ -347,5 +382,5 @@ Ten subagents read the records whole and made the trials; I ran again those of t
   it, so nothing here shows that a signature made by OpenSSH is accepted.
 - **ADR-35** is marked not built, and no packet, skill or workflow of it exists in the source. No record is numbered
   27 or 28.
-- **The test suite** was not run whole. The tests were searched by words, so a test that holds a statement of section 5
+- **The test suite** was not run whole. The tests were searched by words, so a test that holds a statement of section 6
   under other words could have been missed.
