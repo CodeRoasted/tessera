@@ -66,7 +66,6 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass, field
 from pathlib import Path
 
 APP_SLUG = "coderoasted-tessera-validator"
@@ -715,24 +714,22 @@ def say_comment(app: Api, number: int, plan: dict, validated: list[tuple[str, li
 
 # -- the layers of a stack ----------------------------------------------------------------------------------------------
 
-@dataclass(eq=False)
 class Layer:
-    """An open pull request, the layer below it, and what `read_layer` reads of its review."""
+    """An open pull request, the layer below it, and what `read_layer` reads of its review: `approval` is the owner whose
+    approval covers the whole change at the head, and its review's id."""
 
-    pull: dict
-    below: Layer | None = None
-    graph: Graph | None = None
-    since: str = ""
-    owned: dict[str, tuple[str, ...]] = field(default_factory=dict)
-    reviews: list[dict] = field(default_factory=list)
-    approvals: dict[str, tuple[str, int]] = field(default_factory=dict)
-    missing: list[str] = field(default_factory=list)
-    approval: tuple[str, int] | None = None
-    """The owner whose approval covers the whole change at the head, and its review's id."""
-
-    def __post_init__(self) -> None:
-        self.number, self.head = self.pull["number"], self.pull["head"]["sha"]
-        self.ref, self.base = self.pull["head"]["ref"], self.pull["base"]["ref"]
+    def __init__(self, pull: dict) -> None:
+        self.pull = pull
+        self.number, self.head = pull["number"], pull["head"]["sha"]
+        self.ref, self.base = pull["head"]["ref"], pull["base"]["ref"]
+        self.below: Layer | None = None
+        self.graph: Graph | None = None
+        self.since = ""
+        self.owned: dict[str, tuple[str, ...]] = {}
+        self.reviews: list[dict] = []
+        self.approvals: dict[str, tuple[str, int]] = {}
+        self.missing: list[str] = []
+        self.approval: tuple[str, int] | None = None
 
     @property
     def linked(self) -> bool:
@@ -1092,10 +1089,10 @@ def drafts() -> int:
 
 
 def drafting() -> int:
-    """For the tests workflow, from the Default branch's checkout: `drafting=true` when the App's `drafts` on the
-    pull request's head says it holds drafts, its own or those of the layers below, so that the workflow runs no test
-    on it. Any other answer, no answer within `DRAFTS_WAIT` seconds, or an error reading it runs every test: the short cut is taken only on the App's
-    word, and `verdict` never counts it as a pass."""
+    """For the tests workflow, from the Default branch's checkout: `drafting=true` when the App's `drafts` on the pull
+    request's head says it holds drafts, its own or those of the layers below, so that the workflow runs no test on
+    it. Any other answer, no answer within `DRAFTS_WAIT` seconds, or an error reading it runs every test: the short
+    cut is taken only on the App's word, and `verdict` never counts it as a pass."""
     if os.environ["GITHUB_EVENT_NAME"] != "pull_request":
         say("drafting", f"a {os.environ['GITHUB_EVENT_NAME']} run tests every head it is given")
         output("drafting", "false")
@@ -1197,9 +1194,12 @@ def authorise(api: Api, trusted: str, number: int, alone: bool) -> list[Layer]:
     return line
 
 
-def validated_already(layer: Layer) -> bool:
-    return bool(layer.graph.validates(layer.head)) and (
-        not layer.below or holds(layer.graph.git_dir, layer.head, layer.below.head))
+def validated_already(api: Api, layer: Layer) -> bool:
+    """Whether a validation would write nothing on `layer`: it holds the layer below, and its head is the App's validation
+    or drafts nothing by the App's `drafts`. So a bell that rings on such a stack holds the one queue for seconds."""
+    if layer.below and not holds(layer.graph.git_dir, layer.head, layer.below.head):
+        return False
+    return bool(layer.graph.validates(layer.head)) or (drafts_check(api, layer.head) or {}).get("conclusion") == "success"
 
 
 def fetch_build(trusted: str) -> None:
@@ -1232,7 +1232,7 @@ def plan() -> int:
             say("validator", str(refusal))
             summary(f"nothing validated: {code(str(refusal))}")
     known: list[str] = []
-    while line and validated_already(line[0]):
+    while line and validated_already(api, line[0]):
         done = line.pop(0)
         known += [grant.split(" \u2192 ")[0] for _, granted in validations(api, trusted, done.number, done.head)
                   for grant in granted]
@@ -1243,6 +1243,7 @@ def plan() -> int:
     state = {"known": known, "refused": "", "layers": [
         {"number": layer.number, "ref": layer.ref, "approved": layer.head, "login": layer.approval[0],
          "review": layer.approval[1], "below": layer.below.head if layer.below else ""} for layer in line]}
+    writes = any(layer.below and not holds(trusted, layer.head, layer.below.head) for layer in line)
     for chosen in state["layers"]:
         try:
             work = cloned(chosen["number"], chosen["ref"], chosen["approved"])
@@ -1255,6 +1256,10 @@ def plan() -> int:
         except Refusal as refusal:
             state.update(refused=str(refusal), layers=[chosen])
             break
+        writes = writes or bool(grants(answer, ""))
+    if not writes and not state["refused"]:
+        say("validator", "nothing to validate")
+        return 0
     state_path().write_text(json.dumps(state), "utf-8")
     output("next", "app")
     return 0
