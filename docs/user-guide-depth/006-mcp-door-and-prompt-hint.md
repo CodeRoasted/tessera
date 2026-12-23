@@ -728,8 +728,9 @@ claude-code --session`, fetches the ledgers of such a clone once, in the backgro
   waits for none of it: the citation scan of the working tree, the row keys of every version of each file Registry's
   file, and the name matcher of the names the working tree declares; once the fetch ends, the address table of every
   entry. A read of the same environment that needs one of them waits for it, and does not derive it again. The
-  scan runs in a pool of worker processes, one per engine worker. A worker the system refuses to start fails the read `E-ENGINE-EXHAUSTED`; one that
-  dies during a read fails it `E-ENGINE-INTERNAL`, naming the files already scanned, and the next read scans the rest.
+  scan runs in a pool of worker processes, one per engine worker. A worker the system refuses to start fails the read
+  `E-ENGINE-EXHAUSTED`; one that dies during a read fails it `E-ENGINE-INTERNAL`, naming the files already scanned, and
+  the next read scans the rest.
 
 When the fetch is queued, the session prints one note and one notice; `<remote>` is the remote's name, cut at 32 bytes,
 never its URL:

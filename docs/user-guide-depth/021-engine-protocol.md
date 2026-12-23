@@ -171,9 +171,9 @@ two fields more. Without one of them it is refused `E-CLI-USAGE`.
 - `GIT_DIR` and `GIT_WORK_TREE`, where they are set, hold the absolute folders that git found.
 - `shutdown`, `GET /v1/engine`, `/v1/door` and a knowledge folder's engine run no git. `/v1/door/admit` does.
 
-Two requests are of one environment when both fields are the same, `GIT_AUTHOR_DATE` aside. What the engine remembers from a request serves its
-environment alone, save what depends on content alone, such as the Derived index. It remembers the 16 environments that
-asked last.
+Two requests are of one environment when both fields are the same, `GIT_AUTHOR_DATE` aside. What the engine remembers
+from a request serves its environment alone, save what depends on content alone, such as the Derived index. It remembers
+the 16 environments that asked last.
 
 ## 5. One build per engine
 
