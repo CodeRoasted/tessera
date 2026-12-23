@@ -29,7 +29,8 @@ one: the original gives the same numbers to other documents. Where the remote ho
 the files alone, and lets a Citation of a retired Entry pass. When a number that landed shows that a Ledger may be
 missing, it prints `notice[ledger]`, and a CI job stays green and shows a warning.
 
-`tessr status` prints the view beside your configuration, and never touches the network:
+`tessr status` prints the view beside your configuration. It fetches only when nothing shows that the ledgers were
+fetched, as in a fresh clone:
 
 <!-- replay
 cat > build-acme.sh <<'SCRIPT'
@@ -81,7 +82,8 @@ again.
 ## 2. Which number a document gets
 
 A mint always gives the next number. A number once given is never given again, even when its document is gone, and no
-command closes a gap or numbers a Registry from 1 again. You choose two things: where a new Registry starts counting
+command closes a gap. Only a move of the Horizon, a decision of the whole team, numbers a Registry from 1 again
+(UG-18.5). You choose two things: where a new Registry starts counting
 (`counter_start`), and a file you name yourself with a number nobody holds, which `tessr adopt` then claims.
 
 Two clones that mint at the same moment get two different numbers: the one that loses the race retries at once. A
@@ -91,8 +93,10 @@ engine's clients it is still working, so none of them gives up meanwhile.
 
 ## 3. What leaves your machine
 
-Only git traffic to your own remote: the Ledger refs, which carry the Registry key, each number and title, the clone
-id and a nonce. There is no telemetry, no licence call and no vendor service.
+Only git traffic. Your own remote receives the Ledger refs, which carry the Registry key, each number and title, the
+clone id and a nonce, and the reason you give a retirement. A commit that binds or changes a name carries your git
+author name and email too. A Scope you declare (UG-8.5) is fetched from its own repository, to which nothing is pushed.
+There is no telemetry, no licence call and no vendor service.
 
 Titles are permanent remote data. A Ledger commit stays fetchable on the remote even after its ref is rewound, so a
 title must never carry a secret.
@@ -102,9 +106,9 @@ title must never carry a secret.
 A repository with no remote, or whose configuration sets `allocator.remote = ""`, runs in Local mode: its ledgers
 live in the local repository, and `tessr status` prints `mode: local`. Mints work the same, without the push.
 
-A clone that read its ledgers on a remote does not hold them itself. Set to Local mode, it refuses
-`E-ALLOC-REGRESSION`, once for each Registry. Each `next:` prints the `git update-ref` command that brings that Ledger
-into the clone.
+A clone that read its ledgers on a remote does not hold them itself. Set to Local mode, it refuses `E-ALLOC-REGRESSION`,
+once for each Registry. Each `next:` prints the `git fetch` that brings that Ledger into the clone. In Local mode each
+clone gives its own numbers: work in one.
 
 To share them later, add the remote, push your Default branch, run `git remote set-head <remote> --auto`, set
 `allocator.remote` to its name and remove `project.default_branch` in one commit, land it, then run `tessr setup
@@ -135,6 +139,9 @@ published ledger decisions refs/tessera/alloc/decisions
 Each Ledger is pushed unchanged. When the remote already holds another history of the same Registry, the publish is
 refused `E-ALLOC-PUBLISH`, and its `next:` is the plan of a reset that joins both (UG-18).
 
+Then run `tessr setup hooks` in your clone, so that `git fetch` and `git pull` bring the ledgers: `tessr init` could not
+set that up while there was no remote.
+
 ## 5. When the Ledger on the remote moves backwards
 
 The ledgers live outside every branch and tag, so a git operation that handles only those can lose them. `git push
@@ -152,8 +159,22 @@ tessr: error[E-ALLOC-REGRESSION]: refs/tessera/alloc/decisions: the ledger regre
 ```
 
 Do what `next:` says: the plain push it prints, which puts the Ledger back, or the plan of a reset when the remote now
-holds another history. When the remote holds no Ledger at all, `next:` gives two commands. In a fork or a copy, as after
-`gh repo fork`, run the first. The push there would make the fork give the original's numbers again.
+holds another history.
+
+When the remote holds no Ledger at all, `next:` gives two commands. In a fork or a copy, as after `gh repo fork`, run
+the first. If the Ledger was deleted, whoever owns the numbers runs the second, `tessr setup converge`, at a terminal,
+in the clone that saw the greatest number. It says which number this clone saw last, and asks before it puts the Ledger
+back.
+
+Before you answer, compare your clones. `tessr setup converge --plan` writes nothing, and prints that question with the
+number each clone saw last:
+
+- Answer `y` in the clone that saw the greatest number. Put back from one that was behind, the Ledger would give the
+  later numbers again.
+- If the clone that saw the last number is gone, answer `n`. Choose a number above every one that was given, 40 here,
+  and start from it: `tessr ledger reset decisions --floor 40 --plan`, then the command it prints. The next mint gives
+  41. An Entry whose document does not state its number loses it. The plan lists those your clone knows. It cannot list
+  one given after the last number your clone saw, so it lists the citations of such numbers on your Default branch.
 
 Until then, what your other commands do depends on what the remote holds:
 
@@ -174,9 +195,10 @@ A clone that never saw the lost part cannot tell that the Ledger moved backwards
 stands above the Ledger's counter, `tessr mint`, `tessr adopt` and `tessr sync` give no number in that Registry, and
 refuse `E-ALLOC-LANDED`. Either the Ledger lost it, or someone wrote it by hand and landed it. Ask whoever landed it to
 run `tessr system fetch` in their clone: `E-ALLOC-REGRESSION` there means that the Ledger lost it, and its `next:`
-repairs it. If someone wrote it by hand, run the adoption that the refusal prints. An adoption is for good, so never
-adopt a mistake, such as `9000-notes.md` or `2024-roadmap.md`: list the file in `registries.<key>.storage.exclude`, or
-remove its row from a Registry kept in one file, and land that. Drafts go on meanwhile.
+repairs it. If someone wrote it by hand, run the command that the refusal prints: an adoption, or `tessr relink` when
+your own command was just given that number. An adoption is for good, so never adopt a mistake, such as `9000-notes.md`
+or `2024-roadmap.md`: list the file in `registries.<key>.storage.exclude`, or remove its row from a Registry kept in one
+file, and land that. Drafts go on meanwhile.
 
 Never push a ref under `refs/tessera/` with force, and never delete one. That is how a number gets given twice. The
 only push to make by hand is one a refusal prints.

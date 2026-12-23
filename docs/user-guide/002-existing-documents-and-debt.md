@@ -172,7 +172,8 @@ $ git commit -q -m "Journal" 2>&1 | grep notice
 tessr: notice[debt]: this commit adds 2 findings to the debt of journal.md (1 → 3)
 ```
 
-`tessr status` counts it too, with how the count moved since each file became debt:
+Once the commit is on your Default branch, `tessr status` counts it too, with how the count moved since each file became
+debt:
 
 <!-- replay
 git push -q origin main
@@ -218,7 +219,7 @@ tessr: error[E-DEBT-STALE]: .tessera/registries.toml:24:3: journal.md is listed 
 ```
 
 The file is then judged like any other. `tessr fix` removes such an item before your configuration's first landing
-too.
+too. Your commit then changes the configuration, so its hook judges every file, not only those you changed.
 
 A declaration that leaves a debt file with no finding the gate judges drops its item in its own diff, and says so:
 `dropped debt: <path> (no finding left)`, `would drop debt:` under `--plan`. That happens when a second `tessr setup

@@ -12,8 +12,8 @@ Every `tessr` command that mints, converges or syncs fetches the ledgers into yo
 
 `tessr check`, `tessr brief` and `tessr resolve` read that view. They fetch the ledgers once when they meet a number
 above it (UGD-7.1). `tessr check --tree staged`, which the commit hook runs, does so only for a commit refused for nothing
-else, so a commit that passes never reaches the network. `tessr status` uses the view as last fetched and never
-touches the network.
+else, so a commit that passes never reaches the network. `tessr status` uses the view as last fetched, and fetches only
+when nothing shows that the ledgers were fetched (section 2).
 
 ## 2. The lines of `tessr status`, in order
 
@@ -211,11 +211,12 @@ a push ruleset of the host refused it (`tessr explain E-ALLOC-REMOTE-RULESET`).
 ### 6.1. Without push rights, draft
 
 `tessr mint --provisional` writes your document under a Provisional id and writes nothing on the remote. `tessr draft
-start` drafts every act of your tree (UG-3, UGD-3). A draft needs no right to push and no access to the remote, so it
-works offline too.
+start` drafts every act of your tree (UG-3, UGD-3). A draft needs no right to push, and
+`tessr mint` drafts offline too. `tessr retire` reads the remote.
 
 Push your branch wherever you may, and open a pull request. Its check refuses each Provisional id,
-`E-CITE-PROVISIONAL`, until someone who may push checks the branch out and runs `tessr sync`. The sync grants each
+`E-CITE-PROVISIONAL`, until someone who may push checks the branch out and runs `tessr sync`, or `tessr draft stop`
+on a branch drafted with `tessr draft start` (UG-3). Either grants each
 number and rewrites each Provisional id. That person then commits what it rewrote and pushes it to the branch, because
 `tessr sync` stages nothing.
 
@@ -233,7 +234,7 @@ again the numbers that the lost one gave and no file holds. Nothing in your clon
 
 | What your clone finds | What the command does |
 |---|---|
-| it saw a head of that Ledger before | refuses `E-ALLOC-REGRESSION` (UG-17.5) |
+| it saw a head of that Ledger before | `tessr setup converge` and `tessr draft stop` ask at a terminal whether to put that head back; everywhere else, refuses `E-ALLOC-REGRESSION` (UG-17.5) |
 | it is shallow, and lacks the history that would show whether the numbers are taken | refuses `E-RESOLVE-SHALLOW`; run its `next:`, `git fetch --unshallow`, then the command again |
 | another of its remotes holds the Ledger, or your Default branch holds a number added after the Registry's declaration | refuses `E-ALLOC-ABSENT`; its `next:` brings the ledgers, and `tessr explain E-ALLOC-ABSENT` gives the other ways out |
 | none of these | `tessr init` and `tessr setup converge` ask at a terminal, one question for every such Registry, and so does `tessr draft stop` for those it writes in; everywhere else, refuses `E-ALLOC-ABSENT` |
@@ -260,14 +261,20 @@ again. For a Registry that has its Ledger, it is refused `E-CLI-USAGE`.
 
 Read this section when a number is not the one you expected.
 
-- `tessr mint` returns the counter plus 1, and sets the counter to it.
+- `tessr mint` returns the counter plus 1, and sets the counter to it. Where a purge's floor or a clear's witness
+  records a greater counter for the prefix, it counts from that one. It passes over each number under
+  `[registries.<key>.reused]`.
+- Two Entries never share a path, nor a row's key: a mint whose title makes one the Ledger already holds, on any branch,
+  is refused `E-MINT-EXISTS`. A row removed from a Temporary registry keeps its key: give a task that comes back another
+  title.
 - A numbered adoption is the adoption of a file whose name the template numbers, or of a row keyed by its id. It
   claims its own number when no row records it. The counter becomes the larger of the two.
 - A number such a jump skips was never allocated. A later numbered adoption may claim it, and `tessr mint` never
   returns it.
 - While your Default branch states a number above the counter, or a directory Registry's history holds one that was
-  removed, no number at or below it is given: `E-ALLOC-LANDED` (UG-17.5). An act that adopts the greatest passes. For a
-  removed one that was written by hand, land it under `[registries.<key>.reused]`, with the commit that removed it.
+  removed, no number at or below it is given: `E-ALLOC-LANDED` (UG-17.5). Only the adoption of the greatest one, in the
+  file that landed, passes. For a removed one that was written by hand, land it under `[registries.<key>.reused]`, with
+  the commit that removed it.
 - A number that already has a row, whether active, retired, released or removed, is refused with
   `E-ADOPT-NUMBER-TAKEN`.
 - An unnumbered adoption receives the counter plus 1, then the next. Within one invocation, each numbered file first

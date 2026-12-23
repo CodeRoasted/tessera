@@ -267,7 +267,7 @@ For a Citation of Address A in the Judged tree T, the first row that applies dec
 
 | Condition | Verdict |
 |---|---|
-| A's id is a Provisional id already synced: its Registry's Ledger records the final id `tessr sync` granted it (UGD-3) | `E-CITE-STALE` in every tree, with the rewrite to its final id |
+| A's id is a Provisional id already synced: its Registry's Ledger records the final id `tessr sync` granted it, and no other draft of the tree states it (UGD-3) | `E-CITE-STALE` in every tree, with the rewrite to its final id |
 | A's id is any other Provisional id (UGD-3) | `E-CITE-PROVISIONAL`, except as note 1 says |
 | A's id was never allocated in its Registry's Ledger | `E-CITE-UNKNOWN`; above the counter of the Ledger this clone of a remote last fetched, the message names that Ledger's fetched head (12 hex digits) and `next:` the fetch and the `check` that states it, never `tessr mint` (the Ledger may be stale: section 1.8) |
 | A's Entry is retired | resolves (a Tombstone is never dangling) |
@@ -1188,7 +1188,8 @@ does not bring it in, and once the declaration lands it is adopted as for a Regi
 (section 1.19.4). So a commit that declares a Registry over documents your Default branch already holds passes the
 commit hook (UGD-2).
 
-Third, every Citation of the Registry's prefix, provisional ones aside, names one of its numbers, adopted or removed.
+Third, for a Registry the Default branch declares, every Citation of its prefix, provisional ones aside, names one of
+its numbers, adopted or removed.
 A Citation of a removed number is then refused `E-CITE-REMOVED`, as it would be once the Ledger exists. A Citation in
 a file `citations.debt` lists is left out of this condition: convergence writes nothing from a Citation, so the
 projection is made without it, and the Citation is then judged against the projection as debt, `E-CITE-UNKNOWN` under
@@ -1257,8 +1258,9 @@ For a Registry the Judged tree declares:
 
 - a file the Judged tree adds: `land the declaration without <file>, or with a name stating its number; then tessr
   setup converge, and tessr adopt <file>` (for rows, `the unnumbered rows of <file>` and `with each row stating its
-  number`);
-- a Citation: `land the declaration without the citation of <id>, or cite a number its initialisation adopts`.
+  number`).
+
+A Citation that names none of its numbers is decided there: the run exits 1 with `E-CITE-UNKNOWN`.
 
 In both cases, a file at or below a floor ref's counter gets `rename <file> to a name stating no number and land it,
 then converge and adopt the renamed file: tessr setup converge && tessr adopt <renamed file>`, and any other refusal
@@ -1952,7 +1954,7 @@ same bytes, in text and in `--json`, which is canonical JSON (UGD-19).
 
 ## 3. The commit hook and ignored findings
 
-This part holds the two hook scripts and what `tessr system pre-commit` does in each case, the staged adoption, the
+This part holds the three hook scripts and what `tessr system pre-commit` does in each case, the staged adoption, the
 notices a passing commit prints, the pre-commit framework's hook, and every rule of the ignore list.
 
 ### 3.1. What `tessr setup hooks` writes
@@ -2221,7 +2223,7 @@ nothing is adopted or withheld.
 
 In Remote mode the staged adoption needs the remote. When the remote is unreachable it fails the commit with
 `E-ALLOC-REMOTE`, with no provisional fallback. A commit aborted after the hook adopted leaves pending gaps, which are
-never reused.
+never reused, unless the Horizon moves past them (UG-17.2).
 
 #### 3.3.2. During a schema bump the consent is absent
 
@@ -2578,8 +2580,7 @@ What the framework's hook does:
 - Its exit code is `check`'s.
 - The framework prints `check`'s output when the hook fails, and only then. A draft notice is therefore not shown: the
   commit passes, and a check of the commit refuses the draft.
-- It does not adopt. A repository whose Desired state sets `policy.adopt_on_commit = true` uses `tessr setup hooks`,
-  whose hook does.
+- When your Desired state sets `policy.adopt_on_commit = true`, it adopts, as the hook of `tessr setup hooks` does.
 
 ### 3.6. Validators never write your files
 

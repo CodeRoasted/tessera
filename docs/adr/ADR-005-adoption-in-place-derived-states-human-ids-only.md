@@ -219,7 +219,7 @@ guessing which file a vanished one became.
     not hold. The template follows, `or declare <template> as registries.<key>.storage.file_name, which takes effect
     once .tessera/registries.toml lands on the default branch`, then `or exclude it (…)`. The template is also withheld
     when a Ledger row, as last fetched, holds the number it would read, which would lead to `E-ADOPT-NUMBER-TAKEN`.
-  - *Amended* on 2026-12-07 (to sign; not built): **a name that states an id of another numbering is adopted only by
+  - *Amended* on 2026-12-07 (to sign): **a name that states an id of another numbering is adopted only by
     its own path.** From the adoption of a public proposals repository on 2026-12-07, whose folder `ERCS` held 699
     records named `erc-{n}.md` and `eip-1.md`, its own copy of a document of another numbering: the plan of `tessr adopt
     ERCS` listed `would adopt ERC-8528 ERCS/eip-1.md` among 700 lines, with no word, and the `next:` that ends the plan
@@ -345,10 +345,12 @@ guessing which file a vanished one became.
       7 = "3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e"
       ```
 
-      For a number N the table names, with the commit D, the history read looks at no commit at or behind D for N
-      alone: N's history starts after D, as every number's does after the Horizon. The document that states N after D
-      is N's one document, adopted when B's tree holds it and recorded removed when it does not. Every other number is
-      read as before, and the Horizon does not move.
+      For a number N the table names, with the commit D, the history read looks at no commit at or behind D for N alone:
+      N's history starts after D, as every number's does after the Horizon. The document that states N after D is N's
+      one document, adopted when B's tree holds it and recorded removed when it does not. Where no document states N
+      after D, no row records it, and a grant by the counter passes over N all the same (ADR-2.2): one document at least
+      had it. A file that states N is still adopted at it. Every other number is read as before, and the Horizon does
+      not move.
       - **D is the commit that deleted the number's earlier document**: a first-parent commit of the Default branch
         whose diff against its first parent deletes a path stating N, the removing commit of the rule above. An entry
         whose commit deletes no such path, or is no first-parent commit, is refused `E-HISTORY-REUSED` (exit 1; exit 2
@@ -417,11 +419,13 @@ guessing which file a vanished one became.
     ```
 
     The apply prints the same lines, `skipped` in place of `would skip`, as it prints `adopted` for `would adopt`.
-    `--json` lists them under `skipped`, each `{"from", "to"}`, two ids, equal for one number: in each Registry's
-    report for `adopt`, in each `init-ledger` and `adopt-ledger` action for `setup converge`. A number the plan
-    records removed is no skip: its row holds it. **What breaks if this is wrong:** the counter's jump is the one
-    effect of an adoption that no line shows, and it cannot be undone; an owner who meant `0019-…` as the next record
-    learns of the seven lost numbers from a later mint's id, after the Ledger commit.
+    `--json` lists them under `skipped`, each `{"from", "to"}`, two ids, equal for one number: in each Registry's report
+    for `adopt`, in each `init-ledger` and `adopt-ledger` action for `setup converge`. A number the plan records removed
+    is no skip: its row holds it. The runs are read between the numbers that rows hold, never number by number: a file
+    named by a timestamp, `ZK-202612231507.md`, leaves one line and costs what `ZK-2.md` does. **What breaks if this is
+    wrong:** the counter's jump is the one effect of an adoption that no line shows, and it cannot be undone; an owner
+    who meant `0019-…` as the next record learns of the seven lost numbers from a later mint's id, after the Ledger
+    commit.
   - **What a removed number then means.** It is the state ADR-16 gives a Temporary registry's removed Entry, with
     one difference for a durable Registry: absent a declared Cite-from policy, no place admits it. A Citation of it
     resolves from a place the Registry's declared `shape.cited_from` admits, is listed in history (ADR-7.2), and is
@@ -432,8 +436,8 @@ guessing which file a vanished one became.
     with B the newest commit of the default branch's first-parent chain that the Judged tree contains (the Judged
     tree's own commit when it is on that chain) and the Judged tree's files in place of B's. A Citation of a removed
     number is then decided, its verdict `E-CITE-REMOVED` or a listing in history, and only a Citation of a number no
-    commit of that history ever stated stays `E-CHECK-LEDGER`. A number a branch added and deleted before landing is
-    in neither history: it was never on the default branch, so no Ledger can have granted it.
+    commit of that history ever stated is `E-CITE-UNKNOWN` (ADR-8.2). A number a branch added and deleted before landing
+    is in neither history: it was never on the default branch, so no Ledger can have granted it.
   - **Deterministic.** The rows are a function of B, of the Judged tree and of the declaring configuration, which the
     Coordinate stamp names; every past commit is read under that configuration, so no commit of the history is one
     whose configuration this build must read (ADR-6.2), and two clones write the same initial commit byte for byte.
@@ -505,11 +509,11 @@ guessing which file a vanished one became.
     names as that Entry's file, moved, when git proves the move by the rule above;
   - **unregistered**: a candidate file no row resolves to; allowed while drafting, refused at
     commit.
-- **The only transitions are explicit**: `adopt`; `relink <id> <path>` ("this file is that id",
-  which keeps every Citation through a refactor); `retire <id>` (the number is never given to
-  another, the file is not touched, and only `tessr ledger restore` returns the Entry, to the same number: RUL-180,
-  ADR-34.2.3); and the exact move, which git proves. Nothing else is
-  inferred: no similarity matching, no automatic retire. Proven moves on the default branch are
+- **The only transitions are explicit**: `adopt`; `relink <id> <path>` ("this file is that id", which keeps every
+  Citation through a refactor, and gives a number back to the landed document that states it, ADR-2.2); `retire <id>`
+  (the number is never given to another unless the Horizon moves past it, ADR-6.2, the file is not touched, and only
+  `tessr ledger restore` returns the Entry, to the same number: RUL-180, ADR-34.2.3); and the exact move, which git
+  proves. Nothing else is inferred: no similarity matching, no automatic retire. Proven moves on the default branch are
   recorded by `sync` (RUL-29); a feature branch's moves stay derived.
 - **A relink travels with its branch** (decided on 2026-11-11, from the review of UG-2.1). `relink <id> <path>` writes the
   line `relink\t<id>\t<path>` in the tree's moves file, the Address map of ADR-6.2, and no Ledger.
@@ -571,16 +575,15 @@ guessing which file a vanished one became.
   The consent is read only from a Desired state this tool validates: while a schema bump is in flight
   the hook adopts nothing, and the bump commit refuses an unregistered file as without the policy.
 - **The hook adopts no file an existing Entry may own.** It withholds every candidate of a Registry that holds an
-  unbound Entry in the staged tree, since only a person can say which unbound Entry a file moved and edited in one
-  step is, every candidate at a path the Ledger once recorded for an Entry now pending in the staged tree, which is
-  that Entry's earlier file (a relink `sync` recorded in the Ledger before the default branch was rewound past it,
-  or one an earlier build wrote there from a branch that never landed), and
-  every candidate git proves to be an exact move of a retired Entry's file, which is no new document. It
-  prints each withheld file with its reason, writes no row for it, and the check that follows refuses the commit,
-  its `next:` naming `relink` or the move back: for the pending Entry's earlier file, `tessr relink <id> <path>`,
-  never `tessr adopt`, which would give the document a second number. `tessr adopt` run by hand on such a file
-  still adopts it. A pending Entry minted on another branch withholds nothing: its recorded file is one no tree of
-  this branch has held.
+  unbound Entry in the staged tree, since only a person can say which unbound Entry a file moved and edited in one step
+  is, every candidate at a path the Ledger once recorded for an Entry now pending in the staged tree, which is that
+  Entry's earlier file (a relink `sync` recorded in the Ledger before the default branch was rewound past it, or one an
+  earlier build wrote there from a branch that never landed), and every candidate git proves to be an exact move of the
+  file of an Entry of any declared Registry, a retired one's included, which is no new document. It prints each withheld
+  file with its reason, writes no row for it, and the check that follows refuses the commit, its `next:` naming `relink`
+  or the move back: for the pending Entry's earlier file, `tessr relink <id> <path>`, never `tessr adopt`, which would
+  give the document a second number. `tessr adopt` run by hand on such a file still adopts it. A pending Entry minted on
+  another branch withholds nothing: its recorded file is one no tree of this branch has held.
 - **An argument refused in a former prefix keeps the rest of its command.** The `next:` of a verb whose id or
   address is typed in a former prefix (ADR-1.2) gives the whole command, the rewrite in place of that argument
   and every other argument as typed, after the lead every former-prefix refusal gives: `MEMO is a former prefix of
@@ -668,10 +671,10 @@ guessing which file a vanished one became.
 - Following only what git proves keeps every id honest: a deletion can be an accident or a
   half-done refactor, and only a human or an agent can say "same document". Auto-retiring would
   break citations of a document that merely moved and was edited.
-- In Tessera the human id is already stable: allocated atomically, never reused, never written into
-  the document by adoption, and mapped to its file by the Ledger. Everything a machine identity
-  gives (renaming, retitling, moving, refactoring through `relink`) is already free; what it would
-  add is freedom to renumber, which Tessera forbids.
+- In Tessera the human id is already stable: allocated atomically, reused only where the
+  Horizon has moved past it (ADR-6.2), never written into the document by adoption, and mapped to its file by the
+  Ledger. Everything a machine identity gives (renaming, retitling, moving, refactoring through `relink`) is already
+  free; what it would add is freedom to renumber, which Tessera forbids.
 - A first Ledger read from a working tree depends on which clone converged first and on what that
   clone held untracked: a scratch file named like an Entry would take a number for good. The files a
   first convergence adopts must be the files every clone sees.
