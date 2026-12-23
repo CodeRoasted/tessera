@@ -192,11 +192,13 @@ with, including on the commits that change the configuration itself.
     it refuses. The keys listed above still land apart, since a configuration never loosens its own judging. Tessera's
     own bump carries no document (RUL-213).
   - **The number only rises** (AC-draft-3b2d9d-2; decided, not built). A build that meets a schema newer than its own,
-    in the Judged tree or on the Default branch, is the one out of date: its `next:` asks for a newer `tessr` and
-    leaves the file as it is. On a newer Default branch no bump is in flight and nothing is to repair, so every command
-    that reads the Desired state refuses, after any fetch it makes, whatever schema the tree states. **What breaks
-    without it:** a colleague's older build says `set schema = <old>`, then passes the commit that does so wherever an
-    identity baseline is declared, and every up-to-date clone is refused until the number is raised again.
+    in the Judged tree or on the Default branch, is the one out of date: its `next:` asks for a newer `tessr` and leaves
+    the file as it is. On a newer Default branch no bump is in flight and nothing is to repair, so every command that
+    reads the Desired state refuses, after any fetch it makes, whatever schema the tree states. A tree older than the
+    build gets that one finding too, never `set schema` beside it: the bump comes after the upgrade, to the number the
+    Default branch holds. **What breaks without it:** a colleague's older build says `set schema = <old>`, then passes
+    the commit that does so wherever an identity baseline is declared, and every up-to-date clone is refused until the
+    number is raised again.
   - *Amended* on 2026-12-09 (RUL-208): **what the other verbs read while a bump is
     in flight.**
     - **The fetch.** `tessr system fetch`, the lazy fetch and the fetch `tessr sync` starts locate the remote and

@@ -235,15 +235,25 @@ public repository exists.
   it too, never `fetched`: `scope <scope>: kept at <tip, 12 hex>: its configuration at <new tip, 12 hex> is schema <n>,
   which this build does not read`, without `kept at <tip, 12 hex>:` when the store holds no readable tip.
   - **The `next:` names what brings a verdict** (AC-draft-6e5bb0-1; decided, not built). A fetch alone brings the same
-    tip again. For a newer schema it is `upgrade tessr to a build that reads schema <n>, then tessr system fetch`. For
-    an older one no release carried it is `move <scope>'s configuration to schema <this build's> in its own repository,
-    then tessr system fetch`. The notice, the line of the fetch and `E-SCOPE-UNFETCHED` (section 2.9) end on it.
+    tip again.
+    - For a newer schema it is `upgrade tessr to a build that reads schema <n>, then run tessr check: it names this
+      project's own schema bump, if one is due`. The upgraded build judges this project at its own schema alone, so it
+      refuses a fetch until the project's configuration moves too. `tessr check` names that bump, and then fetches the
+      scope itself. No step sends the user back to the older build.
+    - For an older one no release carried it is `move <scope>'s configuration to schema <this build's> in its own
+      repository, then tessr system fetch`.
+    - It stands on the line below, as every `next:` does, under the notice, `E-SCOPE-UNFETCHED` (section 2.9) and the
+      line of the fetch, which `tessr system fetch` and `tessr sync` print alike. In `--json`, the scope's `unread`
+      holds it as `next`, beside `tip` and `schema`, so an agent reads the same instruction.
   - **A tip in the store that this build cannot read counts as none**, as when another build fetched it: the notice, the
     stamp, the line of the fetch and each refusal are those of a store with no readable tip.
   - **The record of a tip kept out holds only while this build cannot read that schema.** Once a newer `tessr` reads it,
     the first command-line `check`, `brief` or `resolve` that cites the scope fetches it, whatever its store holds. Else
     the upgrade that the `next:` asks for would leave the notice in place, saying of the build's own schema that the
-    build does not read it.
+    build does not read it. When that fetch fails, the record is told by no command, and the scope is read as after any
+    failed fetch: over a readable tip, `check`, `brief` and `resolve` answer at that tip, with the notice `fetching
+    failed (…); judged at its last fetch, <tip, 12 hex>`. With none, `check` leaves the citations unverified, and
+    `brief` and `resolve` are refused `E-SCOPE-UNFETCHED`, `next: tessr system fetch`.
 - **A failed fetch is not retried at once.** The lazy fetch of a command-line `check`, `brief` or `resolve` skips a
   scope whose last fetch failed less than ten minutes ago, as recorded beside its store
   (`$GIT_DIR/tessera/scopes/<scope>.failed`, its time and git's first line), and says so in the notice, `not fetched

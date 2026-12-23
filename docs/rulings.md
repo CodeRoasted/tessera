@@ -2706,10 +2706,11 @@ of its own schema under its own gates.
    1. **The identity baseline at the tip.** A change that declares `[identity] baseline = <the Default branch's
       tip>`, alone, judged by the old build (`E-CHECK-BASELINE` verifies it), lands.
    2. **No judged path lands between 1 and 3.** A change of a document stops the advance before the bump's base, and
-      the bump is refused `E-CHECK-BUMP` until step 1 is made again at the new tip. A change outside the judged
-      paths may land: the advance crosses it. A change of the configuration that changes the node keys, a Registry
-      declared or dropped, a storage moved, `[global]` or `citations.exclude` edited, stops the advance as a
-      document's change does: it lands before step 1 or after step 4, never between them.
+      the bump, from a schema that no release carried, is refused `E-CHECK-BUMP` until step 1 is made again at the
+      new tip. A change outside the judged paths may land: the advance crosses it. A change of the configuration that
+      changes the node keys, a Registry declared or dropped, a storage moved, `[global]` or `citations.exclude`
+      edited, stops the advance as a document's change does: it lands before step 1 or after step 4, never between
+      them.
    3. **The bump's pull request,** two commits on the tip after step 1: the bump of point 1, then the pins of point
       5. It is rebased onto the tip if the tip moves, never updated by a merge of the Default branch into it, so each
       of its commits is a commit of the new schema made on a commit the advance reaches. Its gates: `tessera`, whose
@@ -2728,10 +2729,10 @@ of its own schema under its own gates.
      no drafted pull request is validated for the time between the two merges.
    - **The bump squashed or rebased on merge:** the pinned commit is in no history of the Default branch, and every
      validation stops at `fetch_build` until a new pin lands.
-   - **A Registry declared between step 1 and the bump:** the advance stops at its merge, and the bump is refused
-     `E-CHECK-BUMP` until step 1 is made again at the new tip, loud. Declared at any other time, it is an ordinary
-     change of the configuration: the schema is unchanged, every build of that schema reads it, no pin moves and no
-     writer waits.
+   - **A Registry declared between step 1 and the bump, from a schema that no release carried:** the advance stops
+     at its merge, and the bump is refused `E-CHECK-BUMP` until step 1 is made again at the new tip, loud. Declared
+     at any other time, it is an ordinary change of the configuration: the schema is unchanged, every build of that
+     schema reads it, no pin moves and no writer waits.
    - **The build first, or the configuration first, in two pull requests:** the Default branch holds a commit whose
      own build cannot read its configuration, and its own Action refuses it, `E-CONFIG-SCHEMA`.
 8. **A read point whose configuration this build cannot read covers nothing** (ADR-6.2). When the effective
