@@ -16,7 +16,7 @@ Status: running
 | 2. Three repairs of what falsifies | **closed, outside this epic**: two landed (#394); for the foreign sections the owner's judge chose `claudia/foreign-moves`, now a pull request. Ours (`epic/numbers--three-repairs`) is dropped, nothing of it lands | | |
 | 3. A granted draft survives a full disk | contract final (`3f126f6e`), three cases asked by the owner being added. Criteria 1 and 4 are built on `heph/whole-writes`, with its judge, and land first; ours are 2 (a stopped sync or validation is finished by the next), 3 (`E-MINT-WRITE`) and 5 (the High-water mark): a builder on them, over that helper | `epic/numbers--full-disk-build` | |
 | 4. Sync: 2, 19, 20 | built, main merged: 312 passed, 3 skipped on the 16 files that the merge touches; 830 passed, 2 failed on 44 files before it (the 2 need `pip`, not run on main); with a judge | `epic/numbers--sync-landing` | `3e7e6fca` |
-| 5. Who starts a numbering: the judge's tools | **the search is ready** (`python trials/uniqueness/run.py --src <worktree>/src`; faults to plant in `FAULTS.md`); on main it breaks all six rules. The model is still running its configurations. The verdict waits for `ready for a judge` on `heph/ledger-trust` | `epic/numbers--trust-search`, `epic/numbers--trust-model` | `23308bdd` |
+| 5. Who starts a numbering: the judge's tools | **the search and the model are ready**, and the judge's brief is written. On main the search breaks all six rules; with every rule of the contract kept, the model still finds six ways it does not state. The verdict waits for `ready for a judge` on `heph/ledger-trust` | `epic/numbers--trust-search`, `epic/numbers--trust-model` | `23308bdd`, `afc002ce` |
 | 6. The rest of the audits, and group A of the questions | built; `tests/recovery` and two files beside: 293 passed, 2 failed (one wrong test, corrected since); a judge at work, item by item, the renamed default branch first (`c3b1df26`). Built on piece 1a, lands after it | `epic/numbers--audits-build` | `6af0e69e` |
 | 6b. A reset judges by the remote's branch, and by where each document stands today | contract being corrected after its third review; tests being written; no code. Severe, on main today by reading, run on the build of piece 6 and on its contract's code. Contract from `0ea116fe` on, **not** `epic/numbers--audits` past `4c8cb549` | `epic/numbers--reset`, `epic/numbers--reset-tests` | |
 | 7. The guide and the refusals say the same as the code | after 1 to 6 | | |
@@ -39,6 +39,19 @@ Found while the judge's search was built from `contract/ledger-trust-2` at `5349
 11. "A mint that would write that path … is refused `E-ALLOC-LANDED`": the claim it prints has nothing to adopt, the file being bound already.
 
 Also seen on main: DEC-3 granted, the remote rewound to counter 2, a purge (its floor at 3), the purged Ledger pushed back as ADR-34.2.6 allows, then `tessr mint dec` gives DEC-3 again, exit 0; the same with a clear. "A grant counts from the greatest counter on record" must close both.
+
+### What the model adds, with every rule of the contract kept
+
+A TLA+ model written from the contract alone (`epic/numbers--trust-model`, `afc002ce`; the contract at `5bd4c23b`). Four of the five old ways to give a number twice are closed or stated, and the fifth, a number that lands between the fetch and the push, is closed. Six ways are stated nowhere. **Please settle 1, 3 and 4 first.**
+
+1. **A purge undone.** Clone 1 is given 1 and 2 and goes idle; clone 2 is given 3; the Ledger is purged. Clone 3, which saw only 2, undoes the purge with the printed push. Clone 1 mints with its push first and gets 3 again: it never fetched the floor. A mint already on its way does the same. So "a grant counts from the greatest counter on record" must also hold for a mint that pushes first.
+2. **A reset joins two histories.** After a rewind, two mints each land number 1 and wait for their read-back; a reset joins both, and both report success. Comparing the read-back with the joined grants closes it.
+3. **Published again**: the point 1 of the list above, shown by the model too, if the clone keeps its own ref after publishing (the contract does not say).
+4. **A floor not published.** A number is given and purged in Local mode, then the registry starts on a new remote without the floor. Publishing the floor closes it.
+5. **A reset of a deleted Ledger** with too low a `--floor`, or held up on its way.
+6. **Two drafts that share one Provisional id**: a Citation of the draft on another branch is rewritten to the other document's number.
+
+Bounds: 2 or 3 clones, 1 or 2 mints each, at most 4 Ledger commits. All 38 rules dropped one by one break the promise expected of them. **Not proved:** one draft validated by several clones under crashes, and putting back a deleted Ledger: their full runs have not finished.
 
 ## For the judge of `heph/whole-writes`
 
