@@ -81,6 +81,8 @@ Each has a strict expected failure on its branch. A fresh judge replays each bef
 4. AC-450 (one push restores the ledgers before the clearing commit) contradicts AC-462. **Recommendation:** amend AC-450.
 5. With `origin` out of reach and no recorded HEAD, `E-CONFIG-SOURCE` exits 1, and UG-1.3 says that a remote out of reach is exit 2. **Recommendation:** exit 2.
 
+6. **A citation of a draft's section can end on the wrong section, and nothing says so.** Commit a draft and a line that cites its section 1, insert a section before it: the citation names the new section, `check` has 0 findings, the validation writes it so, and the final tree is green (run by `search-team`, 3 of 3 variants; with a final id the same steps are refused `E-CITE-STALE`). ADR-34.2.11.1 accepts this, because "both stand in the one diff the validation's reviewer reads". That diff shows both in their final form only, so it does not show that the citation changed its target. **Recommendation:** a notice in the plan of the validation for each citation of a draft's section that moved since the line was written; at the least, a sentence in UG-3.
+
 ## Changes outside the files owned
 
 `EPIC.md` alone.
