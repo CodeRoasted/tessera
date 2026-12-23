@@ -59,7 +59,8 @@ def test_ac316_lines_outside_the_block_are_kept_and_a_removed_line_comes_back(wo
              + "/docs/risks.md merge=ours\n")
     back = world.tessr(repo, "setup", "converge")
     assert (back.code, back.out.splitlines()[0]) == (0, "wrote union merge risk docs/risks.md"), shown(back)
-    assert (repo / ATTRIBUTES).read_text("utf-8") == "* text=auto eol=lf\n\n" + BLOCK + "/docs/risks.md merge=ours\n"
+    assert (repo / ATTRIBUTES).read_bytes().decode("utf-8") == \
+        "* text=auto eol=lf\n\n" + BLOCK + "/docs/risks.md merge=ours\n", "read as bytes: a text read hides a stray CR"
     assert attribute(world, repo, "docs/risks.md") == "ours", "the project's own line after the block lost"
     assert back.out.splitlines()[-1] == "next: commit .gitattributes, then land it on main", shown(back)
 

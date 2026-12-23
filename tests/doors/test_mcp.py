@@ -1216,6 +1216,21 @@ def test_ac98_a_modern_session_is_admitted_on_the_launch_name(world):
 
 # -- AC-99: the kill switch ----------------------------------------------------------------------------------------
 
+def test_ac99_a_call_the_open_door_would_refuse_answers_that_the_door_is_closed(world):
+    # refs: AC-99
+    """Once the switch is thrown the next tool call says so, a question about an absent entry too: its own refusal
+    would tell the closed door's caller which entries the clone holds."""
+    repo = brief_repo(world)
+    declare_mcp(world, repo)
+    session = Mcp(world, repo)
+    asked = session.tool("resolve", {"address": "DEC-99"})
+    assert asked.get("isError") is True and "E-MCP-CLOSED" not in asked["content"][0]["text"], asked
+    assert world.tessr(repo, "system", "mcp", "close").out == "closed\n"
+    result = session.tool("resolve", {"address": "DEC-99"})
+    assert result.get("isError") is True and "error[E-MCP-CLOSED]" in result["content"][0]["text"], result
+    assert session.proc.wait(timeout=TIMEOUT) == 0
+
+
 def test_ac99_the_kill_switch(world, monkeypatch):
     repo = by_name_alone(world, brief_repo(world))
     declare_mcp(world, repo)
