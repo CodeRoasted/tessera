@@ -17,9 +17,9 @@ What the engine does today, on 2026-11-18:
 - **The Ledgers** are fetched from the remote into `refs/tessera/fetched/<remote>/*` by `tessr sync` and `tessr system
   fetch`, and lazily once by a command-line `check`, `brief` or `resolve` whose first judgement names the refresh
   (UG-1.2); the commit hook and the doors never fetch.
-- **The clone's shallow file keys the history records.** Every attribution record of the Derived index is keyed by
-  the SHA-256 of `$GIT_DIR/shallow` (`identity.Shallow`, UG-19.2): a depth-limited fetch into the clone's own object
-  store rewrites that file, and every history record is computed again.
+- **The clone's shallow file keys the history records.** Their key holds the digest of the clone's object view, which
+  copies `$GIT_DIR/shallow` (ADR-29.2.5): a depth-limited fetch into the clone's own object store rewrites that file,
+  and every history record is computed again.
 - **Tessera's public files cite the private half 281 times**, 85 distinct addresses of MEAS, AUD and BASE, counted
   from each Entry's citers on 2026-11-18: 93 in the User guide, 73 in ADRs, 31 in rulings, 14 in tasks, 1 in the
   Lexicon, 1 in the README, 1 in an editor README, and 67 in code comments (`src/` 17, `tests/` 32, `tools/` 16,
@@ -541,11 +541,11 @@ Decided (RUL-173), built with the verdicts of section 2.4 (slice 3).
 
 ## 3. Why
 
-- **A store of its own, not refs in the clone.** The clone's shallow file keys every history record (section 1); a
-  depth-1 fetch into the clone's store rewrites it at each fetch that moves a foreign tip, and every attribution is
-  computed again, minutes on a large repository. A full fetch into the clone's store avoids that and brings the
-  foreign repository's whole history, which nothing here reads. A separate store costs one more object reader per
-  scope (ADR-29.2.1, one per view already).
+- **A store of its own, not refs in the clone.** The clone's shallow file is in its object view, whose digest is in the
+  key of every history record (section 1). A depth-1 fetch into the clone's store rewrites that file at each fetch that
+  moves a foreign tip, and every attribution is computed again, minutes on a large repository. A full fetch into the
+  clone's store avoids that and brings the foreign repository's whole history, which nothing here reads. A separate
+  store costs one more object reader and one more object view per scope (ADR-29.2.1).
 - **The Ledgers' timing.** One rule for every remote fact a judgement reads: the user learns one model, and CI one
   step.
 - **The grammar change is one lookbehind.** Every existing Citation keeps its reading except an id written after
