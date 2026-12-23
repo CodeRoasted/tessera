@@ -1,16 +1,21 @@
 # A repository moves to the next schema with the new build alone
 
 Branch `claude/schema-upgrade-contract-f0e24y`, started from `contract/schema-upgrade-guides` at dc5520fe. `origin/main`
-(eac7a81f) was already in it. Both test branches are merged without their `REPORT.md`.
+(1c8aa0b8) is merged. Both test branches are merged without their `REPORT.md`.
 
 ## 1. Result
 
-*Pending: the full run is not finished; this section is filled when it ends.*
+A repository on schema 14 now moves to 15 with one changed line, `set schema = 15`, made with the new `tessr` alone. The
+circle is gone. The three criteria are built, their new tests pass, and `origin/main` (1c8aa0b8, which landed while I
+worked) is merged.
+
+Five tests on this branch stay red, all for one sentence the contract has since reworded (section 4). They pass in the
+tester's third branch.
 
 **One point is yours.** While I built, `contract/schema-upgrade` moved from ac6377fb to 2bed8933 and
 `contract/schema-upgrade-guides` to 0dcb19ce. The new commits remove the offer to "run this command with a tool of schema
 <n> until the bump lands" (RUL-208.5), which your brief says waits for you. I built ac6377fb, so the offer is still
-printed. If you confirm the new text, the change is one sentence of `bump_next` (`src/tessr/config/config.py:2312`), and
+printed. If you confirm the new text, the change is one sentence of `bump_next` (`src/tessr/config/config.py:2315`), and
 the merge of the two contract branches.
 
 ## 2. What is built
@@ -18,12 +23,12 @@ the merge of the two contract branches.
 | Part | Where |
 |---|---|
 | The mapping: one entry for each released schema, 14 today, which changes the number alone | `config/config.py:33`, `RELEASED_SCHEMAS` |
-| Its two readers: does this build read that schema, and the configuration as this schema spells it | `config/config.py:1049`, `:1055` |
-| History read through it | `config/config.py:2504` `registries_at_many`, `:2555` `readable_at` |
+| Its two readers: does this build read that schema, and the configuration as this schema spells it | `config/config.py:1052`, `:1058` |
+| History read through it | `config/config.py:2507` `registries_at_many`, `:2558` `readable_at` |
 | A foreign tip read through it | `citations/scopes.py:470` `unread_schema`, `:729` `opened` |
 | No identity baseline asked of a bump from a released schema; a change of the baseline lands after the bump | `citations/check.py:1466` `bump_baseline_refusal` |
-| A newer Default branch: no bump, no repair, one refusal | `config/config.py:2357` `DesiredNewer`, `:2458` `bump_in_flight`; `citations/check.py:1603` |
-| `upgrade tessr to a build that reads schema <K>, …` in place of `set schema` | `config/config.py:479`, `:2306` `newer_next` |
+| A newer Default branch: no bump, no repair, one refusal | `config/config.py:2360` `DesiredNewer`, `:2461` `bump_in_flight`; `citations/check.py:1603` |
+| `upgrade tessr to a build that reads schema <K>, …` in place of `set schema` | `config/config.py:482`, `:2309` `newer_next` |
 | One instruction when the tree and the Default branch both state another number | `citations/check.py:1793` `_beside_desired` |
 | A tip in the store that this build cannot read counts as none, in the stamp too | `citations/scopes.py:426` `_generation` |
 | The record `.unread` holds only while the build cannot read its schema, then asks for the fetch | `citations/scopes.py:530` `last_unread`, `:541` `outlived`, `:1159`; `engine/service.py:3935` `_lazily` |
@@ -41,7 +46,37 @@ Forgetting it fails a test: with the entry of 14 deleted,
 
 ## 3. Verified
 
-*Pending: the full run is not finished; this section is filled when it ends.*
+Python 3.12, 4 cores, `pytest -n 4`. Each row names the commit it ran on.
+
+| Run | Commit | Result |
+|---|---|---|
+| The three new test files, as the third branch has them, over this code | 4114c6ed | 166 passed |
+| `tests/citations tests/registries tests/config`, whole, slow tests included | 30f57c37 | 6 failed, 3506 passed, 5 skipped, 2 xfailed, in 46 min |
+| Those six, after the fix below | 4114c6ed | the 5 of section 4 still fail, the sixth passes |
+| Ten test files on scopes, identity, bumps and the new criteria | 4114c6ed | 5 failed (section 4), 284 passed |
+| `tests/config`, whole | 4114c6ed | 602 passed |
+| `test_dogfood`, `test_guide_replay`, `test_next_grammar`, `test_criteria_coverage`, from a full clone | 9ffb3588 | 1 failed, 194 passed |
+| `test_dogfood` on `origin/main`, from a full clone | 1c8aa0b8 | 15 passed |
+| The 14 files of `doors`, `engine`, `recovery`, `foundation` and `migrations` that name a schema, a bump or a scope notice, but `test_lsp.py`, from a full clone | 9ffb3588 | 229 passed |
+
+**The sixth failure was mine, and is fixed.**
+`test_configuration_validations_do_not_grow_with_the_introducing_commits` passes on `origin/main` and failed here: I had
+added a parameter to `declared_registries`, which that test replaces. The flag now stands in `FormatContext`
+(`config/config.py:150`), and the signature is as before.
+
+**The five of section 4 have no result on `origin/main`**, which does not hold their file. The tester's report gives them
+red on the build before this one.
+
+**The failure of `test_dogfood`** is `test_the_validation_of_three_drafts_answers_within_the_engines_answer_bound`. It
+expects three grants and finds six, because this branch also carries the contract's three drafts. It should pass once
+they are validated.
+
+**In this container's own clone** nine more tests of the system folder fail or stop, since that clone is shallow
+(`E-CHECK-SHALLOW`). From a full clone they pass, which is why the runs above say so.
+
+`test_no_criterion_marked_not_built_has_a_test` is green. `ruff check src tests tools ci` finds nothing. `tessr check
+--tree HEAD`, in a throwaway clone with a local bare remote, before the last merge: 80 findings, all
+`E-CITE-PROVISIONAL`, the draft ids.
 
 ### The user's path, published build then this one
 
@@ -113,7 +148,16 @@ I built the contract and left the tests as they are.
 
 ## 6. Not run
 
-*Pending: the full run is not finished; this section is filled when it ends.*
+- **`citations` and `registries` whole, after the last two changes** (the `FormatContext` flag, and the merge of
+  `origin/main`, which changes no Python file under `src/`). The run takes 46 minutes here. I ran the files that the flag
+  touches.
+- **Most of `tests/doors`, `tests/engine`, `tests/kb`, `tests/recovery`, `tests/migrations`**, `test_lsp.py` among them. I stopped that run after
+  about 3 %, no failure, for lack of time.
+- **`test_action.py`, `test_install.py`, the rest of the slow tests, Windows and macOS.**
+- **A real raise to schema 16**: I tested the forgotten entry by deleting the one of 14.
+- **A pull request squashed on merge**, large histories, and a Scope over a real network.
+- **Inferred, not run:** the LSP and MCP doors read a foreign tip of schema 14 like the others, since they open the store
+  through the same function.
 
 ## 7. The first open risk
 
