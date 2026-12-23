@@ -205,8 +205,9 @@ $ git add .tessera/.gitattributes .tessera/moves && git commit -m "Record what t
 ```
 
 Until the line is on the branch, CI on `pull_request`, as the Action's documented workflow runs (UG-11), judges the
-merge commit GitHub computes, and refuses the Entry `E-ENTRY-UNBOUND`. A pull request that only moves files, or a
-branch landed by fast-forward, needs no line.
+merge commit GitHub computes, and refuses the Entry `E-ENTRY-UNBOUND`. A pull request that only moves files needs no
+line, unless one takes a name that your Default branch still holds: the notice then reads `moves DEC-2 to a name main
+still holds`, and `tessr sync` writes the line. A branch landed by fast-forward needs none.
 
 ### 3.3. Moves that are not followed
 
@@ -294,6 +295,25 @@ A repository holding `info/grafts` is not judged either, and its `next:` is `git
 In a shallow clone, the commit hook withholds each candidate of a Registry whose Entry needs that history, with
 `(git cannot prove which entry it is: this clone is shallow)`. The check of that commit is refused anyway,
 `E-CHECK-SHALLOW` (UGD-7.3): commit from a full clone.
+
+### 3.7. Two files that shift or exchange their names
+
+`DEC-2`'s file takes a new name, and `DEC-1`'s file takes the old one. Or two files exchange their names. `check` then
+refuses both entries, `E-ENTRY-UNBOUND`, and the `next:` of each is the `tessr relink` that ties its number to its own
+document. Run both lines, and commit `.tessera/moves` with the files. The branch lands like any other.
+
+- **Exchange first, edit after.** If you also edit one of the files before you run the lines, `check` cannot tell. It
+  can pass, and each number then names the other document.
+- **One line alone is not enough.** `check` stays red until each Entry of the shift or the exchange has its line.
+- **When no line can say it,** the `next:` puts the names back, with `git mv` or `git checkout`, and the message says why.
+  That is the case when a file's name states another number, when the name was a retired Entry's, and in a Temporary
+  Registry.
+- **When the `next:` is `git merge origin/main`,** main already holds the change of names, and your branch is behind. On a
+  release branch that never merges main, take the files alone: `git checkout origin/main -- <their paths on main>`, and
+  `git rm` the file a shift left behind.
+- **A page rewritten in place keeps its number.** If you keep its old text under a new name, that copy is a new document:
+  adopt it.
+- **Two files with the same text on main,** two empty files for instance, are never told apart.
 
 ## 4. The rule a move is judged by
 
