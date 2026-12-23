@@ -66,7 +66,7 @@ def harmless(tmp_path_factory: pytest.TempPathFactory):
 @pytest.mark.parametrize("where", PUSHED)
 @pytest.mark.parametrize("name", NAMES)
 def test_a_stranger_s_ref_stops_no_command(world, harmless, where, name):
-    # refs: AC-draft-dce5e6-3, ADR-29.2.4
+    # refs: AC-draft-055d29-1, ADR-29.2.4
     if name == "byte 0xFF" and sys.platform != "linux":
         pytest.skip("this system's files have no name that is not UTF-8")
     meant, listed = harmless(where)
