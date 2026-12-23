@@ -11,7 +11,7 @@ Status: running
 
 | Piece | State | Branch | Commit |
 |---|---|---|---|
-| 1a. Nine repairs of what deletes or loses | built (`37110201`); whole suite at `17445897` (run 51441004875): 4 failed; one repaired in the code, one test file bounded, two tests with their tester; the judge at work again; then main merged and the suite once more | `epic/numbers--repairs-nine`, `epic/numbers--repairs-nine-build` | |
+| 1a. Nine repairs of what deletes or loses | **accepted by its judge** (`8df4ae8d`, with one sentence added to UG-18.1 and ADR-13.2); assembled on main `be154a71`, 44 small commits; its whole suite runs on GitHub (run 51453737298) | `epic/numbers--ready-1a` | `69987c49` |
 | 1b. The race of a clear or a purge with a landing | contract accepted but for two edits; no tests, no code. **Lands only after the ledger contract:** putting a Ledger back beside its floor gives a number twice on today's code | `epic/numbers--race` | |
 | 2. Three repairs of what falsifies | **closed, outside this epic**: two landed (#394); for the foreign sections the owner's judge chose `claudia/foreign-moves`, now a pull request. Ours (`epic/numbers--three-repairs`) is dropped, nothing of it lands | | |
 | 3. A granted draft survives a full disk | contract final (`3f126f6e`), three cases asked by the owner being added. Criteria 1 and 4 are built on `heph/whole-writes`, with its judge, and land first; ours are 2 (a stopped sync or validation is finished by the next), 3 (`E-MINT-WRITE`) and 5 (the High-water mark): a builder on them, over that helper | `epic/numbers--full-disk-build` | |
@@ -123,6 +123,8 @@ Trial merge at `6af0e69e` with `44e941ef`; seven files conflict. In `recovery/re
 
 ## Follow-ups
 
+- **1b must also cure this:** the way back that a purge or a clear prints holds the counter of its day. After a later purge or clear of the same prefix, an older line gives a number twice (run by the judge of 1a). Stated in the guide; the cure is a reset that reads the floor and the witness itself.
+- Two clears with a Horizon move between them: `merged_counters` takes the freed counter again, so numbers are skipped, none given twice (read, not run; older than this work).
 - `tessr retire --name` as a draft, without `--plan`, still judges by the clone's last fetch. Recommendation: read the remote, as `retire <id>` does; it needs a line of contract first.
 - `rev-list` in `registries/converge.py` (near lines 870 and 910) lacks `--no-replace-objects`: a replace ref could hide the evidence of a grant. Read, not run.
 - A far number (`202612231507`): `ledger reset --unknown released` and a purge floor in `citations/horizon.py` still walk every number, and should hang (read in the code, not run). Needs a design decision.
