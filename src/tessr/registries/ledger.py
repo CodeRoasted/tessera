@@ -76,9 +76,10 @@ from collections.abc import Callable, Iterable
 from ..config.declare import PREFIX as _PREFIX
 from ..foundation.errors import TesseraError, fail, literal, operand
 from ..foundation.gitio import END_OF_OPTIONS, Git, failed, remembered
-from ..foundation.wire import (FETCHED_CLEARED_PREFIX, FETCHED_FLOOR_PREFIX, FETCHED_IDENTITY_PREFIX, FETCHED_PREFIX, REF_PREFIX,
-                               FETCHED_RESET_PREFIX)
+from ..foundation.wire import (FETCHED_CLEARED_PREFIX, FETCHED_FLOOR_PREFIX, FETCHED_IDENTITY_PREFIX, FETCHED_PREFIX,
+                               FETCHED_RESET_PREFIX, LEDGER_PREFIX)
 
+REF_PREFIX = LEDGER_PREFIX
 RESET_PREFIX = "refs/tessera/reset/"
 FLOOR_PREFIX = "refs/tessera/floor/"
 CLEARED_REF = "refs/tessera/cleared"

@@ -340,7 +340,8 @@ def hook_guard(hook: str, line: str) -> str:
 
 HOOK_CRLF_NEXT = "convert that hook's line endings to LF, then: tessr setup hooks"
 """The `next:` of the hook notice at a hook holding a carriage return, which git cannot run as written (ADR-26.2.18)."""
-REF_PREFIX = "refs/tessera/alloc/"
+LEDGER_PREFIX = "refs/tessera/alloc/"
+"""Where a repository keeps its Ledgers, one ref for each Registry."""
 FETCHED_PREFIX = "refs/tessera/fetched/"
 FETCHED_RESET_PREFIX = "refs/tessera/fetched-reset/"
 FETCHED_FLOOR_PREFIX = "refs/tessera/fetched-floor/"
@@ -401,7 +402,7 @@ def fetch_lines_text(answer: dict[str, Any], plan_only: bool, every: bool) -> li
 def level_next(behind: dict[str, str], local_mode: bool) -> str:
     """The `next:` that ends the reading of a Ledger at its mark (ADR-2.2), `behind` its item of the answer's
     `"behind"`: the fetch, or in Local mode, which fetches nothing, the update of its ref that puts the mark back."""
-    return f"git update-ref {REF_PREFIX}{behind['registry']} {behind['mark']} {behind['view']}" if local_mode else FETCH_NEXT
+    return f"git update-ref {LEDGER_PREFIX}{behind['registry']} {behind['mark']} {behind['view']}" if local_mode else FETCH_NEXT
 
 
 FETCH_NEXT = "tessr system fetch"
