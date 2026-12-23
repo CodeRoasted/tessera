@@ -51,6 +51,8 @@ Status: running
 
 - Piece 1, left for after dev7: ADR-6.2's "every reader of history" against UGD-17.4 on `tessr status`, whose "since adoption" is unknown for a debt older than the bump. A designer is to say which holds; the code stays.
 
+- **For the release notes of dev7,** two detours that end, run by the second judge on 87c3cab1: a never-converged registry with a file at or below a floor is told twice what to do before the bump lands; on a branch forked before the horizon its default branch declares, `check --tree HEAD` ends in `E-ENGINE-INTERNAL` until the default branch is merged (dev6 does the same).
+
 ## Whole suite on GitHub, for the builders of pieces 1 and 2
 
 `main` at `0e2b4969` passes (run 51398375835, a push: without the slow half).
@@ -76,6 +78,8 @@ The verdict on f547cd20 names points 2, 3, 4 and 6; points 8, 9 and 10 were foun
 | 9 | **Falsifies in silence.** A bump that also sets `[horizon] start` makes an existing `E-CITE-IDENTITY` disappear, and it stays green once landed; alone, at schema 14, dev6 refuses the same start `E-CHECK-START` (AC-352) | verified by the lead on `epic/check--upgrade-build`, with that control; for dev7; contract written (`epic/check--upgrade-contract` 3fba484f), red test and build in hand |
 | 10 | **A second loop.** A registry declared and landed with dev6, never converged, with a document that has no number: the bump is refused `E-CHECK-LEDGER`, whose `next:` (`tessr setup converge`) waits for the bump. With every document numbered, the bump passes | verified by the lead on the same build, and so is the way out in Local mode: the file out of the bump's commit, the bump landed, the file back and adopted; for dev7; contract written (`epic/check--upgrade-contract` 3fba484f), red test and build in hand |
 | 11 | **Falsifies in silence.** Once the bump has landed, `tessr setup horizon X` accepts a commit of schema 14 whose check gives `E-CITE-IDENTITY`, and the finding is gone for good; dev6 refuses it `E-CHECK-START` | found by the second judge on 87c3cab1, `horizon_after_landing.py`; for dev7; being repaired: a commit that this build cannot judge is refused as a start |
+| 12 | **A third loop.** A registry declared and never converged, whose history gave one number to two documents: the bump asks for `tessr setup horizon`, which waits for the bump. Declaring the number `reused` in the bump's own commit passes, and no line says it | found by the second judge on 87c3cab1, `hist2.py`, `hist3.py`; for dev7; the line is being written |
+| 13 | A registry's key renamed on the default branch past the hook, never converged: each way out waits for the bump or is refused beside it, and only dev6 gets out | found by the second judge; for the release notes, see the question below |
 
 ## Piece 2: what its judge has found so far
 
@@ -91,7 +95,7 @@ On `heph/dated-places` 5dad3b1e; the verdict is not given yet. **Its builder may
 
 A question is written here with its recommendation and never waited for.
 
-1. None open.
+1. **May dev7 leave this to its release notes?** A repository whose default branch dev6 itself refuses with exit 2, because a registry's key was renamed past the hook, cannot move to schema 15 with the new build alone: it repairs the key with dev6 first. Recommendation: yes. It takes a commit that dev6's hook refused and a default branch red since; closing it needs a new rule on what a bump may carry. The notes' sentence: "Before you upgrade, `tessr check --tree default` with your present version should not exit 2; if it does, repair that first." Found by reading for two of its three ways out, run for the first.
 
 The owner's side answers in `origin/owner/answers:ANSWERS.md`, read at each step.
 
