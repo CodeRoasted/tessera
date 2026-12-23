@@ -30,3 +30,36 @@ Written for a successor who knows nothing of the session. Each piece has its con
 **Open:** a `fix` to a moved address, then a second change of the section before the commit, gives the line the new meaning in silence: no clause covers it. One older test, name lost, late in `test_identity_moves.py` or just after, failed on the prototype.
 
 **Left to write:** -6's "no document scanned again, no other process"; `relink --now`; faults for the green controls named in the tester's report: `LAW` in the owner's-token test, three no-prefix controls, `--now`, move and migrate, settle, one renumber, seeds 0, 1, 3 of the model.
+
+## Piece 5c: the class of each configuration key, in a repair and in a schema bump
+
+**Contract, reviewed twice:** `epic/check--audits` 5076b707: ADR-1.2, ADR-8.2 (the class table, the repair, the bump, "One bump, one refusal") and AC-draft-9c0c28-1. **Red tests:** `epic/check--keys-tests` 9f40ead7, on that contract and heph/schema-upgrade f547cd20: 75 tests in `tests/citations/test_check_{key_classes,repair_leniency,repair_split,bump_keys,bump_split}.py`, with `tests/support/keyclasses.py` and `splitnext.py`. **No build. It lands after piece 1**, whose reader of released schemas it needs.
+
+- In a lane, before the last edits, 50 failed and 106 passed with the two system files. On GitHub (run 51439819732, 70f4469d, cancelled by the lead with 4 of 6 parts ended) only these reds and `test_ac17_dogfooding`, since repaired and not run again.
+- 73 of the 75 passed together on a prototype, the last two one by one. 24 of 25 faults planted in that prototype were caught; "the bump compares titles" was not, and may be void.
+- The five files took over 15 minutes in one lane of a loaded machine; the tester estimates 3 minutes unloaded. Run them apart.
+
+**What the builder must respect:** one list, `tessr.config.classes.KEY_CLASSES`, from the ADR's five class names to dotted keys (`*`, `[]`), read at judging time, since a test rebinds it (the tester's choice: the contract leaves the place open). A finding whose `next:` opens "write the start back: tessr fix" must carry that rewrite. The parts are named "the repair", "the schema bump", "the move of the horizon". From schema 13, `baseline.node_keys` reads the storage defaults.
+
+**Ambiguities, as chosen in the tests:** `global.cite_policy` gives `E-CITE-WIDTH`, not the criterion's `E-CITE-PADDED`, as the global registry pads nothing; a pattern removed from `citations.exclude` is tested from schema 14 only, since the criterion conflicts with AC-585 at 13; `identity.vouched` alone is refused like the baseline.
+
+**Left:** the build; the whole suite on 9f40ead7 or its successor; the splits' wording in Local mode.
+
+## Piece 5b: the commit that `setup declare` prints
+
+**Contract, not reviewed:** `epic/check--declaration` 8ffb30a7, AC-draft-9c0c28-2, on `contract/ledger-trust-2` at 5349298e (bfe94e83 since), which lands first. The owner refused a change of RUL-109, RUL-13 and RUL-38: the printed commit leaves out each document the declaration does not number, names it, and says to adopt it once the declaration has landed. Not for dev7. **The line was never run from end to end.** Two tests contradict it: `test_ac299_with_history_a_declaration_commits_each_folder_holding_an_untracked_document`, and b9rubb's red `test_the_line_a_declaration_with_an_untracked_document_prints_runs_and_lands_the_document`. **Left:** a review, tests, the build, the pages that show the line (UG-2.1, UGD-2, EX-2 first).
+
+## Piece 6: many registries
+
+**Red tests:** `epic/check--many-tests` 7cdf61c4, criterion AC-draft-ca41c2-1; 28 of 44 fail on main's code; all 44 pass with patch d of `claude/tessr-check-performance-7n55pf` and the clone's shallow boundary in its key. **No build: it touches `grandfathered_entries`, which piece 2 rewrites, so it lands after piece 2.** The decisions and the builder's constraints are in EPIC.md, "Decisions". Still open: where documents cite entries, a first check reads R×V versions even with patch d; measure it at 200 registries. Five cases were never seen to fail: at 16 registries, the repeated `--changed` and the repeated commit; at 4, the three repeated requests with more versions.
+
+## Piece 7: a tree that two readers judge differently
+
+Not started. What exists: `tools/counterexample_search.py` on `kleio/search-main`, whose two exemptions of `E-IGNORE-STALE` go once piece 4 has landed; the generator of piece 2's judge. Trees already known to be judged two ways, none repaired by a finished piece:
+- a full clone and a clone shallow at the horizon: an entry deleted before the horizon reads `unbound` in the one and `pending` in the other; one moved there with no record is `followed` in the one, and in the other its untouched file is refused `E-ENTRY-UNREGISTERED` until `tessr sync`. The same on main;
+- an uncommitted `tessr relink` over an entry moved and rewritten in one landed commit: green, then `E-CITE-IDENTITY` once committed (red test in piece 3);
+- `check --tree <commit>` for a commit older than the declared baseline ends in `E-ENGINE-INTERNAL`, "blame attributed a line…" (found by the tester of 5c; no red test).
+
+## Piece 3b: exchanged names
+
+Not this epic's to write: `contract/dated-places-2`. Its second review, with four blocking points at e5998882, is `REVIEW-names-change-hands.md` beside this file.

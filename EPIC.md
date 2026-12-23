@@ -18,8 +18,8 @@ Status: running
 | 3b. Exchanged names | written upstream; second review at e5998882: 8 of 16 points closed, **four block** (`REVIEW-names-change-hands.md`). For its author; judged apart, after piece 2 | `contract/dated-places-2` | e5998882 |
 | 4. The hook's one verdict | contract final (a9e39aba), joined with piece 1's; red tests written; being built on top of piece 1's repairs, lands after them | `epic/check--hook-build`, `epic/check--hook-contract` | 7fd720ff |
 | 5a. The rest of the audits, ten findings | red tests written (114 cases, 79 red today, all green on a throwaway prototype, 35 controls of which one had no fault of its own); being built on main | `epic/check--audits-build` | 8a54bb42 |
-| 5c. The class of each configuration key, in a repair and a bump (r2675g 14, 15) | contract final; red tests being proved; built after piece 1 | `epic/check--audits`, `epic/check--keys-tests` | 5076b707, 095061ae |
-| 5b. The line of `setup declare` | contract written on `contract/ledger-trust-2`, its line not run yet; not for dev7 | `epic/check--declaration` | 8ffb30a7 |
+| 5c. The class of each configuration key, in a repair and a bump (r2675g 14, 15) | contract and red tests written, no build: hand-off (`HANDOFF.md`) | `epic/check--audits`, `epic/check--keys-tests` | 5076b707, 9f40ead7 |
+| 5b. The line of `setup declare` | contract written, not reviewed; not for dev7: hand-off | `epic/check--declaration` | 8ffb30a7 |
 | 6. Many registries | red tests written: 28 of 44 fail today, all 44 pass with the older patch d and the shallow boundary in its key; not built: hand-off | `epic/check--many-tests` | 7cdf61c4 |
 | 7. Search for a tree judged two ways | not started: hand-off | | |
 
