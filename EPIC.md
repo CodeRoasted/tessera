@@ -20,6 +20,22 @@ Last push due by 2026-12-25 06:30 UTC. Owned files: `studies/adoption/`, this fi
 | 7. What the tool says when it does not fit | in piece `first-minute` | |
 | 8. The owner's page | last | |
 
+### The eight design pieces (each on `epic/adoption--<piece>`, roles in `designs/role-*.md`)
+
+| Piece | Design | Review | Tests | Prototype | Judge |
+|---|---|---|---|---|---|
+| `first-minute` | done: survey, verdict, then questions | running | | | |
+| `given-number` | sent back | 8 points block | | | |
+| `address-citation` | running | | | | |
+| `several-folders` | done: `**/` in the template | running | | | |
+| `row-number` | running | | | | |
+| `spelling` | done: one dash in a prefix; ruled forms hold | running | | | |
+| `formats` | done: number by name, text read whole; its designer doubts the worth | running | | | |
+| `site-links` | running | | | | |
+
+A successor: read `designs/README.md`, then the files of a piece on its branch say where it stopped. Clones and trial
+sources live in this session's container only: rebuild them from `projects.json` with `git clone --bare`, remote removed.
+
 ## Decisions taken
 
 - Everything is measured with `tessr` built from main `1c8aa0b8` (build `3a7544fe983f`), so the thirty trials compare.
