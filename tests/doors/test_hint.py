@@ -379,15 +379,26 @@ def test_ac204_the_hint_door_is_refused_every_request_but_its_own_rows(world):
 
 def door_answer(monkeypatch, repo: Path, answer) -> bytes:
     """What the hook door prints in `repo` for `PROMPT` when its request comes back as `answer`, in process: the
-    door's own reading of each outcome, whatever an engine would make of the prompt."""
+    door's own reading of each outcome, whatever an engine would make of the prompt. Its standard input is a file with
+    a descriptor, as every process's is, and its second counts from this call."""
     import io
+    import tempfile
 
     from tessr.doors import hint as door
 
-    monkeypatch.chdir(repo)
-    monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(prompt_json(PROMPT))))
-    monkeypatch.setattr(Client, "within", lambda self, method, path, body, deadline: answer)
-    return door._answer(time.monotonic(), False, False)
+    printed = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
+    with monkeypatch.context() as patched, tempfile.TemporaryFile() as given:
+        given.write(prompt_json(PROMPT))
+        given.seek(0)
+        patched.chdir(repo)
+        patched.setattr(sys, "stdin", io.TextIOWrapper(given, encoding="utf-8"))
+        patched.setattr(sys, "stdout", printed)
+        patched.setattr(sys, "stderr", sys.stderr)  # the door silences it: this puts it back
+        patched.setattr(door, "created", lambda: None)
+        patched.setattr(Client, "within", lambda self, method, path, body, deadline: answer)
+        assert door.hook(["--hook", "claude-code"], time.monotonic()) == 0
+        printed.flush()
+        return printed.buffer.getvalue()
 
 
 def test_ac559_an_unreachable_engine_is_said_and_a_listed_refusal_names_its_first_code(world, monkeypatch):

@@ -220,15 +220,17 @@ def test_a_command_older_than_the_hiding_package_is_answered_and_the_next_comman
     told: list[Ran] = []
     older = threading.Thread(target=lambda: told.append(mine.native("status", env={"TESSR_TEST_HOLD": str(gate)})))
     older.start()
-    deadline = time.monotonic() + WAIT_SECONDS
-    while not Path(f"{gate}.reached").exists():
-        assert time.monotonic() < deadline, "the older command never imported its package"
-        time.sleep(0.01)
-    cover.on()
-    mine.named()
-    by_python(mine.both("brief", "DEC-1"), "the installed package hidden")
-    gate.touch()
-    joined(older, "the older command")
+    try:
+        deadline = time.monotonic() + WAIT_SECONDS
+        while not Path(f"{gate}.reached").exists():
+            assert time.monotonic() < deadline, "the older command never imported its package"
+            time.sleep(0.01)
+        cover.on()
+        mine.named()
+        by_python(mine.both("brief", "DEC-1"), "the installed package hidden")
+    finally:
+        gate.touch()
+        joined(older, "the older command")
     assert told[0].code == 0, told[0]
     cover.edited()
     meanwhile = mine.native("brief", "DEC-1")
