@@ -52,7 +52,27 @@ Read these three first:
 Each replay ran twice on each build. To run one: `python3 -B trials/uniqueness/case_<name>.py <build>/src <scratch dir>`; all of
 them: `trials/uniqueness/replay.sh <main>/src <trust>/src <scratch dir>`. "Broken" means that two documents hold one number.
 
-@TABLE@
+| Replay | What happens | `main` | `trust` | Written exception? |
+|---|---|---|---|---|
+| `rec_landed_next` | The Ledger rewound by one grant; the lost number stands on the default branch | broken | **broken** | main: written exception. trust: **no**, its own guard misses it |
+| `dra_rowkey`, `dra_rowkey_landed` | Two mints whose titles have one key, in a text-keyed table | broken | broken | **no** |
+| `relink_next` | `check`'s `next:` relinks a pending number to a second document | broken | broken | a risk named in ADR-26.2.24.7, in no list of exceptions |
+| `dra_restore`, `rec_restored_clone` | `.git` put back in place from a backup; `k` counts again | broken | broken | **no**: excepted as chance, here certain |
+| `dra_image` | One disk image started as two machines | broken | broken | **no**: likewise |
+| `dra_lostseq` | `provisional.json` deleted alone | broken | broken | **no**: likewise |
+| `rec_reset_below_floor`, `rec_purge_undo` | `ledger reset --plan` puts a Ledger back below a purge's floor | broken | broken | **no**: breaks ADR-13.4 |
+| `rec_reset_below_cleared` | The same below the counter a clear recorded | broken | broken | **no**: breaks ADR-13.2 |
+| `rec_to_local_mode` | The configuration moves to Local mode; a clone behind restores its own head | broken | broken | **no** |
+| `rec_regression_next` | A deleted Ledger; the `next:` pushes an older head back | broken | broken | the grant yes, the printed line no |
+| `rec_publish_late` | A fresh clone mints before a Local-mode Ledger is published | broken | held | main: **no** |
+| `dra_movedname` | A mint takes the path another Entry was moved to; `check` is red | broken | broken | **no** |
+| `dra_relinknow` | `relink --now` on a number not landed yet | broken | broken | largely, ADR-34.2.9 |
+| `dra_adoptpath` | One path adopted on two branches | broken | broken | yes, ADR-5.2 |
+| `known_clonepart` | Clone parts that match by chance (known) | broken | broken | yes, ADR-2.4 |
+| `known_mirror` | A mirror without its ledgers (known) | broken | held | repaired on trust |
+| `dra_adoptpath_drafted` | One path adopted as a draft on two branches | held | held |  |
+
+The verdicts are those of `replay.sh` from the committed files: two runs a build, the same verdict both times.
 
 ### 2.1 `rec_landed_next`: the landed number itself is let through (the one to fix before `trust` lands)
 

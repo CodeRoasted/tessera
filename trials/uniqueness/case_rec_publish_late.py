@@ -17,7 +17,7 @@ class W(World):
 
 
 w = W(Path(sys.argv[2]) / Path(__file__).stem, Path(sys.argv[1]).resolve(), clones=("a",), remote=None,
-      config=CONFIG[:CONFIG.index("[registries.not]")].replace("schema = 15\n", "schema = 15 \n").replace('name = "t"', 'name = "t"\ndefault_branch = "main"'))
+      config=CONFIG[:CONFIG.index("[registries.not]")])
 w.log.clear(); broken = {}
 try:
     w.t("a", "mint", "dec", w.title())                    # DEC-1, in Local mode, not landed
