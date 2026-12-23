@@ -7935,8 +7935,7 @@ On a directory registry `adr` (`file_name = "{n:03}-{title}.md"`) holding `006-a
   labelled `DEC-6.D1`;
 - an earlier schema's configuration holding `{id}` or `unlabelled` is refused as that schema's, and the bump that
   admits them lands alone;
-- refused `E-CONFIG-SCHEMA` too, on a heading rule and on an item rule: `"{PREFIX}.{label}.{n}"` and
-  `"{n}.{label}.{PREFIX}"`, a `{label}` between two identity fields;
+- refused `E-CONFIG-SCHEMA` too: `"{PREFIX}.{label}.{n}"`, a `{label}` between two identity fields;
 - with an Entry shape requiring the section `D1` and the rule `syntax = "{PREFIX}-{n:03}.{label} — "`, `tessr mint adr
   --provisional "C"` writes a skeleton whose heading is `## ADR-draft-<clone6>-<k>.D1 — `, and `check` reports no
   `E-FORM-LABEL` on it; `tessr sync` granting the draft `ADR-8` rewrites that heading to `## ADR-008.D1 — ` (decided,

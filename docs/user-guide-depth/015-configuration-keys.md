@@ -349,7 +349,7 @@ The published schema uses eight formats of Tessera's own:
 | `tessera-git-remote` | `""` (Local mode) or a remote configured in the clone |
 | `tessera-storage-path` | relative POSIX path, no empty, `.` or `..` component, not under `.git` or `.tessera`, every component a portable name (UGD-16.1) |
 | `tessera-name-template` | the template breaks none of T1 to T7 (UGD-16.1); the message names the rule |
-| `tessera-label-syntax` | literals around exactly one `{label}` field, at most one number field (`{n}` or `{n:0W}`, W one digit 1-9) and at most one prefix field (`{PREFIX}`), `{id}` counting as one of each, `{label}` never between them, and a literal between every two fields; `{{` and `}}` literal braces; no other brace |
+| `tessera-label-syntax` | literals around exactly one `{label}` field, at most one number field (`{n}` or `{n:0W}`, W one digit 1-9) and at most one prefix field (`{PREFIX}`), `{id}` counting as one of each, and a literal between every two fields; `{{` and `}}` literal braces; no other brace |
 | `tessera-exclude-pattern` | a git wildmatch pattern: not empty, no leading `/`, no line break, balanced brackets, no trailing backslash |
 | `tessera-citation-pattern` | the same rules, relative to the repository root |
 | `tessera-row-syntax` | literals around exactly one `{id}` and at most one `{title}` after it; `{{` and `}}` literal braces; no other brace |
