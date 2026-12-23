@@ -39,9 +39,16 @@ _GIT_ENV_OVERRIDES = {
     "SSH_ASKPASS": "",
 }
 
-_LOG_PINNED = ("-c", "log.showSignature=false", "-c", "log.follow=false")
-"""What a `log` or a `show` is always started with, so its output is no function of the user's settings (ADR-6.3): the
-first would print a signed commit's verification among the fields read, the second follow one path past its rename."""
+
+def _unsigned(env: dict[str, str]) -> dict[str, str]:
+    """`log.showSignature` off, as one more pair after those `env` sets (`GIT_CONFIG_COUNT`): on, `git log` and `git
+    show` print a signed commit's verification among the fields read, so an answer would follow a user's setting
+    (ADR-6.3)."""
+    count = env.get("GIT_CONFIG_COUNT") or "0"
+    if not count.isdecimal():
+        return {}
+    return {"GIT_CONFIG_COUNT": str(int(count) + 1), f"GIT_CONFIG_KEY_{int(count)}": "log.showSignature",
+            f"GIT_CONFIG_VALUE_{int(count)}": "false"}
 
 
 def _subcommand_at(args: tuple[str, ...]) -> int:
@@ -621,6 +628,7 @@ class Git:
         env = dict(os.environ)
         env.pop(INDEX_FILE_ENV, None)
         env.update(_GIT_ENV_OVERRIDES)
+        env.update(_unsigned(env))
         if index_file is not None:
             env[INDEX_FILE_ENV] = index_file
         env.update(self.extra_env)
@@ -727,9 +735,8 @@ class Git:
         args = operands_marked(args)
         path = self._env.get("PATH")
         program, env = started_by(path, args, self._env)
-        pinned = _LOG_PINNED if _subcommand(args) in ("log", "show") else ()
         try:
-            proc = subprocess.Popen([program, "-C", str(self.worktree), *self.options, *pinned, *args], stdin=stdin,
+            proc = subprocess.Popen([program, "-C", str(self.worktree), *self.options, *args], stdin=stdin,
                                     stdout=stdout, stderr=stderr, env=env, **(_session() if session else {}))
         except FileNotFoundError as exc:
             forget_git(path, _GIT_PROGRAMS.get(path or ""))
