@@ -12,6 +12,7 @@ import os
 import shutil
 import subprocess
 import sys
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -22,7 +23,7 @@ from support.environment import (ACCENTED, ACCENTS, DOCUMENT, EDITOR, READS, ask
 from support.lsp import Session
 from support.scopes import CITING, scopes_fixture, spelled
 from support.view import ok
-from support.world import path_first, run_bounded, write_lf
+from support.world import index_root, path_first, run_bounded, write_lf
 
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="the row's programs are POSIX shell scripts")
 IGNORED = ("check", "find", "brief", "resolve", "hint", EDITOR)
@@ -52,12 +53,14 @@ def configured_by(world, way: str) -> dict[str, str]:
     return {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.excludesFile", "GIT_CONFIG_VALUE_0": str(ignoring(world))}
 
 
-@pytest.mark.parametrize("way", ["HOME", "XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM",
-                                 "GIT_CONFIG_COUNT"])
-def test_a_configuration_that_hides_the_document_serves_its_own_caller_alone(world, way):
-    # refs: AC-draft-6aa761-1
+Row = tuple[Path, dict[str, str], dict[str, str], tuple[str, ...]]
+"""A row of the table made in a world: the clone, the environment without the change, the one with it, and the commands
+that have two own answers."""
+
+
+def configured_row(world, way: str) -> Row:
     clone, without = environment_repo(world), base(world)
-    judged_row(world, clone, without, {**without, **configured_by(world, way)}, differ=IGNORED)
+    return clone, without, {**without, **configured_by(world, way)}, IGNORED
 
 
 def test_a_check_refuses_what_an_engine_started_elsewhere_hides(world):
@@ -89,12 +92,11 @@ def test_the_hook_of_a_commit_made_with_a_setting_starts_an_engine_that_keeps_no
     told(wrong)
 
 
-def test_another_git_first_on_path_serves_its_own_caller_alone(world):
-    # refs: AC-draft-6aa761-1
+def another_git(world) -> Row:
     clone, without = environment_repo(world), base(world)
     other = script(world.root / "other-git/git",
                    f'exec "{real_git(world)}" -c "core.excludesFile={ignoring(world)}" "$@"\n').parent
-    judged_row(world, clone, without, {**without, "PATH": path_first(other, without["PATH"])}, differ=IGNORED)
+    return clone, without, {**without, "PATH": path_first(other, without["PATH"])}, IGNORED
 
 
 def locale_of(world, name: str) -> dict[str, str]:
@@ -148,24 +150,21 @@ def filtered(world, clone: Path, command: str) -> None:
     world.git(clone, "config", "filter.told.clean", command)
 
 
-def test_a_clean_filter_reads_the_variables_of_its_own_caller(world):
-    # refs: AC-draft-6aa761-1
+def filter_by_a_variable(world) -> Row:
     """With the variable, the filter gives git a text that cites a number that was granted."""
     clone, without = environment_repo(world), base(world)
     filtered(world, clone, str(script(world.root / "filter", 'exec sed "s/DEC-999/${CITED_NUMBER:-DEC-999}/"\n')))
-    judged_row(world, clone, without, {**without, "CITED_NUMBER": "DEC-1"}, differ=("check",))
+    return clone, without, {**without, "CITED_NUMBER": "DEC-1"}, ("check",)
 
 
-def test_a_clean_filter_is_the_one_its_own_caller_s_path_holds(world):
-    # refs: AC-draft-6aa761-1
+def filter_by_path(world) -> Row:
     clone, without = environment_repo(world), base(world)
     filtered(world, clone, "told-filter")
     holds = script(world.root / "holds/told-filter", "exec sed s/DEC-999/DEC-1/\n").parent
-    judged_row(world, clone, without, {**without, "PATH": path_first(holds, without["PATH"])}, differ=("check",))
+    return clone, without, {**without, "PATH": path_first(holds, without["PATH"])}, ("check",)
 
 
-def test_a_file_system_monitor_is_the_one_its_own_caller_s_path_holds(world):
-    # refs: AC-draft-6aa761-1
+def monitor_by_path(world) -> Row:
     """The monitor, which only one `PATH` holds, says that nothing changed, so git there trusts its index and keeps an
     edit of the committed document unseen."""
     clone, without = environment_repo(world), base(world)
@@ -178,7 +177,7 @@ def test_a_file_system_monitor_is_the_one_its_own_caller_s_path_holds(world):
     run_bounded(["git", "status"], cwd=clone, env=change, capture_output=True)
     (clone / DOCUMENT).unlink()
     write_lf(clone / "docs/dec/DEC-1.md", "# DEC-1 — First\n\nThe zebra follows DEC-999.\n")
-    judged_row(world, clone, without, change, differ=("check",))
+    return clone, without, change, ("check",)
 
 
 def test_a_temporary_folder_that_does_not_exist_changes_no_answer(world):
@@ -208,8 +207,7 @@ def test_a_temporary_folder_removed_once_the_engine_runs_changes_no_answer(world
     told(wrong)
 
 
-def test_a_url_rewritten_to_a_remote_of_another_head_serves_its_own_caller_alone(world):
-    # refs: AC-draft-6aa761-1
+def url_rewritten(world) -> Row:
     """The clone records no `HEAD` for its remote, so the remote is asked for its Default branch. The other remote
     names a branch, which the clone holds, whose configuration leaves the document out of the citation scope."""
     clone, without = environment_repo(world), base(world)
@@ -226,7 +224,7 @@ def test_a_url_rewritten_to_a_remote_of_another_head_serves_its_own_caller_alone
     world.git(clone, "remote", "set-head", "origin", "--delete")
     change = {**without, "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": f"url.{elsewhere.as_posix()}.insteadOf",
               "GIT_CONFIG_VALUE_0": remote.as_posix()}
-    judged_row(world, clone, without, change, differ=REWRITTEN)
+    return clone, without, change, REWRITTEN
 
 
 def test_the_definition_of_a_foreign_address_is_below_its_own_caller_s_home(world):
@@ -338,7 +336,7 @@ def test_an_object_a_partial_clone_lacks_is_fetched_by_the_caller_that_can(world
     world.git(remote, "config", "uploadpack.allowAnySHA1InWant", "true")
     made_so_far = []
 
-    def partial() -> tuple[Path, dict[str, dict[str, str]]]:
+    def partial_clone() -> tuple[Path, dict[str, dict[str, str]]]:
         path = world.root / f"partial-{len(made_so_far)}"
         made_so_far.append(path)
         world.git(world.root, "clone", "-q", "--filter=blob:none", remote.as_uri(), str(path))
@@ -350,12 +348,12 @@ def test_an_object_a_partial_clone_lacks_is_fetched_by_the_caller_that_can(world
     argv = ("find", "dec", "decision", "--tree", "HEAD~1")
     owned = {}
     for name in ("without", "with"):
-        path, environments = partial()
+        path, environments = partial_clone()
         stopped(world, path)
         owned[name] = run(world, path, environments[name], *argv)
     assert owned["without"].code != 0 and owned["with"].code == 0, f"the premise:\n{owned['without']}{owned['with']}"
     second = {"without": "with", "with": "without"}[first]
-    path, environments = partial()
+    path, environments = partial_clone()
     pid = started(world, path, environments[first])
     said = run(world, path, environments[second], *argv)
     assert engine_pid(path) == pid
@@ -369,9 +367,7 @@ def over_ssh_of(world, clone: Path, remote: Path) -> tuple[dict[str, str], dict[
     return over_ssh(world, clone)
 
 
-@pytest.mark.parametrize("named", ["GIT_DIR", "GIT_WORK_TREE"])
-def test_a_copy_of_the_working_tree_is_read_by_the_caller_in_it(world, named):
-    # refs: AC-draft-6aa761-1
+def copied(world, named: str) -> Row:
     """The copy lacks the document and changes one title. `GIT_DIR` ties it to the clone from inside it, and
     `GIT_WORK_TREE` from the clone's own folder."""
     clone, without = environment_repo(world), base(world)
@@ -382,7 +378,48 @@ def test_a_copy_of_the_working_tree_is_read_by_the_caller_in_it(world, named):
               {**without, "GIT_WORK_TREE": str(copy)})
     served = own(world, clone, change, "check")
     assert served.code == 0, f"the copy holds no document to refuse, and its caller is served: {served}"
-    judged_row(world, clone, without, change, differ=IGNORED)
+    return clone, without, change, IGNORED
+
+
+ROWS = {
+    **{way: partial(configured_row, way=way) for way in ("HOME", "XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL",
+                                                         "GIT_CONFIG_SYSTEM", "GIT_CONFIG_COUNT")},
+    "another git on PATH": another_git, "a filter reads a variable": filter_by_a_variable,
+    "a filter on one PATH": filter_by_path, "core.fsmonitor on one PATH": monitor_by_path,
+    "url.insteadOf": url_rewritten, "GIT_DIR of a copy": partial(copied, named="GIT_DIR"),
+    "GIT_WORK_TREE of a copy": partial(copied, named="GIT_WORK_TREE"),
+}
+"""The rows of the table whose commands need nothing remade between them."""
+
+
+@pytest.mark.parametrize("name", ROWS)
+def test_a_change_serves_its_own_caller_alone(world, name):
+    # refs: AC-draft-6aa761-1
+    clone, without, change, differ = ROWS[name](world)
+    judged_row(world, clone, without, change, differ=differ)
+
+
+def records(world, clone: Path, environment: dict[str, str]) -> dict[str, bytes]:
+    """The Derived index that `READS` fill from none in `environment`, by the path of each record."""
+    stopped(world, clone)
+    for command in READS:
+        asked(world, clone, environment, command)
+    assert world.tessr(clone, "system", "engine", "stop").code == 0
+    root = index_root(clone)
+    return {path.relative_to(root).as_posix(): path.read_bytes() for path in root.rglob("*") if path.is_file()}
+
+
+@pytest.mark.parametrize("name", ROWS)
+def test_what_the_derived_index_holds_depends_on_content_alone(world, name):
+    # refs: AC-draft-6aa761-1
+    """The same commands fill an empty index with the change, then an empty one without it: a record that both hold is
+    the same bytes. No list says which kinds are declared: each kind the commands write is judged."""
+    clone, without, change, _ = ROWS[name](world)
+    first, second = records(world, clone, change), records(world, clone, without)
+    common = {path for path in {*first, *second} if path in first and path in second and path.endswith(".json")}
+    assert common, f"no record in common: {sorted(first)} {sorted(second)}"
+    changed = sorted(path for path in common if first[path] != second[path])
+    assert not changed, f"one key, two contents: {changed}"
 
 
 def test_two_folders_of_one_working_tree_are_answered_alike(world):
