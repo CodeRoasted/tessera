@@ -39,6 +39,10 @@ _GIT_ENV_OVERRIDES = {
     "SSH_ASKPASS": "",
 }
 
+_LOG_PINNED = ("-c", "log.showSignature=false", "-c", "log.follow=false")
+"""What a `log` or a `show` is always started with, so its output is no function of the user's settings (ADR-6.3): the
+first would print a signed commit's verification among the fields read, the second follow one path past its rename."""
+
 
 def _subcommand_at(args: tuple[str, ...]) -> int:
     """The index of the git subcommand in `args`: the first argument that is neither an option nor a `-c` value;
@@ -723,8 +727,9 @@ class Git:
         args = operands_marked(args)
         path = self._env.get("PATH")
         program, env = started_by(path, args, self._env)
+        pinned = _LOG_PINNED if _subcommand(args) in ("log", "show") else ()
         try:
-            proc = subprocess.Popen([program, "-C", str(self.worktree), *self.options, *args], stdin=stdin,
+            proc = subprocess.Popen([program, "-C", str(self.worktree), *self.options, *pinned, *args], stdin=stdin,
                                     stdout=stdout, stderr=stderr, env=env, **(_session() if session else {}))
         except FileNotFoundError as exc:
             forget_git(path, _GIT_PROGRAMS.get(path or ""))
