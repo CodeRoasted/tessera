@@ -15283,3 +15283,15 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
   declared field.
 - A declared field of another kind, such as a `date`, stands in none of these answers.
 - Over an import of the fixture, each answer is the same. Where the view withholds the field's line, no value is.
+
+## AC-draft-055d29-1 — A ref's name stops no command, whatever bytes it holds
+
+On a remote whose clone has converged and holds a granted number, a ref whose name holds U+0085, U+2028, U+2029 or, on
+Linux, the byte 0xFF is pushed, at each of three places: a commit of the default branch under `refs/tessera/alloc/`, one
+under `refs/tessera/floor/`, and the head of a Ledger that granted no number under `refs/tessera/alloc/`:
+
+- `tessr system fetch`, `status`, `status --json`, `check`, `mint` and `setup clear --plan` in that clone, and `setup
+  converge` as the first command of a new one, each exit 0 with no refusal, as they do with the same commit pushed under
+  the name `x;y` in its place;
+- `status` names the ref as often as it names `x;y`, and every character it prints is printable;
+- the ref is on the remote after them, at the commit pushed.
