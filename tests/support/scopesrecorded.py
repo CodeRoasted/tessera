@@ -12,25 +12,25 @@ import tarfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from support.bump import at_schema
 from support.scopes import CITING, spelled
+from support.upgrade import (CONFIG, RELEASED, TOOL as T, committed, identity, located,
+                             rewrite_schema)
 from support.view import ok
 from support.world import FIXTURES, package_copy, write_lf
-from tessr.config.config import SCHEMA_VERSION
 from tessr.registries.ledger import fetch_refspecs
 
 RECORDED = FIXTURES / "scope_schema14"
 SAID = json.loads((RECORDED / "recorded.json").read_text("utf-8"))
 """What the release said: its version, its schema N and the later one, T, of the tip it kept out, its answers."""
-N, T = SAID["schema"], SCHEMA_VERSION
-"""The released schema of the fixture, and the schema this tool reads."""
-OLDER, NEWER = 13, T + 84
-"""U, a schema older than T that no release carried, 14 being the first one released; K, newer than T."""
+N = SAID["schema"]
+"""The released schema of the fixture. T, the schema this tool reads, K, a newer one, and U, an older one no release
+carried, are those of `support.upgrade`."""
+assert N in RELEASED
 URL = "https://pub.invalid/pub.git"
 STORE = ".git/tessera/scopes/pub.git"
 HELD, HELD_KEPT_OUT, EMPTY_KEPT_OUT = "held", "held-kept-out", "empty-kept-out"
 """The stores the release left: `pub` at N; the same once it kept out `pub` at T; one it never fetched but at T."""
-FINDINGS = [(error["code"], error["location"]) for error in SAID[HELD]["check"]["errors"]]
+FINDINGS = located(SAID[HELD]["check"])
 VERDICTS = SAID[HELD]["check"]["scopes"]["pub"]["citations"]
 """What the release answers in `priv` with both repositories at N."""
 UNVERIFIED = [{**item, "verdict": "unverified"} for item in VERDICTS]
@@ -60,8 +60,7 @@ def tip_of(world, remote: Path) -> str:
 
 def landed(world, clone: Path, message: str) -> None:
     """Everything of `clone` committed and pushed with no hook, as a repository on another build commits it."""
-    world.git(clone, "add", "-A")
-    world.git(clone, "-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", message)
+    committed(world, clone, message)
     world.git(clone, "push", "-q", "origin", "HEAD:main")
 
 
@@ -70,11 +69,20 @@ def moved_to(world, remote: Path, schema: int, extra: str = "") -> str:
     end, and holds no other change; its new tip."""
     clone = world.root / f"{remote.stem}-at-{schema}"
     world.git(world.root, "clone", "-q", str(remote), str(clone))
-    at_schema(clone, schema)
-    path = clone / ".tessera/registries.toml"
+    rewrite_schema(clone, schema)
+    path = clone / CONFIG
     write_lf(path, path.read_text("utf-8") + extra)
     landed(world, clone, f"schema {schema}")
     return tip_of(world, remote)
+
+
+def baseline_at_tip(world, remote: Path) -> None:
+    """The identity baseline declared at `remote`'s tip, alone, in a commit of its own."""
+    clone = world.root / f"{remote.stem}-baseline"
+    world.git(world.root, "clone", "-q", str(remote), str(clone))
+    path = clone / CONFIG
+    write_lf(path, path.read_text("utf-8") + identity(tip_of(world, remote)))
+    landed(world, clone, "the identity baseline")
 
 
 def moved_to_the_kept_out_tip(world, scopes: Recorded) -> str:
@@ -164,8 +172,7 @@ def checked(world, clone: Path, *argv: str, env: dict[str, str] | None = None) -
     found = world.tessr(clone, "check", *argv, "--json", env=env)
     answer = found.json()
     assert "scopes" in answer, f"check judged no scope, exit {found.code}:\n{found.out}\n{found.err}"
-    return (found.code, [(error["code"], error["location"]) for error in answer["errors"]],
-            answer["scopes"]["pub"]["citations"], answer["scopes"]["pub"])
+    return (found.code, located(answer), answer["scopes"]["pub"]["citations"], answer["scopes"]["pub"])
 
 
 def notices(out: str) -> list[str]:
@@ -173,16 +180,12 @@ def notices(out: str) -> list[str]:
 
 
 def after(out: str, line: str) -> str:
-    """The `next:` that `line`, printed whole in `out`, ends on: at the end of the line itself or on the line under it,
-    since the criterion states its words and not its place."""
+    """The `next:` on the line below `line`, which `out` prints once, whole."""
     lines = out.splitlines()
-    at = [index for index, printed in enumerate(lines) if printed == line or printed.startswith(f"{line}; next: ")
-          or printed.startswith(f"{line} next: ")]
-    assert len(at) == 1, f"expected once: {line}\nprinted:\n{out}"
-    same = lines[at[0]][len(line):]
-    ending = same if same else (lines[at[0] + 1] if at[0] + 1 < len(lines) else "")
-    assert "next: " in ending, f"no next: after: {line}\nprinted:\n{out}"
-    return ending.split("next: ", 1)[1]
+    assert lines.count(line) == 1, f"expected once: {line}\nprinted:\n{out}"
+    below = lines[lines.index(line) + 1:][:1]
+    assert below and below[0].startswith("  next: "), f"no next: below: {line}\nprinted:\n{out}"
+    return below[0].removeprefix("  next: ")
 
 
 def fetched(world, clone: Path, env: dict[str, str] | None = None) -> str:

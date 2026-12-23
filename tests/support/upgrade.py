@@ -13,6 +13,7 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from support.bump import REGISTRIES as CONFIG, SCHEMA_LINE
 from support.world import FIXTURES, run_bounded, write_lf
 from tessr.config.config import SCHEMA_VERSION
 
@@ -25,7 +26,10 @@ UNRELEASED = 13
 """A schema no release has carried, older than the tool's."""
 TOOL, NEWER = SCHEMA_VERSION, SCHEMA_VERSION + 1
 """T or M, the schema this tool reads, and K, one it does not read yet."""
-CONFIG = ".tessera/registries.toml"
+SET_TOOL = f"set schema = {TOOL}"
+"""The `next:` of a file older than the tool."""
+UPGRADE_TO = f"upgrade tessr to a build that reads schema {NEWER}"
+"""How every `next:` of a schema newer than the tool begins."""
 SCHEMA_AT, BASELINE_AT = f"{CONFIG}#schema", f"{CONFIG}#identity.baseline"
 SPEC, README = "docs/spec/SPEC-1.md", "README.md"
 CITING = "# Readme\n\nSee SPEC-1.1 for the errors.\n"
@@ -81,9 +85,21 @@ def identity(baseline: str | None) -> str:
 
 def at_schema(text: str, schema: int) -> str:
     """The configuration `text` with its `schema` line alone changed."""
-    out, count = re.subn(r"^schema = \d+$", f"schema = {schema}", text, count=1, flags=re.M)
+    out, count = SCHEMA_LINE.subn(f"schema = {schema}", text, count=1)
     assert count == 1, text
     return out
+
+
+def rewrite_schema(clone: Path, schema: int) -> None:
+    """The `schema` line of `clone`'s own configuration changed, and nothing else: what `set schema = <n>` asks for."""
+    write_lf(clone / CONFIG, at_schema((clone / CONFIG).read_text("utf-8"), schema))
+
+
+def committed(world, clone: Path, message: str) -> str:
+    """Everything of `clone` committed by git alone, no hook run: a commit another build made, or one no check judged."""
+    world.git(clone, "add", "-A")
+    world.git(clone, "commit", "-q", "--no-verify", "-m", message)
+    return world.git(clone, "rev-parse", "HEAD")
 
 
 @dataclass
@@ -117,11 +133,10 @@ class Repository:
     def commit(self, files: dict[str, str], message: str) -> str:
         """`files` committed by git alone, no hook run, and pushed when the checkout is on the Default branch."""
         self.write(files)
-        self.git("add", "-A")
-        self.git("commit", "-q", "--no-verify", "-m", message)
+        made = committed(self.world, self.path, message)
         if self.git("branch", "--show-current") == "main":
             self.push()
-        return self.git("rev-parse", "HEAD")
+        return made
 
     def push(self) -> None:
         if self.mode == "remote":
@@ -308,7 +323,7 @@ def follow_nexts(repo: Repository, limit: int = 6) -> list[str]:
         seen.add(found)
         action = found[1]
         if setting := SET_KEY.fullmatch(action):
-            repo.write({CONFIG: at_schema(repo.read(CONFIG), int(setting[2]))})
+            rewrite_schema(repo.path, int(setting[2]))
             trail.append(f"  schema = {setting[2]} written")
         elif declaring := DECLARE.fullmatch(action):
             repo.git("reset", "-q", "--hard", "HEAD")

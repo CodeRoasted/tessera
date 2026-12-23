@@ -12,7 +12,7 @@ import tomllib
 import pytest
 
 from support.upgrade import (BASELINE_AT, CITED_AT, CITING, CONFIG, LIMITS_EDITED, MODES, README, RECORDED, RELEASED,
-                             SCHEMA_AT, SPEC, SPEC_DOC, TOOL, UNRELEASED, clean, configuration, follow_nexts, located,
+                             SCHEMA_AT, SET_TOOL, SPEC, SPEC_DOC, TOOL, UNRELEASED, clean, configuration, follow_nexts, located,
                              misread, printed, recorded, release_findings, repository, rewritten)
 from support.world import REPO, run_bounded
 
@@ -46,7 +46,7 @@ def test_control_the_older_file_gives_one_finding_whose_next_sets_the_schema(wor
     repo = repository(world, mode, schema)
     payload = repo.check()
     assert (payload["exit"], located(payload)) == (1, [("E-CONFIG-SCHEMA", SCHEMA_AT)]), payload
-    assert payload["errors"][0]["next"] == f"set schema = {TOOL}", payload
+    assert payload["errors"][0]["next"] == SET_TOOL, payload
 
 
 @BOTH
@@ -297,6 +297,42 @@ def test_a_bump_that_changes_the_identity_baseline_names_the_two_landings(world,
         repo.git("switch", "-q", "-c", branch)
     repo.stage({CONFIG: configuration(mode, TOOL, None if change == "removed" else tip)})
     assert refused_once(repo, change) == APART[mode, branch]
+
+
+@FROM_RELEASED
+@pytest.mark.parametrize("change", ["added", "removed"])
+def test_a_baseline_staged_on_a_bump_committed_and_not_pushed_asks_for_the_push(world, schema, change):
+    # refs: AC-draft-3b2d9d-1
+    """Remote mode alone: in Local mode a bump committed on the Default branch has landed. The `next:` is then followed:
+    the push, and the baseline committed through the hook."""
+    repo = repository(world, "remote", schema, baseline=change == "removed")
+    repo.stage_bump()
+    bump = repo.passes_hook()
+    repo.stage({CONFIG: configuration("remote", TOOL, bump if change == "added" else None)})
+    assert refused_once(repo, change) == (
+        "land the schema bump, already committed: git push origin main; commit the change to identity.baseline and "
+        "push it")
+    repo.push()
+    if change == "added":
+        repo.passes_hook("the identity baseline at the landed bump")
+        repo.push()
+        clean(repo.check("--tree", "default"), "the identity baseline landed")
+
+
+@BOTH
+@pytest.mark.parametrize("own", ["released", "unreleased", "no-toml"])
+def test_control_a_baseline_whose_own_tree_check_cannot_judge_is_refused(world, mode, own):
+    # refs: ADR-6.2, AC-draft-3b2d9d-1
+    """Green before the reader, which must not make a commit of an older schema pass here: the tree is judged, not read.
+    The commit named holds a configuration of an older schema, or one that does not parse. The commit after it
+    changes the configuration alone, so the advance reaches a commit this build reads, and that is not enough."""
+    repo = repository(world, mode, {"released": RELEASED[-1], "unreleased": UNRELEASED}.get(own, TOOL))
+    named = repo.git("rev-parse", "HEAD")
+    if own == "no-toml":
+        named = repo.commit({CONFIG: configuration(mode, TOOL) + "\n[broken\n"}, "a configuration that does not parse")
+    repo.commit({CONFIG: configuration(mode, TOOL)}, "the configuration this build reads")
+    repo.stage({CONFIG: configuration(mode, TOOL, named)})
+    refused_once(repo, own, "E-CHECK-BASELINE")
 
 
 @BOTH
