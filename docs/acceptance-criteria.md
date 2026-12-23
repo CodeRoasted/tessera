@@ -15284,160 +15284,160 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
 - A declared field of another kind, such as a `date`, stands in none of these answers.
 - Over an import of the fixture, each answer is the same. Where the view withholds the field's line, no value is.
 
-## AC-draft-4b6ca5-2 — A table row whose cell states a number is adopted at that number, whatever its place, and zero, a word and a repeat are named
+## AC-draft-4b6ca5-2 — A table row that states its number is recorded at that number, and zero, a word, an empty title and a repeat are not
 
-Decided, not built: the value `"number"` of `rows.key`.
+Decided, not built: the value `"number"` of `rows.key`, beside `numbers_from`.
 
-**The coin fixture**, which the next criteria use too: a repository with a bare remote, whose File registry `coins`
-(prefix `COIN`, `counter_start = 1`) is the file `docs/coins.md`, under `on = "table"`, `column = "Coin type"`, `key =
-"number"`, `title_column = "Coin name"`. Its one table, `| Coin type | Symbol | Coin name |`, holds eight body rows in
-this order: `0` Bitcoin, `60` Ether, `1` Testnet, `**28**` Vertcoin, `0061` Classic, `1019` Geeq, `1019` Zenotta,
-`tbd` Later.
+**The coin fixture**, which the criteria up to AC-draft-4b6ca5-6 share: a bare remote whose `main` declares the File
+registry `coins` (prefix `COIN`, file `docs/coins.md`, `numbers_from = "the pull request that asks for the coin
+type"`, no `counter_start`), under `on = "table"`, `column = "Coin type"`, `key = "number"`, `title_column = "Coin
+name"`. Its one table, under the header `Coin type`, `Symbol`, `Coin name`, holds in this order: `0` Bitcoin, `60`
+Ether, `1` Testnet, `**28**` Vertcoin, `0061` Classic, `70` with an empty name, `1019` Geeq, `1019` Zenotta, `tbd`
+Later.
 
-- `tessr setup validate` accepts the form. Without `title_column` it is refused `E-CONFIG-SEMANTIC` (S9).
-- Once the declaration has landed, `tessr init` creates the Ledger with four active rows, `COIN-1`, `COIN-28`,
-  `COIN-60` and `COIN-61`, at the locators `#COIN-1`, `#COIN-28`, `#COIN-60` and `#COIN-61`. `tessr resolve COIN-60`
-  answers the line of Ether. No byte of `docs/coins.md` changes, and no line begins `skipped`.
-- The same rows in any other order give the same four numbers to the same four titles.
-- `tessr init` and `tessr adopt docs/coins.md --plan` each print one line for the row `0`, `not adopted:
-  docs/coins.md#0`, with the reason `an id's number is at least 1`. `tessr check` has no finding for that row.
-- `tessr check` refuses the row `tbd`, `E-FORM-ROWS`, at its key cell: `the key cell states no number`, expected
-  `decimal digits alone`. The same finding stands for a cell `0x10`, `6.2.1`, `COIN-60`, `-1` and `1 505`, one variant
-  each.
-- `60` in prose cites nothing, and `COIN-60` in prose is a Citation of the row of Ether.
+- `tessr setup validate` exits 0. Each of these alone is refused `E-CONFIG-SEMANTIC`: no `title_column`; `key =
+  "number"` without `numbers_from`; `numbers_from` on a File registry of another row form; `counter_start`.
+- `tessr init` creates the Ledger with four active rows, `COIN-1`, `COIN-28`, `COIN-60` and `COIN-61`, at the locators
+  `#COIN-1`, `#COIN-28`, `#COIN-60` and `#COIN-61`. `tessr resolve COIN-60` answers the line of Ether. No byte of the
+  file changes. The same rows in any other order give the same four numbers to the same titles.
+- It names once each the row `0` (an id's number is at least 1) and the pair `1019`, with both lines, and grants
+  neither.
+- `tessr check` has no finding for the rows `0` and `70`. It has one `E-FORM-ROWS` at the key cell `tbd`, which states
+  no number, and one at the second `1019`. A cell `0x10`, `6.2.1`, `COIN-60`, `-1` or `1 505` gives the finding of
+  `tbd`, one variant each.
+- A Citation `COIN-60` resolves, and `60` in prose cites nothing. `COIN-70` and `COIN-1019` are refused
+  `E-CITE-UNKNOWN`.
+- `tessr mint coins "Vault"` exits 1, `E-MINT-GIVEN`, and writes nothing. Its `next:` is to write the row in
+  `docs/coins.md` under the number it was given.
+- With a row `2147483647` added, `tessr init` answers within 10 seconds.
+
+## AC-draft-4b6ca5-4 — A pull request that adds a row at a free number passes with no Tessera command run, and the landed row is recorded for good
+
+Decided, not built: a landed row, recorded as a landed document is.
+
+On the coin fixture (AC-draft-4b6ca5-2) less the rows `tbd` and Zenotta, recorded:
+
+- A clone that never ran `tessr` and holds no Ledger of its own adds `1505` Gamma by hand. In CI's read-only clone,
+  `tessr check` exits 0 with one `notice[given]` that names `COIN-1505`.
+- Once it lands, the check of the Default branch's own commit exits 1, `E-ENTRY-UNRECORDED` at the row, and that of
+  another branch exits 0. After `tessr adopt --landed --at <that commit>`, or `tessr sync`, both exit 0 and the Ledger
+  holds `COIN-1505` at `#COIN-1505`. Two clones that record it at the same time make one Ledger row.
+- **In the window**, a branch made after the landing is refused `E-ENTRY-UNRECORDED` when it deletes the row, empties
+  its name, or changes the Registry's `path`, `column`, `key` or `title_column` so that the row is no candidate.
+- **An empty row filled.** `70` given the name Vault is a row added: it passes, lands and is recorded as `COIN-70`.
+- **Two rows landed with one number**, neither recorded: neither is granted, and `tessr adopt --landed` exits 1. A row
+  `1506` of the same commit is granted.
+
+## AC-draft-4b6ca5-5 — Of two pull requests that take one number for two rows, the second is refused once the first has landed, and git stops their merge
+
+Decided, not built: `E-ENTRY-TAKEN` for a row that a branch adds.
+
+On the fixture of AC-draft-4b6ca5-4, the branches `fa`, which adds `1505` Gamma, and `fb`, which adds `1505` Delta at
+the same place, are made from one commit. Both pass while neither has landed.
+
+- **`fa` lands.** After a `git fetch` alone, `tessr check` of `fb` exits 1, `E-ENTRY-TAKEN` at its row, before the
+  recording and after it. The finding shows the row of the Default branch, and each Citation of `COIN-1505` that `fb`
+  adds. Its `next:` is to write another number in the cell; no `next:` names `tessr relink`. Once the cell reads
+  `1506`, the check passes.
+- **The merge.** `git merge` of the Default branch into `fb` stops on a conflict in `docs/coins.md`. `tessr setup
+  converge` writes no `merge=union` line for the file, and removes the one that a former `key` left.
+- **Rows at two places.** With Delta at the end of the file, git merges, and `tessr check` of the merged tree exits 1,
+  `E-FORM-ROWS`, two rows with one key.
+- **The conflict resolved for Delta** passes, with one `notice[row]` that names `COIN-1505`, `Gamma` and `Delta`. This
+  is a stated limit.
+- **One row, two branches.** A branch whose row equals the Default branch's, cell for cell, passes: `fa` itself after
+  a squash merge.
+- **Two branches that fill the empty row `70`** with two names are judged as `fa` and `fb` are.
+
+## AC-draft-4b6ca5-6 — A stated row may be edited and moved, a deleted one is retired, and no later branch takes its number
+
+Decided, not built: a stated row over time.
+
+On the fixture of AC-draft-4b6ca5-4, recorded:
+
+- **Edited.** A branch that changes the Symbol of `60` passes with no notice. One that changes its name passes with
+  one `notice[row]`, which shows the name at the merge base and the new one. Two rows that exchange their names give
+  two. The Default branch's own check prints none.
+- **Moved.** The table sorted another way passes with no notice.
+- **Its number changed**, `60` to `62`: refused, `E-ENTRY-UNBOUND` for `COIN-60`.
+- **Deleted, or its name emptied**: refused, `E-ENTRY-UNBOUND`. With `tessr retire COIN-60 --force` in the same
+  commit, it passes.
+- **Stated again.** Once that deletion has landed, a branch that adds `60` Zeta is refused `E-ENTRY-TAKEN`, before the
+  retirement is recorded in the Ledger and after it. So is one that adds `60` Ether as it was, until `tessr ledger
+  restore COIN-60`; it then passes, and `60` Zeta is still refused.
+- **Put back.** Where the row was deleted past a red check and never retired, the Default branch's check is refused
+  `E-ENTRY-UNBOUND` at that commit and at the next ones. A branch that puts it back as it was passes, and passes once
+  landed. One that adds `60` Zeta is refused `E-ENTRY-TAKEN`.
+- **A branch made before the row landed**, which lacks it, passes. A Citation of `COIN-60` there is refused
+  `E-CITE-PENDING`.
+- **A branch made before the deletion**, which still holds `60` Ether, passes after a `git fetch`, before and after
+  the recording of the retirement.
+- **Past a red check.** `60` Zeta pushed to the Default branch is refused `E-ENTRY-TAKEN` in the check of that commit.
+  Once another commit is the tip, the check passes, and `tessr status coins` lists `COIN-60` retired at the row Zeta.
+  This is a stated limit.
 
 ## AC-draft-4b6ca5-3 — Rows that share a key are withheld from adoption, and hold back no other row of the file
 
-Decided, not built: a row withheld alone, for the three keys of a table row and for an unnumbered heading row.
+Decided, not built: a row withheld alone.
 
-- **Stated numbers.** On the coin fixture (AC-draft-4b6ca5-2), `tessr init` exits 0, adopts the four sound rows and
-  prints one line that begins `withheld`, names `docs/coins.md#COIN-1019` and gives the lines of both rows. No Ledger
-  row holds 1019. `tessr adopt docs/coins.md`, over the same file with a new sound row `70`, adopts `COIN-70`, exits 0
-  and prints the same `withheld` line.
-- `tessr adopt 'docs/coins.md#COIN-1019'` exits 1, `E-ADOPT-DUPLICATE`, at both lines, and the Ledger head is
-  unchanged.
-- `tessr check` gives the pair one finding, `E-FORM-ROWS` at the second row's key cell, and no `E-ENTRY-UNREGISTERED`.
-  An item of `.tessera/ignore.toml` with `code = "E-FORM-ROWS"`, that path, `count = 1` and a reason lifts it. A
-  second repeated pair then gives a refusal again.
-- Once Zenotta's cell reads `1031`, `tessr adopt docs/coins.md` adopts `COIN-1019`, the row of Geeq, and `COIN-1031`.
-- **Text keys.** On the glossary form `key = "text"` with the rows Bitcoin, Zeno, Zeno and Ether, `tessr adopt` of the
-  file gives numbers 1 and 2 to Bitcoin and Ether, withholds `zeno`, and exits 0; `tessr adopt
-  'docs/coins.md#bitcoin'` alone exits 0 too.
-- **An empty key cell**, and a cell that holds another Registry's id, each keep their `E-FORM-ROWS` and withhold their
-  own row alone.
+- **Text keys.** Under `on = "table"`, `key = "text"`, a file holds the rows Bitcoin, Zeno, Zeno and Ether. `tessr
+  adopt` of the file grants 1 and 2 to Bitcoin and Ether, prints one line that begins `withheld` with the key `zeno`
+  and both lines, and exits 0. `tessr adopt 'docs/coins.md#bitcoin'` alone exits 0.
+- `tessr adopt 'docs/coins.md#zeno'` exits 1, `E-ADOPT-DUPLICATE`, at both lines, and the Ledger head is unchanged.
+- `tessr check` gives the pair one finding, `E-FORM-ROWS` at the second row, and no `E-ENTRY-UNREGISTERED`. An item of
+  `.tessera/ignore.toml` with `code = "E-FORM-ROWS"`, that path, `count = 1` and a reason lifts it; a second pair is
+  refused again.
+- Once one cell of the pair changes, `tessr adopt docs/coins.md` adopts both rows.
+- **Unnumbered heading rows** with one slug are withheld the same way.
+- **An empty key cell**, and a cell that holds another Registry's id, keep their `E-FORM-ROWS` and withhold their own
+  row alone.
 - **Unchanged.** Under `key = "id"`, two rows with one id still make convergence exit 1, `E-CONVERGE-DUPLICATE`. A
   heading of a lower level after the first row still refuses the adoption of the file.
 
-## AC-draft-4b6ca5-4 — tessr mint --number writes a row at the number its author gives, in the table's order, and refuses a number that is held
+## AC-draft-4b6ca5-7 — A change of the row form never gives an id another row
 
-Decided, not built: the option `--number` of `tessr mint`, and the code `E-MINT-NUMBER`.
+Decided, not built: the check of each row when a declaration changes `rows.key` or `rows.column`.
 
-On the coin fixture (AC-draft-4b6ca5-2) without its rows `tbd` and Zenotta, sorted by number, adopted and landed:
-
-- `tessr mint coins "Vault" --number 45` exits 0 and prints `COIN-45` and the file. The file gains exactly the line `|
-  45 | | Vault |`, between the rows `28` and `60`. The Ledger gains the row 45, and its counter stays 1019.
-- `--number 2000` writes its line after the last body row, and the counter becomes 2000.
-- With the rows `60` and `28` exchanged, so that the table does not ascend, `--number 45` writes after the last body
-  row.
-- `tessr mint coins "Vault"` exits 1, `E-MINT-NUMBER`, before the Ledger is written. Its `next:` is `tessr mint coins
-  "Vault" --number <n>`, and its text names the greatest number held.
-- A number that is held is refused `E-ADOPT-NUMBER-TAKEN`, and the finding names what holds it: a Ledger row, active
-  or retired, landed or not. A number that only the working tree's file states is refused `E-MINT-EXISTS`. In both
-  cases the Ledger head and the file are unchanged.
-- `--number 0`, `--number x`, `--number` with `--also`, and `--number` on a Registry of any other form are refused
-  `E-CLI-USAGE` or `E-MINT-NUMBER`, and nothing is written.
-- `--plan` prints the id and the line it would write, and writes nothing.
-- **Drafting**, the same command writes the same line, `45` in its cell, and the `draft` line that `tessr adopt` of
-  that row writes. `tessr draft stop --plan` prints that it would grant `COIN-45`. Where another clone was granted 45
-  meanwhile, it refuses that act `E-ADOPT-NUMBER-TAKEN`, and the shared Ledger is unchanged.
-
-## AC-draft-4b6ca5-5 — Two branches that take one number for two rows: the second is refused at its grant, on its branch, at the merge and after it
-
-Decided, not built: the row that waits for the number granted to it.
-
-On the coin fixture of AC-draft-4b6ca5-4, two clones A and B of one landed commit, each on a branch of its own. A runs
-`tessr mint coins "Gamma" --number 1505`, fills the Symbol cell, commits and pushes its branch. B has fetched the
-Ledger.
-
-- **At the grant.** In B, `tessr mint coins "Delta" --number 1505` exits 1, `E-ADOPT-NUMBER-TAKEN`. Where both clones
-  mint 1505 at the same time, exactly one is granted it, in each of 20 runs.
-- **On the branch.** B writes the row `1505`, titled Delta, by hand. `tessr adopt docs/coins.md` exits 1,
-  `E-ADOPT-NUMBER-TAKEN`. The commit hook and `tessr check` refuse the row `E-ENTRY-UNREGISTERED`: the finding names
-  `COIN-1505`, the day of its grant, and that it was granted to another row. Its first `next:` is to take another
-  number with `tessr mint coins "Delta" --number <n>`. `tessr brief COIN-1505` in B does not print Delta.
-- A's own branch passes, its Symbol cell filled. After A changes the title to Gamma Two before the row lands, A's
-  branch is refused the same way, and passes after `tessr relink COIN-1505 'docs/coins.md#COIN-1505'`.
-- **At the merge.** Once A's branch has landed, `git merge` of it into B's branch stops on a conflict in
-  `docs/coins.md`, both rows standing where the order puts them. `tessr setup converge` writes no `merge=union` line
-  for the file, and removes the one a former `key` left.
-- **After a merge that git makes**, B's row written at the end of the file, `tessr check` refuses the merged tree,
-  `E-FORM-ROWS`, two rows with one key. `tessr brief COIN-1505` prints Gamma.
-- **B first, past a red check.** Where B's row is pushed to the Default branch before A's lands, `tessr check` of the
-  Default branch refuses it `E-ENTRY-UNREGISTERED`, and still does after `tessr sync` and after another commit.
-- Two branches that add byte-identical rows for 1505 merge into one row, bound to `COIN-1505`, with no finding.
-
-## AC-draft-4b6ca5-6 — A row deleted, edited or stated again keeps its number's identity, and a retired number names no other row
-
-Decided, not built: the identity of a stated row over time.
-
-On the coin fixture of AC-draft-4b6ca5-4, landed:
-
-- **Edited.** Any cell of the row `60` but its number is changed, its title included, and landed: `COIN-60` stays
-  bound with no act, and `tessr brief COIN-60` prints the new text.
-- **Moved.** The table sorted another way keeps every row bound.
-- **Its number changed.** `60` rewritten as `62` is refused twice: `COIN-60` `E-ENTRY-UNBOUND`, and the row `62`
-  `E-ENTRY-UNREGISTERED`. `tessr relink COIN-60 'docs/coins.md#COIN-62'` is refused `E-RELINK-TARGET`.
-- **Deleted.** The row `60` removed is refused `E-ENTRY-UNBOUND`. After `tessr retire COIN-60 --force` the deletion
-  passes.
-- **Stated again.** Once that deletion has landed, a new row `60`, titled Zeta or Ether, is refused: by `tessr check`
-  with `E-ENTRY-UNREGISTERED`, by `tessr adopt` and `tessr mint --number 60` with `E-ADOPT-NUMBER-TAKEN`. Each names
-  the retirement. The row put back as it was passes after `tessr ledger restore COIN-60`.
-- A retired row that was never removed keeps resolving as retired, with no finding.
-
-## AC-draft-4b6ca5-7 — A change of the row key never gives an id another row
-
-Decided, not built: the check of each row when a declaration changes `rows.key`.
-
-- **Numbers that differ.** A table whose rows are `2` Alpha, then `1` Beta, under `key = "text"`, is adopted as
-  `COIN-1` Alpha and `COIN-2` Beta, and landed. A commit that changes the form to `key = "number"` with a
-  `title_column` is refused by the hook, `E-ENTRY-UNBOUND` for `COIN-1` and for `COIN-2`. Each finding names the
-  number its row states. The first `next:` is to keep the declared `key`. In no tree does `tessr brief COIN-1` print
-  Beta.
-- **Numbers that agree.** The same with the rows `1` Alpha, `2` Beta passes in one commit. Both ids stay bound, and
-  the next `tessr sync` records the new locators.
-- The same two cases hold for a change from `"text"` to `"id"`, the cells then `COIN-2` and `COIN-1`.
+- **Numbers that differ.** Rows `COIN-2` Alpha, then `COIN-1` Beta, adopted under `key = "text"` as `COIN-1` Alpha and
+  `COIN-2` Beta, and landed. The commit that changes the form to `key = "id"` is refused by the hook,
+  `E-ENTRY-UNBOUND` for each id. Each finding names the number its row states, and its first `next:` is to keep the
+  declared form. In no tree does `tessr brief COIN-1` print Beta.
+- **Numbers that agree.** The same with the rows `COIN-1` Alpha, `COIN-2` Beta passes in one commit. Both stay bound,
+  and the next `tessr sync` records their new locators.
+- The same two cases hold from `"text"` to `"number"`, the cells then `2` and `1`, where that key is built.
 
 ## AC-draft-4b6ca5-8 — One row key holds one active id: a second mint of the same row is refused, and a Ledger that holds two is told
 
 Decided, not built: one active Ledger row for each Row key, and the code `E-ENTRY-SHARED`.
 
-On a table-row Registry `coins` under `key = "text"` that holds Bitcoin, adopted and landed, with two clones A and B:
+On a File registry `coins` under `on = "table"`, `key = "text"`, that holds Bitcoin, adopted and landed, with two
+clones A and B:
 
-- A runs `tessr mint coins Ether` and pushes its branch. In B, `tessr mint coins Ether` exits 1, `E-MINT-EXISTS`. It
-  names `COIN-2` and that its row is on no fetched tree, and the Ledger head is unchanged. Its `next:` is to write the
-  row Ether: `tessr check` then passes in B with the row bound to `COIN-2`.
+- A runs `tessr mint coins Ether` and pushes its branch. In B, `tessr mint coins Ether` exits 1, `E-MINT-EXISTS`,
+  names `COIN-2`, and leaves the Ledger head and the file unchanged. Its `next:` is to write the row Ether by hand,
+  after which `tessr check` passes with the row bound to `COIN-2`.
 - Where both clones mint Ether at the same time, one is granted a number and the other is refused, in each of 20 runs.
 - `tessr adopt 'docs/coins.md#ether'` in B, the row written by hand, says that the row is `COIN-2` and grants nothing.
-- Both clones drafting, the second validation is refused `E-MINT-EXISTS`, and grants nothing.
-- **A Ledger that already holds two.** On a fixture whose Ledger holds `COIN-2` and `COIN-3` active at `#ether`,
-  `tessr check` exits 1 with one finding, `E-ENTRY-SHARED`, at the row, naming both ids. Its `next:` is `tessr retire
-  COIN-3 --by COIN-2`, after which the check passes.
+- **Drafted in B before A's grant**, the validation is refused `E-DRAFT-CONFLICT` and grants nothing, as today. The
+  way out that its `next:` prints, the drafted line deleted, passes `tessr check` with the row bound to `COIN-2`.
+- **A Ledger that already holds two.** Where `COIN-2` and `COIN-3` are both active at `#ether`, `tessr check` exits 1
+  with one finding, `E-ENTRY-SHARED`, at the row, naming both. Its `next:` is `tessr retire COIN-3 --by COIN-2`, after
+  which the check passes.
 - After `COIN-2` is retired and its row removed, a mint of Ether is granted the next number.
 
-## AC-draft-4b6ca5-9 — A row Registry costs its rows and never the size of its numbers, and one that does not state numbers is unchanged
+## AC-draft-4b6ca5-9 — A row Registry costs its rows and never the size of its numbers or the length of its history
 
 Decided, not built: the bounds, proved by counts on the engine's own work.
 
-- **The size of a number.** On a table of the two rows `1` and `2147483647`, `tessr init`, `tessr adopt --plan`,
-  `tessr mint --number 5` and `tessr check` each answer within 10 seconds. The same holds under `key = "id"` with the
-  cells `COIN-1` and `COIN-2147483647`, and for a directory that holds a file numbered `2147483647`.
-- **The skipped line.** Under `key = "id"` the creation still prints its `skipped` line, with the same count of
-  numbers and ranges as today. Under `key = "number"` it prints none.
-- **1,500 rows.** On a generated table of 1,500 rows whose numbers are spread up to 1,869,902,947, the Ledger's
-  `entries` file holds 1,500 lines, and `tessr init` is one Ledger commit. An act on one row adds one Ledger commit.
-- **The history of the file.** On a history of 200 versions of that table, with a number that no version held granted
-  on another branch, the check of a tree without its row parses the rows of no version whose bytes do not hold that
-  number's digits. With no row edited since its grant and no number absent, it parses the judged version and no other.
-- **Who does not use it.** On a fixture with a directory Registry, a heading-row Registry and table-row registries
-  under `"id"` and `"text"`, none with a repeated key, each of `init --plan`, `check --json`, `status --json`, `adopt
-  --plan` and `mint --plan` prints the bytes it prints without this change, but for its Coordinate stamp and times.
+- **The size of a number.** On a table of the rows `COIN-1` and `COIN-2147483647` under `key = "id"`, and on a
+  directory Registry with the files 1 and 2147483647, `tessr init`, `tessr adopt --plan` and `tessr check` each answer
+  within 10 seconds.
+- **The skipped line** of the creation keeps its text, its count of numbers and its ranges.
+- **1,500 rows.** On a generated table of 1,500 rows, `tessr init` writes one Ledger commit whose `entries` file holds
+  1,500 lines.
+- **The history of the file.** On 200 versions of that table, with a number granted on another branch that no version
+  held, the check of a tree without its row parses no version whose bytes do not hold that number's digits.
+- **Who has none of these cases.** On a fixture with a directory Registry, a heading-row Registry and table-row
+  registries under `"id"` and `"text"`, with no repeated key and no key held twice, `init --plan`, `check --json`,
+  `status --json`, `adopt --plan` and `mint --plan` print the bytes they print without this change, but for the
+  Coordinate stamp and times.
