@@ -11,6 +11,7 @@ import pytest
 
 from support.world import run_bounded, write_lf
 from tessr.engine.service import Service
+from tessr.foundation.gitio import Completed
 from tessr.recovery import purge as purging
 from tessr.recovery import reset as resetting
 
@@ -119,6 +120,24 @@ def test_a_ledger_that_moves_after_the_purges_last_read_and_before_its_push_is_n
     assert raised.value.diagnostics[0].code == "E-PURGE-MOVED", raised.value
     refs = world.remote_refs(remote)
     assert refs[PLN] == later and FLOOR not in refs, refs
+
+
+def test_a_purge_whose_push_reports_success_and_changed_no_ref_is_refused(world):
+    # refs: AC-130
+    remote, a = withdrawn(world)
+    before = world.remote_refs(remote)
+
+    class Unmoved(purging.Purge):
+        def push(self, plan, floors):
+            return Completed(0, b"Done\n", b"")
+
+    service = Service(a)
+    service.purger = lambda state: Unmoved(service.git, service.runtime, state)
+    digest = service.purge({"registry": "plan"}, True)["digest"]
+    with pytest.raises(Exception) as raised:
+        service.purge({"registry": "plan", "confirm": "plan", "digest": digest}, False)
+    assert raised.value.diagnostics[0].code == "E-ALLOC-REMOTE", raised.value
+    assert world.remote_refs(remote) == before
 
 
 @pytest.mark.skipif(os.name == "nt", reason="the update hook is a shell script")
