@@ -6,7 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from support.move import LINKED_NEW, LINKED_TEMPLATE, linked_guide_repo
-from support.world import write_lf
+from support.world import local_repo_with, write_lf
 
 MOVE = ("registry", "move", "guide", "--path", LINKED_NEW, "--template", LINKED_TEMPLATE)
 
@@ -39,3 +39,36 @@ def test_a_second_move_applied_before_the_first_is_committed_is_refused_and_leav
     refused = world.tessr(repo, "registry", "move", "guide", "--template", "again-{n:03}-{title}.md", "--json")
     assert (refused.code, refused.error()["code"]) == (1, "E-REWRITE-DIRTY"), refused.out
     assert held(world, repo) == before, "a refused move wrote to the working tree"
+
+
+SHARED_NAME = """\
+schema = 15
+
+[project]
+name = "shared"
+
+[registries.guide]
+prefix = "GUIDE"
+title = "Guide"
+counter_start = 1
+
+[registries.guide.storage]
+kind = "directory"
+path = "docs/guide"
+file_name = "guide-{n:03}-{title}.md"
+exclude = ["0*"]
+"""
+
+
+def test_a_move_that_lands_an_entry_and_another_file_on_one_path_is_refused_and_leaves_every_byte(world):
+    # refs: AC-131
+    repo = local_repo_with(world, {"docs/guide/guide-001-forms.md": "# Forms\n\nThe entry.\n",
+                                   "docs/guide/001-forms.md": "# Forms\n\nThe file the registry leaves out.\n"},
+                           SHARED_NAME, name="shared")
+    before = held(world, repo)
+    for plan in (("--plan",), ()):
+        refused = world.tessr(repo, "registry", "move", "guide", "--path", "docs/new", "--template",
+                              "{n:03}-{title}.md", *plan, "--json")
+        assert (refused.code, refused.error()["code"], refused.error()["location"]) == (
+            1, "E-MIGRATE-TARGET", "docs/new/001-forms.md"), refused.out
+        assert held(world, repo) == before, "a refused move wrote to the working tree"
