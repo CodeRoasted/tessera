@@ -288,10 +288,16 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
   the remote, prints the rows of that head and ends on the plain push that puts it back, `next: git push <remote>
   <head>:refs/tessera/alloc/<key>`, as it does for a Ledger ref deleted with nothing else changed (UG-17.5). Git
   refuses that push if a Ledger arrived there meanwhile. The floor stays: it holds the same counter.
-- **Three lines name it**: the confirmed purge's last lines gain `if this purge was a mistake: declare <key>
-  again, then tessr ledger reset <key> --plan --include <deleted head>`; and `E-ADOPT-FLOOR` and
-  `E-CHECK-LEDGER`, when the floor of the Registry's prefix records a head this clone holds, name the same
-  command first.
+- **Each line that names it is right as printed, and carries the recorded counter** (ADR-13.2): `--floor <counter>`, the
+  greatest that a floor the purge wrote holds. The purge's plan, outside its digest, and its apply print `if this purge
+  was a mistake: declare <key> again and land it; then, in a clone that holds this Ledger: git pull <remote> <branch> &&
+  tessr ledger reset <key> --plan --include <deleted head> --floor <counter>`, without the pull in Local mode.
+  `E-ADOPT-FLOOR` and `E-CHECK-LEDGER`, when the floor of the Registry's prefix records a head this clone holds, name
+  the same reset first.
+- **A clear prints that reset too**, in the plan of the run that deletes the ledgers, outside its digest, and in its
+  apply, one line per Ledger, before the line `if this clear was a mistake`: `if <branch> declares adr again: git pull
+  <remote> <branch> && tessr ledger reset adr --plan --include <head> --floor <counter>`, the counter being the greatest
+  that the witness records for a prefix of that Ledger.
 - **A clear is put back the same way.** Its witness, `refs/tessera/cleared`, lists each ref it deleted and that
   ref's head (ADR-13.2). The confirmed clear's last lines gain, before its `next:`, `if this clear was a mistake:
   git restore --staged --worktree . && git push <remote> <head>:<ref> …`, one plain push that names every deleted
@@ -303,6 +309,8 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
     ledgers are pushed back before it lands again, else a convergence would create a Ledger where the push must
     put one back: `if this clear was a mistake: git push <remote> <head>:<ref> … && git revert --no-edit <K> && git
     push <remote> <branch>`, K the commit that removed the configuration.
+  - **A Ledger that stands below its recorded counter is in no push of that line**, since a grant would then give a
+    number twice. The line ends instead, once the configuration has landed, on ` && ` and that Ledger's reset, as above.
 - **When no clone holds the commit**, the rows are gone, as ADR-13.4 states. The numbers stay taken behind the
   floor, and each document is adopted under a new number, or the Horizon moves past the purge (UG-18.5).
 - **What breaks if this is wrong.** A team that purged the wrong Registry holds every byte of its Ledger, and is

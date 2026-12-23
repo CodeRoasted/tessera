@@ -1,6 +1,6 @@
 """What reaches the remote between a red button's reading of the default branch and the deletion of a ledger
-(ADR-13.2): a configuration that lands before the push, or while git pushes. A
-ledger the remote's default branch declares is never gone once the command has answered."""
+(ADR-13.2): a configuration that lands before the push, or in Local mode before the ref transaction. A ledger the
+default branch declares is never gone once the command has answered."""
 
 from __future__ import annotations
 
@@ -25,6 +25,7 @@ path = "docs/job"
 """
 CLEAR = ("setup", "clear")
 PURGE = ("ledger", "purge", "adr")
+MOVED = {CLEAR: "E-CLEAR-MOVED", PURGE: "E-PURGE-MOVED"}
 BUTTONS = [pytest.param(CLEAR, id="clear"), pytest.param(PURGE, id="purge")]
 
 
@@ -77,37 +78,60 @@ def test_a_configuration_landed_after_the_last_read_and_before_the_push_keeps_it
 
 
 @pytest.mark.parametrize("button", BUTTONS)
-def test_a_configuration_landed_while_git_pushes_keeps_its_ledger(world, button):
-    # refs: AC-462, ADR-13.2
-    # git runs `pre-push` once the remote has advertised its refs and the leases have been compared with them: as
-    # long as a team's own hook runs, a landing is seen by neither.
+def test_a_configuration_landed_between_the_plan_and_the_apply_keeps_its_ledger(world, button):
+    # refs: AC-draft-ec0212-1, ADR-13.2
     repo, remote, colleague = undeclared(world, button)
     plan, head = planned(world, repo, button), world.remote_refs(remote)[ALLOC]
-    hook = repo / ".git/hooks/pre-push"
-    hook.parent.mkdir(exist_ok=True)
-    write_lf(hook, f"#!/bin/sh\ncat > /dev/null\nunset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE\n"
-                   f"git -C '{colleague.as_posix()}' push -q origin main\n")
-    hook.chmod(0o755)
-    kept(world, remote, head, confirmed(world, repo, button, plan))
+    world.git(colleague, "push", "-q", "origin", "main")
+    before = world.remote_refs(remote, "refs/"), world.remote_refs(repo, "refs/")
+    refused = confirmed(world, repo, button, plan)
+    kept(world, remote, head, refused)
+    assert (world.remote_refs(remote, "refs/"), world.remote_refs(repo, "refs/")) == before, "a ref moved"
+    assert refused.code == 1 and refused.error()["code"] == MOVED[button], refused.out
 
 
-def test_a_configuration_committed_before_a_local_mode_clears_transaction_keeps_its_ledger(world):
-    # refs: AC-462, ADR-13.2
+@pytest.mark.parametrize("button", BUTTONS)
+def test_an_unrelated_landing_between_the_plan_and_the_apply_deletes_nothing(world, button):
+    # refs: AC-draft-ec0212-1, ADR-13.2
+    # What the person confirmed read another commit: the plan is made again, and that one lands.
+    repo, remote, colleague = undeclared(world, button)
+    plan = planned(world, repo, button)
+    world.git(colleague, "reset", "-q", "--hard", "origin/main")
+    write_lf(colleague / "README.md", "# The project, described\n")
+    world.git(colleague, "commit", "-q", "--no-verify", "-am", "Describe the project")
+    world.git(colleague, "push", "-q", "origin", "main")
+    before = world.remote_refs(remote, "refs/"), world.remote_refs(repo, "refs/")
+    refused = confirmed(world, repo, button, plan)
+    after = world.remote_refs(remote, "refs/"), world.remote_refs(repo, "refs/")
+    assert after == before, f"exit {refused.code}: a ref moved\n{refused.out}"
+    assert refused.code == 1 and refused.error()["code"] == MOVED[button], refused.out
+    assert refused.error()["next"].endswith(f"tessr {' '.join(button)} --plan"), refused.out
+    again = confirmed(world, repo, button, planned(world, repo, button))
+    assert again.code == 0 and ALLOC not in world.remote_refs(remote), again.out
+
+
+@pytest.mark.parametrize("button", BUTTONS)
+def test_a_configuration_committed_before_a_local_mode_transaction_keeps_its_ledger(world, button):
+    # refs: AC-draft-ec0212-1, AC-462, AC-130, ADR-13.2
     # Local mode deletes in one `git update-ref --stdin` transaction, which can verify the default branch exactly.
     repo = world.repo("local")
     world.git(repo, "checkout", "-q", "-B", "main")
     write_lf(repo / "README.md", "# The project\n")
     (repo / ".tessera").mkdir()
+    adr = JOBS.replace("registries.job", "registries.adr").replace('"JOB"', '"DEC"').replace("docs/job", "docs/adr")
     write_lf(repo / CONFIGURATION, 'schema = 15\n\n[project]\nname = "local"\ndefault_branch = "main"\n'
-             + JOBS.replace("registries.job", "registries.adr").replace('"JOB"', '"DEC"').replace("docs/job", "docs/adr")
-             + '\n[allocator]\nremote = ""\n')
+             + adr + JOBS + '\n[allocator]\nremote = ""\n')
     world.commit_all(repo, "Declare")
     ok(world, repo, "setup", "converge")
     ok(world, repo, "mint", "adr", "One")
     world.commit_all(repo, "One")
-    assert confirmed(world, repo, CLEAR, planned(world, repo, CLEAR)).code == 0
-    world.commit_all(repo, "Clear Tessera")
-    plan, head = planned(world, repo, CLEAR), world.git(repo, "rev-parse", ALLOC)
+    if button == CLEAR:
+        assert confirmed(world, repo, CLEAR, planned(world, repo, CLEAR)).code == 0
+    else:
+        edit(repo / CONFIGURATION, adr, "")
+    world.commit_all(repo, "adr is no longer declared")
+    plan, before = planned(world, repo, button), world.remote_refs(repo)
+    assert ALLOC in before, before
     ok(world, repo, "system", "engine", "stop")
     real = str(Path(subprocess.run(["git", "--exec-path"], capture_output=True, encoding="utf-8",
                                    check=True).stdout.strip()) / "git")
@@ -121,10 +145,11 @@ if data is not None and b"delete {ALLOC}" in data and not os.path.exists({str(do
 sys.exit(subprocess.run([{real!r}, *argv], input=data).returncode if data is not None
          else subprocess.run([{real!r}, *argv]).returncode)
 """)
-    answer = confirmed(world, repo, CLEAR, plan, env={"PATH": path_first(shim.parent, world.env["PATH"])})
+    answer = confirmed(world, repo, button, plan, env={"PATH": path_first(shim.parent, world.env["PATH"])})
     assert done.exists(), answer.out
-    assert world.git(repo, "rev-parse", "--verify", "-q", ALLOC, check=False) == head, "main declares adr again, and " \
-        f"its ledger is gone: exit {answer.code}\n{answer.out}"
+    assert "[registries.adr]" in world.git(repo, "show", f"main:{CONFIGURATION}")
+    assert world.remote_refs(repo) == before, f"main declares adr again: exit {answer.code}\n{answer.out}"
+    assert answer.code == 1 and answer.error()["code"] == MOVED[button], answer.out
 
 
 def test_the_purges_plan_reads_the_default_branch_on_the_remote(world):
