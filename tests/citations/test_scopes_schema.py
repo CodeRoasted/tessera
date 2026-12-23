@@ -141,8 +141,8 @@ def test_the_next_of_the_wrong_id_is_run_and_ends_on_a_clean_check(world, scopes
     clone, tip = cloned(world, scopes, "clone"), tip_of(world, scopes.pub)
     correction = "correct it to an address pub allocated"
     for argv, following in (((), correction),
-                            (("--fetched",), spelled(f"if pub::@-9 was written in pub after its fetch at {tip[:12]}, "
-                                                     f"{FETCH}; else {correction}"))):
+                            (("--fetched",), spelled("if pub::@-9 was written in pub after this clone's fetch at "
+                                                     f"{tip[:12]}: {FETCH}; if it was not: {correction}"))):
         found = world.tessr(clone, "check", *argv, "--json").json()["errors"]
         assert [error["next"] for error in found] == [following], (argv, found)
     assert "scope pub: fetched" in fetched(world, clone).splitlines()
