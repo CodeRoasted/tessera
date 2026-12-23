@@ -338,11 +338,11 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   `info/grafts`, and a `config` of fixed lines: the object format, `core.bare`, `core.longPaths`, and
   `core.attributesFile`, which is `/dev/null`. So git finds there no setting, replace ref, mailmap, `.gitmodules` or
   attribute of the clone.
-- **Git starts in it with an environment of its own.** `GIT_DIR` names the view, and `GIT_OBJECT_DIRECTORY` the store's
-  objects. `GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_GLOBAL` and `GIT_ATTR_NOSYSTEM` leave out the files of the system and the
-  user. The engine drops every other variable of the command's (ADR-3.2.2) whose name starts with `GIT_`, save
-  `GIT_ALTERNATE_OBJECT_DIRECTORIES`, which says only where objects are, and those that start with `GIT_TRACE`, which
-  change no answer.
+- **Git starts in it with an environment of its own.** `GIT_DIR` names the view, save for root, whose git starts in the
+  view's folder and finds it there (ADR-3.2.2). `GIT_OBJECT_DIRECTORY` names the store's objects. `GIT_CONFIG_NOSYSTEM`,
+  `GIT_CONFIG_GLOBAL` and `GIT_ATTR_NOSYSTEM` leave out the files of the system and the user. The engine drops every
+  other variable of the command's (ADR-3.2.2) whose name starts with `GIT_`, save `GIT_ALTERNATE_OBJECT_DIRECTORIES`,
+  which says only where objects are, and those that start with `GIT_TRACE`, which change no answer.
 - **Eight commands always run in it**: `blame`, `cat-file`, `diff-tree`, `log`, `ls-tree`, `merge-base`, `rev-list` and
   `show`. The table of git commands (section 2.3) says of each command whether it runs in the view or in the clone. One
   function starts git and reads that table, and it refuses a command that the table does not name. `HEAD` or a branch
@@ -360,9 +360,10 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   clone serves a later request only once the engine has proved that the clone's own files are the same (ADR-25.2.10).
   AC-draft-81b0f7-1 holds each new command to these rules.
 - **The engine trusts no view that it did not write.** When it starts, once it holds its lock, it deletes those it
-  finds. It writes each view at its first use, in a folder beside, then renames it into place: `tessera/view/<digest>/`
-  in the worktree's git directory, the digest of its files. A view never changes: other bytes in `shallow` or
-  `info/grafts` make another one. Its files name no path of the machine, so two clones have the same digest.
+  finds, those of another account's engine included where it is root's. It writes each view at its first use, in a
+  folder beside, then renames it into place: `tessera/view/<digest>/` in the worktree's git directory, the digest of its
+  files. A view never changes: other bytes in `shallow` or `info/grafts` make another one. Its files name no path of the
+  machine, so two clones have the same digest.
 - **Each key holds the digest of each view that the record was read through, unless its kind is listed**, in the Derived
   index and in memory. The list names the kinds made from texts alone, each with its id or digest in the key. The view
   does not make an answer true for ever: one given while `shallow` cut the history is wrong once `git fetch --unshallow`
