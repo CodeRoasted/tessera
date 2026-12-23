@@ -104,10 +104,10 @@ def test_ac74_a_debt_entry_that_waits_to_land_and_turns_stale_by_the_lists_alone
     """The control: a branch narrows a landed pattern and lists as debt the file it no longer covers, alone. The next
     commit, of another file, ends that change, so the landed pattern covers the file again: the entry is stale by the
     lists that judge the tree, which the commit does not touch."""
-    excluding = REGISTRIES + '\n[citations]\nexclude = ["{}"]\n{}'
-    repo = landed(world, {"d/a.md": "See REC-9.\n", "d/b.md": "See REC-8.\n"}, excluding.format("d/**", ""))
+    excluding = REGISTRIES + "\n[citations]\nexclude = "
+    repo = landed(world, {"d/a.md": "See REC-9.\n", "d/b.md": "See REC-8.\n"}, excluding + '["d/**"]\n')
     world.git(repo, "checkout", "-q", "-b", "topic")
-    configure(world, repo, excluding.format("d/b.md", 'debt = ["d/a.md"]\n'))
+    configure(world, repo, excluding + '["d/b.md"]\ndebt = ["d/a.md"]\n')
     committed(world, repo, {}, "the pattern narrowed, the file listed as debt")
     clean(world, repo)
     staged(world, repo, {OTHER: "Any other file.\n"})
