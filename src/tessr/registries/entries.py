@@ -1271,9 +1271,9 @@ def released_error(code: str, location: str, registry: Registry, entry: EntrySta
     when an act gave it (ADR-2.2); `path`, the file `location` is in (`Diagnostic.path`)."""
     former = (f"its document was {registry.repo_path(entry.row.locator)}" if entry.row.locator
               else "no document was recorded for it")
-    by = (f"released by reset {epoch} of registry {registry.key}" if epoch is not None else "released: a purge or a clear had "
-          f"recorded its number before registry {registry.key} gave it")
-    return Diagnostic(code, location, f"{entry.entry_id} was {by} ({former})",
+    by = (f"released by reset {epoch} of registry {registry.key} ({former})" if epoch is not None else
+          f"released: another document had this number before a purge or a clear of registry {registry.key}")
+    return Diagnostic(code, location, f"{entry.entry_id} was {by}",
                       "an id that resolves", "a released id",
                       "cite the document's new id, which its adoption printed, or remove the citation", path=path)
 

@@ -1047,12 +1047,12 @@ CATALOG: dict[str, Code] = {
     "E-CITE-RELEASED": Code(
         EXIT_REFUSED,
         (
-         "A Citation names an id a reset released: the number no longer names the document it named."),
+         "A Citation names a released id: the number no longer names the document it named."),
         "docs/user-guide/018-recovery-and-leaving.md#2-reset-an-adoption-gone-wrong-or-a-ledger-with-two-histories"),
     "E-RESOLVE-RELEASED": Code(
         EXIT_REFUSED,
         (
-         "The id asked for was released by a reset, so it names no document."),
+         "The id asked for was released, so it names no document."),
         "docs/user-guide/018-recovery-and-leaving.md#2-reset-an-adoption-gone-wrong-or-a-ledger-with-two-histories"),
     "E-CITE-REMOVED": Code(
         EXIT_REFUSED,

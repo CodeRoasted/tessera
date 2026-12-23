@@ -407,7 +407,7 @@ class Allocator:
         self._heads: dict[str, ledger.LedgerHead] = {}
         self._given: dict[str, Given] = {}
         self._unsettled: dict[str, tuple[str, str]] = {}
-        self._releasing: dict[str, list[int]] = {}
+        self._releasing: dict[str, tuple[list[int], str]] = {}
         self._listing: dict[str, str] | None = None
         self.before: dict[str, str] = {}
         """The Ledger heads of the view as a plan found them, before its own fetch pruned any (`_absent`): an act has moved
@@ -438,7 +438,11 @@ class Allocator:
         """Every ref of the view (`_view_prefixes`) by full name, as it stands, in one `git for-each-ref`: what a
         fetch of Tessera's checks against the marks, and what the commands that repair a Ledger or a mark read (ADR-2.2).
         No answer rests on it: a command that answers reads `trusted`."""
-        return self.git.refs(*self._view_prefixes(), ledger.cleared_ref(self.remote))
+        return self.git.refs(*self._view_prefixes(), ledger.cleared_ref(self.remote), *self._elsewhere())
+
+    def _elsewhere(self) -> tuple[str, ...]:
+        """In Local mode, where this clone holds its view of the floors and the witness of any remote (`counter`)."""
+        return (FETCHED_FLOOR_PREFIX, ledger.FETCHED_CLEARED_PREFIX) if self.state.local_mode else ()
 
     def view_refs(self) -> dict[str, str]:
         """Every ref of the view as a judgement reads it (`trusted`), refused where a Ledger of it lost a grant this
@@ -465,7 +469,7 @@ class Allocator:
     def counter(self, registry: Registry | GlobalRegistry, head: ledger.LedgerHead | None) -> int:
         """The counter a grant of `registry` counts from on `head`, None for a Ledger with no commit yet (ADR-2.2, *A grant
         counts from the greatest counter on record*): the Ledger's own, its prefix's floor or the clear's witness's,
-        each as the horizon reads it."""
+        each as the horizon reads it; in Local mode, its own and those its view of any remote holds (ADR-13.2)."""
         own = head.counter if head is not None else registry.counter_start - 1
         listed, behind = self.listed(), ledger.behind(self.git, self.state.horizon)
         floor = self.floor_refs(listed).held.get(registry.prefix)
@@ -474,7 +478,8 @@ class Allocator:
         witness = listed.get(ledger.cleared_ref(self.remote))
         cleared = ledger.read_cleared(self.git, witness) if witness is not None else None
         recorded = cleared.in_force(registry.prefix, behind) if cleared is not None else None
-        return max(own, floor.counter if floor is not None else own, recorded if recorded is not None else own)
+        elsewhere = ledger.fetched_counters(self.git, listed, registry.prefix, behind) if self.state.local_mode else ()
+        return max(own, floor.counter if floor is not None else own, recorded if recorded is not None else own, *elsewhere)
 
     def numbers(self, registry: Registry | GlobalRegistry, head: ledger.LedgerHead | None) -> Iterator[int]:
         """The numbers a grant of `registry` on `head` gives documents that state none, in order (`following`)."""
@@ -691,7 +696,7 @@ class Allocator:
         """`fetched_refs` just after a fetch, this allocator's or a convergence's, in one listing with the default branch it
         brought: what a grant is judged on from then (`listed`, `landings`)."""
         branch = source_ref(self.state.default_branch, self.state.remote)
-        listed = self.git.refs(*self._view_prefixes(), ledger.cleared_ref(self.remote), branch)
+        listed = self.git.refs(*self._view_prefixes(), ledger.cleared_ref(self.remote), *self._elsewhere(), branch)
         tip = listed.pop(branch, None)
         self._listing = listed
         if self.landings is not None:
@@ -894,11 +899,16 @@ class Allocator:
 
     def settle_published(self) -> dict[str, str]:
         """This clone's own refs (`own_refs`) before a fetch prunes the view, each Ledger ref deleted that the view shows was
-        published, as an older build left it (ADR-2.2, *A Ledger that was published waits no more*)."""
+        published, as an older build left it, its mark moved to that view first but by a plan (ADR-2.2, *A Ledger that was
+        published waits no more*)."""
         found = self.git.refs(ledger.REF_PREFIX, FLOOR_PREFIX, ledger.CLEARED_REF, self._view_prefix())
         own = {name: commit for name, commit in found.items() if not name.startswith(self._view_prefix())}
         waiting = {name[len(ledger.REF_PREFIX):]: commit for name, commit in own.items() if name.startswith(ledger.REF_PREFIX)}
-        gone = [ledger.ledger_ref(registry) for registry in self._published(waiting, self._ledgers_of(found))]
+        view = self._ledgers_of(found)
+        published = self._published(waiting, view)
+        gone = [ledger.ledger_ref(registry) for registry in published]
+        if published and self.seen is not None:
+            advance(self.runtime, advances(self.git, self.runtime, self.remote, False, {key: view[key] for key in published}))
         self._drop(own, gone)
         return {name: commit for name, commit in own.items() if name not in gone}
 
@@ -942,18 +952,17 @@ class Allocator:
 
     def _absent(self, mark: Marked, listed: dict[str, str]) -> Absent | None:
         """The Ledger of `mark` where a person may put it back: no head in `listed`, nothing recording its end
-        (`_recorded_end`), its commits in this clone, and in Local mode no view of a remote that holds it. Its head is the
-        newest this clone holds: the mark, or the head the view stood at before a plan's own fetch pruned it (`before`)."""
-        if mark.head is not None or self._recorded_end(mark.registry, listed) \
+        (`_recorded_end`), the mark's commit in this clone, and in Local mode no view of a remote that holds it. Its head is
+        the newest this clone holds: the mark, or the head the view stood at before a plan's own fetch pruned it (`before`)."""
+        if mark.head is not None or mark.standing == PRUNED or self._recorded_end(mark.registry, listed) \
                 or held_elsewhere(self.git, self.state, mark.registry) is not None:
             return None
         viewed = self.before.get(mark.registry)
-        if viewed is not None and viewed != mark.seen and self.git.has_commit(viewed) and (
-                not self.git.has_commit(mark.seen) or self.git.is_ancestor(mark.seen, viewed)):
+        if viewed is not None and viewed != mark.seen and self.git.has_commit(viewed) and self.git.is_ancestor(mark.seen, viewed):
             found = ledger.read_head(self.git, viewed)
             if found is not None and found.registry == mark.registry:
                 return Absent(mark.registry, viewed, found.counter)
-        return Absent(mark.registry, mark.seen, mark.counter) if self.git.has_commit(mark.seen) else None
+        return Absent(mark.registry, mark.seen, mark.counter)
 
     def _recorded_end(self, registry: str, listed: dict[str, str]) -> bool:
         """Whether a floor of `listed` records a purge of the Ledger of `registry`, or the clear's witness lists it
@@ -1066,7 +1075,8 @@ class Allocator:
             why = f"; the floor {ref} records its purge at counter {highest}, below this clone's mark at {mark.counter}"
             then = f"raise the floor to this clone's mark: tessr ledger purge {operand(registry)} --plan"
         elif mark.head is None and not deleted:
-            then = way_back(self.git, self.state, registry, joining(registry) if mark.standing == PRUNED else None)
+            then = way_back(self.git, self.state, registry, f"{joining(registry)} --floor <a number above the last one given>"
+                            if mark.standing == PRUNED else None)
         elif mark.standing == PRUNED or deleted:
             then = joining(registry)
         else:
@@ -1160,7 +1170,7 @@ class Allocator:
         that finds a regression refuses with each ref of `writes` that landed named landed, by its `ids`, and the
         others not landed; a read-back that fails refuses naming none of them, since the clone does not know which
         landed (`Landing.refuse`). A ref that landed with a number at or below a counter on record that the read-back
-        brought (`_spent`) is `LOST`, told to nobody: the write goes on from the head read back, where it counts from that
+        brought (`_taken`) is `LOST`, told to nobody: the write goes on from the head read back, where it counts from that
         counter, and its next commit releases what this one gave (`_freed`)."""
         try:
             heads = self.read_back()
@@ -1176,35 +1186,35 @@ class Allocator:
         verdicts = self._verdicts(writes, heads, written)
         for key in [key for key in in_key_order(writes) if verdicts[key] == WON]:
             self._unsettled.pop(key, None)
-            if self._spent(key, *writes[key]):
+            if self._taken(key, *writes[key]):
                 verdicts[key] = LOST
                 self._unsettled[key] = writes[key]
                 self._heads.pop(heads[key], None)
         return Settled(verdicts, heads, written)
 
-    def _spent(self, key: str, commit: str, parent: str | None) -> bool:
-        """Whether `commit`, which landed on `parent`, gave a number that a counter on record holds, as the read-back shows
+    def _taken(self, key: str, commit: str, parent: str | None) -> list[int]:
+        """The numbers that `commit`, which landed on `parent`, gave and that a counter on record holds, as the read-back shows
         the records (ADR-2.2, *A grant counts from the greatest counter on record*): a floor or a clear's witness may have
         come since the view it was built on, which a mint that pushes first never fetched. A number the counter gave is
         spent at or below either; one a document states, at or below the floor alone, as an adoption refuses it."""
         given = self._given.get(commit)
         registry = self.state.registries.get(key) or self.state.names
         if given is None or parent is None or registry is None or registry.key != key:
-            return False
+            return []
         counter = self.counter(registry, self._read_head(key, parent))
         floor = self.floors(self.listed()).get(registry.prefix) if given.claimed else None
-        return any(number <= counter if number not in given.claimed else floor is not None and number <= floor.counter
-                   for number in given.places)
+        return [number for number in given.places
+                if (number <= counter if number not in given.claimed else floor is not None and number <= floor.counter)]
 
     def _freed(self, key: str, head: ledger.LedgerHead) -> ledger.LedgerHead:
         """`head` as the next commit writes it after the grant of `key` that a counter on record held (`_unsettled`): each
-        number the counter gave released, holding no place, each row of a document that states its number taken out, and
-        the names and the lines of the `map` that grant added taken back, so that its documents are free to be given
-        others. `head` itself where nothing of it is left there."""
+        number the counter gave released, holding no place, each row of a document that states its number taken out, for
+        the floor to refuse it or the act to claim it again, and the names and the lines of the `map` that grant added
+        taken back, so that its documents are free to be given others. `head` itself where nothing of it is left there."""
         if key not in self._unsettled:
             return head
         commit, parent = self._unsettled[key]
-        given = self._given[commit]
+        given, taken = self._given[commit], self._taken(key, commit, parent)
         freed = [row.number for row in head.rows if row.state == ledger.ACTIVE and given.places.get(row.number) == row.locator]
         if not freed:
             return head
@@ -1212,7 +1222,9 @@ class Allocator:
         bound, drafts = set(added.names) - set(before.names), set(added.drafts) - set(before.drafts)
         names = ledger.with_names(tuple(name for name in head.names if name not in bound and name.number not in freed),
                                   [name for name in before.names if name not in added.names])
-        self._releasing[head.commit] = freed
+        released = [number for number in freed if number not in given.claimed or number in taken]
+        self._releasing[head.commit] = released, "".join(f"release {number}\n" for number in released) + "".join(
+            f"unbind-name {name.number} {name.name}\n" for name in head.names if name not in names)
         return replace(head, names=names, drafts=tuple(line for line in head.drafts if line not in drafts), rows=tuple(
             ledger.Row(row.number, ledger.RELEASED, "", "") if row.number in freed else row for row in head.rows
             if row.number not in freed or row.number not in given.claimed))
@@ -1226,7 +1238,11 @@ class Allocator:
         def compute(head: ledger.LedgerHead) -> tuple[ledger.BuiltCommit | None, None]:
             if head.commit not in self._releasing:
                 return None, None
-            return self.child(head, head.counter, list(head.rows), "", f"Release in {head.registry}\n"), None
+            held = head.by_number()
+            rows = [*head.rows, *(ledger.Row(number, ledger.RELEASED, "", "") for number in self._releasing[head.commit][0]
+                                  if number not in held)]
+            return self.child(head, head.counter, sorted(rows, key=lambda row: row.number), "",
+                              f"Release in {head.registry}\n"), None
 
         self._write(dict.fromkeys(self._unsettled, compute), self._ledgers_of(self.listed()))
         self._unsettled.clear()
@@ -1563,7 +1579,7 @@ class Allocator:
         gives. Refused then where another Entry holds the place of a row it adds (`taken_refusal`), `taken` giving the
         act's own refusal: an act that adds rows to a declared registry names one."""
         held = head.by_number()
-        new = [row for row in rows if row.number not in held]
+        new = [row for row in rows if row.number not in held and row.state != ledger.RELEASED]
         given = Given({row.number: row.locator for row in new}, claimed,
                       frozenset(row.number for row in new if row.state == ledger.REMOVED))
         if new:
@@ -1573,7 +1589,7 @@ class Allocator:
             occupied = self.taken_refusal(head, new, taken)
             if occupied is not None:
                 raise occupied
-        op = "".join(f"release {number}\n" for number in self._releasing.get(head.commit, ())) + op
+        op = self._releasing.get(head.commit, ([], ""))[1] + op
         built = ledger.build_child(self.git, head, counter, rows, op, self.runtime.clone_id(), secrets.token_hex(8),
                                    message, prefixes, dates, superseded, names, author, drafts, start, acts)
         if new:

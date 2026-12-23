@@ -1455,6 +1455,22 @@ def cleared_at(git: Git, remote: str) -> Cleared | None:
     return read_cleared(git, commit) if commit is not None else None
 
 
+def fetched_counters(git: Git, listed: dict[str, str], prefix: str, behind: Callable[[str], bool]) -> list[int]:
+    """The counters that the floors of `prefix` and the witnesses in this clone's view of each remote record, of the refs
+    `listed`, as the horizon reads them: what a clone in Local mode counts from beside its own (ADR-13.2)."""
+    out: list[int] = []
+    for name, commit in listed.items():
+        if name.startswith(FETCHED_FLOOR_PREFIX) and name.endswith(f"/{prefix}"):
+            floor = read_floor(git, commit)
+            floor = floor.in_force(behind) if floor is not None and floor.prefix == prefix else None
+            out += [floor.counter] if floor is not None else []
+        elif name.startswith(FETCHED_CLEARED_PREFIX):
+            cleared = read_cleared(git, commit)
+            counter = cleared.in_force(prefix, behind) if cleared is not None else None
+            out += [counter] if counter is not None else []
+    return out
+
+
 def cleared_start(git: Git, remote: str) -> str | None:
     """The horizon the witness records, as this clone last saw it (ADR-6.2: a source of the current horizon, and where
     a reinstall starts); None when there is no witness, or the last clear ran with no horizon declared."""

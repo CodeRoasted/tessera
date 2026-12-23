@@ -29,8 +29,8 @@ from .names import Creation
 from .trees import DEFAULT, CommitTree, Tree, history_cut
 
 
-RECORDS = ("publish-floor", "publish-cleared")
-"""The actions that publish what Local mode wrote beside the ledgers (ADR-13.2)."""
+RECORDS = "publish-floors"
+"""The action that publishes a floor or the clear's witness that Local mode wrote (ADR-13.2)."""
 
 
 @dataclass
@@ -1067,8 +1067,8 @@ def plan(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocato
     mode are read with the remote's, and published first (`Allocator.unpublished`)."""
     own = allocator.own_refs() if not state.local_mode else {}
     carried = allocator.carried(own)
-    records = [Action("publish-floor", "", {"ref": ref, "prefix": floor.prefix, "counter": floor.counter})
-               if (floor := ledger.read_floor(git, commit)) is not None else Action("publish-cleared", "", {"ref": ref})
+    records = [Action(RECORDS, "", {"ref": ref, "prefix": floor.prefix, "counter": floor.counter})
+               if (floor := ledger.read_floor(git, commit)) is not None else Action(RECORDS, "", {"ref": ref})
                for ref, (commit, _) in carried.items()]
     with overlaid({allocator.view_of(ref): commit for ref, (commit, _) in carried.items()}):
         actions, refused = _planned(git, index, state, allocator, heads, create_global, starting, confirm,
@@ -1268,11 +1268,11 @@ def _ledger_actions(git: Git, actions: list[Action], refused: dict[str, TesseraE
 def apply(git: Git, allocator: Allocator, actions: list[Action], heads: dict[str, str]) -> dict[str, str]:
     """`heads` after `actions`, each written in order; with floors or a witness to publish, the ledgers that wait go first,
     the first one's push carrying them, and with none they have a push of their own, before any Ledger starts."""
-    if any(action.kind in RECORDS for action in actions):
+    if any(action.kind == RECORDS for action in actions):
         waiting = [action for action in actions if action.kind == "publish-ledger"]
         if not waiting:
             allocator.publish_records()
-        actions = waiting + [action for action in actions if action.kind not in ("publish-ledger", *RECORDS)]
+        actions = waiting + [action for action in actions if action.kind not in ("publish-ledger", RECORDS)]
     for action in actions:
         with converging(action.registry):
             heads = _apply_one(git, allocator, action, heads)
