@@ -299,8 +299,10 @@ stopped for editing a section nobody cites.
       schema spells it. The build that raises the number carries it, and no later build drops it. For 14 it changes the
       number alone, since schema 15 accepts every key of 14 (AC-593). A mapped configuration is then read as any
       other: a defect in a key the arms after C1 read leaves the commit unreadable.
-    - **It never reads the tree a build judges.** The Judged tree and the Desired state are still of this build's
-      schema, and a file of another one is refused at its `schema` key.
+    - **It never reads the tree a build judges, but for the base of `--changed`** (ADR-8.2). The Judged tree and the
+      Desired state are still of this build's schema, and a file of another one is refused at its `schema` key. The base
+      is judged only to tell which findings were there before a change: with its configuration as this reader maps it,
+      by this build's rules.
     - **What breaks if this is wrong.** Without the reader, every Citation written before a bump has no history this
       build can judge, so the bump needs an identity baseline only the older build can verify, and a user who has only
       the new one goes round between two refusals. A mapping that changes what a key means would read an old section
@@ -415,8 +417,8 @@ stopped for editing a section nobody cites.
     `check --tree D`, judged as it judges that commit, judges D's citations and gives none with segments outside the
     records the verdict `E-CITE-STALE`, `E-CITE-IDENTITY`, `E-CITE-DROPPED` or `E-CITE-HISTORY`, ignored or not. A D
     whose own tree `check` cannot judge is refused, even where D is readable or carried. A D of an older schema is one,
-    a released schema included: a build reads that schema in history, and judges no tree of it. Only
-    `[identity] vouched` waives this check (below). That one check, bounded by the current identity baseline, is the
+    a released schema included: a build reads that schema in history, and judges no document of it but for the base of
+    `--changed`, by this build's rules (ADR-8.2). Only `[identity] vouched` waives this check (below). That one check, bounded by the current identity baseline, is the
     declaration's whole cost. The tree that declares it is judged with it at
     once, as a tightening is: C1 has verified it, or accepted its waiver, in that very run, so nothing unverified is
     read, and the commit that lands it, the first baseline of a history no build reads among them, passes its own
@@ -477,7 +479,7 @@ stopped for editing a section nobody cites.
     can verify it, land that alone, and stage the bump on it. A bump so staged meets no `E-CITE-HISTORY`. A
     bump that changes the identity baseline is refused from every schema. Where the bump alone would pass, the `next:`
     lands it first, then the baseline, which names the landed bump or a later commit: the new build verifies a baseline
-    by judging its tree, and judges none of an older schema.
+    by judging its tree, and verifies none of an older schema.
     - **The refusal guards a read point this build reads, and a read point it cannot read is refused** (RUL-213, points
       3 and 8). From a schema no release has carried, a bump that also changes a judged path beside its configuration
       stops the advance, so once it lands C stays on a commit of the schema before it. A

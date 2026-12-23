@@ -596,24 +596,37 @@ with, including on the commits that change the configuration itself.
 - **`--changed`** gives the full check's verdict on what a change causes, and no other. The editor, the agent hook and
   the commit hook run it.
   - **The rule.** `--changed` refuses every finding the full check of the Judged tree gives, less the old ones. A
-    finding is **old** when the change does not hold the file it is located in, the check of the base gives it too, and
+    finding is **old** when the change does not hold the path it is located at, the check of the base gives it too, and
     the run could judge everything. The base is the commit the change is measured against (**The base**, below).
-    - **The base gives it too** when it gives the same code, at the same location, with the same message, whatever the
-      message says of the tree judged, of the fetch or of its `next:`. A location alone does not decide: two missing
-      fields of one Entry stand at one line. A finding the base accepts, as debt or by an item of the ignore list, is
-      not one it gives. A count is part of the message: a commit that changes the number of entries of a Registry, and
-      leaves it over its `max_entries`, is refused.
+    - **The base gives it too** when it gives the same code, at the same location, with the same message, each compared
+      as written. The expected value, the found value and the `next:` are not compared.
+      - A message can name the tree judged, as those of `E-ENTRY-UNBOUND` and `E-LINK-TARGET` do, or depend on whether
+        the Ledgers were just fetched, as that of `E-CITE-UNKNOWN` does. So the base is judged under the Judged tree's
+        name, the one `--tree` gives it, and with its fetch state, and both messages read alike. The base takes that
+        name in its messages alone: its commit, its configuration and its ignore list stay its own.
+      - A location alone does not decide: two missing fields of one Entry stand at one line.
+      - A count is part of the message. So a commit is refused when it changes the number of entries of a Registry and
+        leaves it over its `max_entries`, or clears one more finding of an ignore item that was stale already.
+      - A finding the base accepts, as debt or by an item of the ignore list, is not one it gives.
     - **A run that could not judge everything never passes.** Nothing is old in a run that stops before its last arm,
-      and neither is a finding that exits 2, or one located in no file of the tree, such as a ref or `info/grafts`.
+      and neither is a finding that exits 2, or one located at no path, such as a ref or `info/grafts`. An
+      `E-ENTRY-UNBOUND` stands at the path its Ledger row records, where the tree holds no file, so it can be old.
       **What breaks if this is wrong:** `HEAD` gives an absent Ledger too, and an Entry whose state needs history the
       clone lacks. The hook would drop the one finding that says so, and a commit nothing judged would pass exit 0 in
       silence, the one outcome a gate must never give. The price is that such a clone commits nothing until the
       finding's `next:` is run, a commit that cites nothing included.
-    - **The base is judged as history is read**: through the reader of its own schema (ADR-6.2), with the configuration
-      that judges the base's own tree, on the Judged tree's branch, so its drafts are allowed as the branch's are, and
-      against the same Default branch and Ledger view. The base never gives a finding of a rule its schema does not
-      hold: under `enforce = "new"`, an old Entry that grew is refused by schema 15 and not by schema 14 (ADR-1.2), so a
-      bump from 14 to 15 causes that finding, and the hook refuses the bump as the full check does.
+    - **The base is judged by this build's rules**, with the configuration that judges the base's own tree. When that
+      configuration is of an older released schema, the reader of that schema maps it first (ADR-6.2). The base is
+      judged on the Judged tree's branch, so its drafts are allowed as the branch's are, and against the same Default
+      branch and Ledger view.
+    - **In a schema bump, a finding of a rule that the new schema brings or changes is never old.** A change is a bump
+      here when the base's schema is older than the Judged tree's. Schema 15 changes only the caps of C6 (ADR-1.2), so
+      in a bump to it, no `E-SHAPE-*` is old. The build that raises the schema names the codes of the rules it changes,
+      and a bump that crosses several schemas takes the codes of each.
+      **What breaks if this is wrong:** this build's rules give the finding in the base too. Under `enforce = "new"`, an
+      old Entry that grew passes under schema 14 and is refused under schema 15. Taken as old, that finding is dropped
+      by the hook, the bump lands, and the default branch turns red. The price is that an `E-SHAPE-FIELD` that schema 14
+      already gave refuses the bump as well, as the full check does.
     - **Where no check can judge the base, nothing is old**, and the full check decides alone: the base's configuration
       is refused, its history is cut, or no release carried its schema, which only Tessera's source repository meets.
       Each finding of the tree then refuses the commit, one that was there before included.
@@ -668,8 +681,8 @@ with, including on the commits that change the configuration itself.
     located at, held beside the location text, never cut from the text at its first `:` or `#`: a path may hold either.
     Cut from the text, `docs/adr/a:b.md` reads as `docs/adr/a`, and the commit hook drops that file's `E-FORM-PORTABLE`,
     the very finding that refuses the colon, while the full check reports it. The editor's ranges read the same path
-    (AC-224): a finding read back from the wire, which carries none, and one located in no file of the Judged tree, a
-    ref or `info/grafts`, are the only ones located by their text, and the latter is never old.
+    (AC-224): a finding read back from the wire, which carries none, and one located at no path, a ref or
+    `info/grafts`, are the only ones located by their text, and the latter is never old.
 - **The fix.** `tessr fix` judges the working tree and writes the rewrite of every finding whose
   `next:` names exactly one rewrite
   (a stale Citation's proven Address, a zero-padded lookalike with no segment's unpadded Address); every
@@ -1215,7 +1228,8 @@ with, including on the commits that change the configuration itself.
   itself.
 - **Judge with the previous schema during a bump.** A compatibility path for every key, kept correct forever. Reading
   a released schema in history (ADR-6.2) and at a foreign tip (ADR-33.2.3) is not this path: it asks where the sections
-  of that commit stand, and judges none of its documents by an old rule.
+  of that commit stand, and judges none of its documents, but for the base of `--changed` (section 2), which this
+  build's rules judge. No document is judged by an old rule.
 - **A bump that declares its own identity baseline.** One commit, but no build checks it: the new one cannot read the
   history the declaration vouches for. A section rewritten on the Default branch by a commit no check judged is then
   taken as what every older Citation meant, and the finding the old build gave is gone for good.

@@ -1119,10 +1119,10 @@ and after deleting `$GIT_DIR/tessera/index/`.
 ## AC-74 — `--changed` is the full verdict, restricted
 
 Over a scripted sequence of 30 edits on the AC-71 fixture, after each edit the errors of `check --changed` equal, byte
-for byte, the full check's errors less the old ones. An old error is located in a file the edit does not change, and the
+for byte, the full check's errors less the old ones. An old error is located at a path the edit does not change, and the
 check of the base, the commit the change is measured against, also gives it: the same code, at the same location, with
-the same message, whatever the message says of the tree judged, of the fetch or of its `next:`. The base is judged on
-the same branch and against the same ledgers.
+the same message, as written. The base is judged under the name and the fetch state of the judged tree, on the same
+branch and against the same ledgers.
 
 **What the change causes is refused.** From a `HEAD` the full check passes, with each of these changes staged alone,
 `check --tree staged --changed` gives the full check's errors, byte for byte, and `tessr system pre-commit` exits 1:
@@ -1159,7 +1159,13 @@ So it is, each in a commit that edits another file and exits 0, of an `E-LINK-TA
 `E-ENTRY-UNBOUND`, of an `E-MOVES-LINE` of an untouched `.tessera/moves`, of an `E-ENTRY-UNREGISTERED`, of an
 `E-SHAPE-COUNT` whose count the commit does not change, and of an `E-IGNORE-STALE` and an `E-DEBT-STALE` that `HEAD`
 gives, whether or not that commit edits the file the item or the entry names. An item that `HEAD` gives as stale is
-refused in a commit that edits `.tessera/ignore.toml` and leaves it.
+refused in a commit that edits `.tessera/ignore.toml` and leaves it, and in a commit that clears one more of its
+findings.
+
+The `E-LINK-TARGET` and the `E-ENTRY-UNBOUND`, whose messages name the tree judged, are left out alike by `check
+--changed` with the edit unstaged, by `check --tree staged --changed`, and by `check --tree HEAD --changed` once it is
+committed. An `E-CITE-UNKNOWN` of an id above the clone's view of the Ledger, whose message depends on the fetch, is
+left out with `--fetched` and without it.
 
 **A run that could not judge everything never passes.** With a staged file that cites nothing, and the same defect
 already in `HEAD`, `check --tree staged --changed` gives the full check's errors and its exit code:
@@ -1168,11 +1174,15 @@ already in `HEAD`, `check --tree staged --changed` gives the full check's errors
   `E-RESOLVE-SHALLOW` of the Entry, located at its file, exit 2;
 - where the configuration `HEAD` holds is refused before C2, that refusal, exit 1.
 
-**The base is judged by its own schema.** The default branch is at a schema that a release of `tessr` has carried, older
-than the tool's, and `README.md` holds an `E-CITE-UNKNOWN`. The one-line bump passes the hook. From schema 14, under
-`enforce = "new"`, with an old Entry that grew past its cap since the shape's baseline, the bump is refused by the hook
-with the full check's `E-SHAPE-LINES` of that Entry, and not with the finding of `README.md`. From a schema no release
-has carried, the bump is refused with every finding of the full check.
+**In a schema bump, no finding of a rule the new schema changes is left out.** The default branch is at a schema that a
+release of `tessr` has carried, older than the tool's, and `README.md` holds an `E-CITE-UNKNOWN`. The one-line bump
+passes the hook. From schema 14 to 15, the hook refuses the bump with each `E-SHAPE-*` finding of the full check, and
+not with the finding of `README.md`:
+- under `enforce = "new"`, the `E-SHAPE-LINES` of an old Entry that grew past its cap since the shape's baseline;
+- the `E-SHAPE-FIELD` of an Entry that lacks a required field, which a release of schema 14 gives too.
+
+Once the bump has landed over that `E-SHAPE-FIELD`, committed with `--no-verify`, a commit that edits another file
+passes the hook. From a schema no release has carried, the bump is refused with every finding of the full check.
 
 **What it costs.** Counted through the calls, a staged commit that edits or adds documents and touches no file under
 `.tessera/`, on a branch whose configuration and ignore list are the default branch's:

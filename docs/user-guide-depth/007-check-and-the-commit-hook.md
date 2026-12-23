@@ -2134,15 +2134,15 @@ Its exit code is the first failing step's, else `check`'s.
 touch. A finding was there before when `check` of `HEAD` gives it too: the same code, at the same location, with the
 same message. A finding in a file the commit changes always refuses it, whether or not it was there before.
 
-In four cases, a finding you did not cause stops your commit:
+In five cases, a finding you did not cause stops your commit:
 
 - `check` cannot judge everything: a Ledger is absent, or your clone lacks history (section 2.11). Run the `next:` line.
 - The configuration `HEAD` holds is refused, and your commit repairs it. No finding can be told from an older one, so
   the commit repairs them all.
 - `HEAD` holds a configuration of a schema that no published `tessr` read. Only Tessera's source repository does.
 - Your commit changes the number of entries of a Registry, and leaves it over its shape's `max_entries`.
-
-A commit that raises the schema also meets the findings of a rule the new schema brings, and corrects them.
+- Your commit raises the schema, and an Entry breaks its Registry's shape. Each `E-SHAPE-…` finding stops it, since a
+  new schema can change what a shape refuses. Correct the Entry in the same commit.
 
 What the commit changes decides how much is judged:
 
@@ -2815,7 +2815,8 @@ was. An item for that `E-CITE-STALE` accepts it in its turn.
 
 Staleness is judged on the Judged tree's list, by a full `check` and by `--changed` alike. So the commit that clears an
 ignored finding removes its item, or lowers its count. That holds for a finding cleared from another file, as when the
-commit adds the file a link missed. An item that was stale before does not stop a commit that leaves the list alone.
+commit adds the file a link missed. An item that was stale before does not stop a commit that leaves the list alone and
+clears no more of the item's findings.
 
 An item of the Judged tree's list is refused `E-IGNORE-STALE` (exit 1) when the tree's findings,
 counted before any is ignored, hold its (`code`, `path`, `address`) fewer times than its `count`.
