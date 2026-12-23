@@ -24,7 +24,7 @@ Status: running
 | 3b. Generated search with the editor and agent doors open | to start | | |
 | 4a. Model: numbers with reset, purge, clear | running | `epic/proof--model-numbers` | |
 | 4b. Model: a draft validated by two people | running | `epic/proof--model-validation` | |
-| 4c. Model: the kept answer, against today's engine, and the engine that ends or is replaced | running | `epic/proof--model-kept` | |
+| 4c. Models: the kept answer against today's engine; the engine that ends or is replaced, 26 configurations, both releases of TLC agree | done by its author, being judged | `epic/proof--model-kept` | `65899f65` |
 | 5. The suite itself: audit, then repairs | running | `epic/proof--suite-audit` | |
 | 6. Judges for each piece | the guide's map is being judged | | |
 | 7. A rule for a citation of a draft's section (answer 6) | being designed | `epic/proof--draft-sections` | |
@@ -87,7 +87,7 @@ Answers are read at each step: `git fetch -q origin owner/answers && git show or
 ### Answered (2026-12-23, 20:45)
 
 1. A full disk that is noticed: a refusal of its own, written by `epic/numbers--full-disk`, on the helper of `heph/whole-writes`, which repairs defect 1. Our three red tests are its proof; whoever lands it removes their marks.
-2. AC-237: accepted, with `tessr system fetch` first. **Not amended here:** the criterion would state what the build does not do yet. The builder of defect 2 changes `_lost` in `src/tessr/doors/client.py`, the criterion and its test together. New text: "its `next` naming `tessr system fetch`, `tessr status <registry>` and `git status`".
+2. AC-237: accepted, with `tessr system fetch` first. **Not amended here:** the criterion would state what the build does not do yet. The builder of defect 2 changes `_lost` in `src/tessr/doors/client.py`, the criterion and its test together. AC-238 quotes the same words and changes with it. New text: "its `next` naming `tessr system fetch`, `tessr status <registry>` and `git status`".
 3. `models/kept-answer`: its opening comment now says that the method is decided, not built.
 4. AC-450 against AC-462: AC-450 is amended here. Its test already proved AC-462's way.
 5. A remote out of reach: exit 2, as UG-1.3 says. Today it is 1: a red test is to be written, and it waits for a builder.
@@ -95,7 +95,7 @@ Answers are read at each step: `git fetch -q origin owner/answers && git show or
 
 ### Open
 
-None.
+7. A killed engine's `git push` goes on, and can land after the client read the state (run; the late number is not granted again). No record states it. **Recommendation:** ADR-3.3.3 states it as a limit: no client can call back a push that the remote may already hold.
 
 ## Changes outside the files owned
 
