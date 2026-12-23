@@ -15309,3 +15309,34 @@ setup clear`, in its second run, and for `tessr ledger purge adr`; the code is `
 - **From a rewound remote.** The same, the remote's Ledger rewound before the plan to a head at counter 2 that this
   clone's mark outruns, and that head given to `--include`: the reset's plan reads `floor 3`, its apply lands, and the
   next mint gives `ADR-4`, never `ADR-3`.
+
+## AC-draft-b5678d-1 — A landing while git pushes undoes a clear or a purge: each ref it deleted is put back, or named with the command that recovers it
+
+A remote's `main` no longer declares `adr`, by a commit whose revert a colleague holds unpushed. The Ledger of `adr`
+stands at the head `H`, `ADR-1` retired by `ADR-2` in it. Each clause runs for `tessr setup clear`, in its second run,
+and for `tessr ledger purge adr`, planned and confirmed; the code is `E-CLEAR-MOVED` for the first and `E-PURGE-MOVED`
+for the second.
+
+- **While git pushes.** With the revert landed by the clone's own `pre-push` hook, the command exits 1 with the code at
+  `refs/heads/main`, its message holding `each ref it deleted is put back`, its `next:` ending on the command's
+  `--plan`. The remote's Ledger ref is at `H`, and so is each reset ref and floor that it deleted. The clone's refs, its
+  marks and `$GIT_DIR/tessera/` stand. After `git pull`, `tessr mint adr "x"` gives the number after the counter, and
+  `tessr resolve ADR-1` names `ADR-2`. An unrelated landing, and a remote whose `HEAD` then names another branch, do the
+  same.
+- **From a rewound remote.** The same, the remote's Ledger rewound by one mint before the plan: the first mint after the
+  put-back gives the number after the one that this clone saw, never that one, for both commands.
+- **What stays.** `refs/tessera/cleared` after the clear, and the floor of `ADR` after the purge, stay on the remote.
+  With the configuration removed again, a second plan and its apply exit 0.
+- **Another Ledger arrived.** With the hook also pushing the Ledger that a fresh clone starts after the deletion, the
+  message names `refs/tessera/alloc/adr`, `H` and the head that stands there, and that head is not moved. The `next:` is
+  `git pull origin main && tessr ledger reset adr --plan --include <H>`. It runs as printed in the clone that ran the
+  command, and that reset, applied, brings back `ADR-1` and its successor. With a second Ledger deleted by the same
+  clear, that one is put back; with one arrived for each, the `next:` names the first in key order, the message both.
+- **A put-back that fails.** With a remote that refuses the second push, or a `pre-push` hook that does, the message
+  names every ref still absent and its old head, and the `next:` is one `git push origin` of them all, which runs as
+  printed once it is accepted. git refuses it where another Ledger arrived meanwhile.
+- **A remote that no longer answers** after the first push: exit 2 with `E-ALLOC-REMOTE`, its message naming each ref it
+  may have deleted and its old head, its `next:` `once origin answers: git push origin <head>:<ref> …; then plan it
+  again: ` and the command's plan. That push, run where nothing had been deleted, exits 0 and moves nothing.
+- **No landing.** The command answers as before, and its push and the one `git ls-remote` after it are its only network
+  calls once the plan is computed.

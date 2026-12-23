@@ -251,7 +251,7 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
       removes .tessera/ has not landed`, exit 0, and writes nothing. A mint, an adoption or a sync meanwhile grants
       on the Ledger that still stands; when one lands after the second run's plan read, that run's leases refuse
       its push, which deletes nothing. If the configuration lands again first, that run is
-      refused and deletes nothing, unless it lands while git pushes (*The limit*, below).
+      refused and deletes nothing, or, where it lands while git pushes, puts back what it deleted (below).
     - **The plan's line `to also free the numbers behind this commit: tessr setup horizon <C>` goes.** A move
       written into the working tree before the first run is deleted with `.tessera/` by that run; the second run's
       line names P, which frees the counters too.
@@ -272,10 +272,31 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
   refused `E-CLEAR-MOVED` or `E-PURGE-MOVED`, deletes nothing, and its `next:` is the plan again.
   - **In Local mode** the transaction that deletes the refs verifies `refs/heads/<branch>` at that commit, so a commit
     made at any moment before it is seen.
-  - **The limit, in remote mode: a landing while git pushes.** git compares the commit with what the remote advertises
-    as the push opens, on the client alone, then runs the user's `pre-push` hook. A configuration that lands after that
-    comparison still loses its Ledger, and the command exits 0. A `pre-push` hook that runs a team's tests makes that
-    window as long as them.
+  - **In remote mode, a landing while git pushes is undone** (AC-draft-b5678d-1). git compares the commit with what the
+    remote advertises as the push opens, on the client alone, then runs the user's `pre-push` hook. So the read-back of
+    the push lists the Default branch and the remote's `HEAD` too. Where the branch moved, or `HEAD` names another, the
+    run pushes back each ref it deleted, at its old head, in one push that creates each ref on its own and only where
+    none arrived, and reads them back. It is then refused, `the default branch moved while the clear landed; each ref it
+    deleted is put back`, its `next:` the plan again. The clone's part does not run, so the clone keeps its refs and its
+    marks. A landing after that read is a landing after the clear. A reset deletes no ref, so a landing does not undo
+    it.
+  - **The witness and the floors stay**, as after the undo of ADR-34.2.6. They free nothing: each holds a counter at or
+    above that of the Ledger put back beside it, and a grant counts from the greatest of them (ADR-2.2). So this rule
+    lands after that one: without it, a Ledger put back below a floor gives a number twice. Beside a floor, a file that
+    states a skipped number at or below it is no longer adopted at it.
+  - **A ref that is not put back** is named in the message with its old head and what stands there now. The `next:` is
+    what recovers it. Where any is absent, one `git push <remote> <head>:<ref> …` names every absent one. Where none is,
+    another Ledger arrived, and it is `git pull <remote> <branch> && tessr ledger reset <key> --plan --include <head>`
+    for the first Registry in key order, the message naming the others. The pull comes first, since the clone's tree
+    holds no configuration after a clear, or one that lacks the Registry. A floor that another replaced needs neither,
+    since the witness holds its counter.
+  - **The put-back runs the user's `pre-push` hook**, as every push of Tessera does: no hook of the user's is passed
+    over. Where the hook refuses it, nothing is put back, and the message quotes git and names each ref. The printed
+    push meets the same hook, for the user to settle.
+  - **The limit: a run cut off between the two pushes**, or before the read-back, by the process or the network. Where
+    the command still answers, it is `E-ALLOC-REMOTE`, exit 2, naming each ref it may have deleted and its old head. Its
+    `next:` is `once <remote> answers: git push <remote> <head>:<ref> …; then plan it again: tessr setup clear --plan`,
+    or the purge's plan. Where it does not answer, nothing says that a Ledger is gone.
   - **How it is seen.** `git ls-remote <remote> 'refs/tessera/*'` lists no `refs/tessera/alloc/<key>` for a Registry
     that the Default branch declares. After a purge, a convergence that would adopt a file at or below the floor also
     refuses `E-ADOPT-FLOOR`. After a clear, nothing refuses: a convergence starts a new Ledger above the witness's
@@ -285,8 +306,9 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
     `purged` line of the floor, record both. Where no Ledger stands and the old head is at that counter, the plan ends
     on the push that puts it back. Else its apply writes an epoch that joins what each holds, its counter no lower than
     the recorded one. The `--floor` is what keeps a number from being given twice: a head pushed back alone, from a
-    remote that was rewound before the purge, stands below numbers already given. Without a clone or a remote that holds
-    the old head, its rows are gone.
+    remote that was rewound before the purge, stands below numbers already given. A run fetches each head before it
+    deletes its ref, so the clone that ran it holds them all; another one runs `git fetch <remote> <old head>` first.
+    Without a clone or a remote that holds the old head, its rows are gone.
 - **A Ledger that granted no number purges with nothing to keep.** A Ledger has
   granted no number when its head is a root commit holding no row, no `refs/tessera/reset/<registry>/*`
   exists, and the clone's high-water mark for the Registry, if any, names that head: the test convergence
@@ -346,6 +368,8 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
   No `next:` of an `E-ALLOC-REGRESSION` refusal offers a push or a `git update-ref` that writes a Ledger ref a
   floor's `purged` line or the witness's `cleared` list names. The way back from a purge made by mistake stays the
   reset's plan once the Registry is declared again (ADR-34.2.6): a red button with its plan, never a bare push.
+  One push is named: that of a clear or a purge which a landing overtook and whose put-back failed. Its deletion was
+  leased to that head, so no clone saw a later one, and git refuses the push where another Ledger arrived.
   - **Why the counter is enough.** `E-ALLOC-REGRESSION` protects one property, that no number is granted twice.
     Once R is purged, its rows are forgotten by the purge's own plan, and the floor is the only guarantee left: a
     number at or below it is never granted again under its prefix, whatever history granted it, linear, forked or
@@ -628,3 +652,4 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
 - AC-461 — A clear records each prefix's counter in its witness, and a reinstall grants above it
 - AC-462 — A clear deletes the ledgers only once the Default branch declares no Registry
 - AC-draft-ec0212-1 — A clear or a purge is refused once the Default branch has moved past its plan, in Local mode up to the deletion itself, and a Ledger deleted under a declaration comes back
+- AC-draft-b5678d-1 — A landing while git pushes undoes a clear or a purge: each ref it deleted is put back, or named with the command that recovers it

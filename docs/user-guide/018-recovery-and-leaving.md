@@ -19,8 +19,9 @@ In depth: UGD-18 (what a reset writes, its plan, its witnesses and its floor).
 When the plan changed since you read it, the apply is refused and nothing is written. So it is after any commit that
 landed since the plan of a purge or a clear. Plan it again.
 
-One landing is not seen: a configuration that reaches your remote while git pushes, your `pre-push` hook included, loses
-its Ledger. After a purge or a clear, compare what your Default branch declares with `git ls-remote origin
+When a commit lands while git pushes the deletion, your `pre-push` hook included, what was deleted is put back, and the
+command is refused: plan it again. One case is not covered: a run cut off between its two pushes, by its end or by the
+network's. After one, compare what your Default branch declares with `git ls-remote origin
 'refs/tessera/*'`: each Registry it declares has its `refs/tessera/alloc/<key>`. One that lacks it is put back from a
 clone that holds the old Ledger (`tessr explain UC-6.31`).
 
