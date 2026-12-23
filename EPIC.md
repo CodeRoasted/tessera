@@ -24,15 +24,15 @@ Last push due by 2026-12-25 06:30 UTC. Owned files: `studies/adoption/`, this fi
 
 | Piece | Design | Review | Tests | Prototype | Judge |
 |---|---|---|---|---|---|
-| `first-minute` | yes, choose or no, three bars, each printed | settled | running | | will use the holdout |
-| `given-number` | the Ledger alone holds, a landing is recorded by a job | settled, two rounds | running | | |
-| `address-citation` | declared URL templates, a link edge | settled | running | | |
-| `several-folders` | `**/` in the template; must wait for the repair of defect 1 | settled | 71 tests, 67 red | building | |
-| `row-number` | `rows.key = "number"`, resting on `given-number`; and a separate record of repairs for all rows | settled | running | after `given-number` | |
-| `spelling` | the ruled forms are built, space first; the dash is left to the owner, its designer advises no | settled | running | | |
+| `binding` (ninth, added) | the promise: descent, then evidence; stops 5 of 11,199 real edits, 4 rightly | running | | | |
+| `first-minute` | yes, choose or no, three bars, each printed | settled | 143, 129 red | building | will use the holdout |
+| `given-number` | the Ledger alone holds, a landing is recorded by a job | settled, two rounds | 127, 125 red | building | |
+| `address-citation` | declared URL templates, a link edge | settled | written, report due | | |
+| `several-folders` | `**/` in the template; must wait for `binding` | settled | 71, 67 red | building | |
+| `row-number` | four repairs for all rows; then the key `rows.key = "number"`, resting on `given-number` | settled | 93, 79 red | repairs building | |
+| `spelling` | the ruled forms are built, space first; the dash is left to the owner, its designer advises no | settled | 99, 98 red | building | |
 | `formats` | number by name, text read whole; its designer doubts the worth | settled | running | | |
-| `site-links` | `links.sites`, C1 to C11; not minted, see question 2 | settled | running | | |
-| `binding` (ninth, added) | the promise: a number binds the document the Ledger recorded | designer running | | | |
+| `site-links` | `links.sites`, C1 to C11; not minted, see question 2 | settled, one gap being closed | 101, 94 red | | |
 
 **Holdout.** `holdout.json`: twelve projects outside the thirty, with what `init` should tell each, written by an agent that
 never read the rule and pushed before the rule ran on them. The builder of `first-minute` must not read it; its judge does.
