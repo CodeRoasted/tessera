@@ -15294,7 +15294,9 @@ With `path = "keps"`, `candidates = "named"` and `file_name = "**/{n}-{title}/RE
   `keps/sig-a/8-b/10-d/README.md` 10;
 - `keps/sig-a/8-b/notes.md`, `keps/sig-a/README.md`, `keps/sig-a/x-8-b/README.md` and `docs/8-b/README.md` are no
   candidates;
-- `keps/sig-a/0752-e/README.md` and `keps/sig-a/0000-f/README.md` are refused `E-FORM-NAME`, as they are without folders;
+- `keps/sig-a/0752-e/README.md` and `keps/sig-a/0000-f/README.md` are no candidates, as without folders: `tessr check`
+  names neither, and `tessr adopt` of either exits 1. Under `**/{n}-{title}.md`, `keps/sig-a/0752-e.md` and
+  `keps/sig-a/0000-f.md` are refused `E-FORM-NAME`;
 - `tessr setup validate --worktree` prints `valid (worktree)`, and so it does for `**/{PREFIX}-{n:03}.md`.
 
 Each of these templates is refused `E-CONFIG-SCHEMA` at `file_name`: `**`, `**/`, `**/**/{n}.md`, `a/**/{n}.md`,
@@ -15351,7 +15353,8 @@ On the fixture of AC-draft-7a1c9d-3, with two more documents in `keps/sig-b`, wh
   `name the folder: tessr mint keps "Pod widget" --in <folder>`;
 - with `exclude` holding `**/7-*/**` too, and another clone taking 6 between the read and the push, the mint exits 1 with
   `E-MINT-FOLDER`, and the Ledger holds 6 and no 7;
-- on a Registry whose template does not open with the mark, `--in` is `E-CLI-USAGE`.
+- on a Registry whose template does not open with the mark, `--in` is refused as before the mark: `E-CLI-USAGE` where the
+  configuration declares a Global registry, `E-MINT-REGISTRY` where it declares none.
 
 ## AC-draft-7a1c9d-6 — A draft keeps the folder it stands in, wherever below the storage a person moves it
 
@@ -15407,7 +15410,8 @@ Refused, `E-CONFIG-SEMANTIC`, with a path that both storages hold, which the tes
 - the first accepted pair, with `include = ["SX1101.md"]` on the first;
 - `docs` with `{n}-{title}.md` and `include = ["sub/notes.md"]`, and `docs/sub` with `candidates = "all"`.
 
-S8 and S14 refuse with a path in the same way, each by its own rule's name: a directory Registry at `.` with
+S8 and S14 refuse with a path in the same way. The defect that the validation returns carries the rule, S8 or S14, which
+no output prints. The pairs: a directory Registry at `.` with
 `**/{title}-{n}.md`, beside a File registry at `docs/risk-1.md`, or beside `docs/lex-1.md` in `[global] files`. With
 `docs/risks.md` and `docs/names.md` in their place, both are accepted.
 
@@ -15506,12 +15510,13 @@ Decided, not built: the folder of a rendered path, proved by a test through the 
 Under a template that opens with the mark, each of these names a path in `keps/sig-a` for a file that stands there, and
 the command it holds, run as printed, leaves the file in `keps/sig-a`:
 
-- the `next:` of `E-ADOPT-NAME-NUMBER`, the `next:` of `E-FORM-NAME` for a name that states the prefix, and a `rename:`
-  line of `tessr setup detect`;
-- `tessr registry move keps --template "**/{n:04}-{title}/README.md"`, which plans
+- under `**/{n}-{title}.md`, the `next:` of `E-FORM-NAME` for `keps/sig-a/kep-9-x.md`, whose name states the prefix, and
+  the `rename:` line of `tessr setup detect` for `keps/sig-a/0008-y.md`;
+- under the same template with `candidates = "all"`, the `next:` of `E-ADOPT-NAME-NUMBER` for `keps/sig-a/kep-3-b.md`;
+- under `**/{n}-{title}/README.md`, `tessr registry move keps --template "**/{n:04}-{title}/README.md"`, which plans
   `git mv keps/sig-a/2-two/README.md keps/sig-a/0002-two/README.md`.
 
-For `docs/kep-9-x.md`, outside the storage path, the `next:` of `E-ADOPT-OUTSIDE` starts with words and holds
+Under that last template, for `docs/kep-9-x.md`, outside the storage path, the `next:` of `E-ADOPT-OUTSIDE` starts with words and holds
 `<folder>`. A page `keps/sig-a/2-two/01-notes.md` gets no notice.
 
 ## AC-draft-7a1c9d-15 — After two branches write one number in two folders, no next line gives the number to the second document

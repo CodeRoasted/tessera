@@ -28,7 +28,9 @@ depth. What follows is a template as ADR-4.2 states it: `**/{n}-{title}/README.m
 - **`**/` stands once, at the start.** Anywhere else it is refused, and so is `*` in any other form (rule T5).
 - **No folder is left out in silence.** Every file under the storage path whose name the template names is a candidate.
   `exclude` is the one way to leave one out, and it is written in the configuration. A folder that appears later is
-  read from its first commit, and no configuration changes.
+  read from its first commit, and no configuration changes. One limit stays from a template without the mark: a
+  `README.md` or another of ADR-5.2's four names is a candidate only when the template numbers it. So
+  `0752-e/README.md`, padded where the template is not, is no candidate, and `check` says nothing of it.
 - **Both values of `candidates` keep their meaning.** Under `"named"` the other files below are not the Registry's.
 - **An Entry's own directory** is the folder part of what the template names after the mark: `8-b/` for
   `sig-a/8-b/README.md`, and none for `sig-a/7.md` under `**/{n}.md`. The files that go with an Entry are read by it.
@@ -55,7 +57,8 @@ path argument is. Every title that `--also` adds goes to the same folder.
   of the tree under full case folding and NFC and is not written as it is; a folder whose new file `exclude` leaves out.
 - **`exclude` is tested on the number that would be granted.** A write that loses a race tests its next number again,
   and refuses with nothing granted when that one is left out.
-- **On a Registry whose template does not open with `**/`**, `--in` stays `E-CLI-USAGE`: it has one folder.
+- **On a Registry whose template does not open with `**/`**, `--in` is refused as before: `E-CLI-USAGE` where a
+  Global registry is declared, `E-MINT-REGISTRY` where none is.
 
 ### 2.3. A draft stays where it stands
 

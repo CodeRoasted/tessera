@@ -29,3 +29,14 @@
 
 **Each criterion fails on a build that does nothing.** 2 to 7, 9, 11, 12, 14 and 15 need a template with `**/`, which today's
 build refuses (T5). 8 and 13 need two storages at one path, which it refuses (S3).
+
+## The tester's four sentences
+
+All four were wrong, and are corrected. **No test has to change**: each already tests what the sentence now says.
+
+| Criterion | Now | Tests |
+|---|---|---|
+| 2 | A `README.md` in a folder that is padded, or states 0, is no candidate and `check` is silent, as on main. `E-FORM-NAME` is for a file numbered itself. The record states this limit (2.1) | `test_template_any_folder.py`, as it stands. It could also assert the silence of `check` |
+| 5 | `--in` without the mark is refused as before: `E-CLI-USAGE` with a Global registry, `E-MINT-REGISTRY` without (record 2.2), so 11 holds | `test_allocator_folder.py`, as it stands. It could add the case without `[global]` |
+| 8 | The rule is read in the defect that the validation returns; no output prints it | `test_config_shared_storage.py`, as it stands |
+| 14 | Each refusal names its template, and `candidates = "all"` where it needs it | `test_adoption_several_folders.py`, as it stands |
