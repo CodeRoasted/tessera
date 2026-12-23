@@ -11,7 +11,7 @@ Status: running
 
 | Piece | State | Branch | Commit |
 |---|---|---|---|
-| 1. Schema upgrade, judge | interim: to be sent back. Its three `next:` lines are repaired upstream (f14a5a71); open: two readers of history that know this build's schema alone (a repair refused after the upgrade; `setup clear` that leaves out the deletion of the Ledger in silence), and a CR byte in a fixture. Red tests being written, then a builder of this epic | `heph/schema-upgrade`, `epic/check--upgrade-tests` | f14a5a71 |
+| 1. Schema upgrade, judge | interim: to be sent back. Its three `next:` lines are repaired upstream (f14a5a71); open: two readers of history that know this build's schema alone (a repair refused after the upgrade; `setup clear` that leaves out the deletion of the Ledger in silence), and the points of the list below. Red tests being written, then a builder of this epic | `heph/schema-upgrade`, `epic/check--upgrade-tests` | 748d3439 |
 | 2. Renamed files, judge | the judge ends his verdict on 5dad3b1e; the contract grew since (54651ab3, 84c2e292) and the build must follow it; whole suite on GitHub: run 51407786276 | `heph/dated-places` | 5dad3b1e |
 | 3. What falsifies a citation | contract written (`epic/check--falsified`, 81279967), with its reviewer; a builder on findings 4, 31, 38 (`epic/check--falsified-build-a`); then the missing tests, then 1, 3 and 6 | `epic/check--falsified` | 81279967 |
 | 3b. A rename that exchanges two numbers in silence | written upstream, `contract/dated-places-2` 84c2e292; reviewed here: **four blocking points, see `REVIEW-names-change-hands.md` on this branch**. For its author; this epic writes nothing on that contract | | |
@@ -53,7 +53,7 @@ Found by its judge on `heph/schema-upgrade`, with commands; scripts in the conta
 | 2 | **Blocking.** Under `enforce = "new"`, an old entry that grew over a cap: `check` offers "raise max_lines", refused `E-CHECK-BUMP`, whose `next:` leads back: a loop | contract being written |
 | 3 | After a bump that landed with a defect, its repair is refused on a file the configuration excludes | red test being written |
 | 4 | `tessr setup clear` begun with dev6: after the upgrade, its plan leaves out in silence the deletion of the shared Ledger | red test being written |
-| 5 | `tests/fixtures/schema_upgrade/scopes.tar.gz` holds a CR byte (AC-186) | being repaired |
+| 5 | `tests/fixtures/schema_upgrade/scopes.tar.gz` holds a CR byte (AC-186) | repaired upstream, 748d3439: the archive is base64 text, with no CR byte in the directory |
 | 6 | `tessr draft stop --plan` does not wait while the bump waits: exit 0, "holds no line drafting", over two drafts (RUL-208.4) | reproduced on f14a5a71; contract being written |
 | 7 | Findings and a notice offer `sync --plan`, `adopt`, `relink` or `retire`, each refused while the bump waits | reproduced on f14a5a71; a detour, no loop: seven red repositories landed the bump. May follow dev7 if it is not a small change |
 
