@@ -214,8 +214,10 @@ class Accounts:
             self.ok(ROOT, self.git_program, "config", "--global", "--add", "safe.directory", str(folder))
 
     def stop(self, uid: int, clone: Path) -> None:
+        """The clone's engine stopped, and one whose start was in flight ended: it would serve on in its place."""
         said = self.tessr(uid, clone, "system", "engine", "stop")
         assert said.code == 0, f"tessr system engine stop as {uid}: {said}"
+        self.kill_engines()
 
     def engines(self) -> list[int]:
         """The pid of each engine that runs in this folder's build, by its command line and its environment's build."""

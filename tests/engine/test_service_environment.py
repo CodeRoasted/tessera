@@ -370,6 +370,8 @@ def over_ssh_of(world, clone: Path, remote: Path) -> tuple[dict[str, str], dict[
 def copied(world, named: str) -> Row:
     """The copy lacks the document and changes one title. `GIT_DIR` ties it to the clone from inside it, and
     `GIT_WORK_TREE` from the clone's own folder."""
+    if os.geteuid() == 0:
+        pytest.skip("root is refused a GIT_DIR that is not the one of its working tree (test_engine_accounts_served)")
     clone, without = environment_repo(world), base(world)
     copy = world.root / "copy"
     shutil.copytree(clone, copy, ignore=shutil.ignore_patterns(".git", Path(DOCUMENT).name))

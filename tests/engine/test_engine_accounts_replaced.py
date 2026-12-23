@@ -201,8 +201,9 @@ def unchanged(two, outside: Path, before: dict) -> None:
 @pytest.mark.parametrize("moment", ["once a check has begun", "between two writes of a mint"])
 def test_a_link_in_a_clone_put_in_the_place_of_root_s_leads_nothing_outside(two, position, moment):
     # refs: AC-draft-6aa761-1
-    """The mint's moment is just after its last git, counted on a mint before it: what `tessr` then writes, the Entry
-    first, it writes itself."""
+    """The mint's moment is just after its engine's last git, counted on the mint before it: what `tessr` then writes,
+    the Entry first, it writes itself. No exit code is asked: a git of the command's own, for its notice on the hooks,
+    comes after, and refuses the user's clone."""
     clone = two.scoped(ROOT, shared_folder(two))
     decoy, outside = linked(two, clone, position)
     exchange = Exchange(two, clone, decoy)
@@ -216,17 +217,18 @@ def test_a_link_in_a_clone_put_in_the_place_of_root_s_leads_nothing_outside(two,
         before = two.tree(outside)
         two.tessr(ROOT, clone, "check", env=env)
     else:
-        already = exchange.made_by("engine")
-        assert two.tessr(ROOT, clone, "mint", "dec", "Second", env=env).code == 0
+        for title in ("Second", "Third"):
+            already = exchange.made_by("engine")
+            assert two.tessr(ROOT, clone, "mint", "dec", title, env=env).code == 0
         exchange.at("engine", exchange.made_by("engine") - already)
         before = two.tree(outside)
-        said = two.tessr(ROOT, clone, "mint", "dec", "Third", env=env)
+        said = two.tessr(ROOT, clone, "mint", "dec", "Fourth", env=env)
     assert "exchanged" in lines(exchange.calls), lines(exchange.calls)
     two.no_engine("after its idle time")
     unchanged(two, outside, before)
     if moment != "once a check has begun":
-        entries = [path for path in two.tree(exchange.aside / "docs/dec") if path.startswith("DEC-3")]
-        assert entries and said.code == 0, f"the Entry is in the clone that root's command opened: {entries}\n{said}"
+        entries = [path for path in two.tree(exchange.aside / "docs/dec") if path.startswith("DEC-4")]
+        assert entries, f"the Entry is in the clone that root's command opened: {entries}\n{said}"
     assert "engine.json" not in two.tree(exchange.aside / ".git/tessera"), "the ended engine's file is still there"
 
 

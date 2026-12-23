@@ -148,7 +148,8 @@ def set_aside(two, clone: Path) -> None:
     following = refused_at_once(lambda: two.tessr(two.user, clone, "check", seconds=30), found="root")
     told = SET_ASIDE.fullmatch(following)
     assert told is not None and told[1] == "root", f"`next` is the user's own way out: {following!r}"
-    two.ok(two.user, "sh", "-c", told[2], cwd=clone)
+    moved = two.run(two.user, "sh", "-c", told[2], cwd=clone)
+    assert (clone / ".git/tessera").is_dir(), f"`cp` names what it may not read, and copies the rest: {moved}"
 
 
 @pytest.mark.parametrize("left", ["the folder", "the log"])
