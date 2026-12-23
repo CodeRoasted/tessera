@@ -4,7 +4,7 @@ history, restricted to a registry's storage path (and, across a relocation, its 
 The walk is the one measured on python/peps at `018ddd7` (2026-10-24, 10 951 first-parent commits, Linux under WSL2:
 about half a second for the whole history, literal folder pathspec): `git log --first-parent
 --reverse --raw --no-renames --no-abbrev -r -z` over a literal folder pathspec, with
-`--no-replace-objects` and `--root` (a user's `log.showRoot = false` would hide the root
+`--root` (a user's `log.showRoot = false` would hide the root
 commit's additions), parsed here. Blobs are matched here, never by git's rename detection:
 a row follows a step only when exactly one new candidate path is added that is the same entry under the first of two
 forms that finds a copy: its canonical id, the blob id of the bytes with every CR LF and bare CR written as LF
@@ -186,7 +186,7 @@ def _parse_log(data: bytes) -> list[tuple[str, str | None, Step]]:
 
 
 def log_steps(git: Git, revision_range: str, storage_paths: tuple[str, ...]) -> list[tuple[str, str | None, Step]]:
-    result = git.check("--no-replace-objects", "log", "--first-parent", "--diff-merges=first-parent", "--root",
+    result = git.check("log", "--first-parent", "--diff-merges=first-parent", "--root",
                        "--reverse", "--raw", "--no-renames", "--no-abbrev", "-r", "-z", "--format=%x01%H %P",
                        revision_range, "--", *storage_paths)
     return _parse_log(result.stdout)
@@ -226,7 +226,7 @@ def first_parent_reaches(git: Git, ancestor: str, tip: str) -> bool:
     (ADR-6.2, AC-31)."""
     if not git.has_commit(ancestor):
         return False
-    out = git.check("--no-replace-objects", "rev-list", "--first-parent", "--reverse", "--parents",
+    out = git.check("rev-list", "--first-parent", "--reverse", "--parents",
                     f"{ancestor}..{tip}").text.split("\n", 1)[0]
     fields = out.split()
     return len(fields) >= 2 and fields[1] == ancestor

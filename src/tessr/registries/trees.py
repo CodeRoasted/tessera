@@ -584,13 +584,11 @@ def open_tree(git: Git, label: str, default_commit: str, overlay: dict[str, byte
 
 
 def has_grafts(git: Git) -> bool:
-    return _git_file(git, "info/grafts").strip() != b""
+    return (git.view().grafts or b"").strip() != b""
 
 
-def _git_file(git: Git, name: str) -> bytes:
-    """The bytes of `$GIT_DIR/<name>`, empty when it is absent."""
-    path = git.git_path(name)
-    return path.read_bytes() if path.is_file() else b""
+def _shallow_commits(git: Git) -> set[str]:
+    return set((git.view().shallow or b"").decode("ascii", "replace").split())
 
 
 def history_cut(git: Git, tip: str | None, start: str | None) -> str | None:
@@ -603,17 +601,17 @@ def history_cut(git: Git, tip: str | None, start: str | None) -> str | None:
     if whole is None or start is None or tip is None or not git.has_commit(start):
         return whole
     walked = beyond_horizon(git, tip, start)
-    grafts = {line.split()[0] for line in _git_file(git, "info/grafts").decode("ascii", "replace").splitlines()
+    grafts = {line.split()[0] for line in (git.view().grafts or b"").decode("ascii", "replace").splitlines()
               if line.strip() and not line.startswith("#")}
     replaced = {name.rsplit("/", 1)[-1] for name in git.refs("refs/replace/")}
     if walked & (grafts | replaced):
         return "grafts"
-    return "shallow" if walked & set(_git_file(git, "shallow").decode("ascii", "replace").split()) else None
+    return "shallow" if walked & _shallow_commits(git) else None
 
 
 def beyond_horizon(git: Git, tip: str, start: str) -> set[str]:
     """The commits of `git rev-list <tip> ^<start>`: every commit a read from `tip` down to the horizon may reach."""
-    return set(git.check("--no-replace-objects", "rev-list", tip, f"^{start}").text.split())
+    return set(git.check("rev-list", tip, f"^{start}").text.split())
 
 
 def shallow_short_of(git: Git, tip: str | None, start: str | None) -> bool:
@@ -624,7 +622,7 @@ def shallow_short_of(git: Git, tip: str | None, start: str | None) -> bool:
         return False
     if start is None or tip is None or not git.has_commit(start):
         return True
-    return bool(beyond_horizon(git, tip, start) & set(_git_file(git, "shallow").decode("ascii", "replace").split()))
+    return bool(beyond_horizon(git, tip, start) & _shallow_commits(git))
 
 
 def symlink(git: Git, path: str) -> bool:

@@ -944,16 +944,17 @@ def recorded_prefixes(git: Git, commits: dict[str, str]) -> dict[str, tuple[str,
     return {key: read[commit] for key, commit in commits.items()}
 
 
-_OWNED: dict[str, frozenset[str]] = {}
+_OWNED: dict[tuple[str, str], frozenset[str]] = {}
 
 
 def owned_prefixes(git: Git, head: str) -> frozenset[str]:
     """The prefixes the ledger whose head is `head` owns (ADR-1.2): each that is the last line of its `prefixes` file
     at a commit of its first-parent chain whose `op` first records a number, minted or adopted; a number recorded
     before the ledger records any prefix counts under the first prefix it records. Ownership is history: a head's
-    answer never changes, so each is walked once per process."""
-    if head in _OWNED:
-        return _OWNED[head]
+    answer in one object view never changes, so each is walked once per process."""
+    slot = (git.view().digest, head)
+    if slot in _OWNED:
+        return _OWNED[slot]
     commits = git.check("rev-list", "--first-parent", "--reverse", head).text.split()
     found = git.read_paths([f"{commit}:{name}" for commit in commits for name in ("prefixes", "op")])
     seen: set[str] = set()
@@ -983,7 +984,7 @@ def owned_prefixes(git: Git, head: str) -> frozenset[str]:
     if not failed():
         if len(_OWNED) >= _RECORDED_KEPT:
             _OWNED.clear()
-        _OWNED[head] = answer
+        _OWNED[slot] = answer
     return answer
 
 

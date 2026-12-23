@@ -17,8 +17,9 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cache, cached_property
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any, NamedTuple, TypeVar
 
+from . import objectview
 from .errors import Diagnostic, TesseraError, fail, literal
 from .runtime import remove, remove_tree
 
@@ -143,15 +144,35 @@ def git_program(path: str | None) -> str:
 
 CLONE_REACH = "clone"
 REMOTE_REACH = "remote"
-SUBCOMMANDS: dict[str, str] = {
-    **dict.fromkeys(("fetch", "push", "ls-remote", "remote"), REMOTE_REACH),
-    **dict.fromkeys(("--version", "add", "blame", "cat-file", "check-attr", "check-ignore", "check-ref-format", "config",
-                     "diff", "diff-files", "diff-index", "diff-tree", "for-each-ref", "gc", "grep", "hash-object",
-                     "init", "log", "ls-files", "ls-tree", "merge-base", "mv", "rev-list", "rev-parse", "rm", "show",
-                     "show-ref", "status", "symbolic-ref", "update-ref", "var"), CLONE_REACH),
+IN_VIEW = "view"
+IN_CLONE = "clone"
+
+
+class Runs(NamedTuple):
+    """How a git subcommand runs: its `reach` (ADR-29.2.3), `remote` for one whose forms contact a remote or run a
+    credential helper, `clone` for every other; and `where` (ADR-29.2.5), in the object view or in the clone."""
+
+    reach: str
+    where: str
+
+
+COMMANDS: dict[str, Runs] = {
+    **dict.fromkeys(("blame", "cat-file", "diff-tree", "log", "ls-tree", "merge-base", "rev-list", "show"),
+                    Runs(CLONE_REACH, IN_VIEW)),
+    **dict.fromkeys(("fetch", "push", "ls-remote", "remote"), Runs(REMOTE_REACH, IN_CLONE)),
+    **dict.fromkeys(("--version", "add", "check-attr", "check-ignore", "check-ref-format", "config", "diff",
+                     "diff-files", "diff-index", "for-each-ref", "gc", "grep", "hash-object", "init", "ls-files", "mv",
+                     "rev-parse", "rm", "show-ref", "status", "symbolic-ref", "update-ref", "var"),
+                    Runs(CLONE_REACH, IN_CLONE)),
 }
-"""Every git subcommand Tessera runs, with its reach (ADR-29.2.3): `remote` for one whose forms contact a remote or run
-a credential helper, `clone` for every other. A subcommand not declared here is refused before any process starts."""
+"""Every git subcommand Tessera runs. One not declared here is refused before any process starts."""
+SUBCOMMANDS: dict[str, str] = {name: runs.reach for name, runs in COMMANDS.items()}
+CUTTING = frozenset({"fetch", "gc"})
+"""The subcommands that may rewrite `shallow`: the request's view is chosen again after one."""
+CLONE_OPTIONS = ("--no-replace-objects",)
+"""What every command run in the clone starts with."""
+CLONE_ARGUMENTS = {"diff-index": ("--ignore-submodules=none",)}
+"""What a subcommand takes in the clone, against the one setting that changes what it says of the index."""
 
 MSYSTEM = "MSYSTEM"
 """The variable whose presence stops Git for Windows' own binary from setting up its environment (ADR-29.2.3), removed
@@ -261,13 +282,14 @@ def operands_marked(args: tuple[str, ...]) -> tuple[str, ...]:
     return (*args[:operand], END_OF_OPTIONS, *args[operand:])
 
 
-def reach(args: tuple[str, ...]) -> str:
-    """The reach `SUBCOMMANDS` declares for the subcommand of `args`; an undeclared one is `E-ENGINE-INTERNAL`."""
+def declared(args: tuple[str, ...]) -> Runs:
+    """How `COMMANDS` declares that the subcommand of `args` runs; an undeclared one is `E-ENGINE-INTERNAL`."""
     subcommand = _subcommand(args)
-    found = SUBCOMMANDS.get(subcommand)
+    found = COMMANDS.get(subcommand)
     if found is None:
-        raise fail("E-ENGINE-INTERNAL", f"git {subcommand}", "a git subcommand was run that declares no reach",
-                   "a subcommand of gitio.SUBCOMMANDS", literal(subcommand), "report this defect with the engine log")
+        raise fail("E-ENGINE-INTERNAL", f"git {subcommand}",
+                   "a git subcommand was run that declares neither its reach nor where it runs",
+                   "a subcommand of gitio.COMMANDS", literal(subcommand), "report this defect with the engine log")
     return found
 
 
@@ -362,7 +384,7 @@ def started_by(path: str | None, args: tuple[str, ...], env: dict[str, str]) -> 
     environment it is started in (ADR-29.2.3). Its subcommand's reach is asked first, on every platform, so an undeclared
     one is refused before any process starts. In the engine on Windows a `clone` subcommand starts the real binary
     behind Git for Windows' launcher (`real_binary`), `MSYSTEM` removed; every other git starts by the file PATH names."""
-    scope = reach(args)
+    scope = declared(args).reach
     launcher = git_program(path)
     if not _REPORT or os.name != "nt" or scope == REMOTE_REACH:
         return launcher, env
@@ -602,14 +624,32 @@ def push_refusal(result: Completed, remote: str | None, ref: str | None = None) 
     return PushRefusal("E-ALLOC-REMOTE", words, f"check that the remote {remote} accepts refs/tessera/*")
 
 
+_NAMED_ID = re.compile(r"\b(?:[0-9a-f]{64}|[0-9a-f]{40})\b")
+_COMMITTER_DATE = re.compile(rb"^committer [^\n]* (-?\d+) [-+]\d+$", re.MULTILINE)
+
+
+def _git_failed(args: tuple[str, ...], done: Completed) -> TesseraError:
+    return fail("E-GIT", f"git {_subcommand(args)}", "a git command failed", "exit status 0",
+                f"exit status {done.returncode}: {done.stderr.decode('utf-8', 'replace').strip()}",
+                "run the command by hand in this clone to see why git refuses it")
+
+
+class _Shared:
+    """What every `Git` of one repository shares: where it lies, asked of git once."""
+
+    def __init__(self) -> None:
+        self.store: objectview.Store | None = None
+
+
 class Git:
-    """A git repository, driven through the git executable. The index git reads is the clone's own unless
+    """A git repository, driven through the git executable. A command that answers about objects runs in the
+    repository's object view (`COMMANDS`, `view`), every other in the clone. The index git reads is the clone's own unless
     `index_file` names another (`GIT_INDEX_FILE`, which a pre-commit hook sets for the tree the commit will
     record); a `GIT_INDEX_FILE` inherited from the environment is never used, because the engine outlives the
     hook that may have started it."""
 
     def __init__(self, worktree: Path, options: tuple[str, ...] = (), index_file: str | None = None,
-                 extra_env: dict[str, str] | None = None):
+                 extra_env: dict[str, str] | None = None, shared: _Shared | None = None, beside_view: bool = False):
         self.worktree = worktree
         self.options = options
         self.index_file = index_file
@@ -621,34 +661,115 @@ class Git:
             env[INDEX_FILE_ENV] = index_file
         env.update(self.extra_env)
         self._env = env
-        self.reader_key = (str(worktree), options,
-                           tuple(sorted(item for item in env.items() if item[0] != INDEX_FILE_ENV)))
-        """What identifies this view's object reader within a request (ADR-29.2.1): its options and environment, its
-        index file excepted, since it reads no index path."""
-        self._object_format: str | None = None
-        self._git_dir: Path | None = None
-        self._objects_dir: Path | None = None
+        self._shared = shared if shared is not None else _Shared()
+        self._beside_view = beside_view
+        self._key = str(worktree)
+
+    @staticmethod
+    def bare(path: Path, object_format: str | None = None) -> "Git":
+        """The bare repository at `path`, its own git directory named, whatever the environment says. Given its
+        `object_format`, no git is asked where it lies."""
+        shared = _Shared()
+        if object_format is not None:
+            shared.store = objectview.Store(path, path / "objects", path / objectview.SHALLOW,
+                                            path / objectview.GRAFTS, object_format)
+        return Git(path, extra_env={"GIT_DIR": str(path)}, shared=shared)
+
+    def _derived(self, **changed: Any) -> "Git":
+        """The same repository, run otherwise."""
+        given = {"options": self.options, "index_file": self.index_file, "extra_env": self.extra_env,
+                 "shared": self._shared, "beside_view": self._beside_view, **changed}
+        return Git(self.worktree, **given)
 
     def history(self) -> "Git":
-        """The same repository with `--no-replace-objects` on every invocation: the view the identity of
-        cited sections reads, so files, attributions and meanings are judged on one
-        history whatever replace refs the clone holds."""
-        return Git(self.worktree, (*self.options, "--no-replace-objects"), self.index_file, self.extra_env)
+        """This repository: the object view reads its history whatever replace refs the clone holds."""
+        return self
+
+    def beside(self, objects: str) -> "Git":
+        """The same repository, whose object view also reads the objects of the directory `objects`."""
+        alternates = os.pathsep.join(item for item in (objects, self._env.get(ALTERNATES_ENV, "")) if item)
+        return self._derived(extra_env={**self.extra_env, ALTERNATES_ENV: alternates})
+
+    def store(self) -> objectview.Store:
+        """Where this repository and its objects lie, asked of git once: neither moves under its engine."""
+        found = self._shared.store
+        if found is None:
+            names = ("objects", objectview.SHALLOW, objectview.GRAFTS)
+            answer = self.check("rev-parse", "--show-object-format", *(arg for name in names for arg in ("--git-path", name)),
+                                "--absolute-git-dir").text.removesuffix("\n")
+            object_format, objects, shallow, grafts, git_dir = answer.split("\n", 4)
+            root = Path(os.path.abspath(self.worktree))
+            found = objectview.Store(Path(git_dir), root / objects, root / shallow, root / grafts, object_format)
+            if not failed():
+                self._shared.store = found
+        return found
+
+    def view(self) -> objectview.View:
+        """The object view this repository's objects are read through, one per request (`remembered`), chosen again
+        after a command that may cut its history elsewhere (`CUTTING`)."""
+        return remembered(self._view_key(), lambda: objectview.current(self.store()))
+
+    def _view_key(self) -> tuple:
+        return (self._key, "object view")
+
+    @property
+    def reader_key(self) -> tuple:
+        """What identifies this repository's object reader within a request (ADR-29.2.1): its view, its object
+        directory, and whether it reads in the clone, to fetch (`_promised`)."""
+        return (str(self.view().path), self._objects(), self._beside_view)
+
+    def _objects(self) -> str:
+        return self.extra_env.get(OBJECT_DIRECTORY_ENV) or str(self.store().objects)
 
     def noninteractive(self) -> "Git":
         """The same repository with no credential dialog either (ADR-22.2.5): Git Credential Manager non-interactive
         (`GCM_INTERACTIVE`), beside the terminal prompt and the askpass programs every invocation turns off
         (`_GIT_ENV_OVERRIDES`). A credential a configured helper gives silently is used; one that needs the user fails
         the git that asked for it."""
-        return Git(self.worktree, self.options, self.index_file, {**self.extra_env, NONINTERACTIVE_ENV: "never"})
+        return self._derived(extra_env={**self.extra_env, NONINTERACTIVE_ENV: "never"})
 
     def with_index(self, index_file: str | None) -> "Git":
         """The same repository reading the index at `index_file` (None: the clone's own)."""
-        return Git(self.worktree, self.options, index_file, self.extra_env)
+        return self._derived(index_file=index_file)
 
     def run(self, *args: str, input_bytes: bytes | None = None) -> Completed:
         """Run git; with no `input_bytes` its standard input is the null device, never the caller's: on Windows a door
-        whose reader thread waits on its standard input pipe would hold a git that inherited the pipe at its start."""
+        whose reader thread waits on its standard input pipe would hold a git that inherited the pipe at its start.
+        In a partial clone, a command the view fails for an object the clone lacks is asked again once the clone has
+        fetched it (`_fetched`)."""
+        done = self._run(args, input_bytes)
+        if done.returncode > 1 and self._in_view(args) and self._promised():
+            return self._fetched(args, input_bytes, done)
+        return done
+
+    def _promised(self) -> bool:
+        """Whether this is a partial clone: its object directory holds a pack its promisor remote gave, which git marks
+        by a file beside it."""
+        def marked() -> bool:
+            packs = self.store().objects / "pack"
+            return packs.is_dir() and any(name.endswith(".promisor") for name in os.listdir(packs))
+
+        return remembered((self._key, "promised"), marked)
+
+    def _fetched(self, args: tuple[str, ...], input_bytes: bytes | None, done: Completed) -> Completed:
+        """The view's answer to `args`, which it failed (`done`) in a partial clone: the same command run in the clone,
+        which fetches what it reads, its output dropped, then the view asked again. What the clone's settings kept it
+        from reading is then fetched by the id the view's failure names, one at each turn (ADR-29.2.5). A fetch that
+        brings nothing is `E-GIT`, whatever the caller would have made of the failure."""
+        clone = self._derived(beside_view=True)
+        asked: set[str] = set()
+        brought = clone._run(args, input_bytes)
+        while True:
+            done = self._run(args, input_bytes)
+            if done.returncode <= 1:
+                return done
+            lacked = sorted({name for name in _NAMED_ID.findall(done.stderr.decode("utf-8", "replace"))} - asked)
+            if not lacked:
+                raise _git_failed(args, brought if brought.returncode > 1 else done)
+            asked.update(lacked)
+            brought = clone._run(("cat-file", "--batch-check"), "".join(f"{name}\n" for name in lacked).encode("ascii"))
+
+    def _run(self, args: tuple[str, ...], input_bytes: bytes | None) -> Completed:
         proc = self._spawn(args, subprocess.DEVNULL if input_bytes is None else subprocess.PIPE)
         with proc:
             try:
@@ -656,7 +777,12 @@ class Git:
             except BaseException:
                 proc.kill()
                 raise
+        self._ended(args)
         return Completed(proc.returncode, stdout, stderr)
+
+    def _ended(self, args: tuple[str, ...]) -> None:
+        if _subcommand(args) in CUTTING:
+            forget(self._view_key())
 
     def run_within(self, seconds: float, *args: str) -> Completed | None:
         """Run git under a deadline: its answer, or None when it has not exited `seconds` after its start, every process
@@ -670,11 +796,13 @@ class Git:
                 proc.wait(seconds)
             except subprocess.TimeoutExpired:
                 _end_tree(proc)
+                self._ended(args)
                 return None
             except BaseException:
                 _end_tree(proc)
                 raise
             _session_left(proc)
+            self._ended(args)
             out.seek(0)
             err.seek(0)
             return Completed(proc.returncode, out.read(), err.read())
@@ -696,11 +824,13 @@ class Git:
                         reason = watch()
                         if reason is not None:
                             _end_tree(proc)
+                            self._ended(args)
                             return None, reason
             except BaseException:
                 _end_tree(proc)
                 raise
             _session_left(proc)
+            self._ended(args)
             out.seek(0)
             err.seek(0)
             return Completed(proc.returncode, out.read(), err.read()), None
@@ -715,16 +845,18 @@ class Git:
         return self.popen(args, stdin, subprocess.PIPE, subprocess.PIPE, False)
 
     def popen(self, args: tuple[str, ...], stdin, stdout, stderr, session: bool) -> subprocess.Popen:
-        """git started with `args` in this view (`-C`, the view's options and environment), by the file `started_by`
-        names, its streams as given, in a session of its own when `session` (`_session`, `_joined`); a `fetch`, `push` or `ls-remote` with its repository operand
-        checked and marked (`operands_marked`), or refused before any process starts. A git that cannot be found or no longer starts is `E-GIT`
-        naming its file, the files found forgotten (`forget_git`); any other refusal of its start is `SpawnRefused`, which
-        the engine answers as a limit when it is one."""
+        """git started with `args`, the one place a git process of this class starts: in the object view or in the
+        clone, as `COMMANDS` declares its subcommand (`_place`), by the file `started_by` names, its streams as given,
+        in a session of its own when `session` (`_session`, `_joined`); a `fetch`, `push` or `ls-remote` with its
+        repository operand checked and marked (`operands_marked`), or refused before any process starts. A git that
+        cannot be found or no longer starts is `E-GIT` naming its file, the files found forgotten (`forget_git`); any
+        other refusal of its start is `SpawnRefused`, which the engine answers as a limit when it is one."""
         args = operands_marked(args)
         path = self._env.get("PATH")
-        program, env = started_by(path, args, self._env)
+        placed, env = self._place(args)
+        program, env = started_by(path, args, env)
         try:
-            proc = subprocess.Popen([program, "-C", str(self.worktree), *self.options, *args], stdin=stdin,
+            proc = subprocess.Popen([program, "-C", str(self.worktree), *placed], stdin=stdin,
                                     stdout=stdout, stderr=stderr, env=env, **(_session() if session else {}))
         except FileNotFoundError as exc:
             forget_git(path, _GIT_PROGRAMS.get(path or ""))
@@ -738,6 +870,17 @@ class Git:
                 raise SpawnRefused(exc) from exc
         return proc
 
+    def _in_view(self, args: tuple[str, ...]) -> bool:
+        return declared(args).where == IN_VIEW and not self._beside_view
+
+    def _place(self, args: tuple[str, ...]) -> tuple[list[str], dict[str, str]]:
+        """What git is started with for `args`, and its environment, in the object view or in the clone."""
+        if self._in_view(args):
+            return list(args), objectview.environment(self._env, self.view(), self._objects())
+        subcommand = _subcommand(args)
+        after = args.index(subcommand) + 1
+        return [*CLONE_OPTIONS, *self.options, *args[:after], *CLONE_ARGUMENTS.get(subcommand, ()), *args[after:]], self._env
+
     @staticmethod
     def finish(proc: subprocess.Popen, input_bytes: bytes | None = None) -> Completed:
         """Wait for a process `start` started, writing `input_bytes` to its standard input first when it is a pipe."""
@@ -747,25 +890,14 @@ class Git:
     def check(self, *args: str, input_bytes: bytes | None = None) -> Completed:
         result = self.run(*args, input_bytes=input_bytes)
         if result.returncode != 0:
-            raise fail(
-                "E-GIT", f"git {_subcommand(args)}", "a git command failed",
-                "exit status 0",
-                f"exit status {result.returncode}: {result.stderr.decode('utf-8', 'replace').strip()}",
-                "run the command by hand in this clone to see why git refuses it",
-            )
+            raise _git_failed(args, result)
         return result
 
     # -- repository facts -------------------------------------------------
 
     def git_dir(self) -> Path:
-        """The clone's git directory, asked of git once per `Git`: the directory of a worktree's repository does not
-        move under it, so a caller that asks per finding (`tracked_names`) starts no process per finding."""
-        found = self._git_dir
-        if found is None:
-            found = Path(self.check("rev-parse", "--absolute-git-dir").text.strip())
-            if not failed():
-                self._git_dir = found
-        return found
+        """The clone's git directory."""
+        return self.store().git_dir
 
     def remotes(self) -> list[Repository]:
         """The clone's remotes, sorted, each a `Repository`: asked of git once per request (`Scope.remembered`), every
@@ -775,18 +907,18 @@ class Git:
         scope = _SCOPE.get()
         if scope is None:
             return self._remotes()
-        return list(scope.remembered((self.reader_key, "remotes"), self._remotes))
+        return list(scope.remembered((self._key, "remotes"), self._remotes))
 
     def first_parent_changes(self, commit: str, path: str) -> list[str]:
-        """The commits of `commit`'s first-parent history that change `path`, newest first (`git log --first-parent
-        --format=%H <commit> -- <path>`). Named by a full object id (`_FULL_ID`), `commit`'s answer depends only on the
-        objects and this view's options, so a request asks git once (`Scope.remembered`): every Registry judged at one
-        commit reads the history of its configuration, once per judgement. A ref name is asked each time."""
+        """The commits of the first-parent history of `commit`, a full object id, that change `path`, newest first
+        (`git log --first-parent --format=%H <commit> -- <path>`): its answer depends on the object view alone, so a
+        request asks git once (`Scope.remembered`): every Registry judged at one commit reads the history of its
+        configuration, once per judgement."""
         def logged() -> list[str]:
             return self.check("log", "--first-parent", "--format=%H", commit, "--", path).text.split()
 
         scope = _SCOPE.get()
-        if scope is None or not _FULL_ID.fullmatch(commit):
+        if scope is None:
             return logged()
         return list(scope.remembered((self.reader_key, "first-parent-changes", commit, path), logged))
 
@@ -799,16 +931,12 @@ class Git:
             return path if path.is_absolute() else Path(self.worktree) / path
 
         scope = _SCOPE.get()
-        return resolved() if scope is None else scope.remembered((self.reader_key, "git-path", name), resolved)
+        return resolved() if scope is None else scope.remembered((self._key, "git-path", name), resolved)
 
     def is_shallow(self) -> bool:
-        """Whether the clone is shallow (`git rev-parse --is-shallow-repository`), asked once per request
-        (`Scope.remembered`): no request deepens or shallows the clone; asked each time outside one."""
-        def asked() -> bool:
-            return self.check("rev-parse", "--is-shallow-repository").text.strip() == "true"
-
-        scope = _SCOPE.get()
-        return asked() if scope is None else scope.remembered((self.reader_key, "shallow"), asked)
+        """Whether the clone is shallow, as the request's view says: git calls a repository shallow when it holds the
+        file, an empty one included."""
+        return self.view().shallow is not None
 
     def _remotes(self) -> list[Repository]:
         named = []
@@ -820,13 +948,7 @@ class Git:
         return sorted(named)
 
     def object_format(self) -> str:
-        found = self._object_format
-        if found is None:
-            result = self.run("rev-parse", "--show-object-format")
-            found = result.text.strip() if result.returncode == 0 else "sha1"
-            if not failed():
-                self._object_format = found
-        return found
+        return self.store().object_format
 
     def zero_oid(self) -> str:
         return "0" * (64 if self.object_format() == "sha256" else 40)
@@ -892,8 +1014,36 @@ class Git:
         if scope is None:
             return serve(lambda: self.objects(questions))
         batched = [question for question in questions if _batchable(question)]
-        found = iter(scope.reader(self).ask(batched) if batched else [])
+        found = iter(self._asked(scope, batched) if batched else [])
         return [next(found) if _batchable(question) else self._unbatched(question) for question in questions]
+
+    def _asked(self, scope: Scope, questions: list[str]) -> list[Found | None]:
+        """What the request's reader answers, what it lacks in a partial clone fetched first by a reader of the clone."""
+        found = scope.reader(self).ask(questions)
+        lacked = [question for question, item in zip(questions, found) if item is None]
+        if not lacked or self._beside_view or not self._promised():
+            return found
+        fetched = [question for question, item in
+                   zip(lacked, scope.reader(self._derived(beside_view=True)).ask(lacked)) if item is not None]
+        again = dict(zip(fetched, scope.reader(self).ask(fetched))) if fetched else {}
+        return [again.get(question) if item is None else item for question, item in zip(questions, found)]
+
+    def stored(self, oids: list[str]) -> set[str]:
+        """Those of the object ids `oids` this clone holds, none of them fetched."""
+        found = serve(lambda: _SCOPE.get().reader(self).ask(oids)) if oids else []
+        return {oid for oid, item in zip(oids, found) if item is not None}
+
+    def merge_base(self, left: str, right: str) -> str | None:
+        """The best common ancestor of two commits; of several, the newest, then the one of the smallest id: git alone
+        names one or another as a commit-graph comes or goes (ADR-29.2.5). None when they share none."""
+        done = self.run("merge-base", "--all", left, right)
+        if done.returncode > 1:
+            raise _git_failed(("merge-base", "--all", left, right), done)
+        bases = done.text.split()
+        if len(bases) < 2:
+            return bases[0] if bases else None
+        dates = {base: int(_COMMITTER_DATE.search(item[2]).group(1)) for base, item in zip(bases, self.objects(bases))}
+        return min(bases, key=lambda base: (-dates[base], base))
 
     def _unbatched(self, question: str) -> Found | None:
         """A question one line of `--batch` cannot carry (ADR-29.2.1): its type by `git cat-file -t`, then its bytes by
@@ -936,7 +1086,7 @@ class Git:
         this returns (ADR-29.2.1): the repository's own store never gains an object."""
         if not disk and not buffers:
             return {}
-        plain = Git(self.worktree, (*self.options, "-c", "core.safecrlf=false"), self.index_file, self.extra_env)
+        plain = self._derived(options=(*self.options, "-c", "core.safecrlf=false"))
         oids = plain.hashed(list(disk), disk.__getitem__)
         buffered = {path: plain.check("hash-object", "--stdin", f"--path={path}", input_bytes=data).text.strip()
                     for path, data in buffers.items()}
@@ -982,8 +1132,8 @@ class Git:
         alternates = os.pathsep.join(item for item in (str(self.objects_dir()), self._env.get(ALTERNATES_ENV, ""))
                                      if item)
         with scratch_directory() as scratch:
-            view = Git(self.worktree, (*self.options, "-c", "core.safecrlf=false"), self.index_file,
-                       {**self.extra_env, OBJECT_DIRECTORY_ENV: scratch, ALTERNATES_ENV: alternates})
+            view = self._derived(options=(*self.options, "-c", "core.safecrlf=false"),
+                                 extra_env={**self.extra_env, OBJECT_DIRECTORY_ENV: scratch, ALTERNATES_ENV: alternates})
             oids = view.hashed(list(disk), disk.__getitem__, ("-w",))
             buffered = {path: view.check("hash-object", "-w", "--stdin", f"--path={path}", input_bytes=data).text.strip()
                         for path, data in buffers.items()}
@@ -1000,13 +1150,7 @@ class Git:
         return algorithm(kind.encode("ascii") + b" %d\0" % len(data) + data).hexdigest()
 
     def objects_dir(self) -> Path:
-        found = self._objects_dir
-        if found is None:
-            path = Path(self.check("rev-parse", "--git-path", "objects").text.strip())
-            found = path if path.is_absolute() else self.worktree / path
-            if not failed():
-                self._objects_dir = found
-        return found
+        return self.store().objects
 
     def write_object(self, kind: str, data: bytes) -> str:
         """Store one object as a loose object, git's documented on-disk format.
@@ -1049,10 +1193,8 @@ OBJECT_NAME = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})(?![0-9a-f])(?:\^\{(?:bl
                          r"(?::.*)?\Z", re.DOTALL)
 """A question the object reader is asked (ADR-29.2.1): a full object id, then any of `^{<type>}`, `^<n>` and `~<n>`,
 then optionally `:<path>`. Never a ref name, `HEAD`, an abbreviated id or an index path: its answer depends only on
-the objects the repository holds and on the replace view."""
+the objects the repository holds."""
 _ID_LENGTHS = {40: hashlib.sha1, 64: hashlib.sha256}
-_FULL_ID = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
-"""A full object id, the one name of a commit whose history a request may remember (`Git.first_parent_changes`)."""
 READER_EXIT_SECONDS = 1.0
 """How long a reader whose input is closed is given to exit (ADR-29.2.2): one that exits with a status other than 0
 within it fails the request; one still running then, having answered every question, is ended with every process it

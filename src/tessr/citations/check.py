@@ -1368,8 +1368,8 @@ def behind_relocation(git: Git, state: DesiredState, tree: Tree, keys: list[str]
     merge comes first; landing that relocation, which the default branch already holds, cannot pass. None otherwise."""
     if tree.commit is None or state.coordinate is None:
         return None
-    shared = git.run("merge-base", tree.commit, state.coordinate).text.strip()
-    if not shared:
+    shared = git.merge_base(tree.commit, state.coordinate)
+    if shared is None:
         return None
     before, judged = _storage(plain_config(git, shared)), _storage(documents)
     if any(before.get(key) != judged.get(key) for key in keys):
@@ -5322,9 +5322,10 @@ def moved_whole(git: Git, listed: list[str]) -> dict[str, str]:
     paths is no move. Empty with no commit, or when no listed path is gone."""
     root = Path(git.worktree)
     gone = [path for path in listed if not (root / path).exists()]
-    if not gone or head_commit(git) is None:
+    head = head_commit(git) if gone else None
+    if head is None:
         return {}
-    at_head = git.check("ls-tree", "-r", "-z", "HEAD").stdout
+    at_head = git.check("ls-tree", "-r", "-z", head).stdout
     head_blobs: dict[str, str] = {}
     for record in at_head.split(b"\0"):
         if record:

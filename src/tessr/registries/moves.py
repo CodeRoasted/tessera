@@ -501,11 +501,14 @@ def drafting_policy(git: Git, state: DesiredState | None) -> str | None:
     if state is None:
         return None
     tip = git.resolve(source_ref(state.default_branch, state.remote))
-    blob = git.run("cat-file", "blob", f"{tip}:{REGISTRIES_FILE}") if tip is not None else None
-    if blob is None or blob.returncode != 0:
+    if tip is None:
+        return None
+    spec = f"{tip}:{REGISTRIES_FILE}"
+    data = git.read_paths([spec])[spec]
+    if data is None:
         return None
     try:
-        policy = tomllib.loads(blob.stdout.decode("utf-8")).get("policy", {})
+        policy = tomllib.loads(data.decode("utf-8")).get("policy", {})
     except (tomllib.TOMLDecodeError, UnicodeDecodeError):
         return None
     return state.default_branch if isinstance(policy, dict) and policy.get("draft") == DRAFT_ALL else None
