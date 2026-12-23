@@ -14,7 +14,7 @@ Last push due by 2026-12-25 06:30 UTC. Owned files: `studies/adoption/`, this fi
 | 1. Harness, with a selftest that plants faults | done, `studies/adoption/harness/` | epic/adoption |
 | 2. Thirty projects chosen, pinned to a commit | done, `studies/adoption/projects.md` | epic/adoption |
 | 3. Thirty trials, each in `studies/adoption/trials/<id>/` | done; 360 findings re-sorted blind by a judge, 319 agree, 36 of the 41 others are one letter-case rule | epic/adoption |
-| 4. Needs, counted (`needs.md`) | running | epic/adoption |
+| 4. Needs, counted | done, `studies/adoption/needs.md` | epic/adoption |
 | 5. Designs, prototypes, second trials | waits for 4 | |
 | 6. Contracts (record and criteria), reviewed | waits for 5 | |
 | 7. What the tool says when it does not fit | waits for 4 | |
