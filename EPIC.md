@@ -24,14 +24,17 @@ Last push due by 2026-12-25 06:30 UTC. Owned files: `studies/adoption/`, this fi
 
 | Piece | Design | Review | Tests | Prototype | Judge |
 |---|---|---|---|---|---|
-| `first-minute` | survey, verdict, then questions; second version being written | 9 points block | | | |
-| `given-number` | fourth design chosen: the Ledger alone holds, a landing is recorded by a job; third version being written | twice: 8, then 3 points block | | | |
+| `first-minute` | second version: yes, choose or no, three bars, each printed | settled | running | | will use the holdout |
+| `given-number` | third version: the Ledger alone holds, a landing is recorded by a job | settled, two rounds | running | | |
 | `address-citation` | declared URL templates, a link edge; second version being written | 6 points block | | | |
-| `several-folders` | `**/` in the template; second version being written | 5 points block | | | |
+| `several-folders` | `**/` in the template; must wait for the repair of defect 1 | settled | running | | |
 | `row-number` | `rows.key = "number"`; second version being written | 6 points block | | | |
-| `spelling` | ruled forms hold; one dash in a prefix, to be weighed again | 4 points block | | | |
-| `formats` | number by name, text read whole; its designer doubts the worth | 6 points, settled | running | | |
+| `spelling` | the ruled forms are built, space first; the dash is left to the owner, its designer advises no | settled | running | | |
+| `formats` | number by name, text read whole; its designer doubts the worth | settled | running | | |
 | `site-links` | `links.sites`; not minted, see question 2 | running | | | |
+
+**Holdout.** `holdout.json`: twelve projects outside the thirty, with what `init` should tell each, written by an agent that
+never read the rule and pushed before the rule ran on them. The builder of `first-minute` must not read it; its judge does.
 
 A successor: read `designs/README.md`, then the files of a piece on its branch say where it stopped. Clones and trial
 sources live in this session's container only: rebuild them from `projects.json` with `git clone --bare`, remote removed.
