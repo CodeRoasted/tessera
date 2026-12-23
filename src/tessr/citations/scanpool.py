@@ -31,9 +31,9 @@ waiting at the end, and each chunk's records reach the engine while the others a
 Job = tuple[str, bytes]
 """One file to scan: its path and its bytes."""
 
-Inputs = tuple[str, int, str, int, str]
+Inputs = tuple[str, int, str, int, str, tuple[str, ...]]
 """The scan inputs every file of one table shares: the token pattern's source and flags, the zero-padded pattern's
-source and flags, and the slug policy."""
+source and flags, the slug policy, and the templates of the URLs the configuration declares."""
 
 Result = tuple[dict[str, list[list]], dict[str, Any] | None]
 """One file's scan: its `citations` record and its scope record, None for a file that has none."""
@@ -107,11 +107,12 @@ def _ended_with(parent: multiprocessing.process.BaseProcess) -> None:
 
 def _scan_chunk(inputs: Inputs, chunk: list[Job]) -> list[Result]:
     """In a worker: each file's scan, in the order of `chunk`."""
+    from ..documents.urls import matching
     from .citations import _scan_record
 
-    source, flags, padded_source, padded_flags, slugs = inputs
-    pattern, padded = re.compile(source, flags), re.compile(padded_source, padded_flags)
-    return [_scan_record(path, data, pattern, padded, slugs) for path, data in chunk]
+    source, flags, padded_source, padded_flags, slugs, templates = inputs
+    pattern, padded, urls = re.compile(source, flags), re.compile(padded_source, padded_flags), matching(templates)
+    return [_scan_record(path, data, pattern, padded, slugs, None, urls) for path, data in chunk]
 
 
 def _keys_chunk(inputs: tuple[Any, str, list[str], str, Any], chunk: list[tuple[str, bytes]]

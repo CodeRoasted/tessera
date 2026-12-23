@@ -61,7 +61,8 @@ from typing import Any, Callable, Iterable, Mapping, Protocol
 from .. import quantity
 from ..config.config import (CANDIDATES_ALL, DIRECTORY, DURABLE, GLOBAL_KEY, GLOBAL_PREFIX, PATTERN_LISTS, REWRITTEN_LISTS,
                              REGISTRIES_FILE, SCHEMA_VERSION, UNREGISTERED,
-                             DesiredAbsent, DesiredElsewhere, DesiredRefused, DesiredState, Registry, describe, head_pointers,
+                             DesiredAbsent, DesiredElsewhere, DesiredRefused, DesiredState, LINKS_URLS, Registry, UrlReading, describe,
+                             dotted, head_pointers, url_templates, urls_key,
                              cleared_on, first_committed, half_move, head_ref, recorded_head, bump_in_flight, format_context,
                              in_hook, load_desired, locate_coordinate, DefaultUnlocated, fetch_and_record_next,
                              worktree_files,
@@ -98,10 +99,11 @@ from ..registries.names import (Creation, NamesJudgement, changed_entries, defau
 from ..registries.trees import (DEFAULT, CommitTree, IndexTree, Tree, by_prefix, head_commit, merge_heads, open_tree,
                                 parse_raw, shallow_short_of, WorktreeTree)
 from . import baseline as baselines, identity, ignore, naming, released, rollout, scopes as foreign_scopes, suggestions
-from .citations import (TESSERA_DIR, Citation, CitationTable, Conflict, ForeignCitation, NameCitation, Width, citation_table,
+from .citations import (TESSERA_DIR, Citation, CitationTable, Conflict, ForeignCitation, NameCitation, NamedElsewhere, Width,
+                        citation_table,
                         other_width, scan_bytes, token_pattern)
 from .directives import FIXTURE_CLAUSE, NUMBERING_CLAUSE, REASON_NEXT, UNUSED_NEXT, Directive
-from .links import Untracked, judge_links, unjudged
+from .links import Untracked, judge_links, judge_readings, unjudged
 from .resolution import (above_view, above_view_after, above_view_before, above_view_found,
                          above_view_fresh, claim, fetched_unknown, former_reading, hop_title, listing_debt, refetch,
                          superseded_by, uncommitted, unknown_expected, unknown_message, unknown_next, vacant_next)
@@ -372,6 +374,10 @@ class Outcome:
     order, history included; empty when the run stopped before C4, and for every tree but the working tree. On the
     wire only when it holds a path, so an answer that judged none is unchanged."""
 
+    named_elsewhere: list[NamedElsewhere] = field(default_factory=list)
+    """The ids with no document that a link places elsewhere (ADR-draft-4ba790-1), in location order, no Citation for C4;
+    on the wire only when it holds one."""
+
     directives: list[Directive] | None = None
     """The directives of the files C4 read (ADR-8.2), history's included, in path, line and column order, each with
     its reason and what it takes out; None when C4 did not run. On the wire as `directives` whenever C4 ran."""
@@ -425,6 +431,8 @@ class Outcome:
                                 for key, first in sorted(self.projected.items())}
         if self.untracked_links is not None:
             out["untracked_links"] = [item.to_json() for item in self.untracked_links]
+        if self.named_elsewhere:
+            out["named_elsewhere"] = [item.to_json() for item in self.named_elsewhere]
         if self.drafts is not None:
             out["drafts"] = self.drafts
         if self.moves is not None:
@@ -670,7 +678,7 @@ def _bump_changes(desired: dict[str, Any], judged: dict[str, Any]) -> list[str]:
     the registry set (keys and prefixes), the `[global]` table, `citations.exclude`, a registry's document form, and
     the policy keys a
     tree judged by its own configuration could loosen its judging with, each after its default: `citations.history`,
-    `citations.debt` and `links.untracked` (absent is `[]`), a registry's `check_links` (absent is `true`) and its `shape` (absent is
+    `citations.debt`, `links.untracked` and the two keys that declare URLs (absent is `[]`), a registry's `check_links` (absent is `true`) and its `shape` (absent is
     none). A list is compared as written. The bump to schema 14 renames `citations.record` to `citations.history`
     (ADR-26.2.25): the desired configuration's history is the list under either name, so the rename alone is the bump's
     shape and no change beside it. `max_age` is not compared: it changes no verdict of `check`; nor is a storage
@@ -722,7 +730,33 @@ def _bump_changes(desired: dict[str, Any], judged: dict[str, Any]) -> list[str]:
     out.extend(f"the check_links of registry {key}" for key in shared
                if before[key].get("check_links", True) != after[key].get("check_links", True))
     out.extend(f"the shape of registry {key}" for key in shared if before[key].get("shape") != after[key].get("shape"))
-    return out
+    return out + changed_urls(desired, judged)
+
+
+def changed_urls(desired: dict[str, Any], judged: dict[str, Any]) -> list[str]:
+    """The dotted keys that declare URLs whose templates the configuration `judged` changes from `desired`, order aside
+    (ADR-draft-4ba790-1): `links.urls`, then each Registry's by key, a Registry only one declares left out."""
+    was, now = url_templates(desired), url_templates(judged)
+    kept = set(desired.get("registries") or {}) & set(judged.get("registries") or {})
+    keys = sorted(kept & {key for key, _ in {*was.numbers} ^ {*now.numbers}})
+    return [dotted(urls_key(key)) for key in [*([None] if {*was.paths} != {*now.paths} else []), *keys]]
+
+
+def url_reading(desired: dict[str, dict[str, Any]], judged: dict[str, dict[str, Any]],
+                alone: Callable[[], bool]) -> UrlReading | None:
+    """The judged tree's own reading of the declared URLs where it changes them (ADR-draft-4ba790-1), judged beside the
+    Default branch's; with the debt entries it adds, when `alone`, asked last, says that no other file differs, and the
+    configuration differs by them and by templates added to `links.urls` alone: the first landing over dead links."""
+    was, now = desired[REGISTRIES_FILE], judged[REGISTRIES_FILE]
+    keys = changed_urls(was, now)
+    if not keys:
+        return None
+    before, after = _flat(was), _flat(now)
+    differ = {path for path in set(before) | set(after) if before.get(path) != after.get(path)}
+    old, new = _patterns(desired, *DEBT_KEY) or [], _patterns(judged, *DEBT_KEY) or []
+    first = differ == {LINKS_URLS, DEBT_KEY} and set(old) < set(new) \
+        and set(url_templates(was).paths) < set(url_templates(now).paths) and alone()
+    return UrlReading(url_templates(now), tuple(keys), frozenset(set(new) - set(old)) if first else frozenset())
 
 
 def _bump_error(changes: list[str], desired_schema: int, next_action: str) -> Diagnostic:
@@ -1693,7 +1727,10 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
         outcomes = listed if alone else []
         judging = replace(outcome_change(tightened(state, documents, tight, kind), documents, outcomes),
                           held_shapes=held, outcome_lists=TREE_NAMES.get(tree.kind, tree.kind) if outcomes else None,
-                          outcome_held=_outcome_held(listed, where()) if listed and not alone else None)
+                          outcome_held=_outcome_held(listed, where()) if listed and not alone else None,
+                          beside=url_reading(desired, documents, lambda: only_file_differs(git, tree, state,
+                                                                                            REGISTRIES_FILE))
+                          if documents and not errors else None)
         return tree, verified(judging, documents) if gate and documents else judging, errors, True, None
     if errors:
         return tree, None, errors, False, None
@@ -4746,6 +4783,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     it. Under a form change, `--changed` judges as the full check does (ADR-8.2): the form moves Addresses in files the
     change does not touch, whose citations it must correct; and so it does under a tightening read from the judged tree
     (`DesiredState.tightened`, ADR-8.2), whose findings sit at entries and citations the change need not touch, and
+    under a change of a key that declares URLs (`DesiredState.beside`, ADR-draft-4ba790-1), judged by both
+    configurations, whose findings sit wherever a URL does; and
     under a relocation that changes `candidates` (`Relocation.recandidates`), whose findings sit in files it moves
     in or out of the Registry without touching them. Otherwise C6 reads, outlines and judges only the entries in a changed path.
     With `changed_only` and editor buffers (`overlay`, the LSP door's diagnostics, ADR-25.2.6.1), every buffered path
@@ -4769,7 +4808,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     tree, state, configured, _, bump = reach.configured
     changed_only = changed_only and not isinstance(bump, Reform) and not (state is not None and state.tightened) \
         and not (isinstance(bump, Relocation) and bump.recandidates) \
-        and not (state is not None and state.repair is not None)
+        and not (state is not None and (state.repair is not None or state.beside is not None))
     errors = list(configured)
     arms = ["C1"]
     if snapshot is not None:
@@ -4784,7 +4823,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         return Outcome(coordinate, {}, _sorted(errors), arms, fetched=said, snapshot=taken)
     located = baselines.locate(git, state, tree)
     judged = {**selected_configuration(git, state, bump, ignore_list=True),
-              "baseline": located.to_json() if located is not None else None}
+              "baseline": located.to_json() if located is not None else None,
+              **({"both": list(state.beside.keys)} if state.beside is not None else {})}
     refs = reach.ledgers.refs
     taken = replace(taken, view=reach.ledgers.view) if taken is not None else None
     ledgers = {key: refs.get(key) for key in sorted(state.ledger_keys())}
@@ -5008,7 +5048,9 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                                                                targets, tree.label), fetched) for lookalike in table.padded]
     errors = withheld_rewrites(errors, targets)
     left_out = unjudged(state)
-    links = judge_links(index, git, tree, table, lambda path: not left_out(path), state.untracked_pattern, changed)
+    links, added_links = judge_readings(
+        lambda urls: judge_links(index, git, tree, table, lambda path: not left_out(path), state.untracked_pattern,
+                                 urls, changed), state.url_readings())
     errors += links.errors
     listed = None
     if state.declares_history or state.carried is not None and state.carried.declares_history:
@@ -5031,9 +5073,11 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                                                    for error in [*kept, *(item.finding for item in ignored)])
     def is_debt(error: Diagnostic) -> bool:
         return counted_as_debt(state, error) or state.carried is not None and declared(error) \
-            and counted_as_debt(state.carried, error)
+            and counted_as_debt(state.carried, error) \
+            or error.path in landing_debt and (error.code, error.location) in added_links
 
-    holds_debt = state.declares_debt or state.carried is not None and state.carried.declares_debt
+    landing_debt = state.beside.debt if state.beside is not None else frozenset()
+    holds_debt = state.declares_debt or state.carried is not None and state.carried.declares_debt or bool(landing_debt)
     debt = [as_debt(error, tree.label) for error in kept if is_debt(error)] if holds_debt else None
     kept = [error for error in kept if not is_debt(error)]
     kept += stale_debt(state, tree, listed_debt, [*(debt or []), *kept], changed)
@@ -5073,6 +5117,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                    debt_grown=grown, outcome_lists=state.outcome_lists, outcome_held=None if state.outcome_held is None
                    else {"lists": list(state.outcome_held[0]), "next": state.outcome_held[1]},
                    foreign=foreign, adopts=adopts, directives=directed,
+                   named_elsewhere=table.elsewhere,
                    horizon=horizon_notices(git, index, state, lambda _: reach.ledgers),
                    projected_rows=named is not None and state.names.key in projection.projected
                    and not (isinstance(bump, Declaration) and state.names.key in bump.declares)

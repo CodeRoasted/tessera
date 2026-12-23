@@ -1,4 +1,4 @@
-"""Configuration: TOML parsing, validation against the published JSON Schema, semantic rules S1-S22,
+"""Configuration: TOML parsing, validation against the published JSON Schema, semantic rules S1-S24,
 and the desired state read from the default branch. The configuration is one file, `.tessera/registries.toml` (ADR-1)."""
 
 from __future__ import annotations
@@ -11,13 +11,14 @@ import unicodedata
 from dataclasses import dataclass, field, replace
 from importlib import resources
 from pathlib import Path
-from typing import Any, Iterable, Iterator
+from typing import Any, Callable, Iterable, Iterator
 
 from .. import quantity
 from ..documents.forms import (PARAGRAPH, PARAGRAPH_SHAPE, PARAGRAPH_SYNTAX, SHAPES, UNLABELLED_NONE, DocumentForm, LabelRule,
                               parse_syntax)
 from ..documents.rows import DEFAULT_ROW_SYNTAX, HEADING, ID_KEY, TABLE, TEXT_KEY, RowForm, syntax_fields
 from ..documents.shapes import Shape, shape_of, skeleton
+from ..documents.urls import UrlTemplates, lead, template_fault
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
 from ..foundation.gitio import Git, Memo, Repository, failed, remembered, remote_fault, scope_url_fault
 from ..foundation.runtime import leads_to_file
@@ -39,7 +40,7 @@ _SUPPORTED_KEYWORDS = {
 _SUPPORTED_FORMATS = {
     "tessera-git-branch", "tessera-git-remote", "tessera-git-url", "tessera-storage-path", "tessera-name-template",
     "tessera-label-syntax", "tessera-exclude-pattern", "tessera-row-syntax", "tessera-citation-pattern",
-    "tessera-debt-path", "tessera-include-path",
+    "tessera-debt-path", "tessera-include-path", "tessera-path-url", "tessera-number-url",
 }
 DIRECTORY = "directory"
 FILE = "file"
@@ -287,6 +288,17 @@ def _check_format(name: str, value: str, ctx: FormatContext) -> tuple[str, str, 
             "the path of one file relative to the storage path, matched byte for byte, never a pattern or a folder",
             'write the path like "roadmap.md", one entry per file',
         )
+    if name in ("tessera-path-url", "tessera-number-url"):
+        path = name == "tessera-path-url"
+        why = template_fault(value, path)
+        if why is None:
+            return None
+        holds = "{path} once, at its end" if path else "{n} once, then {title} at most once with text between the two"
+        return (
+            f"not a URL template ({why})",
+            f"https://, a host and a /, then a text holding {holds}, with no ? and no #",
+            "write a URL template",
+        )
     if name == "tessera-row-syntax":
         if syntax_fields(value) is not None:
             return None
@@ -329,6 +341,26 @@ _PATTERN_DEFECTS = {"displayString": _display_string_defect}
 value breaks: the refusal then reads that description as `expected`, never the pattern."""
 
 
+LINKS_URLS = ("links", "urls")
+"""The key of the templates of the tree's files (ADR-draft-4ba790-1)."""
+
+
+def urls_key(registry: str | None) -> tuple[str, ...]:
+    """The key that declares the URLs of `registry`'s numbers, or of the tree's files for None."""
+    return LINKS_URLS if registry is None else ("registries", registry, "urls")
+
+
+def _urls_next(path: tuple[str | int, ...]) -> str | None:
+    """The `next:` of any defect of a key that declares URLs, of its list or of a value of it; None for another key."""
+    if path[:2] == LINKS_URLS:
+        key, example = LINKS_URLS, "https://git.example/acme/docs/blob/main/{path}"
+    elif len(path) > 2 and path[:3] == urls_key(path[1]):
+        key, example = path[:3], "https://git.example/acme/docs/pull/{n}"
+    else:
+        return None
+    return f'write {dotted(key)} as a list of URL templates, such as ["{example}"]'
+
+
 # -- the validator ---------------------------------------------------------------
 
 class SchemaValidator:
@@ -355,8 +387,8 @@ class SchemaValidator:
         return ref[len(prefix):]
 
     def _diag(self, path: tuple[str, ...], rule: str, message: str, expected: str, found: str, next_action: str) -> Diagnostic:
-        return Diagnostic("E-CONFIG-SCHEMA", f"{self._file}#{dotted(path)}", message, expected, found, next_action, rule,
-                          path=self._file)
+        return Diagnostic("E-CONFIG-SCHEMA", f"{self._file}#{dotted(path)}", message, expected, found,
+                          _urls_next(path) or next_action, rule, path=self._file)
 
     def validate(self, node: dict[str, Any], value: Any, path: tuple[str, ...]) -> Iterator[Diagnostic]:
         name = self._defined(node)
@@ -516,6 +548,46 @@ def _storages(reg: dict[str, Any] | None) -> dict[str, dict[str, Any]]:
             if isinstance(decl, dict) and isinstance(decl.get("storage"), dict)}
 
 
+def url_templates(document: dict[str, Any]) -> UrlTemplates:
+    """The URL templates a configuration read as plain TOML declares, whatever is no list of strings left out."""
+    def listed(table: Any) -> list[str]:
+        held = table.get("urls") if isinstance(table, dict) else None
+        return [text for text in held if isinstance(text, str)] if isinstance(held, list) else []
+
+    registries = document.get("registries")
+    tables = registries if isinstance(registries, dict) else {}
+    return UrlTemplates(tuple(listed(document.get("links"))),
+                        tuple((key, text) for key in sorted(tables) for text in listed(tables[key])))
+
+
+def _url_defects(reg: dict[str, Any], flagged: set[str], sem: Callable[..., None]) -> None:
+    """The rules of the declared URLs across keys: a File registry declares none, and no two templates share the text
+    before their first placeholder, but two of one Registry's list, which read the same number."""
+    declared = url_templates(reg)
+    storage = _storages(reg)
+    for key in dict.fromkeys(key for key, _ in declared.numbers if storage.get(key, {}).get("kind") == FILE):
+        sem(REGISTRIES_FILE, urls_key(key), "S23", "a File registry declares URLs",
+            "urls in a directory Registry alone",
+            ", ".join(describe(text) for owner, text in declared.numbers if owner == key),
+            f"remove {dotted(urls_key(key))}: a directory Registry alone declares it")
+    first: dict[str, tuple[str | None, str]] = {}
+    for key, text in [*((None, text) for text in declared.paths), *declared.numbers]:
+        where = f"{REGISTRIES_FILE}#{dotted(urls_key(key))}"
+        if template_fault(text, key is None) is not None or any(location.startswith(where) for location in flagged):
+            continue
+        if lead(text) not in first:
+            first[lead(text)] = (key, text)
+            continue
+        other, held = first[lead(text)]
+        if other == key and key is not None:
+            continue
+        keys = dict.fromkeys(dotted(urls_key(owner)) for owner in (other, key))
+        sem(REGISTRIES_FILE, urls_key(key), "S24", "two URL templates that one URL cannot tell apart",
+            "another text before the first placeholder of each template",
+            f"{describe(text)}, beside {describe(held)} of {dotted(urls_key(other))}",
+            "change the text before the placeholder of one of them, in " + " or in ".join(keys))
+
+
 def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> list[Diagnostic]:
     flagged = {diag.location for diag in schema_errors}
     out: list[Diagnostic] = []
@@ -557,6 +629,9 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
             sem(REGISTRIES_FILE, ("global", "key"), "S14", "the global registry's key is a registry's key",
                 "a key no registry declares: the two would share one ledger", f"{describe(key)}, also registries.{key}",
                 "choose another key for the global registry, or keep its ledger's key by renaming the registry")
+
+    if isinstance(reg, dict):
+        _url_defects(reg, flagged, sem)
 
     citations = reg.get("citations") if isinstance(reg, dict) else None
     debt = citations.get("debt") if isinstance(citations, dict) else None
@@ -1150,6 +1225,8 @@ class Registry:
     reused: tuple[tuple[int, str], ...] = ()
     """The numbers declared reused (`registries.<key>.reused`, ADR-5.2, RUL-199), ascending, each with the commit that
     deleted its earlier document: the history read reads no commit at or behind that commit for that number alone."""
+    urls: tuple[str, ...] = ()
+    """`urls` (ADR-draft-4ba790-1): the templates of the URLs that carry a number of this Registry."""
     horizon: str | None = field(default=None, compare=False)
     """The repository's horizon (`DesiredState.horizon`, ADR-6.2), the same for every Registry of one state, carried
     here so that every read of its Entries' history starts there; no part of the declaration, so no comparison of two
@@ -1436,6 +1513,17 @@ class McpPolicy:
 
 
 @dataclass(frozen=True)
+class UrlReading:
+    """The URLs a judged tree declares where they are not the Default branch's (ADR-draft-4ba790-1): its templates, the
+    dotted keys that differ, and the files it lists as debt with the templates it adds to `links.urls`, when it changes
+    nothing else."""
+
+    templates: UrlTemplates
+    keys: tuple[str, ...]
+    debt: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True)
 class DesiredState:
     coordinate: str | None
     project: str
@@ -1470,6 +1558,11 @@ class DesiredState:
     links_untracked: tuple[str, ...] | None = None
     """`links.untracked` (ADR-8.2): the patterns of the repository paths a build writes and git does not
     track, in the order written; None when the configuration declares no such key."""
+    links_urls: tuple[str, ...] = ()
+    """`links.urls` (ADR-draft-4ba790-1): the templates of the URLs the files of the tree are served at."""
+    beside: UrlReading | None = None
+    """How the judged tree declares its URLs where it changes the Default branch's, which this state holds
+    (ADR-draft-4ba790-1); None on every other state."""
     baseline: str | None = None
     """`identity.baseline` (ADR-6.2): the commit the identity baseline is declared at, behind which a
     Citation's judgement reads no history; None when the configuration declares none."""
@@ -1511,6 +1604,18 @@ class DesiredState:
     scopes: dict[str, str] = field(default_factory=dict)
     """`[scopes.<scope>] url` (ADR-33.2.3, ADR-33.2.7): each foreign scope this repository may cite, with the git URL
     it is reached at; a token of any other scope is refused `E-CITE-SCOPE`."""
+
+    @property
+    def urls(self) -> UrlTemplates:
+        """The URL templates this configuration declares, by which every reader reads an edge."""
+        return UrlTemplates(self.links_urls, tuple((key, text) for key in sorted(self.registries)
+                                                   for text in self.registries[key].urls))
+
+    def url_readings(self) -> tuple[UrlTemplates, ...]:
+        """The URL templates a judgement reads: this configuration's, and the judged tree's where it changes them; none
+        where neither declares one."""
+        readings = (self.urls, *((self.beside.templates,) if self.beside is not None else ()))
+        return readings if any(readings) else ()
 
     @property
     def local_mode(self) -> bool:
@@ -1654,6 +1759,8 @@ def state_from(documents: dict[str, dict[str, Any]], coordinate: str | None, sou
                                         decl.get("check_links", True), tuple(decl.get("names", ())),
                                         decl.get("description"), where.get("candidates", CANDIDATES_ALL),
                                         decl.get("cite_policy", RELAXED), tuple(where.get("include", ())))
+        if "urls" in decl:
+            registries[key] = replace(registries[key], urls=tuple(decl["urls"]))
         if "reused" in decl:
             registries[key] = replace(registries[key], reused=tuple(sorted(
                 (int(number), commit.lower()) for number, commit in decl["reused"].items())))
@@ -1666,6 +1773,7 @@ def state_from(documents: dict[str, dict[str, Any]], coordinate: str | None, sou
                         bool(reg.get("policy", {}).get("adopt_on_commit", False)), _mcp_policy(reg.get("mcp")),
                         tuple(reg.get("citations", {}).get("history", ())), global_registry(reg.get("global"), slugs),
                         source, links_untracked=untracked_links(reg),
+                        links_urls=tuple(reg.get("links", {}).get("urls", ())),
                         draft_all=reg.get("policy", {}).get("draft", DRAFT_ENDINGS) == DRAFT_ALL,
                         citation_debt=tuple(reg.get("citations", {}).get("debt", ())),
                         baseline=reg.get("identity", {}).get("baseline"), vouched=reg.get("identity", {}).get("vouched"),

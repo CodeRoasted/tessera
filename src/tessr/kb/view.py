@@ -255,6 +255,10 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
             continue
         holder = by_address[citation["node"]]
         target = citation["to"]
+        if by_url(citation, by_address[citation["root"]]["text"].encode("utf-8")):
+            if target in shown:
+                kept_citations[index] = citation
+            continue
         if citation["scope"] != own:
             if citation["scope"] in view.open and citation["verdict"] in ("verified", "unverified"):
                 result.open[citation["scope"]] += 1
@@ -465,6 +469,15 @@ def joined(nodes: list[dict[str, Any]], texts: dict[str, bytes]) -> bytes:
     return bytes(out)
 
 
+URL = re.compile(rb"<?https?://")
+
+
+def by_url(citation: dict[str, Any], text: bytes) -> bool:
+    """Whether a graph's citation is an edge by a declared URL (ADR-draft-4ba790-1), whose destination `text`, its root's,
+    holds: such a URL never leaves a view, and no cut covers it."""
+    return citation["kind"] == "link" and URL.match(text, citation["destination"][0]) is not None
+
+
 HREF = re.compile(rb"""(?<=[ \t\r\n])(?:href|src)[ \t\r\n]*=[ \t\r\n]*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))""",
                   re.IGNORECASE)
 """A raw HTML `href` or `src` attribute, after the white space that parts it from the tag's name or another attribute,
@@ -529,7 +542,10 @@ def residue(graph: dict[str, Any], shown: set[str], roots_of: dict[str, str], ca
     if not withheld:
         return []
     covered: dict[str, list[tuple[int, int]]] = {}
+    served = {node["address"]: node["text"].encode("utf-8") for node in nodes if "text" in node}
     for citation in graph["citations"]:
+        if by_url(citation, served[citation["root"]]):
+            continue
         covered.setdefault(citation["root"], []).append(tuple(citation["within"]))
     for node in nodes:
         if node["parent"] is not None and node["address"] not in shown:

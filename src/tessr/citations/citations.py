@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import sys
 from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -38,9 +39,10 @@ from ..config import declare as declaring
 from ..documents.address import parse as parse_address, provisional_prefix
 from ..documents.destinations import resolve as resolve_destination
 from ..documents.forms import form_key, node_table
-from ..documents.markdown import (Block, Document, SourceLine, WrittenLink, conflicts, front_matter_end, inline, parse,
-                                  split_lines, split_row, written_links)
+from ..documents.markdown import (Block, Document, LinkText, SourceLine, WrittenLink, conflicts, front_matter_end,
+                                  inline, parse, split_lines, split_row, written_links)
 from ..documents.rows import ID_KEY, LOCATOR_MARK, TABLE as ROW_TABLE
+from ..documents.urls import bare_urls, is_url, matching
 from ..foundation.errors import Rewrite, fail
 from ..foundation.gitio import Git
 from ..foundation.scope import SCOPE
@@ -52,6 +54,7 @@ from .directives import CITATION, LINK, Directive, Unread
 
 if TYPE_CHECKING:
     from ..config.config import DesiredState
+    from ..documents.urls import UrlTemplates
 
 BINARY_PROBE = 8000
 TESSERA_DIR = ".tessera/"
@@ -136,10 +139,34 @@ class Link:
     destination_line: int
     destination_start: int
     destination_end: int
+    bare: bool = False
+    """Whether it is no link but a URL written bare that a declared template matches (ADR-draft-4ba790-1): an edge where
+    it names an Entry, never judged and never rewritten."""
 
     @property
     def location(self) -> str:
         return f"{self.path}:{self.line}:{self.start + 1}"
+
+
+@dataclass(frozen=True)
+class NamedElsewhere:
+    """An id with no document in the text of a link that places it elsewhere (ADR-draft-4ba790-1): the token, no Citation
+    for any reader, and its link's destination."""
+
+    citation: Citation
+    destination: str
+
+    @property
+    def path(self) -> str:
+        return self.citation.path
+
+    @property
+    def address(self) -> str:
+        return self.citation.address
+
+    def to_json(self) -> dict[str, Any]:
+        return {"path": self.path, "line": self.citation.line, "column": self.citation.column,
+                "written": self.citation.written, "destination": self.destination}
 
 
 def _segment_char(char: str) -> bool:
@@ -276,7 +303,7 @@ def _runs(lines: set[int]) -> list[list[int]]:
 
 
 def _parsed(data: bytes) -> tuple[set[int], dict[int, list[tuple[int, int]]], list[WrittenLink], dict[str, Any],
-                                   set[int]]:
+                                   set[int], list[LinkText]]:
     """A markdown file's one parse (ADR-23.2.8): the lines of code and HTML blocks; per line the character ranges of
     its code spans and of its link destinations, which leave the scope as code does; its links (`written_links`);
     and its scope record (`scope_key`), the name scope that parse yields: the first body line, after the front
@@ -285,13 +312,15 @@ def _parsed(data: bytes) -> tuple[set[int], dict[int, list[tuple[int, int]]], li
     may cross, every line of a paragraph or heading but its last (`joined`); the runs of heading lines
     (`headings`); and the runs of lines of code blocks and HTML blocks alone (`code`), where no Citation of any kind
     is read, as the editor's completion reads them (`navigation.Citable`); and the lines of code blocks alone, fenced
-    and indented, where no directive is read either (`directives`), as it is in an HTML block."""
+    and indented, where no directive is read either (`directives`), as it is in an HTML block; and the text of each
+    link, references included (`LinkText`)."""
     return read_parse(parse(data, tables=True))
 
 
-ParseReading = tuple[set[int], dict[int, list[tuple[int, int]]], list[WrittenLink], dict[str, Any], set[int]]
+ParseReading = tuple[set[int], dict[int, list[tuple[int, int]]], list[WrittenLink], dict[str, Any], set[int],
+                     list[LinkText]]
 """A markdown file's one parse as a scan reads it (`_parsed`): its code lines, its excluded spans by line, its links,
-its scope record and its fenced lines. No reader mutates one, so a draft's evidence and its citation table share it."""
+its scope record, its fenced lines and its links' texts. No reader mutates one, so a draft's evidence and its citation table share it."""
 
 
 @dataclass(frozen=True)
@@ -336,13 +365,14 @@ def read_parse(document: Document) -> ParseReading:
             visit(child, quoted)
 
     visit(document.root, False)
-    links = written_links(document)
+    texts: list[LinkText] = []
+    links = written_links(document, texts)
     for link in links:
         spans.setdefault(link.destination_line, []).append((link.destination_start, link.destination_end))
     scope = {"body": front_matter_end(document.source) + 1, "out": _runs(out), "code": _runs(lines),
              "excluded": [[line, start, end] for line in sorted(spans) for start, end in spans[line]],
              "joined": _runs(joined), "headings": _runs(headings)}
-    return lines, spans, links, scope, fenced
+    return lines, spans, links, scope, fenced, texts
 
 
 _WORD_BYTES = directing.IGNORE.encode("ascii")
@@ -533,25 +563,32 @@ class Scan:
     link_texts: dict[tuple[int, int], str] = field(default_factory=dict)
     """The text as written of each link whose first character stands on a line a directive names, by its line and
     0-based start: what the directive lists it taken out as (ADR-8.2)."""
+    urls: list[tuple[int, int, int, str]] = field(default_factory=list)
+    """Each URL written bare, outside code and links, that a declared template matches: `(line, start, end, url)`."""
+    placed: dict[tuple[int, int], str] = field(default_factory=dict)
+    """The URL each citation in a link's text leads to, by the citation's line and start: read where a template is
+    declared, for the ids a link places elsewhere (`NamedElsewhere`)."""
 
     def unread(self) -> set[int]:
         return {target for _, _, target in self.directives if target is not None}
 
 
 def scan(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[str] | None, slugs: str,
-         reading: ParseReading | None = None) -> Scan:
+         reading: ParseReading | None = None, urls: re.Pattern[str] | None = None) -> Scan:
     """The scan of one file: given `padded` (`padded_pattern`) and the slug policy, its lookalikes too; a markdown
     file is parsed once, for its code, its links and its scope record, or read from `reading`, the parse of these
-    bytes a caller already holds."""
+    bytes a caller already holds. Given `urls`, the pattern of the declared templates (`urls.matching`), its bare URLs
+    and the ids in its links' texts too."""
     if b"\0" in data[:BINARY_PROBE]:
         return Scan([], [], [], [], None)
     code_lines: set[int] = set()
     fenced: set[int] = set()
     spans: dict[int, list[tuple[int, int]]] = {}
     written: list[WrittenLink] = []
+    link_texts: list[LinkText] = []
     scope = None
     if path.endswith(".md"):
-        code_lines, spans, written, scope, fenced = reading if reading is not None else _parsed(data)
+        code_lines, spans, written, scope, fenced, link_texts = reading if reading is not None else _parsed(data)
     lines = split_lines(data)
     directed = _directives(data, lines, fenced, spans)
     reasons = _reasons(directed)
@@ -597,8 +634,45 @@ def scan(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[st
     texts = {(link.line, link.start): lines[link.line - 1].text[link.start:link.end if link.end_line == link.line
                                                                     else None]
              for link in links if link.line in named}
+    found_urls, placed = ([], {}) if urls is None else (
+        _bare_urls(lines, urls, code_lines, spans, reasons, link_texts), _placed(citations, link_texts))
     return Scan(citations, lookalikes, exempt, links, scope, conflicts(prose) if scope is not None else [], foreign,
-                heads, directed, texts)
+                heads, directed, texts, found_urls, placed)
+
+
+def _bare_urls(lines: list[SourceLine], urls: re.Pattern[str], code_lines: set[int],
+               spans: dict[int, list[tuple[int, int]]], reasons: dict[int, list[tuple[int, int]]],
+               texts: list[LinkText]) -> list[tuple[int, int, int, str]]:
+    """The bare URLs of a file that `urls` matches (`Scan.urls`): none that starts in a code block or a raw HTML block,
+    in a code span, in a directive's reason, or in a link, its text included."""
+    links: dict[int, list[tuple[int, int]]] = {}
+    for text in texts:
+        for number in range(text.line, text.end_line + 1):
+            links.setdefault(number, []).append((text.column if number == text.line else 0,
+                                                 text.end_column if number == text.end_line else sys.maxsize))
+    out = []
+    for source in lines:
+        if source.number in code_lines or "://" not in source.text:
+            continue
+        outside = [*spans.get(source.number, ()), *reasons.get(source.number, ()), *links.get(source.number, ())]
+        out.extend((source.number, start, end, source.text[start:end]) for start, end in bare_urls(source.text)
+                   if not any(low <= start < high for low, high in outside) and urls.match(source.text[start:end]))
+    return out
+
+
+def _placed(citations: list[Citation], texts: list[LinkText]) -> dict[tuple[int, int], str]:
+    """The URL of the link whose text holds each of `citations` (`Scan.placed`); an image's text is no link's, and what
+    an image inside a link holds is that link's."""
+    links = [text for text in texts if not text.image and is_url(text.destination)]
+    if not links:
+        return {}
+    by_line: dict[int, list[LinkText]] = {}
+    for text in links:
+        for number in range(text.line, text.text_line + 1):
+            by_line.setdefault(number, []).append(text)
+    return {(token.line, token.start): text.destination for token in citations for text in by_line.get(token.line, ())
+            if (text.line, text.column) <= (token.line, token.start)
+            and (token.line, token.end) <= (text.text_line, text.text_column)}
 
 
 def scan_bytes(path: str, data: bytes, pattern: re.Pattern[str]) -> list[Citation]:
@@ -636,7 +710,7 @@ def evidence_of(path: str, data: bytes, reading: ParseReading | None, lines: lis
     spans: dict[int, list[tuple[int, int]]] = {}
     written_links_: list[WrittenLink] = []
     if reading is not None:
-        code_lines, spans, written_links_, _, fenced = reading
+        code_lines, spans, written_links_, _, fenced, _ = reading
     directed = _directives(data, lines, fenced, spans)
     reasons = _reasons(directed)
     unread = {target for _, _, target in directed if target is not None}
@@ -686,7 +760,7 @@ def scan_read(path: str, data: bytes, pattern: re.Pattern[str]) -> list[Citation
 def markdown_links(data: bytes) -> list[WrittenLink]:
     """The links of a markdown blob its scope reads (ADR-7.2): none whose first character stands on a line a directive
     names or in a directive's word or reason, so no rewriter changes one."""
-    _, spans, written, _, fenced = _parsed(data)
+    _, spans, written, _, fenced, _ = _parsed(data)
     directed = _directives(data, split_lines(data), fenced, spans)
     unread = {target for _, _, target in directed if target is not None}
     return [link for link in _read_links(written, _reasons(directed)) if link.line not in unread]
@@ -695,7 +769,7 @@ def markdown_links(data: bytes) -> list[WrittenLink]:
 def markdown_scope(data: bytes) -> dict[str, Any]:
     """The scope record of a markdown blob (`_parsed`, its directives read), for a name scan that found none
     recorded."""
-    _, spans, _, scope, fenced = _parsed(data)
+    _, spans, _, scope, fenced, _ = _parsed(data)
     return _scoped(scope, _directives(data, split_lines(data), fenced, spans))
 
 
@@ -808,6 +882,11 @@ class CitationTable:
     unread_foreign_names: list[ForeignName] = field(default_factory=list)
     """The foreign names its directives take out (ADR-8.2), read as if their lines were read: the name scan of those
     lines claims each whole, as it claims `foreign_names`, so a local name inside one is never counted a second time."""
+    urls: list[Link] = field(default_factory=list)
+    """The URLs written bare that a declared template matches, in table order, kept apart from `links`: no reader judges
+    or rewrites one."""
+    elsewhere: list[NamedElsewhere] = field(default_factory=list)
+    """The ids its links place elsewhere, in table order: none is among `citations`."""
 
     def untracked_judged(self) -> list[str]:
         """The untracked candidates whose citations the table reads (ADR-26.2.17): `untracked` less the files the
@@ -847,7 +926,8 @@ class CitationTable:
                              [citation for citation in self.foreign if keep(citation)], self.scopes,
                              [named for named in self.foreign_names if keep(named)], self.own, self.scope_keys,
                              [directive for directive in self.directives if keep(directive)],
-                             [named for named in self.unread_foreign_names if keep(named)])
+                             [named for named in self.unread_foreign_names if keep(named)], self.urls,
+                             [named for named in self.elsewhere if keep(named)])
 
 
 @dataclass
@@ -874,15 +954,16 @@ def git_lines(data: bytes) -> list[int]:
 
 
 def _scan_record(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[str],
-                 slugs: str, reading: ParseReading | None = None) -> tuple[dict[str, list[list]], dict[str, Any] | None]:
+                 slugs: str, reading: ParseReading | None = None, urls: re.Pattern[str] | None = None) -> tuple[dict[str, list[list]], dict[str, Any] | None]:
     """One file's address record (`citations`), its citations, its lookalikes reported (`padded`) and exempt
     (`exempt`, the claimed spans the name scan reads, N1), its links, a markdown file's unresolved conflicts
     (`conflicts`, none for any other file) and first body line, its directives (`directives`, `[line, start, form,
     reason, target]` each) and the text of each link on a line they name (`link_texts`); and the scope record of a
-    markdown file, from the same parse. Every token is recorded, a line a directive names included: the table takes
+    markdown file, from the same parse. Given `urls`, its bare URLs (`urls`) and where its links place an id (`placed`)
+    too. Every token is recorded, a line a directive names included: the table takes
     those lines out once the declarations are read (`citation_table`)."""
     lines = git_lines(data)
-    found = scan(path, data, pattern, padded, slugs, reading)
+    found = scan(path, data, pattern, padded, slugs, reading, urls)
     record = {name: [[item.line, lines[item.line - 1], item.start, item.end, item.written] for item in listed]
               for name, listed in (("citations", found.citations), ("padded", found.lookalikes),
                                    ("exempt", found.exempt))}
@@ -895,6 +976,9 @@ def _scan_record(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pa
     record["directives"] = [[line, written.start, written.form, written.reason, target]
                             for line, written, target in found.directives]
     record["link_texts"] = [[line, start, text] for (line, start), text in sorted(found.link_texts.items())]
+    if urls is not None:
+        record["urls"] = [list(place) for place in found.urls]
+        record["placed"] = [[line, start, url] for (line, start), url in found.placed.items()]
     if path.endswith(".md"):
         record["body"] = front_matter_end(split_lines(data)) + 1
     return record, found.scope
@@ -1177,10 +1261,14 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
     local Citation; in any other, a `ForeignCitation` (`CitationTable.foreign`). `parsed`, by path, holds the parses a
     draft read the tree's evidence from (`Parsed`): a file whose bytes are those it parsed is scanned from it, never
     parsed again. `between`, when given, runs before each file scanned: the Prompt hint's background build pauses there
-    while a hint is answered (ADR-22.2.4)."""
+    while a hint is answered (ADR-22.2.4). Where the configuration declares URLs, the bare URLs a template matches are
+    kept (`CitationTable.urls`), and an id with no Entry among `judgements` that a link places elsewhere is no citation
+    (`CitationTable.elsewhere`), history aside; where a judged tree changes the keys, only what both readings say."""
     prefixes, exclude, slugs, relaxed = state.prefixes(), state.citation_excluded, state.slugs, state.relaxed()
     pattern = token_pattern([*prefixes, *former], relaxed)
     padded = padded_pattern([prefix for prefix in prefixes if prefix not in relaxed])
+    readings = state.url_readings()
+    templates = sorted({text for reading in readings for text in reading.texts})
     every = listing(git, tree)
     if tree.proposed is not None and not tree.proposed.startswith(TESSERA_DIR):
         every.setdefault(tree.proposed, "")
@@ -1208,6 +1296,8 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
     def key(path: str) -> dict[str, Any]:
         out = {"prefixes": sorted(prefixes), "object": blobs[path], "markdown": path.endswith(".md"), "slugs": slugs,
                "relaxed": relaxed}
+        if templates:
+            out["urls"] = templates
         return {**out, "former": sorted(former)} if former else out
 
     records: dict[str, dict[str, list[list]]] = {}
@@ -1257,7 +1347,7 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
         own = [names[at] for at in positions]
         try:
             results = _scanned_here([(sharing[claimed][0], unscanned[sharing[claimed][0]]) for claimed in own],
-                                    reading, written, (pattern, padded, slugs), between)
+                                    reading, written, (pattern, padded, slugs, templates), between)
         finally:
             IN_FLIGHT.release("citations", [keys[at] for at in positions])
         for claimed in own:
@@ -1277,6 +1367,7 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
     citations: list[Citation] = []
     lookalikes: list[Citation] = []
     links: list[Link] = []
+    urls: list[Link] = []
     found: list[Conflict] = []
     foreign: list[ForeignCitation] = []
     body = {path: record["body"] for path, record in records.items() if "body" in record}
@@ -1295,6 +1386,8 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
             elif pattern.fullmatch(token.split(".", 1)[0]):
                 citations.append(cited(path, line, start + len(scope) + 2, end, token))
         links.extend(Link(path, *fields) for fields in records[path]["links"])
+        urls.extend(Link(path, line, start, url, line, end, line, start, end, True)
+                    for line, start, end, url in records[path].get("urls", ()))
         found.extend(Conflict(path, *lines) for lines in records[path]["conflicts"])
     citations.sort(key=lambda citation: (citation.path.encode("utf-8", "surrogateescape"), citation.line,
                                          citation.start))
@@ -1306,20 +1399,49 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
     kept, lookalikes, declared = without_declarations(citations, lookalikes,
                                                       declarations(git, judgements, tree, index, objects, contents))
     read_out = _ReadOut(records)
-    return CitationTable(read_out.citations(kept), git_line, blobs, excluded, read_out.citations(lookalikes),
+    kept, elsewhere = _elsewhere(state, readings, judgements, records, read_out.citations(kept))
+    return CitationTable(kept, git_line, blobs, excluded, read_out.citations(lookalikes),
                          read_out.links(links), declared, body, sources=Sources(records, read, scopes),
                          former=read_out.citations(written), untracked=[path for path in untracked if path in objects],
                          conflicts=found, foreign=read_out.citations(foreign), scopes=tuple(sorted(state.scopes)),
-                         own=state.scope, directives=read_out.directives())
+                         own=state.scope, urls=read_out.urls(urls, readings), directives=read_out.directives(),
+                         elsewhere=elsewhere)
+
+
+def _elsewhere(state: "DesiredState", readings: "tuple[UrlTemplates, ...]", judgements: dict,
+               records: dict[str, dict[str, Any]], citations: list[Citation]
+               ) -> tuple[list[Citation], list[NamedElsewhere]]:
+    """`citations` less the ids a link places elsewhere, and those (`NamedElsewhere`): an id whose number no Entry of
+    its Registry's judgement holds, `E-CITE-UNKNOWN`, in the text of a link whose URL every one of `readings` reads so
+    (`UrlTemplates.elsewhere`); none in a history file, where nothing is judged."""
+    placed = {(path, line, start): url for path, record in records.items()
+              for line, start, url in record.get("placed", ())}
+    if not placed:
+        return citations, []
+    prefixes = {registry.prefix: registry for registry in state.registries.values() if registry.key in judgements}
+    kept: list[Citation] = []
+    out: list[NamedElsewhere] = []
+    for citation in citations:
+        url = placed.get((citation.path, citation.line, citation.start))
+        parsed = parse_address(citation.address) if url is not None else None
+        registry = prefixes.get(parsed.prefix) if parsed is not None else None
+        if registry is None or parsed.number in judgements[registry.key].entries \
+                or not all(reading.elsewhere(registry.key, parsed.number, url) for reading in readings) \
+                or state.in_history(citation.path) \
+                or state.carried is not None and state.carried.in_history(citation.path):
+            kept.append(citation)
+        else:
+            out.append(NamedElsewhere(citation, url))
+    return kept, out
 
 
 def _scanned_here(jobs: list[scanpool.Job], reading: Callable[[str, bytes], ParseReading | None],
-                  written: Callable[[str, scanpool.Result], None], inputs: tuple[re.Pattern[str], re.Pattern[str], str],
+                  written: Callable[[str, scanpool.Result], None], inputs: tuple[re.Pattern[str], re.Pattern[str], str, list[str]],
                   between: Callable[[], None] | None) -> dict[str, scanpool.Result]:
     """Each job's scan, by path, each written as it is had (`written`): a file whose parsed reading the request holds,
     an editor's buffer, on this thread, every other one on the scan pool (ADR-3.2). A worker lost during the scan is
     `E-ENGINE-INTERNAL`, naming the files whose records were written; those stand, and the next read scans the rest."""
-    pattern, padded, slugs = inputs
+    pattern, padded, slugs, templates = inputs
     results: dict[str, scanpool.Result] = {}
     pooled: list[scanpool.Job] = []
     for path, data in jobs:
@@ -1329,10 +1451,11 @@ def _scanned_here(jobs: list[scanpool.Job], reading: Callable[[str, bytes], Pars
             continue
         if between is not None:
             between()
-        results[path] = _scan_record(path, data, pattern, padded, slugs, held)
+        results[path] = _scan_record(path, data, pattern, padded, slugs, held, matching(templates))
         written(path, results[path])
     try:
-        for path, result in scanpool.POOL.scan((pattern.pattern, pattern.flags, padded.pattern, padded.flags, slugs),
+        for path, result in scanpool.POOL.scan((pattern.pattern, pattern.flags, padded.pattern, padded.flags, slugs,
+                                                tuple(templates)),
                                                pooled, between):
             written(path, result)
             results[path] = result
@@ -1376,6 +1499,18 @@ class _ReadOut:
                     Unread(LINK, link.line, link.start, texts[(link.path, link.line, link.start)]))
             else:
                 kept.append(link)
+        return kept
+
+    def urls(self, listed: list[Link], readings: "tuple[UrlTemplates, ...]") -> list[Link]:
+        """The bare URLs of the lines read; one of an unread line that every reading matches is something its
+        directive takes out."""
+        kept = []
+        for link in listed:
+            if (link.path, link.line) not in self.unread:
+                kept.append(link)
+            elif all(reading.read(link.destination) is not None for reading in readings):
+                self.taken.setdefault((link.path, link.line), []).append(
+                    Unread(LINK, link.line, link.start, link.destination))
         return kept
 
     def directives(self) -> list[Directive]:

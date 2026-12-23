@@ -33,8 +33,9 @@ stamp is the caller's (`check.stamp`)."""
 
 from __future__ import annotations
 
+import posixpath
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Callable
 
 from .. import quantity
@@ -44,6 +45,7 @@ from ..documents import destinations
 from ..documents.anchors import heading_anchors
 from ..documents.markdown import Block, line_bytes, parse, split_lines, split_row
 from ..documents.rows import LOCATOR_MARK, TABLE
+from ..documents.urls import README, NumberUrl, UrlTemplates
 from ..foundation.errors import COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, fail, operand
 from ..foundation.gitio import Git, Memo, failed, kept_property
 from ..foundation.slug import slug, word_character
@@ -92,7 +94,7 @@ class Span:
 class LinkEdge:
     """A link edge (ADR-7.2, RUL-200): a link of the citation table, judged by C5 or not, whose destination lands on the
     document of one Entry of a Directory registry, to that Entry, or with a fragment that is a heading's anchor to the
-    node that heading declares (`address`). No Citation: it has no verdict of C4 and no rewrite of a token; the readers
+    node that heading declares (`address`); or a declared URL that names one, a link's or bare (ADR-draft-4ba790-1). No Citation: it has no verdict of C4 and no rewrite of a token; the readers
     of citers and cites list it beside the citations, with the kind `link`."""
 
     link: Link
@@ -275,6 +277,18 @@ class Graph:
         return out
 
     @kept_property
+    def written_links(self) -> list[Link]:
+        """The links of the citation table and its bare URLs, in table order."""
+        table = self.table
+        return table.links if not table.urls else sorted(
+            [*table.links, *table.urls], key=lambda link: (_by_bytes(link.path), link.line, link.start))
+
+    @kept_property
+    def urls(self) -> UrlTemplates:
+        """The URL templates of the configuration read."""
+        return self.state.urls
+
+    @kept_property
     def link_edges(self) -> list[LinkEdge]:
         """The link edges of the tree, in table order (ADR-7.2): each link of the citation table, whatever C5 judges of
         its file, that lands on a node of another Entry (`link_target`). A link whose own text holds a Citation of
@@ -284,7 +298,7 @@ class Graph:
         for citation in self.table.citations:
             written.setdefault((citation.path, citation.line), []).append(citation)
         out = []
-        for link in self.table.links:
+        for link in self.written_links:
             target = self.link_target(link)
             if target is None or target[2] == link.path:
                 continue
@@ -300,8 +314,20 @@ class Graph:
         """The Entry whose document is the file `link`'s destination lands on, the node it names and that file's
         path: the Entry itself, or with a fragment the node of that file whose heading has that anchor; None for an
         external destination, a file that is no single Entry's document (a File registry's, ADR-7.2), and a fragment
-        that is no heading's anchor of it. Only a fragment reads the file."""
+        that is no heading's anchor of it. Only a fragment reads the file. A declared URL into the tree names the Entry of
+        its path, or of the `README.md` of the folder at its path, whatever its fragment; one that carries a number, the
+        Entry of that number."""
         resolved = destinations.resolve(link.path, link.destination)
+        read = self.urls.read(link.destination) if resolved is None and self.urls else None
+        if isinstance(read, NumberUrl):
+            entry = self.judgements[read.registry].entries.get(read.number)
+            held = any(other is entry for _, other in self.by_path.get(entry.path, [])) if entry is not None else False
+            return (entry.entry_id, entry.entry_id, entry.path) if held else None
+        if read is not None:
+            resolved = read.resolved
+            folder = posixpath.join(resolved.path, README)
+            if resolved.path not in self.by_path and folder in self.by_path:
+                resolved = replace(resolved, path=folder)
         if resolved is None:
             return None
         held = [(registry, entry) for registry, entry in self.by_path.get(resolved.path, []) if not registry.is_file]
@@ -315,6 +341,8 @@ class Graph:
                     None)
         address = next((span.address for span in spans
                         if (span.declared_line if span is spans[0] else span.line) == line), None)
+        if address is None and read is not None:
+            address = entry_id
         return (entry_id, address, resolved.path) if address is not None else None
 
     def _heading_anchors(self, path: str) -> list[tuple[int, str]]:

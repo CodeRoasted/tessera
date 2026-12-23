@@ -12,7 +12,8 @@ every node at once, under the one Ledger view and the one stamp the caller read.
   bytes inside its root's text.
 - **Citations**: every address and name Citation, and every relative link of the citation table, inside a root's
   text, by root in node order then by their bytes there: a link C5 judges carries `judged` true, one written in
-  history or in a file of a Registry that declares `check_links = false` `judged` false, and one C5 leaves unjudged
+  history or in a file of a Registry that declares `check_links = false` `judged` false, as is a declared URL C5 reads
+  no path of, and one C5 leaves unjudged
   under `links.untracked` is not listed (ADR-30.2.1). `to` is the Address a brief's cites name for it when it
   resolves, else `null`; for a link, the node of the file its destination names (`Graph.link_target`). `code` is the
   finding `check` locates at its first character, a link's being one of C5's. `within` and `destination` count bytes
@@ -444,7 +445,8 @@ class Knowledge:
                     item["destination"] = [offsets.at(written.destination_line, written.destination_start),
                                            offsets.at(written.destination_line, written.destination_end)]
                     item["code"] = self._code(written.location, True)
-                    item["judged"] = not self.unjudged(written.path)
+                    item["judged"] = not written.bare and not self.unjudged(written.path) \
+                        and linking.target(written, self.graph.urls) is not None
                 else:
                     described = self._describe(written.address, place)
                     to = described["address"] if described["code"] is None else None
@@ -469,7 +471,7 @@ class Knowledge:
             for named in table.names:
                 if named.address is not None:
                     self._by_path.setdefault(named.path, []).append((named, *named.last, NAME))
-            for link in table.links:
+            for link in self.graph.written_links:
                 if self._listed(link):
                     self._by_path.setdefault(link.path, []).append((link, link.end_line, link.end, LINK))
             for foreign in table.foreign:
@@ -602,8 +604,11 @@ class Knowledge:
 
     def _listed(self, link: Link) -> bool:
         """Whether the answer lists `link` (ADR-30.2.1): relative, and not left unjudged by C5 under
-        `links.untracked`, whether or not C5 reads its file (UGD-7.1)."""
-        return destinations.resolve(link.path, link.destination) is not None and link not in self.untracked
+        `links.untracked`, whether or not C5 reads its file (UGD-7.1); or a declared URL that names an Entry, a link's
+        or bare (ADR-draft-4ba790-1)."""
+        if destinations.resolve(link.path, link.destination) is None:
+            return self.graph.link_target(link) is not None
+        return link not in self.untracked
 
 
 def _range(line: int, start: int, end_line: int, end: int) -> dict[str, int]:

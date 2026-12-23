@@ -6576,7 +6576,7 @@ class Service:
             for path in markdown:
                 if contents[path] is None:
                     continue
-                for link in moving.link_rewrites(path, contents[path], relocated, True):
+                for link in moving.link_rewrites(path, contents[path], relocated, True, state.urls):
                     out.links.append(link)
                     out.linked[(link.path, link.line, link.column)] = names.get(link.target, "")
                     out.edits.setdefault(path, []).append((link.destination_line, link.start, link.end, link.after))
@@ -8197,7 +8197,7 @@ class Service:
             registry = state.registries[key]
             refused = linking.judge_links(self.index, self.git, tree, table,
                                           lambda path: registry.holds(path) and not state.in_history(path),
-                                          state.untracked_pattern).errors
+                                          state.untracked_pattern, state.urls).errors
             if refused:
                 text = detect.set_registry_key(text, key, CHECK_LINKS, False)
         return text
@@ -8242,7 +8242,7 @@ class Service:
             if data is None:
                 continue
             kept = current.in_history(path) or current.citation_excluded(path)
-            out.extend(moving.link_rewrites(path, data, relocated, not kept))
+            out.extend(moving.link_rewrites(path, data, relocated, not kept, current.urls))
         return out, contents
 
     def _move_entry(self, registry: Registry, entry: EntryState, tree: Tree) -> moving.Entry:

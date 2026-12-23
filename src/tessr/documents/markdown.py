@@ -391,6 +391,7 @@ class _BlockParser:
         self.oldtip = self.doc
         self.refmap: dict[str, tuple[str, str]] = {}
         self.definitions: list["WrittenLink"] = []
+        self.labels: list["LinkText"] = []
         self.line = ""
         self.line_number = 0
         self.offset = 0
@@ -523,6 +524,8 @@ class _BlockParser:
             end_line, end_column = _source_position(lines, starts, reference.end)
             self.definitions.append(WrittenLink(label_line, label_column, destination_line, destination_start,
                                                 destination_end, reference.destination, end_line, end_column))
+            self.labels.append(LinkText(label_line, label_column, end_line, end_column,
+                                        *_source_position(lines, starts, reference.label_end), reference.destination))
             taken = bisect_left(starts, reference.consumed)
         block.lines = lines[taken:]
 
@@ -821,6 +824,8 @@ class Document:
     root: Block
     refmap: dict[str, tuple[str, str]]
     definitions: list["WrittenLink"] = field(default_factory=list)
+    labels: list["LinkText"] = field(default_factory=list)
+    """Each definition's label as the text of a link, in the order of `definitions`."""
 
     @property
     def size(self) -> int:
@@ -882,7 +887,7 @@ def _blank(line: SourceLine) -> SourceLine:
 def _parsed(lines: list[SourceLine], read: list[SourceLine], tables: bool) -> Document:
     parser = _BlockParser(read, tables)
     root = parser.parse()
-    return Document(lines, root, parser.refmap, parser.definitions)
+    return Document(lines, root, parser.refmap, parser.definitions, parser.labels)
 
 
 # -- top-level headings, a segment at a time ---------------------------------------------------------
@@ -1221,9 +1226,9 @@ def _link_label_length(subject: str, position: int) -> int:
 @dataclass(frozen=True)
 class Reference:
     """One parsed link reference definition: the offset where what it consumes ends (always a line end), the offset
-    of its label's `[`, its destination's offsets as written, the destination as it reads, and the offset just after
+    of its label's `[`, its destination's offsets as written, the destination as it reads, the offset just after
     its last character, its title's closing quote or its destination, before the spaces and the line end it
-    consumes."""
+    consumes, and the offset just after its label's `]`."""
 
     consumed: int
     label: int
@@ -1231,6 +1236,7 @@ class Reference:
     destination_end: int
     destination: str
     end: int
+    label_end: int
 
 
 def parse_reference(content: str, refmap: dict[str, tuple[str, str]], position: int = 0) -> Reference | None:
@@ -1275,7 +1281,7 @@ def parse_reference(content: str, refmap: dict[str, tuple[str, str]], position: 
     if key == "":
         return None
     refmap.setdefault(key, (dest, title))
-    return Reference(at_line_end, label_at, destination_at, after_dest, dest, last)
+    return Reference(at_line_end, label_at, destination_at, after_dest, dest, last, label_at + label_length)
 
 
 @dataclass
@@ -1324,14 +1330,29 @@ class InlineLink:
 
 
 @dataclass(frozen=True)
+class InlineText:
+    """The text of a link, inline or a reference, or an image's alternative text: the subject offsets of the link's
+    first character and just after its last, the offset just after its text, the destination as it reads, and whether
+    it is an image."""
+
+    start: int
+    end: int
+    text_end: int
+    destination: str
+    image: bool
+
+
+@dataclass(frozen=True)
 class Inline:
     """The reduced inline content: its plain text, the code spans' character ranges in the subject, its inline links
-    and images in subject order of their closing bracket, and its raw HTML tags as written."""
+    and images in subject order of their closing bracket, its raw HTML tags as written, and the text of each of its
+    links, references included."""
 
     plain: str
     code_spans: tuple[tuple[int, int], ...]
     links: tuple[InlineLink, ...] = ()
     html: tuple[str, ...] = ()
+    texts: tuple[InlineText, ...] = ()
 
 
 def _plain_of(piece: _Piece) -> str | None:
@@ -1355,6 +1376,7 @@ class _InlineParser:
         self.brackets: _Bracket | None = None
         self.code_spans: list[tuple[int, int]] = []
         self.links: list[InlineLink] = []
+        self.texts: list[InlineText] = []
 
     def _add(self, kind: str, text: str, start: int, end: int) -> int:
         self.pieces.append(_Piece(kind, text, start, end))
@@ -1376,7 +1398,7 @@ class _InlineParser:
             elif piece.kind == "break":
                 out.append(" ")
         html = tuple(self.subject[piece.start:piece.end] for piece in self.pieces if piece.kind == "html")
-        return Inline("".join(out), tuple(self.code_spans), tuple(self.links), html)
+        return Inline("".join(out), tuple(self.code_spans), tuple(self.links), html, tuple(self.texts))
 
     def _parse_one(self) -> None:
         char = self._peek()
@@ -1606,8 +1628,11 @@ class _InlineParser:
             elif not opener.bracket_after:
                 label = self.subject[opener.index:start + 1]
             self.pos = saved if length == 0 else before_label + length
-            matched = label is not None and normalize_reference(label) in self.refmap
+            referred = self.refmap.get(normalize_reference(label)) if label is not None else None
+            matched = referred is not None
         if matched:
+            self.texts.append(InlineText(self.pieces[opener.piece].start, self.pos, start,
+                                         written.destination if written is not None else referred[0], opener.image))
             if written is not None:
                 self.links.append(written)
             self._process_emphasis(opener.previous_delimiter)
@@ -1643,9 +1668,26 @@ class WrittenLink:
     end_column: int
 
 
-def written_links(document: Document) -> list[WrittenLink]:
+@dataclass(frozen=True)
+class LinkText:
+    """The text of a link of a markdown file outside code (an inline link, a reference, an image's alternative text, a
+    definition's label): the source line and character offset of the link's first character and just after its last,
+    those just after its text, the destination as it reads, and whether it is an image."""
+
+    line: int
+    column: int
+    end_line: int
+    end_column: int
+    text_line: int
+    text_column: int
+    destination: str
+    image: bool = False
+
+
+def written_links(document: Document, texts: list[LinkText] | None = None) -> list[WrittenLink]:
     """Every link of a parsed document outside code, in source order: each paragraph's, heading's and table cell's
-    inline links and images (a cell parsed on its own, as GFM splits cells first), and every reference definition."""
+    inline links and images (a cell parsed on its own, as GFM splits cells first), and every reference definition.
+    The text of each of them and of each reference is added to `texts`, when given."""
     out: list[WrittenLink] = []
 
     def paragraph(block: Block) -> None:
@@ -1654,20 +1696,30 @@ def written_links(document: Document) -> list[WrittenLink]:
         def at(position: int) -> tuple[int, int]:
             return _source_position(block.lines, starts, position)
 
-        for link in inline("\n".join(line.text for line in block.lines), document.refmap).links:
+        read = inline("\n".join(line.text for line in block.lines), document.refmap)
+        for link in read.links:
             line, start = at(link.destination_start)
             out.append(WrittenLink(*at(link.start), line, start, start + link.destination_end - link.destination_start,
                                    link.destination, *at(link.end)))
+        if texts is not None:
+            texts.extend(LinkText(*at(text.start), *at(text.end), *at(text.text_end), text.destination, text.image)
+                         for text in read.texts)
 
     def table(block: Block) -> None:
         for content in block.lines:
             for cell in split_row(content.text):
-                for link in inline(cell.text, document.refmap).links:
+                read = inline(cell.text, document.refmap)
+                for link in read.links:
                     start = content.column + cell.offsets[link.destination_start]
                     end = content.column + cell.offsets[link.destination_end - 1] + 1
                     out.append(WrittenLink(content.line, content.column + cell.offsets[link.start], content.line, start,
                                            end, link.destination, content.line,
                                            content.column + cell.offsets[link.end - 1] + 1))
+                if texts is not None:
+                    texts.extend(LinkText(content.line, content.column + cell.offsets[text.start], content.line,
+                                          content.column + cell.offsets[text.end - 1] + 1, content.line,
+                                          content.column + cell.offsets[text.text_end], text.destination, text.image)
+                                 for text in read.texts)
 
     def visit(block: Block) -> None:
         if block.kind in ("code_block", "html_block"):
@@ -1681,6 +1733,8 @@ def written_links(document: Document) -> list[WrittenLink]:
 
     visit(document.root)
     out.extend(document.definitions)
+    if texts is not None:
+        texts.extend(document.labels)
     return sorted(out, key=lambda link: (link.line, link.column))
 
 MASK = "\0"

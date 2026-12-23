@@ -15286,8 +15286,6 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
 
 ## AC-draft-4ba790-2 — A URL that a declared template matches is a link edge to the Entry it names, in every reader
 
-Decided, not built: the reading of a URL as a link edge.
-
 **The fixture.** Registry `notes` (prefix `NOTE`, storage `docs/notes`, template `{n:04}-{title}.md`) holds
 `0001-wire.md`, with a heading `## Scope`, and `0002-retry.md` to `0011-*.md`. Registry `plans` (prefix `PLAN`, storage
 `plans`, template `{n}-{title}/README.md`) holds `7-cache/README.md`. All are adopted. The Default branch declares, `<host>`
@@ -15329,8 +15327,6 @@ Each file holds one line beside its title:
 
 ## AC-draft-4ba790-3 — The two keys that declare URLs have one grammar, and each wrong value is refused with a next line that works
 
-Decided, not built: the two keys `links.urls` and `registries.<key>.urls`.
-
 On a fixture with a directory Registry `notes`, a directory Registry `plans` and a File registry `codes`, each value
 below, alone in the working tree's configuration, makes `tessr setup validate --worktree` exit 1 with one finding that
 names the key and quotes the value. After the change its `next:` names, the command exits 0.
@@ -15369,7 +15365,8 @@ And:
 
 ## AC-draft-4ba790-4 — A link to a URL into the tree is judged by its path alone and rewritten with its file, and every other URL is left alone
 
-Decided, not built: the finding of a path URL written as a link, and its rewrite.
+Built but for one clause: the rewrite by `tessr fix` of a link that a move left dead is decided, not built, and waits for
+AC-518.
 
 On a fixture whose Default branch declares `links.urls`, holding `https://git.example/acme/docs/blob/main/{path}` and the
 same with `tree` in place of `blob`, and, for the Registry `notes` (prefix `NOTE`, storage `docs/notes`, template
@@ -15404,8 +15401,6 @@ and `tools/fetch.sh` holds `<blob>docs/${NAME}.json`:
 
 ## AC-draft-4ba790-5 — An id with no document is no Citation as the text of a link that places it elsewhere, and check counts it
 
-Decided, not built: the rule and the line that counts such ids.
-
 On a fixture with a remote, whose Registry `notes` (prefix `NOTE`) holds `NOTE-1`, holds `NOTE-2` retired with its file
 removed, and has granted `NOTE-3` on a branch that is not merged, and whose Registry `plans` (prefix `PLAN`) holds no Entry;
 whose Default branch declares `registries.notes.urls = ["https://git.example/acme/docs/issues/{n}"]`,
@@ -15437,8 +15432,6 @@ whose Default branch declares `registries.notes.urls = ["https://git.example/acm
 
 ## AC-draft-4ba790-6 — A URL never leaves a view, and an export lists its edge only between two shown nodes
 
-Decided, not built: a URL in `tessr kb export`.
-
 On a fixture whose Registry `adr` (prefix `ADR`, storage `docs/adr`, template `{n:03}-{title}.md`) holds `ADR-1` to `ADR-3`, with
 a view that shows `ADR-1` and `ADR-3` and excludes `ADR-2`. Its Default branch declares, `<host>` standing for
 `https://git.example/acme/docs`, `links.urls = ["<host>/blob/main/{path}"]` and `registries.adr.urls = ["<host>/pull/{n}"]`.
@@ -15458,8 +15451,6 @@ file](<host>/blob/main/src/x.py)`, `src/x.py` being tracked, `[no document](<hos
 
 ## AC-draft-4ba790-7 — A repository that declares no URL gets the same bytes from every command
 
-Decided, not built: the proof that a repository which declares neither key pays nothing.
-
 The fixture declares neither `links.urls` nor `registries.<key>.urls`. Its files hold every line of the files of
 AC-draft-4ba790-2, AC-draft-4ba790-4 and AC-draft-4ba790-5. The expected outputs are files of the suite, recorded with the
 build of the commit before the first change to `src/` that reads either key, their commit ids, digests and engine version
@@ -15470,8 +15461,6 @@ masked:
   they name neither key and ask no new question.
 
 ## AC-draft-4ba790-8 — The gate reads the two URL keys as the judged tree and as the default branch write them, and a finding of either stands
-
-Decided, not built: the two readings, the line of the stamp and the debt of a first landing.
 
 The Default branch of the fixture declares a Registry `notes` (prefix `NOTE`) and neither key, and `old.md` holds
 `[a](https://git.example/blob/docs/lost.md)`, no such file existing. `P` stands for

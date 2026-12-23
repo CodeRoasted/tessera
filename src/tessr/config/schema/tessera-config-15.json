@@ -173,6 +173,7 @@
               "rows": {"$ref": "#/$defs/rowForm"},
               "max_age": {"type": "integer", "minimum": 1, "maximum": 3650},
               "check_links": {"type": "boolean"},
+              "urls": {"type": "array", "uniqueItems": true, "items": {"type": "string", "format": "tessera-number-url"}},
               "cite_policy": {"$ref": "#/$defs/citePolicy"},
               "shape": {"$ref": "#/$defs/entryShape"},
               "reused": {
@@ -225,7 +226,8 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "untracked": {"type": "array", "items": {"type": "string", "format": "tessera-citation-pattern"}}
+            "untracked": {"type": "array", "items": {"type": "string", "format": "tessera-citation-pattern"}},
+            "urls": {"type": "array", "uniqueItems": true, "items": {"type": "string", "format": "tessera-path-url"}}
           }
         },
         "policy": {

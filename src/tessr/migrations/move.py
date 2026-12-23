@@ -22,6 +22,7 @@ from ..config.config import PATTERN_LISTS, REGISTRIES_FILE, ROOT, Registry
 from ..config.template import BoundTemplate, Field
 from ..citations.citations import markdown_links, rewrite
 from ..documents.markdown import masked_form, split_lines
+from ..documents.urls import README, PathUrl, UrlTemplates, written_path
 from ..foundation.errors import Diagnostic, TesseraError, fail
 
 
@@ -220,19 +221,48 @@ def _written(path: str, braced: bool) -> str:
                    if char in unsafe or ord(char) < 0x20 else char for char in path)
 
 
-def link_rewrites(source: str, data: bytes, relocated: Relocated, rewritable: bool) -> list[LinkRewrite]:
+def _by_url(raw: str, destination: str, read: PathUrl, relocated: Relocated) -> tuple[str, str] | None:
+    """The destination `raw`, a declared URL into the tree that reads as `destination`, with the path its target moves
+    to in place of its own, every other byte kept, and that path; None where its target does not move. The URL of a
+    folder whose `README.md` moves follows it to its new folder, while it is a `README.md` there."""
+    path = read.resolved.path
+    readme = relocated.files.get(posixpath.join(path, README)) if path not in relocated.files else None
+    if readme is not None:
+        landed = posixpath.dirname(readme) if posixpath.basename(readme) == README else None
+    else:
+        landed = relocated.target(path)
+    if landed is None or landed == path:
+        return None
+    lead, written = destination[:read.start], destination[read.start:read.end]
+    rest = raw[read.start:] if raw.startswith(lead) else destination[read.start:]
+    cut = min((at for at in (rest.find("?"), rest.find("#")) if at >= 0), default=len(rest))
+    return lead + written_path(landed) + ("/" if written.endswith("/") else "") + rest[cut:], landed
+
+
+def link_rewrites(source: str, data: bytes, relocated: Relocated, rewritable: bool,
+                  urls: UrlTemplates) -> list[LinkRewrite]:
     """Every link of the markdown file `source` (its bytes `data`, as git would commit them) whose destination the
     moves change: one whose resolved target moves, or, the file itself moving, one whose written path no longer
     reaches its unmoved target. The new destination keeps the link's form (relative to the linking file's new
     directory, or root-relative when written with `/`), its trailing `/`, and its `?query` and `#fragment` as written.
-    A destination that is external, resolves above the root or to nothing tracked, or names the file itself is left
+    A URL that a template of `urls` reads as a path of the tree has that path rewritten alone (`_by_url`).
+    Any other destination that is external, resolves above the root or to nothing tracked, or names the file itself is left
     alone, and so is a link whose first character stands on a line a directive names, or in a directive's reason
     (ADR-7.2), which is no link."""
     lines = {line.number: line.text for line in split_lines(data)}
     moved_to = relocated.file(source)
     out = []
     for link in markdown_links(data):
+        raw = lines[link.destination_line][link.destination_start:link.destination_end]
+        braced = len(raw) >= 2 and raw.startswith("<") and raw.endswith(">")
+        inner = raw[1:-1] if braced else raw
         resolved = resolve(source, link.destination)
+        read = urls.read(link.destination) if resolved is None and urls.paths else None
+        found = _by_url(inner, link.destination, read, relocated) if isinstance(read, PathUrl) else None
+        if found is not None:
+            after, landed = found
+            out.append(LinkRewrite(source, link.line, link.column + 1, link.destination_line, link.destination_start,
+                                   link.destination_end, raw, f"<{after}>" if braced else after, rewritable, landed))
         written_path = link.destination.split("#", 1)[0].split("?", 1)[0]
         if resolved is None or resolved.above_root or written_path == "" or not relocated.lands(resolved.path):
             continue
@@ -243,9 +273,6 @@ def link_rewrites(source: str, data: bytes, relocated: Relocated, rewritable: bo
                     else posixpath.relpath(landed, posixpath.dirname(moved_to) or "."))
         if written_path.endswith("/") and not new_path.endswith("/"):
             new_path += "/"
-        raw = lines[link.destination_line][link.destination_start:link.destination_end]
-        braced = len(raw) >= 2 and raw.startswith("<") and raw.endswith(">")
-        inner = raw[1:-1] if braced else raw
         cut = min((index for index in (inner.find("?"), inner.find("#")) if index >= 0), default=len(inner))
         after = _written(new_path, braced) + inner[cut:]
         out.append(LinkRewrite(source, link.line, link.column + 1, link.destination_line, link.destination_start,

@@ -2295,7 +2295,8 @@ def _configured(payload: dict[str, Any]) -> str:
     with the keys read from the judged tree as tightenings (ADR-8.2): `; tightened by the working tree: <key>, …`, the
     tree named as a reader says it (ADR-26.2.24.5), `the staged tree` for the staged tree. Then,
     on an outcome-only change, the tree whose outcome lists judged it (AC-141): `; outcome lists: <tree> (only the
-    lists differ from the default branch)`."""
+    lists differ from the default branch)`; and last, where the judged tree changes a key that declares URLs, the keys
+    read from both configurations (ADR-draft-4ba790-1)."""
     configuration = payload["configuration"]
     line = _source_line(payload, configuration)
     if configuration.get("tightened"):
@@ -2303,6 +2304,8 @@ def _configured(payload: dict[str, Any]) -> str:
         line += f"; tightened by {tree}: {', '.join(configuration['tightened'])}"
     if payload.get("outcome_lists") is not None:
         line += f"; outcome lists: {payload['outcome_lists']} (only the lists differ from the default branch)"
+    if configuration.get("both"):
+        line += f"; both configurations read for {', '.join(configuration['both'])}"
     return line
 
 
@@ -4105,6 +4108,12 @@ def _check_summary(payload: dict[str, Any], verbose: bool, debt: str | None = No
         files = len({item["path"] for item in untracked})
         lines.append(f"untracked links: {quantity(len(untracked), 'link', 'links')} in "
                      f"{quantity(files, 'file', 'files')}, to paths links.untracked lists "
+                     "(tessr check --json lists them)")
+    named = payload.get("named_elsewhere", [])
+    if named:
+        files = len({item["path"] for item in named})
+        lines.append(f"named elsewhere: {quantity(len(named), 'id', 'ids')} in {quantity(files, 'file', 'files')}, "
+                     f"{'each ' if len(named) > 1 else ''}the text of a link that leads elsewhere "
                      "(tessr check --json lists them)")
     if debt is not None:
         lines.append(debt_line(payload["debt"], debt))

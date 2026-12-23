@@ -5,6 +5,8 @@
   registry declaring `check_links = false` (every file under a directory registry's storage path, a file
   registry's one file); a link written elsewhere into those files is judged as usual. A destination with a URI
   scheme or starting with `//` is external and never judged.
+- **A link by URL** (ADR-draft-4ba790-1): a destination that a template of `links.urls` matches is judged by the path it
+  names, read from the repository root, and by no fragment; every other URL stays external.
 - **A link to a built file** (ADR-8.2): a destination whose path matches a pattern of `links.untracked` and is no
   tracked path of the judged tree nor a directory holding one is not judged, target or fragment, and is listed
   (`Untracked`); one that matches and is tracked is judged as every link is.
@@ -32,6 +34,7 @@ from .. import quantity
 from ..config.config import DesiredState, Registry
 from ..documents.anchors import line_count, line_fragment, markdown_anchors
 from ..documents.destinations import Resolved, resolve
+from ..documents.urls import PathUrl, UrlTemplates, is_url
 from ..foundation.errors import Diagnostic, operand
 from ..foundation.gitio import Git, ignored_paths
 from ..registries.index import DerivedIndex
@@ -122,7 +125,7 @@ def _target_error(link: Link, resolved: Resolved, tree: Tree, ignored: bool = Fa
                           f"if it belongs in the repository: git add -f {operand(resolved.path)}; if every clone holds "
                           "it beside the repository: list its pattern in links.untracked; if neither: link a tracked "
                           "file", path=link.path)
-    if resolved.above_root:
+    if resolved.above_root and not is_url(link.destination):
         return Diagnostic("E-LINK-TARGET", link.location,
                           f"the link to {link.destination} resolves to {resolved.path}, above the repository root",
                           "a tracked path, or a directory holding one", resolved.path, ABOVE_ROOT_NEXT, path=link.path)
@@ -134,7 +137,8 @@ def _target_error(link: Link, resolved: Resolved, tree: Tree, ignored: bool = Fa
 
 ABOVE_ROOT_NEXT = "the target lies outside this repository: link to it by URL"
 """The `next:` of `E-LINK-TARGET` for a link that climbs above the repository root (`../sibling/file.md`): no file
-added to this repository is its target, so the route is a URL, which C5 never judges."""
+added to this repository is its target, so the route is a URL, which C5 judges only where `links.urls` says that it
+names a file of this one."""
 
 
 def ignored_targets(tree: Tree, tracked: TrackedPaths, dead: list[tuple[Link, Resolved]]) -> set[str]:
@@ -214,9 +218,20 @@ class LinkVerdicts:
     untracked: list[Untracked]
 
 
+def target(link: Link, urls: UrlTemplates) -> Resolved | None:
+    """What C5 judges of `link`: where its relative destination points; the path a declared URL into the tree names,
+    whose fragment nothing judges; None for any other destination."""
+    resolved = resolve(link.path, link.destination)
+    if resolved is not None or not urls.paths:
+        return resolved
+    read = urls.read(link.destination)
+    return Resolved(read.resolved.path, None) if isinstance(read, PathUrl) else None
+
+
 def judge_links(index: DerivedIndex, git: Git, tree: Tree, table: CitationTable, written: Callable[[str], bool],
-                untracked: Callable[[str], str | None], changed: set[str] | None = None) -> LinkVerdicts:
-    """C5 over the links of `table` written in a file `written` admits; with `changed`, only the links a change can
+                untracked: Callable[[str], str | None], urls: UrlTemplates, changed: set[str] | None = None
+                ) -> LinkVerdicts:
+    """C5, reading the URLs that the templates `urls` declare, over the links of `table` written in a file `written` admits; with `changed`, only the links a change can
     have affected (a changed file's, or one whose target is a changed path or a directory holding one). A link whose
     target `untracked` names a pattern for (`DesiredState.untracked_pattern`) and the tree does not track is left
     unjudged and listed."""
@@ -235,7 +250,7 @@ def judge_links(index: DerivedIndex, git: Git, tree: Tree, table: CitationTable,
     out: list[Diagnostic | tuple[Link, Resolved]] = []
     left: list[Untracked] = []
     for link in links:
-        resolved = resolve(link.path, link.destination)
+        resolved = target(link, urls)
         if resolved is None:
             continue
         if touched is not None and link.path not in touched and resolved.path not in touched:
@@ -261,6 +276,21 @@ def judge_links(index: DerivedIndex, git: Git, tree: Tree, table: CitationTable,
                          for item in out], sorted(left, key=Untracked.sort_key))
 
 
+def judge_readings(judge: Callable[[UrlTemplates], LinkVerdicts], readings: tuple[UrlTemplates, ...]
+                   ) -> tuple[LinkVerdicts, frozenset[tuple[str, str]]]:
+    """`judge` under each of `readings` (`DesiredState.url_readings`), the Default branch's then the judged tree's
+    where it changes them: what either gives, once, and the findings the second alone gives, each its code and its
+    location."""
+    first = judge(readings[0] if readings else UrlTemplates())
+    if len(readings) < 2:
+        return first, frozenset()
+    second = judge(readings[1])
+    given = {(error.code, error.location) for error in first.errors}
+    added = [error for error in second.errors if (error.code, error.location) not in given]
+    left = sorted({*first.untracked, *second.untracked}, key=Untracked.sort_key)
+    return LinkVerdicts([*first.errors, *added], left), frozenset((error.code, error.location) for error in added)
+
+
 def links_notices(git: Git, index: DerivedIndex, state: DesiredState) -> list[dict[str, Any]]:
     """The links notices of `tessr status` (UGD-7.1): one per registry declaring `check_links = false`, by key, with
     the findings C5 would give the links written in its files in the default branch's commit C, as if the key were
@@ -276,7 +306,7 @@ def links_notices(git: Git, index: DerivedIndex, state: DesiredState) -> list[di
         registry: Registry = state.registries[key]
         found = judge_links(index, git, tree, table,
                             lambda path: registry.holds(path) and not state.in_history(path),
-                            state.untracked_pattern).errors
+                            state.untracked_pattern, state.urls).errors
         notices.append({"kind": "links", "registry": key, "path": registry.path, "commit": state.coordinate,
                         "refused": len(found), "findings": [finding.to_json() for finding in found]})
     return notices
