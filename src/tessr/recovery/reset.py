@@ -171,6 +171,12 @@ def verified(state: DesiredState) -> str:
     return f"verify refs/heads/{state.default_branch} {state.coordinate}\n"
 
 
+def pulling(state: DesiredState) -> str:
+    """What a way back run once a Registry is declared again starts with (ADR-34.2.6): the pull of the default branch
+    that declares it; nothing in Local mode, whose default branch is the clone's own."""
+    return "" if state.local_mode else f"git pull {operand(state.remote)} {operand(state.default_branch)} && "
+
+
 def branch_moved(git: Git, state: DesiredState, code: str, what: str, again: str) -> TesseraError | None:
     """The refusal of `what`, whose push landed nothing, when the default branch no longer stands at the commit read
     (`unmoved`, `verified`); None when it does."""
