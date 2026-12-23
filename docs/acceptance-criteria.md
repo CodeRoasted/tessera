@@ -4452,7 +4452,8 @@ period passes while it is open exits.
 ## AC-238 — A client waits for an engine's answer no longer than the bound its engine names, and a stop reports only a released lock
 
 A client waits at most the answer bound its engine names in `engine.json`, `answer_seconds`, twice the sum of the
-engine's mint retry budget and 15 s, for each byte of an answer, the first included. An engine that accepts a
+mint retry budget it was started with and 15 s, or the same sum for the budget in the client's own environment where
+that is longer, for each byte of an answer, the first included. An engine that accepts a
 connection and never answers fails a mint once that bound has passed, and within it plus a stated margin, with
 `E-ENGINE-LOST`, exit 2, its `found` naming the seconds waited and its `next` naming `tessr system engine stop` before `tessr
 status <registry>` and `git status`; the mint is not sent again, and a read meeting the same engine fails the same way,
@@ -4796,7 +4797,7 @@ On Linux, an engine whose attribution pool is sized to 2 workers (w = 2), servin
 check --tree HEAD` alone takes at least 5 s (a generated corpus of python/peps' size, 589 citing files): with the Derived index removed,
 a `tessr check --tree HEAD` is sent, and 0.3 s after it, a line added at the end of one citing file whose sections no
 Citation names, and staged, `tessr check --tree staged --changed`, the pre-commit hook's check, so that it judges that
-file's citations alone. The engine runs with `GIT_TRACE` set to one file, which records each git process it starts,
+file's citations alone. Both checks run with `GIT_TRACE` set to one file, which records each git process started,
 in the order they start. The staged check exits as it does alone, its answer byte-identical to the same check sent
 alone to an engine with the index removed, and answers before the `tessr check --tree HEAD` answers; that check's
 answer is byte-identical to its answer alone; and no answer is `E-ENGINE-EXHAUSTED` or `E-ENGINE-INTERNAL`. In the
@@ -11731,8 +11732,9 @@ the file `E\..\..\bin\git.exe`. In git's trace, **a git the engine started** is 
 it: a git that another git starts, the `upload-pack` of a fetch among them, is not judged below.
 
 On the machine of AC-188, where L is Git for Windows' launcher (`<root>\cmd\git.exe` on a desk install,
-`<root>\bin\git.exe` on the hosted runner, `<root>` being `E\..\..\..`), with `GIT_TRACE2_EVENT` naming a
-directory, one engine serves 50 requests of `tessr resolve` and one `tessr system fetch` against a `file://` origin:
+`<root>\bin\git.exe` on the hosted runner, `<root>` being `E\..\..\..`), with each command's `GIT_TRACE2_EVENT`
+naming one directory, one engine serves 50 requests of `tessr resolve` and one `tessr system fetch` against a
+`file://` origin:
 
 - every git the engine started for a `clone` subcommand names the engine's interpreter first in its `cmd_ancestry`,
   and no `git.exe`: the engine started R itself;
@@ -11742,7 +11744,7 @@ directory, one engine serves 50 requests of `tessr resolve` and one `tessr syste
 - the trace holds one `--exec-path` question of L and one of R, and the engine's log names both files;
 - in a clone whose root holds a file `git.exe` that is not git, `tessr status` exits 0 and that file is never
   started;
-- with the engine started from an environment that holds `MSYSTEM=UCRT64` and a `PATH` naming the launcher's folder
+- with the commands run from an environment that holds `MSYSTEM=UCRT64` and a `PATH` naming the launcher's folder
   and none of Git for Windows' other folders, AC-184's scenario of a clean filter passes, and a clean filter that
   records its `MSYSTEM` and its `PATH` records the `MSYSTEM`, and the same set of `PATH` entries, that it records
   when `git` runs it from that environment outside the engine.
@@ -12616,11 +12618,12 @@ other moment, and `b` mints before a stated number of `a`'s pushes, each of whic
   Entry file those of an unrefused mint; a hook that refuses every push so: `a` pushes twice, makes no third push,
   and is refused `E-ALLOC-REMOTE` quoting the second refusal's words, no Entry file written; a hook that refuses every
   push with words holding `GH013`: `a` pushes once and is refused `E-ALLOC-REMOTE-RULESET`;
-- (amended on 2026-12-15) each of these three hooks with `a`'s engine started with `TESSR_MINT_RETRY_SECONDS` set to
+- (amended on 2026-12-15) each of these three hooks with `a`'s mint sent with `TESSR_MINT_RETRY_SECONDS` set to
   `0`: the same pushes and the same outcome, so a hook refusing the first push only gives two pushes and exit 0.
 
-A write that goes on after a lost attempt tells its clients. `a`'s engine is started with `TESSR_MINT_RETRY_SECONDS`
-set to `0`, so the answer bound it names is 30 s (AC-238), and serves requests over its socket; the test holds each
+A write that goes on after a lost attempt tells its clients. `a`'s commands and its engine have
+`TESSR_MINT_RETRY_SECONDS` set to `0`, so the answer bound is 30 s (AC-238), and the engine serves requests over its
+socket; the test holds each
 of `a`'s pushes for 5 s of the wall clock, and `b` mints before the first seven:
 
 - the client of `a`'s mint receives the interim answer `102 Processing`, carrying the engine's proof, after a lost
@@ -14690,8 +14693,8 @@ constant changed) and the commit hook installed:
 
 A request whose judgement writes Derived-index records it did not hold tells its client, and a
 judgement that writes none is lost at the answer bound. The fixture is a fresh clone of a repository of 40 Markdown
-files, each citing the next, with an empty Derived index. Its engine is started with `TESSR_MINT_RETRY_SECONDS` set
-to `0`, so the answer bound it names is 30 s (AC-238), and it serves requests over its socket. The test holds, for a
+files, each citing the next, with an empty Derived index. The check and its engine have `TESSR_MINT_RETRY_SECONDS` set
+to `0`, so the answer bound is 30 s (AC-238), and the engine serves requests over its socket. The test holds, for a
 stated time of the wall clock, each write of a record the index did not hold:
 
 - each new record held for 0.5 s, so that the check lasts longer than the bound (amended on 2026-12-14: 2 s held
@@ -15337,62 +15340,54 @@ engine serves it, carries no such header.
 
 ## AC-draft-6aa761-1 — A command's answer is that of its own environment, whichever command started the engine
 
-Decided, not built: the environment of a command.
+A command's **own answer** in an environment is its standard output, standard error and exit code there just after
+`tessr system engine stop`, with the Derived index deleted. An engine is **foreign** to a command when a command of
+another environment started it. The clone holds an untracked document that `check` refuses, for a Citation of a number
+that was never allocated.
 
-In a clone, a command's **own answer** in an environment is its standard output, standard error and exit code there just
-after `tessr system engine stop`. An engine is **foreign** to a command when a command of another environment started
-it. The clone holds an untracked document that `check` refuses, with exit code 1, for a Citation of a number that was
-never allocated.
-
-- **The answer is the command's own.** For each row, an engine is started with the change, and the commands are run
-  without it; then the other way round. `tessr check`, `tessr check --tree staged`, `tessr find`, `tessr brief` and the
-  Prompt hint each give their own answer both times.
+- **The answer is the command's own.** For each row, an engine is started with the change and the commands are run
+  without it, then the other way round. `tessr check`, `check --tree staged`, `find`, `brief`, `status` and the Prompt
+  hint each give their own answer both times. In each row one command at least has two different own answers, and each
+  command has them in one row at least, or the test fails.
 
   | The change |
   |---|
-  | a `HOME`, and an `XDG_CONFIG_HOME`, whose git configuration ignores the document |
-  | `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM` and `GIT_CONFIG_COUNT`, each naming a configuration that ignores it |
+  | a `HOME`, an `XDG_CONFIG_HOME`, a `GIT_CONFIG_GLOBAL`, a `GIT_CONFIG_SYSTEM` and a `GIT_CONFIG_COUNT` whose configuration ignores the document |
   | a commit made with `git -c core.excludesFile=<file that ignores it>`, whose hook starts the engine |
-  | a copy of the working tree without the document, with `GIT_DIR` naming the clone; and `GIT_WORK_TREE` naming the copy |
-  | another `git`, first on `PATH` |
+  | another `git`, first on `PATH`, that ignores it |
   | a Latin-1 locale and an ASCII one, the document's name holding an accent |
-  | a clean filter that gives other text when a variable is set, and one whose program only one `PATH` holds |
-  | `GIT_ICASE_PATHSPECS=1`, `GIT_TRACE=1`, and a `GIT_OBJECT_DIRECTORY` that holds objects the clone lacks |
+  | a clean filter that gives other text when a variable is set; one, and a program in `core.fsmonitor`, that only one `PATH` holds |
   | a `TMPDIR` that is removed once the engine runs |
+  | a remote that only `GIT_SSH_COMMAND` reaches: a Citation, staged, of a number that another clone minted; and a partial clone, made anew each time, that lacks an object the command reads |
+  | a copy of the working tree without the document, one title changed, with `GIT_DIR` naming the clone; and `GIT_WORK_TREE` naming the copy |
 
-- **No other name reaches git.** A `git` on `PATH` writes the names of its variables, never a value, before it runs the
-  real one. An engine is started with every name that the real `git` holds of the form `GIT_…`, 200 random names, and
-  each name its host reads. A git that only reads the clone receives the names compared for every command, those the
-  engine sets itself, and no other. A line that the test puts in the engine's Python finds the same names in
-  `os.environ`, and the settings.
-- **The remote is reached with the command's own credentials.** With a remote that only `GIT_SSH_COMMAND` can reach: a
-  mint without it fails while a foreign engine that has it runs, and pushes nothing; a mint with it succeeds while a
-  foreign engine that lacks it runs. So it is with a read that fetches. The author of a name's binding is the one that
-  the command's own environment gives.
-- **The ordinary user keeps one engine.** One engine, by its pid, answers all of these: commands that differ in `TERM`,
-  `SHLVL`, `PWD`, `LANG`, `CLAUDECODE`, `GIT_EDITOR`, `TESSR_ENGINE_IDLE_SECONDS`, a `PATH` with one more folder that
-  holds no `git`, and an unknown variable, for reads that need no fetch; an MCP door and a language server; and the hook
-  of a plain commit, of `git -c user.name=<name> commit`, and of a commit in a subfolder. Two mints that differ in the
-  names above keep it too, the unknown variable and `PATH` aside.
-- **Git's own variables keep their meaning.** In a hook of a commit, of a partial commit (`git commit -- <path>`), of a
-  merge and of a commit in a linked worktree, `check --tree staged` judges the index that git named, whichever engine
-  ran before.
-- **Two environments end.** Two loops of 50 commands, each in its environment, at once, then three loops: every command
-  gives its own answer, and no more engines are started than twice the commands sent. An engine whose starter was killed
-  before it asked is replaced within 3 s of a foreign command.
-- **Nothing is shown.** With a distinct random value in each variable, no value, whole or as a digest of it alone, is in
-  a byte that a client sends, in `engine.json`, in a file under `.git/tessera/`, in the engine's command line, or in an
-  output, save where the command itself refuses a setting of its own.
-- **A mark is judged.** With the key's proof, a request with no `X-Tessera-Environment`, with one whose first mark differs in its last
-  character, or with a folder in `X-Tessera-Worktree` that is not the engine's, is refused 409 `E-ENGINE-VERSION`
-  before its body is sent. `shutdown` and `GET /v1/engine` are served without them. A request whose proof was made with
-  other values of the two headers is refused 403.
-- **Another account.** With `sudo`, where the test may use it: `sudo tessr check` in a clone whose engine runs fails
-  `E-ENGINE-UNREACHABLE` within 1 s, exit code 2, `found` naming the account of `engine.json`, `next` saying to run the
-  command as that account, and the engine goes on. So does a user's command where root's engine runs.
-- **It costs no process but one.** A warm command starts no process more than before. In the engine, a read starts one
-  `git config --list` more, beside its other git processes, and one more where the configuration gives a filter a
-  program. A question answered from a kept state starts neither.
-- **The other clients** send the same first mark as Python for the same variables, and no second one: the native
-  command, on 200 random environments, and the Claude Code mod, in its kit tests. In a clone with a clean filter that applies, the mod draws no
-  link while a foreign engine runs, and stops no engine.
+- **One engine answers them all**, by its pid, the last row aside. So it does after a `cd`, in two terminals, for an
+  editor, an MCP door and an agent's shell, in a clone with a clean filter, and in the hook of a commit, of `git -c
+  user.name=<name> commit`, of `git commit -- <path>` and of a merge. In these hooks, and in that of a linked worktree,
+  `check --tree staged` judges the index that git named.
+- **The engine's own environment reaches no program.** An engine is started with 200 random names, and each name of the
+  form `GIT_…` that the real `git` holds. A `git` on `PATH` writes the names it gets, never a value, then runs the real
+  one: they are the command's and those that the engine sets for git. Once the engine serves, a git started for no
+  request is refused before any process starts.
+- **A mint is the command's own.** Where only `GIT_SSH_COMMAND` reaches the remote, a mint without it is refused and
+  pushes nothing, and one with it succeeds, each under a foreign engine, and when both wait in the queue at once. Two
+  that wait there in one environment share one push. The author of a name's binding is the one of the command's
+  environment. `TESSR_MINT_RETRY_SECONDS=0` ends a mint at its eighth lost attempt when the command has it, whatever the
+  engine was started with. A value that is no number is refused `E-CONFIG-ENV`.
+- **A pause is the command's own.** Within 60 s of a lazy fetch that failed, a command of another environment fetches,
+  and one of the same environment does not.
+- **At once.** Two loops of 50 commands, each in its environment, give each its own answers, from one engine.
+- **Nothing is shown.** With a distinct random value in each variable, none is in a file under `.git/tessera/`, in the
+  engine's command line or in an output, save where a command refuses a setting. A peer that does not prove the key
+  receives none.
+- **A request says where it comes from.** One that lacks `environment` or `worktree` is refused `E-CLI-USAGE`, those that
+  run no git aside.
+- **A knowledge folder.** `find` and `brief` give their own answer there under a foreign engine when `LC_ALL`, `TMPDIR`,
+  `HOME` or `XDG_CACHE_HOME` changes.
+- **Another account**, on Linux and macOS, where the test may use two. With the user's engine running, root's `tessr
+  check` fails `E-ENGINE-UNREACHABLE` within 1 s, `found` naming the account of `engine.json`; it sends no variable, and
+  the engine goes on. So does a user's command where root's engine runs. With that engine killed and its `engine.json`
+  left, the user's command is answered. A file under `.git/tessera/` that the user may not open is named as fast.
+- **It costs no process.** Each request of AC-309 starts no more git processes than its bound there.
+- **The other clients.** On 200 random environments, the native command sends the `environment` that Python sends. In a
+  clone with a clean filter, the Claude Code mod draws the same links whichever engine runs.

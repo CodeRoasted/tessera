@@ -338,13 +338,13 @@ of inputs never give one key. The key's first five git processes start together 
 changes nothing; each store's two git processes start with them. The `symbolic-ref` reads start
 once the configuration's listing has named the remotes. No input leaves the key to save time.
 
-**Fixed for an engine's lifetime**, so out of the key: the engine's code and version (a client restarts an engine
-whose build digest differs from its own, UG-21.1); its environment and the clone's working tree and git
-directory, since an engine answers no command of another (ADR-3.2.2). A change inside the configuration and attributes
-files that the environment names is in the key. **Outside every key**, as they are outside
-every derived-index record: the git binary and the programs git runs for a read (a filter driver's command is
-configuration, so in the key; the program it names is not). Replacing them while an engine runs is an installation
-change, which stopping the engine covers.
+**The environment is in the key by its effect.** The key's git commands run in the environment of the request, as the
+build's do (ADR-3.2.2). So a request of another environment reuses the graph only where git gives it the same key.
+**Fixed for an engine's lifetime**, so out of the key: the engine's code and version (a client restarts an engine whose
+build digest differs from its own, UG-21.1), and the clone's working tree and git directory. **Outside every key**, as
+they are outside every derived-index record: the git binary and the programs git runs for a read, with the variables
+that these read (a filter driver's command is configuration, so in the key; the program it names is not). An editor can
+then show the text of an earlier filter until the file or another input changes. No gate reads the graph.
 
 **Not inputs**: the clock (no module the build runs reads one); the network (the
 reads never fetch, and refs are read as last fetched); the Derived index and the record cache (keyed by content, so
@@ -358,11 +358,10 @@ bytes read) and the repository's store does not hold, it creates a scratch objec
 covers (each path's bytes, under the attributes and the configuration in the key), which `cat-file --batch` reads back
 by their ids (one the repository's store already holds is read from there, as any object), and it is deleted before the
 call returns. So every byte read from it was written in the same call from inputs of the key, and no state survives from
-one call to the next. Which directory it is (`TMPDIR`, `TEMP`, `TMP`) is a setting of the engine's, chosen
-again when it is gone; Python's probe of it, once per folder chosen, writes and removes a randomly named file and reads
-nothing; the fence's test makes that probe before its audit starts. Moving the scratch under `$GIT_DIR/tessera/` would change where
-it lies, not what it is: it would still be written and read back within one call, and a killed engine would leave its
-debris in the clone instead of where the system cleans.
+one call to the next. It lies in the temporary folder of the request (ADR-3.2.2), which is no input, since nothing else
+is read there. Moving the scratch under `$GIT_DIR/tessera/` would change where it lies, not what it is: it would still
+be written and read back within one call, and a killed engine would leave its debris in the clone instead of where the
+system cleans.
 
 - **One slot, under a key of every input, kept only when the build changed none.** The key is a digest of every
   input the build reads, enumerated in the table above. A request computes it first and answers from the kept graph

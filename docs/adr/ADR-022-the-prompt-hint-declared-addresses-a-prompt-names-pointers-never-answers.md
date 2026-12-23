@@ -864,8 +864,8 @@ with addresses and names instead of the `unfetched` line.
   deadline of 5 s counted from its queuing, as the command line's lazy fetch (ADR-26.2.8): a job that starts with none
   of its 5 s left fetches nothing and counts as a failure. One session's fetch at most is queued or running per
   engine, and a job that starts once the clone shows a fetch of the ledgers, by a command queued ahead of it, fetches
-  nothing. A failure, the deadline passed, or a remote that does not answer, starts the lazy fetch's pause, the one
-  pause of the engine (ADR-26.2.8): for 60 s neither the session's fetch nor a command's lazy fetch is attempted, since
+  nothing. A failure, the deadline passed, or a remote that does not answer, starts the lazy fetch's pause
+  (ADR-26.2.8): for 60 s neither the session's fetch nor a command's lazy fetch is attempted in that environment, since
   both reach the same remote for the same refs, and `tessr system fetch` still fetches and ends it. It changes no
   answer: the next prompt still says `unfetched`, with its line naming `tessr system fetch`. A regressed Ledger
   (`E-ALLOC-REGRESSION`) is written to the engine's log and fetches nothing.

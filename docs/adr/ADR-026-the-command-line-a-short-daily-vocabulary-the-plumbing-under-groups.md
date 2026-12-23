@@ -549,13 +549,13 @@ may filter on and what each filter leaves, with no text.
   passes, the run answers the first judgement, with today's `next:` text and an unchanged stamp. A regressed Ledger
   ends the run with `E-ALLOC-REGRESSION`, exit 1, the exit that code has wherever it is raised (UG-20.1): no verdict
   is given against a Ledger that lost grants.
-- **A pause after a failure.** After a lazy fetch that fails or passes its deadline, the engine attempts no lazy
-  fetch for 60 s. A run in those 60 s answers exactly as a run whose fetch failed: the same output, the same stamp.
-  The pause is held in the engine's memory, with no setting, so a stopped engine forgets it. `tessr sync` and `tessr
-  system fetch` always fetch, since running one is asking for the network, and one that succeeds ends the pause. A
-  lazy fetch that succeeds opens none, so online a run still fetches at most once. Without the pause an offline
-  clone pays up to the 5 s deadline on every run that meets a number above the view; with it, at most once a
-  minute.
+- **A pause after a failure.** After a lazy fetch that fails or passes its deadline, the engine attempts no lazy fetch
+  for 60 s for a command of the same environment (ADR-3.2.2). Such a run in those 60 s answers exactly as a run whose
+  fetch failed: the same output, the same stamp. The pause is held in the engine's memory, with no setting, so a stopped
+  engine forgets it. `tessr sync` and `tessr system fetch` always fetch, since running one is asking for the network,
+  and one that succeeds ends the pause. A lazy fetch that succeeds opens none, so online a run still fetches at most
+  once. Without the pause an offline clone pays up to the 5 s deadline on every run that meets a number above the view;
+  with it, at most once a minute.
 - **The stamp.** The stamp's one line (section 2.20) ends with `ledgers <12 hex>`, the digest below, then ` (fetched
   by this run)` after a lazy fetch and ` (stated fetched)` under `--fetched`; `check` computes it from the heads its
   answer was judged at. Under `--verbose`, `check`'s `ledgers:` line becomes `ledgers: fetched by this run` after a

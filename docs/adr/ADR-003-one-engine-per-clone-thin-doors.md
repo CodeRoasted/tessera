@@ -22,10 +22,9 @@ working tree), and each read must answer the same question the same way whicheve
   - *The proofs bind the clone, and the engine judges its identity.* The engine records at start its clone id and the
     device and inode of its `$GIT_DIR`, the ones `clone-id`'s second line holds. Each request names the client's
     `$GIT_DIR` as the client spells it, in `X-Tessera-Git-Dir`, its bytes percent-encoded, and both proofs carry that
-    header's value as sent, as they carry the request target and the two headers of section 2.2: the client's is
-    computed over `tessera client` LF `<nonce>` LF `<clone id>` LF `<git dir>` LF `<worktree>` LF `<environment>` LF
-    `<method>` LF `<path>`, the engine's over `tessera engine` LF `<nonce>` LF `<clone id>` LF `<git dir>` LF
-    `<worktree>` LF `<environment>`. The engine admits a request only when the directory the header names and
+    header's value as sent, as they carry the request target: the client's is computed over `tessera client` LF
+    `<nonce>` LF `<clone id>` LF `<git dir>` LF `<method>` LF `<path>`, the engine's over `tessera engine` LF
+    `<nonce>` LF `<clone id>` LF `<git dir>`. The engine admits a request only when the directory the header names and
     the `$GIT_DIR` path it recorded at start both have, at that request, the device and inode it recorded; finding its
     own path no longer names its directory (the clone moved or deleted while it ran), it refuses the request and stops,
     as an idle exit does, so the client starts the engine of the clone where it now stands. The identity is read on
@@ -189,7 +188,8 @@ working tree), and each read must answer the same question the same way whicheve
 - **A setting is checked before any engine starts** (2026-11-12). The engine's numeric settings,
   `TESSR_ENGINE_IDLE_SECONDS` (a number of seconds greater than 0), `TESSR_MINT_RETRY_SECONDS` (a number of seconds,
   0 or more) and `TESSR_RECORD_CACHE_BYTES` (a whole number of bytes, 0 or more), are read by the client before it
-  starts an engine, which is given them (section 2.2), and again by the engine before it takes its lock.
+  starts an engine, since the engine inherits its environment, and again by the engine before it takes its lock. The
+  engine reads the second one again in each request that writes a Ledger (section 2.2), and refuses it the same way.
   A value that is not one, `bogus`, `inf` and `nan` included, is refused `E-CONFIG-ENV`, exit 1, located at the
   variable's name, `found` its value, `next` `set <variable> to <kind>, or unset it for the default (<default>)`:
   the client starts no engine, and an engine started by an earlier client writes that refusal as one log line and
@@ -421,99 +421,85 @@ is one measured routine:
 - **What breaks if this is wrong.** A native part that differs from Python gives two machines two answers. A defect of
   memory in `search` or `hint` ends the engine for every door of the clone.
 
-### 2.2. The environment a command is answered in
+### 2.2. The environment of a command
 
-**The rule.** A command gets the answer that an engine started by this same command would give. Which command started
-the engine never shows, save in the cases listed at the end of this section.
+**The rule.** Git, and every program that git starts, run for a command in that command's own environment. The command
+sends it with its question, and the engine uses it for that question alone. So the answer is the one that an engine
+started by this same command would give, and no change of environment stops an engine.
 
-**What is not compared is not there.** The variables that can change an answer cannot be listed: git alone reads more
-than sixty for these commands, and a clean filter may read any. So the engine compares a few names, and gives git and
-its own Python no other. A name forgotten from the list is then missing for every command alike, and no answer depends
-on who came first. The client sorts its variables, from one table in the package:
+**Nothing is sorted.** The variables that can change an answer cannot be listed: git alone reads more than sixty for
+these commands, and a clean filter may read any. Git gets them all, so no list can forget one.
 
-| Group | Names | What becomes of them |
-|---|---|---|
-| **reading** | the file that `PATH` names for `git`; `HOME`; `XDG_CONFIG_HOME`, left out where it is `~/.config`; `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM`, `GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_COUNT` with its keys and values, `GIT_CONFIG_PARAMETERS` less its `user.`, `author.` and `committer.` entries; `GIT_ATTR_NOSYSTEM`, `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES`; `LD_LIBRARY_PATH`, `LD_PRELOAD`, `DYLD_LIBRARY_PATH`, `DYLD_INSERT_LIBRARIES`; `PYTHONPATH`, `PYTHONHOME`, `PYTHONUSERBASE`; on Windows also `USERPROFILE`, `HOMEDRIVE`, `HOMEPATH`, `PROGRAMDATA`, `SYSTEMROOT` | compared for every command. They are the engine's own environment and that of each git that only reads. That git's `PATH` holds its own folder and the system's |
-| **whole** | the reading group as it came, `PATH`, and every variable that no other row names | compared, and given to git, only in the three cases below |
-| **request** | `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_PREFIX`, `GIT_EXEC_PATH`, and the folder that git puts first on a hook's `PATH` | the client reads them, and each request names its working tree, its git directory and its index. No engine inherits them |
-| **session** | what a terminal, an editor or an agent sets for itself: `TERM`, `PWD`, `SHLVL`, `LANG`, `LC_*`, `VSCODE_*`, `CLAUDE*`, `GIT_EDITOR`, `GIT_PAGER`, `GIT_ASKPASS`, `PYTHONUNBUFFERED`, and their like | dropped |
-| **settings** | `TESSR_ENGINE_IDLE_SECONDS`, `TESSR_RECORD_CACHE_BYTES`, `TESSR_NATIVE`, `TESSR_WATCH`, `TESSR_KEPT_STATE_BYTES`, `TMPDIR`, `TEMP`, `TMP` | given to the engine and not compared: they change a time, a size or a place, never an answer. A temporary folder that is gone is passed over |
+**What travels.** The body of a request holds `environment`, the client's variables, and `worktree`, its working tree.
 
-A new name falls in **whole** by itself. If it belonged in **session**, the cost is an engine start now and then, never
-a wrong answer. The engine starts with `-X utf8`, so no locale changes how it reads a file's name.
+- The client leaves out `PWD`, `OLDPWD`, `SHLVL` and `_`, which a shell changes at each step, and `GIT_INDEX_FILE`, which
+  `index_file` stands for. It writes `GIT_DIR` and `GIT_WORK_TREE`, where set, as the absolute folders that git found.
+- A request that needs them and lacks one is refused. `shutdown`, the engine's status, the door's switch and a knowledge
+  folder's engine run no git, and need neither.
 
-**The whole group counts in three cases**, since git then runs a program that may read anything:
+**The engine's own environment reaches no answer.** One function starts git. Once the engine serves, it refuses to start
+one for which no request gave an environment. The engine reads in its own only where its clone is, and settings that
+change a time or a size. `TESSR_MINT_RETRY_SECONDS` decides whether a mint is refused, so it is read in the request.
+Python runs with `-X utf8`, so no locale changes how it reads a file's name. Scratch files go in the request's temporary
+folder, and what outlives a request in the system's.
 
-1. a request that is no read: git names the author, and runs hooks and credential helpers;
-2. a `fetch`, a `push` or an `ls-remote`, a read's own fetch included (ADR-26.2.8). So no
-   command reaches the remote with credentials that are not in its own environment;
-3. a read in a clone where git runs a program to read: a clean filter that an attribute gives to a file, a program in
-   `core.fsmonitor`, or a promisor remote. The engine asks git for its configuration at each read, and for the
-   attributes only where a filter has a program. A state that the engine keeps carries that answer.
+**What the engine keeps from one command to the next** is used again only where it holds for the command that asks. Two
+environments are the same when they send the same names and values.
 
-A read whose git meets case 2 or 3 is refused before that git starts, and the client sends it again. A session's
-background fetch (ADR-22.2.5) that would need another's whole group is not started.
+| Kept | Used again |
+|---|---|
+| what git says of an object named by its full id, in memory and in the Derived index | in every environment, since git says it where it finds no setting and no ref (ADR-29) |
+| the warm graph | when git, asked in the command's environment, gives the same key (ADR-25.2.10) |
+| the kept state (ADR-15) | when git, asked in the command's environment, gives the same answers. The watch then covers that environment's files too, and proves the state for it without git |
+| the pause after a failed fetch (ADR-26.2.8) | for the environment whose fetch failed |
+| the mints that wait in the queue | one push serves those of one environment |
 
-**The working tree is part of it.** The request names the client's working tree in `X-Tessera-Worktree`, as it names
-its `$GIT_DIR`, and the engine judges both by device and inode. An engine is given both folders at its start. It names
-them to git (`GIT_DIR`, `GIT_WORK_TREE`) only where git, asked from the working tree, would find another git directory.
-So `GIT_DIR` keeps its meaning in a hook, and in a folder that it ties to the clone.
+The model `models/engine-environment/EngineEnvironment.tla` checks these rules, and shows the wrong answer that follows
+when one is left out.
 
-**An engine of another environment is replaced**, as one of another build is (RUL-68). It refuses the request
-`E-ENGINE-VERSION`, and the client stops it, starts its own and asks again. `shutdown` and the engine's status need no
-environment. A knowledge folder's engine runs no git, and compares nothing.
+**Another working tree.** `GIT_DIR` can tie the clone's git directory to another folder. An engine serves one working
+tree, judged by device and inode. It refuses a request of another `E-ENGINE-VERSION`, and the client replaces it as it
+replaces one of another build (RUL-68).
 
-- **Never for ever.** An engine holds that refusal until it has answered one command whose two groups are its own, or
-  for 2 s after it began to serve, in case its starter is gone. So an engine is replaced only after it was of use, and
-  any number of commands comes to an end. Without this rule two commands, sent once each, can stop each other's engine
-  without end. The model `models/engine-environment/EngineEnvironment.tla` checks both, for two clients of three
-  commands and three clients of two. It takes it that a live starter asks within the 2 s.
-- **One case is left.** While one environment asks without a pause, a command of another can lose each race for the lock.
-  It then fails at its start deadline, `E-ENGINE-UNREACHABLE`. It never gets the other's answer.
-- **Never another account's.** Where `engine.json` belongs to another account, on Linux and macOS, a command fails
-  `E-ENGINE-UNREACHABLE` at once and stops nothing. So `sudo tessr check` cannot take the clone's engine from its user.
+**Another account**, on Linux and macOS. While the lock is held and `engine.json` belongs to another account, a command
+fails `E-ENGINE-UNREACHABLE` at once and sends nothing: `sudo tessr check` gives no variable of root's to the user's
+engine, and does not stop it. With the lock free, the command starts its own engine, which replaces the file. A file
+under `$GIT_DIR/tessera/` that the account may not open, such as one that `sudo` left, is refused at once too: `next`
+stops the engine as that account, then gives the folder back.
 
-**What travels is a mark, not a value.** `X-Tessera-Environment` holds one HMAC-SHA256 under the engine's key for each
-group. The engine computes its own at its start, in memory. No value is sent, written to `engine.json` or the log, or
-put in a refusal, and the log says only that a command of another environment came. The marks and the folder are in both
-proofs.
+**Secrets.** The values can hold tokens. They go only to a peer that proved the key, over `127.0.0.1`, and the engine
+writes none to a file, its log or an answer. It drops them with the answer, save those that its kept state was made with,
+which an early refresh needs. The boundary stays the account.
 
-**A mark is a claim.** A process that can make one holds the key, so it runs as the engine's account. By a false mark it
-gets an answer made in the engine's environment, or the engine's credentials for a push. It could already read that
-environment from the system, or start the engine itself. The boundary stays the account.
+**The other clients.** The native command sends every variable too. The Claude Code mod can only ask its host for one by
+name: it sends `PATH`, `HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL`, and on Windows `USERPROFILE`, `HOMEDRIVE`,
+`HOMEPATH`, `PROGRAMDATA`, `SYSTEMROOT` and `TEMP`. It draws links, and decides no gate.
 
-**The other clients.** The native command and the Claude Code mod send the folder and the reading mark, from the table
-that Python generates for them, and no whole mark. Where the whole group counts, the native command hands over to
-Python, and the mod draws no link. The native command looks `git` up on `PATH`, and hands over where it finds none.
+**Left out.** None of these gives an account more than it has.
 
-**Left out.**
+- What a process inherits beside its variables: an engine started in a sandbox that has no network cannot push for a
+  command outside it. Nor does the Python that runs the engine count, between two installs of one build.
+- `GIT_COMMON_DIR`, `GIT_OBJECT_DIRECTORY` and `GIT_ALTERNATE_OBJECT_DIRECTORIES`. The engine finds once where git keeps
+  its files, and what it learned of an object stays true of its id. So a command can be answered where git alone would
+  say that the object is missing.
+- An MCP read that waits for a session's fetch queued with other credentials. If it fails, the read is refused as
+  unfetched, never answered.
 
-- What a process inherits beside its variables: a sandbox, its limits, its umask. An engine started in a sandbox that
-  has no network cannot push for a command outside it.
-- The Python that runs the engine. Two installs of one build count as one, on any version that Tessera supports.
-
-**What it costs.** Measured on 2026-12-23 on an AMD Ryzen 7 7800X3D under WSL2, load 30 to 50: 0.14 ms in a Python
-client for the two marks and the search for `git`, 0.02 ms for the folders, and one `git config --list`, 1.5 ms alone,
-beside the others of a read. Each change of environment costs a stop, a start and what the engine had in memory: 0.2 s
-to stop, then 0.5 s more for `find` here, 1.3 s for `brief` and 1.6 s for `check`. In a prototype, a terminal, a commit
-hook, and an agent that commits with `git -c user.name=…` shared one engine.
+**What it costs.** No process and no restart. On 2026-12-23, on an AMD Ryzen 7 7800X3D under WSL2 at load 39, the 77
+variables of an agent's shell, 7 KB, took 36 µs at the median to copy and write, and 11 µs to read. Where a variable
+changes at each command, as some shell histories set, the kept state is reread at each, 3 ms at best.
 
 **Not chosen.**
 
-- Starting the engine without the names of `git rev-parse --local-env-vars`: that list holds `GIT_CONFIG_COUNT`,
-  `GIT_CONFIG_PARAMETERS` and `GIT_OBJECT_DIRECTORY`, which decide an answer, and lacks `GIT_ICASE_PATHSPECS`.
-- Comparing a list and letting the rest through: a name it forgets lets a gate pass. With an engine started under a
-  Latin-1 locale, `check` lost the finding of a file whose name has an accent.
-- Comparing every variable for every read: two terminals would restart each other's engine all day.
-- One engine for each environment: two of them would write in one clone (RUL-4).
-- A process for each command of the second environment: it pays a cold start every time, and a write still has to wait
-  for the engine.
-- Sending the values, so that one engine serves all: they hold tokens.
+- Comparing environments, and replacing the engine where they differ. Two terminals differ, so it needs a list of the
+  variables that count, and a wait, or two commands can stop each other's engine for ever.
+- A fixed environment for git, save to reach the remote. A container that sets `HOME` loses its `safe.directory`, and a
+  `git-lfs` outside the system's folders is not found.
+- Programs started by the client. A push would wait for its client under the engine's lock.
+- One engine for each environment: two would write in one clone (RUL-4).
 
-**What breaks if this is wrong.** A variable that git needs and that no row foresaw is missing for every command. Git then
-fails and says so, save for a clean filter that is not `required`: git passes its failure over and keeps the text as it
-stands. A name wrongly held to be a setting is the defect that this section closes, a gate that passes because of who
-asked first.
+**What breaks if this is wrong.** A git that runs in the engine's own environment, or a new thing kept with no row in the
+table above, brings back a gate that passes because of who asked first.
 
 ## 3. Why
 
@@ -698,15 +684,15 @@ request is a read, as the endpoint table declares it.
 ### 3.4. The client's wait is bounded, and the engine names the bound
 
 Once connected, a client waits at most the engine's **answer bound** for each operation of its socket: twice the sum
-of the mint retry budget the engine was started with and 15 s, 90 s at the default budget, written to `engine.json`.
+of the mint retry budget the engine was started with and 15 s, 90 s at the default budget, written to `engine.json`. A
+client whose own environment names a larger budget waits by that one.
 - **Why twice.** A side effect waits on the serial queue for at most the operation running ahead of it, the mints that
   arrive meanwhile being served together by the next one (UG-10.2), then for its own; a read waits behind at most one
   operation too. Each operation is counted as one Ledger write that waits out the budget, plus 15 s for what the
   budget does not count: the cycle that crosses it, the yield wait of at most one cycle, and the Entry's write, about
   four cycles of the 3.3 s one takes on GitHub (ADR-2.4).
-- **Why the engine names it.** The budget is set per user and read when the engine starts, so a client whose
-  environment names another budget would misjudge it, and a user who raises the budget for a contended remote raises
-  every client's wait with it.
+- **Why the larger of two.** Each mint retries by the budget of its own command (section 2.2). A client that waits behind
+  another's mint needs no longer bound: each lost attempt sends it an interim answer, which starts its wait again.
 - **Why a bound and not a liveness signal.** An engine whose `git push` hangs and one whose push is slow send the same
   nothing, and a heartbeat sent before the outcome would commit the answer's status before it is known, so a `200`
   cut off would no longer say the request was served.
@@ -1016,8 +1002,8 @@ client's build, its own and the package's. `shutdown` is served as before.
 ## 4. Consequences
 
 - **Every command works with no engine running**: the first call starts one.
-- **Two builds of tessr, or two environments that differ in what section 2.2 compares, restart each other's engine** on
-  every alternation: correct, and costly only in engine starts, each logged.
+- **Two builds of tessr used on one clone restart each other** on every alternation, and so do two working trees tied to
+  one git directory: correct, and costly only in engine starts, each logged.
 - **Not authentication against the user's own processes**: the owner-only `engine.json` protects the engine
   from other users and from browsers, not from a program the same user runs.
 - **Not a repair of the clone's permissions**: a clone that other accounts can write (below `C:\`
@@ -1025,8 +1011,8 @@ client's build, its own and the package's. `shutdown` is served as before.
   and the owner-only `engine.json` does not change that.
 - **What a squatter gets**: a process that holds the port of an engine that died, by its own stop or
   without its exit path, receives a request's line and headers, that is the
-  endpoint, a nonce, a proof and marks under a key no engine holds any more, the build, a door's names and the
-  clone's two folders, and neither a body nor the key; no answer it gives is taken. What it costs: the clients
+  endpoint, a nonce, a proof under a key no engine holds any more, the build and a door's names, and
+  neither a body nor the key; no answer it gives is taken. What it costs: the clients
   that meet it wait until a new engine writes its file, or fail `E-ENGINE-UNREACHABLE` at their
   deadline when none does. The engine's availability against another account is defended (section 2).
 - **The proof is part of what every build keeps, from the first release on**: an engine of a later build is still
