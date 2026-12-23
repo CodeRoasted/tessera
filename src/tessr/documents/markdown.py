@@ -497,7 +497,7 @@ class _BlockParser:
         if block.kind == "paragraph":
             self._take_references(block)
             if not block.lines and above is not None:
-                above.children.remove(block)
+                above.children.pop()  # The block: a parent takes no child after one still open.
         self.tip = above if above is not None else self.doc
 
     def _take_references(self, block: Block) -> None:
