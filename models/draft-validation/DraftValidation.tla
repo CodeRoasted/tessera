@@ -439,8 +439,9 @@ MoveAway(v) ==   \* the next: line of E-SYNC-CONFLICT
   /\ Idle(v) /\ at[v].cut /\ Twice(at[v].wt) /\ "half tree" \in Departs
   /\ Set(v, [at[v] EXCEPT !.wt.name = [d \in Drafts |-> IF 0 \in @[d] THEN {0} ELSE @[d]]])
   /\ UNCHANGED <<ledgers, trees, stops, astray>>
-Discard(v) ==    \* git gives the files of the last commit back, or gives the merge up
-  /\ Idle(v) /\ (at[v].cut \/ (at[v].merging /\ ~Committable(at[v].wt, Parents(at[v]))))
+Discard(v) ==    \* git gives the files of the last commit back, or gives up a merge that nothing else moves on
+  /\ Idle(v)
+  /\ at[v].cut \/ (at[v].merging /\ ~Committable(at[v].wt, Parents(at[v])) /\ ~Ungranted(at[v].wt))
   /\ Set(v, [at[v] EXCEPT !.wt = at[v].head, !.cut = FALSE, !.merging = FALSE, !.theirs = Fork])
   /\ UNCHANGED <<ledgers, trees, stops, astray>>
 Rename(v) ==     \* `tessr sync` in a tree that does not draft: a draft that has its number takes it (AC-275)
