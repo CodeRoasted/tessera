@@ -15300,7 +15300,10 @@ released schema N, in Remote mode and in Local mode.
 - **The sequence ends.** `tessr check` exits 1 with one finding, `E-CONFIG-SCHEMA` at
   `.tessera/registries.toml#schema`, its `next:` `set schema = <T>`. With that line changed and nothing else, the
   hook passes the commit, `tessr check --tree HEAD` exits 0 before it lands, and `tessr check --tree default` exits 0
-  after. It fails if a step names an identity baseline, needs `--no-verify`, or needs a build of schema N.
+  after. Before the bump lands, `tessr status` and `tessr mint` are refused with the `next:` `the default branch is at
+  schema <N> and this tool reads schema <T>: land the schema bump alone, judged by its own configuration (tessr check
+  --tree staged)`. It fails if a step names an identity baseline, needs `--no-verify`, or names or needs a build of
+  schema N.
 - **A protected Default branch.** The bump is committed on a branch. The Default branch then gains a commit that edits
   the body of `## 2. Limits`. The merge commit of the two passes `tessr check --tree HEAD` before it lands and `tessr
   check --tree default` after. It fails if the bump must be made again because the Default branch moved.
