@@ -2353,20 +2353,19 @@ On a fixture whose default branch declares `dec` (prefix `DEC`) only, a commit t
   it exit 1 with `E-CITE-UNKNOWN` at that Citation, never `E-CHECK-LEDGER`: `notes` is declared by this commit, so no
   Ledger of it exists anywhere and the number is decided unknown, a finding `citations.debt` may classify like any
   other;
-- (decided, not built) the same commit adding `docs/notes/draft.md`, a name the template does not number, exits 0, its
-  Ledger line for `notes` unchanged and no finding naming the file, which is unregistered until `tessr adopt`. It is so
-  when an earlier commit of the branch added the file, and for `docs/notes/eip-1.md`, whose name states an id of another
-  numbering. A commit declaring a File registry `chores` (heading rows) together with `docs/chores.md` holding the
-  unnumbered rows `Water the plants` and `Feed the cat` passes the commit hook the same way, its Ledger line `chores
-  absent, judged as its initialisation: counter 0, adopted none`;
-- (decided, not built) in a clone with the hook installed and an untracked `docs/notes/a.md`, the line `tessr setup
-  declare docs/notes --prefix NOTE` prints exits 0, run as printed, and `origin/main` holds `docs/notes/a.md`;
+- the same commit adding `docs/notes/draft.md`, a name the template does not number, exits 2 `E-CHECK-LEDGER`, whose
+  `next:` is `land the declaration without docs/notes/draft.md, or with a name stating its number; then converge and
+  adopt it: tessr setup converge && tessr adopt docs/notes/draft.md --plan`. A commit declaring a File registry `chores`
+  (heading rows) together with `docs/chores.md` holding the unnumbered rows `Water the plants` and `Feed the cat`, with
+  the commit hook installed, is refused the same way, its `next:` `land the declaration without the unnumbered rows of
+  docs/chores.md, or with each row stating its number; then converge and adopt it: tessr setup converge && tessr adopt
+  docs/chores.md --plan`;
 - on a default branch that already holds `docs/notes/NOTE-1.md`, the unnumbered `docs/notes/auth.md`, and
   `docs/chores.md` with two unnumbered rows, a commit that declares `notes` and `chores` and adds no file exits 0
   under `check --tree staged` and passes the commit hook with no finding, its Ledger lines `notes absent, judged as
   its initialisation: counter 1, adopted NOTE-1` and `chores absent, judged as its initialisation: counter 0,
-  adopted none`; the same commit adding the unnumbered `docs/notes/draft.md` exits 0 with no finding too (decided, not
-  built), and once it lands that file is named as the two are here. Once the declaration lands,
+  adopted none`; the same commit adding the unnumbered `docs/notes/draft.md` exits 2 with one `E-CHECK-LEDGER`,
+  whose `found` names `docs/notes/draft.md` and whose `next:` is the one above for it. Once the declaration lands,
   `check --tree default` exits 2 with AC-134's `next:` for each, `tessr setup converge && tessr adopt
   docs/chores.md --plan` and `tessr setup converge && tessr adopt docs/notes/auth.md --plan`; after `tessr adopt
   docs/notes/auth.md docs/chores.md`, it exits 0;
@@ -15351,12 +15350,13 @@ be classed as one key, `shape` for instance: it is then compared and read whole.
   | `links.untracked` | `build/**` is added | `E-LINK-TARGET` at a link into `build/` |
   | `check_links` | set to `false` | `E-LINK-TARGET` in an Entry |
   | `shape` | `enforce` set to `"new"` | `E-SHAPE-LINES` at an old Entry |
-  | `cite_policy`, of a Registry and of `global` | `"strict"` removed | `E-CITE-PADDED` at a padded id |
+  | `cite_policy`, of a Registry and of `global` | `"strict"` removed | `E-CITE-PADDED` at an id padded to the template's three digits |
   | `cite_policy` | `"strict"` set | `E-CITE-UNKNOWN` at `DEC-099-x.md` in prose |
   | `lifetime` | `"temporary"` set | `E-ENTRY-UNBOUND` at an Entry whose file is deleted |
   | `lifetime` | `"temporary"` removed | `E-CITE-FROM` at a lasting document |
   | `storage.exclude` | an unregistered file is added | `E-ENTRY-UNREGISTERED` at it |
   | `storage.include` | an unregistered file is removed, under `candidates = "named"` | `E-ENTRY-UNREGISTERED` at it |
+  | `storage.candidates` | `"named"` set | `E-ENTRY-UNREGISTERED` at a file the template does not name |
   | `scopes` | the table of the scope is added | `E-CITE-SCOPE` at a Citation of it |
   | `project.scope` | set where none was | `E-CITE-SCOPE` at an id written after that scope |
   | `project.slugs` | set to `"unicode"` | `E-CITE-SECTION` at the default Address of a heading in Cyrillic |
@@ -15368,24 +15368,52 @@ be classed as one key, `shape` for instance: it is then compared and read whole.
   configuration, a repair that removes it gives the finding.
 - **What has no last valid value is the tree's.** Where the refused commit also declared a Registry `log`, with a
   pattern in its `storage.exclude` and `check_links = false`, the repair of the title alone passes the hook. So does the
-  repair of a first configuration that landed refused, its patterns read as written. Where the last valid configuration
-  is of an older released schema, the commit that raised the number being the refused one, the table above holds with
-  its values.
+  repair of a first configuration that landed refused, its patterns read as written, and the repair of one that landed
+  refused after a clear, whatever a configuration before the clear held. Where the last valid configuration is of an
+  older released schema, the commit that raised the number being the refused one, the table above holds with its values.
 - **A repair moves no start.** A repair that also sets, changes or removes `[identity] baseline` is refused with one
-  finding, `E-CHECK-BASELINE` at `.tessera/registries.toml#identity.baseline`, and one that does so to `[horizon] start`
-  with `E-CHECK-START` at `.tessera/registries.toml#horizon.start`, each against the last valid configuration. The
-  `next:` lands the repair alone first, then the change, in the words of a split change where the user stands (AC-343).
-  Followed, each commit passes the hook. It fails if an `E-CITE-IDENTITY` of the tree is silenced by either key.
+  finding, `E-CHECK-BASELINE` at `.tessera/registries.toml#identity.baseline`, and one that sets `[horizon] start` or
+  moves it forward with `E-CHECK-START` at `.tessera/registries.toml#horizon.start`, each against the last valid
+  configuration. The `next:` lands the repair alone first, then the change, in the words of a split change where the
+  user stands (AC-343). Followed with a baseline that verifies, or with a start that moves forward and verifies, each
+  commit passes the hook. A start removed or moved back gives the refusal of AC-352, its `next:` `tessr fix`, which
+  writes the start back and leaves the rest of the repair. A repair that changes the baseline and moves the start gives
+  `E-CHECK-BASELINE` alone, its `next:` the repair, then the baseline, then the start. It fails if an `E-CITE-IDENTITY`
+  of the tree is silenced by either key.
+- **A file a repair may not adopt has a way out.** The `E-ENTRY-UNREGISTERED` of the `storage.exclude` row has the
+  `next:` `take docs/dec/notes.md out of the tree and land the repair; then put it back, and exclude it
+  (registries.dec.storage.exclude) or adopt it: tessr adopt docs/dec/notes.md --plan`. Followed, the repair passes the
+  hook. Once it lands, the pattern landed alone and then the file, or the file adopted, passes too. For the unnumbered
+  row `Feed the cat` of a File registry at `docs/chores.md`, the `next:` is `take the row feed-the-cat out of
+  docs/chores.md and land the repair; then write it back and adopt it: tessr adopt docs/chores.md#feed-the-cat --plan`,
+  and it runs the same way. It fails if the
+  `next:` names a pattern to land first, or an adoption before the repair lands.
 - **A repair ends no Registry in silence.** A repair that also removes a Registry whose Ledger holds an active row is
   refused `E-CONVERGE-REMOVED` at `.tessera/registries.toml`, as a declaration that removes it is, and one that renames
   that Registry's key `E-CONVERGE-PREFIX`.
-- **A bump changes no key that loosens.** A bump that also makes a change of the table, or changes `counter_start`,
-  `reused`, `names` or `policy.draft`, is refused with one finding, `E-CHECK-BUMP` at `.tessera/registries.toml`, its
-  message naming the key or the table that holds it, before C2. Its `next:` lands the bump first (AC-343). It is so in
-  both directions, but for the tightenings: a pattern removed from a list of `citations` or from `links.untracked`,
-  `check_links = false` removed, and a shape that only tightens each ride the bump. A key written out at its default is
-  no change. A bump that moves `[horizon] start` is refused `E-CHECK-START`, and one that changes a storage path
-  `E-CHECK-RELOCATE`, each naming the bump first. It holds from a released schema and from one no release has carried.
+- **A bump changes no key that loosens.** A bump that also makes a change of the table, `storage.candidates` aside, or
+  changes `counter_start`, `reused`, `names` or `policy.draft`, is refused with one finding, `E-CHECK-BUMP` at
+  `.tessera/registries.toml`, its message naming the key or the table that holds it, before C2. Its `next:` lands the
+  bump first (AC-343). It is so in both directions, but for the tightenings: a pattern removed from a list of
+  `citations` or from `links.untracked`, `check_links = false` removed, and a shape that only tightens each ride the
+  bump. A key written out at its default is no change, but in `[allocator]`, `[project]` and `[scopes]`, compared as
+  written after the bump's own renames. A bump that moves `[horizon] start` forward is refused `E-CHECK-START`, and one
+  that changes a storage path or `candidates` `E-CHECK-RELOCATE`, each naming the bump first; a start removed or moved
+  back gives the refusal of AC-352. It holds from a released schema and from one no release has carried.
+- **One bump, one finding.** A bump that changes a storage path, `cite_policy`, `[identity] baseline` and `[horizon]
+  start` gives `E-CHECK-RELOCATE` alone; without the storage path, `E-CHECK-BUMP` at `.tessera/registries.toml`; with
+  the last two alone, `E-CHECK-BUMP` at `.tessera/registries.toml#identity.baseline`. Each `next:` names every part, the
+  bump first and the start last. A bump that changes `cite_policy` and removes the start gives `E-CHECK-BUMP`, its
+  `next:` `write the start back: tessr fix; ` before the bump alone and the change to `cite_policy`, and no step that
+  lands a start. Followed, each commit passes the hook.
+- **A bump may repair what it raises.** At a released schema, the tip of `main` sets a Registry's title to 7 and its
+  `lifetime` to `"temp"`, and its first parent validated with no `lifetime`. The bump that also puts the title back and
+  removes `lifetime` passes the hook. The bump that puts the title back and sets `lifetime = "temporary"` is refused
+  `E-CHECK-BUMP`, naming `lifetime` and the first parent, its `next:` landing the bump of that configuration first;
+  followed, it passes. Where the refused commit also declared a Registry `log` and moved the folder of `dec`, the bump
+  that repairs the two keys alone is refused, its `next:` opening `take the declaration of log and the relocation of dec
+  out of the tree, its files moved back to docs/dec; `; followed, each commit passes. The bump that changes `schema`
+  alone gives `E-CONFIG-SCHEMA` at the two keys of the tree, and no finding at `origin/main:.tessera/registries.toml`.
 - **What gives no verdict rides a bump**: a `title`, a `description`, a `max_age` and a key of `mcp`; so does a Row
   form.
 - **It fails on the build before it.** On that build, the repair that adds the pattern to `storage.exclude` and the bump
