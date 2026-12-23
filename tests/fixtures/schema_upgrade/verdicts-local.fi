@@ -1,0 +1,306 @@
+blob
+mark :1
+data 2
+0
+
+blob
+mark :2
+data 0
+
+blob
+mark :3
+data 5
+SPEC
+
+blob
+mark :4
+data 5
+spec
+
+reset refs/tessera/alloc/spec
+commit refs/tessera/alloc/spec
+mark :5
+author Tessera <tessera@invalid> 0 +0000
+committer Tessera <tessera@invalid> 0 +0000
+data 23
+Initialise ledger spec
+M 100644 :1 counter
+M 100644 :2 granted
+M 100644 :3 prefixes
+M 100644 :4 registry
+
+blob
+mark :6
+data 2
+1
+
+blob
+mark :7
+data 60
+1	active	SPEC-1.md	cfb23dfd872f11445f9453a454a601f3f5b7dd4e
+
+blob
+mark :8
+data 13
+1	2026-12-23
+
+blob
+mark :9
+data 50
+bccab9b7cc201c3d86cd523ea8e2355b b2a8330e70c84825
+
+blob
+mark :10
+data 25
+mint 1 Errors and limits
+
+commit refs/tessera/alloc/spec
+mark :11
+author Tessera <tessera@invalid> 0 +0000
+committer Tessera <tessera@invalid> 0 +0000
+data 12
+Mint SPEC-1
+from :5
+M 100644 :6 counter
+M 100644 :7 entries
+M 100644 :8 granted
+M 100644 :9 minter
+M 100644 :10 op
+
+blob
+mark :12
+data 399
+schema = 14
+
+[project]
+name = "upgraded"
+default_branch = "main"
+
+[allocator]
+remote = ""
+
+[registries.spec]
+prefix = "SPEC"
+title = "Specifications"
+counter_start = 1
+
+[registries.spec.storage]
+kind = "directory"
+path = "docs/spec"
+file_name = "{PREFIX}-{n}.md"
+
+[registries.spec.document]
+kind = "markdown"
+
+[[registries.spec.document.labels]]
+on = "heading"
+shape = "number"
+syntax = "{label}. "
+
+blob
+mark :13
+data 9
+# Readme
+
+reset refs/heads/main
+commit refs/heads/main
+mark :14
+author Test <test@example.invalid> 1790000240 +0000
+committer Test <test@example.invalid> 1790000240 +0000
+data 27
+Declare Tessera registries
+M 100644 :12 .tessera/registries.toml
+M 100644 :13 README.md
+
+blob
+mark :15
+data 207
+# SPEC-1 — Errors and limits
+
+## 1. Errors
+
+The errors it raises.
+
+## 2. Limits
+
+The limits it keeps.
+
+## 3. Inputs
+
+What it takes in.
+
+## 4. Outputs
+
+What it gives back.
+
+## 5. Timing
+
+How long it waits.
+
+commit refs/heads/main
+mark :16
+author Test <test@example.invalid> 1790000480 +0000
+committer Test <test@example.invalid> 1790000480 +0000
+data 29
+SPEC-1 and its five sections
+from :14
+M 100644 :15 docs/spec/SPEC-1.md
+
+blob
+mark :17
+data 227
+# Readme
+
+Retitled and rewritten: SPEC-1.1.
+Its body alone edited: SPEC-1.2.
+Exchanged with the next: SPEC-1.3.
+Exchanged with the one before: SPEC-1.4.
+Removed: SPEC-1.5.
+Never held a section: SPEC-1.9.
+Never existed: SPEC-7.
+
+commit refs/heads/main
+mark :18
+author Test <test@example.invalid> 1790000600 +0000
+committer Test <test@example.invalid> 1790000600 +0000
+data 34
+W: the readme cites seven targets
+from :16
+M 100644 :17 README.md
+
+blob
+mark :19
+data 409
+schema = 14
+
+[project]
+name = "upgraded"
+default_branch = "main"
+
+[allocator]
+remote = ""
+
+[registries.spec]
+prefix = "SPEC"
+title = "Specifications"
+counter_start = 1
+
+[registries.spec.storage]
+kind = "directory"
+path = "docs/specifications"
+file_name = "{PREFIX}-{n}.md"
+
+[registries.spec.document]
+kind = "markdown"
+
+[[registries.spec.document.labels]]
+on = "heading"
+shape = "number"
+syntax = "{label}. "
+
+commit refs/heads/main
+mark :20
+author Test <test@example.invalid> 1790000780 +0000
+committer Test <test@example.invalid> 1790000780 +0000
+data 33
+the folder of the Registry moves
+from :18
+M 100644 :19 .tessera/registries.toml
+D docs/spec/SPEC-1.md
+M 100644 :15 docs/specifications/SPEC-1.md
+
+blob
+mark :21
+data 409
+schema = 14
+
+[project]
+name = "upgraded"
+default_branch = "main"
+
+[allocator]
+remote = ""
+
+[registries.spec]
+prefix = "SPEC"
+title = "Specifications"
+counter_start = 1
+
+[registries.spec.storage]
+kind = "directory"
+path = "docs/specifications"
+file_name = "{PREFIX}-{n}.md"
+
+[registries.spec.document]
+kind = "markdown"
+
+[[registries.spec.document.labels]]
+on = "heading"
+shape = "number"
+syntax = "{label}) "
+
+blob
+mark :22
+data 207
+# SPEC-1 — Errors and limits
+
+## 1) Errors
+
+The errors it raises.
+
+## 2) Limits
+
+The limits it keeps.
+
+## 3) Inputs
+
+What it takes in.
+
+## 4) Outputs
+
+What it gives back.
+
+## 5) Timing
+
+How long it waits.
+
+commit refs/heads/main
+mark :23
+author Test <test@example.invalid> 1790000900 +0000
+committer Test <test@example.invalid> 1790000900 +0000
+data 30
+the label becomes `{label}) `
+from :20
+M 100644 :21 .tessera/registries.toml
+M 100644 :22 docs/specifications/SPEC-1.md
+
+blob
+mark :24
+data 175
+# SPEC-1 — Errors and limits
+
+## 1) Faults
+
+Another text.
+
+## 2) Limits
+
+The limits it keeps, each one.
+
+## 3) Outputs
+
+What it gives back.
+
+## 4) Inputs
+
+What it takes in.
+
+commit refs/heads/main
+mark :25
+author Test <test@example.invalid> 1790001020 +0000
+committer Test <test@example.invalid> 1790001020 +0000
+data 26
+the edit of five sections
+from :23
+M 100644 :24 docs/specifications/SPEC-1.md
+
