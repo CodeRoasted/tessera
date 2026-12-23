@@ -24,14 +24,14 @@ Last push due by 2026-12-25 06:30 UTC. Owned files: `studies/adoption/`, this fi
 
 | Piece | Design | Review | Tests | Prototype | Judge |
 |---|---|---|---|---|---|
-| `first-minute` | done: survey, verdict, then questions | running | | | |
-| `given-number` | second version being written | 8 points block | | | |
-| `address-citation` | done: declared URL templates, a link edge | running | | | |
-| `several-folders` | done: `**/` in the template | running | | | |
-| `row-number` | done: `rows.key = "number"` | running | | | |
-| `spelling` | done: one dash in a prefix; ruled forms hold | running | | | |
-| `formats` | done: number by name, text read whole; its designer doubts the worth; second version being written | 6 points block | | | |
-| `site-links` | done: `links.sites`; not minted, see question 2 | running | | | |
+| `first-minute` | survey, verdict, then questions; second version being written | 9 points block | | | |
+| `given-number` | fourth design chosen: the Ledger alone holds, a landing is recorded by a job; third version being written | twice: 8, then 3 points block | | | |
+| `address-citation` | declared URL templates, a link edge; second version being written | 6 points block | | | |
+| `several-folders` | `**/` in the template; second version being written | 5 points block | | | |
+| `row-number` | `rows.key = "number"`; second version being written | 6 points block | | | |
+| `spelling` | ruled forms hold; one dash in a prefix, to be weighed again | 4 points block | | | |
+| `formats` | number by name, text read whole; its designer doubts the worth | 6 points, settled | running | | |
+| `site-links` | `links.sites`; not minted, see question 2 | running | | | |
 
 A successor: read `designs/README.md`, then the files of a piece on its branch say where it stopped. Clones and trial
 sources live in this session's container only: rebuild them from `projects.json` with `git clone --bare`, remote removed.
@@ -52,6 +52,9 @@ Run it, land, `tessr sync`: the number names the second document for good, a cit
 and `tessr check` says `0 findings` throughout. `mint` and `adopt` are sound; the wrong advice is `remedy` in
 `src/tessr/citations/check.py`. The same happens with no advice at all under the template `{PREFIX}-{n}.md`.
 Twelve defects are judged in that file: 10 hold, 1 is conditional, 1 is mostly refuted.
+The reviews of the designs met more breaks on main, to be judged together in `defects-2.md`: a hand-written row takes a
+number granted elsewhere, a retired number or another key's id (`row-number-review.md`); a registry widened to a folder
+where a number was deleted grants it again, and nested folders give the other registry's id (`several-folders-review.md`).
 
 ## Questions for the owner
 
@@ -61,6 +64,9 @@ Twelve defects are judged in that file: 10 hold, 1 is conditional, 1 is mostly r
 2. **The drafts of `site-links` are not minted.** The session's permission check refused the command that minted its record and
    eight criteria. Nothing was minted and nobody tried another way. The text is in `designs/site-links-contract.md` on
    `epic/adoption--site-links`, with the commands. Recommendation: allow them, or run them, if you want that contract.
+
+3. **A job that records a landed number writes the Ledger with no review at that moment**, which `RUL-209.5` rejected for this
+   repository. The best design of `given-number` needs it for other projects, or a maintainer's `tessr sync` after each merge.
 
 ## Next step
 
