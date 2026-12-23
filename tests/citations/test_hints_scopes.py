@@ -33,7 +33,7 @@ PUB = {("rul", "RUL"): {1: "First", 2: "Second", 3: "Third"},
 def clone(world) -> Path:
     repo = world.repo("repo")
     for rel, text in {**entries("dec", "DEC", TITLES),
-                      **entries("prul", "PRUL", {1: "First rule", 2: "Second rule", 3: "Third rule"})}.items():
+                      **entries("prul", "PRUL", {1: "First rule", 2: "Second rule", 3: "Third rule", 4: "Fourth rule"})}.items():
         (repo / rel).parent.mkdir(parents=True, exist_ok=True)
         write_lf(repo / rel, text)
     world.commit_all(repo, "decisions")
@@ -90,6 +90,7 @@ def test_an_undeclared_prefix_one_letter_away_gives_a_near_item_or_nothing(world
     repo = clone(world)
     assert given(world, repo, "see RUL-3") == [NEAR]
     assert printed(world, repo, "see RUL-90") == ""
+    assert given(world, repo, "see RUL-4") == ['- PRUL-4 "Fourth rule" (did you mean, for "RUL-4")']
 
 
 # -- one scope -----------------------------------------------------------------------------------------------------
@@ -121,6 +122,8 @@ def test_an_id_no_scope_holds_is_named_with_the_scope_that_declares_its_prefix(w
     assert [given(world, repo, text) for text in ("see RUL-90", f"see {PUB_NINETY}")] == [
         ["- not resolved here: RUL-90 (not in the scope pub)"], [f"- not resolved here: {PUB_NINETY} (not in the scope pub)"]]
     assert [item["class"] for item in items(world, repo, "see RUL-90")] == ["unresolved"]
+    # `PRUL-4` is one letter away, and offered where no Scope declares `RUL`.
+    assert given(world, repo, "see RUL-4") == ["- not resolved here: RUL-4 (not in the scope pub)"]
 
 
 def test_the_notice_names_an_id_no_scope_holds_as_any_other(world):
