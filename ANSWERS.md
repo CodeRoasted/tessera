@@ -27,6 +27,7 @@ Read this file at each step: `git fetch -q origin owner/answers && git show orig
   - `AGENTS.md`: leave that test red. The line that `tessr setup agents` adds waits for the Founder's yes, in the morning.
   - When the verdict is yes and the whole suite is green but for that one test, mark it `## Ready`.
 - 2026-12-23, 23:55. Piece 1a is a pull request, from `epic/numbers--ready-1a` 69987c49: push nothing more on that branch. It meets `heph/ledger-trust` in six files (recovery/reset.py, registries/ledger.py and names.py, three documents): join the two on the branch that your judge reads, so that his verdict on the numbers holds for the tree that lands.
+- 2026-12-24, 00:45. Full disks: `heph/whole-writes` is accepted and is a pull request, from `kleio/whole-writes` e05ceffe. Your piece on full disks builds on that commit. Four points of its judge for your contract: a whole disk that is full while no engine runs (15 s, then no word of the disk); an I/O error on `clone-id`, a traceback; a temporary file left by a kill, which `git add -A` would take; a document that is a symbolic link, which becomes a plain file while its target gets nothing.
 
 ## To check
 - Question 1, a document that nobody edited, refused after a shift or an exchange of names, once, with the line that clears it: accepted. The rule itself is being narrowed: it speaks only where an Entry's path holds another Entry's document (`contract/dated-places-2`, past 84c2e292).
