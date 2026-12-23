@@ -62,6 +62,8 @@ READS = {"find": FIND, "brief": BRIEF, "hint": HINT}
 OTHER_READS = (("GET", "/v1/status", {}), ("POST", "/v1/resolve", {"address": "DEC-1", "tree": "worktree"}),
                ("POST", "/v1/check", {"tree": "worktree"}))
 """Reads that no kept state answers: they are no question."""
+MINT = {"registry": "dec", "title": "A cost told", "plan": False}
+"""A mint, which writes; with `plan` true, a read."""
 
 
 PACKAGE = os.path.dirname(os.path.abspath(tessr.__file__))
@@ -238,6 +240,24 @@ def test_a_refused_question_tells_its_cost_too(served):
     answer = served.ask("POST", "/v1/brief", {"term": "DEC-99", "tree": "worktree"})
     assert answer.status == 422, (answer.status, answer.raw)
     assert 0 < cost(answer.timing).engine <= answer.waited + TOLD_TO_MS, (answer.timing, answer.waited)
+
+
+@pytest.mark.parametrize("method,path,body", [
+    *OTHER_READS, ("POST", "/v1/brief", {**BRIEF[1], "tree": "default"}), ("POST", "/v1/mint", {**MINT, "plan": True})],
+    ids=["status", "resolve", "check", "a brief of a commit", "a mint's plan"])
+def test_a_read_that_is_no_question_tells_the_engines_time_and_no_refresh(served, method, path, body):
+    answer = served.ask(method, path, body)
+    assert answer.status == 200, (answer.status, answer.raw)
+    assert answer.timing is not None and re.fullmatch(r"engine;dur=\d+\.\d+", answer.timing), answer.timing
+
+
+@pytest.mark.parametrize("path,body,status", [
+    ("/v1/mint", MINT, 200), ("/v1/mint", {**MINT, "registry": "absent"}, 422), ("/v1/converge", {"plan": False}, 200)],
+    ids=["a mint", "a mint refused", "a convergence"])
+def test_the_answer_of_a_command_that_writes_tells_no_cost(served, path, body, status):
+    answer = served.ask("POST", path, body)
+    assert answer.status == status, (answer.status, answer.raw)
+    assert answer.timing is None, answer.timing
 
 
 @pytest.mark.parametrize("name", QUESTIONS)
