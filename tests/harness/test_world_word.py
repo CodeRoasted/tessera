@@ -44,9 +44,27 @@ def test_the_word_is_given_once_and_a_ledger_lost_afterwards_is_refused(world):
     assert world.git(clone, "status", "--porcelain").split() == ["??", "docs/"], "the word wrote a file of its own"
     world.git(remote, "update-ref", "-d", ADR)
     fresh = world.clone(remote, "fresh")
-    for argv in (("mint", "adr", "x"), ("setup", "converge"), ("init",)):
+    for argv in (("mint", "adr", "x"), ("setup", "converge")):
         assert waits(world.tessr(fresh, *argv)), argv
+    for argv in (("init",), ("init", "--json")):
+        told = world.tessr(fresh, *argv)
+        assert told.code == 0 and "holds no ledger of adr, and nothing here shows" in told.out + told.err, (argv, told.out)
     assert world.remote_refs(remote) == {}
+
+
+def test_an_init_that_goes_on_is_answered_but_in_a_tree_that_drafts(world):
+    remote = world.seeded_remote(ONE)
+    clone = world.clone(remote, "a")
+    world.git(clone, "switch", "-qc", "work")
+    assert world.tessr(clone, "draft", "start").code == 0
+    drafted = world.tessr(clone, "init", "--json")
+    assert drafted.code == 0 and world.remote_refs(remote) == {}, "the validation starts it, never the harness"
+    world.git(clone, "checkout", "-q", "--", ".")
+    world.git(clone, "clean", "-qfd")
+    world.git(clone, "switch", "-q", "main")
+    started = world.tessr(clone, "init", "--json")
+    assert started.code == 0 and set(world.remote_refs(remote)) == {ADR}, started.out + started.err
+    assert "notice[ledger]" not in started.out + started.err, started.out
 
 
 def test_no_word_is_given_for_a_copy_nor_for_a_remote_that_is_not_started(world):

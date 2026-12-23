@@ -517,14 +517,15 @@ Built on 2026-11-18.
     nothing, as in Local mode, print the same `configuration:` line after their own, only while the working tree's
     `.tessera/registries.toml` differs from the Default branch's. With the file equal they print nothing more, so the
     rule below holds.
-- **A refusal caused by a change that has not landed says so** (built on 2026-11-18 for a Registry key, not for a
-  prefix or a name). A Registry key, a prefix or a name that the working
-  tree's configuration declares and the default branch's does not is refused with the message `<key> is declared in
-  your working tree and not yet on <default ref>`, `<key>` the key, the prefix or the name as typed, and its `next:`
-  is the landing of ADR-26.2.19's table, then the command again. Each is met where it is typed: a key by `mint`,
-  `status`, `adopt` and the other commands that take one; a prefix by an Address given to `resolve`, `brief` or
-  `retire`; a name, one a Registry's `names` lists, by `brief`. A name a declaring row of the working tree writes is
-  no part of the configuration: it is `E-NAME-UNREGISTERED`'s, as before.
+- **A refusal caused by a change that has not landed says so** (built on 2026-11-18 for a Registry key, not for a prefix
+  or a name). A Registry key, a prefix or a name that the working tree's configuration declares and the default branch's
+  does not is refused with the message `<key> is declared in your working tree and not yet on <default ref>`, `<key>`
+  the key, the prefix or the name as typed, and its `next:` is the landing of ADR-26.2.19's table, then the command
+  again. A final mint, and its `--plan`, would be refused there for want of a Ledger, so `tessr setup converge` stands
+  right before it, except in a tree that drafts (ADR-2.2). Each is met where it is typed: a key by `mint`, `status`,
+  `adopt` and the other commands that take one; a prefix by an Address given to `resolve`, `brief` or `retire`; a name,
+  one a Registry's `names` lists, by `brief`. A name a declaring row of the working tree writes is no part of the
+  configuration: it is `E-NAME-UNREGISTERED`'s, as before.
 - **No notice on every command.** A line printed on every run, whether or not anything differs, is a line a user
   learns to skip.
 
@@ -560,8 +561,9 @@ Built on 2026-11-18.
     (RUL-164), and `--global` asks nothing about them.
   - **What breaks if this is wrong.** A draft built here would decide the project's name, scope and horizon with no
     question, the decisions `init` exists to ask, or write a configuration the next command refuses.
-- **Its `next:`** is ADR-26.2.19's route, each command running as printed (RUL-167.2): land the configuration, then
-  bind the names.
+- **Its `next:`** is ADR-26.2.19's route, each command running as printed (RUL-167.2): land the configuration, then,
+  where the file's table holds a row, `tessr setup converge && tessr adopt <file> --plan`, which starts the Ledger and
+  binds the names. With no row, nothing waits to be bound, so the line names neither.
 - **Every refusal that needs a Global registry the project lacks** names it: `E-MINT-REGISTRY`'s `next:` becomes
   `declare one: tessr setup declare docs/lexicon.md --global`, for any key no Registry declares, since a project with
   no Global registry has no other place a name can go, and for `--alias`, which only a name takes. A key within edit

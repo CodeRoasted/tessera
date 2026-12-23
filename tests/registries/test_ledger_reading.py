@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from support.check import shim
 from support.mcp import CLIENT, Mcp
 from support.view import ok
 from support.world import Result, run_bounded
@@ -102,6 +103,10 @@ class Lost:
             for title in ("Other one", "Other two", "Other three"):
                 ok(self.world.tessr(other, "mint", "adr", title), title)
 
+    def put_back(self, first: str = "tessr explain E-ALLOC-ABSENT") -> str:
+        """The `next:` of a remote that holds no Ledger of `adr`: a fork's way out, `first`, before the push."""
+        return (f"if origin is a fork or a copy: {first}; if its ledger was deleted: git push origin {self.seen}:{ADR}")
+
     def moved(self, by: str) -> None:
         """The view of A moved by the fetch `by`, which is refused, or by git's own."""
         if by == "tessr":
@@ -157,7 +162,7 @@ def test_a_lost_ledger_refuses_every_read_at_the_first_question_and_at_every_lat
     case = lost(world, ONE if shape == "one-registry" else TWO, cites=shape != "no-citation")
     case.lose(how)
     case.moved(by)
-    then = f"git push origin {case.seen}:{ADR}" if how == "deleted" else RESET
+    then = case.put_back() if how == "deleted" else RESET
     before = case.on_remote()
     rounds = {"first": every(world, case.a, GATES, then), "second": every(world, case.a, GATES, then)}
     world.tessr(case.a, "system", "engine", "stop")
@@ -272,7 +277,7 @@ def test_a_repair_ends_the_refusal_with_nothing_run_first(world, repair):
     ok(world.tessr(holder, "system", "fetch"), "a clone that saw S")
     case.lose("deleted" if repair == "the push that restores" else "replaced")
     case.moved("tessr")
-    assert refusal(world.tessr(case.a, "check"), RESET if "reset" in repair else f"git push origin {case.seen}:{ADR}") is None
+    assert refusal(world.tessr(case.a, "check"), RESET if "reset" in repair else case.put_back()) is None
     if repair == "the push that restores":
         world.git(holder, "push", "-q", "origin", f"{case.seen}:{ADR}")
     else:
@@ -360,13 +365,57 @@ def test_a_deletion_that_gits_fetch_does_not_show_is_read_at_the_mark_until_a_fe
     for argv in GATES:
         now = ran(world, case.a, *argv)
         assert (now.code, now.out, now.err) == (before[argv].code, before[argv].out, before[argv].err), argv
-    push = f"git push origin {case.seen}:{ADR}"
+    push = case.put_back()
     for argv in (("mint", "adr", "x"), ("sync",), ("system", "fetch")):
         assert refusal(world.tessr(case.a, *argv), push) is None, (argv, world.tessr(case.a, *argv).err)
     assert every(world, case.a, GATES, push) == {}, "once a fetch of Tessera's showed it"
     world.git(case.a, "fetch", "-q", "--no-prune", "origin")
     assert every(world, case.a, GATES, push) == {}, "after another git fetch"
     assert case.mark() == case.seen and ADR not in case.on_remote()
+
+
+PLACEHOLDER = "<the URL of the repository you forked>"
+ROUTE = (f"git remote rename origin fork && git remote add origin {PLACEHOLDER} && git fetch origin && git remote "
+         "set-head origin --auto && tessr system fetch")
+FETCHING = [("system", "fetch"), ("mint", "adr", "x"), ("adopt", "docs/adr/new.md"), ("sync",), ("setup", "converge"),
+            ("check",), ("resolve", "DOC-1")]
+
+
+@pytest.mark.parametrize("way", ["a-remote-renamed-and-one-added", "another-url"])
+def test_a_clone_set_to_a_fork_is_led_back_to_its_ledger_and_copies_none_there(world, way):
+    # refs: AC-draft-ac9003-2
+    case = lost(world)
+    fork = world.root / "fork.git"
+    world.git(world.root, "clone", "-q", "--bare", str(case.remote), str(fork))
+    if way == "another-url":
+        world.git(case.a, "remote", "set-url", "origin", str(fork))
+        first = "tessr explain E-ALLOC-ABSENT"
+    else:
+        world.git(case.a, "remote", "rename", "origin", "upstream")
+        world.git(case.a, "remote", "add", "origin", str(fork))
+        world.git(case.a, "fetch", "-q", "origin")
+        world.git(case.a, "remote", "set-head", "origin", "--auto")
+        first = "git remote rename origin fork && git remote rename upstream origin && tessr system fetch"
+    write_lf(case.a / "docs/adr/new.md", "# New\n")
+    before = world.git(fork, "for-each-ref")
+    assert every(world, case.a, FETCHING, case.put_back(first)) == {}
+    if way == "another-url":
+        assert ROUTE in " ".join(ok(world.tessr(case.a, *first.split()[1:]), "explain").out.split())
+        first = ROUTE.replace(PLACEHOLDER, case.remote.as_posix())
+    ran = run_bounded(["sh", "-c", first], cwd=case.a, env={**world.env, **shim(world.root)}, capture_output=True,
+                      encoding="utf-8")
+    assert ran.returncode == 0, f"{first}: {ran.stdout}{ran.stderr}"
+    assert ok(world.tessr(case.a, "mint", "adr", "Three", "--json"), "mint").json()["id"] == "DOC-3"
+    assert world.git(fork, "for-each-ref") == before, "a ref of the fork moved"
+
+
+def test_a_resets_plan_with_only_the_deleted_ledger_to_put_back_names_both_ways_out(world):
+    # refs: AC-draft-ac9003-2
+    """Where a floor records the Ledger's end, one action (tests/recovery/test_purge_undo.py)."""
+    case = lost(world)
+    case.lose("deleted")
+    planned = ok(world.tessr(case.a, "ledger", "reset", "adr", "--plan", "--json"), "the plan").json()
+    assert planned["next"] == [case.put_back()], planned["next"]
 
 
 def in_local_mode(world, clone: Path) -> None:

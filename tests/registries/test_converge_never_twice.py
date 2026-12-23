@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from support.question import at_a_console
 from support.view import ok
 from support.world import run_bounded
 from support.world import write_lf as _write_lf
@@ -88,10 +89,11 @@ def test_ac460_a_clone_of_a_fork_refuses_before_it_grants_and_its_next_brings_th
         f"tessr: error[E-ALLOC-ABSENT]: refs/tessera/alloc/adr: origin holds no ledger of registry adr, though the "
         f"default branch added DOC-2 at {added[:12]} after declaring the registry at {declared[:12]}: a ledger granted "
         "it on another remote, as a fork's upstream holds its ledgers, and a new ledger would grant again every number "
-        "granted there and never landed; expected the ledger that granted DOC-2, found no ref of registry adr on "
+        "granted there and never landed; if origin is no fork, tessr explain E-ALLOC-ABSENT gives the other ways out; "
+        "expected the ledger that granted DOC-2, found no ref of registry adr on "
         "origin.", f"  next: {ABSENT_NEXT}"]), refused.err
     drafted = ok(world.tessr(f, "mint", "adr", "--provisional", "For sync", "--json"), "a draft, for sync").json()["path"]
-    for argv in (("setup", "converge"), ("sync",), ("init",)):
+    for argv in (("setup", "converge"), ("sync",)):
         again = world.tessr(f, *argv)
         assert again.code == 1 and "error[E-ALLOC-ABSENT]" in again.err, (argv, again.out, again.err)
     (f / drafted).unlink()
@@ -100,12 +102,17 @@ def test_ac460_a_clone_of_a_fork_refuses_before_it_grants_and_its_next_brings_th
     assert adopted.code == 1 and "error[E-ALLOC-ABSENT]" in adopted.err, adopted.err
     (f / "docs/doc/DOC-9-new.md").unlink()
     assert (world.git(f, "for-each-ref"), world.git(f, "status", "--porcelain")) == before, "a refusal wrote"
-    checked = world.tessr(f, "check", "--json")
-    [error] = checked.json()["errors"]
-    assert (checked.code, error["code"], error["next"]) == (2, "E-CHECK-LEDGER", ABSENT_NEXT), checked.out
+    going = world.tessr(f, "init")
+    lines = (going.err + going.out).splitlines()
+    told = [line.replace("error[E-ALLOC-ABSENT]", "notice[ledger]", 1) for line in refused.err.splitlines()]
+    at = lines.index(told[0])
+    assert (going.code, lines[at + 1], lines.count(told[0])) == (0, told[1], 1), going.out + going.err
+    assert (f / ".git/hooks/pre-commit").is_file() and world.git(f.parent / "f-fork.git", "for-each-ref", "refs/tessera") == ""
     explained = " ".join(world.tessr(f, "explain", "E-ALLOC-ABSENT").out.split())
-    for named in ("git push fork <branch>", "tessr draft start", "tessr system fetch"):
-        assert named in explained, (named, explained)
+    after = explained[explained.index(ABSENT_NEXT) + len(ABSENT_NEXT):]
+    places = [after.find(named) for named in ("git push fork <branch>", "tessr draft start", "tessr system fetch",
+                                              "tessr setup converge --help")]
+    assert -1 not in places and places == sorted(places), (places, explained)
     assert "--new-ledger" not in explained, explained
     assert ok(world.tessr(f, "mint", "adr", "--provisional", "Three", "--json"), "provisional").json()["provisional"]
     run(world, f, ABSENT_NEXT.replace("<the URL of the repository you forked>", remote.as_posix()))  # `\\` is sh's escape
@@ -161,7 +168,163 @@ def test_ac460_in_local_mode_a_second_clone_refuses_and_names_the_clone_that_hol
     refused = world.tessr(second, "mint", "adr", "Three")
     assert "this clone holds no ledger of registry adr" in refused.err and \
         "found no ref of registry adr in this clone" in refused.err, refused.err
+    assert "if no clone holds them, tessr explain E-ALLOC-ABSENT gives the other ways out" in refused.err, refused.err
     assert refused.err.splitlines()[-1] == "  next: work in the clone that holds this repository's ledgers", refused.err
+
+
+MISSING = ("tessr: notice[ledger]: adr: origin holds no ledger of adr, though DOC-2 landed after its declaration: this "
+           "answer reads the files alone, where a retired entry reads as bound\n  next: tessr explain E-ALLOC-ABSENT\n")
+JUDGES = [("check",), ("check", "--tree", "default"), ("check", "--tree", "staged"), ("system", "pre-commit"), ("status",)]
+NOTES = """
+[registries.notes]
+prefix = "NOT"
+title = "Notes"
+counter_start = 1
+
+[registries.notes.storage]
+kind = "directory"
+path = "docs/notes"
+"""
+
+
+def judged(world, repo: Path, *argv: str) -> tuple[int, str]:
+    """`tessr <argv>` as nobody's harness runs it: the commit hook's own command prints its refusal on its output."""
+    done = run_bounded([sys.executable, "-m", "tessr", *argv], cwd=repo, env=world.env, capture_output=True,
+                       encoding="utf-8", input="")
+    return done.returncode, done.stdout + done.stderr
+
+
+@pytest.mark.parametrize("state", ["a-fork", "the-ledger-deleted", "beside-another-ledger"])
+def test_a_judgement_with_a_ledger_missing_passes_and_says_what_it_could_not_read(world, state):
+    # refs: AC-460
+    remote, a, _ = upstream(world)
+    if state == "beside-another-ledger":
+        with (a / ".tessera/registries.toml").open("a", encoding="utf-8", newline="\n") as config:
+            config.write(NOTES)
+        (a / "docs/doc/DOC-3.md").unlink()
+        world.commit_all(a, "notes")
+        world.git(a, "push", "-q", "origin", "main")
+        ok(world.tessr(a, "setup", "converge"), "converge notes")
+    commit = world.git(a, "log", "-1", "--format=%H", "origin/main", "--", "docs/doc/DOC-2.md")
+    if state == "a-fork":
+        clone = forked(world, remote)
+    else:
+        world.git(remote, "update-ref", "-d", "refs/tessera/alloc/adr")
+        clone = world.clone(remote, "fresh")
+    write_lf(clone / "README.md", "Something staged, or the hook has nothing to judge.\n")
+    world.git(clone, "add", "README.md")
+    said = {" ".join(argv): judged(world, clone, *argv) for argv in JUDGES}
+    assert {told: (code, text.count(MISSING), text.count("notice[ledger]")) for told, (code, text) in said.items()} == \
+        dict.fromkeys(said, (0, 1, 1)), said
+    entry = [{"registry": "adr", "landed": "DOC-2", "commit": commit}]
+    for verb in ("check", "status"):
+        assert ok(world.tessr(clone, verb, "--json"), verb).json()["missing"] == entry, verb
+    assert ok(world.tessr(clone, "resolve", "DOC-2", "--json"), "resolve").json()["state"] == "bound"
+    write_lf(clone / "NOTES.md", "See DOC-3.\n")
+    world.git(clone, "add", "NOTES.md")
+    checked = world.tessr(clone, "check", "--json")
+    [error] = checked.json()["errors"]
+    minted = world.tessr(clone, "mint", "adr", "x").err.splitlines()[-1].removeprefix("  next: ")
+    assert (checked.code, error["code"], error["next"]) == (2, "E-CHECK-LEDGER", minted), checked.out
+    assert minted == ABSENT_NEXT
+
+
+def test_a_judgement_says_nothing_of_a_ledger_that_no_landed_number_shows_missing(world):
+    # refs: AC-460
+    remote = world.seeded_remote(REGISTRIES, {"docs/doc/DOC-1.md": "# DOC-1 — One\n"}, started=False)
+    clone = world.clone(remote, "early")
+    write_lf(clone / "README.md", "Something staged.\n")
+    world.git(clone, "add", "README.md")
+    for argv in JUDGES:
+        code, text = judged(world, clone, *argv)
+        assert code == 0 and "notice[ledger]" not in text, (argv, text)
+    for verb in ("check", "status"):
+        assert "missing" not in ok(world.tessr(clone, verb, "--json"), verb).json(), verb
+
+
+def test_a_sync_with_nothing_drafted_in_a_fork_writes_nothing_and_is_not_refused(world):
+    # refs: AC-460
+    remote, _, _ = upstream(world)
+    f = forked(world, remote)
+    fork = world.root / "f-fork.git"
+    before = (world.git(fork, "for-each-ref"), world.git(remote, "for-each-ref"), world.git(f, "status", "--porcelain"))
+    for argv in (("sync",), ("sync", "--plan")):
+        ok(world.tessr(f, *argv), " ".join(argv))
+    ok(world.tessr(f, "mint", "adr", "--provisional", "Drafted"), "a draft")
+    for argv in (("sync",), ("sync", "--plan")):
+        refused = world.tessr(f, *argv)
+        assert refused.code == 1 and "error[E-ALLOC-ABSENT]" in refused.err and ABSENT_NEXT in refused.err, refused.err
+    for path in (f / "docs/doc").glob("*draft*"):
+        path.unlink()
+    assert (world.git(fork, "for-each-ref"), world.git(remote, "for-each-ref"), world.git(f, "status", "--porcelain")) == before
+
+
+IN_ONE_FILE = """\
+schema = 15
+
+[project]
+name = "acme"
+
+[registries.adr]
+prefix = "DOC"
+title = "Decisions"
+counter_start = 1
+
+[registries.adr.storage]
+kind = "file"
+path = "docs/decisions.md"
+
+[registries.adr.rows]
+on = "heading"
+level = 2
+syntax = "{id} — {title}"
+"""
+
+
+@pytest.mark.parametrize("known", [False, True], ids=["the-fork-alone", "upstream-known"])
+@pytest.mark.parametrize("kind", ["directory", "file"])
+def test_a_shallow_clone_is_refused_for_its_history_before_anybody_is_asked(world, kind, known):
+    # refs: AC-460, AC-draft-ac9003-1
+    """DOC-2 landed after the declaration, in a commit that a clone of depth 1 cannot tell from it: read as history
+    that shows nothing, it lets a `y` start a second Ledger."""
+    path = "docs/decisions.md" if kind == "file" else "docs/doc/DOC-1.md"
+    one = "# Decisions\n\n## DOC-1 — One\n\nBody.\n" if kind == "file" else "# DOC-1 — One\n"
+    remote = world.seeded_remote(IN_ONE_FILE if kind == "file" else REGISTRIES, {path: one})
+    a = world.clone(remote, "a")
+    ok(world.tessr(a, "setup", "converge"), "converge")
+    ok(world.tessr(a, "mint", "adr", "Two"), "DOC-2")
+    world.commit_all(a, "DOC-2")
+    world.git(a, "push", "-q", "origin", "main")
+    fork = world.root / "fork.git"
+    world.git(world.root, "clone", "-q", "--bare", str(remote), str(fork))
+    clone = world.root / "shallow"
+    world.git(world.root, "clone", "-q", "--depth", "1", fork.as_uri(), str(clone))
+    world.clones.append(clone)
+    if known:
+        world.git(clone, "remote", "add", "upstream", str(remote))
+    new = "docs/doc/new.md"
+    if kind == "directory":
+        write_lf(clone / new, "# New\n")
+    before = world.git(fork, "for-each-ref")
+    commands = [("mint", "adr", "Three"), ("mint", "adr", "Three", "--plan"), ("setup", "converge"),
+                ("setup", "converge", "--plan"), ("setup", "converge", "--new-ledger", "adr"),
+                *([("adopt", new), ("adopt", new, "--plan")] if kind == "directory" else [])]
+    for argv in commands:
+        for told in (world.tessr(clone, *argv), at_a_console(world, clone, *argv, typed="y\n")):
+            said = told.err + told.out
+            assert told.code == 2 and "error[E-RESOLVE-SHALLOW]: refs/tessera/alloc/adr: " in said, (argv, said)
+            assert said.rstrip().endswith("next: git fetch --unshallow"), (argv, said)
+            assert "[y/N]" not in said and world.git(fork, "for-each-ref") == before, (argv, said)
+    for told in (world.tessr(clone, "init"), at_a_console(world, clone, "init", typed="y\n")):
+        said = told.err + told.out
+        assert told.code == 0 and "[y/N]" not in said, said
+        assert said.count("tessr: notice[ledger]: refs/tessera/alloc/adr: ") == 1, said
+        assert said.count("next: git fetch --unshallow\n") == 1, said
+    assert (clone / ".git/hooks/pre-commit").is_file()
+    assert world.git(fork, "for-each-ref") == before, "a second Ledger was started"
+    world.git(clone, "fetch", "-q", "--unshallow")
+    full = world.tessr(clone, "mint", "adr", "Three")
+    assert full.code == 1 and "error[E-ALLOC-ABSENT]" in full.err and "added DOC-2 at" in full.err, full.err
 
 
 def test_ac460_no_refusal_where_no_ledger_granted_a_number_since_the_declaration(world):

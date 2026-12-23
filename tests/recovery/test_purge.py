@@ -340,7 +340,8 @@ def test_ac130_a_mark_this_clone_cannot_place_is_dropped_up_to_its_purged_counte
     again = world.tessr(b, "system", "fetch")
     assert again.code == 1 and recreating(again.out + again.err) == [], again.out + again.err
     if key != "plan":
-        assert error["next"] == f"restore it with: git push origin {seen['ledger']}:refs/tessera/alloc/other", error
+        assert error["next"] == ("if origin is a fork or a copy: tessr explain E-ALLOC-ABSENT; if its ledger was deleted: "
+                                 f"git push origin {seen['ledger']}:refs/tessera/alloc/other"), error
         return
     assert error["message"] == ("the ledger regressed: it is not the last-seen head or a descendant of it"
                                 f"{STUCK}; the floor {FLOOR} records its purge at counter 7, below this clone's mark at 9"), error

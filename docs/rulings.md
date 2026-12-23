@@ -67,7 +67,7 @@ whatever part of it stays true, and its row leaves this file (RUL-139).
 
 **Date:** 2026-10-25.
 
-**Decision:** All three are built: Local mode (a repository with no remote works from the first command, its counter history published unchanged when a remote appears); `tessr init` (both configuration files drafted from a preset, a Registry declared for every folder it recognises, the next command printed, nothing converged and nothing committed: narrowed by RUL-111, so the first convergence after the declaring commit creates the ledgers from that commit); and `tessr init --agents` (instructions for agent hosts, so agents mint through Tessera from their first session).
+**Decision:** All three are built: Local mode (a repository with no remote works from the first command once its owner has answered `y` to the one question that starts its numbers, its counter history published unchanged when a remote appears); `tessr init` (both configuration files drafted from a preset, a Registry declared for every folder it recognises, the next command printed, nothing converged and nothing committed: narrowed by RUL-111, so the first convergence after the declaring commit creates the ledgers from that commit); and `tessr init --agents` (instructions for agent hosts, so agents mint through Tessera from their first session).
 
 **Informs:** ADR-2 (one Ledger per Registry; never twice; Local mode; group commit).
 

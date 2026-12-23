@@ -668,7 +668,7 @@ discover it at merge.
     `E-ALLOC-REGRESSION`, as above, and no word lifts it.
   - **Three commands ask, at a terminal**: `tessr init` and `tessr setup converge` for each declared Registry whose
     Ledger is missing, `tessr draft stop` for those it would write in. One question names them all, in key order, the
-    Global registry last. `y` starts them all; any other answer starts none:
+    Global registry last. `y`, in either case, starts them all; any other answer, `yes` included, starts none:
 
     ```
     origin (https://github.com/acme/acme.git) holds no ledger of adr, notes. Start their numbers there? Answer no in a fork or a copy, or while a clone may hold a lost ledger: a new one gives its numbers again. Only the owner of these numbers answers: an agent stops and asks its user. [y/N]
@@ -705,8 +705,10 @@ discover it at merge.
     word by habit. The help of `tessr setup converge`, UGD-15.10 and UGD-17.7 document it.
   - **It holds up one Registry.** A command that writes in another one goes on, and so do `tessr sync` and the commit
     hook where they have nothing to write in this one. No tree is refused for it: a read judges the missing Ledger as its
-    initialisation (ADR-8.2), and a `next:` that names `tessr setup converge` starts nothing by itself. The one of a
-    declaration names it before the adoption, which would be refused (ADR-26.2.19).
+    initialisation (ADR-8.2), and a `next:` that names `tessr setup converge` starts nothing by itself. A `next:` that
+    lands a declaration names it right before the adoption or the mint that ends the line, which would be refused
+    (ADR-26.2.19, ADR-32.2.11). It names none where the line ends on neither, as for a Global registry with no row yet,
+    and none in a tree that drafts.
   - **Nothing else starts numbers, so nothing else asks.** A second clone reads the Ledger the first one started. A draft
     writes none, and a Registry that only a branch declares has none until its declaration lands (ADR-1.2). A schema
     bump, and a new prefix, title, folder or template, keep the Registry's key, so its Ledger, and a key is never renamed
@@ -742,6 +744,12 @@ discover it at merge.
   - **In Local mode**, for a landed number, the error reads `this clone holds no ledger of registry adr` and `found no ref
     of registry adr in this clone`, its `next:` is `work in the clone that holds this repository's ledgers`, and
     its message ends `; if no clone holds them, tessr explain E-ALLOC-ABSENT gives the other ways out`.
+  - **A clone that lacks the history is refused for that first**: `E-RESOLVE-SHALLOW` stands in place of every
+    `E-ALLOC-ABSENT`, before the other remotes are read and before anybody is asked, for `--new-ledger` too. The clone
+    is shallow, or cut by a graft, above the start in force (ADR-6.2). A landed number may lie in what it lacks, and
+    history a clone lacks is never read as empty (ADR-5.2). `tessr init` prints that refusal as its notice, and goes on.
+    **What breaks if this is wrong:** on a throwaway repository, `TASK-2` landed in a File registry after its
+    declaration. A full clone refused to start the Ledger. A clone of depth 1 asked, and a `y` started it.
   - **`tessr check` passes there, and says what it could not read.** A landed number means a lost Ledger, a fork, or a
     hand that wrote it while the Registry waits, and the last must stop no commit. So the initialisation judges the
     tree, whatever other Ledger the clone holds, and once per such Registry, where rule 1's notice goes: `tessr:

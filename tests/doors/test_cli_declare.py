@@ -9,6 +9,7 @@ Each fixture is set up as a user's repository is: a default branch `main` whose 
 from __future__ import annotations
 
 import difflib
+import sys
 import tomllib
 from pathlib import Path
 
@@ -688,7 +689,7 @@ def declared_global(repo: Path) -> dict | None:
 def test_ac415_global_creates_the_file_appends_the_tables_and_its_next_lands_then_a_name_binds_term_1(world, tmp_path):
     """AC-415: with no such file, `--global` creates it holding the new table, appends `[global]` and `[global.rows]`
     with the defaults; its `next:`, run as printed, lands the configuration, after which `tessr mint lexicon
-    "Ledger"` binds the global registry's first number."""
+    "Ledger"` names the command that starts the Ledger, then binds the global registry's first number."""
     repo = project(world, tmp_path)
     before = (repo / CONFIG).read_text("utf-8")
     result = declare(world, repo, tmp_path, LEXICON, "--global")
@@ -704,8 +705,33 @@ def test_ac415_global_creates_the_file_appends_the_tables_and_its_next_lands_the
                          'registry" && git push origin main'), shown(result)
     run_next(world, repo, tmp_path, next_line)
     clean(world, repo)
+    alone = run_bounded([sys.executable, "-m", "tessr", "mint", "lexicon", "Ledger"], cwd=repo, env=world.env,
+                        capture_output=True, encoding="utf-8", input="")
+    assert alone.returncode == 1 and "error[E-ALLOC-ABSENT]" in alone.stderr, alone.stdout + alone.stderr
+    assert alone.stderr.rstrip().endswith("at a terminal: tessr setup converge"), alone.stderr
+    world.first_ledgers(repo, "lexicon")
     minted = world.tessr(repo, "mint", "lexicon", "Ledger", env=shim(tmp_path))
     assert minted.code == 0 and minted.out.startswith("TERM" + "-1\t"), shown(minted)
+
+
+@pytest.mark.parametrize("drafting", [False, True], ids=["granting", "drafting"])
+def test_a_global_declaration_over_a_file_with_a_row_starts_its_ledger_before_it_binds_it(world, tmp_path, drafting):
+    # refs: AC-415
+    """In a tree that drafts, the validation starts the Ledger, so the line names no convergence."""
+    repo = project(world, tmp_path, files={LEXICON: ROWED})
+    if drafting:
+        world.git(repo, "switch", "-q", "-c", "topic")
+        started = world.tessr(repo, "draft", "start")
+        assert started.code == 0, shown(started)
+    line = last_line(declare(world, repo, tmp_path, LEXICON, "--global"))
+    if drafting:
+        assert f"tessr adopt {LEXICON} --plan" in line and "tessr setup converge" not in line, line
+        return
+    assert line.endswith(f"&& {PUSH} && tessr setup converge && tessr adopt {LEXICON} --plan"), line
+    # The start of the Ledger binds the row, so the plan after it finds nothing left to adopt: the line runs up to it.
+    run_next(world, repo, tmp_path, line.removeprefix("next: ").removesuffix(f" && tessr adopt {LEXICON} --plan"))
+    bound = world.tessr(repo, "resolve", "TERM" + "-1", "--json")
+    assert bound.code == 0 and bound.json()["state"] == "bound", shown(bound)
 
 
 ONCE_INIT = "; then, once adopted: tessr init"
