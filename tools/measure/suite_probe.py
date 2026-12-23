@@ -27,6 +27,8 @@ lines: set[tuple[str, int]] = set()
 filled: set[tuple[CodeType, int]] = set()
 loops: dict[CodeType, set[int]] = {}
 failed: set[str] = set()
+sources: dict[str, str] = {}
+"""Each test file as it stood when its first function ran: an edit during the run would shift the lines reported."""
 
 
 def loops_of(code: CodeType) -> set[int]:
@@ -38,6 +40,8 @@ def loops_of(code: CodeType) -> set[int]:
 def on_start(code: CodeType, _offset: int):
     if code.co_filename.startswith(TESTS):
         ran.add(code)
+        if code.co_filename not in sources:
+            sources[code.co_filename] = Path(code.co_filename).read_text("utf-8")
         WATCH.set_local_events(TOOL, code, WATCH.events.LINE | WATCH.events.BRANCH)
     return WATCH.DISABLE
 
@@ -94,7 +98,7 @@ def pytest_unconfigure(config) -> None:
     WATCH.free_tool_id(TOOL)
     found = []
     for file in sorted({code.co_filename for code in ran}):
-        source = Path(file).read_text("utf-8")
+        source = sources[file]
         places, asserts = of_assertions(ast.parse(source))
         text = source.splitlines()
         name = file.removeprefix(TESTS.removesuffix("tests/"))
