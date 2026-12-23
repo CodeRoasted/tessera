@@ -1016,27 +1016,39 @@ message: of 5 547 recorded notices, the 5 067 that carry a report hold that line
 or the session's recent text held 24 more, and the agent opened none of the other 5.
 
 **Only new pointers.** A pointer is any item but an `unresolved` one, an `ambiguous` one included. It is new when no
-note given before names the same node, or the same candidates. The others leave before the note is fitted. The note
-holds nothing else, no line on a missing or partial answer, and with no new pointer the hook prints nothing.
+note given before names the same node, or the same candidates. The others leave before the note is fitted, and so do
+the unresolved spans and the line of a partial answer. Room kept for a line that is not printed costs pointers: with 18
+unresolved ids, a note holds 2 of 5 pointers with short titles, and none with long ones. The note holds nothing else
+but the count of the pointers its bounds leave out, no line on a missing or partial answer, and with no new pointer the
+hook prints nothing.
 
 **The session's transcript tells what was given**, and tessr stores nothing. Claude Code writes each note there, and the
 hook's JSON names the file. From the last row that has a `uuid`, as rows with none may follow it, the door follows
 `parentUuid` back to the last compaction's summary (`isCompactSummary`) or to a row with no parent, and sends the item
 lines of the hint's notes on that path as `given`, in `POST /v1/hint`: a list of strings, each line as its note holds
-it, `- ` included, and sent once. A line that the engine cannot read withholds nothing, and with no such line the field
-is left out. A note counts when the `cwd` of its row leads to the clone asked: another clone's `ADR-22` is another
-document. A rewind writes no row (Claude Code 2.1.356): the branch leaves the path at the user's next message, and an
-agent's message before it may miss a pointer. Two messages that arrive together do not see each other's note, so a
-pointer may be given twice. The read took 18 ms (median), 233 ms at most, at 128 places.
+it, `- ` included, and sent once. A line that the engine cannot read withholds nothing. A note counts when the `cwd` of
+its row leads to the clone asked: another clone's `ADR-22` is another document. A rewind writes no row (Claude Code
+2.1.356): the branch leaves the path at the user's next message, and an agent's message before it may miss a pointer.
+Two messages that arrive together do not see each other's note, so a pointer may be given twice. The read took 18 ms
+(median), 233 ms at most, at 128 places.
+
+**`given` is also how the engine knows to fit new pointers alone.** The hook sends it for every agent's message, `[]`
+when no note gave an item, and for no other. The engine then answers no `unresolved` item, over an imported Knowledge
+base too. The empty list tells the engine that an agent wrote the message, and nothing of the transcript.
 
 **What breaks if this is wrong.** Claude Code calls the rows' format internal. A note no longer found is given again. A
 compaction no longer seen would withhold a pointer the session lost: each of 37 recorded ones left two signs, its
 summary and a new path, and the criterion replays one at each validated version.
 
-**Rejected:** a set for each session, in the engine's memory (lost when it stops) or in a file (to be cleaned). Neither
-learns of a rewind.
+**Rejected:**
 
-The MCP door's `hint` tool and `tessr system hint <text>` know no source, and answer as for a typed message.
+- a set for each session, in the engine's memory (lost when it stops) or in a file (to be cleaned). Neither learns of a
+  rewind;
+- a second field that names the source, or that refuses the unresolved line: it could contradict `given`;
+- the engine reading the tag in the text: a tag pasted into a question to the MCP door would change its answer.
+
+The MCP door's `hint` tool and `tessr system hint <text>` know no source, send no `given`, and answer as for a typed
+message.
 
 ### 2.7. An id is read here first, then in the declared scopes
 
@@ -1071,9 +1083,9 @@ the documents their briefs name.
 **The door.** `tessr system hint --hook claude-code --subagent` runs on `SubagentStart`, whose JSON holds `agent_id` and
 not the brief. Claude Code writes the brief to the parent's transcript, in the row whose `toolUseResult.agentId` is that
 id, 62 ms later in two launches timed on 2.1.355. The door waits for that row within its 1 000 ms deadline and prints
-the brief's hint as for an agent's message with nothing given before. Without the row it prints nothing, as for a
-subagent its parent waits for: 1 of 873 recorded launches. Only the settings of the machine that runs the trial declare
-the hook.
+the brief's hint as for an agent's message with nothing given before, `given` being `[]`. Without the row it prints
+nothing, as for a subagent its parent waits for: 1 of 873 recorded launches. Only the settings of the machine that runs
+the trial declare the hook.
 
 **Not chosen:** a `PreToolUse` hook that adds the note to the brief. Auto mode refused both calls it changed, and
 answering `allow` would approve a launch for the user.

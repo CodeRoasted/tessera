@@ -7737,7 +7737,7 @@ items compared (amended on 2026-12-14); and, in an item of `cites` for a foreign
   Entry included, its `stages` counting the same passages;
 - every answer over the import holds `knowledge_base` naming one part, with `withholds` `false`, the part's commit `C`
   and its date;
-- (decided, not built) with `[mcp]` setting `max_results` 1 and `max_bytes` 4 096 in the clone's configuration at a second commit, and in
+- with `[mcp]` setting `max_results` 1 and `max_bytes` 4 096 in the clone's configuration at a second commit, and in
   the trust file of a folder holding that commit's export, every bounded answer and every Truncation record is equal,
   and reading on with each `next_offset` reaches equal answers;
 - a field the equality finds in one answer and not the other fails the test, naming the tool, the Address and the
@@ -15334,6 +15334,11 @@ between them and end each transcript, but where a clause says otherwise. The mes
 - the earlier note counts whichever message it was given on, a typed one included, and whichever class named the node;
 - a message naming `DEC-1` to `DEC-9` after a note that held `DEC-1` to `DEC-5` prints `DEC-6` to `DEC-9` and no
   `not shown` line;
+- after no note, a message naming `DEC-1` to `DEC-5`, then `DEC-901` to `DEC-920`, prints the five items and no other
+  line, where a typed one prints fewer of them and a `not shown` line;
+- in the state `reading` of AC-559, after no note, a message naming four retired entries prints the four items and no
+  other line, where a typed one prints three, a `not shown` line and the `partial` line. The titles of the four and of
+  their successors make each item's line 200 bytes long;
 - a message naming `RUL-3` prints one `ambiguous` item, its candidates `alt::RUL-3` and `pub::RUL-3`, and prints nothing
   after a note that holds that item;
 - a compaction after the note makes `DEC-1` new again, shown by either sign without the other: its `isCompactSummary`
@@ -15347,9 +15352,9 @@ between them and end each transcript, but where a clause says otherwise. The mes
   error empty;
 - a typed message prints `DEC-1` again;
 - the request to the engine holds, in `given`, a list of the item lines of the notes, each as its note holds it, `- `
-  included, and once. With no such line it holds no `given`. It holds no other text of the transcript, a marker planted
-  in its other rows being absent from it. After the hook no file under the git directory or beside the transcript has
-  changed, the Derived index aside.
+  included, and once. With no such line the list is empty, and a typed message's request holds no `given`. The request
+  holds no other text of the transcript, a marker planted in its other rows being absent from it. After the hook no file
+  under the git directory or beside the transcript has changed, the Derived index aside.
 
 At the validated Claude Code version, a real session is recorded: two messages of a subagent naming `DEC-1`, a
 compaction, then a third. The hook names `DEC-1` on the first and the third, and nothing on the second.
