@@ -22,14 +22,24 @@ to a postponed criterion, so the clauses could not go into `AC-69`, `AC-268` or 
 is closed. But `cited by` and the counts would be wrong for a script that skips the notice, and the stamp could not
 name what was read. The cost of refusing: one closed file, even one no Registry holds, stops every `brief` and `find`.
 
-## For the owner to decide
+## Decided here, with the simplest rule that keeps the promise
 
-1. **`E-GIT` for a closed file.** It is the nearest existing code (exit 2; git fails on the same file), but its
-   explanation speaks only of a git command and gains a case. The other choice is a new code.
-2. **The word rule covers every command.** `tessr kb verify <path>` accepts a path that is not UTF-8 today, and would
-   then need a path relative to its folder.
-3. **One clause goes past the question**: an answer the engine cannot encode is answered, never dropped. It is the
-   cause of the 235 resends, and other inputs than a word reach it (below).
+The promise is that each odd input is refused by its name, at once, and never by an internal error. The ADR sections
+already say each of these:
+
+1. **A file that cannot be read keeps `E-GIT`.** The location and the message name the file, whatever the code, and exit
+   2 already means "could not judge". A new code would add a row to the catalog and tell the user nothing more. The
+   cost: the explanation of `E-GIT` gains a case.
+2. **The word rule covers every command** but `system complete` and `system hint`. One rule needs no list of operands.
+   The cost: `tessr kb verify <path>` accepts a path that is not UTF-8 today, and would then need a path relative to its
+   folder.
+3. **An answer the engine cannot encode is answered and logged, never dropped.** Without this clause, an input other
+   than a word still ends in two minutes of resends.
+
+## Only the owner can do
+
+**Sign the four amendments and validate the draft?** I recommend yes, once main is merged into this branch with both
+criteria kept. Run `tessr draft stop --plan` again then, since the merge can change the digest. Nothing here waits on it.
 
 ## The red tests: what changes
 
@@ -90,8 +100,7 @@ On this repository:
 - `tessr check`: `✓ 0 findings`. `tessr check --tree staged`: `✓ 0 findings`. `tessr check --tree HEAD` gives 6
   `E-CITE-PROVISIONAL`, the provisional id alone.
 - `tessr draft stop --plan`, exit 0: `would grant AC-draft-bd6c7f-1 -> AC-610`, 5 rewrites in `ADR-3`, `ADR-7` and
-  `ADR-8`. It also lists 5 retirements (`AC-77`, `AC-89`, `AC-205`, `AC-262`, `AC-508`):
-  they are main's, from #388, not this branch's.
+  `ADR-8`. It also lists 5 retirements (`AC-77`, `AC-89`, `AC-205`, `AC-262`, `AC-508`): they are main's, from #388, not this branch's.
 - In a throwaway clone, main merged and both criteria kept: `✓ 0 findings`.
 - `tests/system/test_criteria_coverage.py` and `tests/system/test_dogfood.py`, in a throwaway clone: `1 failed, 61 passed`.
   The failure is `test_the_validation_of_three_drafts_answers_within_the_engines_answer_bound`. It adds three drafts and
