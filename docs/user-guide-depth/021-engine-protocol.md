@@ -741,11 +741,11 @@ is written. One request is one invocation, and every Address is taken before any
 
 The request is `{"plan": bool, "paths": [<path>…]}`. `paths` holds repository paths, `[]` or absent for none.
 
-The answer is `/v1/check`'s answer for the working tree with no list of findings (no `errors`, `ignored` or `drafting`),
-and these fields:
+The answer is `/v1/check`'s answer for the working tree with no list of findings (no `errors`, `ignored`, `unfinished`
+or `debt`), and these fields:
 
 - `"fix_plan"`, `{"diff", "planned", "not_planned", "shapes", "rewrites", "paths", "outside_left", "debt_left"}`. `diff`
-  is the diff of every finding whose `next` names exactly one rewrite in the run's scope, and of a drafting
+  is the diff of every finding whose `next` names exactly one rewrite in the run's scope, and of an unfinished
   `E-CITE-FROM` holding the identity judge's one. `rewrites` holds one `{"location", "code", "rewrites", "planned",
   "outside"}` per finding holding a rewrite, each rewrite `{"path", "line", "column", "old", "new"}` (`tessr help fix`).
 - `"plan"`, and `"written"`, the files written, empty on a plan.
