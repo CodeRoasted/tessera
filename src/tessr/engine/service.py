@@ -1834,6 +1834,8 @@ class Service:
         identity.POOL.size(self.limit.workers)
         scanpool.POOL.size(self.limit.workers)
         self._cache: Memo = Memo()
+        # What `init` read before its first question, while a terminal answers it; None at any other time.
+        self._opened: _First | None = None
         self._operation = threading.local()
         self._hint_tables: dict[str, hints.Titles] = {}
         self._hint_creations: dict[bytes, naming_rows.Creation | TesseraError] = {}
@@ -8461,6 +8463,7 @@ class Service:
             except TesseraError as exc:
                 return {"steps": steps, "refused": step, "error": exc.to_json(), "exit": exc.exit_code}
             steps.append({"step": step, "answer": answer})
+            self._opened = None
             if step == "draft" and (answer.get("plan") or answer["drafted"] or answer.get("nothing_declared")
                                     or answer.get("nothing_written")):
                 if answer["drafted"] and self._unlanded():
@@ -8546,7 +8549,9 @@ class Service:
             return {"drafted": False, "path": REGISTRIES_FILE}
         if links:
             return self._draft_links(_Answers(None), plan)
-        first = self._first()
+        # A terminal's answers come one request at a time: the answer it was given stands while it gives them.
+        first = self._opened if answers and self._opened is not None else self._first()
+        self._opened = first if answers is not None else None
         said = first.verdict
         undecided = preset is None and said.answer != fit.YES
         if answers is None and not plan and not defaults:
@@ -8610,9 +8615,9 @@ class Service:
         """What `init` reads before its first question (ADR-draft-77aa66-1.2.1): the names of the files of the default branch of
         the remote it proposes; then, only where they leave a yes possible, the title and the links of every document
         of a format held; and the one answer they give (`fit.judge`)."""
-        derived, remote = self._draft_defaults()
+        remote = self._draft_defaults()[1]
         try:
-            branch = self._draft_header(derived, remote)[1]
+            branch = recorded_head(self.git, remote) if remote else self._local_branch(self._checked_out())
         except TesseraError:
             if len(self.git.remotes()) <= 1:
                 raise
@@ -8639,10 +8644,11 @@ class Service:
         return _First(seen, fit.judge(seen, every, fitting), readings, singles)
 
     def _door_problem(self, value: str) -> str | None:
-        """Why `value` answers neither `nothing`, `adr`, `links` nor a path `tessr setup declare` takes, in the words of its
-        refusal (ADR-draft-77aa66-1.2.5)."""
-        if value.lower() in (fit.NOTHING, fit.ADR, fit.LINKS):
-            return None
+        """Why `value` answers neither `nothing`, `adr`, `links` nor a path (`_path_problem`)."""
+        return None if value.lower() in (fit.NOTHING, fit.ADR, fit.LINKS) else self._path_problem(value)
+
+    def _path_problem(self, value: str) -> str | None:
+        """Why `tessr setup declare` takes no path typed as `value`, in the words of its refusal (ADR-draft-77aa66-1.2.5)."""
         path = _typed_path(value)
         try:
             self._declarable(path)
@@ -8883,8 +8889,7 @@ class Service:
             where = path or ROOT
             found = next((item for item in folders if (item.path or ROOT) == where), None) or \
                 declaring.Folder(where, 0, 0, None, declaring.recognised(path), ())
-            reading = evidenced(found.path, found.prefix)
-            return declaration(where, *_drafted_as(found, reading.prefix or found.prefix),
+            return declaration(where, *_drafted_as(found, found.prefix),
                                ask=ask or held_key(found.recognised[0]) is not None
                                or held_prefix(found.recognised[1], None) is not None)
 
@@ -8906,9 +8911,8 @@ class Service:
             held = held or held_prefix(moving.prefix if moving is not None
                                        else evidenced(found.path, prefix).prefix or prefix,
                                        key if moving is not None else None)
-            counted = quantity(len(found.read), "numbered document", "numbered documents") if where == ROOT else \
-                quantity(drafted_count(where, key or "x", moving.prefix if moving is not None else prefix, files), "file",
-                         "files")
+            counted = quantity(len(found.read), "numbered document", "numbered documents") if found.recognised is None else \
+                quantity(drafted_count(where, key, moving.prefix if moving is not None else prefix, files), "file", "files")
             asked = f"{fit.shown(where)}: {counted}. Declare it as a registry?"
             if answered_yes(answers.ask(f"{asked} {'[y/N]' if held else '[Y/n]'}", "n" if held else "y", yes_no)):
                 chosen.append(declaration(where, key, prefix, title))
@@ -8954,8 +8958,7 @@ class Service:
             path = _typed_path(value) or ROOT
             if any(item.folder == path and not item.include for item in chosen):
                 return f"{path}: the folder is already declared"
-            return self._door_problem(value) if value.lower() not in (fit.NOTHING, fit.ADR, fit.LINKS) \
-                else f"{value} is no folder of the tree"
+            return self._path_problem(value)
 
         while [found for found in left if found.path not in excluded and found.path not in judged
                and not any(item.folder == (found.path or ROOT) for item in chosen)]:
@@ -9958,7 +9961,7 @@ class Service:
                 "debt": debt, "grown": grown, "debt_dropped": dropped,
                 **({"record_next": f"{unanswered} --record <path>"}
                    if plan_only and any(len(found["duplicates"]) > len(records[chosen]) for found in first) else {}),
-                "next": None if plan_only else self._declaring_next(proposed, landed, remote, branch, renamed)}
+                "next": None if plan_only else self._declaring_next(proposed, landed, remote, branch, renamed, judged)}
 
     def _numberings_below(self, path: str, state: DesiredState) -> list[str]:
         """The folders below `path` that hold a numbering of its own (ADR-26.2.19), in byte order: each other
@@ -10405,14 +10408,15 @@ class Service:
         return state_from(documents, None, data)
 
     def _declaring_next(self, state: DesiredState, landed: dict[str, Any], remote: str, branch: str,
-                        renamed: bool) -> str:
+                        renamed: bool, first: bool = False) -> str:
         """The `next` of a declaration (ADR-26.2.19), by the rule of `init`'s (ADR-26.2.12): the configuration's
         commit when `git add` has a change to stage, its landing on the default branch `branch` (its push from it, or
         its merge from another branch or a detached `HEAD`), then the adoption of the storage path of each registry
         the working tree declares and the default branch does not, in key order; after the renames when detection
         proposed any. While the default branch holds no configuration, the line is the first landing's, as every
         `next:` of that state names it (`landing_next`, ADR-26.2.3): its commit of `.tessera/registries.toml`, its
-        landing, then `tessr init`, which names the adoption still to plan. Once one has landed, in a clone with no
+        landing, then `tessr init`, which names the adoption still to plan; so it is, `first`, for the declaration that ends
+        links checked alone, before which no Ledger was created (ADR-draft-77aa66-1.2.6). Once one has landed, in a clone with no
         `pre-commit` hook that runs the gate (`_hooked`), the adoption's plan is followed by the clause `; then, once
         adopted: tessr init` (`INIT_TAIL`, ADR-26.2.21, ADR-26.2.24.7's rule 1): joined by ` && `, it would run before
         anything is granted. The commit
@@ -10423,7 +10427,7 @@ class Service:
                                            key=lambda path: path.encode("utf-8", "surrogateescape"))
                    if any(record.endswith(b".md") for record in self.git.check(
                        "ls-files", "-z", "--others", "--exclude-standard", "--", path).stdout.split(b"\0"))]
-        if self._unlanded():
+        if first or self._unlanded():
             line = landing_next(remote, branch, self._checked_out(), self._tessera_to_commit(), folders,
                                 remote_empty(self.git, remote),
                                 merge_first(self.git, remote, branch), REGISTRIES_FILE)

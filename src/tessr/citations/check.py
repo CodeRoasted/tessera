@@ -1583,6 +1583,12 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
             remote = worktree_pointers(git)[1]
             declared = replace(own(exc.commit, exc.branch), first=first_committed(git, remote, exc.branch),
                                cleared=cleared_on(git, remote, exc.branch))
+            if declared.horizon is not None:
+                # A first configuration may move the horizon as any other does, and says what it frees
+                # (ADR-draft-77aa66-1.2.8).
+                newest = horizon.newest_horizon(git, remote, exc.commit)
+                if newest != declared.horizon:
+                    declared = replace(declared, horizon_move=(newest, declared.horizon))
             return tree, declared, [], True, Declaration(kind, keys, first=True)
         moving = _mode_change(git, cache, tree, documents) if isinstance(exc, DesiredElsewhere) and not errors \
             else None

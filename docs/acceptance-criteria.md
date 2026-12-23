@@ -15286,8 +15286,6 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
 
 ## AC-draft-77aa66-2 — tessr init reads names alone, and opens documents only where the tree holds a numbered folder, a recognised one or a recognised file name
 
-Decided, not built.
-
 The fixture `prose` is a repository with a remote, whose `main` holds no `.tessera/`, a root `README.md` and forty files
 `docs/<subject>.md` in four folders, no name holding a digit.
 
@@ -15300,8 +15298,6 @@ The fixture `prose` is a repository with a remote, whose `main` holds no `.tesse
   `prose` holds `"answer": "no"`, `"fact": "few"`, and the counts 0 and 41.
 
 ## AC-draft-77aa66-3 — Where no folder can be held as it stands, tessr init says so with one fact, its count and its bar, and keeps two ways open: decision records and links alone
-
-Decided, not built.
 
 Each fixture holds a root `README.md` and thirty Markdown documents with no digit in their names, beside the files named.
 At a terminal, the first line printed starts `tessr is not for these documents as they stand: ` and goes on:
@@ -15335,8 +15331,6 @@ At a terminal, the first line printed starts `tessr is not for these documents a
 
 ## AC-draft-77aa66-4 — Where a folder can be held and Enter does not declare it, tessr init names the folder and each point it lacks, with its count and its bar
 
-Decided, not built.
-
 Each fixture holds the files named and a root `README.md`. At a terminal the first line reads `tessr can hold <folder>, and
 Enter does not declare it:`, one line follows for each point the folder lacks, and Enter writes nothing and exits 0.
 
@@ -15354,8 +15348,6 @@ Enter does not declare it:`, one line follows for each point the folder lacks, a
   the words of `tessr setup declare`, and the question comes again.
 
 ## AC-draft-77aa66-5 — Enter declares a folder only where its prefix is known, its numbers are shown to be its documents' own, and half of the numbers in its range are used
-
-Decided, not built.
 
 The fixture holds `notes/records/0001-a.md` to `0012-l.md`, a folder no recognised name covers, and a root `README.md`.
 
@@ -15380,8 +15372,6 @@ The fixture holds `notes/records/0001-a.md` to `0012-l.md`, a folder no recognis
 
 ## AC-draft-77aa66-6 — Every door of tessr init gives one answer in one order of questions, and never asks for a name before something is to be written
 
-Decided, not built.
-
 The fixtures are `fits` (`docs/decisions/0001-a.md` to `0004-d.md`, and `book/a/`, `book/b/` and `book/c/`, each `01-x.md`
 to `06-y.md`), `choose` (`docs/specs/0001-x.md` to `0006-x.md`) and `prose` (forty documents with no digit).
 
@@ -15402,8 +15392,6 @@ to `06-y.md`), `choose` (`docs/specs/0001-x.md` to `0006-x.md`) and `prose` (for
 
 ## AC-draft-77aa66-7 — A configuration that declares no Registry and says links.alone = true is valid, and tessr check judges links and conflict markers under it
 
-Decided, not built.
-
 The fixture is a repository with a remote whose `main` holds no numbered document, `docs/a.md` with a relative link to
 `docs/gone.md`, and `docs/b.md` with a link that lands.
 
@@ -15422,8 +15410,6 @@ The fixture is a repository with a remote whose `main` holds no numbered documen
 
 ## AC-draft-77aa66-8 — A repository that checks links alone holds no Ledger and grants no number, and declaring a Registry ends that state in one diff
 
-Decided, not built.
-
 On the landed fixture of AC-draft-77aa66-7:
 
 - `tessr init` exits 0, installs the hooks, ends `nothing left to run` and names no `tessr setup agents`. `git ls-remote
@@ -15437,8 +15423,6 @@ On the landed fixture of AC-draft-77aa66-7:
   `tessr status --json` equal recorded ones that predate the key, and hold neither the word `alone` nor a new field.
 
 ## AC-draft-77aa66-9 — No adoption gives a file a number other than the one its name states beside the prefix, with or without a folder's other files
-
-Decided, not built.
 
 The fixture declares `tech` (prefix `TECH`, no `file_name`) at `t`, converged and holding no Entry. `t` holds
 `MASTG-TECH-0058.md`, `MASTG-TECH-0100.md`, `MASTG-TECH-0101.md` and `overview.md`.
@@ -15460,8 +15444,6 @@ The fixture declares `tech` (prefix `TECH`, no `file_name`) at `t`, converged an
 
 ## AC-draft-77aa66-10 — Detection proposes a template with the text the file names share, and setup declare refuses a folder whose numbered documents are in a format no Registry holds
 
-Decided, not built.
-
 - **The shared text.** A folder of `SA1000.md` to `SA1019.md` and `README.md`: `tessr setup declare rules --prefix SA
   --plan` proposes `file_name = "SA{n}.md"` and numbers 20. `MASTG-BEST-0001.md` to `0012.md` give
   `MASTG-BEST-{n:04}.md`. A folder that one of the twelve templates numbers in full keeps that template.
@@ -15477,8 +15459,6 @@ Decided, not built.
   alone beside them, it is refused. `diagram-1.png` to `diagram-9.png` in a folder of two Markdown documents refuse nothing.
 
 ## AC-draft-77aa66-11 — tessr init asks about each number history gave to two documents, and says, without asking, which deleted file sets the next number
-
-Decided, not built.
 
 The fixture's history on `main` holds `docs/decisions/0002-old.md`, deleted, and another document `0002-new.md` added
 since, beside `0001-a.md`, both titled with their number.
