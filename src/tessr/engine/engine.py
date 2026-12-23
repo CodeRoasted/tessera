@@ -22,6 +22,7 @@ import traceback
 from collections import deque
 from concurrent.futures import Future
 from datetime import datetime, timezone
+from functools import partial
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -217,8 +218,8 @@ def _door_usage(field: str, expected: str, found: Any) -> TesseraError:
 
 
 def _init(engine: Engine, body: dict[str, Any]) -> Callable[[], Any]:
-    """`tessr init`'s request (ADR-26.2.23): `preset`, a name or null; `plan`, `defaults`, `asks` and `answered`
-    (`_word`), each true or false, false when absent; `answers`, the answers a terminal gave so far, a list of strings, or absent or null where
+    """`tessr init`'s request (ADR-26.2.23): `preset`, a name or null; `plan` and `defaults`, each true or false,
+    false when absent; `asks` and `answered` (`_asked`); `answers`, the answers a terminal gave so far, a list of strings, or absent or null where
     nobody is asked. Any other value is refused before anything runs: the engine never guesses a plan, a default or an
     answer."""
     _booleans("/v1/init", body, "plan", "defaults")
@@ -227,9 +228,9 @@ def _init(engine: Engine, body: dict[str, Any]) -> Callable[[], Any]:
         raise TesseraError(Diagnostic("E-CLI-USAGE", "/v1/init", "answers, when sent, is a list of strings",
                                       '"answers": a list of strings', json.dumps(answers, ensure_ascii=False),
                                       "send each answer typed, as a string, in the order of the questions"))
-    word = _word("/v1/init", body)
+    asked = _asked("/v1/init", body)
     return lambda: engine.service.init(_optional(body, "preset"), body.get("plan", False),
-                                       body.get("defaults", False), answers, **word)
+                                       body.get("defaults", False), answers, **asked)
 
 
 def _booleans(route: str, body: dict[str, Any], *names: str) -> None:
@@ -240,11 +241,17 @@ def _booleans(route: str, body: dict[str, Any], *names: str) -> None:
                                           f'send "{name}": true or false'))
 
 
-def _word(route: str, body: dict[str, Any]) -> dict[str, bool]:
-    """What a client that has a terminal says of a Ledger to start (ADR-2.2): `asks`, that the refusal carry the question
-    it will ask, and `answered`, that a person answered it `y`; any value that is no boolean refused."""
-    _booleans(route, body, "asks", "answered")
-    return {"asks": body.get("asks", False), "answered": body.get("answered", False)}
+def _asked(route: str, body: dict[str, Any]) -> dict[str, Any]:
+    """What a client says of the missing ledgers a command starts (ADR-2.2): `asks`, true where it has a terminal to put
+    the question to, false when absent, and `answered`, the ledgers named by one answered `y`, a list of Registry keys,
+    empty when absent; any other value refused `E-CLI-USAGE`."""
+    _booleans(route, body, "asks")
+    keys = body.get("answered", [])
+    if not isinstance(keys, list) or not all(isinstance(key, str) for key in keys):
+        raise TesseraError(Diagnostic("E-CLI-USAGE", route, "answered, when sent, is a list of registry keys",
+                                      "answered: a list of strings", json.dumps(keys, ensure_ascii=False),
+                                      "send each key the question names, as a string"))
+    return {"asks": body.get("asks", False), "answered": frozenset(keys)}
 
 
 def _agents(engine: Engine, body: dict[str, Any]) -> Callable[[], Any]:
@@ -265,14 +272,14 @@ def _agents(engine: Engine, body: dict[str, Any]) -> Callable[[], Any]:
 
 def _converge(engine: Engine, body: dict[str, Any]) -> Callable[[], Any]:
     """`POST /v1/converge`: `new_ledger`, when sent, a list of Registry keys (ADR-2.2), else refused `E-CLI-USAGE`; and
-    what a terminal was asked (`_word`)."""
+    `asks` and `answered` (`_asked`)."""
     keys = body.get("new_ledger", [])
     if not (isinstance(keys, list) and all(isinstance(key, str) for key in keys)):
         raise TesseraError(Diagnostic("E-CLI-USAGE", "/v1/converge", "new_ledger, when sent, is a list of registry keys",
                                       '"new_ledger": a list of strings', json.dumps(keys, ensure_ascii=False),
                                       "send each key --new-ledger names, as a string"))
-    word = _word("/v1/converge", body)
-    return lambda: engine.service.converge(body["plan"], keys, **word)
+    asked = _asked("/v1/converge", body)
+    return lambda: engine.service.converge(body["plan"], keys, **asked)
 
 
 def _optional(body: dict[str, Any], name: str) -> str | None:
@@ -1088,7 +1095,8 @@ HANDLERS: dict[tuple[str, str], Handler] = {
     ("POST", "/v1/draft"): lambda engine, body, door, build: engine.service.draft_start,
     ("POST", "/v1/draft/stop"): lambda engine, body, door, build: (
         (lambda: engine.service.draft_stop(True)) if body.get("plan") is True
-        else Then(lambda: engine.service.draft_stop(False, _optional(body, "digest")), engine.service.fetch_scopes)),
+        else Then(partial(engine.service.draft_stop, False, _optional(body, "digest"), **_asked("/v1/draft/stop", body)),
+                  engine.service.fetch_scopes)),
     DOOR_SWITCH: lambda engine, body, door, build: lambda: engine.switch_door(body),
     ("POST", SHUTDOWN_PATH): lambda engine, body, door, build: engine._asked_stop(build),
 }

@@ -1064,9 +1064,8 @@ def _parser() -> _Parser:
         "--plan", action="store_true", help="print the actions without performing them")
     commands["setup converge"].add_argument(
         "--new-ledger", dest="new_ledger", action="append", default=[], metavar="key", kind=REGISTRY,
-        help="create this registry's ledger, though nothing shows that this repository takes its numbers here, or though "
-        "its history shows that another ledger granted them (repeatable): for whoever owns the numbers, who types it "
-        "once, by hand")
+        help="start this registry's missing ledger (repeatable): it passes on the word of whoever owns the numbers, and "
+        "has no place in a script that runs twice")
     agents = commands["setup agents"]
     agents.add_argument("--plan", action="store_true",
                         help="print each file it would write, and the diff and question of each it would edit; "
@@ -1823,14 +1822,13 @@ def _asked_init(client: Client, args: argparse.Namespace, colour: _Colour) -> in
     from .doorlog import INTERRUPTED, Answers
 
     answers: list[str] = []
-    asks = _asks_word(args, "init")
-    body = {"preset": args.preset, "plan": False, "defaults": False, **({"asks": True} if asks else {})}
+    body = {"preset": args.preset, "plan": False, "defaults": False, "asks": _asks_word(args, "init")}
     typed = Answers()
     try:
         while True:
             _, payload = client.request("POST", "/v1/init", {**body, "answers": answers})
             asked = payload.get("ask")
-            if asked is None and "question" in payload:
+            if "question" in payload:
                 return _started(client, "/v1/init", {**body, "answers": answers}, payload, "init", args, colour)
             if asked is None:
                 return _print(payload, "init", False, colour, args.verbose)
@@ -1853,8 +1851,8 @@ def _asked_init(client: Client, args: argparse.Namespace, colour: _Colour) -> in
         return INTERRUPTED
 
 
-STARTS = ("init", "setup converge")
-"""The commands that ask a terminal for the word that starts a repository's first Ledger (ADR-2.2)."""
+STARTS = ("init", "setup converge", "draft stop")
+"""The commands that ask a terminal before they start a missing Ledger (ADR-2.2)."""
 
 
 def _asks_word(args: argparse.Namespace, command: str) -> bool:
@@ -1867,28 +1865,34 @@ def _asks_word(args: argparse.Namespace, command: str) -> bool:
 
 def _started(client: Client, path: str, body: dict[str, Any], payload: dict[str, Any], command: str,
              args: argparse.Namespace, colour: _Colour) -> int:
-    """`payload`, the refusal of a first Ledger nobody gave the word for, its `question` asked once on standard error
-    (ADR-2.2), after the steps `init` made before it: `y` alone sends the request again with the word; any other answer,
-    and the end of the input, print the refusal, and nothing is written. An interrupt ends with status 130."""
+    """`payload`, the answer to `body` where it holds a `question`, asked on standard error (ADR-2.2) after the steps
+    `init` made before it: `y` alone sends the request again, `answered` naming the `ledgers` of the question; any other
+    answer, and the end of the input, send it with nobody to ask and no Ledger to start, which is refused, or by `init`
+    goes on without them. A Ledger declared since is asked of apart. An interrupt ends with status 130."""
     from .doorlog import INTERRUPTED, Answers
 
     done = payload.get("steps", [])
     for step in done:
         print(_init_step(step, False, colour, args.verbose))
     sys.stdout.flush()
-    print(f"{payload['question']} ", end="", file=sys.stderr, flush=True)
-    try:
-        line = Answers().line()
-    except KeyboardInterrupt:
-        print(file=sys.stderr)
-        return INTERRUPTED
-    if line == "":
-        print(file=sys.stderr)
-    if line.strip().lower() == "y":
-        _, payload = client.request("POST", path, {**body, "answered": True})
+    typed, answered = Answers(), []
+    while "question" in payload:
+        print(f"{payload['question']} ", end="", file=sys.stderr, flush=True)
+        try:
+            line = typed.line()
+        except KeyboardInterrupt:
+            print(file=sys.stderr)
+            return INTERRUPTED
+        if line == "":
+            print(file=sys.stderr)
+        if line.strip().lower() == "y":
+            answered += payload["ledgers"]
+            _, payload = client.request("POST", path, {**body, "answered": answered})
+        else:
+            _, payload = client.request("POST", path, {**body, "asks": False})
     if "steps" in payload:
         return _init_printed(payload, colour, args.verbose, printed=len(done))
-    return _print(payload, command, False, colour, args.verbose)
+    return _print(payload, command, False, colour, getattr(args, "verbose", False))
 
 
 def _purge_body(args: argparse.Namespace, plan: bool, confirm: str | None, digest: str | None) -> dict[str, Any]:
@@ -3827,7 +3831,8 @@ def _sync_plan_text(payload: dict[str, Any]) -> str:
     applies. With none of those, `nothing to sync`, followed, while the default
     branch states numbers above the ledgers, by their count and `claim`, the engine's command that claims them
     (ADR-26.2.21)."""
-    lines = [f"{CONVERGED['init-ledger'][1]} {action['registry']} {action['ref']}" for action in payload.get("ledgers", ())]
+    lines = [f"would ask: {payload['asks']}"] if "asks" in payload else []
+    lines += [f"{CONVERGED['init-ledger'][1]} {action['registry']} {action['ref']}" for action in payload.get("ledgers", ())]
     lines += [f"would grant {grant['draft'] if 'draft' in grant else 'adopt ' + grant['adopt']} -> {grant['id']} "
               f"{grant['path']}"
               for grant in payload["grants"]]
@@ -4569,7 +4574,8 @@ def _init_printed(payload: dict[str, Any], colour: _Colour, verbose: bool = Fals
     its own `next:`. Under `--plan` (ADR-26.2.24.3), after the steps, the Global registry no step creates, under the
     line that says when the run would (`once … lands on <ref>`), with the names it would bind; then the configuration
     line the convergence's plan prints, held to the end; and no `next:`. The first `printed` steps stand already before
-    the question a terminal was asked (`_started`)."""
+    the question a terminal was asked (`_started`). The registries whose Ledger waits (ADR-2.2) are its `notice[ledger]`,
+    before the last `next:`, or last where the chain has none."""
     steps = payload["steps"]
     landing = len(steps) == 2 and steps[1]["step"] == "hooks"
     configured = None
@@ -4608,7 +4614,11 @@ def _init_printed(payload: dict[str, Any], colour: _Colour, verbose: bool = Fals
         print(f"not adopted: {quantity(len(files), 'file', 'files')} of {item['folder']} {'is' if one else 'are'} not "
               f"numbered ({files[0]}{'' if one else ' …'}); if {'it is not a record' if one else 'they are not records'}"
               ', declare candidates = "named"')
-    if payload["next"] is not None and steps[-1]["step"] != "draft":
+    notice = payload.get("notice")
+    if notice is not None:
+        print(f"tessr: {colour.out.notice('ledger')}: {notice['message']}\n{colour.out.next(notice['next'], '  ')}")
+    if payload["next"] is not None and steps[-1]["step"] != "draft" and (notice is None
+                                                                         or payload["next"] != notice["next"]):
         if payload["next"] == AGENTS_NEXT:
             print(AGENTS_GLOSS)
         print(colour.out.next(payload["next"]))
@@ -5256,9 +5266,10 @@ def _run(argv: list[str] | None) -> int:
         method, path, body = _request(args, command, client.worktree)
         if located.kb is not None and body is not None and not _names_tree(typed):
             body.pop("tree", None)  # an import holds one tree, its part's commit, which the engine reads by default
-        asks = _asks_word(args, command)
-        _, payload = client.request(method, path, {**body, "asks": True} if asks else body)
-        if asks and "question" in payload:
+        if _asks_word(args, command):
+            body = {**body, "asks": True}
+        _, payload = client.request(method, path, body)
+        if "question" in payload:
             return _started(client, path, body, payload, command, args, colour)
         if command == "adopt":
             payload = _with_apply(payload, args)

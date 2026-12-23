@@ -85,7 +85,7 @@ from ..registries.adoption import (name_notice, numbered_off_template, off_templ
 from ..registries.allocator import LedgerLost
 from ..registries.converge import (Initial, adoption_base, count_word, form_name_error, initial, listed, prefix_error,
                                    prefix_guards, prefix_refusals, removal_next, cleared_counter, absent_evidence,
-                                   absent_refusal, grantless_projection, never_granted, unstarted, unworded)
+                                   absent_refusal, grantless_projection, never_granted)
 from ..registries import drafted, moves as moving
 from ..registries.drafted import lines_of as drafted_lines
 from ..registries.adoption import owning_registry
@@ -2107,23 +2107,6 @@ def _uncited(entry_id: str, location: str) -> Undecided:
                      f"{entry_id} is no number the initialisation adopts: converge, then check again: tessr setup converge && tessr check")
 
 
-CONVERGE = "tessr setup converge"
-
-
-def _unstarted(git: Git, state: DesiredState, view: LedgerView, undecided: dict[str, Undecided]) -> dict[str, Undecided]:
-    """`undecided`, no item of it advising a convergence that would start a repository's first Ledger (ADR-8.2,
-    AC-draft-ac9003-1): where that takes somebody's word (`converge.unstarted`), an item whose `next:` names the
-    convergence has the one `E-ALLOC-ABSENT` gives there (`converge.unworded`); any other keeps its own."""
-    advised = [key for key, item in undecided.items() if CONVERGE in item.landed or CONVERGE in (item.branch or "")]
-    if not advised or not unstarted(git, state, view.view):
-        return undecided
-    out = dict(undecided)
-    for key in advised:
-        then = unworded(git, state, key).diagnostics[0].next
-        out[key] = replace(out[key], landed=then, branch=None if out[key].branch is None else then)
-    return out
-
-
 def reading(git: Git, state: DesiredState, refs: dict[str, str]) -> DesiredState:
     """`state` with each declared ledger's former prefixes (ADR-1.2), read from the `prefixes` record of its head in
     `refs`, the ledgers as last fetched (or local), alone: a ledger the view lacks has none. A prefix two ledgers of
@@ -2282,7 +2265,6 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
     for key in undecided:
         if projected.pop(key, None) is not None:
             heads[key] = None
-    undecided = _unstarted(git, state, view, undecided)
     return Projection(heads, projected, undecided, judgements, table,
                       {key: members for key, members in held.items() if members and key not in undecided}, shallow,
                       overlay, shielded)

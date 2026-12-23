@@ -90,7 +90,7 @@ def lease(ref: str, expected: str | None) -> str:
 REGRESSED = "the ledger regressed: it is not the last-seen head or a descendant of it"
 """What every refusal of a Ledger by its mark says first (ADR-2.2, rule 1)."""
 
-STUCK = ("if you may not push, ask the repository's owner to repair it, and take a fresh clone if they keep this ledger")
+STUCK = ("if you may not push, ask the repository's owner to repair it, and take a fresh clone if they leave it as it is")
 """What the refusal a fetch gives says next: the one way out of a clone whose grants a repair dropped (ADR-2.2)."""
 
 JOINING = "the reset's plan joins both histories; never force-push a ledger"
@@ -645,13 +645,16 @@ class Allocator:
                        "records", expected, f"{describe(named)}, the branch the remote's HEAD names",
                        set_head_next(self.remote))
 
-    def started_remotely(self) -> bool | None:
-        """Whether the remote holds a ref a fetch of the ledgers brings, asked of it by one bounded `ls-remote`, for a
-        plan, which fetches nothing, in a clone whose view holds none; None when it does not answer."""
-        listed = self.git.run_within(ASK_SECONDS, "ls-remote", self.remote,
-                                     *(refspec.removeprefix("+").partition(":")[0]
-                                       for refspec in ledger.fetch_refspecs(self.remote)))
-        return bool(listed.stdout.strip()) if listed is not None and listed.returncode == 0 else None
+    def held_remotely(self, keys: list[str]) -> frozenset[str]:
+        """Those of `keys` whose Ledger the remote holds, asked of it by one bounded `ls-remote`, for a plan, which
+        fetches nothing, in a clone whose view holds none of them; every one of them when it does not answer, since
+        nothing then shows one missing."""
+        refs = {ledger.ledger_ref(key): key for key in keys}
+        listed = self.git.run_within(ASK_SECONDS, "ls-remote", self.remote, *refs)
+        if listed is None or listed.returncode != 0:
+            return frozenset(keys)
+        return frozenset(refs[line.partition("\t")[2]] for line in listed.text.splitlines()
+                         if line.partition("\t")[2] in refs)
 
     def _remote_error(self, message: str, stderr: bytes):
         return fail("E-ALLOC-REMOTE", self.remote, message, "a reachable remote that accepts refs/tessera/*",

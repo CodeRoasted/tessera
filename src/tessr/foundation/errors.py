@@ -170,13 +170,17 @@ CATALOG: dict[str, Code] = {
     "E-ALLOC-ABSENT": Code(
         EXIT_REFUSED,
         (
-         "The remote holds no Ledger, as a fork's or a copy's remote holds none of the repository it was made from, and "
-         "a new one would grant again every number granted there. If this is a fork or a copy, run the next: line, which "
-         "makes the repository that holds the ledgers your configuration's remote; then push your branches to the fork "
-         "with git push fork <branch>, and without push rights draft with tessr draft start. If nobody has numbered this "
-         "repository yet, its owner starts the first Ledger at a terminal, where Tessera asks; an agent stops and asks "
-         "its user. If another clone of this repository still holds the Ledger, tessr system fetch there refuses "
-         "E-ALLOC-REGRESSION with the push that puts it back."),
+         "A command would write in a Registry that has no Ledger, and nobody has said that its numbers may start. The "
+         "Ledger may be one nobody started, one that a fork or a copy did not take along, or one that was lost, and in the "
+         "last two a new one gives again every number the other gave. In a fork or a copy, make the repository that holds "
+         "the ledgers your configuration's remote:\n"
+         "git remote rename origin fork && git remote add origin <the URL of the repository you forked> && git fetch "
+         "origin && git remote set-head origin --auto && tessr system fetch\n"
+         "Then push your branches to the fork with git push fork <branch>, and without push rights draft with tessr draft "
+         "start. If another clone of this repository still holds the Ledger, tessr system fetch there refuses "
+         "E-ALLOC-REGRESSION with the push that puts it back. If no Ledger ever gave these numbers, or no clone holds it "
+         "any more, a new one is for whoever owns the numbers to start at a terminal, where Tessera asks: an agent stops "
+         "and asks its user."),
         "docs/user-guide/017-the-ledger.md#1-where-numbers-live"),
     "E-ALLOC-PUBLISH": Code(
         EXIT_REFUSED,
