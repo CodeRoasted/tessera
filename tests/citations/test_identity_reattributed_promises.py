@@ -20,9 +20,9 @@ BROKEN = [("E-CITE-IDENTITY", "docs/plan.md:3:5")]
 
 
 def test_a_commit_taken_back_takes_back_the_citing_line_it_rewrote(world):
+    # refs: AC-53
     """The cited section changes title and body, then the citing line is written again, so its citation means the new
     section. That commit is then dropped with `git reset` for another one: the old line stands, and is refused."""
-    # refs: AC-53
     repo = fixture(world)
     changed = commit(world, repo, {"docs/spec/SPEC-1.md": RETITLED}, "4.1 changes title and body")
     assert refused(world, repo) == BROKEN
@@ -34,10 +34,10 @@ def test_a_commit_taken_back_takes_back_the_citing_line_it_rewrote(world):
 
 
 def test_a_merge_that_brings_back_the_old_citing_line_brings_back_its_old_meaning(world):
+    # refs: AC-53
     """The branch forks after the section changed, and keeps the old citing line. The main branch writes the line
     again and is judged. The merge takes the branch's line: it means the section as it was when that line was written,
     not as it was where the branch forked."""
-    # refs: AC-53
     repo = fixture(world)
     fork = commit(world, repo, {"docs/spec/SPEC-1.md": RETITLED}, "4.1 changes title and body")
     commit(world, repo, {"docs/plan.md": REWRITTEN}, "main writes the citing line again")

@@ -33,9 +33,9 @@ def refused(world, repo: Path) -> tuple[int, list[tuple[str, str]]]:
 
 
 def test_a_confirmed_change_does_not_cover_the_next_change_of_the_same_section(world):
+    # refs: AC-56
     """`docs/plan.md` cites a section that changes title and body: refused, then confirmed, and `check` passes. The
     section changes title and body once more, and its citation is refused again: the line covers the first change."""
-    # refs: AC-56
     repo = local_repo_with(world, {"docs/notes/NOTE-1.md": note("Old", "The old rule."),
                                    "docs/plan.md": "# Plan\n\nSee NOTE-1.rule for the rule.\n"}, REGISTRIES)
     broken = (1, [("E-CITE-IDENTITY", "docs/plan.md:3:5")])

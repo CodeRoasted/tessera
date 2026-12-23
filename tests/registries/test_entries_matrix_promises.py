@@ -12,9 +12,9 @@ def findings(checked) -> list[tuple[str, str]]:
 
 
 def test_the_commit_gate_refuses_only_the_unbound_entries_and_the_unregistered_document(world):
+    # refs: AC-26
     """An edit in place, an exact move, an edit after a committed move and an entry minted on another branch, all in
     the index: exit 0. Then a document moved and edited at once, and another deleted: exit 1 for those three alone."""
-    # refs: AC-26
     files = {f"docs/dec/{letter}.md": f"# {letter}\n\n" + f"line of {letter}\n" * 20 for letter in "abcde"}
     repo = local_repo_with(world, files, adopt=("docs/dec",))
     world.git(repo, "checkout", "-q", "-b", "feature")

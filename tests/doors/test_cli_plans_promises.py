@@ -73,9 +73,9 @@ def faults_of(world, repo: Path, commands: list[tuple[str, ...]]) -> tuple[list[
 
 
 def test_every_plan_and_every_read_answers_and_writes_nothing(world):
+    # refs: AC-37
     """One repository in which each command has something to do: a cited section that changed, a draft of no entry, a
     file edited and not staged. Each command must answer, for a refused plan would prove nothing."""
-    # refs: AC-37
     repo = local_repo_with(world, FILES, REGISTRIES, adopt=("docs/notes",))
     write_lf(repo / "docs/notes/NOTE-1.md", "# NOTE-1 — First\n\n## New {#rule}\n\nA rule written again.\n")
     world.commit_all(repo, "a cited section changes title and body")
