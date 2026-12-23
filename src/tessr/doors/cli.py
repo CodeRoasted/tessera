@@ -20,7 +20,7 @@ from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFU
                                  rendered)
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.runtime import is_terminal, pid_space
-from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
+from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
                                agents_ask_refusal, answered_yes, horizon_text, init_ask_refusal, ledger_digest, marked, shown_span,
                                withheld_reason, yes_no)
 
@@ -4370,8 +4370,22 @@ def _engine_text(payload: dict[str, Any]) -> str:
             ("version", f"{payload['engine_version']}, API {payload['api']}, build {payload['build'][:BUILD_HEX]}"),
             ("started", f"{payload['started']}, up {duration(payload['up_seconds'])}"),
             ("stops", f"after {duration(payload['idle_seconds'])} with no request; the next command starts it again"),
-            ("log", payload["log"]))
+            ("log", payload["log"]),
+            ("kept", _kept_text(**payload["kept"])),
+            ("native", _native_text(payload["in_python"])))
     return "\n".join([f"engine running for {payload['worktree']}", *(f"  {label:<10}{value}" for label, value in rows)])
+
+
+def _kept_text(proof: str | None, why: str | None) -> str:
+    """What proved the answer of the last `find`, `brief` or hint, as the line `kept` says it (ADR-15.2.4)."""
+    return "nothing asked yet" if proof is None else f"not kept: {why}"
+
+
+def _native_text(in_python: dict[str, str]) -> str:
+    """The parts that run native, or `none`, then each part that runs in Python with its reason (ADR-3.2.1)."""
+    native = ", ".join(part for part in NATIVE_PARTS if part not in in_python) or "none"
+    python = ", ".join(f"{part} ({in_python[part]})" for part in NATIVE_PARTS if part in in_python)
+    return f"{native}; in Python: {python}" if python else native
 
 
 def duration(seconds: float) -> str:

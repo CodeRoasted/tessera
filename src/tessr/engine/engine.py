@@ -40,7 +40,8 @@ from ..foundation.settings import Settings, engine_settings
 from ..registries.allocator import Fetched
 from ..registries.index import deriving
 from ..foundation.wire import (BUILD_HEADER, CLIENT_HEADER, CLONE_HEADER, CLOSED, DOOR_HEADER, ENDPOINTS, GIT_DIR_HEADER,
-                               HINT_DOOR, KEY_BYTES, MCP_DOOR, NONCE_BYTES, NONCE_HEADER, OPEN, PLAN, PROOF_HEADER,
+                               HINT_DOOR, KEPT_STATE_READS, KEY_BYTES, MCP_DOOR, NATIVE_PARTS, NONCE_BYTES,
+                               NONCE_HEADER, OPEN, PLAN, PROOF_HEADER,
                                PROOF_SCHEME, STOPPING_MESSAGE, Endpoint, build_digest, canonical_json, client_proof,
                                disk_build, door_rows, engine_proof, is_hex, is_read, named_clone, named_git_dir,
                                package_witness, row_of, same_proof)
@@ -114,6 +115,14 @@ serial queue (UGD-6)."""
 ENGINE_STATE = ("GET", "/v1/engine")
 """The engine's state (UGD-21, `tessr system engine status`): a read answered from the engine's memory, on the request's
 thread, reading no desired state, so never queued behind a side effect and stamped with no coordinate."""
+UNASKED = {"proof": None, "why": None}
+"""What proved the last question's answer, before the first question."""
+BUILT_AFRESH = {"proof": "none", "why": "this build keeps no state and reads the working tree again at each question"}
+"""What proved the answer of an engine that builds every answer afresh."""
+NO_NATIVE_BUILD = "no native build for this platform"
+TIMING_HEADER = "Server-Timing"
+NO_REFRESH = ', refresh;dur=0;desc="0"'
+"""What a question's cost says of refreshes in an engine that keeps no state: there is none to wait for."""
 
 
 def _stopping_error() -> TesseraError:
@@ -278,6 +287,7 @@ class Engine:
         self.started_at = datetime.now(timezone.utc)
         self.started = time.monotonic()
         self.port = 0
+        self.kept: dict[str, str | None] = UNASKED
         self.queue = SerialQueue()
         # The progress of each request the side effect on the worker serves, a mint group's every request, read and
         # written on the worker's thread alone; empty between two side effects.
@@ -528,7 +538,28 @@ class Engine:
                 "log": runtime.log_path.as_posix(), "pid": os.getpid(), "pid_space": pid_space(),
                 "api": API_VERSION, "build": self.build, "started": stamp(self.started_at),
                 "up_seconds": int(time.monotonic() - self.started), "idle_seconds": self.idle_seconds,
-                "coordinate": None}
+                "kept": self.kept, "in_python": dict.fromkeys(NATIVE_PARTS, NO_NATIVE_BUILD), "coordinate": None}
+
+    def is_question(self, method: str, path: str, body: dict[str, Any]) -> bool:
+        """Whether a request is one of the three reads over the working tree as the disk holds it (ADR-15.2): never one
+        over an editor's buffers, nor one of a knowledge folder, which has no working tree."""
+        return ((method, path) in KEPT_STATE_READS and body.get("overlay") is None
+                and not isinstance(self.service, KnowledgeService)
+                and str(body.get("tree", self.service.default_tree)) == "worktree")
+
+    def told_beside(self, method: str, path: str, body: dict[str, Any]) -> str | None:
+        """What an answer's `Server-Timing` says after the engine's own time: a question's refreshes, nothing for any
+        other read; None for a request that is no read, whose answer carries no such header."""
+        if not is_read(method, path, body):
+            return None
+        return NO_REFRESH if self.is_question(method, path, body) else ""
+
+    def _answered_afresh(self, job: Callable[[], Any]) -> Callable[[], Any]:
+        """`job`, a question's, which builds its answer from the disk: the engine's state names that proof."""
+        def run() -> Any:
+            self.kept = BUILT_AFRESH
+            return job()
+        return run
 
     def switch(self, job: Callable[[], Any], progress: "Progress") -> Any:
         """Run the door switch, a side effect, on the request's thread (UGD-6): a failure names the phase of a side
@@ -689,6 +720,8 @@ class Engine:
             if (method, path) == ENGINE_STATE:
                 return lambda: self.recalled(job, progress)
             read = self._advanced(job) if advance else job
+            if self.is_question(method, path, body):
+                read = self._answered_afresh(read)
             if door == MCP_DOOR and (method, path) in FETCHED_FIRST and not isinstance(self.service, KnowledgeService):
                 def fetched_first() -> Any:
                     _fetched_first(self)
@@ -1171,7 +1204,7 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
             super().setup()
             self.record = engine.connections.of(self.connection)
             self.rfile.close()
-            self.rfile = io.BufferedReader(Prefixed(bytes(self.record.read), self.connection))
+            self.rfile = io.BufferedReader(Prefixed(self.record))
             self.record.read.clear()
             self.counted = False
             self.writing: int | None = None
@@ -1204,6 +1237,7 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
             """No request is proved to before its credential is checked (`proof`)."""
             self.awaiting = False
             self.proof: str | None = None
+            self.told_beside: str | None = None
             self.routed = "another path"
             return super().parse_request()
 
@@ -1231,7 +1265,9 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
             answer to a request the key's proof admitted carries the engine's proof. The answer is written
             within `PEER_WAIT_SECONDS`, its headers and its body together, the body in pieces of
             `WRITE_PIECE_BYTES`, each waiting at most what is left of that bound. An admitted `shutdown` answered once
-            the engine is stopping keeps its connection open until the engine lock is released (`Connection.kept`)."""
+            the engine is stopping keeps its connection open until the engine lock is released (`Connection.kept`).
+            A read's answer tells its cost (`Engine.told_beside`): the engine's time runs from the last byte read of
+            the request to the write of the answer's first byte, so its header is computed last."""
             data = canonical_json(payload)
             stopping = engine.stopping
             if stopping and self.counted and self.path == SHUTDOWN_PATH:
@@ -1245,6 +1281,9 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
                 self.send_header(PROOF_HEADER, self.proof)
             if stopping or self.awaiting or unread:
                 self.send_header("Connection", "close")
+            if self.told_beside is not None:
+                spent = (time.perf_counter() - self.record.heard) * 1000
+                self.send_header(TIMING_HEADER, f"engine;dur={spent:.3f}{self.told_beside}")
             self.end_headers()
             try:
                 for at in range(0, len(data), WRITE_PIECE_BYTES):
@@ -1440,11 +1479,13 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
             sent_clone = self.headers.get(CLONE_HEADER)
             clone = named_clone(sent_clone) if sent_clone is not None else None
             token = CLONE.set(clone)
+            self.told_beside = engine.told_beside(method, self.path, {})
             try:
                 try:
                     if door is not None:
                         engine.gate(method, self.path, door, str(self.headers.get(CLIENT_HEADER, "")))
                     body = engine.request_body(method, self.path, raw)
+                    self.told_beside = engine.told_beside(method, self.path, body)
                     if clone is not None:
                         _read_from_folder(method, self.path, clone)
                     limits = bounding.requested(self.path, body)
