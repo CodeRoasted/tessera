@@ -512,6 +512,7 @@ Three refusals stop the creation, and nothing is written:
 
   ```
   $ tessr setup converge  # exits 1
+  origin (../rfcs.git) holds no ledger of rfc. Start their numbers there? Answer no in a fork or a copy, or while a clone may hold a lost ledger: a new one gives its numbers again. Only the owner of these numbers answers: an agent stops and asks its user. [y/N] y
   tessr: error[E-CONVERGE-DUPLICATE]: rfc: two files carry the same number; expected one file per number, found RFC-1 in docs/rfc/RFC-1-a.md and docs/rfc/RFC-1-b.md.
     next: if both are records, rename one to a name stating no number: git mv docs/rfc/RFC-1-b.md <new path>; if one is not: exclude it in registries.rfc.storage.exclude
   ```

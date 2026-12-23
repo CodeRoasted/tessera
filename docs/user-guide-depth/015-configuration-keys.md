@@ -424,6 +424,7 @@ printf '# Names\n\n| Name | Meaning |\n|---|---|\n' > docs/names.md
 git add . && git commit -q -m "Declare Tessera registries"
 git remote add origin ../rows.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr setup hooks > /dev/null
+tessr setup converge > /dev/null && rm .gitattributes
 tessr mint tasks "Cache reads" > /dev/null
 git add docs/tasks.md && git commit -q -m "Add TK-1" && git push -q origin main
 -->

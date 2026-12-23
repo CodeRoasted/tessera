@@ -863,8 +863,8 @@ def declared_at(git: Git, state: DesiredState, key: str) -> str | None:
     """D of ADR-2.2: the newest first-parent commit of the Default branch, from the start in force, whose configuration
     declares `key` while its first parent's does not; the start, or the root with none, when every commit down to it
     declares it. A commit declares `key` where its configuration holds the table, whatever its schema and whether or not
-    this build reads the rest; one that is no TOML says neither and is passed over. None while the Default branch has no
-    commit."""
+    this build reads the rest; one that is no TOML says neither and is passed over. None where no commit declares `key`,
+    as a branch that declares it finds before it lands, and while the Default branch has no commit."""
     if state.coordinate is None:
         return None
     walked = git.check("rev-list", "--first-parent", state.coordinate).text.split()
@@ -875,7 +875,7 @@ def declared_at(git: Git, state: DesiredState, key: str) -> str | None:
     for commit, before in zip(said, said[1:]):
         if key in tables[commit] and key not in tables[before]:
             return commit
-    return walked[-1]
+    return walked[-1] if not said or key in tables[said[-1]] else None
 
 
 def absent_evidence(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry, floor: int | None,
