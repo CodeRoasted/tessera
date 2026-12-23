@@ -1,8 +1,8 @@
-"""The scopes fixture as a published release built it (AC-draft-6e5bb0-1): `tests/fixtures/scope_schema14`, recorded
-from `tessr` 0.1.0.dev6 of the package index by its `record.py`, so no test runs the release or needs the network. `pub`
-and `priv` are at the release's schema N; the stores of `pub` are the ones that release fetched, with the record it
-wrote beside a store of a tip it kept out. `priv` names `pub` at a URL that git rewrites, in the world's configuration,
-to the bare repository the test unpacked."""
+"""The scopes fixture as a published release built it (AC-draft-6e5bb0-1): `scopes.tar.gz` and `scopes.json` of
+`tests/fixtures/schema_upgrade`, recorded from `tessr` 0.1.0.dev6 of the package index by its `record.py`, so no test
+runs the release or needs the network. `pub` and `priv` are at the release's schema N; the stores of `pub` are the ones
+that release fetched, with the record it wrote beside a store of a tip it kept out. `priv` names `pub` at a URL that git
+rewrites, in the world's configuration, to the bare repository the test unpacked."""
 
 from __future__ import annotations
 
@@ -13,14 +13,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from support.scopes import CITING, spelled
-from support.upgrade import (CONFIG, RELEASED, TOOL as T, committed, identity, located,
-                             rewrite_schema)
+from support.upgrade import (CONFIG, RECORDED, RELEASED, TOOL as T, committed, identity, located, rewrite_schema)
 from support.view import ok
-from support.world import FIXTURES, package_copy, write_lf
+from support.world import package_copy, write_lf
 from tessr.registries.ledger import fetch_refspecs
 
-RECORDED = FIXTURES / "scope_schema14"
-SAID = json.loads((RECORDED / "recorded.json").read_text("utf-8"))
+SAID = json.loads((RECORDED / "scopes.json").read_text("utf-8"))
 """What the release said: its version, its schema N and the later one, T, of the tip it kept out, its answers."""
 N = SAID["schema"]
 """The released schema of the fixture. T, the schema this tool reads, K, a newer one, and U, an older one no release
@@ -30,8 +28,8 @@ URL = "https://pub.invalid/pub.git"
 STORE = ".git/tessera/scopes/pub.git"
 HELD, HELD_KEPT_OUT, EMPTY_KEPT_OUT = "held", "held-kept-out", "empty-kept-out"
 """The stores the release left: `pub` at N; the same once it kept out `pub` at T; one it never fetched but at T."""
-FINDINGS = located(SAID[HELD]["check"])
-VERDICTS = SAID[HELD]["check"]["scopes"]["pub"]["citations"]
+FINDINGS = located(SAID[HELD])
+VERDICTS = SAID[HELD]["scopes"]["pub"]["citations"]
 """What the release answers in `priv` with both repositories at N."""
 UNVERIFIED = [{**item, "verdict": "unverified"} for item in VERDICTS]
 
@@ -47,7 +45,7 @@ class Recorded:
 
 def recorded_scopes(world) -> Recorded:
     root = world.root / "recorded"
-    with tarfile.open(RECORDED / "recorded.tar.gz") as archive:
+    with tarfile.open(RECORDED / "scopes.tar.gz") as archive:
         archive.extractall(root, filter="data")
     pub = root / "remotes/pub.git"
     world.git(world.root, "config", "--global", f"url.{pub.as_posix()}.insteadOf", URL)

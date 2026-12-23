@@ -1,5 +1,5 @@
-"""Records this directory's fixtures with a published tessr: repositories that release alone set up and judged, as git
-fast-export streams, and what it printed. The suite reads what it wrote and never runs it. To record again:
+"""Records this directory's fixtures with a published tessr: repositories that release alone set up and judged, and what
+it printed. The suite reads what it wrote and never runs it. To record again:
 
     uv venv /tmp/release && VIRTUAL_ENV=/tmp/release uv pip install --prerelease allow tessr==0.1.0.dev6
     python3 tests/fixtures/schema_upgrade/record.py /tmp/release/bin/tessr
@@ -8,18 +8,31 @@ fast-export streams, and what it printed. The suite reads what it wrote and neve
   and cited, every commit passed by the release's own commit hook.
 - `verdicts-<mode>.fi`: the history AC-draft-3b2d9d-1's verdicts clause describes, and `verdicts.json`, the code and
   location of each finding `tessr check --tree default --json` of the release gives at its tip, in each mode.
+- `scopes.tar.gz`: the scopes fixture of `tests/support/scopes.py`, `pub` and `priv`, `priv` naming `pub` at `URL`, which
+  git rewrites to the bare repository. `remotes/pub.git` and `remotes/priv.git` are bare: `main` of each is at the
+  release's schema N, and `refs/recorded/next` is its commit that states the next one, T, and changes nothing else.
+  `stores/held.git` is the store of `pub` in `priv`'s clone, fetched at N; `stores/held-kept-out.git` and its `.unread`,
+  the same once the release fetched `pub` at T beside it; `stores/empty-kept-out.git` and its `.unread`, what a first
+  fetch of `pub` at T leaves.
+- `scopes.json`: the release's version, N and T, and what its `tessr check --fetched --json` gave in `priv` over each
+  store.
 - `pre-commit`: the commit hook the release installed.
 - `release.txt`: the version of the release that recorded them."""
 
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CONFIG = ".tessera/registries.toml"
+SCHEMA, NEXT = 14, 15
+"""N, the release's schema, and T, the next one."""
 REGISTRIES = """\
 schema = 14
 
@@ -64,12 +77,33 @@ Never existed: SPEC-7.
 """
 
 
-class Recorder:
+class Sandbox:
+    """Where the release runs: a home of its own, and a clock that moves 60 s at each git command, so that the documents'
+    commits are the same ones at each recording. The Ledgers' commits are the engine's, at the real time."""
+
+    def __init__(self, tessr: str, root: Path):
+        self.tessr_path, self.root, self.clock = tessr, root, 1_790_000_000
+        (root / "home").mkdir(parents=True)
+        (root / "template").mkdir()
+
+    def run(self, *argv: str, cwd: Path, codes: tuple[int, ...] = (0,)) -> str:
+        self.clock += 60
+        env = {"HOME": str(self.root / "home"), "GIT_CONFIG_NOSYSTEM": "1", "LANG": "C.UTF-8",
+               "GIT_TEMPLATE_DIR": str(self.root / "template"),
+               "PATH": f"{Path(self.tessr_path).parent}{os.pathsep}{os.environ['PATH']}",
+               "GIT_CONFIG_COUNT": "3", "GIT_CONFIG_KEY_0": "init.defaultBranch", "GIT_CONFIG_VALUE_0": "main",
+               "GIT_CONFIG_KEY_1": "user.name", "GIT_CONFIG_VALUE_1": "Test",
+               "GIT_CONFIG_KEY_2": "user.email", "GIT_CONFIG_VALUE_2": "test@example.invalid",
+               "GIT_AUTHOR_DATE": f"{self.clock} +0000", "GIT_COMMITTER_DATE": f"{self.clock} +0000"}
+        done = subprocess.run(argv, cwd=cwd, env=env, capture_output=True, encoding="utf-8", timeout=120)
+        assert done.returncode in codes, f"{argv}: exit {done.returncode}\n{done.stdout}{done.stderr}"
+        return done.stdout
+
+
+class Recorder(Sandbox):
     def __init__(self, tessr: str, root: Path, name: str, mode: str):
-        self.tessr_path, self.mode, self.clock = tessr, mode, 1_790_000_000
-        self.root = root / f"{name}-{mode}"
-        self.root.mkdir()
-        (self.root / "home").mkdir()
+        super().__init__(tessr, root / f"{name}-{mode}")
+        self.mode = mode
         self.repo, self.bare = self.root / "repo", self.root / "remote.git"
         self.run("git", "init", "-q", "--bare", str(self.bare), cwd=self.root)
         if mode == "remote":
@@ -78,16 +112,7 @@ class Recorder:
             self.run("git", "init", "-q", str(self.repo), cwd=self.root)
 
     def run(self, *argv: str, cwd: Path | None = None, codes: tuple[int, ...] = (0,)) -> str:
-        self.clock += 60
-        env = {"HOME": str(self.root / "home"), "GIT_CONFIG_NOSYSTEM": "1", "LANG": "C.UTF-8",
-               "PATH": f"{Path(self.tessr_path).parent}{os.pathsep}{os.environ['PATH']}",
-               "GIT_CONFIG_COUNT": "3", "GIT_CONFIG_KEY_0": "init.defaultBranch", "GIT_CONFIG_VALUE_0": "main",
-               "GIT_CONFIG_KEY_1": "user.name", "GIT_CONFIG_VALUE_1": "Test",
-               "GIT_CONFIG_KEY_2": "user.email", "GIT_CONFIG_VALUE_2": "test@example.invalid",
-               "GIT_AUTHOR_DATE": f"{self.clock} +0000", "GIT_COMMITTER_DATE": f"{self.clock} +0000"}
-        done = subprocess.run(argv, cwd=cwd or self.repo, env=env, capture_output=True, encoding="utf-8", timeout=120)
-        assert done.returncode in codes, f"{argv}: exit {done.returncode}\n{done.stdout}{done.stderr}"
-        return done.stdout
+        return super().run(*argv, cwd=cwd or self.repo, codes=codes)
 
     def tessr(self, *argv: str, codes: tuple[int, ...] = (0,)) -> str:
         return self.run(self.tessr_path, *argv, codes=codes)
@@ -166,6 +191,108 @@ def verdicts(recorder: Recorder) -> list[list[str]]:
     return sorted([error["code"], error["location"]] for error in payload["errors"])
 
 
+URL = "https://pub.invalid/pub.git"
+STORE = ".git/tessera/scopes/pub.git"
+NUMBERED = """
+[registries.adr.document]
+kind = "markdown"
+
+[[registries.adr.document.labels]]
+on = "heading"
+shape = "number"
+syntax = "{label}. "
+"""
+ENGINE = "# ADR-1 — Engine\n\n## 2. Second\n\nThe second section.\n"
+NOTES = "# Notes\n\nSee pub::ADR-1, pub::ADR-1.2, pub::ADR-9 and pub::ADR-2.\n"
+
+
+def scopes(box: Sandbox) -> None:
+    root, remotes, stores = box.root, box.root / "remotes", box.root / "stores"
+    remotes.mkdir()
+    stores.mkdir()
+
+    def git(cwd: Path, *argv: str) -> str:
+        return box.run("git", *argv, cwd=cwd).strip()
+
+    def tessr(cwd: Path, *argv: str, codes: tuple[int, ...] = (0,)) -> str:
+        return box.run(box.tessr_path, *argv, cwd=cwd, codes=codes)
+
+    def landed(clone: Path, message: str) -> None:
+        git(clone, "add", "-A")
+        git(clone, "commit", "-q", "--no-verify", "-m", message)
+        git(clone, "push", "-q", "origin", "main")
+
+    def configured(clone: Path, extra: str, message: str) -> None:
+        (clone / CONFIG).write_bytes((clone / CONFIG).read_bytes() + extra.encode())
+        landed(clone, message)
+
+    def initialised(name: str) -> Path:
+        clone = root / f"{name}-clone"
+        git(root, "init", "-q", "--bare", "-b", "main", f"remotes/{name}.git")
+        git(root, "clone", "-q", str(remotes / f"{name}.git"), clone.name)
+        git(clone, "commit", "-q", "--allow-empty", "-m", "root")
+        git(clone, "push", "-q", "origin", "main")
+        git(clone, "remote", "set-head", "origin", "--auto")
+        tessr(clone, "init", "--defaults", "--preset", "decisions")
+        landed(clone, "Declare Tessera registries")
+        tessr(clone, "init")
+        return clone
+
+    git(root, "config", "--global", f"url.{(remotes / 'pub.git').as_posix()}.insteadOf", URL)
+    pub = initialised("pub")
+    configured(pub, NUMBERED, "pub numbers its sections")
+    for title in ("Engine", "Old engine"):
+        tessr(pub, "mint", "adr", title)
+    (pub / "docs/adr/ADR-1.md").write_bytes(ENGINE.encode())
+    landed(pub, "pub: two decisions")
+    tessr(pub, "retire", "--now", "ADR-2", "--by", "ADR-1")
+    priv = initialised("priv")
+    tessr(priv, "mint", "adr", "Own")
+    configured(priv, f'\n[scopes.pub]\nurl = "{URL}"\n', "priv cites pub")
+    (priv / "docs/notes.md").write_bytes(NOTES.encode())
+    landed(priv, "priv: notes")
+    for clone in (pub, priv):
+        text, count = re.subn(r"^schema = 14$", f"schema = {NEXT}", (clone / CONFIG).read_text("utf-8"), flags=re.M)
+        assert count == 1, text
+        (clone / CONFIG).write_bytes(text.encode())
+        git(clone, "commit", "-q", "--no-verify", "-am", f"schema {NEXT}")
+        git(clone, "push", "-q", "origin", "HEAD:refs/recorded/next")
+
+    out = {"release": tessr(root, "--version").strip(), "schema": SCHEMA, "next": NEXT}
+    held, empty = root / "held", root / "empty"
+    for clone in (held, empty):
+        git(root, "clone", "-q", str(remotes / "priv.git"), clone.name)
+
+    def kept(clone: Path, name: str) -> None:
+        tessr(clone, "system", "fetch")
+        out[name] = json.loads(tessr(clone, "check", "--fetched", "--json", codes=(0, 1)))
+        shutil.copytree(clone / STORE, stores / f"{name}.git")
+        if (clone / f"{STORE}.unread").exists():
+            shutil.copyfile(clone / f"{STORE}.unread", stores / f"{name}.git.unread")
+
+    kept(held, "held")
+    readable = git(remotes / "pub.git", "rev-parse", "main")
+    git(remotes / "pub.git", "update-ref", "refs/heads/main", "refs/recorded/next")
+    kept(held, "held-kept-out")
+    kept(empty, "empty-kept-out")
+    git(remotes / "pub.git", "update-ref", "refs/heads/main", readable)
+    for clone in (pub, priv, held, empty):
+        tessr(clone, "system", "engine", "stop")
+    for bare in (*remotes.iterdir(), *(path for path in stores.iterdir() if path.is_dir())):
+        git(bare, "gc", "--quiet", "--prune=now")
+        git(bare, "config", "--unset-all", "core.filemode")
+
+    def plain(item: tarfile.TarInfo) -> tarfile.TarInfo:
+        item.uid = item.gid = item.mtime = 0
+        item.uname = item.gname = ""
+        return item
+
+    with tarfile.open(HERE / "scopes.tar.gz", "w:gz", compresslevel=9) as archive:
+        for part in (remotes, stores):
+            archive.add(part, part.name, filter=plain)
+    (HERE / "scopes.json").write_bytes((json.dumps(out, indent=1, ensure_ascii=False) + "\n").encode())
+
+
 def main() -> None:
     tessr = str(Path(sys.argv[1]).absolute())
     with tempfile.TemporaryDirectory() as scratch:
@@ -173,6 +300,7 @@ def main() -> None:
         for mode in ("remote", "local"):
             user(Recorder(tessr, Path(scratch), "user", mode))
             found[mode] = verdicts(Recorder(tessr, Path(scratch), "verdicts", mode))
+        scopes(Sandbox(tessr, Path(scratch) / "scopes"))
         (HERE / "verdicts.json").write_bytes((json.dumps(found, indent=1) + "\n").encode())
         (HERE / "release.txt").write_bytes(subprocess.run([tessr, "--version"], capture_output=True, timeout=120).stdout)
 
