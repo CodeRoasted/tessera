@@ -144,7 +144,9 @@ def test_ac298_the_verdict_is_written_before_any_finding_on_a_terminal_that_merg
 
 def test_ac298_a_finding_located_at_a_ref_alone_cannot_judge_and_counts_no_file(world):
     remote = world.seeded_remote(REGISTRIES, CLEAN)
-    world.first_ledgers(world.clone(remote, "seeded"), "adr")
+    seeded = world.clone(remote, "seeded")
+    converged = world.tessr(seeded, "setup", "converge")
+    assert converged.code == 0, converged
     fresh = world.clone(remote, "fresh")
     with offline(world, fresh):
         checked = world.tessr(fresh, "check", "--tree", "HEAD", "--fetched")

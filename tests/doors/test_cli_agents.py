@@ -233,7 +233,7 @@ ORDER = ["CLAUDE.md", "llms.txt", ".claude/skills/tessera/SKILL.md", ".claude/sk
 SPECS_FILE = "docs/specs/wire-format.md"
 DECLARE_NEXT = ("next: tessr setup agents && git add .tessera/registries.toml CLAUDE.md llms.txt "
                 '.claude/skills/tessera/SKILL.md && git commit -m "Declare Tessera registries" && git push origin main && '
-                "tessr adopt docs/specs --plan")
+                "tessr setup converge && tessr adopt docs/specs --plan")
 
 
 def notices(world, repo: Path) -> list[str]:
@@ -655,8 +655,8 @@ DRAFT_RULES = (
     "- When your work is done, push the branch, run `tessr draft stop --plan` and report what it prints to the human. "
     "Never run `tessr draft stop` without `--plan`: that is the validation, and only the human runs it.\n"
     "- Do what every `next:` line says, except one that names `tessr draft stop --digest`: that line is for the human.\n"
-    "- When `tessr` asks whether this repository takes its numbers on its remote, stop and ask the human: only the owner "
-    "of its numbers answers.\n")
+    "- When `tessr` asks to start the numbers of a registry, or refuses because nobody has, stop and ask the human: only "
+    "the owner of these numbers answers.\n")
 """The four lines of ADR-34.2.11.8 and the one of ADR-2.2, byte for byte (AC-480)."""
 SKILL_DRAFT = (
     "## Draft\n"

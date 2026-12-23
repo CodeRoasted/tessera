@@ -133,6 +133,15 @@ def last_line(result) -> str:
     return result.out.splitlines()[-1]
 
 
+def numbers(world, repo: Path, key: str) -> list[str]:
+    """The numbers the Ledger of `key` holds on `origin`: the convergence adopts the numbered files, `tessr adopt` the
+    rest."""
+    remote = Path(world.git(repo, "remote", "get-url", "origin"))
+    held = world.git(remote, "cat-file", "-p", f"refs/tessera/alloc/{key}:entries")
+    return [line.split("\t")[0] for line in held.splitlines()]
+
+
+
 # -- the prefix is the user's to choose -------------------------------------------------------------------------
 
 def test_ac318_a_folder_tessr_does_not_recognise_is_refused_without_a_prefix_its_next_naming_the_whole_command(
@@ -175,7 +184,7 @@ def test_ac318_the_declaration_appends_one_registry_prints_its_lines_and_its_nex
     default = world.git(repo, "rev-parse", "refs/remotes/origin/main")
     diff = "".join(difflib.unified_diff(before.splitlines(keepends=True), after.splitlines(keepends=True),
                                         f"a/{CONFIG}", f"b/{CONFIG}"))
-    next_line = f"{COMMIT} && {PUSH} && tessr adopt docs/specs --plan"
+    next_line = f"{COMMIT} && {PUSH} && tessr setup converge && tessr adopt docs/specs --plan"
     assert result.out == "\n".join([
         'declared specs at docs/specs: prefix SPEC, title "Specifications"',
         diff.rstrip("\n"),
@@ -207,7 +216,7 @@ def test_ac318_json_answers_detects_object_with_the_declaration_and_the_next(wor
     assert answer.code == 0, shown(answer)
     payload = answer.json()
     assert payload["declared"] == {"key": "specs", "prefix": "SPEC", "title": "Specs", "path": "docs/specs"}, payload
-    assert payload["next"] == f"{COMMIT} && {PUSH} && tessr adopt docs/specs --plan", payload
+    assert payload["next"] == f"{COMMIT} && {PUSH} && tessr setup converge && tessr adopt docs/specs --plan", payload
     assert [report["registry"] for report in payload["registries"]] == ["specs"], payload
     assert payload["written"] is True and payload["plan"] is False, payload
     assert payload["diff"].startswith(f"--- a/{CONFIG}\n+++ b/{CONFIG}\n"), payload
@@ -217,7 +226,7 @@ def test_ac318_in_local_mode_the_next_line_commits_then_adopts_and_runs_whole(wo
     repo = project(world, tmp_path, remote=False)
     result = declare(world, repo, tmp_path, "docs/specs", "--prefix", "SPEC")
     assert result.code == 0, shown(result)
-    assert last_line(result) == f"next: {COMMIT} && tessr adopt docs/specs --plan", shown(result)
+    assert last_line(result) == f"next: {COMMIT} && tessr setup converge && tessr adopt docs/specs --plan", shown(result)
     ran = run_next(world, repo, tmp_path, last_line(result).removeprefix("next: "))
     assert "adopted SPEC-1\t" in ran and "adopted SPEC-2\t" in ran, ran
     checked = world.tessr(repo, "check")
@@ -233,11 +242,11 @@ def test_ac318_on_another_branch_the_next_names_the_landing_on_the_default_branc
     result = declare(world, repo, tmp_path, "docs/specs", "--prefix", "SPEC")
     assert result.code == 0, shown(result)
     how = "merge or pull request" if remote else "merge or cherry-pick"
-    assert last_line(result) == (f"next: {COMMIT}; then land that commit on main ({how}), and adopt its documents: tessr adopt "
+    assert last_line(result) == (f"next: {COMMIT}; then land that commit on main ({how}), and adopt its documents: tessr setup converge && tessr adopt "
                                  "docs/specs --plan"), shown(result)
     run_next(world, repo, tmp_path, COMMIT)
     again = declare(world, repo, tmp_path, "docs/specs", "--prefix", "SPEC")
-    assert refused(again, "E-DECLARE-KNOWN") == (f"land the commit of {CONFIG} on main ({how}), and adopt its documents: tessr adopt "
+    assert refused(again, "E-DECLARE-KNOWN") == (f"land the commit of {CONFIG} on main ({how}), and adopt its documents: tessr setup converge && tessr adopt "
                                                  "docs/specs --plan"), shown(again)
 
 
@@ -276,8 +285,7 @@ def test_ac318_detection_proposes_the_template_and_the_next_adopts_numbered_file
         in text, text
     assert "rfcs: file_name {n:04}-{title}.md (unchanged)" in result.out.splitlines(), shown(result)
     ran = run_next(world, repo, tmp_path, last_line(result).removeprefix("next: "))
-    adopted = [line.split("\t")[0] for line in ran.splitlines() if line.startswith("adopted ")]
-    assert adopted == ["adopted RFC-1", "adopted RFC-3", "adopted RFC-4"], ran
+    assert numbers(world, repo, "rfcs") == ["1", "3", "4"], ran
     assert "docs/rfcs/loose.md" in next(line for line in ran.splitlines() if line.startswith("adopted RFC-4")), ran
 
 
@@ -290,9 +298,9 @@ def test_ac318_with_a_rename_proposed_the_next_runs_each_rename_line_first_and_t
     renames = [line.removeprefix("  rename: ") for line in result.out.splitlines() if line.startswith("  rename: ")]
     assert renames == ["git mv -- docs/specs/SPEC-4-retry-budget.md docs/specs/0004-retry-budget.md"], shown(result)
     lead = "next: run each rename: line above; then: "
-    assert last_line(result) == f"{lead}{COMMIT} && {PUSH} && tessr adopt docs/specs --plan", shown(result)
+    assert last_line(result) == f"{lead}{COMMIT} && {PUSH} && tessr setup converge && tessr adopt docs/specs --plan", shown(result)
     ran = run_next(world, repo, tmp_path, " && ".join([*renames, last_line(result).removeprefix(lead)]))
-    assert all(f"adopted {entry}\t" in ran for entry in ("SPEC-1", "SPEC-2", "SPEC-4")), ran
+    assert numbers(world, repo, "specs") == ["1", "2", "4"], ran
     checked = world.tessr(repo, "check")
     assert checked.code == 0, shown(checked)
     clean(world, repo)
@@ -312,7 +320,7 @@ def test_ac318_run_again_it_is_refused_known_with_the_landing_then_the_push_then
     assert tree_state(world, repo) == before, "a refused declaration wrote"
     run_next(world, repo, tmp_path, COMMIT)
     committed = declare(world, repo, tmp_path, "docs/specs")
-    assert refused(committed, "E-DECLARE-KNOWN") == f"{PUSH} && tessr adopt docs/specs --plan", shown(committed)
+    assert refused(committed, "E-DECLARE-KNOWN") == f"{PUSH} && tessr setup converge && tessr adopt docs/specs --plan", shown(committed)
     run_next(world, repo, tmp_path, PUSH)
     landed = declare(world, repo, tmp_path, "docs/specs")
     assert refused(landed, "E-DECLARE-KNOWN") == "tessr status specs", shown(landed)
@@ -324,9 +332,9 @@ def test_ac318_a_second_folder_declared_before_the_commit_makes_one_declaration_
     assert first.code == 0, shown(first)
     second = declare(world, repo, tmp_path, "docs/rfcs", "--prefix", "RFC")
     assert second.code == 0, shown(second)
-    assert last_line(second) == f"next: {COMMIT} && {PUSH} && tessr adopt docs/rfcs docs/specs --plan", shown(second)
+    assert last_line(second) == f"next: {COMMIT} && {PUSH} && tessr setup converge && tessr adopt docs/rfcs docs/specs --plan", shown(second)
     ran = run_next(world, repo, tmp_path, last_line(second).removeprefix("next: "))
-    assert all(f"adopted {entry}\t" in ran for entry in ("RFC-1", "SPEC-1", "SPEC-2")), ran
+    assert (numbers(world, repo, "rfcs"), numbers(world, repo, "specs")) == (["1"], ["1", "2"]), ran
     checked = world.tessr(repo, "check")
     assert checked.code == 0, shown(checked)
 
@@ -717,7 +725,7 @@ def test_a_global_declaration_with_no_hook_plans_the_adoption_then_names_init_in
     result = declare(world, repo, tmp_path, LEXICON, "--global")
     assert result.code == 0, shown(result)
     assert last_line(result) == (f'next: git add .tessera/registries.toml && git commit -m "Declare the global registry" '
-                                 f"&& {PUSH} && tessr adopt {LEXICON} --plan{ONCE_INIT}"), shown(result)
+                                 f"&& {PUSH} && tessr setup converge && tessr adopt {LEXICON} --plan{ONCE_INIT}"), shown(result)
     world.git(repo, "checkout", "-q", "--", CONFIG)
     write_lf(repo / LEXICON, NEW_TABLE)
     world.commit_all(repo, "an empty lexicon")
@@ -748,7 +756,7 @@ def test_a_declaration_committed_off_the_default_branch_with_no_hook_names_init_
     run_next(world, repo, tmp_path, COMMIT)
     again = declare(world, repo, tmp_path, "docs/specs", "--prefix", "SPEC")
     assert refused(again, "E-DECLARE-KNOWN") == (f"land the commit of {CONFIG} on main (merge or pull request), and "
-                                                 f"adopt its documents: tessr adopt docs/specs --plan{ONCE_INIT}"), \
+                                                 f"adopt its documents: tessr setup converge && tessr adopt docs/specs --plan{ONCE_INIT}"), \
         shown(again)
 
 

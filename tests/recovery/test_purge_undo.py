@@ -152,7 +152,7 @@ def test_ac450_a_clear_run_by_mistake_is_put_back_by_the_restore_and_the_push_it
     """AC-450 as AC-462 amends it: each run of the clear names its own way back. The first's restores the tree and the
     hooks, nothing on the remote having moved; the second's pushes every Ledger back at its head, then reverts the
     commit that removed the configuration, so the ledgers stand again before it lands."""
-    remote = world.bare(started=False)
+    remote = world.bare()
     seed = world.repo("seed")
     world.write_config(seed, CLEARED)
     (seed / "docs").mkdir()
@@ -161,7 +161,7 @@ def test_ac450_a_clear_run_by_mistake_is_put_back_by_the_restore_and_the_push_it
     world.git(seed, "remote", "add", "origin", str(remote))
     world.git(seed, "push", "-q", "origin", "main")
     a = world.clone(remote, "a")
-    world.first_ledgers(a, "decisions")
+    ok(world.tessr(a, "setup", "converge"), "converge")
     ok(world.tessr(a, "mint", "decisions", "One"), "mint")
     ok(world.tessr(a, "mint", "lexicon", "Ledger"), "mint a name")
     world.commit_all(a, "a decision and a name")

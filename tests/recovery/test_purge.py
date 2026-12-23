@@ -25,6 +25,9 @@ from support.terminal import interrupted_at_prompt
 from tessr.engine.service import Service
 from tessr.foundation.gitio import Completed
 
+STUCK = ("; if you may not push, ask the repository's owner to repair it, and take a fresh clone if they leave it as it "
+         "is")
+"""What each refusal of a mark that a fetch gives says after `or a descendant of it` (AC-draft-ac9003-2)."""
 ALLOC = "refs/tessera/alloc/plan"
 RESET = "refs/tessera/reset/plan/1"
 FLOOR = "refs/tessera/floor/PLN"
@@ -339,12 +342,12 @@ def test_ac130_a_mark_this_clone_cannot_place_is_dropped_up_to_its_purged_counte
     if key != "plan":
         assert error["next"] == f"restore it with: git push origin {seen['ledger']}:refs/tessera/alloc/other", error
         return
-    assert error["message"] == ("the ledger regressed: it is not the last-seen head or a descendant of it; the floor "
-                                f"{FLOOR} records its purge at counter 7, below this clone's mark at 9"), error
+    assert error["message"] == ("the ledger regressed: it is not the last-seen head or a descendant of it"
+                                f"{STUCK}; the floor {FLOOR} records its purge at counter 7, below this clone's mark at 9"), error
     assert error["next"] == "raise the floor to this clone's mark: tessr ledger purge plan --plan", error
     assert again.err.splitlines()[-2:] == [
         f"tessr: error[E-ALLOC-REGRESSION]: {ALLOC}: the ledger regressed: it is not the last-seen head or a descendant "
-        f"of it; the floor {FLOOR} records its purge at counter 7, below this clone's mark at 9; expected "
+        f"of it{STUCK}; the floor {FLOOR} records its purge at counter 7, below this clone's mark at 9; expected "
         f"{seen['ledger']} or a descendant, found no ref.",
         "  next: raise the floor to this clone's mark: tessr ledger purge plan --plan"], again.err
 
@@ -873,10 +876,11 @@ def test_ac130_every_reader_ignores_a_floor_ref_whose_name_is_no_prefix(world, n
     write_lf(repo / "docs/plan/PLN-5.md", "# PLN-5 — Plan 5\n\nBody.\n")
     argvs = [("setup", "converge", "--plan"), ("check", "--verbose"), ("status",), ("mint", "plan", "Next", "--plan"),
              ("adopt", "docs/plan/PLN-5.md", "--plan"), ("sync", "--plan"), ("setup", "horizon", "HEAD", "--plan")]
+    world.owned.discard(repo)  # no word is given while the answers of a Registry with no Ledger are compared
     without = answers(world, repo, argvs)
     world.git(repo, "update-ref", f"refs/tessera/floor/{name}", stray_commit(world, repo, kind, name))
     assert answers(world, repo, argvs) == without, f"a reader read refs/tessera/floor/{name}"
-    ok(world.tessr(repo, "setup", "converge", "--json"), "converge plan again")
+    world.first_ledgers(repo, "plan")
     assert world.ledger_file(repo, "refs/tessera/alloc/plan", "counter") == "3\n"
     assert ok(world.tessr(repo, "mint", "plan", "Next", "--json"), "mint")["id"] == "PLN-4"
 

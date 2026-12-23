@@ -590,7 +590,7 @@ def test_ac299_once_the_configuration_landed_a_declaration_ends_with_the_adoptio
     assert landed_route.returncode == 0, ran_shown(landed_route)
     further = run_line(world, repo, "tessr setup declare technical_docs/studies --key studies --prefix ST", tmp_path)
     route = ('next: git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin '
-             "main && tessr adopt technical_docs/studies --plan")
+             "main && tessr setup converge && tessr adopt technical_docs/studies --plan")
     assert (further.returncode, further.stdout.splitlines()[-1]) == (0, route), ran_shown(further)
     world.git(repo, "checkout", "-q", "--", ".tessera")
     (repo / HOOK).unlink()
@@ -866,11 +866,11 @@ def planned_then_run(world, repo: Path, remote: Path) -> tuple[list[str], list[s
 
 def assert_plan_says_the_run(plan: list[str], run: list[str]) -> None:
     """Every line of the run starting with a verb of `WRITES` is in the plan with its `would` form in its place, in the same order,
-    and every line starting `unchanged `, `valid ` or `converged: ` is in the plan as it is."""
+    and every line starting `unchanged `, `valid ` or `converged: ` is in the plan as it is. The question a new Ledger asks is no step."""
     written = tuple(WRITES)
     expected = [WRITES[line.split(" ", 1)[0] + " "] + line.split(" ", 1)[1] if line.startswith(written) else line
                 for line in run if line.startswith(written + KEPT)]
-    said = [line for line in plan if line.startswith(("would ",) + KEPT)]
+    said = [line for line in plan if line.startswith(("would ",) + KEPT) and not line.startswith("would ask: ")]
     assert said == expected, f"the plan's steps are not the run's:\nplan: {plan}\nrun:  {run}"
 
 

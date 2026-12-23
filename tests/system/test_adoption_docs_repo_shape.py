@@ -187,7 +187,6 @@ def run_once(world: World, env: dict[str, str]) -> Run:
     base.mkdir()
     remote = base / "docs-repo.git"
     world.git(base, "init", "--bare", "-q", str(remote))
-    world.start(remote)
     seed = base / "seed"
     seed.mkdir()
     world.git(seed, "init", "-q")

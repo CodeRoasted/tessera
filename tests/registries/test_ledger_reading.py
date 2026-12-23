@@ -24,7 +24,7 @@ ADR, NOTES = "refs/tessera/alloc/adr", "refs/tessera/alloc/notes"
 VIEW = "refs/tessera/fetched/origin/adr"
 FETCH = "tessr system fetch"
 RESET = "tessr ledger reset adr --plan"
-STUCK = ("; if you may not push, ask the repository's owner to repair it, and take a fresh clone if they keep this ledger")
+STUCK = ("; if you may not push, ask the repository's owner to repair it, and take a fresh clone if they leave it as it is")
 ONE = f"""\
 schema = 15
 
@@ -153,6 +153,7 @@ def every(world, repo: Path, commands, then: str) -> dict[str, str]:
 @pytest.mark.parametrize("how", ["deleted", "replaced"])
 @pytest.mark.parametrize("shape", ["two-registries", "one-registry", "no-citation"])
 def test_a_lost_ledger_refuses_every_read_at_the_first_question_and_at_every_later_one(world, how, by, shape):
+    # refs: AC-draft-ac9003-2
     case = lost(world, ONE if shape == "one-registry" else TWO, cites=shape != "no-citation")
     case.lose(how)
     case.moved(by)
@@ -178,6 +179,7 @@ UNFETCHED = [("check", "--fetched"), ("find", "adr", "two"), ("fix", "--plan"), 
 
 @pytest.mark.parametrize("how", ["deleted", "replaced"])
 def test_with_no_fetch_there_is_no_answer_through_any_door(world, how):
+    # refs: AC-draft-ac9003-2
     case = lost(world)
     case.lose(how)
     case.moved("tessr")
@@ -210,6 +212,7 @@ def notice(view: str, mark: str, then: str = FETCH) -> str:
 
 
 def test_a_rewound_ledger_is_read_at_the_mark_and_said_once(world):
+    # refs: AC-draft-ac9003-2
     case = lost(world)
     write_lf(case.a / "README.md", "Something staged, or the hook has nothing to judge.\n")
     world.git(case.a, "add", "README.md")
@@ -236,6 +239,7 @@ def test_a_rewound_ledger_is_read_at_the_mark_and_said_once(world):
 
 
 def test_a_view_a_mint_overtook_says_so_and_its_next_ends_it(world):
+    # refs: AC-draft-ac9003-2
     case = lost(world)
     world.git(case.a, "update-ref", VIEW, case.parent)
     told = ok(world.tessr(case.a, "check"), "check")
@@ -247,6 +251,7 @@ def test_a_view_a_mint_overtook_says_so_and_its_next_ends_it(world):
 
 
 def test_a_mark_git_pruned_refuses_as_a_replaced_ledger(world):
+    # refs: AC-draft-ac9003-2
     case = lost(world)
     case.lose("rewound")
     case.moved("tessr")
@@ -261,6 +266,7 @@ def test_a_mark_git_pruned_refuses_as_a_replaced_ledger(world):
 
 @pytest.mark.parametrize("repair", ["the push that restores", "the reset that joins"])
 def test_a_repair_ends_the_refusal_with_nothing_run_first(world, repair):
+    # refs: AC-draft-ac9003-2
     case = lost(world)
     holder = world.clone(case.remote, "holder")
     ok(world.tessr(holder, "system", "fetch"), "a clone that saw S")
@@ -285,6 +291,7 @@ def reset(world, clone: Path) -> None:
 
 
 def test_a_clone_that_may_not_push_is_told_its_way_out(world):
+    # refs: AC-draft-ac9003-2
     """The owner keeps the replaced ledger: nothing on the remote will ever descend from S again."""
     case = lost(world)
     case.lose("replaced")
@@ -304,6 +311,7 @@ def test_a_clone_that_may_not_push_is_told_its_way_out(world):
 
 @pytest.mark.parametrize("how", ["deleted", "replaced", "rewound"])
 def test_what_repairs_or_drafts_is_not_refused(world, how):
+    # refs: AC-draft-ac9003-2
     case = lost(world)
     case.lose(how)
     case.moved("tessr")
@@ -316,6 +324,7 @@ def test_what_repairs_or_drafts_is_not_refused(world, how):
 
 
 def test_a_mark_a_purge_covers_refuses_nothing(world):
+    # refs: AC-draft-ac9003-2
     case = lost(world, cites=False)
     other = world.clone(case.remote, "other")
     declared = (case.a / ".tessera/registries.toml").read_bytes()
@@ -339,8 +348,56 @@ def test_a_mark_a_purge_covers_refuses_nothing(world):
                 (reached, argv, said.out + said.err)
 
 
+def test_a_deletion_that_gits_fetch_does_not_show_is_read_at_the_mark_until_a_fetch_of_tesseras(world):
+    # refs: AC-draft-ac9003-2
+    case = lost(world)
+    write_lf(case.a / "README.md", "Something staged, or the hook has nothing to judge.\n")
+    world.git(case.a, "add", "README.md")
+    before = {argv: ran(world, case.a, *argv) for argv in GATES}
+    case.lose("deleted")
+    world.git(case.a, "fetch", "-q", "--no-prune", "origin")
+    assert world.git(case.a, "rev-parse", VIEW) == case.seen, "the premise: git left the view"
+    for argv in GATES:
+        now = ran(world, case.a, *argv)
+        assert (now.code, now.out, now.err) == (before[argv].code, before[argv].out, before[argv].err), argv
+    push = f"git push origin {case.seen}:{ADR}"
+    for argv in (("mint", "adr", "x"), ("sync",), ("system", "fetch")):
+        assert refusal(world.tessr(case.a, *argv), push) is None, (argv, world.tessr(case.a, *argv).err)
+    assert every(world, case.a, GATES, push) == {}, "once a fetch of Tessera's showed it"
+    world.git(case.a, "fetch", "-q", "--no-prune", "origin")
+    assert every(world, case.a, GATES, push) == {}, "after another git fetch"
+    assert case.mark() == case.seen and ADR not in case.on_remote()
+
+
+def in_local_mode(world, clone: Path) -> None:
+    """The configuration of `clone` set to Local mode and committed on its `main`, which no remote sees."""
+    config = clone / ".tessera/registries.toml"
+    declared = config.read_text("utf-8").replace('[allocator]\nremote = "origin"', '[allocator]\nremote = ""')
+    write_lf(config, declared.replace('name = "acme"\n', 'name = "acme"\ndefault_branch = "main"\n', 1))
+    world.commit_all(clone, "Local mode")
+
+
+def test_a_clone_of_a_remote_set_to_local_mode_is_refused_until_the_ledger_is_brought_over(world):
+    # refs: AC-draft-ac9003-2
+    case = lost(world, ONE)
+    before = {argv: ran(world, case.a, *argv).code for argv in GATES}
+    remote = case.on_remote()
+    in_local_mode(world, case.a)
+    assert 'remote = ""' in (case.a / ".tessera/registries.toml").read_text("utf-8"), "the premise"
+    then = f"git update-ref {ADR} {case.seen}"
+    assert every(world, case.a, GATES * 2, then) == {}
+    said = world.tessr(case.a, "check").err
+    assert STUCK not in said, "in Local mode nobody else holds the Ledger"
+    world.git(case.a, *then.split()[1:])
+    assert {argv: ran(world, case.a, *argv).code for argv in GATES} == before
+    answered = ok(world.tessr(case.a, "resolve", "DOC-1"), "resolve").out
+    assert "retired" in answered, answered
+    assert (case.mark(), case.on_remote()) == (case.seen, remote)
+
+
 @pytest.mark.parametrize("how", ["deleted", "replaced", "rewound"])
 def test_local_mode_reads_by_the_same_rule(world, how):
+    # refs: AC-draft-ac9003-2
     repo = world.repo("local")
     world.write_config(repo, TWO.replace(
         'name = "acme"\n', 'name = "acme"\ndefault_branch = "main"\n\n[allocator]\nremote = ""\n'), None)
@@ -371,6 +428,7 @@ def test_local_mode_reads_by_the_same_rule(world, how):
 
 
 def test_a_repository_in_order_answers_the_same_and_fetches_nothing(world):
+    # refs: AC-draft-ac9003-2
     """What must not change: no refusal, no notice, no key, no fetch where the view is at the mark."""
     case = lost(world)
     case.offline()  # a fetch would fail here, and pause

@@ -735,7 +735,7 @@ def test_ac73_determinism(world):
                                  {"docs/dec/DEC-3.md": DEC_DOC, "docs/spec/SPEC-1.md": SPEC_DOC,
                                   "docs/plan.md": PLAN.replace("DEC-3.d4.", "DEC-3.d4 and DEC-9.")})
     first = world.clone(remote, "one")
-    world.first_ledgers(first, "dec")
+    assert world.tessr(first, "setup", "converge").code == 0
     second = world.root / "deeper" / "two"
     second.parent.mkdir()
     world.git(world.root, "clone", "-q", str(remote), str(second))

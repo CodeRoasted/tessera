@@ -125,12 +125,12 @@ def test_ac355_convergence_refuses_two_documents_of_one_number_and_writes_no_led
     assert "refs/tessera/alloc/notes" not in world.remote_refs(fixture.remote), world.remote_refs(fixture.remote)
 
 
-def landed_and_converged(world, fixture: Fixture, horizon: str | None = None, *word: str) -> tuple[Path, object]:
+def landed_and_converged(world, fixture: Fixture, horizon: str | None = None) -> tuple[Path, object]:
     declare(world, fixture.seeded, horizon)
     world.git(fixture.seeded, "commit", "-q", "-m", "declare notes")
     world.git(fixture.seeded, "push", "-q", "origin", "main")
     clone = fixture.clone(world, "converging")
-    return clone, world.tessr(clone, "setup", "converge", *word, "--json")
+    return clone, world.tessr(clone, "setup", "converge", "--json")
 
 
 def entries(world, fixture: Fixture) -> list[list[str]]:
@@ -245,8 +245,7 @@ def test_ac338_with_the_horizon_at_commit_3_only_note_108_is_recorded_removed(wo
 
 def test_ac338_with_the_horizon_at_commit_5_no_number_is_recorded_removed(world):
     fixture = numbers(world, AC338, horizon=5)
-    # README.md cites NOTE-13, a number the shortened history no longer shows: the word starts the Ledger (ADR-2.2).
-    _, converged = landed_and_converged(world, fixture, fixture.commits[5], "--new-ledger", "notes")
+    _, converged = landed_and_converged(world, fixture, fixture.commits[5])
     assert converged.code == 0, converged.out + converged.err
     rows = entries(world, fixture)
     assert [(row[0], row[1]) for row in rows] == [("1", "active"), ("2", "active")], rows

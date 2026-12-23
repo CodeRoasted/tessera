@@ -62,15 +62,19 @@ def forked(world, remote: Path, name: str = "f") -> Path:
     return world.clone(fork, name)
 
 
-def run(world, repo: Path, line: str) -> None:
-    """`line`, a command a `next:` names, run as printed through `sh`, `tessr` being this build."""
+def unanswered(world, repo: Path) -> dict[str, str]:
+    """The environment of a shell with no terminal, `tessr` being this build: nobody answers a question there."""
     shim = repo.parent / "tessr-bin"
     if not (shim / "tessr").exists():
         shim.mkdir(exist_ok=True)
         write_lf(shim / "tessr", f'#!/bin/sh\nexec "{sys.executable}" -m tessr "$@"\n')
         os.chmod(shim / "tessr", 0o755)
-    env = {**world.env, "PATH": f"{shim}{os.pathsep}{world.env.get('PATH', os.environ['PATH'])}"}
-    ran = run_bounded(["sh", "-c", line], cwd=repo, env=env, capture_output=True, encoding="utf-8")
+    return {**world.env, "PATH": f"{shim}{os.pathsep}{world.env.get('PATH', os.environ['PATH'])}"}
+
+
+def run(world, repo: Path, line: str) -> None:
+    """`line`, a command a `next:` names, run as printed through `sh` with no terminal."""
+    ran = run_bounded(["sh", "-c", line], cwd=repo, env=unanswered(world, repo), capture_output=True, encoding="utf-8")
     assert ran.returncode == 0, f"{line}: exit {ran.returncode}\n{ran.stdout}{ran.stderr}"
 
 
@@ -86,9 +90,11 @@ def test_ac460_a_clone_of_a_fork_refuses_before_it_grants_and_its_next_brings_th
         "it on another remote, as a fork's upstream holds its ledgers, and a new ledger would grant again every number "
         "granted there and never landed; expected the ledger that granted DOC-2, found no ref of registry adr on "
         "origin.", f"  next: {ABSENT_NEXT}"]), refused.err
+    drafted = ok(world.tessr(f, "mint", "adr", "--provisional", "For sync", "--json"), "a draft, for sync").json()["path"]
     for argv in (("setup", "converge"), ("sync",), ("init",)):
         again = world.tessr(f, *argv)
         assert again.code == 1 and "error[E-ALLOC-ABSENT]" in again.err, (argv, again.out, again.err)
+    (f / drafted).unlink()
     write_lf(f / "docs/doc/DOC-9-new.md", "# New\n\nBody.\n")
     adopted = world.tessr(f, "adopt", "docs/doc/DOC-9-new.md")
     assert adopted.code == 1 and "error[E-ALLOC-ABSENT]" in adopted.err, adopted.err
@@ -176,7 +182,7 @@ def test_ac460_no_refusal_where_no_ledger_granted_a_number_since_the_declaration
         assert converged.code == 0 and "notice[ledger]" not in converged.out, (name, converged.out, converged.err)
     remote = world.seeded_remote(REGISTRIES, {"docs/doc/DOC-1.md": "# DOC-1 — One\n"})
     f = forked(world, remote, "early")
-    world.first_ledgers(f, "adr")  # a copy: only somebody's word starts its ledgers (AC-draft-ac9003-1)
+    world.first_ledgers(f, "adr")  # a copy, whose Ledger this world gives no word for
     assert world.tessr(f, "mint", "adr", "Two", "--json").json()["id"] == "DOC-2", "a fork before any number landed"
 
 
@@ -357,9 +363,10 @@ UNSEEN = [pytest.param("no number landed", id="no-number-landed-since-the-declar
 
 @pytest.mark.parametrize("state", UNSEEN)
 def test_the_next_of_a_check_never_starts_a_second_ledger_for_a_number_granted_elsewhere(world, state):
+    # refs: AC-draft-ac9003-1
     """ADR-2.2, a number is never granted twice: main cites a number the upstream granted, whose document is still on
     its author's branch, and `check` runs in a clone of a copy of the upstream that holds its branches alone. What its
-    `next:` names is run as printed, by someone who may write to that copy. The third state is the control: a number
+    `next:` names is run as printed, with no terminal, by someone who may write to that copy. The third state is the control: a number
     landed since the declaration shows the ledger was granted elsewhere (AC-460)."""
     remote = world.seeded_remote(REGISTRIES, {"docs/doc/DOC-1.md": "# DOC-1 — One\n\nBody.\n"})
     a = world.clone(remote, "a")
@@ -383,7 +390,7 @@ def test_the_next_of_a_check_never_starts_a_second_ledger_for_a_number_granted_e
     [error] = checked.json()["errors"]
     assert (checked.code, error["code"]) == (2, "E-CHECK-LEDGER"), checked.out
     command = error["next"].rpartition(": ")[2].replace("<the URL of the repository you forked>", remote.as_posix())
-    run_bounded(["sh", "-c", command], cwd=f, env=world.env, capture_output=True, encoding="utf-8")
+    run_bounded(["sh", "-c", command], cwd=f, env=unanswered(world, f), capture_output=True, encoding="utf-8")
 
     started = world.remote_refs(copy)
     given = world.tessr(f, "mint", "adr", "Another document", "--json").json().get("id") if started else None

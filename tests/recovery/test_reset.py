@@ -26,7 +26,7 @@ from support.recovery import VERBS, diff_state, git_state
 from support.rows import GLOSSARY, file_repo
 from support.stacks import BOUND_SECONDS
 from support.superseded import superseding
-from support.world import (COMMAND_SECONDS, FIXTURES, OLD_GIT, STARTED, WAIT_SECONDS, command_shim, joined, path_first,
+from support.world import (COMMAND_SECONDS, FIXTURES, OLD_GIT, WAIT_SECONDS, command_shim, joined, path_first,
                            run_bounded, write_lf)
 from support.terminal import interrupted_at_prompt
 from tessr.doors.client import Client
@@ -583,7 +583,7 @@ def test_ac108_update_hook_refusal_moves_neither_ref(world):
     assert result.code != 0, result.out
     listed = world.git(a, "ls-remote", "origin", "refs/tessera/*")
     assert world.remote_refs(remote) == before, (before, world.remote_refs(remote))
-    assert REF in listed and "refs/tessera/reset/" not in listed.replace(STARTED, ""), listed
+    assert REF in listed and "refs/tessera/reset/" not in listed, listed
     assert "nothing landed" in result.error()["message"], result.out
 
 

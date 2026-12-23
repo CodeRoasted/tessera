@@ -8,8 +8,10 @@ no pseudo-terminal. What it cannot prove is that a real console is recognised: `
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 from support.world import COMMAND_SECONDS, SRC, Result, path_first, run_bounded, write_sitecustomize
@@ -21,6 +23,10 @@ if "tessr.engine.engine" not in _sys.orig_argv:
     _runtime.is_terminal = lambda stream: any(stream is getattr(_sys, name) for name in
                                               _os.environ["TESSR_TEST_CONSOLE"].split(","))
 """
+
+
+TYPED = (re.compile(rb"\[y/N\] (?!y\n)"), b"[y/N] y\n")
+"""The question as a pipe shows it, and with the `y` a terminal would echo after it."""
 
 
 def at_a_console(world, cwd: Path, *argv: str, typed: str = "", terminals: str = "stdin,stderr,stdout",
@@ -35,6 +41,39 @@ def at_a_console(world, cwd: Path, *argv: str, typed: str = "", terminals: str =
         world.clones.append(cwd)
     return Result(ran.returncode, ran.stdout.decode("utf-8").replace("\r\n", "\n"),
                   ran.stderr.decode("utf-8").replace("\r\n", "\n"))
+
+
+def meanwhile(world, cwd: Path, *argv: str, act: Callable[[], None], typed: str) -> Result:
+    """`tessr <argv>` at a terminal, `act` run once its question is printed and before `typed` answers it."""
+    shim = world.root / "console-shim"
+    write_sitecustomize(shim, CONSOLE)
+    process = subprocess.Popen([sys.executable, "-m", "tessr", *argv], cwd=cwd, stdin=subprocess.PIPE,
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               env={**world.env, "PYTHONPATH": path_first(shim, str(SRC)), "NO_COLOR": "1",
+                                    "TESSR_TEST_CONSOLE": "stdin,stderr"})
+    asked = b""
+    try:
+        while b"[y/N]" not in asked:
+            char = process.stderr.read(1)
+            assert char, f"{' '.join(argv)} ended with no question: {asked.decode('utf-8', 'replace')}"
+            asked += char
+        act()
+        out, err = process.communicate(typed.encode(), timeout=COMMAND_SECONDS)
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+    return Result(process.returncode, out.decode("utf-8"), (asked + err).decode("utf-8"))
+
+
+QUESTION = re.compile(r"\S[^\n]* holds no ledger of [^\n]*\[y/N\] ?")
+
+
+def answered(world, cwd: Path, *argv: str, env: dict[str, str] | None = None) -> Result:
+    """`tessr <argv>` with `y` typed at a terminal, its question taken off standard error: the word a fixture gives where
+    `--new-ledger` is no option (`World._worded`)."""
+    result = at_a_console(world, cwd, *argv, typed="y\n", terminals="stdin,stderr", env=env)
+    return Result(result.code, result.out, QUESTION.sub("", result.err, count=1))
 
 
 def on_a_pty(world, cwd: Path, *argv: str, typed: str) -> Result:

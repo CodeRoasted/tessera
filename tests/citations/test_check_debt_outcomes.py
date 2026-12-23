@@ -50,7 +50,7 @@ def outcomes_clone(world, tmp_path: Path, name: str, registries: str = REGISTRIE
                    files: dict[str, str] | None = None) -> Path:
     remote = world.seeded_remote(registries, {**FILES, **(files or {})})
     clone = world.clone(remote, name)
-    converged = world.tessr(clone, "setup", "converge", "--new-ledger", "notes", "--json")
+    converged = world.tessr(clone, "setup", "converge", "--json")
     assert converged.code == 0, converged.out + converged.err
     hooked = world.tessr(clone, "setup", "hooks", env=shim(tmp_path))
     assert hooked.code == 0, hooked.out + hooked.err

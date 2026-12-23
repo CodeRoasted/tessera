@@ -56,7 +56,7 @@ def history(world, name: str) -> tuple[Path, Path, list[str]]:
     `a.md`; commit 3 adds `b.md`; commit 4 writes a second `NOTE-9` in `a.md` and turns `b.md`'s into `NOTE-8`."""
     remote = world.seeded_remote(REGISTRIES, FILES)
     clone = world.clone(remote, name)
-    converged = world.tessr(clone, "setup", "converge", "--new-ledger", "notes", "--json")
+    converged = world.tessr(clone, "setup", "converge", "--json")
     assert converged.code == 0, converged.out + converged.err
     world.git(clone, "push", "-q", "origin", "refs/tessera/*:refs/tessera/*")
     commits = [world.git(clone, "rev-parse", "HEAD").strip()]
@@ -126,7 +126,7 @@ def test_ac391_beyond_a_shallow_boundary_the_adoption_is_unknown(world):
 def test_ac391_no_debt_list_prints_no_debt_line(world):
     remote = world.seeded_remote(REGISTRIES, FILES)
     clone = world.clone(remote, "undebted")
-    assert world.tessr(clone, "setup", "converge", "--new-ledger", "notes", "--json").code == 0
+    assert world.tessr(clone, "setup", "converge", "--json").code == 0
     out, payload = status(world, clone)
     assert debt_line(out) == [] and "debt" not in payload, out
 
@@ -154,7 +154,7 @@ def refused_adoption(world, name: str) -> tuple[Path, Path, list[str]]:
     `REFUSED_KEY`; commit 3 removes the key; commit 4 grows `a.md` to two `NOTE-9` and turns `b.md`'s into `NOTE-8`."""
     remote = world.seeded_remote(REGISTRIES, FILES)
     clone = world.clone(remote, name)
-    converged = world.tessr(clone, "setup", "converge", "--new-ledger", "notes", "--json")
+    converged = world.tessr(clone, "setup", "converge", "--json")
     assert converged.code == 0, converged.out + converged.err
     world.git(clone, "push", "-q", "origin", "refs/tessera/*:refs/tessera/*")
     commits = [world.git(clone, "rev-parse", "HEAD").strip()]
