@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from support.drafted import MOVES, drafted_fixture
+from support.installed import run_line
 from support.recording_git import recorded, recording
 from support.restore import land
 from support.view import ok
@@ -61,21 +62,36 @@ def test_a_number_granted_since_the_last_fetch_is_fetched_once_and_is_no_finding
     assert len(ledgers) == 1, ledgers
 
 
+def silent(world: World, repo: Path, line: str, number: str) -> str:
+    """`line` judged while the remote does not answer: the finding says that `number` is above the view, and nothing of
+    whether it was allocated. Its `next:`, the remote answering again."""
+    written(repo, line)
+    url = world.git(repo, "remote", "get-url", "origin")
+    world.git(repo, "remote", "set-url", "origin", str(world.root / "missing.git"))
+    [error] = errors(world, repo)
+    world.git(repo, "remote", "set-url", "origin", url)
+    assert (error["code"], error["location"]) == ("E-DRAFT-CONFLICT", LINE), error
+    assert f"{number} is above this clone's view of the decisions ledger" in error["message"], error
+    assert "never allocated" not in json.dumps(error) and "never granted" not in json.dumps(error), error
+    assert error["next"] == FETCH_NEXT, error
+    return error["next"]
+
+
 @pytest.mark.parametrize("case", list(ABOVE))
 def test_where_the_remote_does_not_answer_the_number_is_said_to_be_above_the_view(world, case):
     # refs: AC-456, ADR-34.2.9
     _, stale = behind(world)
-    written(stale, ABOVE[case])
-    url = world.git(stale, "remote", "get-url", "origin")
-    world.git(stale, "remote", "set-url", "origin", str(world.root / "missing.git"))
-    [error] = errors(world, stale)
-    assert (error["code"], error["location"]) == ("E-DRAFT-CONFLICT", LINE), error
-    assert "DEC-6 is above this clone's view of the decisions ledger" in error["message"], error
-    assert "never allocated" not in json.dumps(error) and "never granted" not in json.dumps(error), error
-    assert error["next"] == FETCH_NEXT, error
-    world.git(stale, "remote", "set-url", "origin", url)
-    ok(world.tessr(stale, "system", "fetch"), "the first half of the next:")
-    ok(world.tessr(stale, "check", "--fetched"), "its second half")
+    ran = run_line(world, stale, silent(world, stale, ABOVE[case], "DEC-6"))
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+
+
+@pytest.mark.parametrize("case", list(NEVER))
+def test_the_next_of_a_number_above_the_view_ends_on_the_words_never_allocated(world, case):
+    # refs: AC-456, ADR-34.2.9
+    _, clone = drafted_fixture(world)
+    ran = run_line(world, clone, silent(world, clone, NEVER[case], "DEC-99"))
+    assert ran.returncode == 1 and "error[E-DRAFT-CONFLICT]" in ran.stderr, ran.stdout + ran.stderr
+    assert "DEC-99 was never allocated" in ran.stderr and "above this clone's view" not in ran.stderr, ran.stderr
 
 
 @pytest.mark.parametrize("case", list(NEVER))

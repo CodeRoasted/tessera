@@ -233,6 +233,19 @@ def test_a_ledger_that_binds_a_name_is_the_global_registrys_whatever_it_held_bef
     assert error["next"].startswith('restore [global] with key = "dec" in .tessera/registries.toml'), error
 
 
+def test_that_registry_is_refused_too_once_the_removal_of_the_names_has_landed(world):
+    # refs: AC-draft-63bdd2-3, ADR-1.2
+    repo = taken_before(world, bound=True)
+    ran(world.tessr(repo, "setup", "converge"))
+    ran(world.tessr(repo, "retire", "NAME-3", "--now", "--force"))
+    write(repo, {LEXICON: TABLE})
+    redeclared(world, repo, names("dec"), "\n")
+    landed(world, repo)
+    ran(world.tessr(repo, "setup", "converge"))
+    redeclared(world, repo, OTHER, OTHER + DEC)
+    refused_before_and_after_it_lands(world, repo, "[global]", "give [registries.dec] another key")
+
+
 @pytest.mark.parametrize("again", [DEC, FILE_DEC], ids=["as a directory", "as a file"])
 def test_a_registry_declared_again_resumes_its_ledger(world, again):
     # refs: AC-draft-63bdd2-3, AC-129

@@ -73,11 +73,13 @@ def reset(world: World, repo: Path, key: str) -> None:
 def test_the_clone_that_minted_is_refused_and_the_plan_named_keeps_what_the_registry_granted(world, key):
     # refs: AC-draft-63bdd2-2, ADR-34.2.5
     author, _, head = mistaken(world, key)
+    own = world.git(author, "rev-parse", f"refs/tessera/fetched/origin/{key}")
     stopped(mint(world, author, key, "Later"), key)
     stopped(mint(world, author, "adr", "Later"), key)
     text = ok(world, author, "ledger", "reset", key, "--plan").out
-    lines = text.splitlines()
-    assert f"parent {head[:12]} not a ledger commit of {key} (remote head)" in lines, text
+    assert [line for line in text.splitlines() if line.startswith("parent ")] == [
+        f"parent {head} not a ledger commit (remote head): no row: no ledger commit among its ancestors",
+        f"parent {own} counter {len(OWN[key])} (last seen)"], text
     plan = ok(world, author, "ledger", "reset", key, "--plan", "--json").json()
     assert plan["kept"] == list(OWN[key]), text
     assert not FOREIGN.search(text), f"the plan lists a number of adr:\n{text}"
