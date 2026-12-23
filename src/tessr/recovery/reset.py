@@ -188,6 +188,13 @@ def branch_moved(git: Git, state: DesiredState, code: str, what: str, again: str
                 f"{name} at {state.coordinate}", f"{name} at {now or 'no ref'}", again)
 
 
+def _only_deleted(remote_head: str | None, parents: list[tuple[str, str, LedgerHead | None]], floor: int) -> bool:
+    """Whether the reset has a deleted Ledger to put back and nothing else (ADR-34.2.6): no Ledger stands, one history
+    is known, and no witness is above its counter. Nothing was granted twice, so every row stays as it records it,
+    whatever its document states, and the plan ends on the push of that head."""
+    return remote_head is None and len(parents) == 1 and parents[0][2] is not None and floor == parents[0][2].counter
+
+
 def states_number(registry: Registry, row: Row) -> bool:
     """Whether the row's locator states its number: a directory registry's template numbers the file n,
     or a file registry's row key is the id."""
@@ -418,7 +425,8 @@ class Reset:
         if joining:
             return self._joined(request, registry, common, remote_head, parents, unread, read_from, heads, floor,
                                 epoch)
-        rows, kept, retired, removed, released, carried = self._rows(registry, heads, history, numbers)
+        rows, kept, retired, removed, released, carried = self._rows(registry, heads, history, numbers,
+                                                                      _only_deleted(remote_head, parents, floor))
         if request.unknown == "released":
             for number in range(1, floor + 1):
                 if number not in numbers:
@@ -479,7 +487,8 @@ class Reset:
 
         tips = {**self.git.refs("refs/heads/"), **self.git.refs("refs/remotes/")}
         declared = frozenset().union(*(declared_at(self.git, oid, registry) for oid in sorted(set(tips.values()))))
-        joined = joining.join(registry, heads, floor, declared)
+        joined = (joining.recorded(heads[0], declared) if _only_deleted(remote_head, parents, floor)
+                  else joining.join(registry, heads, floor, declared))
         rows = {row.number: row for row in joined.rows}
         days = dict(joined.days)
         released = [(number, TWICE) for number in joined.released]
@@ -620,8 +629,9 @@ class Reset:
 
     @staticmethod
     def _rows(registry: Registry, heads: list[LedgerHead], history: dict[str, tuple[int, int, tuple[Row, ...]]],
-              numbers: set[int]):
-        """Every number of H gets exactly one row of E, judged on each history's latest record."""
+              numbers: set[int], whole: bool = False):
+        """Every number of H gets exactly one row of E, judged on each history's latest record; with `whole`
+        (`_only_deleted`), a row whose document states no number is kept."""
         rows: dict[int, Row] = {}
         kept: list[int] = []
         retired: list[int] = []
@@ -648,7 +658,7 @@ class Reset:
             elif any(row.state == REMOVED for row in records):
                 rows[number] = next(row for row in records if row.state == REMOVED)
                 removed.append(number)
-            elif states_number(registry, records[0]):
+            elif whole or states_number(registry, records[0]):
                 rows[number] = records[0]
                 kept.append(number)
             else:
