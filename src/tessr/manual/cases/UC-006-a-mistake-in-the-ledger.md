@@ -257,7 +257,7 @@ See: [when this clone's High-water file does not read](../../../../docs/user-gui
 
 ## 31. A purge or a clear deleted the Ledger of a Registry we still declare
 
-The configuration landed while git pushed the deletion, and the run was cut off. Its plan printed one line for each Ledger it deleted, ending on the reset below: run it in a clone that holds the old Ledger, such as the one that ran the command. Then run the push its plan ends on, or read what the plan releases and apply it. With the terminal closed, your remote keeps both values. Take the counter from there, never from the old Ledger.
+The configuration landed while git pushed the deletion, and the run was cut off. Its plan printed one line for each Ledger it deleted, ending on the reset below: run it in a clone that holds the old Ledger. Then run the push its plan ends on, or read what the plan releases and apply it. With the terminal closed, your remote keeps both values. Take the counter from there, never from the old Ledger.
 
 ```sh
 tessr ledger reset <registry> --plan --include <old head> --floor <recorded counter>

@@ -15343,9 +15343,10 @@ for the second.
   With the configuration removed again, a second plan and its apply exit 0.
 - **Another Ledger arrived.** With the hook also pushing the Ledger that a fresh clone starts after the deletion, the
   message names `refs/tessera/alloc/adr`, `H` and the head that stands there, and that head is not moved. The `next:` is
-  `git pull origin main && tessr ledger reset adr --plan --include <H> --floor <the recorded counter>`. It runs as printed in the clone that ran the
-  command, and that reset, applied, brings back `ADR-1` and its successor. With a second Ledger deleted by the same
-  clear, that one is put back; with one arrived for each, the `next:` names the first in key order, the message both.
+  `git pull origin main && tessr ledger reset adr --plan --include <H> --floor <the recorded
+  counter>`. It runs as printed in the clone that ran the command, and that reset, applied, brings back `ADR-1` and its
+  successor. With a second Ledger deleted by the same clear, that one is put back; with one arrived for each, the
+  `next:` names the first in key order, the message both.
 - **A put-back that fails.** With a remote that refuses the second push, or a `pre-push` hook that does, the message
   names every ref still absent and its old head, and the `next:` is one `git push origin` of them all, which runs as
   printed once it is accepted. git refuses it where another Ledger arrived meanwhile.

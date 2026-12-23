@@ -290,9 +290,9 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
   - **A ref that is not put back** is named in the message with its old head and what stands there now. The `next:` is
     what recovers it. Where any is absent, one `git push <remote> <head>:<ref> …` names every absent one. Where none is,
     another Ledger arrived, and it is `git pull <remote> <branch> && tessr ledger reset <key> --plan --include <head>
-    --floor <counter>`, as ADR-34.2.6 prints it, for the first Registry in key order, the message naming the others. The pull comes first, since the clone's tree
-    holds no configuration after a clear, or one that lacks the Registry. A floor that another replaced needs neither,
-    since the witness holds its counter.
+    --floor <counter>`, as ADR-34.2.6 prints it, for the first Registry in key order, the message naming the
+    others. The pull comes first, since the clone's tree holds no configuration after a clear, or one that lacks the
+    Registry. A floor that another replaced needs neither, since the witness holds its counter.
   - **The put-back runs the user's `pre-push` hook**, as every push of Tessera does: no hook of the user's is passed
     over. Where the hook refuses it, nothing is put back, and the message quotes git and names each ref. The printed
     push meets the same hook, for the user to settle.
