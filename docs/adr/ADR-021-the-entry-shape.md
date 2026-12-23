@@ -146,8 +146,8 @@ reaches the agent after the bytes are written; the same rule applied before the 
   1. **What stood in the Registry in B's tree is never refused while it is unchanged**, whatever its number or place
      today: no rule of the shape on an Entry, a cap included, refuses it.
   2. **An Entry is old when B held it**: a document there states its number, holds a text the Ledger recorded for it, or
-     stands at a place the Ledger recorded for it. It is **grandfathered**: C6 judges it by its caps alone, under the
-     ratchet below, and by no section, field or heading rule.
+     stands at the place where its number was granted. It is **grandfathered**: C6 judges it by its caps alone, under
+     the ratchet below, and by no section, field or heading rule.
   3. **Everything else is new** and meets the whole shape.
 
   How each is read:
@@ -156,17 +156,19 @@ reaches the agent after the bytes are written; the same rule applied before the 
     second copy. It reads two trees and no Ledger, so no state of a Ledger makes the shape refuse such a text.
   - **The storage is the one that B's configuration declares.** A locator is read relative to it, so a Registry whose
     storage moved since B keeps its old entries.
-  - **An old Entry has one document in B's tree**, the first that answers. Its size there, its sections there and its
-    own texts there are that document's, for every cap below.
+  - **An old Entry has one document in B's tree**, the first found below. Its size there, its sections there and its own
+    texts there are that document's, for every cap below.
     1. **The one that states its number**, in its file name or its row, when it is the only one to state it.
-    2. **One that holds a text the Ledger recorded for the number**, when it granted it or recorded a move of it, the
-       newest text first. A document holds a text when its blob is the recorded one, whichever its line endings. A
-       row's blob leaves out its last line break.
-    3. **The one at the oldest place the Ledger recorded for the number** that stands in B's tree. A place belongs to
-       the number recorded there first, unless 2 finds that one's document elsewhere. A newer place is not asked.
+    2. **The one its grant gives it**: the one that holds the text its number was granted with; else the one at the
+       place of the grant, unless an older record of the Ledger gave that one to another Entry.
+    3. **One that holds a text recorded with a move of it**, the oldest first. The place of a move is never asked.
+  - **A later record never changes the document found.** It can only give one, by its text, to an Entry that had none.
+  - **A document holds a recorded text** when its blob is the recorded one, whichever its line endings. Here blank lines
+    at its end count. A row's blob leaves out its last line break. Of several, the one at the recorded place answers,
+    else the first in path or row order.
   - **How the Ledger's commits are ordered**: by the length of the longest path from a commit with no parent, then by
     commit id. Each parent of a reset is read, and their order is not. A commit that is no Ledger commit records
-    nothing, and its parents are still read.
+    nothing, and its parents are still read. A reset that joins two Ledgers may so put a new record first.
   - **No date and no rename is read.** The rule asks nothing of the Default branch's history but B, so a full clone, a
     shallow one and a rewritten branch give one answer.
   - **A draft is judged as the Entry its grant would make**, a drafted adoption (ADR-34.2.9) included: by the number it
@@ -179,20 +181,20 @@ reaches the agent after the bytes are written; the same rule applied before the 
     - An Entry whose own text states the new number it was given, in its heading or its row.
     - A document that stood in B's tree with no number, moved or renamed, and edited before its number was granted. What
       is adopted in a draft is granted its number at the validation.
-    - An Entry whose file states no number, edited since the Ledger last recorded its text, when no place recorded for it
-      stands in B's tree, or when the oldest that stands was another Entry's first. Its last move was not recorded, its
-      Ledger was begun again, or it was adopted where another Entry had stood.
+    - An Entry whose file states no number, when B's tree holds none of its recorded texts, and at the place of its grant
+      no document or another Entry's. It was moved and edited before B, it was adopted where another Entry had stood, or
+      its Ledger was begun again or lost those records (ADR-2.4).
     - An Entry whose file states no number, where `check` has no Ledger and reads the files alone (ADR-8.2).
-  - **The way out**: put the text back as B held it, and it passes, or fit it to the shape. Where its number is not granted
-    yet, have it granted on the text put back: the Entry is then old, and may be edited. Or move B (section 4).
+  - **The way out**: put the text back as B held it, and it passes, or fit it to the shape. It may
+    be edited as an old Entry once the Ledger has recorded that text: have its number granted, or land a move of its
+    file without the edit and run `tessr sync`. Or move B (section 4).
   - **What takes another document's room**, and passes within that document's size:
-    - a new text written over an old file, or adopted at the place of a document that had no number;
+    - a new text written over an old file, or a document adopted at the name of an old one that no Entry had;
     - a text adopted from a copy of an old one, then edited;
     - an Entry whose number one file name of B's tree states for another document;
-    - an Entry edited before B at a newer place, when another document stood at its older one, or a copy of an older text
-      of it stood anywhere;
-    - an Entry whose move before B was not recorded, moved after B to a name that another document had at B, once that
-      move is recorded.
+    - an Entry edited before B, when another document stood at the place of its grant, or a copy of its recorded text
+      stood anywhere;
+    - an Entry not found in B's tree, relinked after B to another old document, once `tessr sync` has recorded it.
 - **The ratchet: under `"new"`, an old Entry may shrink and never grow** (schema 15, ADR-1.2). Each cap but
   `section_max_bytes`, whose rule is below, judges a grandfathered Entry against the larger of the cap and what that
   Entry measured in B's tree, and each declared section of it against the larger of the section's cap and what the same
@@ -216,9 +218,8 @@ reaches the agent after the bytes are written; the same rule applied before the 
     - **Each text of that document, over the cap or not, excuses one text over the cap** that is the same.
       Those under the same heading, level included, are excused first, then the others, each group in document order.
       What is left is refused.
-  - **What is new takes the plain caps**, a draft (ADR-34.2.11) included, since its grant comes after B. In the tree
-    that stands for a Registry's adoption commit, every Entry is old and B's tree is that tree, so its sizes there are
-    its sizes now.
+  - **What is new takes the plain caps**, a draft (ADR-34.2.11) of a new Entry included. In the tree that stands for a
+    Registry's adoption commit, every Entry is old and B's tree is that tree, so its sizes there are its sizes now.
   - **Under `"all"` there is no ratchet**: every Entry is judged by the plain caps.
   - **A shape that declares no cap pays nothing for the caps.** It reads no size in B's tree, counts no byte and starts
     no more git processes than before the byte caps existed (AC-595). Its verdicts are the same too, but for who is old.
@@ -281,12 +282,12 @@ reaches the agent after the bytes are written; the same rule applied before the 
 - **What did not change is asked first, and of the two trees alone.** The harm of a staged rollout is a refusal of a
   document nobody edited. Every way to find an Entry again in B's tree fails somewhere, a move or a renumbering at a
   time, and equal bytes need none of them.
-- **The number, then the recorded text, then the place.** Each is a fact written once, so no clone reads it another way.
-  A guess from likeness, or from the moves since, would give a branch and the default branch two answers. A text names
-  its document wherever it stands. A place names whatever stands there, so it is asked last.
-- **The oldest place, and its first number.** A move or an adoption recorded after B adds a newer place, and B's tree may
-  hold another document at that name. The oldest place that stands stays the oldest, so an old Entry has one document on
-  the branch that moves it, once that branch has landed, and once the move is recorded.
+- **The number, then the grant, then the texts of the moves.** Each is a fact written once, so no clone reads it another
+  way. A guess from likeness, or from the moves since, would give a branch and the default branch two answers. A text
+  names its document wherever it stands. A place names whatever stands there, so one place alone is asked.
+- **The oldest record first.** The Ledger does not say which records came after B, when an Entry may take an old name.
+  Read first, such a record would change an old Entry's limit. Read by its place, it would make a new Entry old. The
+  cost: an Entry whose file states no number, moved then edited before B, is new once edited again.
 - **Allowed while drafting, refused at commit**, as an unregistered candidate is: an agent or a person
   writing an Entry passes through states that break its shape, and only the committed state must hold it.
 - **The staged rollout is how a shape lands on a corpus that violates it**: adoption in place (ADR-5)
@@ -376,15 +377,13 @@ reaches the agent after the bytes are written; the same rule applied before the 
 - **Grandfathering by grant date.** A day cannot order an Entry against the commit that landed the
   shape; a tree can.
 - **Old by its number at the place its Ledger row records today.** The place moves after B, so an untouched document was
-  refused once another stood at its new place in B's tree, and a new one passed as old where an old one had stood. With
-  the first sentence before it, it still misjudged the edited entries of a folder that was moved after B.
+  refused once another stood at its new place in B's tree, and a new one passed as old where an old one had stood.
 - **A date recorded with each place**, the commit of the default branch that its writer had read. It tells what the writer
-  had read, never when it wrote, a Ledger begun by an older build holds none, and it found no more old entries.
-- **The newest place first**, or the next place when the oldest is another number's. Each misjudged fewer edited entries.
-  But an Entry moved after B to a name that another document had at B took that document's size once the move was
-  recorded, and not before.
+  had read, never when it wrote, and a Ledger begun by an older build holds none. A later record could still
+  turn a right answer wrong.
+- **The newest record first, or the place of a move.** A later record could turn a right answer wrong.
 - **The Ledger's head written in the configuration with the shape.** It misses each move recorded after B that was made
-  before it, its author must write it again each time B moves, and it found no more old entries.
+  before it, and its author must write it again each time B moves.
 - **An old Entry followed from B, step by step, to the tree judged.** A branch and the default branch take different
   steps, so a restore, a relink or a squash gave them two verdicts.
 - **A drafted adoption judged as new.** The branch would give another verdict than its landing.
@@ -424,5 +423,5 @@ reaches the agent after the bytes are written; the same rule applied before the 
 - AC-596 — With no cap declared, each timed row of the build with the byte caps stays within 3 % of the build before them
 - AC-597 — section_max_bytes caps each heading's own text, up to the next heading of any level
 - AC-598 — Under enforce new, an old text over section_max_bytes passes only while it is unchanged
-- AC-draft-26e73e-2 — Under enforce new, a text its Registry held at the baseline is never refused, and an Entry is old when the baseline held its number, a text recorded for it, or a document at a place recorded for it
-- AC-draft-26e73e-3 — An Entry whose file states no number is found at the baseline by the texts its Ledger recorded, then by the oldest place, and by no date
+- AC-draft-26e73e-2 — Under enforce new, a text its Registry held at the baseline is never refused, and an Entry is old when the baseline held its number, a text recorded for it, or a document where its number was granted
+- AC-draft-26e73e-3 — An Entry whose file states no number is found at the baseline by its grant, then by the texts of its recorded moves, and no later record changes the document found

@@ -2830,7 +2830,7 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
 
 **Informs:** RUL-213; RUL-214; ADR-1.2; ADR-8.2; ADR-21.2; ADR-21.5; AC-592; AC-597; AC-598.
 
-## RUL-draft-26e73e-4 — Under enforce = "new", what a Registry held at the baseline is never refused as it was, and an Entry is old by its number, by a recorded text or by a recorded place
+## RUL-draft-26e73e-4 — Under enforce = "new", what a Registry held at the baseline is never refused as it was, and an Entry is old by its number, by a recorded text or by the place of its grant
 
 **Date:** 2026-12-23.
 
@@ -2838,8 +2838,8 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
 
 1. **What a Registry held at the baseline is never refused while it is unchanged**, whatever its number or place today.
 2. **An Entry is old when the baseline held it**: a document there states its number, holds a text the Ledger recorded
-   for it, or stands at a place the Ledger recorded for it. It may be edited up to the larger of each cap and its size at
-   the baseline, `section_max_bytes` aside (RUL-215).
+   for it, or stands at the place where its number was granted. It may be edited up to the larger of each cap and its
+   size at the baseline, `section_max_bytes` aside (RUL-215).
 3. **Everything else is new**, and meets the whole shape.
 4. **Why.** At schema 14, an Entry was old by its number, at the place the Ledger records today. That place moves, so a
    document nobody had touched could be refused, and a new one pass as old.
@@ -2850,6 +2850,8 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
    - A document whose text states its new number is new once it is edited. So is one moved and edited before its number
      is granted: in a draft, before the validation.
    - A branch and the default branch it lands on give one answer, a drafted adoption included.
+   - Recording a move never turns a right answer wrong. So a document whose name states no number, moved and then edited
+     before the baseline, is new once it is edited again.
 6. **What breaks if this is wrong.** An old document, edited, is refused as a new one. Its author puts its text back, fits
    it to the shape, or declares the shape again, which moves the baseline. Or a document keeps the room of another one
    whose place or number it took. No untouched document is refused in any case.
