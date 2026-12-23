@@ -96,12 +96,12 @@ Main at schema 15 also passed `tessr check` after a file of 16 was lowered to 15
 commit are refused with the new `next:`. This session's own MCP server, pinned to dev6 in `.mcp.json`, failed to start on
 that same wrong advice.
 
-**Checks on this branch.** `tessr check`: 0 findings. `test_criteria_coverage.py`: 47 passed before main was merged in. The
+**Checks on this branch.** `tessr check`: 0 findings. `tessr check --tree HEAD`: 11 findings, each
+`E-CITE-PROVISIONAL`, the two provisional ids. `test_criteria_coverage.py`: 47 passed before main was merged in. The
 replay of UG-1 and UG-15: 0 differences.
 
 **The validation plan** (`tessr draft stop --plan`, nothing written): it would grant AC-draft-3b2d9d-1 the number 610 and
-AC-draft-3b2d9d-2 the number 611, and rewrite their five citations in the documents. This report joined the branch after that
-run, so the plan must be made again. It would also record the retirement of five criteria, 77, 89, 205, 262 and 508. Those
+AC-draft-3b2d9d-2 the number 611, and rewrite their citations, this report's included. It would also record the retirement of five criteria, 77, 89, 205, 262 and 508. Those
 come from main's own `.tessera/moves`, not from this work.
 
 ## 4. What I wrote, and where
