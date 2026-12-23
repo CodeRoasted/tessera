@@ -5,8 +5,12 @@ usage: PYTHONPATH=tools/measure SUITE_PROBE_OUT=FILE python3 -m pytest -p suite_
 It writes one JSON object a line for each place of the test files that the run reached and that held nothing: `loop`,
 a `for` or a comprehension that belongs to an assertion and never held an element, and `unreached`, an assertion of a
 test that ran and whose line never did. Each names the file, the line, the function and the source line. A place is
-judged over the whole run, so a parametrized test counts once, and a place that one case reaches is left out. It
-watches this process's own code only, with one worker, and needs Python 3.12 or later.
+judged over every test of its file that the run selects, so a parametrized test counts once, and a place that one case
+reaches is left out. It watches this process's own code only, with one worker, and needs Python 3.12 or later.
+
+A pass can be stopped and started again: a test file whose last selected test has ended is judged at once, written to
+FILE, and named in FILE.met; a later run with the same FILE leaves the files named there out. A file cut in its middle
+is run again whole.
 """
 
 from __future__ import annotations
@@ -16,6 +20,7 @@ import dis
 import json
 import os
 import sys
+from collections import Counter
 from pathlib import Path
 from types import CodeType
 
@@ -27,6 +32,8 @@ lines: set[tuple[str, int]] = set()
 filled: set[tuple[CodeType, int]] = set()
 loops: dict[CodeType, set[int]] = {}
 failed: set[str] = set()
+left: Counter[str] = Counter()
+"""How many selected tests of each test file have still to end."""
 sources: dict[str, str] = {}
 """Each test file as it stood when its first function ran: an edit during the run would shift the lines reported."""
 
@@ -93,31 +100,62 @@ def of_assertions(tree: ast.AST) -> tuple[set[tuple[int, int]], dict[int, str]]:
     return places, asserts
 
 
+def out_file() -> Path:
+    return Path(os.environ.get("SUITE_PROBE_OUT", "suite_probe.jsonl"))
+
+
+def file_of(item) -> str:
+    return item.nodeid.partition("::")[0]
+
+
+def pytest_collection_modifyitems(config, items: list) -> None:
+    met_file = Path(f"{out_file()}.met")
+    met = set(met_file.read_text("utf-8").splitlines()) if met_file.exists() else set()
+    gone = [item for item in items if file_of(item) in met]
+    if gone:
+        config.hook.pytest_deselected(items=gone)
+        items[:] = [item for item in items if file_of(item) not in met]
+    left.update(file_of(item) for item in items)
+
+
+def pytest_runtest_logfinish(nodeid: str) -> None:
+    name = nodeid.partition("::")[0]
+    left[name] -= 1
+    if left[name] == 0:
+        found = judged(f"{TESTS}{name.removeprefix('tests/')}")
+        with out_file().open("a", encoding="utf-8") as out:
+            out.writelines(json.dumps(item, ensure_ascii=False) + "\n" for item in found)
+        with Path(f"{out_file()}.met").open("a", encoding="utf-8") as out:
+            out.write(name + "\n")
+
+
 def pytest_unconfigure(config) -> None:
     WATCH.set_events(TOOL, 0)
     WATCH.free_tool_id(TOOL)
-    found = []
-    for file in sorted({code.co_filename for code in ran}):
-        source = sources[file]
-        places, asserts = of_assertions(ast.parse(source))
-        text = source.splitlines()
-        name = file.removeprefix(TESTS.removesuffix("tests/"))
-        full: set[tuple[int, int]] = set()
-        empty: dict[tuple[int, int], str] = {}
-        for code in (code for code in ran if code.co_filename == file):
-            for item in dis.get_instructions(code):
-                at = item.positions
-                if item.opname == "FOR_ITER" and (at.lineno, at.col_offset) in places:
-                    here = (at.lineno, at.col_offset)
-                    if (code, item.offset) in filled:
-                        full.add(here)
-                    elif (file, at.lineno) in lines:
-                        empty[here] = code.co_qualname
-        found += [{"file": name, "line": line, "kind": "loop", "function": function, "text": text[line - 1].strip()}
-                  for (line, column), function in sorted(empty.items()) if (line, column) not in full]
-        called = {code.co_name for code in ran if code.co_filename == file}
-        found += [{"file": name, "line": line, "kind": "unreached", "function": function,
-                   "text": text[line - 1].strip()} for line, function in sorted(asserts.items())
-                  if function in called and function not in failed and (file, line) not in lines]
-    with open(os.environ.get("SUITE_PROBE_OUT", "suite_probe.jsonl"), "a", encoding="utf-8") as out:
-        out.writelines(json.dumps(item, ensure_ascii=False) + "\n" for item in found)
+
+
+def judged(file: str) -> list[dict]:
+    """The places of one test file that ran on nothing."""
+    if file not in sources:
+        return []
+    source = sources[file]
+    places, asserts = of_assertions(ast.parse(source))
+    text = source.splitlines()
+    name = file.removeprefix(TESTS.removesuffix("tests/"))
+    full: set[tuple[int, int]] = set()
+    empty: dict[tuple[int, int], str] = {}
+    for code in (code for code in ran if code.co_filename == file):
+        for item in dis.get_instructions(code):
+            at = item.positions
+            if item.opname == "FOR_ITER" and (at.lineno, at.col_offset) in places:
+                here = (at.lineno, at.col_offset)
+                if (code, item.offset) in filled:
+                    full.add(here)
+                elif (file, at.lineno) in lines:
+                    empty[here] = code.co_qualname
+    found = [{"file": name, "line": line, "kind": "loop", "function": function, "text": text[line - 1].strip()}
+             for (line, column), function in sorted(empty.items()) if (line, column) not in full]
+    called = {code.co_name for code in ran if code.co_filename == file}
+    return found + [{"file": name, "line": line, "kind": "unreached", "function": function,
+                     "text": text[line - 1].strip()} for line, function in sorted(asserts.items())
+                    if function in called and function not in failed and (file, line) not in lines]

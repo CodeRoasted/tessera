@@ -154,7 +154,8 @@ def test_ac496_a_run_changes_no_file_no_ref_and_starts_no_fetch(world, tmp_path)
     env = {"PYTHONPATH": path_first(shim, str(SRC)), "TESSR_TEST_GIT_LOG": str(log)}
     for argv in (("adr", "cache"), ("--plan",), ("rulings", "--where", "Date >= 2026-01-01"), ("src", "cache"),
                  ("--every-registry", "cache")):
-        world.tessr(repo, "find", *argv, "--json", env=env)
+        answered = world.tessr(repo, "find", *argv, "--json", env=env)
+        assert answered.code == (1 if argv[0] == "src" else 0), (argv, answered.out)
     world.tessr(repo, "system", "engine", "stop")
     assert state() == before, "the tree, the Ledger refs and the remote-tracking refs are as they were"
     ran = [json.loads(line) for line in log.read_text("utf-8").splitlines()]

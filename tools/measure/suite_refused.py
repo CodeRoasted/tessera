@@ -6,6 +6,9 @@ A command that is refused does nothing, so a test that says "it wrote nothing" o
 it and proves nothing of the command. For each `world.tessr(...)` that ended with an exit code other than 0, and whose
 code, output and error the test read none of, or whose output alone it compared, it writes one JSON object: the test,
 the line that ran it, the command, its exit code, what was read of it, and the first line it said.
+
+A pass can be stopped and started again: a test that has ended is named in FILE.met, and a later run with the same FILE
+leaves it out.
 """
 
 from __future__ import annotations
@@ -13,11 +16,13 @@ from __future__ import annotations
 import json
 import os
 import sys
+from pathlib import Path
 
 import pytest
 from support import world as harness
 
 ran: list[dict] = []
+OUT = os.environ.get("SUITE_REFUSED_OUT", "suite_refused.jsonl")
 
 
 class Watched(harness.Result):
@@ -55,8 +60,22 @@ harness.World.tessr = tessr
 def pytest_runtest_call(item):
     ran.clear()
     yield
-    with open(os.environ.get("SUITE_REFUSED_OUT", "suite_refused.jsonl"), "a", encoding="utf-8") as out:
+    with open(OUT, "a", encoding="utf-8") as out:
         for one in ran:
             if not one["seen"] - {"out"}:
                 out.write(json.dumps({"test": item.nodeid, **one, "seen": sorted(one["seen"])}) + "\n")
     ran.clear()
+
+
+def pytest_collection_modifyitems(config, items: list) -> None:
+    met_file = Path(f"{OUT}.met")
+    met = set(met_file.read_text("utf-8").splitlines()) if met_file.exists() else set()
+    gone = [item for item in items if item.nodeid in met]
+    if gone:
+        config.hook.pytest_deselected(items=gone)
+        items[:] = [item for item in items if item.nodeid not in met]
+
+
+def pytest_runtest_logfinish(nodeid: str) -> None:
+    with open(f"{OUT}.met", "a", encoding="utf-8") as out:
+        out.write(nodeid + "\n")
