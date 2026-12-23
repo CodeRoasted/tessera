@@ -121,7 +121,11 @@ reaches the agent after the bytes are written; the same rule applied before the 
   added in the commit that set it is grandfathered, never judged by the shape that commit declared. This repository's
   one such commit, made on 2026-10-29 for its registry of tasks, touched the configuration alone, so its grandfathered
   entries are the same under either B. A Citation of the Registry whose line `git blame` attributes to B or an ancestor
-  of B is grandfathered from `cited_from`. Which entries are grandfathered is the next item's. B is a function of the
+  of B is grandfathered from `cited_from`. So is one whose file, or whose row in a File registry, is unchanged: the
+  same, apart from line endings and what is blank at its end, as a file that B's tree held at any path, whether a
+  Registry or the Citation scope held it or not, or as a row that the same Registry held there. An exact copy passes
+  too. B is the baseline of the cited Registry, never behind the Horizon (ADR-6.2), and its tree is read only for a
+  Citation that blame leaves refused. Which entries are grandfathered is the next item's. B is a function of the
   default branch's history, so every clone at one coordinate grandfathers the same entries. `tessr status` prints one
   `notice[shape]` per Registry under `"new"`, with the count of grandfathered entries and citations the shape would
   refuse at the default branch's commit, an Entry that passes only because its text is unchanged included, until
