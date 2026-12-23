@@ -9,10 +9,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from .edits import Edit
-from .gate import Gate, Places, Thing, Words, address_thing, anchor_things, by_word, name_things, readings, \
-    standing, title_things, Traced
+from .gate import Gate, Places, ShownNames, Thing, Words, address_thing, anchor_things, name_things, readings, \
+    slugs, standing, title_things, Traced
 from .title import last_title
-from ..foundation.slug import slug
 from ..foundation.wire import REGISTRIES_FILE
 
 LINE, HISTORY, NAME, CONFIGURATION = "line", "history", "name", "configuration"
@@ -103,17 +102,17 @@ def place_things(read: Read) -> Iterator[Thing]:
         yield from places.things(roots[0] if len(roots) == 1 else path, path)
     sections = [node for node in _withheld(read) if node["parent"] is not None and node["title"]]
     if sections:
-        anchors = {slug(reading.text, graph["slugs"]) for node in graph["nodes"] if node["address"] in read.shown
-                   and node["title"] for reading in readings(Traced(node["title"]))}
+        anchors = {anchor for node in graph["nodes"] if node["address"] in read.shown and node["title"]
+                   for reading in readings(Traced(node["title"])) for anchor in slugs(reading.text, graph["slugs"])}
         for node in sections:
-            yield from anchor_things(node["address"], node["title"], anchors, lambda text: slug(text, graph["slugs"]))
+            yield from anchor_things(node["address"], node["title"], anchors, graph["slugs"])
 
 
 def word_things(read: Read) -> Iterator[Thing]:
     """What `redact` keeps in too: the Address, the names and the title of each withheld Entry and of each withheld
     section of a shown one."""
     graph = read.graph
-    shown_names = by_word(name for item in graph["names"] if item["address"] in read.shown for name in item["names"])
+    shown_names = ShownNames(name for item in graph["names"] if item["address"] in read.shown for name in item["names"])
     names = {item["address"]: [*item["names"], *(ended["name"] for ended in item["ended"])] for item in graph["names"]}
     titles = {tuple(Words(reading).exact) for node in graph["nodes"] if node["address"] in read.shown and node["title"]
               for reading in readings(Traced(node["title"]))}
@@ -122,10 +121,9 @@ def word_things(read: Read) -> Iterator[Thing]:
         yield from address_thing(address)
         if address in names:
             yield from name_things(address, names[address], shown_names)
-            continue
         title = node["title"] or (last_title(node) if node["parent"] is None else None)
         if title:
-            yield from title_things(address, title, titles, lambda text: slug(text, graph["slugs"]))
+            yield from title_things(address, title, titles, shown_names, graph["slugs"])
 
 
 def _withheld(read: Read) -> Iterator[dict[str, Any]]:

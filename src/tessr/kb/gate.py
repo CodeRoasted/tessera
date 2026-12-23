@@ -15,7 +15,8 @@ from functools import cached_property
 from typing import Any
 from urllib.parse import unquote
 
-from ..foundation.slug import casefold
+from ..documents.anchors import heading_anchor
+from ..foundation.slug import casefold, slug
 
 REFERENCE = re.compile(r"&(?:#[0-9]+;?|#[xX][0-9a-fA-F]+;?|[^\t\n\f <&#;]{1,32};?)")
 PERCENT = re.compile(r"(?:%[0-9a-fA-F]{2})+")
@@ -150,15 +151,15 @@ JOINING = ("-", "_")
 class Thing:
     """One reading of one thing the view withholds: the withheld node, or the file it stands for, `node`; `said`, the
     thing as the repository writes it; its `words`. `beside`, the word its last component starts at, when that component
-    is a place only beside a `/`. `longer`, the words before and after it in each shown thing that holds it, inside
-    which it is no hit."""
+    is a place only beside a `/`. `longer`, each longer shown thing it is no hit inside, by the word of it this one
+    starts at and all its words, a shown path in any case and a shown name in its own."""
 
     node: str
     said: str
     words: tuple[str, ...]
     kind: str
     beside: int | None = None
-    longer: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = ()
+    longer: tuple[tuple[int, tuple[str, ...]], ...] = ()
 
     @cached_property
     def lowered(self) -> tuple[str, ...]:
@@ -177,9 +178,9 @@ class Thing:
                 yield at
 
     def _placed(self, words: Words, first: int, end: int, own_scope: str) -> bool:
-        source = words.exact if self.kind == NAME else words.folded
-        for before, after in self.longer:
-            if tuple(source[max(first - len(before), 0):first]) == before and tuple(source[end:end + len(after)]) == after:
+        source = words.folded if self.kind == PATH else words.exact
+        for offset, whole in self.longer:
+            if offset <= first and tuple(source[first - offset:first - offset + len(whole)]) == whole:
                 return False
         if self.kind == NAME:
             return tuple(words.exact[first:end]) == self.words
@@ -293,7 +294,8 @@ class Places:
         if posixpath.basename(path) != FOLDER_FILE:
             own = next((tail for tail in tails(path) if components(tail) not in self.files), None)
             longer = () if own is not None else tuple(
-                (sum(other[:-len(parts)], ()), ()) for other in sorted(self.whole) if other[-len(parts):] == parts)
+                (len(sum(other[:-len(parts)], ())), sum(other, ())) for other in sorted(self.whole)
+                if other[-len(parts):] == parts)
             for words in sequences(own if own is not None else path):
                 yield Thing(node, own if own is not None else path, words, PATH, longer=longer)
         served = page(path)
@@ -315,41 +317,50 @@ def address_thing(address: str) -> Iterator[Thing]:
         yield Thing(address, address, words, ADDRESS)
 
 
-def by_word(names: Iterable[str]) -> dict[str, list[tuple[str, ...]]]:
-    """The words of each name, under each word it holds."""
-    held: dict[str, list[tuple[str, ...]]] = {}
+class ShownNames:
+    """The names a view shows, by the words each holds: a withheld word is no hit inside a longer one."""
+
+    def __init__(self, names: Iterable[str]):
+        self.held: dict[str, list[tuple[str, ...]]] = {}
+        for name in names:
+            for words in sequences(name):
+                for word in {*lowered(words)}:
+                    self.held.setdefault(word, []).append(words)
+
+    def around(self, words: tuple[str, ...]) -> tuple[tuple[int, tuple[str, ...]], ...]:
+        """Each longer name that holds `words`, in any case, as `Thing.longer` states it."""
+        sought, length = lowered(words), len(words)
+        return tuple(dict.fromkeys((at, other) for other in self.held.get(sought[0], ()) if len(other) > length
+                                   for at in range(len(other) - length + 1) if lowered(other[at:at + length]) == sought))
+
+
+def slugs(title: str, policy: str) -> tuple[str, str]:
+    """A title's two slugs: Tessera's, and the anchor GitHub gives a heading."""
+    return slug(title, policy), heading_anchor(title)
+
+
+def name_things(node: str, names: Iterable[str], shown: ShownNames) -> Iterator[Thing]:
     for name in names:
         for words in sequences(name):
-            for word in {*words}:
-                held.setdefault(word, []).append(words)
-    return held
+            yield Thing(node, name, words, NAME, longer=shown.around(words))
 
 
-def name_things(node: str, names: Iterable[str], shown: dict[str, list[tuple[str, ...]]]) -> Iterator[Thing]:
-    """Each withheld name, no hit inside a longer shown name that holds it, `shown` by its words (`by_word`)."""
-    for name in names:
-        for words in sequences(name):
-            length = len(words)
-            longer = tuple(dict.fromkeys((other[:at], other[at + length:]) for other in shown.get(words[0], ()) if len(other) > length
-                                         for at in range(len(other) - length + 1) if other[at:at + length] == words))
-            yield Thing(node, name, words, NAME, longer=longer)
-
-
-def title_things(node: str, title: str, shown: set[tuple[str, ...]], slugged: Callable[[str], str]) -> Iterator[Thing]:
+def title_things(node: str, title: str, titles: set[tuple[str, ...]], shown: ShownNames, policy: str) -> Iterator[Thing]:
     """A withheld title, in each reading that holds two words or more and is no shown title's, and that reading's
-    slug."""
+    slugs."""
     for read in readings(Traced(title)):
         words = tuple(Words(read).exact)
-        if len(words) >= 2 and words not in shown:
-            yield Thing(node, title, words, NAME)
-            for slug_words in sequences(slugged(read.text)):
-                yield Thing(node, title, slug_words, SLUG)
+        if len(words) >= 2 and words not in titles:
+            yield Thing(node, title, words, NAME, longer=shown.around(words))
+            for written in slugs(read.text, policy):
+                for slug_words in sequences(written):
+                    yield Thing(node, title, slug_words, SLUG, longer=shown.around(slug_words))
 
 
-def anchor_things(node: str, title: str, shown: set[str], slugged: Callable[[str], str]) -> Iterator[Thing]:
-    """The anchor of a withheld section's title, in each of its readings, unless a shown heading has it."""
+def anchor_things(node: str, title: str, shown: set[str], policy: str) -> Iterator[Thing]:
+    """The anchors of a withheld section's title, in each of its readings, but one a shown heading has."""
     for read in readings(Traced(title)):
-        anchor = slugged(read.text)
-        if anchor not in shown:
-            for words in sequences(anchor):
-                yield Thing(node, title, words, ANCHOR)
+        for anchor in slugs(read.text, policy):
+            if anchor not in shown:
+                for words in sequences(anchor):
+                    yield Thing(node, title, words, ANCHOR)
