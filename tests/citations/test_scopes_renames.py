@@ -5,6 +5,8 @@ Tokens are spelled with `@` for the fixture's prefix, which this repository decl
 
 from __future__ import annotations
 
+import os
+
 import pytest
 
 from support.scopes import CITING, landed, scopes_fixture, spelled
@@ -84,6 +86,10 @@ def test_a_foreign_section_that_stands_at_the_tip_is_verified_though_a_section_o
     assert found.json()["errors"] == [], found.out
 
 
+BODY = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+"""The body hash of no section of these fixtures."""
+
+
 def sections(*held: tuple[int, str]) -> str:
     return "# @-1 — Engine\n" + "".join(f"\n## {number}. {title}\n\nThe words under {title}.\n"
                                         for number, title in held)
@@ -105,7 +111,12 @@ def rewritten(world, scopes, cited: str) -> str:
     ("section\t@-1.2\tSecond\t@-1.3\tSecond\n" * 2, ((3, "Second"),), "@-1.3"),
     ("section\t@-1.2\tExample\t@-1.3\tExample\nsection\t@-1.3\tExample\t@-1.4\tExample\n",
      ((3, "Example"), (4, "Example")), "@-1.3"),
-], ids=["moved twice", "another title left the target", "a move recorded twice", "two sections of one title moved at once"])
+    (f"confirm\t@-1.2\tSecond\tTwo\t{BODY}\nsection\t@-1.2\tTwo\t@-1.5\tTwo\t{BODY}\n", ((5, "Two"),), "@-1.5"),
+    (f"section\t@-1.2\tSecond\t@-1.3\tSecond\t{BODY[::-1]}\nsection\t@-1.3\tSecond\t@-1.2\tSecond\t{BODY}\n"
+     f"section\t@-1.2\tSecond\t@-1.5\tSecond\t{BODY}\n", ((5, "Second"),), "@-1.5"),
+    ("section\t@-1.2\tSecond\t@-1\t\n", ((3, "Filler"),), "@-1"),
+], ids=["moved twice", "another title left the target", "a move recorded twice", "two sections of one title moved at once",
+        "renamed, then moved", "there and back and away", "merged into its Entry"])
 def test_a_foreign_section_that_moved_again_is_followed_as_far_as_the_same_section_went(world, moves, held, expected):
     # refs: ADR-33.2.6
     scopes = scopes_fixture(world)
@@ -117,7 +128,12 @@ def test_a_foreign_section_that_moved_again_is_followed_as_far_as_the_same_secti
     ("section\t@-1.2\tSecond\t@-1.3\tSecond\nsection\t@-1.3\tThird\t@-1.4\tThird\n", ((3, "Filler"), (4, "Third"))),
     ("section\t@-1.2\tSecond\t@-1.3\tSecond\nsection\t@-1.3\tDeux\t@-1.5\tDeux\n", ((3, "Filler"), (5, "Deux"))),
     ("section\t@-1.2\tSecond\t@-1.3\tSecond\nsection\t@-1.3\tSecond\t-\t\n", ((3, "Second"),)),
-], ids=["another title stands at the target", "renamed with no line, then moved", "dropped, then its title written again"])
+    (f"section\t@-1.2\tSecond\t@-1.3\tSecond\t{BODY}\nsection\t@-1.3\tSecond\t@-1.4\tSecond\t{BODY}\n",
+     ((3, "Second"), (4, "Second"))),
+    ("section\t@-1.2\tSecond\t@-1.3\tSecond\nsection\t@-1.2\tOther\t@-1.9\tOther\n", ((3, "Second"), (9, "Other"))),
+    ("section\t@-1.2\tSecond\t@-1.3\tSecond\nsection\t@-1.7\tOther\t@-1.2\tOther\n", ((3, "Second"),)),
+], ids=["another title stands at the target", "renamed with no line, then moved", "dropped, then its title written again",
+        "moved on, then its title written again", "two sections left the Address", "another came to the Address and went"])
 def test_a_foreign_section_whose_lines_do_not_prove_where_it_stands_is_refused_and_never_rewritten(world, moves, held):
     # refs: ADR-33.2.6
     """A section renamed with its body kept is followed with no line (rule R3), so the lines can stop before the section does:
@@ -129,20 +145,17 @@ def test_a_foreign_section_whose_lines_do_not_prove_where_it_stands_is_refused_a
     assert (left, len(found)) == (spelled("@-1.2"), 1), found
 
 
-def test_a_foreign_section_moved_then_renamed_then_moved_again_is_never_rewritten_to_the_section_in_its_old_place(world):
+def test_a_foreign_section_moved_then_renamed_then_moved_again_is_rewritten_to_where_it_stands(world):
     # refs: ADR-33.2.6
     """`pub`'s own commands write these three lines: `fix renumber`, `fix confirm`, `fix renumber`. The section
     `@-1.2` stands at `@-1.5`; `@-1.3` is another one. A rewrite to `@-1.3` resolves, so nothing would refuse it."""
     scopes = scopes_fixture(world)
-    body = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
     landed(world, scopes.pub, {
         "docs/adr/@-1.md": sections((3, "Filler"), (5, "Queues")),
-        ".tessera/moves": f"section\t@-1.2\tSecond\t@-1.3\tRequests\t{body}\n"
-                          f"confirm\t@-1.3\tRequests\tMessages\t{body}\n"
-                          f"section\t@-1.3\tMessages\t@-1.5\tQueues\t{body}\n"}, "pub: moved, renamed, moved")
-    left = rewritten(world, scopes, "@-1.2")
-    found = [error["code"] for error in world.tessr(scopes.priv, "check", "--json").json()["errors"]]
-    assert left == spelled("@-1.5") or found, f"fix wrote pub::{left}, another section, and check passes it"
+        ".tessera/moves": f"section\t@-1.2\tSecond\t@-1.3\tRequests\t{BODY}\n"
+                          f"confirm\t@-1.3\tRequests\tMessages\t{BODY}\n"
+                          f"section\t@-1.3\tMessages\t@-1.5\tQueues\t{BODY}\n"}, "pub: moved, renamed, moved")
+    assert rewritten(world, scopes, "@-1.2") == spelled("@-1.5")
 
 
 @pytest.mark.parametrize("retitled, line, cited", [
@@ -157,3 +170,54 @@ def test_a_retired_foreign_entry_s_section_is_read_as_moved_only_as_its_line_giv
     landed(world, scopes.pub, {"docs/adr/@-1.md": sections((2, retitled), (4, "Fourth")), ".tessera/moves": line},
            "pub: the retired Entry's section")
     assert rewritten(world, scopes, cited) == spelled(cited)
+
+
+@pytest.mark.parametrize("moves, held", [
+    ("section\t@-1.2\tSecond\t@-1.3\tSecond\nsection\t@-1.2\tSecond\t@-1.4\tSecond\n",
+     ((3, "Second"), (4, "Second"))),
+    (MOVED, ((2, "Preface"), (3, "One"), (3, "Two"))),
+], ids=["one section given two places", "a form error in the document"])
+def test_a_tip_the_foreign_repository_s_own_hook_refuses_gives_no_rewrite(world, moves, held):
+    # refs: ADR-33.2.4, ADR-33.2.6
+    """A merge made where no hook runs lands such a tip: two lines that clash, or a section number written twice."""
+    scopes = renamed(world)
+    world.git(scopes.pub, "config", "core.hooksPath", os.devnull)
+    landed(world, scopes.pub, {"docs/adr/@-1.md": sections(*held), ".tessera/moves": moves}, "pub: refused by its hook")
+    assert rewritten(world, scopes, "@-1.2") == spelled("@-1.2")
+    assert world.tessr(scopes.priv, "check", "--json").json()["errors"], "the citation is refused"
+
+
+def test_a_foreign_section_given_away_by_two_retired_entries_in_turn_is_rewritten_once_to_the_last(world):
+    # refs: ADR-33.2.6
+    scopes = scopes_fixture(world)
+    ids = [ok(world.tessr(scopes.pub, "mint", "adr", title, "--json"), "mint").json()["id"] for title in ("Three", "Four")]
+    assert ids == [spelled("@-3"), spelled("@-4")]
+    landed(world, scopes.pub, {"docs/adr/@-3.md": "# @-3 — Three\n\n## 1. First\n\nText.\n",
+                               "docs/adr/@-4.md": "# @-4 — Four\n\n## 1. First\n\nText.\n", ".tessera/moves":
+                               "section\t@-1.2\tSecond\t@-3.1\tFirst\nsection\t@-3.1\tFirst\t@-4.1\tFirst\n"}, "pub: two moves")
+    for entry, successor in ((1, 3), (3, 4)):
+        ok(world.tessr(scopes.pub, "retire", "--now", spelled(f"@-{entry}"), "--by", spelled(f"@-{successor}")), "retire")
+    assert rewritten(world, scopes, "@-1.2") == spelled("@-4.1")
+
+
+def test_a_foreign_section_of_a_retired_entry_that_left_and_came_back_is_verified(world):
+    # refs: ADR-33.2.4
+    scopes = renamed(world)
+    landed(world, scopes.pub, {"docs/adr/@-3.md": "# @-3 — New engine\n\n## 1. Guest\n\nText.\n",
+                               ".tessera/moves": "section\t@-1.2\tSecond\t@-3.1\tFirst\n"
+                                                 "section\t@-3.1\tFirst\t@-1.2\tSecond\n"}, "pub: back again")
+    assert rewritten(world, scopes, "@-1.2") == spelled("@-1.2")
+    assert world.tessr(scopes.priv, "check", "--json").json()["errors"] == []
+
+
+def test_a_foreign_section_moved_to_a_draft_is_rewritten_to_the_number_the_draft_was_granted(world):
+    # refs: ADR-6.2, ADR-33.2.6
+    scopes = scopes_fixture(world)
+    world.git(scopes.pub, "config", "core.hooksPath", os.devnull)
+    drafted = ok(world.tessr(scopes.pub, "mint", "adr", "Three", "--provisional", "--json"), "mint").json()["id"]
+    landed(world, scopes.pub, {f"docs/adr/{drafted}.md": f"# {drafted} — Three\n\n## 1. First\n\nText.\n",
+                               "docs/adr/@-1.md": sections((3, "Filler")),
+                               ".tessera/moves": f"section\t@-1.2\tSecond\t{drafted}.1\tFirst\n"}, "pub: to a draft")
+    ok(world.tessr(scopes.pub, "sync"), "sync")
+    landed(world, scopes.pub, {}, "pub: granted")
+    assert rewritten(world, scopes, "@-1.2") == spelled("@-3.1")
