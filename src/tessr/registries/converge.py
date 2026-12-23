@@ -385,6 +385,19 @@ def landed(git: Git, index: DerivedIndex, state: DesiredState, registry: Registr
     return LandedNumbers(tip, stated, {number: commit for number, (commit, _, _) in history["removed"].items()})
 
 
+def landed_instead(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry, row: ledger.Row,
+                   member: str) -> bool:
+    """Whether the default branch's tree states the number of `row` in the document `member` and not at the place the Ledger
+    records (ADR-2.2, *The number then goes to the document that landed*): what lets `tessr relink --now` give a number
+    that this tree binds back to `member`."""
+    if state.coordinate is None:
+        return False
+    spec = f"{state.coordinate}:{registry.object_path}"
+    found = git.object_ids([spec])[spec]
+    places = stated_places(git, index, registry, *found).get(row.number, ()) if found is not None else ()
+    return registry.locator(member) in places and row.locator not in places
+
+
 def added_by(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry, number: int, tip: str) -> str:
     """The oldest first-parent commit of `tip`, after the start in force, whose storage states `number`; `tip` when none
     does, a number the start's own tree states."""

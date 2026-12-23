@@ -846,16 +846,17 @@ def _check_names(registry: Registry, judgement: Judgement, paths: list[str]) -> 
 
 # -- relink, retire, record-move --------------------------------------------------------------------------
 
-def relink_check(registry: Registry, judgement: Judgement, number: int, path: str) -> None:
-    """Check `relink <id> <path>` against the working tree: an unbound or pending entry, and the path an
-    unregistered candidate of the same registry, a file or a row; `E-RELINK-STATE` or `E-RELINK-TARGET` otherwise."""
+def relink_check(registry: Registry, judgement: Judgement, number: int, path: str, given_back: bool = False) -> None:
+    """Check `relink <id> <path>` against the working tree: an unbound or pending entry, or one the tree binds whose number
+    is `given_back` to the document that landed under it (`converge.landed_instead`), and the path an unregistered
+    candidate of the same registry, a file or a row; `E-RELINK-STATE` or `E-RELINK-TARGET` otherwise."""
     entry_id = registry.entry_id(number)
     entry = judgement.entries.get(number)
     if entry is not None and entry.state == RELEASED:
         raise fail("E-RELINK-STATE", entry_id, "a released entry never binds again", "an unbound or pending entry",
                    f"{entry_id} released",
                    f"adopt the document, which receives a new id: tessr adopt {operand(path)} --plan")
-    if entry is None or entry.state not in (UNBOUND, PENDING):
+    if entry is None or not (entry.state in (UNBOUND, PENDING) or given_back and entry.resolves):
         state = "unknown" if entry is None else entry.state
         raise fail("E-RELINK-STATE", entry_id, "only an unbound or pending entry can be relinked",
                    "an unbound or pending entry", f"{entry_id} {state}",

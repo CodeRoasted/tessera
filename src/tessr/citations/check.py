@@ -55,6 +55,7 @@ import re
 import tomllib
 from collections import Counter
 from dataclasses import dataclass, field, replace
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Protocol
 
@@ -77,6 +78,7 @@ from ..documents.shapes import (DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Finding
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite,
                                  TesseraError, operand, quoted)
 from ..foundation.gitio import Git, failed, kept_property
+from ..foundation.runtime import held_clone_id
 from ..foundation.wire import FETCH_NEXT, build_digest, above_view as above_view_words, retired_move, wrapped_finding
 from ..registries import history, ledger
 from . import horizon
@@ -85,7 +87,7 @@ from ..registries.adoption import (name_notice, numbered_off_template, off_templ
 from ..registries.allocator import LedgerLost
 from ..registries.converge import (Evidence, Initial, adoption_base, count_word, form_name_error, initial, listed, prefix_error,
                                    prefix_guards, prefix_refusals, removal_next, cleared_counter, absent_evidence,
-                                   absent_refusal, grantless_projection, never_granted)
+                                   absent_refusal, grantless_projection, landed_instead, never_granted)
 from ..registries import drafted, moves as moving
 from ..registries.drafted import lines_of as drafted_lines
 from ..registries.adoption import owning_registry
@@ -2802,16 +2804,70 @@ def migrating_labels(git: Git, cache: dict, registry: Registry, tree: Tree, foun
             if error.code == "E-FORM-LABEL" and error.message == MISSING_LABEL else error for error in found]
 
 
+def candidate_title(registry: Registry, judgement: Judgement, member: str) -> str | None:
+    """The title the candidate `member` writes: its row's, or its first line's after `# `, an id of `registry` left out;
+    None for none."""
+    if registry.is_file:
+        return judgement.rows.find(registry.locator(member)[len(LOCATOR_MARK):]).title or None
+    first = (judgement.tree.read(member) or b"").split(b"\n", 1)[0].rstrip(b"\r").decode("utf-8", "replace")
+    if not first.startswith("# "):
+        return None
+    lead, _, title = first[2:].partition(" — ")
+    return (title if registry.id_number(lead) is not None else first[2:]) or None
+
+
+def stated_holder_next(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry, judgement: Judgement,
+                       member: str, stated: int | None) -> str | None:
+    """The `next:` of an unregistered candidate that states the number of an Entry this clone's Ledger holds and that is
+    no plain adoption, None for any other. A pending Entry (AC-30, ADR-26.2.24.7): its relink alone where the candidate
+    has the title its number was given under and this clone gave it, else the choice, which names that title. An Entry
+    bound to another document (ADR-2.2, *The number then goes to the document that landed*), where the default branch
+    states its number in `member` and not at its recorded place: the relink `--now`, alone where that branch lacks the
+    document the Entry is bound to, else the choice."""
+    path = operand(member)
+    pending = judgement.stated_pending.get(member)
+    if pending is not None:
+        given = ledger.granted_under(git, judgement.head.commit, {pending.row.number}).get(pending.row.number, []) \
+            if judgement.head.commit else []
+        relink, title = f"tessr relink {pending.entry_id} {path}", candidate_title(registry, judgement, member)
+        if any(grant.title is not None and grant.title == title and grant.clone == held_clone_id(git.git_dir())
+               for grant in given):
+            return relink
+        named = given[0].title if given else None
+        return (f"if it is {pending.entry_id}{f', {quoted(named)}' if named else ''}: {relink}; if it is a new document: "
+                f"{_unnumbered(registry, pending.entry_id)}, then tessr adopt <its path> --plan")
+    entry = judgement.entries.get(stated) if stated is not None else None
+    if entry is None or not entry.resolves or not landed_instead(git, index, state, registry, entry.row, member):
+        return None
+    relink = f"tessr relink {entry.entry_id} {path} --now"
+    if not landed_pending(git, index, registry, entry.row, state.coordinate):
+        return relink
+    return (f"if {entry.entry_id} is this {'row' if registry.is_file else 'file'}: {relink}; if {entry.entry_id} is "
+            f"{operand(entry.member)}: {_unnumbered(registry, entry.entry_id, 'this')}, then adopt it: tessr adopt "
+            "<its path> --plan")
+
+
+def _unnumbered(registry: Registry, entry_id: str, whose: str = "its") -> str:
+    """The step that takes a number out of a candidate that states another Entry's."""
+    if registry.is_file:
+        return f"take {entry_id} out of {'this row' if whose == 'this' else 'its row'}"
+    return f"take {entry_id} out of {'this file' + chr(39) + 's' if whose == 'this' else 'its'} name and " \
+        f"{'' if whose == 'this' else 'its '}first line"
+
+
 def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judgement,
                         removal: Callable[[EntryState], str | None], drafted: frozenset[str],
                         relinking: dict[str, str] | None, fetched: bool,
                         claimed: Callable[[str, int], str], flown: dict[str, str] | None = None,
-                        fresh: Callable[[int], bool] = lambda number: False) -> list[Diagnostic]:
+                        fresh: Callable[[int], bool] = lambda number: False,
+                        holder: Callable[[str, int | None], str | None] = lambda member, stated: None
+                        ) -> list[Diagnostic]:
     """C3 for one registry (the caller decides by tree kind); a file whose name the template refuses, or whose name is
     not portable, is that defect's one error (`E-FORM-NAME`, `E-FORM-PORTABLE`), since it cannot be adopted as named.
     A file git proves to be an exact move of a retired entry's file is named as that file, its `next:` the move back
     alone, `git mv <path> <its recorded path>` (AC-29, ADR-26.2.24.7): the adoption under a new number is no route the
-    line offers. A candidate stating a number above the counter of this clone's ledger view, in a clone of a remote, may
+    line offers. A candidate stating the number of an Entry the Ledger holds gets what `holder` gives
+    (`stated_holder_next`). A candidate stating a number above the counter of this clone's ledger view, in a clone of a remote, may
     have been granted by another clone since: its `found` says so and its `next:` is the view notice's fetch first
     (AC-219), whatever else its registry holds; its message says what the number is if the fetch leaves it
     above, one never granted, claimed by the plan of `claimed(member, number)` (`resolution.claim`, ADR-26.2.21) or
@@ -2848,9 +2904,9 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
         earlier = judgement.earlier_files.get(member)
         if earlier is not None:
             return f"tessr relink {earlier.entry_id} {path}"
-        stating = judgement.stated_pending.get(member)
-        if stating is not None:
-            return f"tessr relink {stating.entry_id} {path}"
+        held = holder(member, stated)
+        if held is not None:
+            return held
         if stated is not None:
             entry = by_number.get(stated)
             if entry is None and not registry.is_file and stated in released:
@@ -4944,7 +5000,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                 lambda member, number, registry=registry: claim(git, index, state, {registry.key: {number}}, [member],
                                                                  claims_read), members if key in flying else None,
                 lambda number, key=key: tree.kind in ("worktree", "index")
-                and uncommitted(git, index, state, key, number, claims_read))
+                and uncommitted(git, index, state, key, number, claims_read),
+                partial(stated_holder_next, git, index, state, registry, left))
                        if (error.next != "tessr sync" or judging_branch() is None)
                        and not (error.code == "E-ENTRY-UNREGISTERED" and shielded_at(error, projection.shielded))]
             flown.update((location, (registry, member)) for location, member in members.items())

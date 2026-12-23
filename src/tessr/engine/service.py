@@ -7596,10 +7596,13 @@ class Service:
         convergence has recorded what the Default branch's tree drafts; it is refused `E-RELINK-BOUND` while the
         Default branch's tree binds the Entry at its recorded locator, since the Default branch would then hold the
         Entry pending and its file unregistered (`_relink_bound`). An Entry the Default branch holds pending is
-        recorded at once."""
-        if now:
-            self._shared("--now", f"tessr relink {operand(entry_id)} {operand(path)}")
+        recorded at once. So is one that this tree binds, where the Default branch's tree states its number in the
+        document at `path` and not at the recorded locator: the number goes to the document that landed (ADR-2.2,
+        `converge.landed_instead`). No line of the moves file can state that, so a drafting tree is sent to its
+        validation."""
         state = self.desired()
+        if now:
+            self._shared("--now", self._relink_drafted(state, entry_id, path))
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         heads = self._view(state)
         former = resolution.former_refusal(state, entry_id, "relink", lambda: drafts.granted_all(state, heads),
@@ -7618,17 +7621,20 @@ class Service:
         entry = judgement.entries.get(number)
         if entry is not None and entry.state == SHALLOW:
             raise TesseraError(shallow_error(entry.entry_id, f"the state of {entry.entry_id}", judgement.shallow_reason))
+        given_back = now and entry is not None and path != entry.member and converge.landed_instead(
+            self.git, self.index, state, registry, entry.row, path)
         line = movesfile.relink_line(identifier, path)
         result = {"id": identifier, "path": path, "line": line.rstrip("\n")}
         if not now and entry is not None and entry.state == RELINKED and entry.member == path:
             return {**result, "previous": registry.repo_path(entry.row.locator)}
         if not (now and entry is not None and entry.state == RELINKED and entry.member == path):
-            adoption.relink_check(registry, judgement, number, path)
+            adoption.relink_check(registry, judgement, number, path, given_back)
         previous = registry.repo_path(entry.row.locator)
         if not now:
             self._append_moves([line])
             return {**result, "previous": previous}
-        self._relink_bound(state, registry, heads[registry.key], number, path)
+        if not given_back:
+            self._relink_bound(state, registry, heads[registry.key], number, path)
         self._converge(state, apply=True, named=frozenset({registry.key}))
         allocator = self.allocator(state)
 
@@ -7636,7 +7642,7 @@ class Service:
             judged = judge(self.git, registry, head, tree, self.index)
             held = judged.entries.get(number)
             if not (held is not None and held.state == RELINKED and held.member == path):
-                adoption.relink_check(registry, judged, number, path)
+                adoption.relink_check(registry, judged, number, path, given_back)
             if registry.is_file:
                 key = registry.locator(path)[len(rowform.LOCATOR_MARK):]
                 found = judged.rows.find(key)
@@ -7650,6 +7656,17 @@ class Service:
 
         _, _ = allocator.write({registry.key: compute})[registry.key]
         return {**result, "previous": previous, "recorded": True}
+
+    def _relink_drafted(self, state: DesiredState, entry_id: str, path: str) -> str:
+        """What a drafting tree runs in place of `tessr relink <id> <path> --now`: the relink drafted, or its validation
+        where the relink gives a number back to the document that landed, after which that command runs (ADR-2.2)."""
+        registry = adoption.owning_registry(state, path)
+        number = registry.id_number(entry_id) if registry is not None else None
+        head = self._view(state).get(registry.key) if number is not None else None
+        row = head.row(number) if head is not None else None
+        if row is not None and converge.landed_instead(self.git, self.index, state, registry, row, path):
+            return f"{STOP} --plan"
+        return f"tessr relink {operand(entry_id)} {operand(path)}"
 
     def _relink_bound(self, state: DesiredState, registry: Registry, head: ledger.LedgerHead | None, number: int,
                       path: str) -> None:

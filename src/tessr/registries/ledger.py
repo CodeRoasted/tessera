@@ -1083,6 +1083,41 @@ def successors(head: LedgerHead | None, declared: Callable[[str], str]) -> dict[
     return {number: declared(address) for number, address in head.superseded} if head is not None else {}
 
 
+@dataclass(frozen=True)
+class GrantedUnder:
+    """What one Ledger commit states of a number it gave: the `title` of a mint, None for an adoption; the `place` its row
+    records; and the clone that gave it, None for an initialisation."""
+
+    title: str | None
+    place: str | None
+    clone: str | None
+
+
+def granted_under(git: Git, head: str, numbers: set[int]) -> dict[int, list[GrantedUnder]]:
+    """How each of `numbers` was given in the history of the Ledger at `head`, every history a reset joined included,
+    newest first; none for a number no reachable commit states. One walk of the Ledger's commits."""
+    commits = git.check("rev-list", head).text.split()
+    ops = git.read_paths([f"{commit}:op" for commit in commits])
+    given: list[tuple[str, int, str | None]] = []
+    for commit in commits:
+        for line in (ops[f"{commit}:op"] or b"").decode("utf-8", "replace").split("\n"):
+            verb, _, rest = line.partition(" ")
+            if verb == "mint":
+                number, _, title = rest.partition(" ")
+                given += [(commit, int(number), title)] if number.isdigit() and int(number) in numbers else []
+            elif verb == "adopt":
+                given += [(commit, int(number), None) for number in rest.split(" ")
+                          if number.isdigit() and int(number) in numbers]
+    read = read_heads(git, list(dict.fromkeys(commit for commit, _, _ in given)))
+    out: dict[int, list[GrantedUnder]] = {}
+    for commit, number, title in given:
+        at = read[commit]
+        row = at.row(number) if at is not None else None
+        out.setdefault(number, []).append(GrantedUnder(title, row.locator if row is not None else None,
+                                                       at.minter_clone if at is not None else None))
+    return out
+
+
 def retirement_reasons(git: Git, head: str) -> dict[int, str]:
     """The reason recorded by each `retire` op on the chain ending at `head` (empty when none was given)."""
     commits = git.check("rev-list", head).text.split()

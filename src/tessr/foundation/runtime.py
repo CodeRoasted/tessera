@@ -302,6 +302,14 @@ HIGH_WATER_FILE = "high-water.json"
 _JSON_KINDS = {list: "array", str: "string", int: "number", float: "number", bool: "boolean", type(None): "null"}
 
 
+def held_clone_id(git_dir: Path) -> str | None:
+    """The clone id the clone at `git_dir` holds (`Runtime.clone_id`), None when it holds none of its own yet: read, never
+    drawn."""
+    recorded = _recorded_clone_id(_read_or_none(git_dir / "tessera" / CLONE_ID_FILE))
+    stat = os.stat(git_dir)
+    return recorded[0] if recorded is not None and recorded[1] == f"{stat.st_dev} {stat.st_ino}" else None
+
+
 class Runtime:
     def __init__(self, git_dir: Path):
         self.dir = git_dir / "tessera"
