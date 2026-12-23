@@ -5127,13 +5127,9 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
               for error in shape_errors(git, index, state, registry, judgements[key], tree, heads[key],
                                         judged_entry)]
     shaped += [error for entry_id in sorted(drafted().stated, key=lambda entry_id: entry_id.encode("utf-8"))
-<<<<<<< HEAD
                for error in drafted().shaped(entry_id) if changed is None or error.path in changed]
-=======
-               for error in drafted().shaped(entry_id)]
     if isinstance(bump, Bump):
         shaped = [replace(error, next=CAP_RAISED.sub("", error.next)) for error in shaped]
->>>>>>> origin/epic/check--upgrade-build
     errors = [error for error in errors + shaped if in_scope(error)]
     worded: dict[tuple[str, str, str], str] = {}
 
