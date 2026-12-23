@@ -1289,9 +1289,11 @@ label is the first yellow span).
    in the tree, in a moves file that is reviewed, reverted and abandoned with the change that makes it, as
    Terraform's `moved` blocks and Antora's page aliases are.
 5. **`tessr sync` is the merge.** It grants each Provisional id the working tree states the next number, renames
-   its file, rewrites every Citation of it, and records the pair. A pair already recorded keeps its number, so a
-   draft is granted once whichever clone syncs it. Sync also rewrites every Citation that a move of the tree's
-   moves file covers. It never changes what a granted id means. This replaces `RUL-35`.
+   its file, rewrites every Citation of it, and records the pair. A recorded draft keeps its number if it has,
+   or had in an earlier commit of its branch that this clone holds, the title it was granted under, or, for a
+   file drafted for adoption, its path or row. Any other draft under that id gets a new number. Sync also
+   rewrites every Citation that a move of the tree's moves file covers. It never changes what a granted id
+   means. This replaces `RUL-35`.
 6. **`tessr renumber <from>=<to>` records a section move in the moves file.** A User guide section may be
    renumbered, emptied or split, provided the restructure lands with its `tessr renumber`. This replaces decision
    17 of RUL-151 for renumbering; its retitle rule stands.

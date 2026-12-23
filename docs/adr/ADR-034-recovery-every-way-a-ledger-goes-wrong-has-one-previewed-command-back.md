@@ -51,7 +51,7 @@ inferred from a record, not run.
 | 6 | a name released by mistake | — | none: its row put back is `E-NAME-RELEASED`, a mint `E-NAME-TAKEN`, an adoption `E-ADOPT-KNOWN` | no | R | 2.3 |
 | 7 | a relink by mistake | before it lands: delete its line of the Moves file. Once `tessr sync` recorded it: remove the wrong file in one commit, `tessr relink <id> <right file>`, land, `tessr sync` | a Global entry is bound by its names, and has no relink | yes | R | — |
 | 8 | a sync by mistake | its grants are mints (row 1), its recorded relinks row 7, its rewrites of the tree are undone by git; the order of its grants is final | as a mint | yes, by design | I | 2.9 |
-| 9 | a Ledger ref deleted on the remote | `E-ALLOC-REGRESSION`, whose `next:` ends on the plain push that puts the head back | the same refusal and push | yes | R, and I for the Global registry | — |
+| 9 | a Ledger ref deleted on the remote | `E-ALLOC-REGRESSION`, whose `next:` ends on `tessr setup converge`, which puts the head back on a person's word (ADR-2.2) | the same refusal and command | yes | R, and I for the Global registry | — |
 | 10 | a Ledger ref rewound, and another clone minted on it | `E-ALLOC-REGRESSION`, `next: tessr ledger reset <key> --plan`, which joins both histories and lists each number granted twice | none: the reset refuses the key, `E-MINT-REGISTRY` | numbered: yes | R | 2.4 |
 | 11 | a Ledger ref holding a commit that is no Ledger commit | a head with rows and no `granted` file: `E-ALLOC-REGRESSION`, whose `next:` names no command, and `ledger reset --plan` refuses `E-RESET-INCLUDE`. A head whose `entries` file holds a line that is not four fields: `E-ENGINE-INTERNAL` from `mint`, `sync`, `ledger reset --plan`, and from `check` in a fresh clone | the same reader | no | R, C | 2.5 |
 | 12 | two histories on one remote, after two clones ran Local mode | `E-ALLOC-PUBLISH`, then `tessr ledger reset --plan` | none, as row 10 | numbered: yes | G | 2.4 |
@@ -284,10 +284,11 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
 - **The purged head is recorded**: each `purged` line of a floor holds the Ledger head the purge deleted
   (ADR-13.2). While a clone holds that commit, the Ledger is put back whole: rows, retirements, successors,
   confirmations and epochs.
-- **`tessr ledger reset <key> --plan --include <that head>`**, with the Registry declared again and no Ledger on
-  the remote, prints the rows of that head and ends on the plain push that puts it back, `next: git push <remote>
-  <head>:refs/tessera/alloc/<key>`, as it does for a Ledger ref deleted with nothing else changed (UG-17.5). Git
-  refuses that push if a Ledger arrived there meanwhile. The floor stays: it holds the same counter.
+- **`tessr ledger reset <key> --plan --include <that head>`**, with the Registry declared again and no Ledger on the
+  remote, prints the rows of that head and ends on the plain push that puts it back, `next: git push <remote>
+  <head>:refs/tessera/alloc/<key>`, a push that no question precedes, since the floor holds every counter the purge
+  deleted and a grant counts from there (ADR-2.2). Git refuses that push if a Ledger arrived there meanwhile. The floor
+  stays: it holds the same counter.
 - **Three lines name it**: the confirmed purge's last lines gain `if this purge was a mistake: declare <key>
   again, then tessr ledger reset <key> --plan --include <deleted head>`; and `E-ADOPT-FLOOR` and
   `E-CHECK-LEDGER`, when the floor of the Registry's prefix records a head this clone holds, name the same
@@ -361,7 +362,8 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
     breaks otherwise**: a name's release is a line on the Default branch, not recorded yet, and its prose keeps
     the words as plain words; another clone restores the name at once; the line no longer applies, the name reads
     retired on the Default branch, and each of those lines is refused there, by a Ledger act alone.
-  - **`tessr relink --now` is refused `E-RELINK-BOUND` while the Default branch's tree binds the Entry** at its
+  - **Except where ADR-2.2 gives the number to the landed document, `tessr relink --now` is refused
+    `E-RELINK-BOUND` while the Default branch's tree binds the Entry** at its
     recorded locator, its `next:` the same command without `--now`. Recorded before the move lands, the new
     locator leaves the Default branch with a pending Entry and its file an Unregistered file. `--now` serves the
     Entry the Default branch holds pending, a number minted on a branch that never landed.
@@ -445,13 +447,16 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
   green: the drafter's Citations of the number then mean the drafter's document and the other clone's its own, two
   meanings of one number (ADR-2.2). So the drafting command writes `draft<TAB><Provisional id><TAB><path>`, or
   `<path>#<key>` for a row of a file Registry, and the line reads as a name's does:
-  - The `map` grants the line's id: the file is that Entry's, and the line is inert, deleted by sync.
+  - The `map` grants the line's id at that path, now or at an earlier path of the line (ADR-2.2): the file is that
+    Entry's, and the line is inert, deleted by sync. A file moved as it stands is followed (ADR-5.2). One moved and
+    edited in one step is `E-ENTRY-UNBOUND`, and `tessr relink` binds it.
   - The `map` does not grant it, and no Ledger row records the locator: a drafted adoption, counted in the
     `notice[draft]`, whose Provisional id cites it in that tree as a draft file's does.
   - The `map` does not grant it, and a Ledger row records the locator, adopted, minted or relinked there by
     another act: `E-DRAFT-CONFLICT` at the file, which is never read as that Entry's; its `next:` to move the file
     and edit its line, so that sync grants it a number of its own, or, where that Entry is this very file, to
-    delete the line.
+    delete the line. For a row keyed by its
+    text, the `next:` changes its title and the key in its line (ADR-2.2).
   - An act with `--now` that grants a locator a `draft` line of its own tree names grants that line's
     Provisional id and writes its `map` line, for a name too: a teammate who adopts the drafter's file on the
     drafter's branch leaves the line inert, not in conflict.

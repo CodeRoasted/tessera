@@ -67,11 +67,11 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
   `refs/tessera/reset/<registry>/<k>` ref, both or neither, judged by an `ls-remote` read-back, never
   by the push's per-ref report: the reset ref at the reset commit, the Ledger ref at it or at a commit that descends
   from it (ADR-2.2, never twice).
-- **The rows rule** (RUL-53): across those histories, a retired number stays retired; an active
-  number whose locator **states the number** (a file the template numbers, an id-keyed row) is
-  kept; an active number whose locator does not state it (an unnumbered file, a slug-keyed row), or
-  two histories that disagree on the locator, is **released**. A released document is an
-  unregistered candidate again, adopted with `tessr adopt` under a number above the floor.
+- **The rows rule** (RUL-53): across those histories, whose `map` lines the reset commit all carries, a retired number
+  stays retired; an active number whose locator **states the number** (a file the template numbers, an id-keyed row) is
+  kept; an active number whose locator does not state it (an unnumbered file, a slug-keyed row), or two histories that
+  disagree on the locator, is **released**. A released document is an unregistered candidate again, adopted with `tessr
+  adopt` under a number above the floor.
 - **A reset reaches the Global registry as a join by its names** (ADR-34.2.4; built on 2026-11-28). A Global
   entry's row states no number (ADR-23.2.2), so the rows rule would release every active Entry of the Global registry
   and unbind every name it declares: for that Registry the join of its histories by their names replaces it, and no
@@ -85,6 +85,8 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
   branch tip the clone holds, and a human's `--floor` (which can only raise it). A high-water mark
   pointing at a history no parent holds refuses `E-RESET-HISTORY`, unless `--unknown released` burns
   every unrecorded number up to the floor.
+  - **A reset may stand below a purge's floor or a clear's counter**, and no number is given twice for it: a grant
+    counts from the greatest of the three (ADR-2.2). The plan prints its own floor, and its witnesses, as before.
 - **A Citation of a released id is refused** `E-CITE-RELEASED` in every tree (RUL-55), naming the
   reset and the document's last locator; `resolve` and `brief` refuse `E-RESOLVE-RELEASED`.
 - **Local mode**: the same verb, one `git update-ref --stdin` transaction in place of the atomic push.
@@ -316,8 +318,9 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
      `E-ALLOC-REGRESSION`, its `next:` the reset's plan, `tessr ledger reset <R> --plan`, as when S is gone from the
      clone, and never the push of S. Before a reinstall declares R, the reset refuses with its own `next:`; after
      it, the plan joins S's history into the reinstalled Ledger.
-  5. **Neither records R's Ledger as deleted**: refused, its `next:` the push of S, which restores a Ledger deleted
-     or rewound by hand, after the condition of a fork where the remote holds no Ledger (ADR-2.2).
+  5. **Neither records R's Ledger as deleted**: refused. For a Ledger rewound by hand, its `next:` is the push of S. For
+     one deleted by hand, it is the route out of a fork, then `tessr setup converge`, which asks a person before it puts
+     S back (ADR-2.2). A reset there writes only with a `--floor` above every other witness.
 
   No `next:` of an `E-ALLOC-REGRESSION` refusal offers a push or a `git update-ref` that writes a Ledger ref a
   floor's `purged` line or the witness's `cleared` list names. The way back from a purge made by mistake stays the
