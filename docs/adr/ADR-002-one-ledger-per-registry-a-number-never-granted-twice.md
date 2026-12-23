@@ -538,7 +538,8 @@ discover it at merge.
   - A mint never finalises a draft, and a draft never blocks a mint.
   - `sync`, after its fetch, grants each Provisional id the working tree states the next number of its Registry. It renames the
     draft's file, rewrites its id line, rewrites every Citation of it with the exact-token rewriter, and
-    rewrites every markdown link that resolves to the file it renames, as `tessr registry move` does (RUL-125). The
+    rewrites every markdown link that resolves to the file it renames, as `tessr registry move` does (RUL-125), but on
+    a line that waits (ADR-6.2). The
     same Ledger commit records the pair in the Ledger's `map` file, as the line
     `draft\t<Provisional id>\t<final id>`, which every later commit carries.
   - **The user chooses the order.** Within a Registry, sync grants first what the tree's moves file lists, in

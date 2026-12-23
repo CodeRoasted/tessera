@@ -585,6 +585,11 @@ guessing which file a vanished one became.
   address is typed in a former prefix (ADR-1.2) gives the whole command, the rewrite in place of that argument
   and every other argument as typed, after the lead every former-prefix refusal gives: `MEMO is a former prefix of
   registry memos: tessr relink NOTE-3 docs/memos/q3.md`.
+- **A drafted act reads its id as `check` reads the tree.** `relink` and `retire` without `--now`, `retire`'s `--by`
+  included, take an id in the prefix the working tree gives the Registry, an uncommitted or unlanded change of it
+  included, and refuse one in a prefix that is then a former one with its rewrite. With `--now`, which writes a Ledger,
+  they read the Desired state. **What breaks if this is wrong:** under a prefix change, the `next:` of `E-ENTRY-UNBOUND`
+  names `tessr relink LAW-1 <path>`, which is refused, and the Entry's citations wait on it.
 - **A plan annotates what only a fetch can decide** (AC-219). `adopt --plan` reads the ledgers as last fetched and
   never fetches; a candidate stating a number above its Ledger view's counter is planned `may adopt`, exit 0, with the
   fetch that refreshes the view, and the apply, which fetches first, decides.

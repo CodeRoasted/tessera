@@ -20,8 +20,9 @@ stopped for editing a section nobody cites.
   *Amended* on 2026-11-30, built: a line not yet committed that is one committed line with
   Citations rewritten from a `section` line's source to its target, every other character equal, as `tessr fix
   renumber`, `tessr fix` and `tessr sync` rewrite it, keeps that line's commit for each Citation left as written; a
-  line two committed lines answer keeps none (UG-19.2). A committed Citation in a former prefix is compared as the
-  same Address in the declared one.
+  line that several committed lines answer keeps, for each such Citation, the commit of the first one whose Citation
+  the judge refuses, and of the first one where it refuses none. A committed Citation in a former prefix is compared as
+  the same Address in the declared one.
 - **A tree judged during a merge is judged as the merge commit it becomes** (AC-243). While a merge is in progress,
   `MERGE_HEAD` names the commits that committing the staged tree will make its further parents, after `HEAD`; the
   staged and working trees are judged as that commit, with those parents, as git's own blame of them already does.
@@ -75,6 +76,23 @@ stopped for editing a section nobody cites.
   and act on its citations in either spelling.
   - **Why before the rewrite.** The rewrite introduces the line again, and the Citation then means whatever its Address
     holds in the Judged tree: a refusal not given by then is never given.
+- **No rewriter re-affirms a Citation for its reader.** While a line holds a Citation of a section that the judge
+  refuses, `tessr fix`, `tessr fix name` and `tessr sync` write nothing on that line: no rewrite of another finding, no
+  successor's name, no final id of a draft `sync` grants, no link to a renamed draft. `tessr fix renumber` alone writes
+  there, and its rewrite keeps the line's commit for the others (above).
+  - **A Citation nobody can read holds a committed line too**: its Entry is unbound or pending, or its form is refused
+    so that no one node holds the Address. The refusal it hides shows once that is repaired. A Provisional id the tree
+    states, and a Citation on a line of the tree's own, hold nothing.
+  - **What waits is refused, never lost.** Each finding on the line keeps its code, with no rewrite, and its `next:`
+    settles first what holds the line. A granted id stays `E-CITE-STALE` through the `map` (ADR-2.2), and a link to the
+    renamed file is `E-LINK-TARGET`. A plan lists none of these rewrites.
+  - A refusal that an ignore entry accepts holds no line, a debt file's holds its own, and history is never rewritten.
+  - **Why.** A person who rewrites a line has read it, so what it cites then is accepted (RUL-27). A command has read
+    nothing: it rewrites one token, and the refusal beside it is gone at the next `check`.
+  - **What it leaves.** `registry migrate` and `registry move` rewrite every line they must, as before.
+  - **What breaks if this is wrong.** `See DEC-1.3, and DEC-1.2.`, where section 3 moved and section 2 was replaced:
+    `tessr fix` rewrites the first, and `check` passes the second. Beside a draft, `tessr sync` rewrites the line, then
+    writes a `confirm` line for a renaming that nobody confirmed.
 - **A node keeps the slot it holds in each commit.** A node unchanged at its Address continues as that commit's
   node, its slot included (its slug and ordinal, its label or its anchor), so a step that changes only the kind of
   slot, such as an anchor added, hands a later rename in place the slot the node then holds. Kept from an earlier
@@ -259,7 +277,8 @@ stopped for editing a section nobody cites.
     verdict elsewhere, and a move reverted with its commit is gone. Deleting a line makes each Citation it
     covered `E-CITE-IDENTITY` again, never another verdict, except a line that covers a form step: deleting it
     leaves that step unproven, read as such a step is (above).
-  - `sync` rewrites every `E-CITE-STALE` Citation of its working tree, as `tessr fix` does.
+  - `sync` rewrites every `E-CITE-STALE` Citation of its working tree that has one rewrite, as `tessr fix` does, a debt
+    file's included.
   - The moves file is no configuration: it is read from the Judged tree, never from the default branch,
     and a change to it never changes which configuration judges a tree.
   - Every Address of the moves file is read with each former prefix of its Registry as the declared one
@@ -941,6 +960,7 @@ stopped for editing a section nobody cites.
 - AC-53.a — Incremental equals full
 - AC-243 — A tree judged during a merge gets the verdict of the merge commit it becomes
 - AC-draft-afeeb4-2 — A prefix change never changes which section a Citation means
+- AC-draft-afeeb4-5 — No rewriter re-affirms a Citation that is refused, or that nobody can read
 - AC-54 — Renamed in place, Address kept
 - AC-55 — Followed to a new Address
 - AC-56 — Unprovable change, named choice

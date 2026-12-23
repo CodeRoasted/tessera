@@ -5846,7 +5846,8 @@ In AC-275's fixture, with `DEC-draft-<a6>-1` cited bare and with a segment (`DEC
 file, in an untracked text file, in markdown code, in a link's destination and in a path the configuration records:
 
 - `tessr sync` rewrites each Citation of `DEC-draft-<a6>-1` with the exact-token rewriter to the final id it
-  grants, the segment kept, and leaves markdown code and the recorded path byte-unchanged.
+  grants, the segment kept, and leaves markdown code and the recorded path byte-unchanged. A line that waits
+  (AC-draft-afeeb4-5) is the one exception.
 - **Links follow the file.** A link's destination that resolves to the draft's file, `[x](adr/DEC-draft-<a6>-1.md)`
   in `docs/plan.md` and `[y](DEC-draft-<a6>-1.md#context)` in another file of `docs/adr/`, is rewritten to the
   file's new path relative to the linking file, its `#fragment` kept, as `tessr registry move` rewrites it; a destination
@@ -15307,11 +15308,13 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
   or after `LAW` is chosen, is `E-CITE-STALE` with the one rewrite `MEMO-1`, never `LAW-1`.
 - **Every token of the Registry waits**: `DEC-1.2`, a padded `DEC-001` under `cite_policy = "relaxed"`, the title
   `# DEC-2 — Second` of `DEC-2`'s own file, and a Provisional id of `dec`. A `tessr sync` that grants a draft of `dec`
-  meanwhile writes no token in `NOTE`.
+  meanwhile writes no token in `NOTE`: a Provisional id in a former prefix stays as written, `E-CITE-STALE` with no
+  rewrite.
 - **Committed past the hook**, the refused change gives the same findings under `--tree HEAD`, and the hook refuses the
   commit.
 - **A prefix no declared Registry records.** With `note` withdrawn, its Ledger still on the remote, and `dec` given
-  `NOTE`, no rewrite is offered either, and `See DEC-1.` is unchanged after `tessr fix`.
+  `NOTE`, no rewrite is offered either, and `See DEC-1.` is unchanged after `tessr fix`. `See NOTE-1.` gets no finding
+  of its own: `E-CONVERGE-PREFIX` is the one that speaks of it.
 - **A prefix a floor holds.** With `note` withdrawn and purged, and `dec` given `NOTE`, `tessr check` and `check --tree
   staged` exit 1 with `E-CONVERGE-PREFIX` at `registries.dec.prefix`, the message and the `next:` that `tessr setup
   converge` gives once that change has landed, and no rewrite of `DEC-1` is offered.
@@ -15347,12 +15350,22 @@ body unchanged, and puts another section at `2.`. "The prefix changes" is `dec` 
   and converged, or merged into a branch that cited `DEC-1.2` before it, and under `--tree worktree`, `staged` and
   `HEAD`. Under `check --changed`, a change that replaces the section selects the Citation, though its file is
   unchanged.
-- **A line waits for its refused Citation.** On `See DEC-1.2, DEC-2 and DEC-1.1.`, section 2 replaced, `check` gives
-  `E-CITE-IDENTITY` for the first, and `E-CITE-STALE` with no rewrite for the two others, each `next:` `settle
-  plan.md:1:5 first, as its own finding says, then check again: tessr check`. `tessr fix` leaves the line unchanged.
-  After `tessr fix renumber LAW-1.2=<address>`, or `tessr fix confirm LAW-1.2`, `tessr fix` rewrites what is left of the
-  line. With two sections of the line replaced, a `renumber` of one leaves the other `E-CITE-IDENTITY`. A line where a
-  Citation of another Registry is so refused beside `DEC-2` waits the same way.
+- **A section nobody can read keeps its token.** Section 2 is replaced, the prefix changes, and:
+  - with a second heading labelled `2.` in `DEC-1`'s file, `DEC-1.2` is `E-CITE-SECTION`, its message naming the form's
+    finding and ending as above, with no rewrite. `tessr fix` and `tessr sync` leave it, and once the label is repaired
+    `check` gives `E-CITE-IDENTITY`;
+  - with that file moved and rewritten in one step, `LAW-1` is `E-ENTRY-UNBOUND` and `DEC-1.2` is `E-CITE-STALE` with no
+    rewrite, its message naming that code, its `next:` `settle docs/dec/DEC-1.md first, as its own finding says, then
+    check again: tessr check`. `tessr fix` leaves it. After `tessr relink LAW-1 docs/dec/one.md`, `check` gives
+    `E-CITE-IDENTITY`;
+  - `DEC-3.1`, of an Entry that another clone minted and whose document this tree lacks, is `E-CITE-PENDING` with no
+    rewrite.
+
+  In each state the Entry's id with no section, on another line, keeps its one rewrite.
+- **The verbs a `next:` names take the tree's prefix.** With the prefix change uncommitted, `tessr relink LAW-1
+  docs/dec/one.md`, `tessr retire LAW-1 --force` and `tessr retire LAW-1 --by LAW-2` write their lines and exit 0, and
+  `tessr relink DEC-1 docs/dec/one.md` is refused, its `next:` `DEC is a former prefix of registry dec: tessr relink
+  LAW-1 docs/dec/one.md`. With `--now`, each reads the prefix of the default branch.
 - **An uncommitted Citation** `DEC-1.2`, on a line that is no rewrite of a committed one, means what `LAW-1.2` holds:
   `E-CITE-STALE` with the one rewrite `LAW-1.2`.
 - **A padded Citation.** Under `cite_policy = "relaxed"`, `DEC-001.2` gets each verdict above, named as written, and its
@@ -15383,6 +15396,9 @@ lines, `<<<<<<<`, `=======` and `>>>>>>>`, each at column 1:
   - one side shows a whole conflict in a fenced block: the outer conflict is the finding, its message naming the outer
     three lines, and the shown one gives none;
   - it stands in the front matter.
+- **Its `next:`**, where one of the three lines stands in a code block of the file as written, begins `if the markers
+  are text, show all three in one code block, or indent each by one space; else keep what each side means`, and ends on
+  the same command. In prose alone it is as before.
 - **Text**, no finding, where one fenced block, or one raw HTML block such as `<pre>` or a comment, holds the three
   markers, the fence closed after them or running to the end of the file. A whole conflict in prose after such a
   block is still one finding.
@@ -15391,8 +15407,8 @@ lines, `<<<<<<<`, `=======` and `>>>>>>>`, each at column 1:
 - **The hook.** A merge that conflicts on the line opening a fence, its file then staged as git left it, is refused
   `E-CHECK-CONFLICT` by the commit hook, and `HEAD` holds no marker.
 - **The rest of the file is read once.** In each refused case the three marker lines are read as blank, so no other
-  finding is made of them, and a Citation of an Entry never allocated, in the prose after the conflict and outside every
-  fence, is `E-CITE-UNKNOWN`.
+  finding is made of them, and a Citation of an Entry never allocated, in the prose after the conflict, where that prose
+  is outside code once the marker lines are read as blank, is `E-CITE-UNKNOWN`.
 
 ## AC-draft-afeeb4-4 — A Scope's store counts only for the URL it was fetched from
 
@@ -15419,6 +15435,74 @@ On the scopes fixture AC-423 describes, with a third remote, `other`, made as `p
   gave.
 - **The same URL keeps its store**: the table removed and added again unchanged, with no fetch between, gives the
   verdicts of the last fetch under `--fetched`.
-- **A store with no recorded URL**, as an earlier build leaves it, reads as never fetched until the next fetch.
+- **A store that records no URL**, its record deleted by the test, gives under `--fetched` the verdicts it gave with it
+  while no commit of the default branch gave `pub` another URL. After a landed change of the URL, or a change and its
+  undoing, it reads as never fetched until a fetch succeeds.
+- **What is recorded.** After a fetch of a mirror that holds the same refs, `check --fetched` verifies at once. After a
+  fetch of `other` that fails, or that keeps `other`'s tip out for its schema, the record still names `pub`'s URL.
 - **An engine already running** gives each of these answers, with no restart, `other` being a mirror that holds the same
   refs as `pub` included.
+
+## AC-draft-afeeb4-5 — No rewriter re-affirms a Citation that is refused, or that nobody can read
+
+On the prefix fixture of AC-draft-afeeb4-1, with no prefix change but where a clause says so. `DEC-1` also holds `3.
+Three`, `DEC-2` holds `1. Alone`, and `plan.md` is committed. "Replaced" is as AC-draft-afeeb4-2 says. "Moved" is a
+section given another number, its title and body unchanged.
+
+- **A moved section beside a replaced one.** On `See DEC-1.3, and DEC-1.2.`, 3 moved and 2 replaced, `check` gives
+  `E-CITE-STALE` with no rewrite at the first, its `next:` `settle plan.md:1:18 first, as its own finding says, then
+  check again: tessr check`, and `E-CITE-IDENTITY` at the second. `tessr fix`, `tessr fix plan.md` and `tessr sync`,
+  each run twice, leave the line unchanged and both findings given; `fix --plan` and `sync --plan` list no rewrite of
+  it.
+- **Any rewrite waits**: beside the refused `DEC-1.2`, a padded id under `cite_policy = "strict"`, a retired name that
+  `tessr fix name` rewrites, and a Citation of another Registry are left as written. On another line of the same file
+  each is rewritten.
+- **A granted draft waits.** On `See DEC-1.2 and NOTE-draft-<c6>-1.`, committed on a branch, section 2 replaced, `tessr
+  sync` grants the draft, renames its file, leaves the line unchanged and appends no `confirm` line. `check` then gives
+  `E-CITE-IDENTITY`, and `E-CITE-STALE` with no rewrite at the draft's id. A link to the draft's file on such a line is
+  left, and is `E-LINK-TARGET`. The same holds of `tessr draft stop` with its digest.
+- **The way out.** After `tessr fix renumber DEC-1.2=<address>`, or `tessr fix confirm DEC-1.2`, `tessr fix` rewrites
+  what is left of the line, and `check` exits 0, a link aside.
+- **Under a prefix change.** On `See DEC-1.2, DEC-2 and DEC-1.1.`, 2 replaced and `dec` given `LAW`, the last two are
+  `E-CITE-STALE` with no rewrite and wait the same way. After `tessr fix renumber LAW-1.2=<address>`, `tessr fix`
+  rewrites them.
+- **Two replaced sections on one line**: a `renumber` of one leaves the other `E-CITE-IDENTITY`.
+- **The same line written twice.** With `See DEC-1.2 and DEC-1.3.` on lines 1 and 3, both sections replaced, `tessr fix
+  renumber DEC-1.2=<address>` rewrites both lines, and `check` still gives `E-CITE-IDENTITY` for `DEC-1.3` on each.
+  Where one of the two lines was committed after 3 was replaced, `DEC-1.3` is refused on both, and `tessr fix confirm
+  DEC-1.3` clears both.
+- **A Citation nobody can read holds its line.** On `See DEC-1.2 and DEC-2.1.`, 2 replaced and `DEC-1`'s form refused so
+  that two headings hold `2`, and `DEC-2.1` moved, `tessr fix` leaves the line, and once the form is repaired `DEC-1.2`
+  is `E-CITE-IDENTITY`. It is the same with `DEC-1` unbound, then relinked.
+- **What holds nothing.** On a line not committed that is no rewrite of a committed one, on a line whose refused
+  Citation an ignore entry accepts, and beside a Citation of a draft the tree states, each rewrite is made. In a debt
+  file, `tessr sync` leaves such a line and rewrites the others.
+
+## AC-draft-afeeb4-6 — A prefix changed again before it is recorded leaves no Citation as plain text in silence
+
+On the prefix fixture of AC-draft-afeeb4-1, with `See DEC-1.` on line 1 of `plan.md`, committed. No Ledger records `LAW`
+or `RULE`.
+
+- **Committed, then changed again.** On a branch, one commit gives `dec` the prefix `LAW` and holds what `tessr fix`
+  wrote. `dec` is then given `RULE`, uncommitted. `tessr check` exits 1 with `E-CITE-STALE` at `plan.md:1:5`, its
+  message `LAW-1 is written in LAW, which commit <sha, 12 hex> gave registry dec and no ledger records`, its `expected`
+  `RULE-1`, its `next:` `if it means RULE-1, write RULE-1; if it is no id of dec, write it as code`, and no rewrite.
+  `tessr fix` and `tessr sync` leave it. It is the same under `--tree staged` and `HEAD`, with `dec` given `DEC` again
+  in place of `RULE`, and once a merge commit has landed the branch.
+- **The configuration alone put back.** With `dec` given `LAW`, `tessr fix` run and `registries.toml` then restored,
+  nothing committed, `check` and the commit hook give `E-CITE-STALE` at `LAW-1`, its message saying `which your change
+  gave registry dec`, its `next:` `if it means DEC-1, write DEC-1; if it is no id of dec, write it as code`. Written so,
+  the line is `HEAD`'s again and `check` exits 0.
+- **Only what is shown.** In that second state, a `LAW-7` on a line that `HEAD` lacks gives no finding. In the first, a
+  `LAW-7` written anywhere in the Citation scope outside code does.
+- **Every token**: `# LAW-2 — Second` in `DEC-2`'s own file, a Provisional id `LAW-draft-<c6>-1` and a padded `LAW-001`
+  are each refused so.
+- **A section is judged first.** `LAW-1.2`, committed under `LAW`, its section replaced since, is `E-CITE-IDENTITY`, and
+  one whose section moved has the new Address as its `expected`.
+- **A file read whole** gets, in place of `write it as code`, the clause a fixture gets there. A history file gives no
+  finding, and `check --json` lists its token with the code `E-CITE-STALE`.
+- **What is no middle prefix**, and gives no finding: a prefix a Ledger records or a floor holds; one that only a commit
+  behind the horizon declares; one that history declares under a key the tree no longer declares; the Global registry's.
+- **The cost.** On a repository whose configuration has 6 versions, the first `check` at a commit runs one `git log` of
+  `.tessera/registries.toml` for it, and a second `check` at that commit none. Where no version gives a middle prefix,
+  `check` scans no document again, and starts no other process for it.

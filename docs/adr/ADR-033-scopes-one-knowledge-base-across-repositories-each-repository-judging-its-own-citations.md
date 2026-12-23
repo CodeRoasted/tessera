@@ -144,11 +144,15 @@ public repository exists.
 
   The store is shallow by itself; the clone's `$GIT_DIR/shallow` never changes, so no history record of the clone is
   computed again. Deleting the store loses nothing a fetch does not bring back.
-- **A store counts only for the URL it was fetched from.** Each fetch that writes a store records the URL it read, as
-  the scope's table writes it, and the two are compared byte for byte. While they differ, or where a store records no
-  URL, every reader takes the scope as never fetched: `check`, `fix`, `brief`, `resolve`, the doors, a foreign name, and
-  the export of a Knowledge base, offline as online. Its citations are unverified, never judged at the other
-  repository's tip, and the first command that may fetch fetches it.
+- **A store counts only for the URL it was fetched from.** Each fetch that succeeds records the URL it read,
+  as the scope's table writes it, even when it moves no ref. The record never names a URL that the store's refs did not
+  come from: a fetch that fails, or that keeps a tip out, leaves it as it is. The record and the table's URL are
+  compared byte for byte. While they differ, every reader takes the scope as never fetched: `check`, `fix`, `brief`,
+  `resolve`, the doors, a foreign name, and the export of a Knowledge base, offline as online. Its citations are
+  unverified, never judged at the other repository's tip, and the first command that may fetch fetches it.
+  - **A store that records no URL** counts while no commit of the Default branch's history, as far as the clone holds it
+    and down to the horizon, gave the scope another URL. Where one did, the scope is as never fetched. The history is
+    read for such a store alone, and the next fetch that succeeds ends it.
   - **For section 2.4, a scope is fetched since its table was added** when its store was fetched from the URL of that
     table, and only then: a table removed and added again with the same URL keeps its store.
   - **The records beside a store follow the same rule.** A failed fetch from another URL delays no fetch, and a tip
@@ -156,9 +160,10 @@ public repository exists.
   - **Another URL's tip stands in for nothing.** When the first fetch from the new URL fails, or brings a tip this build
     cannot read, the scope has no readable tip, whatever the store still holds. The store is replaced by the first
     fetch that succeeds. Its previous URL written back before that makes it count again.
-  - **Accepted.** One repository written under two URLs, https then ssh, is fetched again once, and so is every store a
-    build that recorded no URL fetched. Until that fetch, a `check` that never fetches passes their citations
-    unverified, with its notice.
+  - **Accepted.** One repository written under two URLs, https then ssh, is fetched again once, and so is a store with
+    no recorded URL whose scope changed its URL at any time. Until that fetch, a `check` that never fetches passes their
+    citations unverified, with its notice. A store fetched under a URL that never changed gives after an upgrade the
+    verdicts it gave before.
   - **What breaks if this is wrong.** A verdict is against the repository the configuration names. Judged at the old
     store, a Citation that the new repository refuses passes in the clones that fetched the old one, and is refused in a
     fresh clone and in CI.

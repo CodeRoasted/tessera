@@ -50,7 +50,8 @@ about which registries exist, and so about which numbers they own.
     documents. No owner wins in silence. A declared Registry that declares the prefix is refused
     `E-CONVERGE-PREFIX` at its `prefix` key, naming every owning Ledger, its `next:` to declare it under another
     prefix and then rewrite each token; the other Registries are not refused. While it still declares the prefix,
-    each token is read as that Registry's, never stale: no fix rewrites a token into a Registry it may not mean,
+    each token is read as that Registry's, never stale for its prefix, and one whose section moved is `E-CITE-STALE`
+    with no rewrite: no fix rewrites a token into a Registry it may not mean,
     and the configuration's refusal is the one that says what to do. Each token of the prefix is refused
     `E-CITE-STALE` with one rewrite per declared owner, and for an owner no Registry declares, the advice to write
     it as code; a person chooses, and `tessr fix` writes none.
@@ -91,6 +92,26 @@ about which registries exist, and so about which numbers they own.
   - **What breaks if this is wrong.** `DEC-1` rewritten to `NOTE-1`, while `NOTE` is recorded by another Ledger, cites
     the other Registry's Entry as soon as the refusal is followed and another prefix is chosen. Where the prefix is a
     withdrawn or a purged Registry's, `NOTE-1` is then plain text, and `check` passes a tree that lost the Citation.
+- **A prefix changed again before a Ledger records it leaves no plain text in silence.** A **middle prefix** is one that
+  no Registry declares, no Ledger records and no floor holds, and that a Registry the tree still declares, the Global
+  registry aside, was given meanwhile. A token in it is read as one in a former prefix of that Registry is (ADR-8.2),
+  except that no rewrite of it is ever offered: no Ledger proves it. It is `E-CITE-STALE`, a Provisional id's and an
+  Entry's own id included, its message naming what gave the Registry that prefix, its `next:` `if it means RULE-1, write
+  RULE-1; if it is no id of dec, write it as code`, with the clause ADR-7.2 gives a text read whole in place of the last
+  one there. In history it is listed.
+  - *Shown by a commit.* A commit of the Judged tree's history, its merged branches included, down to the horizon,
+    declares the prefix under the Registry's key: every token in it counts. The configuration is read for that one key
+    whatever its schema, and a version that does not parse shows nothing.
+  - *Shown by the uncommitted change.* An uncommitted line that differs from a line of `HEAD`'s version of its file only
+    in the prefix of its citations of one Registry, their numbers and segments kept, shows those tokens, and no other.
+    `tessr fix` leaves such lines when the configuration alone is put back.
+  - **What it cannot see**: such lines committed past the hook; a line reworded as well; a commit that a squash or a
+    rebase removed; a prefix that another Registry has declared since. A line of the Moves file written in a middle
+    prefix covers nothing, so the break it covered is refused again.
+  - **What it costs.** One listing of the commits that change one file, kept by commit, and each version's prefixes read
+    once. Where it shows none, which is every repository whose prefixes never changed twice, no document is read for it.
+  - **What breaks if this is wrong.** `DEC` changed to `LAW`, `tessr fix` run, then `LAW` changed to `RULE` or back to
+    `DEC`: `LAW-1` cites nothing, and `check` prints `✓ 0 findings`.
 - **One file** (RUL-148). `.tessera/registries.toml` declares the project, its registries, the remote that holds
   the ledgers (`[allocator]`) and the Global registry (ADR-23). A Registry's table states **what** it is (key,
   prefix, title, first number, forms, lifetime), and its `storage` table **where** its entries live: `kind`
@@ -647,6 +668,7 @@ about which registries exist, and so about which numbers they own.
 - AC-272 — In remote mode the default branch is the remote's HEAD: init takes it from there, every verb reads it, and convergence asks the remote before it writes a Ledger ref
 - AC-282 — A former prefix reads as its Registry's and is refused as written, and a Registry's key is permanent
 - AC-draft-afeeb4-1 — No rewrite writes a Citation in a prefix its Registry is refused
+- AC-draft-afeeb4-6 — A prefix changed again before it is recorded leaves no Citation as plain text in silence
 - AC-292 — A configuration declares names through the Global registry alone, and brief resolves an argument as an address or a name
 - AC-304 — In remote mode the configuration names no default branch and every verb reads the remote's HEAD, and in Local mode it names one
 - AC-509 — Every criterion of Tessera is cited by a test or holds the word postponed, never both

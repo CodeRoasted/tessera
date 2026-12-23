@@ -1117,7 +1117,7 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
       in two blocks, and a reader that skips code misses it.
     - **Accepted.** A real conflict inside one code block passes, since nothing in the file tells it from one shown. A
       text that shows the three markers in three blocks is refused: it shows them in one block, or indents each marker
-      line by a space.
+      line by a space, as the `next:` says (below).
     - **What breaks if this is wrong.** A merge that conflicts on a fence's opening line passes `check` and the hook,
       and git's markers land.
   - **Its message:**
@@ -1128,7 +1128,9 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
     ```
 
     In a file of a File registry of heading rows, the `next:` is `keep both sides' rows, each heading with its own
-    lines, delete the marker lines, then stage the file: git add docs/tasks.md`. Neither line names `git checkout
+    lines, delete the marker lines, then stage the file: git add docs/tasks.md`. Where one of the three marker lines
+    stands in a code block of the file as written, either `next:` begins `if the markers are text, show all three in one
+    code block, or indent each by one space; else `. Neither line names `git checkout
     --conflict=diff3`: that command rewrites the file in place and would lose a resolution already begun, so the
     code's meaning names it, for before the first edit.
   - **Never ignored.** `E-CHECK-CONFLICT` is not among the codes the ignore list takes (UG-7.3): a conflict is never

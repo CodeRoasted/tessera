@@ -16,7 +16,7 @@ with, including on the commits that change the configuration itself.
   - **C3 unregistered**: every candidate no row resolves to, refused in `staged` and in a commit,
     allowed in the working tree (drafting);
   - **C4 citations**: every Citation of the scope, exactly one verdict each, and every unresolved git conflict of a
-    markdown file of the scope, read outside code (`E-CHECK-CONFLICT`, in every tree, ADR-26.2.18);
+    markdown file of the scope, but one shown whole in a code block (`E-CHECK-CONFLICT`, in every tree, ADR-26.2.18);
   - **C5 links** (RUL-113): every relative markdown link and its `#anchor`,
     below;
   - **C6 shapes** (RUL-115): every Entry of a
@@ -37,9 +37,10 @@ with, including on the commits that change the configuration itself.
 - **One verdict per Citation**, the first that applies: provisional (refused in `staged` and in a
   commit); never allocated, `E-CITE-UNKNOWN`; retired, resolves; released, `E-CITE-RELEASED`;
   pending, `E-CITE-PENDING` (RUL-46: a reader of this tree cannot follow it); unbound, no Citation
-  verdict (the Entry's own error covers it); from a place the Registry's Cite-from policy does not admit,
-  `E-CITE-FROM` (refused in `staged` and in a commit, ADR-21); segments into a table row, `E-CITE-SECTION`; segments
-  into a document holding form errors, no Citation verdict; segments that resolved where the line
+  verdict (the Entry's own error covers it), but for a token in a former prefix; from a place the Registry's Cite-from
+  policy does not admit, `E-CITE-FROM` (refused in `staged` and in a commit, ADR-21); segments into a table row,
+  `E-CITE-SECTION`; segments into a document holding form errors, judged where one readable node holds the Address and
+  `E-CITE-SECTION` elsewhere (below); segments that resolved where the line
   was introduced, the identity judge's verdict; otherwise `E-CITE-SECTION`.
   - **A rewrite survives the verdict it is not** (built on 2026-11-17). A Citation whose shown verdict is
     `E-CITE-FROM`, refused or an unfinished notice, may also have the identity judge's one certain rewrite
@@ -879,22 +880,26 @@ with, including on the commits that change the configuration itself.
       rewrite that Address in the declared prefix, never the old segments under the new prefix.
     - **The judge refuses it**, `E-CITE-IDENTITY`, `E-CITE-DROPPED` or `E-CITE-HISTORY`: that refusal wins, and no
       rewrite is offered. Where an ignore entry accepts it, `E-CITE-STALE` follows, as after `E-CITE-FROM` (above).
-    - In the last two cases the message is the judge's, ending `; <old> is a former prefix of registry <key>, whose
-      prefix is <new>`, and `next:` names Addresses in the declared prefix, which its commands take (ADR-6.2).
-    - **Any other refusal survives the rewrite**, since it is read from the Address and not from the line's history. So
-      `E-CITE-STALE` stays the finding, of a section or of an Entry alone, and its rewrite is made. Its message ends
-      `, and <rewrite> is then refused <code>`, for a number never allocated for one. A rewrite that ADR-26.2.24.1
-      withholds, onto a removed or retired Entry, keeps the message that section gives.
-    - **A line waits for its refused Citation.** While a line holds a token in a former prefix and a Citation that the
-      judge refuses, one token or two, `tessr fix` and `tessr sync` apply the rewrite of no finding on that line. Each
-      such finding has no rewrite meanwhile, and its `next:` settles the refused one first. A refusal that an ignore
-      entry accepts holds no line.
+    - **The judge cannot read it**, and no rewrite is offered, since the refusal it hides would be lost: a pending
+      Entry's is `E-CITE-PENDING`; one that a refused form leaves without one node is `E-CITE-SECTION`, as the first
+      item of this list words it; and an unbound Entry's is `E-CITE-STALE`, its message naming the Entry's own finding,
+      which its `next:` settles first.
+    - **Any other refusal survives the rewrite**: an Entry never allocated, a released one, an Address that held no
+      section where the line was written, a place the Registry does not admit. `E-CITE-STALE` stays the finding, and its
+      rewrite is made. So it is for an Entry alone, with no section, in every state.
+    - **What the messages add.** Where the judge moves or refuses the Citation, or cannot read it, the message ends
+      `; <old> is a former prefix of registry <key>, whose prefix is <new>`, and `next:` names Addresses in the declared
+      prefix, which its commands take (ADR-6.2). Where another refusal survives, it ends `, and <rewrite> is then
+      refused <code>`. A rewrite that ADR-26.2.24.1 withholds, onto a removed or retired Entry, keeps the message that
+      section gives.
+    - A line that holds a refused Citation, or one nobody can read, waits (ADR-6.2).
     - Not read by the judge: an id that an Entry, a row or a heading states as its own, a Provisional id, and a token
       of a prefix two ledgers own, whose choice a person makes on reading both entries (ADR-1.2).
 
     **What breaks if this is wrong:** the prefix rewrite introduces the line again, so a Citation of a replaced
-    section, and every other one on its line, silently means the section that took the Address. Of a section that moved,
-    `tessr fix` writes an Address that holds another section, or none, and prints that nothing is left.
+    section silently means the section that took the Address, at once or once its Entry is bound or its form repaired.
+    Of a section that moved, `tessr fix` writes an Address that holds another section, or none, and prints that nothing
+    is left.
 - **A commit that repairs a refused Desired state is judged by its own configuration** (built on 2026-11-18;
   RUL-167.2, RUL-167.10). When the configuration of the default branch, as last fetched, is refused by validation, or
   its bytes are not TOML (decided, not built: RUL-174.3), and no schema bump is in flight (a bump keeps its rule,
