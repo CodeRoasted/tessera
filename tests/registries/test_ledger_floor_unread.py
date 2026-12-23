@@ -2,7 +2,9 @@
 floors and the witness that Local mode wrote*): a floor ref of the remote that holds no floor holds nothing of it."""
 from __future__ import annotations
 
-from registries.test_ledger_landed import mint
+import re
+
+from registries.test_ledger_landed import CONFIG, REGISTRIES, land, mint, write_lf
 from registries.test_ledger_published_once import CLEARED, FLOOR, ended, given_a_remote, local
 from support.question import answered
 from support.view import ok
@@ -37,3 +39,41 @@ def test_a_witness_made_in_local_mode_outlives_a_ref_of_the_remote_that_is_no_wi
     assert mine in held, "the one record of DOC-2 is deleted"
     given = world.tessr(repo, "mint", "adr", "Three")
     assert "DOC-2" not in given.out, given.out
+
+
+def test_a_witness_that_the_horizon_freed_stands_for_no_floor(world):
+    # refs: AC-draft-32b49e-1
+    """The remote's witness records 3, and the Horizon frees those numbers. In Local mode DOC-1 and DOC-2 are then given and
+    purged: that floor is in force, and the witness is not."""
+    remote = world.seeded_remote(REGISTRIES)
+    a = world.clone(remote, "a")
+    assert mint(world, a, "One", "Two", "Three") == ["DOC-1", "DOC-2", "DOC-3"]
+    for path in (a / "docs/adr").glob("*.md"):
+        path.unlink()
+    said = ""
+    for _ in range(2):
+        plan = ok(world.tessr(a, "setup", "clear", "--plan", "--json"), "clear plan").json()
+        said = ok(world.tessr(a, "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"]), "clear").out
+        if world.git(a, "status", "--porcelain"):
+            land(world, a, "Clear Tessera")
+    world.write_config(a, REGISTRIES)
+    land(world, a, "Tessera again")
+    ok(world.tessr(a, *re.search(r"tessr (setup horizon [0-9a-f]{40})", said)[1].split()), "the horizon")
+    land(world, a, "the numbers start again")
+    shared = (a / CONFIG).read_text("utf-8")
+    alone = shared.replace('remote = "origin"', 'remote = ""').replace("[project]\n", '[project]\ndefault_branch = "main"\n', 1)
+    write_lf(a / CONFIG, alone)
+    world.commit_all(a, "Local mode")
+    ok(answered(world, a, "setup", "converge"), "the first local ledgers")
+    assert mint(world, a, "Four", "Five") == ["DOC-1", "DOC-2"], "the premise: the Horizon freed them"
+    for path in (a / "docs/adr").glob("*.md"):
+        path.unlink()
+    write_lf(a / CONFIG, alone[:alone.index("[registries.adr]")] + alone[alone.index("[registries.notes]"):])
+    world.commit_all(a, "adr is removed")
+    plan = ok(world.tessr(a, "ledger", "purge", "adr", "--plan", "--json"), "purge plan").json()
+    ok(world.tessr(a, "ledger", "purge", "adr", "--confirm", "adr", "--digest", plan["digest"]), "purge")
+    write_lf(a / CONFIG, shared)
+    land(world, a, "the remote again")
+    ok(answered(world, a, "setup", "converge"), "the publication, and the word")
+    assert FLOOR in world.remote_refs(remote), "the floor at 2 is published, or it is lost"
+    assert mint(world, a, "Six") == ["DOC-3"]
