@@ -916,6 +916,13 @@ def global_added(desired: dict[str, dict[str, Any]], judged: dict[str, dict[str,
     return "global" not in desired.get(REGISTRIES_FILE, {}) and "global" in judged.get(REGISTRIES_FILE, {})
 
 
+def global_rekeyed(desired: dict[str, dict[str, Any]], judged: dict[str, dict[str, Any]]) -> bool:
+    """Whether the judged configuration gives the global registry the desired state declares another key, and so another
+    Ledger: a declaration under the new key and a removal under the old one, as convergence reads it (ADR-1.2)."""
+    return all("global" in read.get(REGISTRIES_FILE, {}) for read in (desired, judged)) \
+        and global_key(desired) != global_key(judged)
+
+
 def global_key(judged: dict[str, dict[str, Any]]) -> str:
     """The ledger key the judged `[global]` table names, its default when it names none."""
     table = judged.get(REGISTRIES_FILE, {}).get("global")
@@ -929,9 +936,10 @@ NAMING_KEYS = ("title", "names", "description")
 
 def declared_keys(desired: dict[str, dict[str, Any]], judged: dict[str, dict[str, Any]]) -> list[str]:
     """The registries the judged configuration adds to the desired state (UGD-7.1, a declaration), the global
-    registry's key among them when it adds that registry, the two configurations read as plain TOML."""
+    registry's key among them when it adds that registry or gives it another key (`global_rekeyed`), the two configurations read as plain TOML."""
     added = set(_registries(judged)) - set(_registries(desired))
-    return sorted(added | ({global_key(judged)} if global_added(desired, judged) else set()))
+    return sorted(added | ({global_key(judged)} if global_added(desired, judged) or global_rekeyed(desired, judged)
+                           else set()))
 
 
 def edited_keys(desired: dict[str, dict[str, Any]], judged: dict[str, dict[str, Any]]) -> list[str]:
@@ -960,7 +968,7 @@ def renamed_key(git: Git, desired: dict[str, dict[str, Any]], judged: dict[str, 
     registry's ledger records (ADR-1.2): its declared prefix, and every prefix its ledger in `refs` records, so the
     refusal needs no ledger. A registry's key names its ledger: it is permanent."""
     was, now = _registries(desired), _registries(judged)
-    for old in removes:
+    for old in [key for key in removes if key in was]:
         recorded = {was[old].get("prefix")}
         if old in refs:
             recorded |= set(ledger.recorded_prefixes(git, {old: refs[old]})[old])
@@ -1030,8 +1038,10 @@ def _kept_tables_differ(desired: dict[str, dict[str, Any]], judged: dict[str, di
 
 
 def removed_keys(desired: dict[str, dict[str, Any]], judged: dict[str, dict[str, Any]]) -> list[str]:
-    """The registries the desired state declares and the judged configuration no longer does (ADR-23.2.6)."""
-    return sorted(set(_registries(desired)) - set(_registries(judged)))
+    """The registries the desired state declares and the judged configuration no longer does (ADR-23.2.6), the global
+    registry's former key among them (`global_rekeyed`)."""
+    return sorted((set(_registries(desired)) | ({global_key(desired)} if global_rekeyed(desired, judged) else set()))
+                  - set(_registries(judged)))
 
 
 def declaration_changes(desired: dict[str, dict[str, Any]], judged: dict[str, dict[str, Any]], keys: list[str],
@@ -1039,8 +1049,8 @@ def declaration_changes(desired: dict[str, dict[str, Any]], judged: dict[str, di
     """What a declaration changes besides its parts (UGD-7.1, ADR-23.2.6, ADR-8.2): every dotted key of the two
     configurations that differs, except the `[registries.<key>]` table, its storage table included, of each registry of
     `keys` it adds or removes, the `title`, `names`, `description` and `prefix` of each registry of `edits` it keeps,
-    `global.prefix`, and the `[global]` table when it adds the global registry."""
-    added = global_added(desired, judged)
+    `global.prefix`, and the `[global]` table when it adds the global registry or gives it another key."""
+    added = global_added(desired, judged) or global_rekeyed(desired, judged) and global_key(judged) in keys
     whole = {("registries", key) for key in keys}
     named = {("registries", key, name) for key in edits for name in (*NAMING_KEYS, "prefix")} | {("global", "prefix")}
     was, now = _flat(desired[REGISTRIES_FILE]), _flat(judged[REGISTRIES_FILE])
