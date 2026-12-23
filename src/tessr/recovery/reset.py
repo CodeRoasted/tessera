@@ -390,6 +390,8 @@ class Reset:
         others = max([registry.counter_start - 1, *(value for value, _ in witnesses[:-1] if value is not None)])
         gone = remote_head is None and bool(parents) and not self._ended(key)
         stopped = gone and (request.floor is None or request.floor <= others)
+        lost = (remote_head is None and not parents and mark is not None and not self._ended(key)
+                and request.floor is not None and request.floor > others)
         epoch = 1 + max([0, *(item[1] for item in history.values()), *(item[1] for item in reset_history.values()),
                          *(epoch for _, epoch in resets.values() if epoch is not None)])
 
@@ -407,7 +409,7 @@ class Reset:
                   "floor": floor, "floor_set_by": set_by}
         if joining:
             return self._joined(request, registry, common, remote_head, parents, unread, read_from, heads, floor,
-                                epoch, gone, stopped)
+                                epoch, gone, stopped, lost)
         rows, kept, retired, removed, released, carried = self._rows(registry, heads, history, numbers)
         if request.unknown == "released":
             for number in range(1, floor + 1):
@@ -430,7 +432,7 @@ class Reset:
         prefixes: tuple[str, ...] = ()
         for prefix in [prefix for head in heads for prefix in head.prefixes] + [registry.prefix]:
             prefixes = ledger.with_prefix(prefixes, prefix)
-        empty = stopped or not parents or (not unread and not released and len(parents) == 1
+        empty = stopped or not parents and not lost or (not unread and not released and len(parents) == 1
                                            and floor == heads[0].counter)
         restorable = stopped or (remote_head is None and len(parents) == 1 and not unread)
         plan = {
@@ -460,12 +462,13 @@ class Reset:
 
     def _joined(self, request: Request, registry: GlobalRegistry, common: dict[str, Any], remote_head: str | None,
                 parents: list[tuple[str, str, LedgerHead | None]], unread: dict[str, tuple[str, ...]],
-                read_from: list[str], heads: list[LedgerHead], floor: int, epoch: int, gone: bool, stopped: bool
-                ) -> Plan:
+                read_from: list[str], heads: list[LedgerHead], floor: int, epoch: int, gone: bool, stopped: bool,
+                lost: bool) -> Plan:
         """The plan of a reset of the Global registry (ADR-34.2.4): the join of its histories by their names
         (`join.join`) in place of the rows rule, which would release every global entry for stating no number. The
         branch tips' declarations give rule 5's names; `--unknown released` releases each number at or below the floor
-        no history records, as for any Registry. `gone` and `stopped` are `plan`'s."""
+        no history records, as for any Registry. `gone`, `stopped` and `lost`, a deleted Ledger whose history this clone
+        holds no more and that `--floor` starts above every number it knows of, are `plan`'s."""
         from ..registries.names import declared_at
         from . import join as joining
 
@@ -489,7 +492,7 @@ class Reset:
             prefixes = ledger.with_prefix(prefixes, prefix)
         unchanged = (len(heads) == 1 and not released and not joined.unbound and not joined.moves
                      and not joined.nameless and counter == heads[0].counter)
-        empty = stopped or not parents or (not unread and len(parents) == 1 and unchanged)
+        empty = stopped or not parents and not lost or (not unread and len(parents) == 1 and unchanged)
         restorable = stopped or (remote_head is None and len(parents) == 1 and not unread)
         state = {number: row.state for number, row in rows.items()}
         plan = {
