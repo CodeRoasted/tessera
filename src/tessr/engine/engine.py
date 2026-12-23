@@ -758,10 +758,10 @@ class Engine:
             return lambda: self.read(read, progress)
         if isinstance(job, Then):
             if advance:
-                job = Then(self._advanced(job.job, self.service.advance), job.beside)
+                job = Then(self._advanced(job.job, lambda seen: self.service.advance(seen)), job.beside)
             return lambda: self.submit_then(job, progress)
         if advance and callable(job):
-            job = self._advanced(job, self.service.advance)
+            job = self._advanced(job, lambda seen: self.service.advance(seen))
         return lambda: self.submit(job, progress)
 
     def _advanced(self, job: Callable[[], Any], moved: Callable[[list[Any]], Any]) -> Callable[[], Any]:
