@@ -1,5 +1,5 @@
-"""AC-591's clauses that `tessr check` judges: an Entry capped in bytes (`max_bytes`), each direct child section in
-bytes (`section_max_bytes`, or a declared section's own `max_bytes`), and the Entry's direct child sections in number
+"""AC-591's clauses that `tessr check` judges: an Entry capped in bytes (`max_bytes`), a declared section in
+bytes (its own `max_bytes`), and the Entry's direct child sections in number
 (`max_sections`), a byte counted as UTF-8 with one for each line break (ADR-21). Every expected count is
 `support.capped.count`, the contract's, so a fixture's text is built to its count before the build reads it."""
 
@@ -33,7 +33,6 @@ path = "docs/notes"
 CAPS = """
 [registries.notes.shape]
 max_bytes = 400
-section_max_bytes = 120
 max_sections = 3
 
 [[registries.notes.shape.sections]]
@@ -58,7 +57,7 @@ def located(result) -> list[tuple[str, str]]:
 
 
 def capped_repo(world, registries: str = NOTES + CAPS, name: str = "caps") -> Path:
-    """AC-591's repository: `notes` under the three caps and its `Context` section's own, NOTE-1 committed within
+    """AC-591's repository: `notes` under the two caps and its `Context` section's own, NOTE-1 committed within
     every one of them."""
     return local_repo_with(world, {NOTE_1: TITLE + "\n\nShort.\n"}, registries=registries, name=name)
 
@@ -110,49 +109,34 @@ def test_ac591_an_entry_of_401_bytes_in_the_working_tree_is_an_unfinished_findin
 
 # -- A section ---------------------------------------------------------------------------------------------------------
 
-def notes_section(size: int) -> str:
-    """`## Notes` of `size` bytes, a subsection `### Detail` among them."""
+def context_section(size: int) -> str:
+    """`## Context` of `size` bytes, a subsection `### Detail` among them."""
     sub = block("### Detail", 30)
-    head = "## Notes\n\n"
+    head = "## Context\n\n"
     filler = size - count(head + "y\n\n" + sub) + 1
     text = head + "y" * filler + "\n\n" + sub
     assert count(text) == size, (count(text), size)
     return text
 
 
-@pytest.mark.parametrize("size,refused", [(120, False), (121, True)])
-def test_ac591_a_section_is_capped_by_section_max_bytes_its_subsections_included(world, size, refused):
+@pytest.mark.parametrize("size,refused", [(200, False), (201, True)])
+def test_ac591_a_declared_section_is_capped_by_its_own_max_bytes_its_subsections_included(world, size, refused):
     repo = capped_repo(world)
-    text = entry(TITLE, 300, notes_section(size))
-    line = heading_at(text, "## Notes")
+    text = entry(TITLE, 350, context_section(size))
+    line = heading_at(text, "## Context")
     result = staged(world, repo, NOTE_1, text)
     if not refused:
         assert (result.code, errors_of(result)) == (0, []), result.out
         return
     assert (result.code, located(result)) == (1, [("E-SHAPE-BYTES", f"{NOTE_1}:{line}:{HEADING_COLUMN}")]), result.out
-    assert names(errors_of(result)[0], "section_max_bytes", 120, 121), errors_of(result)[0]
-
-
-@pytest.mark.parametrize("size,refused", [(200, False), (201, True)])
-def test_ac591_a_declared_section_is_capped_by_its_own_max_bytes(world, size, refused):
-    repo = capped_repo(world)
-    text = entry(TITLE, 350, block("## Context", size, lines=4))
-    line = heading_at(text, "## Context")
-    result = staged(world, repo, NOTE_1, text)
-    if not refused:
-        assert (result.code, errors_of(result)) == (0, []), \
-            f"Context's own max_bytes, 200, stands in place of section_max_bytes, 120: {result.out}"
-        return
-    assert (result.code, located(result)) == (1, [("E-SHAPE-BYTES", f"{NOTE_1}:{line}:{HEADING_COLUMN}")]), result.out
     error = errors_of(result)[0]
-    assert names(error, "max_bytes", 200, 201) and not names(error, "section_max_bytes"), error
+    assert names(error, "max_bytes", 200, 201), error
 
 
 @pytest.mark.parametrize("size,refused", [(200, False), (201, True)])
-def test_ac591_a_second_context_heading_is_bound_by_the_declared_max_bytes_not_section_max_bytes(world, size, refused):
-    """A first `## Context` of 40 bytes, then a second `## Context` of `size` bytes: at 200 it holds no byte finding,
-    which `section_max_bytes = 120` would give it; at 201 it is refused at its own heading by the declared
-    `max_bytes`."""
+def test_ac591_a_second_context_heading_is_bound_by_the_declared_max_bytes(world, size, refused):
+    """A first `## Context` of 40 bytes, then a second `## Context` of `size` bytes: at 200 it holds no byte finding;
+    at 201 it is refused at its own heading by the declared `max_bytes`."""
     repo = capped_repo(world)
     text = entry(TITLE, 330, block("## Context", 40), block("## Context", size, lines=4))
     line = [n for n, written in enumerate(text.split("\n"), 1) if written == "## Context"][1]
@@ -162,7 +146,7 @@ def test_ac591_a_second_context_heading_is_bound_by_the_declared_max_bytes_not_s
         assert sized == [], result.out
         return
     assert [error["location"] for error in sized] == [f"{NOTE_1}:{line}:{HEADING_COLUMN}"], result.out
-    assert names(sized[0], "max_bytes", 200, 201) and not names(sized[0], "section_max_bytes", 120), sized[0]
+    assert names(sized[0], "max_bytes", 200, 201), sized[0]
 
 
 # -- The sections ----------------------------------------------------------------------------------------------------
@@ -266,8 +250,12 @@ level = 2
 
 [registries.tasks.shape]
 max_bytes = 400
-section_max_bytes = 120
 max_sections = 3
+
+[[registries.tasks.shape.sections]]
+title = "Context"
+required = false
+max_bytes = 200
 """
 ROW_TITLE = "## JOB-1 — One"
 HEAD = "# Tasks\n\n"
@@ -280,9 +268,9 @@ def heading_row_cases() -> list:
     return [
         pytest.param(entry(ROW_TITLE, 401), [("E-SHAPE-BYTES", ROW_TITLE, ("max_bytes", 400, 401))], id="row-bytes"),
         pytest.param(entry(ROW_TITLE, 400), [], id="row-at-its-cap"),
-        pytest.param(entry(ROW_TITLE, 300, block("### Notes", 121)),
-                     [("E-SHAPE-BYTES", "### Notes", ("section_max_bytes", 120, 121))], id="section-bytes"),
-        pytest.param(entry(ROW_TITLE, 300, block("### Notes", 120)), [], id="section-at-its-cap"),
+        pytest.param(entry(ROW_TITLE, 350, block("### Context", 201)),
+                     [("E-SHAPE-BYTES", "### Context", ("max_bytes", 200, 201))], id="section-bytes"),
+        pytest.param(entry(ROW_TITLE, 350, block("### Context", 200)), [], id="section-at-its-cap"),
         pytest.param("\n\n".join([ROW_TITLE, "Lead.", *sub]) + "\n",
                      [("E-SHAPE-SECTIONS", ROW_TITLE, ("max_sections", 3, 4))], id="sections"),
         pytest.param("\n\n".join([ROW_TITLE, "Lead.", *sub[:3], "#### Deeper\n\nBelow."]) + "\n", [],
@@ -382,7 +370,7 @@ def test_ac591_an_entry_over_both_max_lines_and_max_bytes_is_refused_by_each_at_
 
 WORDS = ("alpha", "beta", "é", "ü", "€", "中文", "𝄞", "x", "  y", "z  ")
 """A line's pieces: ASCII, 2-, 3- and 4-byte characters, and spaces leading and trailing a word."""
-LAW = NOTES + "\n[registries.notes.shape]\nmax_bytes = 300\nsection_max_bytes = 100\n"
+LAW = NOTES + "\n[registries.notes.shape]\nmax_bytes = 300\n"
 DRAWS = 24
 
 
@@ -406,24 +394,13 @@ def drawn_entry(draw: random.Random, number: int) -> str:
 
 
 def expected_findings(rel: str, text: str) -> list[tuple[str, str]]:
-    """The contract's findings on `text` under `LAW`: its title past 300 bytes, and each direct child section past 100.
-    A direct child section is a heading with no heading of a lower level above it below the title, a `###` before
-    any `##` among them; its range runs to the next heading of its level or lower."""
-    lines = lines_of(text)
-    out = [("E-SHAPE-BYTES", f"{rel}:1:{TITLE_COLUMN}")] if count(text) > 300 else []
-    levels = {n: len(line) - len(line.lstrip("#")) for n, line in enumerate(lines) if n and line.startswith("#")}
-    for start, level in levels.items():
-        if any(other < level for n, other in levels.items() if n < start):
-            continue
-        end = next((n for n, other in levels.items() if n > start and other <= level), len(lines))
-        if count("\n".join(lines[start:end])) > 100:
-            out.append(("E-SHAPE-BYTES", f"{rel}:{start + 1}:{level + 2}"))
-    return out
+    """The contract's findings on `text` under `LAW`: its title past 300 bytes."""
+    return [("E-SHAPE-BYTES", f"{rel}:1:{TITLE_COLUMN}")] if count(text) > 300 else []
 
 
 def test_ac591_over_seeded_entries_a_count_is_the_utf8_length_with_one_byte_per_line_break(world):
-    """24 Entries drawn with seed 591, around the 300-byte cap and the 100-byte section cap, judged in one staged tree:
-    the refused ranges are exactly those whose `count` passes their cap."""
+    """24 Entries drawn with seed 591, around the 300-byte cap, judged in one staged tree:
+    the refused entries are exactly those whose `count` passes the cap."""
     draw = random.Random(591)
     repo = capped_repo(world, LAW, name="law")
     expected: list[tuple[str, str]] = []
