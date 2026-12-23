@@ -883,9 +883,10 @@ needs no identity baseline: each Citation is judged through the history written 
   refuses.
 - A change to `[identity] baseline` is refused `E-CHECK-BUMP`. Its `next:` lands the bump first, in the words of where
   you stand: `commit the schema bump alone and push it to origin main, then commit the change to identity.baseline and
-  push it` in Remote mode, `commit the schema bump alone, then the change to identity.baseline` in Local mode, and `land
-  the schema bump alone on main (merge or pull request), then the change to identity.baseline` from another branch. The
-  new baseline names the landed bump or a later commit.
+  push it` in Remote mode, `land the schema bump, already committed: git push origin main; commit the change to
+  identity.baseline and push it` once you committed the bump there, `commit the schema bump alone, then the change to
+  identity.baseline` in Local mode, and `land the schema bump alone on main (merge or pull request), then the change to
+  identity.baseline` from another branch. The new baseline names the landed bump or a later commit.
 
 A bump from a schema no release has carried is refused `E-CHECK-BUMP` before C2 unless an identity baseline covers it:
 its Default branch declares one that advances to its tip (section 1.15), and the bump changes no judged path but the

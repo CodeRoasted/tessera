@@ -153,13 +153,12 @@ $ git commit -m "Move the configuration to schema <schema>" .tessera/registries.
 $ git push -u origin schema-bump
 ```
 
-You need no identity baseline (UGD-7.1), and one you declared stays as it is. A finding on a document, such as an Entry
-longer than the new schema allows, is repaired in the same commit or in the next one of the same branch. Any other
-change to the configuration lands after the bump.
+You need no identity baseline (UGD-7.1), and one you declared stays as it is. Repair a finding on a document, such as an
+Entry longer than the new schema allows, in the same commit. Any other change to the configuration lands after the bump.
 
 When the `next:` gives a lower number than the file's, or asks you to upgrade `tessr`, your configuration is newer than
 your `tessr`. Upgrade `tessr` (UG-1.6) and leave the number as it is: lowering it would change the file for your whole
-team.
+team. The same holds when your Default branch is the newer one and your own branch is still older: upgrade first.
 
 Until the bump lands on your Default branch, the new `tessr`:
 
