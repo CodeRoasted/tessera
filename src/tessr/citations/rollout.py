@@ -20,8 +20,8 @@
   document (`held.Held.sizes`). Where B is the judged tree, every entry is its own bound, and nothing is measured.
 - **Grandfathered citations**: for a registry declaring both `enforce = "new"` and `shape.cited_from`, a citation C4
   would refuse `E-CITE-FROM` whose line plain blame attributes to B or an ancestor of B (the identity judge's
-  attribution), every one where B is the judged tree; else a line not yet committed is never
-  grandfathered."""
+  attribution), every one where B is the judged tree. Of those that blame leaves refused, each whose file or row B's
+  tree held as it is (`_unedited`), wherever its line was written; no other line not yet committed is grandfathered."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ import tomllib
 from dataclasses import dataclass, replace
 from typing import Any, Callable
 
-from ..config.config import CANDIDATES_ALL, REGISTRIES_FILE, DesiredState, Registry, placement_of, row_form
+from ..config.config import CANDIDATES_ALL, REGISTRIES_FILE, ROOT, DesiredState, Registry, placement_of, row_form
 from ..config.template import DEFAULT_TEMPLATE, parse_template
 from ..documents.shapes import ENFORCE_NEW
 from ..foundation.gitio import Git, failed
@@ -40,7 +40,7 @@ from ..registries.trees import CommitTree, Tree
 from . import identity
 from .baseline import contents_at, plain
 from .citations import Citation, CitationTable
-from .held import Held
+from .held import Held, every_text, unchanged
 
 BASELINES_KEPT = 64
 _baselines: dict[tuple[str, str, str], str] = {}
@@ -210,7 +210,8 @@ def grandfathered_citations(git: Git, index: DerivedIndex, state: DesiredState, 
                             tree: Tree, table: CitationTable, refused: list[tuple[Citation, Registry]],
                             judge_tree: Callable[[Registry, Tree], Judgement]) -> set[Citation]:
     """Which of the `E-CITE-FROM` refusals `refused` are grandfathered: their registry declares `enforce = "new"` and
-    `shape.cited_from`, and blame attributes their line to its baseline or an ancestor of it."""
+    `shape.cited_from`, and blame attributes their line to its baseline or an ancestor of it, or, asked only of those
+    blame leaves, the baseline's tree held their file or row as it is (`_unedited`)."""
     bases = {}
     for _, registry in refused:
         if registry.key not in bases and staged(registry) and registry.shape.cited_from is not None:
@@ -246,4 +247,41 @@ def grandfathered_citations(git: Git, index: DerivedIndex, state: DesiredState, 
             ancestry[(introduced, base)] = git.is_ancestor(introduced, base)
         if ancestry[(introduced, base)]:
             out.add(citation)
+    left: dict[str, list[Citation]] = {}
+    for citation, registry in refused:
+        if bases.get(registry.key) is not None and citation not in out:
+            left.setdefault(bases[registry.key], []).append(citation)
+    for base, citations in left.items():
+        out |= _unedited(git, index, state, heads, tree, table, base, citations, judge_tree)
+    return out
+
+
+def _unedited(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str, LedgerHead | None], tree: Tree,
+              table: CitationTable, base: str, citations: list[Citation],
+              judge_tree: Callable[[Registry, Tree], Judgement]) -> set[Citation]:
+    """Those of `citations`, of `tree`, that stand in a text the tree of `base` held (ADR-21.2): a file it held at any
+    path, or a row its own file registry held there (`Held.unchanged`). Equal blobs answer first, then the rows, and
+    every file of `base` is read only for what is still left."""
+    at_base = CommitTree(git, "baseline", base)
+    blobs = set(at_base.files(ROOT).values())
+    out = {citation for citation in citations if table.blobs[citation.path] in blobs}
+    files = {registry.path: registry for registry in state.registries.values() if registry.is_file}
+    helds: dict[str, Held] = {}
+    for citation in citations:
+        registry = files.get(citation.path)
+        if registry is None or citation in out:
+            continue
+        judgement = judge_tree(registry, tree)
+        row = next((row for row in judgement.rows.rows if row.line <= citation.line <= row.last_line), None)
+        if row is None:
+            continue
+        if registry.key not in helds:
+            helds[registry.key] = held_at(git, index, registry, heads.get(registry.key), base)
+        if helds[registry.key].unchanged(judgement.data[row.start:row.end]):
+            out.add(citation)
+    left = {citation.path for citation in citations if citation not in out}
+    if left:
+        texts = every_text(git, index, at_base)
+        same = {path for path, data in tree.read_many(sorted(left)).items() if unchanged(data) in texts}
+        out |= {citation for citation in citations if citation.path in same}
     return out

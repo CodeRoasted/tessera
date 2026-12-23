@@ -228,6 +228,7 @@ over records that do not fit it. It never edits a document.
 | a document or a row whose text the Registry held in the baseline, the commit before the one that set `enforce = "new"`, or that commit when it declares the Registry | no, while the text is unchanged: whatever its number or place, a draft or a second copy included. Line endings and blank lines at its end do not count |
 | an Entry the Registry held in the baseline, by its number, by a text or by a place that the Ledger recorded for it | by the shape's caps alone (sections 5.3 and 5.4): grandfathered, so an edit within them, a move or a relocation keeps it so |
 | a Citation of the Registry whose line was written in the baseline or before, when the Registry declares `cited_from` | no: grandfathered |
+| a Citation of the Registry in a file that the baseline held at any path, in a Registry or not, or in a row that the same File registry held there, when the Registry declares `cited_from` | no, while that file or row is unchanged, wherever it stands, an exact copy included. Line endings and blank lines at its end do not count |
 | every other Entry and Citation | yes, against the shape your Default branch declares |
 | the Registry's Entry count, `E-SHAPE-COUNT` | always: it counts a tree, not an Entry |
 

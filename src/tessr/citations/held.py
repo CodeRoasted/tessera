@@ -19,7 +19,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from ..config.config import CANDIDATE_SUFFIX, Registry
+from ..config.config import CANDIDATE_SUFFIX, ROOT, Registry
 from ..config.template import NUMBERED
 from ..documents.forms import form_key, outline
 from ..documents.markdown import canonical_body
@@ -37,8 +37,12 @@ SIZES = "sizes"
 heading row, and the form that reads it."""
 TEXTS = "baseline-texts"
 """The derived index's record of what each file of a storage in one commit compares by (`Text`)."""
+EVERY_TEXT = "baseline-every-text"
+"""The derived index's record of what every file of one commit compares by (`every_text`)."""
 RECORDS = "ledger-records"
 """The derived index's record of every row a Ledger recorded, by number, oldest first, up to the head it names."""
+FILES_READ = 256
+"""How many files of a commit are held in memory at once while every one is read."""
 HEADS_READ = 64
 """How many commits of a Ledger are held in memory at once while its records are read."""
 
@@ -63,6 +67,19 @@ class Text:
 
 def unchanged(data: bytes) -> str:
     return hashlib.sha256(canonical_body(data).rstrip(b" \t\n")).hexdigest()
+
+
+def every_text(git: Git, index: DerivedIndex, tree: Tree) -> frozenset[str]:
+    """What each regular file of `tree`, a commit's, compares by (`unchanged`), at any path, whether a registry or the
+    citation scope reads it or not. Every file is read once per commit, and only the answer is kept."""
+    key = {"commit": tree.commit}
+    found = index.get(EVERY_TEXT, key, frozenset)
+    if found is None:
+        blobs = sorted(set(tree.files(ROOT).values()))
+        found = frozenset(unchanged(held[2]) for start in range(0, len(blobs), FILES_READ)
+                          for held in git.objects(blobs[start:start + FILES_READ]))
+        index.put(EVERY_TEXT, key, sorted(found), found)
+    return found
 
 
 class Held:
