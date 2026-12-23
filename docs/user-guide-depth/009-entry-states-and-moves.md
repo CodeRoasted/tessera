@@ -302,14 +302,18 @@ In a shallow clone, the commit hook withholds each candidate of a Registry whose
 refuses both entries, `E-ENTRY-UNBOUND`, and the `next:` of each is the `tessr relink` that ties its number to its own
 document. Run both lines, and commit `.tessera/moves` with the files. The branch lands like any other.
 
-- **Exchange first, edit after.** If you also edit one of the two files before you run the lines, `check` sees two
-  documents rewritten where they stand. It passes, and each number then names the other document.
-- **When no line can say it,** the `next:` puts the names back, with `git mv` or `git checkout`. That is the case when a
-  file's name states another number, or when the name was a retired Entry's.
-- **When the `next:` is `git merge main`,** main already holds the exchange, and your branch is behind.
-- **A page copied under a new name, then rewritten in place.** `check` reads the copy as the Entry's document, and asks
-  you to rename the rewritten file. To keep the number on the rewritten file, adopt the copy by its path, `tessr adopt
-  <the copy>`: it takes a number of its own.
+- **Exchange first, edit after.** If you also edit one of the files before you run the lines, `check` cannot tell. It
+  can pass, and each number then names the other document.
+- **One line alone is not enough.** `check` stays red until each Entry of the shift or the exchange has its line.
+- **When no line can say it,** the `next:` puts the names back, with `git mv` or `git checkout`, and the message says why.
+  That is the case when a file's name states another number, when the name was a retired Entry's, and in a Temporary
+  Registry.
+- **When the `next:` is `git merge origin/main`,** main already holds the change of names, and your branch is behind. On a
+  release branch that never merges main, take the files alone: `git checkout origin/main -- <their paths on main>`, and
+  `git rm` the file a shift left behind.
+- **A page rewritten in place keeps its number.** If you keep its old text under a new name, that copy is a new document:
+  adopt it.
+- **Two files with the same text on main,** two empty files for instance, are never told apart.
 
 ## 4. The rule a move is judged by
 
