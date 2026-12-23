@@ -77,6 +77,8 @@ _VERSION = re.compile(r"git version (\d+)\.(\d+)(?:\.(\d+))?")
 _HEADER = re.compile(rb"([0-9a-f]{40}|[0-9a-f]{64}) (\d+) (\d+)(?: \d+)?\Z")
 BLAME = ("-c", "diff.algorithm=myers", "-c", "diff.indentHeuristic=true", "blame", "--porcelain",
          "--no-ignore-revs-file", "--no-textconv", "--no-root")
+LANDING = "landing"
+"""The label of a judged tree read over an older commit, where a branch's landing starts (`check.landing_lines`)."""
 STALE_NEXT = "tessr fix"
 SHALLOW_NEXT = "git fetch --unshallow"
 
@@ -2060,7 +2062,8 @@ class CitationJudge:
         if tree.kind in ("index", "worktree"):
             states: list[tuple[tuple[str, str] | None, Registry | None]] = [(tip_state, registry)]
             index_state, index_owner = tip_state, registry
-            if tree.kind == "worktree":
+            # note: a landing makes one step of the branch, so the index is no step between it and the working tree.
+            if tree.kind == "worktree" and tree.label != LANDING:
                 index_state, index_owner = self._state_in(registry, number, self._beneath_tree(IndexTree, tree.commit))
                 states.insert(0, (index_state, index_owner))
             committed = (self._state_in(registry, number, self._beneath_tree(CommitTree, tree.commit))
