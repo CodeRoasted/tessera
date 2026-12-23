@@ -6,7 +6,7 @@ tree, and runs only the tests a coverage pass saw reach the mutated lines.
     mutate.py run   --tree T --coverage COV --durations D.tsv --workers W --budget S --scratch DIR mutants.json out.jsonl
 
 COV holds one file per test: a first line `#<node id>`, then `<file>:<line>` for each line the test reached."""
-import argparse, ast, collections, hashlib, json, os, random, re, shutil, signal, subprocess, sys, threading, time
+import argparse, ast, collections, json, os, random, re, shutil, signal, subprocess, sys, threading, time
 from pathlib import Path
 
 CMP = {ast.Lt: ("<", "<="), ast.LtE: ("<=", "<"), ast.Gt: (">", ">="), ast.GtE: (">=", ">"), ast.Eq: ("==", "!="),
@@ -166,7 +166,7 @@ def tests_for(m, reach, tree, package, durations, budget, sources):
         w += 3 * (f"/test_{module}" in t) + 4 * any(c in source for c in near)
         w += 6 * bool(m["func"] and re.search(rf"\b{m['func']}\b", source))
         return w / (durations[t][1] + 0.4)
-    ranked, chosen, spent, files = sorted(hit, key=lambda t: (-worth(t), t)), [], 0.0, collections.Counter()
+    ranked, chosen, spent, files = sorted(hit, key=lambda t: (-worth(t), t)), [], 0.0, collections.Counter()  # noqa: F841
     for t in ranked:
         cost = durations[t][1] + 0.15
         if spent + cost <= budget or not chosen:
