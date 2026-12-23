@@ -11,7 +11,8 @@ Status: running
 
 | Piece | State | Branch | Commit |
 |---|---|---|---|
-| 1. Nine repairs of what deletes or loses | **judged: every repair kept, not to land yet.** A clear or a purge still deletes a live ledger when a configuration lands while git pushes (the pre-push hook runs in that window), and exits 0. Contract of that race being written, then tests, then a fresh builder | `epic/numbers--repairs-nine` | `a4412fd5` |
+| 1a. Nine repairs of what deletes or loses | judged, every repair kept. Being finished for landing: Local mode closed in its transaction, two lines of the clear's plan, the limit of the race stated | `epic/numbers--repairs-nine` | |
+| 1b. The race of a clear or a purge with a landing | contract refused once, being corrected. **Lands only after the ledger contract:** putting a Ledger back beside its floor gives a number twice on today's code (reproduced: `DEC-3` granted again, exit 0) | `epic/numbers--race` | |
 | 2. Three repairs of what falsifies | the plan's names and the files that are not UTF-8 have landed (#394). The foreign sections are repaired by `heph/foreign-moves` and judged outside this epic: nothing more to do here | | |
 | 3. A granted draft survives a full disk | contract accepted (`a5d72a5a`); red tests of the five criteria committed; the builder starts next, on top of the helper of `heph/whole-writes` (not pushed yet) | `epic/numbers--full-disk-tests` | `966066b0` |
 | 4. Sync: 2, 19, 20 | built; merging main (#394 touches the same lines), then its wide run, then a judge | `epic/numbers--sync-landing` | |
@@ -54,9 +55,13 @@ Nothing yet.
 
 ## Questions for the owner
 
-None open. Answered 2026-12-23 (`owner/answers`): a registry's key is never taken by a registry of the other kind (ADR-1.2).
+1. Any landing on main voids the plan of a clear or a purge, a README edit included; with a slow hook and a busy branch, a purge may need several tries. **Recommendation: keep it**; the alternative compares the configuration alone, and the commit recorded may then be older than the tip.
+
+Answered 2026-12-23 (`owner/answers`): a registry's key is never taken by a registry of the other kind (ADR-1.2).
 
 ## Notes for the other epics
+
+- **The ledger contract:** the undo by hand of ADR-34.2.6 (a purged Ledger pushed back beside its floor) gives a number twice on today's code. "A grant counts from the greatest counter on record" closes it: its judge must try exactly this.
 
 - Not ours (owner's answers): the ways for a number to change document found by `epic/adoption`; foreign sections.
 
