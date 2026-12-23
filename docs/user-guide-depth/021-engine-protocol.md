@@ -602,14 +602,27 @@ The text output is one line of counts, `format 3: <n> nodes, <n> citations, <n> 
 
 ### 13.12. `POST /v1/hint`
 
-The request is `{"text", "tree"?}`. `tree` may be left out: an engine over a clone then reads the working tree, and an
-engine over an imported knowledge base reads its one commit. The MCP door's `hint` sends `{"text"}` alone; the Prompt
-hint's hook (`tessr system hint --hook`) sends `tree`, `worktree` in a clone and `default` outside one. The answer is
-`{"coordinate", "items": [{"address", "entry", "title", "class", "span", "why", "superseded_by", "cut", "anchor",
-"global"?, "highest"?}], "not_shown", "partial", "partial_reason", "missing"}` (`tessr help system hint`, UGD-6.8.4).
-`entry` is the Address of the Entry of the node an item names, `null` for an `unresolved` item, which names none.
-Every `unresolved` item adds `highest`, the Address `/v1/kinds` gives as `highest` for the Registry of its prefix,
+The request is `{"text", "tree"?, "given"?}`. `tree` may be left out: an engine over a clone then reads the working
+tree, and an engine over an imported knowledge base reads its one commit. The MCP door's `hint` sends `{"text"}` alone;
+the Prompt hint's hook (`tessr system hint --hook`) sends `tree`, `worktree` in a clone and `default` outside one. The
+answer is `{"coordinate", "items": [{"address", "entry", "title", "class", "span", "why", "superseded_by", "cut",
+"anchor", "global"?, "highest"?}], "not_shown", "partial", "partial_reason", "missing"}` (`tessr help system hint`,
+UGD-6.8.4). `entry` is the Address of the Entry of the node an item names, `null` for an `unresolved` item, which names
+none. Every `unresolved` item adds `highest`, the Address `/v1/kinds` gives as `highest` for the Registry of its prefix,
 `null` when no Registry has that prefix or `/v1/list` gives none of it.
+
+`given` asks for new pointers alone (decided, not built: the engine does not read it). It is a list of strings, the item
+lines of the hint's notes that the session already holds, each as its note holds it, and `[]` when there is none. The
+hook sends it for an agent's message and for no other, and the MCP door's `hint` never sends it. The answer then:
+
+- leaves out every item whose node, or whose candidates, a line of `given` names. A line the engine cannot read leaves
+  out nothing;
+- holds no `unresolved` item;
+- fits `items` in the note's bounds with no room kept for the line of the unresolved spans or of a partial answer.
+  `not_shown` counts the items that these bounds leave out, and never one that `given` names.
+
+`partial`, `partial_reason` and `missing` are those of the same request without `given`. An engine over an imported
+knowledge base reads `given` in the same way.
 
 `POST /v1/session`, the session's start asking for the fetch of a clone that never fetched its ledgers (UGD-6.8.5), has
 the request `{}`. The answer, given before the fetch runs, is `{"coordinate", "fetch": "queued", "remote"}` while the
@@ -741,11 +754,11 @@ is written. One request is one invocation, and every Address is taken before any
 
 The request is `{"plan": bool, "paths": [<path>…]}`. `paths` holds repository paths, `[]` or absent for none.
 
-The answer is `/v1/check`'s answer for the working tree with no list of findings (no `errors`, `ignored` or `drafting`),
-and these fields:
+The answer is `/v1/check`'s answer for the working tree with no list of findings (no `errors`, `ignored`, `unfinished`
+or `debt`), and these fields:
 
 - `"fix_plan"`, `{"diff", "planned", "not_planned", "shapes", "rewrites", "paths", "outside_left", "debt_left"}`. `diff`
-  is the diff of every finding whose `next` names exactly one rewrite in the run's scope, and of a drafting
+  is the diff of every finding whose `next` names exactly one rewrite in the run's scope, and of an unfinished
   `E-CITE-FROM` holding the identity judge's one. `rewrites` holds one `{"location", "code", "rewrites", "planned",
   "outside"}` per finding holding a rewrite, each rewrite `{"path", "line", "column", "old", "new"}` (`tessr help fix`).
 - `"plan"`, and `"written"`, the files written, empty on a plan.
