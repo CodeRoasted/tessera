@@ -544,34 +544,42 @@ guessing which file a vanished one became.
 - **A number stays with its document when names change hands.** Two files shift their names when `other.md` is renamed
   and `old.md` takes the name `other.md`. They exchange them when each takes the other's.
   - **Where the rule speaks.** An Entry's home is the path where the default branch's commit binds it, and its document
-    is the file that commit holds there. A document has moved when its home no longer holds it, and exactly one
-    candidate path of its Registry, added or changed since, holds the same Entry under the move rule's two forms. Names
-    have changed hands when a moved document stands at another Entry's home, at the path of a retired Entry, or at a
-    path the tree binds another Entry to. Each home it leaves must be absent, or hold another moved document in its
-    turn.
+    is the file that commit holds there. A retired Entry's home is its recorded path, and its document the file that
+    commit holds there, if any. A document has moved when its home no longer holds it, and exactly one candidate path of
+    its Registry, added or changed since, holds the same Entry under the move rule's two forms. Names have changed hands
+    when a moved document stands at another Entry's home, or at a path the tree binds another Entry to. Each home it
+    leaves must be absent, or hold another moved document in its turn.
   - **Where it is silent.** At a home that holds nobody's document, a text its author filled in or rewrote, the Entry
     stays, and its old text under another name is a new document. So a template filled in and copied again gets the
     answers it gets without this rule.
-  - **The finding.** Each active Entry of a change of names, bound by the tree elsewhere than at its document or
+  - **The finding.** Each active Entry whose document moved in a change of names, and that the tree binds elsewhere or
     nowhere, is `E-ENTRY-UNBOUND`, located at its home. Its message says where its document stands, and its `next:` is
-    `tessr relink <id> <that path>`. `relink` accepts that line though the recorded path stands, or is another Entry's;
-    `--now` stays refused `E-RELINK-BOUND`. Until the lines are written, `resolve` answers a bound Entry at its recorded
-    path.
+    `tessr relink <id> <that path>`. `relink` accepts that line though the recorded path stands, or is another Entry's.
+    `--now` is refused `E-RELINK-BOUND` for every line of a change of names, landed or not. Until the lines are written,
+    `resolve` answers a bound Entry at its recorded path.
   - **The lines are read together.** A `relink` line also holds while its Entry's recorded path stands, when another
     line that holds gives that path to another Entry. A line to a path recorded for another Entry holds only when a line
     that holds takes that Entry elsewhere. One branch so carries a whole change of names, and lands it by any merge.
   - **One line alone** binds nothing. It is no `E-MOVES-LINE`, and its own Entry's finding is gone, but the tree stays
     refused by the finding of each Entry whose line is missing, and `resolve` of an unbound Entry whose line is written
     gives a missing one.
-  - **What no line offers.** No `next:` offers an Entry a file that holds another Entry's document and not its own, nor
-    another file than the one that holds its own. While a finding above stands in a Registry, each of its unregistered
-    files gets the `next:` of its own Entry's finding, else of the first one: AC-30's choice waits. The hook, and the
-    adoption of a folder, withhold the moved document. `relink` of it typed for another Entry is refused
-    `E-RELINK-TARGET`. `adopt` of its own path still adopts it.
-  - **Where no relink can hold,** the `next:` puts the names back, and the message says why: a name that states another
-    number, a retired Entry, a Temporary Registry, or a name whose own document is not found or was adopted under
-    another number. When a home is absent, it is the `git mv` that brings that home's document back. Else it is `git
-    checkout <default branch> -- <the homes>`.
+  - **What no line offers.** In any tree, no `next:` offers an Entry a file that holds another Entry's document and not
+    its own, nor another file than the one that holds its own.
+  - **What waits, in a change of names alone.** While a finding above stands in a Registry, each of its unregistered
+    files gets the `next:` of its own Entry's finding, else of the first one: AC-30's choice waits. A file that states a
+    pending Entry's id keeps AC-30's answer. The hook, and the adoption of a folder, withhold the moved document.
+    `relink` of it typed for another Entry is refused `E-RELINK-TARGET`. `adopt` of its own path still adopts it.
+  - **Where no relink can hold,** the `next:` puts the names back, save the choice below, and the message says why: a
+    name that states another number, a retired Entry, a Temporary Registry, or a name whose own document is not found or
+    was adopted under another number. When a home is absent, it is the `git mv` that brings that home's document back.
+    Else it is `git checkout <default branch> -- <the homes>`.
+  - **A document put over another's,** which then stands nowhere, as `git mv old.md other.md` leaves it, can be a new
+    version or a mistake, and only its author knows. The Entry of `other.md` stays bound there, with no finding of this
+    rule. The moved one's `next:` is a choice: the `git mv` that puts the name back, or, if the text is the other
+    Entry's new version, `tessr retire <the moved one> --by <the other>`. Once the name is back, the other Entry is
+    unbound, and its own finding restores its file or retires it by its successor. The choice is offered for one moved
+    document alone, whose place was an active Entry's. It is the `git mv` alone in a Temporary Registry, and beside an
+    unregistered file, which may be the document that `other.md` lost.
   - **When the default branch changed the names,** and not the judged branch since it forked, the `next:` is `git merge
     <default branch>`: a line written there would undo what landed. A branch that never merges it takes the exchanged
     files alone, by `git checkout <default branch> -- <their paths there>`, and deletes the file a shift left behind.
@@ -585,7 +593,8 @@ guessing which file a vanished one became.
       edited file renamed again in a later commit is followed as git proves it, and `tessr sync` writes that move;
     - a new text stands at a name that a moved document left: a page rewritten in place, its old text kept under another
       name, gives the same tree;
-    - an exchange landed with no check;
+    - an exchange landed with no check. A document put over another's and landed so is refused, but the default branch
+      no longer holds the other text: once the name is back, that text comes from an earlier commit;
     - an Entry that the default branch does not hold yet;
     - two moved documents whose texts are equal there, as two empty files or two copies of a template are: neither is
       told from the other. A document that stands at two paths has not moved either.
