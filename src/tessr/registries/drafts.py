@@ -91,12 +91,12 @@ def lined(state: DesiredState, tree: Tree, rows: Callable[[bytes | None, Registr
     Registry of numbered documents under a Provisional id of that Registry, as a draft its id cites, the file or the
     row the line names: the tree holds it, whatever the `map` says."""
     from . import moves as movesfile
+    from .adoption import owning_registry
 
     out: list[Draft] = []
     for _, provisional, member in movesfile.read(tree, state.as_declared).named_drafts:
         path, _, key = member.partition("#")
-        registry = next((registry for registry in state.registries.values()
-                         if (registry.path == path if registry.is_file else registry.contains(path))), None)
+        registry = owning_registry(state, path)
         if registry is None or provisional_of(registry.prefixes, provisional) is None:
             continue
         if not registry.is_file:

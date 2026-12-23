@@ -15283,3 +15283,21 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
   declared field.
 - A declared field of another kind, such as a `date`, stands in none of these answers.
 - Over an import of the fixture, each answer is the same. Where the view withholds the field's line, no value is.
+
+## AC-draft-d3bced-1 — A path belongs to the innermost Registry whose storage holds it, whatever the order of the keys
+
+On a fixture whose directory Registry `outer`, prefix `OUTR`, at `docs`, holds a directory Registry `inner`, prefix
+`INNR`, at `docs/specs`, both with `candidates = "named"` and `file_name = "{n}-{title}.md"`, each holding one bound
+Entry. Each clause holds whichever of the two keys sorts first:
+
+- **A new file of the inner one.** `tessr check` refuses `docs/specs/2-s.md` as a candidate of `inner`, and its `next:`,
+  run as printed, adopts the file as `INNR-2`. So do `tessr adopt docs/specs/2-s.md` and `tessr adopt docs/specs`.
+- **A new file of the outer one** is adopted as `OUTR-2`, and `tessr adopt docs` takes no file of `inner`.
+- **A drafted adoption** of `docs/specs/2-s.md` takes a Provisional id of `inner`, which `tessr brief` resolves, and
+  `tessr sync` grants it `INNR-2`.
+- **Three levels, and the repository root.** Of three nested registries, each file goes to the innermost. A Registry at
+  `.` leaves the files of the one at `docs/specs` to it.
+- **A File registry** at `docs/coins.md` takes its new row, named as `docs/coins.md#INNR-2` or by its file.
+- **A sibling is not inside.** With the two at `docs/spec` and `docs/spec-old`, each takes its own files alone.
+- **A file that the outer one alone includes.** With `include = ["specs/notes.md"]` in `outer`, whose name the template
+  of `inner` does not name, `docs/specs/notes.md` is adopted as `OUTR-2`.
