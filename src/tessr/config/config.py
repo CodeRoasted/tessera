@@ -247,7 +247,7 @@ def _check_format(name: str, value: str, ctx: FormatContext) -> tuple[str, str, 
         return (
             "not an acceptable label syntax",
             "literals around exactly one {label} field, at most one number field ({n} or {n:0W}) and at most one "
-            "prefix field ({PREFIX}), {id} counting as one of each, and a literal between every two fields; "
+            "prefix field ({PREFIX}), {id} counting as one of each, {label} never between them, and a literal between every two fields; "
             "{{ and }} are literal braces, no other brace",
             'write the syntax like "{label}. ", " {{#{label}}}" or "{id}.{label} — "',
         )

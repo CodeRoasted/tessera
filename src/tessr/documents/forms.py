@@ -195,7 +195,8 @@ _NUMBER_FIELD = r"[1-9][0-9]*"
 def parse_syntax(syntax: str) -> tuple[SyntaxPart, ...] | None:
     """The literals and fields of a label syntax, in order, or None when it is not acceptable: `{{` and `}}`
     are literal braces; exactly one `{label}`; at most one number field (`{n}`, `{n:0W}`) and at most one prefix field
-    (`{PREFIX}`), `{id}` counting as one of each; a literal between every two fields; no other brace."""
+    (`{PREFIX}`), `{id}` counting as one of each, `{label}` never between them; a literal between every two fields; no
+    other brace."""
     parts: list[SyntaxPart] = []
     literal: list[str] = []
     index = 0
@@ -225,7 +226,7 @@ def parse_syntax(syntax: str) -> tuple[SyntaxPart, ...] | None:
         parts.append("".join(literal))
     kinds = [part.kind for part in parts if isinstance(part, SyntaxField)]
     if (kinds.count("label") != 1 or kinds.count("n") + kinds.count("id") > 1
-            or kinds.count("PREFIX") + kinds.count("id") > 1):
+            or kinds.count("PREFIX") + kinds.count("id") > 1 or kinds[1:] == ["label", kinds[-1]]):
         return None
     return tuple(parts)
 
