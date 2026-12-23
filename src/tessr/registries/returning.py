@@ -52,7 +52,7 @@ def held_elsewhere(git: Git, state: DesiredState, registry: str) -> str | None:
     return held[0] if held else None
 
 
-def way_back(git: Git, state: DesiredState, registry: str, act: str | None = None) -> str:
+def gone_next(git: Git, state: DesiredState, registry: str, act: str | None = None) -> str:
     """The `next:` of a Ledger that is gone with nothing recording its end: `act` where git pruned the head this clone
     saw, else the command that asks. A remote that holds none may be a fork, so the route out of one comes first. A clone
     of a remote set to Local mode fetches the remote's own head, which its mark may be behind."""

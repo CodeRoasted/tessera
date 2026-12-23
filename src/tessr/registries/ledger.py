@@ -1372,8 +1372,8 @@ def floor_notices(floors: Floors, written: Iterable[str] = ()) -> dict[str, list
 
 
 def unread_record(ref: str, commit: str) -> TesseraError:
-    """The refusal of a floor or a clear's witness of Local mode that the remote's `ref`, at `commit`, does not let publish: it
-    holds neither."""
+    """The refusal of publishing what Local mode recorded where `ref`, the clone's own or the remote's, holds at `commit` neither
+    a floor nor a clear's witness."""
     if ref != CLEARED_REF:
         return unread_floor_refusal(ref[len(FLOOR_PREFIX):], commit)
     return fail("E-ALLOC-REGRESSION", ref, "the ref does not hold the witness of a clear", "a witness commit", commit,
