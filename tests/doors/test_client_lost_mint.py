@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from support.world import WAIT_SECONDS, finished
+from support.world import WAIT_SECONDS, finished, write_lf
 
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="the hook is a POSIX shell script and the kill a signal")
 LEDGER = "refs/tessera/alloc/rulings"
@@ -36,8 +36,8 @@ def _mint_lost(world, remote: Path, clone: Path, hook: str) -> Iterator[str]:
     go at the end, and its hook has ended then."""
     arrived, let_go, left = (world.root / name for name in ("arrived", "let-go", "left"))
     path = remote / "hooks" / hook
-    path.write_text(f"#!/bin/sh\ncat >/dev/null\n: > '{arrived}'\nwhile [ ! -e '{let_go}' ]; do sleep 0.02; done\n"
-                    f": > '{left}'\n", encoding="utf-8")
+    write_lf(path, f"#!/bin/sh\ncat >/dev/null\n: > '{arrived}'\nwhile [ ! -e '{let_go}' ]; do sleep 0.02; done\n"
+             f": > '{left}'\n")
     path.chmod(0o755)
     mint = subprocess.Popen([sys.executable, "-m", "tessr", "mint", "rulings", "Third"], cwd=clone, env=world.env,
                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8")
