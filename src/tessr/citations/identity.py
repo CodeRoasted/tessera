@@ -649,8 +649,10 @@ class Attributor:
                 result[path] = {number: TREE for number in numbers}
                 continue
             contents = staged.get(path) if cached else buffers.get(path)
+            # note: no tip is named, so blame reads the judged file over `HEAD` and the `MERGE_HEAD` commits; `<X>..`
+            # names `HEAD`, whose own file it would read where X is an older commit, a branch's landing.
             tasks[path] = (lambda path=path, numbers=numbers, contents=contents:
-                           self._ranged(path, numbers, [f"{tree.commit}.."], tree.commit, head, self._bounded([]),
+                           self._ranged(path, numbers, [f"^{tree.commit}"], tree.commit, head, self._bounded([]),
                                         contents))
         result.update(self._run(tasks))
         return result
