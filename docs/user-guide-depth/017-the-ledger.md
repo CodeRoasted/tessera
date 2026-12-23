@@ -125,7 +125,7 @@ text layout never changes its bytes (UG-19.4). UG-5.4 says where colour applies.
   never 0.
 - When C has no count, the line names the files listed and nothing else: `debt: <m> files listed, findings unknown
   (tessr check --tree default cannot judge the default branch's commit)`.
-- A file's adoption can lie beyond this clone's history, behind a shallow boundary, a graft or a replace, or be a
+- A file's adoption can lie beyond this clone's history, behind a shallow boundary or a graft, or be a
   commit with no count. The parenthesis then gives no number, and names each cause with its count: `(since
   adoption: unknown for <n> files, beyond this clone's history)`, `(since adoption: unknown for <n> files, whose
   adoption commit cannot be judged)`, or, both present, `(since adoption: unknown for <n> files: <a> beyond this

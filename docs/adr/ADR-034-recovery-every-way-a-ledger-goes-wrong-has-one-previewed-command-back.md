@@ -408,10 +408,10 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
   - Below the Ledger's generation, a line is **inert** when the act the Ledger recorded at that generation is the
     act the line states: it was recorded, or another clone made the same act. Two branches that draft one act
     write one line.
-  - A line whose id is above this clone's Ledger view may name a number granted since the last fetch. It is a finding
-    that starts the one fetch of ADR-26.2.8. Where the run made none, the message says that the id is above the view,
-    and the `next:` is the fetch, then the check again: only after a fetch, or in Local mode, does it say that the
-    number was never granted (AC-456).
+  - A line whose id, or whose successor's, is above this clone's Ledger view may name a number granted since the last
+    fetch. It is a finding that starts the one fetch of ADR-26.2.8. Where the run made none, the message says that the
+    id is above the view, and the `next:` is the fetch, then the check again: only after a fetch, or in Local mode, does
+    it say that the number was never allocated (AC-456).
   - Any other line is **contradicted**, `E-DRAFT-CONFLICT` (below). Two lines of one generation, not below the
     Ledger's, that state two acts are `E-MOVES-CONFLICT`, and neither is read, even where the Ledger's state
     lets one of them be made and not the other: that says nothing of which one the drafter meant, so the drafter
