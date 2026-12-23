@@ -152,9 +152,9 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
   mirror of the one tree a release reddens, which declares the name while the Default branch's tree no longer
   does (ADR-23.2.4). The Default branch's own verdict never changes by a restore.
 - **A retirement of a name whose restore never landed returns it to what it was restored from.** `tessr retire
-  --name` reads the Default branch's tree, just fetched, as every act does. When that tree declares the name,
-  the retirement is any retirement, and it empties the fifth field. When it does not, the restore is not in
-  effect there: the name returns to the state the field holds, `retired` or `released`, the field is emptied,
+  --name` reads the Default branch's tree, just fetched, or as last fetched when the act is drafted. When that tree
+  declares the name, the retirement is any retirement, and it empties the fifth field. When it does not, the restore is
+  not in effect there: the name returns to the state the field holds, `retired` or `released`, the field is emptied,
   and the commit's `op` holds `retire-name <n> <name>`, then `release-name <n> <name>` when it returns to
   released. The retirement of the Entry does the same for each such name.
   - **What breaks otherwise.** A name is released and its removal lands, the prose keeping its words as plain
@@ -555,6 +555,8 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
   - **The writes a command makes on its way are not made either.** In a drafting tree an act converges no Registry
     (it creates no Ledger), records none of the Default branch's lines, and binds no successor; the commit hook adopts
     nothing, as built. A drafted act reads the view `tessr system fetch` keeps, and writes its line or its draft.
+    `tessr retire <id>` and `tessr ledger restore` read the remote first, drafted or not: each is judged on what the
+    Default branch binds now. A read of the remote shares nothing.
     `tessr retire --name "<old>" --by "<new>"`, with `"<new>"` bound by no Ledger row, writes its `retire-name` line
     and binds nothing: every tree that holds the line reads `"<new>"` as that Entry's name, and the validation binds it,
     before it grants anything else of the Global registry, by the signed commit `bind <n> <name>` the rename writes as

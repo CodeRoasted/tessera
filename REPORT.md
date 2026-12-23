@@ -28,7 +28,7 @@ means I ran the command and read its output, and "read" means I read both texts.
 | 10, several knowledge files | ran: two parts are served together | UGD-6: merged when the engine starts, `E-KB-MERGE` when they cannot be |
 | 11, `--json` and `exit` | ran 17 commands with it, and read the `-h` of 45 | UG-19.4 names the five commands without it; `exit` is in `check`, `fix` and refusals |
 | 12, AC-445 and the `next:` of a restore | ran: the printed line cannot be pasted | Criterion left as it is: it describes the code, and both change together. Apart: code |
-| 13, a draft offline | ran with an unreachable remote: `mint` drafts, `retire` is refused `E-ALLOC-REMOTE` | UGD-17.6.1 says which. The two sentences of ADR-34 are for the owner |
+| 13, a draft offline | ran with an unreachable remote: `mint`, `adopt`, `relink` and `retire --name` draft; `retire <id>` and `ledger restore` are refused `E-ALLOC-REMOTE` | UGD-17.6.1 says which. ADR-34 is decided: see below the table |
 | 14, who grants a draft | ran: `tessr sync` on a drafting branch grants nothing | UGD-17.6.1 adds `tessr draft stop` |
 | 15, writing a name's number | ran: `E-CITE-NAME-NUMBER` | UGD-12.9 loses four false bullets; ADR-23 is corrected in two places of its section 2.1 |
 | 16, a conflict marker in a debt file | ran: `E-CHECK-CONFLICT`, exit 1 | UGD-8.2.10.2 excepts it |
@@ -47,6 +47,12 @@ means I ran the command and read its output, and "read" means I read both texts.
 | 29, an unknown Citation in a declaring commit | ran: exit 1, `E-CITE-UNKNOWN`. Once landed: exit 2, `E-CHECK-LEDGER` | UGD-7.1.19 in two places, ADR-5 |
 | 30, `sync --digest` | ran: the option exists, `E-SYNC-MOVED` | ADR-26 in five places, by ADR-34.2.9 |
 | 31, Local mode's Default branch | ran on another branch with `main` held: `main` is written | AC-304 refers to AC-272, for the missing HEAD too |
+
+**ADR-34, decided.** Its two sentences disagreed on what a drafted act reads. The rule kept: a drafted act reads the
+view as last fetched, except `tessr retire <id>` and `tessr ledger restore`, which read the remote first. Why: a draft
+promises that nothing it runs *writes* what others share (RUL-186), and a read shares nothing; RUL-207 forbids the
+remote to a draft mint alone; and AC-305 has a retirement judged on the Default branch as it is now. It is what the code
+does, so neither code nor criterion changes.
 
 ## 3. R1, table 3 (marks)
 
@@ -130,9 +136,7 @@ Each was reproduced on the build of `eac7a81f`, except where the row says "read"
 2. R1, table 2, whole, untouched: RUL-197.3, RUL-59, RUL-174.2, RUL-111 with RUL-2, RUL-11 and RUL-17, RUL-153.11,
    RUL-26, RUL-150.6, RUL-125, RUL-151.1, RUL-177.1. AC-17 now describes this public repository alone, which touches the
    last one: say so if you want the private half's registries named there.
-3. ADR-34 says that every act reads the Default branch "just fetched", and later that a drafted act reads the view as
-   last fetched. `tessr retire` in a drafting tree follows the first. Which one holds?
-4. Amendments of ADR-5, ADR-8 and ADR-26 are still marked "to sign" and are built.
+3. Amendments of ADR-5, ADR-8 and ADR-26 are still marked "to sign" and are built.
 
 ## 8. Left to other branches
 

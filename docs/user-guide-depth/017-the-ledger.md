@@ -212,7 +212,8 @@ a push ruleset of the host refused it (`tessr explain E-ALLOC-REMOTE-RULESET`).
 
 `tessr mint --provisional` writes your document under a Provisional id and writes nothing on the remote. `tessr draft
 start` drafts every act of your tree (UG-3, UGD-3). A draft needs no right to push, and
-`tessr mint` drafts offline too. `tessr retire` reads the remote.
+`tessr mint`, `tessr adopt` and `tessr relink` draft offline too. `tessr retire <id>` and `tessr ledger restore` read
+the remote.
 
 Push your branch wherever you may, and open a pull request. Its check refuses each Provisional id,
 `E-CITE-PROVISIONAL`, until someone who may push checks the branch out and runs `tessr sync`, or `tessr draft stop`
