@@ -1,0 +1,225 @@
+$ tessr status
+mode: remote (origin)
+configuration: default branch at <id>
+drafting: off
+registries:
+  KEY   PREFIX  COUNTER  PATH  TITLE
+  rfcs  RFC        4030  text  Requests for comments
+--
+[exit 0]
+$ tessr check --tree worktree
+✓ 0 findings
+stamp: worktree <id> · default branch <id> · ledgers <id>
+--
+[exit 0]
+$ tessr check --tree staged
+✓ 0 findings
+stamp: staged <id> · default branch <id> · ledgers <id>
+--
+[exit 0]
+$ tessr check --tree HEAD
+✓ 0 findings
+stamp: commit <id> · default branch <id> · ledgers <id>
+--
+[exit 0]
+$ tessr check --tree default
+✓ 0 findings
+stamp: commit <id> · default branch <id> · ledgers <id>
+--
+[exit 0]
+$ tessr init --plan
+unchanged .tessera/registries.toml
+valid (default)
+converged: no action
+would write .git/hooks/pre-commit
+would write .git/hooks/pre-merge-commit
+would write .git/hooks/post-merge
+would write remote.origin.fetch: 4 lines, so git fetch and git pull bring the ledgers
+configuration: default branch at <id>
+--
+[exit 0]
+$ tessr mint rfcs My awesome feature --plan
+would mint RFC-4031	text/4031-my-awesome-feature.md
+# RFC-4031 — My awesome feature
+configuration: default branch at <id>
+--
+[exit 0]
+$ tessr mint rfcs My awesome feature
+RFC-4031	text/4031-my-awesome-feature.md
+--
+tessr: notice[hook]: this clone has no pre-commit hook: its commits are not checked
+  next: tessr setup hooks
+[exit 0]
+$ tessr check --tree worktree
+2 findings in 2 files (1 unfinished finding, which a commit refuses)
+by code:
+  1  E-CITE-UNKNOWN
+  1  E-FORM-NAME
+by folder:
+  2  text
+stamp: worktree <id> · default branch <id> · ledgers <id> (fetched by this run)
+--
+tessr: error[E-FORM-NAME]: text/0000-waits.md: the file name states 0, and an id's number is at least 1, so the file holds no number; expected a number of 1 or more, found the digits 0000.
+  next: if it is no record, exclude it (registries.rfcs.storage.exclude); if it is one, rename it so that its name states a number no file states
+tessr: error[E-CITE-UNKNOWN]: text/0001-one.md:5:5: RFC-4050 was never allocated, though the ledgers were just fetched; expected an id up to RFC-4031, found RFC-4050.
+  did you mean: tessr brief RFC-4030
+                "Three"
+  next: correct the id
+tessr: notice[unfinished]: E-ENTRY-UNREGISTERED: text/4040-given.md: the file is a candidate of registry rfcs and no ledger row resolves to it; still above after the fetch, it was never allocated: claim it with tessr adopt text/4040-given.md --plan, or rename it; expected every candidate an entry, found RFC-4040 above this clone's ledger view at counter 4031.
+  next: RFC-4040 was never allocated, though the ledgers were just fetched: claim it: tessr adopt text/4040-given.md --plan
+[exit 1]
+$ tessr check --tree staged
+3 findings in 3 files
+tessr: notice[sync]: 1 number on the default branch is above this clone's ledger view (tessr status lists them)
+  next: fetch the ledgers: tessr system fetch; if this notice stays, see each number and its claim: tessr status
+by code:
+  1  E-CITE-UNKNOWN
+  1  E-ENTRY-UNREGISTERED
+  1  E-FORM-NAME
+by folder:
+  3  text
+stamp: staged <id> · default branch <id> · ledgers <id>
+--
+tessr: error[E-FORM-NAME]: text/0000-waits.md: the file name states 0, and an id's number is at least 1, so the file holds no number; expected a number of 1 or more, found the digits 0000.
+  next: if it is no record, exclude it (registries.rfcs.storage.exclude); if it is one, rename it so that its name states a number no file states
+tessr: error[E-CITE-UNKNOWN]: text/0001-one.md:5:5: RFC-4050 is above this clone's view of the rfcs ledger, last fetched at head <id>; expected an id up to RFC-4031, found RFC-4050.
+  did you mean: tessr brief RFC-4030
+                "Three"
+  next: tessr system fetch && tessr check --tree staged --fetched
+tessr: error[E-ENTRY-UNREGISTERED]: text/4040-given.md: the file is a candidate of registry rfcs and no ledger row resolves to it; RFC-4040 stands above this clone's ledger view at counter 4031, so it may have been granted since the last fetch; expected every candidate an entry, found RFC-4040 above this clone's ledger view at counter 4031; it may have been granted.
+  next: tessr system fetch && tessr check --tree staged --fetched
+[exit 1]
+$ tessr check --tree HEAD
+3 findings in 3 files
+by code:
+  1  E-CITE-UNKNOWN
+  1  E-ENTRY-UNREGISTERED
+  1  E-FORM-NAME
+by folder:
+  3  text
+stamp: commit <id> · default branch <id> · ledgers <id> (fetched by this run)
+--
+tessr: error[E-FORM-NAME]: text/0000-waits.md: the file name states 0, and an id's number is at least 1, so the file holds no number; expected a number of 1 or more, found the digits 0000.
+  next: if it is no record, exclude it (registries.rfcs.storage.exclude); if it is one, rename it so that its name states a number no file states
+tessr: error[E-CITE-UNKNOWN]: text/0001-one.md:5:5: RFC-4050 was never allocated, though the ledgers were just fetched; expected an id up to RFC-4031, found RFC-4050.
+  did you mean: tessr brief RFC-4030
+                "Three"
+  next: correct the id
+tessr: error[E-ENTRY-UNREGISTERED]: text/4040-given.md: the file is a candidate of registry rfcs and no ledger row resolves to it; still above after the fetch, it was never allocated: claim it with tessr adopt text/4040-given.md --plan, or rename it; expected every candidate an entry, found RFC-4040 above this clone's ledger view at counter 4031.
+  next: RFC-4040 was never allocated, though the ledgers were just fetched: claim it: tessr adopt text/4040-given.md --plan
+[exit 1]
+$ tessr check --tree default
+3 findings in 3 files
+by code:
+  1  E-CITE-UNKNOWN
+  1  E-ENTRY-UNREGISTERED
+  1  E-FORM-NAME
+by folder:
+  3  text
+stamp: commit <id> · default branch <id> · ledgers <id> (fetched by this run)
+--
+tessr: error[E-FORM-NAME]: text/0000-waits.md: the file name states 0, and an id's number is at least 1, so the file holds no number; expected a number of 1 or more, found the digits 0000.
+  next: if it is no record, exclude it (registries.rfcs.storage.exclude); if it is one, rename it so that its name states a number no file states
+tessr: error[E-CITE-UNKNOWN]: text/0001-one.md:5:5: RFC-4050 was never allocated, though the ledgers were just fetched; expected an id up to RFC-4031, found RFC-4050.
+  did you mean: tessr brief RFC-4030
+                "Three"
+  next: correct the id
+tessr: error[E-ENTRY-UNREGISTERED]: text/4040-given.md: the file is a candidate of registry rfcs and no ledger row resolves to it; still above after the fetch, it was never allocated: claim it with tessr adopt text/4040-given.md --plan, or rename it; expected every candidate an entry, found RFC-4040 above this clone's ledger view at counter 4031.
+  next: RFC-4040 was never allocated, though the ledgers were just fetched: claim it: tessr adopt text/4040-given.md --plan
+[exit 1]
+$ tessr sync --plan
+read from origin (not fetched): default branch main unchanged
+  rfcs  ledger unchanged
+configuration: default branch at <id>
+nothing to sync; 1 number stands above the ledgers with no grant: tessr adopt text --plan
+digest <id>
+--
+[exit 0]
+$ tessr sync
+fetched from origin: default branch main unchanged
+  rfcs  ledger unchanged
+configuration: default branch at <id>
+nothing to sync
+--
+tessr: notice[hook]: this clone has no pre-commit hook: its commits are not checked
+  next: tessr setup hooks
+[exit 0]
+$ tessr adopt text/4040-given.md --plan
+may adopt RFC-4040	text/4040-given.md	(above this clone's ledger view at counter 4031; it may have been granted)
+  still above after the fetch, tessr adopt claims it
+  next: tessr system fetch
+would skip RFC-4032 to RFC-4039: tessr mint never grants them; a file that states one is still adopted at it
+rfcs: computed against ledger <id>
+configuration: default branch at <id>
+next: tessr adopt text/4040-given.md
+--
+[exit 0]
+$ tessr adopt text/4040-given.md
+adopted RFC-4040	text/4040-given.md
+skipped RFC-4032 to RFC-4039: tessr mint never grants them; a file that states one is still adopted at it
+--
+tessr: notice[hook]: this clone has no pre-commit hook: its commits are not checked
+  next: tessr setup hooks
+[exit 0]
+$ tessr setup converge --plan
+converged: no action
+configuration: default branch at <id>
+--
+[exit 0]
+$ tessr setup converge
+converged: no action
+--
+[exit 0]
+$ tessr check --tree HEAD
+4 findings in 4 files
+by code:
+  1  E-CITE-UNKNOWN
+  1  E-ENTRY-UNBOUND
+  1  E-ENTRY-UNREGISTERED
+  1  E-FORM-NAME
+by folder:
+  4  text
+stamp: commit <id> · default branch <id> · ledgers <id> (fetched by this run)
+--
+tessr: error[E-FORM-NAME]: text/0000-waits.md: the file name states 0, and an id's number is at least 1, so the file holds no number; expected a number of 1 or more, found the digits 0000.
+  next: if it is no record, exclude it (registries.rfcs.storage.exclude); if it is one, rename it so that its name states a number no file states
+tessr: error[E-CITE-UNKNOWN]: text/0001-one.md:5:5: RFC-4050 was never allocated, though the ledgers were just fetched; expected an id up to RFC-4040, found RFC-4050.
+  did you mean: tessr brief RFC-4040
+                "Plain"
+  did you mean: tessr brief RFC-4030
+                "Three"
+  next: correct the id
+tessr: error[E-ENTRY-UNREGISTERED]: text/0002-new.md: the file is a candidate of registry rfcs and no ledger row resolves to it; expected every candidate an entry, found an unregistered file.
+  next: tessr relink RFC-2 text/0002-new.md
+tessr: error[E-ENTRY-UNBOUND]: text/0002-two.md: RFC-2 is unbound in the HEAD tree: its file is gone, or was moved and edited in one step; expected the file text/0002-two.md, or an exact move of it, found no file git proves to be it.
+  next: origin/main binds RFC-2 at text/0002-two.md: git checkout origin/main -- text/0002-two.md; to bind it to another file: tessr relink RFC-2 text/0002-new.md; to end it, drafted, if it is superseded: tessr retire RFC-2 --by <its successor>; if it is withdrawn for good: tessr retire RFC-2 --force
+[exit 1]
+$ tessr status
+mode: remote (origin)
+configuration: default branch at <id>
+drafting: off
+registries:
+  KEY   PREFIX  COUNTER  PATH  TITLE
+  rfcs  RFC        4040  text  Requests for comments
+--
+[exit 0]
+= counter
+4040
+= entries
+1	active	0001-one.md	<id>
+2	active	0002-two.md	<id>
+4030	active	4030-three.md	<id>
+4031	active	4031-my-awesome-feature.md	<id>
+4040	active	4040-given.md	<id>
+= granted
+1	<day>
+2	<day>
+4030	<day>
+4031	<day>
+4040	<day>
+= op
+adopt 4040
+= prefixes
+RFC
+= registry
+rfcs
