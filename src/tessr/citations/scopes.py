@@ -1229,15 +1229,16 @@ def section_move(citation: ForeignCitation, view: Foreign, parsed: grammar.Addre
 def name_number(citation: ForeignCitation, view: Foreign, names: NamesJudgement,
                 parsed: grammar.Address) -> Diagnostic:
     """`E-CITE-NAME-NUMBER` (ADR-33.2.11, RUL-172): a number of the scope's Global registry, its `next:` the name with
-    its scope, or the successor's address with it, by ADR-23.2.10's cases, at the whole token; no rewrite, since a name in place of a number is a
-    sentence's change."""
+    its scope, or the successor's address with it, by ADR-23.2.10's cases, at the whole token; no
+    rewrite, since a name in place of a number is a sentence's change."""
     name, address = foreign_named_by_number(names, view.state, parsed.number)
     written = f"{citation.scope}::{name or address}" if name is not None or address is not None else None
     return Diagnostic("E-CITE-NAME-NUMBER", citation.location,
                       f"{citation.written} is a number of {citation.scope}'s Global registry {names.registry.key}; a "
                       "name is cited by writing it, never by its number", written or "the words you mean",
                       citation.written, f"write the name {written} in its place" if name is not None
-                      else f"cite {written}" if written is not None else "write the words you mean: a name is never cited by a number", path=citation.path)
+                      else f"cite {written}" if written is not None
+                      else "write the words you mean: a name is never cited by a number", path=citation.path)
 
 
 def foreign_named_by_number(names: NamesJudgement, state: DesiredState, number: int) -> tuple[str | None, str | None]:
