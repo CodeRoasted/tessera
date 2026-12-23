@@ -365,6 +365,9 @@ empty file while the Registry holds no row. `tessr status`'s age notice reads it
 - `relink`, `retire`, `sync`, `fix confirm` and a reset carry each day unchanged. A reset that joins histories keeps
   the earliest day its parents record.
 
+`read` holds one line: the full id of the Default branch's commit that the writer of this commit had read. It is a
+record, and no command judges by it. A Ledger's first commit holds none, nor does a commit that an older build wrote.
+
 ### 9.3. An example
 
 After three mints, one retirement and three adoptions, `tessr status decisions` lists the Entry of each row the

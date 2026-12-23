@@ -111,8 +111,28 @@ tessr: error[E-SHAPE-SECTION]: docs/decisions/DEC-3.md:1:3: DEC-3 lacks the requ
 
 ## 3. Requiring more than old documents hold
 
-`enforce = "new"` in the shape judges new documents by all its rules. A document your Default branch already held when
-you set it is judged by the shape's caps alone (section 4), even by a cap you add later. No document is edited for you.
+`enforce = "new"` in the shape asks new documents for more than your old ones hold:
+
+- **A text your Registry held when you set `"new"` is never refused while it is unchanged**, whatever its number or
+  place today.
+- **An Entry is old when the Registry held its number then, or the text it was adopted with.** You can edit an old Entry
+  within the shape's caps (section 4), or within its size then where that is larger. No other rule judges it.
+- **Everything else is new**, and meets the whole shape.
+
+What was held is read on your Default branch, just before the commit that set `"new"`. No document is edited for you.
+
+Some edits of an old document are refused as a new one's, because Tessera no longer finds the old one:
+
+- you moved or renamed a document that had no number, and edited it before its number was granted. In a draft, the number
+  is granted when the draft is validated;
+- you wrote a new number in its heading or its row;
+- its file name states no number, and `tessr sync` had not recorded its last move when you moved it again.
+
+Put the text back, and it passes. If its number is not granted yet, have it granted now, then edit. Otherwise make the
+text fit the shape, or declare the shape again: remove it in one commit of your Default branch, and put it back in the
+next. Every document that stands there is then old.
+
+A cap you add later judges old entries too:
 
 - **Under `section_max_bytes`**, the cap applies to each heading's own text, up to the next heading. An old text over
   the cap passes only while it is unchanged. Once you change it, it must meet the cap. With `section_max_bytes = 8000`,
