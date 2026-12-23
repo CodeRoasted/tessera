@@ -141,7 +141,7 @@ if "tessr.engine.engine" in _a and os.environ.get("TEAM_FAULT"):
                 _kill(os.getpid())
             if mode == "client":
                 with open(os.path.join(_dir, _clone + ".client")) as h: _kill(int(h.read()))
-            if mode == "edit":
+            if mode == "edit" and order.count("\n") > 2:
                 target, line = order.split("\n")[1:3]
                 if os.path.exists(target): _note(target, line + "\n"); _note(_hit, "edited\n")
             if mode in ("full", "fullonce") and space: raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC), what)

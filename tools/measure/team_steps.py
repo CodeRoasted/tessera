@@ -280,7 +280,7 @@ class Team:
                 self.oracle.grant(found, TOKEN.search(title)[0], " ".join(words))
         if words[:2] == ["tessr", "adopt"] and "--plan" not in words:
             tree = Tree(after.files)
-            for ident, path in re.findall(rf"^({IDENT})\t(\S+)", ran.out, re.M):
+            for ident, path in re.findall(rf"^(?:adopted )?({IDENT})\t(\S+)", ran.out, re.M):
                 for token in [token for token, held in tree.docs.items() if held[1] == path and path != "docs/log.md"]:
                     self.oracle.grant(ident, token, " ".join(words))
                     self.unowned.discard(token)
@@ -349,6 +349,8 @@ class Team:
         """After a fault: the same command again, then what it prints, then a mint: work goes on."""
         argv = faulted.argv[1:]
         self.world.log.append(f"[{c}] -- the fault {fault} is over: the same command, then work goes on")
+        if argv[0] == "mint":
+            argv = [TOKEN.sub(lambda _: self.fresh("t"), word) for word in argv]
         if "--digest" not in argv:
             again = self.run(c, *argv)
             _, steps, why = self.follow(c, again)
@@ -717,7 +719,7 @@ class Team:
             files = committed(self.world, c, commit)
         self.oracle.learn(Tree(files), f"{tree} of {c}", self.unowned)
         self.oracle.citations(c, commit, files, ran)
-        if ran.rc and not ran.nexts:
+        if ran.rc > 0 and not ran.nexts:
             raise Broken(4, "no-next", f"check [{ran.rc}] refuses with no next: line: {ran.text[-700:]}")
         return ran
 

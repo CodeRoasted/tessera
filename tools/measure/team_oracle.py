@@ -88,9 +88,10 @@ class Tree:
                     row = ROW.match(lines[at])
                     self._add(TOKEN.search(row[2]), row[1], path, nodes(lines[at + 1:end], False))
             elif re.match(r"(?:docs|moved)/(dec|spc|tmp)/", path):
-                stated = ANY_ID.search(lines[0]) or ANY_ID.match(path.rsplit("/", 1)[1])
+                stated = re.search(IDENT, lines[0]) or re.match(IDENT, path.rsplit("/", 1)[1])
                 spc = path.split("/")[1] == "spc"
-                self._add(TOKEN.search(lines[0]), stated[0] if stated else "", path, nodes(lines[1:], spc))
+                self._add(TOKEN.search(lines[0]), re.sub(r"-0+(?=\d)", "-", stated[0]) if stated else "",
+                          path, nodes(lines[1:], spc))
 
     def _add(self, token: re.Match | None, stated: str, path: str, held: dict[str, str | None]) -> None:
         if token is None:
@@ -375,7 +376,11 @@ class Oracle:
             self.limits["known: a full disk answers E-ENGINE-INTERNAL"] += 1
             return
         if "Traceback (most recent call last)" in ran.text:
-            raise Broken(6, "traceback", ran.text[-1500:])
+            raised = re.findall(r"\b([A-Z]\w*(?:Error|Exception|Interrupt)\b[^|\n]{0,200})", ran.text)
+            frame = re.findall(r'src/tessr/([\w/]+\.py)\W+line (\d+)', ran.text)
+            where = ":".join(frame[-1]) if frame else "?"
+            what = re.split(r"\W", raised[-1])[0] if raised else "?"
+            raise Broken(6, f"traceback {what} at {where}", f"{raised[-1:]} {' '.join(ran.argv)}: {ran.text[:300]}")
         if "E-ENGINE-INTERNAL" in ran.text:
             raise Broken(6, "internal", ran.text[-1500:])
         if ran.seconds > SLOW_SECONDS + slack:

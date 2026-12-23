@@ -175,7 +175,8 @@ def main() -> int:
     done, hits, planned, notes, counts, limits = (Counter() for _ in range(6))
     ran = failures = own = 0
     began = time.monotonic()
-    seen: Counter = Counter()
+    groups = asked.log / "groups.json" if asked.log else None
+    seen: Counter = Counter(json.loads(groups.read_text()) if groups and groups.exists() else {})
     for case in cases:
         if time.monotonic() > end:
             break
@@ -200,8 +201,11 @@ def main() -> int:
             Path(f"{name}.txt").write_text("\n".join(team.world.log if team else []) + "\n" + (failed or str(broken)),
                                            errors="replace")
         if broken and not asked.no_shrink:
-            seen[signature(broken)] += 1
-            if seen[signature(broken)] > 2:
+            group = "{} {}".format(*signature(broken))
+            seen[group] += 1
+            if asked.log:
+                (asked.log / "groups.json").write_text(json.dumps(seen, indent=1))
+            if seen[group] > 2:
                 continue
             small = shrink({**case, "steps": case["steps"][:team.at + 1]}, signature(broken), asked.scratch,
                            asked.plant, asked.src, asked.shrink_seconds)
