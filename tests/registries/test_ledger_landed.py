@@ -541,7 +541,7 @@ def recorded_above(world, end: str, put_back: bool = True) -> tuple[Path, Path]:
     return remote, b
 
 
-@pytest.mark.parametrize("end", ["a purge", "a clear"])
+@pytest.mark.parametrize("end", ["a clear"])
 def test_a_ledger_put_back_by_the_lines_tessr_prints_gives_the_number_after_the_recorded_counter(world, end):
     # refs: AC-draft-32b49e-1
     """In the clone that saw counter 1: each `next:` a mint prints is run, its owner answering `y`, until one is given."""

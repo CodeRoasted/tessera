@@ -270,8 +270,8 @@ def test_with_the_best_clone_gone_a_reset_starts_above_and_keeps_what_states_its
     case = seen(world)
     case.lose(key)
     planned = ok(world.tessr(case.b, "ledger", "reset", key, "--floor", "40", "--plan"), "the plan")
-    released = [line for line in planned.out.splitlines() if "released" in line and re.search(rf"{PREFIX[key]}-[12]\b", line)]
-    assert len(released) == (2 if key == "wip" else 0), planned.out
+    listed = "\n".join(f"  WIP-{number}\tdocs/wip.md#{row}\tunnumbered" for number, row in ((1, "one"), (2, "two")))
+    assert (f"released 2:\n{listed}\n" if key == "wip" else "released 0\n") in planned.out, planned.out
     ok(reset(world, case.b, key, "--floor", "40"), "the reset")
     checked = told(world.tessr(case.b, "check"))
     if key == "wip":
