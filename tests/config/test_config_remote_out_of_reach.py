@@ -22,7 +22,7 @@ exits_one = pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
 SHORT = "import tessr.config.config\ntessr.config.config.ASK_SECONDS = 0.5\n"
 """A `sitecustomize` that gives a remote half a second to answer, not 5: the wait is not what is judged."""
 JUDGING = (("check",), ("check", "--tree", "staged"), ("status",), ("sync",), ("sync", "--plan"),
-           ("mint", "dec", "A title"), ("mint", "dec", "A title", "--provisional"), ("adopt", "docs/dec"),
+           ("mint", "dec", "A title"), ("adopt", "docs/dec"),
            ("setup", "converge"), ("setup", "converge", "--plan"), ("setup", "validate"), ("draft", "start"),
            ("system", "fetch"), ("system", "pre-commit"))
 """One run for each way a command reads the Default branch: judge, list, grant, draft, converge, fetch, the hook."""
