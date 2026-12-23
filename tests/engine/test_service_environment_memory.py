@@ -20,12 +20,12 @@ from pathlib import Path
 import pytest
 
 from support.doorengine import held_engine
-from support.environment import (COMMANDS, PROMPT, REGISTRIES, Gate, Said, asked, base, ended, engine_pid,
-                                 environment_repo, ignoring, left_running, own, patient, run, script, sent, started,
-                                 stopped)
+from support.environment import (CALLER, COMMANDS, PROMPT, REGISTRIES, Gate, Said, asked, base, ended, engine_pid,
+                                 environment_repo, ignoring, left_running, own, patient, real_git, run, script, sent,
+                                 started, stopped)
 from support.mcp import Mcp
 from support.scopes import scopes_fixture
-from support.world import FETCH_LEDGERS, WAIT_SECONDS, write_lf
+from support.world import FETCH_LEDGERS, WAIT_SECONDS, path_first, write_lf
 
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="the gate is a POSIX shell script")
 SESSION = ("system", "hint", "--hook", "claude-code", "--session")
@@ -370,6 +370,52 @@ def test_a_scan_held_in_one_environment_holds_no_other(world, command):
         held.unlink()
     assert ended(first) is not None
     assert said == owned, f"while another caller's scan was held: {said}\n... where its own answer is:\n{owned}"
+
+
+def test_two_commands_under_way_at_once_each_run_git_in_their_own_environment(world):
+    # refs: AC-draft-6aa761-1
+    """A clean filter holds each caller's `check`. The first is let go while the second is still held, so whatever git
+    the engine then starts is the first one's: a `git` on `PATH` writes whose variables it was given. The order is fixed
+    by the holds, where two loops meet by chance."""
+    clone, here = environment_repo(world), patient(world)
+    calls, reached = world.root / "calls", world.root / "reached"
+    program = script(world.root / "filter", f'''echo "${{{CALLER}:-nobody}}" >> "{reached}"
+while [ -f "{world.root}/held-${CALLER}" ]; do sleep 0.02; done
+exec cat
+''')
+    telling = script(world.root / "telling/git", f'''case "$(ps -o command= -p $PPID)" in *tessr.engine.engine*)
+    echo "${{{CALLER}:-nobody}}" >> "{calls}";; esac
+exec "{real_git(world)}" "$@"
+''')
+    write_lf(clone / ".git/info/attributes", "*.md filter=held\n")
+    world.git(clone, "config", "filter.held.clean", str(program))
+    here = {**here, "PATH": path_first(telling.parent, here["PATH"])}
+    callers = {name: {**here, CALLER: name} for name in ("one", "two")}
+    owned = own(world, clone, callers["one"], "check")
+    started(world, clone, here)
+    reached.unlink()
+    for name in callers:
+        (world.root / f"held-{name}").touch()
+    running = {}
+    try:
+        for name, environment in callers.items():
+            running[name] = left_running(world, clone, environment, "check")
+            until = time.monotonic() + WAIT_SECONDS
+            while not reached.exists() or name not in reached.read_text("utf-8").split():
+                assert time.monotonic() < until and running[name].poll() is None, \
+                    f"the filter of {name} was not given its variables: {reached.read_text('utf-8') if reached.exists() else None}"
+                time.sleep(0.01)
+        begun = len(calls.read_text("utf-8").splitlines())
+        (world.root / "held-one").unlink()
+        first = ended(running["one"])
+        after = calls.read_text("utf-8").splitlines()[begun:]
+    finally:
+        for name in callers:
+            (world.root / f"held-{name}").unlink(missing_ok=True)
+    second = ended(running["two"])
+    assert after, "the premise: the first command starts a git once it is let go"
+    assert set(after) == {"one"}, f"gits of the first command, by the caller whose variables they were given: {after}"
+    assert (first, second) == (owned, owned), f"{first}\n{second}\n... where the own answer of each is:\n{owned}"
 
 
 def asked_within(world, clone: Path, environment: dict[str, str], command: str) -> Said | None:

@@ -12,7 +12,6 @@ import json
 import os
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 import pytest
@@ -184,31 +183,36 @@ def test_the_links_of_a_session_are_the_same_whichever_engine_runs(world):
 
 def test_two_loops_of_fifty_commands_at_once_each_have_their_own_answers(world):
     # refs: AC-draft-6aa761-1
-    """One git ignores the document and the other does not."""
+    """One git ignores the document and the other does not. Each loop is one process that sends what the commands send,
+    so that the engine nearly always has a request of each environment at once: a process for each command would spend
+    its time starting, and the requests would seldom meet."""
     clone, first = environment_repo(world), base(world)
     second = {**first, "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.excludesFile",
               "GIT_CONFIG_VALUE_0": str(ignoring(world))}
-    argvs = (("check",), ("find", "dec", "zebra"), ("resolve", "DEC-2"), ("brief", "DEC-2"), ("status",))
+    asked = [(method, path, BODIES[method, path]) for method, path in (
+        ("POST", "/v1/check"), ("POST", "/v1/find"), ("POST", "/v1/registry"), ("POST", "/v1/brief"),
+        ("POST", "/v1/hint"))]
+    environments = {"first": first, "second": second}
     owned = {}
-    for name, environment in (("first", first), ("second", second)):
-        for argv in argvs:
-            stopped(world, clone)
-            owned[name, argv] = run(world, clone, environment, *argv)
-    assert owned["first", ("check",)] != owned["second", ("check",)], "the premise: two own answers"
+    for name, environment in environments.items():
+        stopped(world, clone)
+        whole = answers(clone, environment)
+        owned[name] = [whole[method, path] for method, path, _ in asked]
+    same = [asked[at][1] for at in range(5) if owned["first"][at] == owned["second"][at]]
+    assert not same, f"the premise: two own answers to each: {same}"
     pid = started(world, clone, first)
-    loop = ("import json, subprocess, sys\nout = []\nfor at in range(50):\n    argv = json.loads(sys.argv[1])[at % 5]\n"
-            "    done = subprocess.run([sys.executable, '-m', 'tessr', *argv], capture_output=True, stdin=subprocess.DEVNULL)\n"
-            "    out.append([done.returncode, done.stdout.decode(), done.stderr.decode()])\nprint(json.dumps(out))\n")
-    loops = {name: subprocess.Popen([sys.executable, "-c", loop, json.dumps(argvs)], cwd=clone, env=environment,
-                                    stdout=subprocess.PIPE)
-             for name, environment in (("first", first), ("second", second))}
-    until = time.monotonic() + 5 * WAIT_SECONDS
-    said = {name: json.loads(proc.communicate(timeout=until - time.monotonic())[0]) for name, proc in loops.items()}
-    wrong = []
-    for name, answers_of in said.items():
-        for at, (code, out, err) in enumerate(answers_of):
-            own_answer = owned[name, argvs[at % 5]]
-            if (code, out.encode(), err.encode()) != (own_answer.code, own_answer.out, own_answer.err):
-                wrong.append(f"--- {name}, command {at}, {argvs[at % 5]}: exit {code}\n{out}{err}")
+    loops = {name: subprocess.Popen([sys.executable, "-c", ASKS], cwd=clone, env=environment, stdin=subprocess.PIPE,
+                                    stdout=subprocess.PIPE) for name, environment in environments.items()}
+    for proc in loops.values():
+        proc.stdin.write(json.dumps(asked * 10).encode())
+        proc.stdin.close()
+    said = {name: json.loads(proc.stdout.read()) for name, proc in loops.items()}
+    for proc in loops.values():
+        proc.stdout.close()
+        assert proc.wait(WAIT_SECONDS) == 0
+    wrong = [f"--- {name}, command {at}, {asked[at % 5][1]}: {json.dumps(answer)[:500]}\n... where its own answer is: "
+             f"{json.dumps(owned[name][at % 5])[:500]}"
+             for name, given in said.items() for at, answer in enumerate(given) if answer != owned[name][at % 5]]
     assert engine_pid(clone) == pid
+    assert [len(given) for given in said.values()] == [50, 50]
     assert not wrong, f"{len(wrong)} of 100 answers are not their own command's, the first:\n" + "\n".join(wrong[:3])
