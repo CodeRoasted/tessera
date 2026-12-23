@@ -919,7 +919,9 @@ discover it at merge.
     - **The Entry is pending here**, after a refused mint or in a clone that lacks the adopted file. The `next:` is the
       choice of ADR-26.2.24.7 for a candidate that states a pending Entry's id.
   - **What is refused.** Every act that would give a number of the Registry at or below the greatest of them and above
-    the counter: a final mint, an adoption, the commit hook's included, a validation, and the `--plan` of each. It is
+    the counter: a final mint, an adoption, the commit hook's included, a validation, and the `--plan` of each. The
+    plan of an adoption is refused in Local mode alone: with a remote it fetches nothing (ADR-5.2), and nothing tells
+    whether the clone's view and its Default branch came by one fetch. The refusal is
     `E-ALLOC-LANDED`, exit 1, nothing given, and acts in other registries go on. One act passes: the adoption of the
     greatest itself, in the file or the row in which C states it. It adopts that one first, whatever the order of the
     Moves file, and the numbers it gives by the counter follow. A mint of that very number is refused, and so is its
