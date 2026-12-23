@@ -12,7 +12,7 @@ Status: running
 | Piece | State | Branch | Commit |
 |---|---|---|---|
 | 1. Schema upgrade, judge | the judge is at work since the owner's word; whole suite on GitHub: run 51401693718, not started by this epic | `heph/schema-upgrade` | d2a1c153 |
-| 2. Renamed files, judge | instruments being prepared; the branch now holds main, its contract and all its tests | `heph/dated-places` | a3d395da |
+| 2. Renamed files, judge | the judge is at work (report in the container, `/home/user/lab/verdict2/REPORT.md`); whole suite on GitHub: run 51407786276, not started by this epic; the branch holds main, its contract and all its tests | `heph/dated-places` | 5dad3b1e |
 | 3. What falsifies a citation | contract written (`epic/check--falsified`, 81279967), with its reviewer; a builder on findings 4, 31, 38 (`epic/check--falsified-build-a`); then the missing tests, then 1, 3 and 6 | `epic/check--falsified` | 81279967 |
 | 4. The hook's one verdict | red tests being written from `contract/hook-one-verdict` | `epic/check--hook-tests` | |
 | 5. The rest of the audits | contract accepted with corrections by its reviewer; its designer corrects it (r2675g 14, 15); a tester on the ten findings the review left alone; b9rubb 8 is a piece of its own, after `contract/ledger-trust-2`, not for dev7 | `epic/check--audits`, `epic/check--audits-tests` | 98189fe9 |
@@ -33,7 +33,7 @@ Status: running
 - `heph/schema-upgrade` d2a1c153, run 51401693718 (part 1 not ended when read):
   - `test_cli_next_paste.py::test_every_clause_of_a_next_carries_a_command_or_none_and_its_text_says_which`: "upgrade tessr to a build that reads schema {}, then run tessr check: …" holds a command in its prose.
   - `test_wire.py::test_ac186_an_autocrlf_checkout_holds_its_commits_bytes`: `tests/fixtures/schema_upgrade/scopes.tar.gz` holds a CR byte.
-- `heph/dated-places` 47f5d40b, run 51401483559:
+- `heph/dated-places` 47f5d40b, run 51401483559 (both repaired at 5dad3b1e says its commit; not yet verified):
   - the same test of `test_cli_next_paste.py`: 'run git fsck in this clone to see what it lacks'.
   - `test_cli_next_paste.py::test_every_command_a_next_names_pastes_in_bash_and_zsh`: one command does not paste.
 - Both: `test_dogfood.py::test_the_validation_of_three_drafts_…` (slow) counts more grants than three. Inferred: the branch's own drafts; the judge of piece 1 verifies it.
@@ -59,4 +59,4 @@ None yet.
 
 ## Next step
 
-At work, as of 18:13 UTC: two reviewers (contracts of 3 and 5), testers (4, 6), a builder (3: findings 4, 31, 38), the instruments of the judges (1, 2; in the container only, `/home/user/lab/judge1` and `judge2`). After each review: corrections by the designer, testers for the clauses with no test, builders, a judge. The judge of piece 1 is at work (report in the container, `/home/user/lab/verdict1/REPORT.md`); the judge of piece 2 when `heph/dated-places` holds the last tests (`kleio/dated-places` 9d8e3382) and is still. Piece 4 is built on top of piece 1.
+At work, as of 18:13 UTC: two reviewers (contracts of 3 and 5), testers (4, 6), a builder (3: findings 4, 31, 38), the instruments of the judges (1, 2; in the container only, `/home/user/lab/judge1` and `judge2`). After each review: corrections by the designer, testers for the clauses with no test, builders, a judge. The judge of piece 1 is at work (report in the container, `/home/user/lab/verdict1/REPORT.md`); the judge of piece 2 too, on 5dad3b1e. Piece 4 is built on top of piece 1.
