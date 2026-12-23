@@ -6,9 +6,8 @@ import contextvars
 import hashlib
 import os
 import sys
-import tempfile
 import threading
-from collections.abc import Callable, Iterator, MutableMapping
+from collections.abc import Callable, Iterator, Mapping, MutableMapping
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Generic, TypeVar
@@ -82,12 +81,14 @@ class _Process(Environment):
 
     def __init__(self) -> None:
         super().__init__(b"", "")
+        self.read: Callable[[], dict[str, str]] = dict
+        """The process's own variables, which `gitio` reads for the gits of a client."""
 
     @property
     def variables(self) -> dict[str, str]:
         if _SERVING.is_set():
             raise Unnamed()
-        return dict(os.environ)
+        return self.read()
 
 
 class Caller:
@@ -115,7 +116,7 @@ class Caller:
 
 
 _SERVING = threading.Event()
-_PROCESS = _Process()
+PROCESS = _Process()
 _CALLER: contextvars.ContextVar[Caller | None] = contextvars.ContextVar("tessr_caller", default=None)
 
 
@@ -130,24 +131,24 @@ def caller() -> Caller | None:
 
 def current() -> Environment:
     asking = _CALLER.get()
-    return _PROCESS if asking is None else asking.environment
+    return PROCESS if asking is None else asking.environment
 
 
 def author_date() -> str | None:
     asking = _CALLER.get()
-    return os.environ.get(AUTHOR_DATE) if asking is None and not _SERVING.is_set() else (
-        None if asking is None else asking.author_date)
+    return None if asking is None else asking.author_date
 
 
 def expanded(path: str) -> Path:
     """`path`, a leading `~` read as the caller's home folder, never the engine's."""
     if path != "~" and not path.startswith(("~/", "~" + os.sep)):
-        return Path(path) if _CALLER.get() is not None else Path(path).expanduser()
-    variables = current().variables
-    home = variables.get("USERPROFILE") if os.name == "nt" else variables.get("HOME")
-    if not home:
-        return Path(path).expanduser()
-    return Path(home + path[1:])
+        return Path(path)
+    home = current().variables.get("USERPROFILE" if os.name == "nt" else "HOME")
+    if not home and os.name != "nt":
+        import pwd
+
+        home = pwd.getpwuid(os.geteuid()).pw_dir
+    return Path(home + path[1:]) if home else Path(path)
 
 
 def temporary_folder() -> str:
@@ -163,18 +164,15 @@ def temporary_folder() -> str:
 
 def system_temporary_folder() -> str:
     """The system's temporary folder, whatever a variable says: what outlives a request goes there."""
-    if os.name == "nt":
-        return tempfile.gettempdir()
-    for folder in ("/tmp", "/var/tmp"):
-        if os.path.isdir(folder) and os.access(folder, os.W_OK | os.X_OK):
-            return folder
-    return tempfile.gettempdir()
+    folders = ("C:\\Windows\\Temp", "C:\\Temp") if os.name == "nt" else ("/tmp", "/var/tmp")
+    return next((folder for folder in folders if os.path.isdir(folder) and os.access(folder, os.W_OK | os.X_OK)),
+                folders[0])
 
 
-def sent(worktree: str, git_dir: str) -> dict[str, Any]:
-    """The two fields a request brings (UGD-21.4.3): this process's variables and its working tree. Where the caller
+def sent(own: Mapping[str, str], worktree: str, git_dir: str) -> dict[str, Any]:
+    """The two fields a request brings (UGD-21.4.3): the variables `own` of this process and its working tree. Where the caller
     sets `GIT_DIR` or `GIT_WORK_TREE`, both name the folders that git found."""
-    variables = {name: value for name, value in os.environ.items() if name not in LEFT_OUT}
+    variables = {name: value for name, value in own.items() if name not in LEFT_OUT}
     if "GIT_DIR" in variables or "GIT_WORK_TREE" in variables:
         variables.update(GIT_DIR=git_dir, GIT_WORK_TREE=worktree)
     return {"environment": variables, "worktree": worktree}

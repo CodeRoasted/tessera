@@ -636,7 +636,7 @@ class Client:
         does a final status without the proof after a go-ahead that proved the key."""
         bound = float(endpoint["answer_seconds"])
         if self.kb is None and (method, path) not in OF_NO_ENVIRONMENT:
-            body = {**(body or {}), **environments.sent(os.path.abspath(self.worktree), self.runtime.git_dir)}
+            body = {**(body or {}), **environments.sent(os.environ, os.path.abspath(self.worktree), self.runtime.git_dir)}
             bound = max(bound, answer_seconds(mint_retry_seconds(os.environ)))
         wait = bound if timeout is None else min(timeout, bound)
         data = self._encoded(body or {}) if method == "POST" or body is not None else None
@@ -739,6 +739,9 @@ class Client:
         self._current()
         engine_settings(os.environ)
         env = {key: value for key, value in os.environ.items() if key not in (INDEX_FILE_ENV, environments.AUTHOR_DATE)}
+        if self.kb is None:
+            env.update(environments.sent(os.environ, os.path.abspath(self.worktree), self.runtime.git_dir)["environment"])
+            env.pop(environments.AUTHOR_DATE, None)
         argv = [_engine_interpreter(env), *ENGINE_FLAGS, "-m", "tessr.engine.engine",
                 "--repo" if self.kb is None else "--kb", str(self.worktree), *(["--session"] if session else [])]
         ready: tuple[int, int] | None = None

@@ -730,12 +730,10 @@ class Engine:
 
     def request_body(self, method: str, path: str, raw: bytes) -> dict[str, Any]:
         """A request's body as the engine reads it, once a door's gate has passed: refused `unknown endpoint`
-        off the table, then unless it is a JSON object (`{}` when empty), then for a field that classes it; each
+        off the table, then unless it is a JSON object (`{}` when empty); each
         `E-CLI-USAGE` at the path, before anything runs, so no body a peer sends is answered `E-ENGINE-INTERNAL`."""
         _served(method, path)
-        body = _object(path, raw)
-        _fields(method, path, body)
-        return body
+        return _object(path, raw)
 
     def routes(self, method: str, path: str) -> bool:
         """Whether the engine serves `method` `path`: a row of the endpoint table, the one way a line it writes names a
@@ -1555,7 +1553,6 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
                     if door is not None:
                         engine.gate(method, self.path, door)
                     body = engine.request_body(method, self.path, raw)
-                    self.told_beside = engine.told_beside(method, self.path, body)
                     with engine.asked_by(method, self.path, body):
                         try:
                             status, payload = self._served_as_asked(method, body, progress, door, clone)
@@ -1582,6 +1579,8 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
         def _served_as_asked(self, method: str, body: dict[str, Any], progress: Progress, door: str | None,
                              clone: str | None) -> tuple[int, dict[str, Any]]:
             """The answer of a request whose environment is entered (`Engine.asked_by`)."""
+            _fields(method, self.path, body)
+            self.told_beside = engine.told_beside(method, self.path, body)
             if door == MCP_DOOR:
                 engine._admitted(str(self.headers.get(CLIENT_HEADER, "")))
             if clone is not None:
@@ -1851,7 +1850,7 @@ def _serve(service: Service | KnowledgeService, settings: Settings, serves: str,
             _tell_ready(ready)
         begun()
         if session:
-            with engine.asked_by(*SESSION, environments.sent(os.path.abspath(service.worktree), runtime.git_dir)):
+            with engine.asked_by(*SESSION, environments.sent(os.environ, os.path.abspath(service.worktree), runtime.git_dir)):
                 engine.beside(_session_started)
         server.serve_forever()
         server.server_close()

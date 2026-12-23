@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from . import objectview
 
 INDEX_FILE_ENV = "GIT_INDEX_FILE"
+environments.PROCESS.read = lambda: dict(os.environ)
 OBJECT_DIRECTORY_ENV = "GIT_OBJECT_DIRECTORY"
 ALTERNATES_ENV = "GIT_ALTERNATE_OBJECT_DIRECTORIES"
 SCRATCH_PREFIX = "tessr-objects-"
