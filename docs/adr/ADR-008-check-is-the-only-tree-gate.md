@@ -788,13 +788,6 @@ with, including on the commits that change the configuration itself.
     fetch neither that Ledger nor a floor of the prefix is known. **What breaks without it:** a declaration over
     a folder whose prose cites an id never granted, the case debt exists for (RUL-168), exits 2 before any debt is
     judged, so neither `tessr init` nor `tessr setup declare` can ask about it, nor the hook accept it as debt.
-  - **No `next:` creates a Ledger that convergence would not create with no question**
-    (AC-draft-ac9003-1). The item that a projection does not decide names `tessr setup converge` only where the table of
-    ADR-2.2 creates the Ledger. Elsewhere its `next:` is the one `E-ALLOC-ABSENT` has in that state, and `tessr status`,
-    `resolve` and `brief` give the same line. An item whose `next:` names no convergence, such as a number found
-    twice, keeps it. A projection that decides everything is still used, and writes nothing; ADR-2.4 states what it
-    lets pass on a copy. **What breaks if this is wrong:** a reader of a copy runs the `next:` of a check as printed,
-    and the copy starts to grant the numbers that its upstream grants.
   - **A mark is never projected over** (AC-draft-ac9003-2). Where this clone saw a head of the
     Registry, an absent Ledger is no Ledger before its first convergence, whether or not the view holds another one: the
     read is refused `E-ALLOC-REGRESSION` (ADR-2.2). Projected, a retired Entry reads as bound, since no file says that
@@ -1113,10 +1106,9 @@ with, including on the commits that change the configuration itself.
   commit until that branch lands.
 - **The hook is bypassable**; CI runs the same `check` where it cannot be skipped.
 - **A declaration no longer reds the default branch**: an empty Registry is judged as its initialisation
-  with nothing adopted, and a declaration over numbered files as its initialisation adopting them; the first side effect
-  on any clone then writes the Ledger, where ADR-2.2 asks nothing first. Stated limits: a repository's first
-  Registry has no other Ledger to show the fetch, so its first declaration exits 2 until its first Ledger is started
-  (ADR-2.2); the projection of the
+  with nothing adopted, and a declaration over numbered files as its initialisation adopting them; its Ledger
+  is written once a person gives the word (ADR-2.2). Stated limits: a repository's first Registry has no other Ledger to
+  show the fetch, so its first declaration exits 2 until `tessr setup converge` runs; the projection of the
   default branch's commit is exactly the first Ledger commit convergence writes, since that adoption
   reads the same commit (ADR-5); a clone whose last
   fetch predates the convergence that created the Ledger can read green where the real Ledger disagrees,

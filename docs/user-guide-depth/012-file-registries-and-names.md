@@ -41,10 +41,6 @@ printf '# DEC-1 — Use Postgres\n' > docs/decisions/DEC-1.md
 printf '# Work in progress\n\n## WIP-1 — Cache reads\n\nStarted.\n' > docs/wip.md
 printf '# Risks\n\n| Id | Risk | Owner |\n|---|---|---|\n' > docs/risks.md
 git add . && git commit -q -m "Declare Tessera registries"
-awk '/^remote = /{ $0 = "remote = \"\"" } { print } /^\[project\]$/{ print "default_branch = \"main\"" }' .tessera/registries.toml > ../local.toml
-cp ../local.toml .tessera/registries.toml && git commit -q -a -m "Start the ledgers with no remote"
-tessr setup converge > /dev/null
-git reset -q --hard HEAD~1
 git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr setup converge > /dev/null
 git add .gitattributes && git commit -q -m "Merge registry rows by union" && git push -q origin main

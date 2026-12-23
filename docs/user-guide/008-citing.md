@@ -37,12 +37,9 @@ mkdir -p docs/decisions
 printf '# DEC-1 — Use Postgres\n\n## Decision\n\n- Store jobs in Postgres.\n- Keep one database per service.\n' > docs/decisions/DEC-1.md
 printf '# DEC-2 — Cache reads\n\nReads go through a cache in front of the store DEC-1.decision chose.\n' > docs/decisions/DEC-2.md
 git add . && git commit -q -m "Decisions"
-tessr init --defaults > /dev/null
-git add . && git commit -q -m "Declare Tessera registries"
-tessr init > /dev/null
 git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null
-sed -i.orig -e 's/^remote = ""$/remote = "origin"/' -e '/^default_branch = /d' .tessera/registries.toml && rm .tessera/registries.toml.orig
-git add . && git commit -q -m "Share the ledgers" && git push -q origin main
+tessr init --defaults > /dev/null
+git add . && git commit -q -m "Declare Tessera registries" && git push -q origin main
 tessr init > /dev/null
 -->
 <!-- replay: in acme -->

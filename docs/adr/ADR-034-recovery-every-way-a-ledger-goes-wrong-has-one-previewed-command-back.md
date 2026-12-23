@@ -940,9 +940,10 @@ table of refusals first, holds for both. What a reader is told, an agent and a p
   remote, where RUL-188 sets a mint's budget.
 - **The validation is the one writer, in every tree.** `tessr draft stop [--plan | --digest <digest>]` grants the
   tree's drafts, binds its drafted names and successors, records the lines the Default branch holds and, by sync's
-  convergence, creates the Ledger of each Registry the Default branch declares that has none, where ADR-2.2 creates it with no
-  question; its plan lists each Ledger it would create, in the words of `tessr setup converge --plan`. It deletes the line if the tree holds one. On
-  the Default branch's checkout after a landing, it is what records the endings that landed.
+  convergence, creates the missing Ledger of each Registry it writes in, once the person who runs it answers the
+  question of ADR-2.2; its plan prints that question and lists each such Ledger, in the words of `tessr setup converge
+  --plan`. It deletes the line if the tree holds one. On the Default branch's checkout after a landing, it is what
+  records the endings that landed.
   With no line, its line reads `drafting: validated; this repository drafts every act, as policy.draft says`, and
   with nothing to write, `drafting: nothing to validate; this repository drafts every act, as policy.draft says`.
   `tessr draft start` writes nothing there and prints `drafting: this repository drafts every act, as policy.draft
@@ -985,8 +986,8 @@ table of refusals first, holds for both. What a reader is told, an agent and a p
     nothing it runs while drafting reaches what others share; they list the acts that rule covers, mint, adopt,
     retire, relink and restore, and the fingerprint is not among them.
 - **What it costs.** No final number before a validation: a writer cites the Provisional id until then. A new
-  Registry's Ledger is created by the first validation after its declaration lands, except one that takes
-  a person's word (ADR-2.2), where `tessr init` created it. A
+  Registry's Ledger is created by the first validation that writes in it, on the word of who runs it (ADR-2.2), where
+  `tessr init` created it. A
   repair waits for two landings. A repository adopts Tessera first and turns the policy on afterwards: the first
   ledgers are created before any policy has landed, as built.
 - **What breaks if this is wrong.** With `--now`, the red buttons and `tessr sync` left to write under the policy, as
@@ -1135,7 +1136,7 @@ they are written in plain English, outside the house wording rule (ADR-23.2.5.1)
   - While you draft, never edit `.tessera/moves` by hand, never switch branch to get a final number, and never add `--now`.
   - When your work is done, push the branch, run `tessr draft stop --plan` and report what it prints to the human. Never run `tessr draft stop` without `--plan`: that is the validation, and only the human runs it.
   - Do what every `next:` line says, except one that names `tessr draft stop --digest`: that line is for the human.
-  - When `tessr` asks whether this repository takes its numbers on its remote, stop and ask the human: only the owner of its numbers answers.
+  - When `tessr` asks to start the numbers of a registry, or refuses because nobody has, stop and ask the human: only the owner of these numbers answers.
   ```
 
   Its line `Run tessr check before you commit. When a tessr command refuses, do what its next: line says.` stays.

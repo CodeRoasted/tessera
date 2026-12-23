@@ -213,10 +213,6 @@ printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "spec"' '' '[allocator]
 mkdir -p docs/spec
 printf '%s\n' '# SPEC-1 — Wire format' '' 'Every message is one frame.' '' '## 1 Frames' '' '### 1.1 Header' '' '- D1. The header is 8 bytes.' '- D2. The length is big-endian.' '' '### 1.2 Body' '' '## 2 Errors' > docs/spec/SPEC-1-wire-format.md
 git add . && git commit -q -m "Declare Tessera registries"
-awk '/^remote = /{ $0 = "remote = \"\"" } { print } /^\[project\]$/{ print "default_branch = \"main\"" }' .tessera/registries.toml > ../local.toml
-cp ../local.toml .tessera/registries.toml && git commit -q -a -m "Start the ledgers with no remote"
-tessr setup converge > /dev/null
-git reset -q --hard HEAD~1
 git remote add origin ../spec.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr setup converge > /dev/null
 -->
@@ -447,10 +443,6 @@ printf '%s\n' '' '[[registries.note.document.labels]]' 'on = "heading"' 'shape =
 mkdir -p docs/notes
 printf '# NOTE-1 — Retention\n\n## Decision \074!-- #decision --\076\n\n- Keep logs 30 days. \074!-- #logs --\076\n- Drop traces after a week.\n\n## Context\n' > docs/notes/NOTE-1-retention.md
 git add . && git commit -q -m "Declare Tessera registries"
-awk '/^remote = /{ $0 = "remote = \"\"" } { print } /^\[project\]$/{ print "default_branch = \"main\"" }' .tessera/registries.toml > ../local.toml
-cp ../local.toml .tessera/registries.toml && git commit -q -a -m "Start the ledgers with no remote"
-tessr setup converge > /dev/null
-git reset -q --hard HEAD~1
 git remote add origin ../note.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr setup converge > /dev/null
 -->
@@ -567,10 +559,6 @@ mkdir -p docs/decisions
 printf '%s\n' '# DEC-1 — Use Postgres' '' '## Decision' '' 'Store jobs in Postgres.' > docs/decisions/DEC-1-use-postgres.md
 printf '%s\n' '# DEC-2 — Cache reads' '' '## Decision' '' 'Reads go through a cache.' > docs/decisions/DEC-2-cache-reads.md
 git add . && git commit -q -m "Declare Tessera registries"
-awk '/^remote = /{ $0 = "remote = \"\"" } { print } /^\[project\]$/{ print "default_branch = \"main\"" }' .tessera/registries.toml > ../local.toml
-cp ../local.toml .tessera/registries.toml && git commit -q -a -m "Start the ledgers with no remote"
-tessr setup converge > /dev/null
-git reset -q --hard HEAD~1
 git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr setup converge > /dev/null
 mkdir deploy && printf 'source: DEC-1.md\n' > deploy/db.yaml
@@ -639,10 +627,6 @@ printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "padded"' '' '[allocato
 mkdir -p docs/decisions
 printf '%s\n' '# DEC-001 — Use Postgres' '' '## Decision' '' '- Store jobs in Postgres.' '- Keep one database.' > docs/decisions/DEC-001-use-postgres.md
 git add . && git commit -q -m "Declare Tessera registries"
-awk '/^remote = /{ $0 = "remote = \"\"" } { print } /^\[project\]$/{ print "default_branch = \"main\"" }' .tessera/registries.toml > ../local.toml
-cp ../local.toml .tessera/registries.toml && git commit -q -a -m "Start the ledgers with no remote"
-tessr setup converge > /dev/null
-git reset -q --hard HEAD~1
 git remote add origin ../padded.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr setup converge > /dev/null
 mkdir deploy && printf 'name: jobs\n  ref: DEC-0001\n' > deploy/db.yaml
@@ -735,10 +719,6 @@ printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "tessr"' 'scope = "tess
 mkdir -p docs/decisions
 printf '%s\n' '# DEC-1 — Use Postgres' > docs/decisions/DEC-1-use-postgres.md
 git add . && git commit -q -m "Declare Tessera registries"
-awk '/^remote = /{ $0 = "remote = \"\"" } { print } /^\[project\]$/{ print "default_branch = \"main\"" }' .tessera/registries.toml > ../local.toml
-cp ../local.toml .tessera/registries.toml && git commit -q -a -m "Start the ledgers with no remote"
-tessr setup converge > /dev/null
-git reset -q --hard HEAD~1
 git remote add origin ../tessr.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr setup converge > /dev/null
 printf '# Notes\n\nSee logcraft::DEC-10, other::DEC-2.\n' > docs/notes.md

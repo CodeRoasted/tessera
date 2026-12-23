@@ -3,7 +3,7 @@
 ## 1. Setup
 
 ```sh
-for name in lib app; do mkdir ../$name; (cd ../$name && git init -q -b main && mkdir -p docs/decisions && printf '# DEC-1 — Use git in %s\n' "$name" > docs/decisions/DEC-1.md && git add . && git commit -q -m "First decision" && tessr init --defaults > /dev/null && awk '{ print } /^name = /{ print "scope = \"'"$name"'\"" }' .tessera/registries.toml > ../declared && mv ../declared .tessera/registries.toml && printf 'schema = 1\n\n[views.all]\ninclude = ["decisions"]\n' > views.toml && git add . && git commit -q -m "Declare Tessera registries and a view" && tessr init > /dev/null && tessr system identity > /dev/null && tessr kb export all --out ../$name.kb.zip > /dev/null && tessr system engine stop > /dev/null); done
+for name in lib app; do mkdir ../$name; (cd ../$name && git init -q --bare -b main ../../$name.git && git init -q -b main && mkdir -p docs/decisions && printf '# DEC-1 — Use git in %s\n' "$name" > docs/decisions/DEC-1.md && git add . && git commit -q -m "First decision" && git remote add origin ../../$name.git && git push -q -u origin main && git remote set-head origin --auto > /dev/null && tessr init --defaults > /dev/null && printf 'schema = 1\n\n[views.all]\ninclude = ["decisions"]\n' > views.toml && git add . && git commit -q -m "Declare Tessera registries and a view" && git push -q origin main && tessr init > /dev/null && tessr system identity > /dev/null && tessr kb export all --out ../$name.kb.zip > /dev/null && tessr system engine stop > /dev/null); done
 mkdir kb
 cp ../lib.kb.zip ../app.kb.zip kb/
 printf 'schema = 1\n\n[files."lib.kb.zip"]\ntrusted = true\n\n[files."app.kb.zip"]\ntrusted = true\n' > kb/trust.toml

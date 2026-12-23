@@ -3,12 +3,17 @@
 ## 1. Setup
 
 ```sh
+git init -q --bare -b main ../remote.git
 git init -q -b main
 mkdir -p docs/decisions
 printf '# DEC-1 — Use git\n' > docs/decisions/DEC-1.md
 git add . && git commit -q -m "First decision"
+git remote add origin ../remote.git
+git push -q -u origin main
+git remote set-head origin --auto > /dev/null
 tessr init --defaults > /dev/null
 git add . && git commit -q -m "Declare Tessera registries"
+git push -q origin main
 tessr init > /dev/null
 git checkout -q -b cache
 ```
@@ -49,6 +54,7 @@ tessr draft stop > /dev/null
 git add -A && git commit -q -m "Validate the draft"
 git checkout -q main
 git merge -q --no-ff cache -m "Land cache"
+git push -q origin main
 tessr sync > /dev/null
 git checkout -q -b expiry
 ```

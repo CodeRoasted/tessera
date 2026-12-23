@@ -213,9 +213,9 @@ may filter on and what each filter leaves, with no text.
        newcomer out of the commonest hosted start. **Accepted:** while no ref of the remote is in the clone, each
        command, the commit hook included, makes one network read, and offline it refuses; the state lasts until the
        first push or fetch.
-  3. **Converge** (`tessr setup converge`), its `next:` held back to the end of the chain. Where a Ledger takes a
-     person's word (ADR-2.2), it asks at a terminal, and any answer but `y`, or no terminal, stops the chain with its
-     refusal (AC-draft-ac9003-1).
+  3. **Converge** (`tessr setup converge`), its `next:` held back to the end of the chain. Where a Ledger is
+     missing, it asks at a terminal, and any answer but `y`, or no terminal, stops the chain with the refusal of ADR-2.2
+     (AC-draft-ac9003-1).
   4. **Hooks** (`tessr setup hooks`): the `pre-commit` and the `pre-merge-commit` hook (section 2.18).
 
   A step already satisfied does nothing and says so, so `tessr init` run twice is harmless. After the last step,
@@ -292,8 +292,8 @@ may filter on and what each filter leaves, with no text.
   - **`init` grants no number to a file that states none.** The first convergence adopts the files whose names state
     a number (ADR-5.2): it grants what the documents already say. A file that states none takes a new number, for
     good, so its adoption is named by its plan (section 2.21).
-  - **Once a configuration has landed**, a further declaration's line is section 2.21's, unchanged: it ends on the
-    plan of its adoption, and on `tessr init` after it in a clone with no hook.
+  - **Once a configuration has landed**, a further declaration's line is section 2.21's: it starts the Ledger with
+    `tessr setup converge`, ends on the plan of its adoption, and on `tessr init` after it in a clone with no hook.
   - **What breaks if this is wrong.** On a fixture of 2026-12-06, a folder of two numbered documents and one that
     states no number, with a remote and no configuration landed, `tessr setup declare` prints `… && git push origin
     main && tessr adopt docs/specs --plan; then, once adopted: tessr init`, and the commit that line names prints
@@ -1538,7 +1538,7 @@ a file.
     shape: 2 entries, the longest 1 line
     shape: no field and no section is held by two entries, so none is proposed
   configuration: working tree (detect proposes against it); declared set from default branch at 20dd8e32c610
-  next: git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr adopt docs/specs
+  next: git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr setup converge && tessr adopt docs/specs --plan
   ```
 
   `--plan` prints `would declare` in place of `declared`, then the diff, the coverage and the `configuration:` line,
@@ -1549,15 +1549,16 @@ a file.
 
   | Where | `next:` |
   |---|---|
-  | on the default branch, with a remote | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push <remote> <branch> && tessr adopt <path>…` |
-  | on the default branch, in Local mode | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && tessr adopt <path>…` |
-  | on another branch or a detached `HEAD`, with a remote | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries", then land that commit on <branch> (merge or pull request), then tessr adopt <path>…` |
-  | on another branch or a detached `HEAD`, in Local mode | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries", then land that commit on <branch> (merge or cherry-pick), then tessr adopt <path>…` |
+  | on the default branch, with a remote | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push <remote> <branch> && tessr setup converge && tessr adopt <path>… --plan` |
+  | on the default branch, in Local mode | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && tessr setup converge && tessr adopt <path>… --plan` |
+  | on another branch or a detached `HEAD`, with a remote | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries", then land that commit on <branch> (merge or pull request), and adopt its documents: tessr setup converge && tessr adopt <path>… --plan` |
+  | on another branch or a detached `HEAD`, in Local mode | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries", then land that commit on <branch> (merge or cherry-pick), and adopt its documents: tessr setup converge && tessr adopt <path>… --plan` |
 
   `<path>…` is the storage path of each Registry the working tree declares and the default branch, as last fetched,
   does not, in key order. Committed but not landed, the line is the landing, then the adoption. When the proposal
-  prints a `rename:` line, the `next:` starts `run each rename: line above, then `. `tessr adopt` creates the
-  Ledger at its first run, adopting the numbered files under the numbers they state, then numbers the others (UG-2.1).
+  prints a `rename:` line, the `next:` starts `run each rename: line above, then `. `tessr setup converge` asks for the
+  word that starts the Ledger (ADR-2.2) and adopts the numbered files under the numbers they state, then `tessr adopt`
+  plans the others (UG-2.1).
   Both shapes on the default branch were run pasted whole after the write this section describes, made by hand and
   by `tessr setup detect specs`: each ended with `adopted SPEC-1` and `adopted SPEC-2`, and `tessr check` then
   printed `✓ 0 findings`.
@@ -2711,7 +2712,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   | `E-RETIRE-STATE`, for an Entry the Moves file relinks | the retirement now, the move kept and landed first | section 2.24.2 (RUL-167.2): the refusal stands between two commands the user gave |
   | `E-INIT-ASK` and `E-AGENTS-ASK` | the answer at a terminal, the answer in writing | section 2.24.2 and section 2.24.4: who answers is the owner's choice |
   | `E-ENTRY-UNREGISTERED`, in a Registry holding an unbound Entry whose number the file's name does not state | `tessr relink <id> <path>`, `tessr adopt <path>` | whether the file is that Entry moved or a new document is the writer's knowledge, and each wrong answer is recorded: an Entry bound to another document, whose citations then verify, or one document under two numbers. The commit hook's adoption withholds such a file for the same reason (AC-30) |
-  | `E-ALLOC-ABSENT` with no landed number, and `E-CHECK-LEDGER` in the same state (AC-draft-ac9003-1) | the owner starting the first Ledger, or the id corrected; the route to the remote that holds the ledgers, or `tessr explain E-ALLOC-ABSENT` | whether the remote is a copy, and whether a number was ever taken, is the owner's knowledge; a wrong default starts a second numbering (ADR-2.2) |
+  | `E-ALLOC-ABSENT`, where nothing shows that the numbers are taken (AC-draft-ac9003-1) | `tessr explain E-ALLOC-ABSENT`, the owner starting the Ledger at a terminal | whether a Ledger ever gave these numbers is the owner's knowledge; a wrong default starts a second numbering (ADR-2.2) |
   | `E-ENTRY-UNREGISTERED`, a candidate listed in `citations.debt` | `tessr adopt <path> --plan`, the exclusion in `registries.<key>.storage.exclude` | the owner declared the file older material, kept as it is, and whether it is a record is his knowledge; each wrong answer is recorded: a page numbered for good, one retired row; or a record excluded, one line of the configuration's diff (the amendment below) |
 
 - *Amended* (decided and built on 2026-12-01): **`E-ENTRY-UNREGISTERED` of a file listed in
@@ -3127,7 +3128,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     | | Code, and where its text is written | Before | Ruled |
     |---|---|---|---|
     | 1 | `notice[view]` of `status`, `claim_next` in engine/service.py, its command from `claim` in citations/resolution.py | `fetch the ledgers: tessr system fetch; if this notice stays, claim the number: git merge --ff-only origin/main && tessr adopt docs/decisions` | `fetch the ledgers: tessr system fetch; if this notice stays, claim the number: git merge --ff-only origin/main && tessr adopt docs/decisions --plan`; with no merge, the same, from `tessr adopt` |
-    | 2 | a declaration's `next`, `_declared_next` and the global declaration in engine/service.py, through `_landing_then` and `INIT_TAIL` | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr adopt docs/adr && tessr init` | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr adopt docs/adr --plan; then, once adopted: tessr init`; with no `INIT_TAIL`, the line ends on the plan; after detection's renames, `run each rename: line above; then: ` before it, as built; on another branch, `…; then land that commit on main (merge or pull request), and adopt its documents: tessr adopt docs/adr --plan`, and the same last clause |
+    | 2 | a declaration's `next`, `_declared_next` and the global declaration in engine/service.py, through `_landing_then` and `INIT_TAIL` | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr adopt docs/adr && tessr init` | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr setup converge && tessr adopt docs/adr --plan; then, once adopted: tessr init`; with no `INIT_TAIL`, the line ends on the plan; after detection's renames, `run each rename: line above; then: ` before it, as built; on another branch, `…; then land that commit on main (merge or pull request), and adopt its documents: tessr setup converge && tessr adopt docs/adr --plan`, and the same last clause |
     | 3 | `E-MINT-EXISTS`, engine/service.py's mint | `move the file away, or adopt it: tessr adopt docs/notes/plan.md` | `move the file away, or adopt it: tessr adopt docs/notes/plan.md --plan`; it stays in the list of texts not reduced |
     | 4 | `E-ADOPT-KNOWN`, a retired Entry's file, registries/adoption.py | `the file is SPEC-2, retired: to give the document a new number, rename it and adopt it under its new name: git mv <file> <new name> && tessr adopt <new name>; then land the move, and name its successor: tessr retire SPEC-2 --by <its new id>` | the same, `tessr adopt <new name> --plan`; with a successor recorded, `rename it, adopt it under its new name and land the move: git mv <file> <new name> && tessr adopt <new name> --plan` |
     | 5 | `E-ADOPT-KNOWN`, the file at its Entry's recorded path, registries/adoption.py | `nothing to adopt: the file is SPEC-1 at its recorded path; if it is another document, git mv it to a name of its own and adopt it there` | `nothing to adopt: the file is SPEC-1 at its recorded path; if it is another document, rename it and adopt it there: git mv <file> <new name> && tessr adopt <new name> --plan`, `mv` for a file the git index does not hold |

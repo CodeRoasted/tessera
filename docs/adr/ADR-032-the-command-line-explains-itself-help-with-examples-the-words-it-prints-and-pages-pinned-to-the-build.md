@@ -126,9 +126,8 @@ Everything `tessr` prints to explain itself is in the installed package (RUL-169
   action that has a help page of its own (`tessr system engine status`).
 - **The shape of an entry**:
   - `## 1. Setup`: one fenced block whose info string is `sh`, the commands that make, from an empty folder, the
-    repository the entry's first example starts from, in Local mode. Where the page needs a remote, the Setup then adds
-    a bare repository made beside it, `git init --bare ../remote.git`, and a convergence publishes the ledgers to it
-    (UG-17.4).
+    repository the entry's first example starts from. Local mode where no remote is needed; a bare repository made
+    beside it, `git init --bare ../remote.git`, where one is.
   - `## 2.` and each later section: one example. Its title is the example's one line, what it does, at most 75
     characters. Its body holds, in order: at most one paragraph, saying when to use it, which may link a case or a
     chapter of the guide; at most one `sh` block, the steps this example takes before its command; exactly one
@@ -165,10 +164,10 @@ Everything `tessr` prints to explain itself is in the installed package (RUL-169
   e-mail and date set to fixed values, `TZ=UTC`, `LC_ALL=C.UTF-8`, no terminal on any of the three streams (so no
   colour and no terminal-only notice), and `PATH` naming the build's `tessr` and the system's `git`. The entry's
   engine is stopped when its last example ends.
-- **A page starts its ledgers before it has a remote** (AC-400, AC-440), in an entry's steps and in the hidden steps
-  of a chapter alike. A remote's first Ledger takes a person's word (ADR-2.2), and a replay has none to give: its
-  streams are no terminal, and Windows has no pseudo-terminal. With no remote, nothing is asked, so each step stays one
-  that a user types, and runs on every system. UG-1 and UG-2 show the question, at a terminal, and Windows skips both.
+- **A replay answers one question, with `y`**: the one a new Ledger asks (ADR-2.2; AC-400, AC-440). The person who types
+  a page is asked it at a terminal, so the harness answers in their place, on every system and with no terminal, in an
+  entry's steps and in a chapter's hidden steps alike. The product has no switch for it. Where the command that asks is
+  the one an example shows, the question and its `y` stand in the page's `stderr` block.
 - **The verdict of an example**: the Setup's and the `sh` block's lines exit 0; the command exits as the block states;
   its standard output equals the `console` block's lines and its standard error the `stderr` block, byte for byte,
   once the three placeholders are put in place of their values. Any other difference fails the replay. A failure is
@@ -668,7 +667,6 @@ Built on 2026-11-18.
   reads the package alone and turns a link into a `see:` line.
 - **A Setup that types `--new-ledger`.** An agent copies what a page types, and on a copy of a numbered repository that
   option starts a second numbering (ADR-2.2).
-- **A replay that gives the word behind the page.** The Setup would then be refused to whoever types it.
 - **An example per situation, linked from several commands.** A help page needs one page to point at.
 - **A page at `main` for an unreleased build.** It shows another commit's examples (section 2.6).
 - **The version from the tag** (hatch-vcs, or `N` read from `v0.1.0.devN` at build time). The version becomes a

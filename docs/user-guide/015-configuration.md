@@ -17,12 +17,9 @@ In depth: UGD-15 (every key and rule); detection is UGD-2's.
    mkdir -p docs/decisions
    printf '# DEC-1 — Use Postgres\n' > docs/decisions/DEC-1.md
    git add . && git commit -q -m "Decisions"
-   tessr init --defaults > /dev/null
-   git add . && git commit -q -m "Declare Tessera registries"
-   tessr init > /dev/null
    git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null
-   sed -i.orig -e 's/^remote = ""$/remote = "origin"/' -e '/^default_branch = /d' .tessera/registries.toml && rm .tessera/registries.toml.orig
-   git add . && git commit -q -m "Share the ledgers" && git push -q origin main
+   tessr init --defaults > /dev/null
+   git add . && git commit -q -m "Declare Tessera registries" && git push -q origin main
    tessr init > /dev/null
    printf '\n[registries.rulings]\nprefix = "DEC"\ntitle = "Rulings"\ncounter_start = 1\n\n[registries.rulings.storage]\nkind = "directory"\npath = "docs/rulings"\n' >> .tessera/registries.toml
    -->

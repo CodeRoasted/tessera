@@ -141,10 +141,6 @@ printf '# DEC-2 — Cache reads\n\n**Status:** accepted\n' > docs/decisions/DEC-
 printf '# DEC-3 — Queue jobs\n\n**Status:** proposed\n' > docs/decisions/DEC-3-queue-jobs.md
 printf '# Tasks\n' > docs/tasks.md
 git add . && git commit -q -m "Declare Tessera registries"
-awk '/^remote = /{ $0 = "remote = \"\"" } { print } /^\[project\]$/{ print "default_branch = \"main\"" }' .tessera/registries.toml > ../local.toml
-cp ../local.toml .tessera/registries.toml && git commit -q -a -m "Start the ledgers with no remote"
-tessr setup converge > /dev/null
-git reset -q --hard HEAD~1
 git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr setup hooks > /dev/null
 tessr mint tasks "Cache reads" > /dev/null
