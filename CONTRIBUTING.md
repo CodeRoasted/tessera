@@ -75,8 +75,8 @@ the layers in any order, and merging the top lands them all.
   keeps its head and its approval. GitHub rebases any other under the name of who merged, `identity` refuses that
   commit, and the lane pushes the layer again for a new approval.
 
-A base changed by hand, or a layer below landed by squash, ends every approval and every run given before it: push, and
-approve the new head. Only the Merge method keeps a stack's validations.
+A base changed by hand, a layer above another reopened, or a layer below landed by squash, ends every approval and every
+run given before it: push, and approve the new head. A pull request into `main` keeps its approval when it is reopened. Only the Merge method keeps a stack's validations.
 
 What a head drafts is said on the pull request before anyone reviews it. On each new head, when its first workflow
 completes (`tessera`, within about a minute of the push), `verdict.yml` reads the head's plan with the pinned build, in

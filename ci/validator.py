@@ -29,7 +29,8 @@ the validated layer below.
 What an approval covers (`covered`): the approved commit; the App's validation of a covered head, attested by the
 App's own check run `validation`; a merge of a covered head with a commit of the Default branch or of the layer below
 whose tree is exactly git's clean merge of the two. Nothing given, a review or a workflow run, before the base was
-changed or force-pushed counts (`reset_at`): the owner read another change then.
+changed or force-pushed, or before a layer above another was reopened, counts (`reset_at`): the owner read another
+change then.
 
 The `verdict` check. The ruleset requires it from the App, which only the Default branch's workflows can act as. Each
 run judges every layer of the stack, since nothing that happens on a layer starts a run on the ones above. It is a
@@ -805,32 +806,37 @@ def waits(line: list[Layer]) -> list[str]:
     return found
 
 
-RESETS = """query($owner: String!, $name: String!, $number: Int!) {
+OLD_BASES = """query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) { pullRequest(number: $number) {
-    timelineItems(last: 100, itemTypes: [BASE_REF_CHANGED_EVENT, BASE_REF_FORCE_PUSHED_EVENT,
-                                         AUTOMATIC_BASE_CHANGE_SUCCEEDED_EVENT, REOPENED_EVENT]) {
-      nodes { __typename ... on ReopenedEvent { createdAt } ... on BaseRefChangedEvent { createdAt } ... on BaseRefForcePushedEvent { createdAt }
-              ... on AutomaticBaseChangeSucceededEvent { createdAt oldBase } } } } } }"""
+    timelineItems(last: 100, itemTypes: [AUTOMATIC_BASE_CHANGE_SUCCEEDED_EVENT]) {
+      nodes { ... on AutomaticBaseChangeSucceededEvent { createdAt oldBase } } } } } }"""
+"""The base each automatic change left, which the REST timeline does not say."""
 
 
 def reset_at(api: Api, git_dir: str, layer: Layer) -> str:
     """When what the pull request shows last became another change, as the host stamps it, or "" when it never did: its
-    base was changed by hand; the layer below was force-pushed, which can show a change it hid; it was
-    reopened in a stack, as it must be once the branch below was deleted and made again; or the layer below landed, and
-    the Default branch does not hold its head."""
-    owner, name = api.repository.split("/")
-    data = api.graphql(RESETS, {"owner": owner, "name": name, "number": layer.number})
-    found = [""]
-    alone = layer.base == os.environ["DEFAULT_BRANCH"] and not layer.pull.get("stack")
-    for event in data["repository"]["pullRequest"]["timelineItems"]["nodes"]:
-        if event["__typename"] == "ReopenedEvent" and alone:
-            continue
-        if event["__typename"] == "AutomaticBaseChangeSucceededEvent":
-            closed = api.pages(api.repo(f"pulls?state=closed&head={owner}:{urllib.parse.quote(event['oldBase'])}"))
+    base was changed by hand; the layer below was force-pushed, which can show a change it hid; it was reopened while it
+    stood on another layer, whose branch may have been deleted and made again meanwhile; or that layer landed, and the
+    Default branch does not hold its head. It stood on another layer when it does now, or was moved to the Default
+    branch since."""
+    times: dict[str, list[str]] = {}
+    for event in api.pages(api.repo(f"issues/{layer.number}/timeline")):
+        times.setdefault(str(event.get("event")), []).append(str(event.get("created_at")))
+    moved = times.get("automatic_base_change_succeeded", [])
+    found = ["", *times.get("base_ref_changed", []), *times.get("base_ref_force_pushed", [])]
+    found += [at for at in times.get("reopened", [])
+              if layer.base != os.environ["DEFAULT_BRANCH"] or any(move >= at for move in moved)]
+    if moved:
+        owner, name = api.repository.split("/")
+        data = api.graphql(OLD_BASES, {"owner": owner, "name": name, "number": layer.number})
+        left = {node["createdAt"]: node["oldBase"]
+                for node in data["repository"]["pullRequest"]["timelineItems"]["nodes"]}
+        for at in moved:
+            closed = api.pages(api.repo(f"pulls?state=closed&head={owner}:{urllib.parse.quote(left[at])}")) \
+                if at in left else []
             landed = next((pull["head"]["sha"] for pull in closed if pull.get("merged_at")), "")
-            if landed and holds(git_dir, MAIN, landed):
-                continue
-        found.append(event["createdAt"])
+            if not landed or not holds(git_dir, MAIN, landed):
+                found.append(at)
     return max(found)
 
 
