@@ -26,7 +26,7 @@ Status: running
 | 3b. Generated search with the editor and agent doors open | to start | | |
 | 4a. Model: numbers with reset, purge, clear: 34 configurations; 11 red tests from 5 causes | judged: the causes are real; four repairs of tests and of the model's wording, with a fresh repairer. The model's passing files hold with the gaps **closed**: the design as built does not pass | `epic/proof--model-numbers` | `52f8ebcd` |
 | 4b. Model: a draft validated by two people, 21 configurations; 4 red tests | judged: the three behaviours are real; three repairs of the tests, three of the model (two planted faults passed unseen), with a fresh repairer | `epic/proof--model-validation` | `13712ff8` |
-| 4c. Model: the engine that ends or is replaced, 32 configurations; the inputs tool, 72 inputs, 0 wrong | judged, repaired on every point, back with its judge | `epic/proof--model-kept` | `5ed876fd` |
+| 4c. Model: the engine that ends or is replaced, 32 configurations; the inputs tool, 72 inputs, 0 wrong (24 of them prove nothing of what the engine keeps, and the tool says which) | **closed**: accepted by its judge, merged | `epic/proof--model-kept` | `5ed876fd` |
 | 5. The suite itself: 4 tests repaired, 5 cheaper forms proposed and not applied, no deletion proposed | judged: accepted but for a list (one repair had lost a proof; two of the five diffs need a line), with a fresh repairer | `epic/proof--suite-audit` | `b4e5797b` |
 | 6. Judges for each piece | the guide's map is being judged | | |
 | 6b. Red tests of answers 5 and 6, and of defect 5 | judged: the 6 on a remote out of reach accepted, the 6 on a draft's section but for a sentence, the one of defect 5 **refused** (it can turn green with the defect alive); with a fresh repairer | `epic/proof--answers-red` | `c0cd2d39` |
@@ -71,7 +71,7 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
    - Steps: the push of a `mint` lands, and the engine is killed before it reads the push back. The client ends `E-ENGINE-LOST` and says "before minting again, read every number granted ...: tessr status rulings && git status".
    - Expected: counter 3. Found (run, by the worker): counter 2, since `status` reads the Ledger as last fetched. The user mints again and spends a second number. None is granted twice.
    - Cause (read, by the worker and the lead): `src/tessr/doors/client.py`, `_lost`. With `tessr system fetch && ` before the status, in a private copy, the test is green (worker).
-   - Test: `tests/doors/test_client_lost_mint.py`, on `epic/proof--model-kept`.
+   - Test, merged: `tests/doors/test_client_lost_mint.py`.
 
 3. **A killed engine leaves a copy of the document in the working tree, and `git add -A` commits it.** (found by `search-team`; replayed by hand by its judge, who calls it a gap in the records and no broken promise)
    - Steps: kill the engine between the write and the rename of a document (`src/tessr/foundation/runtime.py:131-145`). `.notes.md.<pid>.<thread>.tmp` stays beside it.
@@ -127,10 +127,14 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
    - **`draft stop --digest` reads the remote again after it judged its plan** (`src/tessr/engine/service.py:5807`), so an act that landed in that instant is applied too. Rare; this repository's validator runs that command.
    - **Recommendation:** the second before or with the full-disk contract; the first to a designer, for ADR-34.2.11.3; the third after the release.
 
+12. **`tessr setup clear` can leave two engines on one clone.** (found by the repairer of `model-kept`; replayed by hand by its judge)
+   - Steps: the clear stops the engine, then deletes `$GIT_DIR/tessera/` whole, the lock file with it. A command that starts an engine between the two holds a deleted lock file; the next command starts a second engine. `tessr system engine stop` ends the second alone; the first ends when idle, after 10 minutes. ADR-3.2: a second engine never serves. No wrong number was seen; whether two engines can harm numbers was not tried.
+   - Rare: it needs a command during a clear. The test holds that moment open.
+   - Cause: `_cleared`, `src/tessr/doors/cli.py`, about line 2141. Test, merged: `tests/recovery/test_clear_engine_lock.py`. **It fits a repair that lets the other command start its engine during the deletion;** a repair that holds the lock while it deletes ends the test in `FileNotFoundError`, and the test must then change.
+
 ### Claimed by their authors, not judged yet
 
 - `epic/proof--map-ac-5`: `tessr find --every-registry` counts entries by their number alone, so `ADR-1` and `RUL-1` count as one: 3 where the hits name 7 (AC-499; `src/tessr/citations/find.py`). A wrong count, nothing lost.
-- `epic/proof--model-kept`: `tessr setup clear` stops the engine and then deletes `$GIT_DIR/tessera/` whole, the lock file with it (`src/tessr/doors/cli.py`, about line 2141). A command that starts an engine between the two leaves an engine that no client can reach, until it goes idle after 10 minutes, and a second one starts (run, the deletion held open by the test). No wrong number was seen.
 
 Each has a strict expected failure on its branch. A fresh judge replays each before it moves to the list above.
 
