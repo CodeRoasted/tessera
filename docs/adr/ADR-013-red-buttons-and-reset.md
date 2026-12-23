@@ -214,11 +214,11 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
     - **The record.** The witness commit gains a file `counters`, one line per prefix in byte order,
       `<PREFIX>\t<counter>\t<P>`. The counter is the greatest of: the counter of each Ledger the clear deletes whose
       `prefixes` record the prefix, of each reset ref of those Ledgers, of the head the clone's High-water mark names
-      for each, of the floor of the prefix the clear deletes, and of the parent witness's line. P is the Default
-      branch commit the clear reads. A Ledger that granted no number, by the purge's test below, adds no line. Every
-      later witness commit carries each line; a clear that records a prefix again rewrites its line, with its own P
-      and a counter that never decreases. A `counters` line that is not a prefix, a decimal counter and a commit id,
-      tab-separated, makes the commit no witness, as a malformed `cleared` line does.
+      for each, of the floor of the prefix the clear deletes, where the start in force reads it, and of the parent
+      witness's line. P is the Default branch commit the clear reads. A Ledger that granted no number, by the purge's
+      test below, adds no line. Every later witness commit carries each line; a clear that records a prefix again
+      rewrites its line, with its own P and a counter that never decreases. A `counters` line that is not a prefix, a
+      decimal counter and a commit id, tab-separated, makes the commit no witness, as a malformed `cleared` line does.
     - **What reads it.** A Ledger created for the prefix starts at the greatest of `counter_start − 1`, the floor,
       the line's counter and the numbers its history states (ADR-5.2), so the next mint is above every number the
       cleared Ledger granted. A line whose P is at or behind the start in force is not read, as a floor whose purge
