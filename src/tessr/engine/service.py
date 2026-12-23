@@ -5929,9 +5929,17 @@ class Service:
         was drafted since, and with nothing to write answers `"validated"` and the `next` of that commit, writing
         nothing. Under `policy.draft = "all"` (ADR-34.2.11.4) it is the one writer of every tree, line or none, and with
         nothing to write answers `"validated"` with no `next`. The answer holds sync's under `"sync"`, `"committed"`,
-        whether `HEAD`'s tree holds the line, so that the tree drafts until the validation's commit, and `"policy"`."""
+        whether `HEAD`'s tree holds the line, so that the tree drafts until the validation's commit, and `"policy"`.
+        A Default branch whose configuration this build refuses, one that waits for a schema bump among them, is refused
+        before anything answers that the tree drafts nothing: that configuration may hold the policy (ADR-8.2)."""
         drafting = movesfile.worktree_drafting(self.git, self._policy())
         if not drafting.on:
+            try:
+                self.desired()
+            except DesiredRefused:
+                raise
+            except TesseraError:
+                pass
             return {"written": [], "deleted": [], "drafting": False, "already": True}
         if plan_only:
             planned = self._validation_plan(drafting, STOP)
@@ -6831,12 +6839,9 @@ class Service:
     def _policy(self) -> str | None:
         """The Default branch when its configuration, as this clone last read it, sets `policy.draft = "all"`
         (ADR-34.2.11.4): read from the Default branch's commit, never from the working tree; None otherwise, and where
-        no configuration is readable, whose readers refuse before any write. A configuration this build refuses is
-        raised (`DesiredRefused`): it may hold the policy, so nobody can say that the tree drafts nothing (ADR-8.2)."""
+        no configuration is readable, whose readers refuse before any write."""
         try:
             state = self.desired()
-        except DesiredRefused:
-            raise
         except TesseraError:
             return None
         return state.default_branch if state.draft_all else None
