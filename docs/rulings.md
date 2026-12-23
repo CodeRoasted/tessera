@@ -2854,6 +2854,8 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
 6. **What breaks if this is wrong.** An old document, edited, is refused as a new one. Its author puts its text back, fits
    it to the shape, or declares the shape again, which moves the baseline. Or a new document keeps the room of the old one
    whose place or number it took. No untouched document is refused in any case.
+7. **The Ledger keeps what each writer had read.** Each Ledger commit after the first names the commit of the Default
+   branch that its writer read (ADR-2.2). No rule reads it, and a commit written without it can never be given one.
 
 **Informs:** RUL-159; RUL-199; RUL-213; RUL-214; RUL-215; ADR-1.2; ADR-5.2; ADR-21.2; ADR-21.5; AC-439; AC-592; AC-593;
-AC-594; AC-595; AC-598; AC-draft-26e73e-2; AC-draft-26e73e-3.
+AC-594; AC-595; AC-598; ADR-2.2; AC-draft-26e73e-1; AC-draft-26e73e-2; AC-draft-26e73e-3.

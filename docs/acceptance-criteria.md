@@ -15332,6 +15332,35 @@ violates.
 - **It reads only.** The job has `contents: read`, and no secret.
 - **It fails on a broken model**: on a branch where `Proven` in `KeptAnswer.tla` is replaced by `kept.ok`.
 
+## AC-draft-26e73e-1 — Each Ledger commit after the first names, in its file read, the Default branch's commit its writer read
+
+Decided, not built: the `read` file, proved by the tests of the Ledger's files.
+
+On a remote whose Default branch is at commit C1, its configuration of schema 15 declaring the registries `adr`, with
+two documents that state their numbers, and `notes`, with none:
+
+- **The first commit holds none.** `tessr setup converge` creates both ledgers, and no `read` stands in either commit's
+  tree. Clones at C1 and at a later commit of the same day that changes no document of the two build the same commits.
+- **Every writer.** Once C2 lands, each of `tessr mint`, `adopt`, `relink`, `retire`, `sync`, `fix name`, `fix confirm`,
+  `ledger restore`, `ledger reset` and `draft stop` that adds a Ledger commit writes `read`: the full id of the commit it
+  read as its Desired state, in lowercase hexadecimal, and one line feed, 41 bytes in all. In a repository whose objects
+  are named by SHA-256 it is 65. Its parent's `read` still names C1. In Local mode it names the commit of the Default
+  branch's own ref. A command that fetched first names the commit it fetched.
+- **Never a branch's commit.** A mint on a topic branch three commits ahead names the Default branch's commit. So does
+  the commit that `tessr draft stop` writes.
+- **A clone that is behind.** A clone whose `origin/main` is at C1 and that fetches nothing mints on a Ledger whose head
+  names C2: the mint lands, and its commit names C1.
+- **Two clones at once.** Of two clones at C1 and C2 that mint together, the one that loses the first push lands on its
+  next attempt a commit that names the commit it read, never the winner's.
+- **A published Local ledger** keeps its commits: `tessr setup converge`, once a remote is declared, pushes the same ids.
+- **An older build.** In a clone whose Default branch declares schema 14, `tessr` 0.1.0.dev6 reads a Ledger whose head
+  holds `read`, `tessr check` exits 0, and its `mint` lands a commit with no `read`. The next mint of the build under
+  test lands on that commit and holds one.
+- **No reader depends on it.** With the `read` of the head and of each commit before it removed, empty, replaced by
+  bytes that are not UTF-8, by forty zeros, by an id of a topic branch's commit, or followed by a second line, `tessr
+  check --json`, `status --json` and `resolve --json` print what they printed, the Ledger heads they name aside, with a
+  Registry under `enforce = "new"` too. The next mint lands.
+
 ## AC-draft-26e73e-2 — Under enforce new, a text its Registry held at the baseline is never refused, and an Entry is old when the baseline held its number or the text it was adopted with
 
 Decided, not built: who is old under `enforce = "new"`, proved by the tests of this criterion.

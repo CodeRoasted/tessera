@@ -586,6 +586,26 @@ discover it at merge.
   the authority, the engine's serial queue making each update atomic. When a remote is declared,
   `setup converge` publishes each local Ledger unchanged (same commits, same numbers); a remote holding
   another history of the same Registry is refused (`E-ALLOC-PUBLISH`), never merged.
+- **Every Ledger commit after the first names the commit its writer read** (RUL-draft-26e73e-4). Decided, not built: the
+  `read` file, proved by the tests of AC-draft-26e73e-1. Its tree holds a file `read` of one line: the id of the Default
+  branch's commit that the writer read as its Desired state, in full and in lowercase hexadecimal, then one line feed.
+  That is 40 digits, or 64 in a repository whose objects are named by SHA-256.
+  - **Who writes it.** Each command that adds a commit to a Ledger. A commit never carries its parent's. `setup converge`
+    publishes a Local ledger with its commits unchanged. A Ledger's first commit holds none, so it stays the one object
+    that two clones build. Where the Default branch has no commit, there is none.
+  - **What it says**: what the writer had read, and no more. A clone that is behind names an older commit than the Ledger
+    commit before its own, so the names along a chain can go back. The loser of a race names the commit it read itself. A
+    `read` never names a topic branch's commit, so a squash or a rebase changes none.
+  - **What a reader does with it.** The first line counts, and a reader passes over what follows. A file that is missing or
+    not an id, or whose commit the clone does not hold, or holds outside its Default branch, says nothing. None of them
+    is an error, and no command refuses a Ledger head for one, where it refuses a `granted` file that does not date each
+    row.
+  - **It is a record: no rule reads it.** Who is old under `enforce = "new"` is told without it (ADR-21.2). A commit
+    written without it can never be given one.
+  - **An older build** reads such a commit, takes no notice of the file, and writes none.
+  - **Why a file of its own.** A released build refuses a Ledger whose `entries` lines hold one more column, and ignores a
+    file it does not know.
+  - **What breaks if this is wrong.** No number, binding, Citation or verdict depends on it.
 - **Every row records its grant date** (RUL-113): a `granted` file in every Ledger
   commit, one UTC calendar day per row, the input of `tessr status`'s age notice (ADR-1, ADR-16). A mint
   records the minting clone's day, read once per group commit: the one wall-clock read of a Ledger write,
@@ -843,6 +863,7 @@ discover it at merge.
 - AC-13 — Mint output
 - AC-19 — Local mode
 - AC-165 — Every Ledger row records its grant date
+- AC-draft-26e73e-1 — Each Ledger commit after the first names, in its file read, the Default branch's commit its writer read
 - AC-273 — A Ledger that moved backwards stops every side effect of a clone that saw it, and a reset still runs
 - AC-274 — A mint never finalises a draft, and a draft never blocks a mint
 - AC-275 — sync grants each Provisional id its number once, from the working tree, and records it in the Ledger's map
