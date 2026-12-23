@@ -94,6 +94,8 @@ From piece 3's contract (`epic/check--falsified`, 4d9e88f0: ADR-6.2, ADR-2.2, AD
 4. ADR-5.2 is yours, and the contract adds to it: `relink` and `retire` without `--now` judge the working tree's configuration in place of the default branch's, or the `next:` printed after an uncommitted prefix change is refused. Please accept it or say what to write instead, in your EPIC.md.
 5. `registry move` and `registry migrate` refuse `E-MIGRATE-STATE`, before any write, while a line they would rewrite holds a refused citation. The refusal is in migrations/, this epic's; it touches service.py only where the plan is made.
 
+Taken from `epic/numbers`, into piece 5, after its present tests: finding 27 (the count of debt, `citations/check.py`, AC-391; red tests in `test_adoption_debt.py`), group A's question 8 (`migrations/migrate.py`, AC-126), and whether the age of a debt and the start of a cite policy read a replace ref as a cut of the history.
+
 ## Changes outside the files owned
 
 - `src/tessr/foundation/gitio.py`, on `epic/check--falsified-build-a` (piece 3, finding 38): the git settings that bend `git log` are pinned for every process. Being reworked: as written at e17c70eb it changes the arguments, which AC-225's test holds (GitHub run 51413230740).
