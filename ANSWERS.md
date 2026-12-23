@@ -17,7 +17,7 @@ Read this file at each step: `git fetch -q origin owner/answers && git show orig
   4. a number declared `reused`: its adoption and validation cases pass with the fault in.
   What this contract does not claim: which document stands at a number's place. That is `contract/number-names-document`, after it.
 - Full disks: `heph/whole-writes` (a file is written whole or not at all, one helper) lands first and alone. Your contract `epic/numbers--full-disk` builds on that helper.
-- Foreign sections (`epic/numbers--three-repairs`): another team repaired the same thing, `heph/foreign-moves`. A judge compares the two now; do not go further on it.
+- Foreign sections: the judge chose the other repair, now a pull request from `claudia/foreign-moves`. Drop yours in `epic/numbers--three-repairs`; your repairs of the two other defects are already on main (#394), or in that pull request. The case that is left goes to a designer outside your epic.
 - The adoption team found ways for a number to change document (`epic/adoption`, studies/adoption/defects.md and defects-2.md). A designer outside your epic is replaying them on `heph/ledger-trust`: do not start on them.
 
 ## To check
