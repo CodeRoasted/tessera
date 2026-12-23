@@ -86,6 +86,7 @@ READS = {
 
 @pytest.mark.parametrize("name", READS)
 def test_a_read_is_served_by_the_program_itself_with_pythons_bytes(bench, name):
+    # refs: AC-605
     ran = bench.both(*READS[name], where=name)
     assert "longer than a pipe" not in name or len(ran.out) > 65_536, len(ran.out)
     by_itself(ran, name)
@@ -93,12 +94,14 @@ def test_a_read_is_served_by_the_program_itself_with_pythons_bytes(bench, name):
 
 @pytest.mark.parametrize("size", [56, 2_000, 32_000, 300_000])
 def test_the_prompt_hook_is_served_by_the_program_itself_with_pythons_bytes(bench, size):
+    # refs: AC-605
     prompt = ("what does DEC-1 say of the Ledger?\n" + LONG_DOCUMENT * 2)[:size]
     ran = bench.hooked(event(prompt), f"a prompt of {size}")
     assert ran.code == 0 and b"DEC-1" in ran.out, ran
 
 
 def test_what_is_on_standard_input_is_left_there(bench):
+    # refs: AC-605
     """`find` and `brief` read no standard input, so what follows them in a script finds it whole."""
     script = 'tessr brief DEC-1 --short > /dev/null && cat'
     ran = bench.run(["sh"], ["-c", script], stdin=b"the rest of the script's input\n")
@@ -167,6 +170,7 @@ def command_line(draw: random.Random) -> tuple[bool, list[str | bytes]]:
 
 
 def test_generated_command_lines_give_pythons_bytes_and_the_plain_ones_start_no_python(bench):
+    # refs: AC-605
     draw = random.Random(SEED)
     differ, handed, plain_lines = [], [], 0
     for _ in range(LINES):
@@ -185,6 +189,7 @@ def test_generated_command_lines_give_pythons_bytes_and_the_plain_ones_start_no_
 @pytest.mark.parametrize("words", [["x" * 131_071], ["y" * 100_000] * 12, ["word"] * 20_000, ["é" * 60_000]],
                          ids=["one word of 131071 bytes", "1.2 MB in all", "20000 words", "60000 characters of two bytes"])
 def test_a_very_long_question_is_answered_as_python_answers_it(bench, words):
+    # refs: AC-605
     """The system's own limits: 128 KiB for one argument, and some 2 MB for the whole line."""
     for argv in (["find", "dec", *words], ["brief", *words]):
         assert_alike(bench.native(*argv), bench.python(*argv), "a very long question")
@@ -214,6 +219,7 @@ def generated_event(draw: random.Random) -> bytes:
 
 
 def test_generated_prompts_give_pythons_bytes_and_start_no_python(bench):
+    # refs: AC-605
     draw = random.Random(SEED)
     events = {f"prompt {at}": generated_event(draw) for at in range(LINES // 4)}
     differ = []
@@ -267,6 +273,7 @@ SERVED_PLACES = {"the clone's root": lambda bench: bench.clone, "a folder of it"
 
 @pytest.mark.parametrize("place", SERVED_PLACES)
 def test_the_clone_of_a_folder_is_found_as_git_finds_it(bench, place):
+    # refs: AC-605
     folder = SERVED_PLACES[place](bench)
     for argv in (("find", "dec", "ledger"), ("brief", "DEC-1", "--json")):
         bench.served(*argv, cwd=folder, where=place)
@@ -337,6 +344,7 @@ the program may serve it, or hand it over."""
 
 @pytest.mark.parametrize("place", HANDED_PLACES)
 def test_a_folder_that_git_reads_otherwise_is_read_as_python_reads_it(bench, place):
+    # refs: AC-605
     at_home = bench.both("brief", "DEC-1", where="before the folder is made")
     folder = HANDED_PLACES[place](bench)
     for argv in (("find", "dec", "ledger"), ("brief", "DEC-1")):
@@ -349,6 +357,7 @@ def test_a_folder_that_git_reads_otherwise_is_read_as_python_reads_it(bench, pla
 
 
 def test_a_folder_that_is_deleted_under_the_command_is_read_as_python_reads_it(bench):
+    # refs: AC-605
     gone = _made(bench.clone / "docs/gone")
     script = f'cd "{gone}" && rmdir "{gone}" && exec "$@"'
     said = []
@@ -386,6 +395,7 @@ start alone."""
 @pytest.mark.parametrize("env", [*({name: value} for name, value in {**HARMLESS, **UNRELATED}.items()), HARMLESS],
                          ids=lambda env: "+".join(env) if len(env) == 1 else "all of an agent's shell")
 def test_the_reads_are_served_in_an_agents_shell(bench, env):
+    # refs: AC-605
     for argv in (("find", "dec", "ledger"), ("brief", "DEC-1", "--json")):
         by_itself(bench.both(*argv, env=env, where=str(env)), str(env))
     bench.hooked(event("what does DEC-1 say?"), str(env), env={**UNHURRIED, **env})
@@ -414,6 +424,7 @@ HANDED_ENVIRONMENTS: dict[str, Any] = {
 
 @pytest.mark.parametrize("name", HANDED_ENVIRONMENTS)
 def test_any_other_variable_of_git_or_python_hands_over_and_changes_what_it_changes_for_python(bench, name):
+    # refs: AC-605
     env = {**SHORT_WAITS, **HANDED_ENVIRONMENTS[name](bench)}
     for argv in (("brief", "DEC-1"), ("find", "dec", "Größe", b"\xff"), ("find", "dec", "no such", "--order", "é")):
         python = bench.python(*argv, env=env)
@@ -426,6 +437,7 @@ def test_any_other_variable_of_git_or_python_hands_over_and_changes_what_it_chan
 
 
 def test_a_package_that_pythonpath_names_is_the_one_that_answers(bench, tmp_path):
+    # refs: AC-605
     """`PYTHONPATH` puts another `tessr` in the installed one's place: that one's text is Python's answer."""
     env = {"PYTHONPATH": str(other_source(tmp_path / "source") / "src")}
     python = bench.python("brief", "DEC-1", env=env)
@@ -440,6 +452,7 @@ NO_GIT = {"no environment at all": {}, "a PATH that holds no git": {"PATH": "/no
 
 @pytest.mark.parametrize("name", NO_GIT)
 def test_with_no_git_the_program_answers_while_an_engine_serves(bench, name):
+    # refs: AC-605
     """One of the differences that are meant: Python looks for a git at each command and refuses, and the program needs
     none. With no engine serving, both refuse, and no engine is left."""
     for argv in (("brief", "DEC-1"), ("find", "dec", "ledger", "--json")):
@@ -458,6 +471,7 @@ def test_with_no_git_the_program_answers_while_an_engine_serves(bench, name):
 
 
 def test_an_environment_of_path_alone_is_enough(bench):
+    # refs: AC-605
     env = {"PATH": "/usr/bin:/bin"}
     python, native = (run("brief", "DEC-1", only=True, env=env) for run in (bench.python, bench.native))
     assert_alike(native, python, "an environment of PATH alone")
@@ -467,6 +481,7 @@ def test_an_environment_of_path_alone_is_enough(bench):
 @pytest.mark.parametrize("value, itself", [("0", False), ("search,hint", False), ("command", True),
                                            ("command,search,hint", True), ("hint,command", True)])
 def test_tessr_native_says_which_parts_may_run_native(bench, value, itself):
+    # refs: AC-605
     where, env = f"TESSR_NATIVE={value}", {"TESSR_NATIVE": value}
     ran = bench.both("find", "dec", "ledger", env=env, where=where)
     hint = bench.both(*HOOK, stdin=event("DEC-1"), env={**UNHURRIED, **env}, where=where)
@@ -501,6 +516,7 @@ def assert_line(text: Ran, parts: dict[str, str]) -> None:
 
 
 def test_the_engines_status_names_the_command_among_the_native_parts(bench):
+    # refs: AC-605
     parts = told_parts(bench.native(*STATUS, "--json"))
     assert "command" not in parts, f"the command runs in Python: {parts['command']}"
     assert_line(bench.native(*STATUS), parts)
@@ -508,6 +524,7 @@ def test_the_engines_status_names_the_command_among_the_native_parts(bench):
 
 @pytest.mark.parametrize("value", ["0", "search,hint"])
 def test_the_engines_status_says_that_tessr_native_keeps_the_command_in_python(bench, value):
+    # refs: AC-605
     """The variable is the status command's own: the engine that answers it was started without it."""
     env = {"TESSR_NATIVE": value}
     parts = told_parts(bench.native(*STATUS, "--json", env=env))
@@ -517,18 +534,21 @@ def test_the_engines_status_says_that_tessr_native_keeps_the_command_in_python(b
 
 
 def test_the_engines_status_says_that_python_dash_m_starts_no_program(bench):
+    # refs: AC-605
     parts = told_parts(bench.python(*STATUS, "--json"))
     assert parts["command"] == "started by python -m tessr"
     assert_line(bench.python(*STATUS), parts)
 
 
 def test_the_engines_status_names_the_package_that_serves(bench):
+    # refs: AC-605
     """`package`, beside the parts: the directory of the engine's own package, absolute, links resolved."""
     told = json.loads(bench.native(*STATUS, "--json").out)
     assert told.get("package") == Path(os.path.realpath(bench.installed.package)).as_posix(), sorted(told)
 
 
 def test_the_status_of_a_knowledge_folders_engine_names_the_parts_too(bench):
+    # refs: AC-605
     """Outside a clone, a folder that `TESSR_KB_DIR` names is read by an engine of its own."""
     folder, elsewhere = _made(bench.world.root / "knowledge"), _made(bench.world.root / "elsewhere")
     options = {"cwd": elsewhere, "env": {"TESSR_KB_DIR": str(folder)}}
@@ -570,6 +590,7 @@ def on_terminals(bench: Bench, command: list, argv: tuple[str, ...], terminals: 
 @pytest.mark.parametrize("env", [{}, {"NO_COLOR": "1"}, {"TERM": "dumb"}, {"NO_COLOR": ""}], ids=str)
 @pytest.mark.parametrize("terminals", [("stdout", "stderr"), ("stdout",), ("stderr",)], ids="+".join)
 def test_a_terminal_gets_the_bytes_that_python_writes_to_it(bench, terminals, env):
+    # refs: AC-605
     env = {"TERM": "xterm-256color", **env}
     for argv in (("brief", "DEC-2"), ("find", "dec", "ledger", "--list"), ("brief", "DEC-99"),
                  ("brief", "DEC-2", "--color", "never"), ("brief", "DEC-2", "--json")):
@@ -586,6 +607,7 @@ CLOSED = {"standard output": ">&-", "standard error": "2>&-", "standard input": 
 
 @pytest.mark.parametrize("name", CLOSED)
 def test_a_stream_that_is_closed_or_cannot_be_written_ends_the_command_as_python(bench, name):
+    # refs: AC-605
     """A descriptor that opens in a closed stream's place would take the answer: the engine's file, or its socket."""
     for argv in (["find", "dec", "ledger"], ["brief", "DEC-99"]):
         said = [bench.run(["sh"], ["-c", f'exec "$@" {CLOSED[name]}', "sh", *command, *argv]) for command in (
@@ -603,6 +625,7 @@ def _untraced(err: bytes) -> list[bytes]:
 
 @pytest.mark.parametrize("argv", [READS["an answer longer than a pipe holds"], READS["one word"]], ids=["long", "short"])
 def test_a_reader_that_leaves_ends_the_command_as_python(bench, argv):
+    # refs: AC-605
     """`tessr find … | head -1`: the reader leaves with the answer unread; the exit is the run's, and nothing is said."""
     said = []
     for command in ([bench.installed.program], [bench.installed.python, "-m", "tessr"]):
@@ -631,6 +654,7 @@ ARGUMENTS: dict[str, tuple[str | bytes, ...]] = {
 
 @pytest.mark.parametrize("name", ARGUMENTS)
 def test_the_hand_over_keeps_the_command_line(bench, name):
+    # refs: AC-605
     argv = ARGUMENTS[name]
     native = bench.both(*argv, where=name, env=SHORT_WAITS)
     given = [os.fsdecode(word) for word in argv]
@@ -640,6 +664,7 @@ def test_the_hand_over_keeps_the_command_line(bench, name):
 
 
 def test_the_hand_over_keeps_the_environment_the_folder_the_files_and_the_mask(bench):
+    # refs: AC-605
     """Python is given what the program was: each variable with its bytes, the folder by the path it was entered by,
     each open descriptor and no other, and the file mode mask."""
     folder = _through_a_link(bench)
@@ -661,6 +686,7 @@ def test_the_hand_over_keeps_the_environment_the_folder_the_files_and_the_mask(b
 @pytest.mark.parametrize("given", ["--ignore-signal=INT,HUP,USR1", "--block-signal=TERM,USR2",
                                    "--default-signal=INT,TERM"])
 def test_the_hand_over_keeps_the_signals(bench, given):
+    # refs: AC-605
     before = ("env", given)
     python = handed(bench.python("status", before=before), "Python itself")
     native = handed(bench.native("status", before=before), "the program")
@@ -670,6 +696,7 @@ def test_the_hand_over_keeps_the_signals(bench, given):
 
 @pytest.mark.parametrize("sent", [signal.SIGTERM, signal.SIGHUP, signal.SIGKILL], ids=lambda sent: sent.name)
 def test_a_signal_ends_the_command_that_was_handed_over_and_leaves_nothing_running(bench, sent):
+    # refs: AC-605
     """A door that waits for its client, `tessr system mcp`, is Python's. A signal to the command is its own end: no
     Python outlives it, whatever the signal."""
     outlived: list[bool] = []
@@ -699,6 +726,7 @@ def test_a_signal_ends_the_command_that_was_handed_over_and_leaves_nothing_runni
 
 
 def test_a_file_of_the_folder_is_never_run_in_place_of_a_module(bench):
+    # refs: AC-605
     """`python -m` looks for modules in the current folder first, so a clone that holds a `json.py` would have it run by
     each command handed over: the program's folder is not on Python's path, as an installed command's never was."""
     for name in ("json.py", "argparse.py", "re.py", "tessr.py"):
@@ -725,6 +753,7 @@ def _commands(bench: Bench) -> list[list[str]]:
 
 
 def test_every_other_command_is_pythons(bench):
+    # refs: AC-605
     """Each command's help, and each command refused an option it does not have: neither acts, and both are read by
     Python alone."""
     differ = []
@@ -741,6 +770,7 @@ def test_every_other_command_is_pythons(bench):
 
 
 def test_a_command_that_writes_does_it_once(bench):
+    # refs: AC-605
     """`tessr mint`, handed over, writes one Entry and prints the number it took."""
     for number in (3, 4):
         minted = bench.native("mint", "design-notes", f"Handed over {number}")
@@ -754,6 +784,7 @@ def test_a_command_that_writes_does_it_once(bench):
 
 @pytest.mark.parametrize("how", ["a link in another folder", "a relative path", "another name", "an empty name"])
 def test_the_program_finds_its_python_however_it_is_started(bench, how):
+    # refs: AC-605
     """`uv tool install` puts a link on the `PATH`; a shell, a hook or `exec` gives any first word."""
     at: list[Any] = [bench.installed.program]
     options: dict[str, Any] = {}
@@ -793,6 +824,7 @@ NOT_UTF8 = {"a word": ("find", "dec", b"caf\xe9"), "a registry": ("find", b"\xff
 @pytest.mark.parametrize("name", NOT_UTF8)
 @pytest.mark.parametrize("command", BOTH)
 def test_a_word_that_is_not_utf8_is_refused_at_once_and_no_engine_is_asked(bench, command, name):
+    # refs: AC-605
     log = _no_engine_asked(bench)
     ran = BOTH[command](bench, *NOT_UTF8[name])
     (word,) = [word for word in NOT_UTF8[name] if isinstance(word, bytes)]
@@ -804,6 +836,7 @@ def test_a_word_that_is_not_utf8_is_refused_at_once_and_no_engine_is_asked(bench
 
 @pytest.mark.parametrize("command", BOTH)
 def test_a_clone_whose_path_is_not_utf8_answers_as_any_other(bench, command):
+    # refs: AC-605
     run = BOTH[command]
     commands = [("brief", "DEC-1"), ("brief", "DEC-1", "--json"), ("find", "dec", "ledger"), ("resolve", "DEC-1"),
                 ("check",), ("status",), ("find", "dec", "ledger", "--color", "sometimes")]

@@ -129,6 +129,7 @@ SILENCES: dict[str, dict[str, Any]] = {"before its go-ahead": {"hold": True},
 
 @pytest.mark.parametrize("silence", SILENCES)
 def test_a_hook_whose_engine_says_nothing_gives_up_at_its_second_and_blames_the_engine(bench, silence):
+    # refs: AC-605
     def run() -> Ran:
         with Relay(bench, **SILENCES[silence]) as relay:
             ran = bench.native(*HOOK, stdin=EVENT, started=relay.watch)
@@ -144,6 +145,7 @@ def test_a_hook_whose_engine_says_nothing_gives_up_at_its_second_and_blames_the_
 @pytest.mark.parametrize("silence", SILENCES)
 @pytest.mark.parametrize("lost", ["0.7", "1.5"])
 def test_a_python_that_starts_too_late_still_blames_the_engine_the_hook_waited_for(bench, silence, lost):
+    # refs: AC-605
     """The Python handed the prompt at 600 ms reaches its first line past the second, as on a loaded machine: the
     second was spent waiting for the engine, and the line of a slow start would hide it."""
     with Relay(bench, **SILENCES[silence]) as relay:
@@ -155,6 +157,7 @@ def test_a_python_that_starts_too_late_still_blames_the_engine_the_hook_waited_f
 @pytest.mark.parametrize("command, env", [("python -m tessr", {}), ("tessr", {"TESSR_NATIVE": "0"})],
                          ids=["python -m tessr", "handed over at once"])
 def test_a_slow_start_is_blamed_only_where_nothing_else_was_waited_for(bench, command, env):
+    # refs: AC-605
     ran = BOTH[command](bench, *HOOK, stdin=EVENT, env={"TESSR_TEST_LATE_START": "1.1", **env})
     assert ran.said == (0, SLOW_START, b""), ran
 
@@ -169,6 +172,7 @@ UNENDED: dict[str, list[tuple[float, bytes]]] = {
 @pytest.mark.parametrize("command", BOTH)
 @pytest.mark.parametrize("given", UNENDED)
 def test_a_prompt_that_never_ends_is_named_at_the_hooks_second(bench, command, given):
+    # refs: AC-605
     def run() -> Ran:
         ran = fed(bench, command, UNENDED[given], None)
         assert ran.said == (0, PROMPT_LATE, b""), ran
@@ -181,6 +185,7 @@ def test_a_prompt_that_never_ends_is_named_at_the_hooks_second(bench, command, g
 
 @pytest.mark.parametrize("command", BOTH)
 def test_a_prompt_that_never_ends_still_requests_the_engines_start(bench, command):
+    # refs: AC-605
     bench.stopped()
     ran = fed(bench, command, [(0.0, EVENT[:40])], None)
     assert ran.said == (0, PROMPT_LATE, b""), ran
@@ -205,6 +210,7 @@ LATE_ENDS = (0.7, 0.9)
 @pytest.mark.parametrize("ends", LATE_ENDS)
 @pytest.mark.parametrize("command", BOTH)
 def test_a_prompt_that_ends_late_gives_its_hint_or_says_that_it_came_late(bench, command, ends):
+    # refs: AC-605
     """In the `python -m tessr` run a prompt in time gives the hint; one that ends late gives it too, or that line:
     never the line of a slow start, of a late engine or of one that starts."""
     hint = bench.python(*HOOK, stdin=EVENT, env=UNHURRIED)
@@ -218,6 +224,7 @@ def test_a_prompt_that_ends_late_gives_its_hint_or_says_that_it_came_late(bench,
 @pytest.mark.parametrize("ends", LATE_ENDS)
 @pytest.mark.parametrize("command", BOTH)
 def test_a_late_prompt_is_blamed_before_a_silent_engine(bench, command, ends):
+    # refs: AC-605
     with Relay(bench, hold=True) as relay:
         ran = fed(bench, command, [(ends, EVENT)], ends, watch=relay.watch)
     assert ran.said == (0, PROMPT_LATE, b""), ran
@@ -225,6 +232,7 @@ def test_a_late_prompt_is_blamed_before_a_silent_engine(bench, command, ends):
 
 @pytest.mark.parametrize("command", BOTH)
 def test_a_late_prompt_is_blamed_before_a_slow_python(bench, command):
+    # refs: AC-605
     """The program may start Python at the second, whose first line then comes past it."""
     with Relay(bench, hold=True) as relay:
         ran = fed(bench, command, [(0.8, EVENT)], 0.8, watch=relay.watch,
@@ -234,6 +242,7 @@ def test_a_late_prompt_is_blamed_before_a_slow_python(bench, command):
 
 @pytest.mark.parametrize("command", BOTH)
 def test_a_late_prompt_is_blamed_before_an_engine_that_starts(bench, command):
+    # refs: AC-605
     """No engine runs: its start is requested, for the next prompt."""
     hint = bench.python(*HOOK, stdin=EVENT, env=UNHURRIED)
     bench.stopped()
@@ -243,6 +252,7 @@ def test_a_late_prompt_is_blamed_before_an_engine_that_starts(bench, command):
 
 
 def test_the_hook_of_a_late_prompt_ends_well_before_its_host_stops_it(bench):
+    # refs: AC-605
     """Claude Code gives the hook 3 s (UGD-6.8). A prompt that ends late meets a silent engine: the program starts
     Python by the second, and that Python asks nothing and waits for nothing."""
     def run() -> Ran:
@@ -258,6 +268,7 @@ def test_the_hook_of_a_late_prompt_ends_well_before_its_host_stops_it(bench):
 @pytest.mark.parametrize("name", NOT_A_PROMPT)
 @pytest.mark.parametrize("command", BOTH)
 def test_an_event_that_names_no_prompt_prints_nothing_late_or_not_and_starts_no_engine(bench, command, name):
+    # refs: AC-605
     """The late line takes the place of an absent answer's line, and there is none for what is no prompt."""
     for ends in (0.0, 0.8):
         assert fed(bench, command, [(ends, NOT_A_PROMPT[name])], ends).said == (0, b"", b""), (name, ends)
@@ -284,6 +295,7 @@ def _other_repository(bench: Bench) -> Path:
 @pytest.mark.parametrize("place", [_bare_folder, _other_repository], ids=["no clone", "a repository without tessr"])
 @pytest.mark.parametrize("command", BOTH)
 def test_a_folder_where_the_hook_reads_nothing_gets_no_line_however_the_prompt_ends(bench, command, place):
+    # refs: AC-605
     folder = place(bench)
     for ends in (0.0, 0.8, None):
         ran = fed(bench, command, [(ends or 0.0, EVENT)], ends, cwd=folder)
@@ -310,6 +322,7 @@ HANDED: dict[str, dict[str, Any]] = {
 @pytest.mark.parametrize("size", [1, 64, 65_535, 65_536, 65_537, 2**20])
 @pytest.mark.parametrize("pieces", [1, 64])
 def test_python_is_given_the_whole_event_whenever_the_hook_hands_over(bench, tmp_path, way, size, pieces):
+    # refs: AC-605
     """The bytes that Python reads are the event's, from the first to the last, whatever the program had read of them
     and however they came: 64 pieces come over 300 ms."""
     event, kept = sized(size), tmp_path / "given"

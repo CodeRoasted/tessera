@@ -69,6 +69,7 @@ def pid(bench: Bench) -> int:
 # -- one install at a time --------------------------------------------------------------------------------------------
 
 def test_a_command_handed_over_opens_the_way_for_the_next_read(bench):
+    # refs: AC-605
     """Whichever engine is there, one that `python -m tessr` started included: the first read may hand over, and what it
     handed over to has told the engine."""
     for start in (bench.python, bench.native):
@@ -80,6 +81,7 @@ def test_a_command_handed_over_opens_the_way_for_the_next_read(bench):
 
 
 def test_a_second_install_of_the_build_is_answered_by_its_python_and_the_first_is_still_served(world, bench, second):
+    # refs: AC-605
     """An engine serves one install. The second one's reads are right, its engine is not replaced under the first, and
     the status says why its command runs in Python."""
     beside = Bench(world, second, bench.clone)
@@ -100,6 +102,7 @@ def test_a_second_install_of_the_build_is_answered_by_its_python_and_the_first_i
 
 
 def test_the_second_install_is_served_once_it_starts_the_engine(world, bench, second):
+    # refs: AC-605
     """What the guide tells a user to run: a stop, then a command of the install to serve."""
     beside = Bench(world, second, bench.clone)
     beside.stopped()
@@ -111,6 +114,7 @@ def test_the_second_install_is_served_once_it_starts_the_engine(world, bench, se
 
 
 def test_an_engine_that_python_dash_m_of_another_install_started_serves_no_program_of_this_one(world, bench, second):
+    # refs: AC-605
     bench.stopped()
     assert Bench(world, second, bench.clone).python("brief", "DEC-1").code == 0
     engine = pid(bench)
@@ -132,6 +136,7 @@ def _replaced(script: Path) -> None:
 
 @pytest.mark.parametrize("change", [_replaced, _written_again], ids=["replaced", "written again"])
 def test_a_script_that_was_replaced_is_asked_before_the_program_is_served_again(world, wheel, bench, tmp_path, change):
+    # refs: AC-605
     """An installer that writes `.tessr-python` again may have given it another Python: its next command says which."""
     mine = own(world, wheel, bench, tmp_path)
     by_itself(mine.both("brief", "DEC-1"), "before the script changed")
@@ -153,6 +158,7 @@ def covered(world, wheel, bench, tmp_path) -> Iterator[tuple[Bench, Cover]]:
 
 
 def test_a_package_that_hides_the_installed_one_ends_the_service_at_the_first_python_command(covered):
+    # refs: AC-605
     """The two are of one build, so the engine that served the program goes on running, and no longer serves it: the
     program's Python now runs the other package. Uncovered, the program is served again after one command."""
     mine, cover = covered
@@ -171,6 +177,7 @@ def test_a_package_that_hides_the_installed_one_ends_the_service_at_the_first_py
 
 
 def test_a_package_of_another_build_that_hides_the_installed_one_answers_after_one_command(covered):
+    # refs: AC-605
     mine, cover = covered
     before = mine.both("brief", "DEC-1")
     cover.edited()
@@ -189,6 +196,7 @@ def test_a_package_of_another_build_that_hides_the_installed_one_answers_after_o
 
 
 def test_two_packages_that_take_turns_behind_one_program_each_answer_with_their_own_text(covered):
+    # refs: AC-605
     """The second is edited after the first turn. A read before Python has run may still be the last package's named;
     one after it is the current one's."""
     mine, cover = covered
@@ -211,6 +219,7 @@ def test_two_packages_that_take_turns_behind_one_program_each_answer_with_their_
 
 
 def test_a_command_older_than_the_hiding_package_is_answered_and_the_next_command_ends_what_it_reopened(covered, tmp_path):
+    # refs: AC-605
     """A Python that imported the installed package waits; the package is hidden, and a command of the hiding one is
     answered; then the first reaches the engine, and names the installed package. Whatever the program answers
     meanwhile is one of the two packages' whole answers, and the next Python command settles which."""
@@ -260,6 +269,7 @@ def encoded(path: Path) -> str:
 
 
 def test_a_command_that_the_program_hands_over_names_the_program_and_its_package(bench):
+    # refs: AC-605
     with Relay(bench) as relay:
         assert bench.native("status", started=relay.watch).code == 0
         assert named_in(relay.heads) == {(encoded(bench.installed.program), encoded(bench.installed.package))}
@@ -276,6 +286,7 @@ WITHHELD = {"another git setting": {"GIT_CEILING_DIRECTORIES": "/"}, "a git to c
 @pytest.mark.parametrize("name", WITHHELD)
 @pytest.mark.parametrize("argv", [("status",), ("brief", "DEC-1")], ids=lambda argv: argv[0])
 def test_a_variable_that_hands_over_is_no_word_on_the_programs_package(bench, argv, name):
+    # refs: AC-605
     """Such a variable may give this one Python another package: the command names neither, and the program is still
     served after it."""
     with Relay(bench) as relay:
@@ -285,6 +296,7 @@ def test_a_variable_that_hands_over_is_no_word_on_the_programs_package(bench, ar
 
 
 def test_a_harmless_variable_withholds_nothing(bench):
+    # refs: AC-605
     with Relay(bench) as relay:
         env = {"GIT_EDITOR": "true", "PYTHONUNBUFFERED": "1", "TESSR_NATIVE": "command"}
         assert bench.native("status", env=env, started=relay.watch).code == 0
@@ -314,6 +326,7 @@ def _mcp(bench: Bench) -> bytes:
 
 @pytest.mark.parametrize("door, said", [(("mcp", "--client", "claude-code"), _mcp), (("lsp",), _lsp)], ids=["mcp", "lsp"])
 def test_a_served_door_names_no_program(bench, door, said):
+    # refs: AC-605
     """`tessr system mcp` and `tessr system lsp` live for hours with the package they were started with."""
     read, write = os.pipe()
 
