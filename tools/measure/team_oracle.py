@@ -350,6 +350,11 @@ class Oracle:
             if "-draft-" in ident and rest:
                 self.limits["a draft's section keeps no identity (ADR-34.2.11.1)"] += 1
                 continue
+            relinked = f"relink\t{ident}\t".encode()
+            if commit is None and relinked in files.get(MOVES, b"") and not self.world.git(
+                    clone, "show", f"HEAD:{MOVES}", check=False, quiet=True)[1].count(relinked.decode()):
+                self.limits["known: a relink not committed yet hides a broken citation"] += 1
+                continue
             if ident in self.retired | self.ending or ident in unbound:
                 self.counts["wrong citations of an ended document"] += 1
                 continue
