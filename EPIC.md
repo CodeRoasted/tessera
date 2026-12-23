@@ -16,7 +16,7 @@ Status: running
 | 1b. AC-103 to AC-221: 517 promises, 513 held by a test seen red, 4 of Windows alone not; 22 new tests | done by its author, being judged | `epic/proof--map-ac-2` | `60343de4` |
 | 1c. AC-222 to AC-321: 498 promises, 475 held by a test seen red, 23 weak (output and time alone); 14 new tests | done by its author, being judged | `epic/proof--map-ac-3` | `ea7ec64e` |
 | 1d. README, user guide, cases: 260 promises, 9 weak and 17 with nothing behind them (false sentences among them), 13 new test functions | **closed**: accepted by its judge, merged | `epic/proof--map-guide` | `9cac933e` |
-| 1e. AC-322 to AC-418: 429 promises; the 207 of data and citation all held by a test seen red; 106 of output and time judged by reading; 10 new tests | done by its author, being judged | `epic/proof--map-ac-4` | `02a8bee0` |
+| 1e. AC-322 to AC-418: 429 promises, 10 new tests | judged: accepted but for a list (4 of 25 sampled lines wrong; nothing holds the lease of a clear's push), with a fresh repairer | `epic/proof--map-ac-4` | `02a8bee0` |
 | 1f. AC-419 to AC-514 | running | `epic/proof--map-ac-5` | |
 | 1g. AC-515 to AC-609, guide in depth, knowledge base guide | not started, by the Founder's order | | |
 | 2. Mutation: the tools | done; soundness: 152 of 152 the same verdict forked and fresh, 60 known mutants replayed (4 killed ones survived a partial set of tests, not confirmed why) | `epic/proof--mutation-tool` | `4200ded4` |
@@ -112,12 +112,13 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
    - **E.** After a ref was set back by hand, a clear prints "PLN-2 pending … the number stays taken", and the next mint gives PLN-2.
    - **Recommendation:** C, D and E after the release.
 
+10. **`tessr status --json` dates a debt from a commit older than the horizon.** (found by `map-ac-4`; replayed by hand by its judge) AC-391 and ADR-26.2.25.6 say that it is the horizon's commit. A wrong statement, nothing lost. Cause: `debt_adoptions`, `src/tessr/citations/check.py:5228`, takes no horizon. Test: `tests/registries/test_adoption_debt_horizon_promises.py`. **Recommendation:** after the release.
+
 ### Claimed by their authors, not judged yet
 
 Each has a strict expected failure on its branch. A fresh judge replays each before it moves to the list above.
 
 - `epic/proof--map-ac-3`, one test: the engine's refusal of a body with a bad `plan` is located at the endpoint, where AC-237 says at the field. Nothing is lost: question 17.
-- `epic/proof--map-ac-4`, one test: `tessr status --json` dates a debt from a commit older than the horizon (AC-391). Harm: a wrong statement, nothing lost.
 - `epic/proof--model-validation`, three claims, each red on `main` and on `heph/ledger-trust`:
   - `draft stop --digest` judges its digest, then fetches again (`service.py:5795`, `:5807`): it can grant other numbers than the plan, or record a retirement that no plan listed (ADR-34.2.9).
   - A validation that stopped between two files does not resume with the same command in its own clone, `E-DRAFT-FINDINGS` (`check.py:3827`). Another clone finishes it.
