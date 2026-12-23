@@ -60,6 +60,25 @@ def test_ac375_did_you_mean_names_the_brief_of_the_entry_with_its_title_or_state
                      "DEC-003": []}, meant
 
 
+@pytest.mark.parametrize(("argument", "resolve", "brief"), [
+    ("DEC-" + "9" * 4_300, "E-RESOLVE-UNKNOWN", "E-RESOLVE-UNKNOWN"),
+    ("DEC-" + "9" * 4_301, "E-RESOLVE-ADDRESS", "E-BRIEF-TERM"),
+    ("DEC-0" + "9" * 4_301, "E-RESOLVE-ADDRESS", "E-BRIEF-TERM"),
+    ("DEC-" + "0" * 5_000 + "1", "E-RESOLVE-ADDRESS", "E-RESOLVE-ADDRESS")],
+    ids=["4300 digits", "4301 digits", "4301 digits padded", "5000 zeros then 1"])
+def test_a_number_of_any_length_is_refused_and_never_an_engine_failure(world, argument, resolve, brief):
+    """An id's number holds at most 4 300 digits, its leading zeros aside: a longer one is no Address, so `resolve`
+    refuses it as one it cannot read and `brief` looks it up as a name. The last argument is `DEC-1` but for its
+    zeros, however many."""
+    repo = fixture(world)
+    for command, code in (("resolve", resolve), ("brief", brief)):
+        refused = world.tessr(repo, command, argument)
+        assert refused.code == 1 and refused.err.startswith(f"tessr: error[{code}]: {argument}: "), (
+            command, refused.code, refused.err[:60], refused.err[-300:])
+        if argument.endswith("01"):
+            assert f"  did you mean: tessr {command} DEC-1" in refused.err.splitlines(), refused.err[-300:]
+
+
 @pytest.mark.parametrize("argv, meant", [
     (("mnit", "adr", "x"), "tessr mint"), (("setup", "delcare", "docs/x"), "tessr setup declare"),
     (("stauts",), "tessr status")])

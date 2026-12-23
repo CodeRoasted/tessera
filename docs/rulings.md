@@ -461,7 +461,7 @@ whatever part of it stays true, and its row leaves this file (RUL-139).
 
 **Decision:** AC-31's watching clause (no Ledger ref moves while the engine watches) moves to the surface that could first need a warm index; the criterion tests the index writer that exists, a query after each edit.
 
-**Informs:** AC-31; ADR-15 (the watcher, withdrawn by RUL-119, so no surface needs a warm index today).
+**Informs:** AC-31; ADR-15 (the kept state, whose watch fills no index).
 
 ## RUL-67 — adopt across registries is all-or-none per Registry
 
@@ -862,20 +862,33 @@ and distribution, Windows among their platforms.
 **Informs:** ADR-21 (shape detection over a File registry's declared rows); the Tasks registry's shape,
 declared when this repository declares its entry shapes; RUL-47's scope.
 
-## RUL-119 — The watcher is withdrawn, Python stays the language, and the performance fixes come next
+## RUL-119 — Three reads answer from memory, with small native programs where speed needs them; Python stays the language
 
 **Date:** 2026-10-28.
 
 **Decision:**
 
-1. **The watcher is withdrawn.** Its trigger was the cold rebuild (`check --tree worktree --changed` with the
-   Derived index deleted, 2 237 ms at the 95th percentile against 2 s), and the performance audit attributes that cost
-   to the `fsync` of every index record, not to the work a watcher would move earlier. Nothing of it is built, and
-   its criterion is retired. It comes back only as a new decision, on a row re-measured after the fixes
-   that still needs a warm index (the audit's evidence thresholds).
-2. **Python stays the language**: no Rust port and no native extension. The measured gaps are counts (git
-   processes per Entry, history logs per Entry, `fsync`s per record), which no language changes. The
-   question reopens only on the performance audit's evidence thresholds, recorded in ADR-3.
+1. **The engine may watch files for `tessr find`, `tessr brief` and the prompt hint only**, asked from the command
+   line, the hook or the MCP door. Agents wait on these three all day. When the watch proves that nothing changed
+   since the engine last read the files, the engine answers from memory.
+   - **Never a stale answer.** A write that finished before the question is in the answer. When the watch proves
+     nothing, the engine reads the files again: the same answer, slower. One limit is the watch's own: a program that
+     writes through a shared memory mapping is seen once it has unmapped and closed the file.
+   - **The target**, when nothing changed since the last question: 1 ms in the engine, 10 ms for the whole command.
+     Just after a write, the time to read what changed is added.
+   - **No gate relies on it.** `tessr check` and every command that writes read the files afresh.
+     A check may come to rely on the watch only when a measurement shows that it needs that speed and that no
+     alternative gives better results.
+   - **Linux first**, WSL's own disk included. macOS and Windows give the same answers without a watch, until one is
+     measured there.
+   - A watcher that fills the Derived index stays withdrawn (ADR-15.5).
+2. **Python stays the language, with small native programs for these three reads**, wherever a measurement shows that
+   Python misses the target.
+   - The engine, the doors and the rules stay in Python. A native program does one measured routine and nothing else.
+   - Where no native build exists, Python gives the same answer, slower.
+   - The program that starts `tessr` may be native. It hands every other command to Python unchanged.
+   - Beyond that start, every other command runs in Python alone. The question reopens on the evidence thresholds of
+     ADR-3.
 3. **The four fixes come next**: index records written without `fsync`, Entry reads in one batch, one history
    pass for every timeline, and a record cache in the engine. They are the next work after the two
    correctness defects the Windows survey found on Linux (the start deadline, AC-183, and the bytes git would
@@ -884,7 +897,7 @@ declared when this repository declares its entry shapes; RUL-47's scope.
 4. **Fewer, bigger pushes.** A contributor commits locally as often as needed and pushes once, at the end of the
    work, because every push to the remote runs this repository's workflows and bills their minutes.
 
-**Informs:** ADR-15 (withdrawn); ADR-3 (the language).
+**Informs:** ADR-15 (the watch); ADR-3 (the language); ADR-22 (the prompt hint); ADR-25.2.10 (the kept state).
 
 ## RUL-125 — tessr move rewrites exact markdown links to the files it moves; prose mentions stay listed
 
