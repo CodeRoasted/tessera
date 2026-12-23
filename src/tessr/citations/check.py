@@ -4317,8 +4317,8 @@ def named_by_number(named: NamesJudgement, state: DesiredState, number: int) -> 
 
 def name_number_error(citation: Citation, named: NamesJudgement, state: DesiredState) -> Diagnostic:
     """`E-CITE-NAME-NUMBER` (ADR-23.2.10) at the whole token, its `next:` the name to write in its place, the address
-    to cite, or the words meant where neither stands for the number (`named_by_number`); no rewrite, since a name in place of a number is a
-    sentence's change, which a person makes."""
+    to cite, or the words meant where neither stands for the number (`named_by_number`); no rewrite, since a
+    name in place of a number is a sentence's change, which a person makes."""
     parsed = grammar.parse(citation.address)
     name, address = named_by_number(named, state, parsed.number)
     return Diagnostic(NAME_NUMBER, citation.location,
