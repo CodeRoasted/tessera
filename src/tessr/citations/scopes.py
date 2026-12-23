@@ -1035,32 +1035,71 @@ def section_move(citation: ForeignCitation, view: Foreign, parsed: grammar.Addre
     """`E-CITE-STALE` for a section the scope's moves file records as moved (ADR-33.2.6): its rewrite to the new
     Address, the scope written, which `tessr fix` writes in this repository's text alone; None when no line records
     the Address, or a section stands there at the tip: the Citation resolves, whatever stood under that number before
-    (ADR-33.2.4). One standing section is read as moved: a `retired` Entry's own, under the title its line records,
-    which that line gives to another Entry (AC-431). A section moved again since is followed to where it went last,
-    from an Address where it no longer stands under its title, by the next line that names it there."""
+    (ADR-33.2.4), or the lines do not prove one place where it stands now (`_recorded_ends`): the Citation is then
+    refused with no rewrite. One standing section is read as moved: a `retired` Entry's own, under the title its line
+    records, which that line gives to another Entry (AC-431)."""
     if not parsed.segments:
         return None
-    sections = view.moves().sections
-    at = max((index for index, move in enumerate(sections) if move.source == str(parsed)), default=None)
-    if at is None:
+    moves = view.moves()
+    if all(move.source != str(parsed) for _, move in moves.section_lines()):
         return None
     standing = view.title(str(parsed))
-    if standing is not None and not (retired and sections[at].source_title == standing
-                                     and sections[at].target.split(".", 1)[0] != parsed.entry_id):
+    if standing is not None and not retired:
         return None
-    for index in range(at + 1, len(sections)):
-        held, move = sections[at], sections[index]
-        if ((move.source, move.source_title) == (held.target, held.target_title)
-                and view.title(held.target) != held.target_title):
-            at = index
-    target = sections[at].target
-    if target == "-":
+    steps = _steps(moves)
+    starts = [at for at, move in enumerate(steps)
+              if move.source == str(parsed) and standing in (None, move.source_title)]
+    if standing is not None and any(steps[at].target.split(".", 1)[0] == parsed.entry_id for at in starts):
+        return None
+    ends = _recorded_ends(view, steps, starts)
+    target = ends.pop() if len(ends) == 1 else None
+    if target is None:
         return None
     new = f"{citation.scope}::{target}"
     return _refusal("E-CITE-STALE", citation, view, f"{parsed} moved to {target}, as {citation.scope}'s "
                     f"{moving.MOVES_FILE} records", new, citation.written, f"rewrite it to {new}: tessr fix",
                     rewrites=(Rewrite(citation.path, citation.line, citation.start, citation.end, citation.written,
                                       new),))
+
+
+def _steps(moves: moving.Moves) -> list[moving.SectionMove]:
+    """Each `section` and `confirm` line of `moves` in file order, an identical line at its first occurrence, a
+    confirmation as the move of its section to the Address it keeps, under its new title."""
+    return list(dict.fromkeys(
+        move if isinstance(move, moving.SectionMove) else
+        moving.SectionMove(move.address, move.source_title, move.address, move.target_title, move.source_body)
+        for _, move in moves.keyed_lines()))
+
+
+def _recorded_ends(view: Foreign, steps: list[moving.SectionMove], starts: list[int]) -> set[str | None]:
+    """Where the sections that the lines `starts` of `steps` name went, None for one whose way is not proved. Each is
+    followed from an Address where it no longer stands under its title at the tip, by every later line that names it
+    there. Its way is not proved past a line in conflict, to a section dropped or standing nowhere, or from an Address
+    that only earlier lines say it left."""
+    ends: set[str | None] = set()
+    seen: set[int] = set()
+    reached = list(starts)
+    while reached:
+        at = reached.pop()
+        if at in seen:
+            continue
+        seen.add(at)
+        move = steps[at]
+        if move.target == moving.DROPPED or any(moving.clashes(move, other) for other in steps):
+            ends.add(None)
+            continue
+        title = view.title(move.target)
+        left = [index for index, other in enumerate(steps)
+                if (other.source, other.source_title) == (move.target, move.target_title)]
+        if title == move.target_title or "." not in move.target:
+            ends.add(move.target)
+        elif not left:
+            ends.add(move.target if title is not None else None)
+        elif later := [index for index in left if index > at]:
+            reached += later
+        else:
+            ends.add(None)
+    return ends
 
 
 def name_number(citation: ForeignCitation, view: Foreign, names: NamesJudgement,
