@@ -24,7 +24,7 @@ Status: running
 | 2b. Judging the survivors | only what survives every reaching test, after the second pass | | |
 | 3a. Generated search over clones, git and faults | every kind of step and of fault has happened, every assertion was seen red on a planted fault; the 6 counted hours run since 20:58 UTC; three defects so far (3, 4 and 7); its red tests are being judged | `epic/proof--search-team` | `30581e8a` |
 | 3b. Generated search with the editor and agent doors open | to start | | |
-| 4a. Model: numbers with reset, purge, clear: 34 configurations, both releases of TLC agree; 11 red tests from 5 causes | done by its author, being judged | `epic/proof--model-numbers` | `52f8ebcd` |
+| 4a. Model: numbers with reset, purge, clear: 34 configurations; 11 red tests from 5 causes | judged: the causes are real; four repairs of tests and of the model's wording, with a fresh repairer. The model's passing files hold with the gaps **closed**: the design as built does not pass | `epic/proof--model-numbers` | `52f8ebcd` |
 | 4b. Model: a draft validated by two people, 21 configurations (one run on TLC 1.7.4 is left); 4 red tests | done by its author, being judged | `epic/proof--model-validation` | `13712ff8` |
 | 4c. Model: the engine that ends or is replaced, 26 configurations | judged: the model and its defect hold; four planted faults pass unseen, and the inputs tool proves less than it says. With a fresh repairer | `epic/proof--model-kept` | `65899f65` |
 | 5. The suite itself: 4 tests repaired, 5 cheaper forms proposed and not applied, no deletion proposed | done by its author, being judged | `epic/proof--suite-audit` | `b4e5797b` |
@@ -90,7 +90,7 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
 6. **LIVE LEDGERS DELETED by a colleague whose clone is behind.** (cause B of `model-numbers`; confirmed by its judge, by hand, on our branch and on `heph/ledger-trust` `e7be3d7d`)
    - Steps, documented commands only: alice clears Tessera from the repository, both runs, landed; bob's clone has read that state. Alice declares the Registry again, converges and mints. Bob, who has not fetched since, runs `tessr setup clear --plan`, then `--confirm` with its digest, the command that UG-18.6 gives to each colleague after a pull; bob's pull is an old one.
    - Expected: nothing is deleted while the Default branch declares a Registry (ADR-13.2, AC-462). Found: exit 0, both live ledgers deleted on the remote. `tessr ledger purge` has the same fault, where `E-PURGE-DECLARED` should refuse.
-   - Damage: the rows go (retirements, names, the drafts' map). The way back is printed while a clone holds the head. No number was given twice in these replays.
+   - Damage: the rows go (retirements, names, the drafts' map). The way back is printed while a clone holds the head. No number was given twice in these replays; with the Horizon moved past the clear too, and no document landed, one is (run by the judge, on both trees).
    - Cause: the plan fetches `refs/tessera/*` and never the Default branch (`src/tessr/recovery/clear.py:138`, `src/tessr/engine/service.py:10502`). The plan names the commit it read, and nothing says that it is old.
    - Tests: `tests/recovery/test_clear_numbers.py`, `test_purge_numbers.py`, on `epic/proof--model-numbers`. **Recommendation: before the release.**
 
@@ -105,16 +105,17 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
    - It needs two lines that differ by the number alone: rows of a table, items of a list, repeated sentences.
    - Cause, as its finder reads it: git's blame gives the rewritten line to the old line of the same text (`Attributor`, `src/tessr/citations/identity.py`). Test: being written. **Recommendation: before the release, with defects 1, 5 and 6.**
 
+9. **Four rarer ways to grant a number twice, all after a red button.** (causes A, C, D, E of `model-numbers`; each replayed by hand by its judge, on our branch and on `heph/ledger-trust` `e7be3d7d`)
+   - **A. Closed by `heph/ledger-trust`.** A colleague who is behind a purge and a clear is told to put an old Ledger back.
+   - **C.** The server is set back from a backup after a Registry was purged and started again: the purge's line drops the mark that would have refused it (`src/tessr/registries/allocator.py:578`, `:587`). ADR-2.4 promises the refusal, ADR-13.2 rule 1 orders the drop: two records disagree.
+   - **D.** Numbers purged while the repository had no remote can be granted again once it has one, if their documents were never committed (`allocator.py:776`). Ordinary commands alone.
+   - **E.** After a ref was set back by hand, a clear prints "PLN-2 pending … the number stays taken", and the next mint gives PLN-2.
+   - **Recommendation:** C, D and E after the release.
+
 ### Claimed by their authors, not judged yet
 
 Each has a strict expected failure on its branch. A fresh judge replays each before it moves to the list above.
 
-- `epic/proof--model-numbers`, eleven tests, five causes. "Trust" is `heph/ledger-trust` at `2f60ad48`:
-  - **A.** A Ledger put back, or started late, can stand below the counter that a purge or a clear left, and the next mint counts from the Ledger alone (`reset.py:408`, `clear.py:472`, `allocator.py:763`). 3 tests. Repaired on Trust.
-  - **B.** Judged: defect 6 above.
-  - **C.** A purge's line drops a later mark of the same Registry (`allocator.py:578`, `587`). 3 tests. Still red on Trust. Needs a rewind by hand.
-  - **D.** Publishing Local mode leaves the floors in the clone (`allocator.py:776`). 1 test. Still red on Trust.
-  - **E.** The clone's part of a clear drops a mark that no witness covers. 1 test. Still red on Trust. Very rare.
 - `epic/proof--map-ac-3`, one test: the engine's refusal of a body with a bad `plan` is located at the endpoint, where AC-237 says at the field. Nothing is lost: question 17.
 - `epic/proof--map-ac-4`, one test: `tessr status --json` dates a debt from a commit older than the horizon (AC-391). Harm: a wrong statement, nothing lost.
 - `epic/proof--model-validation`, three claims, each red on `main` and on `heph/ledger-trust`:
@@ -151,8 +152,7 @@ Answers are read at each step: `git fetch -q origin owner/answers && git show or
 10. `test_index_history.py` takes 2.8 % of the suite's time and grows with each commit of the repository. **Recommendation:** recent versions and a sample, decided after `facts.diff`, since a bound weakens it.
 11. AC-249's test tries every limit above 1,024. **Recommendation:** one in ten, once the criterion says so.
 
-12. Causes B to E above are not repaired by `heph/ledger-trust`. **Recommendation, if the judge confirms them:** B before the release (a purge and a clear fetch the Default branch first); C, D and E after it: a purge's line drops no mark while the remote holds an ancestor of it, a publication pushes the floors and the witness too, a clear keeps a mark that nothing covers.
-
+12. Defect 6 before the release: a purge and a clear fetch the Default branch first. Defect 9, C, D and E, after it: a purge's line drops no mark while the remote holds an ancestor of it (and ADR-13.2 rule 1 says so), a publication pushes the floors and the witness too, a clear keeps a mark that nothing covers. **Recommendation:** as said.
 13. AC-119 refuses a schema bump that adds any shape table; ADR-8.2, the tool and `test_check.py` let a shape that only tightens ride the bump. **Recommendation:** amend AC-119 to refuse only a shape that loosens. The new test holds either way.
 
 14. Answer 5, the sentences to change with the code. AC-272, init: "each of the three runs exits 1 with `E-CONFIG-SOURCE`" becomes "exits 2 with"; AC-272, no HEAD recorded: "each exits 1 with" becomes "each exits 2 with"; UGD-20, the row `E-CONFIG-SOURCE`: "1" becomes "1; 2 when the remote, asked, does not answer". `tests/config/test_config_remote_head.py:205` asserts 1 and changes too. **And** `fix`, `fix renumber`, `fix confirm` and `relink` exit 1 when the ledgers were never fetched and the remote is out of reach. **Recommendation:** 2 there too.
