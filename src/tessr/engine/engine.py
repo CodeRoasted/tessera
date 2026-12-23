@@ -976,6 +976,7 @@ def _session_fetch(engine: Engine, remote: str) -> bool:
         return False
 
 
+GRAPH = "POST /v1/graph"
 FETCHED_FIRST = frozenset({("POST", "/v1/brief"), ("POST", "/v1/resolve"), ("POST", "/v1/check"), ("GET", "/v1/status"),
                            ("POST", "/v1/list"), ("POST", "/v1/find"), ("POST", "/v1/cites"), ("POST", "/v1/citers")})
 """The MCP door's read rows a request waits on the session's fetch before (`_fetched_first`, ADR-22.2.5): those whose
@@ -1521,9 +1522,12 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
 
         def _spelled(self, progress: Progress, payload: dict[str, Any]) -> dict[str, Any]:
             """`payload` with each id as its Registry writes it (`written.Forms`), the forms those of the configurations
-            the request read; itself where they declare none."""
+            the request read; itself where they declare none, and for the graph, which an export cuts by its Addresses and
+            writes in their forms itself (`kb.export`)."""
             with gitio.remembering(progress.memory):
                 forms = spoken()
+            if progress.request == GRAPH:
+                return payload
             return forms.answer(payload) if forms else payload
 
         def do_GET(self) -> None:

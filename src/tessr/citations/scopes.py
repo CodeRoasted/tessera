@@ -1355,6 +1355,17 @@ def foreign_graph(view: Foreign, fetched: bool = False) -> Any:
                  {key: view.head(key) for key in view.state.ledger_keys()}, fetched)
 
 
+def _asked(view: Foreign, written: str) -> str:
+    """An argument after a Scope as that Scope's configuration reads it (`resolution.asked`), where it declares how a
+    Registry's ids are written; else as written."""
+    from .resolution import asked
+
+    try:
+        return asked(view.state, written) if view.state.forms() else written
+    except TesseraError as refusal:
+        raise _scoped(view.scope, view, refusal) from None
+
+
 def briefed(view: Foreign, written: str, fetched: bool, short: bool, local: Any) -> dict[str, Any]:
     """`brief` of an Address or a name of the scope (ADR-33.2.9): its node's text and its cites as the scope resolves
     them at its fetched tip, each written with the scope (`scoped`); as its citers, this repository's Citations of it
@@ -1387,6 +1398,7 @@ def briefed(view: Foreign, written: str, fetched: bool, short: bool, local: Any)
         return len(out)
 
     heads = {key: view.head(key) for key in view.state.ledger_keys()}
+    written = _asked(view, written)
     name = foreign_name(view, written) if grammar.parse(written) is None else None
     try:
         payload = build(view.git, view.index, view.state, view.tree, heads, name or written, fetched, short,
@@ -1401,8 +1413,9 @@ def briefed(view: Foreign, written: str, fetched: bool, short: bool, local: Any)
             groups.setdefault(item.written, []).append({**holding(item, "name"), "span": item.span})
             entries[item.written] = f"{view.scope}::{address}"
         else:
-            groups.setdefault(item.written, []).append(holding(item, "address"))
-            entries[item.written] = f"{view.scope}::{grammar.entry_of(item.address)}"
+            token = f"{view.scope}::{item.address}" if view.state.forms() else item.written
+            groups.setdefault(token, []).append(holding(item, "address"))
+            entries[token] = f"{view.scope}::{grammar.entry_of(item.address)}"
     cited_by = [{"address": key, "entry": entries[key],
                  "citers": sorted(groups[key], key=lambda item: (item["path"], item["line"]))}
                 for key in sorted(groups, key=lambda key: (key != f"{view.scope}::{address}", key))]
@@ -1418,7 +1431,7 @@ def cites_of(view: Foreign, written: str) -> dict[str, Any]:
     from .brief import node_cites
 
     try:
-        found = node_cites(foreign_graph(view), addressed(view, written))
+        found = node_cites(foreign_graph(view), addressed(view, _asked(view, written)))
     except TesseraError as refusal:
         raise _scoped(view.scope, view, refusal) from None
     return {"address": f"{view.scope}::{found['address']}",
@@ -1434,7 +1447,7 @@ def citers_of(view: Foreign, written: str, local: Any, units: str) -> dict[str, 
     from .navigation import Lines
 
     try:
-        address = addressed(view, written)
+        address = addressed(view, _asked(view, written))
     except TesseraError as refusal:
         raise _scoped(view.scope, view, refusal) from None
     names = view.names()

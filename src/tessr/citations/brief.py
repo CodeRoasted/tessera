@@ -510,7 +510,7 @@ class Graph:
         if data is not None and (entry.key is None or row is not None):
             table = self.index.entry_addresses(registry, data, entry.entry_id, entry.key)
             root = table["root"]
-            title = row.title if row is not None else root_title(entry.entry_id, root[6], registry.former)
+            title = row.title if row is not None else root_title(entry.entry_id, root[6], registry.former, registry.ids)
             out.append(Span(root[0], title, entry.path, root[2], root[3], root[4], root[5], root[7] or root[2],
                             root[1]))
             out.extend(Span(node[0], node[6], entry.path, node[2], node[3], node[4], node[5], node[2], node[1],

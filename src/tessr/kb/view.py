@@ -28,6 +28,7 @@ from urllib.parse import unquote, urlsplit
 
 from ..foundation.wire import ledger_digest
 from .container import KEYS
+from ..documents.written import Forms, declared_forms
 from .policy import STATES_CARDED, Selection
 
 MARKER = b"[withheld]"
@@ -380,7 +381,7 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
             else:
                 node = by_address[line["address"]]
                 result.residue.append(Residue(root, by_address[root]["path"], node["line"], title))
-    result.text = joined(result.nodes, texts)
+    result.text = joined(result.nodes, texts, declared_forms(graph["kinds"]))
 
     roots = [node for node in nodes if node["parent"] is None and node["address"] in shown]
     shown_kinds = {node["registry"] for node in nodes if node["address"] in shown}
@@ -440,9 +441,9 @@ def served_title(node: dict[str, Any], line: dict[str, Any], moved: Offsets,
     return served.decode("utf-8").strip(), True
 
 
-def joined(nodes: list[dict[str, Any]], texts: dict[str, bytes]) -> bytes:
+def joined(nodes: list[dict[str, Any]], texts: dict[str, bytes], forms: Forms) -> bytes:
     """`text.md` (ADR-30.2.3, amended on 2026-12-13): each shown root's served text after one line
-    `<!-- tessera: <Address> · <title> · <state> -->`, then a line ending when its text has none; each root's line
+    `<!-- tessera: <Address> · <title> · <state> -->`, its Address as its Registry writes one, then a line ending when its text has none; each root's line
     given `text_at`, the byte its text starts at, and `line_at`, the line, both null for a root with no text here (a
     card)."""
     out = bytearray()
@@ -454,7 +455,7 @@ def joined(nodes: list[dict[str, Any]], texts: dict[str, bytes]) -> bytes:
         if text is None:
             line["text_at"] = line["line_at"] = None
             continue
-        out += f"<!-- tessera: {line['address']} · {line.get('title') or ''} · {line['state']} -->\n".encode("utf-8")
+        out += f"<!-- tessera: {forms.text(line['address'])} · {line.get('title') or ''} · {line['state']} -->\n".encode("utf-8")
         lines += 1
         line["text_at"], line["line_at"] = len(out), lines
         out += text
@@ -556,16 +557,22 @@ def withheld_tokens(graph: dict[str, Any], shown: set[str]) -> re.Pattern[str] |
     name of a withheld Global entry, in its declared case, at a word's bounds. None when the view withholds no node."""
     numbers: dict[str, list[str]] = {}
     forms = []
+    spelled = declared_forms(graph["kinds"]).own
+
+    def apart(prefix: str) -> str:
+        """What may stand between `prefix` and its number, whatever its Registry reads: a withheld id shows either way."""
+        return "[- ]?" if prefix in spelled else "-"
+
     for node in graph["nodes"]:
         if node["address"] in shown:
             continue
         entry, dot, section = node["address"].partition(".")
         prefix, number = entry.rsplit("-", 1)
         if dot:
-            forms.append(rf"{re.escape(prefix)}-0*{number}{re.escape(dot + section)}")
+            forms.append(rf"{re.escape(prefix)}{apart(prefix)}0*{number}{re.escape(dot + section)}")
         else:
             numbers.setdefault(prefix, []).append(number)
-    forms += [rf"{re.escape(prefix)}-0*(?:{'|'.join(found)})" for prefix, found in numbers.items()]
+    forms += [rf"{re.escape(prefix)}{apart(prefix)}0*(?:{'|'.join(found)})" for prefix, found in numbers.items()]
     addresses = [rf"(?<![\w-])(?:{'|'.join(forms)})(?!\w)"] if forms else []
     names = [re.escape(name) for item in graph["names"] if item["address"] not in shown for name in item["names"]]
     words = [rf"(?<!\w)(?:{'|'.join(sorted(names, key=len, reverse=True))})(?!\w)"] if names else []

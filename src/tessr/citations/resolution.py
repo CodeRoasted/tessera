@@ -13,7 +13,7 @@ from .. import quantity
 from ..config import declare as declaring
 from ..config.config import ROOT, DesiredState, GlobalRegistry, Registry
 from ..documents import address as grammar
-from ..documents.written import DASH, PLAIN, split
+from ..documents.written import DASH, PLAIN, IdForm, split
 from ..foundation import wire
 from ..foundation.gitio import Git, failed
 from ..foundation.errors import Diagnostic, TesseraError, fail, operand
@@ -182,11 +182,13 @@ NO_DRAFT = "no draft of this tree states it"
 """`E-RESOLVE-PENDING`'s `found` for a Provisional id no draft of the judged tree states (AC-277)."""
 
 
-def root_title(entry_id: str, heading: str, former: tuple[str, ...] = ()) -> str:
+def root_title(entry_id: str, heading: str, former: tuple[str, ...] = (), ids: IdForm = PLAIN) -> str:
     """An entry document's title: its root title heading, less the `<id> — ` lead `tessr mint` writes, the id
-    written in its declared prefix or in a `former` one (ADR-1.2), as a heading minted before a prefix change holds it."""
+    written in its declared prefix or in a `former` one (ADR-1.2), as a heading minted before a prefix change holds it,
+    and in the form `ids` (ADR-4.2), which a mint writes it in, or with a dash, as before the form was declared."""
     number = entry_id.rpartition("-")[2]
-    for written in (entry_id, *(f"{prefix}-{number}" for prefix in former)):
+    leads = [entry_id, *(f"{prefix}-{number}" for prefix in former)]
+    for written in leads if ids == PLAIN else [*map(ids.address, leads), *leads]:
         lead = f"{written} — "
         if heading.startswith(lead):
             return heading[len(lead):]
@@ -204,7 +206,7 @@ def hop_title(tree: Tree, index: DerivedIndex, registry: Registry, entry: EntryS
         return None
     table = index.entry_addresses(registry, data, entry.entry_id, entry.key)
     if address == entry.entry_id:
-        return row.title if row is not None else root_title(entry.entry_id, table["root"][6], registry.former)
+        return row.title if row is not None else root_title(entry.entry_id, table["root"][6], registry.former, registry.ids)
     return next((node[6] for node in table["nodes"] if node[0] == address), None)
 
 

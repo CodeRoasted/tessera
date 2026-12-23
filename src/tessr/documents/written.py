@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Any, Collection, Mapping
+from typing import Any, Callable, Collection, Mapping
 
 from ..foundation.gitio import remembered
 from ..foundation.scope import SCOPE
@@ -125,8 +125,18 @@ class Forms:
         return re.compile(rf"(?<![A-Za-z0-9_/-])({KEEP})?(?:({SCOPE})::)?({listed})-([1-9][0-9]*)(?![A-Za-z0-9_-])"
                           r"(\.md(?![A-Za-z0-9_-]))?")
 
-    def answer(self, value: dict[str, Any]) -> dict[str, Any]:
-        """`value`, an answer built with Addresses, each id of it in its Registry's form."""
+    def answer(self, value: Any) -> Any:
+        """`value`, an answer built with Addresses, each id of it in its Registry's form. An answer that carries `scope`
+        is a read of that Scope: its bare ids are its, but for those of its citers, this repository's
+        (`engine.folder`)."""
+        scope = value.get("scope") if isinstance(value, dict) else None
+        if isinstance(scope, str):
+            there = Forms(dict(self.scopes.get(scope, {})), self.scopes)
+            return {key: self._written(item) if key in ("cited_by", "citers") else there._written(item)
+                    for key, item in value.items()}
+        return self._written(value)
+
+    def _written(self, value: Any) -> Any:
         pattern = self._pattern()
 
         def written(match: re.Match[str]) -> str:
@@ -136,17 +146,19 @@ class Forms:
                 return match.group(0).removeprefix(KEEP)
             return (f"{scope}::" if scope else "") + form.write(prefix, number) + (name or "")
 
-        def rendered(item: Any) -> Any:
-            if isinstance(item, str):
-                return pattern.sub(written, item).replace(KEEP, "") if "-" in item or KEEP in item else item
-            if isinstance(item, list):
-                return [rendered(each) for each in item]
-            if isinstance(item, dict):
-                return {key: each if key in QUOTED and not isinstance(each, dict) else rendered(each)
-                        for key, each in item.items()}
-            return item
+        return _strings(value, lambda text: pattern.sub(written, text).replace(KEEP, "")
+                        if "-" in text or KEEP in text else text)
 
-        return rendered(value)
+    def addresses(self, value: Any) -> Any:
+        """`value`, which `answer` wrote into a file, with each of its own ids an Address again."""
+        heads = "|".join(form.rows(re.escape(prefix)) for prefix, form in self.own.items())
+        pattern = re.compile(rf"(?<![A-Za-z0-9_/:-])(?:{heads})(?![A-Za-z0-9_-])")
+
+        def read(match: re.Match[str]) -> str:
+            prefix, _, _, number, _ = split(match.group(0))
+            return f"{prefix}-{number}"
+
+        return _strings(value, lambda text: pattern.sub(read, text))
 
     def text(self, value: str) -> str:
         """The ids of one text Tessera composes itself, a file it writes, in their form."""
@@ -160,6 +172,29 @@ SPOKEN = ("id forms",)
 def spoken() -> Forms:
     """The forms the answer of the request running is written in: each configuration it reads adds its own."""
     return remembered(SPOKEN, Forms)
+
+
+def _strings(value: Any, change: Callable[[str], str]) -> Any:
+    """`value`, JSON, with `change` made to every string but those of the fields that quote (`QUOTED`)."""
+    if isinstance(value, str):
+        return change(value)
+    if isinstance(value, list):
+        return [_strings(item, change) for item in value]
+    if isinstance(value, dict):
+        return {key: item if key in QUOTED and not isinstance(item, dict) else _strings(item, change)
+                for key, item in value.items()}
+    return value
+
+
+def declared_forms(registries: list[dict[str, Any]]) -> Forms:
+    """The forms the rows of a graph or of a Knowledge base file declare (`kinds`' `declared`)."""
+    own = {}
+    for row in registries:
+        keys = (row.get("declared") or {}).get("ids")
+        if keys:
+            form = IdForm(keys["width"], keys["separator"], keys["cited"])
+            own.update({prefix: form for prefix in (*row["declared"].get("former", ()), row["prefix"])})
+    return Forms(own)
 
 
 def forms_of(forms: Mapping[str, IdForm]) -> dict[str, IdForm]:

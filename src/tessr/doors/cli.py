@@ -2890,6 +2890,11 @@ def _recorded_line(item: dict[str, Any]) -> str:
     return f"would record {item['id']}\t{item['path']}\t(removed by {item['commit'][:12]}, at ledger creation)"
 
 
+def _digits_of(entry_id: str) -> str:
+    """The digits a final id ends with, whatever its Registry writes before them (ADR-4.2)."""
+    return entry_id[len(entry_id.rstrip("0123456789")):]
+
+
 def _skipped_line(plan: bool, item: dict[str, str]) -> str:
     """A run of numbers an adoption moves its Registry's counter past (ADR-5.2): `would skip`, or `skipped` once
     applied, its first id, `to` its last for several, then why the run matters, since the skip cannot be undone."""
@@ -2906,8 +2911,9 @@ def _skipped_lines(plan: bool, runs: list[dict[str, str]], verbose: bool) -> lis
     line (`_skipped_line`) under `verbose`, or when there is one range alone."""
     if verbose or len(runs) <= 1:
         return [_skipped_line(plan, item) for item in runs]
-    prefix = runs[0]["from"].rsplit("-", 1)[0]
-    count = sum(int(item["to"].rsplit("-", 1)[1]) - int(item["from"].rsplit("-", 1)[1]) + 1 for item in runs)
+    first = runs[0]["from"]
+    prefix = first[:len(first) - len(_digits_of(first))].removesuffix("-")
+    count = sum(int(_digits_of(item["to"])) - int(_digits_of(item["from"])) + 1 for item in runs)
     first = runs[0]["from"] if runs[0]["from"] == runs[0]["to"] else f"{runs[0]['from']} to {runs[0]['to']}"
     return [f"{'would skip' if plan else 'skipped'} {count} numbers of {prefix} in {len(runs)} ranges, {first} …: "
             "tessr mint never grants them; a file that states one is still adopted at it"]
@@ -4246,7 +4252,7 @@ def _coverage(rows: list[dict[str, Any]], verbose: bool = False) -> list[str]:
     renamed = [ZERO_RENAME] if any(row["outcome"] == "zero" for row in rows) else []
     if verbose:
         return [f"  {_covered(row)}\t{_outcome(row, COVERAGE_LABELS)}" for row in rows] + renamed
-    numbered = sorted((row["id"] for row in rows if row["id"]), key=lambda found: int(found.rsplit("-", 1)[1]))
+    numbered = sorted((row["id"] for row in rows if row["id"]), key=lambda found: int(_digits_of(found)))
     lines = []
     if numbered:
         lines.append(f"  {len(numbered)} numbered, {numbered[0]}" + (f" to {numbered[-1]}" if len(numbered) > 1 else ""))

@@ -51,7 +51,7 @@ from ..documents.anchors import heading_anchors
 from ..documents.destinations import redirect
 from ..documents.markdown import parse as parse_markdown, split_lines
 from ..documents.forms import SAME, DocumentForm, node_table, outline, root_title, supported_pair
-from ..documents.written import spoken
+from ..documents.written import PLAIN, spoken
 from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, skeleton
 from ..foundation.continuation import continued
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, fail, operand,
@@ -1426,7 +1426,8 @@ def _declared(registry: Registry | GlobalRegistry) -> dict[str, Any]:
     `values`, `cites` and `required`, an undeclared shape reading as the open one with none of either; and
     `cite_policy`, the one key of its declaration the Citation grammar reads that this build declares (ADR-4.2), as
     declared or its default; and `former`, its former prefixes (ADR-1.2) in byte order, which a reader of an exported
-    file rewrites a span by as the clone does (ADR-30.2.6)."""
+    file rewrites a span by as the clone does (ADR-30.2.6); and `ids`, its `id_width`, `id_separator` and
+    `cite_separator`, where it declares one of them (ADR-4.2)."""
     former = sorted(registry.former, key=lambda prefix: prefix.encode("utf-8"))
     if isinstance(registry, GlobalRegistry):
         return {"file_name": None, "rows": {"on": rowform.TABLE, "column": registry.column, "aliases": registry.aliases},
@@ -1443,7 +1444,9 @@ def _declared(registry: Registry | GlobalRegistry) -> dict[str, Any]:
             "fields": [{"name": rule.name, "value": rule.value, "values": list(rule.values),
                         "cites": list(rule.cites), "required": rule.required}
                        for rule in (shape.fields if shape is not None else ())],
-            "cite_policy": registry.cite_policy, "former": former}
+            "cite_policy": registry.cite_policy, "former": former,
+            **({"ids": {"width": registry.ids.width, "separator": registry.ids.separator, "cited": registry.ids.cited}}
+               if registry.ids != PLAIN else {})}
 
 
 def _declarations(state: DesiredState) -> list[dict[str, Any]]:
@@ -1892,6 +1895,12 @@ class Service:
         self._operation.coordinate = state.coordinate
         self._operation.read = True
         state = self._reading(state, self.allocator(state).local_view())
+        return self._speaking(state)
+
+    @staticmethod
+    def _speaking(state: DesiredState) -> DesiredState:
+        """`state`, whose Registries' forms the request's answer is written in, less those of a tree it judged
+        (`checking.Reach.configured`), which come first."""
         for prefix, form in state.forms().items():
             spoken().own.setdefault(prefix, form)
         return state
@@ -1963,7 +1972,6 @@ class Service:
             raise TesseraError(errors)
         self._operation.coordinate = None if isinstance(form, checking.Unlocated) else state.coordinate
         self._operation.read = True
-        spoken().own.update(state.forms())
         return tree, state, checking.selected_configuration(self.git, state, form)
 
     def _configuration(self, state: DesiredState, **reads: str) -> dict[str, Any]:
@@ -3105,6 +3113,8 @@ class Service:
         key = self._warm_key(buffers)
         kept = self._warm
         if key is not None and kept is not None and kept.key == key:
+            if kept.graph is not None:
+                self._speaking(kept.graph.state)
             self._operation.read, self._operation.coordinate = kept.read, kept.coordinate
             return kept.graph, kept.reach
         graph, reach = self._build_lenient_graph(buffers)
@@ -3384,7 +3394,7 @@ class Service:
         if "kind" in body:
             return self._shell_complete(graph, str(body["kind"]), str(body.get("word", "")))
         if "card" in body:
-            return {"card": navigation.completion_card(graph, str(body["card"])),
+            return {"card": navigation.completion_card(graph, self._typed(graph.state, str(body["card"]))),
                     "unreadable_configuration": not reach.readable}
         return navigation.complete(*self._at(graph, body))
 

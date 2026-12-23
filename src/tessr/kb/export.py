@@ -19,7 +19,8 @@ from typing import Any
 
 from .refusal import refused
 from .archive import members, zipped
-from .container import MANIFEST, TEXT, required
+from ..documents.written import declared_forms
+from .container import MANIFEST, SPELLED, TEXT, required
 from .policy import Selection, View, load
 from .view import NO_TARGET, Cut, Leaving, Residue, cut, named
 from ..foundation.errors import literal
@@ -165,8 +166,11 @@ def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]]) -> i
     commit = graph["coordinate"].get("commit")
     result = cut(graph, Selection.of(view, graph))
     the_stamp = stamp(graph, view, result)
-    files = members(the_stamp, required(result.nodes, result.citations), result.registries, result.nodes,
-                    result.citations, result.text)
+    requires, nodes, citations = required(result.nodes, result.citations), result.nodes, result.citations
+    forms = declared_forms(result.registries)
+    if forms:
+        requires, nodes, citations = sorted([*requires, SPELLED]), forms.answer(nodes), forms.answer(citations)
+    files = members(the_stamp, requires, result.registries, nodes, citations, result.text)
     result.residue += [Residue(name, None, data[:start].count(b"\n") + 1, token)
                        for name, data in files.items() if name != TEXT for start, _, token in named(data, result.tokens)]
     if args.plan:

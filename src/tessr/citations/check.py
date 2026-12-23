@@ -2513,6 +2513,7 @@ class Reach:
         if state is not None:
             view = self._view(state)
             state = reading(self.git, state, view.refs)
+            spelling.spoken().own.update(state.forms())
             if not failed():
                 self._viewed = ((state.coordinate, state.remote, tuple(state.ledger_keys())), view)
         return tree, state, errors, readable, form

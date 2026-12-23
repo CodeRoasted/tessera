@@ -27,6 +27,7 @@ from ..citations.brief import ADDRESSED, LINKED, NAMED, Span, _under
 from ..citations.navigation import to_units
 from ..citations.resolution import padded_error, without_zeros
 from ..documents import address as grammar
+from ..documents.written import declared_forms, split
 from ..foundation.errors import Diagnostic, TesseraError, fail, sent
 from ..foundation.slug import slug
 from ..kb.container import TEXT, Piece
@@ -137,7 +138,10 @@ def part(piece: Piece) -> Part:
     """The part `piece` (`container.read_any`, which checked its file whole and proved the part) as a `Part`."""
     def lines(name: str) -> list[dict[str, Any]]:
         return [json.loads(line) for line in piece.members[name].splitlines() if line]
-    return Part(piece.manifest, lines(NODES), lines(CITATIONS), piece.members[TEXT], piece.identity)
+    nodes, citations, forms = lines(NODES), lines(CITATIONS), declared_forms(piece.manifest["registries"])
+    if forms:
+        nodes, citations = forms.addresses(nodes), forms.addresses(citations)
+    return Part(piece.manifest, nodes, citations, piece.members[TEXT], piece.identity)
 
 
 class Imported:
@@ -150,6 +154,7 @@ class Imported:
         self.project = held.stamp["project"]
         self._titles: hints.Titles | None = None
         self.registries: dict[str, dict[str, Any]] = {row["registry"]: row for row in held.manifest["registries"]}
+        self.forms = declared_forms(held.manifest["registries"])
         self.by_prefix = {row["prefix"]: row for row in self.registries.values()}
         self.nodes: dict[str, dict[str, Any]] = {}
         self.roots: dict[str, str] = {}
@@ -198,14 +203,30 @@ class Imported:
     def read(self, argument: str) -> str:
         """`argument` as the Address it reads as: one written with leading zeros in a prefix its Registry reads under
         the cite policy `relaxed` is its Address (ADR-7.2), by the reading keys the file carries (ADR-30.2.1)."""
+        found = self._spelled(argument)
+        if found is not None:
+            return found[0] if found[1] else argument
         address = self.unpadded(argument)
         if address is None or self._policy(address) != RELAXED:
             return argument
         return address
 
+    def _spelled(self, argument: str) -> tuple[str, bool] | None:
+        """`resolution.spelled` by the forms the file carries, for a prefix that declares one."""
+        read = split(argument)
+        if read is None or read[0] not in self.forms.own:
+            return None
+        return f"{read[0]}-{read[3]}{read[4]}", self.forms.own[read[0]].reads(read[1])
+
+    def spans(self, text: str) -> list[tuple[int, int, str]]:
+        return hints.spelled_spans(text, self.forms.own)
+
     def unpadded(self, argument: str) -> str | None:
         """The Address `argument` reads as but for the zeros of its number, when the file declares its prefix
         (`resolution.unpadded`); None for any other text."""
+        found = self._spelled(argument)
+        if found is not None:
+            return found[0]
         match = _PADDED.match(argument)
         if match is None or match.group(1) not in self.by_prefix:
             return None

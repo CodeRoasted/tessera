@@ -21,6 +21,7 @@ from ..config.config import Registry
 from ..documents import address as grammar
 from ..documents.forms import NodeTable, node_table
 from ..documents.rows import TABLE
+from ..documents.written import DASH, JOINED
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, quoted
 from ..foundation.continuation import LIMIT as COMPLETIONS_MAX, STEM
 from ..foundation.slug import casefold, word_character
@@ -33,7 +34,7 @@ from . import check, ignore, naming
 from .brief import NAMED, Cited, Graph, LinkEdge, Span, lead_paragraph, row_meaning
 from .citations import (Citation, ForeignCitation, ForeignName, NameCitation, cited, other_width, padded_line,
                         padded_pattern, rewrite, scan_line, scope_key, token_pattern)
-from .resolution import global_row
+from .resolution import global_row, spelled
 
 UTF16 = "utf-16"
 UTF32 = "utf-32"
@@ -671,8 +672,13 @@ def listed(graph: Graph, before: str) -> tuple[list[dict[str, Any]], int]:
     items: list[dict[str, Any]] = []
     if not alternatives:
         return items, -1
-    number = re.search(rf"(?<![A-Za-z0-9_-])({alternatives})-([0-9]*)\Z", before)
-    segment = re.search(rf"(?<![A-Za-z0-9_-])((?:{alternatives})-[1-9][0-9]*(?:\.{_SEGMENT}+)*)\.({_SEGMENT}*)\Z",
+    joined = [prefix for prefix, form in graph.state.forms().items() if form.reads(JOINED) and prefix in graph.prefixes]
+    number = re.search(rf"(?<![A-Za-z0-9_-])({alternatives})-([0-9]*)\Z", before) or _apart(joined, before)
+    if number is not None and number.group(0)[len(number.group(1)):][:1] == "-" \
+            and not graph.prefixes[number.group(1)].ids.reads(DASH):
+        return items, -1
+    written = r"[- ]?[0-9]+" if graph.state.forms() else "-[1-9][0-9]*"
+    segment = re.search(rf"(?<![A-Za-z0-9_-])((?:{alternatives}){written}(?:\.{_SEGMENT}+)*)\.({_SEGMENT}*)\Z",
                         before)
     if number is not None:
         registry = graph.prefixes[number.group(1)]
@@ -682,16 +688,26 @@ def listed(graph: Graph, before: str) -> tuple[list[dict[str, Any]], int]:
             if entry.state in VACATED:
                 continue
             spans = graph.spans(registry, entry)
-            items.append({"label": entry.entry_id, "insert": str(entry_number),
+            label = registry.ids.address(entry.entry_id)
+            items.append({"label": label, "insert": label[len(registry.prefix) + len(registry.ids.separator):],
                           "title": spans[0].title if spans else None, "state": entry.state,
                           "retired": entry.state == RETIRED})
         return items, number.start(2)
     if segment is not None:
-        for child, parent, state in _under(graph, segment.group(1)):
+        found = spelled(graph.state, segment.group(1))
+        for child, parent, state in _under(graph, found[0] if found is not None and found[1] else segment.group(1)):
             items.append({"label": child.address, "insert": child.address[len(parent) + 1:], "title": child.title,
                           "state": state, "retired": False})
         return items, segment.start(2)
     return items, -1
+
+
+def _apart(prefixes: list[str], before: str) -> re.Match[str] | None:
+    """A prefix of `prefixes`, whose Registry reads its ids without a separator, and the digits typed right after it."""
+    if not prefixes:
+        return None
+    alternatives = "|".join(re.escape(prefix) for prefix in sorted(prefixes, key=lambda prefix: (-len(prefix), prefix)))
+    return re.search(rf"(?<![A-Za-z0-9_-])({alternatives})([0-9]*)\Z", before)
 
 
 def _under(graph: Graph, address: str) -> list[tuple[Span, str, str]]:
@@ -774,7 +790,7 @@ def complete(graph: Graph, path: str, line: int, column: int, units: str) -> dic
     before = lines.text(path, line)[:column]
     items, start = listed(graph, before)
     if start >= 0:
-        begins = start - (len(items[0]["label"]) - len(items[0]["insert"])) if items else start
+        begins = max(0, start - (len(items[0]["label"]) - len(items[0]["insert"]))) if items else start
         if not items or not where.address(line, begins, column, before[:begins]):
             return {"items": [], "incomplete": False}
         replace = lines.range(path, line, start, column, units)
@@ -820,9 +836,9 @@ def worded(graph: Graph, before: str, line: int, where: Citable) -> list[dict[st
 
 
 def _stems(graph: Graph) -> list[tuple[str, str]]:
-    """Each Registry's prefix as its stem, `<PREFIX>-`, with its title, by UTF-8 bytes; never the Global registry's
+    """Each Registry's prefix as its stem, or what it writes in place of the dash, by UTF-8 bytes; never the Global
     (ADR-23.2.10)."""
-    titles = {f"{registry.prefix}-": registry.title for registry in graph.state.registries.values()}
+    titles = {f"{registry.prefix}{registry.ids.separator}": registry.title for registry in graph.state.registries.values()}
     return [(stem, titles[stem]) for stem in sorted(titles, key=lambda text: text.encode("utf-8"))]
 
 

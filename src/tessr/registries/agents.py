@@ -38,8 +38,9 @@ from pathlib import Path
 from typing import NamedTuple
 
 from .. import product_version
-from ..config.config import REGISTRIES_FILE, DesiredState, GlobalRegistry
+from ..config.config import REGISTRIES_FILE, DesiredState, GlobalRegistry, Registry
 from ..config.detect import unified_diff
+from ..documents.written import EITHER, PLAIN, SPACED
 from ..foundation.runtime import write_atomic
 from ..foundation.wire import canonical_json
 
@@ -182,10 +183,19 @@ def _declare(names: GlobalRegistry) -> str:
             f"`{names.prefix}` number and writes their one row into `{names.files[0]}`.\n")
 
 
+def _written_as(reg: Registry) -> str:
+    """What the table adds after the prefix of a Registry that declares how its ids are written (ADR-4.2): the id of
+    number 1, and the other separator it reads."""
+    if reg.ids == PLAIN:
+        return ""
+    also = {EITHER: ", read with or without the dash", SPACED: ", read with a space too"}.get(reg.ids.cited, "")
+    return f", written `{reg.written_id(1)}`{also}"
+
+
 def _table(state: DesiredState) -> str:
     """The table of the block and of the `tessera` skill: one row per registry in key order, as
     `state.registries` holds them, then the global registry's, last, when the configuration declares one."""
-    rows = [f"| `{reg.key}` | `{reg.prefix}` | {reg.title} | `{reg.path}` |" for reg in state.registries.values()]
+    rows = [f"| `{reg.key}` | `{reg.prefix}`{_written_as(reg)} | {reg.title} | `{reg.path}` |" for reg in state.registries.values()]
     names = state.names
     if names is not None:
         rows.append(f"| `{names.key}` | `{names.prefix}` | {names.title} | "

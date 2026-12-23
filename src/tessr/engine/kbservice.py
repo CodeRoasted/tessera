@@ -38,6 +38,7 @@ from ..citations import brief as briefing, find as finder, hints, navigation
 from ..citations.citations import foreign_line
 from ..config.config import McpPolicy
 from ..documents import address as grammar
+from ..documents.written import spoken
 from ..foundation import notes
 from ..foundation.errors import TesseraError, fail, operand, sent
 from ..foundation.runtime import Runtime, read_bytes, write_atomic
@@ -376,6 +377,12 @@ class KnowledgeService:
         self._loaded.wait()
         if self._refusal is not None:
             raise self._refusal
+        for serving in self._served.parts:
+            own = serving.graph.forms.own
+            if own and self._served.several:
+                spoken().scopes[serving.scope] = own
+            elif own:
+                spoken().own.update(own)
         return self._served
 
     def measure(self) -> Measure:

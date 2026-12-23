@@ -34,7 +34,10 @@ TEXT = "text.md"
 MEMBERS = (MANIFEST, README, "nodes.jsonl", "citations.jsonl", TEXT)
 """The members of a file, in the order they are stored: the manifest first, naming what the file is, then the reading
 instructions and index an agent with no tool but a file reader starts from (amended on 2026-12-13)."""
-FEATURES = ("cited", "judged", "outside_citers", "withholds")
+SPELLED = "spelled"
+"""The feature of a file whose Registries declare how their ids are written (`declared.ids`, ADR-4.2): its lines hold
+them so, and a reader that knew no such form would find no Entry by its Address."""
+FEATURES = ("cited", "judged", "outside_citers", SPELLED, "withholds")
 """Every feature name a file's `requires` may hold."""
 
 KEYS: dict[str, dict[str, str | None]] = {

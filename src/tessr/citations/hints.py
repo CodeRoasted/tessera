@@ -77,10 +77,11 @@ import re
 from bisect import bisect_left, bisect_right
 from functools import partial
 from itertools import islice
-from typing import TYPE_CHECKING, Any, Callable, Iterable, NamedTuple
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping, NamedTuple
 
 from ..documents.forms import form_key
 from ..documents.rows import row_slice
+from ..documents.written import IdForm
 from ..foundation import notes
 from ..documents import address as grammar
 from ..foundation.errors import CLONE, RETIRED_SUGGESTION, STATE_SUGGESTIONS, TesseraError
@@ -252,6 +253,15 @@ def _own_shaped(scope: str) -> re.Pattern[str]:
 def address_spans(text: str) -> list[tuple[int, int, str]]:
     """Each address-shaped span of a prompt, whatever its prefix: its start, its end and the span as written."""
     return scan_line(text, _SHAPED, [])
+
+
+def spelled_spans(text: str, forms: Mapping[str, IdForm]) -> list[tuple[int, int, str]]:
+    """`address_spans`, those of the prefixes of `forms` read as their Registry reads a token."""
+    found = address_spans(text)
+    if not forms:
+        return found
+    return [span for span in found if span[2].split("-", 1)[0] not in forms] + scan_line(
+        text, token_pattern(forms, forms, forms), [])
 
 
 class _Pointer(NamedTuple):
@@ -835,12 +845,7 @@ class Clone:
     def spans(self, text: str) -> list[tuple[int, int, str]]:
         """Each address-shaped span of a prompt (`address_spans`), one of a prefix whose Registry declares how its ids
         are written read as that Registry reads a token, and as no other."""
-        forms = self.graph.state.forms()
-        found = address_spans(text)
-        if not forms:
-            return found
-        return [span for span in found if span[2].split("-", 1)[0] not in forms] + scan_line(
-            text, token_pattern(forms, forms, forms), [])
+        return spelled_spans(text, self.graph.state.forms())
 
     def declares(self, prefix: str) -> bool:
         state = self.graph.state
