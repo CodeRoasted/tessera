@@ -25,9 +25,9 @@ Last push due by 2026-12-25 06:30 UTC. Owned files: `studies/adoption/`, this fi
 | Piece | Design | Review | Tests | Prototype | Judge |
 |---|---|---|---|---|---|
 | `binding` (ninth, added) | the promise: descent, then evidence; stops 5 of 11,199 real edits, 4 rightly; evidence, not a contract | settled on paper | none, by the owner | none | closed: `contract/number-names-document` takes its evidence |
-| `nested` (tenth, asked by the owner) | `defects-2.md` 7: `owning_registry` takes the innermost registry; from `main`, alone | | 31, 13 red | building | then `epic/adoption--ready-nested` |
+| `nested` (tenth, asked by the owner) | `defects-2.md` 7: `owning_registry` takes the innermost registry; from `main`, alone | | 31, 13 red | built (defe5f74); whole suite on GitHub, run 51465236985 | judging; then `epic/adoption--ready-nested` |
 | `first-minute` | yes, choose or no, three bars, each printed | settled | 143, 129 red | building | will use the holdout |
-| `given-number` | the Ledger alone holds; a maintainer runs `tessr sync` after the merge (owner, answer 3) | settled, two rounds | 127, being brought to answer 3 | building | |
+| `given-number` | the Ledger alone holds; a maintainer runs `tessr sync` after the merge (owner, answer 3) | settled, two rounds | 122 | built (cf39c55e): over five projects refused commits fall from 14 to 2, for one `sync` a new document | judging |
 | `address-citation` | declared URL templates, a link edge | settled | 105, 103 red | built (b7439c66): rust-rfcs 35 to 563 places read of 1,344, ember-rfcs 25 to 271 of 607 | judging |
 | `several-folders` | `**/` in the template; must wait for the binding repair | settled | 71, 67 red | built (77716016): k8s-keps 139 to 681 documents, mastg 75 to 1,005 | judging |
 | `row-number` | four repairs for all rows; then the key `rows.key = "number"`, resting on `given-number` | settled | 98, 82 red | repairs built (8be589d9): slips 1,503 of 1,505 rows, main 0; the key not started, by order | **refused** (d8021e34): handed off |
