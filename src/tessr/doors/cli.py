@@ -3694,6 +3694,11 @@ def brief_page_text(payload: dict[str, Any], paint: _Paint, verbose: bool) -> st
 
 
 
+def _bound_line(verb: str, row: dict[str, Any]) -> str:
+    """One row of names a sync binds, or would bind under its plan (ADR-34.2.9), with the id of its Entry."""
+    return f"{verb} {', '.join(chr(34) + item['name'] + chr(34) for item in row['names'])} to {row['id']}"
+
+
 def _synced_text(payload: dict[str, Any]) -> str:
     """`tessr sync`'s lines after its fetch: each grant and what it rewrote, the stale rewrites, the relink
     lines, the drafted acts recorded and each finding that kept a Registry's acts unrecorded, as `--plan` names it
@@ -3712,8 +3717,7 @@ def _synced_text(payload: dict[str, Any]) -> str:
     lines.extend(f"relinked {item['id']} {item['path']} (line in .tessera/moves)" for item in payload["relinks"])
     lines.extend(f"appended to .tessera/moves for the landing of {item['address']}: {item['line']}"
                  for item in _landing_lines(payload))
-    lines.extend(f"bound {', '.join(chr(34) + item['name'] + chr(34) for item in row['names'])} to {row['id']}"
-                 for row in payload.get("bound", ()))
+    lines.extend(_bound_line("bound", row) for row in payload.get("bound", ()))
     lines.extend(f"recorded {_drafted_text(item['line'])} in {item['registry']}" for item in payload.get("acts", ()))
     lines.extend(f"recorded nothing in its registry: {item['code']} at {item['location']}: {item['message']}"
                  for item in payload.get("refused", ()))
@@ -3779,7 +3783,8 @@ def _sync_plan_text(payload: dict[str, Any]) -> str:
     it (ADR-34.2.11.4), then each grant in grant order with the id it would get now, then each run of numbers
     a stated number makes the counter skip, its ids written with the prefix the plan gives it, then each relink line
     it would write on this branch, then every Citation and link it would rewrite, then each grant day it would write
-    on a draft's `granted` field line, then each stale rewrite, then each
+    on a draft's `granted` field line, then each stale rewrite, then each name it would bind, a drafted name's or a
+    drafted rename's successor (ADR-34.2.9), then each
     move and removal it would record on the ledgers and each recorded `relink` line it would delete from the working
     tree, then each drafted act of the Default branch it would record and each finding that keeps a Registry's acts from
     being recorded (ADR-34.2.9), then each line of a drafted act it would delete, recorded by then, `(recorded)` as the
@@ -3806,6 +3811,7 @@ def _sync_plan_text(payload: dict[str, Any]) -> str:
     lines += [f"would write {item['name']}: {item['day']} {item['path']}:{item['line']}" for item in payload["days"]]
     lines += [f"would rewrite stale {item['from']} -> {item['to']} at {item['path']}:{item['line']}:{item['column']}"
               for item in payload["stale"]]
+    lines += [_bound_line("would bind", row) for row in payload.get("bound", ())]
     lines += [f"would record {_drafted_text(item['line'])} in {item['registry']}" for item in payload["acts"]]
     lines += [f"would record nothing in its registry: {item['code']} at {item['location']}: {item['message']}"
               for item in payload["refused"]]
