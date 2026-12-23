@@ -598,17 +598,15 @@ def _shallow_commits(git: Git) -> set[str]:
 def history_cut(git: Git, tip: str | None, start: str | None) -> str | None:
     """Why the history from `tip` down to the horizon `start` may stop short (ADR-6.2): `grafts` or `shallow`, None when
     it is whole. With no horizon, or with no tip, it is the clone's whole history that must be whole (`has_grafts`,
-    `Git.is_shallow`). With one, only the commits of `git rev-list <tip> ^<start>` count (`beyond_horizon`): one a graft or
-    a replace ref names, one listed in `.git/shallow`; and the horizon itself must be held. A clone fetched down to the
-    horizon is whole."""
+    `Git.is_shallow`). With one, only the commits of `git rev-list <tip> ^<start>` count (`beyond_horizon`): one a
+    graft names, one listed in `.git/shallow`; and the horizon itself must be held. A clone fetched down to the horizon is whole."""
     whole = "grafts" if has_grafts(git) else ("shallow" if git.is_shallow() else None)
     if whole is None or start is None or tip is None or not git.has_commit(start):
         return whole
     walked = beyond_horizon(git, tip, start)
     grafts = {line.split()[0] for line in (git.view().grafts or b"").decode("ascii", "replace").splitlines()
               if line.strip() and not line.startswith("#")}
-    replaced = {name.rsplit("/", 1)[-1] for name in git.refs("refs/replace/")}
-    if walked & (grafts | replaced):
+    if walked & grafts:
         return "grafts"
     return "shallow" if walked & _shallow_commits(git) else None
 
