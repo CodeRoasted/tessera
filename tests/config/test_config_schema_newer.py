@@ -8,11 +8,11 @@ from __future__ import annotations
 
 import pytest
 
-from support.upgrade import (CONFIG, MODES, NEWER, RELEASED, SCHEMA_AT, TOOL, at_schema, configuration,
-                             located, printed, repository)
+from support.upgrade import (CONFIG, MODES, NEWER, RELEASED, SCHEMA_AT, SET_TOOL, TOOL, UNRELEASED, UPGRADE_TO,
+                             at_schema, configuration, located, printed, repository)
 
 BOTH = pytest.mark.parametrize("mode", MODES)
-UPGRADE = f"upgrade tessr to a build that reads schema {NEWER}, and leave schema = {NEWER} as it is"
+UPGRADE = f"{UPGRADE_TO}, and leave schema = {NEWER} as it is"
 
 
 def refusals(result) -> list[dict]:
@@ -106,6 +106,20 @@ def test_a_fetch_that_brings_the_newer_schema_moves_the_default_branch_then_refu
     is_r(fetched, f"origin/main:{SCHEMA_AT}", "system fetch")
 
 
+@pytest.mark.parametrize("command", ["fetch", "sync"])
+def test_a_fetch_over_a_default_branch_already_newer_still_brings_what_landed_since(world, command):
+    # refs: ADR-8.2, AC-draft-3b2d9d-2
+    """The refusal comes after the fetch, never in its place: the clone that waits for its upgrade is not left behind."""
+    repo = newer_default(world, "remote")
+    colleague = world.clone(repo.bare, "colleague")
+    (colleague / "src/z.py").write_bytes(b"z = 1\n")
+    landed = world.commit_all(colleague, "a commit landed after the bump")
+    world.git(colleague, "push", "-q", "origin", "main")
+    refused = repo.tessr(*READERS[command], "--json")
+    assert repo.git("rev-parse", "origin/main") == landed, f"{command} refused before it fetched"
+    is_r(refused, f"origin/main:{SCHEMA_AT}", command)
+
+
 # -- The number is never lowered --------------------------------------------------------------------------------------
 
 @BOTH
@@ -142,4 +156,42 @@ def test_control_an_older_file_is_still_raised_to_the_tools_schema(world, mode, 
     repo.write({CONFIG: configuration(mode, older)})
     payload = repo.check()
     assert ("E-CONFIG-SCHEMA", SCHEMA_AT) in located(payload), payload
-    assert {error["next"] for error in payload["errors"]} == {f"set schema = {TOOL}"}, payload
+    assert {error["next"] for error in payload["errors"]} == {SET_TOOL}, payload
+
+
+# -- An older file under a newer Default branch gets one instruction ---------------------------------------------------
+
+OLDER = pytest.mark.parametrize("older", [RELEASED[-1], UNRELEASED], ids=["released", "unreleased"])
+
+
+@BOTH
+@OLDER
+def test_an_older_file_under_a_newer_default_branch_is_told_to_upgrade_alone(world, mode, older):
+    # refs: AC-draft-3b2d9d-2
+    repo = newer_default(world, mode)
+    repo.stage({CONFIG: configuration(mode, older)})
+    at = f"{repo.default}:{SCHEMA_AT}"
+    is_r(repo.tessr("check", "--json"), at, "worktree")
+    is_r(repo.tessr("check", "--tree", "staged", "--json"), at, "staged")
+    hooked = repo.hooked("a file older than the tool")
+    assert hooked.returncode != 0, "the hook passed the commit"
+    assert printed(hooked) == [("E-CONFIG-SCHEMA", at, UPGRADE)], hooked.stderr
+    assert "set schema" not in hooked.stdout + hooked.stderr
+    alone = refusals(repo.tessr("setup", "validate", "--worktree", "--json"))
+    assert [(e["code"], e["location"], e["next"]) for e in alone] == [("E-CONFIG-SCHEMA", SCHEMA_AT, SET_TOOL)], alone
+
+
+@pytest.mark.parametrize("schema", [RELEASED[-1], NEWER], ids=["older-tree", "newer-tree"])
+def test_a_command_that_reads_a_newer_default_branch_is_refused_whatever_schema_the_tree_states(world, schema):
+    # refs: ADR-8.2, AC-draft-3b2d9d-2
+    """`check` reads the tree's own file first, and has its clauses above. Where the tree is at K too, the contract does
+    not say which of the two files a command names: either is accepted, and one finding alone."""
+    repo = newer_default(world, "local")
+    repo.write({CONFIG: configuration("local", schema)})
+    before = unchanged(repo)
+    for command, argv in READERS.items():
+        if command != "check":
+            result = repo.tessr(*argv, "--json")
+            own = schema == NEWER and refusals(result)[0]["location"] == SCHEMA_AT
+            is_r(result, SCHEMA_AT if own else f"{repo.default}:{SCHEMA_AT}", command)
+    assert unchanged(repo) == before

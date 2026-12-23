@@ -7,12 +7,14 @@ repositories a published release set up and judged, replayed from `tests/fixture
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import subprocess
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
+from support.bump import REGISTRIES as CONFIG, SCHEMA_LINE
 from support.world import FIXTURES, run_bounded, write_lf
 from tessr.config.config import SCHEMA_VERSION
 
@@ -25,7 +27,10 @@ UNRELEASED = 13
 """A schema no release has carried, older than the tool's."""
 TOOL, NEWER = SCHEMA_VERSION, SCHEMA_VERSION + 1
 """T or M, the schema this tool reads, and K, one it does not read yet."""
-CONFIG = ".tessera/registries.toml"
+SET_TOOL = f"set schema = {TOOL}"
+"""The `next:` of a file older than the tool."""
+UPGRADE_TO = f"upgrade tessr to a build that reads schema {NEWER}"
+"""How every `next:` of a schema newer than the tool begins."""
 SCHEMA_AT, BASELINE_AT = f"{CONFIG}#schema", f"{CONFIG}#identity.baseline"
 SPEC, README = "docs/spec/SPEC-1.md", "README.md"
 CITING = "# Readme\n\nSee SPEC-1.1 for the errors.\n"
@@ -81,9 +86,21 @@ def identity(baseline: str | None) -> str:
 
 def at_schema(text: str, schema: int) -> str:
     """The configuration `text` with its `schema` line alone changed."""
-    out, count = re.subn(r"^schema = \d+$", f"schema = {schema}", text, count=1, flags=re.M)
+    out, count = SCHEMA_LINE.subn(f"schema = {schema}", text, count=1)
     assert count == 1, text
     return out
+
+
+def rewrite_schema(clone: Path, schema: int) -> None:
+    """The `schema` line of `clone`'s own configuration changed, and nothing else: what `set schema = <n>` asks for."""
+    write_lf(clone / CONFIG, at_schema((clone / CONFIG).read_text("utf-8"), schema))
+
+
+def committed(world, clone: Path, message: str) -> str:
+    """Everything of `clone` committed by git alone, no hook run: a commit of another build, or one no check judged."""
+    world.git(clone, "add", "-A")
+    world.git(clone, "commit", "-q", "--no-verify", "-m", message)
+    return world.git(clone, "rev-parse", "HEAD")
 
 
 @dataclass
@@ -92,8 +109,6 @@ class Repository:
     path: Path
     mode: str
     bare: Path | None
-    marks: dict[str, str] = field(default_factory=dict)
-    """The commits a test names: `W`, the one that wrote the Citation."""
 
     @property
     def default(self) -> str:
@@ -117,11 +132,10 @@ class Repository:
     def commit(self, files: dict[str, str], message: str) -> str:
         """`files` committed by git alone, no hook run, and pushed when the checkout is on the Default branch."""
         self.write(files)
-        self.git("add", "-A")
-        self.git("commit", "-q", "--no-verify", "-m", message)
+        made = committed(self.world, self.path, message)
         if self.git("branch", "--show-current") == "main":
             self.push()
-        return self.git("rev-parse", "HEAD")
+        return made
 
     def push(self) -> None:
         if self.mode == "remote":
@@ -182,10 +196,26 @@ def printed(done: subprocess.CompletedProcess) -> list[tuple[str, str, str]]:
 
 def repository(world, mode: str, schema: int, *, name: str = "repo", baseline: bool = False, extra: str = "",
                spec: str = SPEC_DOC) -> Repository:
-    """The criterion's repository, `main` checked out and the commit hook installed: SPEC-1 granted, no commit of its
-    history at another schema than `schema`; W, which writes the Citation in `README.md`; then a commit declaring the
-    identity baseline at W when `baseline`, or one changing a file no judged path holds, so that W is older than the
-    tip. The Ledger is granted while the one commit is at the tool's schema, then that commit is made again."""
+    """The criterion's repository (`_built`), built once per session for these arguments and copied for each test."""
+    stated = f"{mode}\n{schema}\n{name}\n{baseline}\n{extra}\n{spec}"
+    path = world.from_template(name, f"upgrade-{hashlib.sha256(stated.encode()).hexdigest()[:16]}",
+                               lambda builder, named: _built(builder, named, mode, schema, baseline, extra, spec))
+    bare = None
+    if mode == "remote":
+        bare = (path / CARRIED).rename(world.root / f"{name}.git")
+        world.git(path, "remote", "set-url", "origin", str(bare))
+    return Repository(world, path, mode, bare)
+
+
+CARRIED = ".git/remote.git"
+"""Where a template carries its bare remote, so that one copy takes both."""
+
+
+def _built(world, name: str, mode: str, schema: int, baseline: bool, extra: str, spec: str) -> Path:
+    """`main` checked out and the commit hook installed: SPEC-1 granted, no commit of its history at another schema than
+    `schema`; W, which writes the Citation in `README.md`; then a commit declaring the identity baseline at W when
+    `baseline`, or one changing a file no judged path holds, so that W is older than the tip. The Ledger is granted
+    while the one commit is at the tool's schema, then that commit is made again. Its remote is moved to `CARRIED`."""
     path, bare = world.root / name, None
     if mode == "remote":
         bare = world.bare(f"{name}.git")
@@ -211,10 +241,12 @@ def repository(world, mode: str, schema: int, *, name: str = "repo", baseline: b
         repo.git("commit", "-q", "--no-verify", "--amend", "-m", f"the configuration at schema {schema}, and SPEC-1")
         if bare is not None:
             repo.git("push", "-q", "--force", "origin", "main")
-    repo.marks["W"] = repo.commit({README: CITING}, "W: README.md cites SPEC-1.1")
-    after = {CONFIG: configuration(mode, schema, repo.marks["W"], extra)} if baseline else {"src/x.py": "x = 1\n"}
+    written = repo.commit({README: CITING}, "W: README.md cites SPEC-1.1")
+    after = {CONFIG: configuration(mode, schema, written, extra)} if baseline else {"src/x.py": "x = 1\n"}
     repo.commit(after, "the identity baseline at W" if baseline else "a file no judged path holds")
-    return repo
+    if bare is not None:
+        bare.rename(path / CARRIED)
+    return path
 
 
 def recorded(world, fixture: str, mode: str, stream: bytes | None = None) -> Repository:
@@ -308,7 +340,7 @@ def follow_nexts(repo: Repository, limit: int = 6) -> list[str]:
         seen.add(found)
         action = found[1]
         if setting := SET_KEY.fullmatch(action):
-            repo.write({CONFIG: at_schema(repo.read(CONFIG), int(setting[2]))})
+            rewrite_schema(repo.path, int(setting[2]))
             trail.append(f"  schema = {setting[2]} written")
         elif declaring := DECLARE.fullmatch(action):
             repo.git("reset", "-q", "--hard", "HEAD")

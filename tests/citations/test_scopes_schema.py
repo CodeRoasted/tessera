@@ -7,18 +7,22 @@ Tokens are spelled with `@` for the fixture's prefix (`support.scopes.spelled`).
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
-from support.scopesrecorded import (EMPTY_KEPT_OUT, FINDINGS, HELD, HELD_KEPT_OUT, N, NEWER, OLDER, SAID, T, UNVERIFIED,
-                                    VERDICTS, after, checked, cites_only_what_holds, cloned, correct, fetched,
+from support.scopes import spelled
+from support.scopesrecorded import (EMPTY_KEPT_OUT, FINDINGS, HELD, HELD_KEPT_OUT, N, SAID, UNVERIFIED, VERDICTS, after,
+                                    baseline_at_tip, checked, cites_only_what_holds, cloned, correct, fetched,
                                     fetched_by_another_build, moved_to, moved_to_the_kept_out_tip, notices,
                                     record_of, recorded_scopes, store_tip, tip_of, upgraded)
-from support.scopes import spelled
+from support.upgrade import (NEWER, SCHEMA_AT, SET_TOOL, TOOL as T, UNRELEASED as OLDER, UPGRADE_TO, located,
+                             rewrite_schema)
 from support.view import ok
 from support.world import write_lf
 
 FETCH = "tessr system fetch"
-UPGRADE = f"upgrade tessr to a build that reads schema {NEWER}, then {FETCH}"
+UPGRADE = f"{UPGRADE_TO}, then run tessr check: it names this project's own schema bump, if one is due"
 MOVE = f"move pub's configuration to schema {T} in its own repository, then {FETCH}"
 BOTH_CLONES = pytest.mark.parametrize("store", [HELD, None], ids=["the-release-s-store", "fresh"])
 """The clone whose store the release fetched, and a fresh one."""
@@ -42,14 +46,24 @@ def not_said_unread(out: str, schema: int) -> None:
         f"this build reads schema {schema}, and says it does not:\n{out}"
 
 
-def refused_unfetched(world, clone, following: str) -> list[dict]:
-    """`resolve` and `brief` of a Citation of `pub`, each refused `E-SCOPE-UNFETCHED` ending on `following`."""
-    out = []
-    for argv in READS:
-        error = world.tessr(clone, *argv, "--json").error()
-        assert (error["code"], error["next"]) == ("E-SCOPE-UNFETCHED", following), (argv, error)
-        out.append(error)
-    return out
+def refused_unfetched(world, clone, argv: tuple[str, ...], following: str) -> None:
+    """A read of a Citation of `pub` refused `E-SCOPE-UNFETCHED`, its `next:` `following`."""
+    error = world.tessr(clone, *argv, "--json").error()
+    assert (error["code"], error["next"]) == ("E-SCOPE-UNFETCHED", following), (argv, error)
+
+
+def fetch_says(world, clone, line: str, following: str) -> None:
+    """`tessr system fetch` and `tessr sync` each print `line`, `following` below it."""
+    for verb in (("system", "fetch"), ("sync",)):
+        assert after(ok(world.tessr(clone, *verb), " ".join(verb)).out, line) == following, verb
+
+
+def unread_json(world, clone, pub: dict, tip: str, schema: int, following: str) -> None:
+    """The scope's `unread` in `pub`, what `check --json` answered of it, and in `system fetch --json`."""
+    expected = {"tip": tip, "schema": schema, "next": following}
+    assert pub["unread"] == expected
+    (item,) = ok(world.tessr(clone, "system", "fetch", "--json"), "system fetch --json").json()["scopes"]
+    assert (item["scope"], item["unread"]) == ("pub", expected)
 
 
 # -- what the release said --------------------------------------------------------------------------------------------
@@ -79,8 +93,8 @@ def test_control_a_citing_repository_not_yet_moved_is_still_refused_at_its_schem
     """ADR-1.2: a released schema is read at a foreign tip, and judges no tree of this repository."""
     refused = world.tessr(cloned(world, scopes, "old", HELD), "check", "--json")
     assert refused.code == 1, refused.out
-    assert [(error["code"], error["location"]) for error in refused.json()["errors"]] == [
-        ("E-CONFIG-SCHEMA", ".tessera/registries.toml#schema")], refused.out
+    assert located(refused.json()) == [("E-CONFIG-SCHEMA", SCHEMA_AT)], refused.out
+    assert refused.json()["errors"][0]["next"] == SET_TOOL, refused.out
 
 
 # -- the citing repository upgrades first -----------------------------------------------------------------------------
@@ -158,15 +172,17 @@ def test_a_foreign_configuration_of_a_released_schema_holds_its_defects_as_one_o
 # -- the scope upgrades first -----------------------------------------------------------------------------------------
 
 def kept_out_with_no_tip(world, clone, tip: str, schema: int, following: str) -> None:
-    """The four answers of a clone that holds no readable tip of `pub`: `check` exits 0 with the four Citations
-    unverified, and its notice, the line of the fetch, `resolve` and `brief` each end on `following`."""
-    code, findings, citations, _ = checked(world, clone)
+    """The answers of a clone that holds no readable tip of `pub`: `check` exits 0 with the four Citations unverified;
+    its notice, the line of each fetch, `resolve` and `brief` are followed by `following`, which `--json` holds too."""
+    code, findings, citations, pub = checked(world, clone)
     assert (code, findings, citations) == (0, [], UNVERIFIED)
+    unread_json(world, clone, pub, tip, schema, following)
     said = world.tessr(clone, "check")
     assert after(said.out, f"tessr: notice[scope]: pub: {unread(tip, schema)}; 4 citations unverified") == following
     assert "scope pub not fetched" in said.out.splitlines(), said.out
-    assert after(fetched(world, clone), f"scope pub: {unread(tip, schema)}") == following
-    refused_unfetched(world, clone, following)
+    fetch_says(world, clone, f"scope pub: {unread(tip, schema)}", following)
+    for argv in READS:
+        refused_unfetched(world, clone, argv, following)
 
 
 def test_the_scope_upgrades_first_and_a_fresh_clone_is_told_to_upgrade(world, scopes):
@@ -198,33 +214,47 @@ def test_the_scope_upgrades_first_and_a_clone_that_holds_a_readable_tip_judges_t
         said = fetched(world, clone)
         assert "scope pub: fetched" in said.splitlines(), said
     tip = moved_to(world, scopes.pub, NEWER)
-    code, findings, citations, _ = checked(world, clone)
+    code, findings, citations, pub = checked(world, clone)
     assert (code, findings, citations) == (1, FINDINGS, VERDICTS), f"judged at the tip held, of schema {N}"
     said = world.tessr(clone, "check").out
     notice = f"tessr: notice[scope]: pub: {unread(tip, NEWER)}; judged at its last readable fetch, {readable[:12]}"
     assert after(said, notice) == UPGRADE
-    assert after(fetched(world, clone), f"scope pub: kept at {readable[:12]}: {unread(tip, NEWER)}") == UPGRADE
+    fetch_says(world, clone, f"scope pub: kept at {readable[:12]}: {unread(tip, NEWER)}", UPGRADE)
+    unread_json(world, clone, pub, tip, NEWER, UPGRADE)
 
 
-def test_the_next_of_a_newer_scope_is_run_and_brings_the_verdict(world, scopes):
+def bumped_by_its_next_lines(world, clone, tip: str, schema: int, env: dict[str, str] | None = None) -> None:
+    """The upgraded build's two `tessr check`, the `next:` of the first followed as printed between them: the
+    project's own schema bump, then the verdict at `pub`'s `tip`, which the second fetches by itself."""
+    first = world.tessr(clone, "check", "--json", env=env).json()
+    assert located(first) == [("E-CONFIG-SCHEMA", SCHEMA_AT)], first
+    assert first["errors"][0]["next"] == f"set schema = {schema}", first
+    rewrite_schema(clone, schema)
+    code, findings, citations, pub = checked(world, clone, env=env)
+    assert (code, findings, citations, pub["tip"], pub["unread"]) == (1, FINDINGS, VERDICTS, tip, None)
+
+
+def test_the_next_of_a_newer_scope_is_followed_to_the_verdict(world, scopes):
     # refs: AC-draft-6e5bb0-1
-    """The upgrade the `next:` asks for, a build that reads K, then the fetch it names, run as printed. `priv` is still
-    at T there, and the criterion does not say what that fetch answers: it fetches, or it is refused for `priv`'s own
-    schema and for nothing else. With `priv` moved to K too, the same fetch brings the verdict at `pub`'s new tip."""
+    """The upgrade that the `next:` asks for is a copy of this build that reads K. A test cannot give that copy a reader
+    of T without knowing how this build writes one, so `priv` declares an identity baseline at its tip, as a bump from
+    a schema that a build holds no reader of needs. The test after this one runs the same path through a real reader."""
     moved_to(world, scopes.priv, T)
+    baseline_at_tip(world, scopes.priv)
     tip = moved_to(world, scopes.pub, NEWER)
     clone = cloned(world, scopes, "clone")
     said = world.tessr(clone, "check").out
-    following = after(said, f"tessr: notice[scope]: pub: {unread(tip, NEWER)}; 4 citations unverified")
-    assert following == UPGRADE
-    build = upgraded(world, NEWER)
-    first = world.tessr(clone, "system", "fetch", "--json", env=build)
-    assert first.code == 0 or [error["code"] for error in first.error()] == ["E-CONFIG-SCHEMA"], first.out + first.err
-    moved_to(world, scopes.priv, NEWER)
-    world.git(clone, "pull", "-q", "--ff-only")
-    assert "scope pub: fetched" in fetched(world, clone, build).splitlines()
-    code, findings, citations, pub = checked(world, clone, env=build)
-    assert (code, findings, citations, pub["tip"]) == (1, FINDINGS, VERDICTS, tip)
+    assert after(said, f"tessr: notice[scope]: pub: {unread(tip, NEWER)}; 4 citations unverified") == UPGRADE
+    bumped_by_its_next_lines(world, clone, tip, NEWER, upgraded(world, NEWER))
+
+
+@pytest.mark.parametrize("store", [HELD_KEPT_OUT, EMPTY_KEPT_OUT, None], ids=lambda store: store or "fresh")
+def test_an_upgraded_build_names_the_project_s_own_bump_then_fetches_the_scope_itself(world, scopes, store):
+    # refs: AC-draft-6e5bb0-1
+    """The same two checks with this build as the upgrade, over what the release left: `priv` still at N, not bumped,
+    and `pub` at T, the tip that the release kept out."""
+    tip = moved_to_the_kept_out_tip(world, scopes)
+    bumped_by_its_next_lines(world, cloned(world, scopes, "clone", store), tip, T)
 
 
 # -- the upgrade is enough: the record of a tip kept out ---------------------------------------------------------------
@@ -286,20 +316,51 @@ def test_the_record_of_a_build_that_did_not_read_the_released_schema_does_not_ou
     assert checked(world, clone)[:3] == (1, FINDINGS, VERDICTS)
 
 
+FAILED = r"tessr: notice\[scope\]: pub: {}fetching failed \(.+\){}(; not fetched again until .+)?"
+
+
 @KEPT_OUT
-def test_a_record_older_than_the_upgrade_is_not_told_when_the_fetch_fails(world, scopes, store):
+@pytest.mark.parametrize("argv", [("check",), *READS], ids=lambda argv: argv[0])
+def test_a_record_older_than_the_upgrade_is_not_told_when_the_fetch_fails(world, scopes, store, argv):
     # refs: AC-draft-6e5bb0-1
-    """ADR-33.2.3: the record holds only while this build cannot read that schema, so with the remote gone the notice
-    names the failed fetch and never says of this build's own schema that the build does not read it."""
+    """ADR-33.2.3: with the remote gone, each command reads the scope as after any failed fetch, at the tip held or at
+    none. Each runs first in a clone of its own, so that no other command's record of the failure helps it."""
+    moved_to(world, scopes.priv, T)
+    held = tip_of(world, scopes.pub)[:12] if store == HELD_KEPT_OUT else None
+    clone = cloned(world, scopes, "clone", store)
+    scopes.pub.rename(scopes.pub.with_name("gone.git"))
+    for _ in range(2):
+        said = world.tessr(clone, *argv)
+        not_said_unread(said.out + said.err, SAID["next"])
+        if held is not None:
+            (notice,) = notices(said.out)
+            assert re.fullmatch(FAILED.format("", f"; judged at its last fetch, {held}"), notice), notice
+            assert f"scope pub at {held}, ledgers " in said.out, said.out
+            assert said.code == (1 if argv[0] == "check" else 0), said.out + said.err
+        elif argv[0] == "check":
+            (notice,) = notices(said.out)
+            assert re.fullmatch(FAILED.format("4 citations unverified: ", ""), notice), notice
+            assert said.code == 0, said.out + said.err
+        else:
+            refused_unfetched(world, clone, argv, FETCH)
+    code, findings, citations, pub = checked(world, clone)
+    assert (code, findings, citations, pub["unread"]) == ((1, FINDINGS, VERDICTS, None) if held is not None else
+                                                          (0, [], UNVERIFIED, None))
+
+
+@KEPT_OUT
+def test_control_no_fetch_that_fails_tells_a_record_older_than_the_upgrade(world, scopes, store):
+    # refs: AC-draft-6e5bb0-1
+    """Green before the criterion: a fetch that fails tells its failure, and reads no record."""
     moved_to(world, scopes.priv, T)
     clone = cloned(world, scopes, "clone", store)
     scopes.pub.rename(scopes.pub.with_name("gone.git"))
-    for argv in (("check",), ("check", "--fetched")):
-        said = world.tessr(clone, *argv).out
-        not_said_unread(said, SAID["next"])
-    assert checked(world, clone)[3]["unread"] is None
-    (notice,) = notices(world.tessr(clone, "check").out)
-    assert "fetching failed (" in notice, notice
+    for argv in (("system", "fetch"), ("sync",), ("check", "--fetched")):
+        said = world.tessr(clone, *argv)
+        not_said_unread(said.out + said.err, SAID["next"])
+        assert said.out.count("fetching failed (") == 1, (argv, said.out)
+    (item,) = world.tessr(clone, "system", "fetch", "--json").json()["scopes"]
+    assert item["unread"] is None, item
 
 
 # -- an older schema no release has carried ----------------------------------------------------------------------------
