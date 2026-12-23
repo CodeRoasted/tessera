@@ -2730,9 +2730,9 @@ of its own schema under its own gates.
    - **The bump squashed or rebased on merge:** the pinned commit is in no history of the Default branch, and every
      validation stops at `fetch_build` until a new pin lands.
    - **A Registry declared between step 1 and the bump, from a schema that no release carried:** the advance stops
-     at its merge, and the bump is refused `E-CHECK-BUMP` until step 1 is made again at the new tip, loud. Declared at any other time, it is an ordinary
-     change of the configuration: the schema is unchanged, every build of that schema reads it, no pin moves and no
-     writer waits.
+     at its merge, and the bump is refused `E-CHECK-BUMP` until step 1 is made again at the new tip, loud. Declared
+     at any other time, it is an ordinary change of the configuration: the schema is unchanged, every build of that
+     schema reads it, no pin moves and no writer waits.
    - **The build first, or the configuration first, in two pull requests:** the Default branch holds a commit whose
      own build cannot read its configuration, and its own Action refuses it, `E-CONFIG-SCHEMA`.
 8. **A read point whose configuration this build cannot read covers nothing** (ADR-6.2). When the effective
