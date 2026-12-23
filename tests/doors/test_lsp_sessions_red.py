@@ -4,6 +4,7 @@ probe beside it and each red on the tree it was written against."""
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -140,4 +141,59 @@ def test_a_deeply_nested_message_does_not_end_the_server(world):
     session.proc.stdin.flush()
     answer = session.next_message("the refusal of a message nested too deep")
     assert answer["id"] is None and answer["error"]["code"] in (-32700, -32600), answer
+    session.close()
+
+
+@pytest.mark.parametrize("nested", ["> " * 1000 + "x DEC-99\n", "".join("  " * depth + "- x\n" for depth in range(600))],
+                         ids=["block-quotes", "list-items"])
+def test_a_deeply_nested_document_is_judged_or_refused_never_an_internal_error(world, nested):
+    """UG-5.1: the errors `tessr check` would report arrive as diagnostics. In a document nested deep enough, the
+    judgement ends in `RecursionError`, answered `E-ENGINE-INTERNAL`: `tessr check` exits 2, and the editor shows no
+    diagnostic of any file of the clone while that buffer is open."""
+    repo = by_name_alone(world, brief_repo(world))
+    write_lf(repo / "README.md", CITES + "\n" + nested)
+    checked = world.tessr(repo, "check", "--json")
+    assert b"E-ENGINE-INTERNAL" not in checked.out.encode(), checked.out[:300]
+    assert "DEC-99" in refused_ids(world, repo)
+
+
+def test_a_long_line_of_names_and_citations_is_answered_within_ten_seconds(world):
+    """A line that writes a declared name and two Citations 10 000 times, 360 kB, as a generated one-line file may:
+    `naming._Lines.blocked_span` reads every Citation of the line for each name of it, so the first hover waits about
+    21 s on the machine this was written on, 5 s at half the length, and over 60 s at twice."""
+    repo = by_name_alone(world, brief_repo(world))
+    session = Session(world, repo)
+    assert card(session, (repo / "README.md").as_uri()) is None, "the engine is warm"
+    uri = opened(session, repo / "README.md", "See DEC-2 and DEC-99 by the Ledger. " * 10_000 + "\n")
+    began = time.monotonic()
+    assert card(session, uri) == "**DEC-2** · Ledger per registry"
+    waited = time.monotonic() - began
+    session.close()
+    assert waited < 10, f"the hover waited {waited:.1f} s"
+
+
+def test_a_moved_entry_edited_in_a_buffer_reads_as_check_reads_it_saved(world):
+    """UGD-5.1: "An open buffer's unsaved text is judged in place of the file on disk". `DEC-2`'s file is moved below its
+    Registry's folder and the move staged, then an edit is typed and not saved: `check` on that text refuses
+    `E-ENTRY-UNBOUND`, moved and edited in one step (UGD-9), and `DEC-2` resolves nowhere, while the editor shows no
+    error and `DEC-2` opens, until the save turns it all red. With the move not staged, the editor says what `check`
+    says. Shrunk from seed 69 of `fuzz_lsp.py`."""
+    repo = by_name_alone(world, brief_repo(world))
+    moved = repo / "docs/dec/old/DEC-2.md"
+    moved.parent.mkdir()
+    world.git(repo, "mv", "docs/dec/DEC-2.md", "docs/dec/old/DEC-2.md")
+    typed = moved.read_text("utf-8").replace("## Context\n", "One more line.\n\n## Context\n")
+    session = Session(world, repo)
+    uri = opened(session, repo / "README.md", (repo / "README.md").read_text("utf-8") + "\nSee DEC-2.\n")
+    opened(session, moved, typed)
+    line = (repo / "README.md").read_text("utf-8").count("\n") + 1
+    at = {"textDocument": {"uri": uri}, "position": {"line": line, "character": 5}}
+    shown = session.request("textDocument/definition", at)
+    write_lf(moved, typed)
+    codes = [error["code"] for error in world.tessr(repo, "check", "--json").json()["errors"]]
+    assert "E-ENTRY-UNBOUND" in codes, codes
+    assert world.tessr(repo, "resolve", "DEC-2").code != 0
+    session.notify("textDocument/didSave", {"textDocument": {"uri": uri}})
+    assert session.request("textDocument/definition", at) is None, "the saved text reads as check reads it"
+    assert shown is None, f"the same text unsaved opens {shown}"
     session.close()

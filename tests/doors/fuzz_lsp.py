@@ -112,7 +112,7 @@ def generate(seed: int, steps: int) -> list[list]:
     two = rng.random() < 0.4
     ops: list[list] = [["open", 0, rng.choice(PATHS)]]
     kinds = ["open"] * 4 + ["type"] * 8 + ["undo"] * 3 + ["save"] * 3 + ["close"] * 2 + ["rename", "switch", "switch",
-             "commit", "delete", "outside", "new", "new", "add", "crlf", "erase", "erase"]
+             "commit", "delete", "outside", "new", "new", "add", "crlf", "erase", "erase", "relabel", "relabel"]
     while len(ops) < steps:
         who, kind = (rng.randrange(2) if two else 0), rng.choice(kinds)
         if kind == "open":
@@ -131,6 +131,8 @@ def generate(seed: int, steps: int) -> list[list]:
             ops.append([kind, who, rng.choice(PATHS), rng.choice(LINES)])
         elif kind == "delete":
             ops.append([kind, who, rng.choice(PATHS)])
+        elif kind == "relabel":
+            ops.append([kind, who, rng.choice(["held", "kept", "x1"])])
         else:
             ops.append([kind, who])
     return ops
@@ -244,6 +246,20 @@ def lines_of(data: str) -> list[str]:
     return re.split(r"\r\n|\n|\r", data)
 
 
+def edited(text: str, edits: list[dict]) -> str:
+    """`text` with an LSP client's text edits applied, their positions read in UTF-16 code units."""
+    starts = [0, *(found.end() for found in re.finditer(r"\r\n|\n|\r", text))]
+    data = text.encode("utf-16-le")
+
+    def offset(position: dict) -> int:
+        return len(text[:starts[position["line"]]].encode("utf-16-le")) + 2 * position["character"]
+
+    for edit in sorted(edits, key=lambda one: offset(one["range"]["start"]), reverse=True):
+        data = data[:offset(edit["range"]["start"])] + edit["newText"].encode("utf-16-le") + \
+            data[offset(edit["range"]["end"]):]
+    return data.decode("utf-16-le")
+
+
 def units(text: str, column: int) -> int:
     return len(text[:column].encode("utf-16-le")) // 2
 
@@ -316,6 +332,8 @@ class Run:
             elif text is not None:
                 self.write(self.repo, {op[2]: text + op[3] + "\n"})
                 self.reload(op[2], text)
+        elif kind == "relabel":
+            self.relabel(editor, op[2])
         elif kind == "switch":
             before = {name: self.disk(name) for other in self.editors.values() for name in other.buffers}
             now = self.world.git(self.repo, "branch", "--show-current")
@@ -358,6 +376,31 @@ class Run:
             editor.close(path)
             editor.open(op[3], text)
         return editor
+
+    def relabel(self, editor: Editor, name: str) -> None:
+        """F2 on the Anchor of DEC-2: every edit applied to the buffer that holds its file, else to the disk. No Citation
+        of the old Address may be left where the edit's own reading, the disk under the buffers, holds one."""
+        path = "docs/dec/DEC-2.md"
+        text = editor.buffers[path][-1] if path in editor.buffers else self.disk(path)
+        if text is None or self.disk(path) is None:
+            return
+        rows = lines_of(text)
+        at = next((number for number, row in enumerate(rows) if re.search(r"^## .*\{#keep\}$", row)), None)
+        if at is None:
+            return
+        answer = self.ask(editor, "textDocument/rename", {"textDocument": {"uri": editor.uri(path)}, "newName": name,
+                          "position": {"line": at, "character": units(rows[at], rows[at].index("{#keep}") + 3)}})
+        for uri, edits in ((answer or {}).get("changes") or {}).items():
+            changed = uri_path(uri).relative_to(self.repo).as_posix()
+            before = editor.buffers[changed][-1] if changed in editor.buffers else self.disk(changed)
+            after = edited(before, edits)
+            if "DEC-2.keep" in after.replace(".keep.", "") and "`" not in after:
+                raise Failure("rename-left", f"{changed} still holds DEC-2.keep: {edits} on {before!r}")
+            if changed in editor.buffers:
+                editor.put(changed, after)
+            else:
+                self.write(self.repo, {changed: after})
+                self.reload(changed, before, but=editor)
 
     def reload(self, path: str, before: str | None, but: Editor | None = None) -> None:
         """An editor whose buffer equalled the file reads the file again when it changes; a changed buffer stays."""
@@ -417,6 +460,16 @@ class Run:
                  if (number, units(row, found.start())) in tokens and not tokens[number, units(row, found.start())] & 1]
         for number, found in rng.sample(spots, min(2, len(spots))):
             self.citation(editor, path, number, rows[number], found)
+        named = [(number, found) for number, row in enumerate(rows) for found in re.finditer(r"\b(?:Ledger|Engine)\b", row)
+                 if (number, units(row, found.start())) in tokens and not tokens[number, units(row, found.start())] & 1]
+        for number, found in rng.sample(named, min(1, len(named))):
+            self.name(editor, path, number, rows[number], found)
+        number = rng.randrange(len(rows))
+        at = {"textDocument": {"uri": editor.uri(path)},
+              "position": {"line": number, "character": rng.randrange(units(rows[number], len(rows[number])) + 2)}}
+        if (self.ask(editor, "textDocument/hover", at) is None) != (self.ask(editor, "textDocument/definition", at) is None):
+            raise Failure("hover-without-definition", f"{path} {at['position']}")
+        self.ask(editor, "textDocument/completion", at)
         if spots:
             self.complete(editor, path, rows, *spots[0])
 
@@ -458,6 +511,20 @@ class Run:
         stamp = re.compile(r"\A(?:stamp|tessr: notice).*\n", re.M)
         if text is None or stamp.sub("", text).rstrip("\n") != stamp.sub("", printed.out).rstrip("\n"):
             raise Failure("brief", f"{where}: tessr.brief {text!r}, tessr brief {printed.out!r}")
+
+    def name(self, editor: Editor, path: str, number: int, row: str, found: re.Match) -> None:
+        """A declared name opens its row, and its brief at the cursor is the command line's of the name."""
+        at = {"textDocument": {"uri": editor.uri(path)},
+              "position": {"line": number, "character": units(row, found.start()) + 1}}
+        where = f"{found[0]} at {path}:{number + 1}"
+        node = self.cli(editor, "brief", found[0], "--json")
+        opened, hover = self.ask(editor, "textDocument/definition", at), self.ask(editor, "textDocument/hover", at)
+        if node.code != 0:
+            raise Failure("name-refused", f"{where}: a token, and tessr brief refuses: {node.out}")
+        want = node.json()["node"]
+        if opened is None or hover is None or not hover["contents"]["value"].startswith(f"**{want['title']}**") or \
+                (uri_path(opened["uri"]), opened["range"]["start"]["line"] + 1) != (self.repo / want["path"], want["lines"][0]):
+            raise Failure("name", f"{where}: opens {opened}, hover {hover}, brief {want}")
 
     def complete(self, editor: Editor, path: str, rows: list[str], number: int, found: re.Match) -> None:
         prefix = found[0].split("-")[0]
