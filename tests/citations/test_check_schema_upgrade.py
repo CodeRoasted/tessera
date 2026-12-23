@@ -12,8 +12,8 @@ import tomllib
 import pytest
 
 from support.upgrade import (BASELINE_AT, CITED_AT, CITING, CONFIG, LIMITS_EDITED, MODES, README, RECORDED, RELEASED,
-                             SCHEMA_AT, SET_TOOL, SPEC, SPEC_DOC, TOOL, UNRELEASED, clean, configuration, follow_nexts,
-                             located, misread, printed, recorded, release_findings, repository, rewritten)
+                             SCHEMA_AT, SET_TOOL, SPEC, SPEC_DOC, TOOL, UNRELEASED, WAITS, clean, configuration,
+                             follow_nexts, located, misread, printed, recorded, release_findings, repository, rewritten)
 from support.world import REPO
 
 BOTH = pytest.mark.parametrize("mode", MODES)
@@ -61,11 +61,6 @@ def test_the_schema_line_alone_passes_the_hook_then_the_commit_then_the_default_
     clean(repo.check("--tree", "HEAD"), "the bump before it lands")
     repo.land("bump")
     clean(repo.check("--tree", "default"), "the bump landed")
-
-
-WAITS = ("the default branch is at schema {default} and this tool reads schema {tool}: land the schema bump alone, "
-         "judged by its own configuration: tessr check --tree staged")
-"""The `next:` of a command that waits for the landing (RUL-208.5), whole: one route, and no build of schema N."""
 
 
 @BOTH
