@@ -99,8 +99,9 @@ Each test was run by `tools/mutation/prove.py`: green on main, red on its mutant
 | 370 | `config/detect.py:347` | `or` → `and` | In a folder of dated files alone, each reads `not numbered` in place of `not numbered (a date)`. AC-347. `test_detect_reads_a_template.py::test_a_folder_of_dated_files_alone_reads_each_as_a_date_under_the_template_kept`; main 1 passed, mutant 1 failed |
 | 250 | `doors/lsp.py:901` | `seen[0] == pid` -> `!=` | The editor door's log gains an `engine` line at every request (3 for 3 hovers) and names no new engine. AC-271. `tests/doors/test_doorlog.py::test_the_log_names_the_engine_once_however_many_requests_it_answers`. Green, red. |
 
-Three of these tests call a module's function where its test file already does so (`set_storage_key`, the prefix
-reading of `declare`, the pattern matcher), so they show the behaviour one step below the command line.
+Eight of the 21 tests work one step below a command, on the function or the service that their test file already
+drives, so what the user would see is argued there, not run: those of mutants 148, 60, 268, 253, 62, 230 with 31, 195
+(the knowledge-base service) and 41 (an engine served in the test's process, over real connections).
 
 ## Never ends
 
