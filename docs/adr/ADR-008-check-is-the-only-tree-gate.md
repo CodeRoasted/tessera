@@ -126,13 +126,19 @@ with, including on the commits that change the configuration itself.
   - **A bump may repair the configuration it raises.** Where the Desired state is of a released schema and refused at
     it, as the reader of that schema finds (ADR-6.2), the bump is compared with the last valid configuration (the
     repair, below) in place of the refused one. So it may carry the repair, and still loosens nothing. Its refusal then
-    names the commit of that configuration, and its `next:` lands the bump of it first. **What breaks without it:** the
+    names the commit of that configuration, and its `next:` lands the bump of it first. Where the refused commit also
+    added a Registry or moved a folder, that `next:` opens with what to undo: `take the declaration of log and the
+    relocation of dec out of the tree, its files moved back to docs/dec; ` then the bump alone, then each of them, in
+    the order of a split. A bump that keeps the broken key gives the tree's own findings alone: that the default branch
+    is of the older schema is what the bump raises, and no finding beside them. **What breaks without it:** the
     bump alone is refused `E-CONFIG-SCHEMA` for the key it keeps broken, the bump with the repair `E-CHECK-BUMP`, and
     each `next:` asks for the other.
   - **One bump, one refusal.** Of several changes a bump may not carry, the first of these gives the finding: a
     relocation, `E-CHECK-RELOCATE`; any other key, `E-CHECK-BUMP`; the identity baseline, `E-CHECK-BUMP` at its key;
     the horizon, `E-CHECK-START`. Its message and its `next:` name every part, the bump first and a move of the horizon
-    last.
+    last. A start removed or moved back is no part to land: the `next:` opens with `write the start back: tessr fix; `,
+    and names the other parts after it. A repair that changes both gives `E-CHECK-BASELINE`, its `next:` the repair,
+    then the baseline, then the start, under the same rule.
   - **What breaks if this is wrong.** With one list for the repair and another for the bump, a key is in one and not in
     the other. A repair that adds a pattern to `storage.exclude`, declares a scope or moves the horizon to the tip then
     passes the hook with the finding gone, and so does a bump that drops `cite_policy = "strict"`.
@@ -938,8 +944,9 @@ with, including on the commits that change the configuration itself.
   meets the refusals of a declaration, `E-CONVERGE-REMOVED` and `E-CONVERGE-PREFIX`. An `E-ENTRY-UNREGISTERED` whose
   `next:` would adopt the file or land a pattern first names a route the repair leaves open, since both wait for it:
   `take <path> out of the tree and land the repair; then put it back, and exclude it
-  (registries.<key>.storage.exclude) or adopt it: tessr adopt <path> --plan`, a File registry's row named as `the row
-  <id> of <file>`. A tree whose
+  (registries.<key>.storage.exclude) or adopt it: tessr adopt <path> --plan`. For a row of a File registry, which
+  excludes none, it is `take the row <key> out of <file> and land the repair; then write it back and adopt it: tessr
+  adopt <file>#<key> --plan`. A tree whose
   own configuration is refused too is refused at its own file and key, its `next:` about that file; the default
   branch's refusal is located `<default ref>:.tessera/registries.toml#<key>`, so a `next:` never tells the user to
   repair a key the working tree already holds right. `check --tree default` and `setup validate`, which judge the

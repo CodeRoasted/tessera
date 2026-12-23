@@ -15377,34 +15377,43 @@ be classed as one key, `shape` for instance: it is then compared and read whole.
   configuration. The `next:` lands the repair alone first, then the change, in the words of a split change where the
   user stands (AC-343). Followed with a baseline that verifies, or with a start that moves forward and verifies, each
   commit passes the hook. A start removed or moved back gives the refusal of AC-352, its `next:` `tessr fix`, which
-  writes the start back and leaves the rest of the repair. It fails if an `E-CITE-IDENTITY` of the tree is silenced by
-  either key.
+  writes the start back and leaves the rest of the repair. A repair that changes the baseline and moves the start gives
+  `E-CHECK-BASELINE` alone, its `next:` the repair, then the baseline, then the start. It fails if an `E-CITE-IDENTITY`
+  of the tree is silenced by either key.
 - **A file a repair may not adopt has a way out.** The `E-ENTRY-UNREGISTERED` of the `storage.exclude` row has the
   `next:` `take docs/dec/notes.md out of the tree and land the repair; then put it back, and exclude it
   (registries.dec.storage.exclude) or adopt it: tessr adopt docs/dec/notes.md --plan`. Followed, the repair passes the
-  hook. Once it lands, the pattern landed alone and then the file, or the file adopted, passes too. It fails if the
+  hook. Once it lands, the pattern landed alone and then the file, or the file adopted, passes too. For the unnumbered
+  row `Feed the cat` of a File registry at `docs/chores.md`, the `next:` is `take the row feed-the-cat out of
+  docs/chores.md and land the repair; then write it back and adopt it: tessr adopt docs/chores.md#feed-the-cat --plan`,
+  and it runs the same way. It fails if the
   `next:` names a pattern to land first, or an adoption before the repair lands.
 - **A repair ends no Registry in silence.** A repair that also removes a Registry whose Ledger holds an active row is
   refused `E-CONVERGE-REMOVED` at `.tessera/registries.toml`, as a declaration that removes it is, and one that renames
   that Registry's key `E-CONVERGE-PREFIX`.
-- **A bump changes no key that loosens.** A bump that also makes a change of the table, or changes `counter_start`,
-  `reused`, `names` or `policy.draft`, is refused with one finding, `E-CHECK-BUMP` at `.tessera/registries.toml`, its
-  message naming the key or the table that holds it, before C2. Its `next:` lands the bump first (AC-343). It is so in
-  both directions, but for the tightenings: a pattern removed from a list of `citations` or from `links.untracked`,
-  `check_links = false` removed, and a shape that only tightens each ride the bump. A key written out at its default is
-  no change, but in `[allocator]`, `[project]` and `[scopes]`, compared as written after the bump's own renames. A bump
-  that moves `[horizon] start` forward is refused `E-CHECK-START`, and one that changes a storage path or `candidates`
-  `E-CHECK-RELOCATE`, each naming the bump first; a start removed or moved back gives the refusal of AC-352. It holds
-  from a released schema and from one no release has carried.
+- **A bump changes no key that loosens.** A bump that also makes a change of the table, `storage.candidates` aside, or
+  changes `counter_start`, `reused`, `names` or `policy.draft`, is refused with one finding, `E-CHECK-BUMP` at
+  `.tessera/registries.toml`, its message naming the key or the table that holds it, before C2. Its `next:` lands the
+  bump first (AC-343). It is so in both directions, but for the tightenings: a pattern removed from a list of
+  `citations` or from `links.untracked`, `check_links = false` removed, and a shape that only tightens each ride the
+  bump. A key written out at its default is no change, but in `[allocator]`, `[project]` and `[scopes]`, compared as
+  written after the bump's own renames. A bump that moves `[horizon] start` forward is refused `E-CHECK-START`, and one
+  that changes a storage path or `candidates` `E-CHECK-RELOCATE`, each naming the bump first; a start removed or moved
+  back gives the refusal of AC-352. It holds from a released schema and from one no release has carried.
 - **One bump, one finding.** A bump that changes a storage path, `cite_policy`, `[identity] baseline` and `[horizon]
   start` gives `E-CHECK-RELOCATE` alone; without the storage path, `E-CHECK-BUMP` at `.tessera/registries.toml`; with
   the last two alone, `E-CHECK-BUMP` at `.tessera/registries.toml#identity.baseline`. Each `next:` names every part, the
-  bump first and the start last.
+  bump first and the start last. A bump that changes `cite_policy` and removes the start gives `E-CHECK-BUMP`, its
+  `next:` `write the start back: tessr fix; ` before the bump alone and the change to `cite_policy`, and no step that
+  lands a start. Followed, each commit passes the hook.
 - **A bump may repair what it raises.** At a released schema, the tip of `main` sets a Registry's title to 7 and its
   `lifetime` to `"temp"`, and its first parent validated with no `lifetime`. The bump that also puts the title back and
   removes `lifetime` passes the hook. The bump that puts the title back and sets `lifetime = "temporary"` is refused
   `E-CHECK-BUMP`, naming `lifetime` and the first parent, its `next:` landing the bump of that configuration first;
-  followed, it passes. The bump that changes `schema` alone is `E-CONFIG-SCHEMA` at the two keys.
+  followed, it passes. Where the refused commit also declared a Registry `log` and moved the folder of `dec`, the bump
+  that repairs the two keys alone is refused, its `next:` opening `take the declaration of log and the relocation of dec
+  out of the tree, its files moved back to docs/dec; `; followed, each commit passes. The bump that changes `schema`
+  alone gives `E-CONFIG-SCHEMA` at the two keys of the tree, and no finding at `origin/main:.tessera/registries.toml`.
 - **What gives no verdict rides a bump**: a `title`, a `description`, a `max_age` and a key of `mcp`; so does a Row
   form.
 - **It fails on the build before it.** On that build, the repair that adds the pattern to `storage.exclude` and the bump
