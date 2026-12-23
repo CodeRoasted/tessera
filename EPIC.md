@@ -24,7 +24,7 @@ Status: running
 | 2b. Judging the survivors | only what survives every reaching test, after the second pass | | |
 | 3a. Generated search over clones, git and faults | every kind of step and of fault has happened, every assertion was seen red on a planted fault; the 6 counted hours run since 20:58 UTC; two defects so far (3 and 4) | `epic/proof--search-team` | `30581e8a` |
 | 3b. Generated search with the editor and agent doors open | to start | | |
-| 4a. Model: numbers with reset, purge, clear | running | `epic/proof--model-numbers` | |
+| 4a. Model: numbers with reset, purge, clear: 34 configurations, both releases of TLC agree; 11 red tests from 5 causes | done by its author, being judged | `epic/proof--model-numbers` | `52f8ebcd` |
 | 4b. Model: a draft validated by two people | running | `epic/proof--model-validation` | |
 | 4c. Models: the kept answer against today's engine; the engine that ends or is replaced, 26 configurations, both releases of TLC agree | done by its author, being judged | `epic/proof--model-kept` | `65899f65` |
 | 5. The suite itself: 4 tests repaired, 5 cheaper forms proposed and not applied, no deletion proposed | done by its author, being judged | `epic/proof--suite-audit` | `b4e5797b` |
@@ -91,7 +91,12 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
 
 Each has a strict expected failure on its branch. A fresh judge replays each before it moves to the list above.
 
-- `epic/proof--model-numbers`, eleven tests: a number is granted again, or a wrong Ledger is deleted, after a purge or a clear by a clone that is behind, by a push that starts a Ledger late, by a reset planned behind a purge, and by a number purged in Local mode once a remote is declared. All need a red button.
+- `epic/proof--model-numbers`, eleven tests, five causes. "Trust" is `heph/ledger-trust` at `2f60ad48`:
+  - **A.** A Ledger put back, or started late, can stand below the counter that a purge or a clear left, and the next mint counts from the Ledger alone (`reset.py:408`, `clear.py:472`, `allocator.py:763`). 3 tests. Repaired on Trust.
+  - **B.** A purge and a clear read the Default branch as the clone last fetched it (`service.py:10502`, `clear.py:138`): **a clear from an old clone, after a reinstall, deletes a live Ledger.** 3 tests. **Still red on Trust.**
+  - **C.** A purge's line drops a later mark of the same Registry (`allocator.py:578`, `587`). 3 tests. Still red on Trust. Needs a rewind by hand.
+  - **D.** Publishing Local mode leaves the floors in the clone (`allocator.py:776`). 1 test. Still red on Trust.
+  - **E.** The clone's part of a clear drops a mark that no witness covers. 1 test. Still red on Trust. Very rare.
 - `epic/proof--model-validation`, three tests: `draft stop --digest` writes although the remote moved after its digest was judged; a validation refused between two files does not resume with the same command; a validated branch that merges a late draft passes the commit hook.
 
 ### Sentences of the documents that are false of today's tool (judged)
@@ -122,6 +127,8 @@ Answers are read at each step: `git fetch -q origin owner/answers && git show or
 9. **Five cheaper forms of existing tests, about 1,030 s of the suite's 66,569 s of test time** (1.5 %; shares, recorded under load). Each is a diff in `tools/measure/suite_audit_trials/`, tried, and red on its fault; the first, `facts.diff`, takes the dearest test from 278 to 76 s. Our brief lets us change an existing test only when it cannot fail, so none is applied. **Recommendation:** apply the five once their judge accepts them, `facts.diff` first; then `scene.diff` (about 700 s more, computed, not tried on whole files).
 10. `test_index_history.py` takes 2.8 % of the suite's time and grows with each commit of the repository. **Recommendation:** recent versions and a sample, decided after `facts.diff`, since a bound weakens it.
 11. AC-249's test tries every limit above 1,024. **Recommendation:** one in ten, once the criterion says so.
+
+12. Causes B to E above are not repaired by `heph/ledger-trust`. **Recommendation, if the judge confirms them:** B before the release (a purge and a clear fetch the Default branch first); C, D and E after it: a purge's line drops no mark while the remote holds an ancestor of it, a publication pushes the floors and the witness too, a clear keeps a mark that nothing covers.
 
 ## Changes outside the files owned
 
