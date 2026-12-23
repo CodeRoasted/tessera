@@ -102,8 +102,11 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
 8. **A RIGHT CITATION MADE WRONG, by running `tessr fix` as `tessr` asks, with a green check at the end.** (found by the designer of `draft-sections`, run again by the lead on `main`)
    - Steps, final numbers, no draft: `notes.md` holds "See DEC-1.1 for it." and "See DEC-1.2 for it.", committed and pushed. A rule is inserted before both in `DEC-1`. `tessr check` refuses both lines, `next: tessr fix`. The first `fix` writes 1.2 and 1.3, which is right. `git add`, and the staged check refuses the first line again, `next: tessr fix`. The second `fix` writes 1.3 on both.
    - Expected: 0 findings after the first `fix`. Found (run): the first line, right before, now cites another rule, and the staged check says 0 findings.
-   - It needs two lines that differ by the number alone: rows of a table, items of a list, repeated sentences.
-   - Cause, as its finder reads it: git's blame gives the rewritten line to the old line of the same text (`Attributor`, `src/tessr/citations/identity.py`). Test: being written. **Recommendation: before the release, with defects 1, 5 and 6.**
+   - It needs two lines that differ by the number alone. Run one by one: repeated sentences, three twins (two spoiled), rows of a table, items of a list, numbered headings, an item added or removed. Twins in two files are right, and so are lines that differ by a word.
+   - **The commit hook leads there too:** it refuses, `fix`, refuses again, `fix`, and the wrong text is committed with a green check. When each `fix` is committed at once, `check --tree HEAD` refuses the right line.
+   - Cause, seen in a private copy: git's blame credits the line that `fix` wrote to the committed twin that held the same bytes (`src/tessr/citations/identity.py:652`), `Attributor.read` (`:454`) gives it that line's meaning, and `_verdict` (`:2293`) offers one sure rewrite.
+   - Smallest repair, not built: a line that differs from the line at the same place on the other side of the step by its citation alone, whose section moved in that step to the address now written, is `fix`'s own rewrite and resolves. `carried` (`:658`) does this kind of match already.
+   - Tests, merged: `tests/citations/test_identity_twin_lines.py`, 3 strict expected failures and a control, read and run by the lead. **Recommendation: before the release, with defects 1, 5 and 6.**
 
 9. **Four rarer ways to grant a number twice, all after a red button.** (causes A, C, D, E of `model-numbers`; each replayed by hand by its judge, on our branch and on `heph/ledger-trust` `e7be3d7d`)
    - **A. Closed by `heph/ledger-trust`.** A colleague who is behind a purge and a clear is told to put an old Ledger back.
