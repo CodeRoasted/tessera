@@ -344,6 +344,7 @@ class Reset:
 
     def plan(self, request: Request, registry: Registry) -> Plan:
         key = registry.key
+        self.runtime.high_water()  # a file that does not read is refused before any fetch (AC-451)
         remote_head, remote_resets = self._remote(key)
         mark = self._mark(key, remote_head)
         seen = mark["ledger"] if mark else None

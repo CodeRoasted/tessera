@@ -378,11 +378,28 @@ def landed(git: Git, index: DerivedIndex, state: DesiredState, registry: Registr
     return LandedNumbers(tip, stated, {number: commit for number, (commit, _, _) in history["removed"].items()})
 
 
+STATED_KIND = "stated-places"
+"""The derived index's record of a directory registry's storage tree (`stated_at`), keyed by its object and by what the
+declaration numbers its files with."""
+
+
 def stated_at(git: Git, index: DerivedIndex, registry: Registry, commit: str) -> dict[int, tuple[str, ...]]:
-    """Every number the tree of `commit` states in `registry`'s storage, with the locators that state it."""
+    """Every number the tree of `commit` states in `registry`'s storage, with the locators that state it
+    (`stated_places`); a directory's kept in the derived index."""
     spec = f"{commit}:{registry.object_path}"
     found = git.object_ids([spec])[spec]
-    return stated_places(git, index, registry, *found) if found is not None else {}
+    if found is None:
+        return {}
+    if registry.is_file:
+        return stated_places(git, index, registry, *found)
+    key = {"tree": found[0], "path": registry.path, "template": registry.template.source,
+           "prefixes": list(registry.prefixes), "exclude": list(registry.exclude), "include": list(registry.include),
+           "candidates": registry.candidates}
+    stored = index.get(STATED_KIND, key)
+    if stored is None:
+        stored = {str(number): places for number, places in sorted(stated_places(git, index, registry, *found).items())}
+        index.put(STATED_KIND, key, stored)
+    return {int(number): tuple(places) for number, places in stored.items()}
 
 
 def landed_instead(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry, row: ledger.Row,

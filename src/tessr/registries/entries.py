@@ -342,16 +342,11 @@ def stated_numbers(git: Git, index: DerivedIndex, registry: Registry, oid: str, 
     return set(stated_places(git, index, registry, oid, kind))
 
 
-STATED_KIND = "stated-places"
-"""The derived index's record of a directory registry's storage tree (`stated_places`), keyed by its object and by what
-the declaration numbers its files with."""
-
-
 def stated_places(git: Git, index: DerivedIndex, registry: Registry, oid: str, kind: str) -> dict[int, tuple[str, ...]]:
     """Every number the registry's storage object `oid` (of `kind`, as `object_ids` names it) states, with the locators
     that state it, read from that object alone, no history: ids of numbered rows (file registry), file names the
     template numbers (directory registry); none when it is not the kind of object the registry stores in. One git process
-    for a tree, whose record the derived index keeps."""
+    for a tree."""
     found: dict[int, list[str]] = {}
     if registry.is_file:
         if kind != "blob":
@@ -362,20 +357,14 @@ def stated_places(git: Git, index: DerivedIndex, registry: Registry, oid: str, k
         return {number: tuple(places) for number, places in found.items()}
     if kind != "tree":
         return {}
-    key = {"tree": oid, "path": registry.path, "template": registry.template.source, "prefixes": list(registry.prefixes),
-           "exclude": list(registry.exclude), "include": list(registry.include), "candidates": registry.candidates}
-    stored = index.get(STATED_KIND, key)
-    if stored is None:
-        out = git.check("ls-tree", "-r", "-z", "--name-only", oid).stdout
-        for name in out.split(b"\0"):
-            path = registry.repo_path(name.decode("utf-8", "surrogateescape")) if name else ""
-            if path and registry.is_candidate(path):
-                outcome = registry.template.parse(registry.locator(path))
-                if outcome.kind == NUMBERED:
-                    found.setdefault(outcome.number, []).append(registry.locator(path))
-        stored = {str(number): places for number, places in sorted(found.items())}
-        index.put(STATED_KIND, key, stored)
-    return {int(number): tuple(places) for number, places in stored.items()}
+    out = git.check("ls-tree", "-r", "-z", "--name-only", oid).stdout
+    for name in out.split(b"\0"):
+        path = registry.repo_path(name.decode("utf-8", "surrogateescape")) if name else ""
+        if path and registry.is_candidate(path):
+            outcome = registry.template.parse(registry.locator(path))
+            if outcome.kind == NUMBERED:
+                found.setdefault(outcome.number, []).append(registry.locator(path))
+    return {number: tuple(places) for number, places in found.items()}
 
 
 def _numbered_files(registry: Registry, candidates: list[str]) -> dict[int, list[str]]:
