@@ -10,9 +10,9 @@ Last push due by 2026-12-25 06:30 UTC. Owned files: `studies/adoption/`, this fi
 
 | Piece | State | Branch, commit |
 |---|---|---|
-| 0. Inventory: what is already ruled, built or postponed about adoption | starting | |
-| 1. Harness: scripted trial of one project (init, findings, citation census, one-month replay) | starting | |
-| 2. Thirty projects chosen, pinned to a commit | starting | |
+| 0. Inventory: what is already ruled, built or postponed | done, `studies/adoption/inventory.md` | epic/adoption |
+| 1. Harness: scripted trial of one project (init, findings, citation census, one-month replay) | running | epic/adoption |
+| 2. Thirty projects chosen, pinned to a commit | running | epic/adoption |
 | 3. Thirty trials | waits for 1 and 2 | |
 | 4. Needs, counted | waits for 3 | |
 | 5. Designs, prototypes, second trials | waits for 4 | |
