@@ -472,6 +472,22 @@ def test_ac271_a_request_answered_without_a_refusal_adds_no_line_unless_it_took_
     assert [kind for kind in kinds(read) if kind not in SESSION | {"engine"}] == [], read
 
 
+def test_the_log_names_the_engine_once_however_many_requests_it_answers(world, clone):
+    # refs: AC-271
+    """A request answered with no refusal adds no line: of three hovers one engine answers, only the first names it."""
+    assert world.tessr(clone, "status").code == 0, "the engine, started before the session"
+    with Door(world, clone, "lsp") as served:
+        served.initialize(clone)
+        for _ in range(3):
+            answer = served.call("textDocument/hover", {"textDocument": {"uri": (clone / "README.md").as_uri()},
+                                                        "position": {"line": 0, "character": 5}})
+            assert "DEC-1" in json.dumps(answer.get("result")), answer
+        code, _, err = served.end()
+    assert (code, err) == (0, b""), (code, err)
+    read = events(log_of(world, clone, "lsp").read_bytes(), "lsp", {served.proc.pid})
+    assert kinds(read).count("engine") == 1, read
+
+
 @pytest.mark.parametrize("door", DOORS)
 def test_ac271_the_quiet_rule_logs_an_answered_request_from_1000_ms(world, clone, door, monkeypatch):
     """The threshold, with each duration given rather than measured: a request answered in 999.9 ms writes no line,

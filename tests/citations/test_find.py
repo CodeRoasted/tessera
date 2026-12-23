@@ -11,9 +11,10 @@ from pathlib import Path
 import pytest
 
 from support.appending import APPEND
-from support.finding import (ADR, ADR_PATHS, COUNTER, GLO, KEYS, NOTE, RULE, RULINGS, addresses, answer, counts,
-                             documents, find, finding_repo, fixture_parts, refusal, row_counts)
-from support.world import SRC, path_first, write_lf, write_sitecustomize
+from support.finding import (ADR, ADR_PATHS, COUNTER, GLO, KEYS, NOTE, NOTE_PATHS, RULE, RULINGS, addresses, answer,
+                             counts, documents, find, finding_repo, fixture_parts, refusal, row_counts)
+from support.names import GLOBAL_REGISTRIES, NAMES, NAMES_HEADER, NAMES_REGISTRIES, drop_row
+from support.world import SRC, local_repo_with, path_first, write_lf, write_sitecustomize
 
 REGISTRIES_NAMED = ", ".join(f"{key} ({prefix})" for key, prefix in KEYS.items())
 """The four registries, each by key and prefix, as a refusal's `next:` names them."""
@@ -360,6 +361,19 @@ def test_ac499_every_written_filter_leaves_one_row_and_the_test_counts_the_same_
     assert addresses(found) == [f"{ADR}-3.2"]
 
 
+def test_ac499_a_word_held_in_several_parts_of_an_entry_counts_each_part_once(world):
+    # refs: AC-499
+    """`cache` stands in more parts of `adr` than it has entries: the words' row counts each part that holds it, as
+    the test counts them from the fixture's files."""
+    holding = [(part, passage) for part in fixture_parts()["adr"] for passage in part["passages"]
+               if "cache" in passage[2].lower()]
+    by_hand = {"entries": len({part["entry"] for part, _ in holding}),
+               "parts": len({part["address"] for part, _ in holding}), "passages": len(holding)}
+    assert by_hand["parts"] > by_hand["entries"], f"the premise: {by_hand}"
+    found = answer(world, finding_repo(world), "adr", "cache")
+    assert row_counts(found["stages"][-1]) == by_hand, found["stages"]
+
+
 def test_ac499_the_text_form_prints_the_same_rows_above_the_hits(world):
     repo = finding_repo(world)
     text = world.tessr(repo, "find", *STAGED)
@@ -628,3 +642,27 @@ def test_ac501_a_phrase_is_one_word_and_its_white_space_matches_any_run(world):
     assert addresses(answer(world, repo, "adr", "slow.\nA cache", "--order", "address")) == [f"{ADR}-1.1"], \
         "the white space of a phrase matches the line end between two lines of one passage"
     assert addresses(answer(world, repo, "adr", "--", "-cache")) == []
+
+
+def test_ac504_a_long_passage_whose_match_is_near_its_start_is_cut_from_its_first_line(world):
+    # refs: AC-504
+    """The word stands on the passage's second line, the third passes the cap alone and the last is short: the hit
+    shows the first two lines, whole, and says that it is cut."""
+    repo = finding_repo(world)
+    write_lf(repo / NOTE_PATHS[2], "An opening line.\nThe sentinel stands here.\n" + "filler " * 213 + "\nThe end.\n")
+    world.commit_all(repo, "a note of one long passage")
+    (hit,) = answer(world, repo, "notes", "sentinel")["hits"]
+    assert (hit["text"], hit["lines"], hit["cut"]) == (
+        "An opening line.\nThe sentinel stands here.", [1, 2], True), hit
+
+
+def test_ac499_the_global_registrys_row_counts_a_name_whose_row_is_gone(world):
+    # refs: AC-499
+    """`Portal` is minted and its row then dropped: the Registry's row counts it as pending beside the bound ones."""
+    repo = local_repo_with(world, {NAMES: NAMES_HEADER + "| Ledger |  | The record. |\n"},
+                           NAMES_REGISTRIES + GLOBAL_REGISTRIES)
+    minted = world.tessr(repo, "mint", "global", "Portal")
+    assert minted.code == 0, minted.out + minted.err
+    drop_row(repo, "Portal")
+    found = answer(world, repo, "global", "record")
+    assert found["stages"][0]["by_state"] == {"bound": 2, "pending": 1}, found["stages"]

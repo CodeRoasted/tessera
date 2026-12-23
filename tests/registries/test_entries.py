@@ -376,11 +376,22 @@ def test_ac29_retire(world):
     assert code_and_state.code == 0
     assert (code_and_state.json()["state"], code_and_state.json()["reason"]) == ("retired", "superseded by DEC-2")
     assert world.tessr(repo, "mint", "dec", "Next", "--json").json()["id"] == "DEC-7"
+    (repo / "docs/dec/f.md").unlink()
+    checked = world.tessr(repo, "check")
+    assert checked.code == 0, f"a retired Entry whose file is deleted breaks no check: {checked.out}{checked.err}"
     again = world.tessr(repo, "retire", "--now", "DEC-6", "--json")
     assert error_codes(again) == [("E-RETIRE-STATE", "DEC-6")]
     assert error_codes(world.tessr(repo, "retire", "--now", "DEC-99", "--json")) == [("E-RETIRE-STATE", "DEC-99")]
     (repo / "docs/dec/a.md").unlink()
     assert state(world, repo, "DEC-1", "worktree") == ("E-ENTRY-UNBOUND", None), "deleting never retires"
+
+
+def test_ac29_a_drafted_retirement_reads_as_retired_where_no_global_registry_is_declared(world):
+    # refs: AC-29
+    repo = history_repo(world, "repo")
+    drafted = world.tessr(repo, "retire", "DEC-6", "--force")
+    assert drafted.code == 0 and (repo / ".tessera/moves").read_text("utf-8") == "retire\tDEC-6\t0\n", drafted.err
+    assert state(world, repo, "DEC-6", "worktree")[0] == "retired"
 
 
 def test_ac29_a_retired_entrys_file_is_bound_by_no_other_entry(world):
