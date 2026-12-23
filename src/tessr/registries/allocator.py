@@ -812,7 +812,8 @@ class Allocator:
         The High-water file is there from then on, whatever the remote holds (`Runtime.record_fetch`)."""
         self.verify(listed)
         marks, heads = self.runtime.high_water(), self._ledgers_of(listed)
-        awaiting = self._awaiting_publication(marks, heads)
+        own = {} if self.state.local_mode else self.local_ledgers()
+        awaiting = self._awaiting_publication(marks, heads, own)
         for mark in self._marked(marks, heads):
             if mark.standing != LEVEL and mark.registry not in awaiting:
                 self.runtime.drop_high_water(mark.registry)
@@ -824,7 +825,16 @@ class Allocator:
             if found is not None:
                 self.runtime.set_high_water(registry, head, found.counter)
         if not self.state.local_mode:
+            for registry in self._published(own, heads):
+                self.git.run("update-ref", "-d", ledger.ledger_ref(registry), own[registry])
             self.runtime.record_fetch()
+
+    def _published(self, own: dict[str, str], heads: dict[str, str]) -> list[str]:
+        """The keys of the Ledger refs of this clone's own (`own`) that `heads`, those of the remote, hold: a Ledger that
+        waited to be published waits no more once the remote was seen to hold it, so its own ref goes, and one deleted there
+        since is gone, not waiting (ADR-2.2, *Missing*)."""
+        return [registry for registry, commit in own.items() if (head := heads.get(registry)) is not None
+                and (head == commit or self.git.is_ancestor(commit, head))]
 
     def verify(self, listed: dict[str, str]) -> None:
         """Refuse the first ledger `accept` refuses, recording nothing: a plan that read the remote's heads without
@@ -942,13 +952,14 @@ class Allocator:
         return all((recorded := cleared.counter(prefix)) is not None and counter <= recorded[0]
                    for prefix in found.prefixes)
 
-    def _awaiting_publication(self, marks: dict, heads: dict[str, str]) -> set[str]:
+    def _awaiting_publication(self, marks: dict, heads: dict[str, str], own: dict[str, str] | None = None) -> set[str]:
         """Registries whose last-seen head is a local ledger (or its ancestor) that the remote does not
-        hold yet: their remote state is judged by publishing, not by the high-water mark."""
+        hold yet: their remote state is judged by publishing, not by the high-water mark. `own`, the local ledgers, where
+        the caller has read them."""
         if self.state.local_mode:
             return set()
         awaiting = set()
-        for registry, local_head in self.local_ledgers().items():
+        for registry, local_head in (self.local_ledgers() if own is None else own).items():
             seen = marks.get(registry, {}).get("ledger")
             head = heads.get(registry)
             if seen is None or not (seen == local_head or (self.git.has_commit(seen)
