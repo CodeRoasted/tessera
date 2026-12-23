@@ -7009,7 +7009,7 @@ second clone of it one commit behind `origin/main`, the commit it lacks adding `
   `next:` is the restore of that row alone; no `next:` of `check`, `resolve` or `brief` in either clone names a bare
   `tessr retire`, with neither `--by` nor `--force`, for an Entry `origin/main` binds.
 
-## AC-306 — A request reads git objects through at most one git cat-file --batch per replace view, started at its first read and ended with it
+## AC-306 — A request reads git objects through at most one git cat-file --batch, started at its first read and ended with it
 
 On a fixture made by `tessr init --defaults --preset decisions` in a clone of a bare `origin` whose HEAD names its branch, the
 configuration pushed, `ADR-1` and `ADR-2` minted and pushed, and a second clone of that `origin` with its Ledgers
@@ -7019,14 +7019,14 @@ input:
   with one line appended to `docs/adr/ADR-1.md` and staged, `brief ADR-1`, `resolve ADR-1` and `status`, each served
   twice, the first time with the Derived index deleted, and `tessr system pre-commit` with that edit staged and
   `GIT_INDEX_FILE` set to the clone's index by absolute path:
-  - each starts at most one `git cat-file --batch` without `--no-replace-objects` and at most one with it;
+  - each starts at most one `git cat-file --batch`;
   - none starts `git cat-file` in any other mode (`--batch-check`, `-e`, `-t`, `-p`, or a type name), nor
     `git rev-parse` of a revision that begins with a full object id;
   - every line written to a `git cat-file --batch` begins with a full object id;
   - when the answer reaches the client, every git process started for the request has exited, its descendants
     included;
 - `tessr system engine status` starts no `git cat-file`;
-- the seven requests of the first item sent at once, the engine warm, start at most 14 `git cat-file --batch`, and
+- the seven requests of the first item sent at once, the engine warm, start at most 7 `git cat-file --batch`, and
   none is running once every answer has been received.
 ## AC-307 — A batch read that fails, stops early or answers out of protocol makes the request answer E-GIT, never an answer
 
@@ -15332,3 +15332,43 @@ engine serves it, carries no such header.
 - **Two questions at once** are each told their own time.
 - **Telling costs nothing.** It starts no process, opens no file, adds no line to the engine's log and changes no byte
   of the answer's body.
+
+## AC-draft-81b0f7-1 — No setting and no replace ref changes what tessr remembers of a git object
+
+An **object command** is `git blame`, `cat-file`, `diff-tree`, `log`, `ls-tree`, `merge-base`, `rev-list` or `show`. The
+**object view** is the git directory of the engine's own in which it runs them. The test records each object command
+that an engine starts while it answers `check`, `find`, `brief` and the Prompt hint at one commit, then at a later one.
+So a command added later is tried too.
+
+The fixture is a repository with a configuration file that was renamed, a merge resolved by hand, a merged branch that
+has a root commit of its own, a submodule in a Registry's folder whose commit changed, a signed commit, an author's name
+written in ISO-8859-1, a path with an accent, and a `.mailmap`. The recorded commands, run in the clone itself, print
+other bytes under each of `log.follow=true`, `log.showRoot=false`, `log.diffMerges=off`, `log.showSignature=true`,
+`i18n.commitEncoding=ISO-8859-1`, `diff.orderFile`, `diff.ignoreSubmodules=all` and `submodule.<name>.ignore=all`. So
+the test fails if the fixture no longer shows a setting's effect.
+
+- **Every setting.** Each name that `git help --config` lists, its placeholders filled in, is given `true`, `false`,
+  `1`, a word, the path of a file that exists, and each value that the test holds for it. It is written in the files of
+  the clone, the user and the system, and in the environment. Each recorded command, run in the object view, gives the
+  same bytes and exit code as with none. One run may try many settings, since a value that git refuses would fail it.
+- **Every variable.** So it is with each variable that git's manual names and that starts with `GIT_`, set in the
+  environment from which the engine makes the view's, save the two that say where objects are.
+- **No other file.** On Linux, `strace` shows that each recorded command opens or looks for no file of the clone, the
+  user or the system's git configuration, the object directories aside.
+- **The same records.** `tessr check` fills an empty Derived index in a clone with the settings above, a replace ref
+  over a cited document's blob and one over a commit. Each record it shares with the index of a clone that has none of
+  them is the same bytes, and so is the answer. With all of them removed, a new engine that keeps that index answers the
+  same.
+- **The source.** A test refuses each call that runs an object command in the clone, save those it lists, each with its
+  reason. It refuses each of these whose answer is used again without asking git, from memory or the Derived index. A
+  git command that the engine's table does not name starts no process.
+- **A name.** `HEAD`, a branch and a tag each fail in the object view.
+- **After an upgrade.** An engine of another build, its package one byte apart, fills the Derived index of a clone with
+  the replace refs above, and the test puts false values in some records. That engine ends, and the refs are removed.
+  The first `tessr check` of this build refuses the bad citation, as with an empty index, and reads no record of the
+  other build.
+- **History that is cut.** With an id in `shallow`, and again once it is removed, `tessr check`, `find` and `brief`
+  answer as with an empty Derived index. No record of history is read under both. The index refuses a kind of record
+  that its table does not name, and a record of history whose key has no digest of the view.
+- **A partial clone**, made with `--filter=blob:none` and with `--filter=tree:0`, gives the answers of a full one. With
+  its remote gone, a command that needs an object the clone lacks is refused `E-GIT`, and nothing is remembered of it.
