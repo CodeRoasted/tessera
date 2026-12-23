@@ -1367,9 +1367,9 @@ class Git:
             name = f"pack-{packed.group(2)}"
             kept = folder / "pack" if any((folder / "pack").glob(f"{name}.*")) else Path(packed.group(1) or folder / "pack")
             aside = self.git_dir()
-            return (f"move the damaged pack out of the store, then write again each of its objects that can be read: "
-                    f"mv {operand(str(kept))}/{name}.* {operand(str(aside))}/ && git unpack-objects -r < "
-                    f"{operand(str(aside / name))}.pack; then send the request again")
+            return (f"move the damaged pack out of the store and write again each of its objects that can be read, then send "
+                    f"the request again: mv {operand(str(kept))}/{name}.* {operand(str(aside))}/ && git unpack-objects -r < "
+                    f"{operand(str(aside / name))}.pack")
         remote = self._bringing()
         source = "<repository>" if remote is None else operand(remote)
         fetch = f"git -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head {source}"

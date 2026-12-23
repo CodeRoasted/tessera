@@ -10650,7 +10650,7 @@ class Service:
         last = (self.git.run("rev-list", "-1", state.coordinate, "--", path) if state.coordinate is not None
                 else None)
         how = "(merge or pull request)" if state.remote else "(merge or cherry-pick)"
-        if registry.kind == "directory" and last is not None and last.returncode == 0 and last.text.strip():
+        if registry.kind == "directory" and last is not None and last.text.strip():
             put = (f"git checkout {last.text.strip()[:12]}^ -- {operand(path)} && git commit -m "
                    f"{operand(f'Put back {found.entry_id} at {path}')}")
             remedy = (f"put its file back at its recorded path, land it and restore again: {put} && git push "
