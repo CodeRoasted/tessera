@@ -1128,7 +1128,7 @@ say plainly that an agent handling Tessera should draft. The texts an agent read
 they are written in plain English, outside the house wording rule (ADR-23.2.5.1).
 
 - **The block** `tessr setup agents` writes holds, after its line on `tessr retire`, `tessr ledger reset` and
-  `tessr ledger purge`, five lines (decided, not built: the last):
+  `tessr ledger purge`, five lines:
 
   ```
   - Draft, unless the human told you not to: before you mint, adopt, retire, relink or restore anything, run `tessr status`. If it prints `drafting: off`, run `tessr draft start` and do what its `next:` line says. While you draft, nothing you run reaches what others share, and `tessr mint` prints a provisional id, `<PREFIX>-draft-<clone>-<k>`: cite it as printed.

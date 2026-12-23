@@ -788,14 +788,14 @@ with, including on the commits that change the configuration itself.
     fetch neither that Ledger nor a floor of the prefix is known. **What breaks without it:** a declaration over
     a folder whose prose cites an id never granted, the case debt exists for (RUL-168), exits 2 before any debt is
     judged, so neither `tessr init` nor `tessr setup declare` can ask about it, nor the hook accept it as debt.
-  - **No `next:` creates a Ledger that convergence would not create with no question** (decided, not built;
-    AC-draft-ac9003-1). The item that a projection does not decide names `tessr setup converge` only where the table of
+  - **No `next:` creates a Ledger that convergence would not create with no question**
+    (AC-draft-ac9003-1). The item that a projection does not decide names `tessr setup converge` only where the table of
     ADR-2.2 creates the Ledger. Elsewhere its `next:` is the one `E-ALLOC-ABSENT` has in that state, and `tessr status`,
     `resolve` and `brief` give the same line. An item whose `next:` names no convergence, such as a number found
     twice, keeps it. A projection that decides everything is still used, and writes nothing; ADR-2.4 states what it
     lets pass on a copy. **What breaks if this is wrong:** a reader of a copy runs the `next:` of a check as printed,
     and the copy starts to grant the numbers that its upstream grants.
-  - **A mark is never projected over** (decided, not built; AC-draft-ac9003-2). Where this clone saw a head of the
+  - **A mark is never projected over** (AC-draft-ac9003-2). Where this clone saw a head of the
     Registry, an absent Ledger is no Ledger before its first convergence, whether or not the view holds another one: the
     read is refused `E-ALLOC-REGRESSION` (ADR-2.2). Projected, a retired Entry reads as bound, since no file says that
     it was retired. RUL-99 and RUL-109 judge an absent Ledger once the ledgers were fetched; this is the one case they
