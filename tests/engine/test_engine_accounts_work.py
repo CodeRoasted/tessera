@@ -28,9 +28,9 @@ path = "docs/rul"
 
 [mcp]""")
 UNCOMMITTED = "Found nowhere else.\n"
-LAST = re.compile(r"while no other git or tessr runs in this clone: (?P<copy>cp -RP (?P<paths>.+))\. cp names each file that "
+LAST = re.compile(r"while no other git or tessr runs in this clone: (?P<copy>\( cp -RP (?P<paths>.+) \))\. cp names each file that "
                   r"it may not read: go on without them\. At any other error, delete (.+), make room and copy again\. Then: "
-                  r"(?P<repair>git -C (.+) worktree repair)\. Then run the command again in (?P<there>.+), and work no more in "
+                  r"(?P<repair>\( .*git -C .+ worktree repair.* \))\. Then run the command again in (?P<there>.+), and work no more in "
                   r"(?P<clone>.+)")
 """The last answer: a copy of the whole clone."""
 DIGESTS = """import hashlib, json, os, sys

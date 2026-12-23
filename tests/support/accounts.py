@@ -265,7 +265,7 @@ class Accounts:
 
     def kill_engines(self) -> None:
         for pid in self.engines():
-            self.as_root("kill", "-9", str(pid))
+            self.as_root("sh", "-c", 'kill -9 "$1" 2>/dev/null || :', "sh", str(pid))  # it may have ended by itself
         self.no_engine("once killed")
 
     def no_engine(self, when: str, seconds: float = WAIT_SECONDS) -> None:
