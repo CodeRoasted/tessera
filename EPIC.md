@@ -68,6 +68,8 @@ Nothing yet.
 
 ## Defects known and not repaired yet
 
+- **A number given twice, on main today.** The line that a purge prints, `if this purge was a mistake: …`, has no `--floor`: on a remote whose Ledger had been rewound, following it puts back an older head, and the next mint gives a number again. Repaired in piece 1a.
+- **A number in use released, on main today.** `tessr ledger reset --include <head> --floor <n>` after a purge releases the number of a document whose file name states none, against ADR-13.2 and ADR-34.2.6. The plan lists it. Repaired in piece 1a.
 - **DATA LOSS.** When the default branch was renamed on the remote and the old one kept, `ledger purge` and the clear delete the live Ledger that the new branch declares. Reproduced by the designer of piece 6, on main and with the nine repairs. Contract: AC-draft-63bdd2-1.
 - After a full disk or a kill, `tessr sync` can stay refused for good, or exit 0 and leave links to deleted drafts (piece 3).
 
