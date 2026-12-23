@@ -774,7 +774,7 @@ A Scope that cannot be fetched is never an error.
   `tessr: notice[scope]: logcraft: the fetch takes longer than a check waits: run tessr system fetch`.
 - After a failure, that fetch skips the Scope for ten minutes, and its notice adds `not fetched again until <time>`.
   `tessr system fetch` and `tessr sync` always try.
-- A tip whose configuration states a schema your build does not read is kept out. Its citations are judged at the
+- A tip whose configuration states another schema than your build's is kept out. Its citations are judged at the
   last readable tip, or stay unverified without one, and the notice names that schema. `tessr system fetch` says
   `scope logcraft: kept at <tip>: its configuration at <new tip> is schema <n>, which this build does not read`.
 

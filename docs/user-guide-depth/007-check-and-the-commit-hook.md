@@ -933,8 +933,9 @@ unless the commit it names:
 
 - is a first-parent commit of the Default branch;
 - descends from the current identity baseline;
-- gives, judged as `check --tree <commit>` judges it, no Citation with segments outside the records the verdict
-  `E-CITE-STALE`, `E-CITE-IDENTITY`, `E-CITE-DROPPED` or `E-CITE-HISTORY`, ignored or not.
+- can be judged by `check --tree <commit>`, which gives no Citation with segments outside the records the verdict
+  `E-CITE-STALE`, `E-CITE-IDENTITY`, `E-CITE-DROPPED` or `E-CITE-HISTORY`, ignored or not. This build judges no tree of
+  an older schema, so after a schema bump, name the landed bump or a later commit.
 
 When the commit `check` judges is a first-parent commit of the Default branch that would pass that test, `--json`
 names it as `baseline_candidate`. Otherwise `baseline_candidate` is `null`.
