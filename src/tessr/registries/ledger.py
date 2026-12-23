@@ -857,30 +857,6 @@ def first_parent(git: Git, commit: str) -> str | None:
     return None
 
 
-def named_registry(data: bytes | None) -> str | None:
-    """The key that a commit's `registry` file, `data`, states; None where it holds none."""
-    return data.decode("utf-8", "replace").strip() if data is not None else None
-
-
-def own_commits(git: Git, head: str, commits: list[str]) -> list[str]:
-    """Those of `commits`, a part of the history of the Ledger at `head`, whose `registry` file names
-    `head`'s Registry: a push that named the wrong ref leaves another Registry's Ledger among the parents of the
-    epoch that repaired it, and no reader takes anything from it (ADR-34.2.5)."""
-    read = git.read_paths([f"{commit}:registry" for commit in dict.fromkeys([head, *commits])])
-    key = named_registry(read[f"{head}:registry"])
-    return [commit for commit in commits if named_registry(read[f"{commit}:registry"]) == key]
-
-
-def own_chain(git: Git, head: str) -> list[str]:
-    """The first-parent chain of the Ledger at `head`, newest first; every commit of its own (`own_commits`), a child
-    before its parents, where that chain leaves the Registry's Ledger, whose commits are then behind another parent."""
-    chain = git.check("rev-list", "--first-parent", head).text.split()
-    own = own_commits(git, head, chain)
-    if len(own) == len(chain):
-        return chain
-    return own_commits(git, head, git.check("rev-list", "--topo-order", head).text.split())
-
-
 def read_heads(git: Git, commits: list[str]) -> dict[str, LedgerHead | None]:
     """The ledger head at each of `commits` (`read_head`), their files read by one `git cat-file --batch`."""
     found = git.read_objects([f"{commit}:{name}" for commit in dict.fromkeys(commits) for name in HEAD_FILES])
@@ -925,6 +901,30 @@ def _parsed_head(commit: str, files: list[tuple[str, bytes] | None]) -> LedgerHe
                       minter[1].decode("ascii", "replace").split(" ", 1)[0] if minter else None,
                       int(epoch[1]) if epoch else 0, recorded, dates, successors, names=bindings, drafts=pairs,
                       start=start[1].decode("ascii").rstrip("\n") if start is not None else None, acts=acts)
+
+
+def named_registry(data: bytes | None) -> str | None:
+    """The key that a commit's `registry` file, `data`, states; None where it holds none."""
+    return data.decode("utf-8", "replace").strip() if data is not None else None
+
+
+def own_commits(git: Git, head: str, commits: list[str]) -> list[str]:
+    """Those of `commits`, a part of the history of the Ledger at `head`, whose `registry` file names
+    `head`'s Registry: a push that named the wrong ref leaves another Registry's Ledger among the parents of the
+    epoch that repaired it, and no reader takes anything from it (ADR-34.2.5)."""
+    read = git.read_paths([f"{commit}:registry" for commit in dict.fromkeys([head, *commits])])
+    key = named_registry(read[f"{head}:registry"])
+    return [commit for commit in commits if named_registry(read[f"{commit}:registry"]) == key]
+
+
+def own_chain(git: Git, head: str) -> list[str]:
+    """The first-parent chain of the Ledger at `head`, newest first; every commit of its own (`own_commits`), a child
+    before its parents, where that chain leaves the Registry's Ledger, whose commits are then behind another parent."""
+    chain = git.check("rev-list", "--first-parent", head).text.split()
+    own = own_commits(git, head, chain)
+    if len(own) == len(chain):
+        return chain
+    return own_commits(git, head, git.check("rev-list", "--topo-order", head).text.split())
 
 
 def former_of(prefix: str, recorded: tuple[str, ...], inert: tuple[str, ...] = ()) -> tuple[str, ...]:

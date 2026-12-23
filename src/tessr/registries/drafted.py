@@ -34,7 +34,7 @@ from ..config.config import DesiredState, GlobalRegistry, Registry
 from ..documents.address import parse as parse_address
 from ..foundation.errors import Diagnostic
 from ..foundation.gitio import Git
-from ..foundation.wire import FETCH_NEXT
+from ..foundation.wire import FETCH_NEXT, above_view
 from . import ledger
 from . import moves as movesfile
 from .ledger import ACTIVE, RELEASED, REMOVED, RETIRED, LedgerHead, NameBinding, Recorded
@@ -129,8 +129,7 @@ class Overlay:
                     "E-DRAFT-CONFLICT", movesfile.located(line.line.number),
                     f"this drafted act of {_named(line)} is not read: {entry_id} is above this clone's view of the {key} "
                     f"ledger, at counter {counter}, so it may have been granted since the last fetch",
-                    f"an id of the {key} ledger as last fetched",
-                    f"{line.text.replace(chr(9), ' ')} at line {line.line.number}",
+                    f"an id of the {key} ledger as last fetched", f"{entry_id} {above_view(counter)}",
                     f"{FETCH_NEXT} && tessr check --fetched", path=movesfile.MOVES_FILE)))
                 continue
             out.append((line.line.number, Diagnostic(

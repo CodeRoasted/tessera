@@ -84,11 +84,11 @@ from ..registries.adoption import (name_notice, numbered_off_template, off_templ
                                   renaming_next, foreign_next, states_foreign, storage_changes)
 from ..registries.converge import (Initial, adoption_base, count_word, form_name_error, initial, listed, prefix_error,
                                    prefix_guards, prefix_refusals, removal_next, cleared_counter, absent_evidence,
-                                   taken_message, taken_next, taken_over,
                                    absent_refusal, grantless_projection, never_granted)
 from ..registries import drafted, moves as moving
 from ..registries.drafted import lines_of as drafted_lines
 from ..registries.adoption import owning_registry
+from ..registries.converge import taken_message, taken_next, taken_over
 from ..registries.drafts import Draft, granted_all as granted_drafts, stated as stated_drafts
 from ..registries.entries import (BOUND, FOLLOWED, PENDING, recorded_at, RELEASED, RELINKED, REMOVED, RETIRED, SHALLOW, UNBOUND, EntryState, Judgement, judge,
                                   final_removals, landed_removals, released_error, admitted, removal_admitted, citers, landed_clause, landed_pending, pending_next, places, removed_error, removing_commit, shallow_error,
