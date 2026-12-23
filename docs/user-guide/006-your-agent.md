@@ -170,7 +170,8 @@ The door never writes and never takes a number. In a clone that cannot read its 
 most, while Tessera fetches them from your clone's own remote. If they are not there by then, the answer says what
 happened to the fetch and what to do. Most often it is to ask again: a slow fetch goes on, and the next question finds
 it. Offline, only the first questions wait. A ledger that was deleted or replaced on your remote stops every question
-until it is repaired (UGD-6.3.3). Started in a folder above your clone, it reads the one
+until it is repaired. A Registry you have not started yet stops none: the answers say that it holds no number yet
+(UGD-6.3.3). Started in a folder above your clone, it reads the one
 clone below and says so in its instructions; that clone's Default branch admits the host (UGD-6.1).
 
 Its tools, in the order `tools/list` lists them:

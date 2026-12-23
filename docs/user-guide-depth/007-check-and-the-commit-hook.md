@@ -267,7 +267,7 @@ For a Citation of Address A in the Judged tree T, the first row that applies dec
 
 | Condition | Verdict |
 |---|---|
-| A's id is a Provisional id already synced: its Registry's Ledger records the final id `tessr sync` granted it (UGD-3) | `E-CITE-STALE` in every tree, with the rewrite to its final id |
+| A's id is a Provisional id already synced: its Registry's Ledger records the final id `tessr sync` granted it, and no other draft of the tree states it (UGD-3) | `E-CITE-STALE` in every tree, with the rewrite to its final id |
 | A's id is any other Provisional id (UGD-3) | `E-CITE-PROVISIONAL`, except as note 1 says |
 | A's id was never allocated in its Registry's Ledger | `E-CITE-UNKNOWN`; above the counter of the Ledger this clone of a remote last fetched, the message names that Ledger's fetched head (12 hex digits) and `next:` the fetch and the `check` that states it, never `tessr mint` (the Ledger may be stale: section 1.8) |
 | A's Entry is retired | resolves (a Tombstone is never dangling) |
@@ -1276,7 +1276,8 @@ the next run after a fetch judges the real Ledger.
 command line they fetch the ledgers once, as `check` does, and that fetch shows the ledgers were fetched: in a
 repository whose Registry was declared before any Ledger existed, `tessr resolve ERC-20` then names the file the
 projection adopts, and `tessr resolve ERC-30`, a number the projection skipped, is refused `E-RESOLVE-UNKNOWN` with
-`expected an id the ercs ledger holds`, its counter the projection's.
+`expected an id the ercs ledger holds`, its counter the projection's. Until the ledger starts, the message of such a
+refusal ends with `; ercs holds no number yet: its owner has not started its ledger`.
 
 Where the projection does not decide everything, the read gives the finding `check` gives that Ledger,
 `E-CHECK-LEDGER`, exit 2, with the same `found` and the same `next:`. Where nothing shows the ledgers were fetched, as

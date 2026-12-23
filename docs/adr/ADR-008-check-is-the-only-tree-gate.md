@@ -801,8 +801,8 @@ with, including on the commits that change the configuration itself.
       too. Each fetch of the ledgers that succeeds leaves the clone's High-water file, `{}` where the remote holds none,
       and `check --fetched` reads that the file is there. Without the file, no command ever looked for the ledgers: the
       statement is not taken, the run exits 2 with `next: tessr system fetch`, and its stamp does not say `stated
-      fetched`. The language server and the MCP door state nothing, and keep the precondition as written above: where
-      the session's fetch found no Ledger on the remote, the door refuses and projects none (ADR-22.2.5.1).
+      fetched`. The MCP door reads the same file, and fetches where it is not there (ADR-22.2.5.1). The language server
+      states nothing, and keeps the precondition as written above.
     - **What that lets pass.** After the fetch, what a run from the command line lets pass: a tree judged from the files
       alone, where a sole Ledger was deleted. In a clone kept between jobs, also a `--fetched` that is false, when the
       first Ledger started since the last fetch.
@@ -814,9 +814,11 @@ with, including on the commits that change the configuration itself.
       Where the projection does not decide everything, they give `check`'s finding for that Ledger, its `found` and its
       `next:`. Where no fetch shows, they give `E-CHECK-LEDGER` with `next: tessr system fetch && tessr resolve <the
       Address as typed>` (`brief` for `brief`), whose second command makes its own. Through the MCP door, that refusal
-      has the words of ADR-22.2.5.1, and an undecided Ledger refuses every question. `E-RESOLVE-UNKNOWN` stays the
-      answer for a number that the Ledger, or its projection, does not hold. `tessr status` reads its counter by the
-      same rule (ADR-26.2.4).
+      has the words of ADR-22.2.5.1. A neighbour that `brief`, `cites` or `citers` lists carries the code that `resolve`
+      gives of it, so one of an undecided Ledger is never `E-RESOLVE-UNKNOWN`. That code stays the answer for a number
+      that the Ledger, or its projection, does not hold. While the Registry waits for its start, its message ends with
+      `; <key> holds no number yet: its owner has not started its ledger`. `tessr status` reads its counter by the same
+      rule (ADR-26.2.4).
     - **A Citation in a file that `citations.debt` lists never leaves the projection undecided.** Convergence writes
       nothing from a Citation, so the projection is made without it, and the Citation is then judged against the
       projection as debt (RUL-168): `E-CITE-UNKNOWN` under `--debt` for a number it does not adopt, never blocking. A
@@ -1080,13 +1082,13 @@ with, including on the commits that change the configuration itself.
 - **The hook is bypassable**; CI runs the same `check` where it cannot be skipped.
 - **A declaration no longer reds the default branch**: an empty Registry is judged as its initialisation with nothing
   adopted, and a declaration over numbered files as its initialisation adopting them; its Ledger is written once a
-  person gives the word (ADR-2.2). Stated limits: in the editor, which never fetches, and through the MCP door, which
-  projects none there, a repository's first declaration is not judged until its Ledger is started, no other Ledger
-  showing the fetch; the projection of the default branch's commit is exactly the first Ledger commit convergence
-  writes, since that adoption reads the same commit (ADR-5); a clone whose last fetch predates the convergence that
-  created the Ledger can read green where the real Ledger disagrees, for that run only (the limit RUL-99 accepted); a
-  clone that fetched the ledgers without the floors projects without them, and convergence, which fetches the floors
-  itself, then refuses `E-ADOPT-FLOOR`, so no number is granted twice and only that run's verdict was wrong.
+  person gives the word (ADR-2.2). Stated limits: in the editor, which never fetches, a repository's first declaration
+  is not judged until its Ledger is started, no other Ledger showing the fetch; the projection of the default branch's
+  commit is exactly the first Ledger commit convergence writes, since that adoption reads the same commit (ADR-5); a
+  clone whose last fetch predates the convergence that created the Ledger can read green where the real Ledger
+  disagrees, for that run only (the limit RUL-99 accepted); a clone that fetched the ledgers without the floors projects
+  without them, and convergence, which fetches the floors itself, then refuses `E-ADOPT-FLOOR`, so no number is granted
+  twice and only that run's verdict was wrong.
 - **Non-goals**: no fuzzy matching anywhere; no refusal log or analytics of caught defects.
 
 ## 5. Alternatives rejected

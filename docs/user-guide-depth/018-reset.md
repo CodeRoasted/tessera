@@ -194,7 +194,7 @@ ends `nothing to reset: applying this plan is refused`, and the apply refuses `E
 
 | Case | `next:` |
 |---|---|
-| the remote holds no Ledger, and the parent is this clone's last-seen head | the two commands of `E-ALLOC-REGRESSION` (UG-17.5), the second `git push <remote> <head>:refs/tessera/alloc/<registry>`, or in Local mode `restore it with: git update-ref refs/tessera/alloc/<registry> <head>` |
+| the remote holds no Ledger, and the parent is this clone's last-seen head | the `next:` of `E-ALLOC-REGRESSION` (UG-17.5): the way out of a fork, or `tessr setup converge`, which asks before it puts that head back. After a purge or a clear, `git push <remote> <head>:refs/tessera/alloc/<registry>` |
 | no Ledger exists anywhere, or the remote's head is the one parent | `nothing to do` |
 
 The refusal's first line says that a reset that changes nothing is not written:

@@ -255,10 +255,21 @@ is answered as soon as the ledgers are there. What you see depends on the remote
 | The remote or your machine is slow | answered once the fetch ends; past 20 s, refused: the fetch goes on | wait for the same fetch, then answered |
 | The remote fails at once | refused at once, with git's own line | refused at once; each starts a new fetch when none is running, and the first one after a fetch that succeeds is answered |
 | You are offline and nothing answers | refused after 20 s at most | wait for the end of that fetch at most, then refused at once |
+| You declared a Registry and have not started it | answered, saying that it holds no number yet | the same |
 | A ledger was deleted or replaced on the remote | refused once the fetch ends, with the repair | refused at once, whatever they ask; the first one after a fetch that brings the repaired ledger is answered |
 
-The door answers once it can read every ledger your configuration declares. One it cannot read stops the questions about
-the other registries too, since an answer also gives the states of the entries around the one you asked for.
+A lost ledger stops the questions about the other registries too, since an answer also gives the entries around the one
+you asked for. The refusal says so and names the way out.
+
+A Registry you declared and have not started stops nothing. Each answer then holds `"waiting"`, a list of `{"registry",
+"note"}`, whose note is `holds no number yet: its owner has not started its ledger`:
+
+- The numbers its files state are answered as `tessr check` reads them (UGD-7.2).
+- Where its files do not decide its numbers, or your clone is shallow, its item also holds the `found` and the `next` of
+  `tessr check`. It then has no entry. `resolve` of one of its addresses is refused `E-CHECK-LEDGER`, or
+  `E-RESOLVE-SHALLOW` in a shallow clone. A brief that lists such an address gives it that code.
+- Once one of its numbers has landed on the Default branch, a missing ledger counts as lost: a question fetches first,
+  then is answered or refused.
 
 The refusal is one `E-CHECK-LEDGER`, the same for `brief`, `resolve`, `cites`, `citers`, `check`, `list` and `find`:
 
@@ -278,6 +289,7 @@ for:
 | `a fetch that failed: <reason>` | `to see what fails: git ls-remote <remote>; once it answers, ask again` |
 | `a fetch that failed: <remote> sent nothing for <n> s` | `check the network, then ask again; if <remote> is only slow: tessr system fetch, which waits longer` |
 | `a working tree that fetches from <another remote>` | `check out a tree that names <remote>, then ask again` |
+| `a fetch that found no ledger of <key> on <remote>, though <id> landed at <12 hex>` | `the owner of these numbers brings that ledger back or starts it: tessr explain E-ALLOC-ABSENT says how; then ask again` |
 | `a fetch that found no ledger on <remote>` | `if nobody has numbered this repository yet, its owner starts the first ledger at a terminal; if its numbers are taken on another remote: git remote rename <remote> fork && git remote add <remote> <the URL of the repository you forked> && git fetch <remote> && git remote set-head <remote> --auto; then ask again` |
 
 - Offline, the first question reads `with no answer from <remote> yet` or `sent nothing for 20 s`. The door starts its
@@ -291,8 +303,8 @@ for:
   the remote deleted or replaced: its `next:` repairs that ledger, and your remote stays as it is (UG-17.5). Each
   question then starts a fetch, so once the ledger is repaired, the question after that fetch is answered. If that
   fetch fails, `found` and `next:` are the failure's until a fetch reaches the remote again.
-- Where a new Registry's files do not decide its numbers, every question is refused at once with the `E-CHECK-LEDGER`
-  that `tessr check` gives (UGD-7.2), and starts no fetch. `check` through the door lists it.
+- A refusal for one ledger among several is at `refs/tessera/alloc/<key>`, and says `no question is answered without
+  this ledger, whatever registry it is about`.
 - A host's fork, or a copy made by `git clone --bare`, holds no ledger. Ask the repository's owner which remote gives
   the numbers. The command makes it your `origin` and keeps the fork as the remote `fork`, where you push your branches.
   An agent never starts a first ledger on its own: on a copy, it would give the same numbers a second time.
@@ -300,8 +312,8 @@ for:
 
 `hint` waits too. Without the ledgers it answers `"partial_reason": "unfetched"`, with the same `found` and `next` as
 two fields. For a refusal of tessr's own, `found` is its code, then the rest of its first line. `kinds` never waits: it
-lists the declared registries. A Registry whose ledger the door cannot read has its `counter` and its `counts` `null`,
-and no Registry has a `highest` while questions are refused.
+lists the declared registries. A Registry whose ledger your clone does not hold has its `counter` and its `counts`
+`null`, and no Registry has a `highest` while questions are refused.
 
 `check`, `brief` and `resolve` read the ledgers as last fetched (UGD-7.2), where the same command would fetch them once
 (UGD-7.1). So the two can answer differently for a number above your clone's Ledger view. The command line fetches,

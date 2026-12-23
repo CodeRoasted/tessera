@@ -461,12 +461,13 @@ The MCP door passes the `did you mean:` lines through in its error result, each 
 
 ## 8. `tessr find`
 
-`tessr find <registry> [<word>…]` searches one Registry of the Judged tree and answers each passage it keeps inside
-its Entry (UG-4.5). It reads and never writes. In a clone that never fetched its ledgers, it fetches them once
-(UGD-7.1); where that fails, it is refused `E-CHECK-LEDGER`, exit 2, with `next: tessr system fetch`. Run your query
-again after that fetch. Anywhere else it never fetches. Where `tessr check` refuses `E-CHECK-LEDGER` because a new
-Registry's files do not decide its numbers (UGD-7.2), `tessr find` is refused with the same finding, whichever Registry
-you search. The MCP door's `find` takes the same query and answers the bytes `tessr find --json` prints (UGD-6.3.1).
+`tessr find <registry> [<word>…]` searches one Registry of the Judged tree and answers each passage it keeps inside its
+Entry (UG-4.5). It reads and never writes. In a clone that never fetched its ledgers, it fetches them once (UGD-7.1);
+where that fails, it is refused `E-CHECK-LEDGER`, exit 2, with `next: tessr system fetch`. Run your query again after
+that fetch. Anywhere else it never fetches. A new Registry whose owner has not started its ledger is searched too, and
+`tessr find` prints `tessr: notice[ledger]: <key> holds no number yet: its owner has not started its ledger`. Where its
+files do not decide its numbers (UGD-7.2), it gives no entry. The MCP door's `find` takes the same query and answers the
+bytes `tessr find --json` prints (UGD-6.3.1).
 
 ### 8.1. What is searched
 

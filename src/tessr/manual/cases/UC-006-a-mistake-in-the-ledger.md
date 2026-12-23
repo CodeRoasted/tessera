@@ -89,7 +89,7 @@ See: [returning a retired Entry or name](../../../../docs/user-guide/009-moving-
 
 ## 10. A command refuses with `E-ALLOC-REGRESSION`
 
-The Ledger on your remote lacks part of what your clone saw: it was deleted, replaced or rewound. Do what each `next:` line says: a fetch, then the push that puts the Ledger back, or the plan of a reset when the remote now holds another history. If your `origin` is a fork or a copy, run the command printed for that case, never the push. The first fetch after the repair ends the refusal. If you may not push, ask the repository's owner, and take a fresh clone if they leave the Ledger as it is.
+The Ledger on your remote lacks part of what your clone saw: it was deleted, replaced or rewound. Do what each `next:` line says: a fetch, then the push that puts the Ledger back, or a reset's plan when the remote holds another history. If your `origin` is a fork or a copy, run the command printed for that case. If the Ledger was deleted, its owner puts it back from the clone that saw the latest number. If you may not push, ask the repository's owner, and take a fresh clone if they leave it as it is.
 
 See: [when the Ledger on the remote moves backwards](../../../../docs/user-guide/017-the-ledger.md#5-when-the-ledger-on-the-remote-moves-backwards), [recovering a Ledger that lost its history](../../../../docs/user-guide/018-recovery-and-leaving.md#2-reset-an-adoption-gone-wrong-or-a-ledger-with-two-histories), [seeing what a reset would do](../examples/EX-026-tessr-ledger-reset.md#2-see-what-a-reset-would-do-and-its-digest-writing-nothing).
 

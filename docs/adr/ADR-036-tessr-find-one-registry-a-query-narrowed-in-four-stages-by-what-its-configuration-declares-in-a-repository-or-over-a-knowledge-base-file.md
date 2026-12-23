@@ -99,9 +99,9 @@ Not built: `find` over an imported Knowledge base (section 2.10) and `--follow`.
 - **It is an engine read**: one read row of the endpoint table (ADR-3), `POST /v1/find`, opened to the command line and
   to the MCP door, over a clone and over an imported Knowledge base alike (section 2.10). It carries a Coordinate stamp,
   and writes no file and no Ledger. It fetches only in a clone that never fetched its ledgers, where it would find
-  nothing: the session's fetch through the MCP door, the lazy fetch from the command line. Where one declared Ledger is
-  left undecided (ADR-8.2), it is refused with `check`'s finding, whichever Registry it searches, and never says that
-  nothing matches (ADR-22.2.5.1; decided, not built, for the command line and for an undecided Ledger).
+  nothing: the session's fetch through the MCP door, the lazy fetch from the command line. Where a Registry waits for
+  its owner to start its Ledger, it answers, and says that the Registry holds no number yet (ADR-22.2.5.1; decided, not
+  built, for the command line and for a Registry that waits).
 - **What it claims** (RUL-198):
   - read under the same reporting rules, `find` is as accurate as grep, and no more accurate;
   - it works on any repository Tessera reads, and on a Knowledge base file with no repository behind it;
