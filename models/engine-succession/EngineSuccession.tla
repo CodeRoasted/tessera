@@ -49,8 +49,9 @@
 (*   Stated in no record. If it broke alone, a write would be reported      *)
 (*   lost, which is safe.                                                   *)
 (* - A step that stays possible is taken in the end. Ends needs it.         *)
-(* - A client that waits for the lock finds it free sooner or later. It is  *)
-(*   woken as soon as the lock is free (test_engine_stop.py tries it), and  *)
+(* - A client that stopped an engine hears of it, and looks at the lock,    *)
+(*   before the next engine has it, if not each time then sooner or later.  *)
+(*   It is woken when the lock is free (test_engine_stop.py tries it), and  *)
 (*   an engine needs longer than that to start. Stated in no record.        *)
 (*   Without it, a stop and a write can chase each other for ever: the      *)
 (*   write starts an engine, the stop finds it named and stops it too, and  *)
@@ -449,7 +450,8 @@ Next == \/ \E e \in Engines : Engine(e) \/ Idle(e) \/ \E cut \in BOOLEAN : Kill(
 
 Spec == Init /\ [][Next]_vars /\ (\A e \in Engines : WF_vars(Engine(e)))
              /\ (\A r \in Requests : WF_vars(Reply(r)))
-             /\ (\A c \in Clients : WF_vars(Client(c)) /\ SF_vars(FoundFree(c)))
+             /\ (\A c \in Clients : /\ WF_vars(Client(c))
+                                    /\ SF_vars(FoundFree(c)) /\ SF_vars(lock = 0 /\ Hear(c)))
 
 ---------------------------------------------------------------------------
 (* THE PROMISES of the first page, as TLC checks them.                      *)
