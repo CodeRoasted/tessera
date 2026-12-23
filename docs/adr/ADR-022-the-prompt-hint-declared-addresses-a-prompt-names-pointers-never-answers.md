@@ -926,7 +926,8 @@ with addresses and names instead of the `unfetched` line.
 - **A slow engine start** past the door's 1 000 ms deadline queues no fetch for that session: the `unfetched` line
   still names `tessr system fetch`, and the next session start asks again.
 - **A remote that serves no ledger** (a mirror without `refs/tessera/*`) fetches nothing and stays `unfetched`; each
-  session start asks again, and a question through the MCP door says what to do (section 2.5.1).
+  session start asks again, since the Ledger may be there by then, and a question through the MCP door says what to do
+  (section 2.5.1).
 
 **Alternatives rejected.**
 
@@ -964,11 +965,11 @@ deadline of 5 s bounded both that question's wait and the life of the fetch, the
 - **The fetch outlives the wait.** It ends when the ledgers are there, when git fails, or when the remote has sent
   nothing for 20 s, counted from git's start or from the last byte. A question refused at 20 s has lost nothing: the
   next one waits for the same fetch.
-- **A late remote gets longer, up to 80 s.** Each fetch that ends in silence gives the engine's next one twice as
-  long: 40 s, then 80 s for all that follow. A remote whose first byte takes 30 s is thus fetched at the second
-  attempt. Once the network is back after an outage of any length, a dead fetch ends within 80 s, and the next one
-  brings the ledgers. A remote silent for more than 80 s is never fetched through the door. `tessr system fetch` puts
-  no limit on silence: its client stops waiting after 90 s (ADR-3.4), and the fetch goes on.
+- **A late remote gets longer, up to 80 s.** Each fetch that ends in silence gives the engine's next one twice as long:
+  40 s, then 80 s for all that follow. A remote whose first byte takes 30 s is thus fetched at the second attempt. Once
+  the network is back after an outage of any length, a dead fetch ends within 80 s, and the next question starts the one
+  that brings the ledgers. A remote silent for more than 80 s is never fetched through the door. `tessr system fetch`
+  puts no limit on silence: its client stops waiting after 90 s (ADR-3.4), and the fetch goes on.
 - **Nobody waits twice for a silent remote.** Once a fetch has ended on this engine without ledgers to read, a question
   waits only for a fetch whose remote has begun to answer. Otherwise it is refused at once with the last outcome, and
   starts the next fetch when none is running.
@@ -981,8 +982,9 @@ deadline of 5 s bounded both that question's wait and the life of the fetch, the
   `next` as two more fields. `kinds` waits for nothing, since it lists what the configuration declares; it gives its
   counts as `null`.
 - **The command line keeps its own fetch, and `tessr find` joins it.** In a clone that shows no fetch, `tessr find`
-  asks for the lazy fetch as `tessr status <registry>` does (ADR-26.2.8), then answers, or is refused as `resolve` is
-  (ADR-8.2). Before, it printed no match. In any other clone it fetches nothing.
+  asks for the lazy fetch as `tessr status <registry>` does (ADR-26.2.8), then answers, or is refused with
+  `next: tessr system fetch`, as `tessr check` is (ADR-8.2). The line does not repeat the query, which the engine never
+  receives as typed. Before, it printed no match. In any other clone it fetches nothing.
 
 **What a user lives.**
 
@@ -991,11 +993,11 @@ deadline of 5 s bounded both that question's wait and the life of the fetch, the
 | Fast: the fetch takes 2 s | answered after 2 s | answered |
 | Slow remote or slow machine | answered when the fetch ends; past 20 s, refused: the fetch is still running | wait for the same fetch, then answered |
 | Remote that fails at once | refused at once, with git's own line | refused at once, each with the last failure; answered once a fetch they started has succeeded |
-| Offline, no answer at all | refused after 20 s: no answer from the remote yet | wait for the end of that fetch at most, then refused at once |
+| Offline, no answer at all | refused after 20 s at most: no answer from the remote yet, or nothing sent for 20 s | wait for the end of that fetch at most, then refused at once |
 
-Offline, all the waiting on one engine is thus 20 s and the time git took to start, however many questions are asked.
-An engine that starts after an idle stop waits once more. A machine that reports at once that it has no network is in
-the third case.
+Offline, all the waiting on one engine is thus at most 20 s and the time git took to start, however many questions are
+asked. An engine that starts after an idle stop waits once more. A machine that reports at once that it has no network
+is in the third case.
 
 **The words.** The refusal is `refs/tessera/alloc: this clone has never fetched its ledgers; expected the ledgers of
 <remote>, found <found>`. `<n>` is in whole seconds, counted from the moment the fetch was asked for while it runs:
@@ -1009,6 +1011,11 @@ the third case.
 | ended in silence | `a fetch that failed: <remote> sent nothing for <n> s` | `check the network, then ask again; if <remote> is only slow: tessr system fetch, which waits longer` |
 | ended with no Ledger there, and this clone saw none | `a fetch that found no ledger on <remote>` | `if nobody has numbered this repository yet, its owner starts the first ledger at a terminal; if its numbers are taken on another remote: git remote rename <remote> fork && git remote add <remote> <the URL of the repository you forked> && git fetch <remote> && git remote set-head <remote> --auto; then ask again` |
 
+- **The words are those of the fetch when the question is answered.** The door's fetch starts before the first question.
+  Offline, whichever ends first decides: the question's 20 s, and it reads `a fetch running for 20 s`; or the fetch's 20
+  s of silence, and a question sent a little later reads `sent nothing for 20 s`. Both are true, and only the second
+  gives the advice for a silent remote, since only then is the fetch over. A question whose fetch ends under it starts
+  no other.
 - `<reason>` is git's first line of error with its credentials removed, as a scope's notice gives it (ADR-33.2.3).
 - When the last fetch ended without the ledgers and the next one has no answer yet, the words are the last one's, and
   `<found>` ends with `; another is running`.
@@ -1021,8 +1028,9 @@ the third case.
   <found>`.
 - **A refusal of tessr's own is given as it is**, with its own code and `next:`: that one, or the refusal of a
   configuration the engine cannot read. The next question is refused at once in the same words and starts a fetch, so a
-  Ledger repaired since is read with no command run. In a hint, `found` is its code and message. A clone that lacks the
-  configured remote is refused earlier, when the door starts (`E-CONFIG-SOURCE`).
+  Ledger repaired since is read with no command run. In a hint's `found`, and in the engine's log, it is its code, `: `,
+  and the rest of its first line, which names the Ledger or the file it is about. A clone that lacks the configured
+  remote is refused earlier, when the door starts (`E-CONFIG-SOURCE`).
 - **A command is printed whole.** `<remote>` is never cut here, and is quoted in the command where a shell needs it.
   From a folder above the clone, the command is `git -C <clone> ls-remote <remote>`.
 - **No line names a command that starts a Ledger.** The remote may be a copy, where a new Ledger grants the numbers a
@@ -1055,8 +1063,8 @@ that is busy ends no fetch.
   a retired number may read as active, or a granted one as never allocated. Its stamp's digest is not the whole
   view's, and the same question asked again is right.
 
-**The log.** The engine writes one line when git starts and one when the fetch ends, each with its seconds and the
-second with its outcome. A fetch with no first line never started.
+**The log.** The engine writes one line when git starts and one when the fetch ends, each with the seconds since the
+fetch was asked for, and the second with its outcome. A fetch with no first line never started.
 
 **What the door writes** is the clone's view of its own remote's ledgers, and nothing else that lasts. Every
 side-effecting row, and `POST /v1/session` itself, is still refused `E-MCP-READONLY`. Its reads run no lazy fetch:
