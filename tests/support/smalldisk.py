@@ -11,7 +11,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from support.world import WAIT_SECONDS, Result, World, remove_tree, run_bounded, within
+from support.world import WAIT_SECONDS, Result, World, remove_tree, run_bounded, within, write_lf
 
 BLOCK = 4096
 
@@ -47,7 +47,7 @@ class SmallDisk:
         if whole:
             return
         remove_tree(self.tree / ".git")
-        (self.tree / ".git").write_text(f"gitdir: {repo / '.git'}\n", "utf-8")
+        write_lf(self.tree / ".git", f"gitdir: {repo / '.git'}\n")
 
     def run(self, *argv: str) -> subprocess.CompletedProcess:
         return run_bounded([*self._enter, "sh", "-c", 'cd "$0" && exec "$@"', str(self.at / "tree"), *argv],
