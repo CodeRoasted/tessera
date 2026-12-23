@@ -5,14 +5,17 @@ writes it (`support.hint_messages.Transcript`)."""
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
 import pytest
 
-from support.hint_messages import (REPORT, SESSION_TAG, Transcript, agent, declare_scope, fetch_scopes, given, kept, message_repo,
+from support.hint_messages import (REPORT, SESSION_TAG, Transcript, agent, configuration, declare_scope, entries, fetch_scopes, given,
+                                   kept, message_repo,
                                    note_of, printed, recorded, recording, scope_store)
 from support.kbrepos import foreign
-from support.world import write_lf
+from support.view import ok
+from support.world import index_root, local_repo_with, write_lf
 
 ONE, TWO = '- DEC-1 "Number 1"', '- DEC-2 "Number 2"'
 
@@ -243,15 +246,61 @@ def test_the_request_holds_the_item_lines_and_no_other_text_of_the_transcript_an
     assert note_of(out).split("\n")[1:] == ['- DEC-6 "Number 6"'], out
 
 
-def test_the_request_holds_no_given_when_no_note_was_given(world):
+def test_the_request_holds_an_empty_list_when_no_note_gave_an_item_and_a_typed_one_no_list(world):
     # refs: AC-draft-dfc1fc-4
     repo = message_repo(world)
     env, log = recording(world, "nothing-given")
     transcript = session(world, repo)
     transcript.said("read the ledger")
     given(world, repo, agent("read DEC-7"), transcript.path)
-    log.write_bytes(b"")
-    assert note_of(printed(world, repo, agent("read DEC-1"), transcript.path, env=env)).split("\n")[1:] == [ONE]
-    sent = [text for said in recorded(log) if said["event"] == "http.client.send" for text in said["args"]]
-    assert any("read DEC-1" in text for text in sent), sent
-    assert not any('"given"' in text for text in sent), sent
+
+    def sent(prompt: str) -> list[dict]:
+        log.write_bytes(b"")
+        assert note_of(printed(world, repo, prompt, transcript.path, env=env)).split("\n")[1:] == [ONE]
+        texts = [text for said in recorded(log) if said["event"] == "http.client.send" for text in said["args"]]
+        return [json.loads(text[text.index("{"):]) for text in texts if "read DEC-1" in text]
+
+    typed, agents = sent("read DEC-1"), sent(agent("read DEC-1"))
+    assert typed and not any("given" in body for body in typed), typed
+    assert agents and all(body.get("given") == [] for body in agents), agents
+
+
+# -- the room of a line that is not printed ------------------------------------------------------------------------
+
+def test_the_unresolved_ids_of_an_agents_message_take_no_room_from_its_pointers(world):
+    # refs: AC-draft-dfc1fc-4
+    repo = message_repo(world)
+    text = "read " + ", ".join(f"DEC-{n}" for n in (*range(1, 6), *range(901, 921)))
+    transcript = session(world, repo)
+    five = [f'- DEC-{n} "Number {n}"' for n in range(1, 6)]
+    typed = given(world, repo, text)
+    shown = [line for line in typed if line in five]
+    assert len(shown) < 5 and f"(+{5 - len(shown)} not shown)" in typed, typed
+    assert given(world, repo, agent(text), transcript.path) == five
+
+
+def test_the_line_of_a_partial_answer_takes_no_room_from_an_agents_pointers(world):
+    # refs: AC-draft-dfc1fc-4
+    """`reading`: with 300 KiB of documents and no record of them, the engine's first answer is partial."""
+    def line(n: int, title: str, successor: str) -> str:
+        return f'- DEC-{n} "{title}" (retired; superseded by DEC-{n + 4} "{successor}")'
+
+    room = 200 - len(line(1, "", ""))
+    titles = {n: f"Number {n} ".ljust(room // 2 + (room % 2 and n < 5), "x") for n in range(1, 9)}
+    lines = [line(n, titles[n], titles[n + 4]) for n in range(1, 5)]
+    assert {len(text.encode("utf-8")) for text in lines} == {200}, lines
+    files = {**entries("dec", "DEC", titles), "docs/dec/DEC-9.md": "# DEC-9 \u2014 Filler\n\n" + "filler " * 44_000 + "\n"}
+    repo = local_repo_with(world, files, registries=configuration("room", ("dec", "DEC")), adopt=("docs/dec",))
+    for n in range(1, 5):
+        ok(world.tessr(repo, "retire", "--now", f"DEC-{n}", "--by", f"DEC-{n + 4}"), f"retire DEC-{n}")
+    text = "read DEC-1, DEC-2, DEC-3 and DEC-4"
+    transcript = session(world, repo)
+
+    def first(prompt: str) -> list[str]:
+        ok(world.tessr(repo, "system", "engine", "stop"), "stop the engine")
+        shutil.rmtree(index_root(repo).parent)
+        return given(world, repo, prompt, transcript.path)
+
+    typed = first(text)
+    assert typed[:4] == [*lines[:3], "(+1 not shown)"] and typed[4].startswith("- partial: "), typed
+    assert first(agent(text)) == lines

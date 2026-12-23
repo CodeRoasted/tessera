@@ -20,6 +20,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -592,6 +593,40 @@ def test_ac334_the_tools_listed_over_a_knowledge_folder_hold_no_lookup(world):
     names = [tool["name"] for tool in kbimport.tools(world.box, folder.parent, "--kb", str(folder))]
     assert "hint" in names and "lookup" not in names, names
 
+
+POST_HINT = """import json, sys, time
+from pathlib import Path
+from tessr.doors.client import Client
+kb = Path(sys.argv[1]) if sys.argv[1] else None
+client = Client(kb or Path.cwd(), kb=kb)
+for body in json.loads(sys.argv[2]):
+    print(json.dumps(client.within("POST", "/v1/hint", {**body, "tree": "default"}, time.monotonic() + 120)))
+"""
+"""Each hint request of the second argument sent to the engine of the knowledge folder the first names, else to that of
+the clone it runs in: what the hook door sends, as no other door sends `given`."""
+
+
+def test_the_hint_over_an_import_reads_the_pointers_given_as_the_clone_does(world):
+    # refs: AC-draft-dfc1fc-4
+    folder = world.folder("given", [world.whole], world.trusting())
+    absent = "-".join(("ADR", "900"))  # never granted and near no number, written so that this file does not cite it
+    text = f"read ADR-1, ADR-2, JOB-1 and {absent}"
+
+    def answers(cwd: Path, kb: str, bodies: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        done = world.box.run(cwd, [sys.executable, "-P", "-c", POST_HINT, kb, json.dumps(bodies)])
+        replies = [json.loads(line) for line in done.stdout.splitlines()]
+        assert [reply[0] for reply in replies] == [200] * len(bodies), replies
+        return [outside(reply[1]) for reply in replies]
+
+    world.ask(folder, ("hint", {"text": text}))  # each engine started, and the box stopping the folder's at the end
+    [typed] = answers(world.clone, "", [{"text": text}])
+    assert [item["address"] for item in typed["items"]] == ["ADR-1", "ADR-2", "JOB-1", absent], typed
+    line = f'- ADR-1 "{typed["items"][0]["title"]}"'
+    bodies = [{"text": text, "given": given} for given in ([], [line])]
+    over_clone, over_import = answers(world.clone, "", bodies), answers(folder.parent, str(folder), bodies)
+    assert over_import == over_clone
+    assert [[item["address"] for item in answer["items"]] for answer in over_clone] == [
+        ["ADR-1", "ADR-2", "JOB-1"], ["ADR-2", "JOB-1"]], over_clone
 
 def test_the_hint_over_an_import_names_no_id_whose_registry_it_does_not_show(world):
     # refs: AC-332
