@@ -881,6 +881,16 @@ configuration, prints on standard output at a hook Tessera did not write and doe
 (AC-421, ADR-26.2.18)."""
 
 
+GIVEN_NOTICE = "tessr: notice[given]: "
+"""A document of a Registry whose numbers come from elsewhere that the Ledger has not granted its number yet
+(AC-draft-4b6ca5-4): printed on standard output by `check` on any tree and by the commit hook."""
+
+
+ROW_NOTICE = "tessr: notice[row]: "
+"""A held number whose row a branch retitles (AC-draft-4b6ca5-6): printed on standard output by `check` on any tree and
+by the commit hook, as `GIVEN_NOTICE` is."""
+
+
 def unhooked(err: str) -> str:
     """`err` without `notice[hook]` and its `next:`, which a command that writes prints in a clone with no pre-commit
     hook (AC-303): what the command itself printed on standard error."""
@@ -949,7 +959,7 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
                 continue
             if line.startswith(LEDGER_NOTICE) and argv[:2] == ("setup", "converge") and "--new-ledger" in argv:
                 continue
-            if line.startswith(NAME_NOTICE) and (argv[:1] == ("check",) or _gate(argv)):
+            if line.startswith((NAME_NOTICE, GIVEN_NOTICE, ROW_NOTICE)) and (argv[:1] == ("check",) or _gate(argv)):
                 continue
             if line.startswith(FLOOR_NOTICE) and any(argv[:len(words)] == words for words in FLOOR_NOTICE_COMMANDS):
                 continue

@@ -1,0 +1,74 @@
+{
+ "before: init --plan": [
+  0,
+  "unchanged .tessera/registries.toml\nvalid (default)\nwould create ledger dec refs/tessera/alloc/dec\nwould adopt 1 in dec\nwould create ledger lexicon refs/tessera/alloc/lexicon\nwould create ledger roadmap refs/tessera/alloc/roadmap\nwould adopt 2 in roadmap\nwould create ledger wip refs/tessera/alloc/wip\nwould adopt 1 in wip\nwould write union merge lexicon docs/lexicon.md\nwould write union merge roadmap docs/roadmap.md\nwould write .git/hooks/pre-commit\nwould write .git/hooks/pre-merge-commit\nwould write .git/hooks/post-merge\nwould write remote.origin.fetch: 4 lines, so git fetch and git pull bring the ledgers\nconfiguration: default branch at <digest>\n"
+ ],
+ "before: check --tree HEAD --json": [
+  2,
+  "{\"arms_run\":[\"C1\"],\"baseline_candidate\":null,\"configuration\":{\"baseline\":null,\"branch\":\"origin/main\",\"commit\":\"<digest>\",\"source\":\"default\",\"worktree_differs\":[]},\"coordinate\":{\"commit\":\"<digest>\",\"tree\":\"commit\"},\"engine_version\":\"<version>\",\"errors\":[{\"code\":\"E-CHECK-LEDGER\",\"expected\":\"a fetched ledger, or a tree its initialisation decides\",\"found\":\"docs/lexicon.md#alpha, a candidate of lexicon its initialisation does not adopt\",\"location\":\"refs/tessera/alloc/lexicon\",\"message\":\"the ledger of registry lexicon is not in this clone, and its initialisation does not decide the judged tree\",\"next\":\"tessr setup converge && tessr adopt docs/lexicon.md --plan\"},{\"code\":\"E-CHECK-LEDGER\",\"expected\":\"a fetched ledger, or a tree its initialisation decides\",\"found\":\"docs/roadmap.md#later, a candidate of roadmap its initialisation does not adopt\",\"location\":\"refs/tessera/alloc/roadmap\",\"message\":\"the ledger of registry roadmap is not in this clone, and its initialisation does not decide the judged tree\",\"next\":\"tessr setup converge && tessr adopt docs/roadmap.md --plan\"},{\"code\":\"E-CHECK-LEDGER\",\"expected\":\"a fetched ledger, or a tree its initialisation decides\",\"found\":\"docs/wip.md#beta, a candidate of wip its initialisation does not adopt\",\"location\":\"refs/tessera/alloc/wip\",\"message\":\"the ledger of registry wip is not in this clone, and its initialisation does not decide the judged tree\",\"next\":\"tessr setup converge && tessr adopt docs/wip.md --plan\"}],\"exit\":2,\"fetched\":\"run\",\"ledgers\":{\"dec\":null,\"lexicon\":null,\"roadmap\":null,\"wip\":null}}\n"
+ ],
+ "before: status --json": [
+  0,
+  "{\"configuration\":{\"branch\":\"origin/main\",\"commit\":\"<digest>\",\"source\":\"default\",\"worktree_differs\":[]},\"coordinate\":\"<digest>\",\"drafting\":{\"branch\":\"main\",\"by\":null,\"committed\":false,\"on\":false,\"working_tree\":false},\"engine_version\":\"<version>\",\"mode\":\"remote\",\"next\":\"tessr setup converge && tessr adopt docs/lexicon.md --plan\",\"notices\":[],\"registries\":[{\"counter\":1,\"epoch\":0,\"fetched\":true,\"ledger\":null,\"path\":\"docs/dec\",\"prefix\":\"DEC\",\"projected\":true,\"provisional_pending\":0,\"registry\":\"dec\",\"resets\":[],\"title\":\"Decisions\"},{\"counter\":null,\"epoch\":0,\"fetched\":true,\"ledger\":null,\"path\":\"docs/lexicon.md\",\"prefix\":\"LEX\",\"provisional_pending\":0,\"registry\":\"lexicon\",\"resets\":[],\"title\":\"Lexicon\"},{\"counter\":null,\"epoch\":0,\"fetched\":true,\"ledger\":null,\"path\":\"docs/roadmap.md\",\"prefix\":\"RM\",\"provisional_pending\":0,\"registry\":\"roadmap\",\"resets\":[],\"title\":\"Roadmap\"},{\"counter\":null,\"epoch\":0,\"fetched\":true,\"ledger\":null,\"path\":\"docs/wip.md\",\"prefix\":\"WIP\",\"provisional_pending\":0,\"registry\":\"wip\",\"resets\":[],\"title\":\"Work in progress\"}],\"remote\":\"origin\",\"undeclared\":[]}\n"
+ ],
+ "before: adopt docs/wip.md --plan": [
+  0,
+  "would adopt DEC-1\tdocs/dec/DEC-1.md\t(at ledger creation)\ndec: computed against ledger <digest>\nwould adopt RM-1\tdocs/roadmap.md#RM-1\t(at ledger creation)\nwould adopt RM-2\tdocs/roadmap.md#RM-2\t(at ledger creation)\nroadmap: computed against ledger <digest>\nwould adopt WIP-1\tdocs/wip.md#WIP-1\t(at ledger creation)\nwould adopt WIP-2\tdocs/wip.md#beta\nwip: computed against ledger <digest>\nconfiguration: default branch at <digest>\nnext: tessr adopt docs/wip.md\n"
+ ],
+ "before: adopt docs/lexicon.md --plan": [
+  0,
+  "would adopt DEC-1\tdocs/dec/DEC-1.md\t(at ledger creation)\ndec: computed against ledger <digest>\nwould adopt LEX-1\tdocs/lexicon.md#alpha\nwould adopt LEX-2\tdocs/lexicon.md#beta\nlexicon: computed against ledger <digest>\nwould adopt RM-1\tdocs/roadmap.md#RM-1\t(at ledger creation)\nwould adopt RM-2\tdocs/roadmap.md#RM-2\t(at ledger creation)\nroadmap: computed against ledger <digest>\nwould adopt WIP-1\tdocs/wip.md#WIP-1\t(at ledger creation)\nwip: computed against ledger <digest>\nconfiguration: default branch at <digest>\nnext: tessr adopt docs/lexicon.md\n"
+ ],
+ "before: mint dec Next --plan": [
+  0,
+  "would mint DEC-2\tdocs/dec/DEC-2.md\n# DEC-2 — Next\nconfiguration: default branch at <digest>\n"
+ ],
+ "before: mint wip Next --plan": [
+  0,
+  "would mint WIP-2\tdocs/wip.md\n## WIP-2 — Next\nconfiguration: default branch at <digest>\n"
+ ],
+ "before: mint roadmap Next --plan": [
+  0,
+  "would mint RM-3\tdocs/roadmap.md\n| RM-3 | Next |\nconfiguration: default branch at <digest>\n"
+ ],
+ "before: mint lexicon Gamma --plan": [
+  0,
+  "would mint LEX-1\tdocs/lexicon.md\n| Gamma |  |\nconfiguration: default branch at <digest>\n"
+ ],
+ "after: init --plan": [
+  0,
+  "unchanged .tessera/registries.toml\nvalid (default)\nconverged: no action\nunchanged .git/hooks/pre-commit\nunchanged .git/hooks/pre-merge-commit\nunchanged .git/hooks/post-merge\nunchanged remote.origin.fetch\nconfiguration: default branch at <digest>\n"
+ ],
+ "after: check --tree HEAD --json": [
+  1,
+  "{\"arms_run\":[\"C1\",\"C2\",\"C3\",\"C4\",\"C5\",\"C6\"],\"baseline_candidate\":\"<digest>\",\"configuration\":{\"baseline\":null,\"branch\":\"origin/main\",\"commit\":\"<digest>\",\"source\":\"default\",\"worktree_differs\":[]},\"coordinate\":{\"commit\":\"<digest>\",\"tree\":\"commit\"},\"directives\":[],\"engine_version\":\"<version>\",\"errors\":[{\"code\":\"E-ENTRY-UNREGISTERED\",\"expected\":\"every row of the file an entry\",\"found\":\"the unregistered row alpha\",\"location\":\"docs/lexicon.md:5:3\",\"message\":\"the row alpha of registry lexicon is not registered: no ledger row resolves to it; adopting it gives it a number for good\",\"next\":\"tessr adopt docs/lexicon.md#alpha --plan\"},{\"code\":\"E-ENTRY-UNREGISTERED\",\"expected\":\"every row of the file an entry\",\"found\":\"the unregistered row beta\",\"location\":\"docs/lexicon.md:6:3\",\"message\":\"the row beta of registry lexicon is not registered: no ledger row resolves to it; adopting it gives it a number for good\",\"next\":\"tessr adopt docs/lexicon.md#beta --plan\"},{\"code\":\"E-ENTRY-UNREGISTERED\",\"expected\":\"every row of the file an entry\",\"found\":\"the unregistered row later\",\"location\":\"docs/roadmap.md:7:3\",\"message\":\"the row later of registry roadmap is not registered: no ledger row resolves to it; adopting it gives it a number for good\",\"next\":\"tessr adopt docs/roadmap.md#later --plan\"},{\"code\":\"E-ENTRY-UNREGISTERED\",\"expected\":\"every row of the file an entry\",\"found\":\"the unregistered row beta\",\"location\":\"docs/wip.md:7:4\",\"message\":\"the row beta of registry wip is not registered: no ledger row resolves to it; adopting it gives it a number for good\",\"next\":\"tessr adopt docs/wip.md#beta --plan\"}],\"exit\":1,\"fetched\":null,\"ledgers\":{\"dec\":\"<digest>\",\"lexicon\":\"<digest>\",\"roadmap\":\"<digest>\",\"wip\":\"<digest>\"}}\n"
+ ],
+ "after: status --json": [
+  0,
+  "{\"configuration\":{\"branch\":\"origin/main\",\"commit\":\"<digest>\",\"source\":\"default\",\"worktree_differs\":[]},\"coordinate\":\"<digest>\",\"drafting\":{\"branch\":\"main\",\"by\":null,\"committed\":false,\"on\":false,\"working_tree\":false},\"engine_version\":\"<version>\",\"mode\":\"remote\",\"notices\":[],\"registries\":[{\"counter\":1,\"epoch\":0,\"fetched\":true,\"ledger\":\"<digest>\",\"path\":\"docs/dec\",\"prefix\":\"DEC\",\"provisional_pending\":0,\"registry\":\"dec\",\"resets\":[],\"title\":\"Decisions\"},{\"counter\":0,\"epoch\":0,\"fetched\":true,\"ledger\":\"<digest>\",\"path\":\"docs/lexicon.md\",\"prefix\":\"LEX\",\"provisional_pending\":0,\"registry\":\"lexicon\",\"resets\":[],\"title\":\"Lexicon\"},{\"counter\":2,\"epoch\":0,\"fetched\":true,\"ledger\":\"<digest>\",\"path\":\"docs/roadmap.md\",\"prefix\":\"RM\",\"provisional_pending\":0,\"registry\":\"roadmap\",\"resets\":[],\"title\":\"Roadmap\"},{\"counter\":1,\"epoch\":0,\"fetched\":true,\"ledger\":\"<digest>\",\"path\":\"docs/wip.md\",\"prefix\":\"WIP\",\"provisional_pending\":0,\"registry\":\"wip\",\"resets\":[],\"title\":\"Work in progress\"}],\"remote\":\"origin\",\"undeclared\":[]}\n"
+ ],
+ "after: adopt docs/wip.md --plan": [
+  0,
+  "would adopt WIP-2\tdocs/wip.md#beta\nwip: computed against ledger <digest>\nconfiguration: default branch at <digest>\nnext: tessr adopt docs/wip.md\n"
+ ],
+ "after: adopt docs/lexicon.md --plan": [
+  0,
+  "would adopt LEX-1\tdocs/lexicon.md#alpha\nwould adopt LEX-2\tdocs/lexicon.md#beta\nlexicon: computed against ledger <digest>\nconfiguration: default branch at <digest>\nnext: tessr adopt docs/lexicon.md\n"
+ ],
+ "after: mint dec Next --plan": [
+  0,
+  "would mint DEC-2\tdocs/dec/DEC-2.md\n# DEC-2 — Next\nconfiguration: default branch at <digest>\n"
+ ],
+ "after: mint wip Next --plan": [
+  0,
+  "would mint WIP-2\tdocs/wip.md\n## WIP-2 — Next\nconfiguration: default branch at <digest>\n"
+ ],
+ "after: mint roadmap Next --plan": [
+  0,
+  "would mint RM-3\tdocs/roadmap.md\n| RM-3 | Next |\nconfiguration: default branch at <digest>\n"
+ ],
+ "after: mint lexicon Gamma --plan": [
+  0,
+  "would mint LEX-1\tdocs/lexicon.md\n| Gamma |  |\nconfiguration: default branch at <digest>\n"
+ ]
+}
