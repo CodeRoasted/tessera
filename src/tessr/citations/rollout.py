@@ -238,7 +238,7 @@ def grandfathered_citations(git: Git, index: DerivedIndex, state: DesiredState, 
     bases = {}
     for _, registry in refused:
         if registry.key not in bases and staged(registry) and registry.shape.cited_from is not None:
-            bases[registry.key] = baseline(git, state.coordinate, registry.key)
+            bases[registry.key] = baseline(git, state.coordinate, registry.key, state.horizon)
     out = {citation for citation, registry in refused if bases.get(registry.key) == JUDGED}
     blamed = [citation for citation, registry in refused if bases.get(registry.key) not in (None, JUDGED)]
     if not blamed:
