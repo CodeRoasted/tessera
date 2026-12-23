@@ -8,9 +8,10 @@ it printed. The suite reads what it wrote and never runs it. To record again:
   and cited, every commit passed by the release's own commit hook.
 - `verdicts-<mode>.fi`: the history AC-draft-3b2d9d-1's verdicts clause describes, and `verdicts.json`, the code and
   location of each finding `tessr check --tree default --json` of the release gives at its tip, in each mode.
-- `scopes.tar.gz`: the scopes fixture of `tests/support/scopes.py`, `pub` and `priv`, `priv` naming `pub` at `URL`, which
-  git rewrites to the bare repository. `remotes/pub.git` and `remotes/priv.git` are bare: `main` of each is at the
-  release's schema N, and `refs/recorded/next` is its commit that states the next one, T, and changes nothing else.
+- `scopes.tar.gz.b64`: a compressed archive in base64, since no file of `tests/` holds a CR byte (AC-186): the scopes
+  fixture of `tests/support/scopes.py`, `pub` and `priv`, `priv` naming `pub` at `URL`, which git rewrites to the bare
+  repository. `remotes/pub.git` and `remotes/priv.git` are bare: `main` of each is at the release's schema N, and
+  `refs/recorded/next` is its commit that states the next one, T, and changes nothing else.
   `stores/held.git` is the store of `pub` in `priv`'s clone, fetched at N; `stores/held-kept-out.git` and its `.unread`,
   the same once the release fetched `pub` at T beside it; `stores/empty-kept-out.git` and its `.unread`, what a first
   fetch of `pub` at T leaves.
@@ -19,6 +20,8 @@ it printed. The suite reads what it wrote and never runs it. To record again:
 - `pre-commit`: the commit hook the release installed.
 - `release.txt`: the version of the release that recorded them."""
 
+import base64
+import io
 import json
 import os
 import re
@@ -287,9 +290,11 @@ def scopes(box: Sandbox) -> None:
         item.uname = item.gname = ""
         return item
 
-    with tarfile.open(HERE / "scopes.tar.gz", "w:gz", compresslevel=9) as archive:
+    packed = io.BytesIO()
+    with tarfile.open(fileobj=packed, mode="w:gz", compresslevel=9) as archive:
         for part in (remotes, stores):
             archive.add(part, part.name, filter=plain)
+    (HERE / "scopes.tar.gz.b64").write_bytes(base64.encodebytes(packed.getvalue()))
     (HERE / "scopes.json").write_bytes((json.dumps(out, indent=1, ensure_ascii=False) + "\n").encode())
 
 
