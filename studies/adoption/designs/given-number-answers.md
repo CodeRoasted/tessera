@@ -49,3 +49,18 @@ is accepted; none is refused.
 | R5 | RUL-209.5 is quoted in the design's first lines and in the record, with the answer and with what stands without the job. The owner decides | Design, first lines; Record 2.4, 3 |
 | R6 | The branch removes the `exclude`, and the file is named under the new folder | C5 |
 | R7 | A tree that merges both branches is refused at each file | C6 |
+
+## What the tester could not test as written
+
+The numbers are those of the last section of `given-number-tests.md`.
+
+| Point | What the contract now says | What changes in a test |
+|---|---|---|
+| 2, 3 | C3 names neither the MCP door, which has no mint, nor a mint of two registries | nothing |
+| 4 | The recorded path decides. A file back at the retired document's own path passes with the notice; at any other path it is `E-ENTRY-TAKEN`. As C18 was written, another document could land green at a retired number | **`test_ac_draft_a47165_18_another_document_at_a_retired_number_is_told_both_choices`**: it now expects `E-ENTRY-TAKEN` at `text/4033-other.md`, its `next:` naming `text/4033-x.md`, and the notice only for a file at `text/4033-x.md` |
+| 5 | For the rows of record 2.3 alone, the branch's own configuration is read beside the Default branch's | nothing |
+| 6 | The location is `rfcs`, the Registry's key | nothing; the location may be asserted |
+| 7 | `tessr sync` records the rest, names the contested documents and exits 1; `--plan` exits 0 | nothing; the exit code may be asserted |
+| 8 | C17 counts the difference, as the test does | nothing |
+| 9 | A finding on a commit tree alone; the working tree and the staged tree get the notice, on `main` too | nothing; one can be added |
+| 10 | Read for a Ledger that names an R, so also for a Registry that dropped the key | nothing |

@@ -44,8 +44,8 @@
   - **The history never chooses a holder.** It says that a number is due; the Ledger alone grants it.
 - **What it costs.** One `git log --first-parent` of additions and deletions from R, limited to the storage path, for each
   stretch between two changes of the configuration, kept in the Derived index under the tip. With a recording after
-  each landing the stretch is a few commits. Only a Ledger whose commits name an R is read so, never a Registry that
-  counts. The verdict stays a function of the Judged tree, the ledgers and the Default branch's commit.
+  each landing the stretch is a few commits. Only a Ledger whose commits name an R is read so: a Registry that never
+  declared the key has none, and one that dropped it is read until what is due has its row. The verdict stays a function of the Judged tree, the ledgers and the Default branch's commit.
 - **What it does not see**, all before the recording:
   - a landing that a forced push dropped;
   - a landing whose file was deleted, then hidden by a `git pull` and `git push` that made another line of commits the
@@ -66,6 +66,12 @@
 | `n` landed after this branch was made, and the tree has no candidate for it | nothing; a Citation of it is refused `E-CITE-PENDING`, as for a row that has not reached the branch |
 | it states 0, as `0000-my-feature.md` | in the working tree, and staged on a branch other than the Default branch: `notice[given]`, it waits for its number. Staged on the Default branch, and in every commit tree: `E-FORM-NAME`, its `next:` the rename to the number it was given |
 
+- **"The Default branch's own commit" is a commit tree**, `--tree default` or a commit that is that branch's tip. The working
+  tree and the staged tree get the notice, on whatever branch they stand.
+- **The branch's own configuration is read beside the Default branch's**, for these rows alone and only where one of the two
+  declares the key. A file is a candidate for a finding of this table when either makes it one, and an unrecorded document
+  is kept only while the branch's own does. So a branch that adds an `exclude` over such a document is refused, and one
+  that lifts an `exclude` has its files judged. Everything else still takes effect once it lands, as today.
 - **The fourth row keeps a number from getting lost before its row.** A pull request that deletes, renames or
   replaces an unrecorded document is refused, and so is one that changes the path, the template, the exclusions or the
   key of its Registry so that it is no candidate. "This branch's history" is read as it is to tell a pending Entry from
@@ -89,10 +95,12 @@
 - **A document that landed under a wrong number** is corrected in one pull request once it is recorded: `tessr retire
   <id> --force --reason "<text>"`, and the rename to a free number. The file is then the new number's document, not a
   moved Tombstone. The wrong number stays taken.
-- **A recorded document that is reverted, then lands again.** The revert retires it (`tessr retire <id> --force`). A tree that
-  brings a file back at a retired number of the Registry gets `notice[given]`: `<id> is retired; if this is its document,
-  once it has landed: tessr ledger restore <id>; if it is another, rename it to the number it was given`. The restore is
-  refused before that landing (ADR-34.2.3).
+- **A recorded document that is reverted, then lands again.** The revert retires it (`tessr retire <id> --force`). **The
+  recorded path decides**: a tree that brings a file back there gets `notice[given]`: `<id> is retired; if this is its
+  document, once it has landed: tessr ledger restore <id>; if it is another, rename it to the number it was given`. The
+  restore is refused before that landing (ADR-34.2.3). A file that states a retired number at any other path is
+  `E-ENTRY-TAKEN`, as for any held number: passed with a notice, another document would land with it. Its `next:` adds, `if it
+  is <id>, put it back at <its recorded path>`.
 
 ### 2.4. Who records, and when
 
@@ -103,7 +111,8 @@
   also records the moves git proves there for those
   registries. It records no drafted act, no ending and nothing of another Registry (RUL-209), and writes no file. A contested
   number is granted to neither, and the command exits 1.
-- **`tessr sync` does the same at the tip**, beside what it does today. No other command records a landing: a mint in
+- **`tessr sync` does the same at the tip**, beside what it does today. It too exits 1 on a contested number, and names its
+  documents, once it has done all the rest; with `--plan`, either command names them and exits 0. No other command records a landing: a mint in
   another Registry reads and writes what it did.
 - **A job on each push to the Default branch** runs `tessr adopt --landed --at <the pushed commit>`, then the check,
   whatever the recording answered. Its token may write the repository's contents. It runs no code of a pull request. Because each push records its own
@@ -122,7 +131,7 @@
 ### 2.5. The other commands
 
 - **`tessr mint`** is refused `E-MINT-GIVEN` in every form, `--plan` and `--provisional` included, before any fetch. Its
-  `next:` is the name to write the file under. A mint that names several registries grants none. A document still under a
+  `next:` is the name to write the file under. A document still under a
   Provisional id when the key lands is refused with that code by the validation, its `next:` the same rename.
 - **`tessr adopt <path>`** of a document that has not landed writes nothing and exits 0: its number is granted once it
   lands. `policy.adopt_on_commit` passes over the Registry. A branch that drafts needs no line for such a document.
@@ -131,7 +140,7 @@
 - **Another repository that cites through a Scope** reads the Ledger, as today: an unrecorded document is no Entry to it.
 - **A Registry with the key is no evidence of a lost Ledger** (ADR-2.2), since documents land there before any row. With
   no Ledger on the remote, the check judges by the Ledger its creation would write, and on the Default branch's own commit
-  adds one `E-ENTRY-UNRECORDED` at the Registry. The first convergence, or the job, creates the Ledger from the Default
+  adds one `E-ENTRY-UNRECORDED`, its location the Registry's key, as `E-MINT-GIVEN`'s is. The first convergence, or the job, creates the Ledger from the Default
   branch. A fork's own check answers the same.
 - **A Reset floor wins**: a number at or below it is refused, as for any adoption.
 - **The block `tessr setup agents` writes** says that such documents are written by hand, under the number `numbers_from`
