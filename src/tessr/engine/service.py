@@ -10512,6 +10512,7 @@ class Service:
         is deleted on its word: a remote that does not answer is refused `E-ALLOC-REMOTE`, its `next:` naming `again`,
         and a branch it no longer holds `E-CONFIG-SOURCE`. Nothing in Local mode, whose default branch is the clone's
         own."""
+        self.runtime.high_water()  # refused before the remote is read (AC-451), as `_read_remote` refuses it
         if remote == "":
             return {}
         name = f"refs/heads/{branch}"
