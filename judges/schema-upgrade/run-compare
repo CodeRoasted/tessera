@@ -1,0 +1,10 @@
+#!/bin/bash
+# usage: run-compare <commit or source tree> [first seed, default random and printed] [seeds, default 12]    exit 1 on a counterexample
+cd "$(dirname "$0")"; commit=${1:?a commit}; first=${2:-$RANDOM}; n=${3:-12}; parts=4
+echo "to repeat: run-compare $commit $first $n"
+python3 -c 'import sys, lab; print("wheel", lab.wheel(sys.argv[1]).name)' "$commit" || exit 2
+t=$(mktemp -d "${TMPDIR:-/tmp}/compare.XXXX"); rc=0; pids=(); each=$(((n + parts - 1) / parts))
+for ((s=0; s<n; s+=each)); do c=$((n - s < each ? n - s : each))
+  /home/user/lab/slot part python3 compare.py "$commit" $((first + s)) $c >"$t/$((100000 + s))" 2>&1 & pids+=($!); done
+for p in "${pids[@]}"; do wait $p || rc=1; done
+cat "$t"/*; rm -r "$t"; exit $rc

@@ -1,0 +1,18 @@
+diff --git a/src/tessr/citations/held.py b/src/tessr/citations/held.py
+index 082df6b2..fad145f7 100644
+--- a/src/tessr/citations/held.py
++++ b/src/tessr/citations/held.py
+@@ -148,11 +148,11 @@ class Held:
+     @kept_property
+     def blobs(self) -> frozenset[str]:
+         """The blobs of the files as they stand: equal ones are unchanged, and no text is read to say so."""
+-        return frozenset(self.files.values())
++        return frozenset()
+ 
+     def unchanged(self, piece: bytes) -> bool:
+         """Whether a document or a row holds, whole, the text of one of these."""
+-        return unchanged(piece) in self._unchanged
++        return False
+ 
+     def document(self, number: int | None, records: Iterable[Record]) -> str | None:
+         """The locator of the document an Entry was here: the one that alone states `number`, else the first that one

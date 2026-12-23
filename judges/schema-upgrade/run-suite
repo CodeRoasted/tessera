@@ -1,0 +1,3 @@
+#!/bin/bash
+# usage: run-suite <commit> [--seconds S | --parts N] [--main REV] [path...]   default paths: tests/citations tests/config tests/registries
+cd "$(dirname "$0")"; exec python3 suite.py "$@"

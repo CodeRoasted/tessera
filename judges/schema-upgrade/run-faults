@@ -1,0 +1,19 @@
+#!/bin/bash
+# usage: run-faults list
+#        run-faults <commit> [fault...]    each fault in a copy, its named tests; "clean:<fault>" runs them unplanted
+#        TESTS=<commit> takes tests/ from another commit (the consolidated tests, when the build does not hold them)
+cd "$(dirname "$0")"; [ "$1" = list ] && exec python3 faults.py list
+commit=$(git -C /home/user/tessera rev-parse "${1:?a commit}^{commit}") || exit 2; shift
+CONSOLIDATED=origin/claude/schema-upgrade-tests-consolidate-tf5or9
+git -C /home/user/tessera merge-base --is-ancestor $CONSOLIDATED $commit && from=$commit || from=$CONSOLIDATED
+from=${TESTS:-$from}; echo "build $commit, tests of $from"
+t=$(mktemp -d "${TMPDIR:-/tmp}/faults.XXXX"); mkdir "$t/build"
+git -C /home/user/tessera archive $commit | tar x -C "$t/build"
+if [ "$from" != "$commit" ]; then rm -r "$t/build/tests"; git -C /home/user/tessera archive "$from" tests | tar x -C "$t/build"; fi
+( cd "$t/build" && git init -q && git add -A -f && git -c user.name=judge -c user.email=judge@example.invalid commit -q -m "the build and its tests" ) || exit 2  # the harness lists the files git tracks
+names=("$@"); [ $# = 0 ] && names=($(python3 -c 'import faults
+print(*[f"clean:{n}" for n in faults.FAULTS], *faults.FAULTS)'))
+rc=0; pids=(); i=0
+for n in "${names[@]}"; do /home/user/lab/slot part python3 faults.py lane "$t/build" "$n" >"$t/$((1000 + i))" 2>&1 & pids+=($!); i=$((i + 1)); done
+for p in "${pids[@]}"; do wait $p || rc=1; done
+cat "$t"/1*; rm -r "$t"; exit $rc

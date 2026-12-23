@@ -1,0 +1,6 @@
+# Instruments and reports of the judges of `epic/check`
+
+Kept so that a successor does not write them again. This branch never lands. Paths inside the scripts are those of the container they were written in (`/home/user/lab/…`).
+
+- `schema-upgrade/`: piece 1. `REPORT.md` is the verdict on f547cd20 (refused), `README.md` says how to run each script on another commit, `repro/` holds one script per defect, exit 1 while it stands.
+- `renamed-files/`: piece 2. The generator of histories, the model written from the contract, the faults. Their author's word on what is proved is in `README.md`; the judge's own copy and report come with the verdict.

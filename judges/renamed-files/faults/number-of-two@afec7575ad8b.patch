@@ -1,0 +1,13 @@
+diff --git a/src/tessr/citations/held.py b/src/tessr/citations/held.py
+index 082df6b2..6dbd4dfe 100644
+--- a/src/tessr/citations/held.py
++++ b/src/tessr/citations/held.py
+@@ -112,7 +112,7 @@ class Held:
+                 named = registry.template.parse(locator)
+                 if named.kind == NUMBERED:
+                     found.setdefault(named.number, []).append(locator)
+-        return {number: locators[0] for number, locators in found.items() if len(locators) == 1}
++        return {number: locators[0] for number, locators in found.items()}
+ 
+     @kept_property
+     def texts(self) -> list[tuple[str, Text]]:
