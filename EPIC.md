@@ -35,6 +35,9 @@ Status: running
 - Piece 3, a prefix changed twice before it lands: the reviewer finds no record that decides it, so the owner's rule applies: a finding, no rewrite. It is written into ADR-1.2.
 - Piece 3, stores of a scope with no recorded URL: they go on counting after an upgrade unless the project's own history shows another URL, since an upgrade changes no verdict.
 
+- Found by the tester of piece 3, in the piece: with an entry moved and rewritten in one landed commit, an uncommitted `tessr relink` leaves `check` green over a replaced section, and the same tree once committed is `E-CITE-IDENTITY`. One tree judged two ways, against ADR-6.2: red test in piece 3.
+- The hook passes a refused prefix change in silence, since `E-CONVERGE-PREFIX` has no location: repaired by piece 4 for every such finding.
+
 ## Whole suite on GitHub, for the builders of pieces 1 and 2
 
 `main` at `0e2b4969` passes (run 51398375835, a push: without the slow half).
