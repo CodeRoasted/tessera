@@ -4801,7 +4801,7 @@ file's citations alone. Both checks run with `GIT_TRACE` set to one file, which 
 in the order they start. The staged check exits as it does alone, its answer byte-identical to the same check sent
 alone to an engine with the index removed, and answers before the `tessr check --tree HEAD` answers; that check's
 answer is byte-identical to its answer alone; and no answer is `E-ENGINE-EXHAUSTED` or `E-ENGINE-INTERNAL`. In the
-trace, the staged check's blame of the edited file, the one `git blame` run with `--contents -`, starts before 32
+trace, the staged check's blame of the edited file, the one `git blame` of a commit the clone lacks, starts before 32
 (16w) of the full check's blames have started after the staged check's first git process, its read of the index
 (`git ls-files -s`). No bound of the criterion reads a clock. The bound is one neither defect meets, each by
 hundreds on this corpus of 589 citing files: a staged check that blames every citing file of `HEAD` shares the line
@@ -7010,7 +7010,7 @@ second clone of it one commit behind `origin/main`, the commit it lacks adding `
   `next:` is the restore of that row alone; no `next:` of `check`, `resolve` or `brief` in either clone names a bare
   `tessr retire`, with neither `--by` nor `--force`, for an Entry `origin/main` binds.
 
-## AC-306 — A request reads git objects through at most one git cat-file --batch per replace view, started at its first read and ended with it
+## AC-306 — A request reads each object store of a clone that holds every object through at most one git cat-file --batch, started at its first read and ended with it
 
 On a fixture made by `tessr init --defaults --preset decisions` in a clone of a bare `origin` whose HEAD names its branch, the
 configuration pushed, `ADR-1` and `ADR-2` minted and pushed, and a second clone of that `origin` with its Ledgers
@@ -7020,14 +7020,14 @@ input:
   with one line appended to `docs/adr/ADR-1.md` and staged, `brief ADR-1`, `resolve ADR-1` and `status`, each served
   twice, the first time with the Derived index deleted, and `tessr system pre-commit` with that edit staged and
   `GIT_INDEX_FILE` set to the clone's index by absolute path:
-  - each starts at most one `git cat-file --batch` without `--no-replace-objects` and at most one with it;
+  - each starts at most one `git cat-file --batch`;
   - none starts `git cat-file` in any other mode (`--batch-check`, `-e`, `-t`, `-p`, or a type name), nor
     `git rev-parse` of a revision that begins with a full object id;
   - every line written to a `git cat-file --batch` begins with a full object id;
   - when the answer reaches the client, every git process started for the request has exited, its descendants
     included;
 - `tessr system engine status` starts no `git cat-file`;
-- the seven requests of the first item sent at once, the engine warm, start at most 14 `git cat-file --batch`, and
+- the seven requests of the first item sent at once, the engine warm, start at most 7 `git cat-file --batch`, and
   none is running once every answer has been received.
 ## AC-307 — A batch read that fails, stops early or answers out of protocol makes the request answer E-GIT, never an answer
 
@@ -15323,8 +15323,6 @@ violates.
 
 ## AC-608 — A read's answer states what it cost the engine, in its Server-Timing header
 
-Decided, not built: the cost told in the header, proved by the tests of the told cost.
-
 The answer to a read, a refusal included, carries the header `Server-Timing: engine;dur=<ms>`. The answer to a question
 (AC-601) adds `, refresh;dur=<ms>;desc="<n>"`: the time the question waited for refreshes, and how many it
 waited for, both 0 in an engine that keeps no state. The answer to any other request, and to one refused before the
@@ -15391,3 +15389,66 @@ that was never allocated.
 - **It costs no process.** Each request of AC-309 starts no more git processes than its bound there.
 - **The other clients.** On 200 random environments, the native command sends the `environment` that Python sends. In a
   clone with a clean filter, the Claude Code mod draws the same links whichever engine runs.
+
+## AC-draft-81b0f7-1 — No setting and no replace ref changes what tessr remembers of a git object
+
+An **object command** is `git blame`, `cat-file`, `diff-tree`, `log`, `ls-tree`, `merge-base`, `rev-list` or `show`. The
+**object view** is the git directory of the engine's own in which it runs them, one for the clone and one for each
+Scope's store. The test records each object command that an engine starts while it answers `check`, `find`, `brief` and
+the Prompt hint at one commit, then at a later one, then with text staged and text not staged. So a command added later
+is tried too.
+
+The fixture is a repository with a configuration file that was renamed, a merge resolved by hand, a merged branch that
+has a root commit of its own, a submodule in a Registry's folder whose commit changed, a signed commit, an author's name
+written in ISO-8859-1, a path with an accent, and a `.mailmap`. It cites a Scope that is fetched. The recorded commands,
+run in the clone itself, print other bytes under each of `log.follow=true`, `log.showRoot=false`, `log.diffMerges=off`,
+`log.showSignature=true`, `i18n.commitEncoding=ISO-8859-1`, `diff.orderFile`, `diff.ignoreSubmodules=all` and
+`submodule.<name>.ignore=all`. So the test fails if the fixture no longer shows a setting's effect.
+
+- **Every setting.** Each name that `git help --config` lists, its placeholders filled in, is given `true`, `false`,
+  `1`, a word, the path of a file that exists, and each value that the test holds for it. It is written in the files of
+  the clone, the Scope's store, the user and the system, and in the environment. Each recorded command, run in the
+  object view, gives the same bytes and exit code as with none. One run may try many settings, since a value that git
+  refuses would fail it.
+- **Every variable.** So it is with each variable that git's manual names and that starts with `GIT_`, set in the
+  environment from which the engine makes the view's, save the two that say where objects are. `GIT_TRACE` still
+  records each object command.
+- **No other file.** On Linux, `strace` shows that each recorded command opens or looks for no file of the clone, the
+  Scope's store, the user or the system's git configuration, the object directories aside.
+- **The same records.** `tessr check` fills an empty Derived index in a clone with the settings above, a replace ref
+  over a cited document's blob and one over a commit, and the same in the Scope's store. Each record it shares with the
+  index of a clone that has none of them, at another path, is the same bytes under the same key, and so is the answer.
+  With all of them removed, a new engine that keeps that index answers the same.
+- **Text not yet committed.** With a replace ref over the commit of `HEAD` and one over its tree, `tessr check` of the
+  staged tree and of the working tree answers as with none: after an edit, after a staged rename, and during a merge. So
+  it does in a merge with unresolved files, one that both sides changed and one that `HEAD` had deleted, while a new
+  staged file holds the text of each and cites a section. A line there has the commit that `git blame --contents` gives
+  it in the clone. In a repository with no commit yet, no `git blame` starts. After each check, the clone's object store
+  holds the same files as before, and the folder of the commit is gone.
+- **Several bases.** `HEAD` and the Default branch have two best common ancestors, whose configurations differ. `tessr
+  check` gives the same answer before and after `git commit-graph write --reachable`, which is that of the base with the
+  latest committer date, then the smallest id. It is tried where every commit has one committer date, and where the
+  dates differ and one base is older than its own parent. The test fails if `git merge-base` without `--all` names the
+  same base before and after the write.
+- **The source.** A test refuses each call that runs an object command in the clone, save those it lists, each with its
+  reason. It refuses each of these whose answer is used again without asking git, from memory or the Derived index. It
+  refuses each other git command started without `--no-replace-objects`. A git command that the engine's table does not
+  name starts no process.
+- **A name.** `HEAD`, a branch and a tag each fail in the object view.
+- **A view that another wrote.** With no engine running, the test changes the view's `config`, removes its `shallow` and
+  adds a `packed-refs` that holds a replace ref over a cited blob. The next `tessr check` answers as with an empty
+  Derived index, and the view holds none of these changes.
+- **After an upgrade.** An engine of another build, its package one byte apart, fills the Derived index of a clone with
+  the replace refs above, and the test puts false values in some records. That engine ends, and the refs are removed.
+  The first `tessr check` of this build refuses the bad citation, as with an empty index, and reads no record of the
+  other build.
+- **History that is cut.** With an id in `shallow`, and again once it is removed, `tessr check`, `find` and `brief`
+  answer as with an empty Derived index. So they do with a line in `info/grafts` that cuts the history behind the
+  Horizon, and again once the Horizon and the line are removed. No record is read under both, save of the kinds that the
+  index lists as made from texts alone. The test fills each listed kind, and finds the same bytes with and without the
+  cut. The key of a kind that the test adds, and does not list, holds the digest of the clone's view, that of a Scope's,
+  or both, as the record was read through each.
+- **A partial clone**, made with `--filter=blob:none` and with `--filter=tree:0`, gives the answers of a full one. So it
+  does with `log.follow=true`, `log.showRoot=false` and a replace ref over a commit, a tree and a blob that it lacks.
+  With its remote gone, a command that needs an object the clone lacks is refused `E-GIT`, and nothing is remembered of
+  it.

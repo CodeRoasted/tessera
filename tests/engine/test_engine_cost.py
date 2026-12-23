@@ -145,16 +145,18 @@ class Connection:
         self.http = http.client.HTTPConnection("127.0.0.1", engine.port, timeout=WAIT_SECONDS)
 
     def ask(self, method: str, path: str, body: dict[str, Any], door: str | None = None, hold: float = 0.0,
-            two_steps: bool = False, until: threading.Event | None = None) -> Answer:
+            two_steps: bool = False, until: threading.Event | None = None,
+            replaced: dict[str, str] | None = None) -> Answer:
         """`method` `path` asked with `body`, whose bytes are sent `hold` seconds after the request's head, or, in
         `two_steps`, after the go-ahead that the client of every door waits for (ADR-3.4); given `until`, once it is
-        set."""
+        set. `replaced` names the headers sent with another value than a client's."""
         sent = json.dumps(body).encode("utf-8")
         headers = {**credential(self.engine.key, self.engine.clone, method, path), "X-Tessera-API": str(API_VERSION),
                    BUILD_HEADER: build_digest(), "Content-Type": "application/json", "Content-Length": str(len(sent)),
                    **({DOOR_HEADER: door} if door else {}), **({CLIENT_HEADER: CLIENT} if door == MCP_DOOR else {}),
                    **({"Expect": "100-continue"} if two_steps else {})}
-        self.http.putrequest(method, path)
+        headers |= replaced or {}
+        self.http.putrequest(method, path, skip_host="Host" in headers)
         for name, value in headers.items():
             self.http.putheader(name, value)
         start = time.perf_counter()
@@ -227,6 +229,7 @@ def served(world, monkeypatch) -> Iterator[Served]:
 # -- the cost told --------------------------------------------------------------------------------------------------
 
 def test_each_answer_of_the_three_reads_tells_its_cost_through_every_door(served):
+    # refs: AC-608
     """The engine's time is within what the client waited, and an engine that keeps nothing waited for no refresh."""
     for name in QUESTIONS:
         answer = served.question(name)
@@ -236,6 +239,7 @@ def test_each_answer_of_the_three_reads_tells_its_cost_through_every_door(served
 
 
 def test_a_refused_question_tells_its_cost_too(served):
+    # refs: AC-608
     """A refusal is an answer: the caller waited for it as long."""
     answer = served.ask("POST", "/v1/brief", {"term": "DEC-99", "tree": "worktree"})
     assert answer.status == 422, (answer.status, answer.raw)
@@ -246,6 +250,7 @@ def test_a_refused_question_tells_its_cost_too(served):
     *OTHER_READS, ("POST", "/v1/brief", {**BRIEF[1], "tree": "default"}), ("POST", "/v1/mint", {**MINT, "plan": True})],
     ids=["status", "resolve", "check", "a brief of a commit", "a mint's plan"])
 def test_a_read_that_is_no_question_tells_the_engines_time_and_no_refresh(served, method, path, body):
+    # refs: AC-608
     answer = served.ask(method, path, body)
     assert answer.status == 200, (answer.status, answer.raw)
     assert answer.timing is not None and re.fullmatch(r"engine;dur=\d+\.\d+", answer.timing), answer.timing
@@ -255,13 +260,64 @@ def test_a_read_that_is_no_question_tells_the_engines_time_and_no_refresh(served
     ("/v1/mint", MINT, 200), ("/v1/mint", {**MINT, "registry": "absent"}, 422), ("/v1/converge", {"plan": False}, 200)],
     ids=["a mint", "a mint refused", "a convergence"])
 def test_the_answer_of_a_command_that_writes_tells_no_cost(served, path, body, status):
+    # refs: AC-608
     answer = served.ask("POST", path, body)
     assert answer.status == status, (answer.status, answer.raw)
     assert answer.timing is None, answer.timing
 
 
+@contextmanager
+def refusing(engine: Any, cause: str | None) -> Iterator[None]:
+    """`engine` made to refuse each request at the last step of its admission, for the cause named; as before at the
+    end, the stop that a changed package asks for left out, so the engine is stopped as any other is. The engine asks
+    for it once it has answered, so it is waited for."""
+    current = engine.on_disk.current
+    asked = threading.Event()
+
+    def stopping() -> str:
+        engine.stopping = True
+        return current()
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(engine, "stopping", engine.stopping)
+        if cause == "package changed":
+            patch.setattr(engine, "stop_outdated", lambda *_: asked.set())
+            patch.setattr(engine.on_disk, "current", lambda: "0" * 64)
+        elif cause == "stopping":
+            patch.setattr(engine.on_disk, "current", stopping)
+        yield
+        assert cause != "package changed" or asked.wait(WAIT_SECONDS), "the changed package asked for no stop"
+
+
+def test_the_answer_of_a_path_the_engine_does_not_serve_tells_no_cost(served):
+    # refs: AC-608
+    answer = served.ask("POST", "/v1/absent", {})
+    assert answer.status >= 400 and answer.timing is None, (answer.status, answer.raw, answer.timing)
+
+
+@pytest.mark.parametrize("replaced,cause,status", [
+    ({"Host": "elsewhere:1"}, None, 403), ({"Authorization": "none"}, None, 403), ({BUILD_HEADER: "0" * 64}, None, 409),
+    ({}, "package changed", 409), ({}, "stopping", 503)],
+    ids=["another host", "no credential", "another build", "the package changed on disk", "the engine stopping"])
+def test_a_question_refused_before_the_engine_serves_it_tells_no_cost(served, replaced, cause, status):
+    # refs: AC-608
+    """The same question on the same connection, served, then refused: the first tells its cost, the second none, not
+    even the first one's."""
+    connection = Connection(served.engine)
+    try:
+        path, body, _ = QUESTIONS["find"]
+        cost(connection.ask("POST", path, body).timing)
+        with refusing(served.engine, cause):
+            refused = connection.ask("POST", path, body, replaced=replaced)
+    finally:
+        connection.close()
+    assert refused.status == status and "error" in json.loads(refused.raw), (refused.status, refused.raw)
+    assert refused.timing is None, refused.timing
+
+
 @pytest.mark.parametrize("name", QUESTIONS)
 def test_a_delay_inside_the_engine_shows_in_the_time_it_tells(served, name):
+    # refs: AC-608
     """The engine is held `DELAY_SECONDS` where it starts its first process for the question: the time told holds the
     delay, the time of refreshes does not, and the client waited no less than the engine tells."""
     held: list[float] = []
@@ -279,6 +335,7 @@ def test_a_delay_inside_the_engine_shows_in_the_time_it_tells(served, name):
 
 
 def test_the_time_told_holds_the_writing_of_the_answer_as_bytes(served, monkeypatch):
+    # refs: AC-608
     """The time runs to the first byte written, so it holds the answer's encoding: here the answer carries a value whose
     encoding takes `DELAY_SECONDS`."""
     class Slow(dict):
@@ -317,6 +374,7 @@ def slow_admission(served, monkeypatch) -> tuple[list[float], threading.Event]:
 
 @pytest.mark.parametrize("two_steps", [True, False], ids=["body after the go-ahead", "body during the admission"])
 def test_the_time_told_holds_the_admission_and_no_wait_for_the_client(served, slow_admission, two_steps):
+    # refs: AC-608
     """Work done before the body is asked for is the engine's: the time told holds it. A client that then holds its
     body back for longer than the admission took is not told its own wait, and one whose body comes while the engine
     is at work made it wait for nothing."""
@@ -334,6 +392,7 @@ def test_the_time_told_holds_the_admission_and_no_wait_for_the_client(served, sl
 
 
 def test_the_time_told_holds_no_wait_for_its_own_request(served):
+    # refs: AC-608
     """A client that keeps its connection open, idles, then holds the body of its next request back is told neither
     wait: both are its own."""
     connection = Connection(served.engine)
@@ -348,6 +407,7 @@ def test_the_time_told_holds_no_wait_for_its_own_request(served):
 
 
 def test_two_questions_at_once_are_each_told_their_own_cost(served):
+    # refs: AC-608
     """A question held inside the engine while another is asked and answered: the first is told its whole wait."""
     entered, release = threading.Event(), threading.Event()
     held: list[float] = []
@@ -379,6 +439,7 @@ def test_two_questions_at_once_are_each_told_their_own_cost(served):
 @pytest.mark.parametrize("name", READS)
 def test_telling_the_cost_starts_no_process_opens_no_file_and_leaves_the_answer_and_the_log_alone(
         served, name, capsys):
+    # refs: AC-608
     """The same question, answered over HTTP with its cost told, then dispatched in the engine with nothing told: the
     same processes, files and folders, counted, and the same answer. The log gains no line."""
     path, body = READS[name]
@@ -446,6 +507,7 @@ def folder_served(tmp_path, monkeypatch, capsys) -> Iterator[Served]:
 
 @pytest.mark.parametrize("name", FOLDER_READS)
 def test_the_three_reads_of_a_knowledge_folder_are_questions(folder_served, name):
+    # refs: AC-608
     """A folder's engine that answered a `find`, a `brief` or a hint does not say that nothing was asked: its state
     names the proof and its reason, and the answer tells its refreshes, none, as a clone's does."""
     other = folder_served.ask("GET", "/v1/status", {})
