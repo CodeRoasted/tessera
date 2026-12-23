@@ -45,6 +45,7 @@ from ..documents import address as grammar
 from ..documents.forms import form_key, node_table
 from ..documents.markdown import canonical_body, masked_form, split_lines, top_headings
 from ..documents.rows import LOCATOR_MARK, TABLE
+from ..foundation.environment import Remembered
 from ..foundation.errors import NOWHERE, Diagnostic, fail
 from ..foundation.gitio import Git, failed
 from ..foundation.wire import canonical_json
@@ -950,8 +951,8 @@ def split_row_id(document: str) -> tuple[str, str]:
 KEPT_COMMITS = 4096
 """How many commits' author names, and how many commits' listings under a path, the engine keeps (`History.author`,
 `History.listing`): what a commit holds never changes, so each is asked of git once while it is kept."""
-_authors: dict[str, str] = {}
-_listings: dict[tuple[str, str, str], dict[str, str]] = {}
+_authors: Remembered[str] = Remembered("authors", dict)
+_listings: Remembered[dict[str, str]] = Remembered("identity listings", dict)
 _kept_lock = threading.Lock()
 
 

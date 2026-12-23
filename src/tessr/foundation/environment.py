@@ -1,0 +1,244 @@
+"""The environment of a command (ADR-3.2.2): the variables and the working tree a request brings, in which the engine runs
+every git and program for it, and what the engine remembers for it alone."""
+from __future__ import annotations
+
+import contextvars
+import hashlib
+import os
+import sys
+import tempfile
+import threading
+from collections.abc import Callable, Iterator, MutableMapping
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any, Generic, TypeVar
+
+T = TypeVar("T")
+
+AUTHOR_DATE = "GIT_AUTHOR_DATE"
+SHELL_S_OWN = frozenset({"PWD", "OLDPWD", "SHLVL", "_"})
+LEFT_OUT = SHELL_S_OWN | {"GIT_COMMITTER_DATE", "GIT_INDEX_FILE"}
+"""What a client never sends: a shell changes the first four at each step, Tessera's commits have a date of their own,
+and a request names its index in `index_file`."""
+TEMPORARY = ("TMPDIR", "TEMP", "TMP")
+
+
+class Unnamed(Exception):
+    """A git, or a read of a caller's variable, asked for in an engine that serves, for no command's environment."""
+
+    def __init__(self) -> None:
+        super().__init__("no command's environment is named")
+
+
+def digest(variables: dict[str, str], worktree: str) -> bytes:
+    """What two environments are compared by: every name and value, in order, and the working tree."""
+    whole = hashlib.sha256()
+    for part in (worktree, *(text for name in sorted(variables) for text in (name, variables[name]))):
+        data = part.encode("utf-8", "surrogatepass")
+        whole.update(len(data).to_bytes(8, "big") + data)
+    return whole.digest()
+
+
+class Environment:
+    """One command's environment. Its variables are held while a request of it is at work (`held`) and dropped with the
+    last one; `kept`, what the engine remembers for it, stays."""
+
+    def __init__(self, identity: bytes, worktree: str):
+        self.identity = identity
+        self.worktree = worktree
+        self.kept: dict[Any, Any] = {}
+        self._variables: dict[str, str] | None = None
+        self._uses = 0
+        self._lock = threading.Lock()
+
+    def __repr__(self) -> str:
+        return f"<environment of {self.worktree}>"
+
+    @property
+    def variables(self) -> dict[str, str]:
+        found = self._variables
+        if found is None:
+            raise Unnamed()
+        return found
+
+    @property
+    def at_work(self) -> bool:
+        return self._uses > 0
+
+    def hold(self, variables: dict[str, str]) -> None:
+        with self._lock:
+            self._variables = variables
+            self._uses += 1
+
+    def let_go(self) -> None:
+        with self._lock:
+            self._uses -= 1
+            if self._uses == 0:
+                self._variables = None
+
+
+class _Process(Environment):
+    """This process's own environment, that of a client and of an engine that does not serve yet."""
+
+    def __init__(self) -> None:
+        super().__init__(b"", "")
+
+    @property
+    def variables(self) -> dict[str, str]:
+        if _SERVING.is_set():
+            raise Unnamed()
+        return dict(os.environ)
+
+
+class Caller:
+    """Who asks: a request's environment, and the author's date it brought, which is no part of it."""
+
+    def __init__(self, environment: Environment, variables: dict[str, str], author_date: str | None = None):
+        self.environment = environment
+        self.variables = variables
+        self.author_date = author_date
+
+    def of(self, environment: Environment) -> "Caller":
+        """The same request, of the environment the engine remembers in place of an equal one."""
+        return Caller(environment, self.variables, self.author_date)
+
+    @contextmanager
+    def asking(self) -> Iterator[None]:
+        """This caller's environment is the one of what runs on this thread, its variables held."""
+        self.environment.hold(self.variables)
+        token = _CALLER.set(self)
+        try:
+            yield
+        finally:
+            _CALLER.reset(token)
+            self.environment.let_go()
+
+
+_SERVING = threading.Event()
+_PROCESS = _Process()
+_CALLER: contextvars.ContextVar[Caller | None] = contextvars.ContextVar("tessr_caller", default=None)
+
+
+def serve_callers(serving: bool) -> None:
+    """From here on, this process runs nothing in its own environment; or, its serving ended, does again."""
+    _SERVING.set() if serving else _SERVING.clear()
+
+
+def caller() -> Caller | None:
+    return _CALLER.get()
+
+
+def current() -> Environment:
+    asking = _CALLER.get()
+    return _PROCESS if asking is None else asking.environment
+
+
+def author_date() -> str | None:
+    asking = _CALLER.get()
+    return os.environ.get(AUTHOR_DATE) if asking is None and not _SERVING.is_set() else (
+        None if asking is None else asking.author_date)
+
+
+def expanded(path: str) -> Path:
+    """`path`, a leading `~` read as the caller's home folder, never the engine's."""
+    if path != "~" and not path.startswith(("~/", "~" + os.sep)):
+        return Path(path) if _CALLER.get() is not None else Path(path).expanduser()
+    variables = current().variables
+    home = variables.get("USERPROFILE") if os.name == "nt" else variables.get("HOME")
+    if not home:
+        return Path(path).expanduser()
+    return Path(home + path[1:])
+
+
+def temporary_folder() -> str:
+    """Where a request's scratch files go: the first folder its variables name that this process can write in, else the
+    system's."""
+    variables = current().variables
+    for name in TEMPORARY:
+        folder = variables.get(name)
+        if folder and os.path.isabs(folder) and os.path.isdir(folder) and os.access(folder, os.W_OK | os.X_OK):
+            return folder
+    return system_temporary_folder()
+
+
+def system_temporary_folder() -> str:
+    """The system's temporary folder, whatever a variable says: what outlives a request goes there."""
+    if os.name == "nt":
+        return tempfile.gettempdir()
+    for folder in ("/tmp", "/var/tmp"):
+        if os.path.isdir(folder) and os.access(folder, os.W_OK | os.X_OK):
+            return folder
+    return tempfile.gettempdir()
+
+
+def sent(worktree: str, git_dir: str) -> dict[str, Any]:
+    """The two fields a request brings (UGD-21.4.3): this process's variables and its working tree. Where the caller
+    sets `GIT_DIR` or `GIT_WORK_TREE`, both name the folders that git found."""
+    variables = {name: value for name, value in os.environ.items() if name not in LEFT_OUT}
+    if "GIT_DIR" in variables or "GIT_WORK_TREE" in variables:
+        variables.update(GIT_DIR=git_dir, GIT_WORK_TREE=worktree)
+    return {"environment": variables, "worktree": worktree}
+
+
+def in_utf8() -> None:
+    """Start this command again in Python's UTF-8 mode, in the same process and by the command line that started it,
+    where this Python reads names in another encoding: before it reads an argument or its input (ADR-3.2.2)."""
+    if os.name != "nt" and sys.getfilesystemencoding().lower() not in ("utf-8", "utf8"):
+        os.execv(sys.executable, [sys.executable, "-X", "utf8", *sys.orig_argv[1:]])
+
+
+class Remembered(MutableMapping, Generic[T]):
+    """A mapping of what this process remembers, one for each environment: a command finds what a command of its own
+    environment left there, and nothing else."""
+
+    def __init__(self, name: str, make: Callable[[], Any]):
+        self._name, self._make = name, make
+
+    def here(self) -> Any:
+        kept = current().kept
+        found = kept.get(self._name)
+        return found if found is not None else kept.setdefault(self._name, self._make())
+
+    def __getitem__(self, key: Any) -> Any:
+        return self.here()[key]
+
+    def __setitem__(self, key: Any, value: Any) -> None:
+        self.here()[key] = value
+
+    def __delitem__(self, key: Any) -> None:
+        del self.here()[key]
+
+    def __iter__(self) -> Iterator[Any]:
+        return iter(self.here())
+
+    def __len__(self) -> int:
+        return len(self.here())
+
+    def keep(self, key: Any, value: Any) -> Any:
+        return self.here().keep(key, value)
+
+
+class Pauses:
+    """What no command of one environment tries again before an instant of the monotonic clock. A pause outlives its
+    environment's memory, and ends by itself: it is held by the environment's digest, with no value of a variable."""
+
+    def __init__(self) -> None:
+        self._until: dict[tuple[bytes, Any], tuple[float, Any]] = {}
+        self._lock = threading.Lock()
+
+    def begin(self, what: Any, now: float, until: float, why: Any = None) -> None:
+        with self._lock:
+            self._until = {key: held for key, held in self._until.items() if held[0] > now}
+            self._until[(current().identity, what)] = (until, why)
+
+    def end(self, what: Any) -> None:
+        with self._lock:
+            self._until.pop((current().identity, what), None)
+
+    def held(self, what: Any, now: float) -> tuple[float, Any] | None:
+        with self._lock:
+            found = self._until.get((current().identity, what))
+        return found if found is not None and now < found[0] else None
+
+
+PAUSES = Pauses()

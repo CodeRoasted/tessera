@@ -18,6 +18,7 @@ from ..documents.forms import (PARAGRAPH, PARAGRAPH_SHAPE, PARAGRAPH_SYNTAX, SHA
                               parse_syntax)
 from ..documents.rows import DEFAULT_ROW_SYNTAX, HEADING, ID_KEY, TABLE, TEXT_KEY, RowForm, syntax_fields
 from ..documents.shapes import Shape, shape_of, skeleton
+from ..foundation.environment import Remembered
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
 from ..foundation.gitio import Git, Memo, Repository, failed, remembered, remote_fault, scope_url_fault
 from ..foundation.runtime import leads_to_file
@@ -2029,7 +2030,7 @@ def fetch_and_record_next(git: Git, remote: str) -> str:
     return then if covered else f"git remote set-branches --add {operand(remote)} '*' && {then}"
 
 
-_KEPT: Memo[tuple[str, str], tuple[tuple[str, str], str]] = Memo()
+_KEPT: Remembered[tuple[tuple[str, str], str]] = Remembered("remote heads", Memo)
 """The kept answers (ADR-1.2): for a clone's worktree and a remote it records no HEAD for, the branch the remote's
 `HEAD` named when asked, a branch the clone held, with what it was asked over (`_asked_over`). It outlives the request,
 so a request whose reader failed keeps nothing in it (ADR-29.2.2); each slot is replaced, never piled up."""
@@ -2435,7 +2436,7 @@ def bump_in_flight(git: Git) -> tuple[str, str, int, dict[str, Any]] | None:
 
 
 DECLARED_CACHE_ENTRIES = 64
-_declared_at: dict[tuple[str, str], dict[str, Registry] | None] = {}
+_declared_at: Remembered[dict[str, Registry] | None] = Remembered("declared registries", dict)
 
 
 def declared_registries(git: Git, contents: dict[str, bytes | None],

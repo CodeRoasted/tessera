@@ -15,6 +15,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, NoReturn
 
 from .. import Uninstalled, product_version, quantity
+from ..foundation import environment as environments
 from ..foundation import wire
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, fail, operand, quoted,
                                  rendered)
@@ -5075,6 +5076,8 @@ def main(argv: list[str] | None = None) -> int:
     """The command line `argv` run, then standard output flushed: when its reader closed it first (`tessr check | head
     -1`), what is left unprinted is dropped (`_ReaderMayLeave`), and the exit stays the run's. A served door that
     closed standard output at its end (`tessr system mcp`) has nothing left to flush."""
+    if argv is None:
+        environments.in_utf8()
     code = _run(argv)
     if not sys.stdout.closed:
         sys.stdout.flush()

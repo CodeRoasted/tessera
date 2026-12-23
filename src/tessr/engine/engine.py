@@ -20,26 +20,30 @@ import threading
 import time
 import traceback
 from collections import deque
+from collections.abc import Iterator
 from concurrent.futures import Future
+from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, ContextManager
 
 from .. import API_VERSION, product_version, quantity
 from ..citations import identity, scanpool, scopes
 from ..config.config import REGISTRIES_FILE, McpPolicy
+from ..foundation import environment as environments
 from ..foundation import gitio
+from ..foundation.environment import Caller, Environment, caller, serve_callers
 from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, TesseraError, fail, sent
 from ..foundation.wire import DEBT_ANSWERS as DECLARE_ANSWERS
 from ..foundation.lock import open_lock, try_lock, unlock
 from ..foundation.logstamp import stamp
 from ..foundation.runtime import pid_space, remove, write_private
-from ..foundation.settings import Settings, engine_settings
+from ..foundation.settings import Settings, answer_seconds, engine_settings
 from ..registries.allocator import Fetched
 from ..registries.index import deriving
-from ..foundation.wire import (BUILD_HEADER, CLIENT_HEADER, CLONE_HEADER, CLOSED, DOOR_HEADER, ENDPOINTS, GIT_DIR_HEADER,
+from ..foundation.wire import (OF_NO_ENVIRONMENT, BUILD_HEADER, CLIENT_HEADER, CLONE_HEADER, CLOSED, DOOR_HEADER, ENDPOINTS, GIT_DIR_HEADER,
                                HINT_DOOR, KEPT_STATE_READS, KEY_BYTES, MCP_DOOR, NATIVE_PARTS, NONCE_BYTES,
                                NONCE_HEADER, OPEN, PLAN, PROOF_HEADER,
                                PROOF_SCHEME, STOPPING_MESSAGE, Endpoint, build_digest, canonical_json, client_proof,
@@ -48,6 +52,7 @@ from ..foundation.wire import (BUILD_HEADER, CLIENT_HEADER, CLONE_HEADER, CLOSED
 from ..foundation.wire import READ as READ_ROW
 from . import bounds as bounding
 from . import limits
+from .environments import Environments
 from .folder import written_from
 from .kbservice import KnowledgeService
 from .connections import Connection, Connections, HeadReaders, Prefixed
@@ -70,10 +75,6 @@ for the go-ahead: read and dropped, so the connection's close follows the refusa
 socket closed with bytes unread is reset, and macOS drops on a reset what its peer had not read yet, the refusal with
 it (hosted macOS 26 runner, 2026-12-06); Linux keeps it. A longer body is not read, and its connection closed as
 before."""
-ANSWER_MARGIN_SECONDS = 15.0
-"""What one operation is given beyond the mint retry budget in the answer bound (ADR-3.3.4): two cycles of
-the machine and the Entry's write. A Ledger write that retries past them sends interim answers (`Engine.lost`), so
-the margin never stands for a count of attempts."""
 SHUTDOWN_PATH = "/v1/shutdown"
 BEFORE = "before"
 READ = "read"
@@ -108,6 +109,7 @@ class Stop:
     def __init__(self, cause: str):
         self.cause = cause
 CONVERGE = ("POST", "/v1/converge")
+SESSION = ("POST", "/v1/session")
 """The one effect row whose body carries `plan`: it fetches into the clone's refs even to plan."""
 DOOR_SWITCH = ("POST", "/v1/door")
 """The MCP door's kill switch: a side effect the engine runs on the request's thread under the door lock, never on the
@@ -181,11 +183,16 @@ class SerialQueue:
                 self._ready.wait()
             return self._items.popleft()
 
-    def take_while(self, matches: Callable[[Any], bool]) -> list[Any]:
+    def take_mints(self, asker: Caller | None) -> list[Any]:
+        """The mints of `asker`'s environment that wait before any other side effect; another environment's keep their
+        places."""
         with self._ready:
-            taken = []
-            while self._items and matches(self._items[0]):
-                taken.append(self._items.popleft())
+            taken: list[Any] = []
+            left: list[Any] = []
+            while self._items and _is_mint(self._items[0]):
+                item = self._items.popleft()
+                (taken if _environment(item[2].caller) is _environment(asker) else left).append(item)
+            self._items.extendleft(reversed(left))
             return taken
 
     def close(self) -> list[Any]:
@@ -267,6 +274,15 @@ def _optional(body: dict[str, Any], name: str) -> str | None:
     return None if value is None else str(value)
 
 
+def _environment(asker: Caller | None) -> Environment | None:
+    return None if asker is None else asker.environment
+
+
+def _as_asked(asker: Caller | None) -> ContextManager[None]:
+    """What follows runs in the environment of `asker`, none for a job of the engine's own."""
+    return nullcontext() if asker is None else asker.asking()
+
+
 def _is_mint(item: tuple[Any, Future]) -> bool:
     return isinstance(item[0], MintRequest)
 
@@ -276,7 +292,9 @@ class Engine:
         """`key`: what the client's proof and the engine's are computed under, 64 lowercase hexadecimal characters;
         `clone`: the clone id the proofs carry and the `$GIT_DIR` path of the clone the engine serves, whose
         device and inode it records now and judges every proven request by (ADR-3.2, `identified`)."""
-        self.service = service
+        self._service = service
+        self.environments = Environments(service) if isinstance(service, Service) else None
+        """The environments served (ADR-3.2.2); None for a knowledge folder's engine, which runs no git."""
         self.clone = clone
         self.place = _place(clone[1])
         self.displaced = False
@@ -316,11 +334,26 @@ class Engine:
         self.ended = threading.Event()
         self.threads: list[threading.Thread] = []
 
+    @property
+    def service(self) -> Service | KnowledgeService:
+        """What answers the environment that asks on this thread."""
+        return self._service if self.environments is None else self.environments.service()
+
+    @contextmanager
+    def asked_by(self, method: str, path: str, body: dict[str, Any]) -> Iterator[None]:
+        """The request `body` served in the environment it brings; as it stands where the endpoint runs no git."""
+        if self.environments is None or (method, path) in OF_NO_ENVIRONMENT:
+            yield
+            return
+        with self.environments.asking(self.environments.caller(path, body)):
+            yield
+
     # -- the serial queue ---------------------------------------------------------
 
     def worker(self) -> None:
         while True:
             job, future, progress = self.queue.get()
+            asker = progress.caller
             if isinstance(job, Stop):
                 with self.activity_lock:
                     self.stopping = True
@@ -332,16 +365,17 @@ class Engine:
                 self._start(self._stop_when_replied)
                 return
             if isinstance(job, MintRequest):
-                self._mint_group([(job, future, progress)] + self.queue.take_while(_is_mint))
+                self._mint_group([(job, future, progress)] + self.queue.take_mints(asker))
                 continue
             self.serving = [progress]
             try:
-                with deriving(self._derived(self.serving)):
+                with _as_asked(asker), deriving(self._derived(self.serving)):
                     future.set_result(_side_effect(lambda: self._run_side_effect(job, progress), progress))
             except BaseException as exc:
                 future.set_exception(exc)
             finally:
                 self.serving = []
+                progress.done()
 
     def lost(self) -> None:
         """Once an attempt of a Ledger write has lost and the write goes on (ADR-2.2, *The bound*): each request the
@@ -374,8 +408,8 @@ class Engine:
         return _stamped(result, self.service.coordinate_read)
 
     def _mint_group(self, group: list[tuple[MintRequest, Future, "Progress"]]) -> None:
-        """Every mint request waiting at the head of the queue when the operation starts is served by it; a request
-        queued behind any other side effect waits for its turn."""
+        """Every mint of the first one's environment waiting when the operation starts, before any other side effect, is
+        served by it (`SerialQueue.take_mints`), with one push (ADR-3.2.2)."""
         def minted() -> tuple[list[Any], str | None]:
             self.service.begin_operation()
             outcomes = self.service.mint([request for request, _, _ in group])
@@ -385,7 +419,7 @@ class Engine:
 
         self.serving = [progress for _, _, progress in group]
         try:
-            with deriving(self._derived(self.serving)):
+            with _as_asked(group[0][2].caller), deriving(self._derived(self.serving)):
                 outcomes, coordinate = _side_effect(minted, group[0][2])
         except BaseException as exc:
             for _, future, _ in group:
@@ -393,6 +427,8 @@ class Engine:
             return
         finally:
             self.serving = []
+            for _, _, progress in group:
+                progress.done()
         for (_, future, _), outcome in zip(group, outcomes):
             if isinstance(outcome, BaseException):
                 future.set_exception(outcome)
@@ -412,14 +448,26 @@ class Engine:
         self.threads.append(thread)
         thread.start()
 
+    def _beside(self, asker: Caller | None, job: Callable[[Engine], None]) -> None:
+        try:
+            with _as_asked(asker):
+                job(self)
+        finally:
+            if asker is not None:
+                asker.environment.let_go()
+
     def start(self) -> None:
         """The engine's own threads started: the serial queue's worker, the idle watch and the connection watch."""
         for target in (self.worker, self.idle_watch, self.watch_connections):
             self._start(target)
 
     def beside(self, job: Callable[[Engine], None]) -> None:
-        """`job` run on a thread of its own beside the requests, joined by `end` like the engine's own threads."""
-        self._start(lambda: job(self))
+        """`job` run on a thread of its own beside the requests, in the environment that asks for it, whose memory stays
+        until it ends; joined by `end` like the engine's own threads."""
+        asker = caller()
+        if asker is not None:
+            asker.environment.hold(asker.variables)
+        self._start(lambda: self._beside(asker, job))
 
     def end(self) -> None:
         """Once `serve`'s loop has returned: every thread the engine started has ended, the watches told to, the worker
@@ -505,7 +553,9 @@ class Engine:
         worker has run it (`submit` waits for it, a lazy fetch for at most what remains of its deadline)."""
         future: Future = Future()
         progress.phase = WHILE
+        progress.asked_by(caller())
         if not self.queue.put((job, future, progress)):
+            progress.done()
             raise _stopping_error()
         return future
 
@@ -524,7 +574,10 @@ class Engine:
         """Queue the moves of the marks `seen`, to heads a command read (ADR-2.2, rule 2), and return without waiting
         for them; nothing when there is none, or when the queue is closed by a stop."""
         if seen:
-            self.queue.put((lambda: self.service.advance(seen), Future(), Progress.own("marks")))
+            progress = Progress.own("marks")
+            progress.asked_by(caller())
+            if not self.queue.put((lambda: self.service.advance(seen), Future(), progress)):
+                progress.done()
 
     def recalled(self, job: Callable[[], Any], progress: "Progress") -> Any:
         """Answer the engine's state, a read, from its memory on the request's thread (`ENGINE_STATE`)."""
@@ -641,9 +694,9 @@ class Engine:
             f"one of {declared}", client or "no client name",
             f'add "{client}" to [mcp] clients in {REGISTRIES_FILE} on the default branch{fetch}'))
 
-    def gate(self, method: str, path: str, door: str, client: str) -> None:
+    def gate(self, method: str, path: str, door: str) -> None:
         """A door request's refusals, before it is dispatched or queued: the hint door's read-only rule (ADR-22); the
-        MCP door's kill switch, read-only rule, then allowlist."""
+        MCP door's kill switch, then read-only rule. Its allowlist is read in the request's environment (`_admitted`)."""
         if door == HINT_DOOR:
             _door_reads(HINT_DOOR, "E-HINT-READONLY", "the hint door is read-only", method, path)
             return
@@ -652,7 +705,6 @@ class Engine:
         if self.door_closed():
             raise _closed_error()
         _door_reads(MCP_DOOR, "E-MCP-READONLY", "the MCP door is read-only", method, path)
-        self._admitted(client)
 
     def admit(self, body: dict[str, Any]) -> dict[str, Any]:
         """`POST /v1/door/admit`: the door open, then the client name declared; the bounds to send
@@ -847,7 +899,7 @@ def _mint(engine: Engine, body: dict[str, Any]) -> Any:
     """A mint's plan, a job; or its act, the request the serial queue serves with every mint waiting behind it."""
     request = MintRequest(str(body.get("registry", "")), str(body.get("title", "")),
                           bool(body.get("provisional", False)), tuple(str(alias) for alias in body.get("aliases", ())),
-                          _optional(body, "in"), bool(body["plan"]), tuple(str(title) for title in body.get("also", ())))
+                          _optional(body, "in"), bool(body["plan"]), tuple(str(title) for title in body.get("also", ())), environments.author_date())
     if body["plan"]:
         return lambda: engine.service.mint_plan(request)
     return request
@@ -1112,6 +1164,18 @@ class Progress:
         self.request = request
         """What the engine's log names the request by (`gitio.requesting`): its method and path once the endpoint table
         routes it, never a byte a peer chose; the engine's own job's name for a job of its own."""
+        self.caller: Caller | None = None
+
+    def asked_by(self, asker: Caller | None) -> None:
+        """`asker`'s environment is at work from now until the queue has served this (`done`)."""
+        if asker is not None:
+            asker.environment.hold(asker.variables)
+        self.caller = asker
+
+    def done(self) -> None:
+        asker, self.caller = self.caller, None
+        if asker is not None:
+            asker.environment.let_go()
 
     @classmethod
     def own(cls, verb: str) -> "Progress":
@@ -1489,31 +1553,47 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
             try:
                 try:
                     if door is not None:
-                        engine.gate(method, self.path, door, str(self.headers.get(CLIENT_HEADER, "")))
+                        engine.gate(method, self.path, door)
                     body = engine.request_body(method, self.path, raw)
                     self.told_beside = engine.told_beside(method, self.path, body)
-                    if clone is not None:
-                        _read_from_folder(method, self.path, clone)
-                    limits = bounding.requested(self.path, body)
-                    status, payload = 200, dict(engine.dispatch(method, self.path, body, progress, door,
-                                                                 self.headers.get(BUILD_HEADER)))
-                    if clone is not None:
-                        payload = written_from(payload, clone)
-                    if limits is not None:
-                        payload = bounding.bound(self.path, {**payload, "engine_version": product_version()}, limits,
-                                                 engine.service.measure())
+                    with engine.asked_by(method, self.path, body):
+                        try:
+                            status, payload = self._served_as_asked(method, body, progress, door, clone)
+                        except TesseraError as exc:
+                            status, payload = self._refused_with(exc, clone)
+                        except Exception as exc:
+                            status, payload = _failed_payload(exc, progress)
+                        if "coordinate" not in payload:
+                            with gitio.remembering(progress.memory), gitio.requesting(progress.request):
+                                payload["coordinate"] = engine.service.coordinate()
                 except TesseraError as exc:
-                    status = 422 if exc.exit_code == EXIT_REFUSED else 503
-                    payload = {"error": exc.to_json(), "exit": exc.exit_code, **exc.extra,
-                               **({} if clone is None else {"clone": clone})}
+                    status, payload = self._refused_with(exc, clone)
                 except Exception as exc:
                     status, payload = _failed_payload(exc, progress)
-                if "coordinate" not in payload:
-                    with gitio.remembering(progress.memory), gitio.requesting(progress.request):
-                        payload["coordinate"] = engine.service.coordinate()
                 return status, payload
             finally:
                 CLONE.reset(token)
+
+        def _refused_with(self, exc: TesseraError, clone: str | None) -> tuple[int, dict[str, Any]]:
+            return (422 if exc.exit_code == EXIT_REFUSED else 503,
+                    {"error": exc.to_json(), "exit": exc.exit_code, **exc.extra,
+                     **({} if clone is None else {"clone": clone})})
+
+        def _served_as_asked(self, method: str, body: dict[str, Any], progress: Progress, door: str | None,
+                             clone: str | None) -> tuple[int, dict[str, Any]]:
+            """The answer of a request whose environment is entered (`Engine.asked_by`)."""
+            if door == MCP_DOOR:
+                engine._admitted(str(self.headers.get(CLIENT_HEADER, "")))
+            if clone is not None:
+                _read_from_folder(method, self.path, clone)
+            limits = bounding.requested(self.path, body)
+            payload = dict(engine.dispatch(method, self.path, body, progress, door, self.headers.get(BUILD_HEADER)))
+            if clone is not None:
+                payload = written_from(payload, clone)
+            if limits is not None:
+                payload = bounding.bound(self.path, {**payload, "engine_version": product_version()}, limits,
+                                         engine.service.measure())
+            return 200, payload
 
         def do_GET(self) -> None:
             self._handle("GET")
@@ -1684,16 +1764,6 @@ def _place(directory: str | bytes) -> tuple[int, int] | None:
     return stat.st_dev, stat.st_ino
 
 
-def answer_seconds(retry_seconds: float) -> float:
-    """The answer bound the engine names in `engine.json`: twice the sum of its mint retry budget and
-    `ANSWER_MARGIN_SECONDS`, the longest silence a client waits through (ADR-3.3.4). A side effect behind one operation
-    that waits out the budget is answered within it; a Ledger write that goes on past the budget, until its eighth
-    lost attempt (ADR-2.2, *The bound*), resets the wait of every client it serves or holds on the queue with each
-    interim answer (`Engine.lost`), so the bound holds the 10 s between two of them and the attempts in flight, never
-    the whole write."""
-    return 2 * (retry_seconds + ANSWER_MARGIN_SECONDS)
-
-
 def serve(worktree: Path, ready: int | None = None, serving: Callable[[], None] | None = None,
           session: bool = False) -> int:
     """The engine of the clone at `worktree`: its settings checked before it takes its lock (ADR-3.2), a
@@ -1775,12 +1845,14 @@ def _serve(service: Service | KnowledgeService, settings: Settings, serves: str,
               f"{quantity(limit.cpus, 'CPU', 'CPUs')})", file=sys.stderr, flush=True)
         if serving is not None:
             serving()
+        serve_callers(isinstance(service, Service))
         engine.start()
         if ready is not None:
             _tell_ready(ready)
         begun()
         if session:
-            engine.beside(_session_started)
+            with engine.asked_by(*SESSION, environments.sent(os.path.abspath(service.worktree), runtime.git_dir)):
+                engine.beside(_session_started)
         server.serve_forever()
         server.server_close()
         engine.end()
@@ -1790,6 +1862,7 @@ def _serve(service: Service | KnowledgeService, settings: Settings, serves: str,
     finally:
         unlock(lock_fd)
         os.close(lock_fd)
+        serve_callers(False)
         if server is not None:
             server.let_go()
 

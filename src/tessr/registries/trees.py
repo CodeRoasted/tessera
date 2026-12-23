@@ -16,6 +16,7 @@ from .. import quantity
 from ..config.config import ROOT
 from ..config.template import Folded
 from ..documents.markdown import line_texts
+from ..foundation.environment import Remembered
 from ..foundation.errors import fail
 from ..foundation.gitio import Git, Memo, failed
 from ..foundation.runtime import leads_to_file
@@ -185,7 +186,7 @@ class StoredTree(Tree):
 
 
 COMMIT_LISTINGS = 256
-_commit_listings: dict[tuple[str, str, str], dict[str, str | None]] = {}
+_commit_listings: Remembered[dict[str, str | None]] = Remembered("commit listings", dict)
 _commit_listings_lock = threading.Lock()
 
 

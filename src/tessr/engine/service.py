@@ -53,6 +53,7 @@ from ..documents.markdown import parse as parse_markdown, split_lines
 from ..documents.forms import SAME, DocumentForm, node_table, outline, root_title, supported_pair
 from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, skeleton
 from ..foundation.continuation import continued
+from ..foundation.environment import Pauses, Unnamed, author_date, caller
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, fail, operand,
                                  from_folder, quoted, sent)
 from ..foundation import gitio, wire
@@ -78,7 +79,7 @@ from ..registries.entries import (BOUND, FOLLOWED, OTHER_KIND, RELINKED, SHALLOW
                                   stated_numbers)
 from ..registries.history import first_parent_of
 from ..registries.index import IN_FLIGHT, DerivedIndex, nodes_key
-from ..foundation.settings import DEFAULT_RETRY_SECONDS, RECORD_CACHE_BYTES
+from ..foundation.settings import DEFAULT_RETRY_SECONDS, RECORD_CACHE_BYTES, mint_retry_seconds
 from ..registries.trees import (DEFAULT, MODIFIED, STAGED, WORKTREE, CommitTree, IndexTree, Tree, WorktreeTree,
                                 head_commit, open_tree)
 from .connections import capacity
@@ -278,6 +279,8 @@ class MintRequest:
     into: str | None = None
     plan: bool = False
     also: tuple[str, ...] = ()
+    author_date: str | None = None
+    """The author's date its own command brought, whichever others share its operation."""
 
     def command(self, key: str) -> str:
         """This request as a suggestion writes it under `key` (ADR-26.2.16): the title quoted, then its options in the
@@ -1790,21 +1793,19 @@ def fitted_find(answer: dict[str, Any], outer: dict[str, Any] | None, measure: b
 class Service:
     def __init__(self, worktree: Path, retry_seconds: float = DEFAULT_RETRY_SECONDS,
                  cache_bytes: int = RECORD_CACHE_BYTES, clock: Callable[[], float] = time.monotonic,
-                 sleep: Callable[[float], None] = time.sleep, rng: random.Random | None = None):
+                 sleep: Callable[[float], None] = time.sleep, rng: random.Random | None = None,
+                 beside: Service | None = None):
         """`clock`: the monotonic clock the lazy fetch's pause is counted on (`lazy_fetch_paused`), and every Ledger
         write's pace (`Pace`); `sleep` and `rng`, what the winner's wait sleeps with and draws its length from
         (`Allocator`). `lost`, what each lost attempt of a Ledger write that goes on tells (`Allocator`): nothing,
-        until an engine serving this service names its own (`Engine.lost`)."""
+        until an engine serving this service names its own (`Engine.lost`). `beside`, the engine's first service, whose
+        files, Derived index and pauses this one shares: it serves another environment of the same clone, and shares
+        nothing else that it remembers (ADR-3.2.2)."""
         self.git = Git(worktree)
         self.lost: Callable[[], None] = nobody_told
         self.clock = clock
         self.sleep = sleep
         self.rng = rng
-        # The instant on `clock` until which no lazy fetch is attempted (`pause_lazy_fetch`), held in memory alone: a
-        # stopped engine forgets it. One float, read by request threads and written by them and by the queue's
-        # worker; each read or write of it is whole, and the order of two writes is the order of the events they
-        # record.
-        self._lazy_paused_until = float("-inf")
         # The session's fetch (ADR-22.2.5), in memory alone, under `_session_lock`: the remote of the one fetch queued
         # or running, None when none is, with its deadline, a `time.monotonic()` instant, and the future its end
         # answers, which an MCP read waits on (`session_wait`); and whether one succeeded, which ends the case for this
@@ -1816,12 +1817,19 @@ class Service:
         self._session_fetched = False
         self.worktree = worktree
         self.retry_seconds = retry_seconds
-        self.pace: dict[str, Pace] = {}
-        self.runtime = Runtime(self.git.git_dir())
-        self.index = DerivedIndex(self.runtime.dir, cache_bytes=cache_bytes, through=(self.git,))
-        self.limit = capacity()
-        identity.POOL.size(self.limit.workers)
-        scanpool.POOL.size(self.limit.workers)
+        if beside is None:
+            self.pauses = Pauses()
+            """Until when no lazy fetch is attempted, on `clock` (`pause_lazy_fetch`), in memory alone."""
+            self.pace: dict[str, Pace] = {}
+            self.runtime = Runtime(self.git.git_dir())
+            self.index = DerivedIndex(self.runtime.dir, cache_bytes=cache_bytes, through=(self.git,))
+            self.limit = capacity()
+            identity.POOL.size(self.limit.workers)
+            scanpool.POOL.size(self.limit.workers)
+        else:
+            self.pauses, self.pace, self.runtime, self.limit = beside.pauses, beside.pace, beside.runtime, beside.limit
+            self.index = beside.index.read_through(self.git)
+            self.lost = beside.lost
         self._cache: Memo = Memo()
         self._operation = threading.local()
         self._hint_tables: dict[str, hints.Titles] = {}
@@ -1836,11 +1844,11 @@ class Service:
 
     def renew_views(self) -> None:
         """Delete the object views of the clone and of each Scope's store, which another process may have written, and
-        write the clone's (ADR-29.2.5): for the engine once it holds the clone's lock."""
-        git_dir = self.git.git_dir()
+        the clone's is then written by the first command that reads an object (ADR-29.2.5): for the engine once it holds
+        the clone's lock."""
+        git_dir = Path(self.runtime.git_dir)
         for path in (git_dir, *(path for _, path, _, _ in _stores(git_dir.joinpath(*foreign_scopes.STORES)))):
             objectview.clear(path)
-        self.git.view()
 
     default_tree = "worktree"
     """The tree a read names when its request names none."""
@@ -1864,7 +1872,7 @@ class Service:
     def coordinate(self) -> str | None:
         try:
             return locate_coordinate(self.git)[1]
-        except TesseraError:
+        except (TesseraError, Unnamed):
             return None
 
     def begin_operation(self) -> None:
@@ -1969,8 +1977,13 @@ class Service:
         seen = getattr(self._operation, "seen", None)
         if seen is not None:
             seen = seen.setdefault((state.local_mode, state.remote), {})
-        return Allocator(self.git if git is None else git, self.runtime, state, retry_seconds=self.retry_seconds, pace=self.pace, rng=self.rng,
+        return Allocator(self.git if git is None else git, self.runtime, state, retry_seconds=self._write_seconds(), pace=self.pace, rng=self.rng,
                          sleep=self.sleep, clock=self.clock, seen=seen, lost=self.lost)
+
+    def _write_seconds(self) -> float:
+        """How long a Ledger write tries again: as the command that asks sets it, never as its engine was started."""
+        asking = caller()
+        return self.retry_seconds if asking is None else mint_retry_seconds(asking.variables)
 
     def seen(self) -> list[Any]:
         """The marks the current operation's reads move (ADR-2.2, rule 2): each Ledger head it read that is not its
@@ -4019,11 +4032,12 @@ class Service:
         """Whether a lazy fetch failed or passed its deadline less than `LAZY_FETCH_PAUSE_SECONDS` ago, with no
         `tessr sync` or `tessr system fetch` succeeding since (ADR-26.2.8): the run then attempts none, and answers as
         a run whose fetch failed."""
-        return self.clock() < self._lazy_paused_until
+        return self.pauses.held("lazy fetch", self.clock()) is not None
 
     def pause_lazy_fetch(self) -> None:
         """A lazy fetch failed or passed its deadline: none is attempted for `LAZY_FETCH_PAUSE_SECONDS` from now."""
-        self._lazy_paused_until = self.clock() + LAZY_FETCH_PAUSE_SECONDS
+        now = self.clock()
+        self.pauses.begin("lazy fetch", now, now + LAZY_FETCH_PAUSE_SECONDS)
 
     def session_asked(self) -> tuple[str | None, bool]:
         """`POST /v1/session` (ADR-22.2.5), and an MCP read in a clone that never fetched its ledgers, read on the
@@ -4448,7 +4462,7 @@ class Service:
                              else "fetching the ledgers failed", fetched, again)
         allocator = self.allocator(state)
         allocator.accept(allocator.fetched_view())
-        self._lazy_paused_until = float("-inf")
+        self.pauses.end("lazy fetch")
         now = {kind: self.git.refs(prefix) for kind, prefix in namespaces.items()}
         return FetchRead(remote, branch, held, now, tracked,
                          self.git.resolve(_tracking(remote, branch)) if branch else None, repaired)
@@ -5002,7 +5016,7 @@ class Service:
         _, heads = self._converge(state, apply=True, named=frozenset({registry.key}))
         self._refuse_floors(state, [registry], heads)
         allocator = self.allocator(state)
-        author = self._signer()
+        author = self._signer(request.author_date)
         day = allocator.today()
         row = naming_rows.row_bytes(registry, header[0], request.title, list(request.aliases))
         locator = f"{target}#{naming_rows.name_key(request.title, state.slugs)}"
@@ -5359,9 +5373,9 @@ class Service:
         write_atomic(full, rowform.insert_after_line(data, line, row[:-1] + terminator),
                      mode=stat.S_IMODE(full.stat().st_mode))
 
-    def _signer(self) -> bytes:
+    def _signer(self, date: str | None = None) -> bytes:
         """The author of a signed ledger act, a name's binding: git's author identity in this clone."""
-        found = self.git.run("var", "GIT_AUTHOR_IDENT")
+        found = self.git.signer(author_date() if date is None else date)
         if found.returncode != 0:
             raise fail("E-GIT", "git var GIT_AUTHOR_IDENT", "a name's binding is signed by its author, and git names none",
                        "a configured user.name and user.email", found.stderr.decode("utf-8", "replace").strip()

@@ -18,13 +18,14 @@ from pathlib import Path
 from typing import Any, BinaryIO, Callable
 
 from .. import API_VERSION, product_version, quantity
+from ..foundation import environment as environments
 from ..foundation.errors import TesseraError, fail, operand
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.lock import held
 from ..foundation.runtime import Runtime, leads_to_file, lock_holder_step, log_holder_step
-from ..foundation.settings import engine_settings
+from ..foundation.settings import answer_seconds, engine_settings, mint_retry_seconds
 from ..kb import kbfolder as folders
-from ..foundation.wire import (BUILD_HEADER, CLONE_HEADER, GIT_DIR_HEADER, KEY_BYTES, NAMED_CLONES, NONCE_BYTES,
+from ..foundation.wire import (OF_NO_ENVIRONMENT, BUILD_HEADER, CLONE_HEADER, GIT_DIR_HEADER, KEY_BYTES, NAMED_CLONES, NONCE_BYTES,
                                NONCE_HEADER, PACKAGE, PROOF_HEADER, PROOF_SCHEME, REGISTRIES_FILE, SEARCH_ENTRIES,
                                SEARCHED, STOPPING_MESSAGE, build_digest, client_proof, clone_value, disk_build,
                                engine_proof, git_dir_header, is_hex, is_read, own_build, same_proof)
@@ -634,6 +635,9 @@ class Client:
         failure of an open connection raises `Lost`, `unsent` when it is the bound's before the body was sent, and so
         does a final status without the proof after a go-ahead that proved the key."""
         bound = float(endpoint["answer_seconds"])
+        if self.kb is None and (method, path) not in OF_NO_ENVIRONMENT:
+            body = {**(body or {}), **environments.sent(os.path.abspath(self.worktree), self.runtime.git_dir)}
+            bound = max(bound, answer_seconds(mint_retry_seconds(os.environ)))
         wait = bound if timeout is None else min(timeout, bound)
         data = self._encoded(body or {}) if method == "POST" or body is not None else None
         two_steps = data is not None and path != SHUTDOWN_PATH
@@ -734,7 +738,7 @@ class Client:
         of a clone that never fetched its ledgers once it serves, by the rule the session's request follows (ADR-22.2.5)."""
         self._current()
         engine_settings(os.environ)
-        env = {key: value for key, value in os.environ.items() if key != INDEX_FILE_ENV}
+        env = {key: value for key, value in os.environ.items() if key not in (INDEX_FILE_ENV, environments.AUTHOR_DATE)}
         argv = [_engine_interpreter(env), *ENGINE_FLAGS, "-m", "tessr.engine.engine",
                 "--repo" if self.kb is None else "--kb", str(self.worktree), *(["--session"] if session else [])]
         ready: tuple[int, int] | None = None
@@ -1153,7 +1157,7 @@ class Client:
             waker.pause()
 
 
-ENGINE_FLAGS = ("-P",)
+ENGINE_FLAGS = ("-P", "-X", "utf8")
 """The interpreter's options of every engine start: `-P` leaves the current directory, the clone's root, off
 `sys.path`, where `-m` would put it first, so a `tessr` package a clone holds is never imported in the installed
 one's place. `-I` would also drop the user's site directory, where `pip install --user` puts Tessera."""

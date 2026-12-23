@@ -18,6 +18,7 @@ from ..config.config import (REGISTRIES_FILE, SCHEMA_VERSION, STRICT, DesiredSta
                              unreadable, validate_documents)
 from ..documents import address as grammar
 from ..foundation.errors import Diagnostic, Rewrite, TesseraError, fail, from_folder
+from ..foundation import environment as environments
 from ..foundation import gitio
 from ..foundation.gitio import Git, scope_repository
 from ..foundation.runtime import remove_tree
@@ -43,7 +44,7 @@ own name after this prefix, `refs/` dropped, moved into place only when the fore
 this build reads, and deleted after every fetch."""
 STORES = ("tessera", "scopes")
 """The store's directory under the clone's git directory: `$GIT_DIR/tessera/scopes/<scope>.git`."""
-FAILED = ".failed"
+FAILED = "failed scope"
 """Beside a store, the record of the last fetch of its scope that failed (ADR-33.2.3): its time, then git's first line
 of error, credentials removed; deleted by the next fetch that succeeds. Runtime state, never an input of a verdict:
 `check`'s notice reads it, and the lazy fetch skips the scope while it is younger than `RETRY_SECONDS`."""
@@ -215,6 +216,8 @@ class Slot:
     def __init__(self) -> None:
         self.lock = threading.Lock()
         self.received = float("-inf")
+        self.holder: bytes | None = None
+        """The environment whose fetch holds `lock`."""
 
 
 _SLOTS: dict[Path, Slot] = {}
@@ -275,8 +278,8 @@ def _size(path: Path) -> int:
 
 @dataclass(frozen=True)
 class Failure:
-    """The record of a scope's last failed fetch (`FAILED`): when it failed, in seconds since the epoch, and git's first
-    line of error."""
+    """A scope's last failed fetch in one environment, in the engine's memory alone (ADR-33.2.3): when it failed, in
+    seconds since the epoch, and git's first line of error."""
 
     at: float
     error: str
@@ -303,31 +306,38 @@ def fetch(git: Git, scope: str, url: str, until: float | None = None, lazy: bool
     included. The clone's own object store and its `$GIT_DIR/shallow` are never written. Each git fetch waits for
     the remote as `Watch` says: its first answer within `ANSWER_SECONDS`, a next byte within `IDLE_SECONDS`, and
     nothing past `until`, the end of a lazy fetch (`TOO_LONG`), which a scope reached after it is not attempted for. A
-    failure leaves the store as it was, records its time and its first line beside it (`FAILED`) and is answered,
+    failure leaves the store as it was, is remembered for its environment (`Failure`) and is answered,
     never raised: an access failure is never an error. `lazy`: a scope whose last failure is younger than
     `RETRY_SECONDS` is not attempted, and answered with that failure.
 
     One fetch of a scope runs at a time, under its store's lock (`Slot`), beside the engine's serial queue: a lazy
-    fetch that finds it held is not attempted and answers None, the scope then judged at its store as it stands; any
-    other waits for it, each byte the fetch holding it receives told to `pulse` as if its own (`_acquired`)."""
+    fetch that finds it held by its own environment is not attempted and answers None, the scope then judged at its
+    store as it stands; held by another's, it waits until `until`, then fetches; any other waits for it, each byte the fetch holding it receives told to `pulse` as if its own (`_acquired`)."""
     if lazy:
-        last = last_failure(git, scope)
-        if last is not None and time.time() < last.retry:
-            return Fetch(scope, last.error)
+        pause = environments.PAUSES.held(_pause_of(git, scope), time.monotonic())
+        if pause is not None:
+            return Fetch(scope, pause[1].error)
     held_slot = slot(store(git, scope))
-    if lazy:
-        if not held_slot.lock.acquire(blocking=False):
+    mine = environments.current().identity
+    if not held_slot.lock.acquire(blocking=False):
+        if lazy and held_slot.holder == mine:
             return None
-    else:
-        _acquired(held_slot, pulse)
+        if not _acquired(held_slot, pulse, until):
+            return _failed(git, scope, TOO_LONG)
+    held_slot.holder = mine
     try:
         return _fetch(git, scope, url, until, held_slot, pulse)
     finally:
+        held_slot.holder = None
         held_slot.lock.release()
 
 
-def _acquired(held: Slot, pulse: Pulse | None) -> None:
-    """The store's lock taken, waited for as long as the fetch holding it runs: each `LOCK_LOOK_SECONDS`, the bytes
+def _pause_of(git: Git, scope: str) -> tuple[str, Path]:
+    return FAILED, store(git, scope)
+
+
+def _acquired(held: Slot, pulse: Pulse | None, until: float | None) -> bool:
+    """Whether the store's lock was taken before `until`, waited for as long as the fetch holding it runs: each `LOCK_LOOK_SECONDS`, the bytes
     that fetch received since the last look are told to `pulse`, which is asked whether its interim answer is due."""
     seen = held.received
     while not held.lock.acquire(timeout=LOCK_LOOK_SECONDS):
@@ -336,19 +346,21 @@ def _acquired(held: Slot, pulse: Pulse | None) -> None:
                 seen = held.received
                 pulse.received()
             pulse.tick()
+        if until is not None and time.monotonic() >= until:
+            return False
+    return True
 
 
 def _fetch(git: Git, scope: str, url: str, until: float | None, held_slot: Slot, pulse: Pulse | None) -> Fetch:
     """`fetch`'s work, its store's lock held."""
     path = store(git, scope)
-    failed = beside(git, scope, FAILED)
     if until is not None and time.monotonic() >= until:
-        return _failed(failed, scope, TOO_LONG)
+        return _failed(git, scope, TOO_LONG)
     if not (path / "HEAD").is_file():
         path.parent.mkdir(parents=True, exist_ok=True)
         made = Git(path.parent, extra_env={"GIT_DIR": str(path)}).run("init", "--bare", "-q", str(path))
         if made.returncode != 0:
-            return _failed(failed, scope, first_error(made.stderr))
+            return _failed(git, scope, first_error(made.stderr))
     held = store_git(path)
     _drop_incoming(held)
     packet, pack = path / TRACE_PACKET, path / TRACE_PACK
@@ -370,8 +382,9 @@ def _fetch(git: Git, scope: str, url: str, until: float | None, held_slot: Slot,
             _unlocked(path)
         if result is None or result.returncode != 0:
             _drop_incoming(held)
-            return _failed(failed, scope, reason if result is None else first_error(result.stderr))
-    failed.unlink(missing_ok=True)
+            return _failed(git, scope, reason if result is None else first_error(result.stderr))
+    environments.PAUSES.end(_pause_of(git, scope))
+    environments.current().kept.pop(_pause_of(git, scope), None)
     incoming = held.refs(INCOMING)
     tip = incoming.get(_incoming(TIP_REF))
     schema = unread_schema(store_git(path, tip), tip) if tip is not None else None
@@ -451,22 +464,18 @@ def unread_schema(held: Git, tip: str) -> int | None:
     return schema if type(schema) is int and schema != SCHEMA_VERSION else None
 
 
-def _failed(path: Path, scope: str, error: str) -> Fetch:
-    path.write_text(f"{time.time():.3f}\n{error}\n", "utf-8")
+def _failed(git: Git, scope: str, error: str) -> Fetch:
+    now, failure = time.monotonic(), Failure(time.time(), error)
+    environments.PAUSES.begin(_pause_of(git, scope), now, now + RETRY_SECONDS, failure)
+    environments.current().kept[_pause_of(git, scope)] = failure
     return Fetch(scope, error)
 
 
 def last_failure(git: Git, scope: str) -> Failure | None:
-    """The record of the last fetch of `scope` that failed with none succeeding since; None otherwise, or for a record
-    this build cannot read, which the next fetch replaces."""
-    try:
-        lines = beside(git, scope, FAILED).read_text("utf-8").splitlines()
-    except FileNotFoundError:
-        return None
-    try:
-        return Failure(float(lines[0]), lines[1]) if len(lines) == 2 else None
-    except ValueError:
-        return None
+    """The last fetch of `scope` that failed in this environment, with none of it succeeding since; None otherwise."""
+    kept = environments.current().kept.get(_pause_of(git, scope))
+    pause = environments.PAUSES.held(_pause_of(git, scope), time.monotonic()) if kept is None else None
+    return kept if pause is None else pause[1]
 
 
 @dataclass(frozen=True)
@@ -508,7 +517,7 @@ def undeclared_stores(git: Git, state: DesiredState) -> list[str]:
     for scope in gone:
         with slot(store(git, scope)).lock:
             remove_tree(store(git, scope))
-            for suffix in (FAILED, UNREAD):
+            for suffix in (UNREAD,):
                 beside(git, scope, suffix).unlink(missing_ok=True)
     return gone
 
@@ -650,7 +659,7 @@ def local_clone(git: Git, scope: str) -> Path | None:
     """The clone the git setting names for `scope`, read from git's configuration alone; None without one."""
     found = git.run("config", "--get", CLONE_SETTING.format(scope=scope))
     value = found.text.strip() if found.returncode == 0 else ""
-    return Path(value).expanduser() if value else None
+    return environments.expanded(value) if value else None
 
 
 def _ledgers(refs: dict[str, str]) -> dict[str, str]:

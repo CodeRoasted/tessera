@@ -13,13 +13,15 @@ import stat
 import subprocess
 import threading
 import zlib
-from collections.abc import Callable, Generator, Iterator
+from collections.abc import Callable, Generator, Iterator, MutableMapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cache, cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple, TypeVar
 
+from . import environment as environments
+from .environment import Environment
 from .errors import Diagnostic, TesseraError, fail, literal, operand
 from .runtime import Runtime, read_bytes, remove, remove_tree
 from .wire import FETCHED_IDENTITY_PREFIX, LEDGER_PREFIX, REGISTRIES_FILE, VIEW_PREFIXES
@@ -332,7 +334,7 @@ def without_msystem(env: dict[str, str]) -> dict[str, str]:
     return {name: value for name, value in env.items() if name.upper() != MSYSTEM}
 
 
-_REAL_BINARIES: dict[str, str] = {}
+_REAL_BINARIES: MutableMapping[str, str] = environments.Remembered("real binaries", dict)
 """What `real_binary` answered for each launcher, in the engine on Windows: asked once per launcher, forgotten with the
 launcher when either no longer starts."""
 _RESOLVING = threading.Lock()
@@ -676,23 +678,35 @@ class Git:
 
     def __init__(self, worktree: Path, options: tuple[str, ...] = (), index_file: str | None = None,
                  extra_env: dict[str, str] | None = None, places: tuple | None = None,
-                 of_scope: bool = False, beside_view: bool = False):
+                 of_scope: bool = False, beside_view: bool = False, environment: Environment | None = None):
         self.worktree = worktree
         self.options = options
         self.index_file = index_file
         self.extra_env = dict(extra_env or {})
-        env = dict(os.environ)
-        env.pop(INDEX_FILE_ENV, None)
-        env.update(_GIT_ENV_OVERRIDES)
-        if index_file is not None:
-            env[INDEX_FILE_ENV] = index_file
-        env.update(self.extra_env)
-        self._env = env
+        self.environment = environments.current() if environment is None else environment
         self._places = places
         """Where this repository and its objects lie, the fields of an `objectview.Store`, once git was asked."""
         self._of_scope = of_scope
         self._beside_view = beside_view
         self._key = str(worktree)
+
+    @property
+    def _env(self) -> dict[str, str]:
+        """What git starts in: the variables of the command it serves (ADR-3.2.2), less the author's date, which one git
+        alone is given (`signer`), and those Tessera sets for every git."""
+        env = dict(self.environment.variables)
+        env.pop(INDEX_FILE_ENV, None)
+        env.pop(environments.AUTHOR_DATE, None)
+        env.update(_GIT_ENV_OVERRIDES)
+        if self.index_file is not None:
+            env[INDEX_FILE_ENV] = self.index_file
+        env.update(self.extra_env)
+        return env
+
+    def signer(self, author_date: str | None) -> Completed:
+        """The author that git names for a signed Ledger act, at `author_date`, its command's."""
+        dated = {} if author_date is None else {environments.AUTHOR_DATE: author_date}
+        return self._derived(extra_env={**self.extra_env, **dated}).run("var", "GIT_AUTHOR_IDENT")
 
     @staticmethod
     def bare(path: Path, object_format: str | None = None) -> "Git":
@@ -707,7 +721,8 @@ class Git:
     def _derived(self, **changed: Any) -> "Git":
         """The same repository, run otherwise."""
         given = {"options": self.options, "index_file": self.index_file, "extra_env": self.extra_env,
-                 "places": self._places, "of_scope": self._of_scope, "beside_view": self._beside_view, **changed}
+                 "places": self._places, "of_scope": self._of_scope, "beside_view": self._beside_view,
+                 "environment": self.environment, **changed}
         return Git(self.worktree, **given)
 
     def beside(self, objects: str) -> "Git":
@@ -828,7 +843,7 @@ class Git:
         outlived its end would hold nothing this call waits on. git runs in a session of its own (`_session`)."""
         import tempfile  # the engine's alone: a CLI process, which never calls this, does not load it
 
-        with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        with tempfile.TemporaryFile(dir=environments.temporary_folder()) as out, tempfile.TemporaryFile(dir=environments.temporary_folder()) as err:
             proc = self.popen(args, subprocess.DEVNULL, out, err, True)
             try:
                 proc.wait(seconds)
@@ -851,7 +866,7 @@ class Git:
         files, as `run_within`'s."""
         import tempfile  # the engine's alone, as `run_within`'s
 
-        with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        with tempfile.TemporaryFile(dir=environments.temporary_folder()) as out, tempfile.TemporaryFile(dir=environments.temporary_folder()) as err:
             proc = self.popen(args, subprocess.DEVNULL, out, err, True)
             try:
                 while True:
@@ -890,8 +905,8 @@ class Git:
         cannot be found or no longer starts is `E-GIT` naming its file, the files found forgotten (`forget_git`); any
         other refusal of its start is `SpawnRefused`, which the engine answers as a limit when it is one."""
         args = operands_marked(args)
-        path = self._env.get("PATH")
         placed, env = self._place(args)
+        path = env.get("PATH")
         program, env = started_by(path, args, env)
         try:
             proc = subprocess.Popen([program, "-C", str(self.worktree), *placed], stdin=stdin,
@@ -1566,7 +1581,7 @@ def scratch_directory() -> Iterator[str]:
     Windows, and git writes its objects read-only, which `tempfile.TemporaryDirectory` deletes once, refused."""
     import tempfile  # the engine's alone, as in `Git.run_within`
 
-    scratch = tempfile.mkdtemp(prefix=SCRATCH_PREFIX)
+    scratch = tempfile.mkdtemp(prefix=SCRATCH_PREFIX, dir=environments.temporary_folder())
     try:
         yield scratch
     finally:
@@ -1964,7 +1979,7 @@ class _Reader:
     def _start(self) -> None:
         import tempfile  # the engine's alone, as in `Git.run_within`
 
-        fd, self._stderr = tempfile.mkstemp(prefix=SCRATCH_PREFIX)
+        fd, self._stderr = tempfile.mkstemp(prefix=SCRATCH_PREFIX, dir=environments.temporary_folder())
         try:
             self._proc = self._git.popen(("cat-file", "--batch"), subprocess.PIPE, subprocess.PIPE, fd, True)
         except BaseException:

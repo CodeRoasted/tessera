@@ -224,6 +224,9 @@ ENDPOINTS = _table((
     Endpoint("POST", "/v1/shutdown", EFFECT),
 ))
 """Every endpoint the engine serves, once, in a fixed order that every list read from it keeps."""
+OF_NO_ENVIRONMENT = frozenset({("POST", "/v1/shutdown"), ("GET", "/v1/engine"), ("GET", "/v1/door"),
+                               ("POST", "/v1/door")})
+"""The requests of a clone's engine that run no git, and so bring no `environment` (UGD-21.4.3)."""
 _ROWS = {(row.method, row.path): row for row in ENDPOINTS}
 KEPT_STATE_READS = frozenset({("POST", "/v1/find"), ("POST", "/v1/brief"), ("POST", "/v1/hint")})
 """The three reads that the kept state is for (ADR-15.2). Over the working tree, each is a question."""

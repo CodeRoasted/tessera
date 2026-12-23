@@ -22,6 +22,7 @@ from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wai
 from concurrent.futures.process import BrokenProcessPool
 from typing import Any
 
+from ..foundation import environment as environments
 from ..foundation.gitio import SpawnRefused
 
 CHUNKS_PER_WORKER = 4
@@ -71,7 +72,7 @@ def _forkserver_directory() -> None:
     config = multiprocessing.process.current_process()._config
     if config.get("tempdir") is not None:
         return
-    base = tempfile.gettempdir()
+    base = environments.system_temporary_folder()
     if len(os.fsencode(base)) + SOCKET_BELOW_BYTES > SOCKET_PATH_BYTES:
         base = SHORT_BASE
     directory = tempfile.mkdtemp(prefix=f"tessr-scan-{os.getpid()}-", dir=base)
