@@ -411,15 +411,25 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   - **The client, which has no engine yet,** asks one question of the clone: whether the commit of `HEAD` holds the
     configuration file, where the working tree holds none. It runs `git ls-tree --name-only HEAD --
     .tessera/registries.toml` there. Status 0 is the answer. For any other, `HEAD` is proved to have no commit yet, or
-    the command is `E-GIT`, the commit hook's included.
+    the command is `E-GIT`, the commit hook's included. Its `next:` is the one of the clone, below. It fetches the id
+    that git names, as it does for a lost `.tessera` tree, else the commit of `HEAD` where the store lacks it. Where git
+    names neither, `git fsck` finds the id.
   - **A file of the git directory**, `MERGE_HEAD` or `shallow` for one, is absent only where the system says that there
     is no such file. Another failure to read it is `E-GIT`, and each id in `MERGE_HEAD` names an object that must be
     there.
   - **A broken ref**, as a crash leaves it with an empty file, is `E-GIT`, and so is any listing in which git calls a
-    ref broken. `symbolic-ref` that exits with another status than 0 or 1 is `E-GIT` too. `next:` says to delete the
-    ref's file, whose path `git rev-parse --git-path` gives, then gives the command that writes the ref again: `git
-    fetch <remote>` under `refs/remotes/`, `tessr system fetch` for a fetched ref of Tessera's and for a Scope's, and
-    `git update-ref <ref> <id>` for any other, with the last id of its reflog, or of the High-water mark for a Ledger.
+    ref broken. `symbolic-ref` that exits with another status than 0 or 1 is `E-GIT` too. `next:` moves the ref's
+    file, whose path `git rev-parse --git-path` gives, to `<git dir>/<ref>.aside`, with a `-` for each `/` of the ref.
+    Then it gives the command that writes the ref again: `git fetch <remote>` under `refs/remotes/`, `tessr system
+    fetch` for a fetched ref of Tessera's and for a Scope's, and `git update-ref <ref> <id>` for any other. That id is
+    the last of the ref's reflog, else of `HEAD`'s for its branch, or that of the High-water mark for a Ledger. Where
+    there is none, `<id>` stands there, and the line says that `git fsck --no-reflogs` lists the lost commit as
+    `dangling commit`.
+  - **Where `symbolic-ref` fails**, git does not name the broken ref. The engine reads the file of `HEAD`, then the file
+    of the ref that its `ref:` line names, and so on, five refs at most, as git does. The last one is the broken ref.
+    The engine follows a line only to a name that starts with `refs/` and that `git check-ref-format` accepts: `ref:
+    refs/../config` is a broken line of the ref that holds it. Where that ref is `HEAD`, `next:` moves no file and gives
+    `git symbolic-ref HEAD refs/heads/<branch>`. So no line names the file of `HEAD`, nor one outside `refs/`.
 - **Whether a store holds an id is a question of its own.** It fetches nothing, its `missing` is an answer, and that
   answer serves the request alone. No read of an object is made this way. Six callers ask it, and each treats a no as a
   reason to write, to compute again, or to refuse:
@@ -438,22 +448,55 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   replaces the request's, and nothing that outlives the request is written. So no record is made from an object that was
   not there. `found` names the first id that git names and that the store lacks: git can also name a commit that is
   there, whose tree is not. Where it names none, `found` quotes what git says. `next:` repairs the store when it is run
-  as printed, with git 2.34.1 or later:
+  as printed, with git 2.34.1 or later. It deletes only what git or Tessera makes again: a multi-pack-index, the index
+  of a whole pack, and a Scope's store. Every other file that is in the way is moved into the git directory, so what it
+  still holds is kept:
   - **In the clone**, `git -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head <remote> <id>`. It
     brings the object in a partial clone and in a whole one, there with all that lies below it, and changes no ref and
-    no setting. `<remote>` is the promisor remote, else the one that the configuration names, else `origin`. The line
-    ends by saying that the path or URL of another repository that holds the object can stand there, since a remote can
-    lack it too. With no remote, `<repository>` stands there.
-  - **Where the object's own file is there and git cannot read it**, the line first says to delete that file: git
-    refuses to write beside it.
+    no setting. `<remote>` is the promisor remote, else the one that the configuration file of the working tree names,
+    else `origin`, else the first that git lists. The line ends by saying that the path or URL of another repository
+    that holds the object can stand there, since a remote can lack it too. With no remote, `<repository>` stands there.
+  - **Where the clone's store has a multi-pack-index**, each line here but a Scope's first runs `rm -rf
+    <store>/pack/multi-pack-index*`, whatever git names. A damaged one can stop every git command, the fetch and `git
+    fsck` included, and git does not say which file it is. Git can write it again from the indexes of the packs.
+  - **Where the object's own file is there and git cannot read it**, the line first moves that file to `<git
+    dir>/<id>.aside`: git refuses to write beside it.
   - **In a Scope's store**, the line says to delete the folder of the store, then `tessr system fetch`, which makes it
     again (ADR-33.2.3).
-  - **Where git names a pack or its index**, beside an id or not, one of the two is damaged. The line says to move the
-    pack's files out of the store, then `git unpack-objects -r < <pack>`, which writes each object that can still be
-    read, then to send the request again.
+  - **Where git names a pack or its index**, beside an id or not, one of the two is damaged. The line runs two commands.
+    The first, printed on one line, writes again what can be read. `o` is the store that holds the pack, `p` the pack's
+    path without its suffix, and `a` a folder of the pack's name in the git directory:
+
+    ```sh
+    ( o=<store> p=<store>/pack/<name> a=<git dir>/<name>; export GIT_OBJECT_DIRECTORY="$o"; git init -q --bare "$a"
+    : > "$a/lost"
+    GIT_OBJECT_DIRECTORY="$a/objects" git --git-dir="$a" index-pack -o "$a/new.idx" "$p.pack" &&
+      mv -f "$a/new.idx" "$p.idx" || {
+    git --git-dir="$a" fsck 2>&1 |
+      sed -nE 's/.*(cannot unpack|packed) ([0-9a-f]+) from .*<name>.*/\2/p' > "$a/bad"
+    git show-index < "$p.idx" | cut -d' ' -f2 > "$a/ids"
+    grep -vFf "$a/bad" "$a/ids" > "$a/good" && git pack-objects -q --stdout < "$a/good" | git index-pack --stdin ||
+      git unpack-objects -r < "$p.pack"
+    mv "$p".* "$a"
+    git cat-file --batch-check < "$a/ids" | sed -n 's/ missing$//p' > "$a/lost"; } )
+    ```
+
+    The second fetches what is lost, with `<fetch>` the first line above up to its remote, all at once, or one by one
+    where the remote does not hold them all: `[ -s <a>/lost ] && <fetch> --stdin < <a>/lost || for i in $(cat <a>/lost);
+    do <fetch> $i; done`.
+    - A whole pack gets a new index, and nothing else changes.
+    - In a damaged one, `git fsck` names each object that cannot be read. The others go into a new pack, those after the
+      damage included. `git unpack-objects -r` alone stops at the damage, so it is used only where the pack cannot be
+      read through its index, as when its end is cut off.
+    - The damaged pack leaves the store last, so a line that is stopped before can be run again. It stays in `<a>`, and
+      the line says that this folder can be deleted once nothing is lacking.
+    - `git init` takes `--object-format=sha256` in such a repository, and `git index-pack --stdin` takes `--promisor`
+      where the pack has a `.promisor` file.
+    - So one turn repairs the clone where a repository holds what is lost. Where none does, those objects cannot be made
+      again: each request that needs one stays `E-GIT`, and the others answer. Where both the pack and its index are
+      damaged, no list says what is lost, and each turn names one object.
   - **Where git names neither a pack nor an id that the store lacks**, `git fsck`, then the first line above with each
-    id that it lists as missing. If the store has a `pack/multi-pack-index`, the line first says to delete it: a damaged
-    one stops `git fsck` too, and git can write it again.
+    id that it lists as missing.
 - AC-draft-5017b5-1 holds the rules above, from the object that a store lacks on.
 
 **What the view does not cover**: the program `git` itself, replaced or found by another `PATH`; what the object stores
