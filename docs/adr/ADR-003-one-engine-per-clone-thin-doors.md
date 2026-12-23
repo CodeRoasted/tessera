@@ -268,7 +268,7 @@ working tree), and each read must answer the same question the same way whicheve
   - **a rewrite**: a product requirement for other one-shot CLI calls under 50 ms, or a row that misses its budget
     with a Python-bound share above half of the engine's time after the audit's items 1 to 7 and a
     commit-graph.
-- **The edit-time budget** (AC-77): `check --tree staged --changed` after a one-file change, warm Derived index,
+- **The edit-time budget**: `check --tree staged --changed` after a one-file change, warm Derived index,
   under 2 s at the 95th percentile on this repository, on the reference machine. **At scale it is a target,
   not a gate**: on the audit's generated corpora of 1 000 and 5 000 documents and on large public repositories
   (the largest measured, rust-lang/rust, holds 65 262 tracked files and 351 353 commits), the warm rows are held to
@@ -1015,7 +1015,6 @@ client's build, its own and the package's. `shutdown` is served as before.
 - AC-14.a — Build handshake
 - AC-14.b — Internal failure phases
 - AC-16 — Install
-- AC-77 — Edit-time budget
 - AC-183 — An engine that cannot start ends the wait
 - AC-186 — A checkout holds its commit's bytes
 - AC-188 — The commands run on Windows and write true bytes

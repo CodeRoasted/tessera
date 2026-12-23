@@ -18,6 +18,7 @@ tessr init > /dev/null
 tessr setup declare docs/names.md --global > /dev/null
 git add . && git commit -q -m "Declare the global registry" && git push -q origin main
 printf '| Knowledge base | | What tessr answers from. |\n| Read cache | | The answers kept between two fetches. |\n' >> docs/names.md
+tessr setup converge > /dev/null
 tessr adopt docs/names.md > /dev/null
 printf '# Acme\n\nThe Knowledge base is rebuilt after every fetch.\n\nThe Read cache is emptied with it.\n' > README.md
 git add . && git commit -q -m "Name the Knowledge base and the Read cache" && git push -q origin main
