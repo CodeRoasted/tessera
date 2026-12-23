@@ -1100,15 +1100,28 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
   a clone merges by union once the block is in its checkout: on the default branch, for every teammate who pulls.
 - **`check` refuses a conflict**, `E-CHECK-CONFLICT`, exit 1, in every tree: the working tree, the staged tree and a
   commit.
-  - **What it reads.** Every markdown file of the Citation scope, outside markdown code (code spans, fenced and
-    indented code blocks, raw HTML blocks), so that a conflict shown in a code block, as a guide to merging shows one,
-    is text. Other text files are not read for it: a test fixture holds markers on purpose, and a source file's
+  - **What it reads.** Every markdown file of the Citation scope, whole, its code and its front matter included.
+    Other text files are not read for it: a test fixture holds markers on purpose, and a source file's
     conflict is its compiler's.
   - **What a conflict is.** A line that begins with exactly seven `<` followed by a space or the end of the line;
     then, on a later line, exactly seven `=` and nothing else; then, on a later line, exactly seven `>` followed by a
     space or the end of the line. A `|||||||` line between the first two, git's `diff3` style, belongs to the same
     conflict. One finding per conflict, located at its first line, column 1. A setext underline of seven `=` with
     no marker line before and after it is no conflict.
+  - **When its markers are text.** A conflict is text only where one fenced code block, or one raw HTML block, holds it
+    whole, from its first marker line to its last, as a guide to merging shows one. The blocks are those of the file as
+    written, each marker line read as an ordinary line. The conflicts so shown are set
+    aside first, by their marker lines alone, and the others are sought in the lines left: a marker that stands between
+    two of them is still read, so a side that shows a conflict in a code block hides nothing of the conflict around it.
+    A conflict nested in another is text where one block holds all of both.
+    - **Why whole, and in one block.** Git writes its markers wherever the two sides differ, on the line that opens or
+      closes a fence as on any other. Such a conflict has some of its markers inside a code block and some outside, or
+      in two blocks, and a reader that skips code misses it.
+    - **Accepted.** A real conflict inside one code block passes, since nothing in the file tells it from one shown. A
+      text that shows the three markers in three blocks is refused: it shows them in one block, or indents each marker
+      line by a space, as the `next:` says (below).
+    - **What breaks if this is wrong.** A merge that conflicts on a fence's opening line passes `check` and the hook,
+      and git's markers land.
   - **Its message:**
 
     ```
@@ -1117,11 +1130,13 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
     ```
 
     In a file of a File registry of heading rows, the `next:` is `keep both sides' rows, each heading with its own
-    lines, delete the marker lines, then stage the file: git add docs/tasks.md`. Neither line names `git checkout
+    lines, delete the marker lines, then stage the file: git add docs/tasks.md`. Where one of the three marker lines
+    stands in a code block of the file as written, either `next:` begins `if the markers are text, show all three in one
+    code block, or indent each by one space; else `. Neither line names `git checkout
     --conflict=diff3`: that command rewrites the file in place and would lose a resolution already begun, so the
     code's meaning names it, for before the first edit.
   - **Never ignored.** `E-CHECK-CONFLICT` is not among the codes the ignore list takes (UG-7.3): a conflict is never
-    a false positive, and markers meant as text belong in a code block.
+    a false positive, and markers meant as text belong in one code block that holds them all.
   - **`--changed`** keeps it by the path it carries: a merge changes that path, so the commit hook refuses a file
     added with its markers, which it passes today (verified: a merge commit holding `<<<<<<<` in `docs/tasks.md`
     passed the hook).
@@ -4306,6 +4321,7 @@ which change only where their output is quoted.
 - AC-315 — In the working tree every reader of the Citation table reads the untracked candidates, and the staged tree reads none
 - AC-316 — tessr setup converge writes merge=union in .gitattributes for each file of a table-row registry and of the Global registry, and none for heading rows
 - AC-317 — check refuses an unresolved git conflict in a markdown file of the Citation scope, in every tree
+- AC-draft-afeeb4-3 — A conflict is text only where one code block holds it whole
 - AC-318 — tessr setup declare declares a registry over a folder of existing documents, and its next line commits, lands and adopts them
 - AC-319 — check, brief, resolve and status of one registry print their stamp as one line, and the full block under --verbose
 - AC-320 — tessr setup hooks installs the pre-commit, pre-merge-commit and post-merge hooks, and a merge git completes on its own is refused when its tree holds a finding

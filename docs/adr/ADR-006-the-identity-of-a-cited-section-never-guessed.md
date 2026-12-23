@@ -273,6 +273,19 @@ stopped for editing a section nobody cites.
       not yet granted (the UG-20.1 split: about 255 citations) takes two landings, the chapter first, its sections'
       citations left `E-CITE-IDENTITY` meanwhile; and read through nothing, every line naming a draft would cover
       nothing from the grant on, its citations `E-CITE-IDENTITY` again.
+- **A verdict takes nothing from git's environment.** An answer about a tree is the same bytes whatever git's settings
+  and pathspec modes say to the user's own commands, and whichever command started the engine:
+  - `log.showSignature`, `log.diffMerges`, `i18n.logOutputEncoding` and `i18n.commitEncoding`, set in any file git
+    reads, by `GIT_CONFIG_COUNT`, or by `git -c`, which reaches a commit hook as `GIT_CONFIG_PARAMETERS`;
+  - the pathspec modes, `GIT_LITERAL_PATHSPECS`, `GIT_GLOB_PATHSPECS`, `GIT_NOGLOB_PATHSPECS` and
+    `GIT_ICASE_PATHSPECS`, which `git --literal-pathspecs commit` and its like also hand to the hook.
+
+  Each is fixed in the environment of the git processes Tessera starts, so no process gains an argument, but for the
+  merge form a listing needs. Every other setting reaches git as the user wrote it: a credential helper given with `git
+  -c` still serves.
+  - **What breaks if this is wrong.** With signed commits and `log.showSignature`, git prints the verification among the
+    fields read; another output encoding changes an author's name; a pathspec mode changes which files a listing names.
+    The hook then judges, or refuses to judge, by how the commit was typed.
 - **Messages speak at commit time to the commit's author**: "your change" in the hook and the
   working tree, `commit <sha> (<author>)` on a commit.
 - **A cited node's history crosses a relocation, and a Citation older than the history Tessera can read is never
@@ -930,6 +943,7 @@ stopped for editing a section nobody cites.
 - AC-52 — Only cited nodes are judged
 - AC-53 — Meaning by plain blame
 - AC-53.a — Incremental equals full
+- AC-draft-7099c5-1 — No git setting or pathspec mode of the user changes what check answers
 - AC-243 — A tree judged during a merge gets the verdict of the merge commit it becomes
 - AC-54 — Renamed in place, Address kept
 - AC-55 — Followed to a new Address

@@ -15283,3 +15283,66 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
   declared field.
 - A declared field of another kind, such as a `date`, stands in none of these answers.
 - Over an import of the fixture, each answer is the same. Where the view withholds the field's line, no value is.
+
+## AC-draft-afeeb4-3 — A conflict is text only where one code block holds it whole
+
+In a markdown file of the Citation scope, under `--tree worktree`, `staged` and `HEAD`, a conflict is git's three marker
+lines, `<<<<<<<`, `=======` and `>>>>>>>`, each at column 1:
+
+- **Refused**, one `E-CHECK-CONFLICT` at the `<<<<<<<` line, where:
+  - each side opens a fence, and the line that closes it follows the conflict;
+  - one side opens a fence that the other does not;
+  - each side is an indented code block, between blank lines;
+  - each side opens an HTML comment that closes after the conflict;
+  - the conflict opens inside a fenced block, and each side holds the line that closes it;
+  - it opens inside a fenced block that one side closes, and that side opens another fence before its end, so that the
+    three markers stand in two blocks;
+  - one side shows a whole conflict in a fenced block: the outer conflict is the finding, its message naming the outer
+    three lines, and the shown one gives none;
+  - it stands in the front matter.
+- **Its `next:`**, where one of the three lines stands in a code block of the file as written, begins `if the markers
+  are text, show all three in one code block, or indent each by one space; else keep what each side means`, and ends on
+  the same command. In prose alone it is as before.
+- **Text**, no finding, where one fenced block, or one raw HTML block such as `<pre>` or a comment, holds the three
+  markers, the fence closed after them or running to the end of the file. A whole conflict in prose after such a
+  block is still one finding.
+- **Two markers in one fenced block and the third in another**, or each in a block of its own, are refused. The same
+  lines indented by one space are not.
+- **The hook.** A merge that conflicts on the line opening a fence, its file then staged as git left it, is refused
+  `E-CHECK-CONFLICT` by the commit hook, and `HEAD` holds no marker.
+- **The rest of the file is read once.** In each refused case the three marker lines are read as blank, so no other
+  finding is made of them, and a Citation of an Entry never allocated, in the prose after the conflict, where that prose
+  is outside code once the marker lines are read as blank, is `E-CITE-UNKNOWN`.
+- **Only marker lines are set aside.** A shown conflict takes its three marker lines out of the search, never a line
+  between them. In a fenced block that shows a whole conflict, git's own conflict opens after the shown `=======`, one
+  side holding the shown `>>>>>>>` and the block's closing fence, and closes after the block: one finding, at git's
+  `<<<<<<<`. Where git's two sides each hold a whole shown conflict and the fence's closing line, it is refused too.
+- **Nested conflicts.** One conflict inside either side of another gives no finding where one fenced block, or one HTML
+  comment, holds all of both. A `<<<<<<<` with no `=======` of its own before the next `>>>>>>>` leaves that line to the
+  conflict opened before it.
+- **An unfinished example takes no marker of another conflict.** After a fenced block that shows a `<<<<<<<` alone, or a
+  `<<<<<<<` and a `=======`, a conflict in prose is one finding, at its own first line. In one block, an unfinished
+  example then a whole one give none.
+
+## AC-draft-7099c5-1 — No git setting or pathspec mode of the user changes what check answers
+
+On a clone whose history holds commits signed through a `gpg.program` of the test, a merge that rewrote a citing line, a
+File registry's file renamed, and an author named `José`, and whose tree holds an `E-CITE-IDENTITY` that names that
+author's commit. The reference is `tessr check --json` with none of the settings below, its exit code included.
+
+- **The settings.** With `log.showSignature = true`, `log.diffMerges` at `off`, `first-parent` and `combined`,
+  `i18n.logOutputEncoding` at `ISO-8859-1` and `UTF-16`, and `i18n.commitEncoding = ISO-8859-1`, each alone, `tessr check
+  --json` gives the reference byte for byte, from an empty Derived index and from one that an earlier commit filled.
+- **However set**: in the clone's `.git/config`, in the user's `~/.gitconfig`, by `GIT_CONFIG_COUNT` with its key and
+  value, beside a pair of the user's there too, and by `GIT_CONFIG_PARAMETERS`.
+- **The pathspec modes.** The same holds with `GIT_LITERAL_PATHSPECS`, `GIT_GLOB_PATHSPECS`, `GIT_NOGLOB_PATHSPECS` and
+  `GIT_ICASE_PATHSPECS`, each set to `1` alone.
+- **Through the hook.** `git -c <setting> commit` for each setting, `git --literal-pathspecs commit`, `git
+  --glob-pathspecs commit`, `git --noglob-pathspecs commit` and `git --icase-pathspecs commit` each pass a commit that
+  `git commit` passes, and refuse with the same findings one that it refuses.
+- **The engine keeps none of it.** With the engine started by a command that ran under one of them, a `tessr check` run
+  without it gives the reference, and the reverse.
+- **What is the user's stays.** A `credential.helper` given by `git -c`, or by `GIT_CONFIG_COUNT`, is the one a fetch of
+  the ledgers asks.
+- **No argument is added** to a git process for the settings and modes above, but for the merge form of a listing that
+  names a merge's files.
