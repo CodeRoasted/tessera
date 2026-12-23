@@ -24,7 +24,7 @@ Last push due by 2026-12-25 06:30 UTC. Owned files: `studies/adoption/`, this fi
 
 | Piece | Design | Review | Tests | Prototype | Judge |
 |---|---|---|---|---|---|
-| `binding` (ninth, added) | the promise: descent, then evidence; stops 5 of 11,199 real edits, 4 rightly | running | | | |
+| `binding` (ninth, added) | the promise: descent, then evidence; stops 5 of 11,199 real edits, 4 rightly; evidence, not a contract | 4 points block | | | |
 | `first-minute` | yes, choose or no, three bars, each printed | settled | 143, 129 red | building | will use the holdout |
 | `given-number` | the Ledger alone holds, a landing is recorded by a job | settled, two rounds | 127, 125 red | building | |
 | `address-citation` | declared URL templates, a link edge | settled | written, report due | | |
@@ -69,6 +69,10 @@ The owner's side answers in `git show origin/owner/answers:ANSWERS.md` (fetch `o
 1. Repair the promise breaks before adoption work? **Answered: yes, first.** A designer outside this epic replays our 21
    defects on the coming release (`contract/ledger-trust-2`, 5349298e). `binding` stays here as evidence and prototype; its
    contract waits for that designer's note.
+   **For that designer (read, not run):** our reviewer compared 5349298e with the 21 defects, section 6 of
+   `designs/binding-review.md` on `epic/adoption--binding`. It guards the grant and leaves what a tree reads at a recorded
+   place. On paper still open: `defects.md` 1 and 2, `defects-2.md` 1, 2, 3, 4, 5, 7, 8. Closed: `defects.md` 8,
+   `defects-2.md` 6 and 9, and 7 of `defects.md` in part. Also, a rebase or a squash merge hides a second document from any rule of descent.
 2. The drafts of `site-links`, whose mint the session refused. **Answered: leave the text, minted nowhere.**
 3. A job that records a landed number. **Answered: not now.** `given-number` is designed around a maintainer's `tessr sync`
    after the merge; the job is written as an alternative, with its risk.
