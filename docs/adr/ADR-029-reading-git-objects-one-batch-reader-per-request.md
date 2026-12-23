@@ -428,17 +428,22 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   - **Where `symbolic-ref` fails**, git does not name the broken ref. The engine reads the file of `HEAD`, then the file
     of the ref that its `ref:` line names, and so on, five refs at most, as git does. The last one is the broken ref.
     The engine follows a line only to a name that starts with `refs/` and that `git check-ref-format` accepts: `ref:
-    refs/../config` is a broken line of the ref that holds it. Where that ref is `HEAD`, `next:` moves no file and gives
+    refs/../config` is a broken line of the ref that holds it.
+  - **Where the broken ref is `HEAD` itself**, `next:` moves no file. It says to name the branch of the worktree again:
     `git symbolic-ref HEAD refs/heads/<branch>`. So no line names the file of `HEAD`, nor one outside `refs/`.
 - **Whether a store holds an id is a question of its own.** It fetches nothing, its `missing` is an answer, and that
-  answer serves the request alone. No read of an object is made this way. Six callers ask it, and each treats a no as a
-  reason to write, to compute again, or to refuse:
+  answer serves the request alone. No read of an object is made this way. Seven callers ask it, and each treats a no as
+  a reason to write, to compute again, or to refuse:
   - the commit of uncommitted text and the converted blobs, for the trees and blobs that they need not write;
   - a plan or a sync, after its fetch, for each commit that the remote listed;
   - the reads of the High-water mark, of the clear's witness and of a purge, for a head that the clone may have pruned;
   - the reads of a Horizon and of a floor, for a commit that a shallow clone may not have;
   - the Derived index, for the tip of an earlier record, and the reading of an id that the user gave;
-  - a refusal, for each id that git names in a failure.
+  - a refusal, for each id that git names in a failure;
+  - the reading of a released Entry's last text, whose blob its Ledger names. That text may never have been committed,
+    so it can be in no repository, and no fetch would repair the clone. On a no, the engine has the clone fetch the
+    blob, as below, then asks again. After a second no, the refusal says `not in this clone` and asks for a rewrite by
+    hand. That is safe while the remote cannot be reached: the refusal stays one, and the next request asks again.
 - **To fetch, the engine asks the same in the clone**, where git finds the promisor remote, if there is one. For a
   question, it asks a second reader for the id that the store lacks. For a command, it runs the same one. It drops what
   git prints there, and asks the view again. A setting of the clone can have kept the command from reading an object. So
@@ -448,50 +453,50 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   replaces the request's, and nothing that outlives the request is written. So no record is made from an object that was
   not there. `found` names the first id that git names and that the store lacks: git can also name a commit that is
   there, whose tree is not. Where it names none, `found` quotes what git says. `next:` repairs the store when it is run
-  as printed, with git 2.34.1 or later. It deletes only what git or Tessera makes again: a multi-pack-index, the index
-  of a whole pack, and a Scope's store. Every other file that is in the way is moved into the git directory, so what it
-  still holds is kept:
+  as printed, with git 2.34.1 or later. It deletes only what git or Tessera makes again: the index of a whole pack, and
+  a Scope's store. Every other file that is in the way is moved into `<git dir>`, the git directory that all worktrees
+  share, so what it still holds is kept. Each line runs in bash, zsh and fish:
   - **In the clone**, `git -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head <remote> <id>`. It
     brings the object in a partial clone and in a whole one, there with all that lies below it, and changes no ref and
     no setting. `<remote>` is the promisor remote, else the one that the configuration file of the working tree names,
     else `origin`, else the first that git lists. The line ends by saying that the path or URL of another repository
     that holds the object can stand there, since a remote can lack it too. With no remote, `<repository>` stands there.
-  - **Where the clone's store has a multi-pack-index**, each line here but a Scope's first runs `rm -rf
-    <store>/pack/multi-pack-index*`, whatever git names. A damaged one can stop every git command, the fetch and `git
-    fsck` included, and git does not say which file it is. Git can write it again from the indexes of the packs.
+  - **Where the clone's store has a multi-pack-index**, each line here but a Scope's first moves it to `<git
+    dir>/multi-pack-index.aside`, whatever git names. A damaged one can stop every git command, the fetch and `git fsck`
+    included, and git does not say which file it is. Nothing is in it alone: git can write it again from the indexes of
+    the packs. The folder `multi-pack-index.d`, which a newer git writes, is moved in the same way.
   - **Where the object's own file is there and git cannot read it**, the line first moves that file to `<git
     dir>/<id>.aside`: git refuses to write beside it.
   - **In a Scope's store**, the line says to delete the folder of the store, then `tessr system fetch`, which makes it
     again (ADR-33.2.3).
-  - **Where git names a pack or its index**, beside an id or not, one of the two is damaged. The line runs two commands.
-    The first, printed on one line, writes again what can be read. `o` is the store that holds the pack, `p` the pack's
-    path without its suffix, and `a` a folder of the pack's name in the git directory:
+  - **Where git names a pack or its index**, beside an id or not, one of the two is damaged. The line is `git -c
+    '<alias>' tessera-repair <pack> <folder> <source>`. `<pack>` is the pack's path without its suffix, `<folder>` is
+    `<git dir>/<the pack's name>`, and `<source>` is `<remote>` as above. The path or URL of another repository can
+    stand in its place, or `.` where none holds what is lost. The alias is one constant text, so every shell reads the
+    line alike, and git runs it with its own `sh`. Here a line feed and the spaces after it are left out:
 
     ```sh
-    ( o=<store> p=<store>/pack/<name> a=<git dir>/<name>; export GIT_OBJECT_DIRECTORY="$o"; git init -q --bare "$a"
-    : > "$a/lost"
-    GIT_OBJECT_DIRECTORY="$a/objects" git --git-dir="$a" index-pack -o "$a/new.idx" "$p.pack" &&
-      mv -f "$a/new.idx" "$p.idx" || {
-    git --git-dir="$a" fsck 2>&1 |
-      sed -nE 's/.*(cannot unpack|packed) ([0-9a-f]+) from .*<name>.*/\2/p' > "$a/bad"
-    git show-index < "$p.idx" | cut -d' ' -f2 > "$a/ids"
-    grep -vFf "$a/bad" "$a/ids" > "$a/good" && git pack-objects -q --stdout < "$a/good" | git index-pack --stdin ||
-      git unpack-objects -r < "$p.pack"
-    mv "$p".* "$a"
-    git cat-file --batch-check < "$a/ids" | sed -n 's/ missing$//p' > "$a/lost"; } )
+    alias.tessera-repair=!f(){ p=$1;a=$2;n=${p##*/};k=;[ -f "$p.promisor" ]&&k=--promisor;
+      export GIT_OBJECT_DIRECTORY="${p%/pack/*}";
+      git init -q --bare --object-format="$(git rev-parse --show-object-format)" "$a";>"$a/lost";
+      GIT_OBJECT_DIRECTORY="$a/objects" git --git-dir="$a" index-pack -o "$a/new.idx" "$p.pack"&&
+      mv -f "$a/new.idx" "$p.idx"||{ git --git-dir="$a" fsck 2>&1|
+      sed -nE "s/.*(cannot unpack|packed) ([0-9a-f]+) from .*$n.*/\2/p">"$a/bad";
+      git show-index<"$p.idx"|cut -d" " -f2>"$a/ids";grep -vFf "$a/bad" "$a/ids">"$a/good"&&
+      git pack-objects -q --stdout<"$a/good"|git index-pack --stdin $k||git unpack-objects -r<"$p.pack";
+      mv -f "$p".* "$a";git cat-file --batch-check<"$a/ids"|sed -n "s/ missing$//p">"$a/lost";};
+      unset GIT_OBJECT_DIRECTORY;
+      g="git -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head";
+      [ ! -s "$a/lost" ]||$g --stdin "$3"<"$a/lost"||for i in $(cat "$a/lost");do $g "$3" $i;done;};f
     ```
 
-    The second fetches what is lost, with `<fetch>` the first line above up to its remote, all at once, or one by one
-    where the remote does not hold them all: `[ -s <a>/lost ] && <fetch> --stdin < <a>/lost || for i in $(cat <a>/lost);
-    do <fetch> $i; done`.
     - A whole pack gets a new index, and nothing else changes.
     - In a damaged one, `git fsck` names each object that cannot be read. The others go into a new pack, those after the
       damage included. `git unpack-objects -r` alone stops at the damage, so it is used only where the pack cannot be
       read through its index, as when its end is cut off.
-    - The damaged pack leaves the store last, so a line that is stopped before can be run again. It stays in `<a>`, and
-      the line says that this folder can be deleted once nothing is lacking.
-    - `git init` takes `--object-format=sha256` in such a repository, and `git index-pack --stdin` takes `--promisor`
-      where the pack has a `.promisor` file.
+    - The damaged pack leaves the store last, so a line that is stopped before can be run again. It stays in `<folder>`,
+      and the line ends by saying so.
+    - What the store lacks then is fetched all at once, or one by one where the source does not hold it all.
     - So one turn repairs the clone where a repository holds what is lost. Where none does, those objects cannot be made
       again: each request that needs one stays `E-GIT`, and the others answer. Where both the pack and its index are
       damaged, no list says what is lost, and each turn names one object.
