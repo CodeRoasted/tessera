@@ -325,6 +325,9 @@ class DraftState:
     final: str | None
     taken: tuple[int, ...] = ()
     """The numbers that lines of that id gave this draft though a floor or the clear's witness held them."""
+    lacking: tuple[str, ...] = ()
+    """The deleted Ledger heads that this clone lacks and that alone tell whether `final` was given before the purge or the
+    clear that recorded it: no act gives or releases a number for this draft until one is here."""
 
 
 @dataclass(frozen=True)

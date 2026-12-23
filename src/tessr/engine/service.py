@@ -6111,6 +6111,32 @@ class Service:
         """`heads` with their `map` read as `tree`'s drafts read it (`mapped.with_drafts`), as `checking.project` does."""
         return mapped.with_drafts(self.git, self.index, state, heads, tree)
 
+    def _as_granting(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: Tree
+                     ) -> dict[str, ledger.LedgerHead | None]:
+        """`_as_drafted` for an act that gives `tree`'s drafts their numbers, or its plan: each deleted Ledger head that alone
+        tells whether a draft's number was another document's (`DraftState.lacking`) is brought by its id, its objects only.
+        Refused `E-RESOLVE-SHALLOW` where the remote gives it no more: a number is released on proof alone."""
+        judged = self._as_drafted(state, heads, tree)
+        lacking = list(dict.fromkeys(commit for head in judged.values() if head is not None
+                                     for draft in head.stated for commit in draft.lacking))
+        if not lacking:
+            return judged
+        if not state.local_mode:
+            for commit in lacking:
+                self.git.run("fetch", "--quiet", "--no-tags", "--no-auto-maintenance", "--no-write-fetch-head", "--refmap=",
+                             state.remote, commit)
+            judged = self._as_drafted(state, heads, tree)
+        for key, head in judged.items():
+            for draft in head.stated if head is not None else ():
+                if draft.lacking:
+                    again = "tessr draft stop --plan" if movesfile.VALIDATING.get() or self._drafting() is not None else "tessr sync --plan"
+                    raise fail("E-RESOLVE-SHALLOW", ledger.ledger_ref(key), f"{draft.draft} was given {draft.final}, a number "
+                               "that a purge or a clear recorded, and only the ledger it deleted tells whether another "
+                               f"document had {draft.final}; nothing is granted", f"the ledger head {draft.lacking[0]} in this "
+                               "clone", "no such commit" + ("" if state.local_mode else f", and {state.remote} does not give it"),
+                               f"validate this branch in a clone that holds {draft.lacking[0][:12]}: {again}")
+        return judged
+
     def _worktree_overlay(self, state: DesiredState, refs: dict[str, str]) -> drafted.Overlay:
         """The working tree's drafted acts applied over the heads among `refs` (ADR-34.2.9): what a drafted act reads,
         since the tree's lines are made in it."""
@@ -6784,7 +6810,7 @@ class Service:
                     ) -> tuple[WorktreeTree, dict[str, ledger.LedgerHead | None], _Layout]:
         """The working tree, the heads among `refs` a sync writes on, and its layout there (`_sync_layout`)."""
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
-        heads = self._as_drafted(state, {**self._act_heads(state, refs), **self._projected(state, refs)}, tree)
+        heads = self._as_granting(state, {**self._act_heads(state, refs), **self._projected(state, refs)}, tree)
         return tree, heads, self._sync_layout(state, tree, heads)
 
     def _sync_layout(self, state: DesiredState, tree: WorktreeTree, heads: dict[str, ledger.LedgerHead | None]
@@ -6916,7 +6942,7 @@ class Service:
                    if action.kind == "init-ledger"]
         heads = self._heads(state, fetched)
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
-        judged = self._as_drafted(state, {key: head if head is not None else self._simulated_initial(
+        judged = self._as_granting(state, {key: head if head is not None else self._simulated_initial(
             state, state.registries[key]) for key, head in self._act_heads(state, fetched).items()}, tree)
         layout = self._sync_layout(state, tree, judged)
         allocator = layout.allocator
@@ -7030,7 +7056,7 @@ class Service:
 
         def compute(head: ledger.LedgerHead, key: str):
             registry = state.registries[key]
-            head = heads[key] if head.commit == heads[key].commit else self._as_drafted(state, {key: head}, tree)[key]
+            head = heads[key] if head.commit == heads[key].commit else self._as_granting(state, {key: head}, tree)[key]
             items = layout.grants.get(key, [])
             numbered = _numbered(allocator, registry, items, head)
             candidates = [grant.candidate for grant, (_, _, fresh) in zip(items, numbered)
