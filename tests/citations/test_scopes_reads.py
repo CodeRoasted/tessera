@@ -53,8 +53,9 @@ def test_ac429_an_unknown_foreign_address_and_an_unfetched_scope_are_refused(wor
     (unfetched,) = refused.value.diagnostics
     assert unfetched.code == "E-SCOPE-UNFETCHED" and "tessr system fetch" in unfetched.next, unfetched
     ok(world.tessr(scopes.priv, "system", "fetch"), "fetch")
-    unknown = world.tessr(scopes.priv, "resolve", spelled("pub::@-9"), "--json")
-    assert unknown.error()["code"] == "E-RESOLVE-UNKNOWN" and "scope pub" in unknown.error()["message"], unknown.out
+    for verb in ("resolve", "brief"):
+        unknown = world.tessr(scopes.priv, verb, spelled("pub::@-9"), "--json").error()
+        assert unknown["code"] == "E-RESOLVE-UNKNOWN" and "scope pub" in unknown["message"], (verb, unknown)
 
 
 def test_ac429_the_hint_lists_a_foreign_address(world):
