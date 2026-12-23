@@ -2591,7 +2591,8 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   | states a released number | `rename it to a name stating no number, then adopt it there: git mv <path> <new path> && tessr adopt <new path>` | as built: one route |
   | is a retired Entry's file, moved byte for byte | `git mv <path> <its recorded path>` | built on 2026-11-26: the move back alone; the adoption under a new number leaves the line |
   | stands in a Registry holding an unbound Entry whose number its name does not state | the named choice of the table below | built on 2026-11-26: its second half reads `if it is a new document, tessr adopt <path>`, so each action follows `if` and the test below reads the line as a choice |
-  | states a pending Entry's id, in its name or in its first line `# <id> — <title>` | `tessr relink <id> <path>` | built on 2026-11-26: it read `tessr adopt <path>`, which gave the document a second number, or which `E-ADOPT-NUMBER-TAKEN` refused when the name stated the number |
+  | states a pending Entry's id, in its name or in its first line `# <id> — <title>`, under the title its number was given under | `tessr relink <id> <path>` | an adoption would give the document a second number, or be refused `E-ADOPT-NUMBER-TAKEN` where the name states the number |
+  | states a pending Entry's id under another title, or with none | the named choice of the table below: `if it is <id>, "<title it was given under>": tessr relink <id> <path>; if it is a new document: take <id> out of its name and its first line, then tessr adopt <its path> --plan` | the number may be another clone's, and its document not landed yet |
   | is listed in `citations.debt` | the named choice of the table below | built on 2026-12-01 (the amendment after that table) |
   | any other | `tessr adopt <path>` | as built |
 
@@ -2631,10 +2632,14 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     minted on a branch and whose file was renamed before its first commit is pending, since the tree never held
     the recorded file, and its document is an unregistered candidate. `next: tessr adopt <path>` alone then gives
     the document a second number, and under `policy.adopt_on_commit` the commit hook gives it without asking.
-    - A candidate that states a pending Entry's id, by the number in its name or in its first line, `# <id> —
-      <title>` as `tessr mint` writes it, gets `tessr relink <id> <path>` alone, and its message says nothing of an
-      adoption. The commit hook's adoption withholds it, its reason `(the file states <id>, pending)` and its
-      `--json` item `{"registry", "path", "pending": [<id>]}`.
+    - A candidate that states a pending Entry's id, by the number in its name or in its first line, `# <id> — <title>`
+      as `tessr mint` writes it, under the title that the Ledger commit of its number states, gets `tessr relink <id>
+      <path>` alone. Under another title, or with none, it gets the named choice, which names the recorded title:
+      nothing else tells the document that a clone minted and has not landed from a file someone numbered by hand. An
+      Entry that was adopted has no recorded title, so it gets the choice, less the title. Neither message says anything
+      of an adoption being for good. The commit hook's adoption withholds both, its reason `(the file states <id>,
+      pending)` and its `--json` item `{"registry", "path", "pending": [<id>]}`. The title is read by one walk of that
+      Ledger's commits, for such a candidate alone.
     - Every other candidate keeps `tessr adopt <path>` alone, with the words that say an adoption is for good,
       whatever the Registry holds pending, and the hook adopts it as before. The choice of the table below stays
       that of an unbound Entry.
@@ -2645,9 +2650,10 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     - **The residue, accepted.** A document that was minted, then written again under another name with its id
       line removed, states no id: it is told to adopt, and takes a second number. Both show: the first stays
       pending, every Citation of it refused `E-CITE-PENDING`, until it is retired.
-    - **What breaks if this is wrong.** A relink given to a file that only quotes another Entry's id in its first
-      line binds that Entry to it. The line is written in the tree's Moves file, which the change's review reads,
-      and it records nothing in the Ledger before it lands.
+    - **What breaks if this is wrong.** Followed as printed, the relink of a file numbered by hand binds another clone's
+      Entry to it: `DEC-1`, minted and not landed in clone a, became clone b's document, and a's next check asked for it
+      back. With the same title in both, it still does. The line is written in the tree's Moves file, which the change's
+      review reads, and it records nothing in the Ledger before it lands.
   - **What breaks if this is wrong.** An agent that writes a scratch file into a Registry's folder and follows
     `next:` gives it a number on the remote, before any review. That costs one retired row. The other default
     costs a record that is in no Registry and that no check reports.
@@ -2694,7 +2700,8 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   | `E-ENTRY-UNREGISTERED`, in a Registry holding an unbound Entry whose number the file's name does not state | `tessr relink <id> <path>`, `tessr adopt <path>` | whether the file is that Entry moved or a new document is the writer's knowledge, and each wrong answer is recorded: an Entry bound to another document, whose citations then verify, or one document under two numbers. The commit hook's adoption withholds such a file for the same reason (AC-30) |
   | `E-ALLOC-ABSENT`, where nothing shows that the numbers are taken (AC-draft-ac9003-1) | `tessr explain E-ALLOC-ABSENT`, the owner starting the Ledger at a terminal | whether a Ledger ever gave these numbers is the owner's knowledge; a wrong default starts a second numbering (ADR-2.2) |
   | `E-ALLOC-LANDED` (AC-draft-32b49e-1) | `tessr explain E-ALLOC-LANDED`, the claim of the landed number | whether it was written by hand, is a mistake or was lost by the Ledger is known to who landed it; a claim is for good, and over a lost grant it leaves the others lost (ADR-2.2) |
-  | `E-ALLOC-REGRESSION`, where the remote holds no Ledger (AC-draft-ac9003-2) | the route from a fork, the push that puts the Ledger back | whether the remote is a fork is the user's knowledge; the push on a fork gives every later number twice (ADR-2.2) |
+  | `E-ALLOC-REGRESSION`, where the remote holds no Ledger (AC-draft-ac9003-2) | the route from a fork, the owner putting the Ledger back at a terminal | whether the remote is a fork, and whether another clone saw later numbers, is the user's knowledge; a wrong put-back gives numbers twice (ADR-2.2) |
+  | `E-ENTRY-UNREGISTERED`, a candidate that states a pending Entry's id under another title than its number was given under | `tessr relink <id> <path>`, the id taken out and `tessr adopt <its path> --plan` | whether it is that Entry's document is the writer's knowledge; a wrong relink gives another clone's number to this file |
   | `E-ENTRY-UNREGISTERED`, a candidate listed in `citations.debt` | `tessr adopt <path> --plan`, the exclusion in `registries.<key>.storage.exclude` | the owner declared the file older material, kept as it is, and whether it is a record is his knowledge; each wrong answer is recorded: a page numbered for good, one retired row; or a record excluded, one line of the configuration's diff (the amendment below) |
 
 - *Amended* (decided and built on 2026-12-01): **`E-ENTRY-UNREGISTERED` of a file listed in

@@ -345,10 +345,12 @@ guessing which file a vanished one became.
       7 = "3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e"
       ```
 
-      For a number N the table names, with the commit D, the history read looks at no commit at or behind D for N
-      alone: N's history starts after D, as every number's does after the Horizon. The document that states N after D
-      is N's one document, adopted when B's tree holds it and recorded removed when it does not. Every other number is
-      read as before, and the Horizon does not move.
+      For a number N the table names, with the commit D, the history read looks at no commit at or behind D for N alone:
+      N's history starts after D, as every number's does after the Horizon. The document that states N after D is N's
+      one document, adopted when B's tree holds it and recorded removed when it does not. Where no document states N
+      after D, no row records it, and a grant by the counter passes over N all the same (ADR-2.2): one document at least
+      had it. A file that states N is still adopted at it. Every other number is read as before, and the Horizon does
+      not move.
       - **D is the commit that deleted the number's earlier document**: a first-parent commit of the Default branch
         whose diff against its first parent deletes a path stating N, the removing commit of the rule above. An entry
         whose commit deletes no such path, or is no first-parent commit, is refused `E-HISTORY-REUSED` (exit 1; exit 2
@@ -417,11 +419,13 @@ guessing which file a vanished one became.
     ```
 
     The apply prints the same lines, `skipped` in place of `would skip`, as it prints `adopted` for `would adopt`.
-    `--json` lists them under `skipped`, each `{"from", "to"}`, two ids, equal for one number: in each Registry's
-    report for `adopt`, in each `init-ledger` and `adopt-ledger` action for `setup converge`. A number the plan
-    records removed is no skip: its row holds it. **What breaks if this is wrong:** the counter's jump is the one
-    effect of an adoption that no line shows, and it cannot be undone; an owner who meant `0019-…` as the next record
-    learns of the seven lost numbers from a later mint's id, after the Ledger commit.
+    `--json` lists them under `skipped`, each `{"from", "to"}`, two ids, equal for one number: in each Registry's report
+    for `adopt`, in each `init-ledger` and `adopt-ledger` action for `setup converge`. A number the plan records removed
+    is no skip: its row holds it. The runs are read between the numbers that rows hold, never number by number: a file
+    named by a timestamp, `ZK-202612231507.md`, leaves one line and costs what `ZK-2.md` does. **What breaks if this is
+    wrong:** the counter's jump is the one effect of an adoption that no line shows, and it cannot be undone; an owner
+    who meant `0019-…` as the next record learns of the seven lost numbers from a later mint's id, after the Ledger
+    commit.
   - **What a removed number then means.** It is the state ADR-16 gives a Temporary registry's removed Entry, with
     one difference for a durable Registry: absent a declared Cite-from policy, no place admits it. A Citation of it
     resolves from a place the Registry's declared `shape.cited_from` admits, is listed in history (ADR-7.2), and is
@@ -571,16 +575,15 @@ guessing which file a vanished one became.
   The consent is read only from a Desired state this tool validates: while a schema bump is in flight
   the hook adopts nothing, and the bump commit refuses an unregistered file as without the policy.
 - **The hook adopts no file an existing Entry may own.** It withholds every candidate of a Registry that holds an
-  unbound Entry in the staged tree, since only a person can say which unbound Entry a file moved and edited in one
-  step is, every candidate at a path the Ledger once recorded for an Entry now pending in the staged tree, which is
-  that Entry's earlier file (a relink `sync` recorded in the Ledger before the default branch was rewound past it,
-  or one an earlier build wrote there from a branch that never landed), and
-  every candidate git proves to be an exact move of a retired Entry's file, which is no new document. It
-  prints each withheld file with its reason, writes no row for it, and the check that follows refuses the commit,
-  its `next:` naming `relink` or the move back: for the pending Entry's earlier file, `tessr relink <id> <path>`,
-  never `tessr adopt`, which would give the document a second number. `tessr adopt` run by hand on such a file
-  still adopts it. A pending Entry minted on another branch withholds nothing: its recorded file is one no tree of
-  this branch has held.
+  unbound Entry in the staged tree, since only a person can say which unbound Entry a file moved and edited in one step
+  is, every candidate at a path the Ledger once recorded for an Entry now pending in the staged tree, which is that
+  Entry's earlier file (a relink `sync` recorded in the Ledger before the default branch was rewound past it, or one an
+  earlier build wrote there from a branch that never landed), and every candidate git proves to be an exact move of the
+  file of an Entry of any declared Registry, a retired one's included, which is no new document. It prints each withheld
+  file with its reason, writes no row for it, and the check that follows refuses the commit, its `next:` naming `relink`
+  or the move back: for the pending Entry's earlier file, `tessr relink <id> <path>`, never `tessr adopt`, which would
+  give the document a second number. `tessr adopt` run by hand on such a file still adopts it. A pending Entry minted on
+  another branch withholds nothing: its recorded file is one no tree of this branch has held.
 - **An argument refused in a former prefix keeps the rest of its command.** The `next:` of a verb whose id or
   address is typed in a former prefix (ADR-1.2) gives the whole command, the rewrite in place of that argument
   and every other argument as typed, after the lead every former-prefix refusal gives: `MEMO is a former prefix of

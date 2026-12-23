@@ -267,7 +267,7 @@ For a Citation of Address A in the Judged tree T, the first row that applies dec
 
 | Condition | Verdict |
 |---|---|
-| A's id is a Provisional id already synced: its Registry's Ledger records the final id `tessr sync` granted it (UGD-3) | `E-CITE-STALE` in every tree, with the rewrite to its final id |
+| A's id is a Provisional id already synced: its Registry's Ledger records the final id `tessr sync` granted it, and no other draft of the tree states it (UGD-3) | `E-CITE-STALE` in every tree, with the rewrite to its final id |
 | A's id is any other Provisional id (UGD-3) | `E-CITE-PROVISIONAL`, except as note 1 says |
 | A's id was never allocated in its Registry's Ledger | `E-CITE-UNKNOWN`; above the counter of the Ledger this clone of a remote last fetched, the message names that Ledger's fetched head (12 hex digits) and `next:` the fetch and the `check` that states it, never `tessr mint` (the Ledger may be stale: section 1.8) |
 | A's Entry is retired | resolves (a Tombstone is never dangling) |

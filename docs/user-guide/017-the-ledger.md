@@ -102,9 +102,9 @@ title must never carry a secret.
 A repository with no remote, or whose configuration sets `allocator.remote = ""`, runs in Local mode: its ledgers
 live in the local repository, and `tessr status` prints `mode: local`. Mints work the same, without the push.
 
-A clone that read its ledgers on a remote does not hold them itself. Set to Local mode, it refuses
-`E-ALLOC-REGRESSION`, once for each Registry. Each `next:` prints the `git update-ref` command that brings that Ledger
-into the clone.
+A clone that read its ledgers on a remote does not hold them itself. Set to Local mode, it refuses `E-ALLOC-REGRESSION`,
+once for each Registry. Each `next:` prints the `git fetch` that brings that Ledger into the clone. In Local mode each
+clone gives its own numbers: work in one.
 
 To share them later, add the remote, push your Default branch, run `git remote set-head <remote> --auto`, set
 `allocator.remote` to its name and remove `project.default_branch` in one commit, land it, then run `tessr setup
@@ -152,8 +152,12 @@ tessr: error[E-ALLOC-REGRESSION]: refs/tessera/alloc/decisions: the ledger regre
 ```
 
 Do what `next:` says: the plain push it prints, which puts the Ledger back, or the plan of a reset when the remote now
-holds another history. When the remote holds no Ledger at all, `next:` gives two commands. In a fork or a copy, as after
-`gh repo fork`, run the first. The push there would make the fork give the original's numbers again.
+holds another history.
+
+When the remote holds no Ledger at all, `next:` gives two commands. In a fork or a copy, as after `gh repo fork`, run
+the first. If the Ledger was deleted, whoever owns the numbers runs the second, `tessr setup converge`, at a terminal,
+in the clone that saw the greatest number. It says which number this clone saw last, and asks before it puts the Ledger
+back. Put back from a clone that was behind, the Ledger would give the later numbers again.
 
 Until then, what your other commands do depends on what the remote holds:
 

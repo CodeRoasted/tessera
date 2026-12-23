@@ -233,7 +233,7 @@ again the numbers that the lost one gave and no file holds. Nothing in your clon
 
 | What your clone finds | What the command does |
 |---|---|
-| it saw a head of that Ledger before | refuses `E-ALLOC-REGRESSION` (UG-17.5) |
+| it saw a head of that Ledger before | `tessr setup converge` and `tessr draft stop` ask at a terminal whether to put that head back; everywhere else, refuses `E-ALLOC-REGRESSION` (UG-17.5) |
 | it is shallow, and lacks the history that would show whether the numbers are taken | refuses `E-RESOLVE-SHALLOW`; run its `next:`, `git fetch --unshallow`, then the command again |
 | another of its remotes holds the Ledger, or your Default branch holds a number added after the Registry's declaration | refuses `E-ALLOC-ABSENT`; its `next:` brings the ledgers, and `tessr explain E-ALLOC-ABSENT` gives the other ways out |
 | none of these | `tessr init` and `tessr setup converge` ask at a terminal, one question for every such Registry, and so does `tessr draft stop` for those it writes in; everywhere else, refuses `E-ALLOC-ABSENT` |
@@ -260,14 +260,19 @@ again. For a Registry that has its Ledger, it is refused `E-CLI-USAGE`.
 
 Read this section when a number is not the one you expected.
 
-- `tessr mint` returns the counter plus 1, and sets the counter to it.
+- `tessr mint` returns the counter plus 1, and sets the counter to it. Where a purge's floor or a clear's witness
+  records a greater counter for the prefix, it counts from that one. It passes over each number under
+  `[registries.<key>.reused]`.
+- Two Entries never share a path, nor a row's key: a mint whose title makes one the Ledger already holds, on any branch,
+  is refused `E-MINT-EXISTS`.
 - A numbered adoption is the adoption of a file whose name the template numbers, or of a row keyed by its id. It
   claims its own number when no row records it. The counter becomes the larger of the two.
 - A number such a jump skips was never allocated. A later numbered adoption may claim it, and `tessr mint` never
   returns it.
 - While your Default branch states a number above the counter, or a directory Registry's history holds one that was
-  removed, no number at or below it is given: `E-ALLOC-LANDED` (UG-17.5). An act that adopts the greatest passes. For a
-  removed one that was written by hand, land it under `[registries.<key>.reused]`, with the commit that removed it.
+  removed, no number at or below it is given: `E-ALLOC-LANDED` (UG-17.5). Only the adoption of the greatest one, in the
+  file that landed, passes. For a removed one that was written by hand, land it under `[registries.<key>.reused]`, with
+  the commit that removed it.
 - A number that already has a row, whether active, retired, released or removed, is refused with
   `E-ADOPT-NUMBER-TAKEN`.
 - An unnumbered adoption receives the counter plus 1, then the next. Within one invocation, each numbered file first

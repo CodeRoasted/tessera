@@ -264,6 +264,10 @@ with its `draft` line.
 A draft is granted once. The Ledger records each pair, Provisional id to final id. A draft committed on a branch and
 synced from another clone, or synced again, keeps the number it was first granted.
 
+Two clones can write one Provisional id for two documents: a clone put back from a backup counts again, and machines
+started from one image that holds a clone share its id. Tessera compares the title of the draft with the one the number
+was given under, and gives another title a new number. Two drafts under one id and one title are read as one.
+
 Sync skips a draft your checked-out branch does not hold, and nothing waits for it. Run `tessr sync` on the branch
 that holds it.
 

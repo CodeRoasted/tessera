@@ -374,7 +374,7 @@ tessr setup converge [--plan] [--new-ledger <key>]… [--json]
   <key> <target>`), then the `configuration:` line. It writes no file, no index, no Ledger and no branch. It still
   fetches the ledgers into your clone's view (UG-17.1).
 - At a terminal, it asks before it creates a missing Ledger, one question for them all. Elsewhere it refuses
-  `E-ALLOC-ABSENT` (UGD-17.7).
+  `E-ALLOC-ABSENT` (UGD-17.7). So it asks before it puts back one that was deleted, else `E-ALLOC-REGRESSION`.
 - `--new-ledger <key>` is that answer, typed, for one Registry, and repeats for each. It is refused `E-CLI-USAGE` for a
   Registry that has its Ledger.
 
