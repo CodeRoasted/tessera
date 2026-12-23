@@ -11,7 +11,7 @@ Status: running
 
 | Piece | State | Branch | Commit |
 |---|---|---|---|
-| 1a. Nine repairs of what deletes or loses | **accepted by its judge** (`8df4ae8d`, with one sentence added to UG-18.1 and ADR-13.2); assembled on main `be154a71`, 44 small commits; its whole suite runs on GitHub (run 51453737298) | `epic/numbers--ready-1a` | `69987c49` |
+| 1a. Nine repairs of what deletes or loses | **ready**, see `## Ready` | `epic/numbers--ready-1a` | `69987c49` |
 | 1b. The race of a clear or a purge with a landing | contract accepted but for two edits; no tests, no code. **Lands only after the ledger contract:** putting a Ledger back beside its floor gives a number twice on today's code | `epic/numbers--race` | |
 | 2. Three repairs of what falsifies | **closed, outside this epic**: two landed (#394); for the foreign sections the owner's judge chose `claudia/foreign-moves`, now a pull request. Ours (`epic/numbers--three-repairs`) is dropped, nothing of it lands | | |
 | 3. A granted draft survives a full disk | contract final (`3f126f6e`), three cases asked by the owner being added. Criteria 1 and 4 are built on `heph/whole-writes`, with its judge, and land first; ours are 2 (a stopped sync or validation is finished by the next), 3 (`E-MINT-WRITE`) and 5 (the High-water mark): a builder on them, over that helper | `epic/numbers--full-disk-build` | |
@@ -103,7 +103,20 @@ Taken from that branch into the contract: the form of a batch that fits in part 
 
 ## Ready
 
-Nothing yet.
+**1a. Nine repairs of what deletes or loses.** Branch `epic/numbers--ready-1a`, commit `69987c49`, on main `be154a71`. Whole suite on GitHub, run 51453737298: 9862 passed, 0 failed, 26 skipped, 2 xfailed. `tessr check`: 19 findings, all provisional ids of its two drafted criteria's citations. Judge: accepted (his report is summed up under Verdicts; he wrote none of it). Before it: nothing. With the ledger contract: conflicts in `recovery/reset.py`, `registries/ledger.py`, `registries/names.py`, whichever lands second.
+
+For the pull request:
+
+1. A clear and a purge no longer delete a ledger that the default branch still declares, when they run in a clone that did not fetch.
+2. A clear records the greatest number this clone saw, so a reinstall gives none of them again.
+3. The plan of a clear names every retired entry and name that a reinstall cannot bring back.
+4. A retired name stays retired when its file moves or its column is renamed.
+5. Drafts count against a registry's limit before a number is granted, and a mint whose row nobody could read is refused before the grant.
+6. A purge and a clear print the whole command that brings a ledger back, with the right counter. From a remote that had been rewound, following today's line can give a number twice.
+7. That command releases nothing where the old ledger stands whole; before, it took the number of a document whose file name states none.
+8. In Local mode, a configuration that lands during a clear or a purge keeps its ledger.
+9. **Not repaired, and said in the guide:** with a remote, a configuration that lands while git pushes the deletion (the team's `pre-push` hook runs then) still loses its ledger; the guide says how to see it and how to bring it back. And a way back printed before a later purge can hold too low a counter: the guide says which one to write.
+10. **Not proved:** a hosted remote, Windows, macOS. Any landing on main, even an unrelated one, now voids the plan of a clear or a purge (accepted by the owner).
 
 ## Decisions
 
