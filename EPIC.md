@@ -27,7 +27,7 @@ Last push due by 2026-12-25 06:30 UTC. Owned files: `studies/adoption/`, this fi
 | `first-minute` | yes, choose or no, three bars, each printed | settled | running | | will use the holdout |
 | `given-number` | the Ledger alone holds, a landing is recorded by a job | settled, two rounds | running | | |
 | `address-citation` | declared URL templates, a link edge | settled | running | | |
-| `several-folders` | `**/` in the template; must wait for the repair of defect 1 | settled | running | | |
+| `several-folders` | `**/` in the template; must wait for the repair of defect 1 | settled | 71 tests, 67 red | building | |
 | `row-number` | `rows.key = "number"`, resting on `given-number`; and a separate record of repairs for all rows | settled | running | after `given-number` | |
 | `spelling` | the ruled forms are built, space first; the dash is left to the owner, its designer advises no | settled | running | | |
 | `formats` | number by name, text read whole; its designer doubts the worth | settled | running | | |
