@@ -17,7 +17,8 @@ from pathlib import Path
 
 import pytest
 
-from support.environment import base, engine_pid, environment_repo, ignoring, real_git, run, script, started, stopped
+from support.environment import (base, engine_pid, environment_repo, ignoring, real_git, run, script, sent, started,
+                                 stopped)
 from support.view import ok
 from support.world import WAIT_SECONDS, path_first, run_bounded, write_lf
 from tessr.foundation.wire import ENDPOINTS, READ
@@ -151,6 +152,34 @@ def test_nothing_that_a_lying_git_told_one_caller_reaches_another(world, fails):
              f"{json.dumps(owned[0][method, path])[:600]}"
              for (method, path), answer in said.items() if answer != owned[0][method, path]]
     assert not wrong, f"{len(wrong)} reads give what another caller's git said:\n" + "\n".join(wrong)
+
+
+def test_the_links_of_a_session_are_the_same_whichever_engine_runs(world):
+    # refs: AC-draft-6aa761-1
+    """The Claude Code mod sends the few variables its host gives it (ADR-3.2.2). The clone requires a clean
+    filter that the session's `PATH` alone holds, as `git-lfs` can be: a git without it fails. A green control on a tool that
+    converts no text for a link."""
+    clone, here = environment_repo(world), base(world)
+    write_lf(clone / ".git/info/attributes", "*.md filter=told\n")
+    world.git(clone, "config", "filter.told.clean", "told-filter")
+    world.git(clone, "config", "filter.told.required", "true")
+    holds = script(world.root / "holds/told-filter", "exec cat\n").parent
+    session = {name: here[name] for name in ("PATH", "HOME")} | {"PATH": path_first(holds, here["PATH"])}
+
+    def links() -> object:
+        status, text = sent(clone, "POST", "/v1/text-links", {"text": "see DEC-2 and DEC-999", "tree": "worktree",
+                                                               "units": "utf-16", "environment": session,
+                                                               "worktree": str(clone)})
+        assert status == 200, text
+        return json.loads(text)["links"]
+
+    started(world, clone, {**here, "PATH": session["PATH"]})
+    owned = links()
+    assert [link["address"] for link in owned] == ["DEC-2", "DEC-999"], f"the premise: two links: {owned}"
+    pid = started(world, clone, here)
+    run(world, clone, here, "check")
+    assert links() == owned, "drawn by an engine that a command of another PATH started"
+    assert engine_pid(clone) == pid
 
 
 def test_two_loops_of_fifty_commands_at_once_each_have_their_own_answers(world):
