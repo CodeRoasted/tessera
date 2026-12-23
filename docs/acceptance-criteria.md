@@ -15187,7 +15187,7 @@ The model is the folder `models/kept-answer`: `KeptAnswer.tla`, and one configur
 file `pass-<name>.cfg` states the distinct states the run finds, and that of a file `broken-<name>.cfg` the property it
 violates.
 
-- **When it runs.** A pull request that changes a file of `models/kept-answer`, ADR-15's file or the job's own workflow
+- **When it runs.** A pull request that changes a file of `models/kept-answer`, the record that decides it or the job's own workflow
   alone runs the job.
 - **What must pass.** Every `pass-live-*.cfg` ends with exit code 0, no error, and the count of distinct states its
   first line states.
