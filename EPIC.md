@@ -29,8 +29,8 @@ Last push due by 2026-12-25 06:30 UTC. Owned files: `studies/adoption/`, this fi
 | `first-minute` | yes, choose or no, three bars, each printed | settled | 143, 129 red | building | will use the holdout |
 | `given-number` | the Ledger alone holds; a maintainer runs `tessr sync` after the merge (owner, answer 3) | settled, two rounds | 127, being brought to answer 3 | building | |
 | `address-citation` | declared URL templates, a link edge | settled | 105, 103 red | built (b7439c66): rust-rfcs 35 to 563 places read of 1,344, ember-rfcs 25 to 271 of 607 | judging |
-| `several-folders` | `**/` in the template; must wait for `binding` | settled | 71, 67 red | building | |
-| `row-number` | four repairs for all rows; then the key `rows.key = "number"`, resting on `given-number` | settled | 93, 79 red | repairs built (bc3fca78): slips 1,503 of 1,505 rows, main 0; the key not started, by order | judging the repairs |
+| `several-folders` | `**/` in the template; must wait for the binding repair | settled | 71, 67 red | built (77716016): k8s-keps 139 to 681 documents, mastg 75 to 1,005 | judging |
+| `row-number` | four repairs for all rows; then the key `rows.key = "number"`, resting on `given-number` | settled | 98, 82 red | repairs built (8be589d9): slips 1,503 of 1,505 rows, main 0; the key not started, by order | **refused** (d8021e34): handed off |
 | `spelling` | the ruled forms are built, space first; the dash is left to the owner, its designer advises no | settled | 99, 98 red | building | |
 | `formats` | number by name, text read whole; its designer doubts the worth | settled | 166 cases, 150 red | not started, by order: see Hand-offs | |
 | `site-links` | `links.sites`, C1 to C11; not minted, see question 2 | settled | 101, 94 red, being brought to the last text | not started, by order: see Hand-offs | |
@@ -57,6 +57,10 @@ Nothing yet.
   a builder with `designs/role-builder.md`. Its designer advises against building more than the refusal of an unread format.
 - **`site-links`**, `epic/adoption--site-links` at f9ef70f9. Contract settled as text, C1 to C11, minted nowhere by the owner's
   answer 2; 101 tests, 20 older tests amended. Next: a builder; five tests need `init --links` of `first-minute`.
+- **`row-number`, the four repairs**, `epic/adoption--row-number` at d8021e34, refused by its judge (`row-number-judge.md`). To change:
+  (1) under `key = "text"`, a change of `rows.column` still swaps ids in green, as on main; (2) a deleted row whose id was split
+  by markup is green, where main refuses it; (3) a row deleted in the commit that changes the key reads as pending. 8 of 14
+  planted faults survive the tests: a tester comes before the builder. `AC-66` and `RUL-32` must change first.
 - **`row-number`, the key `"number"`**, `epic/adoption--row-number`. Contract settled, tests red. It rests on `given-number`. Next: a
   builder, once `given-number` is accepted.
 
