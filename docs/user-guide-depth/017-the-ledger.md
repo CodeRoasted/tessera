@@ -234,23 +234,26 @@ again the numbers that the lost one gave and no file holds. Nothing in your clon
 | What your clone finds | What the command does |
 |---|---|
 | it saw a head of that Ledger before | refuses `E-ALLOC-REGRESSION` (UG-17.5) |
+| it is shallow, and lacks the history that would show whether the numbers are taken | refuses `E-RESOLVE-SHALLOW`; run its `next:`, `git fetch --unshallow`, then the command again |
 | another of its remotes holds the Ledger, or your Default branch holds a number added after the Registry's declaration | refuses `E-ALLOC-ABSENT`; its `next:` brings the ledgers, and `tessr explain E-ALLOC-ABSENT` gives the other ways out |
-| neither | `tessr init` and `tessr setup converge` ask at a terminal, one question for every such Registry, and so does `tessr draft stop` for those it writes in; everywhere else, refuses `E-ALLOC-ABSENT` |
+| none of these | `tessr init` and `tessr setup converge` ask at a terminal, one question for every such Registry, and so does `tessr draft stop` for those it writes in; everywhere else, refuses `E-ALLOC-ABSENT` |
 
 `tessr init` is never refused for a missing Ledger. With no terminal, on another answer than `y`, in a tree that drafts,
-and in the second row, it does the rest, prints the refusal as `notice[ledger]` and exits 0.
+and in the second and third rows, it does the rest, prints the refusal as `notice[ledger]` and exits 0.
+
+Only `y`, in either case, starts the numbers: `yes` does not.
 
 Local mode asks too. You are asked once for each Registry: when you install Tessera, then when a new declaration lands.
 Until the answer, `tessr mint`, `tessr sync` and `tessr adopt` are refused in that Registry, and work in the others.
 `tessr mint --provisional`, `tessr draft start`, `tessr check` and the commit hook work.
 
-In the second row, a number at or below the counter of a floor ref or of a clear's witness does not count. In a fork,
+In the third row, a number at or below the counter of a floor ref or of a clear's witness does not count. In a fork,
 the Ledger that granted the number is the upstream's.
 
-`tessr setup converge --new-ledger <registry>` gives the answer in the command line, and starts a Ledger in the second
+`tessr setup converge --new-ledger <registry>` gives the answer in the command line, and starts a Ledger in the third
 row too. It is for whoever owns the numbers: an agent, a script or CI types it only when told to. It serves a fork that
 numbers on its own, a first install whose numbers you wrote by hand before its first convergence, and a Ledger that no
-clone holds any more. In the second row it prints `notice[ledger]`, since a number granted elsewhere may be granted
+clone holds any more. In the third row it prints `notice[ledger]`, since a number granted elsewhere may be granted
 again. For a Registry that has its Ledger, it is refused `E-CLI-USAGE`.
 
 ## 8. Which number an Entry gets

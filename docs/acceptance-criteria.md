@@ -9805,8 +9805,11 @@ In a clone of a remote whose working tree's configuration declares a Registry `n
 default branch's does not, with the folder `docs/notes`:
 - `tessr mint notes "First"` exits 1, its message holding `notes is declared in your working tree and not yet on
   origin/main`, nothing granted;
-- its `next:` lands the configuration and then names `tessr mint notes "First"`; run as printed, each command exits 0,
-  and the last grants `NOTE-1`;
+- its `next:` lands the configuration, then ends `&& tessr setup converge && tessr mint notes "First"`; run as printed
+  at a terminal, with `y` typed at its one question, each command exits 0, and the last grants `NOTE-1`; with no
+  terminal, it stops at `tessr setup converge`, refused `E-ALLOC-ABSENT`, and nothing is granted;
+- `--plan` gives the same line with `--plan` at its end; `tessr mint notes "First" --provisional`, and the mint in a
+  tree that drafts, give it without `tessr setup converge`, since a draft waits for no Ledger;
 - in Local mode, the message names `main`;
 - with the working tree also declaring `names = ["Notes"]` for `notes`, and `docs/notes/NOTE-1.md` written by hand:
   `tessr resolve NOTE-1` exits 1, its message holding `NOTE is declared in your working tree and not yet on
@@ -9826,8 +9829,11 @@ In a clone of a remote whose configuration declares no Global registry:
 - on a file whose first table's header is `| Term | Meaning |`, it writes `column = "Term"` and no `aliases`; with
   `--column Word` on a table holding a `Word` cell, `column = "Word"`;
 - `--plan` prints the tables and the file it would write, and `git status --porcelain` is the same before and after;
-- its `next:` lines, run as printed, end with the configuration landed, after which `tessr mint lexicon "Ledger"`
-  binds `TERM-1`.
+- where the file's table holds no row, as when the command created it, its `next:` names no `tessr setup converge`; run
+  as printed, it ends with the configuration landed. `tessr mint lexicon "Ledger"` is then refused `E-ALLOC-ABSENT`, and
+  binds `TERM-1` once the Ledger is started (AC-draft-ac9003-1);
+- where it holds one, the `next:` lands the configuration, then names `tessr setup converge && tessr adopt
+  docs/lexicon.md --plan`, without `tessr setup converge` in a tree that drafts.
 
 ## AC-416 — setup declare --global refuses a file holding no declaring column, and a global registry already declared or a taken key or prefix, writing nothing
 
@@ -10919,8 +10925,9 @@ in a clone F of the fork:
   out`, with `next: git remote rename origin fork && git remote add origin <the URL of
   the repository you forked> && git fetch origin && git remote set-head origin --auto && tessr system fetch`, and exits
   1; no ref of either remote moves, and F's working tree, index and refs are byte-unchanged;
-- `tessr setup converge`, `tessr sync` and `tessr adopt` of a new file each refuse with the same lines, and write
-  nothing; `tessr init` prints them as `notice[ledger]`, writes the hooks and exits 0;
+- `tessr setup converge`, `tessr adopt` of a new file, and `tessr sync` where F holds a draft of `adr`, each refuse with
+  the same lines, and write nothing; with nothing drafted, `tessr sync` and its `--plan` exit 0, and no ref of either
+  remote moves; `tessr init` prints those lines as `notice[ledger]`, writes the hooks and exits 0;
 - `tessr check`, in each tree, the commit hook and `tessr status` exit 0 and print once `tessr: notice[ledger]: adr:
   origin holds no ledger of adr, though ADR-2 landed after its declaration: this answer reads the files alone, where a
   retired entry reads as bound`, then `  next: tessr explain E-ALLOC-ABSENT`; `--json` holds `"missing"`, the list
@@ -10947,6 +10954,11 @@ in a clone F of the fork:
 - after `refs/tessera/alloc/adr` is deleted by hand on the upstream, with `ADR-4` landed since D, a mint in a fresh
   clone of the upstream refuses `E-ALLOC-ABSENT` naming `ADR-4`, and A, whose high-water mark names the deleted head,
   refuses `E-ALLOC-REGRESSION`, its `next:` ending on the plain push that puts the head back;
+- in a clone of the fork of depth 1, `tessr mint adr "Three"`, `tessr adopt` of a new file, and `tessr setup converge`,
+  at a terminal, with `--plan` and with `--new-ledger adr` too, each exit 2 with `E-RESOLVE-SHALLOW` at
+  `refs/tessera/alloc/adr` and `next: git fetch --unshallow`, ask nothing and move no ref; `tessr init` prints that
+  refusal as `notice[ledger]` and exits 0. So it is where `adr` is a File registry, and with a remote `upstream` that
+  holds the Ledger. Once the `next:` has run, each answers as in a full clone;
 - in Local mode, a second clone of the repository refuses `E-ALLOC-ABSENT` with `this clone holds no ledger of registry
   adr`, `if no clone holds them, tessr explain E-ALLOC-ABSENT gives the other ways out` and `next: work in the clone
   that holds this repository's ledgers`.
@@ -15404,10 +15416,11 @@ No ref of the remote moves, and no file is written.
   `tessr init` and `tessr setup converge` each print one question on standard error, `origin (<URL>) holds no ledger of
   adr, notes. Start their numbers there? Answer no in a fork or a copy, or while a clone may hold a lost ledger: a new
   one gives its numbers again. Only the owner of these numbers answers: an agent stops and asks its user. [y/N]`. On `y`
-  the run creates both ledgers and exits 0. On `n`, on an empty line and at the end of the input, `tessr setup converge`
-  gives the refusal. The `--plan` of each prints `would ask: ` and that question, then `would create ledger` for each
-  Registry, writes nothing and exits 0. In Local mode, the question reads `this clone holds` and `Start their numbers
-  here?`. `tessr mint`, `tessr adopt` and `tessr sync` ask nothing at a terminal, and refuse.
+  or `Y`, with spaces around it or not, the run creates both ledgers and exits 0. On `n`, on `yes`, on an empty line and
+  at the end of the input, `tessr setup converge` gives the refusal. The `--plan` of each prints `would ask: ` and that
+  question, then `would create ledger` for each Registry, writes nothing and exits 0. In Local mode, the question reads
+  `this clone holds` and `Start their numbers here?`. `tessr mint`, `tessr adopt` and `tessr sync` ask nothing at a
+  terminal, and refuse.
 - **The word, at a validation.** On `U` with the Ledger of `adr` deleted, on a branch that drafts and holds a draft of
   `adr`, `tessr draft stop --plan` prints `would ask: ` and the question for `adr`. `tessr draft stop --digest <the
   digest it prints>` asks it at a terminal, and on `y` creates the Ledger and grants the draft. With no terminal it
