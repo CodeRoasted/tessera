@@ -15331,6 +15331,24 @@ released schema N, in Remote mode and in Local mode.
   its size at the baseline in the bump's own commit, the hook passes the commit and `tessr check --tree HEAD` exits 0.
   So it is with `SPEC-1` shortened in the commit after that one-line bump. It fails if the shortening is refused
   `E-CHECK-BUMP`.
+- **No line of a cap loops.** From schema 14 to 15, `[registries.spec.shape]` declares `enforce = "new"`, `max_lines =
+  12` and a section with a `max_lines` of its own. `SPEC-1`, of 22 lines at the shape's baseline, grew to 24 after it,
+  its section too. With the one-line bump in the working tree, in the index, and committed on a branch, the `next:` of
+  each `E-SHAPE-LINES` is `shorten SPEC-1 back to 22 lines or fewer`, or the same words for the section and its size,
+  and nothing after. Followed, the hook passes the commit. So it is for the finding of every other cap, `max_bytes`,
+  `max_sections` and `section_max_bytes`: its `next:` is the shortening it names today and nothing after. A new Entry
+  over its cap gets `shorten <its id>`. It fails if a line names the cap's key: that change beside the bump is refused
+  `E-CHECK-BUMP`. Once the bump has landed, the line of each cap but `section_max_bytes`, whose line never names a key,
+  ends `, or raise <the cap's key> in [registries.spec.shape]` as before.
+- **A draft waits, and says so.** The Default branch, at schema N, declares `policy.draft = "all"`. A branch holds one
+  Entry drafted by a release of schema N, and no line `drafting`. Whether the bump is in its working tree or not,
+  `tessr draft stop --plan` and `tessr draft stop` exit 1 with `E-CONFIG-SCHEMA` at the Default branch, the `next:`
+  that of `tessr mint` in the first clause. Every ref and every tracked file is unchanged. Once the bump has landed
+  and is merged into the branch, `tessr draft stop --plan` plans the draft. It fails if a command says that
+  `.tessera/moves` holds no line `drafting`.
+- **The number already set is not asked for again.** With the bump in the working tree, or committed on a branch,
+  `tessr init` and `tessr setup validate` exit 1 with `E-CONFIG-SCHEMA` and that same `next:`. It fails if the line is
+  `set schema = <T>`, which the file already holds. With the working tree still at N, it is.
 - **Any other file is judged as in any commit.** The Default branch declares `policy.adopt_on_commit = true`. A bump
   that also stages `docs/spec/new.md`, which has no number, is refused by the hook with one finding,
   `E-ENTRY-UNREGISTERED` at that file, and every ref under `refs/tessera/` is unchanged. A bump that rewrites
@@ -15359,6 +15377,15 @@ released schema N, in Remote mode and in Local mode.
 
   It fails if the value is printed bare, if the build that must commit it is not named, or if the bump made as the
   `next:` says is refused `E-CHECK-BUMP` again.
+- **Every reader of history reads N.** Two readers look for one configuration in the history:
+  - the repair of a refused Default branch (AC-381). Schema N declares `citations.exclude = ["fix/**"]`, and
+    `fix/a.md` cites `SPEC-1.9`. The commit that lands the bump also adds an unknown key. The commit that removes that
+    key passes the hook, with that exclusion. So it is with the file in `citations.debt`, and with its finding in
+    `.tessera/ignore.toml`;
+  - the second run of `tessr setup clear` (AC-462). A release of schema N made the first run, and its commit landed.
+    `tessr setup clear --plan` lists what that release lists there.
+
+  It fails if either takes the configuration of N as one that never validated.
 - **No released schema is forgotten.** For each release tag `v*` of Tessera's source repository, the schema that its
   build reads is the tool's own or one whose reader the tool holds. It fails when a build raises its schema and holds no
   reader of one that a release carried. It also fails when it finds no release tag, as in a clone fetched without tags.
@@ -15379,7 +15406,8 @@ checkout is a branch other than the Default branch. Each clause holds in both mo
 - **A newer Default branch refuses every command that reads it.** With the Default branch at K and the working tree at
   M:
   - `tessr check`, `tessr status`, `tessr brief`, `tessr resolve`, `tessr find`, `tessr mint`, `tessr adopt`, `tessr
-    sync`, `tessr setup converge` and `tessr system fetch` each give R at the Default branch;
+    sync`, `tessr draft stop --plan`, `tessr setup converge` and `tessr system fetch` each give R at the Default branch,
+    whether or not a draft or `policy.draft` stands there;
   - `tessr check --tree default` and `tessr setup validate`, which judge the Default branch's own file, give R at
     `.tessera/registries.toml#schema`;
   - no Ledger and no tracked file changes.
@@ -15449,3 +15477,47 @@ release: `E-CITE-UNKNOWN` at `pub::ADR-9`.
   the fetch names one commit twice.
 - **It fails on the build before it.** On that build, the first clause's `check` exits 0 with the four Citations
   unverified, and the `next:` of each notice is `tessr system fetch`.
+
+## AC-draft-1d70a7-1 — While a schema bump waits to land, no line of a finding or a notice offers a route the bump has closed
+
+Decided, not built.
+
+In the fixture of AC-draft-3b2d9d-1, from schema 14 to 15, the bump waits: it is in the working tree, in the index, or
+committed on a branch that has not landed. A route is closed when it is refused only because the bump waits. Three
+kinds are:
+
+- a command refused `E-CONFIG-SCHEMA` at the Default branch: `tessr sync`, `tessr status`, `tessr mint`, `tessr
+  adopt`, `tessr relink`, `tessr retire`, `tessr draft`, `tessr setup converge`, `tessr setup horizon` and the `tessr
+  ledger` commands;
+- a change to a key of `.tessera/registries.toml` refused `E-CHECK-BUMP` or `E-CHECK-RELOCATE` beside the bump;
+- an item of `.tessera/ignore.toml` landed alone, whose tree is still of schema 14.
+
+Each clause holds for the text and `--json` of `tessr check`, the commit hook and `tessr fix`, in Remote mode and in
+Local mode.
+
+- **A closed route says when it opens.** The parts of a `next:` are what `; ` separates. A part whose route is closed
+  begins `once the schema bump has landed, `, or `once the schema bump has landed: ` where the part is a command
+  alone. A part whose route is open is unchanged. So:
+
+  | Finding or notice | `next:` |
+  |---|---|
+  | `notice[moves]`, a `retire` line landed and not recorded | `once the schema bump has landed: tessr sync --plan` |
+  | `E-ENTRY-UNREGISTERED` at `docs/spec/new.md` | `once the schema bump has landed: tessr adopt docs/spec/new.md --plan` |
+  | `E-CITE-PROVISIONAL` | `once the schema bump has landed: tessr sync` |
+  | `E-ENTRY-UNBOUND` | its `git checkout` as it is, then each `tessr relink` and `tessr retire` with those words |
+  | `E-CITE-SCOPE` | `once the schema bump has landed, declare this repository's scope as project.scope in …` |
+
+- **An alternative in the configuration leaves the line.** Where one part offers a change to such a key or another
+  repair, the other repair alone stands: `E-SHAPE-SECTION` of a closed shape gives `rename the heading to a declared
+  section, or make it a heading below one`, and `E-CITE-FROM` gives `move the citation`.
+- **Every line is walked.** The states planted are those of the table, a file moved and edited, a deleted Entry, a
+  loose file, a name with no Ledger row, a Registry with no Ledger, a dead link, an ignored finding and each code of
+  `E-SHAPE-*`. The command or the edit of each part that does not hold the words is made, with the bump waiting, and
+  none is refused for one of the three reasons above. Each part that holds them is followed once the bump has landed,
+  by a merge in one repository and by a squash in another, and none is refused so. It fails if a line planted holds no
+  route that the test can follow or tell to be prose.
+- **It is a detour, never a loop.** With any one of those defects already on the Default branch, but a cap that the
+  new schema tightens, the hook passes the one-line bump. With the defect new in the bump's commit, the hook passes
+  the bump without it.
+- **Landed, the words are gone.** `tessr check --tree default` once the bump has landed prints no `once the schema
+  bump has landed`.
