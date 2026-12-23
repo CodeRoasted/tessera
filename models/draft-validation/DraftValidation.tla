@@ -81,7 +81,9 @@
 (*   push, and nobody edits by hand what a validation writes.               *)
 (* - The hook knows the Ledgers as they are now. In the tool it knows them  *)
 (*   as last fetched.                                                       *)
-(* - A step that stays possible is taken in the end. Ends needs it.         *)
+(* - A step that stays possible is taken in the end, and nobody repeats a   *)
+(*   refused command for ever: the files of the last commit are taken back. *)
+(*   Ends needs both.                                                       *)
 (*                                                                          *)
 (* WHAT IT DOES NOT CHECK.                                                  *)
 (* - The code of tessr. Tests do that.                                      *)
@@ -90,6 +92,8 @@
 (* - Drafted names and renames, drafted adoptions, relinks, removals, and   *)
 (*   the order of the grants that the Moves file may choose.                *)
 (* - `tessr draft stop` with no digest. It promises no plan.                *)
+(* - `tessr sync` where StillDrafts fails: it grants the late draft with no *)
+(*   review. The machine lets the person run `tessr draft start` instead.   *)
 (* - A citation inside the file of a draft. It is rewritten in the write    *)
 (*   that renames the file.                                                 *)
 (* - A file that already stands at a final path, and a remote that refuses, *)
@@ -136,6 +140,7 @@
 (*   [][Next]_vars means that every step is one of Next, or changes nothing *)
 (*   <>P means that P comes in the end                                      *)
 (*   WF_vars(S) means that S, if it stays possible, is taken in the end     *)
+(*   SF_vars(S) the same, if S is possible again and again                  *)
 EXTENDS Integers, Sequences, FiniteSets, TLC
 
 CONSTANTS
@@ -247,8 +252,7 @@ Committable(t, heads) ==
   /\ \A d \in Drafts : States(t, d) => map[d] = 0
   /\ \A s \in Spots : /\ t.cite[s] = 0 => map[Means(s)] = 0
                       /\ t.cite[s] > 0 => t.cite[s] \in t.name[Means(s)]
-  /\ Broken # "the mode ends with drafts left" =>
-       ~(Ungranted(t) /\ "drafting" \notin t.lines /\ \E h \in heads : "drafting" \in h.lines)
+  /\ ~(Ungranted(t) /\ "drafting" \notin t.lines /\ \E h \in heads : "drafting" \in h.lines)
 
 (* What the check of a pull request lets land.                              *)
 Lands(t) ==
@@ -345,12 +349,13 @@ RecordLanded(v) ==
   /\ UNCHANGED <<rows, map, given, trees, stops>>
 
 (* One push carries a commit for each Ledger, and each lands alone: only if *)
-(* its Ledger is still the one the commit was built on.                     *)
+(* its Ledger is still the one the commit was built on. A draft whose       *)
+(* number was in the map when the Ledger was read needs no commit.          *)
 Todo(a) == {d \in Drafts : Reg(d) \in a.left /\ (States(a.wt, d) \/ a.num[d] > 0)}
 Grant(v) ==
   LET a == at[v]
       S == Todo(a)
-      new(r) == {d \in S : Reg(d) = r /\ map[d] = 0}
+      new(r) == {d \in S : Reg(d) = r /\ (map[d] = 0 \/ map[d] > a.seen[r])}
       free == Broken = "no lease"
       won == {r \in a.left : new(r) = {} \/ a.seen[r] = Len(rows[r]) \/ free}
       n(d) == Number(d, S, a.seen)
@@ -432,6 +437,11 @@ Discard(v) ==    \* git gives the files of the last commit back
   /\ Idle(v) /\ at[v].cut
   /\ Set(v, [at[v] EXCEPT !.wt = at[v].head, !.cut = FALSE])
   /\ UNCHANGED <<ledgers, trees, stops, astray>>
+Rename(v) ==     \* `tessr sync` in a tree that does not draft: a draft that has its number takes it (AC-275)
+  LET t == at[v].wt IN
+  /\ Idle(v) /\ "drafting" \notin t.lines \cup at[v].head.lines /\ ~Ungranted(t) /\ Stated(t) # {}
+  /\ Set(v, [at[v] EXCEPT !.wt = Repaired([t EXCEPT !.name = [d \in Drafts |-> IF 0 \in @[d] THEN {map[d]} ELSE @[d]]])])
+  /\ UNCHANGED <<ledgers, trees, stops, astray>>
 StartAgain(v) == \* `tessr draft start`, the next: line of E-MOVES-DRAFTING
   /\ Idle(v) /\ "drafting" \notin at[v].wt.lines /\ Ungranted(at[v].wt)
   /\ Set(v, [at[v] EXCEPT !.wt.lines = @ \cup {"drafting"}])
@@ -508,7 +518,7 @@ SyncDeletes ==
 (* ALL THE STEPS TOGETHER.                                                  *)
 
 Validate(v) == Plan(v) \/ Judge(v) \/ Fetch(v) \/ RecordLanded(v) \/ Grant(v) \/ Write(v) \/ Finish(v)
-Between(v) == Fix(v) \/ MoveAway(v) \/ Discard(v) \/ StartAgain(v) \/ Commit(v) \/ Push(v) \/ Pull(v)
+Between(v) == Fix(v) \/ MoveAway(v) \/ Discard(v) \/ Rename(v) \/ StartAgain(v) \/ Commit(v) \/ Push(v) \/ Pull(v)
 Moves == PushLate \/ OtherLand \/ SyncRecords \/ SyncDeletes \/ \E b \in Branches : Land(b)
 Next == \/ \E v \in People : Validate(v) \/ Between(v) \/ Stop(v)
         \/ AppEnds \/ Moves \/ \E r \in Regs : Mint(r)
@@ -516,8 +526,8 @@ Next == \/ \E v \in People : Validate(v) \/ Between(v) \/ Stop(v)
 Spec == Init /\ [][Next]_vars
 Live == /\ Spec /\ WF_vars(AppEnds) /\ WF_vars(PushLate) /\ WF_vars(SyncRecords) /\ WF_vars(SyncDeletes)
         /\ \A b \in Branches : WF_vars(Land(b))
-        /\ \A v \in People : /\ WF_vars(Validate(v)) /\ WF_vars(Fix(v)) /\ WF_vars(Discard(v))
-                             /\ WF_vars(StartAgain(v)) /\ WF_vars(Commit(v)) /\ WF_vars(Push(v)) /\ WF_vars(Pull(v))
+        /\ \A v \in People : /\ WF_vars(Validate(v)) /\ WF_vars(Fix(v)) /\ SF_vars(Discard(v))
+                             /\ WF_vars(Rename(v)) /\ WF_vars(StartAgain(v)) /\ WF_vars(Commit(v)) /\ WF_vars(Push(v)) /\ WF_vars(Pull(v))
 
 ---------------------------------------------------------------------------
 (* THE PROMISES of the first page, as TLC checks them.                      *)
@@ -550,7 +560,8 @@ AllThere == Finished =>
   /\ \A l \in Endings \cup (IF OtherLands THEN {"other"} ELSE {}) : Generation(l) < Len(acts[Entity(l)])
 
 FromAnyClone == \A b \in Branches : "drafting" \in tip[b].lines => ~Refused(tip[b]) /\ ~Twice(tip[b])
-InPlace == \A v \in People : at[v].pc = "idle" /\ at[v].cut => ~Refused(at[v].wt) /\ ~(Twice(at[v].wt) /\ "half tree" \in Departs)
+InPlace == \A v \in People : at[v].pc = "idle" /\ at[v].cut =>
+             ~Refused(at[v].wt) /\ ~(Twice(at[v].wt) /\ "half tree" \in Departs)
 StillDrafts == \A b \in Branches : Ungranted(tip[b]) => "drafting" \in tip[b].lines
 
 Ends == <>Finished
