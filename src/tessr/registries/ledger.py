@@ -1404,6 +1404,15 @@ def merged_counters(earlier: Cleared | None, recorded: dict[str, int], read: str
     return tuple((prefix, counter, commit) for prefix, (counter, commit) in lines.items())
 
 
+def joined_cleared(git: Git, held: Cleared, made: Cleared) -> BuiltCommit:
+    """The witness after `held`, the remote's, that carries `made`, one made in Local mode, too: every ref either lists
+    deleted, each prefix's line of the greater counter, and the later horizon."""
+    lines = {line[0]: line for line in held.counters}
+    lines.update({line[0]: line for line in made.counters if line[0] not in lines or line[1] > lines[line[0]][1]})
+    start = made.start if held.start is None or made.start is not None and git.is_ancestor(held.start, made.start) else held.start
+    return build_cleared(git, (*held.deleted, *made.deleted), start, held.commit, tuple(lines.values()))
+
+
 def read_cleared(git: Git, commit: str) -> Cleared | None:
     """The witness at `commit`, or None when `commit` is not a witness commit: a malformed line of its `cleared`,
     `start` or `counters` file makes it none."""

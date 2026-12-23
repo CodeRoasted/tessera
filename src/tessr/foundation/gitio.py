@@ -1315,14 +1315,14 @@ no longer holds: within `overlaid`, `Git.resolve` and `Git.refs` answer them in 
 class overlaid:
     """A context within which `Git.resolve` and `Git.refs` answer `read`, the refs a plan read from the remote
     (ADR-26.2.24.3), in place of the clone's, in this thread or task alone: a plan computes against the heads it read,
-    and the clone's refs stay where they were."""
+    and the clone's refs stay where they were. Within another one, its refs are read over that one's."""
 
     def __init__(self, read: dict[str, str | None]):
         self.read = read
         self._token: contextvars.Token | None = None
 
     def __enter__(self) -> "overlaid":
-        self._token = _OVERLAY.set(self.read)
+        self._token = _OVERLAY.set({**outer, **self.read} if (outer := _OVERLAY.get()) else self.read)
         return self
 
     def __exit__(self, *_: object) -> None:

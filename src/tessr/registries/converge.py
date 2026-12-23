@@ -16,7 +16,7 @@ from ..config.template import NUMBERED, REFUSED, Outcome
 from ..documents.markdown import canonical_body, masked_form
 from ..documents.rows import read_rows
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
-from ..foundation.gitio import Git, stripped
+from ..foundation.gitio import Git, overlaid, stripped
 from . import ledger
 from .adoption import AdoptionPlan, floor_error, portability_error, refused_name_error
 from .allocator import Allocator, ConvergenceRefusal, converging
@@ -1059,7 +1059,18 @@ def plan(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocato
     prefix its Ledger records, refuses (ADR-13.2) is refused the same way, every other one converging. Of the
     missing ledgers, those of `starting` alone are started, through `require_word`: where it refuses, none is, and its
     refusal (`Waiting`) is that of each. A Registry whose Ledger waits is planned nothing. A word typed for a Ledger that
-    is not missing is refused `E-CLI-USAGE`; a probe asks nobody."""
+    is not missing is refused `E-CLI-USAGE`; a probe asks nobody. The floors and the clear's witness this clone made in Local
+    mode are read with the remote's: the first Ledger published carries them (`Allocator.unpublished`)."""
+    own = allocator.own_refs() if not state.local_mode else {}
+    with overlaid({allocator.view_of(ref): commit for ref, (commit, _) in allocator.carried(own).items()}):
+        return _planned(git, index, state, allocator, heads, create_global, starting, confirm,
+                        {name[len(ledger.REF_PREFIX):]: oid for name, oid in own.items() if name.startswith(ledger.REF_PREFIX)})
+
+
+def _planned(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocator, heads: dict[str, str],
+             create_global: Callable[[int | None], Creation] | None, starting: Starting, confirm: bool,
+             local_ledgers: dict[str, str]) -> tuple[list[Action], dict[str, TesseraError]]:
+    """`plan` on the refs it reads, `local_ledgers` this clone's own ledgers where it has a remote."""
     _check_undeclared(git, state, heads)
     witness = ledger.cleared_start(git, state.remote)
     if witness is not None and witness != state.horizon and (state.horizon is None
@@ -1073,7 +1084,6 @@ def plan(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocato
     floor_refs = allocator.floor_refs()
     held = allocator.floors(read=floor_refs)
     floors = {prefix: floor.counter for prefix, floor in held.items()}
-    local_ledgers = allocator.local_ledgers() if not state.local_mode else {}
     held_already = sorted(key for key in starting.word.typed if key in heads or key in local_ledgers)
     if held_already:
         again = " ".join(f"--new-ledger {key}" for key in held_already)
