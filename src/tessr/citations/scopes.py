@@ -622,9 +622,9 @@ class Foreign:
     def registry_of(self, prefix: str) -> Registry | None:
         return next((registry for registry in self.state.registries.values() if registry.prefix == prefix), None)
 
-    def nodes(self, registry: Registry, entry_id: str, path: str, key: str | None) -> list[str] | None:
-        """The addresses of the Entry `entry_id`'s nodes at the tip, its own included; None when its document holds
-        a form error, which no Address into it resolves past."""
+    def nodes(self, registry: Registry, entry_id: str, path: str, key: str | None) -> dict[str, str] | None:
+        """The titles of the Entry `entry_id`'s nodes at the tip by Address, its own included; None when its document
+        holds a form error, which no Address into it resolves past."""
         judgement = self.judgement(registry)
         data = judgement.data if registry.is_file else self.tree.read(path)
         if data is None:
@@ -632,7 +632,16 @@ class Foreign:
         table = self.index.entry_addresses(registry, data, entry_id, key)
         if table["errors"]:
             return None
-        return [entry_id, *(node[0] for node in table["nodes"])]
+        return {entry_id: table["root"][6], **{node[0]: node[6] for node in table["nodes"]}}
+
+    def title(self, address: str) -> str | None:
+        """The title of the node `address` names at the tip; None when it stands nowhere there."""
+        parsed = grammar.parse(address)
+        registry = self.registry_of(parsed.prefix) if parsed is not None else None
+        entry = self.judgement(registry).entries.get(parsed.number) if registry is not None else None
+        if entry is None or entry.path is None:
+            return None
+        return (self.nodes(registry, parsed.entry_id, entry.path, entry.key) or {}).get(address)
 
 
 CLONE_SETTING = "tessera.scope.{scope}.clone"
@@ -910,7 +919,7 @@ def verdict(citation: ForeignCitation, view: Foreign, fetched: bool) -> Diagnost
                         + (SKIPPED if skipped(registry, counter, parsed.number) else ""),
                         unknown_expected(registry, counter, parsed.number), citation.written,
                         _newer(citation, view, fetched, f"correct it to an address {citation.scope} allocated"))
-    moved = section_move(citation, view, parsed)
+    moved = section_move(citation, view, parsed, entry.state == RETIRED)
     if moved is not None:
         return moved
     if entry.state in (RELEASED, REMOVED):
@@ -1021,17 +1030,31 @@ def names_former(names: NamesJudgement) -> tuple[str, ...]:
     return ledger.former_of(names.registry.prefix, head.prefixes)
 
 
-def section_move(citation: ForeignCitation, view: Foreign, parsed: grammar.Address) -> Diagnostic | None:
+def section_move(citation: ForeignCitation, view: Foreign, parsed: grammar.Address,
+                 retired: bool) -> Diagnostic | None:
     """`E-CITE-STALE` for a section the scope's moves file records as moved (ADR-33.2.6): its rewrite to the new
     Address, the scope written, which `tessr fix` writes in this repository's text alone; None when no line records
-    the Address, or the section still stands where it is cited."""
+    the Address, or a section stands there at the tip: the Citation resolves, whatever stood under that number before
+    (ADR-33.2.4). One standing section is read as moved: a `retired` Entry's own, under the title its line records,
+    which that line gives to another Entry (AC-431). A section moved again since is followed to where it went last,
+    from an Address where it no longer stands under its title, by the next line that names it there."""
     if not parsed.segments:
         return None
-    target = None
-    for move in view.moves().sections:
-        if move.source == str(parsed):
-            target = move.target
-    if target is None or target == "-":
+    sections = view.moves().sections
+    at = max((index for index, move in enumerate(sections) if move.source == str(parsed)), default=None)
+    if at is None:
+        return None
+    standing = view.title(str(parsed))
+    if standing is not None and not (retired and sections[at].source_title == standing
+                                     and sections[at].target.split(".", 1)[0] != parsed.entry_id):
+        return None
+    for index in range(at + 1, len(sections)):
+        held, move = sections[at], sections[index]
+        if ((move.source, move.source_title) == (held.target, held.target_title)
+                and view.title(held.target) != held.target_title):
+            at = index
+    target = sections[at].target
+    if target == "-":
         return None
     new = f"{citation.scope}::{target}"
     return _refusal("E-CITE-STALE", citation, view, f"{parsed} moved to {target}, as {citation.scope}'s "
