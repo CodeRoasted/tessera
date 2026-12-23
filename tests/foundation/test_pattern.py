@@ -40,11 +40,25 @@ def test_ac503_the_size_cap_accepts_4080_and_refuses_4335():
         f"the refusal names the size and the cap: {refused.value.reason!r}"
 
 
+def test_a_pattern_whose_expanded_size_is_the_cap_is_accepted_and_one_more_is_refused():
+    # refs: AC-503
+    at_the_cap = r"(\w{255}){16}" + "a" * 16
+    assert compiled(at_the_cap).size == SIZE_MAX == 4096
+    with pytest.raises(PatternError):
+        compiled(at_the_cap + "a")
+
+
 @pytest.mark.parametrize("pattern,ignores", [
     ("cache", True), ("Cache", False), (r"\Wcache", True), (r"\Bcache\D\S", True), (r"\WCache", False), ("[a-z]", True),
     ("[A-Z]", False), ("cafÉ", True), (r"a\\W", False)])
 def test_ac503_a_pattern_with_no_upper_case_ascii_letter_ignores_case_and_an_escape_is_no_letter(pattern, ignores):
     assert ignores_case(pattern) is ignores, f"whether {pattern!r} ignores ASCII case"
+
+
+@pytest.mark.parametrize("pattern,found,missed", [("a@b", b"A@B", b"a`b"), ("[@]x", b"@X", b"`x")])
+def test_ignoring_case_makes_no_punctuation_match_another(pattern, found, missed):
+    # refs: AC-503
+    assert compiled(pattern).matches_a_line(found) and not compiled(pattern).matches_a_line(missed)
 
 
 def test_ac503_the_dot_matches_no_line_feed_and_the_ends_match_at_each_line():

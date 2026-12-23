@@ -65,6 +65,12 @@ def test_set_storage_key_keeps_every_other_byte(text, name, value, expected):
     assert written == expected, f"set {name} = {value!r}\nexpected:\n{expected}\nwritten:\n{written}"
 
 
+def test_a_file_ending_in_blanks_with_no_line_end_is_edited_and_keeps_them():
+    # refs: AC-248
+    text = HEAD + 'storage = { kind = "directory", path = "docs/dec" }\n'
+    assert set_storage_key(text + "  ", "dec", "path", "docs/x") == text.replace("docs/dec", "docs/x") + "  "
+
+
 DOTTED_FLAG_CASES = [
     pytest.param('schema = 15\n\n[registries]\ndec.prefix = "DEC"\ndec.title = "Decisions"\ndec.counter_start = 1\n'
                  'dec.storage.kind = "directory"\ndec.storage.path = "docs/dec"\n\n[allocator]\nremote = ""\n',
