@@ -77,3 +77,23 @@ def test_a_witness_that_the_horizon_freed_stands_for_no_floor(world):
     ok(answered(world, a, "setup", "converge"), "the publication, and the word")
     assert FLOOR in world.remote_refs(remote), "the floor at 2 is published, or it is lost"
     assert mint(world, a, "Six") == ["DOC-3"]
+
+
+def test_a_witness_whose_commit_this_clone_lacks_stops_no_publication(world):
+    # refs: AC-draft-32b49e-1
+    """The remote's witness is of a history that this clone does not hold."""
+    elsewhere = local(world, "elsewhere", "One", "Two", "Three")
+    ended(world, elsewhere, "a clear")
+    write_lf(elsewhere / "docs/other.md", "# Another history\n")
+    repo = local(world, "first", "One", "Two")
+    ended(world, repo, "a clear")
+    remote = world.bare("shared.git", started=False)
+    given_a_remote(world, repo, remote)
+    world.git(elsewhere, "push", "-q", str(remote), f"{CLEARED}:{CLEARED}")
+    theirs = world.git(remote, "rev-parse", CLEARED)
+    read = world.git(remote, "cat-file", "-p", f"{CLEARED}:counters").split("\t")[2]
+    assert world.git(repo, "cat-file", "-t", read, check=False) == "", "the premise: the clone lacks the commit it read"
+    said = answered(world, repo, "setup", "converge")
+    assert said.code in (0, 1) and "E-GIT" not in said.err + said.out, said.err + said.out
+    counters = world.git(remote, "cat-file", "-p", f"{CLEARED}:counters")
+    assert counters.startswith("DOC\t3\t") and world.git(remote, "merge-base", theirs, CLEARED) == theirs, counters
