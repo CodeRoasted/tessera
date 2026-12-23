@@ -205,8 +205,9 @@ $ git add .tessera/.gitattributes .tessera/moves && git commit -m "Record what t
 ```
 
 Until the line is on the branch, CI on `pull_request`, as the Action's documented workflow runs (UG-11), judges the
-merge commit GitHub computes, and refuses the Entry `E-ENTRY-UNBOUND`. A pull request that only moves files, or a
-branch landed by fast-forward, needs no line.
+merge commit GitHub computes, and refuses the Entry `E-ENTRY-UNBOUND`. A pull request that only moves files needs no
+line, unless one takes a name that your Default branch still holds: the notice then reads `moves DEC-2 to a name main
+still holds`, and `tessr sync` writes the line. A branch landed by fast-forward needs none.
 
 ### 3.3. Moves that are not followed
 
@@ -217,6 +218,17 @@ Each of these leaves the Entry unbound and the new file unregistered:
 - two new copies of the file in one step;
 - a move to a path outside the Registry;
 - a move of a retired Entry's file.
+
+A name the Ledger records for an Entry stays that Entry's, whatever file you put there. So two entries whose files shift
+or exchange their names on one branch are not followed:
+
+- **A shift.** `DEC-2`'s file takes a new name, and `DEC-1`'s file takes the old one. `check` refuses `DEC-1` and
+  proposes to relink it to `DEC-2`'s document. Do not run that line: it passes, and each id then names the other's
+  document.
+- **An exchange.** `check` passes, and each id names the other's document.
+
+Make one move per branch, through a free name for an exchange. After each landing, run `tessr sync`, which records the
+move, before you start the next branch.
 
 ### 3.4. After a squash landed a move and an edit with no line
 
