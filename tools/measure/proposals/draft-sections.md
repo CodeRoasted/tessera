@@ -33,6 +33,13 @@ What the build does today, *measured*, one throwaway repository each:
 | both commits squashed before any check saw them apart | wrong, green | **the same** |
 | the citing branch rebased, cherry-picked or squash-merged onto the inserted section | wrong, green | **the same** |
 
+**One more, and it is of every id.** Two lines of one file differ only by the section they cite, "See `X.1` for it." and
+"See `X.2` for it.", and a section is inserted before both. `tessr fix` writes `.2` and `.3`, which is right. The commit is
+then refused: the new first line equals the old second line, so git's blame gives it that line's commit, where `.2` was
+Limits. The refusal says `next: tessr fix`, and `fix` then writes `.3` in both lines: **a wrong section, written by
+`fix`, on a line that was right.** *Measured* today with a final id, and with the prototype for a draft. The rule brings
+this defect to drafts. It is not repaired here (section 7, point 1).
+
 The rows in bold on the left are new facts. The third of them breaks AC-476 as it stands: a plan that prints is not
 followed by a tree that passes.
 
@@ -51,7 +58,7 @@ commit of the citing line, the draft's file is followed from there, one step at 
 - **`next:`** `tessr fix` when the section is followed (`E-CITE-STALE`); else `if the section moved: tessr fix renumber
   --plan <draft>.1=<its new address>; if it is the same section renamed: tessr fix confirm --plan <draft>.1`.
 - **Wrong when it passes?** Only where a final id's is: the last three rows of section 1, and two sections that swap
-  under one title. **Wrong when it refuses?** A section retitled and rewritten in one commit is refused though it is the
+  under one title. **Wrong when it refuses?** Yes: the twin lines of section 1, where its `fix` is wrong too. And a section retitled and rewritten in one commit is refused though it is the
   same: the author answers once, with `fix confirm`.
 - **Rebase**: the rebased commits are read; caught. **Squash**: caught only before it. **Shallow clone**: refused,
   exit 2 (`E-CHECK-SHALLOW`, or `E-RESOLVE-SHALLOW` from `sync`), never guessed. **Uncommitted line**: means what it names
@@ -135,14 +142,24 @@ citation of a granted draft's section may need `fix renumber`, where `fix` rewro
 prototype stands. A build adds the editor's and the brief's readers, which the prototype leaves broken for a draft's
 section, and the tests.
 
-**Git reads and seconds**: **not measured**. The machine gave the measurement no slot in time. By the code: a tree whose files cite no
-draft's section gains no blame. One that does gains what a final id's citation costs, a blame of each citing file and the
-log of the Registry's folder, kept in the derived index. The prototype's `sync` judges identity once more than it needs;
-the build can reuse the judgement that plans its rewrites. The reviewer must ask for the numbers before a build.
+**Git reads and seconds**, *measured* once, on a clone of this repository with one draft and 15 citations of its sections
+in 5 records, the machine busy (load 12 to 20 on 4 cores), so the counts of git processes are surer than the seconds:
 
-**Tests**: with the prototype, `test_identity.py`, `test_drafted.py`, `test_moves_union.py` and `test_brief.py` pass (133).
-The three files that hold the tests of drafts and of the validation were still running when this was written. One of their
-tests states the old rule and must change: `test_ac476_no_identity_verdict_before_the_validation...`.
+| Command | Today | With the rule |
+|---|---|---|
+| commit hook, the draft's text edited (median of 6) | 0.91 s, 63 git processes | 1.24 s, 75 |
+| `tessr check`, index warm | 4.6 s, 49 | 3.4 s, 49 |
+| `tessr draft stop --plan`, the first | 17.9 s, 846 | 22.1 s, 2,042 |
+| `tessr draft stop --plan`, the next two | 6.4 and 9.6 s, 218 | 9.7 and 8.1 s, 244 |
+
+So about 0.3 s and 12 processes at such a commit. The 1,196 more processes of the first plan were not explained; a build
+must find them first. The prototype judges identity once more than it needs before a grant. A tree that cites no draft's
+section was not measured; by the code it gains no blame.
+
+**Tests** with the prototype: `test_identity.py`, `test_drafted.py`, `test_moves_union.py` and `test_brief.py` pass (133). Of
+the 13 tests of AC-476, 12 pass, the 50 seeded trees among them, and one fails, the one that states the old rule:
+`test_ac476_no_identity_verdict_before_the_validation_and_a_commit_tree_keeps_e_cite_provisional`. `test_drafts.py` and
+`test_drafted_validation.py` were ended by the machine's limit of 12 minutes before their end, with no failure shown.
 
 ## 5. The sentences
 
@@ -304,17 +321,20 @@ No ruling says that a draft's section has no identity. Only ADR-34.2.11.1 and AC
 
 ## 7. What is left open
 
-1. **The holes a final id shares**: cite and renumber in one commit, squash, cherry-pick, rebase onto the renumbering,
+1. **The twin lines of section 1.** `tessr fix` damages a right citation, for final ids today. Recommendation: repair it
+   before this rule is built, since the rule sends drafts through the same judge. One way to study: a line that `fix`
+   just wrote, or whose text blame gives to a commit where another line held it, is the judged tree's own.
+2. **The holes a final id shares**: cite and renumber in one commit, squash, cherry-pick, rebase onto the renumbering,
    squash merge. A rebase onto a renumbering is an everyday act, and it is green with the wrong section for a final id
    too. Recommendation: a question of its own for the owner, for every id, not for drafts alone.
-2. **The merge itself is not refused.** The merge hook reads no history (ADR-26.2.18), so a clean merge passes and the next
+3. **The merge itself is not refused.** The merge hook reads no history (ADR-26.2.18), so a clean merge passes and the next
    `check` refuses. As for a final id.
-3. **After a merge with a validated branch, the merge hook still says** `E-CITE-STALE`, `next: tessr fix`; `fix` then leaves
+4. **After a merge with a validated branch, the merge hook still says** `E-CITE-STALE`, `next: tessr fix`; `fix` then leaves
    the line and `check` gives the real choice. True, but one step long. The merge hook could name `tessr check`.
-4. **A drafted adoption moved and edited in one commit** is followed by no exact move. By the code its citations are then
+5. **A drafted adoption moved and edited in one commit** is followed by no exact move. By the code its citations are then
    not judged, and pass if the Address exists. Not run. A final id is refused there, its entry unbound.
-5. **A granted id is compared by its title alone**, and only for a committed line. The same title over another text passes, as it does for a final id
+6. **A granted id is compared by its title alone**, and only for a committed line. The same title over another text passes, as it does for a final id
    (the judge's first test is the title).
-6. **A draft another clone validated, its commit not landed**: `tessr fix` runs twice, once for the section and once for the
+7. **A draft another clone validated, its commit not landed**: `tessr fix` runs twice, once for the section and once for the
    number (*measured*). It ends right.
-7. Drafted names have no sections. Drafted endings are not touched.
+8. Drafted names have no sections. Drafted endings are not touched.
