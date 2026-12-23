@@ -10426,9 +10426,9 @@ class Service:
         """`tessr setup horizon <commit> [--plan]` (ADR-26.2.22, ADR-6.2): the move of the repository's horizon to the
         commit `revision` names, written as `[horizon] start = "<sha>"` in the working tree's configuration, with what
         the move frees (`horizon.freed`) and the `next` that commits and lands it alone. Refused before any write, as
-        the gate would refuse it: `E-CHECK-START` for a commit that is no first-parent commit of the default branch or
-        does not descend from the current start, `E-HORIZON-MIXED` for a working tree whose configuration holds another
-        change. While the default branch holds no configuration, as after a clear (ADR-13.2), the working tree's
+        the gate would refuse it: `E-CHECK-START` for a commit that is no first-parent commit of the default branch,
+        does not descend from the current start, or holds a tree this build does not judge, `E-HORIZON-MIXED` for a
+        working tree whose configuration holds another change. While the default branch holds no configuration, as after a clear (ADR-13.2), the working tree's
         draft is the first configuration: the move is written into it and lands with it, so no other change of it is
         refused. `plan_only` prints the same and writes nothing."""
         try:
@@ -10467,6 +10467,9 @@ class Service:
             raise TesseraError(horizons.unlisted_error(commit, state))
         if start is not None and commit != start and not self.git.is_ancestor(start, commit):
             raise TesseraError(horizons.back_error(commit, start, None, state))
+        unread = checking.unread_at(self.git, commit) if not first and commit != start else None
+        if unread is not None:
+            raise TesseraError(horizons.stale_error(self.git, state, commit, *unread))
         floors = horizons.floors_in_view(self.git, state, view)
         frees = [item.to_json(commit) for item in horizons.freed(self.git, self.index, state, heads, floors.held, start,
                                                                  commit)]
