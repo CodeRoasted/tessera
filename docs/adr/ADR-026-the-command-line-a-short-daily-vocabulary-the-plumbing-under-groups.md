@@ -3357,6 +3357,7 @@ Decided and built on 2026-11-26. `fix renumber`, `fix name`, `registry migrate` 
     | `init-ledger` | `created ledger <key> <ref>` | `would create ledger <key> <ref>` |
     | `adopt-ledger` | `adopted into ledger <key> <ref>` | `would adopt into ledger <key> <ref>` |
     | `publish-ledger` | `published ledger <key> <ref>` | `would publish ledger <key> <ref>` |
+    | `publish-floors` | `published floor <PREFIX> at <counter>`, `published the clear's witness` | `would publish floor <PREFIX> at <counter>`, `would publish the clear's witness` |
     | `record-prefix` | `recorded prefix <key> <ref>` | `would record prefix <key> <ref>` |
     | `record-start` | `recorded start <key> <ref>` | `would record start <key> <ref>` |
     | `merge-union` | `wrote union merge <key> <path>` | `would write union merge <key> <path>` |

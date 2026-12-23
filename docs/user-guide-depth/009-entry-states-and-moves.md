@@ -64,7 +64,7 @@ The first state that applies, in this order, is the Entry's: `retired`, `release
 | State | When | What it means for you |
 |---|---|---|
 | retired | the Ledger says `retired` | Each Citation of it resolves, as retired, with its successor when one is recorded (UG-9.3). Its file stays tied to the id while it stays at its recorded path. |
-| released | the Ledger says `released`, after a reset (UGD-18) | It resolves to nothing. Each Citation of it is refused `E-CITE-RELEASED`. Its former file is an Unregistered file. |
+| released | the Ledger says `released`, after a reset (UGD-18), or a grant below a floor or a clear's counter (UGD-17.8) | It resolves to nothing. Each Citation of it is refused `E-CITE-RELEASED`. Its former file is an Unregistered file. |
 | removed | the Ledger says `removed`. Either a Temporary registry's Entry was deleted from the tree's history (UGD-13), or your folder's history held the number and no longer held it when the Registry's Ledger was created (UGD-2) | A Citation of it resolves from a place its Registry's Cite-from policy admits. Under a Temporary registry's default that place is another task. A Registry of any other kind that declares no policy admits no place (UG-14.4). In a record file (`citations.history`, UGD-15) the Citation is listed and is never a finding. From anywhere else it is refused `E-CITE-REMOVED`, naming the commit that removed the Entry. `tessr resolve` refuses it `E-RESOLVE-REMOVED`, and `tessr brief` prints its last text. |
 | bound | the file or row the Ledger records exists, whatever its content | It resolves. An edit in place keeps it bound. |
 | followed | the recorded file is gone, and git proves a move to a path in the tree (sections 3 and 4) | It resolves at the new path. |

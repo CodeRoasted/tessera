@@ -15452,7 +15452,9 @@ Ledger of `adr` is then rewound to the head `S`, at counter 4. Each clause runs 
   given `DEC-3` and purges `dec`, and the head at counter 2 is then pushed back. The mint of `a` prints `DEC-4` alone,
   exit 0, with one push more. So do a mint, an adoption of a file that states no number and a validation that each
   fetched before the purge and push after its undo, and so it is after a clear. `tessr resolve DEC-3` is then refused
-  `E-RESOLVE-RELEASED`. The file adopted, and the draft, hold `DEC-4` alone, in every clone that fetched.
+  `E-RESOLVE-RELEASED`. The file adopted, and the draft, hold `DEC-4` alone, in every clone that fetched. Killed
+  between its two pushes, a validation run again gives `DEC-4`, and so does one in a third clone between them. An
+  adoption of a file that states 3 is refused `E-ADOPT-FLOOR` after a purge, and its number is released.
 - **A floor or a witness made in Local mode.** In a repository in Local mode, `DEC-1` and `DEC-2` were given and never
   landed, `dec` was purged, then declared again, and an empty remote declared. `tessr setup converge`, answered `y`,
   prints `published floor DEC at 2` and creates the Ledger, and the next mint gives `DEC-3`, there and in a second
@@ -15516,7 +15518,7 @@ A remote holds the Ledger of `wip`, a table Registry keyed by its text in `docs/
 - **Two titles, one key.** `a` runs `tessr mint wip "fix login"` and is given `WIP-1`. In `b`, which fetched before it
   or not, `tessr mint wip "fix, login"` exits 1 with `E-MINT-EXISTS` at `docs/wip.md#fix-login`, its message naming
   `WIP-1`, its `next:` `take another title`. The counter stays at 1 and `docs/wip.md` is unchanged. `Fix the login` is
-  then given `WIP-2`. So it is once `WIP-1` is landed or retired; a row that a reset released holds its place no more.
+  then given `WIP-2`. So it is once `WIP-1` is landed or retired; a released row holds its place no more.
 - **At the same moment.** With both mints started together, a push of one landing between the fetch and the push of the
   other, exactly one is given a number and the other is refused the same way.
 - **A row that comes back.** With `lifetime = "temporary"` for `wip`, and the row of `WIP-1` deleted by a commit that
@@ -15634,15 +15636,18 @@ No ref of the remote moves, and no file is written.
   `DEC-2`, and the remote's Ledger is then deleted. In A, whether or not it fetched `DEC-2`, `tessr mint dec "x"`
   exits 1 with `E-ALLOC-REGRESSION` at its first run and at its second, no ref of the remote moves, and `tessr setup
   converge` asks the question above. So it is where A still holds the `refs/tessera/alloc/dec` that an older `tessr`
-  left there. With the `.git/tessera` of A deleted first, the mint gives the refusal of the first clause. Once
-  published, A holds no `refs/tessera/alloc/dec`.
+  left there. So it is where `tessr setup converge --plan` ran first. With the `.git/tessera` of A deleted first, the
+  mint gives the refusal of the first clause. Once published, A holds no `refs/tessera/alloc/dec`.
 - **What each clone saw is read first.** With the Ledger of `adr` deleted, `tessr setup converge --plan`, with no
-  terminal, exits 0, names `ADR-7` in A and `ADR-5` in B, and leaves the working tree, the index, every ref of the clone
-  but its view, the High-water marks and the remote byte-unchanged. So it does in a tree that drafts. In B, once git's
-  own fetch brought `S` before the deletion and no command read it, the question names `ADR-7`, and `y` puts back `S`.
-  There, `tessr system fetch`, and `tessr setup converge` with no terminal, are refused and leave the mark of B at `S`.
-  Where the view of B holds a head of another history instead, the question names the last number of B's mark, `ADR-5`,
-  and `y` puts back that mark.
+  terminal, exits 0, names `ADR-7` in A and `ADR-5` in B, and leaves the working tree, the index, every ref of the
+  clone but its view and the own ref of a Ledger already published, the High-water marks and the remote
+  byte-unchanged. So it does in a tree that drafts. In B, once git's own fetch brought `S` before the deletion and no
+  command read it, the question names `ADR-7`, and `y` puts back `S`. There, `tessr system fetch`, and `tessr setup
+  converge` with no terminal, are refused and leave the mark of B at `S`. Where the view of B holds a head of another
+  history instead, the question names the last number of B's mark, `ADR-5`, and `y` puts back that mark. Where git
+  pruned the commit of B's mark, `tessr setup converge` asks nothing at a terminal and moves no ref: it is refused
+  `E-ALLOC-REGRESSION`, its `next:` naming `tessr ledger reset adr --plan --floor <a number above the last one
+  given>`.
 - **The clone that saw the most is gone.** With A lost, in B, `tessr ledger reset adr --floor 40 --plan`, then the apply
   it prints with its digest, exits 0, and the next mint gives `ADR-41`. An Entry whose document states its number stays
   bound. In a Registry `wip`, a table keyed by its text, the plan lists each row as released, and its Citation is then

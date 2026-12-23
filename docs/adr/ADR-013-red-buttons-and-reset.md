@@ -109,7 +109,8 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
     and the `purged` lines of both. A witness takes the deleted refs of both, the newer start, and for each prefix the
     greater counter with the newer commit. Where the remote's already holds all of it, nothing is pushed.
   - **Once the read-back shows them**, the clone's own floors and witness are deleted: the remote's are the record,
-    and a later clear there would otherwise be undone by the next convergence.
+    and a later clear there would otherwise be undone by the next convergence. In Local mode a clone counts from its
+    own floors and witness and from its view of any remote's, the greatest of them.
   - **It asks nothing**, since a floor starts no numbers: it can only pass over some. A convergence prints `published
     floor DEC at 2` and `published the clear's witness`, its plan `would publish` each. A remote's ref that moved
     meanwhile is `E-ALLOC-PUBLISH`, as for a Ledger.
