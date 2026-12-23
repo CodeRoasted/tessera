@@ -2873,8 +2873,8 @@ The words used here:
    - An Entry deleted, then put back and edited under its own number, is still old.
    - A document that stood in the baseline with no number is old once it has one. If it was both moved and edited before
      it got its number, it is new. In a draft, it gets its number when the draft is validated.
-   - A document edited after somebody wrote a new number in its text is new.
-   - A branch and the Default branch it lands on give one answer.
+   - A document whose text holds its new number is new: writing the number there is itself an edit.
+   - A branch and the Default branch it lands on give one answer, save for a waiting draft in the two cases below.
    - **A record never takes room away.** Once a move is recorded, an edit that was refused may pass, and none that
      passed is refused. There are three exceptions. A reset of the Ledger that joins two histories may change which
      record is the oldest. A draft that waits for its number may lose its room when another clone first grants a number
