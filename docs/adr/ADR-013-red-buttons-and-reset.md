@@ -258,6 +258,17 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
       default branch and keeps `main`, which no longer declares the Registry. In a clone that still records `main`, the
       clear and the purge each delete the live Ledger that `trunk` declares. A reset reads the file names and
       `counter_start` that `main` states, and releases for good the numbers that the names of `trunk` keep.
+    - **All three then judge by the commit at which that branch stands on the remote**, never by the clone's last fetch
+      of it: its objects are brought, and no ref of the clone moves. For a reset (AC-draft-63bdd2-5), that is the
+      configuration, so each prefix, template and `counter_start`, and the documents. That commit is in the plan's
+      digest, and the push lands only while the branch stands there: any landing after the read voids the apply,
+      `E-RESET-MOVED` for a reset, and it is planned again. In Local mode the local default branch is read, as before.
+      **What breaks if this is wrong:** a team changes the prefix `DEC` to `REC` and moves its files. In a clone that has
+      not fetched since, the old template reads no number in `REC-1.md`, and the reset releases every live number for
+      good.
+    - **The window that remains, for the three.** The branch that `HEAD` names is asked once by the apply, and git
+      compares the branch's commit as its push opens, then runs the user's `pre-push` hook. A `HEAD` changed after the
+      answer, or a landing after that comparison, is not seen. A hook that takes minutes makes the window minutes.
     - **Between the two runs** a plan prints `nothing to clear until main declares no registry: the commit that
       removes .tessera/ has not landed`, exit 0, and writes nothing. A mint, an adoption or a sync meanwhile grants
       on the Ledger that still stands; when one lands after the second run's plan read, that run's leases refuse
@@ -620,3 +631,4 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
 - AC-462 — A clear deletes the ledgers only once the Default branch declares no Registry
 - AC-draft-63bdd2-1 — A purge, a clear and a reset change nothing while the remote's default branch is another than the one the clone records
 - AC-draft-63bdd2-4 — A reset never starts below counter_start, and its plan never lists as released a number that an earlier reset released
+- AC-draft-63bdd2-5 — A reset judges by the commit the remote's default branch stands at, and a landing after that read voids its apply

@@ -281,7 +281,7 @@ A shallow boundary is fixed by fetching the full history, never by a partial dee
 | Code | When | Exit |
 |---|---|---|
 | `E-RESET-CONFIRM` | a reset apply without the typed Registry name, with another name, or with nothing to reset (UG-18.1, UGD-18) | 1 |
-| `E-RESET-MOVED` | the plan recomputed at apply differs from the confirmed digest, or the Ledger moved before the push landed; or a ref the plan listed was forced to another history before its fetch (UG-18.1, UGD-18) | 1 |
+| `E-RESET-MOVED` | the plan recomputed at apply differs from the confirmed digest, or the Ledger or the Default branch moved before the push landed; or a ref the plan listed was forced to another history before its fetch (UG-18.1, UGD-18) | 1 |
 | `E-RESET-INCLUDE` | an `--include` names an object that is absent or is not a Ledger commit of this Registry (UGD-18) | 1 |
 | `E-RESET-HISTORY` | the clone saw grants no reachable history records (UGD-18) | 1 |
 | `E-RESTORE-CONFIRM` | a restore apply without the typed Registry key, with another key, or with no digest (UG-9.6) | 1 |

@@ -181,6 +181,8 @@ a file's do.
 
 - The plan writes nothing. It fetches the remote's Ledger and reset refs as objects only. No ref moves, even when
   your `remote.<name>.fetch` maps `refs/tessera/*`, and git runs no automatic maintenance.
+- It reads your configuration and your documents at the commit where your Default branch stands on the remote, not where
+  your clone last fetched it. Any landing after that voids the plan: the apply refuses `E-RESET-MOVED`.
 - The plan is computed even while the Registry refuses `E-ALLOC-REGRESSION`. `ledger reset` is the one command that
   reads a regressed Ledger, since it is the recovery.
 - The plan reads this clone's High-water mark as recorded, without fetching. When it moves before you apply, the
