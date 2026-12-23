@@ -97,7 +97,7 @@ SMALLEST = (
           {ADR_2: f"# ADR-2 — Two\n\n| a | b | c |\n|---|---|---|\n| ` | [x]({HOST}{{path}}) | ` |\n"}, POLICIES),
     Small("a name in a code span over two lines", {ADR_2: "# ADR-2 — Two\n\n`{first}\n{rest}`\n"}, ("redact",)),
     Small("the length of a withheld section before a shown one",
-          {"docs/adr/ADR-001.md": "# ADR-1 — One\n\n## 2. Hidden\n\n{private}\n\n## 3. Last\n"}, POLICIES),
+          {f"docs/adr/ADR-{1:03}.md": "# ADR-1 — One\n\n## 2. Hidden\n\n{private}\n\n## 3. Last\n"}, POLICIES),
     Small("the length of a withheld row before a shown row that holds a cut",
           {LOG: "# Log\n\n## LOG-1 — One\n\n## LOG-2 — Two\n\n{private}\n\n## LOG-3 — Three\n\nSee {address}.\n"},
           ("redact",)),

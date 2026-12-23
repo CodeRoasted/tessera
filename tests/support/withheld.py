@@ -300,7 +300,7 @@ def tree(secret: Secret, longer: bool, all_cases: list[Case]) -> dict[str, str]:
     sections, a withheld section of a shown Entry and a withheld row's text of other lengths."""
     more = "\nOne more private line.\n\n## 7. Another private part\n\nText.\n" if longer else ""
     lines = "\nMore private.\nAnd more.\n" if longer else ""
-    out = {"docs/adr/ADR-001.md": "# ADR-1 — Public decision\n\n## 1. Shown\n\nText.\n\n## 2. Hidden\n\nPrivate.\n"
+    out = {f"docs/adr/ADR-{1:03}.md": "# ADR-1 — Public decision\n\n## 1. Shown\n\nText.\n\n## 2. Hidden\n\nPrivate.\n"
                                   + lines + "\n## 3. Last\n\nText.\n",
            SHARED: f"# Log\n\n## LOG-1 — One\n\nText.\n\n## LOG-2 — Two\n\nPrivate.\n{lines}\n## LOG-3 — Three\n\n"
                    f"It follows {secret.address}.\n"}

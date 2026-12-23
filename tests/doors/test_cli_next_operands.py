@@ -373,8 +373,8 @@ def test_a_field_the_check_trusts_admits_no_character_a_shell_reads():
     for name in ("registryKey", "scope"):
         pattern = re.compile(schema[name]["pattern"].removesuffix("$") + r"\Z")
         assert pattern.search("a1") and not [char for char in SPECIAL if pattern.search(f"a{char}1")], name
-    assert address.parse("ADR-1.a-b") is not None
-    assert not [char for char in SPECIAL for text in (f"ADR-1.a{char}b", f"ADR{char}-1", f"ADR-1{char}")
+    assert address.parse("ZZ-1.a-b") is not None
+    assert not [char for char in SPECIAL for text in (f"ZZ-1.a{char}b", f"ZZ{char}-1", f"ZZ-1{char}")
                 if address.parse(text) is not None]
 
 
