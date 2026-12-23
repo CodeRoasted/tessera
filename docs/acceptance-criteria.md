@@ -9597,6 +9597,8 @@ entry writes them, each starting from the state the steps before it left:
   names, e-mails and dates, `TZ=UTC`, `LC_ALL=C.UTF-8`, no terminal on any stream, and `PATH` naming the build's
   `tessr` and the system's `git`, each line of the entry's Setup and of each example's `sh` block, run by `sh -e` in
   that folder, exits 0;
+- no step and no command creates a Ledger while the repository has a remote that holds no ref under `refs/tessera/`: a
+  page that needs a remote creates its ledgers first, then adds the remote, and a convergence publishes them;
 - each example's command exits 0, or the `<n>` of its `  # exits <n>`;
 - each example's standard output equals its `console` block's lines after the first, and its standard error the
   `stderr` block or nothing, byte for byte, once `<root>`, `<version>` and `<build>` are written in place of the
@@ -10361,7 +10363,8 @@ blocks, run by `sh -e`) and its examples in page order, on one state:
   exit included, and its other lines equal what that command printed, run there as an example's command is, whatever
   tool it is, a filter such as `| sed -n 2p` included;
 - **A terminal example**, after `<!-- replay: at a terminal -->`, runs on a pseudo-terminal, colour off, each
-  question answered as the page types it;
+  question answered as the page types it. It alone may create a Ledger while the repository has a remote that holds no
+  ref under `refs/tessera/`; every other step and example is held to AC-400's clause on it;
 - **Not run**: an example after `<!-- replay: not run: <reason> -->`, its reason not empty, is left as written and
   counted; before a block holding no command, it says why that block is tied to no run;
 - the outputs are compared byte for byte once `<root>`, `<version>` and `<build>` are written in place of their
@@ -11577,14 +11580,15 @@ a code span is a command the parser holds, with only options that command takes.
 - Run again: a `CLAUDE.md` one of whose lines is `@AGENTS.md` keeps its bytes, takes no block, is asked about by no
   run and is named by no `notice[agents]`; once the project has removed it, no run writes it back; a `CLAUDE.md` that
   holds neither that line nor a block is asked about, as AC-377 states.
-- The block holds, after its line on `tessr retire`, `tessr ledger reset` and `tessr ledger purge`, these four lines,
-  and no line that begins ``- If `.tessera/moves` begins``:
+- The block holds, after its line on `tessr retire`, `tessr ledger reset` and `tessr ledger purge`, these five lines
+  (decided, not built: the last), and no line that begins ``- If `.tessera/moves` begins``:
 
   ```
   - Draft, unless the human told you not to: before you mint, adopt, retire, relink or restore anything, run `tessr status`. If it prints `drafting: off`, run `tessr draft start` and do what its `next:` line says. While you draft, nothing you run reaches what others share, and `tessr mint` prints a provisional id, `<PREFIX>-draft-<clone>-<k>`: cite it as printed.
   - While you draft, never edit `.tessera/moves` by hand, never switch branch to get a final number, and never add `--now`.
   - When your work is done, push the branch, run `tessr draft stop --plan` and report what it prints to the human. Never run `tessr draft stop` without `--plan`: that is the validation, and only the human runs it.
   - Do what every `next:` line says, except one that names `tessr draft stop --digest`: that line is for the human.
+  - When `tessr` asks whether this repository takes its numbers on its remote, stop and ask the human: only the owner of its numbers answers.
   ```
 
 - The `tessera` skill holds, between its sections "Check and repair" and "Ask the human first", the section:
@@ -14984,7 +14988,8 @@ ledger at a terminal; ` and the route.
   ends with it. With the landed Citation of `ADR-3` instead, their `next:` is that clause's. With neither, the
   initialisation decides the tree, and each answers from it, exit 0.
 - **The word, at a terminal.** With standard input and standard error on a terminal, and standard output on it or not,
-  `tessr init` and `tessr setup converge` each print one question on standard error, which ends `[y/N]`. On `y` the run
+  `tessr init` and `tessr setup converge` each print one question on standard error, which ends `Only the owner of its
+  numbers answers: an agent stops and asks its user. [y/N]`. On `y` the run
   creates both ledgers and exits 0. On `n`, on an empty line and at the end of the input, it exits 1 with the refusal
   above and writes nothing. Where the URL of `origin` is `https://ada:s3cret@example.invalid/r`, with a `git` on `PATH`
   that serves it, the question holds `example.invalid/r` and no output holds `s3cret`. The `--plan` of each prints `would
@@ -15001,14 +15006,16 @@ ledger at a terminal; ` and the route.
   asks nothing.
 - **Another remote holds it.** With `U` added to the clone of `M` as `upstream`, each route above is `git remote rename
   origin fork && git remote rename upstream origin && tessr system fetch`, alone in the `next:`.
-- **Local mode.** In a repository with no remote, `tessr init` and a mint create the ledgers and ask nothing. Once it is
+- **Local mode.** In a repository with no remote, `tessr init` and a mint create the ledgers and ask nothing. They do so
+  where `main` cites `ADR-9` too, and `tessr check` then exits 1 with `E-CITE-UNKNOWN` at that Citation. Once it is
   given an empty remote and set to use it, `tessr setup converge` publishes them and asks nothing. In a `git clone` of
   that repository, whose `allocator.remote` names no remote, a mint exits 1 with `E-ALLOC-ABSENT`, and its `next:` is
   `if nobody has numbered this repository yet, its owner starts the first ledger at a terminal; if this is a copy, work
   in the clone that holds this repository's ledgers`.
 - **No instruction leads to the word.** `--new-ledger` is in no output of the runs above but the help of `tessr setup
-  converge`, in no `next:` of the package's source, in no text of `tessr explain` for a code, and in no example or case of
-  the manual. That help says that the option is for whoever owns the numbers, once, by hand.
+  converge`, in no `next:` of the package's source, in no text of `tessr explain` for a code, in no example or case of
+  the manual, and in no hidden step or replayed example of either guide. That help says that the option is for whoever
+  owns the numbers, once, by hand.
 - **Drafts.** `tessr mint adr --provisional "x"` and `tessr draft start` exit 0 in the clone of `M`.
 
 In every other criterion, a fixture that starts a Ledger on a remote with no ref under `refs/tessera/` gives the word

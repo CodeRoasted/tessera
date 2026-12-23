@@ -670,7 +670,9 @@ discover it at merge.
     counter the clear witness records (ADR-13.2), each read only where the start in force reads it;
   - **a Citation**, on the Default branch, of a number above the counter the new Ledger would start at is evidence
     where no landed number is. The gate refuses a declaration beside a Citation it does not decide (RUL-175), so one
-    that landed names a number of a lost Ledger, or a wrong id. A file `citations.debt` lists is not read for it;
+    that landed names a number of a lost Ledger, or a wrong id. A file `citations.debt` lists is not read for it.
+    In a repository that has no remote, no Citation is evidence: no other Ledger can have granted its number. The Ledger
+    is created, and `tessr check` refuses the Citation, `E-CITE-UNKNOWN`;
   - with evidence, and no ref `refs/tessera/alloc/<key>` on the remote (in Local mode, in the clone), a Ledger
     granted that number and no Ledger this clone can read holds it. Every command that converges refuses
     `E-ALLOC-ABSENT`, exit 1, before it writes a Ledger, a file or a ref. The number named is the greatest such number,
@@ -711,10 +713,12 @@ discover it at merge.
       git's, without its credentials:
 
       ```
-      origin (https://github.com/acme/acme.git) holds no ledger. Does this repository take its numbers there? Answer no if it is a fork or a copy. [y/N]
+      origin (https://github.com/acme/acme.git) holds no ledger. Does this repository take its numbers there? Answer no if it is a fork or a copy. Only the owner of its numbers answers: an agent stops and asks its user. [y/N]
       ```
 
-      `--plan` prints `would ask: ` and the question, then the lines of a run answered `y`.
+      It says who answers because an agent may hold a pseudo-terminal, and reaches it by a `next:` that ends on `tessr
+      init`. The block that `tessr setup agents` writes says the same (ADR-34.2.11.8). `--plan` prints `would ask: ` and
+      the question, then the lines of a run answered `y`.
     - **`--new-ledger <key>` is the word typed**, for any declared Registry: it is said of the remote, so the others are
       then decided as on a remote that holds a ref of Tessera's.
     - **Without it**, each other command that converges, and these two with `--json`, with `--defaults` or with no
@@ -859,7 +863,9 @@ discover it at merge.
   - **A copy where `check` reads the files alone**, CI on a mirror included. Where the initialisation decides the tree
     (ADR-8.2), a retired Entry reads as bound, and a Citation of it passes. A first installation needs that answer
     before it has a Ledger, and the two look alike. The MCP door gives none there (ADR-22.2.5).
-  - **A wrong word**, whoever gives it, and a Local mode clone whose remote was removed.
+  - **A wrong word**, whoever gives it. The question tells an agent to stop, and no wording makes sure that it does: one
+    that holds a pseudo-terminal can type `y`.
+  - **A Local mode clone whose remote was removed.** It reads as a repository that never had one.
   - **An older `tessr` on a copy.** It creates the Ledger with no question, and that Ledger is then the proof for
     every other clone.
   - **A High-water file that does not read.** The clone has lost its marks, so its reads take the view as it stands.

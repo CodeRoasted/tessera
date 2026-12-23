@@ -1128,13 +1128,14 @@ say plainly that an agent handling Tessera should draft. The texts an agent read
 they are written in plain English, outside the house wording rule (ADR-23.2.5.1).
 
 - **The block** `tessr setup agents` writes holds, after its line on `tessr retire`, `tessr ledger reset` and
-  `tessr ledger purge`, four lines:
+  `tessr ledger purge`, five lines (decided, not built: the last):
 
   ```
   - Draft, unless the human told you not to: before you mint, adopt, retire, relink or restore anything, run `tessr status`. If it prints `drafting: off`, run `tessr draft start` and do what its `next:` line says. While you draft, nothing you run reaches what others share, and `tessr mint` prints a provisional id, `<PREFIX>-draft-<clone>-<k>`: cite it as printed.
   - While you draft, never edit `.tessera/moves` by hand, never switch branch to get a final number, and never add `--now`.
   - When your work is done, push the branch, run `tessr draft stop --plan` and report what it prints to the human. Never run `tessr draft stop` without `--plan`: that is the validation, and only the human runs it.
   - Do what every `next:` line says, except one that names `tessr draft stop --digest`: that line is for the human.
+  - When `tessr` asks whether this repository takes its numbers on its remote, stop and ask the human: only the owner of its numbers answers.
   ```
 
   Its line `Run tessr check before you commit. When a tessr command refuses, do what its next: line says.` stays.
