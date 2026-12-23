@@ -71,7 +71,7 @@ Written for a successor who knows nothing of the session. Each piece has its con
 
 ## A finding cannot move from one list of accepted findings to the other
 
-Found by the designer of the hook (`trials/hook-design/t3.py`, in the container only), in the full check too: a finding accepted in `ignore.toml` cannot be moved to `citations.debt`, `history` or `exclude`, nor back. The new acceptance alone is refused as stale; with the old one removed in the same commit, the finding itself is refused. The stale finding's `next:` so leads to a second refusal. UGD-7.3.2 says "Keep a finding in one list" on `epic/check--hook-contract`. **Recommended:** a change to `.tessera/registries.toml`'s outcome lists and `.tessera/ignore.toml` alone is judged with its own lists. No contract yet.
+Found by the designer of the hook (`judges/hook/t3.py` on `epic/check--judges`), in the full check too: a finding accepted in `ignore.toml` cannot be moved to `citations.debt`, `history` or `exclude`, nor back. The new acceptance alone is refused as stale; with the old one removed in the same commit, the finding itself is refused. The stale finding's `next:` so leads to a second refusal. UGD-7.3.2 says "Keep a finding in one list" on `epic/check--hook-contract`. **Recommended:** a change to `.tessera/registries.toml`'s outcome lists and `.tessera/ignore.toml` alone is judged with its own lists. No contract yet.
 
 ## Finding 17 of the audits: a `{label}` between two identity fields
 
