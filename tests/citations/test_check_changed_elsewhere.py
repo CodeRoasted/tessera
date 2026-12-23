@@ -1,7 +1,8 @@
 """`check --changed` where the change brings a finding located in a file it does not touch (ADR-8.2, AC-74, ADR-11.4): a
 line of the Moves file or an item of the ignore list taken back, a declaration, a relocation whose files stay, a path
-that collides with an Entry's. Each test starts from a `HEAD` the full check passes and stages one path; `--changed` and
-the commit hook must refuse what the full check refuses, as they do for a form change and a tightening."""
+that collides with an Entry's, the file of an Entry moved by an earlier commit removed. Each test starts from a `HEAD`
+the full check passes and stages one path; `--changed` and the commit hook must refuse what the full check refuses, as
+they do for a form change and a tightening."""
 
 from __future__ import annotations
 
@@ -135,3 +136,14 @@ def test_a_path_that_collides_with_an_unchanged_entry_is_refused_under_changed(w
     blob = world.git(repo, "hash-object", "-w", REC_1)
     world.git(repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},{added}")
     assert_the_change_is_refused(world, repo, added, [("E-FORM-PORTABLE", REC_1)])
+
+
+def test_a_removed_file_whose_entry_moved_there_is_refused_under_changed(world):
+    """The finding is located at the path the Ledger records, which an earlier commit already left."""
+    repo = local_repo_with(world, {REC_1: "# REC-1 — One\n\nFirst.\n"}, registries=REGISTRIES)
+    moved = "docs/adr/one.md"
+    world.git(repo, "mv", REC_1, moved)
+    world.git(repo, "commit", "-q", "-m", "an exact move, followed")
+    assert judged(world, repo) == (0, []), "HEAD must be clean before the file is removed"
+    world.git(repo, "rm", "-q", moved)
+    assert_the_change_is_refused(world, repo, moved, [("E-ENTRY-UNBOUND", REC_1)])
