@@ -13,7 +13,7 @@ Status: running
 |---|---|---|---|
 | 1. Nine repairs of what deletes or loses | merged with main (one row of UGD-20), with a judge | `epic/numbers--repairs-nine` | `7dbd987b` |
 | 2. Three repairs of what falsifies | the outside judge added tests (`kleio/three-defects`, `18e7f36c`), one red: a foreign section moved, renamed, moved again. A builder repairs it. No written verdict seen yet | `epic/numbers--three-repairs` | `18e7f36c` |
-| 3. A granted draft survives a full disk | contract written; its review refused it with 9 findings; the designer answers them | `epic/numbers--full-disk` | `47546964` |
+| 3. A granted draft survives a full disk | contract accepted after two reviews (AC-draft-fd2ea1-1 to -5); a tester writes the red tests; then a builder | `epic/numbers--full-disk` (contract), `epic/numbers--full-disk-tests` | `a5d72a5a` |
 | 4. Sync: 2, 19, 20 (18 comes with piece 2) | builder running; 20 is also repaired on `heph/ledger-trust` (`71a16b5b`): same code asked for | `epic/numbers--sync-landing` | |
 | 5. Who starts a numbering: the judge's tools | harness and model being prepared from the contract at `b6fd2223` | `epic/numbers--trust-search`, `epic/numbers--trust-model` | |
 | 6. The rest of the audits, and group A of the questions | contract accepted by its reviewer at the third pass; a tester writes the red tests on top of piece 1, the renamed default branch first; then a builder | `epic/numbers--audits` (contract), `epic/numbers--audits-tests` | `86c02654` |
