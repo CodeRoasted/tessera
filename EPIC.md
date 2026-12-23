@@ -50,7 +50,7 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
      - **`tessr sync` and `tessr draft stop`, 60 KB free: a draft of 37,925 bytes is granted, exit 0, the entry holds 8,192 bytes (`draft stop`: 4,096) and the draft file is deleted.** The document is in no file any more. Cause: `_write_new` (`service.py:991`), then the delete (`service.py:6491`). With 36 to 52 KB free (6 runs) both commands failed and the draft stayed whole.
      - `mint` of a new entry file: 7 runs, no cut file seen (203 bytes fit in one block).
    - The clone's own state files, cut by a shim in 4 trials and not by a real disk: no number was given twice. `provisional.json` cut: every later `mint --provisional` ends `E-ENGINE-INTERNAL` and no repair is printed. `high-water.json` cut: refused `E-ALLOC-MARK` with its repair, as designed. `clone-id` cut: 4 mints refused, then the clone works again. `engine.json`: not read yet.
-   - Test: `tests/foundation/test_runtime_short_write.py`, 3 strict expected failures. **Recommendation: repair this first, it is a few lines.**
+   - Test: `tests/foundation/test_runtime_short_write.py`, 3 strict expected failures, seen red by the lead without the mark, and green on a private copy where the two functions write in a loop until every byte is written. **Recommendation: repair this first, it is a few lines.**
 
 ## Questions for the owner
 
