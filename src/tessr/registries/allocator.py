@@ -27,7 +27,7 @@ from ..foundation.wire import FETCH_NEXT, level_next
 from . import fetchlines, ledger, moves
 from .granting import Given, LandedAbove, Landings, Places, Taken, following
 from .ledger import FETCHED_FLOOR_PREFIX, FETCHED_RESET_PREFIX, FLOOR_PREFIX, RESET_PREFIX
-from .returning import Absent, held_elsewhere, question, way_back
+from .returning import Absent, gone_next, held_elsewhere, question
 
 T = TypeVar("T")
 
@@ -1057,7 +1057,7 @@ class Allocator:
         push it no more, the reset's plan; when a floor records the Registry's purge, every `purged` line below the mark,
         the purge that raises the floor to the mark (rule 3), the message naming the floor whose line is the highest;
         when only the witness lists the Ledger deleted, the reset's plan (rule 4); when the Ledger is gone and nothing
-        records its end, the command that asks a person (`returning.way_back`); else the push that restores the mark over
+        records its end, the command that asks a person (`returning.gone_next`); else the push that restores the mark over
         an ancestor of it (`restoring`, rule 5). No `next` writes a Ledger ref a floor or the witness records as deleted,
         nor one that is gone. In remote mode
         the message says the way out of whoever may not push (`STUCK`)."""
@@ -1073,7 +1073,7 @@ class Allocator:
             why = f"; the floor {ref} records its purge at counter {highest}, below this clone's mark at {mark.counter}"
             then = f"raise the floor to this clone's mark: tessr ledger purge {operand(registry)} --plan"
         elif mark.head is None and not deleted:
-            then = way_back(self.git, self.state, registry, f"{joining(registry)} --floor <a number above the last one given>"
+            then = gone_next(self.git, self.state, registry, f"{joining(registry)} --floor <a number above the last one given>"
                             if mark.standing == PRUNED else None)
         elif mark.standing == PRUNED or deleted:
             then = joining(registry)
@@ -1083,9 +1083,10 @@ class Allocator:
                     f"{REGRESSED}{'' if self.state.local_mode else f'; {STUCK}'}{why}",
                     f"{mark.seen} or a descendant", found, then)
 
-    def ended(self, registry: str) -> bool:
-        """Whether a floor records a purge of the Ledger of `registry`, or the clear's witness lists it deleted."""
-        return self._recorded_end(registry, self.fetched_refs())
+    def ended(self, registry: str, listed: dict[str, str] | None = None) -> bool:
+        """Whether a floor records a purge of the Ledger of `registry`, or the clear's witness lists it deleted: in the view, or
+        in `listed`, refs named as the view names them."""
+        return self._recorded_end(registry, self.fetched_refs() if listed is None else listed)
 
     # -- writing the ledgers -------------------------------------------------------
 

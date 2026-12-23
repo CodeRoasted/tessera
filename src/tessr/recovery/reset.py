@@ -35,7 +35,7 @@ from ..registries.index import DerivedIndex
 from ..registries.converge import check_unaccepted
 from ..registries.ledger import (FETCHED_RESET_PREFIX, RELEASED, REMOVED, RESET_PREFIX, RETIRED, LedgerHead, Row,
                                  ref_epoch)
-from ..registries.returning import way_back
+from ..registries.returning import gone_next
 from ..registries.trees import CommitTree
 
 DIGEST_HEX = 16
@@ -220,16 +220,21 @@ class Reset:
         self.state = state
         self.index = index.reading()
         self.view = view
+        self._records: dict[str, str] = {}
 
     def _put_back(self, key: str, seen: str) -> str:
         """The `next` of a plan that has only `key`'s last-seen head to put back: the push, where a floor or the clear's
-        witness holds every counter a grant could give again, else a fetch's refusal of the same state (`way_back`)."""
+        witness holds every counter a grant could give again, else a fetch's refusal of the same state (`gone_next`)."""
         if self._ended(key):
             return restoring(self.state, key, seen, None)
-        return way_back(self.git, self.state, key)
+        return gone_next(self.git, self.state, key)
 
     def _ended(self, key: str) -> bool:
-        return Allocator(self.git, self.runtime, self.state).ended(key)
+        """Whether a purge or a clear recorded the end of `key`'s Ledger: by the remote's own records as `_remote` read them,
+        since a clone's clear deletes its view, and by this clone's in Local mode."""
+        allocator = Allocator(self.git, self.runtime, self.state)
+        return allocator.ended(key, None if self.state.local_mode else
+                               {allocator.view_of(ref): commit for ref, commit in self._records.items()})
 
     def _mark(self, key: str, remote_head: str | None) -> dict[str, Any] | None:
         """This clone's mark of `key`; where the Ledger is gone, the head of the view when it is newer, which git's own
@@ -252,20 +257,25 @@ class Reset:
             return self.git.refs(alloc).get(alloc), {name: oid for name, oid in self.git.refs(prefix).items()
                                                      if ref_epoch(prefix, name) is not None}
         remote = self.state.remote
-        listed = self.git.run("ls-remote", remote, alloc, prefix + "*")
+        listed = self.git.run("ls-remote", remote, alloc, prefix + "*", ledger.FLOOR_PREFIX + "*", ledger.CLEARED_REF)
         if listed.returncode != 0:
             raise remote_error(remote, "listing the ledger and reset refs failed", listed)
         refs: dict[str, str] = {}
+        records: dict[str, str] = {}
         for line in listed.text.splitlines():
             oid, _, name = line.partition("\t")
             if name == alloc or ref_epoch(prefix, name) is not None:
                 refs[name] = oid
-        if refs:
+            elif name == ledger.CLEARED_REF or name.startswith(ledger.FLOOR_PREFIX):
+                records[name] = oid
+        self._records = records
+        wanted = {**refs, **{name: oid for name, oid in records.items() if not self.git.has_commit(oid)}}
+        if wanted:
             fetched = self.git.run("fetch", "--no-auto-maintenance", "--no-write-fetch-head", "--refmap=", remote,
-                                   *sorted(refs))
+                                   *sorted(wanted))
             if fetched.returncode != 0:
                 raise remote_error(remote, "fetching the ledger and reset refs failed", fetched)
-            moved = sorted(name for name, oid in refs.items() if not self.git.has_commit(oid))
+            moved = sorted(name for name, oid in wanted.items() if not self.git.has_commit(oid))
             if moved:
                 raise fail("E-RESET-MOVED", ", ".join(moved), "the remote refs moved while the plan read them",
                            "the commits ls-remote listed", "other commits after the fetch",
