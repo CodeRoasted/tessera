@@ -16,7 +16,7 @@ Status: running
 | 1b. AC-103 to AC-221: 517 promises, 22 new tests | judged: accepted but for 5 tests that repeat older ones, 4 lines, and clauses missing in 7 of 8 criteria read; with a fresh repairer | `epic/proof--map-ac-2` | `60343de4` |
 | 1c. AC-222 to AC-321: 498 promises, 14 new tests | judged: accepted but for 2 tests to drop (one asked for what RUL-211 has decided and not built), 1 to strengthen, 16 lines and missing clauses; with a fresh repairer | `epic/proof--map-ac-3` | `ea7ec64e` |
 | 1d. README, user guide, cases: 260 promises, 9 weak and 17 with nothing behind them (false sentences among them), 13 new test functions | **closed**: accepted by its judge, merged | `epic/proof--map-guide` | `9cac933e` |
-| 1e. AC-322 to AC-418: 429 promises, 10 new tests | judged: accepted but for a list (4 of 25 sampled lines wrong; nothing holds the lease of a clear's push), with a fresh repairer | `epic/proof--map-ac-4` | `02a8bee0` |
+| 1e. AC-322 to AC-418: 451 promises, 338 held, 113 weak (output and time by reading, 3 gates) | judged, repaired on every point, back with its judge | `epic/proof--map-ac-4` | `c4d5d67d` |
 | 1f. AC-419 to AC-514: 449 promises, 335 held by a test seen red; most of output and time by reading; 9 new tests | done by its author, being judged | `epic/proof--map-ac-5` | `e0d1f62d` |
 | 1g. AC-515 to AC-609, guide in depth, knowledge base guide | not started, by the Founder's order | | |
 | 2. Mutation: the tools | done; soundness: 152 of 152 the same verdict forked and fresh, 60 known mutants replayed (4 killed ones survived a partial set of tests, not confirmed why) | `epic/proof--mutation-tool` | `4200ded4` |
