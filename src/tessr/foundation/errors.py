@@ -244,8 +244,8 @@ CATALOG: dict[str, Code] = {
     "E-MINT-TITLE": Code(
         EXIT_REFUSED,
         (
-         "The title is empty, too long, or holds a line break, or the file name it renders is too long or "
-         "not portable."),
+         "The title is empty, too long, or holds a line break, the file name it renders is too long or "
+         "not portable, or the row it would write is read as no entry."),
         "docs/user-guide/016-changing-a-registry.md#1-how-files-are-named"),
     "E-MINT-EXISTS": Code(
         EXIT_REFUSED,
@@ -730,7 +730,8 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         (
          "A File registry's file breaks its Row form: a lower-level heading after the first row, another "
-         "Registry's id as a Row key, an empty key cell, or two rows with one key."),
+         "Registry's id as a Row key, an empty key cell, or two rows with one key; or it ends inside an open "
+         "block, where a mint's row would be read as no entry."),
         "docs/user-guide-depth/020-errors-by-code.md"),
     "E-MINT-NO-TABLE": Code(
         EXIT_REFUSED,

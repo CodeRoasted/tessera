@@ -5428,9 +5428,11 @@ class Service:
     def _check_row(self, reg: Registry, title: str, planned: set[str]):
         """Refuse a mint into a file registry before any number is allocated: a table-row file
         without a row table (`E-MINT-NO-TABLE`), a text key the file or this group already holds
-        (`E-MINT-EXISTS`). Returns the rendering of the rows this registry's mint writes."""
+        (`E-MINT-EXISTS`), a row the file would not read back as an entry (`_check_read_back`). Returns the rendering of
+        the rows this registry's mint writes."""
         form = reg.rows
         if form.on == rowform.HEADING:
+            self._check_read_back(reg, self._file_bytes(reg), title)
             return lambda number, title, day: (rowform.LOCATOR_MARK + reg.entry_id(number),
                                                self._heading_row(reg, reg.entry_id(number), title, day))
         data = self._file_bytes(reg)
@@ -5449,6 +5451,7 @@ class Service:
                            "a title whose key no row of the file has", f"the key {key}",
                            "mint another title, or use the existing row")
             planned.add(key)
+        self._check_read_back(reg, data, title)
 
         def render(number: int, title: str, day: str) -> tuple[str, bytes]:
             entry_id = reg.entry_id(number)
@@ -5456,6 +5459,33 @@ class Service:
             return rowform.LOCATOR_MARK + locator, rowform.table_row_bytes(form, names, entry_id, title)
 
         return render
+
+    def _check_read_back(self, reg: Registry, data: bytes | None, title: str) -> None:
+        """Refuse a mint whose row the file would not read back as an entry, before a number or a draft is spent on it
+        (ADR-9.2): the file's bytes with the row in place are read as every reader reads them, under a number no row
+        holds. Where a plain title is not read back either, the file is at fault, `E-FORM-ROWS`: it ends inside a block
+        that holds whatever is appended. Else the title is, `E-MINT-TITLE`: its text leaves the row with no key or no
+        title."""
+        def read(data: bytes | None) -> rowform.RowTable:
+            return rowform.read_rows(data, reg.rows, reg.prefix, list(reg.peers), reg.slugs, reg.former)
+
+        before = read(data)
+        entry_id = reg.entry_id(max([reg.counter_start - 1, *(row.number or 0 for row in before.rows)]) + 1)
+
+        def reads(title: str) -> bool:
+            after, key = self._with_row(reg, data, entry_id, title, "", None)
+            table = read(after)
+            return key != "" and table.find(key) is not None and len(table.errors) <= len(before.errors)
+
+        if reads(title):
+            return
+        if reg.rows.on == rowform.HEADING and not reads("Title"):
+            raise fail("E-FORM-ROWS", reg.path, "a row appended to the file would be read as no entry; nothing is granted",
+                       "a file whose last block is closed", "a code fence, a comment or an HTML block still open at its "
+                       "end", f"close it at the end of {reg.path}, then mint again")
+        raise fail("E-MINT-TITLE", "title", "the title is not acceptable",
+                   f"a title whose row {reg.path} reads back as an entry", f"{sent(title)}, whose row states no title",
+                   "write markup as code, or pass a title in plain words")
 
     def _write_row(self, reg: Registry, minted: Minted, title: str) -> dict[str, Any] | TesseraError:
         """Write a minted row into the registry's file: a heading row appended at its end (the
@@ -5498,23 +5528,9 @@ class Service:
                         granted: str | None = None) -> str:
         """Write one row carrying `entry_id` (final or provisional) and return its key; a heading row carries its
         shape's skeleton, a `granted` field filled with `granted` (None for a provisional row)."""
-        form = reg.rows
         full = self.worktree / reg.path
         keys = set(self.index.rows(data, reg).keys())
-        if form.on == rowform.HEADING:
-            key = entry_id
-            row = self._heading_row(reg, entry_id, title, granted)
-            after = row if data is None else data + b"\n" + row
-        else:
-            header = rowform.table_header(data, form) if data is not None else None
-            if header is None:
-                raise fail("E-MINT-NO-TABLE", reg.path, f"the registry's file holds no row table{owned}",
-                           f"a table whose header holds the column {form.column}", "no such table",
-                           f"write the table's header row and delimiter row in {reg.path}")
-            names, line = header
-            key = entry_id if form.key == rowform.ID_KEY else rowform.row_text_key(title, reg.slugs)
-            row = rowform.table_row_bytes(form, names, entry_id, title, rowform.line_terminator(data, line))
-            after = rowform.insert_after_line(data, line, row)
+        after, key = self._with_row(reg, data, entry_id, title, owned, granted)
         if key in keys:
             raise fail("E-MINT-EXISTS", f"{reg.path}#{key}", f"a row with this key already exists{owned}",
                        "a key no row of the file has", f"the row {key}", "remove or rename the existing row")
@@ -5522,6 +5538,23 @@ class Service:
         mode = stat.S_IMODE(full.stat().st_mode) if full.exists() else 0o644
         write_atomic(full, after, mode=mode)
         return key
+
+    def _with_row(self, reg: Registry, data: bytes | None, entry_id: str, title: str, owned: str,
+                  granted: str | None) -> tuple[bytes, str]:
+        """The file's bytes `data` with the row of `entry_id` in place, as a mint writes it, and that row's key."""
+        form = reg.rows
+        if form.on == rowform.HEADING:
+            row = self._heading_row(reg, entry_id, title, granted)
+            return row if data is None else data + b"\n" + row, entry_id
+        header = rowform.table_header(data, form) if data is not None else None
+        if header is None:
+            raise fail("E-MINT-NO-TABLE", reg.path, f"the registry's file holds no row table{owned}",
+                       f"a table whose header holds the column {form.column}", "no such table",
+                       f"write the table's header row and delimiter row in {reg.path}")
+        names, line = header
+        key = entry_id if form.key == rowform.ID_KEY else rowform.row_text_key(title, reg.slugs)
+        row = rowform.table_row_bytes(form, names, entry_id, title, rowform.line_terminator(data, line))
+        return rowform.insert_after_line(data, line, row), key
 
     def _provisional_outcome(self, reg: Registry, title: str) -> dict[str, Any] | TesseraError:
         try:
