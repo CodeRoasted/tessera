@@ -11,10 +11,6 @@ schema = {SCHEMA_VERSION}
 
 [project]
 name = "sections"
-default_branch = "main"
-
-[allocator]
-remote = ""
 
 [registries.notes]
 prefix = "NOTE"
@@ -37,8 +33,8 @@ syntax = "{{label}}. "
 
 def test_the_graph_names_the_section_that_an_entry_cites_and_not_its_entry(world):
     # refs: AC-323
-    repo = local_repo_with(world, {"docs/notes/one.md": "# NOTE-1 — One\n\n## 1. Scope\n\nText.\n",
-                                   "docs/notes/two.md": f"# NOTE-2 — Two\n\nIt follows {SECTION}.\n"}, REGISTRIES)
+    repo = local_repo_with(world, {"docs/notes/NOTE-1.md": "# NOTE-1 — One\n\n## 1. Scope\n\nText.\n",
+                                   "docs/notes/NOTE-2.md": f"# NOTE-2 — Two\n\nIt follows {SECTION}.\n"}, REGISTRIES)
     answered = world.tessr(repo, "system", "graph", "--tree", world.git(repo, "rev-parse", "HEAD"), "--json")
     assert answered.code == 0, answered.out + answered.err
     assert [(each["root"], each["span"], each["to"]) for each in answered.json()["citations"]] == [

@@ -6,8 +6,9 @@ from __future__ import annotations
 from support.world import write_lf
 from tessr.config.config import SCHEMA_VERSION
 
-ENTRY = "docs/adr/a.md"
-SECTION = "ADR" + "-1."
+ONE = "ADR" + "-1"
+ENTRY = f"docs/adr/{ONE}.md"
+SECTION = ONE + "."
 """The record's Address followed by a section's dot, spelled so that this file cites no section."""
 PLAN, FIRST = SECTION + "plan", SECTION + "first"
 REGISTRIES = f"""\
