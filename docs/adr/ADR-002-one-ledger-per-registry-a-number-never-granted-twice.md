@@ -743,6 +743,9 @@ discover it at merge.
       next: if a ledger ever gave numbers of adr: tessr explain E-ALLOC-ABSENT; if none did, the owner of these numbers starts one at a terminal: tessr setup converge
     ```
 
+    Where that run published or wrote something first, the message ends with it, `; already landed: wip, floor DEC at
+    2`: the ledgers in key order, the floors, then `the clear's witness`.
+
     Several are named as in the question, the refusal located at the first. In a tree that drafts, which refuses `tessr
     setup converge` (ADR-34.2.9), the command named is `tessr draft stop --plan`, by `tessr sync` too. An act with
     `--now` never meets this refusal there: it is refused first, `E-DRAFT-SHARED`, its `next:` the same command without
@@ -972,10 +975,18 @@ discover it at merge.
     refuses no adoption (ADR-13.2): at or below it, one commit releases it and grants nothing, and the act is refused
     `E-ADOPT-FLOOR`. The document that had the number first cannot take it back: adopted, it gets a new one, once its
     name and first line state none.
-    - **Until that release lands, a `map` line of such a number is not obeyed.** A validation reads as released each
-      `map` line whose number is at or below the floor or the witness's counter, and whose commit no head that the
-      floor or the witness lists as deleted holds. It gives the draft a new number, and releases the old one in the
-      same commit. A number that the Default branch states in that draft's document is kept.
+    - **Until that release lands, a `map` line of such a number is not obeyed**, and the number is released on proof
+      alone. The proof is that no head which the floor or the witness lists as deleted holds the commit that gave it.
+      The validation then gives the draft a new number, and releases the old one in the same commit. It brings by its
+      id a deleted head that the clone lacks. Where the remote no longer gives it, nothing is released and nothing
+      granted: `E-RESOLVE-SHALLOW`, `DOC-draft-3f9a1c-1 was given DOC-5, a number that a purge or a clear recorded,
+      and only the ledger it deleted tells whether another document had DOC-5; nothing is granted`, its `next:`
+      `validate this branch in a clone that holds <12 hex of that head>: tessr draft stop --plan`. A number that the
+      Default branch states in that draft's document is kept.
+    - **Of a commit that gave several numbers, only those that a record holds are released.** The others stand, so the
+      titles of one `tessr mint --also` may hold numbers that are neither consecutive nor in the order typed: with a
+      floor at 6, three titles given 5, 6 and 7 end at 8, 9 and 7. To release 7 too would burn a number that nobody
+      else had.
   - **What it costs.** One comparison, and one more on the read-back: each fetch already brings the floors and the
     witness. Where the read-back finds such a number, one push more.
   - **What breaks if this is wrong.** On a throwaway repository, each line followed being one `tessr` printed, a purge
@@ -1135,6 +1146,11 @@ discover it at merge.
   - **An adoption killed between its push and that release**, right after a purge or a clear was undone (section 2,
     *The remote's record counts*). The file stays bound to a number another document may have. Where `tessr adopt`
     ended with no number printed, ask everyone who minted before you cite what `tessr resolve` says of that file.
+  - **A draft whose number only a lost Ledger could judge.** No clone and no remote holds the head that a purge or a
+    clear deleted, so its validation stays refused `E-RESOLVE-SHALLOW`. Draft the document again: `tessr mint
+    --provisional` gives it another id, then delete the first draft and change each Citation of its id. A drafted
+    adoption takes another path too, or its row another title, since the Ledger holds the first place. The old number
+    stays a gap.
   - **A clone put back from a backup** forgot each grant it saw since, and so does one whose marks were rebuilt,
     `tessr system fetch --rebuild-marks`, after git's own fetch brought the damaged Ledger to its view. It refuses no
     Ledger that lost one, and its mint gives the number again. Before you mint in it, run `tessr system fetch` in a

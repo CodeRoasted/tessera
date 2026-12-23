@@ -15457,14 +15457,26 @@ Ledger of `adr` is then rewound to the head `S`, at counter 4. Each clause runs 
   `E-RESOLVE-RELEASED`. The file adopted, and the draft, hold `DEC-4` alone, in every clone that fetched. Killed
   between its two pushes, a validation run again gives `DEC-4`, and so does one in a third clone between them. An
   adoption of a file that states 3 is refused `E-ADOPT-FLOOR` after a purge, and its number is released.
+- **Released on proof alone.** In a clone that never held the head that the purge deleted, that validation run again
+  brings it by its id and does the same. Where the remote no longer gives it, `tessr draft stop --plan` exits 2 with
+  `E-RESOLVE-SHALLOW`, its message ending `and only the ledger it deleted tells whether another document had DEC-3;
+  nothing is granted`, its `next:` `validate this branch in a clone that holds <12 hex of that head>: tessr draft stop
+  --plan`, and no ref of the remote moves. In a clone that holds it, that command plans `DEC-4`. In the first clone,
+  the document drafted again under a new id, and the first draft deleted, is given `DEC-4`.
+- **Several numbers of one commit.** Clone `a` pushes first on a Ledger put back at counter 4, beside a floor at 6
+  that it never fetched. `tessr mint dec "A" --also "B" --also "C"` prints `DEC-8`, `DEC-9` and `DEC-7`, in that
+  order, for `A`, `B` and `C`, and `DEC-5` and `DEC-6` are released. In this case alone, a batch's numbers are not
+  consecutive.
 - **A floor or a witness made in Local mode.** In a repository in Local mode, `DEC-1` and `DEC-2` were given and never
   landed, `dec` was purged, then declared again, and an empty remote declared. `tessr setup converge`, answered `y`,
   prints `published floor DEC at 2` and creates the Ledger, and the next mint gives `DEC-3`, there and in a second
   clone. So it is after a clear, with `published the clear's witness`. With the Ledger of `notes` waiting, one push
-  carries both. Where the remote holds a floor of `DEC` at 1, or one at 5, the floor is then at 2, or at 5, a child of
-  the remote's with the `purged` lines of both. A witness holds the greater counter of each prefix in the same way.
-  The clone then holds no `refs/tessera/floor/DEC` and no `refs/tessera/cleared` of its own, and the next `tessr setup
-  converge` publishes nothing.
+  carries both. Where the remote holds a floor of `DEC` at 1, or one at 5, without that purge, the floor is then at 2,
+  or at 5, a child of the remote's with the `purged` lines of both. Where it holds that purge, nothing is pushed. A
+  witness is judged so by its deleted heads, and holds the greater counter of each prefix. A clone that lacks the
+  remote's older commits does the same. Where a floor or a witness does not read, on either side, the run is refused
+  and the clone's own refs stand. Else the clone then holds no `refs/tessera/floor/DEC` and no `refs/tessera/cleared`
+  of its own, and the next `tessr setup converge` publishes nothing.
 - **In a shallow clone**, `git clone --depth 1`, `ADR-7` is refused the same way, the commit named the oldest the clone
   holds that states it. A number removed at or before that boundary refuses nothing.
 - **In Local mode**, the local default branch is read, `main` for `origin/main` in the message.
@@ -15574,6 +15586,8 @@ No ref of the remote moves, and no file is written.
 - **Every command that would write there is refused.** `tessr mint adr "x"`, `tessr adopt` of a new file of `docs/adr`,
   `tessr sync` on a branch that holds a draft of `adr`, and the `--plan` of each, give the refusal for `adr`. `tessr
   setup converge`, plain and with `--json`, gives it for `adr, notes`, once it has converged every other Registry.
+  Where it published the waiting Ledger of `wip` and a floor first, its message ends `; already landed: wip, floor DEC
+  at 2`.
 - **`tessr init` goes on.** Plain, with `--json` and with `--defaults`, on `n` at a terminal, and in a tree that drafts,
   where a terminal is asked nothing and `--plan` prints no `would ask: `, `tessr init` exits 0, creates no Ledger, and
   writes the hooks and git's fetch lines as it does where nothing waits. It prints the refusal's message and `next:` as

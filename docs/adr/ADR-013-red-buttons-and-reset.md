@@ -104,13 +104,14 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
 - **Publishing the floors and the witness that Local mode wrote** (AC-draft-32b49e-1). Every floor of the clone and its
   `refs/tessera/cleared` are published in the same push as the ledgers that wait and their reset refs. Where no Ledger
   waits, they have a push of their own. No Ledger is started, and no number given, before the read-back shows them.
-  - **Where the remote holds one already**, the greatest counter of each prefix stands. The commit pushed is a child
-    of the remote's, without force, as a second purge or a second clear writes it. A floor takes the greater counter
-    and the `purged` lines of both. A witness takes the deleted refs of both, the newer start, and for each prefix the
-    greater counter with the newer commit. Where the remote's already holds all of it, nothing is pushed.
-  - **Once the read-back shows them**, the clone's own floors and witness are deleted: the remote's are the record,
-    and a later clear there would otherwise be undone by the next convergence. In Local mode a clone counts from its
-    own floors and witness and from its view of any remote's, the greatest of them.
+  - **Only what the remote does not hold is published.** A floor is covered by a remote floor that holds each of its
+    `purged` lines, and a witness by one that holds each of its deleted heads. The lists are compared, never the
+    ancestry of a commit that this clone may lack. What is not covered goes as a child of the remote's, without force:
+    both lists, the greater counter of each prefix with the newer commit, the newer start. A ref that does not read, on
+    either side, stops the run.
+  - **Once the read-back shows them covered**, and never before, the clone's own floors and witness are deleted: the
+    remote's are the record, and a later clear there would otherwise be undone by the next convergence. In Local mode
+    a clone counts from its own floors and witness and from its view of any remote's, the greatest of them.
   - **It asks nothing**, since a floor starts no numbers: it can only pass over some. A convergence prints `published
     floor DEC at 2` and `published the clear's witness`, its plan `would publish` each. A remote's ref that moved
     meanwhile is `E-ALLOC-PUBLISH`, as for a Ledger.
