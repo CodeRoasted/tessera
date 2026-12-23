@@ -935,7 +935,9 @@ commit and edits its body in the next:
 - on a third branch, drafting, that renames the section in place, then edits its body to cite a Provisional id
   `DEC-draft-<clone>-1` it minted, the validation of the draft (`tessr draft stop --digest`) grants the id, rewrites
   it in that body and appends the one `confirm` line whose `<body>` is the section's body on `main`; the commit
-  `git merge --no-ff` makes of the validated branch on `main` then exits 0, with no `fix confirm` run anywhere;
+  `git merge --no-ff` makes of the validated branch on `main` then exits 0, with no `fix confirm` run anywhere; when
+  the new title cites that id too, the line's `<to-title>` holds the Provisional id, never the final one, whatever
+  number the grant gives, and the same merge commit exits 0;
 - a branch that renames no cited section, or edits one without renaming it, gets no notice and no line from `sync`;
   `sync --plan` prints the lines and writes none.
 
