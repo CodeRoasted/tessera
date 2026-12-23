@@ -2317,7 +2317,7 @@ def bump_next(default_schema: int) -> str:
     flight is no defect to repair. It names both schemas and the one route, the bump landed alone, judged by its own
     configuration."""
     return (f"the default branch is at schema {default_schema} and this tool reads schema {SCHEMA_VERSION}: land the "
-            "schema bump alone, judged by its own configuration (tessr check --tree staged)")
+            "schema bump alone, judged by its own configuration: tessr check --tree staged")
 
 
 @dataclass(frozen=True)
