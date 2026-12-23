@@ -21,6 +21,11 @@ Read this file at each step: `git fetch -q origin owner/answers && git show orig
 - Foreign sections: the judge chose the other repair, now a pull request from `claudia/foreign-moves`. Drop yours in `epic/numbers--three-repairs`; your repairs of the two other defects are already on main (#394), or in that pull request. The case that is left goes to a designer outside your epic.
 - The adoption team found ways for a number to change document (`epic/adoption`, studies/adoption/defects.md and defects-2.md). A designer outside your epic is replaying them on `heph/ledger-trust`: do not start on them.
 - 2026-12-23, night. Any landing voids the plan of a clear or a purge: keep it. A remote with two addresses: accepted as you recommend; look at the mint for the same fault, and close it there first if it is so, since a mint is the ordinary act.
+- 2026-12-23, night. **`heph/ledger-trust` e7be3d7d is ready for your judge, and it comes before every other piece of yours: it is the first piece of the release.** Merge main (be154a71) into the branch that he judges. The builder's report is `for-judges/ledger-code.md`, with what to attack first.
+  - His whole run: 9,990 pass, 80 fail; he says that none is the code's, and lists them by cause. Do not take his word: a tester of yours, who is not the judge, reads each against the contract, repairs the tests that state an old rule, and names each failure that is the code's. Each repaired test still catches its fault.
+  - His questions 1, 3 and 4 for a designer go to yours; question 2: as the contract says, the number is released.
+  - `AGENTS.md`: leave that test red. The line that `tessr setup agents` adds waits for the Founder's yes, in the morning.
+  - When the verdict is yes and the whole suite is green but for that one test, mark it `## Ready`.
 
 ## To check
 - Question 1, a document that nobody edited, refused after a shift or an exchange of names, once, with the line that clears it: accepted. The rule itself is being narrowed: it speaks only where an Entry's path holds another Entry's document (`contract/dated-places-2`, past 84c2e292).
