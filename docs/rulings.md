@@ -2830,31 +2830,58 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
 
 **Informs:** RUL-213; RUL-214; ADR-1.2; ADR-8.2; ADR-21.2; ADR-21.5; AC-592; AC-597; AC-598.
 
-## RUL-draft-26e73e-4 — Under enforce = "new", what a Registry held at the baseline is never refused as it was, and an Entry is old by its number, by a recorded text or by a recorded place
+## RUL-draft-26e73e-4 — Under enforce = "new", a document that stood when the shape was set passes until it is edited, and an Entry that stood then may be edited up to its size then
 
 **Date:** 2026-12-23.
 
-**Decision:** settles which entries are old under `enforce = "new"` at schema 15 (ADR-21.2).
+**Decision:** settles which documents count as old under `enforce = "new"` at schema 15 (ADR-21.2).
 
-1. **What a Registry held at the baseline is never refused while it is unchanged**, whatever its number or place today.
-2. **An Entry is old when the baseline held it**: a document there states its number, holds a text the Ledger recorded
-   for it, or stands at a place the Ledger recorded for it. It may be edited up to the larger of each cap and its
-   size at the baseline, `section_max_bytes` aside (RUL-215).
-3. **Everything else is new**, and meets the whole shape.
-4. **Why.** At schema 14, an Entry was old by its number, at the place the Ledger records today. That place moves, so a
-   document nobody had touched could be refused, and a new one pass as old.
-5. **Taken with it:**
-   - A document put back with an edit under its own number stays old.
-   - An exact copy of an old text passes, and is old once adopted.
-   - A document that had no number at the baseline, edited where it stands and then adopted, is old.
-   - A document whose text states its new number is new once it is edited. So is one moved and edited before its number
-     is granted: in a draft, before the validation.
-   - A branch and the default branch it lands on give one answer, a drafted adoption included.
-   - A record never takes room away: once a move is recorded, a refused Entry may pass, and none that passed is refused.
-     So a new Entry moved to the name of an old document takes that document's room, as one adopted there does.
-6. **What breaks if this is wrong.** An old document, edited, is refused as a new one. Its author puts its text back, fits
-   it to the shape, or declares the shape again, which moves the baseline. Or a document keeps the room of another one
-   whose place or number it took. No untouched document is refused in any case.
+The words used here:
+
+- A Registry's **shape** says what its documents must contain, and its **caps** how large they may be. `enforce = "new"`
+  asks the whole shape of new documents only.
+- The **baseline** is the Default branch just before the commit that set `enforce = "new"`, or that commit itself when it
+  also declares the Registry.
+- An **Entry** is a document that has a number, or a numbered row of a file that lists them.
+- A **record** is a line the Ledger keeps about an Entry: its text, and its place, which is its file or its row. The
+  Ledger writes one when it grants the number, and one each time it learns that the Entry moved.
+- The **room** of an Entry is the size it may reach.
+
+1. **A document that stood in the baseline passes while nobody edits it**, whatever its number or place today. So does
+   an exact copy of it. A change of line endings, or of blank lines at the end, is no edit.
+2. **An Entry that stood in the baseline is old, and may be edited.** Only the caps judge it, and its room under each is
+   the larger of the cap and its size in the baseline. `section_max_bytes` alone gives no such room: an old
+   text over it passes only while it is unchanged (RUL-215). Tessera finds the document that the Entry was in the
+   baseline in this order, and stops at the first found:
+   1. the document whose file name or row states the Entry's number, when only one does;
+   2. else, for each record of the Entry from the oldest to the newest: a document with the recorded text, or, if there
+      is none, the document at the recorded place.
+3. **Everything else is new**, and must meet the whole shape.
+4. **Why.** Before schema 15, Tessera looked in the baseline only at the place where the Entry stands today. Once a file
+   had moved, a document nobody had touched could be refused, and a new document could pass as old. The records say
+   where the Entry was before, and with which text.
+5. **What follows from it:**
+   - An Entry deleted, then put back and edited under its own number, is still old.
+   - A document that stood in the baseline with no number is old once it has one. If it was both moved and edited before
+     it got its number, it is new. In a draft, it gets its number when the draft is validated.
+   - A document edited after somebody wrote a new number in its text is new.
+   - A branch and the Default branch it lands on give one answer.
+   - **A record never takes room away.** Once a move is recorded, an edit that was refused may pass, and none that
+     passed is refused. There are three exceptions. A reset of the Ledger that joins two histories may change which
+     record is the oldest. A draft that waits for its number may lose its room when another clone first grants a number
+     to the same file with another text, or when a file name of the baseline states the number that the draft gets.
+   - **The price: some new documents pass as old.** A new document written over an old one's file, given a number at an
+     old one's place, or moved there once the move is recorded, takes the old one's room, and the rest of the shape does
+     not judge it. The stricter rules that were tried refused more honest edits of old documents.
+6. **What breaks if this is wrong.**
+   - An edit of an old document is refused as if the document were new. Its author puts the text back, or makes the
+     document meet the shape. Or the shape is set again: one commit removes it, the next one declares it, and every
+     document that stands there is then old. A row given a new number cannot be put back, since its text holds the
+     number.
+   - An old Entry gets less room than its own size in the baseline, when another document stood there at a
+     place that the Entry had left, or with a text that the Entry had had. This is rare, and accepted.
+   - A new document passes in the room of an old one.
+   - The shape refuses no document that nobody edited, in any case.
 
 **Informs:** RUL-213; RUL-214; RUL-215; ADR-1.2; ADR-5.2; ADR-21.2; ADR-21.5; AC-439; AC-592; AC-593;
 AC-594; AC-595; AC-598; AC-draft-26e73e-2; AC-draft-26e73e-3.
