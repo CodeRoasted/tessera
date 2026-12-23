@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 import posixpath
 import re
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from importlib import resources
 
@@ -418,8 +418,6 @@ DISTINCT_LEAST = 3
 """The distinct numbers dashed tokens of a prefix name, at least, every one a number of one folder, to bind the prefix
 to that folder without a link (ADR-26.2.26.2); two are held, one is no evidence (`UTF-8`)."""
 PREFIX_KEY = "prefix"
-SPACED_KEY = "cite_separator"
-"""The key a `held:` line on the tokens written with a space names (ADR-4.2): none takes them in this build."""
 LINK_TOKEN = re.compile(r"(?<![A-Za-z0-9_])(?:([A-Z][A-Z0-9]{0,7})[- ]|([A-Z]{1,8}))(0*[1-9][0-9]*)(?![A-Za-z0-9_])")
 """A token of a link's text that names a file's number (ADR-26.2.26.2): a prefix the configuration takes, then `-`,
 one space or nothing, then digits holding one other than `0`, whatever their padding; written with nothing between
@@ -682,17 +680,74 @@ def refused_prefix(reading: PrefixReading, folder: str, why: str) -> PrefixReadi
     return PrefixReading(None, None, (*reading.held, _held(evidence.value, folder, f"{found}; {why}", evidence.counts)))
 
 
-def spaced_held(prefix: str, spaced: list[Written]) -> Evidence | None:
-    """The `held:` line on the tokens of `prefix` written with a space outside a link's text (ADR-26.2.26.2): no key
-    of this build reads them, so they cite nothing; None when there are none."""
-    tokens = [token for token in spaced if token.prefix == prefix]
-    if not tokens:
-        return None
-    verb = "it cites" if len(tokens) == 1 else "they cite"
-    return Evidence(SPACED_KEY, prefix,
-                    f"held: {quantity(len(tokens), 'token writes', 'tokens write')} {prefix} <n> with a space; "
-                    f"Tessera reads an id written with a dash, so {verb} nothing",
-                    (("tokens", len(tokens)), ("numbers", len({token.number for token in tokens}))))
+@dataclass(frozen=True)
+class Spelling:
+    """How a draft declares a Registry's ids are written (ADR-4.2): the keys it writes, in the order of the
+    configuration, with the line and the counts of each; and what it holds, with why."""
+
+    keys: tuple[tuple[str, int | str], ...]
+    evidence: tuple[Evidence, ...]
+    held: tuple[Evidence, ...]
+
+
+def read_spelling(prefix: str, width: int, dashed: list[Written], apart: list[Written], entries: Collection[int],
+                  joinable: bool, strict: bool) -> Spelling:
+    """What the tokens of `prefix` in the Citation scope say of the way its ids are written: `dashed`, those with a dash,
+    and `apart`, those with nothing or a space (`citations.apart`). `width`, the digits its template pads to; `entries`,
+    the numbers of the draft; `joinable`, no other prefix makes an id without a separator read two ways (S17, S18).
+
+    The separator is that of most tokens, the dash on a tie; the width, that of most tokens of that form whose number
+    has fewer digits (RUL-199.7, RUL-203.8); the space, only where its tokens name `SPACED_LEAST` numbers or more, each
+    an Entry of the draft, and its count is printed either way (RUL-210.9). A Registry drafted `strict` takes none."""
+    joined = [token for token in apart if " " not in token.text]
+    spaced = [token for token in apart if " " in token.text]
+    keys: list[tuple[str, int | str]] = []
+    evidence: list[Evidence] = []
+    bare = joinable and not strict and len(joined) > len(dashed)
+    if not strict:
+        written = joined if bare else dashed
+        short = [token for token in written if 2 <= width <= 9 and token.number < 10 ** (width - 1)]
+        padded = [token for token in short if _digits(token) == width]
+        if len(padded) > sum(1 for token in short if _digits(token) == len(str(token.number))):
+            keys.append(("id_width", width))
+            evidence.append(Evidence("id_width", str(width), f"ids: written at {width} digits, as {padded[0].text}: "
+                                     f"{len(padded)} of {quantity(len(short), 'token', 'tokens')} of {prefix} in the tree "
+                                     "write them so", (("tokens", len(short)), ("padded", len(padded)))))
+    if bare:
+        both = len(joined) + len(dashed)
+        keys.append(("id_separator", ""))
+        evidence.append(Evidence("id_separator", "", f"ids: written without a separator, as {joined[0].text}: "
+                                 f"{len(joined)} of {quantity(both, 'token', 'tokens')} of {prefix} in the tree write "
+                                 "them so", (("tokens", both), ("joined", len(joined)))))
+    if not spaced:
+        return Spelling(tuple(keys), tuple(evidence), ())
+    numbers = {token.number for token in spaced}
+    without = len(numbers - set(entries))
+    counts = (("tokens", len(spaced)), ("numbers", len(numbers)), ("without", without))
+    named = f"{quantity(len(spaced), 'token', 'tokens')} of {prefix} {'names' if len(spaced) == 1 else 'name'} " \
+            f"{quantity(len(numbers), 'number', 'numbers')}"
+    if not strict and not without and len(numbers) >= SPACED_LEAST:
+        keys.append(("cite_separator", "space"))
+        evidence.append(Evidence("cite_separator", "space", f"ids: also cited with a space, as {spaced[0].text}: {named}, "
+                                 "each an Entry", counts))
+        return Spelling(tuple(keys), tuple(evidence), ())
+    why = 'cite_policy = "strict" reads none' if strict else \
+        f"{quantity(without, 'number', 'numbers')} with no Entry in the draft" if without else \
+        f"fewer than {SPACED_LEAST}"
+    held = Evidence("cite_separator", "space", f"held: ids cited with a space, as {spaced[0].text}: {named}, {why}; they "
+                    "cite nothing" + ("" if strict else f'; cite_separator = "space" under the registry of {prefix} '
+                                                        "reads them"), counts)
+    return Spelling(tuple(keys), tuple(evidence), (held,))
+
+
+SPACED_LEAST = 3
+"""The distinct numbers a prefix's tokens with a space name, at least, for a draft to read them (RUL-210.9): the bar of
+a prefix no link anchors."""
+
+
+def _digits(token: Written) -> int:
+    """The digits a token's number is written with."""
+    return len(token.text) - len(token.text.rstrip("0123456789"))
 
 
 INCLUDE_KEY = "include"

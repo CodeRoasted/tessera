@@ -31,9 +31,9 @@ waiting at the end, and each chunk's records reach the engine while the others a
 Job = tuple[str, bytes]
 """One file to scan: its path and its bytes."""
 
-Inputs = tuple[str, int, str, int, str]
+Inputs = tuple[str, int, str, int, str, str]
 """The scan inputs every file of one table shares: the token pattern's source and flags, the zero-padded pattern's
-source and flags, and the slug policy."""
+source and flags, the slug policy, and the foreign tokens' pattern."""
 
 Result = tuple[dict[str, list[list]], dict[str, Any] | None]
 """One file's scan: its `citations` record and its scope record, None for a file that has none."""
@@ -109,9 +109,10 @@ def _scan_chunk(inputs: Inputs, chunk: list[Job]) -> list[Result]:
     """In a worker: each file's scan, in the order of `chunk`."""
     from .citations import _scan_record
 
-    source, flags, padded_source, padded_flags, slugs = inputs
+    source, flags, padded_source, padded_flags, slugs, foreign_source = inputs
     pattern, padded = re.compile(source, flags), re.compile(padded_source, padded_flags)
-    return [_scan_record(path, data, pattern, padded, slugs) for path, data in chunk]
+    foreign = re.compile(foreign_source)
+    return [_scan_record(path, data, pattern, padded, slugs, None, foreign) for path, data in chunk]
 
 
 def _keys_chunk(inputs: tuple[Any, str, list[str], str, Any], chunk: list[tuple[str, bytes]]

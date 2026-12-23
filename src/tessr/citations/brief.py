@@ -39,6 +39,7 @@ from typing import Any, Callable
 
 from .. import quantity
 from ..config.config import DesiredState, GlobalRegistry, Registry
+from ..documents.written import DASH, split
 from ..documents import address as grammar
 from ..documents import destinations
 from ..documents.anchors import heading_anchors
@@ -769,9 +770,12 @@ def _resolution(graph: Graph, argument: str) -> dict[str, Any]:
         found = graph.answer(argument)
         return {"argument": argument, "by": ADDRESSED, "address": found["address"], "row": found.get("row")}
     padded = unpadded(graph.state, argument) if parsed is None else None
-    if padded is not None:
+    respelled = padded is not None and (split(argument) or ("", DASH))[1] != DASH
+    if padded is not None and not respelled:
         raise padded_error(argument, padded)
     named = _named(graph, argument)
+    if named is None and respelled:
+        raise padded_error(argument, padded)
     if named is None and parsed is not None:
         raise undeclared_error(graph.state, graph.git, argument, parsed.prefix)
     if named is None:

@@ -172,7 +172,7 @@ class Knowledge:
         self._foreign_graphs: dict[str, briefing.Graph] = {}
         self._digests: dict[tuple[str, str], str] = {}
         self._outside: dict[str, list[dict[str, Any]]] | None = None
-        self._pattern = token_pattern(self.state.prefixes(), self.state.relaxed())
+        self._pattern = token_pattern(self.state.prefixes(), self.state.relaxed(), self.state.forms())
         self._owners = owner_keys(self.state)
         self.place_of = places(graph.judgements)
         self.owner = briefing.registry_of(self.state)

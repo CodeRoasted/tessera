@@ -25,7 +25,7 @@ from .. import product_version, quantity
 from ..citations import check as checking, identity, released, scanpool
 from ..citations import brief as briefing, hints, navigation, rollout, suggestions as suggesting
 from ..citations import find as finder, knowledge, links as linking, parts as finder_parts
-from ..citations.citations import (Citation, CitationTable, ForeignCitation, NameCitation, Parsed, citation_table,
+from ..citations.citations import (apart, apart_bytes, Citation, CitationTable, ForeignCitation, NameCitation, Parsed, citation_table,
                                    evidence_of, other_width, read_parse, rewrite, rewrite_spans, scan_bytes,
                                    token_pattern, untracked_citations)
 from ..citations import horizon as horizons
@@ -37,7 +37,7 @@ from ..config import debt as owed, wildmatch
 from ..config import detect
 from ..config.config import (CANDIDATES_ALL, CANDIDATES_NAMED, DURABLE, NEVER_ENTRIES, REGISTRIES_FILE, RESERVED_FOLDERS, ROOT, STRICT, REWRITTEN_LISTS, DefaultUnlocated, DesiredAbsent, DesiredElsewhere, DesiredRefused,
                              DesiredState,
-                             GlobalRegistry, Registry, SCHEMA_VERSION, bump_in_flight, coordinate_state, fetch_coordinate,
+                             GlobalRegistry, Registry, SCHEMA_VERSION, bump_in_flight, coordinate_state, former_spelling, joined_problems, fetch_coordinate,
                              checked_out, checked_remote, fetch_and_record_next, head_pointers, head_ref, landing_next, recorded_head, source_ref, tessera_to_commit,
                              hook_reading, merge_first, remote_empty, unfetched_refusal, untracked_folders,
                              worktree_pointers,
@@ -51,6 +51,7 @@ from ..documents.anchors import heading_anchors
 from ..documents.destinations import redirect
 from ..documents.markdown import parse as parse_markdown, split_lines
 from ..documents.forms import SAME, DocumentForm, node_table, outline, root_title, supported_pair
+from ..documents.written import spoken
 from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, skeleton
 from ..foundation.continuation import continued
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, fail, operand,
@@ -691,9 +692,20 @@ class _Readings:
         dashed, _, links = self.corpus()
         return declaring.read_prefixes(self.folders, dashed, links, {folder: default})[folder]
 
-    def spaced(self, prefix: str | None) -> declaring.Evidence | None:
-        """The `held:` line on `prefix`'s tokens written with a space (`declaring.spaced_held`)."""
-        return declaring.spaced_held(prefix, self.corpus()[1]) if prefix is not None else None
+    def apart(self, prefixes: list[str]) -> list[declaring.Written]:
+        """The tokens of `prefixes`, those a draft has chosen, written without a separator or with a space
+        (`citations.apart`): read once more, in the files alone that hold one."""
+        holds, out = apart_bytes(prefixes), []
+        self.corpus()
+        for path in self.tracked:
+            full = self.service.worktree / path
+            if path.split("/", 1)[0] in RESERVED_FOLDERS or full.is_symlink() or not full.is_file():
+                continue
+            data = full.read_bytes()
+            if holds.search(data) is not None:
+                held = self.parsed.get(path)
+                out += apart(path, data, prefixes, held.reading if held is not None else None)
+        return out
 
 
 class _Answers:
@@ -1879,7 +1891,10 @@ class Service:
         state = load_desired(self.git, self._cache, pointers)
         self._operation.coordinate = state.coordinate
         self._operation.read = True
-        return self._reading(state, self.allocator(state).local_view())
+        state = self._reading(state, self.allocator(state).local_view())
+        for prefix, form in state.forms().items():
+            spoken().own.setdefault(prefix, form)
+        return state
 
     def measure(self) -> bounding.Measure:
         """The form `max_bytes` measures this clone's answers in (`clone_measure`), by the Desired state."""
@@ -1929,7 +1944,8 @@ class Service:
         gives that Ledger (`checking.Reach.ledger_refusal`), `read` the read as typed, never `E-RESOLVE-UNKNOWN` with a
         counter nothing decided (ADR-8.2 as amended on 2026-12-08)."""
         state = reach.configured[1]
-        key = _asked_registry(state, relaxed_reading(state, address) or address)
+        spelled = resolution.spelled(state, address)
+        key = _asked_registry(state, spelled[0] if spelled is not None else relaxed_reading(state, address) or address)
         projection = reach.projection
         if projection.shallow is not None:
             raise TesseraError(projection.shallow)
@@ -1947,6 +1963,7 @@ class Service:
             raise TesseraError(errors)
         self._operation.coordinate = None if isinstance(form, checking.Unlocated) else state.coordinate
         self._operation.read = True
+        spoken().own.update(state.forms())
         return tree, state, checking.selected_configuration(self.git, state, form)
 
     def _configuration(self, state: DesiredState, **reads: str) -> dict[str, Any]:
@@ -2387,7 +2404,10 @@ class Service:
         `check`'s. The default branch's validation carries its `configuration`, the line's default form, which names a
         working tree's configuration that differs and takes effect once it lands (ADR-32.2.11)."""
         if source == "worktree":
-            validate_worktree(self.git)
+            state = validate_worktree(self.git)
+            joined = former_spelling(self._reading(state, self.allocator(state).local_view())) if state.forms() else []
+            if joined:
+                raise TesseraError(joined)
         elif source == "default":
             try:
                 state = self.desired()
@@ -2699,13 +2719,14 @@ class Service:
                         "configuration": configuration}
             bare = foreign_scopes.own_argument(argument, state)
             heads = self._read_view(reach, bare, f"tessr brief {operand(argument)}")
-            refused = resolution.former_refusal(state, bare, "brief", lambda: drafts.granted_all(state, heads),
+            address = self._asked(state, tree, heads, bare)
+            refused = resolution.former_refusal(state, address, "brief", lambda: drafts.granted_all(state, heads),
                                                 (" --short" if short else "")
                                                 + (f" --tree {tree_label}" if tree_label != "worktree" else ""))
             if refused is not None:
                 raise refused
             payload = briefing.build(self.git, self.index, state, tree, heads,
-                                     resolution.relaxed_reading(state, bare) or bare, fetched, short)
+                                     address, fetched, short)
             if bare != argument:
                 payload["resolved"] = {**payload["resolved"], "argument": argument}
             global_.append(state.names)
@@ -3317,7 +3338,7 @@ class Service:
         if graph is None:
             return {UNANSWERED: True}
         if body.get("address") is not None:
-            address, units = str(body["address"]), _units(body.get("units"))
+            address, units = self._typed(graph.state, str(body["address"])), _units(body.get("units"))
         else:
             graph, path, line, column, units = self._at(graph, body)
             token = _foreign_token(graph, path, line, column)
@@ -3342,6 +3363,7 @@ class Service:
         with that tree's coordinate, as the brief is; `address` written with this repository's own scope is read bare
         (`own_argument`, ADR-30.2.6)."""
         graph = self._graph(None)
+        address = self._typed(graph.state, address)
         foreign = foreign_scopes.foreign_argument(address, graph.state)
         if foreign is not None:
             view = foreign_scopes.read_view(self.git, self.index, graph.state, foreign[0])
@@ -3521,6 +3543,7 @@ class Service:
         another target. It writes no ledger and needs no remote, never a commit nor the git index. It judges with
         `check --tree worktree`'s configuration selection (UGD-7.1), so it rewrites exactly the citations `check`
         refuses. A request with no pair is refused: `tessr fix` rewrites every stale citation."""
+        pairs = [(self._typed(self.desired(), source), self._typed(self.desired(), target)) for source, target in pairs]
         if not pairs:
             raise fail("E-CLI-USAGE", "pairs", "renumber takes one or more pairs", "<from>=<to>…", "none",
                        "send one pair or more; to rewrite every stale citation instead: tessr fix")
@@ -3850,6 +3873,7 @@ class Service:
         working tree's moves file in the order the Addresses are given; no ledger is written and no remote is needed.
         An Address given twice, or none, is `E-CLI-USAGE`. It judges with `check --tree worktree`'s configuration
         selection (UGD-7.1), as `renumber` does, so it confirms exactly the breaks `check` reports."""
+        addresses = [self._typed(self.desired(), address) for address in addresses]
         if not addresses or len(set(addresses)) != len(addresses):
             twice = sorted({address for address in addresses if addresses.count(address) > 1})
             raise fail("E-CLI-USAGE", "tessr fix confirm", "confirm takes one or more addresses, each once",
@@ -4166,6 +4190,20 @@ class Service:
                 ended.set_result(fetched)
         return fetched
 
+    @staticmethod
+    def _typed(state: DesiredState, text: str) -> str:
+        """`resolution.asked` where a Registry declares how its ids are written; else `text` as typed, which each verb
+        reads by its own rule."""
+        return resolution.asked(state, foreign_scopes.own_argument(text, state)) if state.forms() else text
+
+    def _asked(self, state: DesiredState, tree: Tree, heads: dict[str, ledger.LedgerHead | None], bare: str) -> str:
+        """The Address a read's argument writes (`resolution.asked`), its refusal with its suggestions."""
+        try:
+            return resolution.asked(state, bare)
+        except TesseraError as refusal:
+            raise suggesting.suggested(briefing.Graph(self.git, self.index, state, tree, heads), bare,
+                                       refusal) from None
+
     def _resolved(self, reach: checking.Reach, address: str, fetched: bool) -> dict[str, Any]:
         """`resolve`'s answer of `address` in the tree of `reach`, judged by its configuration, against its heads
         (`_read_view`); `fetched`, the ledgers were just fetched. An address written with this repository's own scope
@@ -4174,12 +4212,12 @@ class Service:
         tree, state = reach.configured[0], reach.configured[1]
         typed = address
         bare = foreign_scopes.own_argument(typed, state)
-        address = relaxed_reading(state, bare) or bare
-        foreign = foreign_scopes.foreign_argument(address, state)
+        foreign = foreign_scopes.foreign_argument(bare, state)
         if foreign is not None:
             view = foreign_scopes.read_view(self.git, self.index, state, foreign[0])
             return foreign_scopes.resolved(view, foreign[1], fetched)
         heads = self._read_view(reach, bare, f"tessr resolve {operand(typed)}")
+        address = self._asked(state, tree, heads, bare)
         try:
             found = resolve_address(
                 state, tree, address, self.index,
@@ -5452,7 +5490,8 @@ class Service:
         def render(number: int, title: str, day: str) -> tuple[str, bytes]:
             entry_id = reg.entry_id(number)
             locator = entry_id if form.key == rowform.ID_KEY else rowform.row_text_key(title, reg.slugs)
-            return rowform.LOCATOR_MARK + locator, rowform.table_row_bytes(form, names, entry_id, title)
+            return rowform.LOCATOR_MARK + locator, rowform.table_row_bytes(form, names, reg.ids.address(entry_id),
+                                                                            title)
 
         return render
 
@@ -5470,7 +5509,7 @@ class Service:
 
     @staticmethod
     def _heading_row(reg: Registry, entry_id: str, title: str, granted: str | None) -> bytes:
-        return (rowform.heading_row_bytes(reg.rows, entry_id, title)
+        return (rowform.heading_row_bytes(reg.rows, reg.ids.address(entry_id), title)
                 + skeleton(reg.shape, granted, entry_id, reg.form, reg.rows.level).encode("utf-8"))
 
     def _check_count(self, reg: Registry, planned: list[int]) -> None:
@@ -5511,7 +5550,8 @@ class Service:
                            f"write the table's header row and delimiter row in {reg.path}")
             names, line = header
             key = entry_id if form.key == rowform.ID_KEY else rowform.row_text_key(title, reg.slugs)
-            row = rowform.table_row_bytes(form, names, entry_id, title, rowform.line_terminator(data, line))
+            row = rowform.table_row_bytes(form, names, reg.ids.address(entry_id), title,
+                                          rowform.line_terminator(data, line))
             after = rowform.insert_after_line(data, line, row)
         if key in keys:
             raise fail("E-MINT-EXISTS", f"{reg.path}#{key}", f"a row with this key already exists{owned}",
@@ -6454,10 +6494,10 @@ class Service:
         source = rewrite(grant.source, days) if days else grant.source
         if not registry.is_file:
             lead = f"# {grant.draft.written}".encode("utf-8")
-            data = f"# {final}".encode("utf-8") + source[len(lead):]
+            data = f"# {registry.ids.address(final)}".encode("utf-8") + source[len(lead):]
             return registry.locator(layout.final_path(grant, number)), self.git.object_oid("blob", data)
-        text = re.sub(rf"(?<![A-Za-z0-9_-]){re.escape(grant.draft.written)}(?![A-Za-z0-9_-])", final,
-                      source.decode("utf-8"), count=1)
+        text = re.sub(rf"(?<![A-Za-z0-9_-]){re.escape(grant.draft.written)}(?![A-Za-z0-9_-])",
+                      registry.ids.address(final), source.decode("utf-8"), count=1)
         return rowform.LOCATOR_MARK + final, self.git.object_oid("blob", text.encode("utf-8"))
 
     def _final_path_refusal(self, grant: _Grant, path: str, final: str) -> None:
@@ -6541,7 +6581,7 @@ class Service:
                 declared[(draft.path, draft.row.line, found.start())] = final
         for (path, line, start), final in declared.items():
             written = next(grant.draft.written for grant, granted, _ in drafted if granted == final)
-            out.edits.setdefault(path, []).append((line, start, start + len(written), final))
+            out.edits.setdefault(path, []).append((line, start, start + len(written), state.written(final)))
         for grant, _, path in drafted:
             if grant.name not in days:
                 continue
@@ -6558,7 +6598,8 @@ class Service:
             written = citation.address.split(".", 1)[0]
             draft = state.as_declared(written)
             new = finals[draft] + citation.address[len(written):]
-            out.edits.setdefault(citation.path, []).append((citation.line, citation.start, citation.end, new))
+            out.edits.setdefault(citation.path, []).append((citation.line, citation.start, citation.end,
+                                                            state.written(new)))
             out.citations.append((citation, new))
             out.citing.setdefault(draft, set()).add(citation.path)
         if out.targets:
@@ -6595,7 +6636,7 @@ class Service:
                                self._judge(state, self._view(state), tree), former)
         scanned = [*table.citations, *table.former,
                    *untracked_citations(self.git, [*state.prefixes(), *former], state.relaxed(),
-                                        state.citation_excluded, table.untracked)]
+                                        state.citation_excluded, table.untracked, state.forms())]
         return [citation for citation in scanned
                 if state.as_declared(citation.address.split(".", 1)[0]) in ids
                 and not state.in_history(citation.path)]
@@ -7191,6 +7232,7 @@ class Service:
         Default branch's tree binds the Entry at its recorded locator, since the Default branch would then hold the
         Entry pending and its file unregistered (`_relink_bound`). An Entry the Default branch holds pending is
         recorded at once."""
+        entry_id = self._typed(self.desired(), entry_id)
         if now:
             self._shared("--now", f"tessr relink {operand(entry_id)} {operand(path)}")
         state = self.desired()
@@ -7289,6 +7331,8 @@ class Service:
         successor and the reason, or for a release `release-name` lines, one per name (`_draft_acts`), and reads the remote
         as the plan does, moving no ref. `--now` writes the Ledger at once, as built, once the convergence has recorded
         what the Default branch's tree drafts."""
+        entry_id = self._typed(self.desired(), entry_id)
+        by = None if by is None else self._typed(self.desired(), by)
         if now and not plan_only:
             self._shared("--now", _retire_command(operand(entry_id), operand(by) if by is not None else None, reason,
                                                   release, force, False))
@@ -8523,6 +8567,7 @@ class Service:
         text, proposals = self._drafted(preset, decided, plan)
         if text is not None and tomllib.loads(text).get("registries"):
             text = self._draft_strict(text, proposals)
+            text = self._draft_spelling(text, proposals, decided.readings)
         debt = None
         if text is not None and tomllib.loads(text).get("registries"):
             text, debt = self._draft_debt(text, decided.branch, given, plan)
@@ -8577,6 +8622,34 @@ class Service:
                 if proposal["declared"] and proposal["registry"] == key:
                     proposal.update({CITE_POLICY: STRICT, "reason": SECOND_NUMBERING_REASON, "prefix": reg.prefix,
                                      "shown": f"{shown[0]} …"})
+        return text
+
+    def _draft_spelling(self, text: str, reports: list[dict[str, Any]], readings: _Readings) -> str:
+        """`text` with the width and the separators the tree's tokens show for each directory Registry it declares and
+        a report of `reports` drafts, whose table sets none of them (`declaring.read_spelling`, ADR-4.2): each key's
+        line joins the report's `evidence`, and a spelling counted and not read its `held`."""
+        drafted, tables = self._worktree_state(text), tomllib.loads(text)["registries"]
+        keys = {report["registry"]: report for report in reports if report.get("declared", True)}
+        judged = [registry for key, registry in sorted(drafted.registries.items())
+                  if key in keys and not registry.is_file and not {"id_width", "id_separator", "cite_separator"} & set(tables[key])]
+        if not judged:
+            return text
+        apart_ = readings.apart([registry.prefix for registry in judged])
+        dashed = readings.corpus()[0]
+        for registry in judged:
+            entries = {registry.template.parse(registry.locator(path)).number for path in
+                       self._markdown_files(registry.path) if registry.is_candidate(path)} - {None}
+            joinable = not list(joined_problems(registry.prefix, registry.prefix, drafted.prefixes(), "id_separator"))
+            found = declaring.read_spelling(
+                registry.prefix, registry.template.template.number_field.width,
+                [token for token in dashed if token.prefix == registry.prefix],
+                [token for token in apart_ if token.prefix == registry.prefix], entries, joinable,
+                registry.cite_policy == STRICT)
+            for name, value in found.keys:
+                text = detect.set_registry_key(text, registry.key, name, value)
+            report = keys[registry.key]
+            report["evidence"] = [*report.get("evidence", ()), *(item.to_json() for item in found.evidence)]
+            report["held"] = [*report.get("held", ()), *(item.to_json() for item in found.held)]
         return text
 
     def _draft_numbering(self, text: str) -> list[dict[str, Any]]:
@@ -8682,9 +8755,8 @@ class Service:
             prefix = answers.ask(shown if prefix is not None else "  prefix", prefix,
                                  lambda value: declaring.prefix_problem(value)
                                  or held_prefix(value, key if moving is not None else None))
-            spaced = readings.spaced(prefix)
             evidence = (reading.evidence,) if reading.evidence is not None and reading.evidence.value == prefix else ()
-            held = (*reading.held, *((spaced,) if spaced is not None else ()))
+            held = reading.held
             named = moving.title if moving is not None else title if title is not None else declaring.derived_title(key)
             if title is not None:
                 named = answers.ask(f"  title [{named}]", named, declaring.title_problem)
@@ -9155,7 +9227,7 @@ class Service:
         """The entries `detect` reads for a shape: a directory registry's candidate documents, each named by
         the id its template gives it (else its path); a file registry's heading rows, as its declared row form reads
         them. A registry of table rows has none."""
-        pattern = token_pattern(state.prefixes(), state.relaxed())
+        pattern = token_pattern(state.prefixes(), state.relaxed(), state.forms())
 
         def cited(path: str, data: bytes) -> tuple[tuple[int, int, int, str], ...]:
             return tuple((citation.line, citation.start, citation.end, citation.address)
@@ -9786,6 +9858,7 @@ class Service:
                     **({"candidates_next": f"{command}{given_reused} --candidates {CANDIDATES_NAMED}"}
                        if "not_numbered" in report else {})}
                    for report, found in zip(reports, first)]
+        text = self._draft_spelling(text, reports, _Readings(self, self._candidate_paths(), []))
         waived = self._declared_history(proposed.registries[chosen], commit, reused, command + typed_candidates)
         table = f"\n[registries.{chosen}.reused]\n" + "".join(f'{number} = "{deleted}"\n' for number, deleted in waived) \
             if waived else ""

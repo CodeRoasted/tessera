@@ -18,6 +18,7 @@ from ..documents.forms import (PARAGRAPH, PARAGRAPH_SHAPE, PARAGRAPH_SYNTAX, SHA
                               parse_syntax)
 from ..documents.rows import DEFAULT_ROW_SYNTAX, HEADING, ID_KEY, TABLE, TEXT_KEY, RowForm, syntax_fields
 from ..documents.shapes import Shape, shape_of, skeleton
+from ..documents.written import DASH, EITHER, JOINED, PLAIN, SPACED, WRITTEN, Forms, IdForm, forms_of, split
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
 from ..foundation.gitio import Git, Memo, Repository, failed, remembered, remote_fault, scope_url_fault
 from ..foundation.runtime import leads_to_file
@@ -558,6 +559,9 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
                 "a key no registry declares: the two would share one ledger", f"{describe(key)}, also registries.{key}",
                 "choose another key for the global registry, or keep its ledger's key by renaming the registry")
 
+    if registries is not None:
+        out.extend(_spelling_rules(registries, glob, flagged))
+
     citations = reg.get("citations") if isinstance(reg, dict) else None
     debt = citations.get("debt") if isinstance(citations, dict) else None
     if isinstance(debt, list):
@@ -658,6 +662,78 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
             sem(REGISTRIES_FILE, ("global", "rows", "aliases"), "S14", "the aliases column is the name column",
                 "an aliases column other than the name column", describe(rows["aliases"]),
                 "name the column that holds the aliases, or remove `aliases`")
+    return out
+
+
+def _spelling_rules(registries: dict[str, Any], glob: Any, flagged: set[str]) -> list[Diagnostic]:
+    """Rules S16 to S19 (ADR-4.2): a Registry's width and separators beside its cite policy, and beside the prefixes
+    declared; those of its Former prefixes, which the Ledgers alone state, are `former_spelling`'s."""
+    out: list[Diagnostic] = []
+    declared = {key: entry["prefix"] for key, entry in registries.items()
+                if isinstance(entry, dict) and isinstance(entry.get("prefix"), str)}
+    if isinstance(glob, dict) and isinstance(glob.get("prefix", GLOBAL_PREFIX), str):
+        declared[f"{glob.get('key', GLOBAL_KEY)}"] = glob.get("prefix", GLOBAL_PREFIX)
+    for key in sorted(registries):
+        entry = registries[key]
+        if not isinstance(entry, dict):
+            continue
+
+        def refused(name: str, rule: str, message: str, expected: str, next_action: str) -> None:
+            path = ("registries", key, name)
+            if f"{REGISTRIES_FILE}#{dotted(path)}" not in flagged:
+                out.append(Diagnostic("E-CONFIG-SEMANTIC", f"{REGISTRIES_FILE}#{dotted(path)}", message, expected,
+                                      f"{name} = {describe(entry[name])}", next_action, rule, path=REGISTRIES_FILE))
+
+        strict = entry.get("cite_policy") == STRICT
+        relax = f'remove cite_policy = "strict" from [registries.{key}], or remove '
+        if strict and "id_width" in entry:
+            refused("id_width", "S16", "strict refuses the leading zeros that this width writes",
+                    'id_width beside cite_policy = "relaxed"', relax + "id_width")
+        joined = "id_separator" if entry.get("id_separator") == "" else \
+            "cite_separator" if entry.get("cite_separator") == EITHER else None
+        for name in ("id_separator", "cite_separator"):
+            if strict and (name == joined or name == "cite_separator" and entry.get(name) in (EITHER, SPACED)):
+                refused(name, "S19", "strict reports the ids written with leading zeros and a dash alone",
+                        f'{name} beside cite_policy = "relaxed"', relax + name)
+        if joined is not None and key in declared:
+            for message, expected, next_action, rule in joined_problems(
+                    declared[key], declared[key], [prefix for other, prefix in declared.items() if other != key], joined):
+                refused(joined, rule, message, expected, next_action)
+    return out
+
+
+def joined_problems(prefix: str, declared: str, others: Iterable[str], key: str) -> Iterator[tuple[str, str, str, str]]:
+    """Why ids of `prefix`, the declared prefix `declared` or a former one of its Registry, are not read without a
+    separator: its last character (S17) and each of `others` that is `prefix` followed by a digit (S18). Each the
+    message, what is expected, the action and the rule."""
+    named = f"the prefix {prefix}" if prefix == declared else f"{prefix}, a former prefix of the registry of {declared},"
+    remedy = f"remove {key}: the ids of {declared} keep their dash"
+    if prefix[-1].isdigit():
+        yield (f"{named} ends in a digit, so an id without a separator reads two ways", "a prefix that ends in a letter",
+               remedy, "S17")
+    for other in sorted(set(others)):
+        if re.fullmatch(rf"{re.escape(prefix)}[0-9][A-Z0-9]*", other):
+            yield (f"{named} followed by a digit opens the prefix {other}, so an id without a separator reads two ways",
+                   f"no other prefix that is {prefix} followed by a digit", remedy, "S18")
+
+
+def former_spelling(state: "DesiredState") -> list[Diagnostic]:
+    """S17 and S18 where a Former prefix, which the Ledgers alone record, is the prefix or the other one (ADR-4.2);
+    those of two declared prefixes are the configuration's own (`_spelling_rules`)."""
+    holders = [*state.registries.values(), *([state.names] if state.names is not None else [])]
+    former = [prefix for holder in holders for prefix in holder.former]
+    out = []
+    for key, registry in sorted(state.registries.items()):
+        if not registry.ids.reads(JOINED):
+            continue
+        name = "id_separator" if registry.ids.separator == JOINED else "cite_separator"
+        found = list(joined_problems(registry.prefix, registry.prefix, former, name)) \
+            if not registry.prefix[-1].isdigit() else []
+        for prefix in registry.former:
+            found += joined_problems(prefix, registry.prefix, [*former, *(holder.prefix for holder in holders)], name)
+        out += [Diagnostic("E-CONFIG-SEMANTIC", f"{REGISTRIES_FILE}#registries.{key}.{name}", message, expected,
+                           f"{name} on the registry of {registry.prefix}", next_action, rule, path=REGISTRIES_FILE)
+                for message, expected, next_action, rule in found]
     return out
 
 
@@ -1137,6 +1213,8 @@ class Registry:
     cite_policy: str = RELAXED
     """`cite_policy` (ADR-7.2): `relaxed`, a Citation of its prefix reads the number after it whatever its leading
     zeros; `strict`, a padded id cites nothing and is a finding (`E-CITE-PADDED`, `E-CITE-WIDTH`)."""
+    ids: IdForm = PLAIN
+    """`id_width`, `id_separator` and `cite_separator` (ADR-4.2): how its ids are written, and which tokens are read."""
     former: tuple[str, ...] = ()
     """The registry's former prefixes (ADR-1.2): every prefix its ledger records, in its `prefixes` record, that the
     configuration judging the tree no longer declares for it. Where the tool numbers (a file name under a `{PREFIX}`
@@ -1162,6 +1240,10 @@ class Registry:
         return replace(self, former=former, template=self.template.template.bind(self.prefix, former),
                        form=self.form.reading(former) if self.form is not None else None)
 
+    def spelled(self, ids: IdForm) -> "Registry":
+        """This registry with its ids written and read as `ids` (ADR-4.2), in its rows too."""
+        return replace(self, ids=ids, rows=replace(self.rows, ids=ids) if self.rows is not None else None)
+
     @property
     def prefixes(self) -> tuple[str, ...]:
         """The prefix, then the former prefixes: every prefix an id the tool numbers by may be written in."""
@@ -1169,7 +1251,10 @@ class Registry:
 
     def id_number(self, text: str) -> int | None:
         """The number `text` states when it is an id of this registry, `<P>-<n>` with P its prefix or a former one
-        and n a number without leading zero; else None."""
+        and n a number without leading zero, or an id as the registry writes it (`ids`); else None."""
+        if self.ids != PLAIN and (read := split(text)) is not None and not read[4] and read[0] in self.prefixes \
+                and read[1] != " " and self.ids.takes(read[1], read[2] + read[3]):
+            return int(read[3])
         prefix, dash, digits = text.rpartition("-")
         if not dash or prefix not in self.prefixes or not digits.isascii() or not digits.isdigit() or digits[0] == "0":
             return None
@@ -1187,6 +1272,10 @@ class Registry:
 
     def entry_id(self, number: int) -> str:
         return f"{self.prefix}-{number}"
+
+    def written_id(self, number: int) -> str:
+        """The id of `number` as Tessera writes it in a file (ADR-4.2): `entry_id`, its Address, in the form `ids`."""
+        return self.ids.write(self.prefix, number)
 
     @property
     def at_root(self) -> bool:
@@ -1306,7 +1395,7 @@ class Registry:
     def entry_bytes(self, number: int, title: str, granted: str | None = None) -> bytes:
         """What a mint writes into the entry file of `number`: its heading, then its shape's skeleton, a
         `granted` field filled with `granted`."""
-        return entry_text(self.entry_id(number), title) + skeleton(self.shape, granted, self.entry_id(number), self.form).encode("utf-8")
+        return entry_text(self.written_id(number), title) + skeleton(self.shape, granted, self.entry_id(number), self.form).encode("utf-8")
 
 
 _FOREIGN_ID = re.compile(r"(?P<letters>[A-Za-z][A-Za-z0-9]{0,7})[-_ ](?P<digits>[0-9]+)(?:\.md|[-_ ].+\.md)",
@@ -1341,10 +1430,16 @@ def make_registry(key: str, prefix: str, title: str, counter_start: int, path: s
                   peers: tuple[str, ...] = (), lifetime: str = DURABLE, max_age: int | None = None,
                   shape: Shape | None = None, check_links: bool = True, names: tuple[str, ...] = (),
                   description: str | None = None, candidates: str = CANDIDATES_ALL,
-                  cite_policy: str = RELAXED, include: tuple[str, ...] = ()) -> Registry:
+                  cite_policy: str = RELAXED, include: tuple[str, ...] = (), ids: IdForm = PLAIN) -> Registry:
     template = parse_template(DEFAULT_TEMPLATE if file_name is None else file_name).bind(prefix)
     return Registry(key, prefix, title, counter_start, path, template, slugs, form, exclude, kind, rows, peers,
-                    lifetime, max_age, shape, check_links, names, description, candidates, include, cite_policy)
+                    lifetime, max_age, shape, check_links, names, description, candidates, include, cite_policy, ids)
+
+
+def id_form(declaration: dict[str, Any]) -> IdForm:
+    """The width and the separators of a (valid) registry declaration (ADR-4.2)."""
+    return IdForm(declaration.get("id_width", 0), declaration.get("id_separator", DASH),
+                  declaration.get("cite_separator", WRITTEN))
 
 
 def row_form(declaration: dict[str, Any] | None) -> RowForm | None:
@@ -1597,6 +1692,20 @@ class DesiredState:
             policies[former] = RELAXED if all(owners[key] == RELAXED for key, _ in held) else STRICT
         return sorted(prefix for prefix, policy in policies.items() if policy == RELAXED)
 
+    def forms(self) -> dict[str, IdForm]:
+        """The form of each prefix, a former one included, whose Registry declares one (ADR-4.2); empty where none
+        does. A former prefix two ledgers own is read in the form both declare, else with the dash alone."""
+        found: dict[str, IdForm] = {}
+        for registry in self.registries.values():
+            for prefix in registry.former:
+                found[prefix] = registry.ids if found.get(prefix, registry.ids) == registry.ids else PLAIN
+        found.update((registry.prefix, registry.ids) for registry in self.registries.values())
+        return forms_of(found)
+
+    def written(self, text: str) -> str:
+        """`text`, which Tessera writes into a file, with each id in its Registry's form (ADR-4.2)."""
+        return Forms(self.forms()).text(text)
+
     def citation_excluded(self, path: str) -> bool:
         """Whether `citations.exclude` puts a repository path outside the citation scope."""
         return any(wildmatch.matches(pattern, path) for pattern in self.citation_exclude)
@@ -1645,15 +1754,16 @@ def state_from(documents: dict[str, dict[str, Any]], coordinate: str | None, sou
     for key in sorted(reg["registries"]):
         decl = reg["registries"][key]
         where = decl["storage"]
+        ids, rows = id_form(decl), row_form(decl.get("rows"))
         peers = tuple(sorted(prefix for other, prefix in prefixes.items() if other != key))
         registries[key] = make_registry(key, decl["prefix"], decl["title"], decl["counter_start"],
                                         where["path"], where.get("file_name"), slugs,
                                         document_form(decl.get("document")), tuple(where.get("exclude", ())),
-                                        where["kind"], row_form(decl.get("rows")), peers,
+                                        where["kind"], replace(rows, ids=ids) if rows is not None else None, peers,
                                         decl.get("lifetime", DURABLE), decl.get("max_age"), shape_of(decl.get("shape")),
                                         decl.get("check_links", True), tuple(decl.get("names", ())),
                                         decl.get("description"), where.get("candidates", CANDIDATES_ALL),
-                                        decl.get("cite_policy", RELAXED), tuple(where.get("include", ())))
+                                        decl.get("cite_policy", RELAXED), tuple(where.get("include", ())), ids)
         if "reused" in decl:
             registries[key] = replace(registries[key], reused=tuple(sorted(
                 (int(number), commit.lower()) for number, commit in decl["reused"].items())))

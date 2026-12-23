@@ -27,6 +27,7 @@ from typing import Any
 from ..foundation.gitio import failed
 from ..foundation.slug import slug
 from .forms import FormError
+from .written import PLAIN, IdForm, split
 from .markdown import (Block, SourceLine, TopHeadings, cells_under, parse, plain_text, split_lines, table_rows,
                        top_headings)
 
@@ -50,11 +51,14 @@ class RowForm:
     column: str = ""
     key: str = ""
     title_column: str | None = None
+    ids: IdForm = PLAIN
+    """The Registry's `id_width` and separators (ADR-4.2): the ids its rows may state."""
 
     def key_text(self) -> str:
         """What a row table depends on besides the file's bytes, the prefixes and the slug policy: the Row form's
-        declaration alone, never a version (ADR-6.2)."""
-        return f"{self.on};{self.level};{self.syntax!r};{self.column!r};{self.key};{self.title_column!r}"
+        declaration and the ids' alone, never a version (ADR-6.2)."""
+        return (f"{self.on};{self.level};{self.syntax!r};{self.column!r};{self.key};{self.title_column!r}"
+                + ("" if self.ids == PLAIN else f";{self.ids}"))
 
 
 def syntax_fields(syntax: str) -> list[str] | None:
@@ -95,10 +99,16 @@ def render_syntax(syntax: str, entry_id: str, title: str) -> str:
                    for token in syntax_fields(syntax))
 
 
-def _own_ids(prefixes: tuple[str, ...]) -> str:
+def _own_ids(prefixes: tuple[str, ...], ids: IdForm) -> str:
     """An id of the registry: one of its prefixes (its declared prefix, then its former ones), a dash and a number
-    without leading zero."""
-    return rf"{_alternatives(prefixes)}-[1-9][0-9]*"
+    without leading zero, or an id as its form `ids` writes and reads one."""
+    return rf"{_alternatives(prefixes)}-[1-9][0-9]*" if ids == PLAIN else ids.rows(_alternatives(prefixes))
+
+
+def _address_of(text: str) -> tuple[str, int]:
+    """The Address, without its padding, and the number of an id a row states (`_own_ids`)."""
+    prefix, _, _, number, _ = split(text)
+    return f"{prefix}-{number}", int(number)
 
 
 def _alternatives(prefixes: tuple[str, ...]) -> str:
@@ -107,7 +117,8 @@ def _alternatives(prefixes: tuple[str, ...]) -> str:
     return rf"(?:{alternatives})"
 
 
-def _syntax_pattern(syntax: str, prefixes: tuple[str, ...], draft: bool = False) -> re.Pattern[str]:
+def _syntax_pattern(syntax: str, prefixes: tuple[str, ...], draft: bool = False, ids: IdForm = PLAIN
+                    ) -> re.Pattern[str]:
     """The heading syntax as a pattern: its id a final id, or with `draft` a Provisional id, of one of `prefixes` (the
     declared prefix, then the former ones, ADR-2.2)."""
     tokens = syntax_fields(syntax)
@@ -115,7 +126,7 @@ def _syntax_pattern(syntax: str, prefixes: tuple[str, ...], draft: bool = False)
     number = r"draft-[0-9a-f]{6}-[1-9][0-9]*"
     for token in tokens:
         if token == ID_FIELD:
-            parts.append(rf"(?P<id>{_alternatives(prefixes)}-{number})" if draft else rf"(?P<id>{_own_ids(prefixes)})")
+            parts.append(rf"(?P<id>{_alternatives(prefixes)}-{number})" if draft else rf"(?P<id>{_own_ids(prefixes, ids)})")
         elif token == TITLE_FIELD:
             parts.append(r"(?P<title>.+)")
         else:
@@ -367,8 +378,8 @@ def _heading_read(raw: str, row: bytes | None, pattern: re.Pattern[str], others:
     text = plain_text(raw, parse(row).refmap if row is not None else {})
     match = pattern.match(text)
     if match is not None:
-        found = (int(match.group("id").rsplit("-", 1)[1]), match.group("title") if "title" in pattern.groupindex
-                 else "", match.group("id"), None)
+        address, number = _address_of(match.group("id"))
+        found = (number, match.group("title") if "title" in pattern.groupindex else "", address, None)
     elif others is not None and (foreign := others.match(text)) is not None:
         found = (None, "", "", foreign.group(0))
     else:
@@ -400,7 +411,7 @@ def _heading_readings(document: TopHeadings, data: bytes, form: RowForm, prefixe
     `row_keys` its keys. A row's key and title are read within its own bytes (ruled after items 1-2), so a link
     reference definition outside the row does not apply inside it (`_heading_read`); its span is read for every row
     when `spans`, else only for a heading holding a `[`."""
-    pattern = _syntax_pattern(form.syntax, prefixes)
+    pattern = _syntax_pattern(form.syntax, prefixes, ids=form.ids)
     opened, boundaries, errors = _opened_rows(document, form)
     readings: list[_HeadingReading] = []
     for block, raw, line, column in opened:
@@ -413,7 +424,7 @@ def _heading_readings(document: TopHeadings, data: bytes, form: RowForm, prefixe
 
 def _table_rows(document, form: RowForm, prefixes: tuple[str, ...], others: re.Pattern[str] | None,
                 slugs: str) -> RowTable:
-    own = re.compile(rf"{_own_ids(prefixes)}\Z")
+    own = re.compile(rf"{_own_ids(prefixes, form.ids)}\Z")
     errors: list[FormError] = []
     rows: list[FileRow] = []
     tables = 0
@@ -441,7 +452,7 @@ def _table_rows(document, form: RowForm, prefixes: tuple[str, ...], others: re.P
                 continue
             number = None
             if form.key == ID_KEY and own.match(text):
-                number, key = int(text.rsplit("-", 1)[1]), text
+                key, number = _address_of(text)
                 title = values[title_index] if title_index is not None else ""
             elif form.key == ID_KEY and others is not None and others.fullmatch(text):
                 errors.append(_rows_error(content.line, column, "a key cell holds another registry's id",

@@ -41,6 +41,7 @@ from ..documents.forms import form_key, node_table
 from ..documents.markdown import (Block, Document, SourceLine, WrittenLink, conflicts, front_matter_end, inline, parse,
                                   split_lines, split_row, written_links)
 from ..documents.rows import ID_KEY, LOCATOR_MARK, TABLE as ROW_TABLE
+from ..documents.written import DASH, IdForm, split, token_heads
 from ..foundation.errors import Rewrite, fail
 from ..foundation.gitio import Git
 from ..foundation.scope import SCOPE
@@ -62,7 +63,8 @@ _REGULAR = ("100644", "100755")
 class Citation:
     """A Citation: its file, line and character span, and the Address it reads; `zeros`, the leading zeros
     its number is written with, which a token of a prefix read under the cite policy `relaxed` may hold (ADR-7.2),
-    none otherwise."""
+    none otherwise; `separator`, what stands between its prefix and its number, the dash unless its Registry declares
+    that it reads another (ADR-4.2)."""
 
     path: str
     line: int
@@ -70,6 +72,7 @@ class Citation:
     end: int
     address: str
     zeros: int = 0
+    separator: str = DASH
 
     kind = "address"
 
@@ -83,12 +86,13 @@ class Citation:
 
     @property
     def written(self) -> str:
-        return padded_as(self.address, self.zeros)
+        return padded_as(self.address, self.zeros, self.separator)
 
     def replacement(self, new: str) -> str:
         """The text a rewriter writes in place of this citation for the Address `new`: its digits kept as written when
-        `new` names the same number (ADR-7.2), so a padded token's new prefix or segments keep its zeros."""
-        return padded_as(new, self.zeros) if _number_of(new) == _number_of(self.address) else new
+        `new` names the same number (ADR-7.2), so a padded token's new prefix or segments keep its zeros; its
+        separator kept always (RUL-203.4)."""
+        return padded_as(new, self.zeros if _number_of(new) == _number_of(self.address) else 0, self.separator)
 
     def rewritten(self, new: str, follows: tuple[str, ...] = ()) -> Rewrite:
         """The rewrite of this citation's text to the Address `new` (`replacement`), following the change of the paths
@@ -105,20 +109,21 @@ def _number_of(text: str) -> int | None:
     return int(match.group(3)) if match is not None else None
 
 
-def padded_as(address: str, zeros: int) -> str:
-    if not zeros:
+def padded_as(address: str, zeros: int, separator: str = DASH) -> str:
+    match = _HEAD.match(address) if zeros or separator != DASH else None
+    if match is None:
         return address
-    match = _HEAD.match(address)
-    return f"{match.group(1)}-{'0' * zeros}{address[len(match.group(1)) + 1:]}"
+    return f"{match.group(1)}{separator}{'0' * zeros}{address[len(match.group(1)) + 1:]}"
 
 
 def cited(path: str, line: int, start: int, end: int, token: str) -> Citation:
     """The Citation of a token as `token_pattern` matches it: the Address its number reads, whatever its leading
-    zeros (ADR-7.2), and the zeros it is written with."""
-    match = _HEAD.match(token)
-    if match is None or not match.group(2):
+    zeros (ADR-7.2), the zeros and the separator it is written with."""
+    read = split(token)
+    if read is None or read[1] == DASH and not read[2]:
         return Citation(path, line, start, end, token)
-    return Citation(path, line, start, end, f"{match.group(1)}-{token[match.end(2):]}", len(match.group(2)))
+    prefix, separator, zeros, number, segments = read
+    return Citation(path, line, start, end, f"{prefix}-{number}{segments}", len(zeros), separator)
 
 
 @dataclass(frozen=True)
@@ -154,16 +159,20 @@ def _alternatives(prefixes: Collection[str]) -> str:
     return "|".join(re.escape(prefix) for prefix in sorted(prefixes, key=lambda p: (-len(p), p)))
 
 
-def token_pattern(prefixes: Collection[str], relaxed: Collection[str]) -> re.Pattern[str]:
+def token_pattern(prefixes: Collection[str], relaxed: Collection[str], forms: Mapping[str, IdForm] = {}
+                  ) -> re.Pattern[str]:
     """A local Citation's token: a prefix of `prefixes`, a dash and a number, never right after `::`, where it
     is the Address of a foreign Citation (ADR-33.2.2). The number has no leading zero, but in a prefix of `relaxed`,
-    read under the cite policy `relaxed` (ADR-7.2), where it is any run of digits holding one other than `0`."""
+    read under the cite policy `relaxed` (ADR-7.2), where it is any run of digits holding one other than `0`.
+    A prefix of `forms` is read as its Registry declares (`IdForm.token`); with none, the pattern is the one above."""
+    declared = token_heads(prefixes, forms)
+    prefixes = [prefix for prefix in prefixes if prefix not in forms]
     strict = [prefix for prefix in prefixes if prefix not in relaxed]
     loose = [prefix for prefix in prefixes if prefix in relaxed]
     numbers = [rf"(?:{_alternatives(strict)})-(?:draft-[0-9a-f]{{6}}-)?[1-9][0-9]*"] if strict else []
     if loose:
         numbers.append(rf"(?:{_alternatives(loose)})-(?:draft-[0-9a-f]{{6}}-[1-9][0-9]*|0*[1-9][0-9]*)")
-    return re.compile(rf"(?<![A-Za-z0-9_-])(?<!::)(?:{'|'.join(numbers) or '(?!)'})")
+    return re.compile(rf"(?<![A-Za-z0-9_-])(?<!::)(?:{'|'.join([*numbers, *declared]) or '(?!)'})")
 
 
 def padded_pattern(prefixes: Collection[str]) -> re.Pattern[str]:
@@ -177,16 +186,28 @@ leading zeros read under the foreign Registry's cite policy (ADR-7.2, `scopes.ve
 Citation's do (`scan_line`)."""
 
 
+
+def foreign_pattern(scopes: Collection[str]) -> re.Pattern[str]:
+    """`FOREIGN`, and after a scope of `scopes`, those this repository declares and its own, the Address written without
+    a separator or with a space too (ADR-33.2.2, RUL-203.6, RUL-210.8): that Scope's configuration judges it."""
+    if not scopes:
+        return FOREIGN
+    listed = "|".join(sorted(map(re.escape, scopes), key=lambda scope: (-len(scope), scope)))
+    return re.compile(rf"{FOREIGN.pattern}|(?<![A-Za-z0-9_-])(?:{listed})::(?:[A-Z][A-Z0-9]{{0,7}} "
+                      r"|[A-Z](?:[A-Z0-9]{0,6}[A-Z])?)0*[1-9][0-9]*")
+
+
 HEAD = re.compile(rf"(?<![A-Za-z0-9_-])({SCOPE})::(\w+(?:[-.]\w+)*)")
 """A foreign head (ADR-33.2.2, RUL-173): a scope, `::`, then the first word, a single `-` or `.` between word characters
 continuing it. In markdown prose after a declared scope it is one span, so no local name is matched inside it."""
 
 
-def foreign_line(text: str, excluded: list[tuple[int, int]]) -> list[tuple[int, int, str, str]]:
+def foreign_line(text: str, excluded: list[tuple[int, int]], pattern: re.Pattern[str] = FOREIGN
+                 ) -> list[tuple[int, int, str, str]]:
     """(start, end, scope, address) of every foreign token of one line outside the excluded character ranges
     (ADR-33.2.2): one span, the scope, `::` and the Address."""
     return [(start, end, token.split("::", 1)[0], token.split("::", 1)[1])
-            for start, end, token in scan_line(text, FOREIGN, excluded)]
+            for start, end, token in scan_line(text, pattern, excluded)]
 
 
 def scan_line(text: str, pattern: re.Pattern[str], excluded: list[tuple[int, int]]) -> list[tuple[int, int, str]]:
@@ -445,6 +466,7 @@ class ForeignCitation:
     scope: str
     address: str
     zeros: int = 0
+    separator: str = DASH
 
     @property
     def column(self) -> int:
@@ -456,13 +478,13 @@ class ForeignCitation:
 
     @property
     def written(self) -> str:
-        return f"{self.scope}::{padded_as(self.address, self.zeros)}"
+        return f"{self.scope}::{padded_as(self.address, self.zeros, self.separator)}"
 
 
 def foreign_cited(path: str, line: int, start: int, end: int, scope: str, token: str) -> ForeignCitation:
     """The foreign Citation of a token as `FOREIGN` matches it, its Address as written after `::` (`cited`)."""
     read = cited(path, line, start, end, token)
-    return ForeignCitation(path, line, start, end, scope, read.address, read.zeros)
+    return ForeignCitation(path, line, start, end, scope, read.address, read.zeros, read.separator)
 
 
 @dataclass(frozen=True)
@@ -539,7 +561,7 @@ class Scan:
 
 
 def scan(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[str] | None, slugs: str,
-         reading: ParseReading | None = None) -> Scan:
+         reading: ParseReading | None = None, foreign_tokens: re.Pattern[str] = FOREIGN) -> Scan:
     """The scan of one file: given `padded` (`padded_pattern`) and the slug policy, its lookalikes too; a markdown
     file is parsed once, for its code, its links and its scope record, or read from `reading`, the parse of these
     bytes a caller already holds."""
@@ -575,7 +597,8 @@ def scan(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[st
             prose.append((source.number, source.text))
         held = destinations.get(source.number, set())
         unread = reasons.get(source.number, [])
-        tokens = foreign_line(source.text, [span for span in spans.get(source.number, []) if span not in held] + unread)
+        tokens = foreign_line(source.text, [span for span in spans.get(source.number, []) if span not in held] + unread,
+                              foreign_tokens)
         foreign.extend(foreign_cited(path, source.number, start, end, scope, token)
                        for start, end, scope, token in tokens)
         if scope is not None and source.number >= scope["body"] and source.number not in unscoped:
@@ -674,6 +697,29 @@ def evidence_of(path: str, data: bytes, reading: ParseReading | None, lines: lis
                                                                 for low, high in link_spans.get(source.number, [])):
                 spaced.append(token)
     return dashed, spaced, linked
+
+
+def apart_bytes(prefixes: Collection[str]) -> re.Pattern[bytes]:
+    """What a file that holds a token of one of `prefixes` without a separator or with a space holds."""
+    return re.compile(rf"(?:{_alternatives(prefixes)}) ?[0-9]".encode("ascii"))
+
+
+def apart(path: str, data: bytes, prefixes: Collection[str], reading: ParseReading | None = None
+          ) -> list[declaring.Written]:
+    """The tokens of `prefixes` one file writes without a separator or with a space, whatever their digits, read where
+    the Citation scope reads one: a link's text included, a line a directive names left out, and so a level-1 heading's
+    token with a space, where a record states its own id (ADR-7.2). What a draft counts of a prefix it has chosen."""
+    pattern = re.compile(rf"(?<![A-Za-z0-9_-])(?<!::)(?:{_alternatives(prefixes)}) ?0*[1-9][0-9]*")
+    found = scan(path, data, pattern, None, DEFAULT_POLICY, reading)
+    unread, out = found.unread(), []
+    lines = split_lines(data)
+    for citation in found.citations:
+        prefix, separator, _, number, _ = split(citation.written)
+        if citation.line in unread or separator and _TITLE_LINE.match(lines[citation.line - 1].text):
+            continue
+        written = citation.written.split(".", 1)[0]
+        out.append(declaring.Written(path, citation.line, prefix, int(number), written))
+    return out
 
 
 def scan_read(path: str, data: bytes, pattern: re.Pattern[str]) -> list[Citation]:
@@ -874,7 +920,7 @@ def git_lines(data: bytes) -> list[int]:
 
 
 def _scan_record(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[str],
-                 slugs: str, reading: ParseReading | None = None) -> tuple[dict[str, list[list]], dict[str, Any] | None]:
+                 slugs: str, reading: ParseReading | None = None, foreign: re.Pattern[str] = FOREIGN) -> tuple[dict[str, list[list]], dict[str, Any] | None]:
     """One file's address record (`citations`), its citations, its lookalikes reported (`padded`) and exempt
     (`exempt`, the claimed spans the name scan reads, N1), its links, a markdown file's unresolved conflicts
     (`conflicts`, none for any other file) and first body line, its directives (`directives`, `[line, start, form,
@@ -882,7 +928,7 @@ def _scan_record(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pa
     markdown file, from the same parse. Every token is recorded, a line a directive names included: the table takes
     those lines out once the declarations are read (`citation_table`)."""
     lines = git_lines(data)
-    found = scan(path, data, pattern, padded, slugs, reading)
+    found = scan(path, data, pattern, padded, slugs, reading, foreign)
     record = {name: [[item.line, lines[item.line - 1], item.start, item.end, item.written] for item in listed]
               for name, listed in (("citations", found.citations), ("padded", found.lookalikes),
                                    ("exempt", found.exempt))}
@@ -890,7 +936,7 @@ def _scan_record(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pa
                         link.destination_start, link.destination_end] for link in found.links]
     record["conflicts"] = [list(conflict) for conflict in found.conflicts]
     record["foreign"] = [[item.line, lines[item.line - 1], item.start, item.end, item.scope,
-                          padded_as(item.address, item.zeros)] for item in found.foreign]
+                          padded_as(item.address, item.zeros, item.separator)] for item in found.foreign]
     record["heads"] = [list(head) for head in found.heads]
     record["directives"] = [[line, written.start, written.form, written.reason, target]
                             for line, written, target in found.directives]
@@ -927,13 +973,13 @@ def listing(git: Git, tree) -> dict[str, str]:
 
 
 def untracked_citations(git: Git, prefixes: list[str], relaxed: Collection[str], exclude: Callable[[str], bool],
-                        scoped: Collection[str]) -> list[Citation]:
+                        scoped: Collection[str], forms: Mapping[str, IdForm] = {}) -> list[Citation]:
     """The citations of the working tree's untracked, not ignored text files (`ls-files -o --exclude-standard`)
     outside the scope, `.tessera/`, `exclude` and `scoped` (the untracked candidates a citation table already read),
     each file read as the scope reads a tracked one: markdown code and a link's destination hold none, a
     binary file (a NUL in its first 8 000 bytes) is skipped. A rewrite that must reach every file not yet added
     (`sync`'s) reads these beside the table."""
-    pattern = token_pattern(prefixes, relaxed)
+    pattern = token_pattern(prefixes, relaxed, forms)
     root = Path(git.worktree)
     out: list[Citation] = []
     for raw in git.check("ls-files", "-z", "-o", "--exclude-standard").stdout.split(b"\0"):
@@ -1179,7 +1225,10 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
     parsed again. `between`, when given, runs before each file scanned: the Prompt hint's background build pauses there
     while a hint is answered (ADR-22.2.4)."""
     prefixes, exclude, slugs, relaxed = state.prefixes(), state.citation_excluded, state.slugs, state.relaxed()
-    pattern = token_pattern([*prefixes, *former], relaxed)
+    forms = state.forms()
+    pattern = token_pattern([*prefixes, *former], relaxed, forms)
+    named_scopes = sorted({*state.scopes, *([state.scope] if state.scope is not None and forms else [])})
+    foreign_tokens = foreign_pattern(named_scopes)
     padded = padded_pattern([prefix for prefix in prefixes if prefix not in relaxed])
     every = listing(git, tree)
     if tree.proposed is not None and not tree.proposed.startswith(TESSERA_DIR):
@@ -1208,6 +1257,10 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
     def key(path: str) -> dict[str, Any]:
         out = {"prefixes": sorted(prefixes), "object": blobs[path], "markdown": path.endswith(".md"), "slugs": slugs,
                "relaxed": relaxed}
+        if forms:
+            out["forms"] = {prefix: str(forms[prefix]) for prefix in sorted(forms)}
+        if named_scopes:
+            out["scopes"] = named_scopes
         return {**out, "former": sorted(former)} if former else out
 
     records: dict[str, dict[str, list[list]]] = {}
@@ -1257,7 +1310,7 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
         own = [names[at] for at in positions]
         try:
             results = _scanned_here([(sharing[claimed][0], unscanned[sharing[claimed][0]]) for claimed in own],
-                                    reading, written, (pattern, padded, slugs), between)
+                                    reading, written, (pattern, padded, slugs, foreign_tokens), between)
         finally:
             IN_FLIGHT.release("citations", [keys[at] for at in positions])
         for claimed in own:
@@ -1314,12 +1367,12 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
 
 
 def _scanned_here(jobs: list[scanpool.Job], reading: Callable[[str, bytes], ParseReading | None],
-                  written: Callable[[str, scanpool.Result], None], inputs: tuple[re.Pattern[str], re.Pattern[str], str],
+                  written: Callable[[str, scanpool.Result], None], inputs: tuple[re.Pattern[str], re.Pattern[str], str, re.Pattern[str]],
                   between: Callable[[], None] | None) -> dict[str, scanpool.Result]:
     """Each job's scan, by path, each written as it is had (`written`): a file whose parsed reading the request holds,
     an editor's buffer, on this thread, every other one on the scan pool (ADR-3.2). A worker lost during the scan is
     `E-ENGINE-INTERNAL`, naming the files whose records were written; those stand, and the next read scans the rest."""
-    pattern, padded, slugs = inputs
+    pattern, padded, slugs, foreign = inputs
     results: dict[str, scanpool.Result] = {}
     pooled: list[scanpool.Job] = []
     for path, data in jobs:
@@ -1329,10 +1382,11 @@ def _scanned_here(jobs: list[scanpool.Job], reading: Callable[[str, bytes], Pars
             continue
         if between is not None:
             between()
-        results[path] = _scan_record(path, data, pattern, padded, slugs, held)
+        results[path] = _scan_record(path, data, pattern, padded, slugs, held, foreign)
         written(path, results[path])
     try:
-        for path, result in scanpool.POOL.scan((pattern.pattern, pattern.flags, padded.pattern, padded.flags, slugs),
+        for path, result in scanpool.POOL.scan((pattern.pattern, pattern.flags, padded.pattern, padded.flags, slugs,
+                                                foreign.pattern),
                                                pooled, between):
             written(path, result)
             results[path] = result

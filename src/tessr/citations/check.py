@@ -59,7 +59,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Protocol
 
 from .. import quantity
-from ..config.config import (CANDIDATES_ALL, DIRECTORY, DURABLE, GLOBAL_KEY, GLOBAL_PREFIX, PATTERN_LISTS, REWRITTEN_LISTS,
+from ..config.config import (CANDIDATES_ALL, DIRECTORY, DURABLE, GLOBAL_KEY, former_spelling, GLOBAL_PREFIX, PATTERN_LISTS, REWRITTEN_LISTS,
                              REGISTRIES_FILE, SCHEMA_VERSION, UNREGISTERED,
                              DesiredAbsent, DesiredElsewhere, DesiredRefused, DesiredState, Registry, describe, head_pointers,
                              cleared_on, first_committed, half_move, head_ref, recorded_head, bump_in_flight, format_context,
@@ -71,6 +71,8 @@ from ..config import detect, wildmatch
 from ..config.template import DEFAULT_TEMPLATE, NUMBERED, REFUSED, Folded
 from ..documents import address as grammar
 from ..documents.forms import MIGRATED_PAIRS, MISSING_LABEL, outline, supported_pair
+from ..documents.written import EITHER, KEEP, PLAIN, SPACED, IdForm
+from ..documents import written as spelling
 from ..documents.rows import HEADING as HEADING_ROWS, LOCATOR_MARK, TABLE, FileRow
 from ..documents.shapes import (DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Finding, Shape, Sizes, judge_caps, judge_entry,
                                 judge_row_bytes, shape_of, tightens)
@@ -1178,7 +1180,9 @@ def tightened_keys(desired: dict[str, dict[str, Any]], judged: dict[str, dict[st
     rewrite it; `links.untracked` the same way as the patterns, compared as written, since no relocation rewrites it; a
     kept registry's
     `check_links` `false` there and `true` or absent here; its `shape` added where none was, or tightened in every key
-    (`shapes.tightens`). `policy.*` never tightens."""
+    (`shapes.tightens`); its `cite_separator` `"either"` or `"space"` where it was `"written"`, the form its ids are
+    written in the desired state's, since it reads every token that state reads and more (ADR-4.2). `policy.*` never
+    tightens."""
     out: list[tuple[str, ...]] = []
     for table, name in TIGHTENING_LISTS:
         was, now = _patterns(desired, table, name), _patterns(judged, table, name)
@@ -1202,6 +1206,8 @@ def tightened_keys(desired: dict[str, dict[str, Any]], judged: dict[str, dict[st
         if before[key].get("shape") != after[key].get("shape") and \
                 _only_tightens_shape(before[key], before[key].get("shape"), after[key].get("shape")):
             out.append(("registries", key, "shape"))
+        if before[key].get("cite_separator", spelling.WRITTEN) == spelling.WRITTEN and after[key].get("cite_separator") in (EITHER, SPACED):
+            out.append(("registries", key, "cite_separator"))
     return out
 
 
@@ -1242,6 +1248,9 @@ def tightened(state: DesiredState, judged: dict[str, dict[str, Any]], tight: lis
             changed["links_untracked"] = untracked_links(document)
         elif path[2] == "check_links":
             registries[path[1]] = replace(registries[path[1]], check_links=True)
+        elif path[2] == "cite_separator":
+            held = registries[path[1]]
+            registries[path[1]] = held.spelled(replace(held.ids, cited=document["registries"][path[1]]["cite_separator"]))
         else:
             registries[path[1]] = replace(registries[path[1]],
                                           shape=shape_of(document["registries"][path[1]]["shape"]))
@@ -1644,6 +1653,11 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
             documents = {**documents, REGISTRIES_FILE: horizon.aligned(documents[REGISTRIES_FILE],
                                                                        desired[REGISTRIES_FILE])}
 
+    if documents and not errors:
+        declared = own(state.coordinate, state.default_branch)
+        joined = former_spelling(reading(git, declared, view(state).refs)) if declared.forms() else []
+        if joined:
+            return tree, None, joined, False, None
     tight = tightened_keys(desired, documents, moved_debt=moved_debt_files(git, tree, desired, documents)) \
         if documents else []
     redeclared = redeclared_keys(desired, documents, tight, view(state).heads) \
@@ -3144,7 +3158,7 @@ def shape_findings(state: DesiredState, registry: Registry, judgement: Judgement
     entries = [judgement.entries[number] for number in sorted(judgement.entries)
                if judgement.entries[number].resolves and numbers(number)]
     contents = {} if registry.is_file else tree.read_many(sorted({entry.path for entry in entries}))
-    pattern = token_pattern(state.prefixes(), state.relaxed())
+    pattern = token_pattern(state.prefixes(), state.relaxed(), state.forms())
     owners = owner_keys(state)
     granted = dict(head.granted) if head is not None else {}
     out: dict[int, list[Diagnostic]] = {}
@@ -3745,6 +3759,8 @@ def former_error(state: DesiredState, citation: Citation, granted: Callable[[], 
         if named is not None and key == named.registry.key:
             return name_number_error(citation, named, state)
         declared = dict(reading.owners)[key]
+        if prefix in state.forms():
+            return _former_spelled(state, citation, key, declared, new, reading.mapped)
         message = f"{address} is written in {prefix}, a former prefix of registry {key}, whose prefix is {declared}"
         if reading.mapped:
             message += f", and tessr sync granted that draft {new.split('.', 1)[0]}"
@@ -3758,6 +3774,20 @@ def former_error(state: DesiredState, citation: Citation, granted: Callable[[], 
                       f"{address} is written in {prefix}, under which {count_word(len(granted_by))} ledgers granted "
                       f"numbers, {listed(granted_by)}", " or ".join(new for _, new in reading.rewrites), address,
                       "; or ".join(choices), path=citation.path)
+
+
+def _former_spelled(state: DesiredState, citation: Citation, key: str, declared: str, new: str, mapped: bool
+                    ) -> Diagnostic:
+    """`former_error`'s one rewrite where the Registry declares how its ids are written: the token and its rewrite as
+    the file holds them, the separator and the digits its writer's (RUL-203.4); a draft's final id as Tessera writes it."""
+    rewrite_ = citation.rewritten(state.written(new) if mapped else new)
+    token = quoted_token(citation.written)
+    message = f"{token} is written in {citation.address.split('-', 1)[0]}, a former prefix of registry {key}, whose " \
+              f"prefix is {declared}"
+    if mapped:
+        message += f", and tessr sync granted that draft {new.split('.', 1)[0]}"
+    return Diagnostic("E-CITE-STALE", citation.location, message, quoted_token(rewrite_.new), token, identity.STALE_NEXT,
+                      rewrites=(rewrite_,), path=citation.path)
 
 
 def scope_error(state: DesiredState, citation: ForeignCitation) -> Diagnostic:
@@ -3880,7 +3910,7 @@ def draft_facts(state: DesiredState, heads: dict[str, ledger.LedgerHead | None],
             return row_document(registry, draft.row, data, facts) if draft.row is not None else []
         piece, shift = (data, 0) if draft.row is None else (data[draft.row.start:draft.row.end], draft.row.line - 1)
         return shaped_document(registry, draft.path, piece, shift, facts,
-                               token_pattern(state.prefixes(), state.relaxed()))
+                               token_pattern(state.prefixes(), state.relaxed(), state.forms()))
 
     return Drafts(granted, frozenset(by_id),
                   frozenset((draft.path, draft.row.line if draft.row is not None else 1) for draft in found
@@ -4236,11 +4266,11 @@ def draft_section_verdict(address: str, head: str, facts: Drafts) -> str | None:
     return None if document.refused or address in document.nodes else "E-CITE-SECTION"
 
 
-def draft_error(code: str, citation: Citation, drafted: Drafts) -> Diagnostic:
+def draft_error(code: str, citation: Citation, drafted: Drafts, written: Callable[[str], str]) -> Diagnostic:
     """The refusal of a Citation of a Provisional id (`entry_verdict`): `E-CITE-STALE` with the rewrite to the final id
     the ledger's map records, the segment kept, which `fix`, `fix renumber` and `sync` apply; at the draft's
     own declaration, `next: tessr sync`, which renames the draft, and no rewrite of one token (ADR-2.2); else
-    `E-CITE-PROVISIONAL`."""
+    `E-CITE-PROVISIONAL`. `written`, the final id as its Registry writes it (`DesiredState.written`)."""
     head = citation.address.split(".", 1)[0]
     if code == "E-CITE-STALE":
         final = drafted.granted[head] + citation.address[len(head):]
@@ -4249,7 +4279,7 @@ def draft_error(code: str, citation: Citation, drafted: Drafts) -> Diagnostic:
             return Diagnostic("E-CITE-STALE", citation.location, f"{message}{STILL_CARRIED}", final,
                               citation.address, DECLARED_STALE_NEXT, path=citation.path)
         return Diagnostic("E-CITE-STALE", citation.location, message, final, citation.address, identity.STALE_NEXT,
-                          rewrites=(citation.rewritten(final),), path=citation.path)
+                          rewrites=(citation.rewritten(written(final)),), path=citation.path)
     return Diagnostic("E-CITE-PROVISIONAL", citation.location,
                       f"{head} is a provisional id, final once synced: cite the final id tessr sync prints",
                       "a final id", head, "tessr sync", path=citation.path)
@@ -4384,7 +4414,7 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
                                           table.read_whole(citation), git,
                                           "" if document.table_row else UNCOMMITTED))
             else:
-                out.append(draft_error(code, citation, drafted()))
+                out.append(draft_error(code, citation, drafted(), state.written))
             continue
         if grammar.parse(citation.address).prefix not in prefixes:
             out.append(name_number_error(citation, named, state))
@@ -4475,16 +4505,31 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
     for citation, then in after.items():
         rewrites = tuple(item for verdict in then if verdict.code == "E-CITE-STALE" for item in verdict.rewrites)
         out[behind[citation]] = replace(out[behind[citation]], rewrites=rewrites, then=tuple(then))
-    padded = {citation.location: citation for citation in table.citations if citation.zeros}
-    return [as_written(padded[diagnostic.location], diagnostic) if diagnostic.location in padded else diagnostic
+    forms = state.forms()
+    padded = {citation.location: citation for citation in table.citations
+              if (citation.zeros if not forms else misspelt(forms, citation))}
+    return [as_written(padded[diagnostic.location], diagnostic, bool(forms)) if diagnostic.location in padded else diagnostic
             for diagnostic in out + judged]
 
 
-def as_written(citation: Citation, diagnostic: Diagnostic) -> Diagnostic:
+def misspelt(forms: dict[str, IdForm], citation: Citation) -> bool:
+    """Whether a Citation is written otherwise than Tessera writes its Address: its message then names it as written."""
+    form = forms.get(citation.address.split("-", 1)[0], PLAIN)
+    return citation.written != form.address(citation.address)
+
+
+def quoted_token(token: str) -> str:
+    """A token as a message quotes it in a repository that declares how its ids are written: one with a space between
+    quotes, as one value (RUL-210.6), and one with a dash marked, so that the answer leaves it (`written.KEEP`)."""
+    return quoted(token) if " " in token else KEEP + token
+
+
+def as_written(citation: Citation, diagnostic: Diagnostic, spelled: bool = False) -> Diagnostic:
     """A finding on a padded Citation (ADR-7.2): its message, in both its forms, names the token as written and the
     Address it reads, once: a message that opens on the Address keeps it, named as read from the token."""
     def named(message: str) -> str:
-        return f"{citation.written} reads as {citation.address}: {message.removeprefix(f'{citation.address}: ')}"
+        token = quoted_token(citation.written) if spelled else citation.written
+        return f"{token} reads as {citation.address}: {message.removeprefix(f'{citation.address}: ')}"
 
     form = diagnostic.after_fetch
     return replace(diagnostic, message=named(diagnostic.message),

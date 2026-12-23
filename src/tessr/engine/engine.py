@@ -30,6 +30,7 @@ from typing import Any, Callable
 from .. import API_VERSION, product_version, quantity
 from ..citations import identity, scanpool, scopes
 from ..config.config import REGISTRIES_FILE, McpPolicy
+from ..documents.written import SPOKEN, spoken
 from ..foundation import gitio
 from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, TesseraError, fail, sent
 from ..foundation.wire import DEBT_ANSWERS as DECLARE_ANSWERS
@@ -379,8 +380,10 @@ class Engine:
         def minted() -> tuple[list[Any], str | None]:
             self.service.begin_operation()
             outcomes = self.service.mint([request for request, _, _ in group])
+            forms = spoken()
             for _, _, progress in group:
                 progress.phase = AFTER
+                progress.memory.remembered(SPOKEN, lambda: forms)
             return outcomes, self.service.coordinate_read()
 
         self.serving = [progress for _, _, progress in group]
@@ -1497,6 +1500,7 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
                     limits = bounding.requested(self.path, body)
                     status, payload = 200, dict(engine.dispatch(method, self.path, body, progress, door,
                                                                  self.headers.get(BUILD_HEADER)))
+                    payload = self._spelled(progress, payload)
                     if clone is not None:
                         payload = written_from(payload, clone)
                     if limits is not None:
@@ -1504,8 +1508,8 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
                                                  engine.service.measure())
                 except TesseraError as exc:
                     status = 422 if exc.exit_code == EXIT_REFUSED else 503
-                    payload = {"error": exc.to_json(), "exit": exc.exit_code, **exc.extra,
-                               **({} if clone is None else {"clone": clone})}
+                    payload = self._spelled(progress, {"error": exc.to_json(), "exit": exc.exit_code, **exc.extra,
+                                                       **({} if clone is None else {"clone": clone})})
                 except Exception as exc:
                     status, payload = _failed_payload(exc, progress)
                 if "coordinate" not in payload:
@@ -1514,6 +1518,13 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
                 return status, payload
             finally:
                 CLONE.reset(token)
+
+        def _spelled(self, progress: Progress, payload: dict[str, Any]) -> dict[str, Any]:
+            """`payload` with each id as its Registry writes it (`written.Forms`), the forms those of the configurations
+            the request read; itself where they declare none."""
+            with gitio.remembering(progress.memory):
+                forms = spoken()
+            return forms.answer(payload) if forms else payload
 
         def do_GET(self) -> None:
             self._handle("GET")

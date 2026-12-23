@@ -376,7 +376,7 @@ def adoption_notes(reader: Released, heads: dict[str, LedgerHead | None], adopte
                   if entry.state == RELEASED and head is not None
                   and bound_to(reader.git, reader.index, registry, head, entry, reader.tree, path, blob)]
     given = dict(pairs)
-    pattern = token_pattern(reader.state.prefixes(), reader.state.relaxed())
+    pattern = token_pattern(reader.state.prefixes(), reader.state.relaxed(), reader.state.forms())
     epochs: dict[str, dict[int, int]] = {}
     leave: list[dict[str, Any]] = []
     for path, data in sorted(files, key=lambda item: item[0].encode("utf-8", "surrogateescape")):

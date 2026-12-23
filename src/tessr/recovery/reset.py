@@ -526,7 +526,7 @@ class Reset:
         path the default branch holds it (its locator, or where git proves it moved), states its released number is
         renamed, a row whose key states it is keyed anew, and each line of the document, as the
         default branch holds it, citing a released id (`ids`), its title heading included, is rewritten or removed."""
-        pattern = token_pattern(self.state.prefixes(), self.state.relaxed())
+        pattern = token_pattern(self.state.prefixes(), self.state.relaxed(), self.state.forms())
         steps: list[tuple[tuple[bytes, int], dict[str, Any]]] = []
         scanned: dict[str, list] = {}
         for locator, document in documents.items():

@@ -91,8 +91,8 @@ from ..documents.markdown import Block, parse
 from ..registries.entries import BOUND, REMOVED, RETIRED
 from ..registries.ledger import ACTIVE
 from . import naming, scopes, suggestions
-from .citations import foreign_line, markdown_code, scan_line
-from .resolution import global_row, relaxed_reading, unpadded
+from .citations import foreign_line, markdown_code, scan_line, token_pattern
+from .resolution import global_row, relaxed_reading, spelled, unpadded
 
 if TYPE_CHECKING:
     from ..registries.index import DerivedIndex
@@ -249,6 +249,11 @@ def _own_shaped(scope: str) -> re.Pattern[str]:
     return re.compile(rf"(?<![A-Za-z0-9_-]){re.escape(scope)}::{_SHAPE}")
 
 
+def address_spans(text: str) -> list[tuple[int, int, str]]:
+    """Each address-shaped span of a prompt, whatever its prefix: its start, its end and the span as written."""
+    return scan_line(text, _SHAPED, [])
+
+
 class _Pointer(NamedTuple):
     """An item a class found, by the Address that tells it from the others, written only when the note may show it."""
 
@@ -351,7 +356,7 @@ class _Matcher:
     def shaped(self) -> list[tuple[int, int, str, str]]:
         """Each address-shaped span of the prompt, in prompt order: its start and end, the span as read and as written.
         One written after the source's own scope is read as what follows `::` (ADR-30.2.6), and written whole."""
-        found = [(start, end, written, written) for start, end, written in scan_line(self.text, _SHAPED, [])]
+        found = [(start, end, written, written) for start, end, written in self.graph.spans(self.text)]
         if self.scope is not None:
             cut = len(self.scope) + 2
             found += [(start, end, written[cut:], written)
@@ -822,8 +827,20 @@ class Clone:
         return keys
 
     def read(self, written: str) -> str:
-        """`written` as the Address it reads as under the cite policy `relaxed` (ADR-7.2), else as written."""
-        return relaxed_reading(self.graph.state, written) or written
+        """`written` as the Address it reads as under the cite policy `relaxed` or in its Registry's spelling
+        (ADR-7.2), else as written."""
+        found = spelled(self.graph.state, written)
+        return found[0] if found is not None else relaxed_reading(self.graph.state, written) or written
+
+    def spans(self, text: str) -> list[tuple[int, int, str]]:
+        """Each address-shaped span of a prompt (`address_spans`), one of a prefix whose Registry declares how its ids
+        are written read as that Registry reads a token, and as no other."""
+        forms = self.graph.state.forms()
+        found = address_spans(text)
+        if not forms:
+            return found
+        return [span for span in found if span[2].split("-", 1)[0] not in forms] + scan_line(
+            text, token_pattern(forms, forms, forms), [])
 
     def declares(self, prefix: str) -> bool:
         state = self.graph.state

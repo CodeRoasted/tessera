@@ -47,7 +47,7 @@ class Cloned:
         self._graph: briefing.Graph | None = None
         self._lines: dict[str, tuple[bytes, list[SourceLine]]] = {}
         self._entries: dict[str, list[find.Entry]] = {}
-        self._pattern = token_pattern(self.state.prefixes(), self.state.relaxed())
+        self._pattern = token_pattern(self.state.prefixes(), self.state.relaxed(), self.state.forms())
         self._owners = owner_keys(self.state)
 
     @property

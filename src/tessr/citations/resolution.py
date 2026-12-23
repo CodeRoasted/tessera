@@ -13,6 +13,7 @@ from .. import quantity
 from ..config import declare as declaring
 from ..config.config import ROOT, DesiredState, GlobalRegistry, Registry
 from ..documents import address as grammar
+from ..documents.written import DASH, PLAIN, split
 from ..foundation import wire
 from ..foundation.gitio import Git, failed
 from ..foundation.errors import Diagnostic, TesseraError, fail, operand
@@ -40,9 +41,40 @@ def without_zeros(padded: re.Match[str]) -> str | None:
     return address if grammar.parse(address) is not None else None
 
 
+def spelled(state: DesiredState, text: str) -> tuple[str, bool] | None:
+    """The Address of the id `text` writes in a declared or former prefix, in any of the three spellings, and whether
+    the prefix's Registry reads that spelling in an argument (RUL-203.7, RUL-210.7): there, whatever its padding. None
+    for any other text, and for a dashed id of a Registry that declares no spelling, which `relaxed_reading` reads."""
+    read = split(text)
+    if read is None:
+        return None
+    prefix, separator, _, number, segments = read
+    form = state.forms().get(prefix)
+    if form is None and (separator == DASH or prefix not in state.prefixes()):
+        return None
+    return f"{prefix}-{number}{segments}", (form or PLAIN).reads(separator)
+
+
+def asked(state: DesiredState, text: str) -> str:
+    """The Address an argument of a command reads as, `relaxed_reading`'s included; `text` itself where it is none. A
+    dashed id of a Registry that reads none is refused; another spelling its Registry does not read may be a declared
+    name, and is refused once it names none (`unpadded`)."""
+    found = spelled(state, text)
+    if found is None:
+        return relaxed_reading(state, text) or text
+    address, read = found
+    if not read and split(text)[1] == DASH:
+        raise padded_error(text, address)
+    return address if read else text
+
+
 def unpadded(state: DesiredState, text: str) -> str | None:
     """The Address `text` reads as but for the zeros of its number, when its prefix is declared (ADR-26.2.24.2): what
-    `check` reads a padded lookalike as (`E-CITE-PADDED`); None for any other text."""
+    `check` reads a padded lookalike as (`E-CITE-PADDED`), or but for a separator its Registry does not read (`spelled`);
+    None for any other text."""
+    found = spelled(state, text)
+    if found is not None:
+        return found[0]
     match = _PADDED.match(text)
     if match is None or match.group(1) not in state.prefixes():
         return None
@@ -61,7 +93,13 @@ def relaxed_reading(state: DesiredState, text: str) -> str | None:
 def padded_error(text: str, address: str) -> TesseraError:
     """`E-RESOLVE-ADDRESS` for an argument of `brief` or `resolve` that would be `address`, an Address of a declared
     prefix, but for the zeros of its number (ADR-26.2.24.2): read as `check` reads it, never as a term; the "did you
-    mean" names the Entry it reads as, with its title or its state (`suggestions`)."""
+    mean" names the Entry it reads as, with its title or its state (`suggestions`). So for an id written with a
+    separator its Registry does not read (`spelled`)."""
+    separated = split(text)
+    if separated is not None and (separated[1] != DASH or not separated[2]):
+        return fail("E-RESOLVE-ADDRESS", text, f"{text} reads as {address} but for what stands between its prefix and "
+                    "its number, which its registry does not read, so it names nothing",
+                    "an id as its registry writes it", f'"{text}"', f"write {address}")
     return fail("E-RESOLVE-ADDRESS", text, f"{text} reads as {address} but for the zeros of its number, so it names "
                 "nothing", "an address without leading zeros", f'"{text}"',
                 "write the address without leading zeros")

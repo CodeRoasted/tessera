@@ -1041,7 +1041,7 @@ def _citation_lists(text: str, name: str) -> list[int]:
     return found
 
 
-def set_registry_key(text: str, key: str, name: str, value: bool | str) -> str:
+def set_registry_key(text: str, key: str, name: str, value: bool | int | str) -> str:
     """`text` (a registries.toml) with `registries.<key>.<name> = <value>`, a boolean (`check_links`) or a string
     (`cite_policy`), a key the registry does not set, written in
     the registry's layout (AC-248): a line after the last key of its own `[registries.<key>]` table, or, for a registry
@@ -1066,7 +1066,7 @@ def set_registry_key(text: str, key: str, name: str, value: bool | str) -> str:
     if insert is None:
         raise _layout(REGISTRIES_FILE, f"registries.{key}", REGISTRY_LAYOUTS)
     at, prefix = insert
-    written = toml_string(value) if isinstance(value, str) else "true" if value else "false"
+    written = toml_string(value) if isinstance(value, str) else str(value).lower()
     line = f"{_format_keys(prefix + (name,))} = {written}\n"
     result = text[:at] + ("" if at == 0 or text[at - 1] == "\n" else "\n") + line + text[at:]
     expected = tomllib.loads(text)

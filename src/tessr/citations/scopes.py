@@ -17,7 +17,8 @@ from typing import Any, Callable
 from ..config.config import (REGISTRIES_FILE, SCHEMA_VERSION, STRICT, DesiredState, FormatContext, Registry, state_from,
                              unreadable, validate_documents)
 from ..documents import address as grammar
-from ..foundation.errors import Diagnostic, Rewrite, TesseraError, fail, from_folder
+from ..documents.written import spoken
+from ..foundation.errors import Diagnostic, Rewrite, TesseraError, fail, from_folder, quoted
 from ..foundation import gitio
 from ..foundation.gitio import Git, scope_repository
 from ..foundation.runtime import remove_tree
@@ -691,6 +692,8 @@ def opened(git: Git, index: DerivedIndex, scope: str) -> Foreign | None:
                          f"({diagnostics[0].code}: {diagnostics[0].message})")
         return found
     found.state = state_from(documents, tip, data, plain.get("project", {}).get("default_branch") or "HEAD")
+    if forms := found.state.forms():
+        spoken().scopes[scope] = forms
     return found
 
 
@@ -892,6 +895,8 @@ def verdict(citation: ForeignCitation, view: Foreign, fetched: bool) -> Diagnost
     owner = state.names if named else view.registry_of(parsed.prefix)
     if citation.zeros and owner is not None and owner.cite_policy == STRICT:
         return padded(citation, view, owner.key)
+    if owner is not None and not named and not owner.ids.takes(citation.separator, "0" * citation.zeros + str(parsed.number)):
+        return misspelt(citation, view, owner)
     if named:
         return name_number(citation, view, names, parsed)
     registry = view.registry_of(parsed.prefix)
@@ -946,6 +951,17 @@ def verdict(citation: ForeignCitation, view: Foreign, fetched: bool) -> Diagnost
                     f"an address of {parsed.entry_id} ({held})", citation.written,
                     _newer(citation, view, fetched, f"correct the address, reading the entry first: tessr brief "
                            f"{citation.scope}::{parsed.entry_id}"))
+
+
+def misspelt(citation: ForeignCitation, view: Foreign, owner: Registry) -> Diagnostic:
+    """`E-CITE-UNKNOWN` of a foreign token its Registry does not read (AC-528, AC-545): written with another separator,
+    or without one at other digits than its Scope writes; its `next:`, the id as that Scope writes it."""
+    token = quoted(citation.written) if " " in citation.written else citation.written
+    right = f"{citation.scope}::{citation.address}"
+    return Diagnostic("E-CITE-UNKNOWN", citation.location,
+                      f"{token}: registry {owner.key} of {citation.scope} does not read an id written so, in scope "
+                      f"{citation.scope} at {view.tip[:TIP_HEX]}", f"an id as {citation.scope} writes it", token,
+                      f"if it means {right}, write {right}", path=citation.path)
 
 
 def padded(citation: ForeignCitation, view: Foreign, key: str) -> Diagnostic:
@@ -1248,12 +1264,12 @@ def resolved(view: Foreign, written: str, fetched: bool) -> dict[str, Any]:
     """`resolve` of an Address or a name of the scope, at its fetched tip, with the scope's own configuration and
     Ledgers, as a local Address is resolved (ADR-33.2.9): the answer with `scope` and the stamp's line for it
     (`scope_stamp`); a refusal worded with the scope. An Address written with leading zeros reads under the scope's
-    own cite policy (`relaxed_reading`, ADR-7.2)."""
-    from .resolution import relaxed_reading, resolve as resolve_address
+    own cite policy (`asked`, ADR-7.2)."""
+    from .resolution import asked, resolve as resolve_address
 
     state = view.state
     try:
-        address = addressed(view, relaxed_reading(state, written) or written)
+        address = addressed(view, asked(state, written))
         found = resolve_address(
             state, view.tree, address, view.index, judge=view.judgement,
             reasons=lambda registry: ledger.reasons_of(view.git, head)

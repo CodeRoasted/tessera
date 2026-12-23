@@ -451,7 +451,7 @@ def text_links(graph: Graph, text: str, units: str, reach: check.Reach) -> list[
     `definition_site`); the others carry None for both. A citation with no class (a provisional id, an unbound
     entry's) has no link. Each address is decided once."""
     prefixes, relaxed = graph.state.prefixes(), graph.state.relaxed()
-    found = scan_line(text, token_pattern(prefixes, relaxed), [])
+    found = scan_line(text, token_pattern(prefixes, relaxed, graph.state.forms()), [])
     citations = [cited(TEXT, 1, start, end, token) for start, end, token in found]
     lookalikes = [Citation(TEXT, 1, start, end, token) for start, end, token
                   in padded_line(text, padded_pattern([prefix for prefix in prefixes if prefix not in relaxed]),
