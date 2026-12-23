@@ -864,7 +864,8 @@ def _cited(brief: dict[str, Any], address: str) -> dict[str, Any]:
     return found[0]
 
 
-def test_ac333_ac574_a_foreign_citations_item_holds_its_verdict_in_the_clone_and_over_the_folder(fx, tmp_path):
+def test_a_foreign_citations_item_holds_its_verdict_in_the_clone_and_over_the_folder(fx, tmp_path):
+    # refs: AC-333, AC-574
     """The item of `cites` for `lib`'s `DEC-1` in the brief of `ADR-1`: `verdict` `verified` in the clone of `app` and
     over the folder, `lib`'s part served beside `app` or not; over the folder the cited node's fields are `null`, the
     rest of the item the clone's."""

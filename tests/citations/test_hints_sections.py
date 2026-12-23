@@ -2,8 +2,8 @@
 seeded generator, the section items the hint gives are exactly those an oracle written from the contract alone gives,
 and they come in the order the contract fixes. The oracle: a section's title of at least 3 tokens, whose set of tokens
 no other node's title has, when the prompt holds every one of its n tokens, each as written or plural, in sequence, or
-in any order within 2n consecutive tokens when the title has two words that are not common. The parts hold no text, so
-no word is common here; whether a repeated word counts once or each time is left open by the contract, and both pass.
+in any order within 2n consecutive tokens when the title has two different words that are not common. The parts hold no
+text, so no word is common here, and a title that repeats its one word is held in sequence alone.
 
 The vocabulary is small and its words share stems (`key`, `keys`, `policy`, `policies`, `box`, `boxes`), so plurals,
 shared token sets and titles that repeat a token are drawn often. One worker, one seed: every draw is reproducible."""
@@ -74,7 +74,7 @@ def _draw(rng: random.Random) -> tuple[Part, list[tuple[str, str]], list[tuple[s
     return _part(nodes), roots, sections
 
 
-def _expected(prompt: str, roots: list[tuple[str, str]], sections: list[tuple[str, str]], distinct: bool) -> set[str]:
+def _expected(prompt: str, roots: list[tuple[str, str]], sections: list[tuple[str, str]]) -> set[str]:
     words = slug(prompt).split("-")
     shapes = [frozenset(slug(title).split("-")) for _, title in (*roots, *sections)]
     out = set()
@@ -86,7 +86,7 @@ def _expected(prompt: str, roots: list[tuple[str, str]], sections: list[tuple[st
         for first in range(len(words)):
             stretch = words[first:first + 2 * len(tokens)]
             sequence = len(stretch) >= len(tokens) and all(word in form for word, form in zip(stretch, forms))
-            if sequence or (len(set(tokens)) if distinct else len(tokens)) >= 2 and all(
+            if sequence or len(set(tokens)) >= 2 and all(
                     form & set(stretch) for form in forms):
                 out.add(address)
     return out
@@ -97,6 +97,7 @@ def _sections_of(found: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def test_adr22_2_section_items_equal_the_contracts_oracle_on_seeded_draws():
+    # refs: AC-201
     rng = random.Random(SEED)
     checked = matched = 0
     for draw in range(DRAWS):
@@ -115,14 +116,15 @@ def test_adr22_2_section_items_equal_the_contracts_oracle_on_seeded_draws():
         graph = Imported(held)
         found = hints.hint(graph, prompt, graph.titles)
         got = {item["address"] for item in _sections_of(found)}
-        want = _expected(prompt, roots, sections, True)
-        assert got in (want, _expected(prompt, roots, sections, False)), (draw, prompt, roots, sections, got, want)
+        want = _expected(prompt, roots, sections)
+        assert got == want, (draw, prompt, roots, sections, got, want)
         checked += 1
         matched += bool(want)
     assert checked == DRAWS and matched >= DRAWS // 5, (checked, matched)
 
 
 def test_adr22_2_a_whole_title_comes_before_a_run_that_leaves_a_token_out_on_seeded_draws():
+    # refs: AC-201
     """ADR-22.2, class 3: in the class, an item whose title the prompt holds whole comes before one matched by a run
     that leaves a token of its title out."""
     rng = random.Random(SEED + 1)

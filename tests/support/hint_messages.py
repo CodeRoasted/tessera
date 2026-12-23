@@ -31,14 +31,16 @@ REPORT = (f"{NOTICE_TAG}\n<task-id>a0b1c2d3e4f5a6b7c</task-id>\n<status>complete
 """A notice that carries a subagent's report, on a line that begins with `<result>`."""
 
 
-def registry(key: str, prefix: str) -> str:
+def registry(key: str, prefix: str, *lines: str) -> str:
     return (f'\n[registries.{key}]\nprefix = "{prefix}"\ntitle = "{prefix}"\ncounter_start = 1\n'
+            + "".join(f"{line}\n" for line in lines) +
             f'\n[registries.{key}.storage]\nkind = "directory"\npath = "docs/{key}"\n')
 
 
-def configuration(name: str, *registries: tuple[str, str]) -> str:
+def configuration(name: str, *registries: tuple[str, ...]) -> str:
+    """Each of `registries` a key, a prefix and the lines its table holds beside them."""
     return (f'schema = {SCHEMA_VERSION}\n\n[project]\nname = "{name}"\n'
-            + "".join(registry(key, prefix) for key, prefix in registries))
+            + "".join(registry(*declared) for declared in registries))
 
 
 LEXICON = """
@@ -59,12 +61,13 @@ def entries(key: str, prefix: str, titles: dict[int, str]) -> dict[str, str]:
             for number, title in titles.items()}
 
 
-def scope_store(world: World, name: str, held: dict[tuple[str, str], dict[int, str]]) -> Path:
-    """The bare remote of a scope `name`, whose Registries, each a key and a prefix, grant the numbers of `held`."""
+def scope_store(world: World, name: str, held: dict[tuple[str, ...], dict[int, str]]) -> Path:
+    """The bare remote of a scope `name`, whose Registries, each as `configuration` takes it, grant the numbers of
+    `held`."""
     remote = world.bare(f"{name}.git")
     seed = world.repo(f"{name}-seed")
     world.git(seed, "remote", "add", "origin", str(remote))
-    files = {path: text for (key, prefix), titles in held.items() for path, text in entries(key, prefix, titles).items()}
+    files = {path: text for (key, prefix, *_), titles in held.items() for path, text in entries(key, prefix, titles).items()}
     world.write_config(seed, configuration(name, *held))
     for rel, text in files.items():
         (seed / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -73,7 +76,7 @@ def scope_store(world: World, name: str, held: dict[tuple[str, str], dict[int, s
     world.git(seed, "push", "-q", "-u", "origin", "main")
     world.record_default(seed, remote)
     ok(world.tessr(seed, "setup", "converge"), f"converge {name}")
-    for key, prefix in held:
+    for key, *_ in held:
         ok(world.tessr(seed, "adopt", f"docs/{key}"), f"adopt in {name}")
     world.git(seed, "push", "-q", "origin", "main")
     return remote

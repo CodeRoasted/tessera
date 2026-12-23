@@ -278,9 +278,10 @@ REASON = "superseded by the plan"
 """`ADR-3`'s retirement reason in the view fixture."""
 
 
-def view_entries(box: Sandbox, name: str) -> Path:
+def view_entries(box: Sandbox, name: str, first: bool = True) -> Path:
     """The view fixture up to its entries, written and pushed, its fingerprint drawn: what every tree of AC-569's pairs
-    shares, before `view_history` writes what each may change."""
+    shares, before `view_history` writes what each may change. Without `first`, `ADR-1` was never minted: the counter of
+    the decisions starts at 2, and no document cites it."""
     remote = box.bare(f"{name}.git")
     clone = box.clone(remote, name)
     box.write(clone / "README.md", "# Project\n")
@@ -291,6 +292,9 @@ def view_entries(box: Sandbox, name: str) -> Path:
     box.tessr(clone, "init", "--defaults", "--preset", "decisions")
     config = clone / CONFIG
     drafted = config.read_text("utf-8").replace('[registries.adr.storage]\nkind = "directory"\npath = "docs/adr"\n', "")
+    if not first:
+        assert drafted.count("counter_start = 1\n") == 1, drafted
+        drafted = drafted.replace("counter_start = 1\n", "counter_start = 2\n")
     box.write(config, drafted.rstrip("\n") + "\n" + DECLARED)
     box.write(clone / "docs/lexicon.md", LEXICON)
     box.write(clone / "docs/tasks.md", "# Tasks\n")
@@ -299,10 +303,14 @@ def view_entries(box: Sandbox, name: str) -> Path:
     box.tessr(clone, "init")
     box.identity(clone)
     for registry, title in (("adr", "Public decision"), ("adr", "Secret plan"), ("adr", "Old decision"),
-                            ("tasks", "First task"), ("tasks", "Second task")):
+                            ("tasks", "First task"), ("tasks", "Second task"))[0 if first else 1:]:
         box.tessr(clone, "mint", registry, title)
     box.tessr(clone, "mint", "lexicon", "Ledger", "--alias", "Ledgers book")
     box.tessr(clone, "mint", "lexicon", "Vault")
+    if not first:
+        box.commit_all(clone, "entries")
+        box.push(clone)
+        return clone
     box.write(clone / ADR_1, ADR_1_TEXT)
     box.write(clone / ADR_2, ADR_2_TEXT)
     tasks = (clone / "docs/tasks.md").read_text("utf-8")

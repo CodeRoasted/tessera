@@ -380,7 +380,8 @@ def asked(served: Served):
     return out
 
 
-def test_ac333_ac506_every_find_query_answers_over_the_import_what_it_answers_in_the_clone(served, asked):
+def test_every_find_query_answers_over_the_import_what_it_answers_in_the_clone(served, asked):
+    # refs: AC-333, AC-506
     different, refused, answered = [], 0, 0
     for name, pairs in asked.items():
         for query, clone, imported in pairs:
@@ -416,7 +417,8 @@ def test_ac506_an_answer_over_the_import_is_stamped_with_the_clones_coordinate_s
     assert stamped >= 200, f"{stamped} answers stamped: every answer the clone gives is one the import gives"
 
 
-def test_ac333_ac506_tessr_find_json_answers_with_tessr_kb_dir_as_in_the_clone(served):
+def test_tessr_find_json_answers_with_tessr_kb_dir_as_in_the_clone(served):
+    # refs: AC-333, AC-506
     different = []
     for name in ("C", "G"):
         for asked in CLI_QUERIES:

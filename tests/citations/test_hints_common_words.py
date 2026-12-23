@@ -22,7 +22,7 @@ EXPORT = "Can the team export a bundle without a key?"
 STRETCH = "export a bundle without a key"
 DOCUMENTS = {
     1: ("Check is the gate", ("What it is not",), ""),
-    2: ("The gate", (), ""),
+    2: ("The gate", ("Is the gate the gate",), ""),
     3: ("Run the brief measurement twice", (), ""),
     4: ("Publish", ("Export without a key",), ""),
     5: ("Export a view", (), ""),
@@ -80,6 +80,17 @@ def test_a_word_is_common_in_more_than_half_of_the_documents_and_not_in_half_of_
     assert [item["address"] for item in answered(source(half(5)), "copper lantern walks home")["items"]] == ["DEC-1"]
 
 
+def test_a_word_an_entrys_title_repeats_counts_once():
+    # refs: AC-201
+    """`of` and `the` are common. The run `copper of the copper` holds 4 of 5 words and the anchor, `copper`, twice: one
+    word that is not common. `mine`, in 2 documents, is the second."""
+    graph = source([Entry("Copper of the copper mine"),
+                    *(Entry(f"Number {at}", (), f"of the {'mine' if at == 1 else ''}") for at in range(1, 8))])
+    prompts = ["see copper of the copper", "of the copper mine", "copper of the copper mine"]
+    assert [[item["address"] for item in answered(graph, prompt)["items"]] for prompt in prompts] == [
+        [], ["DEC-1"], ["DEC-1"]]
+
+
 def test_a_name_is_no_document_of_the_count():
     # refs: AC-201
     """3 names beside the 8 entries would make 11 documents, of which 5 are not more than half."""
@@ -107,6 +118,16 @@ def test_a_section_title_with_one_word_that_is_not_common_is_named_in_sequence_a
     repo = common_repo(world)
     assert [named(world, repo, text) for text in ("say what the stamp is here", "what is the stamp")] == [
         [("What the stamp is", "what the stamp is")], []]
+
+
+def test_a_word_a_sections_title_repeats_counts_once(world):
+    # refs: AC-201
+    """`gate`, written twice, is the one word of `Is the gate the gate` that is not common: the title is held in sequence
+    alone."""
+    repo = common_repo(world)
+    section = "Is the gate the gate"
+    assert [section in [title for title, _ in named(world, repo, text)] for text in (
+        "the gate is open", "is the gate the gate?")] == [False, True]
 
 
 def test_a_section_title_is_named_within_twice_its_words_and_no_farther(world):

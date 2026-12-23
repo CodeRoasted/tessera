@@ -6,6 +6,7 @@ prefix `PRUL`, grants `PRUL-1` to `PRUL-3`."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -24,6 +25,7 @@ PUB_THREE, ALT_THREE, PUB_NINE, PUB_NINETY = (
 """Addresses in the test's own scopes, built so this file cites none of them."""
 THIRD = f'- {PUB_THREE} "Third"'
 OTHER_TOOLS = ["/tmp/claude-1000/x", "UTF-8", "SHA-256", "layer-3", "PR-375", "CR-5"]
+PADDED_THREE = foreign("pub", "RUL-003")
 PUB = {("rul", "RUL"): {1: "First", 2: "Second", 3: "Third"},
        ("dec", "DEC"): {1: "Pub one", 4: "Pub four", 5: "Pub five", 9: "Pub nine"}}
 
@@ -52,10 +54,13 @@ def clone(world) -> Path:
     return repo
 
 
-def scoped(world, *, alt: dict[int, str] | None = None) -> Path:
-    """`clone`, with `pub` declared and fetched, and `alt` too when it is given what its `RUL` grants."""
+def scoped(world, *, alt: dict[int, str] | None = None, policy: str | None = None) -> Path:
+    """`clone`, with `pub` declared and fetched, its `RUL` read under the cite policy `policy` when one is given, and
+    `alt` too when it is given what its `RUL` grants."""
     repo = clone(world)
-    declare_scope(world, repo, "pub", scope_store(world, "pub", PUB))
+    declare_scope(world, repo, "pub", scope_store(world, "pub", PUB if policy is None else {
+        (*declared, f'cite_policy = "{policy}"') if declared[0] == "rul" else declared: titles
+        for declared, titles in PUB.items()}))
     if alt is not None:
         declare_scope(world, repo, "alt", scope_store(world, "alt", {("rul", "RUL"): alt}))
     fetch_scopes(world, repo)
@@ -118,6 +123,41 @@ def test_an_id_no_scope_holds_is_named_with_the_scope_that_declares_its_prefix(w
     assert [item["class"] for item in items(world, repo, "see RUL-90")] == ["unresolved"]
 
 
+def test_the_notice_names_an_id_no_scope_holds_as_any_other(world):
+    # refs: AC-draft-dfc1fc-5
+    repo = scoped(world)
+    said = {span: json.loads(printed(world, repo, f"see {span}")).get("systemMessage") for span in ("RUL-90", PUB_NINETY)}
+    assert said == {span: f"tessr: not resolved: {span}" for span in said}
+
+
+@pytest.mark.parametrize("policy", ["relaxed", "strict"])
+def test_leading_zeros_never_hide_a_scopes_document_whatever_its_cite_policy(world, policy):
+    # refs: AC-draft-dfc1fc-5
+    repo = scoped(world, policy=policy)
+    whole = printed(world, repo, "see RUL-3")
+    assert note_of(whole).split("\n")[1:] == [THIRD], whole
+    assert {span: printed(world, repo, f"see {span}") for span in ("RUL-003", PADDED_THREE)} == {
+        "RUL-003": whole, PADDED_THREE: whole}
+    [item] = items(world, repo, "see RUL-003")
+    assert (item["address"], item["class"], item["span"]) == (PUB_THREE, "address", "RUL-003")
+
+
+def test_leading_zeros_are_no_number_of_their_own_for_a_prefix_declared_here(world):
+    # refs: AC-draft-dfc1fc-5
+    """`DEC-009` was never granted here and `pub` holds `DEC-9`; `DEC-001` is the clone's own `DEC-1`."""
+    repo = scoped(world)
+    assert [given(world, repo, text) for text in ("see DEC-009", "see DEC-001")] == [
+        [f'- {PUB_NINE} "Pub nine"'], ['- DEC-1 "One"']]
+
+
+def test_a_scopes_prefix_in_another_case_prints_nothing(world):
+    # refs: AC-draft-dfc1fc-5
+    """`PRUL-3`, offered for `rul-3` with no scope declared, would be another document than the one meant."""
+    repo = scoped(world)
+    assert (printed(world, repo, "see rul-3"), items(world, repo, "see rul-3")) == ("", [])
+    assert "pub::" not in printed(world, repo, "see dec-9")
+
+
 def test_an_id_neither_holds_of_a_prefix_declared_here_reads_as_with_no_scope(world):
     # refs: AC-draft-dfc1fc-5
     """Green control: a build that names the scope for a prefix this clone declares fails here."""
@@ -157,6 +197,7 @@ def test_a_scope_never_fetched_is_not_read_and_nothing_reaches_the_network(world
     ok(world.tessr(repo, "system", "engine", "stop"), "stop the engine")
     env, log = recording(world, "network")
     assert note_of(printed(world, repo, "see RUL-3", env=env)).split("\n")[1:] == [NEAR]
+    assert printed(world, repo, f"see {PUB_NINETY}", env=env) == ""
     seen = recorded(log)
     connected = {said["args"][0] for said in seen if said["event"] == "socket.connect"}
     processes = [said["args"][1] for said in seen if said["event"] == "subprocess.Popen"]

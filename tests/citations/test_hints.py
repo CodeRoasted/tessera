@@ -97,7 +97,8 @@ def suggested(world, repo: Path, argument: str) -> list[str]:
     return [item["address"] for item in result.error().get("suggestions", [])]
 
 
-def test_ac201_addresses_inside_code_too_and_a_retired_one_names_its_successor(world):
+def test_addresses_inside_code_too_and_a_retired_one_names_its_successor(world):
+    # refs: AC-201
     repo = hint_repo(world)
     assert named(world, repo, "compare DEC-2 with `DEC-1` and DEC-1.release-cadence-plan") == [
         ("DEC-2", "address", None), ("DEC-1", "address", None), ("DEC-1.release-cadence-plan", "address", None)]
@@ -107,14 +108,16 @@ def test_ac201_addresses_inside_code_too_and_a_retired_one_names_its_successor(w
     assert retired["superseded_by"] == [{"address": "DEC-6", "title": "New title", "state": "bound"}], retired
 
 
-def test_ac201_a_declared_name_in_any_case_and_spacing(world):
+def test_a_declared_name_in_any_case_and_spacing(world):
+    # refs: AC-201
     repo = hint_repo(world)
     assert named(world, repo, "the CLONE sits by the garden   DOOR") == [
         ("LEX-3", "name", 'name "garden DOOR"'), ("LEX-1", "name", 'name "CLONE"')]
     assert named(world, repo, "a Garden-door") == [("LEX-3", "name", 'name "Garden-door"')]
 
 
-def test_ac201_a_title_by_a_run_of_half_its_tokens(world):
+def test_a_title_by_a_run_of_half_its_tokens(world):
+    # refs: AC-201
     repo = hint_repo(world)
     assert named(world, repo, "how is the Engine-per-clone started?") == [
         ("LEX-1", "name", 'name "clone"'), ("DEC-1", "title", 'title words "Engine-per-clone"')]
@@ -192,7 +195,8 @@ def test_a_section_whose_title_the_prompt_holds_close_together_is_named_and_a_ti
         "a section title two entries share named a section"
 
 
-def test_ac201_a_section_title_matches_each_token_as_written_or_plural_in_any_order(world):
+def test_a_section_title_matches_each_token_as_written_or_plural_in_any_order(world):
+    # refs: AC-201
     """ADR-22.2 class 3: a section's title of at least 3 tokens matches when the prompt holds every one of its tokens,
     each as written or plural, in any order."""
     repo = section_repo(world)
@@ -201,6 +205,7 @@ def test_ac201_a_section_title_matches_each_token_as_written_or_plural_in_any_or
 
 
 def test_adr22_2_a_title_the_prompt_holds_whole_comes_before_a_longer_run_of_a_longer_title(world):
+    # refs: AC-201
     """AC-201: `when do we archive the old meeting notes?` names `DEC-7` `Meeting notes`, held whole, before `DEC-6`
     `Archive the old meeting notes each quarter`, of which the prompt holds a run of 5 tokens that holds its anchor
     and leaves `each quarter` out: the whole title comes first though its Address is the later."""
@@ -210,7 +215,8 @@ def test_adr22_2_a_title_the_prompt_holds_whole_comes_before_a_longer_run_of_a_l
         ("DEC-6", "title", 'title words "archive the old meeting notes"')]
 
 
-def test_ac201_a_retired_entry_s_title_neither_matches_nor_keeps_a_section_s_title_from_matching(world):
+def test_a_retired_entry_s_title_neither_matches_nor_keeps_a_section_s_title_from_matching(world):
+    # refs: AC-201
     """AC-201: `vault key rotation?` names `DEC-4.3` `Vault key rotation`, and never `DEC-8` `Key rotation vault`,
     retired, whose title has the same tokens."""
     repo = section_repo(world)
@@ -241,7 +247,8 @@ def test_ac202_the_note_and_the_notice_label_a_section_by_its_own_title(world):
     assert 'DEC-4.2 "Export without a key"' in notice, notice
 
 
-def test_ac201_near_on_address_shapes_and_quoted_spans_only(world):
+def test_near_on_address_shapes_and_quoted_spans_only(world):
+    # refs: AC-201
     repo = hint_repo(world)
     found = named(world, repo, "is DEC-21 right?")
     expected = suggested(world, repo, "DEC-21")
@@ -272,7 +279,8 @@ def test_ac551_a_misspelling_inside_a_name_of_two_words(world):
         ("LEX-3", "name", 'name "garden door"'), ("LEX-2", "near", 'did you mean, for "ledgre"')]
 
 
-def test_ac201_one_item_per_address_in_class_order(world):
+def test_one_item_per_address_in_class_order(world):
+    # refs: AC-201
     repo = hint_repo(world)
     found = named(world, repo, 'the clone of "ledgr" and LEX-1, then DEC-22 and one ledger per registry')
     assert found == [("LEX-1", "address", None), ("LEX-2", "name", 'name "ledger"'),

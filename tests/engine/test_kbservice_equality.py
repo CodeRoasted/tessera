@@ -154,7 +154,8 @@ def both(tmp_path_factory: pytest.TempPathFactory):
         box.stop()
 
 
-def test_ac333_every_tool_answers_over_the_import_what_it_answers_over_the_clone_at_the_commit(both):
+def test_every_tool_answers_over_the_import_what_it_answers_over_the_clone_at_the_commit(both):
+    # refs: AC-333
     commit, asked, over_clone, over_import = both[:4]
     different = []
     for (tool, arguments), clone, imported in zip(asked, over_clone, over_import):
@@ -167,7 +168,8 @@ def test_ac333_every_tool_answers_over_the_import_what_it_answers_over_the_clone
     assert len(asked) == 1 + len(REGISTRIES) + 5 * len(ADDRESSES) + len(NAMES) + len(REGISTRIES) * len(FINDS)
 
 
-def test_ac333_a_registrys_name_the_configuration_declares_keeps_its_find_passage_over_the_import(both):
+def test_a_registrys_name_the_configuration_declares_keeps_its_find_passage_over_the_import(both):
+    # refs: AC-333
     """The Global registry's Entry of `Job board`, which `tasks` declares in the configuration, has no brief text; its
     one `find` passage is its `names` line, comment included, which the file carries as its `declaration`."""
     _, asked, over_clone, over_import = both[:4]
@@ -184,6 +186,7 @@ def test_ac333_a_registrys_name_the_configuration_declares_keeps_its_find_passag
 
 
 def test_an_answer_over_the_import_is_stamped_with_its_part_and_the_parts_commit(both):
+    # refs: AC-333
     commit, asked, _, over_import = both[:4]
     unstamped = []
     for (tool, arguments), imported in zip(asked, over_import):
@@ -201,6 +204,7 @@ def test_an_answer_over_the_import_is_stamped_with_its_part_and_the_parts_commit
 
 
 def test_the_values_the_file_does_not_carry_are_null_over_the_import(both):
+    # refs: AC-333
     _, asked, over_clone, over_import = both[:4]
     seen = 0
     for (tool, arguments), clone, imported in zip(asked, over_clone, over_import):
@@ -281,7 +285,8 @@ def hint_compared(clone: dict[str, Any], imported: dict[str, Any], absent: tuple
     return canonical({**one, "items": ones}), canonical({**two, "items": twos})
 
 
-def test_ac333_the_hint_answers_over_the_import_what_it_answers_over_the_clone_for_20_texts(both):
+def test_the_hint_answers_over_the_import_what_it_answers_over_the_clone_for_20_texts(both):
+    # refs: AC-333
     hint_clone, hint_import = both[5]
     assert len(TEXTS) == 20 and len(hint_clone) == len(hint_import) == 20
     different, classes = [], set()
@@ -305,7 +310,8 @@ def test_ac333_the_hint_answers_over_the_import_what_it_answers_over_the_clone_f
             f"over the {side}, job-01, in lower case and padded, answers {padded}, not the item job-1 gets")
 
 
-def test_ac333_system_hint_and_brief_on_the_command_line_answer_with_tessr_kb_dir_as_in_the_clone(both):
+def test_system_hint_and_brief_on_the_command_line_answer_with_tessr_kb_dir_as_in_the_clone(both):
+    # refs: AC-333
     for argv, clone, imported in both[6]:
         assert clone.returncode == 0 and imported.returncode == 0, (
             f"tessr {' '.join(argv)}: clone exit {clone.returncode}, import exit {imported.returncode}\n"
@@ -316,7 +322,8 @@ def test_ac333_system_hint_and_brief_on_the_command_line_answer_with_tessr_kb_di
             f"tessr {' '.join(argv)}\n  clone : {canonical(compared(one))}\n  import: {canonical(compared(two))}")
 
 
-def test_ac333_the_hook_fed_each_text_as_a_prompt_prints_the_same_bytes_outside_a_clone_as_in_it(both):
+def test_the_hook_fed_each_text_as_a_prompt_prints_the_same_bytes_outside_a_clone_as_in_it(both):
+    # refs: AC-333
     """`tessr system hint --hook claude-code`, outside the clone with `TESSR_KB_DIR` naming the folder, prints the
     hook's rendering of the import's answer, and the clone's bytes for every text AC-333's equality compares whole:
     the hook finds the folder as every command does and reads its one tree (ADR-30.2.7)."""

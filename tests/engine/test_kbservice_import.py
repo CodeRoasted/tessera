@@ -29,8 +29,8 @@ import pytest
 
 from support import kbimport
 from support.kb import raw_zip, unzipped
-from support.kbrepos import (ADR_1_TEXT, ADR_2_TEXT, CONFIG, LIB, TESSR, Sandbox, cites_dec1, foreign,
-                             scoped_fixture, view_fixture)
+from support.kbrepos import (ADR_1_TEXT, ADR_2_TEXT, ADR_3, CONFIG, LIB, REASON, TESSR, Sandbox, cites_dec1, foreign,
+                             scoped_fixture, view_entries, view_fixture)
 from tessr.doors import mcp
 from tessr.engine.imported import NO_TEXT, NOT_HERE
 
@@ -45,6 +45,7 @@ NO_CITER = OPEN_LIB.replace('include = ["*"]', 'include = ["*"]\nexclude = ["ADR
 """`OPEN_LIB` withholding both roots that cite `lib`'s `DEC-1` (AC-333)."""
 SHARED, UNKNOWN = foreign(LIB, "DEC-1"), foreign(LIB, "DEC-9")
 """`lib`'s `DEC-1`, which its store holds, and its `DEC-9`, which it does not, as a prompt writes them."""
+SHARED_TITLE = "Shared rule"
 
 
 @dataclass
@@ -542,7 +543,8 @@ def summary(answer: dict[str, Any]) -> list[tuple[str, str, str]]:
     return [(item["address"], item["class"], item["span"]) for item in answer["items"]]
 
 
-def test_ac334_the_hint_answers_addresses_names_and_titles_as_the_clone_never_a_nodes_text(world):
+def test_the_hint_answers_addresses_names_and_titles_as_the_clone_never_a_nodes_text(world):
+    # refs: AC-334
     folder = world.folder("hint", [world.whole], world.trusting())
     texts = ("Is the Ledger in ADR-1.2 or in adr-1?", "the Ledgers book", "the ledgers", "/Ledger",
              "what does the public decision say?")
@@ -575,7 +577,8 @@ def test_the_hint_bounds_its_items_and_reads_a_text_to_its_end_over_an_import(wo
     assert summary(whole) == [("ADR-1", "address", "ADR-1")] and whole["not_shown"] == 0, whole
 
 
-def test_ac334_a_withheld_node_is_no_hint_item_by_its_address_its_title_or_a_near_match(world):
+def test_a_withheld_node_is_no_hint_item_by_its_address_its_title_or_a_near_match(world):
+    # refs: AC-334
     folder = world.folder("hint-withheld", [world.withheld], world.trusting())
     texts = ("ADR-1 and ADR-1.2", "the public decision", "adr-1", "Adr-1.1 and ADR-001", "ADR-2 public decision")
     answers = hinted(world.ask(folder, *[("hint", {"text": text}) for text in texts]))
@@ -587,7 +590,30 @@ def test_ac334_a_withheld_node_is_no_hint_item_by_its_address_its_title_or_a_nea
     assert summary(answers[4]) == [("ADR-2", "address", "ADR-2")], answers[4]
 
 
-def test_ac334_the_tools_listed_over_a_knowledge_folder_hold_no_lookup(world):
+def test_the_hint_over_a_view_that_withholds_an_entry_is_the_one_over_a_tree_that_never_held_it(world):
+    # refs: AC-334
+    """Two files, one withholding `ADR-1`, the other of a repository where it was never minted, whose other entries are
+    the same. The whole file answers the texts otherwise, so the equality proves something."""
+    clone = view_entries(world.box, "unminted", first=False)
+    world.box.tessr(clone, "retire", "--now", "ADR-3", "--by", "ADR-2", "--reason", REASON)
+    world.box.git(clone, "rm", "-q", ADR_3)
+    world.box.commit_all(clone, "ADR-3 retired")
+    world.box.push(clone)
+    world.box.tessr(clone, "system", "fetch")
+    file = kbimport.exported(world.box, clone, world.root / "out-unminted")
+    world.publisher.sign(kbimport.manifest_of(file))
+    texts = ("what does the public decision say?", "ADR-1 and the public decision", "adr-1, then the secret plan",
+             "the Ledger, ADR-1.2 and ADR-3")
+    asked = [("hint", {"text": text}) for text in texts]
+    withheld, never, whole = ([outside(answer) for answer in hinted(world.ask(folder, *asked))] for folder in (
+        world.folder("without-adr-1", [world.withheld], world.trusting()),
+        world.folder("unminted", [file], world.trusting()), world.folder("with-adr-1", [world.whole], world.trusting())))
+    assert withheld == never
+    assert all(one != other for one, other in zip(withheld, whole)), whole
+
+
+def test_the_tools_listed_over_a_knowledge_folder_hold_no_lookup(world):
+    # refs: AC-334
     folder = world.folder("hint-tools", [world.whole], world.trusting())
     names = [tool["name"] for tool in kbimport.tools(world.box, folder.parent, "--kb", str(folder))]
     assert "hint" in names and "lookup" not in names, names
@@ -656,7 +682,8 @@ def renamed(world):
     return clone, world.folder("renamed", [file], world.trusting())
 
 
-def test_ac334_a_span_in_a_former_prefix_is_read_through_the_files_grammar_as_the_clone_reads_it(world, renamed):
+def test_a_span_in_a_former_prefix_is_read_through_the_files_grammar_as_the_clone_reads_it(world, renamed):
+    # refs: AC-334
     clone, folder = renamed
     texts = ("see JOB-1", "JOB-2 and JOB-3", "see JOB-9")
     asked = [("hint", {"text": text}) for text in texts]
@@ -676,7 +703,8 @@ def test_ac334_a_span_in_a_former_prefix_is_read_through_the_files_grammar_as_th
     assert "no registry here has the prefix" not in said, said
 
 
-def test_ac334_a_padded_address_answers_as_the_clone_answers_it_under_each_cite_policy(world, renamed):
+def test_a_padded_address_answers_as_the_clone_answers_it_under_each_cite_policy(world, renamed):
+    # refs: AC-334
     """`relaxed`: the view fixture's file, where `ADR-001` is `ADR-1`; `strict`: the renamed copy's, where `ADR-001`
     names nothing and is read as `ADR-1` by "did you mean". A padded span whose reading the file holds no node for is
     named by `E-KB-ABSENT`'s sentence, where the clone names a counter (AC-332)."""
@@ -718,7 +746,8 @@ def scoped(world):
             world.folder("uncited", [uncited], world.trusting()))
 
 
-def test_ac334_a_foreign_address_is_an_item_when_a_shown_roots_citation_of_it_is_verified(world, scoped):
+def test_a_foreign_address_is_an_item_when_a_shown_roots_citation_of_it_is_verified(world, scoped):
+    # refs: AC-334
     clone, folder, file, _ = scoped
     lines = [json.loads(line) for line in unzipped(file.read_bytes())["citations.jsonl"].splitlines()]
     kept = [(line["root"], line["span"], line["verdict"]) for line in lines if line.get("scope") == LIB]
@@ -729,10 +758,10 @@ def test_ac334_a_foreign_address_is_an_item_when_a_shown_roots_citation_of_it_is
     assert summary(cited) == [(SHARED, "address", SHARED)], cited
     assert uncited["items"] == [] and uncited["not_shown"] == 0, uncited
     held, unheld = [outside(clone_answer.value) for clone_answer in over_clone]
-    # The clone names the title in the scope's store (ADR-22.2.7); no criterion says what the import holds of it.
-    untitled = [{**answer, "items": [{**item, "title": None} for item in answer["items"]]}
-                for answer in (outside(cited), held)]
-    assert untitled[0] == untitled[1], (cited, held)
+    # The clone names the title in the scope's store (ADR-22.2.7), which no file holds: the import answers null.
+    assert [[item["title"] for item in answer["items"]] for answer in (cited, held)] == [[None], [SHARED_TITLE]], (
+        cited, held)
+    assert outside(cited) == {**held, "items": [{**item, "title": None} for item in held["items"]]}, (cited, held)
     # The one difference AC-333 states: a foreign Address the store does not hold has no item over the import.
     assert [(item["class"], item["span"], item["why"]) for item in unheld["items"]] == [
         ("unresolved", UNKNOWN, f"not in the scope {LIB}")], unheld
@@ -751,9 +780,10 @@ def test_adr30_2_6_a_retired_entrys_card_under_a_view_without_history_says_its_t
     assert "text_absent" not in kept.value["node"], f"a file that keeps the history holds no card: {kept.value['node']}"
 
 
-def test_ac334_a_span_of_no_shown_prefix_or_case_gets_the_clones_near_items_and_an_absent_number_none(world):
+def test_a_span_of_no_shown_prefix_or_case_gets_the_clones_near_items_and_an_absent_number_none(world):
+    # refs: AC-334
     """ADR-30.2.6: a near item is drawn from the nodes the file shows; a span that reads as an Address of a shown
-    Registry with no node in the file gets `E-KB-ABSENT`'s reason and no near item."""
+    Registry with no node in the file gets no near item, and no item at all in another case than its prefix's."""
     asked = [("hint", {"text": "adr-1"}), ("hint", {"text": "ADX-3"})]
     over_import = hinted(world.ask(world.folder("near", [world.whole], world.trusting()), *asked))
     _, over_clone = kbimport.session(world.box, world.clone, asked)
@@ -763,14 +793,15 @@ def test_ac334_a_span_of_no_shown_prefix_or_case_gets_the_clones_near_items_and_
         assert answer["items"] and all(item["class"] == "near" and item["address"] in held
                                        for item in answer["items"]), (call, answer)
     absent, = hinted(world.ask(world.folder("near-view", [world.view], world.trusting()), ("hint", {"text": "adr-2"})))
-    assert classed(absent) == [("adr-2", "unresolved", NOT_HERE)], absent
+    assert absent["items"] == [], absent
 
 
 ALLOWED = OPEN_LIB.replace('include = ["*"]', 'include = ["*"]\nexclude = ["ADR-2"]').replace('"remove"', '"allow"')
 """`OPEN_LIB` withholding `ADR-2` under `dangling = "allow"`: the file keeps a card of it, its Address and its title."""
 
 
-def test_ac334_a_card_kept_under_allow_is_a_title_item_and_no_name_item(world, scoped):
+def test_a_card_kept_under_allow_is_a_title_item_and_no_name_item(world, scoped):
+    # refs: AC-334
     """The card is the exporter's own, read from the file it wrote: `ADR-2` with its title and no text."""
     clone, _, file, _ = scoped
     commit = json.loads(unzipped(file.read_bytes())["manifest.json"])["stamp"]["commit"]
@@ -822,7 +853,8 @@ def test_ac334_a_card_kept_under_allow_is_a_title_item_and_no_name_item(world, s
     assert "It builds on" not in json.dumps([titled, addressed]), (titled, addressed)
 
 
-def test_ac333_a_foreign_address_no_shown_root_verifies_is_no_item_where_the_clone_resolves_it(world, scoped):
+def test_a_foreign_address_no_shown_root_verifies_is_no_item_where_the_clone_resolves_it(world, scoped):
+    # refs: AC-333
     """AC-333's one foreign difference: `lib`'s `DEC-1` resolves in the clone's fetched store of `lib`, and the file that
     withholds both roots citing it vouches for it nowhere, so the import gives it no item; the rest of the answer is
     the clone's."""

@@ -141,13 +141,15 @@ def suggested(world: World, repo: Path, argument: str) -> list[str]:
     return [item["address"] for item in result.error().get("suggestions", [])]
 
 
-def test_ac201_a_name_matches_in_any_case_its_span_as_written(world):
+def test_a_name_matches_in_any_case_its_span_as_written(world):
+    # refs: AC-201
     repo, address = fixture(world)
     for written in ("tasks", "TASKS", "Tasks"):
         assert items(world, repo, f"the {written} today") == [(address["Tasks"], "name", written)], written
 
 
-def test_ac201_the_longest_name_wins(world):
+def test_the_longest_name_wins(world):
+    # refs: AC-201
     repo, address = fixture(world)
     assert items(world, repo, "is the global registry declared?") == [
         (address["Global registry"], "name", "global registry")], "a name inside a longer one matched"
@@ -158,7 +160,8 @@ def test_ac201_the_longest_name_wins(world):
         "the item of Registry does not span the first registry"
 
 
-def test_ac201_a_name_next_to_a_path_character_names_nothing(world):
+def test_a_name_next_to_a_path_character_names_nothing(world):
+    # refs: AC-201
     repo, address = fixture(world)
     for prompt in ("minor tasks/stuff to fix", "open docs/tasks.md", "see tasks\\old", "read tasks.md"):
         assert items(world, repo, prompt) == [], prompt
@@ -168,7 +171,8 @@ def test_ac201_a_name_next_to_a_path_character_names_nothing(world):
         assert items(world, repo, prompt) == [], f"{prompt}: a separator before the name alone does not refuse it"
 
 
-def test_ac201_a_background_task_s_output_path_names_nothing(world):
+def test_a_background_task_s_output_path_names_nothing(world):
+    # refs: AC-201
     repo, _ = fixture(world)
     assert items(world, repo, "/tmp/x/tasks/b0tipj4fx.output") == []
 

@@ -13,7 +13,7 @@ from collections import Counter
 
 import pytest
 
-from support.hint import hook_answer
+from support.hint import hook_answer, hook_printed
 from support.hint_source import Entry, Work, answered, source, work
 from support.mcp import Mcp, declare_mcp
 from support.world import local_repo_with
@@ -66,7 +66,8 @@ def items(answer: dict) -> list[tuple[str, str, str | None]]:
 
 
 def unresolved(prefix: str, span: str) -> list[tuple[str, str]]:
-    return [] if prefix == "UTF-" else [(span, "unresolved")]
+    """A prefix is declared in its own case: `dec` is no more declared here than `UTF`."""
+    return [] if prefix in ("UTF-", "dec-") else [(span, "unresolved")]
 
 
 def suggested(world, repo, argument: str) -> list[str]:
@@ -86,7 +87,8 @@ def shown(value: object) -> str | None:
     ("DEC-001.nowhere", ["DEC-1.alpha", "DEC-1.beta"]), ("DEC-01.alpa", ["DEC-1.alpha"]),
     ("DEC-01.\u00e9", ["DEC-1.alpha", "DEC-1.beta"]), ("DEC-01.\u0663", ["DEC-1.alpha", "DEC-1.beta"]),
     ("DEC-0001." + "x" * 60, ["DEC-1.alpha", "DEC-1.beta"]), ("LEX-01.x", [])], ids=shown)
-def test_ac201_ac599_a_padded_span_of_a_section_that_is_not_there(world, span, offered):
+def test_a_padded_span_of_a_section_that_is_not_there(world, span, offered):
+    # refs: AC-201, AC-599
     """The first span is not padded, the control. The span names what "did you mean" gives for it, else
     itself, unresolved: never the end of the whole answer."""
     repo = spans_repo(world)
@@ -102,7 +104,8 @@ def test_ac201_ac599_a_padded_span_of_a_section_that_is_not_there(world, span, o
     ("DEC-22", ["DEC-12", "DEC-2"]), ("DEC-022", ["DEC-12", "DEC-2"]), ("DEC-022.alpha", ["DEC-12", "DEC-2"]),
     ("LEX-009", ["LEX-2", "LEX-1"]),
     ("DEC-0777", [])], ids=shown)
-def test_ac201_ac599_a_padded_span_of_a_number_never_granted(world, span, offered):
+def test_a_padded_span_of_a_number_never_granted(world, span, offered):
+    # refs: AC-201, AC-599
     """The first span is not padded, the control. `DEC-2`, when it is offered too, stays the item of
     its own Address: one item per Address, its first class."""
     repo = spans_repo(world)
@@ -115,14 +118,37 @@ def test_ac201_ac599_a_padded_span_of_a_number_never_granted(world, span, offere
 
 @pytest.mark.parametrize(("prefix", "digits"), [
     ("DEC-", 40), ("DEC-", 4_300), ("LEX-", 4_300), ("DEC-", 4_301), ("DEC-0", 4_301), ("UTF-", 4_301),
-    ("dec-", 20_000)])
+    ("dec-", 40), ("dec-", 4_301), ("dec-", 20_000)])
 def test_ac599_a_span_whose_number_is_too_long_to_read(world, prefix, digits):
     """Python reads no number of more than 4 300 digits, and "did you mean" tries one digit more; 40 digits
-    are the control. No Registry declares `UTF`, so that span is another tool's and is not named (ADR-22.2)."""
+    are the control. No Registry declares `UTF`, nor `DEC` written `dec`, so that span is another tool's and is not named
+    (ADR-22.2)."""
     span = prefix + "9" * digits
     named = items(Service(spans_repo(world)).hint(prompt(span), "worktree"))
     assert [(address, kind) for address, kind, _ in named] == [("DEC-2", "address"), *unresolved(prefix, span)], [
         (address[:20], kind) for address, kind, _ in named]
+
+
+def test_a_prefix_is_declared_in_its_own_case(world):
+    # refs: AC-599
+    """`dec-2` is offered `DEC-2`; `dec-0777` and a number too long to read, of a prefix no Registry declares as
+    written, are named nowhere: by the engine, the command, the hook and the MCP door, and over an import."""
+    repo = spans_repo(world)
+    offered = [("DEC-2", "near", 'did you mean, for "dec-2"')]
+    assert items(Service(repo).hint("what does dec-2 say?", "worktree")) == offered
+    declare_mcp(world, repo)
+    session = Mcp(world, repo)
+    imported = source([Entry("One"), Entry("Two")], [("Ledger",)])
+    assert items(answered(imported, "what does dec-2 say?")) == offered
+    for span in ("dec-0777", "dec-" + "9" * 20_000):
+        printed = world.tessr(repo, "system", "hint", "-", "--json", stdin=prompt(span).encode("utf-8"))
+        assert printed.code == 0, printed.err[:300]
+        assert [items(answer) for answer in (printed.json(), session.data("hint", {"text": prompt(span)}),
+                                             answered(imported, prompt(span)))] == [[OTHER]] * 3, span[:12]
+        assert hook_answer(world, repo, prompt(span))["hookSpecificOutput"]["additionalContext"].splitlines()[1:] == [
+            '- DEC-2 "Number 2"'], span[:12]
+        assert hook_printed(world, repo, f"what does {span} say?") == "", span[:12]
+    assert session.close() == 0
 
 
 def test_ac600_a_longer_number_costs_no_more_than_a_longer_word(world):
@@ -144,7 +170,7 @@ def test_ac600_a_longer_number_costs_no_more_than_a_longer_word(world):
         f"300 more letters cost {word}, and 300 more digits {number}")
 
 
-@pytest.mark.parametrize("prefix", ["DEC-", "DEC-0", "NAME-", "UTF-"])
+@pytest.mark.parametrize("prefix", ["DEC-", "DEC-0", "NAME-", "UTF-", "dec-"])
 def test_ac599_a_span_whose_number_is_too_long_to_read_over_an_import(prefix):
     span = prefix + "9" * 5_000
     named = items(answered(source([Entry("One"), Entry("Two")], [("Ledger",)]), prompt(span)))

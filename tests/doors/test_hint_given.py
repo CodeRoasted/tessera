@@ -12,6 +12,7 @@ import pytest
 from support.hint_messages import (REPORT, SESSION_TAG, Transcript, agent, declare_scope, fetch_scopes, given, kept, message_repo,
                                    note_of, printed, recorded, recording, scope_store)
 from support.kbrepos import foreign
+from support.mcp import engine_post
 from support.world import write_lf
 
 ONE, TWO = '- DEC-1 "Number 1"', '- DEC-2 "Number 2"'
@@ -210,6 +211,66 @@ def test_a_transcript_that_says_nothing_withholds_no_pointer(world, state):
 
 # -- what leaves the door ------------------------------------------------------------------------------------------
 
+def hint_requests(log: Path) -> list[dict]:
+    """The JSON body of each request for a hint the recorder saw a process send."""
+    sent = [text for said in recorded(log) if said["event"] == "http.client.send" for text in said["args"]]
+    return [json.loads(text[text.index("{"):]) for text in sent if '"text"' in text]
+
+
+def test_the_request_holds_each_item_line_once_as_its_note_holds_it(world):
+    # refs: AC-draft-dfc1fc-4
+    """`DEC-1` is given by two notes in one line, and by a third in another line, its near item's."""
+    repo = message_repo(world)
+    env, log = recording(world, "once")
+    transcript = session(world, repo)
+    for prompt in ("read DEC-1 and the ledger", "read DEC-1", "read DEC-01, DEC-900", "read dec-1"):
+        transcript.said(prompt)
+        transcript.note(noted(world, repo, prompt))
+    transcript.ended()
+    assert given(world, repo, agent("read DEC-7"), transcript.path) == ['- DEC-7 "Number 7"']
+    log.write_bytes(b"")
+    assert note_of(printed(world, repo, agent("read DEC-1 and DEC-2"), transcript.path, env=env)).split("\n")[1:] == [TWO]
+    [body] = hint_requests(log)
+    assert isinstance(body.get("given"), list) and sorted(body["given"]) == sorted([
+        ONE, '- "Ledger" (name "ledger")', '- DEC-1 "Number 1" (did you mean, for "dec-1")']), body
+
+
+@pytest.mark.parametrize("state", ["no note", "another hook's note", "a note of no item", "no transcript"])
+def test_the_request_holds_no_given_when_no_note_gave_an_item(world, state):
+    # refs: AC-draft-dfc1fc-4
+    repo = message_repo(world)
+    env, log = recording(world, "without")
+    transcript = session(world, repo)
+    if state == "another hook's note":
+        transcript.note("- DEC-1 is what another hook says")
+    elif state == "a note of no item":
+        transcript.note(noted(world, repo, "read DEC-900"))
+    transcript.ended()
+    path = None if state == "no transcript" else transcript.path
+    given(world, repo, "warm the engine")
+    log.write_bytes(b"")
+    assert note_of(printed(world, repo, agent("read DEC-1"), path, env=env)).split("\n")[1:] == [ONE]
+    [body] = hint_requests(log)
+    assert "given" not in body, body
+
+
+def test_a_given_line_the_engine_cannot_read_withholds_nothing(world):
+    # refs: AC-draft-dfc1fc-4
+    """Beside them, a line it reads withholds its node."""
+    repo = message_repo(world)
+    unreadable = ["", "- ", "-", "- (+4 not shown)", "- not resolved here: DEC-1 (released)", "\u0000", "- " + "x" * 5_000,
+                  "- DEC-", "- ::DEC-1"]
+
+    def named(lines: list[str]) -> list[str]:
+        body = {"text": "read DEC-1, DEC-2 and the ledger", "tree": "worktree", "given": lines}
+        status, payload = engine_post(world, repo, "POST", "/v1/hint", body, door=False)
+        assert status == 200, payload
+        return [item["title"] for item in json.loads(payload)["items"]]
+
+    assert (named(unreadable), named([*unreadable, TWO])) == (
+        ["Number 1", "Number 2", "Ledger"], ["Number 1", "Ledger"])
+
+
 def test_the_request_holds_the_item_lines_and_no_other_text_of_the_transcript_and_no_file_changes(world):
     # refs: AC-draft-dfc1fc-4
     """The earlier note ends with its `not shown` line, which is no item's: it is not sent, and what it leaves out is
@@ -235,9 +296,5 @@ def test_the_request_holds_the_item_lines_and_no_other_text_of_the_transcript_an
     sent = [text for said in recorded(log) if said["event"] == "http.client.send" for text in said["args"]]
     assert sent and marker not in "".join(sent), sent
     assert kept(repo, transcript.path.parent) == before
-    bodies = [json.loads(text[text.index("{"):]) for text in sent if '"prompt"' in text or '"text"' in text]
-    held = [body["given"] for body in bodies if "given" in body]
-    assert held, f"no request holds `given`: {bodies}"
-    lines = held[0].splitlines() if isinstance(held[0], str) else held[0]
-    assert [line.removeprefix("- ") for line in lines] == [line[2:] for line in note.split("\n")[1:6]], held
+    assert [body.get("given") for body in hint_requests(log)] == [note.split("\n")[1:6]], sent
     assert note_of(out).split("\n")[1:] == ['- DEC-6 "Number 6"'], out

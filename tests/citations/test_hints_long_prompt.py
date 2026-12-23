@@ -33,12 +33,9 @@ WORDS = ("ledger", "ledgers", "commit", "commits", "of", "the", "entry", "policy
 
 
 def same_answer(graph: Imported, table: hint_reference.Titles, prompt: str) -> dict:
-    """The hint's answer, held to the frozen matcher's byte for byte, a title's repeated word counted once or each
-    time."""
+    """The hint's answer, held to the frozen matcher's byte for byte."""
     before = json.dumps(hint_reference.hint(graph, prompt, lambda: table), ensure_ascii=False)
     now = answered(graph, prompt)
-    if json.dumps(now, ensure_ascii=False) != before:
-        before = json.dumps(hint_reference.hint(graph, prompt, lambda: table, distinct=False), ensure_ascii=False)
     assert json.dumps(now, ensure_ascii=False) == before, (
         f"the answer of a prompt of {len(prompt)} characters changed: {prompt[:400]!r}")
     return now

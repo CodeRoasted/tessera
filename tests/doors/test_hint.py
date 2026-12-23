@@ -424,8 +424,9 @@ is named as the folder's, never as a clone's."""
 
 
 @pytest.mark.parametrize("answer, note, notice", FOLDER_LINES, ids=["starting", "late", "unreachable", "refused"])
-def test_ac334_each_no_hint_line_over_a_knowledge_folder_names_the_folder_and_no_clone(
+def test_each_no_hint_line_over_a_knowledge_folder_names_the_folder_and_no_clone(
         monkeypatch, tmp_path, answer, note, notice):
+    # refs: AC-334
     """Outside a clone, `TESSR_KB_DIR` naming the folder, the hook says why no hint came in the folder's words."""
     folder = tmp_path / "kb"
     folder.mkdir()
@@ -438,7 +439,8 @@ def test_ac334_each_no_hint_line_over_a_knowledge_folder_names_the_folder_and_no
     assert b"clone" not in printed, printed
 
 
-def test_ac334_an_unreachable_engine_over_a_knowledge_folder_is_said_as_the_folders(world, tmp_path):
+def test_an_unreachable_engine_over_a_knowledge_folder_is_said_as_the_folders(world, tmp_path):
+    # refs: AC-334
     """AC-334: outside a clone, `TESSR_KB_DIR` naming the folder, its engine's start refused by the OS (a directory
     where its engine log goes, under the user's cache directory), the hook prints that the folder's engine cannot be
     reached, exits 0, writes nothing to standard error, and no line it prints names a clone."""

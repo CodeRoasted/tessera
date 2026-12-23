@@ -169,10 +169,9 @@ def test_adr30_2_6_a_prefix_no_registry_declares_is_read_near_the_declared_ones_
 
 
 def test_a_near_candidate_is_an_entry_that_resolves_or_is_retired_and_its_section_one_the_file_serves():
-    assert items("dec-2 and dec-4 and dec-5") == [("DEC-2", "near", "Kept card", 'did you mean, for "dec-2"'),
-                                                  ("dec-4", "unresolved", None, NOT_HERE),
-                                                  ("dec-5", "unresolved", None, NOT_HERE)]
-    assert items("dec-1.1") == [("dec-1.1", "unresolved", None, NOT_HERE)]
+    # refs: AC-334
+    assert items("dec-2 and dec-4 and dec-5") == [("DEC-2", "near", "Kept card", 'did you mean, for "dec-2"')]
+    assert items("dec-1.1") == []
     assert items("nam-1") == [], (
         "a Global entry is named near by the Registry prefixes, as in a clone, which never read the Global one")
 
@@ -221,6 +220,7 @@ def test_the_project_s_own_entry_is_the_global_entry_named_as_the_project():
 
 
 def test_a_foreign_address_is_an_item_when_a_shown_roots_citation_of_it_is_verified_its_digest_unread():
+    # refs: AC-334
     cited = foreign(LIB, "DEC-1")
     assert answer(f"see {cited}")["items"] == [
         {"address": cited, "entry": cited, "title": None, "class": "address", "span": cited, "why": None,
