@@ -22,7 +22,7 @@ Status: running
 | 2. Mutation: the tools | done; soundness: 152 of 152 the same verdict forked and fresh, 60 known mutants replayed (4 killed ones survived a partial set of tests, not confirmed why) | `epic/proof--mutation-tool` | `4200ded4` |
 | 2a. Mutation: the campaign | runs alone until 05:57 UTC over the files that can lose data, a number or a citation; about 740 mutants an hour, so it will not cover them all. 16,139 mutants outside them are a hand-off | the same | |
 | 2b. Judging the survivors | only what survives every reaching test, after the second pass | | |
-| 3a. Generated search over clones, git and faults | every kind of step and of fault has happened, every assertion was seen red on a planted fault; the 6 counted hours run since 20:58 UTC; two defects so far (3 and 4) | `epic/proof--search-team` | `30581e8a` |
+| 3a. Generated search over clones, git and faults | every kind of step and of fault has happened, every assertion was seen red on a planted fault; the 6 counted hours run since 20:58 UTC; three defects so far (3, 4 and 7); its red tests are being judged | `epic/proof--search-team` | `30581e8a` |
 | 3b. Generated search with the editor and agent doors open | to start | | |
 | 4a. Model: numbers with reset, purge, clear: 34 configurations, both releases of TLC agree; 11 red tests from 5 causes | done by its author, being judged | `epic/proof--model-numbers` | `52f8ebcd` |
 | 4b. Model: a draft validated by two people | running | `epic/proof--model-validation` | |
@@ -93,6 +93,11 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
    - Damage: the rows go (retirements, names, the drafts' map). The way back is printed while a clone holds the head. No number was given twice in these replays.
    - Cause: the plan fetches `refs/tessera/*` and never the Default branch (`src/tessr/recovery/clear.py:138`, `src/tessr/engine/service.py:10502`). The plan names the commit it read, and nothing says that it is old.
    - Tests: `tests/recovery/test_clear_numbers.py`, `test_purge_numbers.py`, on `epic/proof--model-numbers`. **Recommendation: before the release.**
+
+7. **The check made before a commit passes a wrong citation that the check of that commit refuses.** (found by `search-team`, case 2004:28, replayed by hand by its author, being judged)
+   - Steps: a committed line cites `SPEC-1.1` "Header". One commit moves `SPEC-1.md` and inserts a section before Header. Then `tessr relink SPEC-1 <new path>`, as UGD-9.3.4 prescribes after a squash, and `git add`.
+   - Found (run): `check` and `check --tree staged` exit 0 with 0 findings, though `SPEC-1.1` is now "Purpose". The same tree committed: `check --tree HEAD` exits 1, `E-CITE-IDENTITY`. It is refused from the next check on, so it does not last. The hook itself was not run.
+   - Record: ADR-6.2. Cause: not located. Test: `tests/citations/test_identity_relinked_later.py`.
 
 ### Claimed by their authors, not judged yet
 
