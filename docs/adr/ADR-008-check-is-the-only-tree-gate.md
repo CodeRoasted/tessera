@@ -245,6 +245,11 @@ with, including on the commits that change the configuration itself.
         decided, not built). Where the Registry landed and never converged, that document stops every check at
         `E-CHECK-LEDGER`, the commit hook's of the bump included, and `tessr setup converge` waits for the bump: a
         loop. The `next:` takes the document out of the tree, lands the bump, then puts it back and adopts it.
+      - **A number its history gave twice is declared reused in the bump's commit** (AC-draft-3b2d9d-1; decided, not
+        built). The other way out, a move of the horizon, waits for the bump. `registries.<key>.reused` may ride
+        because it loosens nothing there: its owner writes it, the read that needs it verifies its commit (ADR-5.2,
+        RUL-199), and before the Registry's first Ledger nothing else reads it. Once a Ledger stands, that reason is
+        gone, and the key's class alone decides.
       - **The state ends when the bump reaches the Default branch**, by a merge, a squash or a rebase alike: the line
         is then the one of any tree. A merge commit that has not landed is still judged with the bump waiting.
     - **`[allocator]`, `[project]` and `[scopes]` are compared too**, as plain TOML after the bump's own renames, so

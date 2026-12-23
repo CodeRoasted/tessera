@@ -1679,7 +1679,7 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
                 git, index, state, seen.heads, seen.refs, seen.view, desired[REGISTRIES_FILE], documents[REGISTRIES_FILE],
                 _source_text(contents[REGISTRIES_FILE]), tree, lambda: _changed_beside(git, tree),
                 lambda parts: split_next(where(), parts, documents),
-                lambda commit: _lineage_at(git, index, commit, cache, view))
+                lambda commit: lineage_at(git, index, commit, cache, view))
         except TesseraError as exc:
             return tree, None, exc.diagnostics, False, None
         if refused is not None:
@@ -1923,14 +1923,15 @@ def _changed_beside(git: Git, tree: Tree) -> set[str] | None:
     return changed_paths(git, tree, tree.commit) if tree.commit is not None else None
 
 
-def _lineage_at(git: Git, index: DerivedIndex, commit: str, cache: dict,
-                view: Callable[[DesiredState], LedgerView]) -> tuple[str, str] | None:
+def lineage_at(git: Git, index: DerivedIndex, commit: str, cache: dict,
+               view: Callable[[DesiredState], LedgerView]) -> tuple[str, str] | None:
     """The first lineage verdict (`LINEAGE_CODES`) `check --tree <commit>` gives a Citation outside the records,
-    ignored or not, as its code and location; where that check judges no Citation, the finding that stopped it; None
-    when it gives none, or when `commit` holds no configuration, so no Citation to verify."""
+    ignored or not, as its code and location, or the finding that stops it at a configuration this build judges no tree
+    with (`unread_at`); None when it gives neither."""
+    unread = unread_at(git, commit)
+    if unread is not None:
+        return unread
     judged = run(git, index, commit, False, cache, view, gate=False)
-    if judged.lineage is None and judged.errors and readable_at(git, [commit])[commit] is not None:
-        return judged.errors[0].code, judged.errors[0].location
     first = next((error for error in [*judged.errors, *(item.finding for item in judged.ignored or [])]
                   if error.code in LINEAGE_CODES), None)
     return (first.code, first.location) if first is not None else None
@@ -1938,7 +1939,8 @@ def _lineage_at(git: Git, index: DerivedIndex, commit: str, cache: dict,
 
 def unread_at(git: Git, commit: str) -> tuple[str, str] | None:
     """The finding that stops `check --tree <commit>` at a configuration this build judges no tree with, a released
-    schema's among them (ADR-6.2), as its code and location; None when it reads one, or `commit` holds none."""
+    schema's among them (ADR-6.2), as its code and location; None when it reads one, or `commit` holds none: no
+    Citation was judged there, so a horizon may stand on it."""
     contents, errors = _tree_config(git, CommitTree(git, commit, commit))
     if errors:
         return None
@@ -2103,7 +2105,7 @@ class Undecided:
     one the judged tree declares (`branch`), whose declaration has not landed yet; None for an item only a landed
     declaration leaves undecided, a citation of a number its initialisation does not adopt: a declaration decides
     those (ADR-8.2). `bump`, what decides it while a schema bump waits, since `tessr setup converge` waits for the
-    landing (ADR-8.2); None for a refusal, whose own `next:` stands."""
+    landing (ADR-8.2); None for any other refusal, whose own `next:` stands."""
 
     found: str
     landed: str
@@ -2114,6 +2116,15 @@ class Undecided:
     """The refusal's findings `found` joins, in order, when it is a refusal convergence would make (`_refusal`); none
     for a candidate or a citation left undecided (ADR-26.2.25.2)."""
     bump: str | None = None
+
+
+def _reused_next(key: str, history: dict[str, Any]) -> str:
+    """The keys that declare reused each number of a history read's report (`converge.HistoryReport.to_json`), which it
+    gave to two documents, with the commit that deleted the first: the way out while a schema bump waits, as the horizon,
+    the one `E-HISTORY-NUMBER` names, waits too (ADR-8.2)."""
+    told = [f'registries.{key}.reused.{int(item["id"].rpartition("-")[2])} = "{item["commits"][0]}"'
+            for item in history["numbers"]]
+    return f"set {' and '.join(told)} in the commit of the schema bump"
 
 
 def _refusal(exc: TesseraError) -> Undecided:
@@ -2167,11 +2178,10 @@ def _unadopted(registry: Registry, member: str) -> Undecided:
                      f"converge && tessr adopt {path} --plan")
 
 
-def _uncited(key: str, entry_id: str, location: str) -> Undecided:
+def _uncited(entry_id: str, location: str) -> Undecided:
     """A citation of a number the initialisation of a landed declaration does not adopt (RUL-99)."""
     return Undecided(f"the citation of {entry_id} at {location}, a number its initialisation does not adopt",
-                     f"{entry_id} is no number the initialisation adopts: converge, then check again: tessr setup converge && tessr check",
-                     bump=f"cite a number that the initialisation of {key} adopts, then land the schema bump")
+                     f"{entry_id} is no number the initialisation adopts: converge, then check again: tessr setup converge && tessr check")
 
 
 def reading(git: Git, state: DesiredState, refs: dict[str, str]) -> DesiredState:
@@ -2296,6 +2306,8 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
             if exc.diagnostics[0].code == "E-RESOLVE-SHALLOW" and shallow is None:
                 shallow = exc.diagnostics[0]
             undecided[key] = _refusal(exc)
+            if exc.diagnostics[0].code == "E-HISTORY-NUMBER":
+                undecided[key] = replace(undecided[key], bump=_reused_next(key, exc.extra["history"]))
             continue
         projected[key] = first
         heads[key] = first.head()
@@ -2327,7 +2339,8 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
                 continue
             parsed = grammar.parse(citation.address)
             if parsed is not None and parsed.prefix == first.registry.prefix and parsed.number not in numbers:
-                undecided[key] = _uncited(key, parsed.entry_id, citation.location)
+                undecided[key] = replace(_uncited(parsed.entry_id, citation.location), bump=(
+                    f"cite a number that the initialisation of {key} adopts, then land the schema bump"))
                 break
     for key in undecided:
         if projected.pop(key, None) is not None:
