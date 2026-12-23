@@ -128,10 +128,13 @@ class Rewound:
         return self.world.clone(self.remote, name)
 
 
-def rewound(world, rewind: bool = True, **options) -> Rewound:
+def rewound(world, rewind: bool = True, to: int = 4, **options) -> Rewound:
+    """`to`, the counter of the head S: 4, or 6, where DOC-7 is the number the Ledger gives next."""
     remote, a = intact(world, **options)
     kept = world.git(remote, "rev-parse", ADR)
-    assert mint(world, a, "Five", "Six", "Seven") == ["DOC-5", "DOC-6", "DOC-7"]
+    assert mint(world, a, "Five", "Six") == ["DOC-5", "DOC-6"]
+    kept = world.git(remote, "rev-parse", ADR) if to == 6 else kept
+    assert mint(world, a, "Seven") == ["DOC-7"]
     for number in ("005-five", "006-six"):
         (a / f"docs/adr/{number}.md").unlink()
     landed = land(world, a, "DOC-7")
@@ -235,6 +238,37 @@ def test_a_validation_below_a_landed_number_is_refused(world, drafting):
         assert state(world, fresh, case.remote) == before, argv
 
 
+@pytest.mark.parametrize("act", ["mint", "loose.md", "007-other.md", "sync", "draft-stop"])
+def test_the_landed_number_itself_is_given_to_no_other_document(world, act):
+    # refs: AC-draft-32b49e-1
+    case = rewound(world, to=6)
+    fresh = case.fresh()
+    argv = [("mint", "adr", "x"), ("mint", "adr", "x", "--plan")]
+    if act.endswith(".md"):
+        write_lf(fresh / "docs/adr" / act, "# A document\n")
+        argv = [("adopt", f"docs/adr/{act}"), ("adopt", f"docs/adr/{act}", "--plan")]
+    elif act != "mint":
+        world.git(fresh, "switch", "-qc", "work")
+        if act == "draft-stop":
+            ok(world.tessr(fresh, "draft", "start"), "draft start")
+        ok(world.tessr(fresh, "mint", "adr", "--provisional", "Drafted"), "a draft")
+        world.commit_all(fresh, "a draft")
+        argv = [tuple(act.split("-")), (*act.split("-"), "--plan")]
+    before, text = state(world, fresh, case.remote), refusal(case.landed, counter=6)
+    for command in argv:
+        said = world.tessr(fresh, *command)
+        assert refused(said, text) is None, (command, refused(said, text))
+        assert state(world, fresh, case.remote) == before, command
+
+
+def test_the_landed_number_itself_is_claimed_by_the_file_that_landed(world):
+    # refs: AC-draft-32b49e-1
+    case = rewound(world, to=6)
+    fresh = case.fresh()
+    ok(world.tessr(fresh, "adopt", "docs/adr/007-seven.md"), "the claim of the very file that landed")
+    assert mint(world, fresh, "x") == ["DOC-8"]
+
+
 def test_a_landed_number_that_was_removed_is_refused_until_it_is_declared_reused(world):
     # refs: AC-draft-32b49e-1
     case = rewound(world, rewind=False)
@@ -248,7 +282,43 @@ def test_a_landed_number_that_was_removed_is_refused_until_it_is_declared_reused
     assert refused(said, text) is None, refused(said, text)
     table, line = entry.split(" ", 1)
     land(world, fresh, "7 is reused", configured(fresh, "", f"\n{table}\n{line}\n"))
-    assert mint(world, fresh, "x") == ["DOC-5"]
+    assert mint(world, fresh, "x", "y", "z") == ["DOC-5", "DOC-6", "DOC-8"]
+
+
+@pytest.mark.parametrize("act", ["mints", "mints-together", "adoption", "validation"])
+def test_no_act_gives_a_number_declared_reused_that_no_file_states(world, act):
+    # refs: AC-draft-32b49e-1
+    """The first Ledger is made on a history that removed DOC-2 before the Registry was declared with it `reused`."""
+    seed = world.repo("seed")
+    write_lf(seed / "docs/adr/001-one.md", "# One\n")
+    write_lf(seed / "docs/adr/002-two.md", "# Two\n")
+    world.commit_all(seed, "two documents")
+    (seed / "docs/adr/002-two.md").unlink()
+    removed = world.commit_all(seed, "DOC-2 removed")
+    world.write_config(seed, REGISTRIES + f'\n[registries.adr.reused]\n2 = "{removed}"\n')
+    world.commit_all(seed, "configuration")
+    remote = world.bare()
+    world.git(seed, "push", "-q", str(remote), "HEAD:main")
+    clone = world.clone(remote, "clone")
+    ok(world.tessr(clone, "setup", "converge"), "converge")
+    assert "\n2\t" not in "\n" + world.ledger_file(remote, ADR, "entries"), "the premise: no row records DOC-2"
+    if act == "mints":
+        assert mint(world, clone, "x", "y") == ["DOC-3", "DOC-4"]
+        return
+    if act == "mints-together":
+        ok(world.tessr(clone, "mint", "adr", "x", "--also", "y"), "two titles")
+    elif act == "adoption":
+        for name in ("a.md", "b.md"):
+            write_lf(clone / "docs/adr" / name, "# A document\n")
+        ok(world.tessr(clone, "adopt", "docs/adr/a.md", "docs/adr/b.md"), "adopt")
+    else:
+        world.git(clone, "switch", "-qc", "work")
+        for title in ("x", "y"):
+            ok(world.tessr(clone, "mint", "adr", "--provisional", title), "a draft")
+        world.commit_all(clone, "two drafts")
+        ok(world.tessr(clone, "sync"), "sync")
+    given = [line.split("\t")[0] for line in world.ledger_file(remote, ADR, "entries").splitlines() if line[:1].isdigit()]
+    assert given == ["1", "3", "4"], given
 
 
 @pytest.mark.parametrize("debt", [False, True], ids=["plain", "listed-in-debt"])
@@ -436,6 +506,101 @@ def test_numbers_that_something_covers_refuse_nobody(world, cover):
     assert second.code == 0 and second.json()["id"] == f"DOC-{int(first.json()['id'][4:]) + 1}", second.out
 
 
+def recorded_above(world, end: str) -> tuple[Path, Path]:
+    """The remote and clone `b`: DOC-1 landed, DOC-2 minted and never landed; the Ledger of `adr` ended at counter 2, by
+    `end`, `adr` declared again, then the head at counter 1 put back by `b`, which saw no more."""
+    remote = world.seeded_remote(REGISTRIES)
+    a = world.clone(remote, "a")
+    ok(world.tessr(a, "setup", "converge"), "converge")
+    assert mint(world, a, "One") == ["DOC-1"]
+    land(world, a, "DOC-1")
+    b = world.clone(remote, "b")
+    ok(world.tessr(b, "system", "fetch"), "b saw counter 1")
+    seen = world.git(remote, "rev-parse", ADR)
+    assert mint(world, a, "Two") == ["DOC-2"]
+    (a / "docs/adr/002-two.md").unlink()
+    declared = (a / CONFIG).read_text("utf-8")
+    if end == "a clear":
+        for _ in range(2):
+            plan = ok(world.tessr(a, "setup", "clear", "--plan", "--json"), "clear plan").json()
+            ok(world.tessr(a, "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"]), "clear")
+            if world.git(a, "status", "--porcelain"):
+                land(world, a, "Clear Tessera")
+    else:
+        table = REGISTRIES[REGISTRIES.index("[registries.adr]"):REGISTRIES.index("[registries.notes]")]
+        land(world, a, "adr is removed", configured(a, table, ""))
+        plan = ok(world.tessr(a, "ledger", "purge", "adr", "--plan", "--json"), "purge plan").json()
+        ok(world.tessr(a, "ledger", "purge", "adr", "--confirm", "adr", "--digest", plan["digest"]), "purge")
+    land(world, a, "adr again", {CONFIG: declared})
+    assert ADR not in world.remote_refs(remote), "the premise: its Ledger ended"
+    world.git(b, "push", "-q", "origin", f"{seen}:{ADR}")
+    return remote, b
+
+
+@pytest.mark.parametrize("act", ["mint", "plan", "adoption", "validation"])
+@pytest.mark.parametrize("end", ["a purge", "a clear"])
+def test_a_ledger_put_back_below_the_counter_that_ended_it_gives_the_number_after_that_counter(world, end, act):
+    # refs: AC-draft-32b49e-1
+    remote, _ = recorded_above(world, end)
+    fresh = world.clone(remote, "fresh")
+    if act == "plan":
+        said = ok(world.tessr(fresh, "mint", "adr", "x", "--plan", "--json"), "mint --plan").json()
+        assert said["id"] == "DOC-3", said
+        return
+    if act == "mint":
+        assert mint(world, fresh, "x", "y") == ["DOC-3", "DOC-4"]
+        return
+    if act == "adoption":
+        write_lf(fresh / "docs/adr/loose.md", "# A document\n")
+        ok(world.tessr(fresh, "adopt", "docs/adr/loose.md"), "adopt")
+    else:
+        world.git(fresh, "switch", "-qc", "work")
+        ok(world.tessr(fresh, "draft", "start"), "draft start")
+        ok(world.tessr(fresh, "mint", "adr", "Drafted"), "a draft")
+        world.commit_all(fresh, "a draft")
+        ok(world.tessr(fresh, "draft", "stop"), "the validation")
+    given = [line.split("\t")[0] for line in world.ledger_file(remote, ADR, "entries").splitlines() if line[:1].isdigit()]
+    assert given == ["1", "3"], given
+
+
+def test_a_horizon_past_the_purge_frees_the_numbers_its_floor_recorded(world):
+    # refs: AC-draft-32b49e-1
+    remote, _ = recorded_above(world, "a purge")
+    fresh = world.clone(remote, "fresh")
+    ok(world.tessr(fresh, "setup", "horizon", "HEAD"), "horizon")
+    land(world, fresh, "the horizon alone")
+    assert mint(world, fresh, "x") == ["DOC-2"]
+
+
+COUNTING = APPEND + """import subprocess, sys
+_append({log!r}, "git\\n")
+sys.exit(subprocess.run([{real!r}, *sys.argv[1:]]).returncode)
+"""
+
+
+def gits(world, repo: Path, *argv: str) -> int:
+    """How many git processes `tessr <argv>` starts in `repo`, its engine started for it."""
+    world.tessr(repo, "system", "engine", "stop")
+    shims, log = world.root / f"{repo.name}-counted", world.root / f"{repo.name}-counted.log"
+    command_shim(shims, "git", COUNTING.format(real=shutil.which("git"), log=str(log)))
+    ok(world.tessr(repo, *argv, env={"PATH": path_first(shims, world.env["PATH"])}), str(argv))
+    world.tessr(repo, "system", "engine", "stop")
+    return len(log.read_text("utf-8").splitlines())
+
+
+@pytest.mark.parametrize("end, record", [("a purge", "refs/tessera/floor/DOC"), ("a clear", "refs/tessera/cleared")])
+def test_a_counter_on_record_costs_a_mint_no_git_process(world, end, record):
+    # refs: AC-draft-32b49e-1
+    remote, _ = recorded_above(world, end)
+    plain = world.root / "plain.git"
+    shutil.copytree(remote, plain)
+    assert record in world.remote_refs(plain), world.remote_refs(plain)
+    world.git(plain, "update-ref", "-d", record)
+    counted = {name: gits(world, world.clone(place, name), "mint", "adr", "x")
+               for name, place in (("beside-it", remote), ("without-it", plain))}
+    assert 0 < counted["beside-it"] <= counted["without-it"], counted
+
+
 @pytest.mark.parametrize("late", ["the checked-out branch", "origin/main"])
 def test_a_clone_that_is_behind_is_given_the_next_number(world, late):
     # refs: AC-draft-32b49e-1
@@ -569,6 +734,22 @@ def test_a_mint_that_pushes_first_is_refused_before_it_prints(world, lands, give
     head = world.git(remote, "rev-parse", ADR)
     assert world.git(remote, "rev-parse", f"{head}^") == kept, "its grant stays, one commit above S"
     assert "\n5\t" in world.ledger_file(remote, head, "entries"), "the gap: DOC-5 is granted, and no file states it"
+
+
+def test_a_number_that_lands_between_the_fetch_and_the_push_of_a_mint_is_not_given(world):
+    # refs: AC-draft-32b49e-1
+    remote, a = intact(world)
+    fresh = world.clone(remote, "fresh")
+    write_lf(a / "docs/adr/005-by-hand.md", "# By hand\n")
+    late = world.commit_all(a, "DOC-5 by hand")
+    world.git(a, "push", "-q", "origin", "HEAD:refs/heads/late")
+    ran = raced(world, fresh, remote, "mint", "adr", "x", at="push", steps=[["update-ref", "refs/heads/main", late]])
+    said = ran.result.err
+    assert ran.acted and ran.network[0][0] == "fetch", f"the premise: it fetched, then pushed: {ran.network}"
+    assert (ran.result.code, ran.result.out) == (1, "") and said.count("error[") == 1, ran.result.out + said
+    assert f"error[E-ALLOC-LANDED]: {ADR}: DOC-5 landed on origin/main at {late[:12]}, " in said, said
+    assert world.git(fresh, "status", "--porcelain", "--untracked-files=all") == "", "a file was written"
+    assert "\n5\t" in world.ledger_file(remote, ADR, "entries"), "its grant stays, held by no file"
 
 
 def test_a_mint_that_pushes_first_exits_0_where_nothing_was_lost(world):
