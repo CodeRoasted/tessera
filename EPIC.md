@@ -29,7 +29,7 @@ Status: running
 | 4c. Model: the engine that ends or is replaced, 32 configurations; the inputs tool, 72 inputs, 0 wrong (24 of them prove nothing of what the engine keeps, and the tool says which) | **closed**: accepted by its judge, merged | `epic/proof--model-kept` | `5ed876fd` |
 | 5. The suite itself: 4 tests repaired, 5 cheaper forms proposed and not applied, no deletion proposed | judged: accepted but for a list (one repair had lost a proof; two of the five diffs need a line), with a fresh repairer | `epic/proof--suite-audit` | `b4e5797b` |
 | 6. Judges for each piece | the guide's map is being judged | | |
-| 6b. Red tests of answers 5 and 6, and of defect 5 | judged: the 6 on a remote out of reach accepted, the 6 on a draft's section but for a sentence, the one of defect 5 **refused** (it can turn green with the defect alive); with a fresh repairer | `epic/proof--answers-red` | `c0cd2d39` |
+| 6b. Red tests of answers 5 and 6, and of defect 5: 12 strict expected failures and 4 controls | judged; the refused test is rewritten and follows all that `tessr` prints, `y` included; red on `main`, on `heph/ledger-trust` and under the judge's false repair. Back with its judge | `epic/proof--answers-red` | `96e17cc8` |
 | 7. A rule for a citation of a draft's section (answer 6): `tools/measure/proposals/draft-sections.md` | **closed**: reviewed, amended on every point, merged. It waits for the repair of defect 8, for `contract/ledger-trust-2`, then for the owner's signature of its section 5 | `epic/proof--draft-sections` | `13d29016` |
 
 ## Decisions
