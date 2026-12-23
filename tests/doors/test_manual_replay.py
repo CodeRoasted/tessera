@@ -217,6 +217,8 @@ engine running for <root>/acme
   started   <started>, up 3 min 4 s
   stops     after 10 min with no request; the next command starts it again
   log       <root>/acme/.git/tessera/engine.log
+  kept      nothing asked yet
+  native    search, hint; in Python: command (no native build for this platform)
 ```
 
 ## 6. The engine as JSON
@@ -224,13 +226,14 @@ engine running for <root>/acme
 ```console
 $ tessr system engine status --json
 {"api":1,"build":"<build>","coordinate":null,"engine":"running","engine_version":"<version>","idle_seconds":600.0,\
+"in_python":{"command":"no native build for this platform"},"kept":{"proof":null,"why":null},\
 "log":"<root>/acme/.git/tessera/engine.log","pid":<pid>,"pid_space":"pid:[1]","started":"<started>",\
 "up_seconds":184,"worktree":"<root>/acme"}
 ```
 """.replace("\\\n", "")
 """An entry whose outputs hold values each run draws afresh, written with values no run prints: a Ledger heads digest
-after a mint on a remote, a Provisional id's clone segment, and a running engine's pid space and uptime, as text and
-as JSON, beside its pid and start time, which a page writes as their markers."""
+after a mint on a remote, a Provisional id's clone segment, and a running engine's pid space, uptime and native parts, as
+text and as JSON, beside its pid and start time, which a page writes as their markers."""
 
 
 @pytest.mark.parametrize(("page", "run"), [
@@ -252,6 +255,8 @@ as JSON, beside its pid and start time, which a page writes as their markers."""
      '{"engine":"running","pid":718751,"pid_space":"pid:[4026532214]","started":"2026-11-25T18:01:08.732Z",'
      '"up_seconds":0}'),
     ("ledger advanced to 1234567", "ledger advanced to e77f734"),
+    ("  native    command, search, hint", "  native    none; in Python: command (a), search (b: c), hint (d (e))"),
+    ('{"engine":"running","in_python":{}}', '{"engine":"running","in_python":{"search":"it does not load: x"}}'),
 ])
 def test_a_value_a_run_draws_afresh_is_held_to_its_shape(page: str, run: str) -> None:
     assert shape(marked(run), frozenset({"e77f734" + "0" * 33})).fullmatch(page), (page, run)
@@ -280,6 +285,8 @@ def test_a_value_a_run_draws_afresh_is_held_to_its_shape(page: str, run: str) ->
     ('{"engine":"running","pid_space":pid:[1]}', '{"engine":"running","pid_space":null}'),
     ('{"engine":"stopped","pid_space":"pid:[1]"}', '{"engine":"stopped","pid_space":null}'),
     ("ledger advanced to 1234567", "ledger advanced to e77f735"),
+    ("  native    all", "  native    none; in Python: command (a)"),
+    ("  kept      not kept: a", "  kept      nothing asked yet"),
     ("worktree 0123456789ab", "worktree e77f734e1c26"),
 ])
 def test_a_value_outside_its_slot_or_of_another_shape_still_fails(page: str, run: str) -> None:
@@ -301,6 +308,8 @@ def test_an_entry_holding_drawn_values_replays_and_each_byte_outside_their_slots
                         ('"started":"<started>"', '"started":"2026-01-01T00:00:00.000Z"'),
                         ('"pid_space":"pid:[1]"', '"pid_space":"pid[1]"'),
                         ("up 3 min 4 s", "up 3 min 4"),
+                        ("native    search", "native    match"),
+                        ('"kept":{"proof":null', '"kept":{"proof":"none"'),
                         ("API 1, build", "API 2, build")]:
         found = differences(Replayed(read_entry(entry.file, DRAWN.replace(page, wrong, 1)), replayed.ran, ""))
         assert len(found) == 1 and wrong in found[0], (wrong, found)

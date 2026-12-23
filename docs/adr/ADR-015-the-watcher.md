@@ -12,7 +12,7 @@ changed instead.
 
 ## 2. Decision
 
-Decided, not built: this whole section.
+Decided, not built: this whole section, the line `kept` of section 2.4 aside.
 
 - **The engine keeps one state for three reads** (RUL-119). `tessr find`, `tessr brief` and the Prompt hint of the
   working tree, asked from the command line, the hook or the MCP door, answer from a **kept state**: the judged working

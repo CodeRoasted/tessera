@@ -5471,22 +5471,25 @@ fields where they vary:
   `{"engine":"not running","worktree":"<working tree>"}`;
 - with a directory at `.git/tessera/engine.json`, `tessr system engine status` is refused as AC-183 says, whether or not
   an engine runs;
-- after `tessr status`, `tessr system engine status` exits 0 and prints `engine running for <working tree>`, then the lines
-  `pid`, `version`, `started`, `stops` and `log`, labels padded to 10 characters after two spaces: `pid` the number
-  the engine log's lines from that engine carry; `version` the product's version, the `version` of the package's
-  metadata, which `ENGINE_VERSION` equals, `, API `, its `API_VERSION`,
-  `, build ` and the first 12 characters of the `build` `engine.json` names; `started` a UTC time
-  `YYYY-MM-DDTHH:MM:SS.mmmZ` no later than the first line that engine logged, then `, up ` and a duration;
-  `stops` `after 10 min with no request; the next command starts it again`; `log` the absolute path of the engine log,
-  written with `/`; the duration after `up` matches the duration format below;
+- after `tessr status`, `tessr system engine status` exits 0 and prints `engine running for <working tree>`, then the
+  lines `pid`, `version`, `started`, `stops`, `log`, `kept` and `native`, labels padded to 10 characters after two
+  spaces: `pid` the number the engine log's lines from that engine carry; `version` the product's version, the `version`
+  of the package's metadata, which `ENGINE_VERSION` equals, `, API `, its `API_VERSION`, `, build ` and the first 12
+  characters of the `build` `engine.json` names; `started` a UTC time `YYYY-MM-DDTHH:MM:SS.mmmZ` no later than the first
+  line that engine logged, then `, up ` and a duration; `stops` `after 10 min with no request; the next command starts
+  it again`; `log` the absolute path of the engine log, written with `/`; `kept` `nothing asked yet`, and after a
+  question (AC-601) `not kept: this build keeps no state and reads the working tree again at each question`,
+  or, in a knowledge folder, `not kept: ` and the reason that AC-602 gives for one; `native` `none; in
+  Python: `, then `command`, `search` and `hint`, each followed by ` (no native build for this platform)`; the duration
+  after `up` matches the duration format below;
 - a duration is written, for an integer number of seconds: 0 as `0 s`, 38 as `38 s`, 90 as `1 min 30 s`, 302 as
   `5 min 2 s`, 600 as `10 min`, 3 600 as `1 h`, 8 040 as `2 h 14 min`, 8 059 as `2 h 14 min`, 86 400 as `1 d` and
   273 600 as `3 d 4 h`; a duration of a fraction of seconds is the duration of the integer below it;
 - with `TESSR_ENGINE_IDLE_SECONDS=90` set for the command that starts the engine, `stops` reads `after 1 min 30 s with
   no request; the next command starts it again`;
 - `--json` prints the engine's answer, holding `"engine": "running"`, the `worktree`, `log`, `pid`, `pid_space`,
-  `api`, `build` (64 hexadecimal characters, equal to `engine.json`'s), `started`, `up_seconds` and `idle_seconds`
-  fields;
+  `api`, `build` (64 hexadecimal characters, equal to `engine.json`'s), `started`, `up_seconds`, `idle_seconds`, `kept`
+  and `in_python` fields;
 - in a linked working tree of the same repository, with both engines running, `tessr system engine status` names the
   linked working tree and a log under its own `$GIT_DIR`, and a pid other than the main working tree's engine;
 - on Linux, run in a new pid namespace that shares the network (`unshare --user --pid --fork --mount-proc`), it
@@ -15119,7 +15122,7 @@ compares the answer with the fresh one.
   `tessr find` on a word the ten titles share. Each title an answer shows holds a number that was there between the
   question's sending and its answer, by the recorded instants.
 - **Two refreshes at most.** In that run, and in one where the writer never pauses, the test also asks the engine over
-  HTTP. No answer's `Server-Timing` header states more than two refreshes (AC-606), and every question ends.
+  HTTP. No answer's `Server-Timing` header states more than two refreshes (AC-608), and every question ends.
 - **After an error.** With every refresh made to raise, each question waits for one, then gets the fresh answer. With
   `git` made to fail, it gets the fresh refusal. The errors ended, the next answer is equal and the state is kept again.
   The same holds after a queue of events overflows (20 000 files written while a signal stops the engine), and after an
@@ -15139,9 +15142,9 @@ compares the answer with the fresh one.
 Decided, not built: the proofs of the kept state.
 
 The **digest** makes again, after the question came, each read that made the kept state, and compares the answers.
-`tessr system engine status`, on a running engine, prints after its line `log` the line `kept`, which AC-269's list then
-gains. With `--json` the answer holds `"kept"`, an object of `proof` (`watch`, `digest`, `none`, or null before the
-first question) and `why`, null or the reason. The three reads, a question and the fresh answer are those of AC-601.
+`tessr system engine status`, on a running engine, prints after its line `log` the line `kept`. With `--json` the answer
+holds `"kept"`, an object of `proof` (`watch`, `digest`, `none`, or null before the first question) and `why`, null or
+the reason. The three reads, a question and the fresh answer are those of AC-601.
 
 - **The line's texts.** `proved by the watch`; `proved by the digest: <why>`; `not kept: <why>`; and `nothing asked
   yet`. A test meets each reason:
@@ -15250,12 +15253,12 @@ makes every part run in Python. **Equal** is as in AC-601.
   not prove the engine's key; a folder that is no clone, one above a clone and one in a linked worktree; a closed
   standard output; an argument that is not UTF-8; and every other command of `tessr`. Where the native command hands
   over to Python, it has written no byte before.
-- **Named, not silent.** `tessr system engine status` prints after `kept` the line `native`, which AC-269's list then
-  gains: the native parts in the order above, or `none`, then those in Python, each with its reason. For example:
-  `native    search; in Python: command (<why>), hint (<why>)`. With `--json`, `"in_python"`, beside `"kept"`, holds one
-  key for each part in Python, its value the reason. A knowledge folder's engine prints both lines too. The reasons are
-  `no native build for this platform`, `built for another tessr`, `it does not load: <the system's error>`,
-  `TESSR_NATIVE=<value>` and `it ended an engine`.
+- **Named, not silent.** `tessr system engine status` prints after `kept` the line `native`: the native parts in the
+  order above, or `none`, then those in Python, each with its reason. For example: `native    search; in Python: command
+  (<why>), hint (<why>)`. With `--json`, `"in_python"`, beside `"kept"`, holds one key for each part in Python, its
+  value the reason. A knowledge folder's engine prints both lines too. The reasons are `no native build for this
+  platform`, `built for another tessr`, `it does not load: <the system's error>`, `TESSR_NATIVE=<value>` and `it ended
+  an engine`.
 - **A part that does not load.** With the `search` part cut to its first 100 bytes, and again with one that needs a
   library the machine lacks, `find` exits 0 and its answer is equal, with no word of the part. `tessr status` then
   prints `notice[native]: search runs in Python: it does not load: <the system's error>`, once, with `next: install this
@@ -15277,12 +15280,9 @@ ext4, this repository at the commit measured, the parts native and the state `pr
 with a one-minute load average below 2, which the measurement publishes with the commit and the build.
 
 **The two times.** The *command* time runs from just before the process is created to its exit, its output read from a
-pipe. The *engine* time is all the engine's work for the request, its admission and the proof of the kept state
-included: from the moment the engine has the request's head to the first byte of the answer written, less its waits for
-the client. The answer to a question (AC-601) states it in its `Server-Timing` header as `engine;dur=<ms>`,
-and beside it `refresh;dur=<ms>;desc="<n>"`: the time the question waited for refreshes, and how many it waited for. The
-answer to any other read states `engine` alone. The engine's bound is judged on the time the engine states, and the
-measurement checks that time against its own, taken from outside.
+pipe. The *engine* time and the *refresh* time are those the answer states (AC-608), the proof of the kept
+state counted in the first. The engine's bound is judged on the engine time, which the measurement checks against its
+own, taken from outside.
 
 **The rows.** Each is run 200 times after 5 that are discarded, the rows taking turns:
 
@@ -15330,3 +15330,20 @@ finds, and that of a file `broken-<name>.cfg` the property it violates.
   changed model on 1.8.0 too`. A pull request that changes the model states every configuration's result on both.
 - **It reads only.** The job has `contents: read`, and no secret.
 - **It fails on a broken model**: on a branch where `Proven` in `KeptAnswer.tla` is replaced by `kept.ok`.
+
+## AC-608 — A read's answer states what it cost the engine, in its Server-Timing header
+
+Decided, not built: the cost told in the header, proved by the tests of the told cost.
+
+The answer to a read, a refusal included, carries the header `Server-Timing: engine;dur=<ms>`. The answer to a question
+(AC-601) adds `, refresh;dur=<ms>;desc="<n>"`: the time the question waited for refreshes, and how many it
+waited for, both 0 in an engine that keeps no state. The answer to any other request, and to one refused before the
+engine serves it, carries no such header.
+
+- **The engine's time** is all the engine's work for the request, its admission included: from the moment the engine has
+  the request's head to the first byte of the answer written, less its waits for the client. A delay that the test puts
+  in the admission, in the answer's building or in its encoding is in the time. A wait for the request's body, or for
+  the next request of an open connection, is not. The time never exceeds what the client measures.
+- **Two questions at once** are each told their own time.
+- **Telling costs nothing.** It starts no process, opens no file, adds no line to the engine's log and changes no byte
+  of the answer's body.
