@@ -1363,3 +1363,17 @@ def test_ac290_adopt_provisional_prints_each_line_it_appended(world, count):
     assert adopted.code == 0 and shown[-1] == "wrote .tessera/moves (not committed); tessr sync adopts each in its turn"
     assert [re.fullmatch(r"appended to \.tessera/moves: draft\tDEC-draft-[0-9a-f]{6}-[0-9]+\t(.+)", line)[1]
             for line in shown[:-1]] == paths, f"{shown!r}\n{adopted.err}"
+
+
+def test_a_drafted_row_that_is_not_utf_8_is_granted_and_keeps_its_bytes(world):
+    # refs: ADR-26.2.7
+    built = drafted(world)
+    path = built.a / "docs/tasks.md"
+    before = path.read_bytes().replace(b"Draft T", b"Caf\xe9 T")
+    assert b"Caf\xe9 T" in before, "the fixture's drafted row"
+    path.write_bytes(before)
+    synced = world.tessr(built.a, "sync")
+    assert synced.code == 0, synced.err
+    assert path.read_bytes() == before.replace(built.t2.encode("ascii"), b"CHORE-2")
+    judged = world.tessr(built.a, "check")
+    assert judged.code == 0, judged.out + judged.err

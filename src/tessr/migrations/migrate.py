@@ -215,8 +215,11 @@ def migrate_document(path: str, entry_id: str, data: bytes, slugs: str, source: 
 
 
 def unified(path: str, before: bytes, after: bytes) -> str:
-    return "".join(difflib.unified_diff(before.decode("utf-8").splitlines(keepends=True),
-                                        after.decode("utf-8").splitlines(keepends=True), f"a/{path}", f"b/{path}"))
+    """The unified diff of the file `path`, a text an answer holds: bytes that are not UTF-8 read U+FFFD in it, so the
+    diff of a file holding some is read, and does not apply."""
+    return "".join(difflib.unified_diff(before.decode("utf-8", "replace").splitlines(keepends=True),
+                                        after.decode("utf-8", "replace").splitlines(keepends=True),
+                                        f"a/{path}", f"b/{path}"))
 
 
 @dataclass(frozen=True)
