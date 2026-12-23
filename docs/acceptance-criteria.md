@@ -9794,8 +9794,10 @@ In a clone of a remote whose configuration declares no Global registry:
 - where the file's table holds no row, as when the command created it, its `next:` names no `tessr setup converge`; run
   as printed, it ends with the configuration landed. `tessr mint lexicon "Ledger"` is then refused `E-ALLOC-ABSENT`, and
   binds `TERM-1` once the Ledger is started (AC-draft-ac9003-1);
-- where it holds one, the `next:` lands the configuration, then names `tessr setup converge && tessr adopt
-  docs/lexicon.md --plan`, without `tessr setup converge` in a tree that drafts.
+- where it holds one, the `next:` lands the configuration, then ends on `tessr setup converge`, which binds the rows and
+  leaves nothing to adopt: run as printed, on the word given, it exits 0, and `tessr check` finds nothing. In a tree that
+  drafts, it ends on the landing, as for a table with no row (AC-479). In a clone with no hook, both lines end on
+  `tessr init`, and name no `tessr setup converge`.
 
 ## AC-416 — setup declare --global refuses a file holding no declaring column, and a global registry already declared or a taken key or prefix, writing nothing
 
@@ -11548,8 +11550,17 @@ tree, two branches `cache` and `other`, and a checkout of `main`:
   validate; this repository drafts every act, as policy.draft says`, writes nothing and exits 0;
 - with a Registry declared on a branch and landed, which has no Ledger: `tessr setup converge` is refused
   `E-DRAFT-SHARED`; `tessr init`, at a terminal too, asks nothing, writes the hooks, names the Registry in its
-  `notice[ledger]` (AC-draft-ac9003-1) and exits 0; `tessr draft stop --plan` lists the Ledger it would create, in the
-  words `tessr setup converge --plan` prints for it in a tree that does not draft; `tessr draft stop` creates it;
+  `notice[ledger]` (AC-draft-ac9003-1) and exits 0; on a branch that holds a draft of that Registry, `tessr draft stop
+  --plan` lists the Ledger it would create, in the words `tessr setup converge --plan` prints for it in a tree that does
+  not draft, and `tessr draft stop`, on the word given, creates it; with no draft of it, neither asks, and none is
+  created;
+- the same with the Global registry, declared over a file that holds two rows: on a branch, `tessr mint <its key>
+  "<name>"` drafts a third, `tessr check` finds nothing, and `tessr draft stop`, on the word given, creates the Ledger,
+  binds the two rows, then the drafted name, each to the next number;
+- with no Ledger of a Registry and a number of it landed since its declaration, where nobody is asked (AC-460): `tessr
+  setup converge --new-ledger <key>` is refused `E-DRAFT-SHARED`. The commit that sets `policy.draft = "endings"` passes
+  the hook. Once it has landed, the same command creates the Ledger and exits 0. Once `"all"` has landed again, `tessr
+  draft stop` grants a draft of that Registry;
 - `tessr draft start` writes nothing, prints `drafting: this repository drafts every act, as policy.draft says` and
   exits 0;
 - in a working tree whose `.tessera/registries.toml` sets `policy.draft = "endings"`, and in one that removes the
@@ -15398,12 +15409,12 @@ No ref of the remote moves, and no file is written.
   `adr`, `tessr draft stop --plan` prints `would ask: ` and the question for `adr`. `tessr draft stop --digest <the
   digest it prints>` asks it at a terminal, and on `y` creates the Ledger and grants the draft. With no terminal it
   gives the refusal, whose `next:` ends `at a terminal: tessr draft stop --plan`, as `tessr sync --plan` does there.
-  `tessr retire ADR-1 --now --reason "x"` is refused `E-DRAFT-SHARED` there, its `next:` the command without `--now`,
-  which drafts the retirement. With no draft of `adr`, neither asks. An unnumbered file of `docs/adr` is drafted there
-  as beside a Ledger: `tessr adopt <file> --plan` prints `drafted: …`, and once it is drafted `tessr check` finds
-  nothing in it and that plan grants it; before, the `next:` of `tessr check` names `tessr adopt <file> --plan` and no
-  `tessr setup converge`. So it is under `policy.draft = "all"`, and in a repository of one Registry, where nothing but
-  the validation's own fetch shows that the Ledger is absent.
+  `tessr retire ADR-1 --now --force --reason "x"` is refused `E-DRAFT-SHARED` there, its `next:` the command without
+  `--now`, which exits 0 and drafts the retirement. With no draft of `adr`, neither asks. An unnumbered file of
+  `docs/adr` is drafted there as beside a Ledger: `tessr adopt <file> --plan` prints `drafted: …`, and once it is
+  drafted `tessr check` finds nothing in it and that plan grants it; before, the `next:` of `tessr check` names `tessr
+  adopt <file> --plan` and no `tessr setup converge`. So it is under `policy.draft = "all"`, and in a repository of one
+  Registry, where nothing but the validation's own fetch shows that the Ledger is absent.
 - **The word, typed.** `tessr setup converge --new-ledger adr --new-ledger notes` creates both ledgers, exit 0. With
   `--new-ledger adr` alone, it gives the refusal for `notes` and creates neither; at a terminal, it asks for `notes`
   alone. Run again once `adr` has its Ledger, it is refused `E-CLI-USAGE` at `--new-ledger`, `adr` named and its

@@ -562,8 +562,10 @@ Built on 2026-11-18.
   - **What breaks if this is wrong.** A draft built here would decide the project's name, scope and horizon with no
     question, the decisions `init` exists to ask, or write a configuration the next command refuses.
 - **Its `next:`** is ADR-26.2.19's route, each command running as printed (RUL-167.2): land the configuration, then,
-  where the file's table holds a row, `tessr setup converge && tessr adopt <file> --plan`, which starts the Ledger and
-  binds the names. With no row, nothing waits to be bound, so the line names neither.
+  where the file's table holds a row, `tessr setup converge`, which starts the Ledger and binds the names. No adoption
+  follows: with every name bound, it would be refused `E-ADOPT-KNOWN`. With no row, nothing waits to be bound, and in a
+  tree that drafts, the first validation of a drafted name binds the rows that landed (ADR-34.2.11.4), so there the line
+  names no convergence. In a clone with no hook, `tessr init` ends the line in its place, and asks for the same word.
 - **Every refusal that needs a Global registry the project lacks** names it: `E-MINT-REGISTRY`'s `next:` becomes
   `declare one: tessr setup declare docs/lexicon.md --global`, for any key no Registry declares, since a project with
   no Global registry has no other place a name can go, and for `--alias`, which only a name takes. A key within edit

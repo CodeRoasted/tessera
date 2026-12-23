@@ -740,8 +740,8 @@ discover it at merge.
     hook where they have nothing to write in this one. No tree is refused for it: a read judges the missing Ledger as its
     initialisation (ADR-8.2), and a `next:` that names `tessr setup converge` starts nothing by itself. A `next:` that
     lands a declaration names it right before the adoption or the mint that ends the line, which would be refused
-    (ADR-26.2.19, ADR-32.2.11). It names none where the line ends on neither, as for a Global registry with no row yet,
-    and none in a tree that drafts.
+    (ADR-26.2.19, ADR-32.2.11). It ends the line of a Global registry whose file holds rows, since it binds them. The
+    line names none for a Global registry with no row yet, and none in a tree that drafts.
   - **Nothing else starts numbers, so nothing else asks.** A second clone reads the Ledger the first one started. A draft
     writes none, and a Registry that only a branch declares has none until its declaration lands (ADR-1.2). A schema
     bump, and a new prefix, title, folder or template, keep the Registry's key, so its Ledger, and a key is never renamed
@@ -846,7 +846,8 @@ discover it at merge.
   - **`--new-ledger` over a landed number** serves a hard fork that starts its own numbering, a first install whose
     numbers were written by hand after its configuration landed, and a Ledger lost with no clone left that holds it. Its
     plan and its run print, after the `created ledger` line, `tessr: notice[ledger]: adr: a new ledger, though ADR-2 was
-    granted elsewhere: a number granted there and never landed may be granted again`.
+    granted elsewhere: a number granted there and never landed may be granted again`. Under `policy.draft = "all"`, which
+    refuses it in every tree, it runs between the two landings of ADR-34.2.11.4.
   - **`tessr mint --provisional` and `tessr draft start` are not refused**: they write no Ledger (above). A contributor
     without push rights drafts in a clone whose `allocator.remote` is the upstream.
   - **What it costs.** A first installation answers one question, whatever its registries, and a Registry declared later

@@ -255,7 +255,8 @@ the Ledger that granted the number is the upstream's.
 row too. It is for whoever owns the numbers: an agent, a script or CI types it only when told to. It serves a fork that
 numbers on its own, a first install whose numbers you wrote by hand before its first convergence, and a Ledger that no
 clone holds any more. In the third row it prints `notice[ledger]`, since a number granted elsewhere may be granted
-again. For a Registry that has its Ledger, it is refused `E-CLI-USAGE`.
+again. For a Registry that has its Ledger, it is refused `E-CLI-USAGE`. Under `policy.draft = "all"`, land
+`"endings"` first, and `"all"` again after it (UGD-3.9.3).
 
 ## 8. Which number an Entry gets
 
