@@ -22,7 +22,7 @@ Status: running
 | 7. The guide and the refusals say the same as the code | after 1 to 6 | | |
 | 8. Search further | after 5 | | |
 
-## First finding of the ledger contract's judge: a refusal
+## Findings of the ledger contract's judges: refused as it stands
 
 22:02 UTC. **A mint that pushes first gives again a number that a floor records**, at `e7be3d7d`, and on main `be154a71` too. Run with the real `tessr`:
 
@@ -31,6 +31,8 @@ Status: running
 3. In `a`, `tessr mint dec` gives **DEC-3**, exit 0. `b`'s DEC-3 is another document.
 
 The contract says: "A grant counts from the greatest counter on record: the Ledger's own, the floor of its prefix …". Cause, by the judge: `Allocator.mint_first` judges by the floors that this clone has fetched, and its read-back compares with the Default branch alone. A fresh builder has it (`epic/numbers--ledger-build`). The judges go on, to bring every way at once.
+
+22:12 UTC. **One drafted document is given a second number once its landed file was renamed on main**, at `98174fff`; main `be154a71` does it right. With `file_name = "{PREFIX}-{n}-{title}.md"`: a draft is validated as DEC-1 and lands; main renames the file, bytes unchanged; a clone still on the branch validates again: `granted … -> DEC-2`, exit 0, its citations rewritten, and `check` finds nothing after the merge. Against AC-draft-65e3d9-1, "Once is once". Cause, by reading: `_landed_elsewhere` in `registries/mapped.py` does not follow a later move. With the same builder.
 
 ## Order of the Founder, 2026-12-23, night: start nothing new
 
