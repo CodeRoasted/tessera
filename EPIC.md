@@ -27,7 +27,7 @@ Status: running
 | 4a. Model: numbers with reset, purge, clear | running | `epic/proof--model-numbers` | |
 | 4b. Model: a draft validated by two people | running | `epic/proof--model-validation` | |
 | 4c. Models: the kept answer against today's engine; the engine that ends or is replaced, 26 configurations, both releases of TLC agree | done by its author, being judged | `epic/proof--model-kept` | `65899f65` |
-| 5. The suite itself: audit, then repairs | running | `epic/proof--suite-audit` | |
+| 5. The suite itself: 4 tests repaired, 5 cheaper forms proposed and not applied, no deletion proposed | done by its author, being judged | `epic/proof--suite-audit` | `b4e5797b` |
 | 6. Judges for each piece | the guide's map is being judged | | |
 | 6b. Red tests of answers 5 and 6 | running | `epic/proof--answers-red` | |
 | 7. A rule for a citation of a draft's section (answer 6) | being designed | `epic/proof--draft-sections` | |
@@ -118,6 +118,10 @@ Answers are read at each step: `git fetch -q origin owner/answers && git show or
 
 7. A killed engine's `git push` goes on, and can land after the client read the state (run; the late number is not granted again). No record states it. **Recommendation:** ADR-3.3.3 states it as a limit: no client can call back a push that the remote may already hold.
 8. AC-244 contradicts itself, and its test fails on a slow machine for that reason (3 of 3 runs here, the log read in 2). It allows "at most three lines in any 60 s", and it asks for one line for each admitted request whose body is cut short. During the flood the engine writes its two count lines, and two `tessr status` that were cut short write one each: four. The engine did what both clauses say. **Recommendation:** "the log gains at most three lines about the shortage and the closed connections in any 60 s", and the test counts those alone.
+
+9. **Five cheaper forms of existing tests, about 1,030 s of the suite's 66,569 s of test time** (1.5 %; shares, recorded under load). Each is a diff in `tools/measure/suite_audit_trials/`, tried, and red on its fault; the first, `facts.diff`, takes the dearest test from 278 to 76 s. Our brief lets us change an existing test only when it cannot fail, so none is applied. **Recommendation:** apply the five once their judge accepts them, `facts.diff` first; then `scene.diff` (about 700 s more, computed, not tried on whole files).
+10. `test_index_history.py` takes 2.8 % of the suite's time and grows with each commit of the repository. **Recommendation:** recent versions and a sample, decided after `facts.diff`, since a bound weakens it.
+11. AC-249's test tries every limit above 1,024. **Recommendation:** one in ten, once the criterion says so.
 
 ## Changes outside the files owned
 
