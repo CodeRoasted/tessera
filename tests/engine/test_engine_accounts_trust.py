@@ -29,8 +29,8 @@ def refuses_the_document(said) -> bool:
 
 
 def owner_blind(two) -> str:
-    """A `PATH` whose `git` stands in for 2.34.1 as it was released: it checks no owner, and says that version."""
-    program = two.program("released/git", f"""case " $* " in
+    """A `PATH` whose `git` is 2.34.1 as it was released, which checks no owner, or stands in for it where there is none."""
+    program = two.released_git("2.34.1") or two.program("released/git", f"""case " $* " in
 *" --version "*|*" version "*) echo "git version 2.34.1"; exit 0;;
 *" config "*) exec "{two.git_program}" "$@";;
 esac
@@ -40,9 +40,10 @@ exec "{two.git_program}" -c safe.directory='*' "$@"
 
 
 def exact_only(two) -> str:
-    """A `PATH` whose `git` stands in for 2.43: it does not know the form `<folder>/*`, and is served by the exact path."""
+    """A `PATH` whose `git` is 2.43, or stands in for it where there is none: it does not know the form `<folder>/*`, and
+    is served by the exact path."""
     known = two.open_log("known")
-    program = two.program("exact/git", f"""case " $* " in *" config "*) exec "{two.git_program}" "$@";; esac
+    program = two.released_git("2.43.0") or two.program("exact/git", f"""case " $* " in *" config "*) exec "{two.git_program}" "$@";; esac
 sed '/\\/\\*$/d' "$HOME/.gitconfig" > "{known}.$$"
 GIT_CONFIG_GLOBAL="{known}.$$" "{two.git_program}" "$@"; code=$?
 rm -f "{known}.$$"

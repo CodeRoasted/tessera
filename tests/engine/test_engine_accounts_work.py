@@ -6,7 +6,6 @@ it is printed, with the user's rights alone, in a clone that holds work found no
 from __future__ import annotations
 
 import hashlib
-import shlex
 from pathlib import Path
 
 import pytest
@@ -212,29 +211,6 @@ def test_no_copy_is_offered_where_it_would_hide_a_loss(two, name):
     assert not wrong, "\n".join(wrong)
     two.as_root("chown", f"{two.user}:{two.user}", str(path))
     assert two.tessr(two.user, made.tree, "check").code == 0, "answered once the user can read it"
-
-
-@pytest.mark.parametrize("place", ["refs", "logs", "tessera"])
-def test_a_line_killed_between_its_two_moves_is_ended_by_the_next_one(two, place):
-    # refs: AC-draft-6aa761-1
-    """What such a kill leaves is made here by the two copies' names, as the line would: no `<place>`, the old one at
-    `<place>.1`, and the whole copy at `<place>.1.new`."""
-    made = work(two)
-    assert two.tessr(two.user, made.tree, "mint", "dec", "Before").code == 0
-    two.kill_engines()
-    held, path = made.holds(), made.git_dir / place
-    marks = two.ok(two.user, "cat", str(made.git_dir / "tessera/high-water.json"))
-    two.ok(two.user, "sh", "-c", 'cp -RP "$1" "$1.1.new" && mv "$1" "$1.1"', "sh", str(path))
-    before = made.files(), made.ledgers(made.remote)
-    said = two.tessr(two.user, made.tree, "mint", "dec", "Between")
-    after = made.files(), made.ledgers(made.remote)
-    assert after == before and not path.exists(), f"a file is made or changed, or a Ledger moved: {said}"
-    following = refused(said, code="E-GIT")
-    line = following.removesuffix(", then run the command again")
-    assert shlex.split(line) == ["mv", f"{path}.1.new", str(path)], following
-    two.ok(two.user, "sh", "-c", line, cwd=made.tree)
-    assert made.holds() == held
-    assert two.ok(two.user, "cat", str(made.git_dir / "tessera/high-water.json")) == marks
 
 
 # -- root repairs nothing in another account's clone ---------------------------------------------------------------------

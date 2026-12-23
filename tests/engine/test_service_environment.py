@@ -458,9 +458,9 @@ def test_a_module_in_the_folder_of_a_command_is_never_imported(world, name):
     whose first import folder is its own. A `json.py` in the working tree tells when Python runs it."""
     clone = environment_repo(world)
     told = world.root / "imported"
-    (clone / "json.py").write_text(f"open({str(told)!r}, 'a').write('imported')\nraise ImportError('the checkout\\'s')\n", "utf-8")
+    write_lf(clone / "json.py", f"open({str(told)!r}, 'a').write('imported')\nraise ImportError('the checkout\\'s')\n")
     entry = made(world.root / "installed") / "tessr"
-    entry.write_text(INSTALLED, "utf-8")
+    write_lf(entry, INSTALLED)
     env = {**base(world), "PYTHONPATH": str(SRC)}  # without the suite's `sitecustomize`, which imports `json` first
     env |= {} if name == "the caller's locale" else locale_of(world, name)
     for argv in (("check",), ("find", "dec", "zebra"), ("status",)):
