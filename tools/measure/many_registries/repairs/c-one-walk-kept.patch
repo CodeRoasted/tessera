@@ -1,14 +1,5 @@
 --- a/src/tessr/citations/rollout.py
 +++ b/src/tessr/citations/rollout.py
-@@ -35,7 +35,7 @@
- from ..documents.forms import form_key, outline
- from ..documents.rows import TABLE
- from ..documents.shapes import ENFORCE_NEW, Sizes, measure, row_sizes
--from ..foundation.gitio import Git, failed
-+from ..foundation.gitio import Git, Memo
- from ..registries.entries import Judgement, judge
- from ..registries.index import DerivedIndex
- from ..registries.ledger import LedgerHead
 @@ -44,8 +44,9 @@
  from .baseline import contents_at, plain
  from .citations import Citation, CitationTable
@@ -17,7 +8,7 @@
 -_baselines: dict[tuple[str, str, str], str] = {}
 +COORDINATES_KEPT = 4
 +"""The desired state's commits whose baselines are kept, the least recently asked dropped first."""
-+_baselines: Memo[tuple[str, str], _Baselines] = Memo()
++_baselines: dict[tuple[str, str], _Baselines] = {}
  
  JUDGED = "tree"
  """B when the judged tree stands for the registry's adoption commit (ADR-21.2): it declares the registry under
@@ -73,7 +64,7 @@
  
  
  def baseline(git: Git, coordinate: str | None, key: str, start: str | None = None) -> str:
-@@ -97,10 +103,34 @@
+@@ -97,10 +103,35 @@
  
  
  def _baseline(git: Git, coordinate: str, key: str) -> str:
@@ -87,9 +78,10 @@
 +    walked = _baselines.pop(slot, None)
 +    if walked is None:
 +        walked = _walked(git, coordinate)
-+    _baselines[slot] = walked
-+    while len(_baselines) > COORDINATES_KEPT:
-+        _baselines.pop(next(iter(_baselines)), None)
++    if not failed():
++        _baselines[slot] = walked
++        while len(_baselines) > COORDINATES_KEPT:
++            _baselines.pop(next(iter(_baselines)), None)
 +    return walked.of(key)
 +
 +
@@ -112,7 +104,7 @@
      out = git.check("--no-replace-objects", "log", "--first-parent", "--diff-merges=first-parent", "--root", "--raw",
                      "--no-renames", "--no-abbrev", "-z", "--format=%x01%H %P", coordinate, "--", REGISTRIES_FILE).stdout
      steps: list[tuple[str, str | None]] = []
-@@ -123,25 +153,22 @@
+@@ -123,25 +154,22 @@
                  steps[-1] = (steps[-1][0], new_blob)
      blobs = git.read_objects(sorted({blob for _, blob in steps if blob is not None})) if steps else {}
  

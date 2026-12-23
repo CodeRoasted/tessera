@@ -5,7 +5,7 @@
  from ..documents.rows import TABLE
  from ..documents.shapes import ENFORCE_NEW, Sizes, measure, row_sizes
 -from ..foundation.gitio import Git, failed
-+from ..foundation.gitio import Git, Memo, remembered
++from ..foundation.gitio import Git, failed, remembered
  from ..registries.entries import Judgement, judge
  from ..registries.index import DerivedIndex
  from ..registries.ledger import LedgerHead
@@ -17,7 +17,7 @@
 -_baselines: dict[tuple[str, str, str], str] = {}
 +COORDINATES_KEPT = 4
 +"""The desired state's commits whose baselines are kept, the least recently asked dropped first."""
-+_baselines: Memo[tuple[str, str], _Baselines] = Memo()
++_baselines: dict[tuple[str, str], _Baselines] = {}
  
  JUDGED = "tree"
  """B when the judged tree stands for the registry's adoption commit (ADR-21.2): it declares the registry under
@@ -73,7 +73,7 @@
  
  
  def baseline(git: Git, coordinate: str | None, key: str, start: str | None = None) -> str:
-@@ -97,10 +103,34 @@
+@@ -97,10 +103,35 @@
  
  
  def _baseline(git: Git, coordinate: str, key: str) -> str:
@@ -87,9 +87,10 @@
 +    walked = _baselines.pop(slot, None)
 +    if walked is None:
 +        walked = _walked(git, coordinate)
-+    _baselines[slot] = walked
-+    while len(_baselines) > COORDINATES_KEPT:
-+        _baselines.pop(next(iter(_baselines)), None)
++    if not failed():
++        _baselines[slot] = walked
++        while len(_baselines) > COORDINATES_KEPT:
++            _baselines.pop(next(iter(_baselines)), None)
 +    return walked.of(key)
 +
 +
@@ -112,7 +113,7 @@
      out = git.check("--no-replace-objects", "log", "--first-parent", "--diff-merges=first-parent", "--root", "--raw",
                      "--no-renames", "--no-abbrev", "-z", "--format=%x01%H %P", coordinate, "--", REGISTRIES_FILE).stdout
      steps: list[tuple[str, str | None]] = []
-@@ -123,25 +153,22 @@
+@@ -123,25 +154,22 @@
                  steps[-1] = (steps[-1][0], new_blob)
      blobs = git.read_objects(sorted({blob for _, blob in steps if blob is not None})) if steps else {}
  
@@ -151,7 +152,7 @@
  
  
  @dataclass(frozen=True)
-@@ -170,10 +197,13 @@
+@@ -170,10 +198,13 @@
  def grandfathered_entries(git: Git, index: DerivedIndex, registry: Registry, head: LedgerHead | None,
                            base: str, judgement: Judgement) -> Grandfathered:
      """The registry's entries bound or followed in B's tree, judged where B places it (`placed_at`); where B is the
