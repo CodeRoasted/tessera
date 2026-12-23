@@ -186,7 +186,7 @@ def test_a_red_buttons_plan_lets_git_repack_nothing(world, button):
         world.git(a, "pull", "-q", "--ff-only", "origin", "main")
     ok(world.tessr(a, "status"))
     repack_due(world, a)
-    loose = sorted(path.name for path in (a / ".git/objects/17").iterdir())
+    packs = sorted(path.name for path in (a / ".git/objects/pack").iterdir())
     ok(world.tessr(a, "ledger", button, "plan" if button == "purge" else "adr", "--plan"))
-    assert sorted(path.name for path in (a / ".git/objects/17").iterdir()) == loose, "git repacked during the plan"
+    assert sorted(path.name for path in (a / ".git/objects/pack").iterdir()) == packs, "git repacked during the plan"
     assert not (a / ".git/packed-refs").exists() or "refs/tessera/" not in (a / ".git/packed-refs").read_text("utf-8")

@@ -20,7 +20,8 @@ exec(sys.argv[2])
 
 
 @pytest.mark.reads_repository
-@pytest.mark.parametrize("version, refused", [((3, 11, 9), True), ((3, 12, 0), False)], ids=["3.11.9", "3.12.0"])
+@pytest.mark.parametrize("version, refused", [((3, 9, 0), True), ((3, 11, 9), True), ((3, 12, 0), False)],
+                         ids=["3.9.0", "3.11.9", "3.12.0"])
 def test_the_action_installs_nothing_with_a_python_before_3_12_and_goes_on_with_3_12(world, version, refused):
     # refs: AC-117
     name = "python" if os.name == "nt" else "python3"

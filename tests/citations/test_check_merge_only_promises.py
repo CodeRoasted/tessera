@@ -3,7 +3,10 @@ GitHub checks out for a pull request, is refused."""
 
 from __future__ import annotations
 
-from support.world import write_lf
+import pytest
+import yaml
+
+from support.world import REPO, write_lf
 
 ENTRY = "# DEC-1 — One\n\n## Kept\n\nThe text of the section.\n\n## Other\n\nAnother text.\n"
 CITING = "docs/note.md"
@@ -32,3 +35,11 @@ def test_a_section_removed_on_the_base_fails_the_merge_of_a_branch_that_cites_it
     world.git(clone, "merge", "-q", "--no-ff", "-m", "the merge a pull request is judged on", head)
     code, found = judged(world.git(clone, "rev-parse", "HEAD"))
     assert (code, [location for _, location in found]) == (1, [f"{CITING}:1:5"]), found
+
+
+@pytest.mark.reads_repository
+def test_the_actions_judge_step_judges_the_checked_out_commit_unless_the_workflow_names_another_tree():
+    # refs: AC-113
+    action = yaml.safe_load((REPO / "action.yml").read_text("utf-8"))
+    judge = next(step for step in action["runs"]["steps"] if step["name"] == "judge")
+    assert (action["inputs"]["tree"]["default"], judge["env"]["TESSERA_TREE"]) == ("HEAD", "${{ inputs.tree }}")
