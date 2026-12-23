@@ -1,0 +1,177 @@
+"""A Registry `plan` (PLN) whose Ledger is ended and started again, in throwaway clones of a local bare remote: the
+tests that ask whether an old number is granted again share it. Each step a test needs before its question goes through
+`done`, which raises `RuntimeError`, never `AssertionError`: a set-up that fails is no proof of the defect that a red
+test states."""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import threading
+from collections.abc import Callable
+from pathlib import Path
+
+from support.world import command_shim, joined, path_first, within
+
+ALLOC = "refs/tessera/alloc/plan"
+HEAD = """\
+schema = 15
+
+[project]
+name = "endings"
+"""
+ADR = """
+[registries.adr]
+prefix = "DEC"
+title = "Decisions"
+counter_start = 1
+
+[registries.adr.storage]
+kind = "directory"
+path = "docs/adr"
+"""
+PLAN = """
+[registries.plan]
+prefix = "{prefix}"
+title = "Plans"
+counter_start = 1
+
+[registries.plan.storage]
+kind = "directory"
+path = "docs/plan"
+"""
+
+PAUSE = '''"""The test's git: its first push of the Ledger of `plan` waits until the test lets it go."""
+import os, subprocess, sys, time
+
+REAL, HELD, GO = {real!r}, {held!r}, {go!r}
+args = sys.argv[1:]
+if "push" in args and any({ref!r} in arg for arg in args) and not os.path.exists(HELD):
+    open(HELD, "w").close()
+    while not os.path.exists(GO):
+        time.sleep(0.02)
+sys.exit(subprocess.run([REAL, *args]).returncode)
+'''
+
+
+def done(result, what: str):
+    if result.code != 0:
+        raise RuntimeError(f"{what}: exit {result.code}\nstdout: {result.out}\nstderr: {result.err}")
+    return result
+
+
+def git(world, repo: Path, *args: str) -> str:
+    """`World.git`, whose failure is one of the set-up."""
+    try:
+        return world.git(repo, *args)
+    except AssertionError as failed:
+        raise RuntimeError(f"git {' '.join(args)}: {failed}") from failed
+
+
+def commit_all(world, repo: Path, message: str) -> str:
+    git(world, repo, "add", "-A")
+    git(world, repo, "commit", "-q", "--no-verify", "-m", message)
+    return git(world, repo, "rev-parse", "HEAD")
+
+
+def land(world, repo: Path, prefix: str | None = "PLN", horizon: str | None = None, remote: str = "origin") -> str:
+    """Land a configuration that declares `adr`, and `plan` under `prefix` unless None, the horizon at `horizon`; its
+    commit. The entry files of `plan` leave the working tree, so that none stands where a later mint writes."""
+    shutil.rmtree(repo / "docs/plan", ignore_errors=True)
+    start = f'\n[horizon]\nstart = "{horizon}"\n' if horizon else ""
+    (repo / ".tessera").mkdir(exist_ok=True)
+    world.write_config(repo, HEAD + start + ADR + (PLAN.format(prefix=prefix) if prefix else ""), remote)
+    commit = commit_all(world, repo, "configuration")
+    if remote:
+        git(world, repo, "push", "-q", "origin", "main")
+    return commit
+
+
+def started(world, prefix: str | None = "PLN") -> tuple[Path, Path]:
+    """The bare remote and a clone `a` of it, `adr` converged, and `plan` too unless `prefix` is None."""
+    remote = world.bare()
+    seed = world.repo("seed")
+    git(world, seed, "remote", "add", "origin", str(remote))
+    land(world, seed, prefix)
+    a = world.clone(remote, "a")
+    done(world.tessr(a, "setup", "converge"), "converge")
+    return remote, a
+
+
+def pulled(world, repo: Path) -> Path:
+    git(world, repo, "pull", "-q", "--ff-only")
+    return repo
+
+
+def minted(world, repo: Path, count: int) -> list[str]:
+    """The ids that `count` mints in `plan` are granted in `repo`, whose entry files of `plan` leave its tree first."""
+    shutil.rmtree(repo / "docs/plan", ignore_errors=True)
+    return [json.loads(done(world.tessr(repo, "mint", "plan", f"Plan {n}", "--json"), "mint").out)["id"]
+            for n in range(count)]
+
+
+def granted(world, repo: Path, *ids: str) -> None:
+    """Mint in `plan` until `ids` are granted; another id is a failure of the set-up."""
+    found = minted(world, repo, len(ids))
+    if found != list(ids):
+        raise RuntimeError(f"expected {list(ids)} granted, found {found}")
+
+
+def purged(world, repo: Path) -> dict:
+    """The purge of `plan` from `repo`, planned and confirmed; its plan."""
+    plan = json.loads(done(world.tessr(repo, "ledger", "purge", "plan", "--plan", "--json"), "purge --plan").out)
+    done(world.tessr(repo, "ledger", "purge", "plan", "--confirm", "plan", "--digest", plan["digest"]), "purge")
+    return plan
+
+
+def clear_run(world, repo: Path) -> str:
+    """One run of `tessr setup clear` in `repo`, planned and confirmed; which run it was (`phase`)."""
+    plan = json.loads(done(world.tessr(repo, "setup", "clear", "--plan", "--json"), "clear --plan").out)
+    done(world.tessr(repo, "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"]), "clear")
+    return plan["phase"]
+
+
+def cleared(world, repo: Path) -> None:
+    """Both runs of the clear in `repo`, the commit between them landed."""
+    shutil.rmtree(repo / "docs/plan", ignore_errors=True)
+    phases = [clear_run(world, repo)]
+    commit_all(world, repo, "Clear Tessera")
+    git(world, repo, "push", "-q", "origin", "main")
+    phases.append(clear_run(world, repo))
+    if phases != ["tree", "ledgers"]:
+        raise RuntimeError(f"a clear runs in two parts, found {phases}")
+
+
+def pushes_named(text: str) -> list[list[str]]:
+    """Each `git push` of a commit to the Ledger of `plan` that `text` names, as git's arguments."""
+    return [found.split()[1:] for found in re.findall(rf"git push origin [0-9a-f]{{40}}:{ALLOC}", text)]
+
+
+def held_at_its_first_push(world, repo: Path, *argv: str) -> Callable:
+    """Start `tessr <argv>` in `repo` with a git whose first push of the Ledger of `plan` waits. Returns once that push
+    waits; the function returned lets it go and answers the command's result."""
+    done(world.tessr(repo, "system", "engine", "stop"), "engine stop")
+    held, go = world.root / "push-held", world.root / "push-go"
+    shims = world.root / "pausing-git"
+    command_shim(shims, "git", PAUSE.format(real=shutil.which("git"), held=str(held), go=str(go), ref=ALLOC))
+    answers: list = []
+    thread = threading.Thread(target=lambda: answers.append(
+        world.tessr(repo, *argv, env={"PATH": path_first(shims, world.env["PATH"])})), daemon=True)
+    thread.start()
+    pause = threading.Event()
+
+    def waits() -> None:
+        while not held.exists():
+            if not thread.is_alive():
+                raise RuntimeError(f"tessr {' '.join(argv)} ended with no push: {answers}")
+            pause.wait(0.02)
+
+    within(waits, "the push that waits")
+
+    def go_on():
+        go.touch()
+        joined(thread, f"tessr {' '.join(argv)}")
+        return answers[0]
+
+    return go_on

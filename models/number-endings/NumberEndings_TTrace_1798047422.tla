@@ -1,0 +1,213 @@
+---- MODULE NumberEndings_TTrace_1798047422 ----
+EXTENDS Sequences, TLCExt, NumberEndings, Toolbox, NumberEndings_TEConstants, Naturals, TLC
+
+_expression ==
+    LET NumberEndings_TEExpression == INSTANCE NumberEndings_TEExpression
+    IN NumberEndings_TEExpression!expression
+----
+
+_trace ==
+    LET NumberEndings_TETrace == INSTANCE NumberEndings_TETrace
+    IN NumberEndings_TETrace!trace
+----
+
+_inv ==
+    ~(
+        TLCGet("level") = Len(_TETrace)
+        /\
+        grants = ({[e |-> 0, n |-> 1, h |-> 1]})
+        /\
+        wire = ({})
+        /\
+        at = ((c1 :> [main |-> [hor |-> 0, decl |-> TRUE, now |-> 1], mark |-> [kn |-> {}, led |-> [cnt |-> 1, id |-> 1, anc |-> {1, 1000}, rows |-> {<<1, 1>>}, by |-> c1, twice |-> FALSE]], held |-> {[cnt |-> 1, id |-> 1, anc |-> {1, 1000}, rows |-> {<<1, 1>>}, by |-> c1, twice |-> FALSE]}, op |-> None] @@ c2 :> [main |-> [hor |-> 0, decl |-> TRUE, now |-> 1], mark |-> None, held |-> {[cnt |-> 0, id |-> 1000, anc |-> {1000}, rows |-> {}, by |-> None, twice |-> FALSE]}, op |-> None]))
+        /\
+        told = ({<<1, 1>>})
+        /\
+        left = ([mint |-> 2, button |-> 0, reset |-> 0, land |-> 1, rewind |-> 0, crash |-> 0])
+        /\
+        made = (2)
+        /\
+        past = ({})
+        /\
+        main = ([hor |-> 0, decl |-> FALSE, now |-> 2])
+        /\
+        rem = ([floor |-> None, wit |-> None, ref |-> None])
+        /\
+        home = (None)
+    )
+----
+
+_init ==
+    /\ home = _TETrace[1].home
+    /\ made = _TETrace[1].made
+    /\ at = _TETrace[1].at
+    /\ wire = _TETrace[1].wire
+    /\ grants = _TETrace[1].grants
+    /\ told = _TETrace[1].told
+    /\ rem = _TETrace[1].rem
+    /\ main = _TETrace[1].main
+    /\ left = _TETrace[1].left
+    /\ past = _TETrace[1].past
+----
+
+_next ==
+    /\ \E i,j \in DOMAIN _TETrace:
+        /\ \/ /\ j = i + 1
+              /\ i = TLCGet("level")
+        /\ home  = _TETrace[i].home
+        /\ home' = _TETrace[j].home
+        /\ made  = _TETrace[i].made
+        /\ made' = _TETrace[j].made
+        /\ at  = _TETrace[i].at
+        /\ at' = _TETrace[j].at
+        /\ wire  = _TETrace[i].wire
+        /\ wire' = _TETrace[j].wire
+        /\ grants  = _TETrace[i].grants
+        /\ grants' = _TETrace[j].grants
+        /\ told  = _TETrace[i].told
+        /\ told' = _TETrace[j].told
+        /\ rem  = _TETrace[i].rem
+        /\ rem' = _TETrace[j].rem
+        /\ main  = _TETrace[i].main
+        /\ main' = _TETrace[j].main
+        /\ left  = _TETrace[i].left
+        /\ left' = _TETrace[j].left
+        /\ past  = _TETrace[i].past
+        /\ past' = _TETrace[j].past
+
+\* Uncomment the ASSUME below to write the states of the error trace
+\* to the given file in Json format. Note that you can pass any tuple
+\* to `JsonSerialize`. For example, a sub-sequence of _TETrace.
+    \* ASSUME
+    \*     LET J == INSTANCE Json
+    \*         IN J!JsonSerialize("NumberEndings_TTrace_1798047422.json", _TETrace)
+
+=============================================================================
+
+ Note that you can extract this module `NumberEndings_TEExpression`
+  to a dedicated file to reuse `expression` (the module in the 
+  dedicated `NumberEndings_TEExpression.tla` file takes precedence 
+  over the module `NumberEndings_TEExpression` below).
+
+---- MODULE NumberEndings_TEExpression ----
+EXTENDS Sequences, TLCExt, NumberEndings, Toolbox, NumberEndings_TEConstants, Naturals, TLC
+
+expression == 
+    [
+        \* To hide variables of the `NumberEndings` spec from the error trace,
+        \* remove the variables below.  The trace will be written in the order
+        \* of the fields of this record.
+        home |-> home
+        ,made |-> made
+        ,at |-> at
+        ,wire |-> wire
+        ,grants |-> grants
+        ,told |-> told
+        ,rem |-> rem
+        ,main |-> main
+        ,left |-> left
+        ,past |-> past
+        
+        \* Put additional constant-, state-, and action-level expressions here:
+        \* ,_stateNumber |-> _TEPosition
+        \* ,_homeUnchanged |-> home = home'
+        
+        \* Format the `home` variable as Json value.
+        \* ,_homeJson |->
+        \*     LET J == INSTANCE Json
+        \*     IN J!ToJson(home)
+        
+        \* Lastly, you may build expressions over arbitrary sets of states by
+        \* leveraging the _TETrace operator.  For example, this is how to
+        \* count the number of times a spec variable changed up to the current
+        \* state in the trace.
+        \* ,_homeModCount |->
+        \*     LET F[s \in DOMAIN _TETrace] ==
+        \*         IF s = 1 THEN 0
+        \*         ELSE IF _TETrace[s].home # _TETrace[s-1].home
+        \*             THEN 1 + F[s-1] ELSE F[s-1]
+        \*     IN F[_TEPosition - 1]
+    ]
+
+=============================================================================
+
+
+
+Parsing and semantic processing can take forever if the trace below is long.
+ In this case, it is advised to uncomment the module below to deserialize the
+ trace from a generated binary file.
+
+\*
+\*---- MODULE NumberEndings_TETrace ----
+\*EXTENDS IOUtils, NumberEndings, NumberEndings_TEConstants, TLC
+\*
+\*trace == IODeserialize("NumberEndings_TTrace_1798047422.bin", TRUE)
+\*
+\*=============================================================================
+\*
+
+---- MODULE NumberEndings_TETrace ----
+EXTENDS NumberEndings, NumberEndings_TEConstants, TLC
+
+trace == 
+    <<
+    ([grants |-> {},wire |-> {},at |-> (c1 :> [main |-> [hor |-> 0, decl |-> TRUE, now |-> 1], mark |-> None, held |-> {}, op |-> None] @@ c2 :> [main |-> [hor |-> 0, decl |-> TRUE, now |-> 1], mark |-> None, held |-> {}, op |-> None]),told |-> {},left |-> [mint |-> 3, button |-> 1, reset |-> 0, land |-> 2, rewind |-> 0, crash |-> 0],made |-> 0,past |-> {},main |-> [hor |-> 0, decl |-> TRUE, now |-> 1],rem |-> [floor |-> None, wit |-> None, ref |-> None],home |-> None]),
+    ([grants |-> {},wire |-> {[floor |-> None, wit |-> None, t |-> "start", who |-> c1, com |-> [cnt |-> 0, id |-> 1000, anc |-> {1000}, rows |-> {}, by |-> None, twice |-> FALSE], on |-> None, wasf |-> 0, wasw |-> 0]},at |-> (c1 :> [main |-> [hor |-> 0, decl |-> TRUE, now |-> 1], mark |-> None, held |-> {}, op |-> None] @@ c2 :> [main |-> [hor |-> 0, decl |-> TRUE, now |-> 1], mark |-> None, held |-> {}, op |-> None]),told |-> {},left |-> [mint |-> 3, button |-> 1, reset |-> 0, land |-> 2, rewind |-> 0, crash |-> 0],made |-> 0,past |-> {},main |-> [hor |-> 0, decl |-> TRUE, now |-> 1],rem |-> [floor |-> None, wit |-> None, ref |-> None],home |-> None]),
+    ([grants |-> {},wire |-> {},at |-> (c1 :> [main |-> [hor |-> 0, decl |-> TRUE, now |-> 1], mark |-> None, held |-> {}, op |-> None] @@ c2 :> [main |-> [hor |-> 0, decl |-> TRUE, now |-> 1], mark |-> None, held |-> {}, op |-> None]),told |-> {},left |-> [mint |-> 3, button |-> 1, reset |-> 0, land |-> 2, rewind |-> 0, crash |-> 0],made |-> 0,past |-> {},main |-> [hor |-> 0, decl |-> TRUE, now |-> 1],rem |-> [floor |-> None, wit |-> None, ref |-> [cnt |-> 0, id |-> 1000, anc |-> {1000}, rows |-> {}, by |-> None, twice |-> FALSE]],home |-> None]),
+    ([grants |-> {},wire |-> {[floor |-> None, wit |-> None, t |-> "mint", who |-> c1, com |-> [cnt |-> 1, id |-> 1, anc |-> {1, 1000}, rows |-> {<<1, 1>>}, by |-> c1, twice |-> FALSE], on |-> [cnt |-> 0, id |-> 1000, anc |-> {1000}, rows |-> {}, by |-> None, twice |-> FALSE], wasf |-> 0, wasw |-> 0]},at |-> (c1 :> [main |-> [hor |-> 0, decl |-> TRUE, now |-> 1], mark |-> [kn |-> {}, led |-> [cnt |-> 0, id |-> 1000, anc |-> {1000}, rows |-> {}, by |-> None, twice |-> FALSE]], held |-> {[cnt |-> 0, id |-> 1000, anc |-> {1000}, rows |-> {}, by |-> None, twice |-> FALSE]}, op |-> [id |-> 1, n |-> 1, h |-> 1]] @@ c2 :> [main |-> [hor |-> 0, decl |-> TRUE, now |-> 1], mark |-> None, held |-> {}, op |-> None]),told |-> {},left |-> [mint |-> 2, button |-> 1, reset |-> 0, land |-> 2, rewind |-> 0, crash |-> 0],made |-> 1,past |-> {},main |-> [hor |-> 0, decl |-> TRUE, now |-> 1],rem |-> [floor |-> None, wit |-> None, ref |-> [cnt |-> 0, id |-> 1000, anc |-> {1000}, rows |-> {}, by |-> None, twice |-> FALSE]],home |-> None]),
+    ([grants |-> {},wire |-> {[floor |-> None, wit |-> None, t |-> "mint", who |-> c1, com |-> [cnt |-> 1, id |-> 1, anc |-> {1, 1000}, rows |-> {<<1, 1>>}, by |-> c1, twice |-> FALSE], on |-> [cnt |-> 0, id |-> 1000, anc |-> {1000}, rows |-> {}, by |-> None, twice |-> FALSE], wasf |-> 0, wasw |-> 0]},at |-> (c1 :> [main |-> [hor |-> 0, decl |-> TRUE, now |-> 1], mark |-> [kn |-> {}, led |-> [cnt |-> 0, id |-> 1000, anc |-> {1000}, rows |-> {}, by |-> None, twice |-> FALSE]], held |-> {[cnt |-> 0, id |-> 1000, anc |-> {1000}, rows |-> {}, by |-> None, twice |-> FALSE]}, op |-> [id |-> 1, n |-> 1, h |-> 1]] @@ c2 :> [main |-> [hor |-> 0, decl |-> TRUE, now |-> 1], mark |-> None, held |-> {}, op |-> None]),told |-> {},left |-> [mint |-> 2, button |-> 1, reset |-> 0, land |-> 1, rewind |-> 0, crash |-> 0],made |-> 1,past |-> {},main |-> [hor |-> 0, decl |-> FALSE, now |-> 2],rem |-> [floor |-> None, wit |-> None, ref |-> [cnt |-> 0, id |-> 1000, anc |-> {1000}, rows |-> {}, by |-> None, twice |-> FALSE]],home |-> None]),
+    ([grants |-> {},wire |-> {[floor |-> None, wit |-> None, t |-> "mint", who |-> c1, com |-> [cnt |-> 1, id |-> 1, anc |-> {1, 1000}, rows |-> {<<1, 1>>}, by |-> c1, twice |-> FALSE], on |-> [cnt |-> 0, id |-> 1000, anc |-> {1000}, rows |-> {}, by |-> None, twice |-> FALSE], wasf |-> 0, wasw |-> 0], [floor |-> None, wit |-> None, t |-> "purge", who |-> c2, com |-> None, on |-> [cnt |-> 0, id |-> 1000, anc |-> {1000}, rows |-> {}, by |-> None, twice |-> FALSE], wasf |-> 0, wasw |-> 0]},at |-> (c1 :> [main |-> [hor |-> 0, decl |-> TRUE, now |-> 1], mark |-> [kn |-> {}, led |-> [cnt |-> 0, id |-> 1000, anc |-> {1000}, rows |-> {}, by |-> None, twice |-> FALSE]], held |-> {[cnt |-> 0, id |-> 1000, anc |-> {1000}, rows |-> {}, by |-> None, twice |-> FALSE]}, op |-> [id |-> 1, n |-> 1, h |-> 1]] @@ c2 :> [main |-> [hor |-> 0, decl |-> TRUE, now |-> 1], mark |-> None, held |-> {[cnt |-> 0, id |-> 1000, anc |-> {1000}, rows |-> {}, by |-> None, twice |-> FALSE]}, op |-> None]),told |-> {},left |-> [mint |-> 2, button |-> 0, reset |-> 0, land |-> 1, rewind |-> 0, crash |-> 0],made |-> 2,past |-> {},main |-> [hor |-> 0, decl |-> FALSE, now |-> 2],rem |-> [floor |-> None, wit |-> None, ref |-> [cnt |-> 0, id |-> 1000, anc |-> {1000}, rows |-> {}, by |-> None, twice |-> FALSE]],home |-> None]),
+    ([grants |-> {[e |-> 0, n |-> 1, h |-> 1]},wire |-> {[floor |-> None, wit |-> None, t |-> "purge", who |-> c2, com |-> None, on |-> [cnt |-> 0, id |-> 1000, anc |-> {1000}, rows |-> {}, by |-> None, twice |-> FALSE], wasf |-> 0, wasw |-> 0]},at |-> (c1 :> [main |-> [hor |-> 0, decl |-> TRUE, now |-> 1], mark |-> [kn |-> {}, led |-> [cnt |-> 0, id |-> 1000, anc |-> {1000}, rows |-> {}, by |-> None, twice |-> FALSE]], held |-> {[cnt |-> 0, id |-> 1000, anc |-> {1000}, rows |-> {}, by |-> None, twice |-> FALSE]}, op |-> [id |-> 1, n |-> 1, h |-> 1]] @@ c2 :> [main |-> [hor |-> 0, decl |-> TRUE, now |-> 1], mark |-> None, held |-> {[cnt |-> 0, id |-> 1000, anc |-> {1000}, rows |-> {}, by |-> None, twice |-> FALSE]}, op |-> None]),told |-> {},left |-> [mint |-> 2, button |-> 0, reset |-> 0, land |-> 1, rewind |-> 0, crash |-> 0],made |-> 2,past |-> {},main |-> [hor |-> 0, decl |-> FALSE, now |-> 2],rem |-> [floor |-> None, wit |-> None, ref |-> [cnt |-> 1, id |-> 1, anc |-> {1, 1000}, rows |-> {<<1, 1>>}, by |-> c1, twice |-> FALSE]],home |-> None]),
+    ([grants |-> {[e |-> 0, n |-> 1, h |-> 1]},wire |-> {[floor |-> None, wit |-> None, t |-> "purge", who |-> c2, com |-> None, on |-> [cnt |-> 0, id |-> 1000, anc |-> {1000}, rows |-> {}, by |-> None, twice |-> FALSE], wasf |-> 0, wasw |-> 0]},at |-> (c1 :> [main |-> [hor |-> 0, decl |-> TRUE, now |-> 1], mark |-> [kn |-> {}, led |-> [cnt |-> 1, id |-> 1, anc |-> {1, 1000}, rows |-> {<<1, 1>>}, by |-> c1, twice |-> FALSE]], held |-> {[cnt |-> 1, id |-> 1, anc |-> {1, 1000}, rows |-> {<<1, 1>>}, by |-> c1, twice |-> FALSE]}, op |-> None] @@ c2 :> [main |-> [hor |-> 0, decl |-> TRUE, now |-> 1], mark |-> None, held |-> {[cnt |-> 0, id |-> 1000, anc |-> {1000}, rows |-> {}, by |-> None, twice |-> FALSE]}, op |-> None]),told |-> {<<1, 1>>},left |-> [mint |-> 2, button |-> 0, reset |-> 0, land |-> 1, rewind |-> 0, crash |-> 0],made |-> 2,past |-> {},main |-> [hor |-> 0, decl |-> FALSE, now |-> 2],rem |-> [floor |-> None, wit |-> None, ref |-> [cnt |-> 1, id |-> 1, anc |-> {1, 1000}, rows |-> {<<1, 1>>}, by |-> c1, twice |-> FALSE]],home |-> None]),
+    ([grants |-> {[e |-> 0, n |-> 1, h |-> 1]},wire |-> {},at |-> (c1 :> [main |-> [hor |-> 0, decl |-> TRUE, now |-> 1], mark |-> [kn |-> {}, led |-> [cnt |-> 1, id |-> 1, anc |-> {1, 1000}, rows |-> {<<1, 1>>}, by |-> c1, twice |-> FALSE]], held |-> {[cnt |-> 1, id |-> 1, anc |-> {1, 1000}, rows |-> {<<1, 1>>}, by |-> c1, twice |-> FALSE]}, op |-> None] @@ c2 :> [main |-> [hor |-> 0, decl |-> TRUE, now |-> 1], mark |-> None, held |-> {[cnt |-> 0, id |-> 1000, anc |-> {1000}, rows |-> {}, by |-> None, twice |-> FALSE]}, op |-> None]),told |-> {<<1, 1>>},left |-> [mint |-> 2, button |-> 0, reset |-> 0, land |-> 1, rewind |-> 0, crash |-> 0],made |-> 2,past |-> {},main |-> [hor |-> 0, decl |-> FALSE, now |-> 2],rem |-> [floor |-> None, wit |-> None, ref |-> None],home |-> None])
+    >>
+----
+
+
+=============================================================================
+
+---- MODULE NumberEndings_TEConstants ----
+EXTENDS NumberEndings
+
+CONSTANTS c1, c2
+
+=============================================================================
+
+---- CONFIG NumberEndings_TTrace_1798047422 ----
+CONSTANTS
+    Clones = { c1 , c2 }
+    Drafts = { }
+    None = None
+    MaxMints = 3
+    MaxButtons = 1
+    MaxResets = 0
+    MaxLands = 2
+    MaxRewinds = 0
+    MaxCrashes = 0
+    StartsLocal = FALSE
+    Open = { }
+    Broken = "a purge is not leased"
+    None = None
+    c2 = c2
+    c1 = c1
+
+INVARIANT
+    _inv
+
+CHECK_DEADLOCK
+    \* CHECK_DEADLOCK off because of PROPERTY or INVARIANT above.
+    FALSE
+
+INIT
+    _init
+
+NEXT
+    _next
+
+CONSTANT
+    _TETrace <- _trace
+
+ALIAS
+    _expression
+=============================================================================
+\* Generated on Wed Dec 23 17:37:11 UTC 2026
