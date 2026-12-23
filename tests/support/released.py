@@ -83,7 +83,7 @@ def released_twice(world, moved: str | None = None) -> tuple[Path, Path, dict, s
     `## Decision` and commits it, so that the section exists only in the document as the default branch holds it,
     never in the blob the Ledger recorded at the grant; with `moved`, A then renames the file there by `git mv`, in a
     commit of its own. The remote's Ledger is rewound to `DEC-1`, B mints its own `DEC-2` on it, and the Ledger is put
-    back on A's history; B pulls A's main and applies the reset that joins both."""
+    back on A's history; A's main lands, B pulls it and applies the reset that joins both."""
     remote = world.seeded_remote(REGISTRIES)
     a, b = world.clone(remote, "a"), world.clone(remote, "b")
     ok(world.tessr(a, "mint", "adr", "Base"), "mint in A")
@@ -98,11 +98,11 @@ def released_twice(world, moved: str | None = None) -> tuple[Path, Path, dict, s
     if moved is not None:
         world.git(a, "mv", STATED, moved)
         world.commit_all(a, "move DEC-2's document")
-    world.git(a, "push", "-q", "origin", "main")
     world.git(remote, "update-ref", REF, rewound)
     assert ok(world.tessr(b, "mint", "adr", "Other", "--json"), "mint in B").json()["id"] == "DEC-2"
     (b / "docs/adr/DEC-2-other.md").unlink()
     world.git(remote, "update-ref", REF, ahead)
+    world.git(a, "push", "-q", "origin", "main")  # landed after B's grant: a landed DEC-2 is given to nobody
     world.git(b, "pull", "-q", "origin", "main")
     plan = ok(world.tessr(b, "ledger", "reset", "adr", "--plan", "--json"), "reset --plan").json()
     assert [(item["id"], item["reason"]) for item in plan["released"]] == [

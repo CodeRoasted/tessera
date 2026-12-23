@@ -290,6 +290,37 @@ def test_a_landed_number_shows_the_numbers_are_taken_and_nobody_is_asked(world):
     assert world.remote_refs(copy) == {}
 
 
+@pytest.mark.parametrize("between", ["a-bump", "no-toml", "no-toml-then-a-bump"])
+def test_a_bump_or_a_broken_configuration_declares_nothing(world, between):
+    # refs: AC-draft-ac9003-1
+    """D stays the commit that declared the registries, so DOC-4, landed after it, still shows that they were taken."""
+    seed = world.repo("seed", started=False)
+    current = REGISTRIES.replace('name = "acme"\n', 'name = "acme"\n\n[allocator]\nremote = "origin"\n')
+    older = current.replace("schema = 15\n", "schema = 14\n")
+    assert len({REGISTRIES, current, older}) == 3, "the premise: the configuration states its schema"
+
+    def commit(files: dict[str, str], message: str) -> str:
+        for name, text in files.items():
+            write_lf(seed / name, text)
+        return world.commit_all(seed, message)
+
+    declaring = commit({CONFIG: current if between == "no-toml" else older,
+                        "docs/adr/DOC-1.md": "# DOC-1 — One\n"}, "declared")
+    four = commit({"docs/adr/DOC-4.md": "# DOC-4 — Four\n"}, "DOC-4")
+    if between != "a-bump":
+        commit({CONFIG: current + "\n[registries.adr\n"}, "a configuration that is no TOML")
+    commit({CONFIG: current}, "the configuration this build reads")
+    remote = world.bare(started=False)
+    world.git(seed, "push", "-q", str(remote), "HEAD:main")
+    clone = world.clone(remote, "f")
+    before = state_of(world, clone, remote)
+    named = f"though the default branch added DOC-4 at {four[:12]} after declaring the registry at {declaring[:12]}:"
+    for asked in (world.tessr(clone, "mint", "adr", "x"), at_a_console(world, clone, "setup", "converge", typed="y\n")):
+        assert (asked.code, asked.err.count("error[E-ALLOC-ABSENT]")) == (1, 1) and named in asked.err, asked.err
+        assert ANSWER not in asked.err + asked.out and f"next: {ROUTE}\n" in asked.err, asked.err
+        assert state_of(world, clone, remote) == before
+
+
 @pytest.mark.parametrize("missing, works, given", [("notes", "adr", "DOC-4"), ("adr", "notes", "NOT-1")])
 def test_a_registry_that_waits_holds_up_no_other(world, missing, works, given):
     # refs: AC-draft-ac9003-1
