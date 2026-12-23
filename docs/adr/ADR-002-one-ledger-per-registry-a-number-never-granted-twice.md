@@ -865,7 +865,9 @@ discover it at merge.
     before it has a Ledger, and the two look alike. The MCP door gives none there (ADR-22.2.5).
   - **A wrong word**, whoever gives it. The question tells an agent to stop, and no wording makes sure that it does: one
     that holds a pseudo-terminal can type `y`.
-  - **A Local mode clone whose remote was removed.** It reads as a repository that never had one.
+  - **A Local mode clone whose remote was removed.** It reads as a repository that never had one. Publishing its ledgers
+    to a remote that holds no ref asks nothing: that remote then starts a second numbering, and its Ledger is the proof
+    for every other clone.
   - **An older `tessr` on a copy.** It creates the Ledger with no question, and that Ledger is then the proof for
     every other clone.
   - **A High-water file that does not read.** The clone has lost its marks, so its reads take the view as it stands.
