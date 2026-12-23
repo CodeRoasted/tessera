@@ -791,7 +791,8 @@ cache directory, in `tessera/kb/`.
 - A path or a line range in an answer names a file of the repository the file was exported from, which is not here:
   read the text `brief` returns.
 - A `find` hit in a document the file's view cut names its file and no line, as `resolve` names no line range there.
-- With two files or more admitted, the engine serves none of them and names each `E-KB-MERGE`.
+- With two files or more admitted, the engine merges them when it starts (KBG-3.2). When they cannot be merged, it
+  serves none of them and names each `E-KB-MERGE` (KBG-2.5.1).
 - A folder that holds no `trust.toml` is refused `E-KB-TRUST` at that file's path, and nothing is served.
 - A folder that serves no part, because it holds no file or every file was refused, is refused `E-KB-EMPTY`, which
   names each refused file with its code. `tessr status` still answers, and lists them.

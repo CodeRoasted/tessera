@@ -489,8 +489,8 @@ about which registries exist, and so about which numbers they own.
   person, and a script reads `--json`.
 - **Deterministic.** The same declaration and the same files give byte-identical results on any
   machine and at any absolute path.
-- **Local.** Nothing leaves the machine but git traffic to the team's own remote: no telemetry, no
-  licence call, no vendor service.
+- **Local.** Nothing leaves the machine but git traffic, to the team's own remote and, to fetch alone, to the
+  repository of each declared Scope (ADR-33): no telemetry, no licence call, no vendor service.
 
 ## 3. Why
 
@@ -565,7 +565,8 @@ about which registries exist, and so about which numbers they own.
 - **A withdrawn Ledger keeps its prefix** for good: reusing the prefix for a new Registry needs the
   purge red button, whose floor keeps the old numbers burned.
 - **A repository made with `git init` and `git remote add` needs `git remote set-head <remote> --auto` once per
-  clone** before any verb runs, and a remote with no default branch gets no Ledger.
+  clone**, since without it `check`, `status` and every write refuse while the remote does not answer, and a remote with
+  no default branch gets no Ledger.
 - **The Desired state cannot come from a branch other than the remote's default**, such as an integration
   branch kept beside a release branch: make that branch the remote's default.
 - **Runtime state is per clone** (`$GIT_DIR/tessera/`: the clone id, the engine's lock and
