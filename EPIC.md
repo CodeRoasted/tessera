@@ -13,7 +13,7 @@ Status: running
 |---|---|---|---|
 | 1. Schema upgrade | f547cd20, marked ready upstream, is refused by its judge (interim; the full verdict is being closed). A builder of this epic repairs it on top of f547cd20 and main; a fresh judge then takes that branch | `epic/check--upgrade-build` | 2aaf7ea4 |
 | 2. Renamed files, judge | the judge is ending the verdict on the commit marked ready; it holds the same files as 5dad3b1e, which was judged so far. Exchanged names are judged apart | `heph/dated-places` | 43a9f115 |
-| 3. What falsifies a citation | contract final after two reviews; two testers (`--falsified-tests`: prefixes, waiting lines; `--scope-tests`: the scope's URL); the builder of findings 4, 31, 38 reworks one commit (whole suite on GitHub at e17c70eb, run 51413230740: one test red, AC-225's, every other part green) | `epic/check--falsified`, `epic/check--falsified-build-a` | 4d9e88f0, e17c70eb |
+| 3. What falsifies a citation | contract final after two reviews; two testers (`--falsified-tests`: prefixes, waiting lines; `--scope-tests`: the scope's URL); the builder of findings 4, 31, 38 reworks one commit (whole suite on GitHub at e17c70eb, run 51413230740: one test red, AC-225's, every other part green) | `epic/check--falsified`, `epic/check--falsified-build-a` | 062a2115, 77b63efc |
 | 3b. Exchanged names | written and narrowed upstream (`contract/dated-places-2`, past 84c2e292); this epic's review is in `REVIEW-names-change-hands.md`; judged apart, after piece 2 | | |
 | 4. The hook's one verdict | red tests being written from `contract/hook-one-verdict` | `epic/check--hook-tests` | c6888580 |
 | 5. The rest of the audits | contract accepted by its reviewer and corrected; a tester on ten findings; a tester on the key classes (r2675g 14, 15); then the build | `epic/check--audits`, `epic/check--audits-tests`, `epic/check--keys-tests` | 5076b707 |
@@ -89,7 +89,7 @@ The whole suite runs on GitHub: `gh api -X POST repos/CodeRoasted/tessera/action
 
 ## For `epic/numbers`
 
-From piece 3's contract (`epic/check--falsified`, 4d9e88f0: ADR-6.2, ADR-2.2, ADR-5.2, AC-276, the drafts AC-draft-afeeb4-1 to -6). A line that holds a refused citation *waits*: `fix` and `sync` write nothing on it.
+From piece 3's contract (`epic/check--falsified`, 062a2115: ADR-6.2, ADR-2.2, ADR-5.2, AC-276, the drafts AC-draft-afeeb4-1 to -6). A line that holds a refused citation *waits*: `fix` and `sync` write nothing on it.
 
 1. `--sync-landing` (findings 2 and 19): `_grant_edits` and `layout.stale` leave out every edit on a waiting line, links included, before the grant is pushed. `_branch_landing` then judges the line as committed: a `confirm` line there would restate a proof that nobody gave. `_stale_planned` is the one place to filter stale rewrites.
 2. In `_layout`, only the `stale =` line changes: it reads the working tree's configuration.
