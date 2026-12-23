@@ -10876,10 +10876,10 @@ clear's order) and installs it again:
   tessr adopt docs/adr/ADR-3.md --plan` among the rows a reinstall cannot rebuild;
 - with a Global registry `lexicon` (prefix `WORD`, file `docs/names.md`) whose `WORD-1` stays active as `Portal`, its
   name `Gate` retired by it, and whose `Alcove`, `WORD-6`, was minted and never landed, that plan lists `the name "Gate"
-  of WORD-1 retired, it can be granted again; its successor "Portal" is forgotten`, holds no `WORD-1 retired`, and lists
-  `WORD-6 pending, its name "Alcove" never on main: the number stays taken; once its row lands after a reinstall, it
-  takes a new number: tessr adopt docs/names.md#Alcove --plan`. In its `--json`, the first item holds `"id": "WORD-1"`
-  and `"name": "Gate"`;
+  of WORD-1 retired, it can be granted again; its successor "Portal" is forgotten`, has no line that begins with
+  `WORD-1 retired`, and lists `WORD-6 pending, its name "Alcove" never on main: the number stays taken; once its
+  row lands after a reinstall, it takes a new number: tessr adopt docs/names.md#Alcove --plan`. In its `--json`, the
+  first item holds `"id": "WORD-1"` and `"name": "Gate"`;
 - the witness commit holds a file `counters` of exactly one line, `ADR`, a tab, `3`, a tab, and the 40 hexadecimal
   digits of the default-branch commit that run read; it is byte-deterministic;
 - after the reinstall, the convergence prints `created ledger adr refs/tessera/alloc/adr, counter 3 from
