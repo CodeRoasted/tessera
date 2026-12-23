@@ -1122,7 +1122,9 @@ Over a scripted sequence of 30 edits on the AC-71 fixture, after each edit the e
 for byte, the full check's errors less the old ones. An old error is located at a path the edit does not change, and the
 check of the base, the commit the change is measured against, also gives it: the same code, at the same location, with
 the same message, as first written, before a change in flight puts its own words on it. The base is judged under the
-name and the fetch state of the judged tree, on the same branch and against the same ledgers.
+name and the fetch state of the judged tree, on the same branch and against the same ledgers. It is judged with the
+outcome lists and the ignore items that judge the judged tree, and with each entry or item that judged the base and that
+the change removes, or whose count it lowers.
 
 **What the change causes is refused.** From a `HEAD` the full check passes, with each of these changes staged alone,
 `check --tree staged --changed` gives the full check's errors, byte for byte, and `tessr system pre-commit` exits 1:
@@ -1142,8 +1144,6 @@ name and the fetch state of the judged tree, on the same branch and against the 
   name: `E-IGNORE-UNUSED` at the directive, beside `E-ENTRY-UNBOUND` and `E-NAME-UNBOUND` at the declaring file;
 - on a branch, a Draft is removed, or a section of it, while an unchanged file cites it: `E-CITE-PROVISIONAL`, or
   `E-CITE-SECTION`, at the citing file;
-- on a branch whose one change is an item of `.tessera/ignore.toml`, or an entry of `citations.debt`, that accepts a
-  finding of the default branch, any other file is added: the finding;
 - an item of `.tessera/ignore.toml`, or an entry of `citations.debt`, accepts a finding, and the change clears it from
   the file it names, or from another file, by adding the section it cites: `E-IGNORE-STALE`, or `E-DEBT-STALE`. The
   entry of `citations.debt` is stale too when the change adds the file its file links to.
@@ -1153,7 +1153,11 @@ name and the fetch state of the judged tree, on the same branch and against the 
 - of a commit that edits another file, which exits 0;
 - of a commit that adds a key to the configuration, which exits 0;
 - of a commit that adds a required field to a Registry's shape, which exits 1 with the findings of that field alone,
-  those of a field its entries already lacked left out too.
+  those of a field its entries already lacked left out too;
+- of a commit that adds any other file on a branch whose one earlier commit, not landed, is an item of
+  `.tessera/ignore.toml`, or an entry of `citations.debt`, `citations.history` or `citations.exclude`, that accepts that
+  finding: the commit exits 0, and the full check refuses it with the finding. A commit there that removes the item or
+  the entry beside the other file is refused with the finding.
 
 So it is, each in a commit that edits another file and exits 0, of an `E-LINK-TARGET` in an untouched file, of an
 `E-ENTRY-UNBOUND`, of an `E-MOVES-LINE` of an untouched `.tessera/moves`, of an `E-ENTRY-UNREGISTERED`, of an
