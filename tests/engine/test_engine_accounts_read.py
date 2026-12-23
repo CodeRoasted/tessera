@@ -11,10 +11,12 @@ from pathlib import Path
 import pytest
 
 from support.accounts import PYTHON, ROOT, Accounts, lines, refused
+from support.appending import APPEND
 from support.world import write_sitecustomize
 
 NOTES = "docs/notes.md"
-AT_THE_READ = """import os, sys
+AT_THE_READ = APPEND.replace("{", "{{").replace("}", "}}") + """
+import os, sys
 busy = []
 def back(*_, notes={notes!r}, aside={aside!r}):
     sys.setprofile(None)
@@ -26,18 +28,15 @@ def exchanged(event, args, notes={notes!r}, aside={aside!r}, secret={secret!r}, 
         return
     busy.append(1)
     try:
-        with open(log, "a+") as file:
-            file.write("read\\n")
-            file.flush()
-            file.seek(0)
+        _append(log, "read\\n")
+        with open(log) as file:
             count = file.read().count("read\\n")
         with open(plan) as file:
             at, kind = file.read().split(" ", 1)
         if count == int(at):
             os.rename(notes, aside)
             (os.link if kind == "a second name" else os.symlink)(secret, notes)
-            with open(log, "a") as file:
-                file.write("exchanged\\n")
+            _append(log, "exchanged\\n")
             if kind == "a link for a moment":
                 sys.setprofile(back)
     finally:
