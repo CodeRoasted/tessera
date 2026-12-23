@@ -1212,7 +1212,7 @@ def keyed(endpoint: dict[str, Any]) -> bool:
     """Whether `engine.json` names a key, 64 lowercase hexadecimal characters, an answer bound, a positive number, and
     a build, as every engine of this build writes them. One that names any of them not is an earlier build's,
     which the client treats as a peer that does not prove the key (ADR-3.2, ADR-1.2: nothing is kept for
-    compatibility before the first release)."""
+    compatibility with what no release has carried)."""
     bound = endpoint.get("answer_seconds")
     return (is_hex(endpoint.get("key"), 2 * KEY_BYTES) and isinstance(bound, (int, float))
             and not isinstance(bound, bool) and bound > 0 and isinstance(endpoint.get("build"), str))

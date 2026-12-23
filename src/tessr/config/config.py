@@ -376,7 +376,7 @@ class SchemaValidator:
             return
         if "const" in node and value != node["const"]:
             yield self._diag(path, "const", "unsupported value", describe(node["const"]), describe(value),
-                             self._const_next(path, node["const"]))
+                             self._const_next(path, node["const"], value))
         if isinstance(value, str):
             yield from self._validate_string(node, value, path, name)
         if isinstance(value, int) and not isinstance(value, bool) and "minimum" in node and value < node["minimum"]:
@@ -476,8 +476,11 @@ class SchemaValidator:
         return f"[{dotted(path)}]" if path else self._file
 
     @staticmethod
-    def _const_next(path: tuple[str, ...], const: Any) -> str:
-        """The next action for a value other than the schema's constant."""
+    def _const_next(path: tuple[str, ...], const: Any, value: Any) -> str:
+        """The next action for a value other than the schema's constant: the constant, but for a `schema` newer than
+        this tool's, which is never lowered (`newer_next`)."""
+        if path == ("schema",) and type(value) is int and value > SCHEMA_VERSION:
+            return newer_next(value)
         return f"set {dotted(path)} = {describe(const)}"
 
     def _unknown_key_next(self, key: str, path: tuple[str, ...]) -> str:
@@ -2300,8 +2303,14 @@ REPAIR_NEXT = (f"repair {REGISTRIES_FILE} and land it: the commit hook judges a 
 lands, and the commit hook lets the repair through."""
 
 
+def newer_next(schema: int) -> str:
+    """The `next:` of a configuration of a newer schema than this tool's, the Judged tree's or the default branch's
+    (ADR-8.2): the tool is the one out of date, and the number only rises."""
+    return f"upgrade tessr to a build that reads schema {schema}, and leave schema = {schema} as it is"
+
+
 def bump_next(default_schema: int) -> str:
-    """The `next:` of a Desired state of another integer schema than this tool reads (RUL-208, point 5): a bump in
+    """The `next:` of a Desired state of an older integer schema than this tool's (RUL-208, point 5): a bump in
     flight is no defect to repair. It names both schemas and the two routes: the bump landed alone, judged by its own
     configuration, or the verb run with a tool of the Default branch's schema until the bump lands."""
     return (f"the default branch is at schema {default_schema} and this tool reads schema {SCHEMA_VERSION}: land the "
@@ -2326,7 +2335,7 @@ class DesiredRefused(TesseraError):
     """The Desired state's configuration, which parses as TOML, refused by validation (ADR-8.2): bytes that are no
     TOML stay `E-CONFIG-SYNTAX`, which every verb and the commit hook's adoption refuse as before (AC-119). Each defect located
     `<default ref>:<file>#<key>` with `REPAIR_NEXT`, so that no `next:` names a key the working tree holds right, or,
-    for a file of another integer schema, a bump in flight, with `bump_next` (RUL-208); it carries the commit refused
+    for a file of an older integer schema, a bump in flight, with `bump_next` (RUL-208); it carries the commit refused
     and the default branch located, which a repair is judged against."""
 
     def __init__(self, diagnostics: list[Diagnostic], commit: str, branch: str, remote: str, next_action: str):
@@ -2343,6 +2352,16 @@ class DesiredRefused(TesseraError):
         first-parent commit, from the refused tip down, whose configuration validated (`_lenient_from`)."""
         first = self.refused[0]
         return Repair(first.code, first.location.partition("#")[2] or first.location, _lenient_from(git, self.commit))
+
+
+class DesiredNewer(DesiredRefused):
+    """The Desired state's configuration at `schema`, newer than this tool's (ADR-8.2): neither a bump in flight nor a
+    defect to repair, so every command that reads it refuses, whatever schema the judged tree states, with
+    `newer_next`."""
+
+    def __init__(self, diagnostics: list[Diagnostic], commit: str, branch: str, remote: str, schema: int):
+        super().__init__(diagnostics, commit, branch, remote, newer_next(schema))
+        self.schema = schema
 
 
 def _lenient_from(git: Git, tip: str) -> str | None:
@@ -2416,6 +2435,8 @@ def load_desired(git: Git, cache: dict[tuple, DesiredState] | None = None,
         raise TesseraError(diagnostics)
     if diagnostics:
         schema = documents[REGISTRIES_FILE].get("schema")
+        if type(schema) is int and schema > SCHEMA_VERSION:
+            raise DesiredNewer(diagnostics, commit, branch, remote, schema)
         raise DesiredRefused(diagnostics, commit, branch, remote,
                              bump_next(schema) if type(schema) is int and schema != SCHEMA_VERSION else REPAIR_NEXT)
     state = state_from(documents, commit, contents[REGISTRIES_FILE], branch if remote != "" else None)
@@ -2436,8 +2457,9 @@ def load_desired(git: Git, cache: dict[tuple, DesiredState] | None = None,
 
 def bump_in_flight(git: Git) -> tuple[str, str, int, dict[str, Any]] | None:
     """A schema bump in flight (UGD-7.1): the desired state's commit, the default branch located, the schema its
-    registries file declares and that file read as plain TOML, when that schema is an integer other than the one this
-    tool reads; else None (the desired state is absent, unparseable, or of this tool's schema)."""
+    registries file declares and that file read as plain TOML, when that schema is an integer below the one this tool
+    reads; else None (the desired state is absent, unparseable, of this tool's schema, or of a newer one,
+    `DesiredNewer`)."""
     try:
         _, commit, branch, _ = locate_coordinate(git)
     except TesseraError:
@@ -2451,7 +2473,7 @@ def bump_in_flight(git: Git) -> tuple[str, str, int, dict[str, Any]] | None:
     except (UnicodeDecodeError, tomllib.TOMLDecodeError):
         return None
     schema = document.get("schema")
-    if type(schema) is not int or schema == SCHEMA_VERSION:
+    if type(schema) is not int or schema >= SCHEMA_VERSION:
         return None
     return commit, branch, schema, document
 
