@@ -1161,15 +1161,22 @@ def _internal_payload(progress: Progress) -> dict[str, Any]:
     return {"error": diag.to_json(), "exit": CATALOG["E-ENGINE-INTERNAL"].exit}
 
 
-def _exhausted_payload(refused: limits.Refusal, progress: Progress) -> dict[str, Any]:
-    """`E-ENGINE-EXHAUSTED` for a request admitted, then refused a descriptor, a thread or a process
-    (`E-ENGINE-EXHAUSTED` in full): `found`
+def _exhausted_payload(refused: limits.Refusal, progress: Progress, root: Path) -> dict[str, Any]:
+    """`E-ENGINE-EXHAUSTED` for a request admitted, then refused a descriptor, a thread, a process or the disk space of a
+    file (`E-ENGINE-EXHAUSTED` in full), named by its path in the working tree at `root`: `found`
     the OS error, the phase and the limits; `next` how to free or raise them, then to send the request again, or, for a
     side effect whose operation had begun, to read the state first."""
     phase = {BEFORE: f"before {progress.verb} began, which changed nothing",
              READ: "in a read, which changed nothing",
              WHILE: f"while {progress.verb} ran (its effect may be partial)",
              AFTER: f"after {progress.verb} completed (its effect happened)"}[progress.phase]
+    if refused.resource == limits.DISK:
+        file = Path(refused.file or root)
+        path = (file.relative_to(root) if file != root and file.is_relative_to(root) else file).as_posix()
+        diag = Diagnostic("E-ENGINE-EXHAUSTED", "engine", "the disk has no room for a file the request writes",
+                          "room for the whole file", f"{path}: {refused.error} ({refused.name}), {phase}",
+                          limits.disk_step(progress.phase in (BEFORE, READ), path))
+        return {"error": diag.to_json(), "exit": CATALOG["E-ENGINE-EXHAUSTED"].exit}
     diag = Diagnostic("E-ENGINE-EXHAUSTED", "engine",
                       "the engine has no free descriptor, thread or process to serve the request",
                       "a free descriptor, thread and process",
@@ -1178,12 +1185,12 @@ def _exhausted_payload(refused: limits.Refusal, progress: Progress) -> dict[str,
     return {"error": diag.to_json(), "exit": CATALOG["E-ENGINE-EXHAUSTED"].exit}
 
 
-def _failed_payload(exc: Exception, progress: Progress) -> tuple[int, dict[str, Any]]:
+def _failed_payload(exc: Exception, progress: Progress, root: Path) -> tuple[int, dict[str, Any]]:
     """An unexpected failure's answer: a limit is `E-ENGINE-EXHAUSTED` (503), anything else `E-ENGINE-INTERNAL`
     (500), a defect."""
     refused = limits.refusal(exc)
     if refused is not None:
-        return 503, _exhausted_payload(refused, progress)
+        return 503, _exhausted_payload(refused, progress, root)
     return 500, _internal_payload(progress)
 
 
@@ -1471,7 +1478,7 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
                 with deriving(pulse.derived):
                     status, payload = self._outcome(method, raw, progress)
             except Exception as exc:
-                status, payload = _failed_payload(exc, progress)
+                status, payload = _failed_payload(exc, progress, engine.service.worktree)
             finally:
                 pulse.close()
             payload.setdefault("coordinate", None)
@@ -1507,7 +1514,7 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
                     payload = {"error": exc.to_json(), "exit": exc.exit_code, **exc.extra,
                                **({} if clone is None else {"clone": clone})}
                 except Exception as exc:
-                    status, payload = _failed_payload(exc, progress)
+                    status, payload = _failed_payload(exc, progress, engine.service.worktree)
                 if "coordinate" not in payload:
                     with gitio.remembering(progress.memory), gitio.requesting(progress.request):
                         payload["coordinate"] = engine.service.coordinate()

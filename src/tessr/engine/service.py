@@ -8721,7 +8721,7 @@ class Service:
                 self._worktree_state(text)
             return {"drafted": False, "plan": True, **told, "questions": questions, "draft": text, "next": None}
         (self.worktree / REGISTRIES_FILE).parent.mkdir(exist_ok=True)
-        (self.worktree / REGISTRIES_FILE).write_bytes(text.encode("utf-8"))
+        write_atomic(self.worktree / REGISTRIES_FILE, text.encode("utf-8"))
         validate_worktree(self.git)
         landing = landing_next(decided.remote, decided.branch, decided.checked_out, self._tessera_to_commit(),
                                self._untracked_folders(text, decided.remote, decided.branch),

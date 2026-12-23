@@ -1,4 +1,4 @@
-"""An engine out of descriptors, threads or processes (AC-244): which OS refusal is a limit, how the
+"""An engine out of descriptors, threads, processes or disk space (AC-244): which OS refusal is a limit, how the
 engine names it in its log and in `E-ENGINE-EXHAUSTED`, and the next step on each OS. A limit is never a defect: it is
 answered as the resource it lacks, never `E-ENGINE-INTERNAL`."""
 
@@ -20,13 +20,16 @@ if os.name != "nt":
 DESCRIPTORS = "descriptors"
 THREADS = "threads"
 PROCESSES = "processes"
-RESOURCES = (DESCRIPTORS, THREADS, PROCESSES)
+DISK = "disk space"
+RESOURCES = (DESCRIPTORS, THREADS, PROCESSES, DISK)
 LINE_SECONDS = 60.0
 """Two lines about a shortage are never less than this apart, but an accepting-again line after its own out-of line
 (one line about a shortage a minute)."""
 
 _DESCRIPTOR_ERRNOS = {errno.EMFILE, errno.ENFILE}
 _PROCESS_ERRNOS = {errno.EAGAIN, errno.ENOMEM}
+_DISK_ERRNOS = {errno.ENOSPC, errno.EDQUOT}
+_WINDOWS_DISK = {112: "ERROR_DISK_FULL", 39: "ERROR_HANDLE_DISK_FULL"}
 _WINDOWS_DESCRIPTORS = {4: "ERROR_TOO_MANY_OPEN_FILES", 10024: "WSAEMFILE"}
 _WINDOWS_PROCESSES = {1450: "ERROR_NO_SYSTEM_RESOURCES", 8: "ERROR_NOT_ENOUGH_MEMORY"}
 _NO_THREAD = "can't start new thread"
@@ -34,12 +37,14 @@ _NO_THREAD = "can't start new thread"
 
 @dataclass(frozen=True)
 class Refusal:
-    """The OS refused the engine a resource: which (`DESCRIPTORS`, `THREADS`, `PROCESSES`), the error as the OS
-    reported it, and its name (`EMFILE`, `WSAEMFILE`, `can't start new thread`)."""
+    """The OS refused the engine a resource: which (`DESCRIPTORS`, `THREADS`, `PROCESSES`, `DISK`), the error as the OS
+    reported it, its name (`EMFILE`, `WSAEMFILE`, `can't start new thread`), and for `DISK` the file with no room, None
+    where the error names none."""
 
     resource: str
     error: str
     name: str
+    file: str | None = None
 
 
 def _of_os_error(exc: OSError, spawning: bool) -> Refusal | None:
@@ -48,6 +53,8 @@ def _of_os_error(exc: OSError, spawning: bool) -> Refusal | None:
         return Refusal(DESCRIPTORS, str(exc), _WINDOWS_DESCRIPTORS[winerror])
     if spawning and winerror in _WINDOWS_PROCESSES:
         return Refusal(PROCESSES, str(exc), _WINDOWS_PROCESSES[winerror])
+    if winerror in _WINDOWS_DISK or exc.errno in _DISK_ERRNOS:
+        return Refusal(DISK, exc.strerror, _WINDOWS_DISK.get(winerror) or errno.errorcode[exc.errno], exc.filename)
     if exc.errno in _DESCRIPTOR_ERRNOS:
         return Refusal(DESCRIPTORS, str(exc), errno.errorcode[exc.errno])
     if spawning and exc.errno in _PROCESS_ERRNOS:
@@ -59,7 +66,8 @@ def refusal(exc: BaseException | None) -> Refusal | None:
     """The limit `exc` is, or one it was raised from (its cause or context, followed to the first), else None: a
     descriptor refused anywhere (`EMFILE`, `ENFILE`; on Windows `WSAEMFILE` or `ERROR_TOO_MANY_OPEN_FILES`), a git
     process refused at its start (`SpawnRefused`: `EAGAIN`, `ENOMEM`; on Windows `ERROR_NO_SYSTEM_RESOURCES`,
-    `ERROR_NOT_ENOUGH_MEMORY`), or a thread that could not start."""
+    `ERROR_NOT_ENOUGH_MEMORY`), a thread that could not start, or a disk with no room for a file (`ENOSPC`, `EDQUOT`; on
+    Windows `ERROR_DISK_FULL` or `ERROR_HANDLE_DISK_FULL`)."""
     seen: set[int] = set()
     while exc is not None and id(exc) not in seen:
         seen.add(id(exc))
@@ -89,6 +97,13 @@ def limits() -> str:
 
 def _limit(value: int) -> str:
     return "unlimited" if value == resource.RLIM_INFINITY else str(value)
+
+
+def disk_step(resend: bool, path: str) -> str:
+    """`E-ENGINE-EXHAUSTED`'s `next` for the file `path` the disk had no room for (`next_step`'s `resend`), one text on
+    every OS."""
+    then = "send the request again" if resend else "read the state before sending it again: tessr status && git status"
+    return f"free space on the disk that holds {path}, then {then}"
 
 
 def next_step(resend: bool) -> str:

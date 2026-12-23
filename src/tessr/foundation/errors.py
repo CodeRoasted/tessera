@@ -342,8 +342,9 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         (
          "tessr sync cannot give a draft its number: the draft's first line no longer carries its "
-         "Provisional id, or the final path is held by another file. What was granted is recorded, and "
-         "nothing else is."),
+         "Provisional id, or the final path is held by another file, or a file cannot be written once the number is "
+         "granted. What was granted is recorded, and nothing else is: each document stays whole in its draft file or "
+         "its final file. Leave both, and run the same command again."),
         "docs/user-guide/003-drafts-and-agents.md"),
     "E-ENGINE-UNREACHABLE": Code(
         EXIT_ENVIRONMENT,
@@ -427,8 +428,9 @@ CATALOG: dict[str, Code] = {
     "E-ENGINE-EXHAUSTED": Code(
         EXIT_ENVIRONMENT,
         (
-         "The engine admitted the request, then could not get a file descriptor, a thread or a process to "
-         "serve it. Raise or free the limits, then send it again."),
+         "The engine admitted the request, then could not get a file descriptor, a thread, a process or the disk space "
+         "to serve it. Raise or free the limits, or free the disk that holds the file found names, then do what the "
+         "next: line says."),
         "docs/user-guide/019-engine-and-command-line.md#1-the-engine"),
     "E-ADOPT-OUTSIDE": Code(
         EXIT_REFUSED,
