@@ -56,6 +56,15 @@ Found by its judge on `heph/schema-upgrade`, with commands; scripts in the conta
 | 5 | `tests/fixtures/schema_upgrade/scopes.tar.gz` holds a CR byte (AC-186) | being repaired |
 | 6 | A notice offers `tessr sync --plan`, refused while the bump waits; `tessr draft stop --plan` does not wait | seen on the earlier build 72516351; being tried on f14a5a71 |
 
+## Piece 2: what its judge has found so far
+
+On `heph/dated-places` 5dad3b1e; the verdict is not given yet. **Its builder may repair these at once: this epic writes nothing on that branch.** If nobody has when the verdict falls, a builder of this epic does it on `epic/check--renamed-build`.
+
+| | Defect | State |
+|---|---|---|
+| 1 | Under `candidates = "named"`, a document that stood under an `exclude` pattern at the baseline is refused after an unedited `git mv` out of it and `tessr adopt` (`E-SHAPE-BYTES`, `E-SHAPE-FIELD`). ADR-21.2 excuses each document "that B's tree held in the Registry's storage, an Entry's or not". Cause, read: `Held.files` in `citations/held.py` keeps a path only if `registry.holds(path) or registry.follows(path)` | a defect, decided by the lead: the ruling refuses no unedited document "in any case"; narrow |
+| 2 | `test_entries_relink.py::test_a_move_with_an_edit_keeps_its_own_words[held-name]` is red on GitHub (run 51407786276) | the test is older than contract 54651ab3, which the build follows: the test must follow the text |
+
 ## Questions for the owner
 
 A question is written here with its recommendation and never waited for.
