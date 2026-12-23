@@ -15436,7 +15436,7 @@ Decided, not built: the ranked search through the MCP door and over an import (A
 - **A view that withholds**: the count of passages, each word's count and each length are those of the text the file
   serves. A word that stands only in withheld text is in `held_by_none`, and the answer is the same bytes as for a word
   that nobody wrote, once the two are swapped.
-- **Two withheld words.** Over the file of AC-332, and over the file that `public.toml` writes in AC-569, `find` of
+- **One word shown, one withheld.** Over the file of AC-332 and the file that `public.toml` writes in AC-569, `find` of
   `adr` with the words `secret plan` answers one hit, the passage of `ADR-1.1` that says `the plan`, with `secret` in
   `held_by_none`. With `all` it answers no hit. Both times its stages count the shown entries alone. In the clone, the
   same words with `all` answer the passage of `ADR-2` that is its title, beside those of `ADR-1.1` that name its file.
