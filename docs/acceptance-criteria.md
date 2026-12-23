@@ -12232,8 +12232,8 @@ folder; each clause marked (decided, not built) is not.
 
 Decided, not built: the state of a criterion computed from its tests, proved by a test of this repository's own suite.
 
-Here, a test cites a criterion by a line `# refs:` under its header or its class's, which holds the criterion's id or the
-Address of one of its clauses. One such line makes the whole criterion built, whether or not a test proves its other
+Here, a test cites a criterion by a line `# refs:` under its header or its class's, which holds the criterion's id or
+the Address of one of its clauses. One such line makes the whole criterion built, whether or not a test proves its other
 clauses. A criterion is postponed when its field `Status` holds `postponed`. The shape of `acceptance` declares the
 field, an `enum` of that one value, not required.
 
@@ -12256,7 +12256,7 @@ Decided, not built: no mark in prose, proved by a test of this repository's own 
   and across a line break.
 - In `docs/acceptance-criteria.md`, every line that opens with `**Status:**`, after a list marker or not, is the field
   of its criterion. Inside a clause no reader takes it for a field.
-- The list item that gives a postponed criterion its home stands in a document of `adr`, never in a chapter of the guide.
+- The list item that gives a postponed criterion its home stands in a document of `adr`, never in a guide's chapter.
 - On a copy of the tree, the test fails and names the file and the line for each of these, planted alone: `not built` in
   a decision record, a `**Status:**` line inside a clause, and a postponed criterion listed by a chapter.
 
@@ -15279,4 +15279,4 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
 - The hover card on `CRIT-1` shows `Status: postponed` after the state. Its lead paragraph is the first one that is no
   declared field.
 - A declared field of another kind, such as a `date`, stands in none of these answers.
-- Over an import of the fixture, each answer is the same. Where the view withholds the field's line, the value is absent.
+- Over an import of the fixture, each answer is the same. Where the view withholds the field's line, no value is.

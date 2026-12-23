@@ -311,7 +311,8 @@ One definition serves `--title`, `--heading`, `--regex` and the operators `~` an
   - `n` is its place in the list, counted from 1 across pages;
   - `address`, `entry`, `kind` and `depth` are the part's, and `state` and `superseded_by` its Entry's;
   - `fields` holds the declared fields of kind `enum`, `date`, `granted` and `addresses`, and any field a predicate
-    named. `from` is always `null` and `default` always `false`, since a value is the Entry's own, and `off_shape` is true where the value does not fit its kind.
+    named. `from` is always `null` and `default` always `false`, since a value is the Entry's own, and
+    `off_shape` is true where the value does not fit its kind.
     A `text` field is content: it is read in the passage;
   - `section` is the chain of titles from the Entry down to the part, and `path` and `lines` are the passage's file
     and lines;

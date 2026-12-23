@@ -1490,7 +1490,8 @@ section "Two towers".
 4. **`AC-142` is retired**: it records a measurement, not a requirement.
 5. **The nineteen mechanical inconsistencies an audit of the registries found are corrected** as that audit proposed.
 
-   One of them gave the decision records a single convention for build state (ADR-1.2), which RUL-198 replaces: build state is computed, and a decision record holds none.
+   One of them gave the decision records a single convention for build state (ADR-1.2), which RUL-198
+   replaces: build state is computed, and a decision record holds none.
 
 **Informs:** RUL-139; RUL-147; RUL-155; RUL-159; RUL-164.
 
@@ -2674,8 +2675,8 @@ of its own schema under its own gates.
      after the bump, in an ordinary change judged by its configuration.
    - **While a criterion is postponed, no test cites it.** The suite refuses such a test, and it refuses a criterion
      that neither holds the word nor has a test. So the bump's tests cite no criterion, and the change that removes the
-     word makes them cite it. **Not chosen:** an exception in the suite for a bump, read from a list or from the history,
-     which would let a stale word pass; and tests that land after the bump, which would land its build unproven.
+     word makes them cite it. **Not chosen:** an exception in the suite for a bump, read from a list or from the
+     history, which would let a stale word pass; and tests that land after the bump, which would land its build unproven.
 4. **The dogfood test needs nothing new** (point (b) of RUL-208.9). `clone_under_test` makes the commit under
    test the clone's Default branch, so its `check --tree default` reads the bump's own configuration, with no bump
    in flight in that clone, and with point 2 the advance crosses the bump and reads the identity baseline at it.
