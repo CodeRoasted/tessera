@@ -53,9 +53,10 @@ as AC-332 answers it, where the clone names a counter or suggests."""
 CLI_BRIEFS = ("ADR-1", "Ledger", "JOB-2")
 
 
-FINDS = ({"regex": ".", "list": True}, {"regex": "."}, {"words": ["ledger", "vault", "plan", "decision"], "any": True, "list": True},
-         {"words": ["ledger"]})
-"""The `find` queries asked of each Registry, the Global one included: the score of a word query counts the passages
+# changed for AC-draft-5a42b7-4: any word is the rule, with no `any` to ask for it, and `all` is compared too
+FINDS = ({"regex": ".", "list": True}, {"regex": "."}, {"words": ["ledger", "vault", "plan", "decision"], "list": True},
+         {"words": ["ledger", "vault"], "all": True}, {"words": ["ledger"]})
+"""The `find` queries asked of each Registry, the Global one included: the weight of a word counts the passages
 of every Registry, the names among them, and `regex` `.` serves the passage of the Registry's Entry the configuration
 declares (`JOB_NAMES`)."""
 JOB_NAMES = 'names = ["Job board"]  # the jobs, by their own name\n'

@@ -7,7 +7,6 @@ import gc
 import re
 import shutil
 import time
-from fractions import Fraction
 from pathlib import Path
 
 import pytest
@@ -15,56 +14,21 @@ import pytest
 from support.finding import (ADR, NOTE, NOTE_PATHS, addresses, answer, finding_repo, fixture_parts,
                              grown_documents, grown_repo, paged, refusal)
 from support.patterns import REFUSED
+from support.rankedrepo import fixture_tree
 from support.world import write_lf
 from tessr.citations import find as finding
 from tessr.documents.markdown import split_lines
 from tessr.documents.passages import Weights, passages
 from tessr.foundation.errors import TesseraError
 
-_TERM = re.compile(rb"[0-9a-z\x80-\xff]{3,}")
-
-
-def terms(text: str) -> frozenset[bytes]:
-    return frozenset(_TERM.findall(text.encode("utf-8").lower()))
-
 
 def ranked_by_hand(texts: dict[str, str] | None, key: str, words: tuple[str, ...], every: bool,
-                   kept=lambda part: True) -> list[tuple[str, int, int]]:
-    """The hits of a query by words on `key`, in rank order, computed here in integers from the fixture's text: N is
-    the passages of every declared document, df(x) those that hold the term x, w(x) the bits of N // df(x) less one, K
-    the whole part of the mean of the passages' masses, and a passage's score S² / (K + its mass), S the sum of w(x)²
-    over the terms it shares with the words. A passage that holds more of the words comes first, then the higher
-    score, then the Address order; at most three passages of one Entry enter."""
-    parts = fixture_parts(texts)
-    every_passage = [terms(text) for held in parts.values() for part in held for _, _, text in part["passages"]]
-    count = len(every_passage)
-    holding: dict[bytes, int] = {}
-    for held in every_passage:
-        for term in held:
-            holding[term] = holding.get(term, 0) + 1
-    weight = {term: (count // number).bit_length() - 1 for term, number in holding.items()}
-    mean = sum(holding[term] * weight[term] ** 2 for term in holding) // count
-    subject = frozenset().union(*(terms(word) for word in words))
-    scored = []
-    for place, part in enumerate(parts[key]):
-        if not kept(part):
-            continue
-        for first, last, text in part["passages"]:
-            matched = [word for word in words if word in text.lower()]
-            if not matched or (every and len(matched) < len(words)):
-                continue
-            shared = sum(weight[term] ** 2 for term in subject & terms(text))
-            mass = sum(weight[term] ** 2 for term in terms(text))
-            score = Fraction(shared * shared, mean + mass) if shared else Fraction(0)
-            scored.append((-len(matched), -score, part["entry"], place, first, part["address"], last))
-    scored.sort()
-    taken: dict[int, int] = {}
-    out = []
-    for _, _, entry, _, first, address, last in scored:
-        if taken.get(entry, 0) < 3:
-            taken[entry] = taken.get(entry, 0) + 1
-            out.append((address, first, last))
-    return out
+                   kept=lambda passage: True) -> list[tuple[str, int, int]]:
+    """The hits of a query by words on `key`, in rank order, by the reference of the ranked search (`support.ranked`) over
+    the fixture's own text, its passages read by `fixture_parts`."""
+    # changed for AC-draft-5a42b7-2: a word's weight and a passage's worth replace the count of words, then the score
+    return fixture_tree(texts).asked(words, every=every,
+                                     kept=lambda passage: passage.registry == key and kept(passage)).places
 
 
 def placed(payload: dict) -> list[tuple[str, int, int]]:
@@ -73,7 +37,8 @@ def placed(payload: dict) -> list[tuple[str, int, int]]:
 
 # -- AC-502: the order, and what the answer is a function of ------------------------------------------------------
 
-QUERIES = (("adr", "cache", "ledger", "--any"), ("adr", "--n", "1..3"), ("rulings", "--where", "Date >= 2026-01-01"),
+# changed for AC-draft-5a42b7-2: `--any` is gone, and both the query of any word and `--all` print one answer
+QUERIES = (("adr", "cache", "ledger", "zebra"), ("adr", "cache", "ledger", "--all"), ("adr", "--n", "1..3"), ("rulings", "--where", "Date >= 2026-01-01"),
            ("notes", "needle"), ("adr", "--plan"), ("--plan",), ("adr", "--regex", r"\bkey\b"), ("glossary", "ledger"))
 
 
@@ -126,17 +91,19 @@ def test_ac502_with_no_word_hits_stand_in_address_order(world):
 
 @pytest.mark.parametrize("words,every", [(("cache", "ledger"), False), (("cache", "ledger"), True), (("cache",), True),
                                          (("key", "digest", "path"), False), (("ledger",), True)])
-def test_ac502_with_words_hits_stand_by_words_held_then_by_score_then_in_address_order(world, words, every):
+def test_ac502_with_words_hits_stand_by_every_word_then_by_worth_then_in_address_order(world, words, every):
+    # refs: AC-502, AC-draft-5a42b7-2
+    # changed for AC-draft-5a42b7-2: below the passages that hold every word nobody counts words, and `--all` wants all
     repo = finding_repo(world)
-    found = answer(world, repo, "adr", *words, *(() if every else ("--any",)), "--max-results", "100", "--list")
+    found = answer(world, repo, "adr", *words, *(("--all",) if every else ()), "--max-results", "100", "--list")
     by_hand = ranked_by_hand(None, "adr", words, every)
     assert len(by_hand) > 2, "the query ranks several passages"
     assert placed(found) == by_hand, f"the order of {words}, computed here from the fixture's text"
-    assert [len(hit["matched"]) for hit in found["hits"]] == sorted((len(hit["matched"]) for hit in found["hits"]),
-                                                                  reverse=True)
+    whole = [len(hit["matched"]) == len(words) for hit in found["hits"]]
+    assert whole == sorted(whole, reverse=True), "those that hold every word stand first"
 
 
-def test_ac502_the_score_counts_every_declared_document_never_the_parts_a_query_kept(world):
+def test_ac502_a_weight_counts_every_declared_document_never_the_parts_a_query_kept(world):
     """The same word ranked in `rulings`: its order is the one computed over the passages of the four registries."""
     repo = finding_repo(world)
     found = answer(world, repo, "rulings", "cache", "--list")
@@ -144,19 +111,21 @@ def test_ac502_the_score_counts_every_declared_document_never_the_parts_a_query_
 
 
 @pytest.mark.parametrize("narrowing,kept", [
-    (("--n", "2..9"), lambda part: 2 <= part["entry"] <= 9),
-    (("--section", "Decision"), lambda part: part["address"].split(".")[1:2] == ["2"]),
-    (("--where", "Status != superseded"), lambda part: part["entry"] != 2),
-    (("--where", "Status = accepted"), lambda part: part["entry"] == 1),
-    (("--depth", "1"), lambda part: part["depth"] == 1)])
+    (("--n", "2..9"), lambda passage: 2 <= passage.entry <= 9),
+    (("--section", "Decision"), lambda passage: passage.address.split(".")[1:2] == ["2"]),
+    (("--where", "Status != superseded"), lambda passage: passage.entry != 2),
+    (("--where", "Status = accepted"), lambda passage: passage.entry == 1),
+    (("--depth", "1"), lambda passage: passage.depth == 1)])
 def test_ac502_a_filter_removes_hits_and_reorders_none(world, narrowing, kept):
+    # refs: AC-502, AC-draft-5a42b7-2
+    # changed for AC-draft-5a42b7-2: the two words keep the passages that hold either, so the wide answer has more hits
     repo = finding_repo(world)
     wide = placed(answer(world, repo, "adr", "cache", "ledger", "--max-results", "100", "--list"))
     narrow = placed(answer(world, repo, "adr", "cache", "ledger", "--max-results", "100", "--list", *narrowing))
-    assert narrow and len(wide) == 3, (narrow, wide)
+    assert narrow and len(wide) == 10, (narrow, wide)
     remaining = iter(wide)
     assert all(hit in remaining for hit in narrow), f"{narrow} is no subsequence of {wide}"
-    assert narrow == ranked_by_hand(None, "adr", ("cache", "ledger"), True, kept)
+    assert narrow == ranked_by_hand(None, "adr", ("cache", "ledger"), False, kept)
 
 
 CAPPED = (f"# {ADR}-12 — Decision 12\n\n## 1. Context\n\nCache.\n\nCache it.\n\nCache reads.\n\n## 2. Decision\n\n"

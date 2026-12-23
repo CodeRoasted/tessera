@@ -14,8 +14,9 @@ from tessr.doors.mcp import FIND_DESCRIPTION, TOOLS
 
 QUERIES = [
     ({"registry": "adr", "words": ["cache", "ledger"]}, ("adr", "cache", "ledger")),
-    ({"registry": "adr", "words": ["cache", "zebra"], "any": True, "order": "address", "max_results": 4},
-     ("adr", "cache", "zebra", "--any", "--order", "address", "--max-results", "4")),
+    # changed for AC-draft-5a42b7-4: `all` stands in the place of `any`
+    ({"registry": "adr", "words": ["cache", "ledger"], "all": True, "order": "address", "max_results": 4},
+     ("adr", "cache", "ledger", "--all", "--order", "address", "--max-results", "4")),
     ({"registry": "ADR", "n": "2..9", "section": ["Decision"], "where": ["Status != superseded"], "words": ["cache"]},
      ("ADR", "--n", "2..9", "--section", "Decision", "--where", "Status != superseded", "cache")),
     ({"registry": "adr", "title": "^key", "depth": "0..1", "kind": ["entry", "heading"], "list": True},
@@ -51,17 +52,19 @@ def test_ac499_the_find_tool_answers_the_bytes_the_command_line_prints(world, ar
     assert door.close() == 0
 
 
-def test_ac499_words_are_an_array_of_strings_or_one_string_split_as_a_shell_splits_words(world):
+def test_ac499_words_are_an_array_of_strings_or_one_string_read_as_one_text(world):
+    # refs: AC-499, AC-draft-5a42b7-1, AC-draft-5a42b7-4
+    # changed for AC-draft-5a42b7-1: no shell's rule splits the text, double quotes hold a phrase in either form, and a
+    # quote that nothing closes is punctuation
     _, door = served(world)
     listed = door.tool("find", {"registry": "adr", "words": ["cache", "ledger"]})["content"][0]["text"]
     assert door.tool("find", {"registry": "adr", "words": "cache ledger"})["content"][0]["text"] == listed
     assert door.tool("find", {"registry": "adr", "words": "  cache\tledger "})["content"][0]["text"] == listed
     phrase = door.data("find", {"registry": "adr", "words": '"cache key" digest'})
-    assert phrase == door.data("find", {"registry": "adr", "words": ["cache key", "digest"]})
-    assert [hit["address"] for hit in phrase["hits"]] == [f"{ADR}-3.2"] and phrase["hits"][0]["matched"] == \
-        ["cache key", "digest"]
-    unclosed = door.tool("find", {"registry": "adr", "words": '"cache key'})
-    assert unclosed.get("isError") and "error[E-FIND-QUERY]" in unclosed["content"][0]["text"], unclosed
+    assert phrase == door.data("find", {"registry": "adr", "words": ['"cache key"', "digest"]})
+    assert phrase["hits"][0]["address"] == f"{ADR}-3.2" and phrase["hits"][0]["matched"] == ["cache key", "digest"]
+    unclosed = door.data("find", {"registry": "adr", "words": '"cache key'})
+    assert sorted(unclosed["stages"][-1]["per_word"]) == ["cache", "key"], unclosed["stages"]
     assert door.close() == 0
 
 
@@ -108,6 +111,8 @@ def test_ac497_an_input_outside_the_find_tool_s_schema_is_refused_by_the_door(wo
 
 
 def test_ac499_the_find_tool_is_listed_after_kinds_with_the_inputs_of_the_command(world):
+    # refs: AC-499, AC-draft-5a42b7-4
+    # changed for AC-draft-5a42b7-4: `all` for `any`, and a word matches where a word of the text begins
     _, door = served(world)
     tools = door.call("tools/list", {})["result"]["tools"]
     names = [tool["name"] for tool in tools]
@@ -118,18 +123,18 @@ def test_ac499_the_find_tool_is_listed_after_kinds_with_the_inputs_of_the_comman
                                    "openWorldHint": False}
     schema = tool["inputSchema"]
     assert sorted(schema["properties"]) == sorted([
-        "registry", "n", "title", "section", "heading", "depth", "kind", "where", "words", "regex", "any", "plan",
+        "registry", "n", "title", "section", "heading", "depth", "kind", "where", "words", "regex", "all", "plan",
         "list", "order", "offset", "max_results", "tree"]) and schema["required"] == []
     assert schema["properties"]["words"]["type"] == ["array", "string"]
     said = [tool["description"].index(text) for text in (
-        "one registry a call", "four stages", "as a substring", "no registry search every registry",
+        "one registry a call", "four stages", "begins", "no registry search every registry",
         "needs one registry", "plan true and no registry", "is refused", "A hit carries its place, its registry",
         "grep")]
     assert said == sorted(said), "the description says, in this order, what ADR-36.2.10 lists"
     assert tool["description"].startswith("Search every registry by words, or one registry a call by what it "
                                           "declares; ") and \
         tool["description"].endswith(" are not searched: use grep for them."), tool["description"]
-    assert '"sign" finds "signs" and "signing", while "signing" does not find "signs"' in tool["description"]
+    assert all(text in tool["description"] for text in ('"sign"', '"signs"', '"signing"')), tool["description"]
     assert schema["properties"]["registry"]["description"] == (
         "a declared registry, by its key or its prefix; none with words or regex searches every registry, and none "
         "with plan lists every registry")

@@ -103,7 +103,7 @@ QUERIES: list[dict[str, Any]] = [
     {"registry": "glossary", "depth": "0"}, {"registry": "glossary", "kind": ["entry"]},
     {"registry": "adr", "kind": ["paragraph"]}, {"registry": "adr", "n": "2..x"}, {"registry": "adr", "depth": "3..1"},
     {"registry": "adr", "order": "score", "words": ["cache"]}, {"registry": "adr", "order": "rank"},
-    {"registry": "adr", "regex": "cache", "words": ["ledger"]}, {"registry": "adr", "any": True},
+    {"registry": "adr", "regex": "cache", "words": ["ledger"]}, {"registry": "adr", "all": True},
     {"registry": "adr", "title": "(a"}, {"registry": "rulings", "where": ["Informs ~ (a"]},
     {"registry": "adr", "heading": "a{5000}"},
     *({"registry": "adr", "where": [predicate], "list": True}
@@ -114,8 +114,9 @@ QUERIES: list[dict[str, Any]] = [
     # AC-498: 0 for what the tree leaves empty
     {"registry": "adr", "n": "400.."}, {"registry": "notes", "section": ["missing"]},
     {"registry": "notes", "title": "cache"}, {"registry": "adr", "title": "^key the", "depth": "0", "list": True},
-    {"registry": "adr", "words": ["cache", "zebra"]},
-    {"registry": "adr", "words": ["cache", "zebra"], "any": True, "order": "address", "max_results": 100},
+    # changed for AC-draft-5a42b7-4: `all` in the place of `any`, here and below, since any word is the rule
+    {"registry": "adr", "words": ["cache", "zebra"], "all": True},
+    {"registry": "adr", "words": ["cache", "zebra"], "order": "address", "max_results": 100},
     {"registry": "adr", "words": ["zebra"]},
     # AC-499: the rows of the stages, and the plan
     {"registry": "adr", "n": "2..9", "section": ["Decision"], "where": ["Status != superseded"], "words": ["cache"]},
@@ -152,12 +153,12 @@ QUERIES: list[dict[str, Any]] = [
     {"registry": "adr", "section": ["2.1", "Context"], "n": "1", "list": True},
     {"registry": "notes", "section": ["2"], "list": True}, {"registry": "adr", "n": "1"},
     {"registry": "adr", "n": "1", "list": True}, {"registry": "adr", "words": ["cache key"]},
-    {"registry": "adr", "words": ["CACHE KEY"]}, {"registry": "adr", "words": ["Cache"]},
+    {"registry": "adr", "words": ['"CACHE KEY"']}, {"registry": "adr", "words": ["Cache"]},
     {"registry": "adr", "words": ["slow.\nA cache"], "order": "address"}, {"registry": "adr", "words": ["-cache"]},
     {"registry": "adr", "words": "cache ledger"}, {"registry": "adr", "words": '"cache key" digest'},
     {"registry": "adr", "words": '"cache key'},
     # AC-502: the order
-    *({"registry": "adr", "words": list(words), **({} if every else {"any": True}), "max_results": 100, "list": True}
+    *({"registry": "adr", "words": list(words), **({"all": True} if every else {}), "max_results": 100, "list": True}
       for words, every in ((("cache", "ledger"), False), (("cache", "ledger"), True), (("cache",), True),
                            (("key", "digest", "path"), False), (("ledger",), True))),
     {"registry": "rulings", "words": ["cache"], "list": True}, {"registry": "adr", "max_results": 100},
@@ -170,7 +171,7 @@ QUERIES: list[dict[str, Any]] = [
     {"registry": "adr", "words": ["ledger"], "list": True, "order": "rank"},
     {"registry": "adr", "words": ["path"]}, {"registry": "adr", "words": ["path"], "where": ["state = active"]},
     {"registry": "adr", "words": ["path"], "where": ["state = retired"]},
-    {"registry": "adr", "words": ["cache", "ledger"], "any": True}, {"registry": "adr", "n": "1..3"},
+    {"registry": "adr", "words": ["cache", "ledger"], "all": True}, {"registry": "adr", "n": "1..3"},
     {"registry": "rulings", "where": ["Date >= 2026-01-01"]}, {"registry": "notes", "words": ["needle"]},
     {"registry": "adr", "regex": r"\bkey\b"}, {"registry": "glossary", "words": ["ledger"]},
     {"registry": "adr", "heading": "^decision", "regex": r"\bkey\b", "offset": 1},
@@ -221,12 +222,13 @@ def argv(query: dict[str, Any]) -> tuple[str, ...]:
     for name, option in (("offset", "--offset"), ("max_results", "--max-results")):
         if name in query:
             out += [option, str(query[name])]
-    for name, option in (("any", "--any"), ("plan", "--plan"), ("list", "--list")):
+    for name, option in (("all", "--all"), ("plan", "--plan"), ("list", "--list")):
         if query.get(name):
             out.append(option)
+    # changed for AC-draft-5a42b7-1: a text is one operand, since its double quotes hold a phrase
     words = query.get("words", [])
     if isinstance(words, str):
-        words = words.split()
+        words = [words]
     return (*out, *(["--"] if any(word.startswith("-") for word in words) else []), *words)
 
 
@@ -462,7 +464,7 @@ def named(hit: dict[str, Any]) -> list[str]:
 def test_ac506_no_hit_names_an_entry_or_a_section_the_view_withholds(served):
     queries = [{"registry": key, "regex": ".", "list": True, "max_results": 100}
                for key in ("adr", "glossary", "notes", "rulings")]
-    queries += [{"registry": "adr", "words": words, "any": True, "max_results": 100}
+    queries += [{"registry": "adr", "words": words, "max_results": 100}
                 for words in (["cache", "ledger", "path", "key", "rename"], ["Context"])]
     queries += [{"registry": "adr", "where": ["superseded-by"], "list": True},
                 {"registry": "adr", "section": ["Context"], "list": True}]
@@ -530,7 +532,7 @@ def test_ac506_the_order_is_taken_over_the_passages_the_file_serves(served):
     file serves the same text, so every answer ranks its hits in the same order."""
     assert members(served.files["part"])[1] == members(served.files["part-doubled"])[1], \
         "the two files serve the same text"
-    queries = [{"registry": "adr", "words": words, "any": True, "max_results": 100, "list": True}
+    queries = [{"registry": "adr", "words": words, "max_results": 100, "list": True}
                for words in (["cache", "ledger"], ["key", "digest", "path"], ["rename", "entry"])]
     queries.append({"registry": "rulings", "words": ["cache"], "list": True})
     one = served.door("part", [("find", query) for query in queries])

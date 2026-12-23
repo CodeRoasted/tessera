@@ -300,18 +300,35 @@ def test_ac332_a_list_and_the_kinds_of_a_view_hold_only_what_it_shows(world):
     assert code_of(withheld) == "E-KB-ABSENT", withheld.value
 
 
+def one_word_shown(found: kbimport.Answer, every: kbimport.Answer) -> None:
+    """What the words `secret plan` answer of `adr` over a file that shows `plan` and withholds `secret`: the one passage
+    that says `the plan`, the other word held by none, and with `all` no hit."""
+    assert not found.refused and not every.refused, (found.value, every.value)
+    hit, = found.value["hits"]
+    assert hit["address"] == "ADR-1.1" and "the plan" in hit["text"], hit
+    assert (hit["matched"], hit["missing"]) == (["plan"], ["secret"]), hit
+    assert found.value["partial"] == {"words": 2, "best": 1, "held_by_none": ["secret"]}, found.value["partial"]
+    assert every.value["hits"] == [] and every.value["partial"] == found.value["partial"], every.value
+
+
 def test_ac332_find_answers_no_hit_of_a_withheld_entry_and_counts_the_shown_entries_alone(world):
+    # refs: AC-332, AC-draft-5a42b7-4
+    # changed for AC-draft-5a42b7-4: `plan` stands in a passage the view shows, which any word now answers; `all` alone
+    # answers no hit
     folder = world.folder("view-find", [world.view], world.trusting())
     query = ("find", {"registry": "adr", "words": ["secret", "plan"]})
-    listed, found = world.ask(folder, ("list", {"registry": "adr"}), query)
-    _, (in_clone,) = kbimport.session(world.box, world.clone, [query])
-    assert "ADR-2" in [hit["entry"] for hit in in_clone.value["hits"]], "the clone finds the withheld decision"
-    assert not found.refused and found.value["hits"] == [], found.value
+    wanting = ("find", {**query[1], "all": True})
+    listed, found, every = world.ask(folder, ("list", {"registry": "adr"}), query, wanting)
+    _, (in_clone, clone_every) = kbimport.session(world.box, world.clone, [query, wanting])
+    one_word_shown(found, every)
+    assert "ADR-2" in [hit["address"] for hit in clone_every.value["hits"]], "the clone finds the withheld title"
+    assert "ADR-1.1" in [hit["address"] for hit in clone_every.value["hits"]], "beside the passage that names its file"
     shown = [entry["state"] for entry in listed.value["entries"]]
-    registry = found.value["stages"][0]
-    assert registry["entries"] == len(shown) == 2 and sum(registry["by_state"].values()) == len(shown), registry
+    for answer in (found, every):
+        registry = answer.value["stages"][0]
+        assert registry["entries"] == len(shown) == 2 and sum(registry["by_state"].values()) == len(shown), registry
+        assert all(row["entries"] <= len(shown) for row in answer.value["stages"]), answer.value["stages"]
     assert in_clone.value["stages"][0]["entries"] == 3, in_clone.value["stages"][0]
-    assert all(row["entries"] <= len(shown) for row in found.value["stages"]), found.value["stages"]
 
 
 def test_the_import_tool_adds_a_file_until_the_engine_stops_and_refuses_a_second_part(world):
@@ -829,17 +846,20 @@ def test_ac333_a_foreign_address_no_shown_root_verifies_is_no_item_where_the_clo
 
 
 def test_ac569_over_a_file_that_withholds_the_brief_find_and_hint_read_its_nodes_alone(world):
+    # refs: AC-569, AC-draft-5a42b7-4
+    # changed for AC-draft-5a42b7-4: the words answer the shown passage that says `the plan`, and no hit with `all`
     """AC-569, over the file `public.toml` writes (`ADR-2` and `Vault` withheld, `tasks` not shown): the brief of `ADR-1`
     names and counts no node the file does not hold; `find` of `adr` with the words `secret plan`, which only `ADR-2`'s
-    title and the link the view cut hold together, answers no hit; and `hint` naming `ADR-2` and `ADR-1` names `ADR-1`
+    title and the link the view cut hold together, answers no hit with `all`, and without it the passage that holds
+    `plan`; and `hint` naming `ADR-2` and `ADR-1` names `ADR-1`
     alone with `not_shown` 0, its item for `ADR-2` the `unresolved` item of an Address never allocated, `ADR-7`'s. The
     same calls in the clone reach `ADR-2`, so the answers over the file prove something."""
     folder = world.folder("withheld-reads", [world.view], world.trusting())
-    calls = [("brief", {"address": "ADR-1"}), ("find", {"registry": "adr", "words": ["secret", "plan"]}),
-             ("hint", {"text": "see ADR-2 and ADR-1"})]
-    brief, found, hint, never = world.ask(folder, *calls, ("hint", {"text": "see ADR-7"}))
+    words = {"registry": "adr", "words": ["secret", "plan"]}
+    calls = [("brief", {"address": "ADR-1"}), ("find", {**words, "all": True}), ("hint", {"text": "see ADR-2 and ADR-1"})]
+    brief, every, hint, never, found = world.ask(folder, *calls, ("hint", {"text": "see ADR-7"}), ("find", words))
     _, (clone_brief, clone_found, clone_hint) = kbimport.session(world.box, world.clone, calls)
-    for answer in (brief, found, hint, never, clone_brief, clone_found, clone_hint):
+    for answer in (brief, every, found, hint, never, clone_brief, clone_found, clone_hint):
         assert not answer.refused, answer.value
     items = [(item["address"], item["class"], item["title"]) for item in hint.value["items"]]
     assert items == [("ADR-1", "address", "Public decision"), ("ADR-2", "unresolved", None)], hint.value
@@ -862,7 +882,8 @@ def test_ac569_over_a_file_that_withholds_the_brief_find_and_hint_read_its_nodes
     assert "ADR-2" in in_clone and not set(in_clone) <= held, (
         f"the clone's brief of ADR-1 names what the file withholds, so the brief over the file proves something: "
         f"{in_clone}")
-    assert found.value["hits"] == [] and found.value["total"]["entries"] == 0, found.value
+    one_word_shown(found, every)
+    assert every.value["total"]["entries"] == 0, every.value
     assert "ADR-2" in [hit["address"] for hit in clone_found.value["hits"]], (
         f"in the clone the words reach ADR-2's title: {clone_found.value['hits']}")
 

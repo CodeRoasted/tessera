@@ -50,13 +50,15 @@ def test_ac496_a_second_operand_is_a_word_never_a_second_registry(world):
     repo = finding_repo(world)
     found = answer(world, repo, "adr", "rulings")
     assert found["registry"]["key"] == "adr"
+    # changed for AC-draft-5a42b7-3: the row of the words counts the passages that hold every one as well
     assert found["stages"][-1] == {"stage": 4, "filter": "rulings", "entries": 0, "parts": 0, "passages": 0,
-                                   "any_word": 0, "per_word": {"rulings": 0}}, found["stages"]
+                                   "any_word": 0, "every_word": 0, "per_word": {"rulings": 0}}, found["stages"]
 
 
 @pytest.mark.parametrize("key", list(KEYS))
 def test_ac496_no_answer_holds_an_entry_of_another_registry(world, key):
-    found = answer(world, finding_repo(world), key, "cache", "ledger", "--any", "--max-results", "100")
+    # changed for AC-draft-5a42b7-2: any word keeps a passage with no option, and `--any` is gone
+    found = answer(world, finding_repo(world), key, "cache", "ledger", "--max-results", "100")
     assert found["hits"], f"the query finds something in {key}"
     assert {hit["entry"].split("-")[0] for hit in found["hits"]} == {KEYS[key]}, addresses(found)
     assert all(hit["path"].startswith("docs/") and hit["address"].startswith(hit["entry"]) for hit in found["hits"])
@@ -226,7 +228,15 @@ REFUSALS = [
     pytest.param(("adr", "--order", "rank"), "E-FIND-ORDER", ("write the words",), id="rank-with-no-word"),
     pytest.param(("adr", "--regex", "cache", "ledger"), "E-FIND-QUERY", ("leave the words out, or --regex",),
                  id="words-with-a-pattern"),
-    pytest.param(("adr", "--any"), "E-FIND-QUERY", ("write the words",), id="any-with-no-word"),
+    # changed for AC-draft-5a42b7-2: `--all` is the option that needs words, and `--any` is none
+    pytest.param(("adr", "--all"), "E-FIND-QUERY", (), id="all-with-no-word"),
+    # added for AC-draft-5a42b7-1: a text that no query can read is refused before any Entry is read
+    pytest.param(("adr", "?"), "E-FIND-QUERY", ("a phrase between double quotes",), id="punctuation-alone"),
+    pytest.param(("adr", "a"), "E-FIND-QUERY", ("other than a single letter",), id="a-single-letter"),
+    pytest.param(("adr", '""'), "E-FIND-QUERY", ("a phrase between double quotes",), id="an-empty-phrase"),
+    pytest.param(("adr", ""), "E-FIND-QUERY", ("a phrase between double quotes",), id="an-empty-operand"),
+    pytest.param(("adr", " ".join(f"w{number}x" for number in range(65))), "E-FIND-QUERY", ("64", "one sentence"),
+                 id="65-words"),
     pytest.param(("adr", "--title", "(a"), "E-FIND-PATTERN", ("write the pattern with literals",),
                  id="title-outside-the-dialect"),
 ]
@@ -234,6 +244,7 @@ REFUSALS = [
 
 @pytest.mark.parametrize("argv,code,named", REFUSALS)
 def test_ac497_what_no_declaration_holds_is_refused_and_the_next_line_names_what_is_declared(world, argv, code, named):
+    # refs: AC-497, AC-draft-5a42b7-1, AC-draft-5a42b7-2
     error = refusal(world, finding_repo(world), *argv)
     assert error["code"] == code, error
     assert all(text in error["next"] for text in named), f"the next line names {named}: {error['next']!r}"
@@ -256,6 +267,7 @@ def test_ac497_a_declared_section_is_named_by_its_title_or_by_its_label(world):
 
 
 def test_ac497_a_refusal_is_printed_with_no_document_read(world, tmp_path):
+    # refs: AC-497, AC-draft-5a42b7-1, AC-draft-5a42b7-2
     """Every refusal a declaration decides, on a commit, by an engine that logs each object it asks git for: none is
     a file of a Registry's storage. The same engine, asked a query it answers, reads them: the log would show one."""
     repo = finding_repo(world)
@@ -315,15 +327,16 @@ def test_ac498_a_title_filter_counts_the_untitled_entries(world):
     assert addresses(titled) == [f"{ADR}-2", f"{ADR}-3"] and titled["stages"][1]["untitled"] == 0, titled["stages"]
 
 
-def test_ac498_no_hit_for_two_words_names_each_word_s_count_and_any(world):
+def test_ac498_no_hit_for_two_words_wanted_together_counts_each_word_and_names_the_query_without_all(world):
+    # refs: AC-498, AC-draft-5a42b7-3
+    # changed for AC-draft-5a42b7-3: only `--all` leaves two words with no hit, and its `next` leaves `--all` out
     repo = finding_repo(world)
-    found = answer(world, repo, "adr", "cache", "zebra")
-    assert found["hits"] == []
-    assert found["next"] == ("no passage holds every word (cache 9, zebra 0); to keep a passage that holds one of "
-                             "them: tessr find adr --any cache zebra"), found["next"]
-    widened = answer(world, repo, "adr", "--any", "cache", "zebra", "--order", "address", "--max-results", "100")
+    found = answer(world, repo, "adr", "--all", "cache", "zebra")
+    assert found["hits"] == [] and found["stages"][-1]["per_word"] == {"cache": 9, "zebra": 0}, found["stages"]
+    assert found["next"].endswith("tessr find adr cache zebra"), found["next"]
+    widened = answer(world, repo, "adr", "cache", "zebra", "--order", "address", "--max-results", "100")
     assert len(widened["hits"]) == 9 and "next" not in widened
-    assert "next" not in answer(world, repo, "adr", "zebra"), "one word that nothing holds names no --any"
+    assert "next" not in answer(world, repo, "adr", "--all", "zebra"), "one word that nothing holds names no wider query"
 
 
 # -- AC-499: the rows of the stages, and the plan -----------------------------------------------------------------
@@ -355,11 +368,13 @@ def test_ac499_every_written_filter_leaves_one_row_and_the_test_counts_the_same_
     assert stages[0]["by_state"] == {"bound": 3, "pending": 8, "retired": 1}
     assert (stages[3]["not_written"], stages[3]["off_shape"]) == (1, 1), \
         f"of the three parts the predicate reads, {ADR}-3.2 writes no Status and {ADR}-4.2 one off its shape"
-    assert (stages[4]["any_word"], stages[4]["per_word"]) == (1, {"cache": 1})
+    # changed for AC-draft-5a42b7-3: the row counts every word too
+    assert (stages[4]["any_word"], stages[4]["every_word"], stages[4]["per_word"]) == (1, 1, {"cache": 1})
     assert addresses(found) == [f"{ADR}-3.2"]
 
 
 def test_ac499_the_text_form_prints_the_same_rows_above_the_hits(world):
+    # changed for AC-draft-5a42b7-3: the last row says how many passages hold every word
     repo = finding_repo(world)
     text = world.tessr(repo, "find", *STAGED)
     assert text.code == 0, text.out + text.err
@@ -369,7 +384,7 @@ def test_ac499_the_text_form_prints_the_same_rows_above_the_hits(world):
         "1     --n 2..9                            3        9       17",
         "2     --section 2                         3        3        6",
         "3     --where Status != superseded        2        2        4  not written 1, off shape 1",
-        "4     cache                               1        1        1  any word 1; cache 1",
+        "4     cache                               1        1        1  any word 1, every word 1; cache 1",
         f"1  {ADR}-3.2 · heading · depth 1 · bound · Status: not written · {ADR_PATHS[3]}:9-10",
         "    The cache key is the digest of the bytes read."], text.out
     assert text.out.splitlines()[-1].startswith("stamp: worktree "), text.out
@@ -558,11 +573,12 @@ def test_ac501_a_passage_under_a_heading_of_depth_2_is_answered_with_that_headin
 
 
 def test_ac501_a_hit_names_its_node_its_state_its_fields_and_the_lines_that_hold_its_text(world):
+    # changed for AC-draft-5a42b7-3: a hit of a query with words names those it lacks
     repo = finding_repo(world)
     found = answer(world, repo, "adr", "cache", "--max-results", "100")
     for hit in found["hits"]:
         assert set(hit) == {"n", "registry", "address", "entry", "kind", "depth", "state", "superseded_by", "fields",
-                            "section", "path", "lines", "matched", "text", "cut"}, sorted(hit)
+                            "section", "path", "lines", "matched", "missing", "text", "cut"}, sorted(hit)
         assert hit["registry"] == "adr", hit
         assert hit["kind"] in ("entry", "heading", "item") and hit["matched"] == ["cache"]
         resolved = world.tessr(repo, "resolve", hit["address"], "--json").json()
@@ -620,10 +636,13 @@ def test_ac501_a_hit_with_no_content_filter_is_a_part_shown_with_its_opening_pas
 
 
 def test_ac501_a_phrase_is_one_word_and_its_white_space_matches_any_run(world):
+    # refs: AC-501, AC-draft-5a42b7-1
+    # changed for AC-draft-5a42b7-1: a phrase stands between double quotes in the text, no case is exact, and the
+    # punctuation at a word's ends is dropped, so `-cache` asks for `cache`
     repo = finding_repo(world)
-    assert addresses(answer(world, repo, "adr", "cache key")) == [f"{ADR}-2.2", f"{ADR}-3.2"]
-    assert addresses(answer(world, repo, "adr", "CACHE KEY")) == [], "a word with an upper-case letter is exact"
-    assert addresses(answer(world, repo, "adr", "Cache")) == [f"{ADR}-1"], "only the title writes Cache"
-    assert addresses(answer(world, repo, "adr", "slow.\nA cache", "--order", "address")) == [f"{ADR}-1.1"], \
+    assert addresses(answer(world, repo, "adr", '"cache key"')) == [f"{ADR}-2.2", f"{ADR}-3.2"]
+    assert addresses(answer(world, repo, "adr", '"CACHE KEY"')) == [f"{ADR}-2.2", f"{ADR}-3.2"]
+    assert len(answer(world, repo, "adr", "Cache", "--order", "address")["hits"]) == 9, "the title and the text alike"
+    assert addresses(answer(world, repo, "adr", '"slow.\nA cache"', "--order", "address")) == [f"{ADR}-1.1"], \
         "the white space of a phrase matches the line end between two lines of one passage"
-    assert addresses(answer(world, repo, "adr", "--", "-cache")) == []
+    assert len(answer(world, repo, "adr", "--order", "address", "--", "-cache")["hits"]) == 9

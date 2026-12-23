@@ -25,6 +25,7 @@ import shlex
 import shutil
 import time
 import zipfile
+from fractions import Fraction
 from pathlib import Path
 from typing import Any, Callable
 
@@ -34,6 +35,8 @@ from support import kbimport
 from support.kbmerge import MergeFixture, merge_fixture
 from support.kb import manifest_with, raw_zip, unzipped
 from support.kbrepos import ADR_1_MOVED, CONFIG, LIB
+from support.ranked import SOFTENING, Tree, Word
+from support.rankedrepo import file_tree
 from support.world import write_lf
 from tessr.engine.kbservice import KnowledgeService
 from tessr.foundation.errors import TesseraError, operand
@@ -601,6 +604,100 @@ def test_ac574_find_with_no_registry_counts_every_part_and_lists_the_parts_in_ad
     parts = {hit["registry"].split("::")[0] for hit in found["hits"]}
     assert len(parts) == 2 and len({place for place, _ in places}) > 2 and places == sorted(places), \
         [hit["address"] for hit in found["hits"]]
+
+
+def _merged_order(trees: list[tuple[str, Tree]], text: str) -> list[tuple[str, tuple[str, ...], tuple[str, ...]]]:
+    """The hits of `text` over several parts by the reference (ADR-36.2.1, ADR-36.2.7): each part's passages weighed
+    over that part alone, then one list, a tie going to the part named first. Each hit is its scoped Address with the
+    words it holds and those it lacks."""
+    ranked = []
+    for place, (scope, tree) in enumerate(trees):
+        asked = tree.asked(text)
+        weights = {word.text: tree.weight(word) for word in asked.words}
+        for at, hit in enumerate(asked.hits):
+            worth = Fraction(sum(weights[word] for word in hit.matched) ** 2, SOFTENING + hit.passage.length)
+            ranked.append(((bool(hit.missing), -worth, place, at),
+                           (f"{scope}::{hit.passage.address}", hit.matched, hit.missing)))
+    return [said for _, said in sorted(ranked)]
+
+
+MERGED_TEXTS = ("the rule holds for every part", "decision ledger rule", "clause shared zebra", "Ledger", "rule scope task",
+                "it stands beside the ledger, and it holds", '"the other rule" holds', "zebra quagga")
+
+
+def _parts_of(fx: MergeFixture, merged: Served, names: dict[str, str]) -> list[tuple[str, Tree]]:
+    """Each part's scope and its passages, read from its file, in the order `kinds` lists the parts."""
+    listed: dict[str, list[str]] = {}
+    for row in merged.kinds()["registries"]:
+        listed.setdefault(row["scope"], []).append(row["registry"])
+    return [(scope, file_tree(fx.files[names[scope]], keys)) for scope, keys in listed.items()]
+
+
+def test_over_two_parts_each_hit_is_weighed_in_its_own_and_a_tie_goes_to_the_part_kinds_lists_first(fx, tmp_path):
+    # refs: AC-draft-5a42b7-4
+    merged = Served(fx, tmp_path / "merged", ("app", "lib", "team"))
+    names = {SCOPE: "app", LIB: "lib", TEAM: "team"}
+    trees = _parts_of(fx, merged, names)
+    several = 0
+    for text in MERGED_TEXTS:
+        found = merged.find({"words": text, "max_results": 100, "list": True})
+        said = [(hit["address"], tuple(hit["matched"]), tuple(hit.get("missing", ("no field missing",))))
+                for hit in found["hits"]]
+        assert said == _merged_order(trees, text), text
+        several += len({address.split("::")[0] for address, _, _ in said}) > 1
+        for scope, _ in trees:
+            alone = Served(fx, tmp_path / f"{scope}-{MERGED_TEXTS.index(text)}", (names[scope],)).find(
+                {"words": text, "max_results": 100, "list": True})
+            assert [hit["address"] for hit in found["hits"] if hit["address"].startswith(f"{scope}::")] == [
+                f"{scope}::{hit['address']}" for hit in alone["hits"]], (text, scope)
+    assert several > 3, f"{several} queries answer hits of several parts"
+
+
+def test_a_tie_between_two_parts_goes_to_the_part_kinds_lists_first(fx, tmp_path):
+    # refs: AC-draft-5a42b7-4
+    """The titles of the second decision of `app` and of `team` hold the prefix once each, in as many bytes, and the
+    prefix weighs the same in the two parts."""
+    names = {SCOPE: "app", TEAM: "team-withheld"}
+    merged = Served(fx, tmp_path / "merged", tuple(names.values()))
+    trees = _parts_of(fx, merged, names)
+    prefix = Word("adr")
+    tied = [next((tree.weight(prefix), passage.length, f"{scope}::{passage.address}") for passage in tree.passages
+                 if passage.text.startswith("# ") and passage.address.endswith("-2")) for scope, tree in trees]
+    assert tied[0][:2] == tied[1][:2] and tied[0][0] > 0, f"the premise: a tie between two parts: {tied}"
+    hits = [hit["address"] for hit in merged.find({"words": "adr", "max_results": 100})["hits"]]
+    titles = [address for address in hits if address in (tied[0][2], tied[1][2])]
+    assert list(dict.fromkeys(titles)) == [tied[0][2], tied[1][2]], f"{titles}: {tied[0][2]} is of the part listed first"
+    assert hits == [address for address, _, _ in _merged_order(trees, "adr")]
+
+
+def test_partial_over_several_parts_is_about_all_of_them(fx, tmp_path):
+    # refs: AC-draft-5a42b7-3, AC-draft-5a42b7-4
+    """`best` is the greatest of the parts', and `held_by_none` holds the words that no part holds: a word that one part
+    holds is in none of them, though the other part's own answer names it."""
+    merged = Served(fx, tmp_path / "merged", ("app", "lib"))
+    alone = {name: Served(fx, tmp_path / name, (name,)) for name in ("app", "lib")}
+    one = merged.find({"words": "vault clause zebra"})
+    singles = {name: served.find({"words": "vault clause zebra"})["partial"] for name, served in alone.items()}
+    assert singles["app"]["held_by_none"] == ["clause", "zebra"] and singles["lib"]["held_by_none"] == ["vault", "zebra"]
+    assert one["partial"] == {"words": 3, "best": max(item["best"] for item in singles.values()),
+                              "held_by_none": ["zebra"]}, one["partial"]
+    assert "partial" not in merged.find({"words": "clause shared"}), "one part holds every word"
+    narrow = merged.find({"words": "vault clause", "all": True})
+    assert narrow["hits"] == [] and narrow["partial"]["best"] == 1 and "--all" not in narrow["next"], narrow
+    assert narrow["next"].endswith("vault clause"), narrow["next"]
+
+
+def test_the_cap_over_several_parts_names_the_registry_of_the_best_passage_held_back(fx, tmp_path):
+    # refs: AC-draft-5a42b7-2, AC-draft-5a42b7-4
+    merged = Served(fx, tmp_path / "merged", ("app", "lib"))
+    trees = dict(_parts_of(fx, merged, {SCOPE: "app", LIB: "lib"}))
+    held_back = trees[LIB].asked("shared rule").held_back
+    assert held_back and not held_back[0].missing and not trees[SCOPE].asked("shared rule").held_back, "the premise"
+    found = merged.find({"words": "shared rule", "max_results": 100})
+    record, = [item for item in found["bounds"]["truncated"] if "cap" in item]
+    command = shlex.split(record["next"])
+    assert record["left_out"] == len(held_back) and command[:3] == ["tessr", "find", f"{LIB}::dec"], record
+    assert command[command.index("--n") + 1] == str(held_back[0].passage.entry) and "--all" in command, record
 
 
 def _hit(answer: dict[str, Any], address: str) -> dict[str, Any]:

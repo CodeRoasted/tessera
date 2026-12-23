@@ -128,7 +128,8 @@ def assert_the_tools(tools: list) -> None:
     expected_properties = {"hint": ["text"], "resolve": ["address", "tree"], "cites": ["address", "offset"],
                            "citers": ["address", "offset"], "brief": ["address", "list", "offset", "short", "tree"],
                            "check": ["changed", "offset", "tree"], "list": ["offset", "registry", "tree"], "kinds": [],
-                           "find": ["any", "depth", "heading", "kind", "list", "max_results", "n", "offset", "order",
+                           # changed for AC-draft-5a42b7-4: `all` stands in the place of `any`
+                           "find": ["all", "depth", "heading", "kind", "list", "max_results", "n", "offset", "order",
                                     "plan", "regex", "registry", "section", "title", "tree", "where", "words"],
                            "import": ["path"]}
     expected_required = {"hint": ["text"], "resolve": ["address"], "cites": ["address"], "citers": ["address"],

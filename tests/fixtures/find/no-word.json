@@ -1,0 +1,306 @@
+[
+ {
+  "argv": [
+   "adr"
+  ],
+  "json": "{\"bounds\": {\"max_bytes\": 12000, \"max_results\": 12, \"truncated\": [{\"field\": \"hits\", \"next_offset\": 12, \"offset\": 0, \"returned\": 12, \"total\": 13}]}, \"hits\": [{\"address\": \"ADR-1\", \"cut\": false, \"depth\": 0, \"entry\": \"ADR-1\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": \"accepted\"}}, \"kind\": \"entry\", \"lines\": [1, 1], \"n\": 1, \"path\": \"docs/adr/ADR-1.md\", \"registry\": \"adr\", \"section\": [\"Cache reads\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"# ADR-1 — Cache reads\"}, {\"address\": \"ADR-1.1\", \"cut\": false, \"depth\": 1, \"entry\": \"ADR-1\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": \"accepted\"}}, \"kind\": \"heading\", \"lines\": [5, 5], \"n\": 2, \"path\": \"docs/adr/ADR-1.md\", \"registry\": \"adr\", \"section\": [\"Cache reads\", \"Context\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"## 1. Context\"}, {\"address\": \"ADR-1.2\", \"cut\": false, \"depth\": 1, \"entry\": \"ADR-1\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": \"accepted\"}}, \"kind\": \"heading\", \"lines\": [10, 10], \"n\": 3, \"path\": \"docs/adr/ADR-1.md\", \"registry\": \"adr\", \"section\": [\"Cache reads\", \"Decision\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"## 2. Decision\"}, {\"address\": \"ADR-1.2.1\", \"cut\": false, \"depth\": 2, \"entry\": \"ADR-1\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": \"accepted\"}}, \"kind\": \"heading\", \"lines\": [14, 14], \"n\": 4, \"path\": \"docs/adr/ADR-1.md\", \"registry\": \"adr\", \"section\": [\"Cache reads\", \"Decision\", \"Expiry\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"### 2.1. Expiry\"}, {\"address\": \"ADR-2\", \"cut\": false, \"depth\": 0, \"entry\": \"ADR-2\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": \"superseded\"}}, \"kind\": \"entry\", \"lines\": [1, 1], \"n\": 5, \"path\": \"docs/adr/ADR-2.md\", \"registry\": \"adr\", \"section\": [\"Key the cache by path\"], \"state\": \"retired\", \"superseded_by\": \"ADR-3\", \"text\": \"# ADR-2 — Key the cache by path\"}, {\"address\": \"ADR-2.1\", \"cut\": false, \"depth\": 1, \"entry\": \"ADR-2\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": \"superseded\"}}, \"kind\": \"heading\", \"lines\": [5, 5], \"n\": 6, \"path\": \"docs/adr/ADR-2.md\", \"registry\": \"adr\", \"section\": [\"Key the cache by path\", \"Context\"], \"state\": \"retired\", \"superseded_by\": \"ADR-3\", \"text\": \"## 1. Context\"}, {\"address\": \"ADR-2.2\", \"cut\": false, \"depth\": 1, \"entry\": \"ADR-2\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": \"superseded\"}}, \"kind\": \"heading\", \"lines\": [9, 9], \"n\": 7, \"path\": \"docs/adr/ADR-2.md\", \"registry\": \"adr\", \"section\": [\"Key the cache by path\", \"Decision\"], \"state\": \"retired\", \"superseded_by\": \"ADR-3\", \"text\": \"## 2. Decision\"}, {\"address\": \"ADR-3\", \"cut\": false, \"depth\": 0, \"entry\": \"ADR-3\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": null}}, \"kind\": \"entry\", \"lines\": [1, 1], \"n\": 8, \"path\": \"docs/adr/ADR-3.md\", \"registry\": \"adr\", \"section\": [\"Key the cache by digest\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"# ADR-3 — Key the cache by digest\"}, {\"address\": \"ADR-3.1\", \"cut\": false, \"depth\": 1, \"entry\": \"ADR-3\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": null}}, \"kind\": \"heading\", \"lines\": [3, 3], \"n\": 9, \"path\": \"docs/adr/ADR-3.md\", \"registry\": \"adr\", \"section\": [\"Key the cache by digest\", \"Context\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"## 1. Context\"}, {\"address\": \"ADR-3.2\", \"cut\": false, \"depth\": 1, \"entry\": \"ADR-3\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": null}}, \"kind\": \"heading\", \"lines\": [7, 7], \"n\": 10, \"path\": \"docs/adr/ADR-3.md\", \"registry\": \"adr\", \"section\": [\"Key the cache by digest\", \"Decision\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"## 2. Decision\"}, {\"address\": \"ADR-4\", \"cut\": false, \"depth\": 0, \"entry\": \"ADR-4\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": true, \"value\": \"done\"}}, \"kind\": \"entry\", \"lines\": [1, 1], \"n\": 11, \"path\": \"docs/adr/ADR-4.md\", \"registry\": \"adr\", \"section\": [\"Retry a refused push\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"# ADR-4 — Retry a refused push\"}, {\"address\": \"ADR-4.1\", \"cut\": false, \"depth\": 1, \"entry\": \"ADR-4\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": true, \"value\": \"done\"}}, \"kind\": \"heading\", \"lines\": [5, 5], \"n\": 12, \"path\": \"docs/adr/ADR-4.md\", \"registry\": \"adr\", \"section\": [\"Retry a refused push\", \"Context\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"## 1. Context\"}], \"registry\": {\"key\": \"adr\", \"prefix\": \"ADR\", \"title\": \"Decisions\"}, \"stages\": [{\"by_state\": {\"bound\": 3, \"pending\": 8, \"retired\": 1}, \"entries\": 12, \"filter\": \"registry adr\", \"parts\": 13, \"passages\": 25, \"stage\": 0}], \"total\": {\"entries\": 12, \"parts\": 13, \"passages\": 25}}",
+  "text": [
+   "stage filter        entries    parts passages",
+   "0     registry adr       12       13       25  by state: bound 3, pending 8, retired 1",
+   "1  ADR-1 · entry · depth 0 · bound · Status: accepted · docs/adr/ADR-1.md:1-1",
+   "    # ADR-1 — Cache reads",
+   "2  ADR-1.1 · heading · depth 1 · bound · Status: accepted · docs/adr/ADR-1.md:5-5",
+   "    ## 1. Context",
+   "3  ADR-1.2 · heading · depth 1 · bound · Status: accepted · docs/adr/ADR-1.md:10-10",
+   "    ## 2. Decision",
+   "4  ADR-1.2.1 · heading · depth 2 · bound · Status: accepted · docs/adr/ADR-1.md:14-14",
+   "    ### 2.1. Expiry",
+   "5  ADR-2 · entry · depth 0 · retired · superseded by ADR-3 · Status: superseded · docs/adr/ADR-2.md:1-1",
+   "    # ADR-2 — Key the cache by path",
+   "6  ADR-2.1 · heading · depth 1 · retired · superseded by ADR-3 · Status: superseded · docs/adr/ADR-2.md:5-5",
+   "    ## 1. Context",
+   "7  ADR-2.2 · heading · depth 1 · retired · superseded by ADR-3 · Status: superseded · docs/adr/ADR-2.md:9-9",
+   "    ## 2. Decision",
+   "8  ADR-3 · entry · depth 0 · bound · Status: not written · docs/adr/ADR-3.md:1-1",
+   "    # ADR-3 — Key the cache by digest",
+   "9  ADR-3.1 · heading · depth 1 · bound · Status: not written · docs/adr/ADR-3.md:3-3",
+   "    ## 1. Context",
+   "10  ADR-3.2 · heading · depth 1 · bound · Status: not written · docs/adr/ADR-3.md:7-7",
+   "    ## 2. Decision",
+   "11  ADR-4 · entry · depth 0 · bound · Status: done (off shape) · docs/adr/ADR-4.md:1-1",
+   "    # ADR-4 — Retry a refused push",
+   "12  ADR-4.1 · heading · depth 1 · bound · Status: done (off shape) · docs/adr/ADR-4.md:5-5",
+   "    ## 1. Context",
+   "hits 1 to 12 of 13; --offset 12 reads on"
+  ]
+ },
+ {
+  "argv": [
+   "adr",
+   "--n",
+   "1..3"
+  ],
+  "json": "{\"bounds\": {\"max_bytes\": 12000, \"max_results\": 12, \"truncated\": []}, \"hits\": [{\"address\": \"ADR-1\", \"cut\": false, \"depth\": 0, \"entry\": \"ADR-1\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": \"accepted\"}}, \"kind\": \"entry\", \"lines\": [1, 1], \"n\": 1, \"path\": \"docs/adr/ADR-1.md\", \"registry\": \"adr\", \"section\": [\"Cache reads\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"# ADR-1 — Cache reads\"}, {\"address\": \"ADR-1.1\", \"cut\": false, \"depth\": 1, \"entry\": \"ADR-1\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": \"accepted\"}}, \"kind\": \"heading\", \"lines\": [5, 5], \"n\": 2, \"path\": \"docs/adr/ADR-1.md\", \"registry\": \"adr\", \"section\": [\"Cache reads\", \"Context\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"## 1. Context\"}, {\"address\": \"ADR-1.2\", \"cut\": false, \"depth\": 1, \"entry\": \"ADR-1\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": \"accepted\"}}, \"kind\": \"heading\", \"lines\": [10, 10], \"n\": 3, \"path\": \"docs/adr/ADR-1.md\", \"registry\": \"adr\", \"section\": [\"Cache reads\", \"Decision\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"## 2. Decision\"}, {\"address\": \"ADR-1.2.1\", \"cut\": false, \"depth\": 2, \"entry\": \"ADR-1\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": \"accepted\"}}, \"kind\": \"heading\", \"lines\": [14, 14], \"n\": 4, \"path\": \"docs/adr/ADR-1.md\", \"registry\": \"adr\", \"section\": [\"Cache reads\", \"Decision\", \"Expiry\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"### 2.1. Expiry\"}, {\"address\": \"ADR-2\", \"cut\": false, \"depth\": 0, \"entry\": \"ADR-2\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": \"superseded\"}}, \"kind\": \"entry\", \"lines\": [1, 1], \"n\": 5, \"path\": \"docs/adr/ADR-2.md\", \"registry\": \"adr\", \"section\": [\"Key the cache by path\"], \"state\": \"retired\", \"superseded_by\": \"ADR-3\", \"text\": \"# ADR-2 — Key the cache by path\"}, {\"address\": \"ADR-2.1\", \"cut\": false, \"depth\": 1, \"entry\": \"ADR-2\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": \"superseded\"}}, \"kind\": \"heading\", \"lines\": [5, 5], \"n\": 6, \"path\": \"docs/adr/ADR-2.md\", \"registry\": \"adr\", \"section\": [\"Key the cache by path\", \"Context\"], \"state\": \"retired\", \"superseded_by\": \"ADR-3\", \"text\": \"## 1. Context\"}, {\"address\": \"ADR-2.2\", \"cut\": false, \"depth\": 1, \"entry\": \"ADR-2\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": \"superseded\"}}, \"kind\": \"heading\", \"lines\": [9, 9], \"n\": 7, \"path\": \"docs/adr/ADR-2.md\", \"registry\": \"adr\", \"section\": [\"Key the cache by path\", \"Decision\"], \"state\": \"retired\", \"superseded_by\": \"ADR-3\", \"text\": \"## 2. Decision\"}, {\"address\": \"ADR-3\", \"cut\": false, \"depth\": 0, \"entry\": \"ADR-3\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": null}}, \"kind\": \"entry\", \"lines\": [1, 1], \"n\": 8, \"path\": \"docs/adr/ADR-3.md\", \"registry\": \"adr\", \"section\": [\"Key the cache by digest\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"# ADR-3 — Key the cache by digest\"}, {\"address\": \"ADR-3.1\", \"cut\": false, \"depth\": 1, \"entry\": \"ADR-3\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": null}}, \"kind\": \"heading\", \"lines\": [3, 3], \"n\": 9, \"path\": \"docs/adr/ADR-3.md\", \"registry\": \"adr\", \"section\": [\"Key the cache by digest\", \"Context\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"## 1. Context\"}, {\"address\": \"ADR-3.2\", \"cut\": false, \"depth\": 1, \"entry\": \"ADR-3\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": null}}, \"kind\": \"heading\", \"lines\": [7, 7], \"n\": 10, \"path\": \"docs/adr/ADR-3.md\", \"registry\": \"adr\", \"section\": [\"Key the cache by digest\", \"Decision\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"## 2. Decision\"}], \"registry\": {\"key\": \"adr\", \"prefix\": \"ADR\", \"title\": \"Decisions\"}, \"stages\": [{\"by_state\": {\"bound\": 3, \"pending\": 8, \"retired\": 1}, \"entries\": 12, \"filter\": \"registry adr\", \"parts\": 13, \"passages\": 25, \"stage\": 0}, {\"entries\": 3, \"filter\": \"--n 1..3\", \"parts\": 10, \"passages\": 19, \"stage\": 1}], \"total\": {\"entries\": 3, \"parts\": 10, \"passages\": 19}}",
+  "text": [
+   "stage filter        entries    parts passages",
+   "0     registry adr       12       13       25  by state: bound 3, pending 8, retired 1",
+   "1     --n 1..3            3       10       19",
+   "1  ADR-1 · entry · depth 0 · bound · Status: accepted · docs/adr/ADR-1.md:1-1",
+   "    # ADR-1 — Cache reads",
+   "2  ADR-1.1 · heading · depth 1 · bound · Status: accepted · docs/adr/ADR-1.md:5-5",
+   "    ## 1. Context",
+   "3  ADR-1.2 · heading · depth 1 · bound · Status: accepted · docs/adr/ADR-1.md:10-10",
+   "    ## 2. Decision",
+   "4  ADR-1.2.1 · heading · depth 2 · bound · Status: accepted · docs/adr/ADR-1.md:14-14",
+   "    ### 2.1. Expiry",
+   "5  ADR-2 · entry · depth 0 · retired · superseded by ADR-3 · Status: superseded · docs/adr/ADR-2.md:1-1",
+   "    # ADR-2 — Key the cache by path",
+   "6  ADR-2.1 · heading · depth 1 · retired · superseded by ADR-3 · Status: superseded · docs/adr/ADR-2.md:5-5",
+   "    ## 1. Context",
+   "7  ADR-2.2 · heading · depth 1 · retired · superseded by ADR-3 · Status: superseded · docs/adr/ADR-2.md:9-9",
+   "    ## 2. Decision",
+   "8  ADR-3 · entry · depth 0 · bound · Status: not written · docs/adr/ADR-3.md:1-1",
+   "    # ADR-3 — Key the cache by digest",
+   "9  ADR-3.1 · heading · depth 1 · bound · Status: not written · docs/adr/ADR-3.md:3-3",
+   "    ## 1. Context",
+   "10  ADR-3.2 · heading · depth 1 · bound · Status: not written · docs/adr/ADR-3.md:7-7",
+   "    ## 2. Decision"
+  ]
+ },
+ {
+  "argv": [
+   "rulings",
+   "--where",
+   "Date >= 2026-01-01"
+  ],
+  "json": "{\"bounds\": {\"max_bytes\": 12000, \"max_results\": 12, \"truncated\": []}, \"hits\": [{\"address\": \"RULE-1\", \"cut\": false, \"depth\": 0, \"entry\": \"RULE-1\", \"fields\": {\"Date\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": \"2026-01-10\"}}, \"kind\": \"entry\", \"lines\": [3, 3], \"n\": 1, \"path\": \"docs/rulings.md\", \"registry\": \"rulings\", \"section\": [\"A read may be stale\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"## RULE-1 — A read may be stale\"}, {\"address\": \"RULE-3\", \"cut\": false, \"depth\": 0, \"entry\": \"RULE-3\", \"fields\": {\"Date\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": \"2026-02-01\"}}, \"kind\": \"entry\", \"lines\": [18, 18], \"n\": 2, \"path\": \"docs/rulings.md\", \"registry\": \"rulings\", \"section\": [\"Days are UTC\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"## RULE-3 — Days are UTC\"}], \"registry\": {\"key\": \"rulings\", \"prefix\": \"RULE\", \"title\": \"Rulings\"}, \"stages\": [{\"by_state\": {\"bound\": 4}, \"entries\": 4, \"filter\": \"registry rulings\", \"parts\": 4, \"passages\": 12, \"stage\": 0}, {\"entries\": 2, \"filter\": \"--where Date >= 2026-01-01\", \"not_written\": 0, \"off_shape\": 2, \"parts\": 2, \"passages\": 6, \"stage\": 3}], \"total\": {\"entries\": 2, \"parts\": 2, \"passages\": 6}}",
+  "text": [
+   "stage filter                      entries    parts passages",
+   "0     registry rulings                  4        4       12  by state: bound 4",
+   "3     --where Date >= 2026-01-01        2        2        6  not written 0, off shape 2",
+   "1  RULE-1 · entry · depth 0 · bound · Date: 2026-01-10 · docs/rulings.md:3-3",
+   "    ## RULE-1 — A read may be stale",
+   "2  RULE-3 · entry · depth 0 · bound · Date: 2026-02-01 · docs/rulings.md:18-18",
+   "    ## RULE-3 — Days are UTC"
+  ]
+ },
+ {
+  "argv": [
+   "notes",
+   "--regex",
+   "needle"
+  ],
+  "json": "{\"bounds\": {\"max_bytes\": 12000, \"max_results\": 12, \"truncated\": []}, \"hits\": [{\"address\": \"NOTE-1\", \"cut\": true, \"depth\": 0, \"entry\": \"NOTE-1\", \"fields\": {}, \"kind\": \"entry\", \"lines\": [67, 85], \"n\": 1, \"path\": \"docs/notes/NOTE-1.md\", \"registry\": \"notes\", \"section\": [null], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"line 62 of the long run holds nothing but filler words, all the same       \\nline 63 of the long run holds nothing but filler words, all the same       \\nline 64 of the long run holds nothing but filler words, all the same       \\nline 65 of the long run holds nothing but filler words, all the same       \\nline 66 of the long run holds nothing but filler words, all the same       \\nline 67 of the long run holds nothing but filler words, all the same       \\nline 68 of the long run holds nothing but filler words, all the same       \\nline 69 of the long run holds nothing but filler words, all the same       \\nline 70 of the long run holds nothing but filler words, all the same needle\\nline 71 of the long run holds nothing but filler words, all the same       \\nline 72 of the long run holds nothing but filler words, all the same       \\nline 73 of the long run holds nothing but filler words, all the same       \\nline 74 of the long run holds nothing but filler words, all the same       \\nline 75 of the long run holds nothing but filler words, all the same       \\nline 76 of the long run holds nothing but filler words, all the same       \\nline 77 of the long run holds nothing but filler words, all the same       \\nline 78 of the long run holds nothing but filler words, all the same       \\nline 79 of the long run holds nothing but filler words, all the same       \\nline 80 of the long run holds nothing but filler words, all the same       \"}], \"registry\": {\"key\": \"notes\", \"prefix\": \"NOTE\", \"title\": \"Notes\"}, \"stages\": [{\"by_state\": {\"bound\": 2}, \"entries\": 2, \"filter\": \"registry notes\", \"parts\": 4, \"passages\": 6, \"stage\": 0}, {\"entries\": 1, \"filter\": \"--regex needle\", \"parts\": 1, \"passages\": 1, \"stage\": 4}], \"total\": {\"entries\": 1, \"parts\": 1, \"passages\": 1}}",
+  "text": [
+   "stage filter          entries    parts passages",
+   "0     registry notes        2        4        6  by state: bound 2",
+   "4     --regex needle        1        1        1",
+   "1  NOTE-1 · entry · depth 0 · bound · docs/notes/NOTE-1.md:67-85",
+   "    line 62 of the long run holds nothing but filler words, all the same       ",
+   "    line 63 of the long run holds nothing but filler words, all the same       ",
+   "    line 64 of the long run holds nothing but filler words, all the same       ",
+   "    line 65 of the long run holds nothing but filler words, all the same       ",
+   "    line 66 of the long run holds nothing but filler words, all the same       ",
+   "    line 67 of the long run holds nothing but filler words, all the same       ",
+   "    line 68 of the long run holds nothing but filler words, all the same       ",
+   "    line 69 of the long run holds nothing but filler words, all the same       ",
+   "    line 70 of the long run holds nothing but filler words, all the same needle",
+   "    line 71 of the long run holds nothing but filler words, all the same       ",
+   "    line 72 of the long run holds nothing but filler words, all the same       ",
+   "    line 73 of the long run holds nothing but filler words, all the same       ",
+   "    line 74 of the long run holds nothing but filler words, all the same       ",
+   "    line 75 of the long run holds nothing but filler words, all the same       ",
+   "    line 76 of the long run holds nothing but filler words, all the same       ",
+   "    line 77 of the long run holds nothing but filler words, all the same       ",
+   "    line 78 of the long run holds nothing but filler words, all the same       ",
+   "    line 79 of the long run holds nothing but filler words, all the same       ",
+   "    line 80 of the long run holds nothing but filler words, all the same       ",
+   "    […]"
+  ]
+ },
+ {
+  "argv": [
+   "adr",
+   "--regex",
+   "cache"
+  ],
+  "json": "{\"bounds\": {\"max_bytes\": 12000, \"max_results\": 12, \"truncated\": []}, \"hits\": [{\"address\": \"ADR-1\", \"cut\": false, \"depth\": 0, \"entry\": \"ADR-1\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": \"accepted\"}}, \"kind\": \"entry\", \"lines\": [1, 1], \"n\": 1, \"path\": \"docs/adr/ADR-1.md\", \"registry\": \"adr\", \"section\": [\"Cache reads\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"# ADR-1 — Cache reads\"}, {\"address\": \"ADR-1.1\", \"cut\": false, \"depth\": 1, \"entry\": \"ADR-1\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": \"accepted\"}}, \"kind\": \"heading\", \"lines\": [7, 8], \"n\": 2, \"path\": \"docs/adr/ADR-1.md\", \"registry\": \"adr\", \"section\": [\"Cache reads\", \"Context\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"Reads are slow.\\nA cache in front of the ledger answers them.\"}, {\"address\": \"ADR-1.2.1\", \"cut\": false, \"depth\": 2, \"entry\": \"ADR-1\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": \"accepted\"}}, \"kind\": \"heading\", \"lines\": [16, 16], \"n\": 3, \"path\": \"docs/adr/ADR-1.md\", \"registry\": \"adr\", \"section\": [\"Cache reads\", \"Decision\", \"Expiry\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"A cache entry expires after 30 seconds; the ledger is read again.\"}, {\"address\": \"ADR-2\", \"cut\": false, \"depth\": 0, \"entry\": \"ADR-2\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": \"superseded\"}}, \"kind\": \"entry\", \"lines\": [1, 1], \"n\": 4, \"path\": \"docs/adr/ADR-2.md\", \"registry\": \"adr\", \"section\": [\"Key the cache by path\"], \"state\": \"retired\", \"superseded_by\": \"ADR-3\", \"text\": \"# ADR-2 — Key the cache by path\"}, {\"address\": \"ADR-2.1\", \"cut\": false, \"depth\": 1, \"entry\": \"ADR-2\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": \"superseded\"}}, \"kind\": \"heading\", \"lines\": [7, 7], \"n\": 5, \"path\": \"docs/adr/ADR-2.md\", \"registry\": \"adr\", \"section\": [\"Key the cache by path\", \"Context\"], \"state\": \"retired\", \"superseded_by\": \"ADR-3\", \"text\": \"A cache needs a key.\"}, {\"address\": \"ADR-2.2\", \"cut\": false, \"depth\": 1, \"entry\": \"ADR-2\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": \"superseded\"}}, \"kind\": \"heading\", \"lines\": [11, 11], \"n\": 6, \"path\": \"docs/adr/ADR-2.md\", \"registry\": \"adr\", \"section\": [\"Key the cache by path\", \"Decision\"], \"state\": \"retired\", \"superseded_by\": \"ADR-3\", \"text\": \"The cache key is the path of the file read.\"}, {\"address\": \"ADR-3\", \"cut\": false, \"depth\": 0, \"entry\": \"ADR-3\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": null}}, \"kind\": \"entry\", \"lines\": [1, 1], \"n\": 7, \"path\": \"docs/adr/ADR-3.md\", \"registry\": \"adr\", \"section\": [\"Key the cache by digest\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"# ADR-3 — Key the cache by digest\"}, {\"address\": \"ADR-3.1\", \"cut\": false, \"depth\": 1, \"entry\": \"ADR-3\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": null}}, \"kind\": \"heading\", \"lines\": [5, 5], \"n\": 8, \"path\": \"docs/adr/ADR-3.md\", \"registry\": \"adr\", \"section\": [\"Key the cache by digest\", \"Context\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"ADR-2 keyed the cache by path, and a rename lost every entry.\"}, {\"address\": \"ADR-3.2\", \"cut\": false, \"depth\": 1, \"entry\": \"ADR-3\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": null}}, \"kind\": \"heading\", \"lines\": [9, 10], \"n\": 9, \"path\": \"docs/adr/ADR-3.md\", \"registry\": \"adr\", \"section\": [\"Key the cache by digest\", \"Decision\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"The cache key is the digest of the bytes read.\\nThe ledger records nothing of the cache.\"}], \"registry\": {\"key\": \"adr\", \"prefix\": \"ADR\", \"title\": \"Decisions\"}, \"stages\": [{\"by_state\": {\"bound\": 3, \"pending\": 8, \"retired\": 1}, \"entries\": 12, \"filter\": \"registry adr\", \"parts\": 13, \"passages\": 25, \"stage\": 0}, {\"entries\": 3, \"filter\": \"--regex cache\", \"parts\": 9, \"passages\": 9, \"stage\": 4}], \"total\": {\"entries\": 3, \"parts\": 9, \"passages\": 9}}",
+  "text": [
+   "stage filter         entries    parts passages",
+   "0     registry adr        12       13       25  by state: bound 3, pending 8, retired 1",
+   "4     --regex cache        3        9        9",
+   "1  ADR-1 · entry · depth 0 · bound · Status: accepted · docs/adr/ADR-1.md:1-1",
+   "    # ADR-1 — Cache reads",
+   "2  ADR-1.1 · heading · depth 1 · bound · Status: accepted · docs/adr/ADR-1.md:7-8",
+   "    Reads are slow.",
+   "    A cache in front of the ledger answers them.",
+   "3  ADR-1.2.1 · heading · depth 2 · bound · Status: accepted · docs/adr/ADR-1.md:16-16",
+   "    A cache entry expires after 30 seconds; the ledger is read again.",
+   "4  ADR-2 · entry · depth 0 · retired · superseded by ADR-3 · Status: superseded · docs/adr/ADR-2.md:1-1",
+   "    # ADR-2 — Key the cache by path",
+   "5  ADR-2.1 · heading · depth 1 · retired · superseded by ADR-3 · Status: superseded · docs/adr/ADR-2.md:7-7",
+   "    A cache needs a key.",
+   "6  ADR-2.2 · heading · depth 1 · retired · superseded by ADR-3 · Status: superseded · docs/adr/ADR-2.md:11-11",
+   "    The cache key is the path of the file read.",
+   "7  ADR-3 · entry · depth 0 · bound · Status: not written · docs/adr/ADR-3.md:1-1",
+   "    # ADR-3 — Key the cache by digest",
+   "8  ADR-3.1 · heading · depth 1 · bound · Status: not written · docs/adr/ADR-3.md:5-5",
+   "    ADR-2 keyed the cache by path, and a rename lost every entry.",
+   "9  ADR-3.2 · heading · depth 1 · bound · Status: not written · docs/adr/ADR-3.md:9-10",
+   "    The cache key is the digest of the bytes read.",
+   "    The ledger records nothing of the cache."
+  ]
+ },
+ {
+  "argv": [
+   "adr",
+   "--regex",
+   "Cache",
+   "--list"
+  ],
+  "json": "{\"bounds\": {\"max_bytes\": 12000, \"max_results\": 100, \"truncated\": []}, \"hits\": [{\"address\": \"ADR-1\", \"cut\": false, \"depth\": 0, \"entry\": \"ADR-1\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": \"accepted\"}}, \"kind\": \"entry\", \"lines\": [1, 1], \"n\": 1, \"path\": \"docs/adr/ADR-1.md\", \"registry\": \"adr\", \"section\": [\"Cache reads\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": null}], \"registry\": {\"key\": \"adr\", \"prefix\": \"ADR\", \"title\": \"Decisions\"}, \"stages\": [{\"by_state\": {\"bound\": 3, \"pending\": 8, \"retired\": 1}, \"entries\": 12, \"filter\": \"registry adr\", \"parts\": 13, \"passages\": 25, \"stage\": 0}, {\"entries\": 1, \"filter\": \"--regex Cache\", \"parts\": 1, \"passages\": 1, \"stage\": 4}], \"total\": {\"entries\": 1, \"parts\": 1, \"passages\": 1}}",
+  "text": [
+   "stage filter         entries    parts passages",
+   "0     registry adr        12       13       25  by state: bound 3, pending 8, retired 1",
+   "4     --regex Cache        1        1        1",
+   "1  ADR-1 · entry · depth 0 · bound · Status: accepted · docs/adr/ADR-1.md:1-1"
+  ]
+ },
+ {
+  "argv": [
+   "adr",
+   "--section",
+   "Decision"
+  ],
+  "json": "{\"bounds\": {\"max_bytes\": 12000, \"max_results\": 12, \"truncated\": []}, \"hits\": [{\"address\": \"ADR-1.2\", \"cut\": false, \"depth\": 1, \"entry\": \"ADR-1\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": \"accepted\"}}, \"kind\": \"heading\", \"lines\": [10, 10], \"n\": 1, \"path\": \"docs/adr/ADR-1.md\", \"registry\": \"adr\", \"section\": [\"Cache reads\", \"Decision\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"## 2. Decision\"}, {\"address\": \"ADR-1.2.1\", \"cut\": false, \"depth\": 2, \"entry\": \"ADR-1\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": \"accepted\"}}, \"kind\": \"heading\", \"lines\": [14, 14], \"n\": 2, \"path\": \"docs/adr/ADR-1.md\", \"registry\": \"adr\", \"section\": [\"Cache reads\", \"Decision\", \"Expiry\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"### 2.1. Expiry\"}, {\"address\": \"ADR-2.2\", \"cut\": false, \"depth\": 1, \"entry\": \"ADR-2\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": \"superseded\"}}, \"kind\": \"heading\", \"lines\": [9, 9], \"n\": 3, \"path\": \"docs/adr/ADR-2.md\", \"registry\": \"adr\", \"section\": [\"Key the cache by path\", \"Decision\"], \"state\": \"retired\", \"superseded_by\": \"ADR-3\", \"text\": \"## 2. Decision\"}, {\"address\": \"ADR-3.2\", \"cut\": false, \"depth\": 1, \"entry\": \"ADR-3\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": null}}, \"kind\": \"heading\", \"lines\": [7, 7], \"n\": 4, \"path\": \"docs/adr/ADR-3.md\", \"registry\": \"adr\", \"section\": [\"Key the cache by digest\", \"Decision\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"## 2. Decision\"}, {\"address\": \"ADR-4.2\", \"cut\": false, \"depth\": 1, \"entry\": \"ADR-4\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": true, \"value\": \"done\"}}, \"kind\": \"heading\", \"lines\": [9, 9], \"n\": 5, \"path\": \"docs/adr/ADR-4.md\", \"registry\": \"adr\", \"section\": [\"Retry a refused push\", \"Decision\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"## 2. Decision\"}], \"registry\": {\"key\": \"adr\", \"prefix\": \"ADR\", \"title\": \"Decisions\"}, \"stages\": [{\"by_state\": {\"bound\": 3, \"pending\": 8, \"retired\": 1}, \"entries\": 12, \"filter\": \"registry adr\", \"parts\": 13, \"passages\": 25, \"stage\": 0}, {\"entries\": 4, \"filter\": \"--section 2\", \"parts\": 5, \"passages\": 10, \"stage\": 2}], \"total\": {\"entries\": 4, \"parts\": 5, \"passages\": 10}}",
+  "text": [
+   "stage filter        entries    parts passages",
+   "0     registry adr       12       13       25  by state: bound 3, pending 8, retired 1",
+   "2     --section 2         4        5       10",
+   "1  ADR-1.2 · heading · depth 1 · bound · Status: accepted · docs/adr/ADR-1.md:10-10",
+   "    ## 2. Decision",
+   "2  ADR-1.2.1 · heading · depth 2 · bound · Status: accepted · docs/adr/ADR-1.md:14-14",
+   "    ### 2.1. Expiry",
+   "3  ADR-2.2 · heading · depth 1 · retired · superseded by ADR-3 · Status: superseded · docs/adr/ADR-2.md:9-9",
+   "    ## 2. Decision",
+   "4  ADR-3.2 · heading · depth 1 · bound · Status: not written · docs/adr/ADR-3.md:7-7",
+   "    ## 2. Decision",
+   "5  ADR-4.2 · heading · depth 1 · bound · Status: done (off shape) · docs/adr/ADR-4.md:9-9",
+   "    ## 2. Decision"
+  ]
+ },
+ {
+  "argv": [
+   "--every-registry",
+   "--regex",
+   "ledger",
+   "--max-results",
+   "5"
+  ],
+  "json": "{\"bounds\": {\"max_bytes\": 12000, \"max_results\": 5, \"truncated\": [{\"field\": \"hits\", \"next_offset\": 5, \"offset\": 0, \"returned\": 5, \"total\": 9}]}, \"hits\": [{\"address\": \"ADR-1.1\", \"cut\": false, \"depth\": 1, \"entry\": \"ADR-1\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": \"accepted\"}}, \"kind\": \"heading\", \"lines\": [7, 8], \"n\": 1, \"path\": \"docs/adr/ADR-1.md\", \"registry\": \"adr\", \"section\": [\"Cache reads\", \"Context\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"Reads are slow.\\nA cache in front of the ledger answers them.\"}, {\"address\": \"ADR-1.2.1\", \"cut\": false, \"depth\": 2, \"entry\": \"ADR-1\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": \"accepted\"}}, \"kind\": \"heading\", \"lines\": [16, 16], \"n\": 2, \"path\": \"docs/adr/ADR-1.md\", \"registry\": \"adr\", \"section\": [\"Cache reads\", \"Decision\", \"Expiry\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"A cache entry expires after 30 seconds; the ledger is read again.\"}, {\"address\": \"ADR-3.2\", \"cut\": false, \"depth\": 1, \"entry\": \"ADR-3\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": null}}, \"kind\": \"heading\", \"lines\": [9, 10], \"n\": 3, \"path\": \"docs/adr/ADR-3.md\", \"registry\": \"adr\", \"section\": [\"Key the cache by digest\", \"Decision\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"The cache key is the digest of the bytes read.\\nThe ledger records nothing of the cache.\"}, {\"address\": \"ADR-4.1\", \"cut\": false, \"depth\": 1, \"entry\": \"ADR-4\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": true, \"value\": \"done\"}}, \"kind\": \"heading\", \"lines\": [7, 7], \"n\": 4, \"path\": \"docs/adr/ADR-4.md\", \"registry\": \"adr\", \"section\": [\"Retry a refused push\", \"Context\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"A push of the ledger can be refused.\"}, {\"address\": \"GLO-1\", \"cut\": false, \"depth\": 0, \"entry\": \"GLO-1\", \"fields\": {}, \"kind\": \"entry\", \"lines\": [5, 5], \"n\": 5, \"path\": \"docs/glossary.md\", \"registry\": \"glossary\", \"section\": [\"Cache\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"| GLO-1 | Cache | What answers a read before the ledger does. |\"}], \"registry\": null, \"stages\": [{\"by_state\": {\"bound\": 11, \"pending\": 8, \"retired\": 1}, \"entries\": 20, \"filter\": \"every registry\", \"parts\": 23, \"passages\": 45, \"stage\": 0}, {\"entries\": 4, \"filter\": \"--regex ledger\", \"parts\": 9, \"passages\": 9, \"stage\": 4}], \"total\": {\"entries\": 4, \"parts\": 9, \"passages\": 9}}",
+  "text": [
+   "stage filter          entries    parts passages",
+   "0     every registry       20       23       45  by state: bound 11, pending 8, retired 1",
+   "4     --regex ledger        4        9        9",
+   "1  ADR-1.1 · heading · depth 1 · bound · Status: accepted · docs/adr/ADR-1.md:7-8",
+   "    Reads are slow.",
+   "    A cache in front of the ledger answers them.",
+   "2  ADR-1.2.1 · heading · depth 2 · bound · Status: accepted · docs/adr/ADR-1.md:16-16",
+   "    A cache entry expires after 30 seconds; the ledger is read again.",
+   "3  ADR-3.2 · heading · depth 1 · bound · Status: not written · docs/adr/ADR-3.md:9-10",
+   "    The cache key is the digest of the bytes read.",
+   "    The ledger records nothing of the cache.",
+   "4  ADR-4.1 · heading · depth 1 · bound · Status: done (off shape) · docs/adr/ADR-4.md:7-7",
+   "    A push of the ledger can be refused.",
+   "5  GLO-1 · entry · depth 0 · bound · docs/glossary.md:5-5",
+   "    | GLO-1 | Cache | What answers a read before the ledger does. |",
+   "hits 1 to 5 of 9; --offset 5 reads on"
+  ]
+ },
+ {
+  "argv": [
+   "adr",
+   "--plan"
+  ],
+  "json": "{\"declared\": {\"cite_policy\": \"relaxed\", \"fields\": [{\"cites\": [], \"name\": \"Status\", \"required\": false, \"value\": \"enum\", \"values\": [\"proposed\", \"accepted\", \"superseded\"]}], \"file_name\": \"{PREFIX}-{n}.md\", \"former\": [], \"headings\": \"closed\", \"rows\": null, \"sections\": [{\"label\": \"1\", \"required\": true, \"title\": \"Context\"}, {\"label\": \"2\", \"required\": true, \"title\": \"Decision\"}]}, \"kind\": {\"counter\": 12, \"counts\": {\"active\": 11, \"released\": 0, \"removed\": 0, \"retired\": 1}, \"declared\": {\"cite_policy\": \"relaxed\", \"fields\": [{\"cites\": [], \"name\": \"Status\", \"required\": false, \"value\": \"enum\", \"values\": [\"proposed\", \"accepted\", \"superseded\"]}], \"file_name\": \"{PREFIX}-{n}.md\", \"former\": [], \"headings\": \"closed\", \"rows\": null, \"sections\": [{\"label\": \"1\", \"required\": true, \"title\": \"Context\"}, {\"label\": \"2\", \"required\": true, \"title\": \"Decision\"}]}, \"forms\": [{\"form\": \"id\"}, {\"at\": \"start\", \"form\": \"label\", \"on\": \"heading\", \"required\": false, \"scope\": \"entry\", \"shape\": \"number\", \"syntax\": \"{label}. \"}], \"highest\": \"ADR-12\", \"lifetime\": \"durable\", \"path\": \"docs/adr\", \"prefix\": \"ADR\", \"registry\": \"adr\", \"storage\": \"directory\", \"title\": \"Decisions\"}, \"registry\": {\"key\": \"adr\", \"prefix\": \"ADR\", \"title\": \"Decisions\"}, \"stages\": [{\"by_state\": {\"bound\": 3, \"pending\": 8, \"retired\": 1}, \"entries\": 12, \"filter\": \"registry adr\", \"parts\": 13, \"passages\": 25, \"stage\": 0}], \"total\": {\"entries\": 12, \"parts\": 13, \"passages\": 25}}",
+  "text": [
+   "adr ADR \"Decisions\" · durable · directory docs/adr",
+   "declared:",
+   "  1 Registry form   {PREFIX}-{n}.md  ->  --n, --title",
+   "  2 Document form   heading number \"{label}. \"; sections: 1 Context, 2 Decision (closed)  ->  --section, --heading, --depth, --kind",
+   "  3 Entry shape     Status (enum: proposed, accepted, superseded, optional); Ledger: state, superseded-by  ->  --where",
+   "  4 content         words, or --regex",
+   "stage filter        entries    parts passages",
+   "0     registry adr       12       13       25  by state: bound 3, pending 8, retired 1"
+  ]
+ },
+ {
+  "argv": [
+   "--plan"
+  ],
+  "json": "{\"registries\": [{\"counter\": 12, \"counts\": {\"active\": 11, \"released\": 0, \"removed\": 0, \"retired\": 1}, \"declared\": {\"cite_policy\": \"relaxed\", \"fields\": [{\"cites\": [], \"name\": \"Status\", \"required\": false, \"value\": \"enum\", \"values\": [\"proposed\", \"accepted\", \"superseded\"]}], \"file_name\": \"{PREFIX}-{n}.md\", \"former\": [], \"headings\": \"closed\", \"rows\": null, \"sections\": [{\"label\": \"1\", \"required\": true, \"title\": \"Context\"}, {\"label\": \"2\", \"required\": true, \"title\": \"Decision\"}]}, \"entries\": 12, \"forms\": [{\"form\": \"id\"}, {\"at\": \"start\", \"form\": \"label\", \"on\": \"heading\", \"required\": false, \"scope\": \"entry\", \"shape\": \"number\", \"syntax\": \"{label}. \"}], \"highest\": \"ADR-12\", \"lifetime\": \"durable\", \"path\": \"docs/adr\", \"prefix\": \"ADR\", \"registry\": \"adr\", \"storage\": \"directory\", \"title\": \"Decisions\"}, {\"counter\": 2, \"counts\": {\"active\": 2, \"released\": 0, \"removed\": 0, \"retired\": 0}, \"declared\": {\"cite_policy\": \"relaxed\", \"fields\": [], \"file_name\": null, \"former\": [], \"headings\": \"open\", \"rows\": {\"column\": \"Id\", \"key\": \"id\", \"level\": 0, \"on\": \"table\", \"syntax\": \"{id} — {title}\", \"title_column\": \"Term\"}, \"sections\": []}, \"entries\": 2, \"forms\": [{\"form\": \"id\"}], \"highest\": \"GLO-2\", \"lifetime\": \"durable\", \"path\": \"docs/glossary.md\", \"prefix\": \"GLO\", \"registry\": \"glossary\", \"storage\": \"file\", \"title\": \"Glossary\"}, {\"counter\": 2, \"counts\": {\"active\": 2, \"released\": 0, \"removed\": 0, \"retired\": 0}, \"declared\": {\"cite_policy\": \"relaxed\", \"fields\": [], \"file_name\": \"{PREFIX}-{n}.md\", \"former\": [], \"headings\": \"open\", \"rows\": null, \"sections\": []}, \"entries\": 2, \"forms\": [{\"form\": \"id\"}, {\"form\": \"default\"}], \"highest\": \"NOTE-2\", \"lifetime\": \"durable\", \"path\": \"docs/notes\", \"prefix\": \"NOTE\", \"registry\": \"notes\", \"storage\": \"directory\", \"title\": \"Notes\"}, {\"counter\": 4, \"counts\": {\"active\": 4, \"released\": 0, \"removed\": 0, \"retired\": 0}, \"declared\": {\"cite_policy\": \"relaxed\", \"fields\": [{\"cites\": [], \"name\": \"Date\", \"required\": true, \"value\": \"date\", \"values\": []}, {\"cites\": [\"adr\", \"rulings\"], \"name\": \"Informs\", \"required\": false, \"value\": \"text\", \"values\": []}], \"file_name\": null, \"former\": [], \"headings\": \"open\", \"rows\": {\"column\": \"\", \"key\": \"\", \"level\": 2, \"on\": \"heading\", \"syntax\": \"{id} — {title}\", \"title_column\": null}, \"sections\": []}, \"entries\": 4, \"forms\": [{\"form\": \"id\"}, {\"form\": \"default\"}], \"highest\": \"RULE-4\", \"lifetime\": \"durable\", \"path\": \"docs/rulings.md\", \"prefix\": \"RULE\", \"registry\": \"rulings\", \"storage\": \"file\", \"title\": \"Rulings\"}]}",
+  "text": [
+   "adr ADR \"Decisions\" · durable · directory docs/adr · 12 entries",
+   "declared:",
+   "  1 Registry form   {PREFIX}-{n}.md  ->  --n, --title",
+   "  2 Document form   heading number \"{label}. \"; sections: 1 Context, 2 Decision (closed)  ->  --section, --heading, --depth, --kind",
+   "  3 Entry shape     Status (enum: proposed, accepted, superseded, optional); Ledger: state, superseded-by  ->  --where",
+   "  4 content         words, or --regex",
+   "glossary GLO \"Glossary\" · durable · file docs/glossary.md · 2 entries",
+   "declared:",
+   "  1 Registry form   table column \"Id\"  ->  --n, --title",
+   "  2 Document form   a row is one node",
+   "  3 Entry shape     no field declared; Ledger: state, superseded-by  ->  --where",
+   "  4 content         words, or --regex",
+   "notes NOTE \"Notes\" · durable · directory docs/notes · 2 entries",
+   "declared:",
+   "  1 Registry form   {PREFIX}-{n}.md  ->  --n, --title",
+   "  2 Document form   default; no section declared (open)  ->  --section, --heading, --depth, --kind",
+   "  3 Entry shape     no field declared; Ledger: state, superseded-by  ->  --where",
+   "  4 content         words, or --regex",
+   "rulings RULE \"Rulings\" · durable · file docs/rulings.md · 4 entries",
+   "declared:",
+   "  1 Registry form   heading level 2 \"{id} — {title}\"  ->  --n, --title",
+   "  2 Document form   default; no section declared (open)  ->  --section, --heading, --depth, --kind",
+   "  3 Entry shape     Date (date); Informs (text, cites adr, rulings, optional); Ledger: state, superseded-by  ->  --where",
+   "  4 content         words, or --regex"
+  ]
+ },
+ {
+  "argv": [
+   "glossary"
+  ],
+  "json": "{\"bounds\": {\"max_bytes\": 12000, \"max_results\": 12, \"truncated\": []}, \"hits\": [{\"address\": \"GLO-1\", \"cut\": false, \"depth\": 0, \"entry\": \"GLO-1\", \"fields\": {}, \"kind\": \"entry\", \"lines\": [5, 5], \"n\": 1, \"path\": \"docs/glossary.md\", \"registry\": \"glossary\", \"section\": [\"Cache\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"| GLO-1 | Cache | What answers a read before the ledger does. |\"}, {\"address\": \"GLO-2\", \"cut\": false, \"depth\": 0, \"entry\": \"GLO-2\", \"fields\": {}, \"kind\": \"entry\", \"lines\": [6, 6], \"n\": 2, \"path\": \"docs/glossary.md\", \"registry\": \"glossary\", \"section\": [\"Ledger\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"| GLO-2 | Ledger | The ordered record of the numbers a registry granted. |\"}], \"registry\": {\"key\": \"glossary\", \"prefix\": \"GLO\", \"title\": \"Glossary\"}, \"stages\": [{\"by_state\": {\"bound\": 2}, \"entries\": 2, \"filter\": \"registry glossary\", \"parts\": 2, \"passages\": 2, \"stage\": 0}], \"total\": {\"entries\": 2, \"parts\": 2, \"passages\": 2}}",
+  "text": [
+   "stage filter             entries    parts passages",
+   "0     registry glossary        2        2        2  by state: bound 2",
+   "1  GLO-1 · entry · depth 0 · bound · docs/glossary.md:5-5",
+   "    | GLO-1 | Cache | What answers a read before the ledger does. |",
+   "2  GLO-2 · entry · depth 0 · bound · docs/glossary.md:6-6",
+   "    | GLO-2 | Ledger | The ordered record of the numbers a registry granted. |"
+  ]
+ },
+ {
+  "argv": [
+   "adr",
+   "--title",
+   "^key",
+   "--depth",
+   "0..1",
+   "--kind",
+   "entry"
+  ],
+  "json": "{\"bounds\": {\"max_bytes\": 12000, \"max_results\": 12, \"truncated\": []}, \"hits\": [{\"address\": \"ADR-2\", \"cut\": false, \"depth\": 0, \"entry\": \"ADR-2\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": \"superseded\"}}, \"kind\": \"entry\", \"lines\": [1, 1], \"n\": 1, \"path\": \"docs/adr/ADR-2.md\", \"registry\": \"adr\", \"section\": [\"Key the cache by path\"], \"state\": \"retired\", \"superseded_by\": \"ADR-3\", \"text\": \"# ADR-2 — Key the cache by path\"}, {\"address\": \"ADR-3\", \"cut\": false, \"depth\": 0, \"entry\": \"ADR-3\", \"fields\": {\"Status\": {\"default\": false, \"from\": null, \"off_shape\": false, \"value\": null}}, \"kind\": \"entry\", \"lines\": [1, 1], \"n\": 2, \"path\": \"docs/adr/ADR-3.md\", \"registry\": \"adr\", \"section\": [\"Key the cache by digest\"], \"state\": \"bound\", \"superseded_by\": null, \"text\": \"# ADR-3 — Key the cache by digest\"}], \"registry\": {\"key\": \"adr\", \"prefix\": \"ADR\", \"title\": \"Decisions\"}, \"stages\": [{\"by_state\": {\"bound\": 3, \"pending\": 8, \"retired\": 1}, \"entries\": 12, \"filter\": \"registry adr\", \"parts\": 13, \"passages\": 25, \"stage\": 0}, {\"entries\": 2, \"filter\": \"--title ^key\", \"parts\": 6, \"passages\": 11, \"stage\": 1, \"untitled\": 0}, {\"entries\": 2, \"filter\": \"--depth 0..1\", \"parts\": 6, \"passages\": 11, \"stage\": 2}, {\"entries\": 2, \"filter\": \"--kind entry\", \"parts\": 2, \"passages\": 3, \"stage\": 2}], \"total\": {\"entries\": 2, \"parts\": 2, \"passages\": 3}}",
+  "text": [
+   "stage filter        entries    parts passages",
+   "0     registry adr       12       13       25  by state: bound 3, pending 8, retired 1",
+   "1     --title ^key        2        6       11  untitled 0",
+   "2     --depth 0..1        2        6       11",
+   "2     --kind entry        2        2        3",
+   "1  ADR-2 · entry · depth 0 · retired · superseded by ADR-3 · Status: superseded · docs/adr/ADR-2.md:1-1",
+   "    # ADR-2 — Key the cache by path",
+   "2  ADR-3 · entry · depth 0 · bound · Status: not written · docs/adr/ADR-3.md:1-1",
+   "    # ADR-3 — Key the cache by digest"
+  ]
+ }
+]
