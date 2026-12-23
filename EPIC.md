@@ -26,7 +26,7 @@ Status: running
 | 3b. Generated search with the editor and agent doors open | to start | | |
 | 4a. Model: numbers with reset, purge, clear: 34 configurations; 11 red tests from 5 causes | judged: the causes are real; four repairs of tests and of the model's wording, with a fresh repairer. The model's passing files hold with the gaps **closed**: the design as built does not pass | `epic/proof--model-numbers` | `52f8ebcd` |
 | 4b. Model: a draft validated by two people, 21 configurations; 4 red tests | judged: the three behaviours are real; three repairs of the tests, three of the model (two planted faults passed unseen), with a fresh repairer | `epic/proof--model-validation` | `13712ff8` |
-| 4c. Model: the engine that ends or is replaced, 26 configurations | judged: the model and its defect hold; four planted faults pass unseen, and the inputs tool proves less than it says. With a fresh repairer | `epic/proof--model-kept` | `65899f65` |
+| 4c. Model: the engine that ends or is replaced, 32 configurations; the inputs tool, 72 inputs, 0 wrong | judged, repaired on every point, back with its judge | `epic/proof--model-kept` | `5ed876fd` |
 | 5. The suite itself: 4 tests repaired, 5 cheaper forms proposed and not applied, no deletion proposed | judged: accepted but for a list (one repair had lost a proof; two of the five diffs need a line), with a fresh repairer | `epic/proof--suite-audit` | `b4e5797b` |
 | 6. Judges for each piece | the guide's map is being judged | | |
 | 6b. Red tests of answers 5 and 6, and of defect 5 | judged: the 6 on a remote out of reach accepted, the 6 on a draft's section but for a sentence, the one of defect 5 **refused** (it can turn green with the defect alive); with a fresh repairer | `epic/proof--answers-red` | `c0cd2d39` |
@@ -126,6 +126,8 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
 
 ### Claimed by their authors, not judged yet
 
+- `epic/proof--model-kept`: `tessr setup clear` stops the engine and then deletes `$GIT_DIR/tessera/` whole, the lock file with it (`src/tessr/doors/cli.py`, about line 2141). A command that starts an engine between the two leaves an engine that no client can reach, until it goes idle after 10 minutes, and a second one starts (run, the deletion held open by the test). No wrong number was seen.
+
 Each has a strict expected failure on its branch. A fresh judge replays each before it moves to the list above.
 
 - `epic/proof--map-ac-3`, one test: the engine's refusal of a body with a bad `plan` is located at the endpoint, where AC-237 says at the field. Nothing is lost: question 17.
@@ -166,6 +168,8 @@ Answers are read at each step: `git fetch -q origin owner/answers && git show or
 16. A branch rebased or squash-merged onto a renumbering of the sections that it cites ends green with the wrong section, for final numbers too (run by the designer for one commit and for a rebase). **Recommendation:** a question of its own, for every id, after the release.
 
 17. AC-237 says that a body with a missing or wrong `plan` is refused "located at the field", its `found` the JSON type or `missing`. The engine locates it at the endpoint and shows the value sent, and an older test asserts that. **Recommendation:** amend AC-237: the value helps more than its type.
+
+18. `tessr setup clear` and the lock file (above). **Recommendation:** it keeps `engine.lock` and deletes the rest.
 
 ## Changes outside the files owned
 
