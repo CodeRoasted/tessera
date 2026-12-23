@@ -1947,7 +1947,7 @@ def only_asks_fetch(diagnostics: list[Diagnostic]) -> bool:
 def removal_errors(git: Git, state: DesiredState, removes: tuple[str, ...], heads: dict[str, ledger.LedgerHead | None],
                    refs: dict[str, str]) -> list[Diagnostic]:
     """C2's refusal of a tree that removes a registry whose ledger, as last fetched, still holds an active row
-    (ADR-23.2.6), or that gives the key of a ledger holding a row, in any state, to the other kind of registry
+    (ADR-23.2.6), or that gives the key of a ledger that says its kind to the other kind of registry
     (`converge.taken_over`, ADR-1.2): `E-CONVERGE-REMOVED` at the configuration file, naming the rows, as convergence
     would refuse either once landed. `heads` are the declared ledgers' as judged, read for their kind alone."""
     out = []

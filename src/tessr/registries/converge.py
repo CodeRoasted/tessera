@@ -535,8 +535,11 @@ def taken_over(state: DesiredState, key: str, head: ledger.LedgerHead) -> str | 
     """The table of `state` that declares `key` for the other kind of registry than the one `head` was written by, the
     global registry's Ledger, which binds names, or a Registry's, which binds none: that declaration drops the Registry
     the Ledger numbers as its removal does (ADR-1.2), and would write one Ledger over the other's. None where the kinds
-    agree, where `state` declares no such key, and for a Ledger with no row, which is of neither kind yet."""
-    if not head.rows or not state.declares_ledger(key) or head.binds_names == (key not in state.registries):
+    agree, where `state` declares no such key, and for a Ledger of neither kind yet: one with no row, or whose every
+    row is a number released as unknown, the one row with no locator, which names no document and no name."""
+    if not any(row.locator for row in head.rows):
+        return None
+    if not state.declares_ledger(key) or head.binds_names == (key not in state.registries):
         return None
     return "[global]" if key not in state.registries else f"[registries.{key}]"
 
