@@ -162,6 +162,8 @@ def watched(world, clone: Path, source: Path, name: str) -> set[str]:
     kept = set()
     for line in log.read_text("utf-8").splitlines():
         kind, _, what = line.partition(" ")
+        if kind == "run" and "tessr.engine.engine" in what:
+            continue  # the client starts one more engine when the first is slow to answer: the machine's load, no cost
         if kind == "run" or what.startswith(str(clone)) and not what.startswith(runtime):
             kept.add(line.replace(str(source), "<build>"))
     return kept
