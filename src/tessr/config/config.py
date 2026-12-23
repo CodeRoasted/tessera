@@ -11,7 +11,7 @@ import unicodedata
 from dataclasses import dataclass, field, replace
 from importlib import resources
 from pathlib import Path
-from typing import Any, Iterable, Iterator
+from typing import Any, Callable, Iterable, Iterator
 
 from .. import quantity
 from ..documents.forms import (PARAGRAPH, PARAGRAPH_SHAPE, PARAGRAPH_SYNTAX, SHAPES, UNLABELLED_NONE, DocumentForm, LabelRule,
@@ -30,6 +30,14 @@ from .template import (DEFAULT_TEMPLATE, NOT_NUMBERED, NUMBERED, BoundTemplate, 
 STORAGE_KEYS = ("kind", "path", "file_name", "exclude", "candidates", "include")
 SCHEMA_VERSION = 15
 SCHEMA_FILE = f"schema/tessera-config-{SCHEMA_VERSION}.json"
+RELEASED_SCHEMAS: dict[int, Callable[[dict[str, Any]], dict[str, Any]]] = {
+    14: lambda document: {**document, "schema": SCHEMA_VERSION},
+}
+"""The reader of each released schema before this build's (ADR-6.2): a configuration of it, as `SCHEMA_VERSION` spells
+the same one. A released schema is one that a `tessr` on the package index has carried; no reader is ever dropped, and
+the build that raises `SCHEMA_VERSION` past a released one adds its entry here. A commit of the history and a foreign
+tip alone are read through it (`current_spelling`), never the tree a build judges, nor the Desired state (ADR-1.2).
+Schema 15 accepts every key of 14, whose reader changes the number alone."""
 
 _SUPPORTED_KEYWORDS = {
     "$schema", "$id", "$defs", "$ref", "title", "description", "type", "const", "pattern",
@@ -1035,11 +1043,26 @@ def _sort_key(diag: Diagnostic) -> tuple:
     return (file_label != REGISTRIES_FILE, path, diag.rule)
 
 
-def validate_documents(contents: dict[str, bytes | None], ctx: FormatContext
+def reads_schema(schema: int) -> bool:
+    """Whether this build reads a configuration of `schema` in history and at a foreign tip (ADR-6.2, ADR-33.2.3): its
+    own, or a released one (`RELEASED_SCHEMAS`)."""
+    return schema == SCHEMA_VERSION or schema in RELEASED_SCHEMAS
+
+
+def current_spelling(document: dict[str, Any]) -> dict[str, Any]:
+    """`document`, a configuration of the history or of a foreign tip, as this build's schema spells it: one of a
+    released schema through its reader (`RELEASED_SCHEMAS`), any other as it stands."""
+    schema = document.get("schema")
+    return RELEASED_SCHEMAS[schema](document) if type(schema) is int and schema in RELEASED_SCHEMAS else document
+
+
+def validate_documents(contents: dict[str, bytes | None], ctx: FormatContext, released: bool = False
                        ) -> tuple[dict[str, dict[str, Any]], list[Diagnostic]]:
     """Validate the configuration file, `contents[REGISTRIES_FILE]`; returns the parsed document and every defect, sorted
     (file, key path, rule). A file whose `schema` is another value than this tool's gets that one defect, at its
-    `schema` key (ADR-1): no other key is read against a shape the file does not declare."""
+    `schema` key (ADR-1): no other key is read against a shape the file does not declare. `released`, for a commit of
+    the history and a foreign tip alone: a file of a released schema is read as this build spells it
+    (`current_spelling`), then validated as any other (ADR-6.2)."""
     schema = load_schema()
     documents: dict[str, dict[str, Any]] = {}
     diagnostics: list[Diagnostic] = []
@@ -1047,6 +1070,7 @@ def validate_documents(contents: dict[str, bytes | None], ctx: FormatContext
     document, syntax = parse_toml(REGISTRIES_FILE, contents[REGISTRIES_FILE])
     diagnostics.extend(syntax)
     if document is not None:
+        document = current_spelling(document) if released else document
         documents[REGISTRIES_FILE] = document
         validator = SchemaValidator(schema, REGISTRIES_FILE, ctx)
         if "schema" in document and not (type(document["schema"]) is int and document["schema"] == SCHEMA_VERSION):
@@ -2436,19 +2460,21 @@ DECLARED_CACHE_ENTRIES = 64
 _declared_at: dict[tuple[str, str], dict[str, Registry] | None] = {}
 
 
-def declared_registries(git: Git, contents: dict[str, bytes | None],
-                        ctx: FormatContext | None = None) -> dict[str, Registry] | None:
+def declared_registries(git: Git, contents: dict[str, bytes | None], ctx: FormatContext | None = None,
+                        released: bool = False) -> dict[str, Registry] | None:
     """The registries a configuration declares (`contents` by path, `REGISTRIES_FILE` among them), read as this tool
     reads them (validated in `ctx`, else in a fresh `format_context`); None when the configuration file is absent or the
-    configuration holds a defect (one of another schema included)."""
+    configuration holds a defect (one of another schema included, but a released one under `released`, which
+    `validate_documents` takes for a commit of the history)."""
     if contents.get(REGISTRIES_FILE) is None:
         return None
-    documents, diagnostics = validate_documents(contents, ctx if ctx is not None else format_context(git))
+    documents, diagnostics = validate_documents(contents, ctx if ctx is not None else format_context(git), released)
     return None if diagnostics else state_from(documents, None, contents[REGISTRIES_FILE]).registries
 
 
 def registries_at(git: Git, commit: str) -> dict[str, Registry] | None:
-    """The registries the configuration committed at `commit` declares (`declared_registries`), memoised per
+    """The registries the configuration committed at `commit` declares (`declared_registries`), a released schema's
+    included (`RELEASED_SCHEMAS`), memoised per
     commit: a commit's configuration never changes."""
     return registries_at_many(git, [commit])[commit]
 
@@ -2467,7 +2493,7 @@ def registries_at_many(git: Git, commits: list[str]) -> dict[str, dict[str, Regi
         for commit in unread:
             data = found[f"{commit}:{REGISTRIES_FILE}"]
             if data not in validated:
-                validated[data] = declared_registries(git, {REGISTRIES_FILE: data}, ctx)
+                validated[data] = declared_registries(git, {REGISTRIES_FILE: data}, ctx, released=True)
             out[commit] = validated[data]
             if failed():
                 continue
@@ -2507,8 +2533,8 @@ def _defect_table(diagnostic: Diagnostic) -> str | None:
 def readable_at(git: Git, commits: list[str]) -> dict[str, bool | None]:
     """What each of `commits` declares, for the readable boundary (ADR-6.2): None when its tree holds no registries
     file, which declares no configuration of its own; True when that file is readable as `check` reads its own
-    (`unreadable`); False when it is not, a configuration this build does not read. Until the first release a build
-    reads its own schema alone. One `git cat-file --batch` for every commit's configuration file."""
+    (`unreadable`), one of a released schema through its reader (`RELEASED_SCHEMAS`); False when it is not, a
+    configuration this build does not read. One `git cat-file --batch` for every commit's configuration file."""
     found = git.read_paths([f"{commit}:{REGISTRIES_FILE}" for commit in commits])
     ctx = format_context(git)
     out: dict[str, bool | None] = {}
@@ -2517,7 +2543,7 @@ def readable_at(git: Git, commits: list[str]) -> dict[str, bool | None]:
         if contents[REGISTRIES_FILE] is None:
             out[commit] = None
             continue
-        _, diagnostics = validate_documents(contents, ctx)
+        _, diagnostics = validate_documents(contents, ctx, released=True)
         out[commit] = not unreadable(diagnostics)
     return out
 
