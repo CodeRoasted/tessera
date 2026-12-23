@@ -3976,7 +3976,8 @@ class Service:
         (`lazy_fetch_scopes`). `{"fetched": None}` in local mode declaring no scope,
         offline or past the deadline, `E-ALLOC-REGRESSION` for a regressed ledger; in local mode declaring scopes, the
         view as it stands. A None answer pauses the lazy fetch (`pause_lazy_fetch`): offline or past the deadline, since
-        in local mode no run asks for one, no finding there naming the fetch (`checking.fetch_next`). A job the queue
+        in local mode no run asks for one, no finding there naming the fetch (`checking.fetch_next`). Nor is there an
+        answer where no configuration is read after the fetch: the run keeps its first judgement (ADR-8.2). A job the queue
         starts past its deadline runs no git: it reads no desired state, and its answer carries its own null
         coordinate, so the queue locates none; it pauses nothing, the run that gave up on it having paused the lazy
         fetch then, and a `tessr sync` it waited behind may have ended that pause since. The Ledgers are fetched from
@@ -3987,7 +3988,7 @@ class Service:
         located = fetch_coordinate(self.git)
         allocator = self.allocator(located)
         if located.local_mode:
-            scopes = self._fetched_configuration()[0].scopes
+            scopes = self._lazy_scopes()
             if not scopes:
                 return {"fetched": None}
             return {"fetched": Fetched(allocator.view_refs()), "scopes": scopes}
@@ -3995,7 +3996,15 @@ class Service:
         if fetched is None:
             self.pause_lazy_fetch()
             return {"fetched": None}
-        return {"fetched": fetched, "scopes": self._fetched_configuration()[0].scopes}
+        scopes = self._lazy_scopes()
+        return {"fetched": None} if scopes is None else {"fetched": fetched, "scopes": scopes}
+
+    def _lazy_scopes(self) -> dict[str, str] | None:
+        """The foreign scopes of the configuration `_fetched_configuration` reads, None where it reads none."""
+        try:
+            return self._fetched_configuration()[0].scopes
+        except TesseraError:
+            return None
 
     def lazy_fetch_scopes(self, fetched: Fetched, declared: dict[str, str]) -> Fetched:
         """The lazy fetch's foreign scopes (ADR-33.2.3), on the request's thread, beside the serial queue, once its
@@ -4364,7 +4373,9 @@ class Service:
 
     def _fetched_configuration(self) -> tuple[DesiredState, dict[str, Any], bool]:
         """The configuration a fetch reads once it has fetched (RUL-208, point 2): the Desired state, its configuration
-        line, False; while a schema bump is in flight (`bump_in_flight`), the working tree's own configuration in its
+        line, False; while the working tree changes the mode or repairs a refused Desired state (ADR-8.2), the
+        configuration `check` judges it by and its line, True, the Desired state's refusal where it judges it by none;
+        while a schema bump is in flight (`bump_in_flight`), the working tree's own configuration in its
         place, where this tool validates it, with the line `check` prints for a bump of the working tree (`Bump`),
         True. A fetch writes this clone's view alone, so reading a configuration that has not landed shares nothing;
         the bump's `check` refuses one whose Coordinate or scopes differ (`check._bump_changes`). Where this tool
@@ -4372,13 +4383,17 @@ class Service:
         cannot be located (`DefaultUnlocated`, ADR-1.2), the working tree's own, as a read judges it, True."""
         try:
             state = self.desired()
-        except DefaultUnlocated:
+        except (DefaultUnlocated, DesiredElsewhere):
             _, state, configuration = self.judged(WORKTREE, read=True)
             return state, configuration, True
         except DesiredRefused as refused:
             bump = bump_in_flight(self.git)
             if bump is None:
-                raise
+                try:
+                    _, state, configuration = self.judged(WORKTREE, read=True)
+                except TesseraError:
+                    raise refused from None
+                return state, configuration, True
             contents = read_worktree_files(self.git)
             documents, diagnostics = validate_documents(contents, format_context(self.git))
             if diagnostics:

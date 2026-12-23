@@ -2251,12 +2251,12 @@ def locate_coordinate(git: Git, pointers: tuple[str | None, str] | None = None) 
     return ref, commit, branch, remote
 
 
-def coordinate_state(git: Git) -> DesiredState:
-    """The Coordinate alone (RUL-208, point 1): the allocator remote and the Default branch the working tree's pointers
-    locate, read as plain TOML (`locate_coordinate`), as a state that declares no Registry and validated no
+def coordinate_state(git: Git, pointers: tuple[str | None, str] | None = None) -> DesiredState:
+    """The Coordinate alone (RUL-208, point 1): the allocator remote and the Default branch `pointers`, or else the
+    working tree's, locate, read as plain TOML (`locate_coordinate`), as a state that declares no Registry and validated no
     configuration. A fetch reads it before it fetches, so that what it fetches depends on no schema; every other read
     of a configuration takes the Desired state."""
-    _, commit, branch, remote = locate_coordinate(git)
+    _, commit, branch, remote = locate_coordinate(git, pointers)
     return DesiredState(commit, "", branch, remote, {})
 
 
@@ -2264,11 +2264,25 @@ def fetch_coordinate(git: Git) -> DesiredState:
     """The Coordinate the ledger fetch of a read reads (`coordinate_state`): the session's fetch, the lazy fetch and
     `tessr system fetch`. Where the default branch cannot be located (`DefaultUnlocated`), the remote alone, no commit
     and no branch: that fetch needs the remote alone, and fetches its ledgers and no branch (ADR-1.2, as amended on
-    2026-12-17). `tessr sync`, a side effect, reads `coordinate_state`, and refuses there."""
+    2026-12-17). While the working tree changes the mode (ADR-8.2), the default branch it locates naming another
+    remote, the Coordinate of the mode it leaves, `HEAD`'s, by which `check` judges it. `tessr sync`, a side effect,
+    reads `coordinate_state`, and refuses there."""
     try:
-        return coordinate_state(git)
+        located = coordinate_state(git)
     except DefaultUnlocated as unlocated:
         return DesiredState(None, "", "", unlocated.remote, {})
+    left = head_pointers(git)
+    if left is None or left[1] == located.remote:
+        return located
+    spec = f"{located.coordinate}:{REGISTRIES_FILE}"
+    data = git.read_paths([spec])[spec]
+    landed = None if data is None else _named_pointers({REGISTRIES_FILE: data})
+    if landed is None or landed[1] == located.remote:
+        return located
+    try:
+        return coordinate_state(git, left)
+    except TesseraError:
+        return located
 
 
 REPAIR_NEXT = (f"repair {REGISTRIES_FILE} and land it: the commit hook judges a repair by its own configuration")
