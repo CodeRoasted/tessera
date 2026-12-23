@@ -28,14 +28,14 @@ Each fault was planted with `tools/mutation/plant.py`. "Before" is the test as i
 
 `test_migrate.py` catches the writing plan of the second line, so the suite was not blind to it; AC-37's own test was.
 
-For `test_cli_usage.py::test_a_color_argparse_did_not_take_leaves_auto`, a planted fault survived, but none of its four
-cases reaches the changed branch (a line that names no command). Whether another test holds that branch was not looked at.
+For `test_cli_usage.py::test_a_color_argparse_did_not_take_leaves_auto`, a planted fault survived. It changes the branch
+of a line that names no command, which none of its four cases seems to reach. Whether another test holds it is open.
 
 ## Candidates that are sound
 
-The reader's 17 strong candidates were read one by one, and 8 of the 18 tests that only compare two answers. Seven were also
-given a fault and went red: AC-503's budget, AC-583's trusted file, the `S >= L` signature, AC-569's counts, AC-330's
-equal titles, AC-478 with no commit, and the clone with an uncommitted configuration. A fault for
+The reader's 17 strong candidates were read one by one, and 8 of the 18 tests that only compare two answers. Seven
+were also given a fault and went red: AC-503's budget, AC-583's trusted file, the `S >= L` signature, AC-569's counts,
+AC-330's equal titles, AC-478 with no commit, and the clone with an uncommitted configuration. A fault for
 `test_ac423_init_with_no_remote_drafts_no_scope` went red because `init` failed, not for the test's reason: it proves
 nothing. The others were judged by reading alone.
 
@@ -55,18 +55,18 @@ entries, and both are empty in this repository. Its other assertions run.
 
 ## Time
 
-The record covers about 8,000 of 9,651 tests, taken under a load of 12 to 22 on 4 cores by two runs. Only the shares
-mean something. The 50 dearest tests take 16% of the test time, the 200 dearest 30%, the 1,000 dearest 62%.
+The record covers 9,635 of 9,651 tests, taken under a load of 12 to 22 on 4 cores by two runs. Only the shares mean
+something. The 50 dearest tests take 13% of the test time, the 200 dearest 25%, the 1,000 dearest 55%.
 
 | Share | Test | What makes it dear |
 |---|---|---|
-| 2.6% | `test_index_history.py::test_every_versions_row_facts_...` | every row of every version of this repository's registries, read directly each time; it grows with each commit |
-| 1.6% | `test_allocator_concurrency.py::test_ac473_two_clones_...` | mints against a remote; AC-473 states the load |
-| 0.9% | `test_index_history.py::test_every_versions_rows_...` | every version, twice; it grows with each commit |
-| 0.5% | `test_index_history.py::test_the_keys_folded_...` | the same |
-| 0.5% | `test_index_cache.py::test_ac197_answers_identical_...` | 150 processes: each command asked twice, under two budgets |
-| 0.5% | `test_allocator_concurrency.py::test_ac8_...` | 1,000 mints, stated by AC-8 |
-| 0.3% | `test_engine_limits.py::test_ac244_a_churning_flood_...` | 120 s of fixed flood, stated by AC-244 |
+| 1.9% | `test_index_history.py::test_every_versions_row_facts_...` | every row of every version of this repository's registries, read directly each time; it grows with each commit |
+| 1.1% | `test_allocator_concurrency.py::test_ac473_two_clones_...` | mints against a remote; not looked at further |
+| 1.0% | `test_index_history.py`, two more tests | every version, twice; they grow with each commit |
+| 0.6% | `test_allocator_several.py::test_ac536_never_twice_under_load` | not looked at |
+| 0.4% + 0.4% | `test_guide_replay.py`, two tests on `007-check-and-the-commit-hook.md` | each replays the same chapter: a pair to try joining |
+| 0.3% | `test_index_cache.py::test_ac197_answers_identical_...` | 150 processes: each command asked twice, under two budgets |
+| 0.3% | `test_allocator_concurrency.py::test_ac8_...` | 1,000 mints, stated by AC-8 |
 
 `python3 tools/measure/suite_seconds.py <hits> --top 50` prints the whole tables, by file and by criterion too.
 
@@ -75,15 +75,18 @@ The bound is (tests - 1) × the cheapest test that calls the builder.
 
 | Builder | Tests | Bound, share of the time | Can `scene.diff` copy it |
 |---|---|---|---|
-| `test_cli_system_graph.py::view_fixture` | 19 | 1.2% | yes, tried |
-| `support/scopes.py::names_fixture` | 12 | 1.3% | no: it commits an absolute URL of its remote |
-| `support/scopes.py::scopes_fixture` | 24 | 1.1% | no, the same |
-| `test_check_shapes.py::filled_repo` | 41 | 0.8% | likely; its trial held one test, so it measured nothing |
-| `support/restore.py::names_fixture` | 14 | 0.6% | yes, tried |
-| `support/words.py::words_fixture`, `test_entries_retire.py::guard_fixture` | 11, 12 | 0.5% each | not looked at |
-| `test_clear.py::installed` | 16 | 0.4% | yes, tried |
-| `test_purge.py::withdrawn_remote` | 15 | 0.3% | yes, tried |
-| `test_service_above_view.py::pulled` | 17 | 0.3% | yes, tried |
+| `support/scopes.py::names_fixture` | 44 | 2.4% | no: it commits an absolute URL of its remote |
+| `support/scopes.py::scopes_fixture` | 51 | 1.5% | no, the same |
+| `test_cli_system_graph.py::view_fixture` | 19 | 0.8% | yes, tried |
+| `test_check_shapes.py::filled_repo` | 41 | 0.6% | likely; its trial held one test, so it measured nothing |
+| `support/drafted.py::drafted_fixture` | 48 | 0.5% | not looked at |
+| `support/restore.py::names_fixture` | 14 | 0.4% | yes, tried |
+| `test_clear.py::installed` | 16 | 0.3% | yes, tried |
+| `test_purge.py::withdrawn_remote` | 15 | 0.2% | yes, tried |
+| `test_service_above_view.py::pulled` | 17 | 0.2% | yes, tried |
+
+The first two rows are the largest saving left. A way to try: the copy's global git configuration maps the old URL to
+the new one (`url.<new>.insteadOf`), and the tests that compare the printed URL keep a build of their own.
 
 ## Ready to apply
 
@@ -92,7 +95,7 @@ the other, on the loaded machine. CPU is that of the test process and the comman
 
 | Rank | Diff | Wall before → after | CPU before → after | Red on its fault | Risk |
 |---|---|---|---|---|---|
-| 1 | `facts.diff`: a row's direct reading is computed once for the same bytes and key | trial running | | not yet | low: the reading is a function of those two |
+| 1 | `facts.diff`: a row's direct reading is computed once for the same bytes and key | 278 → 76 s | 144 → 34 | yes | low: the reading is a function of those two, and the record is still read for every row |
 | 2 | `scene.diff`: a scene built once per worker and copied | 3 tests each: graph 95 → 58 s; restore 58 → 31; purge 57 → 29; clear 35 → 23; above 39 → 27 | 17 → 10; 7.9 → 3.8; 9.5 → 4.6; 5.3 → 3.6; 5.2 → 3.4 | yes, on AC-354's mark | medium: it touches the harness; only the 15 tests named and AC-354's mark test ran under it, not the whole files |
 | 3 | `ac43.diff`: titles that give the same locators are tried once | 229 → 139 s | 120 → 76 (user) | yes, on 2 faults | low: the same set of locators is parsed |
 | 4 | `ac74.diff`: the expected answer is asked in-process, as AC-31 does | 70 → 48; 82 → 55 s | 23 → 11; 24 → 11 | yes | low: `check` itself still runs from the command line |
@@ -100,7 +103,7 @@ the other, on the loaded machine. CPU is that of the test process and the comman
 | 6 | `poll.diff`: wait until no engine runs, for 2 s at most | 22.6 → 20.1; 21.7 → 18.5 s | same | yes | low |
 
 A copied scene saved 18, 14, 14, 6 and 6 s of loaded test time for each test after the first. Over the 81 tests that
-call the five builders, with one build a worker, that is about 700 s of 45,000 s, 1.5% (computed, not run).
+call the five builders, with one build a worker, that is about 700 s of 64,000 s, 1.1% (computed, not run).
 
 Tried and not proposed: a cheaper `git` shim for `test_engine_reader.py` (99 → 94 s, one run, within the noise), and a
 scene for `ids_world` (29 → 28 s). A copied `seeded_remote` was written and not run.
@@ -109,7 +112,7 @@ scene for `ids_world` (29 → 28 s). A copied `seeded_remote` was written and no
 
 | Question | Recommendation |
 |---|---|
-| `test_index_history.py` reads the whole history, 4% of the test time, and grows with each commit. Bound it to the last N versions plus a sample of the older ones? | Apply `facts.diff` first if its trial holds; then decide on a bound, since it does weaken the test |
+| `test_index_history.py` reads the whole history, 2.9% of the test time, and grows with each commit. Bound it to the last N versions plus a sample of the older ones? | Apply `facts.diff` first; then decide on a bound, since it does weaken the test |
 | AC-249's loop calls `capacity()` for every limit from 1,025 to 4,096, where the budget is 1,024 each time. Try one limit in ten there? | Yes, once the criterion says so: three quarters of its loop is that range |
 | AC-244's flood lasts 120 s of real time. Shorten the minute in the engine under test? | No: the criterion states the minute |
 
