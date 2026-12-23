@@ -15283,3 +15283,149 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
   declared field.
 - A declared field of another kind, such as a `date`, stands in none of these answers.
 - Over an import of the fixture, each answer is the same. Where the view withholds the field's line, no value is.
+
+## AC-draft-7a1c9d-2 — A file-name template that opens with `**/` numbers a file at any depth, and the mark stands nowhere else
+
+Decided, not built: the mark `**/`, proved by the tests of the template and of `tessr setup validate`.
+
+With `path = "keps"`, `candidates = "named"` and `file_name = "**/{n}-{title}/README.md"`:
+
+- `keps/7-a/README.md` states 7, `keps/sig-a/8-b/README.md` 8, `keps/sig-a/addons/9-c/README.md` 9, and
+  `keps/sig-a/8-b/10-d/README.md` 10;
+- `keps/sig-a/8-b/notes.md`, `keps/sig-a/README.md`, `keps/sig-a/x-8-b/README.md` and `docs/8-b/README.md` are no
+  candidates;
+- `keps/sig-a/0752-e/README.md` and `keps/sig-a/0000-f/README.md` are refused `E-FORM-NAME`, as they are without folders;
+- `tessr setup validate --worktree` prints `valid (worktree)`, and so it does for `**/{PREFIX}-{n:03}.md`.
+
+Each of these templates is refused `E-CONFIG-SCHEMA` at `file_name`: `**`, `**/`, `**/**/{n}.md`, `a/**/{n}.md`,
+`**{n}.md`, `*/{n}.md`, `{n}/**/x.md`.
+
+## AC-draft-7a1c9d-3 — One Registry adopts a numbering spread over folders of several depths, and its next number is above every folder's
+
+Decided, not built: the adoption over folders, proved by a test through the command line.
+
+The fixture has a remote and the declaration of AC-draft-7a1c9d-2, landed. It holds `keps/sig-a/2-two/README.md`,
+`keps/sig-b/5-five/README.md` and `keps/sig-b/addons/3-three/README.md`. The document of 2 writes `KEP-3` and `KEP-5`.
+An earlier commit deleted `keps/sig-a/20200309-old/README.md`, and `exclude` holds `**/20200309-*/**`.
+
+- `tessr init` adopts exactly `KEP-2`, `KEP-3` and `KEP-5`, each at the file that states it, and changes no document;
+- `tessr check` exits 0, and `tessr brief KEP-2` lists two citations, both bound;
+- `tessr mint keps "Six" --in keps/sig-a --plan` prints `KEP-6` and `keps/sig-a/6-six/README.md`;
+- without the `exclude` line, the same plan prints `KEP-20200310`: a deleted number stays taken.
+
+## AC-draft-7a1c9d-4 — A number two folders state is never two entries, at adoption, by hand, or after two branches merge
+
+Decided, not built: one number over several folders, proved by a test through the command line.
+
+- **At adoption.** With `keps/sig-a/2-two/README.md` and `keps/sig-b/2-other/README.md`, and three files that state
+  numbers of their own, `tessr setup detect keps --plan` proposes `exclude` with both files and prints the
+  `duplicate:` line of AC-347 with both paths. `tessr init` then adopts neither, and no Entry holds 2. With the second
+  path taken out of `exclude` and that change landed, `tessr adopt keps/sig-b/2-other/README.md` gives it `KEP-2`.
+- **By hand.** On the fixture of AC-draft-7a1c9d-3, a new `keps/sig-b/2-again/README.md` makes `tessr check --tree
+  staged` exit 1 with `E-ENTRY-UNREGISTERED` at that path. `tessr adopt` of it exits 1 with `E-ADOPT-NUMBER-TAKEN`, which
+  names `sig-a/2-two/README.md`. No ref of the remote moves.
+- **Two branches.** Branch one adopts `keps/sig-a/7-one/README.md`. Branch two, cut from the same commit, adds
+  `keps/sig-b/7-two/README.md`, another document, past the hook. `git merge` of both, in either order, reports no
+  conflict. `tessr check` then exits 1 at `keps/sig-b/7-two/README.md` alone, `tessr brief KEP-7` shows
+  `keps/sig-a/7-one/README.md`, and no `next:` printed names `tessr relink`.
+
+## AC-draft-7a1c9d-5 — tessr mint --in names the folder of the new Entry, and a mint without it is refused before any number is taken
+
+Decided, not built: the folder of a mint, proved by a test through the command line.
+
+On the fixture of AC-draft-7a1c9d-3, with two more documents in `keps/sig-b`, which state 1 and 4:
+
+- `tessr mint keps "Pod widget" --in keps/sig-a` writes `keps/sig-a/6-pod-widget/README.md`, whose first line is
+  `# KEP-6 — Pod widget`. The same command run in `keps` with `--in sig-a` plans the same path;
+- `--in keps` writes below the storage path itself, and `--also "Second"` writes both files in the folder named;
+- `--in keps/sig-new` exits 0 and prints `new folder: keps/sig-new`; `--in keps/sig-a` prints no such line;
+- each of these exits 1 with `E-MINT-FOLDER`, writes no file and moves no ref of the remote: no `--in`; `--in docs`;
+  `--in keps/SIG-A`; `--in keps/20200309-x`. The first names `keps/sig-b (3)` before `keps/sig-a (1)`, at most five
+  folders, and its `next:` is `tessr mint keps "Pod widget" --in <folder>`;
+- on a Registry whose template does not open with the mark, `--in` is `E-CLI-USAGE`.
+
+## AC-draft-7a1c9d-6 — A draft keeps the folder it stands in, wherever below the storage a person moves it
+
+Decided, not built: a draft below the storage path, proved by a test through the command line.
+
+On the fixture of AC-draft-7a1c9d-3, `tessr mint keps "Pod widget" --in keps/sig-a --provisional` writes
+`keps/sig-a/<Provisional id>.md`.
+
+- `tessr sync` then writes `keps/sig-a/6-pod-widget/README.md`, and the draft file is gone;
+- with the draft moved by `git mv` to `keps/sig-b/addons/` first, it writes `keps/sig-b/addons/6-pod-widget/README.md`;
+- between the two, `tessr check` names the draft at the path it stands at, and no tree that holds the draft makes
+  `tessr sync --plan` print `nothing to sync`;
+- on a Registry whose template does not open with the mark, a draft is read directly under the storage path alone.
+
+## AC-draft-7a1c9d-7 — An Entry moved to another folder of its Registry keeps its number, and never becomes another Registry's file
+
+Decided, not built: a move between folders, proved by a test through the command line.
+
+On the fixture of AC-draft-7a1c9d-3:
+
+- `git mv keps/sig-a/2-two keps/sig-b/2-two`, committed: `tessr check` exits 0, `tessr brief KEP-2` shows the new path,
+  and after `tessr sync` the Ledger records `sig-b/2-two/README.md`;
+- `git mv keps/sig-a keps/sig-c` moves every Entry below it the same way;
+- the same move with an edit of the file, in one commit, is refused, and the printed `tessr relink KEP-2 <new path>`
+  clears it;
+- a copy of `keps/sig-a/2-two` in `keps/sig-b` leaves `KEP-2` at `keps/sig-a` and is refused as a second file.
+
+With two registries that share `documentation`, templates `SA{n:04}.md` and `SX{n:04}.md`, `git mv
+documentation/SA1000.md documentation/SX1000.md` leaves `SA-1000` unbound, and the file is reported once, as an
+Unregistered file of the second.
+
+## AC-draft-7a1c9d-8 — Two registries may share a folder when no path can belong to both, and the refusal shows such a path
+
+Decided, not built: rule S3 over the paths a storage can hold, proved by a test on `tessr setup validate --worktree`.
+
+Each pair is two directory registries, `candidates = "named"` where nothing else is said. Accepted, `valid (worktree)`:
+
+- `documentation` with `SA{n:04}.md`, and `documentation` with `SX{n:04}.md`;
+- `.` with `**/MASTG-TEST-{n:04}.md`, and `demos` with `**/MASTG-DEMO-{n:04}.md`;
+- `criteres` with `1.{n}/index.md`, and `criteres` with `10.{n}/index.md`;
+- `.` with `adr-{n:03}-{title}.md`, and `docs/rulings` with `candidates = "all"`.
+
+Refused, `E-CONFIG-SEMANTIC`, with a path that both storages hold, which the test matches against both declarations:
+
+- `docs` with `{n}-{title}.md`, and `docs` with `{n:04}-{title}.md`;
+- `docs` with `{title}-{n}.md`, and `docs` with `SA-{n}.md`;
+- `docs` with `sa{n}.md`, and `docs` with `SA{n}.md`, which differ by letter case alone;
+- `.` with `**/{n}-{title}.md`, and `docs/rulings` with `candidates = "all"`;
+- the first accepted pair, with `include = ["SX1101.md"]` on the first.
+
+An `exclude` line on either side changes no verdict. Over 500 pairs of templates that a generator makes from a fixed
+seed, a pair is accepted exactly when no path of a listing the test builds from both templates is a candidate of both.
+
+## AC-draft-7a1c9d-9 — registry move to a template that opens with `**/` moves no file the new storage already names
+
+Decided, not built: the widening of a Registry, proved by a test through the command line.
+
+A Registry holds `KEP-1` and `KEP-4` at `path = "keps/sig-node"`, with `file_name = "{n}-{title}/README.md"`. Beside it,
+`keps/sig-a/2-two/README.md` is in no Registry.
+
+- `tessr registry move keps --path keps --template "**/{n}-{title}/README.md" --plan` prints the diff of `path` and
+  `file_name`, and no `git mv` line;
+- run without `--plan`, landed and followed by `tessr sync`, it leaves every document's path and bytes as they were,
+  and the Ledger records `sig-node/1-one/README.md`;
+- `tessr check` then refuses `keps/sig-a/2-two/README.md` as an Unregistered file, and `tessr adopt` gives it `KEP-2`.
+
+## AC-draft-7a1c9d-10 — A folder that appears later needs no change of configuration
+
+Decided, not built: a new folder, proved by a test through the command line.
+
+On the fixture of AC-draft-7a1c9d-3, a commit adds `keps/sig-new/wg/8-eight/README.md`. With no change under `.tessera/`:
+
+- `tessr check --tree staged` refuses the file `E-ENTRY-UNREGISTERED`, and its `next:`, run as printed without `--plan`,
+  adopts it as `KEP-8`;
+- the next `tessr mint keps "Nine" --in keps/sig-new/wg` gives `KEP-9`.
+
+## AC-draft-7a1c9d-11 — More folders start no more git processes, and a configuration without the mark answers as before
+
+Decided, not built: what the mark costs, proved by a test that counts the git processes of a request.
+
+Two fixtures hold the same 200 documents, one in one folder, the other in 40 folders of two depths, each under a template
+that opens with the mark. On each, a first `tessr check` and a second one after an edit of one document start the same
+number of git processes on both, and the two print the same findings.
+
+On a fixture whose templates hold no mark, a mint, a move, a draft and a check print the same bytes as the build before
+the mark did, kept as a golden output, and start as many git processes.
