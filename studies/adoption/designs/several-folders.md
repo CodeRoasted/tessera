@@ -1,12 +1,14 @@
 # One numbering over several folders
 
-Contract: ADR-draft-7a1c9d-1 and AC-draft-7a1c9d-2 to AC-draft-7a1c9d-11. **V**: a command or a script showed it. **I**: inferred.
+Contract: ADR-draft-7a1c9d-1 and AC-draft-7a1c9d-2 to AC-draft-7a1c9d-15. **V**: a command or a script showed it. **I**: inferred.
+The review is answered in `several-folders-answers.md`; what fails on main without this piece is in `several-folders-defects.md`.
 
-**The promise is kept, and reaches further.** No Ledger changes. A number is looked for in every folder of the numbering,
-where today a second folder is not read. One existing hole is met more often, below: "What it does to the promise".
+**The promise.** A project that adopts with the mark from the start keeps it, over every folder. **Widening an existing
+Registry endangers it**: the new folders may state, or have deleted, numbers that the next mint would grant. So the first
+act that grants after a widening reads them and records them first. **One case stays**: a clone that has not fetched the
+widening mints by the old reach, before any other clone has recorded the new one. The other designs have the same case.
 
 ## 1. The need
-
 - Need 3: five projects, 1,316 documents kept out by it alone, 843 false findings, and a mint that gives a number twice.
 - Need 15: three projects, 33 documents alone, 159 more with need 3.
 - mastg shows the harm (V, `git log`): on 2026-06-16 two pull requests, 90 minutes apart, each added `MASTG-TEST-0381`,
@@ -14,7 +16,6 @@ where today a second folder is not read. One existing hole is met more often, be
   history, eleven numbers of four series stood in two files at some commit.
 
 ## 2. Three designs
-
 **A. The template opens with any folders**, on k8s-keps: `path = "keps"`, `file_name = "**/{n}-{title}/README.md"`.
 `tessr mint keps "Pod widget" --in keps/sig-node`. The maintainer sees one Registry, `KEP`. A new SIG needs nothing.
 
@@ -29,7 +30,7 @@ where today a second folder is not read. One existing hole is met more often, be
 | Opens in k8s-keps, of 683 | 681 | 681 | 681 |
 | Opens in mastg, of 1,005 | 1,005, in 7 registries | 1,005; `DEMO` needs 159 folders listed | 1,005; one table for each folder |
 | Cost to the user | one mark; `--in` at each mint | a line for each folder, for ever | a table and a key for each folder, for ever |
-| Cost to build | template, mint, drafts, S3, `registry move` | the same, and Locators over several roots | the same, and the Ledger's key, S1, the declaration's life |
+| Cost to build | template, mint, drafts, S3, `registry move`, the reach in the Ledger | the same, and Locators over several roots | the same, and the Ledger's key, S1, the declaration's life |
 | Breaks | the limit of `RUL-199` point 6 | the same | the same, and S1: one prefix, one Registry |
 | The promise | every folder is read | a folder not listed is not | a folder not declared is not |
 
@@ -43,7 +44,6 @@ four folders each (V), so its configuration has no mark. The template's grammar 
 is refused everywhere but at the start.
 
 ## 3. The questions
-
 - **Which Registry holds a file?** At most one, proved from the configuration, before any tree is read. Two patterns that
   can match one path are refused at `setup validate`, with such a path in the message. `exclude` is not read by the rule.
 - **How deep?** Any depth, the storage path included. What follows `**/` has a fixed number of components, so a path has
@@ -51,16 +51,18 @@ is refused everywhere but at the start.
 - **Where does a mint write?** In the folder `--in` names, an option `mint` has already for the Global registry. Without
   it: `E-MINT-FOLDER`, before any number is taken, with the five fullest folders. No default: `sig-node`, the largest,
   holds 139 of 683. A new folder is accepted and said, so a typing error is seen.
+- **Whose file is it?** The Registry of which it is an Entry's file, a draft or a candidate: one at most. No other Registry
+  reports it, notices it or proposes to rename it. `tessr adopt <folder>` serves every Registry with candidates there.
+- **What does a widening read?** The Default branch's tree and history under the new reach, once, in the act that grants
+  next. Deleted numbers are recorded as removed, and the counter goes above every number stated.
 - **A move between two folders?** The same Entry. An exact move is followed. Today k8s-keps gets `E-ENTRY-UNBOUND` for
-  one it did itself. Two `README.md` of its history changed parent without an edit (V).
+  one it did itself. Four KEPs of its history changed folder without an edit, `4816` among them (V, by the review).
 - **A number two folders already hold?** Excluded, both, until the owner names the record: `KEP-2133`. The other never
   gets that id.
-- **A new folder?** Read from its first commit.
 - **Drafts.** They stand in the folder named, and may be moved. Today a draft moved one folder down is forgotten in
   silence: `check` finds nothing and `sync` prints `nothing to sync` (V).
 
 ## 4. The configurations
-
 Each holds `schema = 15`, `[project]` and `[allocator] remote = "origin"` first. None was run whole: no
 build reads `**/`. With the mark taken out and shared folders set apart, `setup validate` accepts all five (V).
 
@@ -104,7 +106,8 @@ best = { prefix = "BEST", title = "Best practices", counter_start = 1, storage =
 A demo lives in a folder of its own name. The mark reads it; a mint writes the file one folder too high, and a person
 moves it. Its ids, `TEST-26`, are not the project's: that is the piece `spelling`.
 
-**ms-terminal**: 34 of 52, against 19 today. `path = "doc"` avoids defect 4, a Locator that begins with `#`.
+**ms-terminal**: 34 of 52, against 19 today. `path = "doc"` avoids defect 4, a Locator that begins with `#`, as long as no
+spec stands in `doc` itself: `--in doc` would mint one. Defect 4 should be repaired first.
 
 ```toml
 [registries.specs]
@@ -150,7 +153,6 @@ criteria in 13 registries over one folder, `1.{n}/index.md` to `13.{n}/index.md`
 writes those ids: its need is a number of several parts. rhel9-cis has no document, so no configuration.
 
 ## 5. What it costs
-
 Measured on copies whose files a script moved into one folder, with today's build, load 15 on 4 cores (V):
 
 | | Documents | First check | Next checks |
@@ -163,18 +165,20 @@ Measured on copies whose files a script moved into one folder, with today's buil
 - The history read of a storage at the root took git 0.6 s, against 0.2 s for `tests` (V).
 - On the k8s-keps copy, 72 findings name an unknown id, where the trial had 904 false findings, nearly all of that
   kind (V). The first check, 154 s, is paid once in a clone. The judge measures it on an idle machine.
+- **A widening costs one history read, for the whole team**: git took 0.8 s for `keps`, 0.6 s for a root storage (V), then a
+  read of the deleted files. A change of `exclude` costs the same once. Any other grant compares two short texts (I).
 - Not measured: the effect of a root storage on records renewed when a storage changes (I: every commit touches it).
 
 ## 6. What it does to the promise
-
 - **Better**: a second file with a held number is refused in any folder. Two branches that write one number in two folders
   merge without a conflict, and `check` refuses the second file.
-- **The hole that grows**: defect 1. The `next:` printed there is `tessr relink`, and a person who obeys gives the number
-  to the other document. Two folders make this meeting common, since git no longer warns. **Build this after its repair.**
+- **The hole that grows**: defect 1. The `next:` printed there may be `tessr relink`, and a person who obeys gives the number
+  to the other document. Two folders make this common, since git no longer warns. AC-draft-7a1c9d-15 alone waits for the
+  repair, and the mark is not released before it. **No piece owns defect 1: the lead must name one.**
+- **The hole that stays**: a mint takes a number that an unregistered file states, landed past the hook. It is on main.
 - **Still unseen**: a numbered file whose name the template does not name: eight `#n - T/spec.md` of ms-terminal.
 
 ## 7. What must change
-
 | Text | Old | New |
 |---|---|---|
 | `RUL-199`, point 6 | "**One Registry is one folder and one file-name template.** One numbering spread over several folders is a stated limit, and no template field is decided for it." | "**One Registry is one storage path and one file-name template.** A template that opens with `**/` numbers the files of every folder below that path, and a mint into such a Registry names its folder." |
@@ -182,22 +186,27 @@ Measured on copies whose files a script moved into one folder, with today's buil
 | `ADR-4.2` | "**One Registry is one folder and one template** (RUL-199, a stated limit)", and its two points | a pointer to the new record |
 | `UGD-15.8`, S3 | "No storage path equals, contains or is contained by another", with its one case | "No path can be a candidate of two registries", with the examples of AC-draft-7a1c9d-8 |
 | `UGD-16.1` | the grammar, T5 | `template := "**/"? part+` |
-| `ADR-2.2`, the draft's path | `<storage>/<Provisional id>.md` | in any folder below, under the mark |
+| `UGD-15.8`, S8 and S14 | read by the template's first component | no directory Registry's storage may hold that path |
+| `ADR-5.2`, four places | S3 by the first path component; "two storages at one path stay refused, as today"; the name notice "where the template names files"; deleted numbers read at the creation alone | the rules of the new record |
+| `ADR-2.2`, the Ledger's records | no reach | the file `reach` |
+| `UGD-21.14.9`, `UGD-16.1.3` | `in` for the Global registry alone; a name with no folder | `in` for a marked Registry; the folder named |
+| `UGD-7.1.16.3` | "that Entry's directory" | what the template names after the mark |
+| `UC-1.18`, `AC-465` | "Each folder of documents is a Registry of its own"; "one folder holds one Registry" | one numbering may lie in several, and several in one |
 
 `UG-15.3`, `UG-16.1` and the help of `mint` follow. **If the owner keeps point 6**, sharing a folder (S3) still stands
 alone: it serves stylecop and touches no ruling.
 
 `UGD-15.8` gives `{title}/{PREFIX}-{n}.md` at `.` beside `docs/rulings` as refused. The new rule accepts it: a path of
-two components is never below `docs/rulings`. For a configuration without the mark, S3 only lifts refusals.
+two components is never below `docs/rulings`. One accepted case is newly refused: an `include` path that another Registry
+holds, which `check` reports twice today (V). Its owner removes the line.
 
 ## 8. What the prototype must prove
-
-The ten criteria, then these trials again: k8s-keps (681 adopted, 72 unknown ids or fewer, its 14 commits), mastg (1,005,
-and the two pull requests of 2026-06-16 replayed: the second refused), ms-terminal (34), stylecop (207 and 3). The judge
+The fourteen criteria, then these trials again: k8s-keps (681 adopted, 72 unknown ids or fewer, its 14 commits), mastg (1,005,
+and the two pull requests of 2026-06-16 replayed: the second refused), ms-terminal (34), stylecop (207 and 3), and
+k8s-keps widened from its trial's `sig-node`: no number granted that its history states. The judge
 adds a repository without the mark: same bytes, same git processes, same time.
 
 ## 9. Left out
-
 - **Several templates in one Registry**: eight documents of one project. S3 as stated would decide it later.
 - **A folder read by name alone**, `**/proposals`: ss14-docs only, which does not need numbers.
 - **What `init` and `setup declare` propose**: the piece `first-minute`. Offered to it: try each candidate template with the
@@ -205,8 +214,6 @@ adds a repository without the mark: same bytes, same git processes, same time.
 - **A mint barred where an issue gives the number** (k8s-keps, ms-terminal): the piece `given-number`.
 
 ## 10. Doubts
-
-1. A Former prefix is known to the Ledger alone. S3 reads the configuration, so a literal template that spells another
-   Registry's Former prefix is not caught there.
+1. A Former prefix is known to the Ledger alone, so S3 does not catch a literal template that spells one.
 2. An `exclude` written to silence a duplicate also hides its number, as today.
 3. `--in` at every mint is one more word where one folder is plainly the main one. No maintainer was asked.

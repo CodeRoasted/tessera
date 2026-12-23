@@ -15313,6 +15313,11 @@ An earlier commit deleted `keps/sig-a/20200309-old/README.md`, and `exclude` hol
 - `tessr mint keps "Six" --in keps/sig-a --plan` prints `KEP-6` and `keps/sig-a/6-six/README.md`;
 - without the `exclude` line, the same plan prints `KEP-20200310`: a deleted number stays taken.
 
+On a second fixture, `path = "docs/adr"` with `file_name = "**/{PREFIX}-{n}.md"`, whose Ledger holds no row and whose
+tree holds `docs/adr/a/ADR-4.md` and `docs/adr/a/ADR-7.md`, landed after the Ledger was created, `tessr mint adr "New"
+--in docs/adr/b` exits 1 with `E-MINT-NUMBERING`. Its `next:` is `tessr adopt docs/adr`. Run as printed, it adopts `ADR-4`
+and `ADR-7` where they stand, and the same mint then grants `ADR-8`.
+
 ## AC-draft-7a1c9d-4 — A number two folders state is never two entries, at adoption, by hand, or after two branches merge
 
 Decided, not built: one number over several folders, proved by a test through the command line.
@@ -15326,8 +15331,8 @@ Decided, not built: one number over several folders, proved by a test through th
   names `sig-a/2-two/README.md`. No ref of the remote moves.
 - **Two branches.** Branch one adopts `keps/sig-a/7-one/README.md`. Branch two, cut from the same commit, adds
   `keps/sig-b/7-two/README.md`, another document, past the hook. `git merge` of both, in either order, reports no
-  conflict. `tessr check` then exits 1 at `keps/sig-b/7-two/README.md` alone, `tessr brief KEP-7` shows
-  `keps/sig-a/7-one/README.md`, and no `next:` printed names `tessr relink`.
+  conflict. `tessr check` then exits 1 at `keps/sig-b/7-two/README.md` alone, and `tessr brief KEP-7` shows
+  `keps/sig-a/7-one/README.md`.
 
 ## AC-draft-7a1c9d-5 — tessr mint --in names the folder of the new Entry, and a mint without it is refused before any number is taken
 
@@ -15340,8 +15345,12 @@ On the fixture of AC-draft-7a1c9d-3, with two more documents in `keps/sig-b`, wh
 - `--in keps` writes below the storage path itself, and `--also "Second"` writes both files in the folder named;
 - `--in keps/sig-new` exits 0 and prints `new folder: keps/sig-new`; `--in keps/sig-a` prints no such line;
 - each of these exits 1 with `E-MINT-FOLDER`, writes no file and moves no ref of the remote: no `--in`; `--in docs`;
-  `--in keps/SIG-A`; `--in keps/20200309-x`. The first names `keps/sig-b (3)` before `keps/sig-a (1)`, at most five
-  folders, and its `next:` is `tessr mint keps "Pod widget" --in <folder>`;
+  `--in keps/SIG-A`; `--in keps/SIG-A/new`; `--in keps/con`; `--in keps/20200309-x`; a folder of the tree written in
+  another Unicode form; a path that is a file; a path through a symbolic link;
+- with no `--in`, the refusal names `keps/sig-b (3)` before `keps/sig-a (1)`, at most five folders, and its `next:` is
+  `name the folder: tessr mint keps "Pod widget" --in <folder>`;
+- with `exclude` holding `**/7-*/**` too, and another clone taking 6 between the read and the push, the mint exits 1 with
+  `E-MINT-FOLDER`, and the Ledger holds 6 and no 7;
 - on a Registry whose template does not open with the mark, `--in` is `E-CLI-USAGE`.
 
 ## AC-draft-7a1c9d-6 — A draft keeps the folder it stands in, wherever below the storage a person moves it
@@ -15353,8 +15362,10 @@ On the fixture of AC-draft-7a1c9d-3, `tessr mint keps "Pod widget" --in keps/sig
 
 - `tessr sync` then writes `keps/sig-a/6-pod-widget/README.md`, and the draft file is gone;
 - with the draft moved by `git mv` to `keps/sig-b/addons/` first, it writes `keps/sig-b/addons/6-pod-widget/README.md`;
-- between the two, `tessr check` names the draft at the path it stands at, and no tree that holds the draft makes
-  `tessr sync --plan` print `nothing to sync`;
+- between the two, `tessr check --tree staged` on the Default branch names the draft at the path it stands at, and
+  `tessr sync --plan` never prints `nothing to sync` while the draft stands below the storage path;
+- moved to `keps/20200309-x/`, which `exclude` leaves out, it makes `tessr sync` exit 1, naming the draft's path and the
+  pattern, and the Ledger's counter stays where it was;
 - on a Registry whose template does not open with the mark, a draft is read directly under the storage path alone.
 
 ## AC-draft-7a1c9d-7 — An Entry moved to another folder of its Registry keeps its number, and never becomes another Registry's file
@@ -15368,6 +15379,8 @@ On the fixture of AC-draft-7a1c9d-3:
 - `git mv keps/sig-a keps/sig-c` moves every Entry below it the same way;
 - the same move with an edit of the file, in one commit, is refused, and the printed `tessr relink KEP-2 <new path>`
   clears it;
+- under `**/{n}.md`, `keps/sig-a/7.md` moved to `keps/sig-b/` takes no other file of `keps/sig-a` with it in the
+  comparison of citation patterns before and after a relocation;
 - a copy of `keps/sig-a/2-two` in `keps/sig-b` leaves `KEP-2` at `keps/sig-a` and is refused as a second file.
 
 With two registries that share `documentation`, templates `SA{n:04}.md` and `SX{n:04}.md`, `git mv
@@ -15391,10 +15404,18 @@ Refused, `E-CONFIG-SEMANTIC`, with a path that both storages hold, which the tes
 - `docs` with `{title}-{n}.md`, and `docs` with `SA-{n}.md`;
 - `docs` with `sa{n}.md`, and `docs` with `SA{n}.md`, which differ by letter case alone;
 - `.` with `**/{n}-{title}.md`, and `docs/rulings` with `candidates = "all"`;
-- the first accepted pair, with `include = ["SX1101.md"]` on the first.
+- the first accepted pair, with `include = ["SX1101.md"]` on the first;
+- `docs` with `{n}-{title}.md` and `include = ["sub/notes.md"]`, and `docs/sub` with `candidates = "all"`.
 
-An `exclude` line on either side changes no verdict. Over 500 pairs of templates that a generator makes from a fixed
-seed, a pair is accepted exactly when no path of a listing the test builds from both templates is a candidate of both.
+S8 and S14 refuse with a path in the same way, each by its own rule's name: a directory Registry at `.` with
+`**/{title}-{n}.md`, beside a File registry at `docs/risk-1.md`, or beside `docs/lex-1.md` in `[global] files`. With
+`docs/risks.md` and `docs/names.md` in their place, both are accepted.
+
+An `exclude` line on either side changes no verdict. Over 200 pairs that a generator makes from a fixed seed, the verdict
+equals a search of every path. Each template has at most four characters or fields before `.md`, over the alphabet `a`,
+`1`, `-` and `/`, half of them after the mark. The search tries every string of that alphabet, `.md` added, as long as
+both templates together plus one character for each `/`: a shortest common path has no character that a field or the mark
+repeats in both, so none is longer. The generator's pairs hold at least 50 that are accepted and 50 that are refused.
 
 ## AC-draft-7a1c9d-9 — registry move to a template that opens with `**/` moves no file the new storage already names
 
@@ -15405,6 +15426,9 @@ A Registry holds `KEP-1` and `KEP-4` at `path = "keps/sig-node"`, with `file_nam
 
 - `tessr registry move keps --path keps --template "**/{n}-{title}/README.md" --plan` prints the diff of `path` and
   `file_name`, and no `git mv` line;
+- with `exclude = ["9-old/**"]` in the storage table, `keps/sig-node/9-old/**` in `citations.history` and a file
+  `keps/sig-node/1-one/pic.txt`, the plan writes `exclude = ["sig-node/9-old/**"]`, leaves the `citations` line and moves
+  no file;
 - run without `--plan`, landed and followed by `tessr sync`, it leaves every document's path and bytes as they were,
   and the Ledger records `sig-node/1-one/README.md`;
 - `tessr check` then refuses `keps/sig-a/2-two/README.md` as an Unregistered file, and `tessr adopt` gives it `KEP-2`.
@@ -15425,7 +15449,80 @@ Decided, not built: what the mark costs, proved by a test that counts the git pr
 
 Two fixtures hold the same 200 documents, one in one folder, the other in 40 folders of two depths, each under a template
 that opens with the mark. On each, a first `tessr check` and a second one after an edit of one document start the same
-number of git processes on both, and the two print the same findings.
+number of git processes on both. Both fixtures hold 200 bound entries, and every check exits 0.
 
 On a fixture whose templates hold no mark, a mint, a move, a draft and a check print the same bytes as the build before
 the mark did, kept as a golden output, and start as many git processes.
+
+## AC-draft-7a1c9d-12 — When a Registry's reach grows, the numbers its new places state or removed are recorded before the next grant
+
+Decided, not built: the read of a grown reach, proved by a test through the command line.
+
+A Registry holds `KEP-1` to `KEP-4` at `path = "keps/sig-node"`, `file_name = "{n}-{title}/README.md"`. The Default branch
+holds `keps/sig-a/5-five/README.md`, and deleted `keps/sig-a/6-six/README.md` and `keps/sig-a/3-old/README.md`. The change
+of AC-draft-7a1c9d-9 then lands.
+
+- `tessr mint keps "Next" --in keps/sig-a --plan` prints `KEP-7` and `read: keps now reaches keps/**: 1 removed number
+  recorded, counter 4 to 6`, and moves no ref;
+- without `--plan`, it grants 7. The Ledger then records 6 as removed, 3 at the Entry it had, and no row for 5;
+- `tessr adopt keps/sig-a/5-five/README.md` then gives it `KEP-5`;
+- run first instead of the mint, `tessr sync` and `tessr adopt keps/sig-a/5-five/README.md` each leave the counter at 6 and
+  6 removed;
+- a second mint, in this clone and in a fresh one, prints no `read:` line, and starts as many git processes as a mint into
+  a Registry whose reach never changed;
+- adding a line to `exclude`, landed, makes the next mint read once more; removing it, landed, once more;
+- where 8 was stated by `keps/sig-a/8-x/README.md`, deleted, and later by `keps/sig-b/8-y/README.md`, another document, the
+  mint exits 1 with `E-HISTORY-NUMBER` at `KEP-8`, no ref moves, and `[registries.keps.reused]` clears it;
+- `tessr registry move keps --path keps --template "**/{n}-{title}/README.md" --plan` prints the same `read:` line, and its
+  `next:` ends with `tessr sync`.
+
+## AC-draft-7a1c9d-13 — Two registries in one folder, or one inside the other, each adopt, mint, draft and report their own files alone
+
+Decided, not built: which Registry a path belongs to, proved by a test through the command line.
+
+`documentation` holds `SA1000.md`, `SA1001.md` and `SX1101.md`. The registries `rules`, `SA{n:04}.md`, and `alternative`,
+`SX{n:04}.md`, are declared over it, `candidates = "named"`. The test runs again with the two keys exchanged, so that key
+order decides nothing.
+
+- `tessr init` adopts `SA-1000`, `SA-1001` and `SX-1101`, and `tessr check` exits 0;
+- after `SA1002.md` and `SX1102.md` are added, each `next:` that `tessr check` prints, run as printed without `--plan`,
+  adopts the file it names at `SA-1002` or `SX-1102`. On a fresh copy, `tessr adopt documentation` adopts both;
+- `tessr mint alternative "Tabs" --provisional` writes a draft that `tessr sync` makes `SX-1103`, and `rules` reports
+  nothing. While drafting, an adoption of `SX1104.md` writes a `draft` line, and `tessr draft stop --plan` prints
+  `SX-1104`.
+
+With `outer`, `adr-{n}-{title}.md`, and `inner`, `{n:04}-{title}.md`, both at `docs`: `docs/0002-two.md`, staged, is
+reported once, as an Unregistered file of `inner`, and no output holds `adr-2-two.md`.
+
+With `aouter` at `docs` and `binner` at `docs/sub`, both `{n}-{title}.md`: `tessr adopt docs/sub/2-s.md` adopts it for
+`binner`.
+
+With `drafts-too`, `{title}-{n}.md`, and `rules`, both at `documentation`: a draft of `rules` is no candidate of the other.
+
+## AC-draft-7a1c9d-14 — A path proposed for a file that exists keeps the folder it stands in
+
+Decided, not built: the folder of a rendered path, proved by a test through the command line.
+
+Under a template that opens with the mark, each of these names a path in `keps/sig-a` for a file that stands there, and
+the command it holds, run as printed, leaves the file in `keps/sig-a`:
+
+- the `next:` of `E-ADOPT-NAME-NUMBER`, the `next:` of `E-FORM-NAME` for a name that states the prefix, and a `rename:`
+  line of `tessr setup detect`;
+- `tessr registry move keps --template "**/{n:04}-{title}/README.md"`, which plans
+  `git mv keps/sig-a/2-two/README.md keps/sig-a/0002-two/README.md`.
+
+For `docs/kep-9-x.md`, outside the storage path, the `next:` of `E-ADOPT-OUTSIDE` starts with words and holds
+`<folder>`. A page `keps/sig-a/2-two/01-notes.md` gets no notice.
+
+## AC-draft-7a1c9d-15 — After two branches write one number in two folders, no next line gives the number to the second document
+
+Decided, not built: this criterion waits for the repair of the `next:` that names `tessr relink` for another document. The
+other criteria of the mark do not wait for it.
+
+On the two branches of AC-draft-7a1c9d-4, no `next:` names `tessr relink`, and each `next:` that names a command, run as
+printed, leaves `KEP-7` at `keps/sig-a/7-one/README.md`:
+
+- in the commit hook and in `tessr check` on branch two, before the merge, once it has fetched the Ledger;
+- in `tessr check` on the merged tree, in either order of the merges.
+
+A file that is the Entry's own, renamed and edited in one commit, still gets its `tessr relink`.
