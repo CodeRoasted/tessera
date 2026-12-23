@@ -131,7 +131,7 @@ whatever part of it stays true, and its row leaves this file (RUL-139).
 
 **Date:** 2026-10-25.
 
-**Decision:** A mint cycle allocates every request waiting in the engine's queue in one Ledger commit, so a burst costs one push; a lost race is retried within a time budget (30 s by default) instead of a fixed count of attempts.
+**Decision:** A mint cycle allocates every request of one environment waiting in the engine's queue in one Ledger commit, so a burst from one environment costs one push; a lost race is retried within a time budget (30 s by default) instead of a fixed count of attempts.
 
 **Informs:** ADR-2 (one Ledger per Registry; never twice; Local mode; group commit).
 

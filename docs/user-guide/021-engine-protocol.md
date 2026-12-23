@@ -22,7 +22,7 @@ readable by the engine's account only:
 | `answer_seconds` | the engine's answer bound |
 
 The key keeps out every other account of the machine, and web pages. It does not separate the processes of one
-account, nor guard against an account that can write the clone.
+account, nor guard against an account that can write the clone, unless the engine is root's (UG-19.1).
 
 A client sends a nonce, its git directory, its proof, its build and its API version as headers,
 with a JSON body. A door also names itself: `mcp` from the MCP door, `hint` from the Prompt hint.

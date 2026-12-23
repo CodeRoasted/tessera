@@ -21,10 +21,10 @@ when the file is created and never inherited.
 | `answer_seconds` | The engine's answer bound (section 9). |
 
 The key keeps out every other account of the machine, and web pages. It does not separate the processes of one account,
-and it does not guard against an account that can write the clone.
+and it does not guard against an account that can write the clone, unless the engine is root's: root's `tessr` has its
+own rules there (UG-19.1).
 
-The client starts the engine without `GIT_INDEX_FILE`, which a pre-commit hook may have set. The engine outlives the
-hook, so each request names the index it judges in its `index_file` field (UGD-7.3).
+The engine outlives the command that started it, so each request brings what git needs of its caller (section 4.3).
 
 On Linux and macOS the client also hands the engine the write end of a pipe. The engine writes one byte to it once it
 serves, then closes it, so the client sends its request as soon as the engine can answer. Windows has no such pipe, and
@@ -111,8 +111,8 @@ A request is sent only to an `engine.json` that names a key, an answer bound and
 proof.
 
 Every request that carries a body is sent in two steps, except `shutdown`, whose body is `{}`. The client sends the
-request line and headers with `Expect: 100-continue`, then the body once a go-ahead has come with the engine's proof. A
-`GET` and `shutdown` are sent in one step. Every side effect carries a body, `{}` at least.
+request line and headers with `Expect: 100-continue`, then the body once a go-ahead has come with the engine's proof.
+`shutdown` and a `GET` without a body are sent in one step. Every side effect carries a body, `{}` at least.
 
 The engine serves no request before it has read the whole body its `Content-Length` names. So a side effect whose body
 was not sent was not served.
@@ -125,12 +125,15 @@ The engine sends a request an interim answer, `102 Processing`, while it makes p
 - while a Ledger write retries, after each attempt that lost, to every request the write serves and every request
   waiting behind it on the engine's queue;
 - while a judgement writes records the Derived index did not hold, to the request it serves and, when it serves a
-  side effect, every request waiting behind it on the engine's queue.
+  side effect, every request waiting behind it on the engine's queue;
+- while a request waits on the engine's queue and an operation ahead of it ends. The queue serves in one push the
+  entries minted in one environment, and those of another in the next. Each name has a push of its own.
 
 Each way the engine sends one at most every 10 s, only when progress was made since the last one, and the first no
-sooner than 10 s after the go-ahead. A fetch that receives nothing sends none, and neither does a push that hangs, a
-write that wins its first attempt, or a judgement that writes no record the Derived index did not hold. An interim
-answer commits no final status.
+sooner than 10 s after the go-ahead. So one answer can tell of several operations that ended, and a request that is
+served sooner receives none. A fetch that receives nothing sends none, and neither does a push that hangs, nor a
+judgement that writes no record the Derived index did not hold. A write that wins its first attempt sends none to its
+own request. An interim answer commits no final status.
 
 Every client reads and skips an interim answer other than the go-ahead, whatever the request and wherever it comes,
 before the go-ahead or before the final status. It first checks the interim answer's `X-Tessera-Proof` as it checks a
@@ -153,6 +156,32 @@ The other fields of a body are read without a check of their JSON type. A field 
 Registry key (UGD-15) sent as a number, can be answered `E-ENGINE-INTERNAL`.
 
 A method and path outside the endpoint table (section 12) is refused `E-CLI-USAGE` `unknown endpoint`.
+
+### 4.3. The caller's environment
+
+The engine runs git for a request in its caller's environment. So every request that runs git, a `GET` included, carries
+two fields more. Without one of them it is refused `E-CLI-USAGE`.
+
+| Field | Value |
+|---|---|
+| `environment` | An object: each variable's name, and its value as a string. A byte that is not UTF-8 is one escape, `\udc80` to `\udcff`, as Python's `surrogateescape` writes it. |
+| `worktree` | The absolute path of the client's working tree, in which git runs, its bytes written as those of a value. `GIT_DIR` can tie one git directory to several: one engine serves them all. |
+
+- `environment` leaves out `PWD`, `OLDPWD`, `SHLVL`, `_`, `GIT_COMMITTER_DATE` and `GIT_INDEX_FILE`: `index_file` names
+  the index (UGD-7.3).
+- `GIT_AUTHOR_DATE` dates a signed Ledger act (UGD-17.9.1), and reaches no other git.
+- `GIT_DIR` and `GIT_WORK_TREE` hold the absolute folders that git found. Where the caller sets one of them, both are
+  sent. A `GIT_DIR` that is not the directory `X-Tessera-Git-Dir` names is refused `E-CLI-USAGE`.
+- An engine of root's refuses a `SUDO_UID` other than `0`, `E-ENGINE-UNREACHABLE` (UG-19.1).
+- `shutdown`, `GET /v1/engine`, `/v1/door` and a knowledge folder's engine run no git. `/v1/door/admit` does.
+
+Two requests are of one environment when both fields are the same, `GIT_AUTHOR_DATE` aside. What the engine remembers
+from a request serves its environment alone, save what depends on content alone, such as the Derived index. It remembers
+16 environments, and may forget first one that sent a single request or none for 10 minutes. A forgotten one gets the
+same answers, more slowly.
+
+A process that can read `engine.json` and connect to `127.0.0.1` can make the engine run any program with your account's
+rights. A sandbox that must confine a process of your account denies it one of the two.
 
 ## 5. One build per engine
 
@@ -206,15 +235,16 @@ plan`.
 
 A `check`, `brief` or `resolve` asks for the lazy fetch with `"lazy_fetch": true`. The engine fetches the ledgers on the
 serial queue as a job of its own, and the read waits for it no longer than 5 s from its ask. After a lazy fetch that
-failed or ran out of time, none runs for 60 s (UGD-7.1). The request stays a read.
+failed or ran out of time, none runs for 60 s in that environment (UGD-7.1). The request stays a read.
 
 A foreign Scope's fetch writes its store alone. So it runs beside the serial queue, on the request's thread, under a
 lock that lets one fetch of a Scope run at a time. This covers the lazy fetch's scopes, within 60 s of their own, and
 those of `tessr system fetch` and `tessr sync`, once their queued part is done. A side effect queued behind a `check`
 never waits for its scopes.
 
-A lazy fetch that finds a Scope's lock held fetches nothing for it and judges at the store as it stands, which its stamp
-names. `tessr system fetch` and `tessr sync` wait for the lock.
+A lazy fetch that finds a Scope's lock held by its own environment fetches nothing for it and judges at the store as it
+stands, which its stamp names. Held by another environment, it waits for the lock within its 60 s, then fetches. `tessr
+system fetch` and `tessr sync` wait for the lock.
 
 ### 6.3. What a door may call
 
@@ -276,7 +306,7 @@ or the command again, for a read. The stop comes first because a mint still bein
 | Bound | Value |
 |---|---|
 | Start deadline | A request that has to start an engine waits at most 15 s from its first start; no later start moves it. It starts at most one engine every 2 s, and only while that whole interval fits before the deadline: no engine starts in its last 2 s. The time spent waiting for an answer, or for a stopped engine to release its lock, is not counted against it. |
-| Answer bound | The engine writes it to `engine.json` as `answer_seconds`: twice the sum of the mint retry budget it was started with (UG-19.1) and 15 s, so 90 s at the default budget. A client waits at most that long for each operation of the connection's socket, so each interim answer starts the wait again. The engine serves a request to the end even when its client stopped waiting. |
+| Answer bound | The engine writes it to `engine.json` as `answer_seconds`: twice the sum of the mint retry budget it was started with (UG-19.1) and 15 s, so 90 s at the default budget. A client whose own environment names a larger budget waits by the same sum for that one. A client waits at most that long for each operation of the connection's socket, so each interim answer starts the wait again. The engine serves a request to the end even when its client stopped waiting. |
 | Lock after a stop | A client that asked for a stop waits for the shutdown's answer within the answer bound, then for the engine lock 15 s from the answer, its loss or the bound. The wait also ends when `engine.json` is there and its bytes differ from those the client read before the stop: that stop reached no engine of the file's, and is counted as not sent. |
 | An admitted connection | The engine waits at most 5 s for each next byte of a request, and at most 5 s to write its answer. Past either, it closes the connection unanswered. The time a request takes to be served is not bounded by it. |
 | An unadmitted connection | Its whole head, request line and headers, must arrive within 5 s of its acceptance and within 8,192 bytes, before its credential is read; otherwise it is closed unanswered. |
@@ -319,7 +349,7 @@ Desired state is the configuration as the Default branch commits it (UG-15.1).
 - A success carries the coordinate of the Desired state its operation read.
 - An operation that read none, such as an `init` before any configuration, is stamped with the coordinate located when
   it is answered, `null` when none is. So is a refusal.
-- `GET /v1/engine`, answered from the engine's memory, carries `null`.
+- A request that needs no `environment` (section 4.3) runs no git, so its answer carries `null`.
 - `check`, `brief`, `cites`, `hint`, `fix`, `list`, `find`, `registry` and, through the MCP door, `citers` carry the
   Coordinate stamp of the tree they read instead, an object that names the tree (UGD-7.2).
 

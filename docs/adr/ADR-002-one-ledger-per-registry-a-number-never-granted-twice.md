@@ -55,11 +55,11 @@ discover it at merge.
   remote's Ledger, and the mint returns it. The push's exit status never decides. Only after a won
   mint is the Entry written, so a number is never on disk before it is owned; a won number whose
   Entry is never committed is a gap, never a reuse.
-- **Contention** (RUL-19, RUL-201): every request waiting in the engine's queue when a cycle starts is
-  granted in one Ledger commit (group commit), so a burst of mints costs one push; a lost race is
-  retried at once, and refused `E-ALLOC-CONTENTION` only once the retry budget has passed (30 s by default) and
-  eight attempts have lost (*The bound*, below); the winner, not the loser, takes a random turn-taking wait, so a
-  slower clone is not starved.
+- **Contention** (RUL-19, RUL-201): every request of one environment (ADR-3.2.2) waiting in the engine's queue when a
+  cycle starts is granted in one Ledger commit (group commit), so a burst from one environment costs one push; a lost
+  race is retried at once, and refused `E-ALLOC-CONTENTION` only once the retry budget has passed (30 s by default) and
+  eight attempts have lost (*The bound*, below); the winner, not the loser, takes a random turn-taking wait, so a slower
+  clone is not starved.
 - **A push names the head it was built on, and a mint pushes first where its clone wrote the Ledger's last two
   commits** (decided on 2026-12-02; AC-471, AC-472, AC-473, AC-474, AC-475). Against a hosted remote a
   mint is three git operations, each a connection of its own: a fetch, the push and the read-back, 3.3 s at the

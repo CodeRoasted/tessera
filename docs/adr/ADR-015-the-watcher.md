@@ -155,13 +155,31 @@ the same `S` the same way, moved by an offset.
     writers.
   - They write no file and are no activity: the engine still stops 10 minutes after its last request.
   - One gives way to questions until a question waits for it.
-- **Memory.** One kept state holds at most 256 MiB, by the engine's own count (`TESSR_KEPT_STATE_BYTES`). A larger one
-  is not kept. The engine holds the current state, the one being built and those that answers under way still read.
+- **Memory.** The kept states hold at most 256 MiB together, by the engine's own count (`TESSR_KEPT_STATE_BYTES`). A
+  state that alone is larger is not kept. Beside them, the engine holds the states being built and those that answers
+  under way still read.
 
 ### 2.7. The audit
 
 An engine about to stop for idleness proves its state, builds a fresh one and compares the two. If they differ, it logs
 both, and the next engines of that build use the digest in that clone. It costs one build per engine life.
+
+### 2.8. One state for each environment
+
+A kept state belongs to the environment that it was made in (ADR-3.2.2), with its proof, its refresh and the questions
+that wait for it (AC-draft-7f91a5-1).
+
+- **A refresh serves the questions of its environment alone**, and one runs at a time in each. So a question waits for
+  two refreshes of its own environment at most, and never for another's.
+- **A state holds its environment**, in which its early refreshes and its audit run. Early refreshes are made for each
+  environment that asked in the last 60 s, then for the one that asked last. The tenth of a core of section 2.6 is for
+  all of them together. The audit takes the state of the environment that asked last.
+- **To make room**, the engine drops states in the order that ADR-3.2.2 gives for memories. It drops the state alone,
+  and the rest of that environment's memory stays.
+- **What it costs** (inferred). Three environments, such as an agent's shell, its MCP door and its hook, build three
+  states and refresh three after a write. What is keyed by content, a document's blocks among it, is made once for all.
+- **What breaks if this is wrong.** Shared, a state gives one command the documents that another's ignore rules or
+  clean filter show.
 
 ## 3. Why
 
@@ -214,4 +232,5 @@ both, and the next engines of that build use the digest in that clone. It costs 
 - AC-602 — Where no watch proves the kept state, find, brief and the Prompt hint give the same bytes more slowly, and the engine's status names the proof
 - AC-603 — A narrow refresh of the kept state equals a full one, and is taken only where its conditions hold
 - AC-604 — The kept state is bounded in memory, processor time, watches and files
+- AC-draft-7f91a5-1 — A kept state serves the commands of its own environment alone
 - AC-607 — The model of the kept state is checked by CI when it or its record changes, and one broken variant must fail

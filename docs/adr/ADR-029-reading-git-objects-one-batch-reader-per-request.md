@@ -76,11 +76,12 @@ A full `check`'s ancestry questions are asked for the commits after the identity
   running then is ended with every process it started, as a failing reader is, and reaped before the request
   answers. Nothing is recorded in the request's scope, so its answer and its writes are those of a reader that exited
   0. A status the reader would have exited with after that second is never read.
-  - **What is logged.** In the engine, one line in the engine log names `git cat-file --batch`, the request's method
-    and path, the 1 s it waited and git's standard error, or that it wrote none. A second such line is written no
-    sooner than 60 s after the one before it and counts the readers ended since, so a git that is late every time adds
-    at most one line a minute. The answer carries no notice, since nothing in it is less true. A reader in a process
-    with no engine log is ended the same way, and nothing is written.
+  - **What is logged.** In the engine, one line in the engine log names `git cat-file --batch`, the request's method and
+    path, the 1 s it waited and whether git wrote to its standard error, never what: git's text can hold a value of the
+    command's environment (ADR-3.2.2). A second such line is written no sooner than 60 s after the one before it and
+    counts the readers ended since, so a git that is late every time adds at most one line a minute. The answer carries
+    no notice, since nothing in it is less true. A reader in a process with no engine log is ended the same way, and
+    nothing is written.
   - **Nothing outlives the request.** The reader is ended and reaped inside the request, so no git process of a
     request is running when its answer reaches the client (AC-306), and there is no reaper and no process left
     behind. The engine's process budget (AC-244) is unchanged: a late reader holds its processes for at most 1 s
@@ -175,10 +176,10 @@ A full `check`'s ancestry questions are asked for the commits after the identity
     process snapshots ends the wrong process when a child's number is given again between the snapshot and the end.
 - **One file is git, on every platform** (RUL-195; built on 2026-12-05). Each Tessera process starts git
   by an absolute path: the first `git`, on Windows the first `git.exe`, among the absolute directories that the
-  `PATH` of the git view's environment names, in the order `PATH` gives them. It is found once per process and `PATH`
-  value. A relative or an empty entry of `PATH` is skipped, so the current directory, which is the clone's root for
-  the engine, is never searched; on Windows a `git.bat` or a `git.cmd` is never git. No git found is `E-GIT`, and so
-  is a file that no longer starts, and each is looked up again at the next git call.
+  `PATH` of the git view's environment names, in the order `PATH` gives them. In the engine, it is found once in each
+  environment (ADR-3.2.2). A relative or an empty entry of `PATH` is skipped, so the current directory, which is the
+  clone's root for the engine, is never searched; on Windows a `git.bat` or a `git.cmd` is never git. No git found is
+  `E-GIT`, and so is a file that no longer starts, and each is looked up again at the next git call.
   - **What breaks if this is wrong.** Started by its bare name, `git` on Windows is looked up in the current
     directory before `PATH`. A repository that carries a `git.exe` at its root then has it run by the engine, with
     the user's rights, at the first `tessr` command in a clone of it.
@@ -191,9 +192,9 @@ A full `check`'s ancestry questions are asked for the commits after the identity
   started with its output piped and read to the end, 100 calls on one thread: 17.3 ms at the median through either
   launcher, 9.0 ms by the real binary. Under two doors a refused `resolve` took 359 to 406 ms at the median through
   the launcher and 187 ms by the real binary.
-  - **Found by asking, never by naming a layout.** Call L the file the rule above finds. Once for each L, before it
-    starts a git by it, the engine asks L for `--exec-path`; call the answer E. The real binary is
-    `R = E\..\..\bin\git.exe` when all four of these hold, and R is L otherwise:
+  - **Found by asking, never by naming a layout.** Call L the file the rule above finds. Once in each environment,
+    before it starts a git by L, the engine asks L for `--exec-path`, whose answer a variable can change; call the
+    answer E. The real binary is `R = E\..\..\bin\git.exe` when all four of these hold, and R is L otherwise:
     1. E is an absolute path with a drive or a UNC root;
     2. R is a file, and is not L;
     3. L is the same file as `<root>\cmd\git.exe` or `<root>\bin\git.exe`, `<root>` being `E\..\..\..`, compared
@@ -210,7 +211,7 @@ A full `check`'s ancestry questions are asked for the commits after the identity
     condition 1 leaves alone.
   - **The engine starts R with `MSYSTEM` removed from its environment.** The launcher sets `MSYSTEM` and prepends
     its directories whatever the environment holds. The real binary does both only when `MSYSTEM` is unset or empty
-    (read in both sources). An engine started from a session that exports `MSYSTEM`, Git Bash among them, hands it
+    (read in both sources). A command sent from a session that exports `MSYSTEM`, Git Bash among them, hands it
     on to every git. Measured on 2026-12-05 on the same machine, two runs: started with `MSYSTEM` set and a `PATH`
     that names none of Git's folders, the real binary cannot run a shell (`cannot spawn`, exit 128, where both
     launchers succeed), so a filter, a hook or a `textconv` fails there; started with `MSYSTEM` removed, under that
@@ -225,14 +226,15 @@ A full `check`'s ancestry questions are asked for the commits after the identity
   engine starts a `clone` subcommand by R and a `remote` subcommand by L. How a fetch or a push finds `ssh`, a
   credential helper, a proxy or a company's wrapper is then how a user's own `git` finds them, since it is the same
   process tree.
-- **L and R are facts of the engine process**, as its build is. The engine's log names both when it resolves them.
-  When the file of L or of R no longer starts, the request answers `E-GIT` naming that path, the engine forgets both,
-  and its next git call resolves them again.
+- **L and R are facts of one environment**, and the engine remembers them for it alone. The engine's log names both when
+  it resolves them. When the file of L or of R no longer starts, the request answers `E-GIT` naming that path, the
+  engine forgets both, and the next git call of that environment resolves them again.
 - **Only the engine looks behind the launcher.** A door or a command that runs a handful of gits would pay the two
   questions to save fewer process starts. The first rule above holds for every process, since it starts none.
-- **What the reach does not cover.** A transport that git starts by itself inside a `clone` subcommand: in a
-  partial clone, a `cat-file` or a `blame` fetches a missing object from the promisor remote, and that fetch is a
-  child of R (the engine sets no `GIT_NO_LAZY_FETCH`). There the guarantee is Git for Windows' own design. Its real
+- **What the reach does not cover.** A transport that git starts by itself inside a `clone` subcommand. In a partial
+  clone, the engine runs an object command a second time in the clone to fetch what the store lacks (section 2.5). That
+  fetch is a child of R (the engine sets no `GIT_NO_LAZY_FETCH`). In the object view, git knows no remote and fetches
+  nothing. There the guarantee is Git for Windows' own design. Its real
   binary, started with `MSYSTEM` unset, sets the same three variables and prepends the same directories as the
   launcher (read in its sources from 2.26.0 to 2.48.1; measured on 2.55.0, where one of the 32 variables a child
   receives differs, `PATH`). Two differences remain: `%HOME%\bin` stands before the bundled tools in the `PATH` the
@@ -337,48 +339,57 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   `info/grafts`, and a `config` of fixed lines: the object format, `core.bare`, `core.longPaths`, and
   `core.attributesFile`, which is `/dev/null`. So git finds there no setting, replace ref, mailmap, `.gitmodules` or
   attribute of the clone.
-- **Git starts in it with an environment of its own.** `GIT_DIR` names the view, and `GIT_OBJECT_DIRECTORY` the store's
-  objects. `GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_GLOBAL` and `GIT_ATTR_NOSYSTEM` leave out the files of the system and the
-  user. The engine drops every other variable it inherited whose name starts with `GIT_`, save
-  `GIT_ALTERNATE_OBJECT_DIRECTORIES`, which says only where objects are, and those that start with `GIT_TRACE`, which
-  change no answer.
+- **Git starts in it with an environment of its own.** `GIT_DIR` names the view, save for root, whose git starts in the
+  view's folder, finds it there, and is given each store by a path from that folder (ADR-3.2.2). `GIT_OBJECT_DIRECTORY`
+  names the store's objects. `GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_GLOBAL` and `GIT_ATTR_NOSYSTEM` leave out the files of
+  the system and the user. The engine drops every other variable of the command's (ADR-3.2.2) whose name starts with
+  `GIT_`, save `GIT_ALTERNATE_OBJECT_DIRECTORIES`, which says only where objects are, and those that start with
+  `GIT_TRACE`, which change no answer.
 - **Eight commands always run in it**: `blame`, `cat-file`, `diff-tree`, `log`, `ls-tree`, `merge-base`, `rev-list` and
   `show`. Two uses alone run in the clone: the fetch of an object that the store lacks, and the client's one question
   (both below). The table of git commands (section 2.3) says of each command whether it runs in the view or in the
   clone. One function starts git and reads that table, and it refuses a command that the table does not name. `HEAD` or
   a branch does not resolve in the view, so the engine turns a name into its id first.
 - **Text not yet committed is blamed there too, as a commit.** The engine writes the commit, its trees and its blobs in
-  a folder of their own, which git reads beside the store, and then deletes the folder. The commit's tree is the
-  index's, with the judged text of each file. A file that a merge leaves unresolved, and that is not judged, stays in it
-  with a version that the index holds: were it absent, git would take a new file of the same text for that file renamed.
-  The commit's parents are the commit of `HEAD` and those that `MERGE_HEAD` names. Its date is 2100-01-01, so git reads
-  it before the commits it follows. A line that git credits to it is the Judged tree's. In a repository with no commit
-  yet, every line is, and git is not asked.
+  a folder of their own, which git reads beside the store, and then deletes the folder. For root, a path from the view's
+  folder names the store there too (ADR-3.2.2). The commit's tree is the index's, with the judged text of each file. A
+  file that a merge leaves unresolved, and that is not judged, stays in it with a version that the index holds: were it
+  absent, git would take a new file of the same text for that file renamed. The commit's parents are the commit of
+  `HEAD` and those that `MERGE_HEAD` names. Its date is 2100-01-01, so git reads it before the commits it follows. A
+  line that git credits to it is the Judged tree's. In a repository with no commit yet, every line is, and git is not
+  asked.
 - **Every other command runs in the clone, with `--no-replace-objects`**, since it needs the index, the working tree, a
   ref or a remote. `diff-index` also takes `--ignore-submodules=none`: no other setting changes what it says of the
   index.
 - **Of what git says of objects, only an answer given in the view is used again without asking git.** What an object
   command prints when it runs in the clone to fetch is dropped, and the client keeps nothing of its question. An answer
-  of another command, given in the clone, serves a later request only once the engine has proved that the clone's own
-  files are the same (ADR-25.2.10). AC-draft-81b0f7-1 holds each new command to these rules.
+  of another command, given in the clone, serves only a later request of the same environment (ADR-3.2.2), once the
+  engine has proved that the clone's own files are the same (ADR-25.2.10). AC-draft-81b0f7-1 holds each new command to
+  these rules.
 - **The engine trusts no view that it did not write.** It writes and deletes none before it holds its lock. Then it
-  deletes those it finds, whatever stands in the place of their folder, and writes the clone's. It writes each other
-  view at its first use, in a folder beside, then renames it into place, so a view is there whole or not at all.
-- **A view lies in the git directory it serves**, at `tessera/view/<digest>/`: the worktree's for the clone's objects,
-  and the store itself for a Scope's. The digest is that of its files, names and bytes. A view never changes: other
-  bytes in `shallow` or `info/grafts` make another one. Its files name no path of the machine, so two clones have the
-  same digest. A view is no state of Tessera, so `tessr setup clear` has nothing to clear where views alone are left.
-  One `git rev-parse` in the clone says where a store lies and its object format, once for each store in each
-  environment that an engine answers in.
+  deletes those it finds, the Scopes' and those of another account's engine included, whatever stands in the place of
+  their folder, and writes the clone's. Views that the account may not delete are refused as ADR-3.2.2 says. It writes
+  each other view at its first use, in a folder beside, then renames it into place, so a view is there whole or not at
+  all.
+- **A view lies in the git directory it serves**, at `tessera/view/<digest>/`: the worktree's, which the engine opened
+  when it started, for the clone's objects, and the store itself for a Scope's. The digest is that of its files, names
+  and bytes. A view never changes: other bytes in `shallow` or `info/grafts` make another one. Its files name no path of
+  the machine, so two clones have the same digest. A view is no state of Tessera, so `tessr setup clear` has nothing to
+  clear where views alone are left.
+- **A view belongs to no environment, and where a store lies belongs to one** (ADR-3.2.2). The digest names every byte
+  of a view, so all environments use it. One `git rev-parse`, in the clone or in the Scope's store, says where the
+  objects, `shallow` and `info/grafts` lie, and the object format, once for each store in each environment that an
+  engine answers in. So a `git` that answers for another clone misleads its own environment alone, and no view is
+  written there.
 - **A request keeps the view it chose first**, until it runs `fetch` or `gc`, which can rewrite `shallow`. So a `git
   fetch` that the user runs meanwhile changes nothing under it.
 - **Each record says which stores it was read through.** The Derived index is opened for one object store or more: the
   clone's, a Scope's, or both. The key of each record holds the digest of the view of each of these stores, unless its
   kind is listed. The list names the kinds made from texts alone, each with its id or digest in the key, as `scope`,
   whose key is a blob's id. An index opened for no store finds and keeps the listed kinds alone. What the engine
-  remembers in memory from one request to the next follows the same rule. So a kind that its author forgets to list
-  costs time, and is never wrong. The view does not make an answer true for ever: one given while `shallow` cut the
-  history is wrong once `git fetch --unshallow` has run.
+  remembers in memory from one request to the next follows the same rule, whether one environment or all find it again
+  (ADR-3.2.2). So a kind that its author forgets to list costs time, and is never wrong. The view does not make an
+  answer true for ever: one given while `shallow` cut the history is wrong once `git fetch --unshallow` has run.
 - **Where the engine asks for a base, it asks `merge-base` for all of them** (`--all`), and takes the one with the
   latest committer date, then the smallest id. Of several, git alone names one or another as a commit-graph comes or
   goes. A base whose committer line holds no date has the date 0, as in git.
@@ -405,7 +416,9 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   name of the ref or `HEAD`, with no `^{commit}` and no path after it, then asks the view for the object. Where
   `rev-parse` gives no id, the engine proves that the ref does not exist:
   - **`HEAD`.** `git symbolic-ref --quiet HEAD` exits 0 and names a branch. Only then has the repository no commit yet.
-  - **Another ref.** `git for-each-ref` lists nothing at its name, and does not print `ignoring broken ref`.
+  - **Another ref.** `git for-each-ref` lists nothing at its name, and does not print `ignoring broken ref`. Git leaves
+    out a folder that it may not open, and exits 0. So the engine also proves that the folders of refs that a listing
+    covers can be opened.
   - **A revision that the user writes**, `main~2` for one, is refused where `rev-parse` gives no id. So its silence is
     read as no answer.
   - **The client, which has no engine yet,** asks one question of the clone: whether the commit of `HEAD` holds the
@@ -429,16 +442,23 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   - the reads of a Horizon and of a floor, for a commit that a shallow clone may not have;
   - the Derived index, for the tip of an earlier record, and the reading of an id that the user gave;
   - a refusal, for each id that git names in a failure.
-- **To fetch, the engine asks the same in the clone**, where git finds the promisor remote, if there is one. For a
-  question, it asks a second reader for the id that the store lacks. For a command, it runs the same one. It drops what
-  git prints there, and asks the view again. A setting of the clone can have kept the command from reading an object. So
-  the engine then fetches each id that the view's failure names, one turn after another, as long as a turn names a new
-  one.
+- **To fetch, the engine asks the same in the clone**, or in the Scope's store, where git finds the promisor remote, if
+  there is one. It is a git of the command's environment like any other there (ADR-3.2.2): the command's `git`, its
+  access to the remote, `--no-replace-objects`, and for root the owner checked. For a question, it asks a second reader
+  for the id that the store lacks. For a command, it runs the same one. It drops what git prints there, and asks the
+  view again. A setting of the clone can have kept the command from reading an object. So the engine then fetches each
+  id that the view's failure names, one turn after another, as long as a turn names a new one.
+- **What the system denies the account is not damaged**, and no line may delete it. Where the account may not open or
+  write a file or a folder of the git directory that the command needs, such as an object's own file, a pack or a folder
+  of refs, the request is `E-GIT`. `found` names the path and its owner, and `next:` is that of ADR-3.2.2: a copy of
+  the folder where that is enough, else a copy of the whole clone, whose missing objects the next rule brings. What lies
+  under `tessera/`, a Scope's store included, has a rule of its own there.
 - **What the store still lacks makes the request `E-GIT`**, as a reader that fails does (section 2.2): that answer
   replaces the request's, and nothing that outlives the request is written. So no record is made from an object that was
   not there. `found` names the first id that git names and that the store lacks: git can also name a commit that is
   there, whose tree is not. Where it names none, `found` quotes what git says. `next:` repairs the store when it is run
-  as printed, with git 2.34.1 or later:
+  as printed, with git 2.34.1 or later. Root, in the clone of another account, is told to have its owner run it
+  (ADR-3.2.2):
   - **In the clone**, `git -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head <remote> <id>`. It
     brings the object in a partial clone and in a whole one, there with all that lies below it, and changes no ref and
     no setting. `<remote>` is the promisor remote, else the one that the configuration names, else `origin`. The line
@@ -611,9 +631,9 @@ Inferred from the census of section 1, each `git cat-file` counted as one reader
 - **Setting the launcher's environment in the engine** (`MSYSTEM`, `PATH`, `MSYS`), so that both process trees are
   equal today. It is a second producer of an environment Git for Windows owns, and it drifts silently at the
   launcher's next change. Removing `MSYSTEM` for the real binary (section 2.3) computes none of those values.
-- **The launcher whenever the engine's environment holds `MSYSTEM`.** It is correct, and it gives up the gain in
-  every session started from Git Bash. Which process tree serves a request would then depend on the terminal that
-  happened to start the engine.
+- **The launcher whenever the command's environment holds `MSYSTEM`.** It is correct, and it gives up the gain in
+  every session started from Git Bash. Which process tree serves a request would then depend on the terminal it
+  is sent from.
 
 ## 6. Acceptance criteria
 
