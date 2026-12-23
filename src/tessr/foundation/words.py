@@ -1,6 +1,7 @@
 """The words `tessr` prints, read from the shipped declaring file of Tessera's Global registry,
 `src/tessr/manual/words.md` (ADR-32.2.9), and what a word asked of `tessr explain` names (ADR-32.2.7): read by the
-command line, which imports `foundation` alone, and by `brief`, which hands such a word over to `explain`."""
+command line, which imports `foundation` alone, and by `brief`, which hands such a word over to `explain`; and the page
+of Tessera's documents that a printed line names (ADR-32.2.6), for a `see:` line and a `next:` alike."""
 
 from __future__ import annotations
 
@@ -8,14 +9,34 @@ import re
 from dataclasses import dataclass
 from functools import cache
 
-from .. import PACKAGE_DIRECTORY
+from .. import PACKAGE_DIRECTORY, product_version
 from .errors import CATALOG
 
 MANUAL = PACKAGE_DIRECTORY / "manual"
 """The package's one directory of shipped text (ADR-19.2)."""
 WORDS_FILE = "words.md"
+PUBLISHED_REPOSITORY = "https://github.com/CodeRoasted/tessera"
+"""The published repository's address (ADR-32.2.6): a release build's `see:` line names its page there, at the build's
+version tag; any other build's names its path."""
+SOURCE_REPOSITORY = "in Tessera's source repository"
 _LINK = re.compile(r"\[([^\]]*)\]\(([^)\s]*)\)")
 _CODE_WORD = re.compile(r"^E-[A-Z0-9-]+$", re.IGNORECASE)
+
+
+def released(version: str) -> bool:
+    """Whether `version` is a release: one with no local segment (`+…`), a development release `0.1.0.dev1` included,
+    whose tag `v<version>` the release train writes at the one commit that states it (ADR-32.2.6)."""
+    return "+" not in version
+
+
+def page(path: str, repository: str = PUBLISHED_REPOSITORY, version: str | None = None) -> str:
+    """What a `see:` line names for `path`, a file of Tessera's repository with its anchor (ADR-32.2.6): the page at the
+    build's version tag for a release build of a published repository, else the path, true at the commit the build
+    was made from."""
+    version = product_version() if version is None else version
+    if repository and released(version):
+        return f"{repository}/blob/v{version}/{path}"
+    return f"{path} {SOURCE_REPOSITORY}"
 
 
 @dataclass(frozen=True)
