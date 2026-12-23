@@ -15,7 +15,7 @@ Status: running
 | 1a. Map of the promises, AC-1 to AC-102 | running | `epic/proof--map-ac-1` | |
 | 1b. AC-103 to AC-221 | running | `epic/proof--map-ac-2` | |
 | 1c. AC-222 to AC-321 | running | `epic/proof--map-ac-3` | |
-| 1d. README, user guide, cases: 250 promises, 11 new tests, 12 false sentences | done by its author, being judged | `epic/proof--map-guide` | `7c6b8bce` |
+| 1d. README, user guide, cases: 250 promises, 11 new tests | judged: accepted but for a list; 6 tests could pass with their promise broken, 5 of 25 sampled lines name a criterion that says less. With a fresh repairer | `epic/proof--map-guide` | `7c6b8bce` |
 | 1e. AC-322 to AC-418 | running | `epic/proof--map-ac-4` | |
 | 1f. AC-419 to AC-514 | running | `epic/proof--map-ac-5` | |
 | 1g. AC-515 to AC-609, guide in depth, knowledge base guide | not started, by the Founder's order | | |
@@ -86,8 +86,14 @@ Each has a strict expected failure on its branch. A fresh judge replays each bef
 - `epic/proof--model-numbers`, eleven tests: a number is granted again, or a wrong Ledger is deleted, after a purge or a clear by a clone that is behind, by a push that starts a Ledger late, by a reset planned behind a purge, and by a number purged in Local mode once a remote is declared. All need a red button.
 - `epic/proof--model-validation`, three tests: `draft stop --digest` writes although the remote moved after its digest was judged; a validation refused between two files does not resume with the same command; a validated branch that merges a late draft passes the commit hook.
 
-- `epic/proof--map-guide`, sentences that are false of today's tool, run in throwaway repositories by the author:
-  UC-7.10 (a number "may be given again" after a clear; the counter was kept); UC-6.15 (one push puts every Ledger back); UG-3.2 (no command writes a ref of the remote while drafting; `system identity` does); UG-7, UG-1.2, UC-3.7 (every merge is checked before it is made; a clean merge is reported after); UC-3.4 (`fix confirm` for a renamed section; it is refused, the command is `fix renumber`); UC-4.7 (`git pull` never brings the numbers; after `setup hooks` it does); UC-6.1 (`sync --plan` alone reads the remote; `check` does too); UG-17.1 (the MCP door never fetches; its first read does); UG-19.4 (list without `--json` omits three commands); README (three examples in every help page; one has one).
+- One number granted twice after a printed `next:` (said by the judge of the guide's map). The lead ran the same steps on `main` and got a new number, so it is **not reproduced**; the judge is asked for the exact script. On `heph/ledger-trust` (`6291196c`) the lost Ledger is refused `E-ALLOC-ABSENT` and a person is asked: that path is not there.
+
+### Sentences of the documents that are false of today's tool (judged)
+
+The author's list was cut by its judge, who ran each: 9 lines are false, 4 true with an exception that the text should name, 2 true, 1 not judged.
+- **False:** UG-3.2 (no command writes a ref of your remote while drafting: `tessr system identity` does); UC-6.1 (`sync --plan` alone reads the remote: `check` and `status` fetch too); UC-6.15 (one push puts every Ledger back: the first run deletes none, its way back is `git restore … && tessr setup hooks`); UC-7.10 (a number "may be given again" after a clear: only after `setup horizon`); UC-3.7 (its own example is what a clean merge does not refuse); UC-4.7 (`git pull` never brings the numbers: it does once `setup hooks` ran); UG-19.4 (its list of commands without `--json` leaves out three); README ("three examples" in every help page: 19 pages have three, 24 two, 10 one).
+- **True, with an exception to name:** UG-7 (a clean merge is made, then reported), UG-17.1, UC-3.4 (`fix confirm` is refused for a plain heading), UC-7.3.
+- Not judged: README says Neovim 0.11, UG-5.2 says 0.11.5.
 
 ## Questions for the owner
 
