@@ -5,14 +5,15 @@ from __future__ import annotations
 
 import pytest
 
-from support.endings import ALLOC, clear_run, cleared, done, git, granted, land, minted, pulled, purged, pushes_named, started
+from support.endings import (ALLOC, clear_run, cleared, done, git, granted, land, minted, pulled, purged, pushes_named,
+                             started, unless_refused)
 
 
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason="a clear deletes the floors with their purged lines, and "
                    "a clone that is behind is then told to push the purged Ledger back")
 def test_a_clone_that_is_behind_a_purge_and_a_clear_is_told_no_push_that_repeats_a_number(world):
     """ADR-13.2: no `next:` of E-ALLOC-REGRESSION offers a push of a purged Ledger, and a reinstall grants above every
-    counter that the witness records."""
+    counter that the witness records. A mint refused E-ALLOC-REGRESSION repeats no number either."""
     remote, a = started(world)
     granted(world, a, "PLN-1")
     b = world.clone(remote, "b")
@@ -25,7 +26,7 @@ def test_a_clone_that_is_behind_a_purge_and_a_clear_is_told_no_push_that_repeats
     fetched = world.tessr(pulled(world, b), "system", "fetch")
     for push in pushes_named(fetched.out + fetched.err):
         git(world, b, *push)
-    assert minted(world, b, 1) == ["PLN-3"]
+    assert unless_refused(("E-ALLOC-REGRESSION",), minted, world, b, 1) in (["PLN-3"], None)
 
 
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason="a clear reads the clone's old view of the Default "
@@ -43,11 +44,12 @@ def test_a_clear_from_a_clone_that_is_behind_deletes_no_declared_ledger(world):
     assert ALLOC in world.remote_refs(remote)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="the clone's part of a clear drops a High-water mark that "
-                   "no floor and no witness covers")
-def test_a_clear_keeps_a_mark_that_its_witness_does_not_cover(world):
-    """ADR-13.2: a mark above every record of the Ledger's end is kept, since nothing else holds its numbers. The remote
-    was rewound before the clear, and `a` alone saw the numbers that were lost."""
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="the plan of a clear prints that a number stays "
+                   "taken, and the clear drops the one mark that holds it, so the next mint grants it")
+def test_a_number_that_a_clear_says_stays_taken_is_not_granted_again(world):
+    """ADR-13.2: a clear deletes the clone's marks, and it frees no number. Here its plan prints `PLN-2 pending` and "the
+    number stays taken", and the next mint gives PLN-2 to another document. The remote was rewound before the clear, and
+    `a` alone saw the numbers that were lost. A mint refused E-ALLOC-REGRESSION keeps what the plan prints."""
     remote, a = started(world)
     granted(world, a, "PLN-1")
     behind = git(world, remote, "rev-parse", ALLOC)
@@ -58,4 +60,5 @@ def test_a_clear_keeps_a_mark_that_its_witness_does_not_cover(world):
     pulled(world, a)
     clear_run(world, a)
     land(world, a)
-    assert minted(world, a, 1) != ["PLN-2"], "PLN-2 was granted to this very clone"
+    again = unless_refused(("E-ALLOC-REGRESSION",), minted, world, a, 1)
+    assert again != ["PLN-2"], "PLN-2 was granted to this very clone"

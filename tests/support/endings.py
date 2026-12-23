@@ -1,7 +1,15 @@
 """A Registry `plan` (PLN) whose Ledger is ended and started again, in throwaway clones of a local bare remote: the
 tests that ask whether an old number is granted again share it. Each step a test needs before its question goes through
-`done`, which raises `RuntimeError`, never `AssertionError`: a set-up that fails is no proof of the defect that a red
-test states."""
+`done`, which raises `Refused`, a `RuntimeError`, never `AssertionError`: a set-up that fails is no proof of the defect
+that a red test states. A refusal that keeps the promise is accepted by `unless_refused`, where the test names it.
+
+When the branch `heph/ledger-trust` lands, the first Ledger of a Registry is started by a person. Three tests must then
+run `setup converge` in the clone `a`, just after the last `land` that declares `plan` again (in `test_allocator_late_start`,
+after its first one), before anything else happens, and lose their mark: so changed, they pass there. In the last one the
+push held is then no longer the one that starts the Ledger.
+`test_a_reset_planned_in_a_clone_that_is_behind_a_purge_repeats_no_number` (recovery/test_reset_floor),
+`test_a_clone_that_is_behind_a_purge_and_a_clear_is_told_no_push_that_repeats_a_number` (recovery/test_clear_numbers) and
+`test_a_ledger_started_late_after_a_purge_repeats_no_number` (registries/test_allocator_late_start)."""
 
 from __future__ import annotations
 
@@ -9,10 +17,12 @@ import json
 import re
 import shutil
 import threading
-from collections.abc import Callable
+import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
-from support.world import command_shim, joined, path_first, within
+from support.world import WAIT_SECONDS, command_shim, path_first
 
 ALLOC = "refs/tessera/alloc/plan"
 HEAD = """\
@@ -55,10 +65,30 @@ sys.exit(subprocess.run([REAL, *args]).returncode)
 '''
 
 
+class Refused(RuntimeError):
+    """A command that did not exit 0; `code`, the error code it names, or None."""
+
+    def __init__(self, result, what: str):
+        super().__init__(f"{what}: exit {result.code}\nstdout: {result.out}\nstderr: {result.err}")
+        named = re.search(r'error\[(E-[A-Z-]+)\]|"code":\s*"(E-[A-Z-]+)"', result.err + result.out)
+        self.code = (named[1] or named[2]) if named and result.code == 1 else None
+
+
 def done(result, what: str):
     if result.code != 0:
-        raise RuntimeError(f"{what}: exit {result.code}\nstdout: {result.out}\nstderr: {result.err}")
+        raise Refused(result, what)
     return result
+
+
+def unless_refused(codes: tuple[str, ...], step: Callable, *args):
+    """What `step(*args)` answers, or None when tessr refused it with one of `codes`: a refusal that repeats no number.
+    Any other failure is one of the set-up."""
+    try:
+        return step(*args)
+    except Refused as refused:
+        if refused.code not in codes:
+            raise
+        return None
 
 
 def git(world, repo: Path, *args: str) -> str:
@@ -148,30 +178,53 @@ def pushes_named(text: str) -> list[list[str]]:
     return [found.split()[1:] for found in re.findall(rf"git push origin [0-9a-f]{{40}}:{ALLOC}", text)]
 
 
-def held_at_its_first_push(world, repo: Path, *argv: str) -> Callable:
-    """Start `tessr <argv>` in `repo` with a git whose first push of the Ledger of `plan` waits. Returns once that push
-    waits; the function returned lets it go and answers the command's result."""
+@contextmanager
+def held_at_its_first_push(world, repo: Path, *argv: str) -> Iterator[Callable]:
+    """`tessr <argv>` started in `repo` with a git whose first push of the Ledger of `plan` waits. The block begins once
+    that push waits, and is given the function that lets it go and answers the command's result. However the block ends,
+    the push is let go and the command waited for: an engine whose git still waits would not stop, and would fail the
+    teardown of this test and the end of the session."""
     done(world.tessr(repo, "system", "engine", "stop"), "engine stop")
     held, go = world.root / "push-held", world.root / "push-go"
     shims = world.root / "pausing-git"
     command_shim(shims, "git", PAUSE.format(real=shutil.which("git"), held=str(held), go=str(go), ref=ALLOC))
+    what = f"tessr {' '.join(argv)}"
     answers: list = []
-    thread = threading.Thread(target=lambda: answers.append(
-        world.tessr(repo, *argv, env={"PATH": path_first(shims, world.env["PATH"])})), daemon=True)
-    thread.start()
+
+    def run() -> None:
+        try:
+            answers.append(world.tessr(repo, *argv, env={"PATH": path_first(shims, world.env["PATH"])}))
+        except BaseException as failed:  # raised again by `go_on`, never lost in this thread
+            answers.append(failed)
+
+    thread = threading.Thread(target=run, daemon=True)
     pause = threading.Event()
 
     def waits() -> None:
+        until = time.monotonic() + WAIT_SECONDS
         while not held.exists():
+            if time.monotonic() > until:
+                raise RuntimeError(f"{what} made no push within {WAIT_SECONDS:g} s")
             if not thread.is_alive():
-                raise RuntimeError(f"tessr {' '.join(argv)} ended with no push: {answers}")
+                raise RuntimeError(f"{what} ended with no push: {answers}")
             pause.wait(0.02)
 
-    within(waits, "the push that waits")
+    def ended() -> None:
+        thread.join(timeout=WAIT_SECONDS)
+        if thread.is_alive():
+            raise RuntimeError(f"{what} still ran {WAIT_SECONDS:g} s after its push was let go")
 
     def go_on():
         go.touch()
-        joined(thread, f"tessr {' '.join(argv)}")
+        ended()
+        if isinstance(answers[0], BaseException):
+            raise RuntimeError(f"{what} gave no answer") from answers[0]
         return answers[0]
 
-    return go_on
+    thread.start()
+    try:
+        waits()
+        yield go_on
+    finally:
+        go.touch()
+        ended()

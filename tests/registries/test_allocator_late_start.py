@@ -15,9 +15,9 @@ def test_a_ledger_started_late_after_a_purge_repeats_no_number(world):
     clone `b` stops between its fetch and its push, as a laptop does when its lid closes."""
     remote, a = started(world, None)
     land(world, a)
-    go_on = held_at_its_first_push(world, world.clone(remote, "b"), "mint", "plan", "From b", "--json")
-    granted = minted(world, a, 1)
-    land(world, a, None)
-    purged(world, a)
-    late = go_on()
+    with held_at_its_first_push(world, world.clone(remote, "b"), "mint", "plan", "From b", "--json") as go_on:
+        granted = minted(world, a, 1)
+        land(world, a, None)
+        purged(world, a)
+        late = go_on()
     assert late.code != 0 or late.json()["id"] not in granted, late.out
