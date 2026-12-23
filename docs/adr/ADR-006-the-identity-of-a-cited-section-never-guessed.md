@@ -412,9 +412,12 @@ stopped for editing a section nobody cites.
     state's is refused **`E-CHECK-BASELINE`** (exit 1, at `.tessera/registries.toml#identity.baseline`, before
     C2) unless D is a first-parent commit of the default branch the Desired state is read from, D descends from the
     Desired state's identity baseline when it has one, D is readable as this clause defines it or carried (below), and
-    `check --tree D`, judged as it judges that commit, gives no Citation with segments outside the records the verdict
-    `E-CITE-STALE`, `E-CITE-IDENTITY`, `E-CITE-DROPPED` or `E-CITE-HISTORY`, ignored or not. That one check, bounded by
-    the current identity baseline, is the declaration's whole cost. The tree that declares it is judged with it at
+    `check --tree D`, judged as it judges that commit, judges D's citations and gives none with segments outside the
+    records the verdict `E-CITE-STALE`, `E-CITE-IDENTITY`, `E-CITE-DROPPED` or `E-CITE-HISTORY`, ignored or not. A D
+    whose own tree `check` cannot judge is refused, even where D is readable or carried. A D of an older schema is one,
+    a released schema included: a build reads that schema in history, and judges no tree of it. Only
+    `[identity] vouched` waives this check (below). That one check, bounded by the current identity baseline, is the
+    declaration's whole cost. The tree that declares it is judged with it at
     once, as a tightening is: C1 has verified it, or accepted its waiver, in that very run, so nothing unverified is
     read, and the commit that lands it, the first baseline of a history no build reads among them, passes its own
     gate. Landed, the identity baseline is the Desired state's, trusted
