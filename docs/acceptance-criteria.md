@@ -199,23 +199,23 @@ repository yields a working `tessr` whose `status` succeeds in a configured repo
 ## AC-17 — Dogfooding
 
 Tessera's repository holds `.tessera/registries.toml`, its one configuration file, declaring nine
-registries, with the prefixes `AC`, `ADR`, `AUD`, `BASE`, `TERM`, `MEAS`, `RUL`, `TASK` and `UG` (the `spec`
+registries, with the prefixes `AC`, `ADR`, `EX`, `KBG`, `RUL`, `TERM`, `UC`, `UG` and `UGD` (the `spec`
 and `design-notes` registries, prefixes `SPEC` and `DN`, are withdrawn). For the three minted directory
-registries, `adr` (`docs/adr`), `audit` (`docs/audit`) and `user-guide` (`docs/user-guide/registries`): the
-storage names their numbering `file_name`, `{PREFIX}-{n:03}-{title}.md` for `adr`,
-`{PREFIX}-{n:03}-{title}/README.md` for `audit` and `{n:03}-{title}.md` for `user-guide`; every name in the
+registries, `adr` (`docs/adr`), `user-guide` (`docs/user-guide`) and `user-guide-depth` (`docs/user-guide-depth`): the
+storage names their numbering `file_name`, `{PREFIX}-{n:03}-{title}.md` for `adr` and `{n:03}-{title}.md` for the two
+guides; every name in the
 storage directory is an Entry file so named, or, under a template with a directory part, an Entry's folder
 holding its `README.md` (the folder's other files are that Entry's own); an Entry file is one
 whose locator has an active row in that Registry's Ledger, or to which such a row is followed through an
 exact move that `tessr sync` has not recorded yet (the file resolves bound or followed, at its own path,
 on the default branch); and the Ledger's counter is ≥ the highest
-id among those files. For the three file registries of heading rows, `acceptance`
-(`docs/acceptance-criteria.md`), `rulings` (`docs/rulings.md`) and `tasks` (`docs/tasks.md`): the
+id among those files. For the two file registries of heading rows, `acceptance`
+(`docs/acceptance-criteria.md`) and `rulings` (`docs/rulings.md`): the
 storage is exactly that one file; every row `## <PREFIX>-<n> — <title>` is an Entry with an active
 Ledger row; the rows are in id order; and the Ledger's counter is ≥ the highest row id. In every one of these
 registries, a row or Entry file whose Entry the judged commit's `.tessera/moves` holds a `retire` line for is a
-finding that names the Entry and the line, so an ending lands in the pull request that removes its row or file
-(decided, not built). (Ledger ids
+finding that names the Entry and the line, so an ending lands in the pull request that removes its row or file.
+(Ledger ids
 without a landed file or row are allowed gaps.) The adopted documents of the other registries are
 judged by AC-88.
 
@@ -1154,8 +1154,9 @@ finding and 2 when it cannot judge; with the policy `true`, the adoption step's 
 
 ## AC-76 — No Ledger, no verdict
 
-In a fresh clone that did not fetch `refs/tessera/alloc/*`,
-`check --tree default` exits 2 with `E-CHECK-LEDGER`, never 0 or 1.
+In a fresh clone that did not fetch `refs/tessera/alloc/*` and whose remote does not answer,
+`check --tree default` exits 2 with `E-CHECK-LEDGER`, never 0 or 1. Where the remote answers, the run fetches the
+ledgers once and judges against them.
 
 ## AC-78 — The long brief
 
@@ -1384,17 +1385,17 @@ Global registry.
 
 `tessr system mcp` imports no module outside those the CLI and the LSP door import
 (the LSP door's import test's method); over a scripted session calling each tool once, the engine receives
-exactly one request per tool call, to its endpoint (`resolve` → `POST /v1/resolve`, `cites` →
+exactly one request per tool call, to its endpoint (`hint` → `POST /v1/hint`, `resolve` → `POST /v1/resolve`, `cites` →
 `POST /v1/cites`, `citers` → `POST /v1/citers`, `brief` → `POST /v1/brief`, `check` → `POST
-/v1/check`). `initialize` answers the pinned revision, capabilities `tools` only, and the fixed
-`instructions`; `tools/list` returns exactly the five tools in that order, `resolve`, `cites`,
-`citers`, `brief`, `check`, with their schemas and the four annotations (`readOnlyHint: true`,
-`destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`).
+/v1/check`, `list` → `POST /v1/list`, `kinds` → `GET /v1/kinds`, `find` → `POST /v1/find`). `initialize` answers the
+pinned revision, capabilities `tools` only, and the fixed `instructions`; `tools/list` returns exactly the nine tools in
+that order, `hint`, `resolve`, `cites`, `citers`, `brief`, `check`, `list`, `kinds`, `find`, with their schemas and the
+four annotations (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`).
 
 In a modern session
 (`2026-07-28`), `server/discover` answers `supportedVersions` `["2026-07-28", "2025-11-25",
 "2025-06-18"]`, capabilities `tools` only, the fixed `instructions` and the `serverInfo` `_meta` key;
-`tools/list` returns the same five tools with `resultType: "complete"`. In a legacy session,
+`tools/list` returns the same nine tools with `resultType: "complete"`. In a legacy session,
 `initialize` answers the client's requested revision when it is `2025-11-25` or `2025-06-18`, else
 `2025-11-25`. In both, the engine receives exactly one request to the tool's endpoint per tool call; in the modern era each `tools/list` and `tools/call` is also preceded by its own admission, and so is the session's first `server/discover` (amended on 2026-12-16). An unversioned `ping` before `initialize` is answered with an empty result and does not fix the era.
 
@@ -4380,7 +4381,7 @@ offered no code span anywhere. In a YAML file and in a markdown
 file's front matter, a padded lookalike with a section, `ADR-001.2`, is reported `E-CITE-PADDED`, and its `next:` and
 its `rewrites`, as `tessr fix --plan --json`'s `fix_plan.rewrites` lists them, name the Address `ADR-1.2` and the Entry `ADR-1` alone, and its `next:` says the text is read whole,
 offering no code span; in a markdown file's body they also offer the code span only when git tracks a file named
-`ADR-001.2`, and `ADR-001.md` is offered it when git tracks `docs/adr/ADR-001.md`.
+`ADR-001.2` (decided, not built), and `ADR-001.md` is offered it when git tracks `docs/adr/ADR-001.md`.
 
 ## AC-236 — A refused engine start retries the lock before it reports another engine
 
@@ -6912,10 +6913,9 @@ On a fixture cloned from a remote `origin` whose HEAD is `main`, its configurati
 - after the remote's HEAD is moved to `trunk`, which holds the same configuration, and `git remote set-head origin
   --auto`, `tessr status` prints `configuration: default branch at <trunk's first 12 hex>`, with no change to any
   configuration;
-- with `refs/remotes/origin/HEAD` deleted, every command that reads the Desired state refuses `E-CONFIG-SOURCE` at
-  `refs/remotes/origin/HEAD`, with the `next:` it has today;
+- with `refs/remotes/origin/HEAD` deleted, each command answers as AC-272's clause "No HEAD recorded" says;
 - `tessr init --defaults` in a fresh repository with that remote writes no `default_branch` key and prints `default branch:
-  main`; in Local mode it writes `default_branch` as the branch checked out;
+  main`; in Local mode it writes the `default_branch` that AC-272 gives;
 - no command refuses `E-CONFIG-SOURCE` located at `.tessera/registries.toml#project.default_branch`.
 
 ## AC-305 — tessr retire fetches the default branch first and refuses a bare retire of an entry it binds unless given --force, and no next line offers a bare retire of an entry the default branch binds
@@ -7537,7 +7537,7 @@ On the view fixture, each policy below exported with `dangling = "remove"` unles
   `E-KB-POLICY` the same way, and no file written; so is `open = ["adrs"]`, where `[scopes.adrs]` declares
   `judged = false`;
 - `include = ["*"]` after a fourth Registry is declared and minted in: that Registry's nodes are shown;
-- `ADR-3`, retired and removed: with `history` unset, its line holds its title, `state`, `reason` and `superseded_by`,
+- `ADR-3`, retired and removed: with `history` unset, its line holds its title, `state` and `superseded_by`,
   `text_bytes` 0; with `history = true`, its text is the brief's `node.text`.
 
 ## AC-329 — A Citation or a link that leaves a view is blocked, removed, allowed or redacted as the view declares, and blocked when it declares nothing
@@ -7643,14 +7643,15 @@ On the view fixture, with `public.toml` changed to `include = ["ADR-1"]` and no 
 - the same view without `--plan` exits 1, `E-KB-DANGLING`, and lists the same groups in the same order;
 - with `dangling = "remove"`, `tessr kb export public` exits 0 and prints its record; with `--json` the record is one
   object holding `file`, `sha256` equal to `sha256sum` of the file written, `identity` equal to what `tessr kb verify`
-  prints (decided, not built: equal to the SHA-256 of `manifest.json`), `commit`, `committed` (the commit's committer date in UTC), `configuration`, `ledger_digest`,
-  `tessera_version`, `view`, `counts`, and `policy_sha256` equal to `sha256sum` of the policy file.
+  prints and to the SHA-256 of `manifest.json`, `commit`, `committed` (the commit's committer date in UTC),
+  `configuration`, `ledger_digest`, `tessera_version`, `view`, `counts`, and `policy_sha256` equal to `sha256sum` of the
+  policy file.
 
 ## AC-332 — Over an import, an Address its view withholds is answered with the same bytes as an Address never allocated
 
 A tool **called** below is a `tools/call` request sent to `tessr system mcp --kb <folder>` on standard input, at
 revision `2026-07-28`, its result's text item read, `<folder>` holding the file that a view of the view fixture with
-`dangling = "remove"` writes (the exporter refuses `dangling = "redact"` with `E-KB-POLICY`), whose `adr` counter is
+`dangling = "remove"` writes, whose `adr` counter is
 3, and a `trust.toml` that pins the key that signed it:
 
 - `resolve` called with `ADR-2` and with `ADR-7` gives `isError: true`, `E-KB-ABSENT`, and texts equal once
@@ -7918,9 +7919,10 @@ On a directory registry `adr` (`file_name = "{n:03}-{title}.md"`) holding `006-a
 - refused `E-CONFIG-SCHEMA` too: `"{PREFIX}.{label}.{n}"`, a `{label}` between two identity fields;
 - with an Entry shape requiring the section `D1` and the rule `syntax = "{PREFIX}-{n:03}.{label} — "`, `tessr mint adr
   --provisional "C"` writes a skeleton whose heading is `## ADR-draft-<clone6>-<k>.D1 — `, and `check` reports no
-  `E-FORM-LABEL` on it; `tessr sync` granting the draft `ADR-8` rewrites that heading to `## ADR-008.D1 — ` and the
-  first line to `# ADR-8 — C`, and a Citation of `ADR-draft-<clone6>-<k>.D1` in another file to `ADR-8.D1`; under
-  `"{id}.{label} — "` the heading becomes `## ADR-8.D1 — `; `tessr mint adr "D"` writes `## ADR-009.D1 — ` at once.
+  `E-FORM-LABEL` on it; `tessr sync` granting the draft `ADR-8` rewrites that heading to `## ADR-008.D1 — ` (decided,
+  not built) and the first line to `# ADR-8 — C`, and a Citation of `ADR-draft-<clone6>-<k>.D1` in another file to
+  `ADR-8.D1`; under `"{id}.{label} — "` the heading becomes `## ADR-8.D1 — ` (decided, not built); `tessr mint adr "D"`
+  writes `## ADR-009.D1 — ` at once.
 
 ## AC-340 — setup detect proposes a heading rule holding the Entry's own id, and the proposal drops no Address
 
@@ -9726,10 +9728,10 @@ default branch's does not, with the folder `docs/notes`:
 - its `next:` lands the configuration and then names `tessr mint notes "First"`; run as printed, each command exits 0,
   and the last grants `NOTE-1`;
 - in Local mode, the message names `main`;
-- with the working tree also declaring `names = ["Notes"]` for `notes`, and `docs/notes/NOTE-1.md` written by hand:
-  `tessr resolve NOTE-1` exits 1, its message holding `NOTE is declared in your working tree and not yet on
-  origin/main`, and `tessr brief Notes` exits 1, its message holding `Notes is declared in your working tree and not
-  yet on origin/main`; each `next:` lands the configuration and then names the command again, and run as printed
+- (decided, not built) with the working tree also declaring `names = ["Notes"]` for `notes`, and `docs/notes/NOTE-1.md`
+  written by hand: `tessr resolve NOTE-1` exits 1, its message holding `NOTE is declared in your working tree and not
+  yet on origin/main`, and `tessr brief Notes` exits 1, its message holding `Notes is declared in your working tree and
+  not yet on origin/main`; each `next:` lands the configuration and then names the command again, and run as printed
   after the landing and the name's adoption, each exits 0;
 - a key, a prefix or a name that neither configuration declares is refused as before, never with that message.
 
@@ -13815,7 +13817,7 @@ identity` run, and a policy `[views.all] include = ["*"]`:
 - in a clone made by `git clone --depth 1`, and in one cut at the horizon its configuration declares, `tessr system
   graph --tree default --json` exits as `check` refuses, `E-CHECK-SHALLOW`, and answers no graph, and the export
   writes no file;
-- (decided, not built) the printed record, in text and with `--json`, holds `committed` equal to the stamp's, and
+- the printed record, in text and with `--json`, holds `committed` equal to the stamp's, and
   `identity` equal to the SHA-256 of the written `manifest.json` and to the `identity` `tessr kb verify --json` prints
   of the file, not the stamp's `{"repository", "fingerprint"}` (amended on 2026-12-16), and the export writes beside
   the file `all.kb.manifest.json`, the bytes of its `manifest.json`;

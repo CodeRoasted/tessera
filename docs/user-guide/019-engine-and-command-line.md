@@ -1,7 +1,8 @@
 # UG-19 — The engine, the command line and determinism
 
-Every `tessr` command, the commit hook, your editor and the MCP door are served by one background process per clone,
-the Tessera engine. You never start it. This chapter says what you see of it, and what a script can rely on.
+Every `tessr` command, the commit hook, your editor and the MCP door are served by one background process per
+working tree, the Tessera engine. You never start it. This chapter says what you see of it, and what a script can rely
+on.
 
 In depth: UGD-19 (the Derived index, the record cache, what is byte-identical).
 
@@ -82,9 +83,9 @@ deterministically.
 
 - `tessr help` lists the commands, `tessr help --all` every one, and `tessr <command> -h` describes one with its
   examples.
-- Every command takes `--json`, which prints one object. The `exit` field holds the exit code. A refusal holds an
-  `error` object, with `code`, `location`, `message`, `expected`, `found`, `next` and `suggestions`; `check` lists its
-  findings under `errors` (UG-20).
+- Every command but `explain` and `help` takes `--json`, which prints one object. `check`, `fix` and every refusal hold
+  the exit code in the `exit` field. A refusal holds an `error` object, with `code`, `location`, `message`, `expected`,
+  `found`, `next` and `suggestions`; `check` lists its findings under `errors` (UG-20).
 - Most commands that write take `--plan`.
 - `--verbose` on `check`, `brief`, `resolve` and `status <registry>` prints the stamp in full.
 - A title that starts with `-` goes after `--`: `tessr mint decisions -- -Retry`.

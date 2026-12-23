@@ -1156,7 +1156,7 @@ import them into the engine of a knowledge folder.
   `<view>.kb.zip`. `--plan` is section 2.5's. An export prints its record, in text and with `--json` as one object:
   `{"file", "sha256", "identity", "commit", "committed", "configuration", "ledger_digest", "tessera_version", "view",
   "policy_sha256", "counts"}`, `policy_sha256` the SHA-256 of the policy file's bytes, which the file itself does not
-  hold. *Amended* on 2026-12-16 (decided, not built): `identity` there is the file's content identity, the SHA-256 of
+  hold. *Amended* on 2026-12-16: `identity` there is the file's content identity, the SHA-256 of
   its `manifest.json` (section 2.3), as in every record `tessr kb` prints: `kb verify` prints it under the same key,
   and it is what the publisher signs. The stamp's `identity`, `{"repository", "fingerprint"}`, is not repeated in the
   record; it is read in the `manifest.json` the export writes beside the file. One key, one meaning across the

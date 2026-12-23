@@ -27,12 +27,13 @@ with, including on the commits that change the configuration itself.
   (built on 2026-11-16). For one tree content, configuration and Ledger view, `--tree worktree` and `--tree staged`
   compute the same findings: the working tree differs only by the drafting allowances (C3, C6, `E-CITE-FROM`,
   `E-CITE-PROVISIONAL` and `E-CITE-NAME-RETIRED`) and by the untracked candidates it judges (ADR-26.2.17). It
-  never drops an allowed finding in silence: it prints each one on standard error as `tessr: notice[drafting]:
-  <the finding's message>`, its `next:` below it, and its verdict ends with ` (<d> drafting findings a commit
-  refuses)`, so `✓ 0 findings` alone means a commit of those bytes passes. `--json` lists them under `drafting`,
-  each as its finding. **What breaks if this is wrong:** a new ruling citing a task read `✓ 0 findings` in the
-  working tree, then the commit hook refused it with `E-CITE-FROM` twice and `E-SHAPE-FIELD` once on identical bytes:
-  an agent that checks before staging learns of its defects only from the hook.
+  never drops an allowed finding in silence: it prints each one on standard error as `tessr: notice[unfinished]:
+  <the finding's message>`, its `next:` below it. With no other finding, its verdict is `<d> unfinished findings in
+  <m> files, which a commit refuses`, with no tick and exit 1 (ADR-26.2.13), so `✓ 0 findings` means a commit of
+  those bytes passes. `--json` lists them under `unfinished`, each as its finding. **What breaks if this is wrong:** a
+  new ruling citing a task read `✓ 0 findings` in the working tree, then the commit hook refused it with `E-CITE-FROM`
+  twice and `E-SHAPE-FIELD` once on identical bytes: an agent that checks before staging learns of its defects only from
+  the hook.
 - **One verdict per Citation**, the first that applies: provisional (refused in `staged` and in a
   commit); never allocated, `E-CITE-UNKNOWN`; retired, resolves; released, `E-CITE-RELEASED`;
   pending, `E-CITE-PENDING` (RUL-46: a reader of this tree cannot follow it); unbound, no Citation
@@ -58,7 +59,7 @@ with, including on the commits that change the configuration itself.
     read as if no other directive named that line, and a `tessr:ignore-next-line` on the last line of its file. A
     token in a code span, an Entry's own id, a token of an undeclared prefix and a token of a scope that is not
     judged (ADR-33.2.3) are nothing it takes out, and neither is a token written in a directive's own reason, of
-    either form (ADR-7.2; *amended* on 2026-12-09, decided, not built). It is located at the directive,
+    either form (ADR-7.2). It is located at the directive,
     `<file>:<line>:<column>`, and its `next:` is `remove the directive and its reason`.
   - **`E-IGNORE-REASON`**, exit 1, by C4: a directive whose reason is empty (ADR-7.2), and that is not unused: an
     unused one has the one verdict `E-IGNORE-UNUSED`, since a reason would not keep it. It is located at the
@@ -81,13 +82,13 @@ with, including on the commits that change the configuration itself.
     together: its graph thins while every run prints `✓`. With the unused one passing, see ADR-7.2.
 - **Exit 0, 1 or 2, never a warning.** 2 means cannot judge: git missing, a shallow repository
   (`E-CHECK-SHALLOW` before judging, for every tree, RUL-62), a grafts boundary under a cited line,
-  or an absent Ledger (`E-CHECK-LEDGER`). `check` reads the ledgers as last fetched and never
-  fetches. Output is sorted and byte-identical on two machines and after deleting the Derived index, and it
-  ends with its **stamp**, one line, `stamp: <tree> · <configuration> · ledgers <digest>`: the coordinate, the
-  configuration that judged and the digest of the Ledger heads read (ADR-26.2.20). Under `--verbose` the stamp is a
-  block, one fact per line: the coordinate, the configuration that judged (the line every verb prints, below), then
-  `ledgers:` and each Ledger head read, one line per Registry in key order. `--json` carries the same facts as
-  fields, in a shape the text layout never changes.
+  or an absent Ledger (`E-CHECK-LEDGER`). `check` reads the ledgers as last fetched, and
+  fetches them only where ADR-26.2.8 says. Output is sorted and byte-identical on two machines and after deleting the
+  Derived index, and it ends with its **stamp**, one line, `stamp: <tree> · <configuration> · ledgers <digest>`: the
+  coordinate, the configuration that judged and the digest of the Ledger heads read (ADR-26.2.20). Under `--verbose` the
+  stamp is a block, one fact per line: the coordinate, the configuration that judged (the line every verb prints,
+  below), then `ledgers:` and each Ledger head read, one line per Registry in key order. `--json` carries the same facts
+  as fields, in a shape the text layout never changes.
 - **Which configuration: structure from the Judged tree, leniency from the default branch.** C1 judges the
   Judged tree's own `.tessera/`. C2–C4 judge with the **Desired state**, the default branch's configuration, as
   `resolve` and the allocator do, except for **structure**, what a Registry is, where it lives and what its
@@ -232,7 +233,7 @@ with, including on the commits that change the configuration itself.
   Ledger alone. **What breaks if this is wrong:** read `unbound`, every Entry of a relocated Registry in a CI
   checkout of depth 1 is red until `sync` runs, and the `next:` sends the user to relink an Entry that is
   already bound, a Ledger write that `sync` would have made without a person.
-  - *Amended* on 2026-12-07 (to sign; not built): **`storage.candidates` is a storage key like the others.** From the
+  - *Amended* on 2026-12-07 (to sign): **`storage.candidates` is a storage key like the others.** From the
     adoption of a public proposals repository on 2026-12-07: once its Registry `ercs`, declared with `check_links =
     false`, held entries, a commit setting `candidates = "named"` was judged as an ordinary change, by the Desired
     state's `"all"`, and passed the commit hook. On the Default branch the file it took out of the Registry,
@@ -306,7 +307,7 @@ with, including on the commits that change the configuration itself.
     name its storage file once. This route is the staged tree's: the restore has nothing to unstage in a commit, so
     for a commit, as CI judges one, the `next:` is `land the change to registries.<key>.storage without <path>
     first, then tessr adopt <path>`. Any other `E-ENTRY-UNREGISTERED` keeps its `next:`.
-    - *Amended* on 2026-12-08 (to sign; not built): **the restore names only what the staged tree brings.** From the
+    - *Amended* on 2026-12-08 (to sign): **the restore names only what the staged tree brings.** From the
       build of the adoption audit's fixes, where a staged change of `exclude` alone gave a candidate the Default branch
       already held `git restore --staged -- <that file>`, a restore with nothing to unstage, read as "this file is part of
       the change". A staged tree places each candidate of the route by what git can do with it. One whose index

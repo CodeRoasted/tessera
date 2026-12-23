@@ -38,8 +38,9 @@ Your repository has a remote `origin` whose Default branch is `main` below, with
 Here it holds a folder `docs/decisions` with only a `README.md` in it, where your decision records will go.
 
 1. Tell git which branch is the remote's default. A clone made with `git clone` already knows. In a repository made
-   with `git init` and `git remote add`, run this once. Until you do, every command asks `origin` again after each
-   fetch, and refuses with `E-CONFIG-SOURCE` while `origin` does not answer:
+   with `git init` and `git remote add`, run this once. Until you do, Tessera asks `origin` again after each
+   fetch, and while `origin` does not answer, `tessr check`, `tessr status` and every command that writes refuse with
+   `E-CONFIG-SOURCE`:
 
    <!-- replay
    git init -q --bare -b main acme.git
@@ -81,7 +82,9 @@ Here it holds a folder `docs/decisions` with only a `README.md` in it, where you
    A Registry is a numbered collection of documents, such as your decision records. `init` proposes one for each
    folder of documents it finds; a `README.md` is never a document. In a repository with no such folder, it offers
    `docs/adr` instead. When your folders hold only prose it neither recognises nor finds numbered, it asks the same,
-   with no as its default. When your folders already hold documents, UG-2 covers that case.
+   with no as its default. When a folder holds files numbered with a prefix, such as `RFC-1.md`, it may ask whether to
+   declare it, exclude it or judge it as it stands: answer `declare`, since Enter declares nothing. When your folders
+   already hold documents, UG-2 covers that case.
 
    `init` drafts the configuration and writes the commit and merge hooks, which run `tessr check` on every commit and
    merge from now on. It also sets your clone's git so that `git fetch` and `git pull` bring the numbers along with
@@ -250,10 +253,10 @@ The manual ships with `tessr`, so it always matches the version you run:
 
 ## 6. Upgrading and uninstalling
 
-`tessr` has no command that upgrades it. Install the new commit the way you installed the first, with `@<commit>`
-added to the URL. Then run `tessr setup agents` once per repository and commit what it changes, run `tessr setup
-hooks` in each clone, and move your CI's pin to the same commit. Keep one version across a team: two versions rewrite
-each other's files.
+`tessr` has no command that upgrades it. Install the new commit with
+`uv tool install git+https://github.com/CodeRoasted/tessera@<commit>`. Then run `tessr setup agents` once per repository
+and commit what it changes, run `tessr setup hooks` in each clone, and move your CI's pin to the same commit. Keep one
+version across a team: two versions rewrite each other's files.
 
 To uninstall, remove the hooks from each clone first, because a hook that no longer finds `tessr` refuses every
 commit: `cd "$(git rev-parse --git-path hooks)" && rm pre-commit pre-merge-commit post-merge`. Remove the lines `init` added to

@@ -118,8 +118,8 @@ differ in two ways:
   `  "Horizon" · restored from released` (UG-9.6).
 
 The last line is the stamp, `stamp: <tree> · <configuration> · ledgers <12 hex>` (UGD-7.2). Two runs whose stamps are
-equal show the same counter and the same states. `tessr status` never fetches: after a mint in another clone, run
-`tessr system fetch` first.
+equal show the same counter and the same states. `tessr status` fetches only when nothing shows that the ledgers
+were fetched (UGD-17.2): after a mint in another clone, run `tessr system fetch` first.
 
 | Option | Effect |
 |---|---|

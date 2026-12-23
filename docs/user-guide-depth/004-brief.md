@@ -499,12 +499,14 @@ Each stage reads one layer the Registry declares, and each filter written prints
   title, and keeps that section and every part under it. Repeated, it keeps the parts of any. In a Registry whose
   headings are closed, a selector that names no declared section is refused `E-FIND-SECTION`, and the `next:` line
   lists the declared sections.
-- `--heading` keeps the parts whose own title matches, `--depth` those at these depths, `--kind` those of these kinds.
+- `--heading` keeps each heading whose own title matches and every part under it, `--depth` those at these depths,
+  `--kind` those of these kinds.
 - In a Registry of table rows, a filter of stage 2 is refused `E-FIND-SECTION`: a row is one node.
 - The words keep the passages that hold every word; `--any` keeps those that hold one. A word matches as a substring
-  of the text, so `sign` finds `signs` and `signing`, and `signing` does not find `signs`. A word is compared whatever
-  its case, and a word of several terms, typed in quotes, is held where its terms stand next to one another.
-  `--regex` keeps the passages a line of which matches, and is written without words.
+  of the text, so `sign` finds `signs` and `signing`, and `signing` does not find `signs`. A word in
+  lowercase is compared whatever the case of the text, and a word with a capital as written. A word of several terms,
+  typed in quotes, is held where its terms stand next to one another. `--regex` keeps the passages a line of which
+  matches, and is written without words.
 
 A filter removes hits and never adds one, and a row that keeps nothing is printed with its zeros.
 
@@ -525,8 +527,8 @@ Registry, `state` and `superseded-by`.
 
 - A name the Registry does not declare is refused `E-FIND-FIELD`, an operator its kind does not take `E-FIND-OP`, a
   value it cannot hold `E-FIND-VALUE`, and any other writing `E-FIND-WHERE`. Each `next:` line lists what is declared.
-- A field an Entry does not write fails every comparison, and the row counts those Entries as `not written`. A value
-  that does not fit its kind fails too, counted as `off shape`.
+- A field an Entry does not write fails every comparison but `!=` and `!~`, which it passes, and the row counts those
+  Entries as `not written`. A value that does not fit its kind fails too, counted as `off shape`.
 
 ### 8.4. Patterns
 

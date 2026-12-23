@@ -219,7 +219,7 @@ guessing which file a vanished one became.
     not hold. The template follows, `or declare <template> as registries.<key>.storage.file_name, which takes effect
     once .tessera/registries.toml lands on the default branch`, then `or exclude it (…)`. The template is also withheld
     when a Ledger row, as last fetched, holds the number it would read, which would lead to `E-ADOPT-NUMBER-TAKEN`.
-  - *Amended* on 2026-12-07 (to sign; not built): **a name that states an id of another numbering is adopted only by
+  - *Amended* on 2026-12-07 (to sign): **a name that states an id of another numbering is adopted only by
     its own path.** From the adoption of a public proposals repository on 2026-12-07, whose folder `ERCS` held 699
     records named `erc-{n}.md` and `eip-1.md`, its own copy of a document of another numbering: the plan of `tessr adopt
     ERCS` listed `would adopt ERC-8528 ERCS/eip-1.md` among 700 lines, with no word, and the `next:` that ends the plan
@@ -432,8 +432,8 @@ guessing which file a vanished one became.
     with B the newest commit of the default branch's first-parent chain that the Judged tree contains (the Judged
     tree's own commit when it is on that chain) and the Judged tree's files in place of B's. A Citation of a removed
     number is then decided, its verdict `E-CITE-REMOVED` or a listing in history, and only a Citation of a number no
-    commit of that history ever stated stays `E-CHECK-LEDGER`. A number a branch added and deleted before landing is
-    in neither history: it was never on the default branch, so no Ledger can have granted it.
+    commit of that history ever stated is `E-CITE-UNKNOWN` (ADR-8.2). A number a branch added and deleted before landing
+    is in neither history: it was never on the default branch, so no Ledger can have granted it.
   - **Deterministic.** The rows are a function of B, of the Judged tree and of the declaring configuration, which the
     Coordinate stamp names; every past commit is read under that configuration, so no commit of the history is one
     whose configuration this build must read (ADR-6.2), and two clones write the same initial commit byte for byte.
