@@ -13,22 +13,19 @@ node keeps the source file's.
 The four policies (ADR-30.2.5): `block` writes nothing; `remove` keeps an Address or a name as written, a link its
 text, and drops every edge; `allow` keeps the text and every edge, and shows each withheld Entry a kept Citation names
 as a card; `redact` writes the marker in place of each Address, name and foreign Citation, keeps a link's text, and
-drops every edge. Under `redact`, a token of the Citation grammar naming a withheld node that no cut reaches, in a
-code span or a code block, is a residue the export refuses."""
+drops every edge. What no cut reaches is read by the residue gate (`residue`)."""
 
 from __future__ import annotations
 
-import html
-import re
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
-from urllib.parse import unquote, urlsplit
 
 from ..foundation.wire import ledger_digest
 from .container import KEYS
 from .edits import MARKER, Edit, Offsets, applied, link_edits
 from .policy import STATES_CARDED, Selection
+from .residue import LINE, Read, Residue, ordered, residue
 from .title import place, regions, titled
 
 REFUSED = "refused"
@@ -57,20 +54,6 @@ class Leaving:
     target: str | None
 
 
-@dataclass(frozen=True)
-class Residue:
-    """What a view withholds standing in shown text where no cut reaches it (ADR-30.2.5's residue gate): a destination
-    no Citation covers that names a withheld root's file or its folder (`residue`), a title a cut stands in whose words
-    its heading line does not hold, so that it cannot be cut, or under `redact` a token naming a withheld node; the
-    shown root, its file, the line in that file, and the literal. A token in a member other than `text.md` names the
-    member in place of the root, and no file."""
-
-    root: str
-    path: str | None
-    line: int
-    literal: str
-
-
 @dataclass
 class Cut:
     """The view of one graph: `nodes` and `citations`, the lines of the file in the graph's order; `text`, `text.md`:
@@ -80,14 +63,12 @@ class Cut:
     holding its Ledger head `ledger` while the file withholds nothing and `null` while it withholds, since a head moves
     with a Ledger act on a withheld Entry; `shown`, the entries and sections shown per Registry key; `ledger_digest`,
     the stamp's: the graph's when the file withholds nothing, else the digest of the shown registries' Ledger heads
-    alone, so a mint in a withheld Registry changes no byte; `tokens`, under `redact`, the pattern of every token naming
-    a withheld node (`withheld_tokens`), which no member may hold."""
+    alone, so a mint in a withheld Registry changes no byte; `residue`, the places the export refuses."""
 
     nodes: list[dict[str, Any]] = field(default_factory=list)
     citations: list[dict[str, Any]] = field(default_factory=list)
     text: bytes = b""
     leaving: list[Leaving] = field(default_factory=list)
-    tokens: re.Pattern[str] | None = None
     open: Counter = field(default_factory=Counter)
     withholds: bool = False
     registries: list[dict[str, Any]] = field(default_factory=list)
@@ -189,12 +170,9 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
         return sources[root]
 
     def cuts(citation: dict[str, Any]) -> list[Edit]:
-        """What `dangling` makes in the text of a Citation that leaves the view."""
-        if view.dangling == "allow":
-            return []
-        if citation["kind"] == "link":
-            return link_edits(source(citation["root"]), citation["within"], citation["destination"])
-        return [Edit(*citation["within"], MARKER)] if view.dangling == "redact" else []
+        """What `dangling` makes in the text of a link that leaves the view."""
+        return [] if view.dangling == "allow" or citation["kind"] != "link" else \
+            link_edits(source(citation["root"]), citation["within"], citation["destination"])
 
     def names_entry(citation: dict[str, Any]) -> bool:
         return citation["scope"] == own and citation["to"] in by_address
@@ -218,7 +196,8 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
         return any(start < stop and first < end for first, stop in heads[root])
 
     kept_citations: dict[int, dict[str, Any]] = {}
-    edits: dict[str, list[Edit]] = {}
+    cut_edits: dict[str, list[Edit]] = {}
+    marks: dict[str, list[Edit]] = {}
     cards: set[str] = set()
     for index, citation in enumerate(graph["citations"]):
         root = citation["root"]
@@ -232,7 +211,10 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
             continue
         leaving(citation["kind"], citation, by_address[root if root in carded else citation["node"]], citation["to"],
                 citation["span"])
-        edits.setdefault(root, []).extend(cuts(citation))
+        made = cuts(citation)
+        cut_edits.setdefault(root, []).extend(made)
+        if citation["kind"] != "link" and view.dangling in ("redact", "block"):
+            marks.setdefault(root, []).append(Edit(*citation["within"], MARKER))
         if view.dangling == "allow":
             if root not in carded:
                 kept_citations[index] = citation
@@ -261,13 +243,24 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
         if node["parent"] is not None and node["address"] not in shown and node["parent"] in shown:
             written = node_bytes(by_address, roots_of, node)
             ending = b"\r\n" if written.endswith(b"\r\n") else b"\n" if written.endswith(b"\n") else b""
-            edits.setdefault(roots_of[node["address"]], []).append(Edit(*node["within"], MARKER + ending))
+            cut_edits.setdefault(roots_of[node["address"]], []).append(Edit(*node["within"], MARKER + ending))
+
+    edits = {root: applied(source(root), found)[1] for root, found in cut_edits.items()}
+    marked = {root: applied(source(root), [*cut_edits.get(root, []), *found])[1] for root, found in marks.items()}
+    if view.dangling == "redact":
+        made_in = {**edits, **marked}
+    else:
+        made_in = edits
+
+    def title_with(node: dict[str, Any], made: list[Edit]) -> tuple[str | None, bool]:
+        root = roots_of[node["address"]]
+        return titled(node, source(root), sections.get(root, []), made) if made else (node["title"], True)
 
     texts: dict[str, bytes] = {}
     offsets: dict[str, Offsets] = {}
     for node in nodes:
         if node["address"] in shown and node["parent"] is None and node["address"] not in carded and "text" in node:
-            texts[node["address"]], kept_edits = applied(source(node["address"]), edits.get(node["address"], []))
+            texts[node["address"]], kept_edits = applied(source(node["address"]), made_in.get(node["address"], []))
             offsets[node["address"]] = Offsets(kept_edits, texts[node["address"]])
 
     for index, citation in kept_citations.items():
@@ -287,11 +280,9 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
         address, root = node["address"], roots_of[node["address"]]
         if address not in shown and address not in cards:
             continue
-        made = offsets[root].edits if root in offsets else applied(source(root), edits[root])[1] if root in edits else []
-        titles[address], served = titled(node, source(root), sections.get(root, []), made) if made else \
-            (node["title"], True)
+        titles[address], served = title_with(node, made_in.get(root, []))
         if not served:
-            result.residue.append(Residue(root, by_address[root]["path"], node["line"], node["title"]))
+            result.residue.append(Residue(root, by_address[root]["path"], node["line"], node["title"], LINE))
 
     def copied(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Items that copy the title of a node of the file, each with the title the file gives that node."""
@@ -340,11 +331,6 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
             if "declaration" in named_entries[address]:
                 line["declaration"] = named_entries[address]["declaration"]
         result.nodes.append(line)
-    result.residue += residue(graph, shown, roots_of, carded)
-    if view.dangling == "redact":
-        result.tokens = withheld_tokens(graph, shown)
-        for root, moved in offsets.items():
-            result.residue += served_residue(by_address[root], moved, result.tokens)
     result.text = joined(result.nodes, texts)
 
     roots = [node for node in nodes if node["parent"] is None and node["address"] in shown]
@@ -367,6 +353,10 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
     result.ledger_digest = ledger_digest({kind["registry"]: kind.get("ledger") for kind in graph["kinds"]
                                           if kind["registry"] in shown_keys}) if result.withholds else \
         graph["ledger_digest"]
+    result.residue += residue(Read(graph, view.dangling, shown, roots_of, result.nodes, result.registries, source, edits,
+                                   marked if view.dangling in ("redact", "block") else {},
+                                   lambda node, made: title_with(node, made)[0], frozenset(texts)))
+    result.residue = ordered(result.residue)
     return result
 
 
@@ -393,134 +383,6 @@ def joined(nodes: list[dict[str, Any]], texts: dict[str, bytes]) -> bytes:
             out += b"\n"
             lines += 1
     return bytes(out)
-
-
-HREF = re.compile(rb"""(?<=[ \t\r\n])(?:href|src)[ \t\r\n]*=[ \t\r\n]*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))""",
-                  re.IGNORECASE)
-"""A raw HTML `href` or `src` attribute, after the white space that parts it from the tag's name or another attribute,
-and its value, quoted or not."""
-FOLDER_FILE = "README.md"
-"""The file a host shows for its folder: a link to the folder of a withheld Entry stored as one is a link to it."""
-
-
-def destinations(text: bytes) -> list[tuple[int, int, str]]:
-    """Each destination a root's text writes where the residue gate reads (ADR-30.2.5): every markdown link's, image's
-    and reference definition's outside code, and every raw HTML `href` and `src` value; its byte span and the
-    destination as it reads, an attribute's character references decoded. `documents` is imported here, so only an
-    export that withholds a file loads its parser (ADR-19.2): no door starting does."""
-    from ..documents.markdown import parse, written_links
-
-    starts = [0]
-    for line in text.split(b"\n")[:-1]:
-        starts.append(starts[-1] + len(line) + 1)
-    lines = text.decode("utf-8").split("\n")
-
-    def at(line: int, column: int) -> int:
-        return starts[line - 1] + len(lines[line - 1][:column].encode("utf-8"))
-
-    found = [(at(link.destination_line, link.destination_start), at(link.destination_line, link.destination_end),
-              link.destination) for link in written_links(parse(text))]
-    for hit in HREF.finditer(text):
-        group = next(index for index in (1, 2, 3) if hit.group(index) is not None)
-        found.append((hit.start(group), hit.end(group), html.unescape(hit.group(group).decode("utf-8", "replace"))))
-    return found
-
-
-def names_withheld(source: str, destination: str, withheld: set[str]) -> bool:
-    """Whether `destination`, written in the file `source`, names a path of `withheld` (each withheld root's file
-    path, and the folder of each such file named `README.md`, a host showing it for the folder): resolved as a link is
-    (`destinations.resolve`, which drops a trailing `/`); an `http(s)` URL, or one starting with `//`, when its decoded
-    path ends, after a `/`, with one of them."""
-    from ..documents.destinations import resolve
-
-    if destination.startswith("//") or re.match(r"(?i)https?:", destination):
-        path = unquote(urlsplit(destination).path, errors="replace").rstrip("/")
-        return any(path.endswith("/" + named) for named in withheld)
-    resolved = resolve(source, destination)
-    return resolved is not None and resolved.path in withheld
-
-
-def residue(graph: dict[str, Any], shown: set[str], roots_of: dict[str, str], carded: set[str]) -> list[Residue]:
-    """Every place a shown root's text names a withheld root's file outside every Citation's bytes and every withheld
-    section (ADR-30.2.5): a link `links.untracked` leaves unjudged, or a raw HTML `href` or `src`, which no Citation
-    cuts, whose destination `names_withheld`. Nothing else in the text is read for a path, so the words of a file name
-    in prose are no residue. A file holding a shown root too is no residue. Each place names the file line it stands on
-    and the destination as written."""
-    nodes = graph["nodes"]
-    shown_paths = {node["path"] for node in nodes if node["address"] in shown and node.get("path")}
-    withheld: set[str] = set()
-    for node in nodes:
-        path = node.get("path")
-        if node["parent"] is None and path and node["address"] not in shown and path not in shown_paths:
-            withheld.add(path)
-            folder, _, name = path.rpartition("/")
-            if name == FOLDER_FILE and folder:
-                withheld.add(folder)
-    if not withheld:
-        return []
-    covered: dict[str, list[tuple[int, int]]] = {}
-    for citation in graph["citations"]:
-        covered.setdefault(citation["root"], []).append(tuple(citation["within"]))
-    for node in nodes:
-        if node["parent"] is not None and node["address"] not in shown:
-            covered.setdefault(roots_of[node["address"]], []).append(tuple(node["within"]))
-    places = []
-    for node in nodes:
-        if node["parent"] is not None or node["address"] not in shown or node["address"] in carded or "text" not in node:
-            continue
-        text = node["text"].encode("utf-8")
-        spans = covered.get(node["address"], [])
-        for start, end, destination in sorted(destinations(text)):
-            if any(begin <= start and end <= stop for begin, stop in spans):
-                continue
-            if names_withheld(node["path"], destination, withheld):
-                places.append(Residue(node["address"], node["path"],
-                                      (node["line"] or 1) + text[:start].count(b"\n"), destination))
-    return places
-
-
-def withheld_tokens(graph: dict[str, Any], shown: set[str]) -> re.Pattern[str] | None:
-    """The pattern of every token of the Citation grammar naming a node the view withholds (ADR-30.2.5's residue gate):
-    each withheld Entry's Address, its number written with or without padding, at an Address's bounds, so `ADR-21` and
-    `ADR-1` are no token of a withheld `ADR-2`, while `ADR-2.1` is; each withheld section's; and each
-    name of a withheld Global entry, in its declared case, at a word's bounds. None when the view withholds no node."""
-    numbers: dict[str, list[str]] = {}
-    forms = []
-    for node in graph["nodes"]:
-        if node["address"] in shown:
-            continue
-        entry, dot, section = node["address"].partition(".")
-        prefix, number = entry.rsplit("-", 1)
-        if dot:
-            forms.append(rf"{re.escape(prefix)}-0*{number}{re.escape(dot + section)}")
-        else:
-            numbers.setdefault(prefix, []).append(number)
-    forms += [rf"{re.escape(prefix)}-0*(?:{'|'.join(found)})" for prefix, found in numbers.items()]
-    addresses = [rf"(?<![\w-])(?:{'|'.join(forms)})(?!\w)"] if forms else []
-    names = [re.escape(name) for item in graph["names"] if item["address"] not in shown for name in item["names"]]
-    words = [rf"(?<!\w)(?:{'|'.join(sorted(names, key=len, reverse=True))})(?!\w)"] if names else []
-    return re.compile("|".join(addresses + words)) if addresses or words else None
-
-
-def named(text: bytes, tokens: re.Pattern[str] | None) -> list[tuple[int, int, str]]:
-    """Each token of `tokens` in `text`, UTF-8: its byte span and the token."""
-    if tokens is None:
-        return []
-    decoded = text.decode("utf-8")
-    found = []
-    for hit in tokens.finditer(decoded):
-        start = len(decoded[:hit.start()].encode("utf-8"))
-        found.append((start, start + len(hit.group().encode("utf-8")), hit.group()))
-    return found
-
-
-def served_residue(root: dict[str, Any], moved: Offsets, tokens: re.Pattern[str] | None) -> list[Residue]:
-    """Each token of `tokens` standing in a shown root's text outside every edit kept on it, so in what the view
-    serves, with the line of the root's file it stands on: a code span or a code block cites nothing, and no cut
-    reaches what it holds."""
-    text = root["text"].encode("utf-8")
-    return [Residue(root["address"], root["path"], (root["line"] or 1) + text[:start].count(b"\n"), token)
-            for start, end, token in named(text, tokens) if not moved.touched(start, end)]
 
 
 def node_bytes(by_address: dict[str, dict[str, Any]], roots_of: dict[str, str], node: dict[str, Any]) -> bytes:
