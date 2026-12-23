@@ -15356,8 +15356,8 @@ once the Ledger commit landed.
 - Of two mints granted in one Ledger commit, the first unwritable, the second is written and answered as if alone. With
   `--also`, the mint writes every Entry it can and prints, in the order typed, one refusal per Entry it could not, each
   naming its number: `E-MINT-WRITE`, or another refusal met after the grant. It exits 2 where one is `E-MINT-WRITE`.
-  The first one's message ends `; written: ` and the id and path of each Entry of the batch it wrote, and has no such
-  ending where it wrote none.
+  The last one's `found` ends `; granted and written: ` and each Entry of the batch it wrote, as `DEC-5 in
+  docs/adr/DEC-5.md`, joined by `, `, and has no such ending where it wrote none.
 
 ## AC-draft-fd2ea1-4 — A full disk is refused E-ENGINE-EXHAUSTED naming the file, never as a defect
 
@@ -15367,14 +15367,20 @@ once the Ledger commit landed.
   `E-ENGINE-EXHAUSTED`, located at `engine`. The message is `the disk has no room for a file the request writes`.
   `found` names the file, the OS error with its name, `ENOSPC`, and the phase. The `next:` is `free space on the disk
   that holds <path>, then read the state before sending it again: tessr status && git status`. `<path>` is the path of
-  the file to write, from the repository's root, never its temporary file's. The client does not send the request
-  again.
+  the file to write, from the repository's root, or whole where it lies outside the working tree, never its temporary
+  file's. The client does not send the request again.
 - With two files to rewrite and the second refused, `tessr fix` leaves the first whole and rewritten and the second
   as it was. Once there is room, `tessr fix` rewrites the second and exits 0.
 - `EDQUOT` gives the same refusal; on Windows, so do `ERROR_DISK_FULL` and `ERROR_HANDLE_DISK_FULL`.
 - `EIO` in the same place gives `E-ENGINE-INTERNAL`, whose `found` names the file.
-- The same failure on a file written for a number already granted gives `E-SYNC-CONFLICT` for a sync and `E-MINT-WRITE`
-  for a mint, never `E-ENGINE-EXHAUSTED`.
+- With every write of a Derived index record raising `ENOSPC`, then `EIO`, and the index deleted, `tessr check`, `tessr
+  status` and `tessr brief` give the output and the exit code they give with no failure.
+- With no engine running and no room for `engine.json`, `tessr status` exits 2 with `E-ENGINE-EXHAUSTED` naming that
+  file, less than 5 s after it started. Its `found` ends `before the request was sent, which changed nothing`, and its
+  `next:` is `free space on the disk that holds <path>, then send the request again`. No engine of the clone runs then.
+  Once there is room, the same command exits 0.
+- `ENOSPC` on a file written for a number already granted gives `E-SYNC-CONFLICT` for a sync and `E-MINT-WRITE` for a
+  mint, never `E-ENGINE-EXHAUSTED`.
 
 ## AC-draft-fd2ea1-5 — A High-water mark that cannot be written after a grant is said with the number, and moves before the next fetch
 
