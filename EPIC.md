@@ -13,7 +13,7 @@ Status: running
 |---|---|---|---|
 | 1. Schema upgrade, judge | judge's material being prepared; `heph/schema-upgrade` pushed at 18:03 UTC | | d2a1c153 |
 | 2. Renamed files, judge | judge's material being prepared; `heph/dated-places` pushed at 17:51 UTC, still moving | | 47f5d40b |
-| 3. What falsifies a citation | contract drafted, its designer still at work (`epic/check--falsified`); a builder on findings 4 (conflict and fence), 31, 38 | `epic/check--falsified-build-a` | |
+| 3. What falsifies a citation | contract written (`epic/check--falsified`, 81279967), with its reviewer; a builder on findings 4, 31, 38 (`epic/check--falsified-build-a`); then the missing tests, then 1, 3 and 6 | `epic/check--falsified` | 81279967 |
 | 4. The hook's one verdict | red tests being written from `contract/hook-one-verdict` | `epic/check--hook-tests` | |
 | 5. The rest of the audits | contract written, with its reviewer; then the missing tests, then the build on top of `claude/tessr-defects-repair-ud8fyk` | `epic/check--audits` | 98189fe9 |
 | 6. Many registries | red tests being written; the build waits for piece 2 | `epic/check--many-tests` | |
@@ -30,6 +30,8 @@ Status: running
 
 1. **RUL-109 (piece 5).** Old: "…when that projection decides everything the Judged tree gives the Ledger, and `E-CHECK-LEDGER` (exit 2) otherwise". New: add "; a document that a declaration does not number is held unregistered until it is adopted, and leaves the projection decided". Why: today the command line that `setup declare` prints is refused by the hook. Recommendation (the designer's, under review): yes. Its cost: between the landing and the adoption, `check --tree default` exits 2, as it already does for a document the default branch held.
 
+2. **A prefix changed twice before it lands (piece 3), if the review finds that no record decides it.** `DEC` to `LAW`, `tessr fix`, then `RULE`: `LAW-1` stays as plain text and `check` is green (verified by the designer). Recommendation to follow the review.
+
 ## Changes outside the files owned
 
 None yet.
@@ -40,4 +42,4 @@ None yet.
 
 ## Next step
 
-Seven workers run since 17:49 UTC: two designers (3, 5), testers (4, 6), a builder (3a), the instruments of the judges (1, 2; kept in the container only, `/home/user/lab/judge1` and `judge2`). As each contract ends: a reviewer of the knowledge, then testers for the clauses with no test, then builders. When `heph/schema-upgrade` or `heph/dated-places` stops moving: its judge. Piece 4 is built on top of piece 1.
+At work since 18:15 UTC: two reviewers (contracts of 3 and 5), testers (4, 6), a builder (3: findings 4, 31, 38), the instruments of the judges (1, 2; in the container only, `/home/user/lab/judge1` and `judge2`). After each review: corrections by the designer, testers for the clauses with no test, builders, a judge. The judge of piece 1 starts on `heph/schema-upgrade` when his instruments are proved; the judge of piece 2 when `heph/dated-places` holds the last tests (`kleio/dated-places` 9d8e3382) and is still. Piece 4 is built on top of piece 1.
