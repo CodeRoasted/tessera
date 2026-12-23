@@ -29,8 +29,8 @@ Status: running
 | 4c. Model: the engine that ends or is replaced, 26 configurations | judged: the model and its defect hold; four planted faults pass unseen, and the inputs tool proves less than it says. With a fresh repairer | `epic/proof--model-kept` | `65899f65` |
 | 5. The suite itself: 4 tests repaired, 5 cheaper forms proposed and not applied, no deletion proposed | done by its author, being judged | `epic/proof--suite-audit` | `b4e5797b` |
 | 6. Judges for each piece | the guide's map is being judged | | |
-| 6b. Red tests of answers 5 and 6 | running | `epic/proof--answers-red` | |
-| 7. A rule for a citation of a draft's section (answer 6) | being designed | `epic/proof--draft-sections` | |
+| 6b. Red tests of answers 5 and 6, and of defect 5: 10 red, 3 controls green | done by its author, to be judged | `epic/proof--answers-red` | `c0cd2d39` |
+| 7. A rule for a citation of a draft's section (answer 6): the proposal and its cost | done by its designer, with its reviewer | `epic/proof--draft-sections` | `c0f1f02c` |
 
 ## Decisions
 
@@ -84,8 +84,8 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
    - Steps: clone A mints DEC-3. Clone B runs `git fetch`, and no `tessr` command. The Ledger's ref is lost on the remote, and `git fetch --prune` (or `remote.origin.prune = true`) takes B's copy of it too. B mints: `E-ALLOC-REGRESSION`, `next: git push origin <head>:refs/tessera/alloc/dec`, where `<head>` is older than DEC-3. B runs that line and mints: DEC-3 again. The same with `git push --mirror` from B, the accident that UG-17.5 names (run once by the judge).
    - Not so when B keeps its copy: `next:` then names the newer head and the mint gives DEC-4 (run).
    - Cause: B's High-water mark lags, since `git fetch` moves none (AC-11), and the view that knew better is gone. `src/tessr/registries/allocator.py:630`, `_regression`, prints the push all the same.
-   - `heph/ledger-trust` (`6291196c`) prints no push here, and sends the user to the repository's owner (run). What the owner's answer then puts back from such a clone is not tried yet.
-   - It is the class of trace 4.1 of `claude/tlaplus-number-grants-hl62wr`, met with an ordinary `git fetch --prune`. Test: being written.
+   - `heph/ledger-trust` (`6291196c`) prints no push here, and sends the user to the repository's owner (run). **But the owner who answers `y` to `tessr setup converge` in that clone puts the older head back, and its next mint grants DEC-3 again** (run by the tester). The question warns of "another clone" that saw a later number, and does not know that this clone's own `git fetch` had brought one.
+   - It is the class of trace 4.1 of `claude/tlaplus-number-grants-hl62wr`, met with an ordinary `git fetch --prune`. Test: `tests/registries/test_allocator_put_back.py`, on `epic/proof--answers-red`.
 
 6. **LIVE LEDGERS DELETED by a colleague whose clone is behind.** (cause B of `model-numbers`; confirmed by its judge, by hand, on our branch and on `heph/ledger-trust` `e7be3d7d`)
    - Steps, documented commands only: alice clears Tessera from the repository, both runs, landed; bob's clone has read that state. Alice declares the Registry again, converges and mints. Bob, who has not fetched since, runs `tessr setup clear --plan`, then `--confirm` with its digest, the command that UG-18.6 gives to each colleague after a pull; bob's pull is an old one.
@@ -98,6 +98,12 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
    - Steps: a committed line cites `SPEC-1.1` "Header". One commit moves `SPEC-1.md` and inserts a section before Header. Then `tessr relink SPEC-1 <new path>`, as UGD-9.3.4 prescribes after a squash, and `git add`.
    - Found (run): `check` and `check --tree staged` exit 0 with 0 findings, though `SPEC-1.1` is now "Purpose". The same tree committed: `check --tree HEAD` exits 1, `E-CITE-IDENTITY`. It is refused from the next check on, so it does not last. The hook itself was not run.
    - Record: ADR-6.2. Cause: not located. Test: `tests/citations/test_identity_relinked_later.py`.
+
+8. **A RIGHT CITATION MADE WRONG, by running `tessr fix` as `tessr` asks, with a green check at the end.** (found by the designer of `draft-sections`, run again by the lead on `main`)
+   - Steps, final numbers, no draft: `notes.md` holds "See DEC-1.1 for it." and "See DEC-1.2 for it.", committed and pushed. A rule is inserted before both in `DEC-1`. `tessr check` refuses both lines, `next: tessr fix`. The first `fix` writes 1.2 and 1.3, which is right. `git add`, and the staged check refuses the first line again, `next: tessr fix`. The second `fix` writes 1.3 on both.
+   - Expected: 0 findings after the first `fix`. Found (run): the first line, right before, now cites another rule, and the staged check says 0 findings.
+   - It needs two lines that differ by the number alone: rows of a table, items of a list, repeated sentences.
+   - Cause, as its finder reads it: git's blame gives the rewritten line to the old line of the same text (`Attributor`, `src/tessr/citations/identity.py`). Test: being written. **Recommendation: before the release, with defects 1, 5 and 6.**
 
 ### Claimed by their authors, not judged yet
 
@@ -129,7 +135,7 @@ Answers are read at each step: `git fetch -q origin owner/answers && git show or
 2. AC-237: accepted, with `tessr system fetch` first. **Not amended here:** the criterion would state what the build does not do yet. The builder of defect 2 changes `_lost` in `src/tessr/doors/client.py`, the criterion and its test together. AC-238 quotes the same words and changes with it. New text: "its `next` naming `tessr system fetch`, `tessr status <registry>` and `git status`".
 3. `models/kept-answer`: its opening comment now says that the method is decided, not built.
 4. AC-450 against AC-462: AC-450 is amended here. Its test already proved AC-462's way.
-5. A remote out of reach: exit 2, as UG-1.3 says. Today it is 1: a red test is to be written, and it waits for a builder.
+5. A remote out of reach: exit 2, as UG-1.3 says. Today it is 1 when the clone records no HEAD of the remote: 6 red tests on `epic/proof--answers-red`, for a builder (`src/tessr/config/config.py:2010` and `:2060`). AC-272 and the table of UGD-20 say 1 and change with it: the sentences are in the reply kept below.
 6. A citation of a draft's section that ends on another section: to be refused. The smallest rule is being designed (`epic/proof--draft-sections`), as a proposal with its cost, for a reviewer.
 
 ### Open
@@ -144,6 +150,10 @@ Answers are read at each step: `git fetch -q origin owner/answers && git show or
 12. Causes B to E above are not repaired by `heph/ledger-trust`. **Recommendation, if the judge confirms them:** B before the release (a purge and a clear fetch the Default branch first); C, D and E after it: a purge's line drops no mark while the remote holds an ancestor of it, a publication pushes the floors and the witness too, a clear keeps a mark that nothing covers.
 
 13. AC-119 refuses a schema bump that adds any shape table; ADR-8.2, the tool and `test_check.py` let a shape that only tightens ride the bump. **Recommendation:** amend AC-119 to refuse only a shape that loosens. The new test holds either way.
+
+14. Answer 5, the sentences to change with the code. AC-272, init: "each of the three runs exits 1 with `E-CONFIG-SOURCE`" becomes "exits 2 with"; AC-272, no HEAD recorded: "each exits 1 with" becomes "each exits 2 with"; UGD-20, the row `E-CONFIG-SOURCE`: "1" becomes "1; 2 when the remote, asked, does not answer". `tests/config/test_config_remote_head.py:205` asserts 1 and changes too. **And** `fix`, `fix renumber`, `fix confirm` and `relink` exit 1 when the ledgers were never fetched and the remote is out of reach. **Recommendation:** 2 there too.
+15. In a drafting tree whose ledgers were never created, `tessr draft stop` refuses with `next: tessr check`, and `tessr check` says 0 findings (seen once, no test). **Recommendation:** its `next:` names `tessr setup converge`.
+16. A branch rebased or squash-merged onto a renumbering of the sections that it cites ends green with the wrong section, for final numbers too (run by the designer for one commit and for a rebase). **Recommendation:** a question of its own, for every id, after the release.
 
 ## Changes outside the files owned
 
