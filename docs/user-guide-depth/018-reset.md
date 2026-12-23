@@ -558,6 +558,6 @@ Read this section when a plan surprises you.
 | a number released in one history, active at the same file in another | released, listed `released by an earlier reset` |
 | a number recorded at two different files, and released in one history | released, listed `granted twice before this reset`, the stronger reason |
 | `--unknown released` | covers every number from 1 to the floor, not from `counter_start`, since a numbered adoption may claim a number below `counter_start` (UGD-17) |
-| no Ledger anywhere | an empty plan; the apply refuses `E-RESET-CONFIRM` with `nothing to reset`, and writes no Ledger. `tessr init` creates the first one (UG-1.2) |
+| no Ledger anywhere | an empty plan; the apply refuses `E-RESET-CONFIRM` with `nothing to reset`, and writes no Ledger. `tessr setup converge` creates the first one |
 | two witnesses of equal value | the plan names the newest commit, then the first ref in sorted order, so two clones name the same witness |
 | a reset made in another clone | every clone sees it at its next fetch, which maps `refs/tessera/reset/*` to `refs/tessera/fetched-reset/<remote>/*`. An apply that lands writes those views and the High-water mark itself |

@@ -44,9 +44,9 @@ works there the same way.
 ### 1.1. Drafting a new repository
 
 `tessr check`, and so the commit hook, needs each declared Registry's Ledger. Without it, a commit is refused
-`E-CHECK-LEDGER`. Land your configuration on the Default branch and run `tessr init` before you draft.
-It creates each Ledger empty, once you answer that your remote is where the repository takes its numbers (UG-1.2). It
-grants no number, but it records the Registry's prefix for good, so declare only the registries you keep. Then draft on a branch, choose the order in the Moves file, and sync: the first number
+`E-CHECK-LEDGER`. Land your configuration on the Default branch and run `tessr setup converge` before you draft.
+Convergence creates each Ledger empty. It grants no number, but it records the Registry's prefix for good, so declare
+only the registries you keep. Then draft on a branch, choose the order in the Moves file, and sync: the first number
 of each Registry is its `counter_start`.
 
 ## 2. A Provisional id

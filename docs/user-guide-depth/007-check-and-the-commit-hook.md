@@ -437,8 +437,7 @@ It then judges again, and answers the second judgement alone.
 The run fetches the ledgers, the reset refs and the floor refs, as a mint fetches them (`tessr help system fetch`).
 It never fetches the Default branch, so the configuration and `--tree default` stay those the first judgement read.
 Each Ledger head is checked against the clone's High-water mark, and a Ledger that moved backwards ends the run with
-`E-ALLOC-REGRESSION`, exit 1 (UG-17.5). A run that starts on a view already in that state, its Ledger gone or replaced
-by another history, fetches first: it judges if the Ledger was repaired, and is refused with that code if not.
+`E-ALLOC-REGRESSION`, exit 1 (UG-17.5).
 
 After the fetch, the stamp's line ends `ledgers <12 hex> (fetched by this run)` (UGD-7.2). A number granted elsewhere
 then resolves, and its finding goes. A number still unknown is a wrong id, and its `next:` says so, as `--fetched`
@@ -1243,10 +1242,8 @@ make. Its `next:` decides that item.
 For a Registry the Default branch declares:
 
 - an unnumbered file (the Registry's file, for unnumbered rows): `tessr setup converge && tessr adopt <file>`;
-- a Citation of a number up to the projection's counter: `<id> is no number the initialisation adopts: converge, then
-  check again: tessr setup converge && tessr check`;
-- a Citation of a number above it: `if <id> was never taken, correct the id and land it; if it was: tessr explain
-  E-ALLOC-ABSENT`.
+- a Citation: `<id> is no number the initialisation adopts: converge, then check again: tessr setup converge && tessr
+  check`.
 
 For a Registry the Judged tree declares:
 
@@ -1258,9 +1255,6 @@ For a Registry the Judged tree declares:
 In both cases, a file at or below a floor ref's counter gets `rename <file> to a name stating no number and land it,
 then converge and adopt the renamed file: tessr setup converge && tessr adopt <renamed file>`, and any other refusal
 gets its own `next:`.
-
-On a remote that holds no ref under `refs/tessera/`, none of these lines names `tessr setup converge`: the remote may
-be a copy, and the `next:` is the one of `E-ALLOC-ABSENT` (UGD-17).
 
 #### 1.19.5. What a stale fetch can do
 

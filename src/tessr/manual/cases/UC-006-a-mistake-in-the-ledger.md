@@ -89,7 +89,7 @@ See: [returning a retired Entry or name](../../../../docs/user-guide/009-moving-
 
 ## 10. A command refuses with `E-ALLOC-REGRESSION`
 
-The Ledger on your remote is behind what your clone has seen: someone deleted or rewound it. Your clone still holds it. Every command that reads it refuses until it is repaired, then answers again by itself after a fetch. Do what the `next:` line says: either the push it prints, which puts the Ledger back, or the plan of a reset, when the remote now holds another history or a commit that is no Ledger commit. The reset builds above that commit, so nothing is forced.
+The Ledger on your remote is behind what your clone has seen: someone deleted or rewound it. Your clone still holds it. Do what the `next:` line says: either the push it prints, which puts the Ledger back, or the plan of a reset, when the remote now holds another history or a commit that is no Ledger commit. The reset builds above that commit, so nothing is forced.
 
 See: [when the Ledger on the remote moves backwards](../../../../docs/user-guide/017-the-ledger.md#5-when-the-ledger-on-the-remote-moves-backwards), [recovering a Ledger that lost its history](../../../../docs/user-guide/018-recovery-and-leaving.md#2-reset-an-adoption-gone-wrong-or-a-ledger-with-two-histories), [seeing what a reset would do](../examples/EX-026-tessr-ledger-reset.md#2-see-what-a-reset-would-do-and-its-digest-writing-nothing).
 
