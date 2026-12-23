@@ -15309,7 +15309,8 @@ run in the clone itself, print other bytes under each of `log.follow=true`, `log
   environment from which the engine makes the view's, save the two that say where objects are. `GIT_TRACE` still
   records each object command.
 - **No other file.** On Linux, `strace` shows that each recorded command opens or looks for no file of the clone, the
-  Scope's store, the user or the system's git configuration, the object directories aside.
+  Scope's store, the user or the system's git configuration, the object directories and the two folders of views, the
+  clone's and the Scope's, aside.
 - **The same records.** `tessr check` fills an empty Derived index in a clone with the settings above, a replace ref
   over a cited document's blob and one over a commit, and the same in the Scope's store. Each record it shares with the
   index of a clone that has none of them, at another path, is the same bytes under the same key, and so is the answer.
