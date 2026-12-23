@@ -31,6 +31,11 @@ Written for a successor who knows nothing of the session. Each piece has its con
 
 **Left to write:** -6's "no document scanned again, no other process"; `relink --now`; faults for the green controls named in the tester's report: `LAW` in the owner's-token test, three no-prefix controls, `--now`, move and migrate, settle, one renumber, seeds 0, 1, 3 of the model.
 
+### A section that moved, in a file that moved too (finding 31), and two sections exchanged
+
+**Built, then taken out of piece 3a:** commit 26c91316 on `epic/check--falsified-build-a`, with its test 
+`tests/citations/test_identity_section_moved_file.py`: a recorded section move gives `E-CITE-STALE` with its exact fix in place of `E-CITE-IDENTITY`. Its judge found it right on 11 directed histories and 90 random ones, but it opens to moved files a hole that main has for kept ones: **one file cites two sections that two entries exchanged, on lines alike but for the id; `tessr fix`, a commit, `tessr fix` again leave both lines on one address, and `check` is green** (`dm3.py` on `epic/check--judges`). **Left:** a contract for sections exchanged, which the waiting line and the rule on lines alike of ADR-6.2 (062a2115) may cover: try it first; then 26c91316 can come back. Also: two moves of one section merged at once give `E-MOVES-CONFLICT` on the printed line, and the way out is a hand edit of `.tessera/moves`.
+
 ### A scope's store counts only for the URL it was fetched from (AC-draft-afeeb4-4)
 
 **Tests written, mostly not proved:** `epic/check--scope-tests` 24dc6b33, on contract 9ec58f51 (this criterion has not changed since) and a main older than be154a71, which changes `citations/scopes.py`: merge main first. **They never ran on today's code**, so what is red today is a reading, not a result. No fault was planted.

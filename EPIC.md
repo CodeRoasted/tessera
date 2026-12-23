@@ -13,7 +13,7 @@ Status: running
 |---|---|---|---|
 | 1. Schema upgrade | refused at f547cd20 (`epic/check--judges`, `judges/schema-upgrade/`); all repairs built and main merged at 87c3cab1; whole suite running (51449515977); a fresh judge at work on it; the last tests come on top | `epic/check--upgrade-build` | 87c3cab1 |
 | 2. Renamed files | refused at 43a9f115 for D1 (`epic/check--judges`, `judges/renamed-files/verdict/`); D1 has its tests (5 red, 9 controls) and is being built; then the sentence on `cited_from`, with its reviewer; then the whole suite and a short judgement | `epic/check--renamed-code`, tests on `epic/check--renamed-build` | 8a2c95ad |
-| 3a. Conflict across a fence; a section moved in a file that moved; git settings (findings 4, 31, 38) | whole suite green at b8e8ab3c, but its judge finds a real conflict that still lands: a shown conflict in a fence, which git's own markers straddle (`main` passes it too). To be sent back once the verdict is whole | `epic/check--falsified-build-a` | b8e8ab3c |
+| 3a. A conflict across a fence; git settings that change a verdict (findings 4, 38) | refused at b8e8ab3c (`epic/check--judges`, `judges/falsified-a/`): a real conflict still lands, a nested one shown whole is refused, `git -c log.showSignature=true commit` breaks the engine. Finding 31, the section moved in a file that moved, is taken out and handed off. Tests of the three being written, then a fresh builder | `epic/check--conflicts` | 3ff90efa |
 | 3. What else falsifies a citation (1, 3, 6, the waiting line, a prefix changed twice) | contract final after two reviews; two testers (`--falsified-tests`, `--scope-tests`) | `epic/check--falsified` | 062a2115 |
 | 3b. Exchanged names | written upstream; second review at e5998882: 8 of 16 points closed, **four block** (`REVIEW-names-change-hands.md`). For its author; judged apart, after piece 2 | `contract/dated-places-2` | e5998882 |
 | 4. The hook's one verdict | contract final (a9e39aba); red tests complete, the twelve planned faults all caught on a prototype; being built on top of piece 1's repairs, lands after them. `tessr check` on the tests' last commit gave no verdict within its time limit on the loaded machine: run it before landing | `epic/check--hook-build` | 8eea066e |
@@ -52,6 +52,8 @@ Status: running
 - Piece 1, left for after dev7: ADR-6.2's "every reader of history" against UGD-17.4 on `tessr status`, whose "since adoption" is unknown for a debt older than the bump. A designer is to say which holds; the code stays.
 
 - **For the release notes of dev7,** two detours that end, run by the second judge on 87c3cab1: a never-converged registry with a file at or below a floor is told twice what to do before the bump lands; on a branch forked before the horizon its default branch declares, `check --tree HEAD` ends in `E-ENGINE-INTERNAL` until the default branch is merged (dev6 does the same).
+
+- Piece 3a: finding 31 leaves the piece. With it, where two entries exchanged two sections and the entry's file moved too, `tessr fix`, a commit and `tessr fix` again leave two citations on one section with a green check, where main refuses. The same happens on main when the file is kept (`judges/falsified-a/dm3.py`). A refusal is safe, a silence is not: it needs a contract of its own.
 
 ## Whole suite on GitHub
 
